@@ -2,7 +2,7 @@ import './link-button'
 import { guard } from 'lit/directives/guard.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
-import { tourDuration } from './tour-picker'
+import './tour-picker'
 import './tour-sequence'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
@@ -10,6 +10,7 @@ import { icon } from './icons'
 import { presets, type Settings } from '../sim/settings'
 import {
   cue,
+  tourDuration,
   parseTour,
   sameTour,
   tourShelf,

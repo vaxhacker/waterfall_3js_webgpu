@@ -1,0 +1,89 @@
+// Reuse the application's link encoder, metadata and duration calculation.
+// A generated index keeps the static GitHub catalog independent of WebGPU.
+import { build } from 'esbuild'
+import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { sceneCatalog } from './src/sim/scene-search'
+      export { tourDuration, tours } from './src/sim/tours'
+      export { playSite, presetURL, tourURL } from './src/sim/share'
+      export { preset } from './src/sim/settings'
+      export { note } from './src/sim/gallery'
+    `,
+    resolveDir: process.cwd(),
+  },
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
+  bundle: true,
+  write: false,
+  loader: { '.bin': 'binary' },
+})
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
+const { sceneCatalog, tourDuration, tours, playSite, presetURL, tourURL, preset, note } = await import(
+  moduleUrl
+)
+
+function cell(value) {
+  return String(value).replaceAll('|', '&#124;').replaceAll('\n', ' ').trim()
+}
+const links = new Set()
+function link(title, url) {
+  assert.ok(!links.has(url), `Duplicate URL for ${title}`)
+  links.add(url)
+  return `[${cell(title)}](${url})`
+}
+const lines = [
+  '# Cascɐdè · Scene and tour index',
+  '',
+  `[Open the simulator](${playSite}) · [See the whole gallery](renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](README.md)`,
+  '',
+  'Open a tour for timed playback, or choose a scene below to explore it at your own pace. Audio starts muted. Some scenes contain flashes, lightning, camera motion or rapidly changing patterns.',
+  '',
+  'Tour lengths cover one pass. A tour can customize lighting, timing, sound and controls for each shot. Opening a scene directly loads its starting preset.',
+  '',
+  `## Tours`,
+  '',
+  '| Play | Time | Cues | First shot | Last shot |',
+  '| --- | ---: | ---: | --- | --- |',
+]
+for (const tour of tours) {
+  const cues = tour.cues
+  const title = link(tour.name, await tourURL(tour))
+  lines.push(
+    `| ${title} | ${tourDuration(tour)} | ${cues.length} | ${cell(cues[0].scene)} | ${cell(cues.at(-1).scene)} |`,
+  )
+}
+const groups = new Set(sceneCatalog.map((s) => s.group))
+lines.push(
+  '',
+  '## Scenes',
+  '',
+  `Use Find in your browser to search ${sceneCatalog.length} scenes across ${groups.size} collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.`,
+)
+for (const group of groups) {
+  lines.push(
+    '',
+    `### ${group}`,
+    '',
+    '| No. | Open scene | Liquid | Look | What to watch |',
+    '| ---: | --- | --- | --- | --- |',
+  )
+  for (const scene of sceneCatalog.filter((s) => s.group === group)) {
+    const { index, name, liquid, lightning } = scene
+    const label = link(name, presetURL(index)) + (lightning ? ' ⚡' : '')
+    lines.push(
+      `| ${index + 1} | ${label} | ${cell(liquid)} | ${cell(preset(index).look)} | ${cell(note(name) || scene.description)} |`,
+    )
+  }
+}
+assert.equal(links.size, tours.length + sceneCatalog.length)
+const text = `${lines.join('\n')}\n`
+if (process.argv.includes('--check')) {
+  if ((await readFile('CATALOG.md', 'utf8')) !== text)
+    throw new Error('The catalog changed. Run npm run catalog.')
+} else await writeFile('CATALOG.md', text)
+console.log(`${sceneCatalog.length} scenes · ${tours.length} tours · ${links.size} unique links`)

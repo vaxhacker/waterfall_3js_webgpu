@@ -11,7 +11,8 @@
     "test": "node tests/simulation.test.mjs",
     "test:browser": "node build.mjs --serve --test",
     "play": "node build.mjs --serve",
-    "lint": "biome lint src tests build build.mjs"
+    "lint": "biome lint src tests build build.mjs",
+    "catalog": "node build/catalog.mjs"
   },
   "dependencies": {
     "lit": "3.3.3",

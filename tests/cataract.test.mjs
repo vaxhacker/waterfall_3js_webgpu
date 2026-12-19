@@ -7,6 +7,10 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
    export {morph} from './src/sim/slides'
+   export * from './src/sim/growth'
+   export {identify} from './src/gpu/probe'
+   export {creepers,hasVines} from './src/gpu/creepers'
+   export {fieldKey} from './src/gpu/field'
    export * from './src/sim/whitewater'
    export * from './src/sim/airjet'
    export * from './src/sim/air-motion'
@@ -368,4 +372,61 @@ test('a changing A/B fader retains feedback ticks across 30 seconds, reversals a
   assert.ok(Math.abs(resumed.active.settings.lfoClock.time - 30.064) <= 1 / 120)
   resumed.seek(0.3)
   close(m.modulate(resumed.frame().settings, 30.083).flow, m.modulate(reference, 30.083).flow)
+})
+
+test('growth moves from dormant through full extension and back independently of the terrain cache', () => {
+  const s = validateSettings({ ...preset(0), ...m.growthRecipes.Reclaim, plantAge: 100 })
+  const frames = [0, 4.5, 9, 18, 27, 36, 54]
+  for (const [i, t] of frames.entries()) {
+    const packed = m.growthUniforms(s, t)
+    assert.equal(packed.length, 32)
+    assert.ok(packed.every(Number.isFinite))
+    close(packed[0], [0, (1 - Math.SQRT1_2) / 2, 0.5, 1, 0.5, 0, 1][i])
+    assert.equal(packed[0], m.growthAt(s, t))
+  }
+  const manual = { ...s, growSeconds: 0, plantAge: 37 }
+  for (const time of [0, 18, 54, 1e8]) close(m.growthAt(manual, time), 0.37)
+  const off = { ...s, vineDrop: 0, vineDensity: 0, routes: {} }
+  assert.equal(m.hasVines(off), false)
+  assert.notEqual(m.fieldKey(off), m.fieldKey(s))
+  assert.equal(m.fieldKey(manual), m.fieldKey(s))
+  for (const route of ['vineDensity', 'vineDrop']) {
+    const ready = { ...off, routes: { [route]: 16 } }
+    assert.equal(m.hasVines(ready), true)
+    assert.equal(m.fieldKey(ready), m.fieldKey(s))
+  }
+})
+
+test('vines anchor to the correct supports, leave lit windows clear and identify all three probe layers', () => {
+  const s = { ...preset(0), ...m.growthRecipes.Reclaim, region: 'Power station' }
+  function grow(material, shade, x, preview = false) {
+    const points = [
+      [x, 0.25, 0],
+      [x + 3, 0.25, 0],
+      [x + 2, 5, 0],
+    ]
+    const mesh = new Float32Array(points.flatMap((p) => [...p, 0, 0, 1, material, shade]))
+    const counts = [0, 0, 0]
+    m.creepers(mesh, s, preview, (a, b, c, kind, age, join) => {
+      for (const pt of [a, b, c, join]) assert.ok(pt.every(Number.isFinite))
+      assert.ok(join[1] >= 0 && join[2] >= 0.014 && join[2] < 0.17)
+      assert.ok(age % 1 > 0 && age % 1 < 0.96)
+      assert.equal(!!(Math.floor(age) & 2), material !== 0)
+      const tag = Math.floor(kind) + 10
+      const item = m.identify(tag, s)
+      assert.equal(item.target, 'Plants')
+      assert.equal(item.label, ['Vine', 'Ivy leaf', 'Creeper flower'][tag - 23])
+      counts[tag - 23]++
+    })
+    return counts
+  }
+  for (const mat of [0, 4, 6]) {
+    const full = grow(mat, 1, 3)
+    assert.ok(full.every((n) => n > 0))
+    assert.equal(grow(mat, 1, 3, true)[2], 0)
+    assert.deepEqual(full, grow(mat, 1, 3))
+  }
+  assert.deepEqual(grow(4, 4, 3), [0, 0, 0])
+  assert.deepEqual(grow(4, 1, -1.5), [0, 0, 0])
+  assert.deepEqual(grow(6.4375, 1, 3), [0, 0, 0])
 })

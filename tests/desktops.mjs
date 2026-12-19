@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
+function luminance(color) {
+  const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)
+  assert.ok(rgb, `Expected an opaque desktop color, received ${color}`)
+  const [r, g, b] = rgb.slice(1).map((channel) => {
+    const n = Number(channel) / 255
+    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
 export async function verifyDesktops(page) {
   await mkdir('.cache/desktop', { recursive: true })
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -18,15 +28,23 @@ export async function verifyDesktops(page) {
     await page.waitForFunction((name) => document.querySelector('cascade-lab').lab.live.theme === name, theme)
     const view = await header.evaluate((h) => {
       const style = getComputedStyle(h)
+      const selected = getComputedStyle(h.getRootNode().querySelector('nav button[aria-pressed=true]'))
       return {
         bar: style.getPropertyValue('--desk-bar'),
         width: h.clientWidth,
         scroll: h.scrollWidth,
         ink: style.color,
+        selection: selected.getPropertyValue('--desk-pick'),
+        text: selected.color,
+        fill: selected.backgroundColor,
       }
     })
     assert.ok(view.scroll <= view.width + 1, theme)
     assert.equal(!!view.bar, theme !== 'Lagoon', theme)
+    if (view.selection) {
+      const contrast = (luminance(view.text) + 0.05) / (luminance(view.fill) + 0.05)
+      assert.ok(contrast >= 4.5, `${theme} selected tab contrast ${contrast.toFixed(2)}`)
+    }
     seen.add(view.bar)
     if (
       [

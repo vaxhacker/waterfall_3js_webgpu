@@ -1,6 +1,6 @@
 # Sugar House
 
-Play **Sugar House** for four real-time pours. In **Fluid → Honey, maple & molasses**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Liquid mixer**.
+Play [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) for four real-time pours. In **Fluid → Honey, maple & molasses**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Liquid mixer**.
 
 ## Colour and sheen
 

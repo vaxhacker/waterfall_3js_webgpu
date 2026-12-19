@@ -1,3 +1,4 @@
+import './documentation.test.mjs'
 import './cataract.test.mjs'
 import './syrup.test.mjs'
 import './machines.test.mjs'

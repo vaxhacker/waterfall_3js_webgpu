@@ -548,6 +548,15 @@ export class CascadeLab extends LitElement {
       this.hint('Updated · Unable to restore the previous scene')
     }
     this.lab.obscured = () => this.popup === 'presets' || this.popup === 'slides' || this.replay.reviewing
+    const adjacent = this.lab.suggestedScene
+    this.lab.suggestedScene = () => {
+      if (this.lab.crossfader || this.track.active) return
+      if (!this.tour) return adjacent()
+      // Cache the opening during the final hold. Replaying a one-shot show
+      // should stay as responsive as advancing through its middle.
+      const cue = this.tour.next ?? this.tour.tour.cues[0]
+      return cue && cueSettings(cue, this.lab.settings)
+    }
     this.lab.beforeRender = this.advanceSlides
     this.lab.onReading = (r) => {
       if (this.pinned) return

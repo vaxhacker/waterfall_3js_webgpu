@@ -396,6 +396,9 @@ export class Lab {
     }
     this.invalidate()
   }
+  // A tour can nominate its next landscape. Never let an adjacent but
+  // unrelated catalog entry evict the next cue from the worker queue.
+  suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private lastPrefetch = -1
   private animate = (now: number) => {
     if (this.disposed) return
@@ -555,7 +558,8 @@ export class Lab {
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
           this.lastPrefetch = this.index
-          landscapes.prefetch(preset((this.index + 1) % presets.length))
+          const next = this.suggestedScene()
+          if (next) landscapes.prefetch(next)
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden)

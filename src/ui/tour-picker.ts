@@ -1,8 +1,7 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { sceneIndex, tours, type Tour } from '../sim/tours'
+import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
 import { searchTours } from '../sim/tour-search'
-import { transitionDuration } from '../sim/transition'
 import { presets } from '../sim/settings'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -10,19 +9,6 @@ import { foundation } from './foundation'
 import './thumbnail'
 import tourPicker from './styles/tour-picker.css'
 import previewStyles from './styles/tour-preview.css'
-
-export function tourDuration({ cues, loop }: Tour) {
-  if (cues.some((c) => c.wait)) return 'Manual stops'
-  const total = Math.round(
-    cues.reduce(
-      (sum, cue, i) => sum + cue.hold + (loop || i < cues.length - 1 ? transitionDuration(cue) : 0),
-      0,
-    ),
-  )
-  if (!Number.isFinite(total)) return 'Check timing'
-  if (total < 60) return `${total} s`
-  return `${Math.floor(total / 60)} min${total % 60 ? ` ${total % 60} s` : ''}`
-}
 
 // The preview strip shows the actual sequence numbers, skipping only the middle
 // of long tours. Repeated bookends never consume two slots on a short tour.

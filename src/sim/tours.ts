@@ -20,6 +20,19 @@ export interface Tour {
   loop: boolean
   cues: Cue[]
 }
+export function tourDuration({ cues, loop }: Tour) {
+  if (cues.some((c) => c.wait)) return 'Manual stops'
+  const total = Math.round(
+    cues.reduce(
+      (sum, cue, i) => sum + cue.hold + (loop || i < cues.length - 1 ? transitionDuration(cue) : 0),
+      0,
+    ),
+  )
+  if (!Number.isFinite(total)) return 'Check timing'
+  if (total < 60) return `${total} s`
+  return `${Math.floor(total / 60)} min${total % 60 ? ` ${total % 60} s` : ''}`
+}
+
 export const sceneIndex = (name: string) => presets.findIndex((p) => p.name === name)
 
 // A slideshow is an ordinary tour over the library. Hold, jump, prepare

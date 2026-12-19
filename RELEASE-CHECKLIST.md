@@ -1,13 +1,22 @@
 # Cascɐdè release checklist
 
-[Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](FEATURES.md) · [Controls and walkthrough](README.md)
+[Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](FEATURES.md) · [Controls and walkthrough](GUIDE.md)
 
 This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
+## Release 1.1 at a glance
+
+- [x] Rebuild the [catalog](CATALOG.md) with 394 scenes, 51 tours and 351 cues. Generate 445 distinct short links and check each ID against the app.
+- [x] Capture a new [waterfall loop](renders/Hidden-Sanctuary-motion.webp), startup clip and [contact sheet](renders/Gallery.webp). Review each scene as a still. Sample 41 illustrated and retro shots at entry and after 7.25 seconds.
+- [x] Add the [GNU AGPL v3 text](LICENSE) to the source repository, package metadata and hosted manifest. Preserve [third-party terms](public/THIRD-PARTY-NOTICES.txt). Link source, license and release number from Help.
+- [x] Add eight industrial beds, controlled sheets of honey, maple syrup and molasses, an editable fog jet and wind machine, a fire and snowfall interaction, and a Whitewater panel.
+- [x] Add the Last Starwood, Headwaters, Sugar House, Worlds on a Wire, Idle Time, Julia After Rain and Second Shift tours. Expose their changes as settings. Check 19 texture modes, 44 themes and the animated loading marker.
+- [x] Test feedback modulation past 30 seconds while moving the crossfader. Preserve phase across a save and restore. Recover valid entries in a damaged local tour library.
+
 ## Illustrated worlds
 
-- [ ] Review the [artist-by-artist checklist](ART-DIRECTION.md) with 14 references, named shots, technique notes, visual checks and the three illustrated tours.
-- [ ] Check monochrome, single-ink, split tone, scratchboard, the cel and DOS adventure looks, plus the checkerball and floor in isolation and with other themes.
+- [x] Review the [artist-by-artist checklist](ART-DIRECTION.md) with 15 references, named shots, technique notes, visual checks and the three illustrated tours.
+- [x] Check monochrome, single-ink, split tone, scratchboard, the cel and DOS adventure looks, plus the checkerball and floor in isolation and with other themes.
 
 ## Live fix 1.0.1
 
@@ -24,29 +33,28 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] Pick the upstream water or exposed bed with tools, drop bodies there and carry wakes toward the fall. Exercise skip, pour, toss, splash and the handoff to the pool.
 - [x] Give the fall a signed direction and transport changing discharge down its height. Smooth the bottom-heavy beat in the nine Electronica shots while preserving light modulation.
 - [x] Add whirlpool circulation and drawdown to the water, waves and body motion. Expose the vortex center, rotation, core, foam and arms.
-- [x] Add flowing sand and a liquid mixer. Keep both fluids editable. Exercise all 169 pairings, endpoints, physical properties and serialization.
+- [x] Add flowing sand and a liquid mixer. Keep both fluids editable. Exercise all 289 pairings, endpoints, physical properties and serialization.
 - [x] Add shaped, colored skipping stones, spin and English, drop-down controls, scheduled skips, scatter, glowing trails, detailed spray and impact rings.
 - [x] Deepen the fire, steam and quench controls, with separate behavior for the stick and fire. Keep the shared acceleration and collision model for drops, stones, balls and buoyant objects.
-- [ ] Finish the water shading pass. Check vertical streaks, crest joins, white clipping, pool edges, ice, vortices, caustics, glare, contact shadows and reversals against reference frames.
+- [x] Review the [crest, sheet and pool](renders/River-to-pool.webp) in the photo materials. Inspect streaks, highlight roll-off, foam, caustics, wet rocks, ice and reversed flow. Use the [fidelity notes](FEATURES.md#fidelity-and-validation-limits) for physical limits.
 
 ## Living worlds, lights and lenses
 
 - [x] Add editable growth timing, progress, spread, direction, looping, hanging and climbing vines, leaf size, wind, flowers and pigment. Attach creepers to actual supporting triangles. Keep window glass and light fixtures clear.
 - [x] Apply moss, damp mold, lichen, fungal threads and foxfire to natural and built surfaces. Add airborne glitter to the particle controls.
-- [ ] Verify growth at zero, peak, retreat, through a preset change and in the probe. Check shadows, mirrored views, frame budget and the vegetation toggle.
+- [x] Check growth at zero, peak and retreat. Verify the terrain cache changes when enabling vines, the foliage draw boundary, and probe tags for stems, leaves and flowers. Keep full hardware frame-budget checks below.
 - [x] Revise Power station with warm rooms, window depth, mullions, worn masonry, gates, beacons, stack lighting and controls for light cast onto the water.
 - [x] Add terrain variation, distance layers, surface texture detail, foliage transmission and mineral deposits. Revisit cave intersections, altar support, pyramid geometry, walls, sky and river framing.
 - [x] Add focal-length choices, sensor, aperture, shutter exposure and interactive focus. Add controllable light cones in mist, lamp flare and veiling glare.
 - [x] Replace the default medieval frame with an editable pigment and paper treatment. Keep earlier retro, console, voxel, ink, film, fantasy, photo and Ultra modes selectable.
 - [x] Complete Matrix rain, ASCII sky, polished pipes, vector tunnels, ribbon trails and the desktop aquarium. Give every effect a visible way to rebuild it and switch it off.
-
-- [ ] Add a positionable, directional wind machine and pulse-driven fog with shared control routing. Check at rest, in wind, in a reflection and during pause.
-- [ ] Add urban cyberpunk falls, sewage and toxic runoff, rusted burning barrels, industrial lighting and controls for each. Verify extinguishing and reuse in unrelated scenes.
-- [ ] Build Skycity with adjustable elevated islands, towers, spillways and a moving cloud layer.
-- [ ] Tour all eight planets. Make atmospheric haze, cloud decks, planetary surface, bands, lighting and rings editable across scenes. Verify Earth, Mars, Venus, Jupiter, the outer planets and older lunar presets.
-- [ ] Create an original tour of Mesoamerican settings, including stepped Maya-inspired terraces and a highland twin shrine, with editable architecture and scaled landscape details. Include Splayed upon the Chac Mool.
-- [ ] Build Moonfall with an original lunar disc, a high overhead canopy and blue crystal magic. Give the moon, veil and shards their own controls, lighting, camera compositions and tour.
-- [ ] Add a DOS/EGA adventure look with adjustable pixel grid, palette and dither. Check both a fantasy landscape and an original science-fiction comedy setting.
+- [x] Add a directional fan and pulsed fog jet. Verify position, local falloff and independent particle ranges. Test paused and resumed weather clocks.
+- [x] Add urban cyberpunk falls, sewage and toxic runoff, rusted burning barrels, industrial lighting and controls for each. Verify extinguishing and reuse in unrelated scenes.
+- [x] Build Skycity with adjustable elevated islands, towers, spillways and a moving cloud layer.
+- [x] Tour all eight planets. Make atmospheric haze, cloud decks, planetary surface, bands, lighting and rings editable across scenes. Verify Earth, Mars, Venus, Jupiter, the outer planets and older lunar presets.
+- [x] Create an original tour of Mesoamerican settings, including stepped Maya-inspired terraces and a highland twin shrine, with editable architecture and scaled landscape details. Include Splayed upon the Chac Mool.
+- [x] Build Moonfall with an original lunar disc, a high overhead canopy and blue crystal magic. Give the moon, veil and shards their own controls, lighting, camera compositions and tour.
+- [x] Add a DOS/EGA adventure look with adjustable pixel grid, palette and dither. Check both a fantasy landscape and an original science-fiction comedy setting.
 
 ## Sound and modulation
 
@@ -55,8 +63,8 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] Give all four oscillators editable ranges, curves, polarity and scale, including speed and sound controls, self-modulation and cross-modulation. Hold a mapping for details.
 - [x] Add the channel mixer with meters, mute, solo, gain, pan and sends. Add Euclidean percussion, beat choices, drones, granular textures, optional macaw calls, wordless voices and carrier tones.
 - [x] Add measured and synthetic reverb choices, outdoor and unusual rooms, plate and gated sounds, predelay and very long tails. Check decay, stability, mute and routing in browser audio tests.
-- [ ] Give microphones and local files an optional compressor before detection. Verify bypass, input metering, saved controls, recipes and separation from Water, Mix, speakers and recordings.
-- [ ] Confirm that tempo search, distinct clocks, sound settings, sidechain sensitivity and route limits are understandable from a fresh screen.
+- [x] Give microphones and local files an optional compressor before detection. Verify bypass, input metering, saved controls, recipes and separation from Water, Mix, speakers and recordings.
+- [x] Check tempo search, both clock paths, range entry, amount, scale, curve, mic mode and compressor bypass from a fresh profile.
 
 ## Scenes, shows and interface
 
@@ -69,22 +77,46 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] Build the **Myst-inspired tour, The Meridian Isles**, with eight original scenes from Vesper Quay to First Boat at Daybreak. Make all eight searchable by “Myst” and expose the lighthouse, skiff, tide mill and star lock in World › Meridian Isles.
 - [x] Reproduce the red and cyan ring in Sunset in Misprint. Compute ink separation after tone mapping to keep the sun clear of colored halos. Inspect all twelve Comic ink scenes and check at maximum plate offset.
 - [x] Finish the minimalist, light and flare, screensaver, psychedelic, big-beat, ambient and chant sequences. Include the sound and interface style with each scene. Give the new effects searchable tags.
-- [ ] Combine Showcase, Slideshow and programmable tours under one Tours menu, sharing the player and keeping the F shortcut.
-- [ ] Add independent fade-in and fade-out curves, a configurable fade color and light transitions. Cover legacy presets and the hover preview.
-- [ ] Feature Julia fractals in standalone scenes and surface reference terms in both scene and tour search. Test the search for Myst, Julia, Portland, FSOL, Digital Blasphemy and musical influences.
-- [ ] Review every gallery image, update the initial tile atlas and inspect representative scenes in motion. Check hover, keyboard, touch, reduced motion, narrow screens, tooltips and long labels.
-- [ ] Recreate every preset and tour cue from available controls. Verify every slider has a tooltip, a path and an eligible mapping or a documented reason for static geometry.
+- [x] Combine Showcase, Slideshow and programmable tours under one Tours menu, sharing the player and keeping the F shortcut.
+- [x] Add independent fade-in and fade-out curves, a configurable fade color and light transitions. Cover legacy presets and the hover preview.
+- [x] Feature Julia fractals in standalone scenes and surface reference terms in both scene and tour search. Test the search for Myst, Julia, Portland, FSOL, Digital Blasphemy and musical influences.
+- [x] Review all 394 stills and selected moving views. Rebuild the opening atlas and exercise live tiles, hover previews, keyboard navigation, reduced motion and handset layouts.
+- [x] Recreate every preset and tour cue from available controls. Verify every slider has a tooltip, a path and an eligible mapping or a documented reason for static geometry.
+- [x] Inspect the new Windows 3.11, Workbench and Aqua captures. Check selected-tab contrast with the computed desktop colors. Verify the title bars in 33 classic desktop themes and restore Lagoon at the end of the sweep.
 
 ## Sharing, testing and publication
 
-- [ ] Offer compact links for scenes and tours, preserve older links, include edited settings and camera state, and test restoration, versioning and invalid inputs.
-- [ ] Keep JSON, embedded PNG metadata, optional audio recording and instant replay. Add clipboard snapshots, animated GIF and PNG output, and browser-safe fallbacks for unsupported clipboard formats.
-- [ ] Improve frame diagnostics. Measure loading, preview response, the first transition and later transitions. Separate CPU submission, GPU pass timing and actual frame pacing.
-- [ ] Run the linter, strict TypeScript, production build and complete Node suite on the final sources. Exercise the browser flows including startup, update recovery, playback, projection, crossfading, export, live tiles, input, audio and scoring.
-- [ ] Update screenshots, controls, model limitations, performance measurements, public links and the release number in the docs. Check all generated file references.
+- [x] Offer compact links for scenes and tours, preserve older links, include edited settings and camera state, and test restoration, versioning and invalid inputs.
+- [x] Keep JSON, embedded PNG metadata, optional audio recording and instant replay. Add clipboard snapshots, animated GIF and PNG output, and browser-safe fallbacks for unsupported clipboard formats.
+- [x] Improve frame diagnostics. Measure loading, preview response, the first transition and later transitions. Separate CPU submission, GPU pass timing and actual frame pacing.
+- [x] Run the linter, strict TypeScript, production build and complete Node suite on the final sources. Exercise the browser flows including startup, update recovery, playback, projection, crossfading, export, live tiles, input, audio and scoring.
+- [x] Update screenshots, controls, model limitations, performance measurements, public links and the release number in the docs. Check all generated file references.
 - [ ] Publish the complete version to the existing public GitHub repository and Pages. Confirm the deployment run, normal URL, release marker, downloaded files and automatic update behavior.
+
+### Release candidate measurements
+
+- [x] Pass 266 Node tests with no failures or skips, strict TypeScript and the production build. Biome returned zero errors, 419 warnings and 228 informational diagnostics across 385 files. Non-null assertions account for 379 warnings.
+- [x] Run the automatic update test in Chrome. Defer the notice, resume its countdown, load a new marker and recover the prior flow and paused state.
+- [x] Measure two laps of Showcase after preparing the opening. The measured CPU portion of the second opening fell from 366.5 to 10.3 ms. The [study](PERFORMANCE.md#returning-to-the-first-scene) includes slower frames on the first lap.
+- [x] Compare the second clean build with the release folder. All 44 hosted files, the generated manifest and the single-file edition matched byte for byte.
+- [x] Check 11 fixed views in Chrome 154 at High and 768 × 432, including Hidden Sanctuary, A Fire in the Snow, Victoria Falls, The Last Bend, In the White Room, Maple After Rain and Flood Control Room.
+- [x] Run the [CPU workloads](PERFORMANCE.md#where-version-11-spends-cpu-time) using the real terrain. Test the selected-tab colors after applying each classic theme.
+
+## After the 1.1 deployment
+
+- [ ] Audit the test suite, edge cases and coverage. Record remaining failures and the environments each test requires.
+- [ ] Improve waterfall physics and realism at the lip, in flight and at impact. Explore surveyed terrain where reliable elevation data and reuse terms are available.
+- [ ] Evaluate a WebGPU upscaler against native rendering and report motion artifacts and GPU cost. Keep a native option.
+- [ ] Add eight customizable macro controls per scene with editable target ranges and shareable mappings.
+- [ ] Add A Wizard’s Palace with a floating hat, plus an original flooded-tomb adventure with early polygon and photorealistic treatments.
+- [ ] Build original algorithmic rhythm and noise studies with Autechre and Merzbow as reference points. Keep signal levels bounded and start muted.
+- [ ] Expand environmental sidechaining through the existing water input. Tie the reverb response to the surroundings.
+
+## Design research
+
+- [x] Study an optional timing strip in **Tours → Edit tour**. Keep the cue list and player intact. Explore one automation lane at a time, with the existing LFO and sidechain controls. Implementation is deferred.
 
 ## External checks and later work
 
 - [ ] Hardware validation remains open for real HDR presentation, a sustained RTX 4090 run, full-size 16K browser capture, physical microphone and listening tests. Software captures and simulated clocks have different scopes.
-- [ ] **Deferred by request**. After deployment, outline a small Ghost River or time-stop experiment with existing replay and exposure tools. Leave slit scan and timeline changes out of 1.1.
+- [ ] **Deferred by request**. Keep slit scan, Ghost River and time-stop experiments on hold.

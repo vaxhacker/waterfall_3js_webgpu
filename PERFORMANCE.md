@@ -46,6 +46,29 @@ The monitor attempts a GPU sample every fifth draw when timestamp queries are av
 
 **Download results** keeps the Waterfall Sim v1 score. Each of three fixed SDR scenes warms up for 2.5 seconds and measures eight seconds. Its `frames` array uses the browser animation timestamps of submitted frames. The score averages 80% average FPS and 20% slowest-one-percent FPS across scenes, normalized to 1,000 points at 60 FPS. Wall-clock diagnostics are separate and do not enter the score. **Quick check** uses Low at 320 × 180 and has no score.
 
+## Where version 1.1 spends CPU time
+
+The largest gain during interaction was on the upstream river. The contact test can rule out airborne drops before doing an expensive search along a curved channel. With a pinned pour above the Horseshoe lip, the simulation used **0.78 ms** of the 16.67 ms frame budget at 60 Hz, down from **9.25 ms**. The rest of the frame still has to fit, including drawing and presentation.
+
+| Work on a single CPU thread | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Hidden Sanctuary, full landscape | 394.26 ms | 189.61 ms | 52% |
+| Hidden Sanctuary, preview landscape | 175.03 ms | 102.96 ms | 41% |
+| The Lost Spillway, full landscape | 516.02 ms | 224.87 ms | 56% |
+| The Lost Spillway, preview landscape | 211.34 ms | 113.59 ms | 46% |
+| Pinned pour with 340 bodies, Horseshoe profile | 9.253 ms | 0.783 ms | 92% |
+| Same terrain and pour, Victoria profile | 1.780 ms | 0.196 ms | 89% |
+| Same terrain and pour, Natural profile | 0.529 ms | 0.113 ms | 79% |
+| Lunar Dub, evaluate live settings | 0.237 ms | 0.146 ms | 38% |
+| Bees in the Amp, evaluate live settings | 0.446 ms | 0.138 ms | 69% |
+| Blend settings between the first two scenes | 0.252 ms | 0.174 ms | 31% |
+
+These are paired medians from the development builds before and after the CPU changes, measured with Node 20.20.0. Both versions ran on the same machine in alternating order. Each row measures a separate task. The landscape work runs on scene changes, while the final six rows cover work repeated during motion.
+
+- **Landscape.** Five fresh builds per version and detail level include [mesh generation](src/gpu/landscape.ts), terrain, the scanned surface field and grounding plants. Reuse coordinates and leaf profiles, then traverse triangle indices directly. The resulting buffers matched byte for byte in 16 scene and detail combinations. Browser scheduling, uploads, compilation and drawing are outside this measurement.
+- **River.** Load Niagara's terrain and pin a pour at x = −0.72, z = −4. Each sample advances the [simulation](src/sim/dynamics.ts) by two 1/120-second ticks. Each version ran three rounds of 45 warm-up frames and 60 measured frames, giving 180 samples per profile. The median body count was 340 and the paired runs finished in identical states.
+- **Live controls.** Reuse the [settings](src/sim/modulation.ts) that remain unchanged during a frame. Compare animated and blended settings at three positions for each of the 376 scenes in the test build, then time 1,497 samples per version for each example.
+
 ## Showcase study
 
 Two saved [Chrome Showcase profiles](tests/showcase.mjs) used SwiftShader, a reduced canvas, shortened holds and two laps each. Each file contains 106 draws including 12 morph starts. The table adds the measured tour-advance and stage-draw sections. The partner constructor is nested in those sections. Adding it again would double count. These elapsed CPU times exclude much of the rest of the frame, asynchronous GPU work and presentation.
@@ -63,21 +86,44 @@ Two saved [Chrome Showcase profiles](tests/showcase.mjs) used SwiftShader, a red
 
 [Preparing the next stage](src/gpu/stage.ts) during the hold moved work away from the transition. The two initial draws still took 567.6 and 650.1 ms, accounting for 82% of the summed measured sections in the staged profile. That is why opening **Tours** from a free stage now asks the existing landscape worker to prepare the first Showcase cue. Playback starts immediately when requested. Pressing **F** directly or choosing Showcase before preparation finishes can still take the cold path.
 
-An isolated Node 20.20.0 run on the current sources measured **Grand Canyon · The Lost Spillway** after one warmup. In five fresh-cache pairs, the median synchronous geometry build took **539.259 ms** and a cache hit took **0.055 ms**. The vertex array alone occupied 76,157,376 bytes. A cache hit still needs GPU uploads and drawing. The lookup measurement cannot predict the end-to-end gain from opening Tours.
+Before the 1.1 landscape changes, an isolated Node 20.20.0 run measured **Grand Canyon · The Lost Spillway** after one warmup. In five fresh-cache pairs, the median synchronous geometry build took **539.259 ms** and a cache hit took **0.055 ms**. The vertex array alone occupied 76,157,376 bytes. A cache hit still needs GPU uploads and drawing. The lookup measurement cannot predict the end-to-end gain from opening Tours.
+
+### Returning to the first scene
+
+The next scene in a tour is often far away in the library. [While the final shot holds](src/main.ts), the worker can prepare the first scene for another run. This also keeps a speculative neighboring preset out of the queue. The normal player still ends a non-looping tour.
+
+The two compressed runs below each covered 106 draws and 12 morph starts. The first lap followed preparation in the Tours menu. The second began directly after the first. The script advances the tour by 0.2 s at each draw so the software adapter can exercise the transitions.
+
+| Measured CPU sections | Prior prefetch | Tour-aware prefetch |
+| --- | ---: | ---: |
+| Opening draw after Tours | 61.2 ms | 70.3 ms |
+| Opening draw on immediate replay | 366.5 ms | 10.3 ms |
+| First morph start | 27.2 ms | 26.4 ms |
+| Other 11 morph starts, mean | 1.34 ms | 1.30 ms |
+| All draws, p95 | 27.2 ms | 7.3 ms |
+| Draws over 16.67 ms | 6 | 4 |
+
+Replay improved in this pair. The first opening was slower, and two later hold frames still took 56.4 and 43.3 ms during the first lap. The first transition exceeded a 60 Hz CPU budget too. A longer real-time hold gives the worker more chances to finish, but uploads, initial program setup and GPU work can still delay presentation. Judge playback on a graphics card with a frame trace.
 
 ## Startup and previews
 
-The [earlier startup measurements](README.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
+The [earlier startup measurements](GUIDE.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
 
-The [desktop test](tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. A previous gallery hover measurement timed only Lit and layout.
+A cold 1.1 run in Chrome 154.0.8037.57 used SwiftShader at 384 × 216. The first content paint arrived at **252 ms**. The first WebGPU submission arrived at **1,088 ms**, and its queue notification at **16,159 ms**. The next four submissions advanced the simulation clock. The landscape worker reported ready at 16,483 ms and the first twelve material layers at 49,802 ms. The run made one geometry request and zero canvas readbacks. Resource requests initiated by the first submit totaled 4,060,205 encoded bytes. The longest recorded main-thread task was 271 ms.
+
+The launch clip is visible while the software device works. The delay between submission and completion includes outstanding work and notification delivery. This run cannot estimate launch latency on a 4090.
+
+The [desktop test](tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
 
 ## Reproducing the study
 
 | Command | Scope |
 | --- | --- |
 | `node tests/pacing.test.mjs` | Deterministic pacing and trace checks |
+| `node tests/performance-study.mjs --cpu` | Measure landscape, preview, pinned pour, live settings and morph costs for this checkout. Run it on each version of interest with the same Node version and no other load. |
 | `npm run play -- --test --startup` | Cold startup, material readiness, mesh requests and queue notifications |
 | `npm run play -- --test --desktop` | Live tile response and rotation |
+| `npm run play -- --test --quality --small --scenes=355,357,362,389` | Render the river, impact, maple and power station in Chrome at High and 768 × 432. Scene numbers here start at zero. |
 | `npm run play -- --test --benchmark` | Unscored course, score download, scene restoration and trace download |
 | `npm run play -- --test --showcase` | Two compressed laps with direct entry |
 | `npm run play -- --test --showcase --prewarm` | First lap after waiting for Tours preparation, second lap with direct entry |

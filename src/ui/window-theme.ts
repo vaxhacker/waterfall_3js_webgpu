@@ -82,7 +82,9 @@ export function windowTokens(s: Settings) {
         : '',
     'desk-field-ink': metallic ? '#0a1017' : '',
     'desk-field-bg': metallic ? (mono ? '#f9f9f4' : '#f1f1f1') : '',
-    'desk-pick': metallic ? (bitmap ? '#11121c' : 'hsl(var(--tint) 66% 28%)') : '',
+    // --tint already contains hue and saturation. Use the single accent
+    // angle so the selected tab stays opaque even on silver desktops.
+    'desk-pick': metallic ? (bitmap ? '#11121c' : 'hsl(var(--accent-angle) 92% 23%)') : '',
     'desk-pick-text': metallic ? '#fff' : '',
 
     'desk-head-ink': desktop?.ink ?? '',

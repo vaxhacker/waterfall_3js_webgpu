@@ -1,4 +1,4 @@
-// node tests/performance-study.mjs .cache/showcase-profile.json [other profiles...]
+// node tests/performance-study.mjs [--cpu] [.cache/showcase-profile.json ...]
 // CPU only. The two instrumented sections omit most of the browser frame.
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -21,7 +21,8 @@ function summarize(values) {
   }
 }
 
-for (const path of process.argv.slice(2)) {
+const files = process.argv.slice(2).filter((arg) => arg !== '--cpu')
+for (const path of files) {
   const rows = JSON.parse(await readFile(path, 'utf8'))
   const openings = rows.filter((r, i) => !i || r.lap !== rows[i - 1].lap)
   const cpu = (r) => r.advance + r.draw
@@ -49,8 +50,12 @@ const bundle = await build({
     contents: `
       export { LandscapeCache } from './src/gpu/cache'
       export { highlights } from './src/sim/show'
-      export { cueSettings } from './src/sim/tours'
+      export { cueSettings, sceneIndex } from './src/sim/tours'
       export { preset } from './src/sim/settings'
+      export { prepare } from './src/gpu/preparation'
+      export { Simulation } from './src/sim/dynamics'
+      export { morph } from './src/sim/slides'
+      export { liveSettings } from './src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },
@@ -61,7 +66,17 @@ const bundle = await build({
   write: false,
   loader: { '.bin': 'binary' },
 })
-const { LandscapeCache, highlights, cueSettings, preset } = await import(
+const {
+  LandscapeCache,
+  highlights,
+  cueSettings,
+  preset,
+  prepare,
+  sceneIndex,
+  Simulation,
+  morph,
+  liveSettings,
+} = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 )
 const opening = highlights(false).cues[0]
@@ -85,3 +100,81 @@ for (let i = -1; i < 5; i++) {
 }
 console.log(process.version, 'landscape CPU time (ms), one warmup then five pairs')
 console.table({ cold: summarize(cold), cached: summarize(warm) })
+
+function scene(name) {
+  const index = sceneIndex(name)
+  assert.ok(index >= 0, `Unknown benchmark scene ${name}`)
+  return preset(index)
+}
+
+// Reproduce the interactive workloads in PERFORMANCE.md on the checked-out version.
+// Each row measures a separate task. Never include terrain construction in a pour sample.
+function measureCpu() {
+  const geometry = {}
+  for (const [name, base] of [
+    ['Hidden Sanctuary', scene('Hidden Sanctuary')],
+    [opening.scene, settings],
+  ]) {
+    for (const miniature of [false, true]) {
+      const samples = []
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const start = performance.now()
+        const data = prepare(base, miniature)
+        samples.push(performance.now() - start)
+        assert.ok(data.vertices.length && data.terrain.heights.length)
+      }
+      geometry[name + (miniature ? ' preview' : ' full')] = summarize(samples)
+    }
+  }
+  console.log('Fresh landscapes (ms)')
+  console.table(geometry)
+  const river = { ...scene('Niagara · Horseshoe Falls'), pourLocked: true, pourZ: -4, pourX: -0.72 }
+  const { terrain } = prepare(river)
+  const pours = {}
+  for (const waterfallShape of ['Horseshoe', 'Victoria', 'Natural']) {
+    const base = { ...river, waterfallShape }
+    const times = []
+    const bodies = []
+    for (let trial = 0; trial < 3; trial++) {
+      const sim = new Simulation()
+      sim.terrain = terrain
+      for (let i = 0; i < 105; i++) {
+        sim.impacts.length = 0
+        const start = performance.now()
+        sim.advance(1 / 60, base)
+        const ms = performance.now() - start
+        if (i >= 45) {
+          times.push(ms)
+          bodies.push(sim.bodies.length)
+        }
+      }
+    }
+    assert.ok(bodies.every((n) => n > 0))
+    pours[waterfallShape] = { bodies: summarize(bodies).median, ...summarize(times) }
+  }
+  console.log('Pinned pour, two simulation ticks (ms) and median body count')
+  console.table(pours)
+  const first = preset(0)
+  const second = preset(1)
+  const controls = {}
+  for (const name of ['Lunar Dub', 'Bees in the Amp', 'Morph']) {
+    const base = name === 'Morph' ? undefined : scene(name)
+    const times = []
+    const clock = { time: 0, signalTime: 0 }
+    for (let trial = 0; trial < 3; trial++) {
+      for (let i = 0; i < 550; i++) {
+        clock.time = clock.signalTime = i / 60
+        const start = performance.now()
+        const live = base ? liveSettings(base, clock, 0.3) : morph(first, second, (i % 100) / 100, true)
+        const ms = performance.now() - start
+        assert.ok(Number.isFinite(live.flow))
+        if (i > 50) times.push(ms)
+      }
+    }
+    controls[name] = summarize(times)
+  }
+  console.log('Live settings per sample (ms)')
+  console.table(controls)
+}
+
+if (process.argv.includes('--cpu')) measureCpu()

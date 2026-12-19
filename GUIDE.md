@@ -1,0 +1,543 @@
+# Cascɐdè · Illustrated guide
+
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
+
+Start in **Hidden Sanctuary**. Click its name to find 394 scenes in 56 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+
+[Gallery of all 394 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
+
+**Press F** or open **Tours → Showcase** for a minute of continuous playback. Click, scroll or press a key to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
+
+[![From upstream to the pool](renders/River-to-pool.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur)
+
+## Start at the brink
+
+[Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) is a good place to see how the water connects. Orbit past the lip, then open **Fluid → Upstream river**. Try **Quiet bend**, **Alpine run** and **Flood tide**. Each button frames the headwaters. In linked mode, discharge passes through the same lip and upstream speed follows `v = Q / (width × depth)`. Unlink to change velocity, chop, turbulence and foam upstream without changing the fall. Keep the switch off for a spring-fed scene.
+
+### Shaping the water
+
+[![Clear Over the Lip viewed closely enough to see the stream fracture](renders/Lip.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=p4ul1e)
+
+**Fluid → Upstream river** switches between a direct feed and a channel you can enter. Start with **Alpine run**. **River view** moves the camera back to the river if you fly away. Pour onto the channel or throw in a ball upstream. Keep **Link to waterfall** on to share turbulence, chop and foam. Turn it off to tune the current independently.
+
+| Watch | Adjust | What changes |
+| --- | --- | --- |
+| At the lip | Waterfall designer and Lip & envelope | Width, direction, contraction and the timing of bursts |
+| Through the curtain | Whitewater → Moving threads and Breakup & aeration | The scale of individual streaks, pockets of air and the breakup of the falling sheet |
+| At the toe | Whitewater → Impact & plume and Rebound spray | Where spray is launched and how far it travels |
+| Across the pool | Whitewater → Pooling foam and Pool & shoreline | The drift and persistence of foam above the wave grid |
+| Near the bank | Ripples, Whirlpool and Rock skipping | Wave spacing, circulation, skipping angle and spin |
+
+Try the same camera with [maple syrup](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). **Fluid → Honey, maple & molasses** exposes transmission, temperature, resistance, strand contraction, folding, glints, bubbles and landing coils. [The material notes](SYRUP.md) separate measured properties from illustrative parameters.
+
+[![The light reflected off an amber sheet above a green pool](renders/Maple.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl)
+
+## World falls
+
+[Niagara](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ocj9xr) · [Victoria Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1eppvb6) · [Multnomah](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qbu8ls) · [Latourell](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xgq1w1)
+
+![Niagara viewed from the river bend, a misty Victoria curtain, Multnomah's bridge and the basalt wall at Latourell](renders/World-Falls.webp)
+
+All 20 **World falls** interpret real places at the scale of the simulator. Each uses the same 6.48 m drop. The broad curtain and spray take cues from [Mosi-oa-Tunya / Victoria Falls](https://whc.unesco.org/en/list/509). Try the Oregon scenes for the two-tier bridge view and the narrow column-lined plunge.
+
+Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at [Iguazú](https://whc.unesco.org/en/list/303), the high, narrow [Yosemite plunge](https://www.nps.gov/yose/planyourvisit/waterfalls.htm), and the shallow terraces at Plitvice. Each image below corresponds to a link in reading order.
+
+![Sixteen more interpretations of real waterfalls, from Iguazú to Shoshone](renders/World-Tour.webp)
+
+[Iguazú Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1udr0ch) · [Angel Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=149levc) · [Yosemite Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=428prm) · [Kaieteur Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mqyd0t) · [Skógafoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ux221d) · [Dettifoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=k8grb0) · [Seljalandsfoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=76pq9l) · [Gullfoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=120jtyc) · [Plitvice Lakes](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zkiw4l) · [Havasu Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tb1aqt) · [Bản Giốc–Detian Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dmomk) · [Jog Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=byxf31) · [Tugela Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rsrxo7) · [Sutherland Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gfys59) · [Rhine Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wmns4l) · [Shoshone Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hfzvea)
+
+## Impossible atlas
+
+What if the Colorado River spilled over a canyon rim? What would rain carve into Mars? Open **What if?** in the scene library or play **Impossible atlas**. These eight invented waterfalls use recognizable places as starting points. They are fictional scenes at simulator scale.
+
+[![Imagined waterfalls in the Grand Canyon, Sahara, Giza, Death Valley, Everest, Valles Marineris, Yellowstone and Antarctica](renders/Impossible-atlas.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dnjdkq)
+
+[Grand Canyon · The Lost Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dnjdkq) · [Sahara · The Green Return](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1db0crk) · [Giza · Nile Above the Stars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rld9p2) · [Death Valley · Badwater Break](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kx660q) · [Everest · The White Stair](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uif14d) · [Valles Marineris · First Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16sc4u7) · [Yellowstone · Sky Vent](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=8vcac9) · [Antarctica · The Black Lead](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1f38dsu)
+
+### Design your own fall
+
+**Fluid → Waterfall designer** has 13 starting profiles. Pick Split fan, dial up the ribbon count, pull the waist above the halfway point and add a slow twist. The profile controls the sheet and spray, while the landing width also affects pool forcing. Set Shape mix to zero to compare with an unshaped flow. The bridge and columns belong to the selected site.
+
+![Nine waterfall shapes compared under the same camera and light](renders/Designer.webp)
+
+Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
+
+## Run locally
+
+Use a current desktop browser with WebGPU and hardware acceleration enabled. Use Node 20 or newer for development.
+
+```sh
+npm ci --ignore-scripts
+npm run play
+```
+
+Open [Cascɐdè on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
+
+The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and slideshow in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
+
+## Give someone a tour
+
+Click the play triangle to start [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl). Choose **Tours** to compare the other shows. Select **Play tour** for automatic timing or **Present** to advance manually. Move with ← and → or Page Up and Page Down. Home and End jump to the first and last cue. **T** holds or resumes a tour. Esc leaves presentation.
+
+[![Choose a tour and preview its first and last shots](renders/Player.webp)](CATALOG.md#tours)
+
+[Phone layout](renders/Mobile-player.webp) · [Live tile example](renders/Live-tiles.webp)
+
+Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with stills rendered from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
+
+Turn on **Live tiles** for moving previews on the cards themselves. Visible, non-flashing cards take turns using one 256 × 144 renderer capped at 20 fps. Hovering or focusing a card gives priority to the larger preview. Live tiles start off.
+
+[![The searchable scene library and selected shot](renders/Library.webp)](CATALOG.md#scenes)
+
+Open **Tours → Slideshow** and choose **In order** or **Random**. The slideshow starts off. Choose a hold time of 1–180 seconds per scene (14 by default). Morph modes with a nonzero duration also allow fractional holds below one second or zero for uninterrupted movement. Fade-out and fade-in each add 0–10 seconds. The timer waits while paused or browsing. **Random** shuffles the remaining scenes and exhausts that list before drawing again. Settings apply to the current session.
+
+Hover or focus a transition to watch the current and next presets in a separate WebGPU preview. It shortens the hold and compresses long transitions to three seconds. Click to select **Cut**, **Fade**, **Bitshift**, **Ring mod**, **Iris**, **Wipe**, **Soft morph** or **Cascade morph**. Soft morph eases the numeric controls together. Cascade morph changes water first, then light and finally the lens. Watch the sliders during a morph. Viscosity, density and ISO interpolate logarithmically. Both morphs render the two worlds in motion. The incoming simulation, camera and wave grid take over at the end. Feather, warp and swirl shape the blend. Bitshift breaks the frame into moving strips and reduces the number of color levels. Ring mod sweeps ripples through the color channels. Use Fade for a transition through black. Reduced motion starts with Cut.
+
+[![A running Cascade morph preview in Slideshow with the Waves panel open on the left](renders/Slides.webp)](renders/Slides.webp)
+
+Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, slideshow settings and tour editor share the same transition controls. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
+
+### Mix two scenes by hand
+
+Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. Open Settings to adjust the transition and sweep duration, loop or capture the current controls into a slot.
+
+**Keep** leaves both worlds active. Select A/B again to make changes. Cancel restores the original scene. **J → Copy URL** includes the endpoints and fader position. The active simulation supplies the saved camera and object state.
+
+![A/B mix open over a moonlit pool](renders/Crossfader.webp)
+
+### Three original tours
+
+Select a title from **Choose a tour** for the timed sequence. The pictures open the first shot. Use the links below each sheet to explore individual scenes. The audio patches are original and play only when you enable sound.
+
+#### Committees of Manitoba
+
+A lost survey film in forty bars. Follow the sun in the opening shot through a deserted substation, a buried lake and an assembly with one vacant seat. A detuned drone and a slow pulse carry the same 75 BPM clock. Search **Boards of Canada**. The tour runs 2 minutes 8 seconds.
+
+[![A series of weathered survey photographs ending under an aurora](renders/Manitoba.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7xiy6x)
+
+[Parhelion Survey, 1973](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7xiy6x) · [The All-Night Substation](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rnb4me) · [The Lake Keeps Minutes](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1shz6qo) · [Warm Earth at Station Four](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13cd7hb) · [The Vacant Chair](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1bw7igm) · [Seven Names Under Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qkkdh7) · [A Vote by Firelight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ytq2px) · [The Field Without Us](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lxm0js)
+
+#### The Orchard Above the Storm
+
+A painterly journey from apricot grass to a valley of suspended rocks. Watch for the orange carp and the fire under the seed vault. Eight chapters run for 96 seconds at 90 BPM. Search **Bastion**.
+
+[![A hand-inked fantasy landscape with a parrot crossing, glowing fungi, shoals of carp and a flying archipelago](renders/Orchard.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iv736o)
+
+[Windfall on Apricot Hill](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iv736o) · [The Kingfisher Road](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rv7wj0) · [The Chanterelle Post](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mozo31) · [The Carp That Swallowed Summer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tpj1e6) · [The Hailstone Stair](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v5nx9i) · [Fire in the Seed Vault](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kjci2k) · [Islands of the Updraft](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17unveh) · [A Thousand Green Tomorrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sk4iw5)
+
+#### Hotline Broward County
+
+A call runs from a pink motel sunset through flood gates and a submerged pool to dawn. Bass moves the water and the backbeat opens the echo. The loop runs 80 seconds at 120 BPM. Search **Hotline Miami**.
+
+[![Neon palms, a midnight spillway, an electric blue ray and a silver sunrise](renders/Broward.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wh73xy)
+
+[Vacancy in Flamingo Pink](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wh73xy) · [Westbound on the Canal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1vq2apb) · [Sawgrass Wiretap](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zgqtca) · [Operator at Lock Nine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ivr3rf) · [The Bottomless Deep End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qcfb3d) · [Last Call at the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ru34qk) · [The Levee Burns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=unnka7) · [Dial Tone at Sunrise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kefjad)
+
+### Five more shows
+
+| Tour | What happens |
+| --- | --- |
+| Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
+| [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=77307a) | Nine rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
+| [The Bell of Briarfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
+| Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
+| Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
+
+The links above open the first shots. Choose a tour by name in **Choose a tour** to run the sequence. Some scenes include flashing lights.
+
+![All nine Electronica presets, including a pulse cascade, bright palms and glowing factory windows](renders/Electronica.webp)
+
+### Build a tour
+
+Open **Tours**, select a show and choose **Edit tour**. The editor opens only when requested. Choose **Play tour** to run it and the stop button to return. For a darker show, try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
+
+1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then choose its preset. Use the arrows to reorder cues and × to remove one.
+2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
+4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON** opens an editable copy with **Copy JSON** and **Import tour**.
+
+![Edit one cue at a time, with the other shots visible in the sequence](renders/Sequence.webp)
+
+[Tour definitions and validation](src/sim/tours.ts) use scene names so reordering the library keeps your sequence intact. This example holds the first view for eight seconds, morphs into the next over three seconds and ends after twelve more.
+
+```json
+{
+  "name": "From dusk to dark",
+  "loop": false,
+  "cues": [
+    { "scene": "Four Stacks", "hold": 8, "mode": "Soft morph", "out": 1, "in": 2 },
+    { "scene": "The Belfry", "hold": 12, "mode": "Cut", "out": 0, "in": 0 }
+  ]
+}
+```
+
+### Scenes to try
+
+Press **H** for an unobstructed view. Some presets contain lightning flashes. These are labeled in the menu. Use World → Lightning to lower their intensity or set it to zero.
+
+| Scene | What to watch |
+| --- | --- |
+| Hidden Sanctuary | Look for light catching the spray between the two banks. Drag to move around the foreground leaves. |
+| Black Mass | Blood pours behind an obsidian altar as bats cross the firelight. Change the sigil and colony under **World → Altar & bats**. Change the liquid independently under **Fluid**. |
+| The River Stops | Follow the shrinking channels between the ice columns. Try warming the air. |
+| Before the Plunge | Look down the river feeding the falls. Double the feed velocity and check the discharge in Live math. |
+| Four Stacks | An original four-chimney power station inspired by Battersea at dusk. Try the ink version in **Shift Change**. |
+| The Great Red Spot | A mapped Jupiter rises over a methane waterfall. Switch to **Valles Marineris** for Mars. |
+| Three Lanterns | Watch colored reflections move over wet stone. Change one lamp’s aim while the other two stay put. |
+| Mycelium Engine | Glowing mushrooms and spores repeat in a moving kaleidoscope. |
+| Through the Ferns | Move the focus from a near frond to the falling water. |
+| Macaw Crossing | Follow the bright feathers across the cascade. Try increasing flock size under World. |
+| The Sunken Forum | Fly between the weathered columns and over the arch. |
+| Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
+| Lunar Falls | Throw a ball under lunar gravity and watch how long it stays aloft. |
+| Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
+| Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
+| Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
+| Memory Card Sea | Find a ringed planet above the violet water. |
+| Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
+| Beat Frequency | Watch two slightly different flow cycles reinforce and cancel every 20 seconds. |
+
+## A smaller simulation panel
+
+![Six Quick settings, search and pinned Favorites](renders/Quick.webp)
+
+**Quick** keeps six controls in reach. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
+
+Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Sound → Make sound → Rhythm → Shared clock** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+
+Under a routing letter or the sidechain dot, open its amount controls to set direction, scale, curve and the minimum and maximum for a destination. A smaller absolute amount blends the mapped value with the original setting.
+
+## Move a slider automatically
+
+Click the waveform beside a slider to reveal **four low-frequency oscillators** and the pink sidechain dot. Click a letter to attach it. Hold it for about half a second or press ↓ to edit a signed amount from −100% to +100%. Negative amounts reverse the motion. Try **Hold** for random jumps and **Smooth random** for a wandering path. Set A to Sine and map it to flow. Select B and map it to A’s rate. With a low depth on B, watch the waterfall breathe faster and slower. Click a lit letter again to detach that route. The inspector shows live values. Saving keeps the underlying settings and routes.
+
+- Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all four channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
+- Enable a channel’s envelope to set attack, decay, sustain level, sustain time and release. Loop it or press **Retrigger** for a one-shot. The envelope controls signal strength.
+- Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
+- Of the 1,695 numeric sliders, 1,582 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
+
+**Live math** opens on a six-reading overview. Its 13 topic tabs hold all 174 readings. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+
+## Score a scene
+
+Under **Sound → Make sound**, enable audio at a low level. Choose a patch in **Mixes**. Try High tides, Ambient drift, IDM, Abrasive noise, Drones, Deep current, Tape dub or Rain glass. The granular voice cuts small overlapping grains from a [field recording of water by Fg2](https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg). The six-voice drone adds pitch drift and detuning. Map an LFO to the cutoff or grain rate.
+
+Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.
+
+### Route a microphone or water impacts
+
+Open **Sound → Mic visualizer**. This bank can run with the sound generator silent.
+
+1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
+2. For a quiet demo, choose **Water impacts**. Use **Water pickup** to weight droplets, stones, splashes, other objects or rain. Narrow the pickup radius and position it where the stone should land.
+3. Tap the pink dot on a slider such as Flow rate or Spray. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
+4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
+
+### Build the soundtrack
+
+Under **Make sound**, shape voices and percussion, pan individual channels, mute or solo them and control how much each sends to the room. The Rhythm panel arranges hits on three Euclidean rings. Compare two different cycle lengths over the same audio clock. Output EQ affects the generated sound.
+
+**Reverb** has 20 spaces, including the four measured responses, synthetic outdoor locations, plates, gated and reverse-gate effects. Set pre-delay, early reflections, damping, diffusion, width and modulation. Tail extension reaches 60 seconds. Start with a low send and level for long decays. [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
+
+## Follow light and time
+
+Try [Afterglow with automatic stone skips](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxFUEFuwjAQ_Eq1Z2PFIQTqI0iF9oRK1R5QD0uyJRaWHTlOUYT4e-XYofJpxrMzO3uEnaprMk8HNJXv0Q3AbuBweLFV34EUfLVg0DW99-RAZrwsGHiHSn80jrrG6npkV4ndojJhav6QKeNBiuUk2FhtH0an_nTS9I61Cll5PjGHlmj0zUJ64irUFKzzkgH23h4uqgXpXU8Muotq9xh2NCBhr8y1IdIQP16NJ_eLOhiuIvWmYp8E173rPMhFRFtsg1TkEaZlRMbLSHyiU-iVDUUT9aVq34CcczHNOMIwlAJ2pM6NH13nkZlK_-dstb0-dtj1BDIvE9oMVeie8TJp12jqDmTB8zu7gUd3Jg_yOMv4M8u5WLGZ4MtvBgNexwixYNAqXzXjUZcFA5fyRcGLeE-QP6g7YlBpW11AZgzQORUPd2fZ-EbJ9x9anbAL). Open **Render → Light & time** to switch recipes or tune each effect independently. Selecting a recipe resets this group.
+
+| Experiment | What to watch |
+| --- | --- |
+| Sun pool | Look through clear shallow water. Refracted rays from the moving grid land on the bed. Overlapping footprints brighten the stone. Adjust receiver depth, spread, spectral offset and contrast. |
+| Silver trails | Flick a splash against dark rock. Bright HDR samples persist with a decay of `2^(−Δt / halfLife)`. Raise the threshold to isolate spray. Lower it for trails across the entire picture. |
+| Stopped spray | Shift-click inside the scene to center the lens. The second spray clock can freeze or run backward. Set magnification to 1× to see the same geometry through the border. |
+| Rewind / Afterglow | Try reversing the spray while a stone crosses the lens. The water grid, thrown objects and surrounding scene keep their own time. |
+
+**P** or the eyedropper beside Live math toggles a small **Probe**. Move over the image for the output color, a position estimate and a local reading. A compute invocation reads the depth and a wave cell. The pool reports vertical velocity and foam. A tilde marks inferred surfaces. Transparent overlays, a distorted lens, screen filters and a morph can move color away from its underlying depth. HDR hex values are clamped to display range.
+
+Click to pin the sample and open its color editor. GPU tags identify plants, macaws, bats, marine life and thrown objects. Use the hex value, adjust HSL or build a harmony. **Render → Color studio** grades water, stone, plants, sky and fire separately, with further controls for shadows, midtones and highlights.
+
+![Ember Grotto with four color treatments](renders/Color.webp)
+
+![Pinned color probe over the live scene](renders/Probe.webp)
+
+## Compose the image
+
+In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
+
+The rows below compare the same view under **Retro, Medieval, Film**, then **Photorealistic, Ultra photorealistic, PlayStation**, then **Elden Ring, Voxel, Comic ink**, and finally **N64, Guild classic, Pulse**. Geometry, camera and plant roots remain fixed.
+
+![Twelve material treatments of Palm Spring at the same instant](renders/Textures.webp)
+
+**Comic ink** has 19 controls and four quick treatments. Try Risograph, move the color plates apart and rotate the screen. For a cleaner line, use Ligne claire and lower Interior lines. **N64** controls three-point texture reconstruction, line count, color depth, fog, dither, horizontal filtering and scan wobble. **Guild classic** has faceted light, mineral seams, moss and painted water. **Pulse** maps moving color bands to world positions. Change their speed, wavelength, fold and spiral arms. All modes share Material finish.
+
+### Ink, light and low polygons
+
+[![Oils, cel colors, DOS adventure, checkerboard, fine pen lines, scratchboard, neon ink and transit graphics](renders/Print.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=12sr82s)
+
+The [illustration guide](ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** contains tools for DOS adventure, 1980s cartoons, older and modern cel shading, wet-on-wet paint, early CGI and SGI-style 3D.
+
+[![Five original early-web scenes with primitives, temple, windmill, towers and spacecraft](renders/Wire.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3)
+
+**World → VRML worlds** changes the props independently of shading. [Worlds on a Wire](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3) draws on the [VRML97 examples](https://www.web3d.org/documents/specifications/14772/V2.0/part1/examples.html), the [VRML 2.0 Sourcebook](https://www.web3d.org/x3d-resources/content/Vrml2.0Sourcebook/index.html) and a [1998 SIGGRAPH course](https://www.web3d.org/x3d-resources/content/Vrml2.0Sourcebook/Siggraph98Course/index.html). These are original generated models. The app does not import arbitrary WRL files.
+
+**Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven original Guild classic scenes in **The Bell of Briarfall**.
+
+[Ice Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16stvdc) · [Obsidian Forge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ygo8hj) · [First Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ckwrso) · [The Melt Line](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14vsnvw) · [Sunken Keep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u6papi) · [The Silent Bell](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lvhf2)
+
+![Ice Cathedral, Obsidian Forge, First Snow and Sunken Keep](renders/Ice-and-fire.webp)
+
+**World → Surface** changes the bounce and slide of an object hitting a ledge. The 22 beds include these eight mineral and earth finishes.
+
+![Opal, copper, marble, jade, ametrine, lava rock, clay and slate under identical lighting](renders/Surfaces.webp)
+
+[![A lit powerhouse, concrete wall and steel spillway in Flood Control Room](renders/Flood-control.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=knkw0d)
+
+For industrial beds, try brushed or weathering steel, diamond plate, corrugated zinc, formwork concrete, glazed tile, safety enamel and cast iron. Adjust plate spacing and reflectivity. Under **World → Power station**, change gate lights and the coverage, temperature, spill and reflections of the windows.
+
+For a block landscape, choose **Voxel**, then **World → Surface → Sand**. **Dune Builder** pairs these with pyramids and palms.
+
+Open **Render → Lens & bokeh** to change the sensor width, field of view, f-number, focus distance and aperture effect. Shape out-of-focus highlights with blade count, iris rotation, roundness and stretch. Try a slow focus sweep with foreground leaves. Under **Render → Demoscene**, choose Tunnel, Kaleidoscope, Copper bars or Liquid glass. For stronger image damage, try the **Glitch lab** category.
+
+Use **Render** to stack these stages. Color and display effects stay out of the physics solver.
+
+1. **Film stock & grain** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose Kodak Portra 400 or Gold 200, Fujifilm Velvia 50, CineStill 800T or Ilford HP5 Plus. These are artistic approximations. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
+2. **Filter** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
+3. **Glitch & bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Bash changes the seed. Set speed to zero to hold a pattern, or corruption to zero to bypass it.
+4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
+5. **Interface glass** adjusts the windows independently of the image. Try Aero glass or choose the tint, accent, saturation, opacity, blur, sheen, rim light and corners. The JSON and embedded scene include the interface theme, custom values and LFO routes. Captures omit the interface.
+
+[![Eight moving desktop experiments ranging from a maze to a tesseract](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
+
+Try **World → Classic screensavers** to combine lines, thin-film bubbles, interference, a raycast brick maze and a projected four-dimensional cube. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
+
+| Windows 3.11 | Amiga Workbench | Mac OS X Aqua |
+| --- | --- | --- |
+| [![Blue caption bar and grey beveled controls](renders/Win311.png)](renders/Win311.png) | [![Blue work surface with orange accents](renders/Workbench.png)](renders/Workbench.png) | [![Rounded silver buttons with a glossy top edge](renders/Aqua.png)](renders/Aqua.png) |
+
+In **Render → Interface glass**, set **Window theme** to Windows 3.11. For a different palette, try Rainy Day, Hot Dog or Ocean. Open **Classic desktop effects** and set **Gadget bevel** to 2 px, then compare **Window opening** at 0 and 200 ms. Choose Amiga Workbench to see **Title stripe pitch** in action. Reduced motion skips the window animation.
+
+[![Green curls above a blue curtain](renders/Glass-vein.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe)
+
+For a subtle fractal, leave the demoscene effect off. Open **Render → Julia set**. Adjust the trap width, magnification and light. [Julia After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe) demonstrates how folding and changing the iteration rule produce distinct patterns.
+
+## Try this first
+
+1. Select **Splash**, flick upward across the pool, and press **B** while the droplets are airborne. The camera centers on the highest droplet and begins a slow orbit. Scroll to fly closer.
+2. Select **Orbit** and drag to take over the camera. Press **.** to advance 1/120 second at a time. **R** returns to the wide shot and **Space** resumes the simulation.
+3. Select **Skip** and drag from the near edge toward the falls. Open **Live math** to watch the bounce count. Increase stone spin or switch to honey and repeat.
+4. In **Fluid → Stones & balls**, select a rubber ball. Use **Float** to drop or flick it. Skip a stone toward the ball, then change gravity and try again. The same gravity drives both objects.
+5. Select **Ember Grotto**, choose **Stick** and click **Toss into fire**. Let the heat rise, click **Pull out**, then **Quench**. You can also drag a hot stick over the water and release it. Resume time if paused. **World → Campfire & steam** controls the flame, its light and the steam.
+6. In **Render**, choose **4K** and **Ultra**. Press **C** to save a clean PNG. **H** hides the interface. A minimum of 3840 pixels on the longest axis requires a device that supports a texture that large.
+
+![Lunar Falls, pyramids, a cave hearth and four stacks above the spillway](renders/Landmarks.webp)
+
+## Throw, pour and skip
+
+- Open the arrow beside **Splash** for six patterns and 13 controls. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
+- The arrow beside **Pour** opens a nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
+- The arrow beside **Float** opens **Objects**. Pick a door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
+- **Fluid → Rock skipping** has five throw recipes. Still pond launches a single low stone on a timer. Try Counterpoint for crossing paths, then Prism storm for shifting rings. Adjust the interval, timing jitter, grouping, arc, spread and glow. Pause also stops the schedule.
+
+![Prism storm throwing luminous rings across the pool beside a Fractal Fever view](renders/Remix.webp)
+
+## At the waterline
+
+On the right, the updated foam breaks into pockets where moving water meets stone. The wet band follows wave height, and the reflection bends toward the bank. The left column shows the earlier treatment with the same camera.
+
+![Two views comparing the old and new waterlines](renders/Contact.webp)
+
+The same contact shader runs under daylight, grainy film and neon. These three cameras sit 3.6 m from the point selected on the water.
+
+![Waterline close-ups from The Lost Spillway, Parhelion Survey and Vacancy in Flamingo Pink](renders/Waterline.webp)
+
+**Fluid → Oil & glue** changes how the reflection spreads and breaks across a moving film. Film thickness and the refracted angle determine the round trip through the film. Three spectral bands approximate the colored interference on the pool, fall and droplets.
+
+[Black mirror](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNj8FqwzAQRH8lzHktZCWmto4pPTqF9BhyWGzFEVGisJZbivG_FzspLXuamQezc0AdU5TVuw-r2gt3DjSiD7657Dk5WK1MRQ_jdZAAmz_VVhxf5rz4dd7azv3L-db2f3Ifh-4847oon1btRaIsyMmH6-4Ka8qCEH34OPvbUr7eECQOyfWw4zTRiMTSuQR7yLSqyKi8pCxXL0fCN3_BZlrlG8Ldp-ZRZwxBuPXD_MxaVQWBhxRhTxx6R2hCbOYdBBbxnxxg9UR6uQU5_gDdHViN) · [Petrol blue](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw1jjFvwjAUhP8KuvnFsh0gxSNVx7QDI2J4SkywMLh6cVpVUf57lbTRTXf36XRn1Ckn2XyEuKmDcOdBI_oYmvup4ejhtNpb-kteB4lw5t8dxfN97su1f2s7D2dUuV8Rfrb9jOxWpA4iSeaoIlxDfLw_4GxVEVKIp1t4LgPbkiBpyL6HG6eJRmSWzme4c6HVgawyL1QYVV0IP_wNV2hltoTPkJvbPK6tJQi3YejhTKkOOwIPOcFdOfae0MTUzOcJLBK-OMLpifSiBbn8AtKWVLY) · [Copper tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw1j8FugzAQRH8lmvNi2UAC8bFVj7RSc4xyWIFDrDhxZUyrCvHvFS5ob29mdnbPaHz0Yfdh3a6xgXsDmjA4295PLTsDLUW5p3_yydFAZ1IUh5W8jsFBK3HYLC_B8H0J5dVK3rreQKtN52c3LHpRbkv92N9SYgWNDcGHhVSEq3WP9wd0UdcEb93pZp8mNR4JwY_RDNDTPNOEyKE3EfqcSXGkXKiaMiWqC-GXf9LZqiR82dimOpnnhMCdHQdoVYjjnsBj9NBXdoMhtM63yysEDsF-s4OWM8k0yXL5A1GzX10) · [Prism storm](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw1zsFugzAMBuBXqf6ziQK0peTYaUc2aT1WPViQ0qhpM5mwaUK8-xTG5JM_-bd9RhNikM2785vGCfcWNGHwrr2fWvYWJldb-oMPjktf7Fd4GcUnqHYrHMXyHUar8rDKa9cvmfp_gp_dkOBQrdI4kSApVBGuzj_eHjD7uiQE508397QwxXJCwhjtADPNM02ILL2NMOdMq5oKlR8oy1V1IfzwN0ymVb4lfLrY3tJyXRQE4c6N6Xyp6h2BxxhgruwHS2h9aNPvBBZxX-xh9Ex6qWXk8gsCYloX)
+
+![Four oil films under the same lighting](renders/Oil.webp)
+
+Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ir5n67). **World → Campfire & steam** lets you relight or douse the fire. **Steam & cooling** controls how quickly it cools and how the vapor spreads.
+
+![Copper Mine before and after dousing the fire](renders/Quench.webp)
+
+## Creatures, particles and sky
+
+**World → Particles & fog** includes embers, ash, insects, pollen, mist and river fog. In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
+
+[Velvet Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=108qpk6) · [The Red Sacrament](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lkzutr) · [Three Winters](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qxub89) · [The Glass Observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vaoio) · [The Manta Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1h5rr84) · [Cubensis Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fdpmzr)
+
+![A violet sky, red eclipse, multiple suns, galaxy, mantas and luminous fungi](renders/After-dark.webp)
+
+[![Eight different skies, from Mercury through Neptune](renders/Planets.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=prot2o)
+
+The [Grand Tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=prot2o) runs through eight planets. Combine **World → Planetarium**, **Planets & moons** and **Celestial light**. Change the atmospheric layers, planet size and lighting separately. [Binary Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=41qnlk) demonstrates more than one sun.
+
+[![Terraced shrines, water courts, empty architecture and mechanical walls](renders/New-worlds.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=129cgih)
+
+Compare [Cloud Terraces](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=129cgih), [Last Exit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ikf497), [Machine Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1t2j7f3) and [The Return Ticket](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1fr4ml6). Try changing **World → Growth & vines** and **Motion → Wind & fog machines** on the same building. The [art notes](ART-DIRECTION.md) describe how the line and color controls relate to these worlds.
+
+[![Ice-blue moonlight over a waterfall framed between two stone pinnacles](renders/Oath-stones.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5bq)
+
+Open [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5bq) and move the moon across the gap between the towers. [The Last Starwood](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8upzrt) puts this crossing midway through a six-scene journey.
+
+[![Fire on snow-covered rocks under a cold blue waterfall](renders/Fire-in-snow.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz)
+
+For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz). Adjust the flame and warming light in **World → Campfire & steam**. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
+
+**World → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
+
+[![Flying toasters, city lights, aquarium, rose plotter, spotlight and a trip through the stars](renders/Desktop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gxcwzc)
+
+[Breakfast at 3 AM](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gxcwzc) · [Last Window Awake](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=9u8x7s) · [Fish in the Monitor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=8z71y7) · [Rose Plotter](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1pqt1qo) · [The Night Watchman](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ckapc7) · [Butter Beyond Orion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1bg92b7)
+
+## Shape a scene
+
+| Find it in | Try this |
+| --- | --- |
+| Fluid → Upstream river | Enable the river and select **River view**. Adjust channel width, depth, speed, length, meander and rapids. When disabled, the flow slider alone sets discharge. |
+| Fluid → Spray & droplets | Choose fine and coarse radii in millimeters. Increasing the radius exponent favors smaller drops. |
+| Fluid → Hydrodynamics | Adjust turbulence, plunge, chop, foam life, current and damping. Use **Oil & glue** to tune interference colors, stretch and trapped bubbles. |
+| World → Skybox | Choose the landscape sky, six photographic panoramas, Aurora or Deep space. Adjust rotation, height, brightness and drift under **Horizon**. |
+| World → Rock formations | Vary height, width, tilt and strata. Use **Landmarks** for pyramid tiers, chimney height, window lighting and cave height. |
+| World → Palm trees / Alien flora | Shape palms or add luminous mushrooms, tendrils and drifting spores. |
+| World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
+| World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
+| World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
+| Fluid → Liquid | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
+| Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
+| World → Vegetation & hemp | Switch to **Silver Meadow** for windblown grass, then vary shrub density, hemp height, leaf spread, autumn color and wind sway. |
+| World → Weather & storms | Try **Jade Monsoon**, switch the weather to hail or snow, adjust side drift and particle size, then use **Ice waterfall** to freeze the curtain. Some storm presets use flashes. Set Lightning to 0% to disable them. |
+| World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
+| Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
+| Render → Camera & motion | Choose Drift, Crane, Dolly or Orbit, then adjust easing, speed, lens blur, focus, field of view, roll and cinematic bars. Use Manual to stop the path. |
+| Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
+| Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
+| Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. |
+| Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
+| World → Planets & moons | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
+| World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Increase Lightning to see strikes and tune afterglow, position and branching. |
+
+## Save and remix
+
+Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
+
+The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
+
+**J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
+
+Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
+
+## Catch the splash
+
+- Press **U → Enable replay** before throwing a stone. While playback runs, a rolling buffer retains up to six seconds of silent video at up to 1080p and 30 fps. Press **U** again to keep the latest clip. Scrub, restart or play at quarter, half or normal speed. **Save replay** downloads a normal-speed WebM. Recording stops for review. Enable it again for the next throw. This needs canvas capture and a WebCodecs VP8 encoder.
+- Press **V** to record a longer clip. Choose 1–300 seconds, 24, 30, 50 or 60 fps, bitrate and an available WebM or MP4 encoder. Include the simulation’s audio if it is enabled. Stop, preview and choose **Save video**. Video captures the SDR canvas without menus. Turn off replay before recording.
+
+- For short loops, choose **Create GIF** or **Create animated PNG** in the export panel. Adjust the clip length, frame rate and dimensions. Animated PNG preserves frame colors. GIF uses a palette. If the browser rejects a clipboard format, use the file download.
+- **Shift+C** copies a still. Use **C** to keep a local original with EXIF intact. Clipboard and chat services can remove the scene data.
+- For a restorable scene, keep the PNG or JSON. Video exports contain the rendered frames.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| 1–6 | Orbit, Pour, Splash, Skip, Float, Stick |
+| Click or drag | Use the selected tool. Hold Pour for a continuous stream |
+| Alt + drag or middle drag | Orbit with any tool selected |
+| Shift + drag or right drag | Pan |
+| Wheel or pinch | Zoom |
+| WASD, Q / E, Shift | Fly, descend / ascend, boost |
+| I | Turn the view upside down |
+| X / J | Randomizer / scene JSON |
+| Space / period | Play or pause / one physics tick |
+| B / R | Freeze and orbit / recenter |
+| [ / ] | Previous / next preset |
+| P | Toggle the pixel and surface probe |
+| / | Open the A/B scene crossfader |
+| Shift + C | Copy the current PNG |
+| F / U / V | Showcase / instant replay / video recorder |
+| T / Page Up / Page Down | Hold or resume a tour / previous cue / next cue |
+| M / H / C | Live math / toggle controls / save a PNG |
+| ? / Escape | Open / close shortcuts |
+
+Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the Cascɐdè symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.
+
+## Startup and frame budget
+
+The monitor identifies the adapter when the browser provides a name. **Software adapter** means frames are being rasterized on the CPU. An unavailable GPU timer only means that the browser withheld timestamps. The benchmark runs in SDR and its download records the adapter label, timing support and output type.
+
+Version 1.0.1 decouples frame pacing from WebGPU completion callbacks. Some [Firefox builds batch these callbacks](https://bugzilla.mozilla.org/show_bug.cgi?id=1870699). A bounded queue and occasional asynchronous GPU measurements let the renderer keep sending frames between batches. Frame intervals measure submission cadence, which may differ from the frames a display presents.
+
+The corner indicator reads **SDR** when the browser or display cannot provide [extended WebGPU output](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/configure). Hover or press it for the reason. On compatible systems, HDR headroom sets a linear brightness limit relative to reference white. Shadows and midtones stay on the same curve as SDR. The operating system and display can limit the final brightness.
+
+**Performance → Show monitor** displays frame time, FPS, 1% low, tempo and GPU timestamps when available. The timestamps measure graphics passes. The browser does not expose reliable whole-card utilization or temperature. **Quality lock** targets 30–144 FPS. It adjusts Auto resolution and reserves capacity for the incoming scene in a morph. Fixed output dimensions stay fixed. A target cannot guarantee a minimum FPS.
+
+**Waterfall Sim score** runs The Emerald Window, Copper Mine and Symbiotic Sea. At 1080p Ultra or 4K Ultra each shot warms up for 2.5 seconds and measures 8 seconds. A steady 60 FPS scores 1,000. Each scene contributes `0.8 × mean FPS + 0.2 × 1% low`. The result averages the three and multiplies by 1,000 / 60. Compare runs at the same resolution and refresh rate. Quick check is unscored. Download the results as JSON.
+
+### Measurements during development
+
+These older figures document earlier versions. Read the [current timing study](PERFORMANCE.md) for the 1.1 build, its test conditions and raw trace fields.
+
+A cold Chrome 154 profile using SwiftShader at 384 × 216 produced these single-run measurements. The baseline had 174 scenes and the next build had 180, before the final tour additions. Material uploads now run in bounded batches and the terrain worker receives one decoded mesh. The startup path performed no CPU image readbacks.
+
+| Milestone | Baseline | Updated |
+| --- | ---: | ---: |
+| Initial bytes requested | 3,544,886 | 3,129,802 |
+| First contentful paint | 196 ms | 208 ms |
+| First canvas submission | 1,049 ms | 1,107 ms |
+| First GPU work complete | 13,577 ms | 11,731 ms |
+| First 12 full material layers | 84,216 ms | 45,218 ms |
+
+The earliest preview and canvas submission were slightly slower in this run. Detailed materials finished sooner. These software-renderer numbers do not predict hardware FPS.
+
+Separate Chrome tests measured Lit updates and forced layout at 1200 × 800, with two warmups and 25 samples. Median library opening fell from 56.6 to 10.1 ms, filtering and clearing from 40.0 to 10.8 ms, and hover from 0.73 to 0.24 ms. These timings exclude GPU work, decoding and paint. On the 228-scene build, median open, filter and hover cost 13.3, 12.1 and 0.25 ms respectively. Use `npm run play -- --test --interface --ui-performance` for a local comparison.
+
+Shutter history requires one additional 8-byte-per-pixel texture, around 63 MiB at 4K and 1 GiB at 16K. The caustic map is twice the wave grid size along each axis. Activating the time lens draws the primary spray twice. All three effects start off. The **Off** recipe releases the extra targets on the next rendered frame.
+
+
+| Detail | Wave grid | Ribbon divisions per side | Procedural spray instances | Planar reflection |
+| --- | ---: | ---: | ---: | --- |
+| Low | 128² | 44 | 2,600 | One third per axis |
+| High | 256² | 88 | 8,500 | Half per axis |
+| Ultra | 512² | 152 | 24,000 | Full up to a 3,840 px long edge |
+
+The app requests a high-performance adapter. Auto uses the device pixel ratio, except on Low where it caps the long edge at 1100 pixels. Under sustained load Auto can lower internal resolution to recover frame time and recovers gradually. Fixed resolutions and captures bypass this adjustment. A live morph uses a second renderer with an incoming image capped at 1920 pixels on its long edge until the handoff. High is the normal starting point. Fallback software adapters start on Low. Changing mesh detail rebuilds the wave field. User interaction supports up to 4,096 additional bodies.
+
+Resolution is independent of mesh detail. At 16∶9, 4K, 8K and 16K request 3840 × 2160, 7680 × 4320 and 15360 × 8640. Other aspect ratios preserve framing. The actual dimensions are shown at lower left. The device texture limit clamps the selected size. Memory and browser canvas limits still apply. At 16K, two half-float buffers and one 32-bit depth buffer alone require about 2.47 GiB. If the device runs out of memory, reload to return to Auto. Start at 4K and increase the resolution while watching the live frame rate.
+
+## Extending Cascɐdè
+
+The [Lit controls](src/ui) compose [shared stylesheets](src/ui/styles) inside shadow roots. Use [FlowAction](src/ui/action.ts) for a toolbar action and [SettingsPanel](src/ui/fields.ts) for a settings group. Import the styles a component needs, then place its own rules last. The [build plugin](build/styles.mjs) compiles static CSS once per module. Scene colors, typography and glass controls travel as inherited custom properties. See the [style guide](src/ui/styles/README.md).
+
+A new prop starts in [the prop registry](src/gpu/props.ts). Give it an id, WGSL vertex and fragment entry points, an instance-count function and either a static vertex count or a mesh generator keyed by quality. Macaws use a generated mesh. The grove and bats use procedural vertices. Mark blended draws as transparent and order them after opaque geometry. The registry caches each generated mesh until disposal.
+
+For a slider, add its default and range to [settings](src/sim/settings.ts), give it a [tooltip](src/ui/advice.ts), then use the reusable [SettingsPanel](src/ui/fields.ts) in the inspector. [Texture studio](src/ui/texture.ts) is a small example. The [texture definitions](src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](src/gpu/common.wgsl).
+
+## Implementation
+
+- Three.js supplies cameras, projection and inverse transforms, pointer picking, vectors, and the polyhedra that form the gorge. The renderer in [src/gpu](src/gpu) sends these directly through native WebGPU pipelines and WGSL.
+- [Simulation](src/sim/dynamics.ts) integrates interactive bodies at a fixed 120 Hz. Height samples from [the triangulated bed](src/sim/terrain.ts) drive collisions and feed the GPU boundary conditions. Drops add impulses and wet marks. A spatial hash finds neighboring stones and balls, and contact impulses use density, radius and restitution. The physics clock is independent of the camera clock.
+- [The compute kernel](src/gpu/waves.wgsl) advances height, vertical velocity, foam and moisture on two alternating grids. The interior approximates ηₜₜ = c²∇²η − γηₜ plus a short-range dispersive correction and localized forcing. The solver substeps until cΔt/Δx ≤ 0.6. The Klein bottle identifies the horizontal edges and reverses the tangent coordinate at the vertical seam.
+- [Falling sheets](src/gpu/falls.wgsl) use a flight-time parameter, gravity, seeded turbulence and advected noise. The pool combines computed gradients, directional waves and fine normal perturbations. [Refraction](src/gpu/pool.wgsl) follows Snell's law, marches against scene depth and attenuates each channel using exp(−σd). Droplets use two analytical sphere interfaces. Rays outside the view have limited scene information.
+- Photographic modes use local 2K color, normal and packed material maps from [Mossy Rock by Rob Tuytel](https://polyhaven.com/a/mossy_rock) (CC0), sampled on three axes. Ultra adds a second scale of surface detail. Scans of [rock faces](https://polyhaven.com/a/rock_face_02), [mossy boulders](https://polyhaven.com/a/rock_moss_set_01), [ferns](https://polyhaven.com/a/fern_02) and shrubs are instanced in the gorge. The sky uses a [forest panorama](https://polyhaven.com/a/forest_slope). See [asset credits](public/THIRD-PARTY-NOTICES.txt).
+- Earth combines [daylight imagery](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) with [night lights](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Other textures include NASA’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), the NASA/ESA [Hubble Jupiter map](https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/) and a [Solar System Scope Mars texture](https://www.solarsystemscope.com/textures/) based on NASA data. The maps and sky panoramas are compressed and resampled for the browser. [Full credits and licenses](public/THIRD-PARTY-NOTICES.txt).
+- [Thermal and optical models](src/sim/environment.ts) estimate ice growth with a one-phase Stefan approximation and spark motion with gravity and drag. The pool uses a height field. The renderer approximates reflections and refraction with planar and screen-space passes. The highest texture setting still combines scans with procedural geometry, materials and particles.
+- [Parameters and presets](src/sim/settings.ts) define the units, ranges, material defaults and initial states. [Lit elements](src/ui) expose them to the inspector. Settings and captures stay local.
+
+## Verification
+
+```sh
+npm run check
+npm run lint
+npm test
+npm run catalog -- --check
+npm run build
+npm run test:browser
+```
+
+For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
+
+The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
+
+Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
+
+## License
+
+Cascɐdè is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).
