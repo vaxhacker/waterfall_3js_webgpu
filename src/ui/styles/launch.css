@@ -1,52 +1,60 @@
 :host {
-  display:block;
-  position:relative;
-  box-sizing:border-box;
-  padding:16px 19px;
-  border:var(--ui-stroke);
-  border-radius:var(--radius,14px);
-  width:min(330px,calc(100vw - 32px));
-  background:hsl(var(--tint,190 36%) 7%/.94);
-  box-shadow:0 6px 30px #07151833;
-  font-size:var(--ui-label);
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  padding: 16px 19px;
+  border: var(--ui-stroke);
+  border-radius: var(--radius, 14px);
+  width: min(330px, calc(100vw - 32px));
+  background: hsl(var(--tint, 190 36%) 7%/0.94);
+  box-shadow: 0 6px 30px #07151833;
+  font-size: var(--ui-label);
 }
 strong {
-  display:flex;
-  align-items:center;
-  gap:9px;
-  font-weight:550;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 550;
 }
 p {
-  color:var(--ui-muted);
-  overflow-wrap:anywhere;
-  margin:9px 0;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+  margin: 9px 0;
 }
-svg, span {
-  color:var(--aqua);
+svg,
+span {
+  color: var(--aqua);
 }
 span {
-  margin-left:auto;
-  font-size:var(--ui-detail);
-  font-variant-numeric:tabular-nums;
-  flex:none;
+  margin-left: auto;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 flow-progress {
-  margin-top:11px;
+  margin-top: 8px;
 }
 small {
-  display:block;
-  margin-top:9px;
-  font-size:var(--ui-detail);
-  color:var(--ui-muted);
+  display: block;
+  margin-top: 9px;
+  font-size: var(--ui-detail);
+  color: var(--ui-muted);
 }
 button {
-  padding:7px 14px;
-  color:var(--ui-on-accent);
-  background:var(--aqua);
-  font-weight:600;
-  pointer-events:auto;
+  padding: 7px 14px;
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+  font-weight: 600;
+  pointer-events: auto;
 }
-@media(max-height:350px){
-  :host {padding:9px 14px; max-height:calc(100dvh - 126px); overflow:auto;pointer-events:auto;}
-  small {display:none}
+@media (max-height: 350px) {
+  :host {
+    padding: 9px 14px;
+    max-height: calc(100dvh - 126px);
+    overflow: auto;
+    pointer-events: auto;
+  }
+  small {
+    display: none;
+  }
 }

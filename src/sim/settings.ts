@@ -1,27 +1,37 @@
-import {frameControls,frameDefaults} from './framing'
-import {illuminationControls,illuminationDefaults} from './illumination'
-import {lensDefaults,lensControls} from './lens'
-import {mixtureDefaults,mixtureControls} from './liquid-mix'
-import {cascadeDefaults,cascadeControls} from './cascade'
-import {terraces} from './terraces'
-import {planetarium} from './planetarium'
-import {foundry} from './foundry'
-import {effluent} from './effluent'
-import {liminal} from './liminal'
-import {machines} from './machines'
-import {stationArt} from './transit-station'
-import {suns} from './suns'
-import {printmaking} from './printmaking'
-import {mask} from './mask'
-import {growth} from './growth'
-import {whitewater} from './whitewater'
-import {veil} from './veil'
-import {sandControls,sandDefaults} from './sand'
-import {whirlControls,whirlDefaults} from './whirlpool'
-import {sceneryControls,sceneryDefaults,type horizonStyles,type plantLayouts} from './scenery'
+import { frameControls, frameDefaults } from './framing'
+import { illuminationControls, illuminationDefaults } from './illumination'
+import { lensDefaults, lensControls } from './lens'
+import { mixtureDefaults, mixtureControls } from './liquid-mix'
+import { cascadeDefaults, cascadeControls } from './cascade'
+import { terraces } from './terraces'
+import { planetarium } from './planetarium'
+import { foundry } from './foundry'
+import { effluent } from './effluent'
+import { liminal } from './liminal'
+import { machines } from './machines'
+import { stationArt } from './transit-station'
+import { suns } from './suns'
+import { printmaking } from './printmaking'
+import { mask } from './mask'
+import { desktopGlass } from './desktops'
+import { cel, drawingLooks } from './cel'
+import { syrup } from './syrup'
+import { evergreen } from './evergreen'
+import { airjet } from './airjet'
+import { orbits } from './orbits'
+import { checker } from './checker'
+import { industrial, industrialBeds } from './industrial'
+import { webWorld } from './vr-world'
+import { idle } from './idle'
+import { growth } from './growth'
+import { whitewater } from './whitewater'
+import { veil } from './veil'
+import { sandControls, sandDefaults } from './sand'
+import { whirlControls, whirlDefaults } from './whirlpool'
+import { sceneryControls, sceneryDefaults, type horizonStyles, type plantLayouts } from './scenery'
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
-import {night, terminal} from './night-effects'
+import { night, terminal } from './night-effects'
 import { saverDefaults, saverControls, saverScenes } from './saver'
 import { moteDefaults, moteControls } from './motes'
 import { oilDefaults, oilControls } from './oil'
@@ -32,7 +42,7 @@ import { fireDefaults, fireControls } from './fire'
 import { stationDefaults, stationControls } from './station'
 import { meridianDefaults, meridianControls } from './meridian-controls'
 import { audioPresets } from './audio-design'
-import { lifeDefaults, lifeControls, mushrooms, habitats } from './life'
+import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain'
 import { audioDefaults, audioControls } from './audio-design'
@@ -41,13 +51,13 @@ import { opticsDefaults, opticsControls } from './optics'
 import { textureDefaults, textureControls } from './textures'
 import { electronica } from './electronica'
 import { questScenes } from './quest'
-import { waterfallShapes, designerDefaults, designerControls } from './designer'
-import { nozzles, pourControls, pourDefaults } from './pour'
+import { type waterfallShapes, designerDefaults, designerControls } from './designer'
+import { type nozzles, pourControls, pourDefaults } from './pour'
 import { lampDefaults, lampControls } from './lighting'
 import { collection, category } from './gallery'
 import { sceneTags } from './tags'
-import {withLiquid,type Liquid} from './liquids'
-export {liquids,withLiquid,type Liquid} from './liquids'
+import { withLiquid, type Liquid } from './liquids'
+export { liquids, withLiquid, type Liquid } from './liquids'
 export const beds = [
   'Mossy basalt',
   'Glacial ice',
@@ -63,6 +73,7 @@ export const beds = [
   'Lava rock',
   'Clay',
   'Slate',
+  ...industrialBeds,
 ] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
 export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Float', 'Stick'] as const
@@ -85,6 +96,7 @@ export const textureIds = [
   'N64',
   'Guild classic',
   'Pulse',
+  ...drawingLooks,
 ] as const
 export const looks = [
   'Photorealistic',
@@ -96,6 +108,7 @@ export const looks = [
   'N64',
   'Guild classic',
   'Pulse',
+  ...drawingLooks,
   'Retro',
   'Medieval',
   'Film',
@@ -116,15 +129,7 @@ export const regions = [
   'Power station',
   'Redwall canyon',
 ] as const
-export const weatherTypes = [
-  'Clear',
-  'Drizzle',
-  'Rain',
-  'Sideways rain',
-  'Hail',
-  'Snow',
-  'Blizzard',
-] as const
+export const weatherTypes = ['Clear', 'Drizzle', 'Rain', 'Sideways rain', 'Hail', 'Snow', 'Blizzard'] as const
 export const balls = [
   'Cork',
   'Rubber',
@@ -170,7 +175,11 @@ export const planetTypes = [
   'Earth',
   'Jupiter',
   'Mars',
-  'Mercury', 'Venus', 'Saturn', 'Uranus', 'Neptune',
+  'Mercury',
+  'Venus',
+  'Saturn',
+  'Uranus',
+  'Neptune',
 ] as const
 export const moonTypes = [
   'Cratered',
@@ -219,8 +228,6 @@ export const initialClock: LfoClock = {
 // A theme is a complete set of glass tokens. The menu and JSON validator
 // both derive their available choices from this one registry.
 export const palettes = {
-  'Amiga Workbench': [215, 33, 91, 27, 100, 98, 0, 0],
-  'Atari ST': [184, 154, 11, 11, 100, 97, 0, 0],
   Lagoon: [194, 170, 44, 14, 19, 76, 21, 15],
   'Aero glass': [209, 193, 78, 72, 67, 43, 14, 10],
   Amber: [18, 39, 52, 26, 29, 76, 25, 12],
@@ -232,6 +239,7 @@ export const palettes = {
   'Liquid neon': [253, 328, 62, 36, 52, 68, 24, 18],
   'Volcanic glass': [7, 23, 46, 20, 31, 82, 15, 9],
   'Lunar dust': [224, 219, 21, 13, 24, 79, 20, 12],
+  ...desktopGlass,
 } as const
 export const themes = Object.keys(palettes) as (keyof typeof palettes)[]
 
@@ -256,7 +264,7 @@ export const horizons = [
   'Matrix rain',
   'ASCII sky',
 ] as const
-import { skipDefaults, skipControls, skipPatterns } from './skipping'
+import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 export const motionDefaults = {
   ...moteDefaults,
@@ -279,6 +287,15 @@ export const motionDefaults = {
   ...suns.defaults,
   ...printmaking.defaults,
   ...mask.defaults,
+  ...cel.defaults,
+  ...syrup.defaults,
+  ...evergreen.defaults,
+  ...airjet.defaults,
+  ...orbits.defaults,
+  ...checker.defaults,
+  ...industrial.defaults,
+  ...webWorld.defaults,
+  ...idle.defaults,
   ...growth.defaults,
   ...whitewater.defaults,
   ...veil.defaults,
@@ -674,6 +691,15 @@ export const controls = {
   ...suns.controls,
   ...printmaking.controls,
   ...mask.controls,
+  ...cel.controls,
+  ...syrup.controls,
+  ...evergreen.controls,
+  ...airjet.controls,
+  ...orbits.controls,
+  ...checker.controls,
+  ...industrial.controls,
+  ...webWorld.controls,
+  ...idle.controls,
   ...growth.controls,
   ...whitewater.controls,
   ...veil.controls,
@@ -730,10 +756,10 @@ export const controls = {
   inkLevels: ['Color bands', 2, 12, 1, ''],
   blockSize: ['Block width', 0.2, 1.2, 0.01, 'm'],
 
-  desktopRelief: ['Gadget bevel',0,4,1,'px'],
-  desktopStripe: ['Title stripe pitch',2,10,1,'px'],
-  desktopOpen: ['Window opening',0,500,10,'ms'],
-  desktopShade: ['Desktop contrast',0,100,1,'%'],
+  desktopRelief: ['Gadget bevel', 0, 4, 1, 'px'],
+  desktopStripe: ['Title stripe pitch', 2, 10, 1, 'px'],
+  desktopOpen: ['Window opening', 0, 500, 10, 'ms'],
+  desktopShade: ['Desktop contrast', 0, 100, 1, '%'],
   glassOpacity: ['Window opacity', 0, 100, 1, '%'],
   glassBlur: ['Backdrop blur', 0, 44, 1, 'px'],
   glassTint: ['Glass hue', 0, 360, 1, '°'],
@@ -1055,7 +1081,7 @@ export const controls = {
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
 } as const
 export type Parameter = keyof typeof controls
-export type RouteRange = { min:number; max:number; scale:number; curve:number }
+export type RouteRange = { min: number; max: number; scale: number; curve: number }
 export type Settings = Record<Parameter, number> &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
@@ -1080,7 +1106,7 @@ export type Settings = Record<Parameter, number> &
     shelter: (typeof shelters)[number]
     backdrop: (typeof horizons)[number]
     horizonStyle: (typeof horizonStyles)[number]
-    plantLayout:(typeof plantLayouts)[number]
+    plantLayout: (typeof plantLayouts)[number]
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     pourLocked: boolean
@@ -1113,7 +1139,6 @@ export type Settings = Record<Parameter, number> &
     shadows: boolean
     foliage: boolean
   }
-
 
 export const defaults: Settings = {
   ...motionDefaults,
@@ -1215,6 +1240,14 @@ export const defaults: Settings = {
   foliage: true,
 }
 
+// The per-frame modulation and morph paths copy over a thousand own
+// properties. A key loop avoids a spread's per-property descriptor work.
+export function copySettings(source: Settings) {
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(source) as (keyof Settings)[]) result[key] = source[key]
+  return result as Settings
+}
+
 export interface Preset {
   name: string
   description: string
@@ -1228,34 +1261,54 @@ const sources: Preset[] = [
     options: {
       terrainSeed: 445,
       fov: 46,
-      skyPower: 0.48,
-      ambient: 1.33,
-      sun: -23,
-      elevation: 23,
+      skyPower: 0.47,
+      ambient: 1.63,
+      sun: -24,
+      elevation: 22,
       penumbra: 1.22,
       highlights: 3.4,
-      bloom: 9,
-      shafts: 35,
-      shadowFloor: 0.06,
+      bloom: 12,
+      shafts: 46,
+      shadowFloor: 0.12,
       shrubs: 95,
       hemp: 13,
       grass: 41,
       leafFall: 4,
       leafSize: 0.8,
-      leafTransmission: 1.17,
+      leafTransmission: 1.57,
       rootShade: 1.26,
-      flow: 11.9,
+      flow: 13.6,
+      lip: 1.2,
+      sideJets: 0.65,
       pulse: 3,
-      foam: 76,
+      foam: 70,
+      foamLife: 1.6,
+      impactWidth: 1.12,
+      foamDrift: 1.53,
+      crestClarity: 0.77,
+      fallThickness: 0.118,
+      crestGlint: 0.98,
+      fallChunks: 1.34,
+      fallLace: 1.25,
+      fallGrain: 1.14,
+      fallRoll: 1.02,
+      fallScale: 0.76,
+      fallBells: 1.21,
+      airPath: 0.99,
+      airPockets: 1.52,
+      spray: 129,
+      plumeDensity: 1.23,
+      toeReach: 1.23,
+      toeLift: 1.31,
       waterfallFoam: 0.81,
-      breakup: 1.34,
-      mist: 44,
+      breakup: 1.47,
+      mist: 29,
       mistOpacity: 0.37,
-      clearWater: 1.43,
-      normal: 82,
-      ripple: 68,
-      swell: 0.47,
-      reflection: 106,
+      clearWater: 1.45,
+      normal: 92,
+      ripple: 82,
+      swell: 0.58,
+      reflection: 116,
       intro: 0.35,
       settle: 6,
       breath: 0.19,
@@ -1263,15 +1316,45 @@ const sources: Preset[] = [
       rollArc: 0.11,
       rockHeight: 0.85,
       strata: 1.73,
-      wetness: 94,
-      opening: 1.46,
-      aperture: 17,
-      fStop: 4,
+      wetness: 98,
+      opening: 1.45,
+      aperture: 29,
+      fStop: 3.2,
       rockWidth: 0.95,
       foreground: 0.58,
       leafGold: 0.42,
-      exposure: -0.36,
+      exposure: -0.55,
       grain: 2,
+      sunlight: 0.8,
+      skyContrast: 0.89,
+      frameRadius: 13.8,
+      frameYaw: 5.8,
+      framePitch: 4.4,
+      frameX: -0.74,
+      frameY: 1.95,
+      frameZ: -1.49,
+      fallScatter: 1.24,
+      plumeHeight: 1.59,
+      plumeSpread: 1.28,
+      foamVeins: 1.32,
+      splashSize: 0.69,
+      sprayGrain: 0.8,
+      vibrance: 104,
+      contrast: 1.04,
+      autumn: 19,
+      focus: 13.6,
+      tintShadowsHue: 215,
+      tintShadowsAmount: 8,
+      tintHighlightsHue: 38,
+      tintHighlightsAmount: 6,
+      skyYaw: -11,
+      leafScatter: 0.62,
+      rayFocus: 1.13,
+      caustics: 1.25,
+      reach: 1.33,
+      fallPleat: 0.15,
+      fallWaist: 0.97,
+      fallFlare: 1.05,
     },
   },
   {
@@ -1882,43 +1965,53 @@ const sources: Preset[] = [
   },
   {
     name: 'Amber Thread',
-    description: 'Honey · Sandstone',
+    description: 'Honey · Mossy basalt',
     options: {
       ...withLiquid('Honey'),
       terrainSeed: 759,
-      frameRadius: 12.6,
-      frameYaw: 12,
+      frameRadius: 13.2,
+      frameYaw: 14,
       framePitch: 7,
       frameX: -0.5,
-      frameY: 3.3,
+      frameY: 2.93,
       frameZ: -1.6,
       focus: 11.4,
       lensMm: 35,
       waterfallShape: 'Horsetail',
       fallGather: 94,
-      fallWaist: 1.27,
-      fallFlare: 1.09,
+      fallWaist: 1.55,
+      fallFlare: 1.34,
       foamLife: 0.55,
       shrubs: 24,
       hemp: 0,
       grass: 12,
       aperture: 35,
       theme: 'Amber',
-      exposure: -0.58,
+      exposure: -0.62,
       rayFocus: 0.4,
       spray: 12,
       mist: 0,
       tintWaterHue: 39,
       tintWaterSaturation: 90,
-      tintWaterAmount: 56,
+      tintWaterAmount: 18,
       waterfallFoam: 0.48,
-      sky: 'Sunset',
+      sky: 'Sunlight',
       fallSmoothing: 0.24,
-      bed: 'Sandstone',
+      bed: 'Mossy basalt',
       region: 'Open highlands',
       foam: 2,
-      flow: 7,
-      lip: 0.53,
+      flow: 9,
+      lip: 1.04,
+      syrupPull: 0.83,
+      syrupWidth: 1.86,
+      syrupFold: 0.87,
+      syrupGloss: 1.39,
+      syrupCreep: 0.41,
+      sun: -23,
+      elevation: 32,
+      syrupBead: 1.16,
+      syrupLight: 1.46,
+      syrupRise: 0.14,
     },
   },
   {
@@ -3171,16 +3264,8 @@ export const presets = sources.map(({ name, description, options, tags }) => ({
   tags: tags ?? sceneTags[name] ?? [],
 }))
 export function palette(theme: Settings['theme']) {
-  const [
-    glassTint,
-    accentHue,
-    glassSaturation,
-    glassShine,
-    glassBorder,
-    glassOpacity,
-    glassBlur,
-    roundness,
-  ] = palettes[theme]
+  const [glassTint, accentHue, glassSaturation, glassShine, glassBorder, glassOpacity, glassBlur, roundness] =
+    palettes[theme]
   return {
     theme,
     glassTint,

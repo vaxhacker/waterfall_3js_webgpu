@@ -1,28 +1,45 @@
 import { css, html, nothing } from 'lit'
-import {compressorRecipes} from '../sim/input-compressor'
+import { compressorRecipes } from '../sim/input-compressor'
 import { destination } from '../sim/modulation'
-import { impactPresets,detectorDefaults, chainKeys, type ChainDesign, type Sidechain } from '../sim/sidechain'
 import {
-  addChainRoutes, chainPresets, suggestedRoutes, voicePreset, type ChainPreset,
+  impactPresets,
+  detectorDefaults,
+  chainKeys,
+  type ChainDesign,
+  type Sidechain,
+} from '../sim/sidechain'
+import {
+  addChainRoutes,
+  chainPresets,
+  suggestedRoutes,
+  voicePreset,
+  type ChainPreset,
 } from '../sim/sidechain-presets'
 import { SettingsPanel, emit } from './fields'
 import { matchesRecipe } from './recipes'
 import './route-list'
 import './parameter-bank'
-import type {ParameterBankSpec} from './parameter-bank'
-const compressionBank:ParameterBankSpec={
-  title:'external input compression',
-  help:'Mic or file → input EQ → compressor → detector filters → follower and ADSR. Mix and Water bypass the compressor. Selecting a recipe switches it on.',
-  base:{chainCompress:true},
-  recipes:compressorRecipes,
-  fields:['chainCompThreshold','chainCompRatio','chainCompKnee','chainCompAttack','chainCompRelease','chainCompTrim'],
+import type { ParameterBankSpec } from './parameter-bank'
+const compressionBank: ParameterBankSpec = {
+  title: 'external input compression',
+  help: 'Mic or file → input EQ → compressor → detector filters → follower and ADSR. Mix and Water bypass the compressor. Selecting a recipe switches it on.',
+  base: { chainCompress: true },
+  recipes: compressorRecipes,
+  fields: [
+    'chainCompThreshold',
+    'chainCompRatio',
+    'chainCompKnee',
+    'chainCompAttack',
+    'chainCompRelease',
+    'chainCompTrim',
+  ],
 }
-const contactBank:ParameterBankSpec={
- title:'Water impacts',
- help:'Choose Water impacts, then pour, skip or splash. Each contact goes through the same detector as the mic. It works with playback on or off.',
- recipes:impactPresets,
- fields:['senseDrops','senseStone','senseSplash','senseObjects','senseRain'],
- groups:[{title:'Pickup area',fields:['senseRadius','senseX','senseZ']}],
+const contactBank: ParameterBankSpec = {
+  title: 'Water impacts',
+  help: 'Choose Water impacts, then pour, skip or splash. Each contact goes through the same detector as the mic. It works with playback on or off.',
+  recipes: impactPresets,
+  fields: ['senseDrops', 'senseStone', 'senseSplash', 'senseObjects', 'senseRain'],
+  groups: [{ title: 'Pickup area', fields: ['senseRadius', 'senseX', 'senseZ'] }],
 }
 import './settings-details'
 import './equalizer'
@@ -155,18 +172,27 @@ class SideChain extends SettingsPanel {
     this.requestUpdate()
   }
 
+  private compressionReading() {
+    if (!this.settings.chainCompress) return 'Off'
+    const input = this.chain
+    if (!input?.mode) return 'No input'
+    if (input.mode === 'Mix' || input.mode === 'Water') return 'Bypassed'
+    return input.reduction.toFixed(1) + ' dB'
+  }
+
   // Keep live metering independent of the much larger slider and recipe bank.
   private readLevel = () => {
     const meter = this.renderRoot?.querySelector<HTMLMeterElement>('#signal')
     const input = this.renderRoot?.querySelector<HTMLMeterElement>('#input')
     const c = this.chain
     if (!meter || !input || !c) return
-    const reduction=this.renderRoot.querySelector<HTMLMeterElement>('#reduction')
-    const amount=this.renderRoot.querySelector('#compression')
-    if(reduction && amount){
+    const reduction = this.renderRoot.querySelector<HTMLMeterElement>('#reduction')
+    const amount = this.renderRoot.querySelector('#compression')
+    if (reduction && amount) {
       const value = c.reduction
-      reduction.value=value
-      amount.textContent = !this.settings.chainCompress ? 'Off' : c.mode==='Mix'||c.mode==='Water' ? 'Bypassed' : c.mode ? `${value.toFixed(1)} dB` : 'No input'
+      reduction.value = value
+      const label = this.compressionReading()
+      if (amount.textContent !== label) amount.textContent = label
     }
     meter.value = c.level
     const db = c.input > 1e-6 ? Math.round(20 * Math.log10(c.input)) : '−∞'
@@ -210,19 +236,33 @@ class SideChain extends SettingsPanel {
     return html`<section>
       <div class="row" role="group" aria-label="Sidechain input">
         <strong>Sidechain</strong>
-        ${c?.mode === 'Mic'
-          ? nothing
-          : html`<button
-              class="connect"
-              @click=${() => c?.connect('Mic')}
-              aria-description="Mute generated audio and request microphone access. Choose Allow if prompted."
-            >Connect mic</button>`}
-        <button aria-pressed=${c?.mode==='Water'} @click=${()=>c?.connect('Water')} aria-description="Follow water contacts without a microphone. Works with or without audio playback.">Water impacts</button>
+        ${
+          c?.mode === 'Mic'
+            ? nothing
+            : html`<button
+                class="connect"
+                @click=${() => c?.connect('Mic')}
+                aria-description="Mute generated audio and request microphone access. Choose Allow if prompted."
+              >
+                Connect mic
+              </button>`
+        }
+        <button
+          aria-pressed=${c?.mode === 'Water'}
+          @click=${() => c?.connect('Water')}
+          aria-description="Follow water contacts without a microphone. Works with or without audio playback."
+        >
+          Water impacts
+        </button>
         ${c?.mode ? html`<button @click=${() => c.disconnect()}>Disconnect input</button>` : nothing}
       </div>
-      ${c?.message
-        ? html`<output>${c.message}</output>`
-        : html`<small>Choose Allow if prompted. Connecting mutes playback. Your mic stays local and silent.</small>`}
+      ${
+        c?.message
+          ? html`<output>${c.message}</output>`
+          : html`<small
+              >Choose Allow if prompted. Connecting mutes playback. Your mic stays local and silent.</small
+            >`
+      }
       <div>
         <div class="reading">
           <span>Input</span>
@@ -242,8 +282,9 @@ class SideChain extends SettingsPanel {
       </button>
       <route-list sidechain .routes=${this.base.routes} .amounts=${this.base.routeAmounts}></route-list>
       <small>
-        ${c?.mode==='Water'?'Try Splash, Pour or Skip.':'Speak to move the water.'} To add a route, open the waveform beside a slider and tap
-        the pink dot. Hold the dot or press ↓ to set its amount. Tap a route to remove it.
+        ${c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : 'Speak to move the water.'} To add a route, open
+        the waveform beside a slider and tap the pink dot. Hold the dot or press ↓ to set its amount. Tap a
+        route to remove it.
       </small>
     </section>`
   }
@@ -300,21 +341,27 @@ class SideChain extends SettingsPanel {
           aria-pressed=${this.base.chainAdsr > 0}
           aria-label="Threshold ADSR"
           @click=${this.toggleEnvelope}
-        >${this.base.chainAdsr ? 'On' : 'Off'}</button>
+        >
+          ${this.base.chainAdsr ? 'On' : 'Off'}
+        </button>
       </div>
       <small>
-        Cross the input marker to trigger a shape. Hysteresis keeps the gate open through small dips.
-        Set ADSR mix to zero to follow loudness alone.
+        Cross the input marker to trigger a shape. Hysteresis keeps the gate open through small dips. Set ADSR
+        mix to zero to follow loudness alone.
       </small>
       ${this.sliders('chainThreshold', 'chainHysteresis', 'chainHold', 'chainAdsr')}
       <svg
-        class="envelope" viewBox="0 0 240 65" role="img"
+        class="envelope"
+        viewBox="0 0 240 65"
+        role="img"
         aria-label=${`Attack ${s.chainAttack} ms, decay ${s.chainDecay} ms, sustain ${s.chainSustain}%, release ${s.chainRelease} ms`}
       >
-        <path stroke="#ffffff30" d="M8 47H232"/>
+        <path stroke="#ffffff30" d="M8 47H232" />
         <path
           d=${`M8 47 L${attack} 8 L${decay} ${sustain} H${release} L232 47`}
-          stroke="#fa91bc" stroke-width="2" fill="#fa91bc20"
+          stroke="#fa91bc"
+          stroke-width="2"
+          fill="#fa91bc20"
         />
         <text x=${(8 + attack) / 2} y="60">A</text>
         <text x=${(attack + decay) / 2} y="60">D</text>
@@ -349,17 +396,24 @@ class SideChain extends SettingsPanel {
     const base = this.base
     const active = chainPresets.find(({ patch }) => matchesRecipe(base, patch))
     const original = matchesRecipe(base, detectorDefaults)
-    const audio = Object.entries(base.routes).some(([key, mask]) => key.startsWith('audio') && (mask & 16))
+    const audio = Object.entries(base.routes).some(([key, mask]) => key.startsWith('audio') && mask & 16)
     return html`${this.source()}
-      <settings-details heading="Water pickup" .open=${this.chain?.mode==='Water'}>
+      <settings-details heading="Water pickup" .open=${this.chain?.mode === 'Water'}>
         <parameter-bank .bank=${contactBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
       </settings-details>
       ${this.otherInputs()}
       <settings-details heading="External input compressor">
         ${this.control('chainCompress')}
-        <div class="reading"><label for="reduction">Gain reduction</label><span id="compression">${this.settings.chainCompress ? 'Ready' : 'Off'}</span></div>
+        <div class="reading">
+          <label for="reduction">Gain reduction</label
+          ><span id="compression" .textContent=${this.compressionReading()}></span>
+        </div>
         <meter id="reduction" min="0" max="30" value="0"></meter>
-        <parameter-bank .bank=${compressionBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
+        <parameter-bank
+          .bank=${compressionBank}
+          .settings=${this.settings}
+          .pins=${this.pins}
+        ></parameter-bank>
       </settings-details>
       <section>
         <strong>Sidechain presets</strong>
@@ -372,9 +426,11 @@ class SideChain extends SettingsPanel {
           @tune=${(e: CustomEvent<ChainDesign>) => this.remember(e.detail)}
         ></recipe-buttons>
         <small role="status">
-          ${active
-            ? html`<b>${active.name}</b> · ${active.description}`
-            : html`${original ? 'Default' : 'Custom'} response. Choose a preset to see suggested routes.`}
+          ${
+            active
+              ? html`<b>${active.name}</b> · ${active.description}`
+              : html`${original ? 'Default' : 'Custom'} response. Choose a preset to see suggested routes.`
+          }
         </small>
         ${active ? this.suggestions(active) : nothing}
         <div class="row">
@@ -395,10 +451,10 @@ class SideChain extends SettingsPanel {
       </section>
       ${this.envelope()}
       <settings-details heading="Detector filters &amp; response">
-        ${this.chain?.mode==='Water'?html`<small>Water impulses bypass audio frequency filters and input EQ.</small>`:this.sliders('chainLow', 'chainHigh')}
+        ${this.chain?.mode === 'Water' ? html`<small>Water impulses bypass audio frequency filters and input EQ.</small>` : this.sliders('chainLow', 'chainHigh')}
         ${this.sliders('chainPeak', 'chainTransient', 'chainCurve')}
       </settings-details>
-      <settings-details ?hidden=${this.chain?.mode==='Water'} heading="Input EQ">
+      <settings-details ?hidden=${this.chain?.mode === 'Water'} heading="Input EQ">
         <eq-studio bus="chain" .settings=${this.settings} .pins=${this.pins}></eq-studio>
       </settings-details>`
   }

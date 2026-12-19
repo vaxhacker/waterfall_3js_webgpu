@@ -1,5 +1,5 @@
-import {hasVines, creepers} from './creepers'
-import {bankPosition,patchDensity,plantSite,riverGround} from './planting'
+import { hasVines, creepers } from './creepers'
+import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { placeTerrain } from './place-terrain'
 import { outcrops } from './outcrops'
 import { cavern } from './cavern'
@@ -8,8 +8,8 @@ import { IcosahedronGeometry, Vector3 } from 'three'
 import { station } from './station'
 import { terraceArchitecture } from './terraces'
 import { foundryArchitecture } from './foundry'
-import {machineExcavated} from '../sim/machines'
-import {excavated} from '../sim/liminal'
+import { machineExcavated } from '../sim/machines'
+import { excavated } from '../sim/liminal'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import { transitArchitecture } from './transit-station'
@@ -26,55 +26,84 @@ interface Root {
   y: number
   z: number
 }
-export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?:Settings) {
-  let removed=0,kept=0,cursor=0
+export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings) {
+  let removed = 0,
+    kept = 0,
+    cursor = 0
   for (const root of roots) {
-    const kind=Math.floor(data[root.start+6]!)
-    const species=kind===10?'hemp':kind===11?'bamboo':'grass'
-    const site=plantSite(terrain,root.x,root.z,species,s,species==='grass'?1:25)
+    const kind = Math.floor(data[root.start + 6]!)
+    const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
+    const site = plantSite(terrain, root.x, root.z, species, s, species === 'grass' ? 1 : 25)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
-    if(removed) data.copyWithin(cursor-removed,cursor,site?root.end:root.start)
-    cursor=root.end
-    if(!site){removed+=root.end-root.start;continue}
-    root.start-=removed
-    root.end-=removed
-    roots[kept++]=root
-    const dx=site.x-root.x
-    const dz=site.z-root.z
-    const base=site.y-.074
-    const dy=base-root.y
-    root.x+=dx
-    root.z+=dz
+    if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
+    cursor = root.end
+    if (!site) {
+      removed += root.end - root.start
+      continue
+    }
+    root.start -= removed
+    root.end -= removed
+    roots[kept++] = root
+    const dx = site.x - root.x
+    const dz = site.z - root.z
+    const base = site.y - 0.074
+    const dy = base - root.y
+    root.x += dx
+    root.z += dz
     for (let i = root.start; i < root.end; i += 8) {
       const h = data[i + 1]! - root.y
-      data[i]=data[i]!+dx
-      data[i+1]=data[i+1]!+dy
-      data[i+2]=data[i+2]!+dz
-      if(kind===10){
-        data[i+3]=root.x
-        data[i+4]=base
-        data[i+5]=root.z
-      }else{
+      data[i] = data[i]! + dx
+      data[i + 1] = data[i + 1]! + dy
+      data[i + 2] = data[i + 2]! + dz
+      if (kind === 10) {
+        data[i + 3] = root.x
+        data[i + 4] = base
+        data[i + 5] = root.z
+      } else {
         // Carry the bend weight in the length of each blade normal.
         // Its direction is restored in the vertex shader. This keeps the
         // position / normal / material stride shared with the rock mesh.
-        const weight=1+Math.min(1,Math.max(0,(h-.06)*.96))
-        const scale=weight/Math.max(.001,Math.hypot(data[i+3]!,data[i+4]!,data[i+5]!))
-        for(let j=3;j<=5;j++) data[i+j]=data[i+j]!*scale
+        const weight = 1 + Math.min(1, Math.max(0, (h - 0.06) * 0.96))
+        const scale = weight / Math.max(0.001, Math.hypot(data[i + 3]!, data[i + 4]!, data[i + 5]!))
+        for (let j = 3; j <= 5; j++) data[i + j] = data[i + j]! * scale
       }
     }
-    root.y=base
+    root.y = base
   }
-  if(removed) data.copyWithin(cursor-removed,cursor)
-  roots.length=kept
-  return data.subarray(0,data.length-removed)
+  if (removed) data.copyWithin(cursor - removed, cursor)
+  roots.length = kept
+  return data.subarray(0, data.length - removed)
 }
 
 type Vertex = [number, number, number]
 const TAU = 2 * Math.PI
 const up: Vertex = [0, 1, 0]
 const power = (n: number, k: number) => Math.sign(n) * Math.abs(n) ** k
+
+// IcosahedronGeometry repeats each point for every incident face. Distort a
+// point once per rock, then emit the original corners for flat face normals.
+function rockTemplate(detail: number) {
+  const positions = new IcosahedronGeometry(1, detail).getAttribute('position')
+  const points: Vertex[] = []
+  const indices = new Uint16Array(positions.count)
+  const seen = new Map<string, number>()
+  for (let i = 0; i < positions.count; i++) {
+    const point: Vertex = [positions.getX(i), positions.getY(i), positions.getZ(i)]
+    const key = point.join(',')
+    let index = seen.get(key)
+    if (index === undefined) {
+      index = points.push(point) - 1
+      seen.set(key, index)
+    }
+    indices[i] = index
+  }
+  // Exponents are fixed by the small set of rock styles below. Keep the
+  // unscaled coordinates in double precision until the final vertex write.
+  return { points, indices, shapes: new Map<number, Vertex[]>() }
+}
+const templates = new Map<number, ReturnType<typeof rockTemplate>>()
+const bladeProfiles: number[][] = []
 
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
@@ -97,19 +126,29 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   let data = scratch ?? new Float32Array((preview ? 4 : 24) * 1024 * 1024)
   let cursor = 0
   let onRiver = false
-  const templates = (preview ? [0, 1, 2, 3] : [1, 2, 4, 7]).map((d) =>
-    new IcosahedronGeometry(1, d).getAttribute('position'),
-  )
+  const cutBank = excavated(s) || machineExcavated(s)
+  const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
+  const deformed: Vertex[] = []
   const a = new Vector3(),
     b = new Vector3(),
     norm = new Vector3()
   let hempAnchor: Vertex = [0, 0, 0]
-  function tri(v: Vertex, w: Vertex, u: Vertex, mat: number, shade: number, normal?: Vertex, nw?: Vertex, nu?: Vertex) {
+  function tri(
+    v: Vertex,
+    w: Vertex,
+    u: Vertex,
+    mat: number,
+    shade: number,
+    normal?: Vertex,
+    nw?: Vertex,
+    nu?: Vertex,
+  ) {
     if (mat >= 10 && mat < 11) norm.fromArray(hempAnchor)
     else if (normal) norm.fromArray(normal)
     else {
-      a.fromArray(w).sub(norm.fromArray(v))
-      b.fromArray(u).sub(norm.fromArray(v))
+      norm.fromArray(v)
+      a.fromArray(w).sub(norm)
+      b.fromArray(u).sub(norm)
       norm.crossVectors(a, b).normalize()
     }
     if (cursor + 24 > data.length) {
@@ -117,22 +156,26 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       larger.set(data)
       data = larger
     }
+    // The moving channel sits on a fixed rock foundation. Keep its
+    // reference mesh out of the pool raster, and mark it for riverBank().
+    if (onRiver) {
+      if (mat === 0) mat = 0.01
+      shade = -shade
+    }
     // Optional smooth normals allow curved ornaments to share the static
     // batch without changing the original flat shading of cut stone.
-    for (let index=0; index<3; index++) {
-      const vertex=index===0?v:index===1?w:u
-      if(index===1&&nw)norm.fromArray(nw)
-      if(index===2&&nu)norm.fromArray(nu)
+    for (let index = 0; index < 3; index++) {
+      const vertex = index === 0 ? v : index === 1 ? w : u
+      if (index === 1 && nw) norm.fromArray(nw)
+      if (index === 2 && nu) norm.fromArray(nu)
       data[cursor++] = vertex[0]
       data[cursor++] = vertex[1]
       data[cursor++] = vertex[2]
       data[cursor++] = norm.x
       data[cursor++] = norm.y
       data[cursor++] = norm.z
-      // The moving channel sits on a fixed rock foundation. Keep its
-      // reference mesh out of the pool raster, and mark it for riverBank().
-      data[cursor++] = onRiver && mat === 0 ? 0.01 : mat
-      data[cursor++] = onRiver ? -shade : shade
+      data[cursor++] = mat
+      data[cursor++] = shade
     }
   }
   function rock(
@@ -153,27 +196,43 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     if (!foundation && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
       return
     if (mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
-    const avg = Math.cbrt(rx * ry * rz)
-    const pos = templates[avg < 0.19 ? 0 : avg < 0.6 || mat === 4 ? 1 : avg < 1.4 ? 2 : 3]!
-    const s = rand() * 9,
-      ca = Math.cos(tilt),
-      sa = Math.sin(tilt)
+    const s = rand() * 9
     const shade = 0.56 + 0.72 * rand()
-    const vertex = (i: number): Vertex => {
-      const dx = pos.getX(i),
-        dy = pos.getY(i),
-        dz = pos.getZ(i)
+    // Still consume the random stream for any upstream rocks that follow.
+    if (cutBank && !onRiver) return
+    const avg = Math.cbrt(rx * ry * rz)
+    const detail = details[avg < 0.19 ? 0 : avg < 0.6 ? 1 : avg < 1.4 ? 2 : 3]!
+    let template = templates.get(detail)
+    if (!template) {
+      template = rockTemplate(detail)
+      templates.set(detail, template)
+    }
+    const { points, indices, shapes } = template
+    let shape = shapes.get(k)
+    if (!shape) {
+      shape = points.map(([x, y, z]) => [power(x, k), power(y, k), power(z, k)])
+      shapes.set(k, shape)
+    }
+    const ca = Math.cos(tilt),
+      sa = Math.sin(tilt)
+    for (let i = 0; i < points.length; i++) {
+      const [dx, dy, dz] = points[i]!
       const noise =
         Math.sin(5 * dx + 3 * dy + s) * Math.cos(4 * dz + s) * 0.08 +
         0.05 * Math.sin(9 * dy + 8 * dz + 5 * dx + s) +
         0.025 * Math.cos(20 * dx - 12 * dy + s)
       const l = 1 + noise
-      const X = rx * power(dx, k) * l,
-        Y = ry * power(dy, k) * l,
-        Z = rz * power(dz, k) * l
-      return [x + ca * X + sa * Y, y + ca * Y - sa * X, z + Z + X * 0.09]
+      const X = rx * shape[i]![0] * l,
+        Y = ry * shape[i]![1] * l,
+        Z = rz * shape[i]![2] * l
+      deformed[i] ??= [0, 0, 0]
+      const p = deformed[i]!
+      p[0] = x + ca * X + sa * Y
+      p[1] = y + ca * Y - sa * X
+      p[2] = z + Z + X * 0.09
     }
-    for (let i = 0; i < pos.count; i += 3) tri(vertex(i), vertex(i + 1), vertex(i + 2), mat, shade)
+    for (let i = 0; i < indices.length; i += 3)
+      tri(deformed[indices[i]!]!, deformed[indices[i + 1]!]!, deformed[indices[i + 2]!]!, mat, shade)
   }
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
@@ -189,9 +248,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       Math.sin(0.25 * x + Math.cos(0.78 * z))
     const scree = 0.24 * Math.sin(2.56 * x + 0.92 * z) * Math.cos(z * 2.45)
     const ridges =
-      0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z) + phase) +
-      0.36 * Math.cos(0.26 * z + 0.2 * x - phase)
-    const rise = Math.max(0, j - 5)*(s.cityTowers>0 ? Math.max(0, 1-s.cityLift/9):1)
+      0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z) + phase) + 0.36 * Math.cos(0.26 * z + 0.2 * x - phase)
+    const rise = Math.max(0, j - 5) * (s.cityTowers > 0 ? Math.max(0, 1 - s.cityLift / 9) : 1)
     // Keep the original submerged shelf. Above the strand, broad strata
     // split into gullies, with softer dune crests in the pyramid valley.
     const shelf = Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree
@@ -207,17 +265,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     return [x, y, z]
   }
   const sectors = preview ? 156 : 336
-  for (let i = 0; i < sectors; i++)
-    for (let j = 0; j < 26; j++) {
-      const a = (TAU * i) / sectors,
-        b = (TAU * (i + 1)) / sectors
-      const l = ridge(a, j),
-        r = ridge(b, j),
-        u = ridge(a, j + 1),
-        v = ridge(b, j + 1)
-      tri(l, u, v, 0, 0.8)
-      tri(v, r, l, 0, 0.8)
+  const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
+  let left = ridgeColumn(0)
+  for (let i = 1; i <= sectors; i++) {
+    const right = ridgeColumn(i)
+    for (let j = 1; j < right.length; j++) {
+      tri(left[j - 1]!, left[j]!, right[j]!, 0, 0.8)
+      tri(right[j]!, right[j - 1]!, left[j - 1]!, 0, 0.8)
     }
+    left = right
+  }
   const bankStart = cursor
   // Fractured ledges and the river shelf.
   for (let i = 0; i < 10; i++) {
@@ -239,8 +296,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       const x = side * (6.4 + rand() * 4.5 + Math.sin(z * 0.56) * 1.1) - 0.6
       const h = (z < 0 ? 6.2 : 2.2) + rand() * 5 + Math.max(0, -z * 0.37)
       const slope = open ? Math.max(0.12, 0.45 - 0.04 * z) : area === 5 ? 0.6 : 1
-      const peak =
-        s.rockHeight * (area >= 6 ? 1.4 + 2.1 * rand() : area === 4 ? 2 + rand() * 12 : slope * h)
+      const peak = s.rockHeight * (area >= 6 ? 1.4 + 2.1 * rand() : area === 4 ? 2 + rand() * 12 : slope * h)
       const radius = s.rockWidth * (area === 4 ? 0.56 : 1 + rand() * 1.8)
       const lane = x * (open ? 1.2 : 1) + (s.riverEnabled && z < -2 ? 3.2 * side : 0)
       rock(
@@ -497,11 +553,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const angle = 0.54 + k * Math.PI * 0.5
         const nx = Math.sin(angle),
           nz = Math.cos(angle)
-        const at = (u: number, y: number, r: number): Vertex => [
-          x + nx * r + nz * u,
-          y,
-          z + nz * r - nx * u,
-        ]
+        const at = (u: number, y: number, r: number): Vertex => [x + nx * r + nz * u, y, z + nz * r - nx * u]
         const base = retreat * s.tiers
         tri([x, 0.05, z], at(-base, 0.05, base), at(base, 0.05, base), 4, 0.8)
         for (let i = 0; i < s.tiers; i++) {
@@ -589,8 +641,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         drum(x, 0.95, z, 0.64, 0.09)
         drum(x, 1.04, z, 0.56, 0.05)
         drum(x, 1.09, z, 0.61, 0.07)
-        for (let k = 0; k < levels; k++)
-          drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.77)
+        for (let k = 0; k < levels; k++) drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.77)
         const y = 1.16 + 0.77 * levels
         // Turned neck, fillet, sloped echinus and a square abacus.
         drum(x, y, z, 0.46, 0.08)
@@ -601,8 +652,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         if (j > 1) {
           course(x, z, 0.51, 1.15, y + 0.47, y + 0.82)
           course(x, z, 0.59, 1.15, y + 0.82, y + 0.97, 1, carving)
-          for (let i = -3; i <= 3; i++)
-            course(x + side * 0.56, z + i * 0.32, 0.07, 0.085, y + 0.68, y + 0.82)
+          for (let i = -3; i <= 3; i++) course(x + side * 0.56, z + i * 0.32, 0.07, 0.085, y + 0.68, y + 0.82)
         }
       }
       // Individual sunken treads rise out of the water to each colonnade.
@@ -654,7 +704,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   // Cut back natural banks for a freestanding pool hall. Keep the
   // distant ridgeline, main channel and all independently placed objects.
-  if(excavated(s)||machineExcavated(s))cursor=bankStart
+  if (cutBank) cursor = bankStart
   // Build one continuous valley with a closed cliff face and sloping
   // foothills. riverBank() fits its cross sections to the live channel.
   const brink = LIP + 0.08
@@ -672,7 +722,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
         const x = riverX + Math.sign(i) * r
         const z = riverZ - d
-        const y=riverGround(x,z)
+        const y = riverGround(x, z)
         strip.push([x, y, z])
       }
       return strip
@@ -725,8 +775,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   transitArchitecture(s, tri, preview)
   gargoyle(s, tri, preview)
   islandMachinery(s, tri, preview)
-  const terraceStart=cursor
-  terraceArchitecture(s,tri,preview)
+  const terraceStart = cursor
+  terraceArchitecture(s, tri, preview)
   const solidCount = cursor / 8
   // Fractional material IDs set the density threshold for a whole plant.
   // Hemp vertices store their root in the normal slot to scale around the soil.
@@ -749,13 +799,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       root[2] + length * d * t + c * width * side,
     ]
     const n: Vertex = [c * 0.45, 0.85, d * 0.45]
+    // All blades with the same tessellation share the serrated outline.
+    bladeProfiles[segments] ??= Array.from({ length: segments }, (_, j) =>
+      j === segments - 1 ? 0 : Math.sin(((j + 1) / segments) * Math.PI) ** 0.74 * ((j + 1) % 2 ? 1 : 0.75),
+    )
+    const widths = bladeProfiles[segments]!
+    let left = point(0, -0.12),
+      right = point(0, 0.12)
     for (let j = 0; j < segments; j++) {
-      const t = j / segments,
-        u = (j + 1) / segments
-      const a = j === 0 ? 0.12 : Math.sin(t * Math.PI) ** 0.74 * (j % 2 ? 1 : 0.75)
-      const b = j === segments - 1 ? 0 : Math.sin(u * Math.PI) ** 0.74 * ((j + 1) % 2 ? 1 : 0.75)
-      tri(point(t, -a), point(t, a), point(u, b), mat, shade, n)
-      if (b > 0) tri(point(t, -a), point(u, b), point(u, -b), mat, shade, n)
+      const t = (j + 1) / segments,
+        w = widths[j]!
+      const nextRight = point(t, w)
+      tri(left, right, nextRight, mat, shade, n)
+      if (!w) break
+      const nextLeft = point(t, -w)
+      tri(left, nextRight, nextLeft, mat, shade, n)
+      left = nextLeft
+      right = nextRight
     }
   }
   if (s.riverEnabled) {
@@ -766,15 +826,17 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const z = riverZ - rand() * 23
         const mat = 8 + rand() * 0.98
         for (let k = 0; k < 13; k++) {
-          const rx=x+rand()*.22
-          const rz=z+rand()*.22
-          const root: Vertex = [rx,riverGround(rx,rz)-.114,rz]
-          const start=cursor
+          const rx = x + rand() * 0.22
+          const rz = z + rand() * 0.22
+          const root: Vertex = [rx, riverGround(rx, rz) - 0.114, rz]
+          const start = cursor
           blade(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.021, mat, 0.81)
-          for(let n=start;n<cursor;n+=8){
-            const h=data[n+1]!-root[1]
-            const scale=(1+Math.max(0,h-.085))/Math.max(.001,Math.hypot(data[n+3]!,data[n+4]!,data[n+5]!))
-            for(let j=3;j<=5;j++) data[n+j]=data[n+j]!*scale
+          for (let n = start; n < cursor; n += 8) {
+            const h = data[n + 1]! - root[1]
+            const scale =
+              (1 + Math.max(0, h - 0.085)) /
+              Math.max(0.001, Math.hypot(data[n + 3]!, data[n + 4]!, data[n + 5]!))
+            for (let j = 3; j <= 5; j++) data[n + j] = data[n + j]! * scale
           }
         }
       }
@@ -788,7 +850,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   // Independent streams keep the same colonies across preview and full
   // geometry even when the upper river has fewer triangles.
-  seed=318271+area*8071+Math.imul(variant,0x9e3779b1)
+  seed = 318271 + area * 8071 + Math.imul(variant, 0x9e3779b1)
   for (let i = 0; i < 145; i++) {
     const side = i % 2 === 0 ? -1 : 1
     const z = rand() * 11.6 - 3.3,
@@ -796,7 +858,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     if (s.fire && Math.hypot(PIT.x - x, PIT.z - z) < 1.65) continue
     const y = rand() * 0.62 - 0.06
     const shade = 0.45 + rand(),
-      chance = patchDensity(rand()*.95,x,z,s.plantLayout)
+      chance = patchDensity(rand() * 0.95, x, z, s.plantLayout)
     for (let j = 0; j < 23; j++) {
       const h = 0.38 + rand() * 0.87,
         u = rand() * TAU
@@ -835,9 +897,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         }
       }
       {
-        const x=root[0], z=root[2]
+        const x = root[0],
+          z = root[2]
         roots.push({
-          x:bankPosition(s,x,z),
+          x: bankPosition(s, x, z),
           y,
           z,
           start,
@@ -854,43 +917,52 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           x = side * (3.71 + rand() * 1.58) - 0.73,
           y = rand() * 4.65 + 2.13
         if (area === 5) {
-          const start=cursor
+          const start = cursor
           stem(x, 0, z, y + 4, 0.086, 11.01)
           for (let j = 0; j < 13; j++) {
             const r: Vertex = [x, j * 0.67, z]
             for (let l = 0; l < 8; l++)
               blade(r, rand() * TAU, rand() * 0.7, rand() * 0.45, 0.054, 11.01, 0.81, 0.66)
           }
-          roots.push({start,end:cursor,x:bankPosition(s,x,z),y:0,z})
+          roots.push({ start, end: cursor, x: bankPosition(s, x, z), y: 0, z })
         }
       }
     }
   }
   // Widen the foreground gradually, keeping the fire pit fixed in world space.
-  for (let i = bankStart; i < cursor; i += 8) {
+  const { opening, bankStart: widening, fire } = s
+  for (let i = bankStart; opening !== 1 && i < cursor; i += 8) {
     // Rigid machinery and its footings must retain the same bearing and
     // circular cross-section when the river mouth widens.
     if (i === machineryStart) i = solidCount * 8
     if (i >= cursor) break
     const x = data[i]!,
       z = data[i + 2]!
-    if (Math.abs(x) > 35 || (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
-    const spread = bankPosition(s,1,z)
+    if (Math.abs(x) > 35 || (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
+    const spread = bankScale(opening, widening, z)
     data[i] = x * spread
     if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
   }
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   {
     for (let i = 0; i < (preview ? 11 : 38); i++) {
-      seed=1288+area*1237+Math.imul(variant,0x9e3779b1)+Math.imul(i+1,0x85ebca6b)
+      seed = 1288 + area * 1237 + Math.imul(variant, 0x9e3779b1) + Math.imul(i + 1, 0x85ebca6b)
       const sign = i % 2 === 0 ? -1 : 1
-      const rows=s.plantLayout==='Cultivated'
-      const z = rows ? 7.83-Math.floor(i/2)*.55+.062*rand() : i < 4 ? 6.32 + i * 0.27 : rand() * 9 - 2
-      const raw = rows ? sign*(3.73+.08*rand())-.52 : i < 4 ? (sign < 0 ? -3.92 : 2.85) + 0.25 * rand() : sign * (3.27 + rand() * 0.92) - 0.51
-      const x=bankPosition(s,raw,z)
+      const rows = s.plantLayout === 'Cultivated'
+      const z = rows
+        ? 7.83 - Math.floor(i / 2) * 0.55 + 0.062 * rand()
+        : i < 4
+          ? 6.32 + i * 0.27
+          : rand() * 9 - 2
+      const raw = rows
+        ? sign * (3.73 + 0.08 * rand()) - 0.52
+        : i < 4
+          ? (sign < 0 ? -3.92 : 2.85) + 0.25 * rand()
+          : sign * (3.27 + rand() * 0.92) - 0.51
+      const x = bankPosition(s, raw, z)
       if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 2) continue
       const y = i < 4 ? 0.43 : 0.04 + rand() * 0.51
-      const mat=10+(i<4?i*.11+.02:patchDensity(rand(),x,z,s.plantLayout))
+      const mat = 10 + (i < 4 ? i * 0.11 + 0.02 : patchDensity(rand(), x, z, s.plantLayout))
       const h = i < 4 ? 1.55 + rand() * 0.35 : 0.92 + rand() * 0.89
       const start = cursor
       hempAnchor = [x, y, z]
@@ -924,9 +996,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
   }
   // Use final bank coordinates and keep moving brass instruments clear.
-  if(hasVines(s)){
-    creepers(data.subarray(0,machineryStart),s,preview,tri)
-    if(terraceStart<solidCount*8)creepers(data.subarray(terraceStart,solidCount*8),s,preview,tri)
+  if (hasVines(s)) {
+    creepers(data.subarray(0, machineryStart), s, preview, tri)
+    if (terraceStart < solidCount * 8) creepers(data.subarray(terraceStart, solidCount * 8), s, preview, tri)
   }
-  return { vertices: data.subarray(0, cursor), solidCount, roots, architecture:{start:machineryStart/8,end:terraceStart/8} }
+  return {
+    vertices: data.subarray(0, cursor),
+    solidCount,
+    roots,
+    architecture: { start: machineryStart / 8, end: terraceStart / 8 },
+  }
 }

@@ -1,0 +1,40 @@
+:host {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  align-self: center;
+  font-size: var(--ui-label);
+  letter-spacing: normal;
+  text-transform: none;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  color: var(--aqua);
+}
+output {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: 210px;
+  white-space: normal;
+  color: var(--desk-text, #e5ffff);
+  background: var(--desk-face, #0c2228);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  padding: 6px;
+  font-size: var(--ui-detail);
+  box-shadow: 0 3px 14px #0005;
+}
+input {
+  width: 182px;
+  font-size: inherit;
+}

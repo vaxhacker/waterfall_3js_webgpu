@@ -23,8 +23,15 @@ class PhrasePreview extends LitElement {
   declare label: string
 
   static override styles = css`
-    :host { display: block; }
-    svg { width: 100%; display: block; background: #0003; border-radius: 9px; }
+    :host {
+      display: block;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      background: #0003;
+      border-radius: 9px;
+    }
   `
   protected override render() {
     const pitches = this.notes.map((p) => p.pitch)
@@ -54,17 +61,56 @@ export class InstrumentStudio extends SettingsPanel {
   static override styles = [
     ...super.styles,
     css`
-      :host { display: grid; gap: 10px; min-width: 0; }
-      strong { font-size: 13px; }
-      .pair { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; font-variant-numeric: tabular-nums; }
-      .pair :first-child { color: var(--aqua); }
-      .pair :last-child { color: #ffbf81; }
-      button, select { font-size: 13px; min-width: 0; padding: 8px; border: var(--ui-stroke); border-radius: 9px; }
-      select { background: #ffffff0d; width: 100%; }
-      option { background: hsl(var(--tint) 11%); }
-      details summary { color: var(--aqua); font-size: 12px; padding: 6px 0; cursor: pointer; }
-      details flow-slider { margin-top: 8px; }
-      .wave { background: #0003; border-radius: 9px; width: 100%; }
+      :host {
+        display: grid;
+        gap: 10px;
+        min-width: 0;
+      }
+      strong {
+        font-size: 13px;
+      }
+      .pair {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        justify-content: space-between;
+        font-variant-numeric: tabular-nums;
+      }
+      .pair :first-child {
+        color: var(--aqua);
+      }
+      .pair :last-child {
+        color: #ffbf81;
+      }
+      button,
+      select {
+        font-size: 13px;
+        min-width: 0;
+        padding: 8px;
+        border: var(--ui-stroke);
+        border-radius: 9px;
+      }
+      select {
+        background: #ffffff0d;
+        width: 100%;
+      }
+      option {
+        background: hsl(var(--tint) 11%);
+      }
+      details summary {
+        color: var(--aqua);
+        font-size: 12px;
+        padding: 6px 0;
+        cursor: pointer;
+      }
+      details flow-slider {
+        margin-top: 8px;
+      }
+      .wave {
+        background: #0003;
+        border-radius: 9px;
+        width: 100%;
+      }
     `,
   ]
 
@@ -82,8 +128,10 @@ export class InstrumentStudio extends SettingsPanel {
   ) {
     const index = Math.round(this.settings[key])
     return html`
-      <select aria-label=${label}
-        @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}>
+      <select
+        aria-label=${label}
+        @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}
+      >
         ${bank.map(({ name }, i) => html`<option ?selected=${i === index}>${i} · ${name}</option>`)}
       </select>
       ${this.slider(key)}
@@ -115,11 +163,20 @@ export class InstrumentStudio extends SettingsPanel {
     }
     return html`
       <strong>Wordless chant</strong>
-      <small>Original melodies made from synthesized vowels and breaths. Choose a voice setting or change just the phrase.</small>
+      <small
+        >Original melodies made from synthesized vowels and breaths. Choose a voice setting or change just the
+        phrase.</small
+      >
       <recipe-buttons grid subject="Chant presets" .recipes=${chantPresets} .settings=${s}></recipe-buttons>
-      <phrase-preview .notes=${notes} .duration=${time} .split=${split}
-        label=${style.name + ' · opening call and answer'}></phrase-preview>
-      <div class="pair"><small>Call · ${split.toFixed(1)} s</small><small>Answer · ${(time - split).toFixed(1)} s</small></div>
+      <phrase-preview
+        .notes=${notes}
+        .duration=${time}
+        .split=${split}
+        label=${style.name + ' · opening call and answer'}
+      ></phrase-preview>
+      <div class="pair">
+        <small>Call · ${split.toFixed(1)} s</small><small>Answer · ${(time - split).toFixed(1)} s</small>
+      </div>
       <small>${style.note}</small>
       ${this.phrase('audioChantStyle', 'Chant melody', chantStyles)}
       <strong>Articulation</strong>
@@ -150,10 +207,17 @@ export class InstrumentStudio extends SettingsPanel {
     }
     return html`
       <strong>Bass and keys</strong>
-      <small>Two bars follow the drum clock. Choose a patch for both parts or keep your sound and change the notes.</small>
+      <small
+        >Two bars follow the drum clock. Choose a patch for both parts or keep your sound and change the
+        notes.</small
+      >
       <recipe-buttons grid subject="Synth presets" .recipes=${synthPresets} .settings=${s}></recipe-buttons>
-      <phrase-preview .notes=${notes} .duration=${32} .split=${16}
-        label=${pattern.name + ' · two bars of bass and upper keys'}></phrase-preview>
+      <phrase-preview
+        .notes=${notes}
+        .duration=${32}
+        .split=${16}
+        label=${pattern.name + ' · two bars of bass and upper keys'}
+      ></phrase-preview>
       <div class="pair"><small>Bass · ${s.audioTempo.toFixed(0)} BPM</small><small>Upper keys</small></div>
       ${this.phrase('audioSynthPattern', 'Synth pattern', synthPatterns)}
       ${this.sliders('audioSynthTune', 'audioSynthKeys', 'audioSynthLength', 'audioSynthGlide')}
@@ -169,15 +233,22 @@ export class InstrumentStudio extends SettingsPanel {
     const wave = (frequency: number) =>
       Array.from({ length: 260 }, (_, i) => {
         const phase = (((2 * Math.PI * 6 * i) / 259) * frequency) / hz
-        const harmonics =
-          0.32 * Math.sin(phase * 2) + 0.64 * Math.sin(phase * 3) + 0.35 * Math.sin(phase * 5)
+        const harmonics = 0.32 * Math.sin(phase * 2) + 0.64 * Math.sin(phase * 3) + 0.35 * Math.sin(phase * 5)
         const shape = Math.sin(phase) + harmonics * s.audioCarrierBlend * 0.006
         return ((i * 240) / 259).toFixed(1) + ',' + (36 - shape * 18).toFixed(1)
       }).join(' ')
     return html`
       <strong>DMT carrier tone</strong>
-      <small>Two quiet synthesized tones. Set a centre pitch and move the second tone above it. Start with a low level.</small>
-      <recipe-buttons grid subject="Carrier presets" .recipes=${carrierPresets} .settings=${s}></recipe-buttons>
+      <small
+        >Two quiet synthesized tones. Set a centre pitch and move the second tone above it. Start with a low
+        level.</small
+      >
+      <recipe-buttons
+        grid
+        subject="Carrier presets"
+        .recipes=${carrierPresets}
+        .settings=${s}
+      ></recipe-buttons>
       <svg class="wave" viewBox="0 0 240 72" role="img" aria-label="Carrier pitch and overtone sketch">
         <polyline fill="none" stroke="var(--aqua)" stroke-width="1.7" points=${wave(hz)}></polyline>
         <polyline fill="none" stroke="#ffbf81" stroke-width="1.1" points=${wave(hz + offset)}></polyline>
@@ -202,10 +273,10 @@ export class InstrumentStudio extends SettingsPanel {
         kind === 'Carrier'
           ? null
           : html`<details>
-        <summary>Shared root and tempo</summary>
-        <small>These also change the other voices, percussion and clocked delays.</small>
-        ${this.sliders('audioRoot', 'audioTempo')}
-      </details>`
+              <summary>Shared root and tempo</summary>
+              <small>These also change the other voices, percussion and clocked delays.</small>
+              ${this.sliders('audioRoot', 'audioTempo')}
+            </details>`
       }
     `
   }

@@ -9,22 +9,21 @@
   max-width: min(var(--tip-width), calc(100vw - 20px));
   padding: 10px 13px;
   border-radius: min(16px, var(--radius, 12px));
-  background:
+  --tip-panel:
     linear-gradient(150deg, hsl(var(--tint, 194 44%) 91% / calc(var(--sheen, 0.14) * 0.5)), transparent 48%),
     linear-gradient(
       115deg,
       hsl(var(--tint, 194 44%) 13% / var(--tip-opacity)),
       hsl(var(--tint, 194 44%) 6% / var(--tip-opacity))
     );
+  background: var(--desk-select, var(--tip-panel));
   backdrop-filter: blur(var(--blur, 14px)) saturate(125%);
-  color: #f3fafa;
+  color: var(--desk-face, #f3fafa);
   border: 1px solid hsl(var(--tint, 194 44%) 92% / var(--rim, 0.2));
-  --tip-shadow:
-    0 5px 24px #020b1059,
-    inset 0 1px 0 #ffffff08;
-  box-shadow:var(--desk-rim,var(--tip-shadow));
+  --tip-shadow: 0 5px 24px #020b1059, inset 0 1px 0 #ffffff08;
+  box-shadow: var(--desk-rim, var(--tip-shadow));
   font:
-    450 var(--tip-size)/1.45 var(--desk-font,Inter),
+    450 var(--tip-size)/1.45 var(--desk-font, Inter),
     'Segoe UI',
     Arial,
     sans-serif;
@@ -36,7 +35,7 @@
 }
 strong {
   display: block;
-  color: var(--aqua, #62eed8);
+  color: var(--desk-color, var(--aqua, #62eed8));
   font-family: var(--display, inherit);
   font-variant-caps: var(--caps, normal);
   text-shadow: var(--title-shadow, none);

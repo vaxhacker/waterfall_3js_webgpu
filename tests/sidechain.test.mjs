@@ -11,7 +11,8 @@ const { outputFiles } = await build({
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation } from './src/sim/dynamics'
       export { defaults } from './src/sim/settings'
-      export { modulate } from './src/sim/modulation'
+      export { modulate, liveSettings } from './src/sim/modulation'
+      export { airState } from './src/sim/environment'
     `,
     resolveDir: process.cwd(),
   },
@@ -33,6 +34,7 @@ const {
   Sidechain,
   Simulation,
   addChainRoutes,
+  airState,
   chainAdvice,
   chainControls,
   chainDefaults,
@@ -41,6 +43,7 @@ const {
   detectorDefaults,
   devices,
   follow,
+  liveSettings,
   modulate,
   restoreScene,
   sceneJSON,
@@ -56,7 +59,16 @@ test('saved scenes without peak, transient and hold controls keep their RMS beha
   const rig = new CameraRig()
   const sim = new Simulation()
   const scene = JSON.parse(sceneJSON({ ...defaults, chainGain: 10, chainDepth: -20 }, rig, sim, 0))
-  const legacy = ['chainLow', 'chainHigh', 'chainDepth', 'chainGate', 'chainGain', 'chainCurve', 'chainAttack', 'chainRelease']
+  const legacy = [
+    'chainLow',
+    'chainHigh',
+    'chainDepth',
+    'chainGate',
+    'chainGain',
+    'chainCurve',
+    'chainAttack',
+    'chainRelease',
+  ]
   for (const key of Object.keys(chainDefaults)) if (!legacy.includes(key)) delete scene.settings[key]
   const { settings: s } = restoreScene(JSON.stringify(scene), rig, sim)
   assert.deepEqual([s.chainPeak, s.chainTransient, s.chainHold, s.chainDepth], [0, 0, 0, -20])
@@ -89,7 +101,10 @@ const recipe = (name) => chainPresets.find((p) => p.name === name)
 test('all sidechain presets have complete controls, distinct motion and saveable signed routes', () => {
   const keys = Object.keys(chainDefaults).sort()
   assert.deepEqual(Object.keys(chainAdvice).sort(), keys)
-  assert.deepEqual(Object.keys(chainControls).sort(), keys.filter(key=>key!=='chainCompress'))
+  assert.deepEqual(
+    Object.keys(chainControls).sort(),
+    keys.filter((key) => key !== 'chainCompress'),
+  )
   assert.equal(defaults.chainCompress, false)
   assert.equal(new Set(chainPresets.map((p) => p.name)).size, chainPresets.length)
   const levels = new Set()
@@ -157,6 +172,22 @@ test('talk-over ducks only explicitly added audio routes, bass duck reverses pos
   assert.ok(dip.flow < s.flow && dip.foam < s.foam)
 })
 
+test('frame sampling applies routes before ice and liquid mixing without changing editable dials', () => {
+  const sim = { signalTime: 1.25, time: 0.32 }
+  assert.equal(liveSettings(defaults, sim), defaults)
+  for (const routes of [{}, { liquidMix: 16, airTemp: 1 }, { liquidMix: 17, rateA: 2 }]) {
+    const base = { ...defaults, liquidMix: 47, liquidB: 'Molasses', iceGrowth: 2, airTemp: -4, routes }
+    const original = structuredClone(base)
+    const sampled = liveSettings(base, sim, 0.23)
+    const expected = airState(modulate(original, sim.signalTime, 0.23), sim.time)
+    assert.deepEqual(sampled, expected)
+    assert.notEqual(sampled, base)
+    liveSettings(base, { signalTime: 1.5, time: 0.42 }, 0.07)
+    assert.deepEqual(sampled, expected)
+    assert.deepEqual(base, original)
+  }
+})
+
 test('hold uses only its remaining time and the release spans any frame boundary', () => {
   const s = { ...chainDefaults, chainHold: 80, chainRelease: 120 }
   for (const fps of [10, 30, 60, 144]) {
@@ -200,7 +231,9 @@ class TestContext {
   parameter() {
     return {
       cancelled: [],
-      cancelScheduledValues(t){this.cancelled.push(t)},
+      cancelScheduledValues(t) {
+        this.cancelled.push(t)
+      },
       changes: [],
       setTargetAtTime(...args) {
         this.changes.push(args)
@@ -211,13 +244,26 @@ class TestContext {
     return { ...this.node(), gain: this.parameter() }
   }
   createBiquadFilter() {
-    const filter = { ...this.node(), Q: this.parameter(), gain: this.parameter(), frequency: this.parameter() }
+    const filter = {
+      ...this.node(),
+      Q: this.parameter(),
+      gain: this.parameter(),
+      frequency: this.parameter(),
+    }
     this.filters.push(filter)
     return filter
   }
-  compressors=[]
-  createDynamicsCompressor(){
-    const node={...this.node(),threshold:this.parameter(),knee:this.parameter(),ratio:this.parameter(),attack:this.parameter(),release:this.parameter(),reduction:-11.75}
+  compressors = []
+  createDynamicsCompressor() {
+    const node = {
+      ...this.node(),
+      threshold: this.parameter(),
+      knee: this.parameter(),
+      ratio: this.parameter(),
+      attack: this.parameter(),
+      release: this.parameter(),
+      reduction: -11.75,
+    }
     this.compressors.push(node)
     return node
   }
@@ -258,7 +304,10 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
   let enabled = false
   const ctx = new TestContext()
   const base = { ...defaults, ...recipe('Hi-hats').patch }
-  const chain = new Sidechain(() => (enabled ? ctx.source : undefined), () => base)
+  const chain = new Sidechain(
+    () => (enabled ? ctx.source : undefined),
+    () => base,
+  )
   await chain.connect('Mix')
   assert.equal(chain.mode, undefined)
   assert.match(chain.message, /Enable/)
@@ -290,58 +339,85 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
   close(chain.value, -0.25 * chain.level)
   chain.disconnect()
   assert.equal(ctx.closed, false)
-  assert.equal(ctx.edges.some(([from]) => from === ctx.source), false)
+  assert.equal(
+    ctx.edges.some(([from]) => from === ctx.source),
+    false,
+  )
   assert.deepEqual([chain.mode, chain.level, chain.input, chain.value], [undefined, 0, 0, 0])
 })
 
-test('only external inputs can insert dynamics, with a real bypass and one silent analysis sink',async()=>{
-  const contexts=[]
-  devices.AudioContext=class extends TestContext{constructor(){super();contexts.push(this)}}
-  const mix=new TestContext()
-  const base={...defaults,chainCompress:true,chainCompThreshold:-37,chainCompRatio:4,chainCompAttack:14,chainCompRelease:360,chainCompKnee:7,chainCompTrim:-6}
-  const chain=new Sidechain(()=>mix.source,()=>base)
-  const roundtrip=restoreScene(sceneJSON(base,new CameraRig(),new Simulation(),0),new CameraRig(),new Simulation())
-  assert.deepEqual(roundtrip.settings,base)
-  await chain.connect('Mix')
-  chain.tick(base,.1)
-  mix.checkGraph()
-  assert.equal(mix.compressors.length,0)
-  await chain.connect('Water')
-  assert.equal(chain.reduction,0)
-  assert.equal(contexts.length,0)
-  const track=new EventTarget()
-  track.stop=()=>{}
-  devices.navigator={mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track]})}}
-  for(const mode of ['Mic','File']){
-    await chain.connect(mode,{name:'quiet.wav',arrayBuffer:async()=>new ArrayBuffer(8)})
-    assert.equal(chain.mode,mode)
-    const ctx=contexts.at(-1)
-    const [node]=ctx.compressors
-    ctx.checkGraph()
-    assert.deepEqual(['threshold','ratio','attack','release','knee'].map(k=>node[k].value),[-37,4,.014,.36,7])
-    const trim=ctx.edges.find(([from])=>from===node)[1]
-    close(trim.gain.value,10**(-.3))
-    assert.ok(ctx.edges.some(([a,b])=>a===trim && b===ctx.filters[0]))
-    assert.equal(chain.reduction,11.75)
-    const wetCount=ctx.edges.length
-    for(let i=0;i<4;i++){
-      chain.tick({...base,chainCompress:false},.02)
-      assert.equal(ctx.edges.length,wetCount-2)
-      assert.ok(!ctx.edges.some(([a,b])=>[node,trim].includes(a)||[node,trim].includes(b)))
-      assert.equal(chain.reduction,0)
-      ctx.checkGraph()
-      chain.tick(base,.02)
-      ctx.checkGraph()
-      assert.equal(chain.reduction,11.75)
-      assert.equal(ctx.compressors.length,1)
+test('only external inputs can insert dynamics, with a real bypass and one silent analysis sink', async () => {
+  const contexts = []
+  devices.AudioContext = class extends TestContext {
+    constructor() {
+      super()
+      contexts.push(this)
     }
-    for(let i=0;i<4;i++)chain.tick({...base,chainCompThreshold:-16},.1)
-    assert.deepEqual(node.threshold.changes.at(-1),[-16,1,.012])
-    assert.equal(node.threshold.changes.length,2)
+  }
+  const mix = new TestContext()
+  const base = {
+    ...defaults,
+    chainCompress: true,
+    chainCompThreshold: -37,
+    chainCompRatio: 4,
+    chainCompAttack: 14,
+    chainCompRelease: 360,
+    chainCompKnee: 7,
+    chainCompTrim: -6,
+  }
+  const chain = new Sidechain(
+    () => mix.source,
+    () => base,
+  )
+  const roundtrip = restoreScene(
+    sceneJSON(base, new CameraRig(), new Simulation(), 0),
+    new CameraRig(),
+    new Simulation(),
+  )
+  assert.deepEqual(roundtrip.settings, base)
+  await chain.connect('Mix')
+  chain.tick(base, 0.1)
+  mix.checkGraph()
+  assert.equal(mix.compressors.length, 0)
+  await chain.connect('Water')
+  assert.equal(chain.reduction, 0)
+  assert.equal(contexts.length, 0)
+  const track = new EventTarget()
+  track.stop = () => {}
+  devices.navigator = { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } }
+  for (const mode of ['Mic', 'File']) {
+    await chain.connect(mode, { name: 'quiet.wav', arrayBuffer: async () => new ArrayBuffer(8) })
+    assert.equal(chain.mode, mode)
+    const ctx = contexts.at(-1)
+    const [node] = ctx.compressors
+    ctx.checkGraph()
+    assert.deepEqual(
+      ['threshold', 'ratio', 'attack', 'release', 'knee'].map((k) => node[k].value),
+      [-37, 4, 0.014, 0.36, 7],
+    )
+    const trim = ctx.edges.find(([from]) => from === node)[1]
+    close(trim.gain.value, 10 ** -0.3)
+    assert.ok(ctx.edges.some(([a, b]) => a === trim && b === ctx.filters[0]))
+    assert.equal(chain.reduction, 11.75)
+    const wetCount = ctx.edges.length
+    for (let i = 0; i < 4; i++) {
+      chain.tick({ ...base, chainCompress: false }, 0.02)
+      assert.equal(ctx.edges.length, wetCount - 2)
+      assert.ok(!ctx.edges.some(([a, b]) => [node, trim].includes(a) || [node, trim].includes(b)))
+      assert.equal(chain.reduction, 0)
+      ctx.checkGraph()
+      chain.tick(base, 0.02)
+      ctx.checkGraph()
+      assert.equal(chain.reduction, 11.75)
+      assert.equal(ctx.compressors.length, 1)
+    }
+    for (let i = 0; i < 4; i++) chain.tick({ ...base, chainCompThreshold: -16 }, 0.1)
+    assert.deepEqual(node.threshold.changes.at(-1), [-16, 1, 0.012])
+    assert.equal(node.threshold.changes.length, 2)
     chain.disconnect()
-    assert.equal(chain.reduction,0)
-    assert.equal(ctx.closed,true)
-    assert.equal(ctx.edges.length,0)
+    assert.equal(chain.reduction, 0)
+    assert.equal(ctx.closed, true)
+    assert.equal(ctx.edges.length, 0)
   }
 })
 
@@ -488,50 +564,78 @@ test('mic errors distinguish insecure sites, blocked permission, missing and bus
   }
 })
 
-test('water impact input uses the existing ADSR and signed mapping path without audio devices', async()=>{
-  const chain=new Sidechain(()=>{throw Error('Audio playback not needed')})
-  const sim=new Simulation()
-  sim.waterInput=chain
-  const s={...defaults,chainGain:0,chainAttack:2,chainRelease:20,chainThreshold:-30,chainAdsr:100,chainDepth:50,senseRadius:3,senseX:0,senseZ:2,routes:{flow:16}}
+test('water impact input uses the existing ADSR and signed mapping path without audio devices', async () => {
+  const chain = new Sidechain(() => {
+    throw Error('Audio playback not needed')
+  })
+  const sim = new Simulation()
+  sim.waterInput = chain
+  const s = {
+    ...defaults,
+    chainGain: 0,
+    chainAttack: 2,
+    chainRelease: 20,
+    chainThreshold: -30,
+    chainAdsr: 100,
+    chainDepth: 50,
+    senseRadius: 3,
+    senseX: 0,
+    senseZ: 2,
+    routes: { flow: 16 },
+  }
   await chain.connect('Water')
-  assert.equal(chain.mode,'Water')
-  chain.impact(s,'senseDrops',1,5,5)
+  assert.equal(chain.mode, 'Water')
+  chain.impact(s, 'senseDrops', 1, 5, 5)
   sim.tick(s)
-  assert.equal(chain.level,0)
-  chain.impact({...s,senseDrops:0},'senseDrops',1,0,2)
+  assert.equal(chain.level, 0)
+  chain.impact({ ...s, senseDrops: 0 }, 'senseDrops', 1, 0, 2)
   sim.tick(s)
-  assert.equal(chain.level,0)
-  chain.impact(s,'senseDrops',1,0,2)
+  assert.equal(chain.level, 0)
+  chain.impact(s, 'senseDrops', 1, 0, 2)
   sim.tick(s)
-  assert.ok(chain.level>0)
-  close(chain.value,chain.level*.5)
-  assert.ok(modulate(s,sim.signalTime,chain.value).flow>s.flow)
-  for(let i=0;i<40;i++)sim.tick(s)
-  close(chain.level,0)
-  chain.impact(s,'senseSplash',.65,0,2)
-  chain.sampleWater({...s,chainDepth:-50},1/120)
-  assert.ok(chain.value<0)
+  assert.ok(chain.level > 0)
+  close(chain.value, chain.level * 0.5)
+  assert.ok(modulate(s, sim.signalTime, chain.value).flow > s.flow)
+  for (let i = 0; i < 40; i++) sim.tick(s)
+  close(chain.level, 0)
+  chain.impact(s, 'senseSplash', 0.65, 0, 2)
+  chain.sampleWater({ ...s, chainDepth: -50 }, 1 / 120)
+  assert.ok(chain.value < 0)
   chain.disconnect()
-  chain.impact(s,'senseStone',1,0,2)
+  chain.impact(s, 'senseStone', 1, 0, 2)
   sim.tick(s)
-  close(chain.value,0)
-  assert.equal(chain.mode,undefined)
+  close(chain.value, 0)
+  assert.equal(chain.mode, undefined)
 })
 
-test('contact source sees real drops, skip stones, props, splash and rain once at fixed ticks',()=>{
-  const sim=new Simulation()
-  const hits=[]
-  let ticks=0
-  sim.waterInput={impact:(_,kind,energy)=>{if(energy>0)hits.push(kind)},sampleWater:()=>ticks++}
-  const s={...defaults,weather:'Rain',rain:100,riverEnabled:false,spray:0}
-  const point=new CameraRig().target.set(0,0,2)
-  sim.splash(point,s)
-  for (const kind of ['drop','stone','Cork']){
-    sim.bodies.push({p:point.clone().set(hits.length,.005,2),v:point.clone().set(0,-2,kind==='stone'?8:0),radius:.04,kind,angle:0,age:0,skips:0})
-    sim.tick(s)
-    sim.bodies.length=0
+test('contact source sees real drops, skip stones, props, splash and rain once at fixed ticks', () => {
+  const sim = new Simulation()
+  const hits = []
+  let ticks = 0
+  sim.waterInput = {
+    impact: (_, kind, energy) => {
+      if (energy > 0) hits.push(kind)
+    },
+    sampleWater: () => ticks++,
   }
-  sim.advance(.1,s)
-  assert.equal(ticks,15)
-  for (const k of ['senseDrops','senseStone','senseObjects','senseSplash','senseRain'])assert.ok(hits.includes(k),k)
+  const s = { ...defaults, weather: 'Rain', rain: 100, riverEnabled: false, spray: 0 }
+  const point = new CameraRig().target.set(0, 0, 2)
+  sim.splash(point, s)
+  for (const kind of ['drop', 'stone', 'Cork']) {
+    sim.bodies.push({
+      p: point.clone().set(hits.length, 0.005, 2),
+      v: point.clone().set(0, -2, kind === 'stone' ? 8 : 0),
+      radius: 0.04,
+      kind,
+      angle: 0,
+      age: 0,
+      skips: 0,
+    })
+    sim.tick(s)
+    sim.bodies.length = 0
+  }
+  sim.advance(0.1, s)
+  assert.equal(ticks, 15)
+  for (const k of ['senseDrops', 'senseStone', 'senseObjects', 'senseSplash', 'senseRain'])
+    assert.ok(hits.includes(k), k)
 })

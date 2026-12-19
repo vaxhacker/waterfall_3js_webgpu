@@ -128,11 +128,9 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioDensity: 'Average number of grains triggered each second.',
   audioPitch: 'Transpose individual grains in semitones. Twelve semitones doubles the playback rate.',
   audioPlayhead: 'Choose the center of the sampled region. Map an LFO to scan through the recording.',
-  audioSpread:
-    'Scatter grains around the playhead and across the stereo field. Zero repeats a single slice.',
+  audioSpread: 'Scatter grains around the playhead and across the stereo field. Zero repeats a single slice.',
   audioReverse: 'Set the share of grains that read the selected slice of water backwards.',
-  audioResonance:
-    'Pass this share of grains through narrow resonances tuned to the root and its harmonics.',
+  audioResonance: 'Pass this share of grains through narrow resonances tuned to the root and its harmonics.',
   audioChoir: 'Overlap slow, breathy notes. Each enters at a different pitch and moves across the pool.',
   audioVowel: 'Sweep the choir’s resonances from “oo” through “ah” to “ee”.',
   audioCalls: 'Add pairs of synthesized bird calls that answer each other from opposite banks.',

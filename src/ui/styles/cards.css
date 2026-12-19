@@ -17,19 +17,20 @@
   font-size: var(--ui-detail);
   font-weight: 550;
   background: #ffffff0b;
-  color: #d5e7e7;
+  color: var(--silver-ink, #d5e7e7);
 }
-.actions button.morph, .actions button:only-child {
+.actions button.morph,
+.actions button:only-child {
   color: var(--aqua);
   background: color-mix(in srgb, var(--aqua) 7%, transparent);
 }
 .mix {
-  color: #ffdfab;
+  color: var(--silver-ink, #ffdfab);
   gap: 3px;
   white-space: nowrap;
 }
 .actions button.mix {
-  color: #ffdfab;
+  color: var(--silver-ink, #ffdfab);
   background: #ffca7b13;
 }
 footer .mix {
@@ -125,7 +126,7 @@ footer .mix {
 }
 .caption small {
   margin-top: 3px;
-  color: #dde9e8;
+  color: var(--silver-ink, #dde9e8);
   font-size: clamp(11.5px, 0.85vw, 13px);
   line-height: 1.3;
 }
@@ -151,6 +152,6 @@ footer .mix {
 }
 .warning {
   left: 10px;
-  color: #ffe0aa;
+  color: var(--silver-ink, #ffe0aa);
   background: #1b140ee0;
 }

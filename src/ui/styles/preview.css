@@ -55,6 +55,16 @@ canvas[data-time] {
   opacity: 1;
   transition: opacity 0.26s ease-in-out;
 }
+.detail-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 19px 0 9px;
+}
+.detail-name h4 {
+  margin: 0;
+}
 h4 {
   font-size: clamp(23px, 2vw, 34px);
   letter-spacing: -0.04em;

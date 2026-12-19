@@ -20,18 +20,61 @@ export class StereoMeter extends LitElement {
   private readout?: HTMLElement
 
   static override styles = css`
-    :host { display: grid; grid-template-columns: minmax(0, 1fr) 43px; align-items: center; gap: 6px; }
-    .rows { display: grid; gap: 2px; }
-    .rail { position: relative; height: 6px; background: #081519; border-radius: 2px; overflow: hidden; }
-    .rail::before, .rail::after { content: ''; position: absolute; inset: 0; }
+    :host {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 43px;
+      align-items: center;
+      gap: 6px;
+    }
+    .rows {
+      display: grid;
+      gap: 2px;
+    }
+    .rail {
+      position: relative;
+      height: 6px;
+      background: #081519;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .rail::before,
+    .rail::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
     .rail::before {
-      background: linear-gradient(to right, #268a85, var(--aqua, #80f9e4) 72%, #eed06e 81.8%, #ffab5c 90.8%, #ff697c 91%);
+      background: linear-gradient(
+        to right,
+        #268a85,
+        var(--aqua, #80f9e4) 72%,
+        #eed06e 81.8%,
+        #ffab5c 90.8%,
+        #ff697c 91%
+      );
       clip-path: inset(0 var(--empty, 100%) 0 0);
     }
-    .rail::after { background: repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px); }
-    .hold { position: absolute; inset-block: 0; right: var(--hold, 100%); width: 2px; background: #f7ffff; z-index: 1; }
-    .db { text-align: right; font: 11px/1.3 ui-monospace, monospace; color: var(--ui-muted); }
-    .db.hot { color: #ff8590; }
+    .rail::after {
+      background: repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px);
+    }
+    .hold {
+      position: absolute;
+      inset-block: 0;
+      right: var(--hold, 100%);
+      width: 2px;
+      background: #f7ffff;
+      z-index: 1;
+    }
+    .db {
+      text-align: right;
+      font:
+        11px/1.3 ui-monospace,
+        monospace;
+      color: var(--ui-muted);
+    }
+    .db.hot {
+      color: #ff8590;
+    }
   `
   override connectedCallback() {
     super.connectedCallback()
@@ -78,14 +121,22 @@ export class StereoMeter extends LitElement {
   }
   protected override render() {
     return html`<div class="rows">
-      ${['left', 'right'].map(
-        (side) => html`
-        <div class="rail" role="meter" aria-label=${this.label + ' ' + side + ' peak'}
-          aria-valuemin="-60" aria-valuemax="6" aria-valuenow="-60"><span class="hold"></span></div>
-      `,
-      )}
-    </div>
-    <span class="db" aria-hidden="true">−∞</span>`
+        ${['left', 'right'].map(
+          (side) => html`
+            <div
+              class="rail"
+              role="meter"
+              aria-label=${this.label + ' ' + side + ' peak'}
+              aria-valuemin="-60"
+              aria-valuemax="6"
+              aria-valuenow="-60"
+            >
+              <span class="hold"></span>
+            </div>
+          `,
+        )}
+      </div>
+      <span class="db" aria-hidden="true">−∞</span>`
   }
 }
 customElements.define('stereo-meter', StereoMeter)

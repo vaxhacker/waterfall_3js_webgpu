@@ -39,9 +39,7 @@ const {
   morph,
   fieldKey,
   prepare,
-} = await import(
-  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
-)
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const scene = (name) => preset(sceneIndex(name))
 
@@ -61,7 +59,7 @@ test('an authored starting view leaves manual movement free and zero restores au
   assert.equal(rig.yaw, yaw)
   rig.frame({ ...s, frameRadius: 0 })
   const auto = new CameraRig()
-  auto.frame({ ...preset(0), region: s.region })
+  auto.frame({ ...preset(0), frameRadius: 0, region: s.region })
   assert.deepEqual(rig.target.toArray(), auto.target.toArray())
   assert.equal(rig.radius, auto.radius)
 })

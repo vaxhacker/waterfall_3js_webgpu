@@ -214,8 +214,7 @@ export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
     'Add this many thirty-second notes at the audio tempo. Four gives an eighth note, six a dotted eighth.',
-  audioStereoOffset:
-    'Delay the right reflections by this many milliseconds. Negative values delay the left.',
+  audioStereoOffset: 'Delay the right reflections by this many milliseconds. Negative values delay the left.',
   audioEarly: 'Blend in a pair of near-wall reflections ahead of the long tail.',
   audioSize:
     'Stretch or compress the response, including gates and early reflections. Large measured spaces have a memory limit.',

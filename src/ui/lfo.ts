@@ -1,14 +1,7 @@
 import lfoStyles from './styles/lfo.css'
 import './route-list'
 import { html, svg, nothing } from 'lit'
-import {
-  channels,
-  envelopeTimes,
-  frequency,
-  lfoEnvelope,
-  oscillator,
-  type Channel,
-} from '../sim/modulation'
+import { channels, envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
 import { shapes } from '../sim/settings'
 import { lfoColors, SettingsPanel } from './fields'
 
@@ -20,10 +13,7 @@ export class LfoRack extends SettingsPanel {
     super()
     this.channel = 'A'
   }
-  static override styles = [
-    ...super.styles,
-    lfoStyles,
-  ]
+  static override styles = [...super.styles, lfoStyles]
   private wave(id: Channel, mini = false) {
     const s = this.settings,
       hz = frequency(s, id)
@@ -92,7 +82,7 @@ export class LfoRack extends SettingsPanel {
       <div class="env" style=${'--signal:' + lfoColors[id]}>
         ${this.toggle('ADSR envelope', `envelope${id}`)} ${s[`envelope${id}`] ? this.envelope(id) : nothing}
       </div>
-      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {}, routeRanges:{} })}>
+      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {}, routeRanges: {} })}>
         Clear all mappings
       </button>`
   }

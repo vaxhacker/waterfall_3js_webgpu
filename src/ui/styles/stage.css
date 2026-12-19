@@ -38,11 +38,17 @@ canvas.orbit:active {
 }
 /* Leave the preview interactive. Keep the launch status clear of the
    inspector on smaller laptops and the two toolbars on short phones. */
-@media(min-width:811px) and (max-width:1000px) and (min-height:551px){
-  .loading:has(~ flow-inspector) launch-status {margin-right:230px}
+@media (min-width: 811px) and (max-width: 1000px) and (min-height: 551px) {
+  .loading:has(~ flow-inspector) launch-status {
+    margin-right: 230px;
+  }
 }
-@media(max-height:350px){
-  .loading{padding-bottom:14px}
+@media (max-height: 350px) {
+  .loading {
+    padding-bottom: 14px;
+  }
   .loading ~ .info,
-  .loading ~ .reopen {visibility:hidden}
+  .loading ~ .reopen {
+    visibility: hidden;
+  }
 }

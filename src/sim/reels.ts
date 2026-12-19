@@ -1,19 +1,29 @@
-import {terracedFalls} from './terrace-tour'
-import {orbitTour} from './orbit-tour'
-import {foundryTour} from './foundry-tour'
-import {lastExit} from './liminal-tour'
-import {machineTour} from './machine-tour'
-import {ticketTour} from './ticket-tour'
-import {binaryLight} from './sun-tour'
-import {inkCurrent} from './ink-tours'
-import {blackIndex} from './ink-tours'
-import {moonfall} from './veil-tour'
-import {truth} from './phase-tours'
-import {kSpace} from './phase-tours'
-import {frequencies} from './frequencies'
-import {afterHours} from './after-hours'
-import {lightStudy} from './light-study'
-import {miniatures} from './miniatures'
+import { terracedFalls } from './terrace-tour'
+import { orbitTour } from './orbit-tour'
+import { foundryTour } from './foundry-tour'
+import { lastExit } from './liminal-tour'
+import { machineTour } from './machine-tour'
+import { ticketTour } from './ticket-tour'
+import { binaryLight } from './sun-tour'
+import { inkCurrent } from './ink-tours'
+import { blackIndex } from './ink-tours'
+import { quietBrush } from './brush-tour'
+import { celTour } from './cel-tour'
+import { retroTour } from './retro-tour'
+import { headwaters } from './water-tour'
+import { sugarHouse } from './sugar-tour'
+import { starwood } from './starwood-tour'
+import { webTour } from './web-tour'
+import { idleTour } from './idle-tour'
+import { juliaStudy } from './orbit-study'
+import { secondShift } from './mill-tour'
+import { moonfall } from './veil-tour'
+import { truth } from './phase-tours'
+import { kSpace } from './phase-tours'
+import { frequencies } from './frequencies'
+import { afterHours } from './after-hours'
+import { lightStudy } from './light-study'
+import { miniatures } from './miniatures'
 import { meridian } from './meridian'
 import { manitoba } from './manitoba'
 import { orchard } from './orchard'
@@ -44,12 +54,22 @@ export const reels = [
   { name: 'Into K-Space', scenes: kSpace },
   { name: 'Moonfall', scenes: moonfall },
   { name: 'Cloud Terraces', scenes: terracedFalls },
-  {name:'The Grand Tour',scenes:orbitTour},
-  {name:'Neon Runoff',scenes:foundryTour},
-  {name:'Last Exit',scenes:lastExit},
-  {name:'Machine Garden',scenes:machineTour},
-  {name:'The Return Ticket',scenes:ticketTour},
-  {name:'Binary Light',scenes:binaryLight},
-  {name:'Paper Current',scenes:inkCurrent,guests:[ticketTour[0]!]},
-  {name:'The Black Index',scenes:blackIndex},
+  { name: 'The Grand Tour', scenes: orbitTour },
+  { name: 'Neon Runoff', scenes: foundryTour },
+  { name: 'Last Exit', scenes: lastExit },
+  { name: 'Machine Garden', scenes: machineTour },
+  { name: 'The Return Ticket', scenes: ticketTour },
+  { name: 'Binary Light', scenes: binaryLight },
+  { name: 'Paper Current', scenes: inkCurrent, guests: [ticketTour[0]!] },
+  { name: 'The Black Index', scenes: blackIndex },
+  { name: 'The Quiet Brush', scenes: quietBrush },
+  { name: 'Light Through Cels', scenes: celTour },
+  { name: 'Disk Two', scenes: retroTour },
+  { name: 'Headwaters', scenes: headwaters },
+  { name: 'Sugar House', scenes: sugarHouse },
+  { name: 'The Last Starwood', scenes: starwood },
+  { name: 'Worlds on a Wire', scenes: webTour },
+  { name: 'Idle Time', scenes: idleTour },
+  { name: 'Julia After Rain', scenes: juliaStudy },
+  { name: 'Second Shift', scenes: secondShift },
 ]

@@ -23,14 +23,44 @@ export class PulseRings extends LitElement {
   private last = -1
 
   static override styles = css`
-    :host { display: block; width: min(100%, 250px); margin-inline: auto; }
-    svg { display: block; width: 100%; }
-    g[role] { cursor: grab; touch-action: none; }
-    g[role]:focus-visible { outline: none; }
-    g[role]:focus-visible .lane { stroke: white; stroke-width: 2; }
-    text { font-size: 10px; fill: currentColor; text-anchor: middle; font-variant-numeric: tabular-nums; }
-    .head { fill: none; stroke: white; stroke-width: 1.6; pointer-events: none; }
-    .target { fill: none; stroke: transparent; stroke-width: 20; pointer-events: stroke; }
+    :host {
+      display: block;
+      width: min(100%, 250px);
+      margin-inline: auto;
+    }
+    svg {
+      display: block;
+      width: 100%;
+    }
+    g[role] {
+      cursor: grab;
+      touch-action: none;
+    }
+    g[role]:focus-visible {
+      outline: none;
+    }
+    g[role]:focus-visible .lane {
+      stroke: white;
+      stroke-width: 2;
+    }
+    text {
+      font-size: 10px;
+      fill: currentColor;
+      text-anchor: middle;
+      font-variant-numeric: tabular-nums;
+    }
+    .head {
+      fill: none;
+      stroke: white;
+      stroke-width: 1.6;
+      pointer-events: none;
+    }
+    .target {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 20;
+      pointer-events: stroke;
+    }
   `
 
   override connectedCallback() {

@@ -1,4 +1,4 @@
-import {directionRecipes,cascadeDefaults} from '../sim/cascade'
+import { directionRecipes, cascadeDefaults } from '../sim/cascade'
 import './recipes'
 import { css, html, svg } from 'lit'
 import { designerDefaults, designerUniforms, waterfallShapes, type WaterfallShape } from '../sim/designer'
@@ -49,8 +49,7 @@ function sketch(shape: WaterfallShape) {
     const centre = (Math.floor(u * bands) + 0.5) / bands
     return Array.from({ length: 21 }, (_, row) => {
       const h = row / 20
-      const spread =
-        1 + (waist - 1) * smooth(h / focus) + (width - waist) * smooth((h - focus) / (1 - focus))
+      const spread = 1 + (waist - 1) * smooth(h / focus) + (width - waist) * smooth((h - focus) / (1 - focus))
       const lane = u - 0.5 + (centre - u) * gap * smooth(h * 4)
       const span = shape === 'Victoria' ? 49 : shape === 'Latourell' ? 12 : 27
       const x =
@@ -123,8 +122,8 @@ export class WaterfallDesigner extends SettingsPanel {
     const count = designerUniforms(s)[4]
     return html`
       <recipe-buttons .recipes=${directionRecipes} .settings=${s} subject="flow direction"></recipe-buttons>
-      ${this.sliders('fallDirection','fallSpread','fallSmoothing','fallDelay','fallFlutter')}
-      <div class="shapes"  role="group" aria-label="Waterfall shape">
+      ${this.sliders('fallDirection', 'fallSpread', 'fallSmoothing', 'fallDelay', 'fallFlutter')}
+      <div class="shapes" role="group" aria-label="Waterfall shape">
         ${tiles.map(
           ({ shape, sketch }) =>
             html`<button
@@ -143,7 +142,7 @@ export class WaterfallDesigner extends SettingsPanel {
       ${this.sliders('fallBands', 'fallGap', 'fallPleat', 'fallGather')}
       <h4>Flight path</h4>
       ${this.sliders('fallTwist', 'fallBend', 'fallArch', 'fallWave')}
-      <button class="replay" @click=${() => this.tune({ ...designerDefaults,...cascadeDefaults })}>
+      <button class="replay" @click=${() => this.tune({ ...designerDefaults, ...cascadeDefaults })}>
         Reset waterfall design
       </button>
     `

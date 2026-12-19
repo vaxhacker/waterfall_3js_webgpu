@@ -83,8 +83,11 @@ header {
   padding: 10px 14px;
   border-bottom: 1px solid #ffffff25;
 }
-button.focus {margin-bottom:10px;}
-button.focus,header button {
+button.focus {
+  margin-bottom: 10px;
+}
+button.focus,
+header button {
   font-size: var(--ui-detail);
   border: var(--ui-stroke);
   color: var(--aqua);

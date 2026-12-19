@@ -251,7 +251,7 @@ textarea {
   width: 100%;
   resize: vertical;
   height: min(38dvh, 420px);
-  color: #cafff6;
+  color: var(--silver-ink, #cafff6);
   background: #020c0e66;
   border: var(--ui-stroke);
   border-radius: var(--ui-radius);

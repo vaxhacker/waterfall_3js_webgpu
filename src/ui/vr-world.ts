@@ -1,0 +1,21 @@
+import { webRecipes, webWorld } from '../sim/vr-world'
+import type { ParameterBankSpec } from './parameter-bank'
+export const webBank: ParameterBankSpec = {
+  title: 'VRML worlds',
+  help: 'Place one model or combine them. The SGI VRML texture adds a headlight, wireframe and workstation sky.',
+  base: webWorld.defaults,
+  recipes: webRecipes,
+  fields: ['vrTemple', 'vrMill', 'vrTowers', 'vrShips', 'vrShapes'],
+  groups: [
+    {
+      title: 'Temple & windmill',
+      fields: ['vrShrineX', 'vrShrineZ', 'vrOrb', 'vrOrbLight', 'vrMillX', 'vrMillZ', 'vrSails', 'vrMachYaw'],
+    },
+    { title: 'Tower row', fields: ['vrFloors', 'vrSetback', 'vrDeck', 'vrRowZ', 'vrRepeat'] },
+    {
+      title: 'Flight & primitives',
+      fields: ['vrOrbit', 'vrSpeed', 'vrAltitude', 'vrShipSize', 'vrShapesY', 'vrShapesZ', 'vrSpin'],
+    },
+    { title: 'Finish', fields: ['vrMachHue', 'vrMachLamp', 'vrMachGloss'] },
+  ],
+}

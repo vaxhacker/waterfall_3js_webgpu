@@ -26,14 +26,17 @@ a.brand,
   display: inline-flex;
   gap: 5px;
   font-size: var(--ui-detail);
-  color: #c9dcdc;
+  color: var(--silver-ink, #c9dcdc);
   padding: 10px 0 3px;
+}
+.help a.license {
+  margin-inline-start: 12px;
 }
 .help .release-id {
   margin-inline-start: 12px;
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
-  color: #c9dcdc;
+  color: var(--silver-ink, #c9dcdc);
 }
 a.brand:is(:hover, :focus-visible),
 .help a.source:is(:hover, :focus-visible) {
@@ -61,7 +64,7 @@ a.brand:is(:hover, :focus-visible),
 .chooser,
 .utilities,
 .corner {
-  border-radius: 13px;
+  border-radius: var(--desk-round, 13px);
   display: flex;
   align-items: center;
   padding: 5px;
@@ -72,14 +75,14 @@ a.brand:is(:hover, :focus-visible),
   gap: 1px;
 }
 .chooser .square {
-  color: #d5e7e7;
+  color: var(--silver-ink, #d5e7e7);
 }
 .tour-actions {
   display: flex;
   flex: none;
   margin: 0 5px;
   background: var(--aqua);
-  color: #06241f;
+  color: var(--desk-inverse, #06241f);
   border-radius: var(--ui-radius);
 }
 .tour-actions button {
@@ -91,10 +94,10 @@ a.brand:is(:hover, :focus-visible),
 }
 .tour-actions button:is(:hover, [aria-expanded='true']) {
   background: #ffffff59;
-  color: #06241f;
+  color: var(--desk-inverse, #06241f);
 }
 .take-tour {
-  width:35px;
+  width: 35px;
   border-radius: 9px 0 0 9px;
 }
 .stop-mark {
@@ -104,19 +107,21 @@ a.brand:is(:hover, :focus-visible),
   background: currentColor;
 }
 .tour-options {
-  padding:0 8px;
+  padding: 0 8px;
   border-left: 1px solid #06241f42;
   border-radius: 0 9px 9px 0;
 }
-.tour-options small{
-  font-size:11px;
-  background:#05231d17;
-  font-variant-numeric:tabular-nums;
-  padding:1px 5px;
-  border-radius:5px;
+.tour-options small {
+  font-size: 11px;
+  background: #05231d17;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px;
+  border-radius: 5px;
 }
-@media(max-width:975px){
-  .tour-options small {display:none}
+@media (max-width: 975px) {
+  .tour-options small {
+    display: none;
+  }
 }
 .scene {
   min-width: 0;
@@ -137,7 +142,7 @@ a.brand:is(:hover, :focus-visible),
   text-align: left;
 }
 .scene small {
-  color: #b0c9c9;
+  color: var(--silver-ink, #b0c9c9);
   letter-spacing: 0.04em;
   font:
     11px ui-monospace,
@@ -152,7 +157,7 @@ a.brand:is(:hover, :focus-visible),
   color: var(--aqua);
 }
 .scene svg:last-child {
-  color: #aac5c5;
+  color: var(--silver-ink, #aac5c5);
   margin-left: 3px;
 }
 .studio-actions {
@@ -180,7 +185,7 @@ flow-inspector {
 .reopen,
 .math-button {
   padding: 12px 15px;
-  border-radius: 12px;
+  border-radius: var(--desk-round, 12px);
   font-size: var(--ui-label);
   font-weight: 550;
 }
@@ -202,26 +207,32 @@ canvas.probing {
 }
 .math-button svg:last-child {
   margin-left: 3px;
-  color: #c0cece;
+  color: var(--silver-ink, #c0cece);
 }
 .mix-launch {
-  height:34px;
-  gap:3px;
-  padding:0 8px;
-  flex:none;
-  font-size:var(--ui-detail);
-  font-weight:650;
-  color:var(--aqua);
+  height: 34px;
+  gap: 3px;
+  padding: 0 8px;
+  flex: none;
+  font-size: var(--ui-detail);
+  font-weight: 650;
+  color: var(--aqua);
 }
 .mix-launch[aria-pressed='true'] {
-  outline:1px solid currentColor;
+  outline: 1px solid currentColor;
 }
-@media(max-width:1250px){
-  .mix-launch span{display:none}
+@media (max-width: 1250px) {
+  .mix-launch span {
+    display: none;
+  }
 }
-@media(max-width:570px){
-  .mix-launch{padding:0 6px}
+@media (max-width: 570px) {
+  .mix-launch {
+    padding: 0 6px;
+  }
 }
-@media(max-width:364px){
-  .chooser:has(.mix-launch) > .square{display:none}
+@media (max-width: 364px) {
+  .chooser:has(.mix-launch) > .square {
+    display: none;
+  }
 }

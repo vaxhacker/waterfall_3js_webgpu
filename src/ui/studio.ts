@@ -1,8 +1,8 @@
-import {angleOfView} from '../sim/lens'
+import { angleOfView } from '../sim/lens'
 import dialogStyles from './styles/dialog.css'
 import studioStyles from './styles/studio.css'
 import { foundation } from './foundation'
-import { shareURL } from '../sim/share'
+import { shareURL, playSite } from '../sim/share'
 import { LitElement, html } from 'lit'
 import { randomScene, type Shuffle } from '../sim/config'
 import { colorHex, colorTargets } from '../sim/color'
@@ -22,12 +22,14 @@ export class SceneStudio extends LitElement {
     mode: {},
     options: { attribute: false },
     status: { state: true },
+    copyFrame: { attribute: false },
   }
   declare settings: Settings
   declare index: number
   declare mode: StudioMode | undefined
   declare options: Shuffle
   declare status: string
+  declare copyFrame: () => Promise<string>
   private get editor() {
     return this.renderRoot.querySelector('textarea')!
   }
@@ -60,10 +62,7 @@ export class SceneStudio extends LitElement {
   private async copyLink() {
     let url: string
     try {
-      url = await shareURL(
-        this.editor.value,
-        location.protocol === 'file:' ? 'https://vaxhacker.github.io/waterfall_3js_webgpu/' : location.href,
-      )
+      url = await shareURL(this.editor.value, location.protocol === 'file:' ? playSite : location.href)
     } catch {
       this.status = 'Check the scene JSON before sharing.'
       return
@@ -339,6 +338,14 @@ export class SceneStudio extends LitElement {
       <div>
         <button @click=${this.copyLink}>Copy URL</button>
         <button @click=${this.copy}>Copy JSON</button>
+        <button
+          title="Copy the rendered image (Shift+C). Use Save PNG to keep embedded scene data."
+          @click=${async () => {
+            this.status = await this.copyFrame()
+          }}
+        >
+          Copy PNG
+        </button>
         <button @click=${this.save}>Save JSON</button>
         <button @click=${() => this.renderRoot.querySelector('input')!.click()}>Open PNG / JSON</button>
         <button class="primary" @click=${this.restore}>Apply</button>

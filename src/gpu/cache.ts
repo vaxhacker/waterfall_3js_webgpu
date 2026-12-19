@@ -57,8 +57,7 @@ export class LandscapeCache {
       if (!this.worker) {
         const text = document.getElementById('terrain-code')?.textContent
         this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
-        const url =
-          this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
+        const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
         if (!url) return
         this.worker = new Worker(url)
         this.worker.postMessage({ scans: fieldScans() })
@@ -72,7 +71,7 @@ export class LandscapeCache {
           this.store(data.key, {
             vertices: data.vertices,
             solidCount: data.solidCount,
-            architecture:data.architecture,
+            architecture: data.architecture,
             terrain,
             field: data.field,
           })

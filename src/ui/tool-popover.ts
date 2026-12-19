@@ -26,16 +26,18 @@ export class ToolPopover extends LitElement {
 
   protected override render() {
     return html`<section aria-label=${this.heading} class=${this.inline ? '' : 'glass'}>
-      ${this.inline
-        ? nothing
-        : html`<header>
-            <h2>${this.heading}</h2>
-            <flow-action
-              symbol="close"
-              .label=${this.closeLabel}
-              @click=${() => emit(this, 'dismiss', null)}
-            ></flow-action>
-          </header>`}
+      ${
+        this.inline
+          ? nothing
+          : html`<header>
+              <h2>${this.heading}</h2>
+              <flow-action
+                symbol="close"
+                .label=${this.closeLabel}
+                @click=${() => emit(this, 'dismiss', null)}
+              ></flow-action>
+            </header>`
+      }
       <slot></slot>
     </section>`
   }

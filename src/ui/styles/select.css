@@ -2,7 +2,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #d2deda;
+  color: var(--silver-ink, #d2deda);
   font-size: 13px;
 }
 .input {
@@ -14,10 +14,10 @@
 select {
   appearance: none;
   border: 1px solid #ffffff21;
-  border-radius: var(--desk-corner,9px);
-  box-shadow: var(--desk-bevel,none);
-  background: #ffffff0d;
-  color: #f5fffc;
+  border-radius: var(--desk-corner, 9px);
+  box-shadow: var(--desk-bevel, none);
+  background: var(--desk-field-bg, linear-gradient(#ffffff0d, #ffffff0d));
+  color: var(--desk-field-ink, #f5fffc);
   cursor: pointer;
   padding: 0 32px 0 12px;
   width: 100%;
@@ -26,16 +26,18 @@ select {
   font-size: 14px;
   font-weight: 500;
 }
+optgroup,
 option {
-  background: hsl(var(--tint) 11%);
+  background: var(--desk-field-bg, hsl(var(--tint) 11%));
 }
 select:hover {
-  background: #ffffff18;
+  background: var(--desk-field-bg, #ffffff18);
 }
 svg {
   position: absolute;
   pointer-events: none;
   right: 12px;
+  color: var(--desk-field-ink, inherit);
 }
 svg:first-child {
   left: 12px;

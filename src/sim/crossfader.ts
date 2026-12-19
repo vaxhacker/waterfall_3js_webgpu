@@ -1,3 +1,4 @@
+import { snapshotLfo } from './modulation'
 import { presetPatch, validateSettings } from './config'
 import { preset, presets, type Settings } from './settings'
 import { defaultSlides, morph, type SlideFrame, type SlideOptions } from './slides'
@@ -176,10 +177,18 @@ export class Crossfader {
     }
   }
 
-  serialize(): CrossfaderState {
+  serialize(signalTime?: number): CrossfaderState {
+    // Only the active simulation and its time travel with a scene link.
+    // Restore its completed feedback tick before the next fader move.
+    const save = (side: Side) => {
+      const slot = this.slot(side)
+      if (signalTime === undefined || slot !== this.active) return saveSlot(slot)
+      const frame = snapshotLfo(this.frame().settings, signalTime)
+      return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
+    }
     return {
-      a: saveSlot(this.slot('A')),
-      b: saveSlot(this.slot('B')),
+      a: save('A'),
+      b: save('B'),
       position: this.position,
       swapped: this.swapped,
       mode: this.mode,

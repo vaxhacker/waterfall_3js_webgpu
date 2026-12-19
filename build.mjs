@@ -4,10 +4,13 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
-if(test&&process.argv.includes('--browser-log'))process.env.DEBUG='pw:browser'
+if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
-const {version}=JSON.parse(await readFile('package.json','utf8'))
-const pageHTML=(await readFile('public/index.html','utf8')).replace('<head>',`<head><meta name="app-version" content="${version}">`)
+const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+const pageHTML = (await readFile('public/index.html', 'utf8')).replace(
+  '<head>',
+  `<head><meta name="app-version" content="${version}">`,
+)
 const destination = develop ? '.cache/dev' : 'dist'
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })

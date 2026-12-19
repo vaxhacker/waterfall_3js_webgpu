@@ -1,0 +1,24 @@
+# Sugar House
+
+Play **Sugar House** for four real-time pours. In **Fluid → Honey, maple & molasses**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Liquid mixer**.
+
+## Colour and sheen
+
+**Maple transmission** uses the [Canadian Grade A colour classes](https://inspection.canada.ca/en/about-cfia/acts-and-regulations/list-acts-and-regulations/documents-incorporated-reference/canadian-grade-compendium-volume-7). The reference measurement uses 560 nm light and a 10 mm sample.
+
+| Colour | Transmission | Recipe |
+| --- | --- | --- |
+| Golden | 75% and above | 83% |
+| Amber | 50% to below 75% | 61% |
+| Dark | 25% to below 50% | 37% |
+| Very Dark | Below 25% | 16% |
+
+The renderer converts that reference to optical depth with `−ln(T)`. It approximates red and blue absorption and shortens the optical path for a waterfall-sized scene. **Candy gloss** controls highlights. **Backlight** brings out thin edges. In either photorealistic style, enable tracing at Medium or High quality to see the terrain bend through the falling syrup. Screen-space refraction uses a fallback beyond the frame.
+
+## Motion and limits
+
+The maple preset approximates 66 °Brix sucrose at 20 °C. The viscosity reference of 182 mPa·s comes from [USDA Agriculture Handbook 134, table 13](https://maplesyruphistory.com/wp-content/uploads/2019/11/Willits-and-Hills-Maple-Sirup-Producers-Manual-slightly-revised-July-1976-1.pdf#page=80). The [USDA conversion table](https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf#page=18) gives a refractive index near 1.456. Colour and viscosity are independent.
+
+Heating reduces the drag on connected strands using a bounded Arrhenius curve. Honey and molasses use illustrative values informed by [honey measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC7316878/) and [Agriculture Canada’s molasses tables](https://publications.gc.ca/collections/collection_2021/aac-aafc/A21-12-3-4-1979-eng.pdf#page=6). Real batches vary. The bath changes strand timing and linked discharge. Detached drops keep ordinary gravity.
+
+At full contraction a steady round thread follows `R/R₀ = √(v₀/v)`. The pressure footprint narrows with the strand. **Landing turns** sets revolutions per transit. **Live math → Waterfall** reports the signed rate in Hz. The moving mound and folds illustrate [liquid rope coiling](https://www.annualreviews.org/content/journals/10.1146/annurev-fluid-120710-101244). This model uses shaped ribbons and a wave grid. It does not predict coiling onset, crystallization or the exact motion of a particular syrup.

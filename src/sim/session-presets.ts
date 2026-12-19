@@ -297,8 +297,7 @@ export const sessionNotes: Record<keyof ReturnType<typeof makeSessions>, string>
   'Sunken orchard': 'A low dub line, offbeat keys and bird calls bounce across a still lake.',
   'Amber circuit':
     'Sliding bass runs beneath pitched drums and bright grains of water through a damped plate.',
-  'Split horizon':
-    'Two synth lines move against each other while a snare gate cuts across the stereo field.',
+  'Split horizon': 'Two synth lines move against each other while a snare gate cuts across the stereo field.',
   'Clockwork spores':
     'Resonant bass, irregular percussion and backwards reflections turn the rain into short bursts.',
   'Poolside VHS': 'Slow tape chords drift over pool water and a hazy digital hall.',

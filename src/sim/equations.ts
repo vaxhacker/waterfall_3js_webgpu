@@ -1,7 +1,9 @@
-import {fraction,shareOf} from './liquid-mix'
-import {lensExposure,angleOfView} from './lens'
-import {whirlField} from './whirlpool'
-import {grainRestitution} from './sand'
+import { fanField } from './airjet'
+import { syrupDrag, syrupDraw, syrupShare } from './syrup'
+import { fraction, shareOf } from './liquid-mix'
+import { lensExposure, angleOfView } from './lens'
+import { whirlField } from './whirlpool'
+import { grainRestitution } from './sand'
 import { pourRate } from './pour'
 import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
@@ -70,10 +72,7 @@ export function swellAt(x: number, t: number, s: Settings) {
 }
 
 export function equations(s: Settings, t: number, particles = 0, skips = 0, signalTime = t) {
-  const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<
-    Topic,
-    Reading[]
-  >
+  const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
     (topic: Topic) =>
     (label: string, formula: string, value: number, unit = '') =>
@@ -107,32 +106,55 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
   waves('Wake speed', '√(.64g)', Math.sqrt(0.64 * s.gravity), 'm/s')
-  const whirl=whirlField(s)
-  waves('Orbital speed', 'uθ(R) = U',whirl.speed,'m/s')
-  waves('Inward current','−uᵣ(R) = A', whirl.draw,'m/s')
-  waves('Funnel at centre','D = min(.88h, eU²k/2g)',whirl.depth,'m')
-  waves('Funnel at core rim','Δh(R) = −D / e',-whirl.depth/Math.E,'m')
+  const whirl = whirlField(s)
+  waves('Orbital speed', 'uθ(R) = U', whirl.speed, 'm/s')
+  waves('Inward current', '−uᵣ(R) = A', whirl.draw, 'm/s')
+  waves('Funnel at centre', 'D = min(.88h, eU²k/2g)', whirl.depth, 'm')
+  waves('Funnel at core rim', 'Δh(R) = −D / e', -whirl.depth / Math.E, 'm')
+  waves('Foam retained per step', 'B = exp(−Δt / τᶠ)', 100 * Math.exp(-dt / s.foamLife), '%')
+  waves('Drift scale', 'U = u (1−ice) / D', (s.foamDrift * thaw) / syrupDrag(s), 'm/s')
+  waves('Foam cell travel at U', 'C = U Δt / Δx', (s.foamDrift * thaw * dt) / (syrupDrag(s) * dx), 'cells')
   const falls = section('Waterfall')
-  falls('Signed transport','v = d H / t',s.fallDirection*LIP/fallTime(s),'m/s')
-  falls('Flow smoothing','α = 1 − exp(−Δt/τ)',s.fallSmoothing?-Math.expm1(-STEP/s.fallSmoothing):1)
+  falls('Signed transport', 'v = d H / t', (s.fallDirection * LIP) / fallTime(s), 'm/s')
+  falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
   falls('Reference lip', 'H', LIP, 'm')
-  if(s.liquidMix>0){
-    falls('B fraction','w = 2ᵇ x / (1 − x + 2ᵇ x)',100*fraction(s),'%')
-    falls('Mix density','ρ = (1−w)ρA + wρB',s.density,'kg/m³')
-    falls('Mix viscosity','μA¹⁻ʷ μBʷ 2⁴ʷ⁽¹⁻ʷ⁾ᵈ',s.viscosity,'mPa·s')
-    falls('Mixed IOR','n = √((1 + 2R) / (1 − R))',s.ior)
-    falls('Surface tension','σ̄ (1 + 4kw(1−w))',s.tension,'mN/m')
+  if (s.liquidMix > 0) {
+    falls('B fraction', 'w = 2ᵇ x / (1 − x + 2ᵇ x)', 100 * fraction(s), '%')
+    falls('Mix density', 'ρ = (1−w)ρA + wρB', s.density, 'kg/m³')
+    falls('Mix viscosity', 'μA¹⁻ʷ μBʷ 2⁴ʷ⁽¹⁻ʷ⁾ᵈ', s.viscosity, 'mPa·s')
+    falls('Mixed IOR', 'n = √((1 + 2R) / (1 − R))', s.ior)
+    falls('Surface tension', 'σ̄ (1 + 4kw(1−w))', s.tension, 'mN/m')
   }
-  if(shareOf(s,'Sand')>0) falls('Grain restitution','ε = .53b(1 − .92m)',grainRestitution(s))
+  if (shareOf(s, 'Sand') > 0) falls('Grain restitution', 'ε = .53b(1 − .92m)', grainRestitution(s))
   falls('Gravity', 'g', s.gravity, 'm/s²')
   falls('Viscosity factor', 'V = 1 + .12 log₁₀(1+μ)', 1 + 0.12 * viscosity)
-  falls('Flight time', 'τ = √(2H/g) V / F', fallTime(s), 's')
+  const drag = syrupDrag(s)
+  if (syrupShare(s)) {
+    const reach =
+      s.reach * (1 - 0.48 * Math.sqrt(s.freeze / 100)) * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5))
+    falls('Syrup drag', 'D = 1 + c √(μ / 8500) eᵏ', drag, '×')
+    falls('Thread radius at landing', 'R / R₀ = 1 + p (√(v₀ / v) − 1)', 100 * syrupDraw(s, reach), '%')
+    falls('Landing turns', 'f = d N / τ', (s.syrupCoils * s.fallDirection) / fallTime(s), 'Hz')
+    if (shareOf(s, 'Maple syrup')) falls('Maple transmission', 'T₅₆₀ at 10 mm', s.syrupTransmission, '%')
+  }
+  falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
+  const returnSpeed = Math.min(
+    Math.sqrt(6.8 * s.gravity),
+    ((0.39 * 2 * LIP) / fallTime(s)) * s.toeLift * Math.sqrt(Math.sqrt(riverFlow(s) / 10.5)),
+  )
+  falls('Peak return velocity', 'u = min(√(6.8g), .39v L q¼)', returnSpeed, 'm/s')
+  falls('Spray apex above pool', 'y = u² / 2g', (returnSpeed * returnSpeed) / (2 * s.gravity), 'm')
+  falls('Return flight', 'τᵣ = 2u / g', (2 * returnSpeed) / s.gravity, 's')
   falls('Pulse period', 'P = attack + hold + decay', s.attack + s.hold + s.decay, 's')
   falls('Envelope', 'E = 1 − d (1 − smoothstep(u))', pulse)
   falls(
     'Feed to lip',
-    s.riverEnabled && s.riverLinked ? 'Qᵤ = min(24, Q₀ W D v / 3.15)' : 'Qᵤ = Q₀',
+    s.riverEnabled && s.riverLinked
+      ? drag > 1
+        ? 'Qᵤ = min(24, Q₀ W h v / (3.15 D))'
+        : 'Qᵤ = min(24, Q₀ W D v / 3.15)'
+      : 'Qᵤ = Q₀',
     riverFlow(s),
     'm³/s',
   )
@@ -171,21 +193,19 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     'P · sin²(r) · (1+cos φ)/2',
     orbitalIrradiance(s.planet, s.planetPhase, s.planetLight),
   )
-  lights('Forward phase gain', '(1 + g) / (1 − g)²', (1+s.lampScatter)/(1-s.lampScatter)**2)
-  lights('Beam reach', 'dₘₐₓ',s.lampReach,'m')
-  lights('Lens ghost count','N',s.flareCount)
-  lights('Starburst step','360° / n',360/s.flareSpikes,'°')
+  lights('Forward phase gain', '(1 + g) / (1 − g)²', (1 + s.lampScatter) / (1 - s.lampScatter) ** 2)
+  lights('Beam reach', 'dₘₐₓ', s.lampReach, 'm')
+  lights('Lens ghost count', 'N', s.flareCount)
+  lights('Starburst step', '360° / n', 360 / s.flareSpikes, '°')
   lights('Star fill', 'star gain · brightness', s.starlight * s.stars)
   for (const id of fixtures) {
     const distance = Math.hypot(s[`${id}X`], s[`${id}Y`], s[`${id}Z`])
     lights(`${id} distance from origin`, 'd = √(x²+y²+z²)', distance, 'm')
-    lights(
-      `${id} gain before cone`,
-      'P / (d²+r²)',
-      s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2),
-    )
+    lights(`${id} gain before cone`, 'P / (d²+r²)', s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2))
   }
   const optics = section('Optics')
+  const path = s.fallThickness / Math.cos(Math.asin(Math.SQRT1_2 / s.ior))
+  optics('Sheet path at 45°', 'd = h / cos(asin(sin θ / n))', path * 1000, 'mm')
   const f0 = fresnel(s.ior)
   optics('Normal reflectance', 'F₀ = ((n−1)/(n+1))²', 100 * f0, '%')
   optics('Schlick at 60°', 'F₀ + (1−F₀) (1−cos θ)⁵', 100 * (f0 + (1 - f0) * 0.5 ** 5), '%')
@@ -269,7 +289,12 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   fire('Core temperature', 'T₀ = T · (1 + gain)', s.warmth * core, 'K')
   fire('Core at full height', 'T₀ − T · cooling', s.warmth * (core - s.tipCooling / 100), 'K')
   fire('Glowing soot fraction', 'S = 1 − .91 smoothstep(1,6,blue)', soot)
-  fire('Core soot emission', 'S · glow · (.45 + 1.95 (T₀/T)⁴)', soot * s.flameGlow * (0.45 + 1.95 * core ** 4), '×')
+  fire(
+    'Core soot emission',
+    'S · glow · (.45 + 1.95 (T₀/T)⁴)',
+    soot * s.flameGlow * (0.45 + 1.95 * core ** 4),
+    '×',
+  )
   const [, green, blue] = fireChroma(s.warmth)
   fire('Green to red', '2.30544 exp(−4024.55/T)', green)
   fire('Blue to red', '6.28788 exp(−9837.79/T)', blue)
@@ -287,8 +312,13 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   fire('Water to quench', 'm = Q / q', fuel / enthalpy, 'kg')
   fire('Drying rate', 'k = ln(2) / drying half-life', Math.LN2 / s.fireDrying, '/s')
   fire('Moisture after 1 s', '100 exp(−k · 1 s)', 100 * 2 ** (-1 / s.fireDrying), '%')
-  optics('Focal length', s.lensMm>0?'f = lens setting':'f = sensor / (2 tan(FOV / 2))', focalLength(s), 'mm')
-  optics('Vertical view','2 atan(h / 2f)',angleOfView(s),'°')
+  optics(
+    'Focal length',
+    s.lensMm > 0 ? 'f = lens setting' : 'f = sensor / (2 tan(FOV / 2))',
+    focalLength(s),
+    'mm',
+  )
+  optics('Vertical view', '2 atan(h / 2f)', angleOfView(s), '°')
   optics('Entrance pupil', 'f / N', focalLength(s) / s.fStop, 'mm')
   optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
   heat('Ice thickness', '√(h₀² − 2κ Tₐ t / ρL)', 0.2 * s.freeze, 'cm')
@@ -328,6 +358,19 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   weather('Flash power', 'I exp(−3 age / duration)', strike.power)
   weather('Next cycle', 'period − age', s.boltRate - strike.age, 's')
   const wind = section('Wind & leaves')
+  wind('Fan outlet', 'V₀ = v (1 − A sin²(πft))', fanField(s, t).speed, 'm/s')
+  wind(
+    'Air radius halfway',
+    'r = r₀ + L tan(α)/2',
+    s.fanRadius + 0.5 * s.fanLength * Math.tan((s.fanSpread * Math.PI) / 180),
+    'm',
+  )
+  wind(
+    'Fog travel in still air',
+    'x(t) = v (1 − e⁻⁰·⁶¹ᵗ) / .61',
+    (-s.fogJetSpeed * Math.expm1(-0.61 * s.fogJetLife)) / 0.61,
+    'm',
+  )
   wind('Cycle factor', 'κ = π′ / π', s.pi / Math.PI)
   wind('Breeze clock', 'τ = t · breeze · κ', (t * s.breeze * s.pi) / Math.PI, 's')
   wind(
@@ -355,13 +398,17 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   const space = section('Space')
   space('Pattern phase', '2π′ · rate · t', 2 * s.pi * s.rate * t, 'rad')
   space('Julia constant |c|', 'zₙ₊₁ = zₙ² + c', Math.hypot(s.juliaX, s.juliaY))
-  space('Julia budget', '12 + 6 · octaves', 12 + 6 * s.detailLayers)
+  space('Parameter plane', 'c = (1−m)c₀ + m·p', s.orbitPlane)
+  space('Orbit fold', 'f = mix(z, |z|, a)', s.orbitFold)
+  space('Cubic weight', 'z′ = (1−w)f² + wf³ + c', s.orbitCubic)
+  space('Fractal zoom', 'Z = zoom · 2ᵏ', s.juliaZoom * 2 ** s.orbitZoom, '×')
+  space('Julia budget', '12 + 6 · octaves + extra', 12 + 6 * s.detailLayers + s.orbitBudget)
   space('Fractal weight', 'Σ .54 · .49ⁱ', (0.54 * (1 - 0.49 ** s.detailLayers)) / 0.51)
   space('Planet azimuth', 'α₀ + t ω', s.longitude + t * s.orbitSpeed, '°')
   space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
   space('Planet spin', 't · spin', t * s.rotation, '°')
   const lens = section('Lens & film')
-  lens('Lens exposure','EV − ND + link log₂(125t (2.8/N)²)',lensExposure(s),'EV')
+  lens('Lens exposure', 'EV − ND + link log₂(125t (2.8/N)²)', lensExposure(s), 'EV')
   lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** lensExposure(s) * s.iso) / 100, '×')
   lens(
     'Trail retention at 60 Hz',

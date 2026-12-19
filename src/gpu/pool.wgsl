@@ -76,6 +76,32 @@ fn waveVertex(id:u32)->Pool {
   let funnel=whirlSurface(coord);
   var h=(wave.x+data.x+ring)*scale;
   var grad=(slope+wave.yz-bank*dot(wave.yz,bank))*scale;
+  if(g.sugar.w>0.){
+    // The buckling tip pushes up a short elliptical mound. Its derivative
+    // bends the reflected strand with the moving contact line.
+    let speed=sqrt(feed/10.5);
+    let halfWidth=g.impactSpan.x*(.13+.87*speed)+.48*g.impactSpan.z+.41*g.impactSpan.y;
+    let span=max(.19,halfWidth+.11);
+    let pitch=max(.16,2.*halfWidth/g.syrup.z);
+    let bend=syrupBend(1.,-.72+.63*delta.x*span/pitch);
+    let offset=landing(coord-bend-vec2f(0.,.12),g.physics.y,speed,g.impactSpan,g.impactAxis);
+    let radii=vec2f(span*1.24+.14,.32+.24*g.impactAxis.z);
+    let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
+    let local=offset*vec2f(span,g.impactAxis.z)/radii;
+    let r2=dot(local,local);
+    let rise=g.fallMotion.w*min(1.22,speed)*(1.-.81*g.syrup.x)*(1.-g.ice.x);
+    let mound=rise*.41*exp(-r2);
+    let shoulder=rise*.33*exp(-1.9*(r2-1.18)*(r2-1.18));
+    let slopeAt=(-2.*mound-7.6*(r2-1.18)*shoulder)*local/radii;
+    // Resolve separate mounds when a wide lip has formed several cords.
+    let angle=2.*PI*syrupLane(offset.x*span/pitch,1.-g.cascadePhase.y);
+    let foot=smoothstep(.23,.62,pitch)*g.syrup.y*(1.-smoothstep(.7,1.08,abs(offset.x)));
+    let coil=.94*rise*foot*exp(.61*(cos(angle)-1.)-1.68*local.y*local.y);
+    let tilt=coil*vec2f(-.61*2.*PI*sin(angle)/pitch,-3.36*local.y/radii.y);
+    let damp=.51+.36*g.syrup.x;
+    h=mix(h,h*damp+mound+shoulder+coil,g.sugar.w);
+    grad=mix(grad,grad*damp+axes*(slopeAt+tilt),g.sugar.w);
+  }
   if(ingredientShare(12.)>0.){
     let wind=vec2f(.88,-.47);
     let ridge=dot(coord,wind)*9.+1.62*sin(coord.y*2.08)+noise(coord*4.1)*.53;
@@ -151,6 +177,12 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   let border=(1.-smoothstep(.0,.067+aa,abs(gap)))*(.26+.74*light);
   return vec2f(inside,border);
 }
+// Keep clear channels open between foam streaks even when the source
+// field saturates. Denser foam survives directly under breaking water.
+fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
+ let envelope=.49*gap+.23*air+.17*pulse+.11*breaking;
+ return coverage*mix(.27,1.,smoothstep(.25,.82,envelope));
+}
 @fragment fn poolFS(v:Pool)->@location(0) vec4f {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -162,7 +194,17 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   let pixel=max(length(dpdx(p)),length(dpdy(p)));
   let dx=dpdx(ground);
   let dy=dpdy(ground);
-  if(z<v.pos.z){discard;}
+  // Falling sheets write fractional coverage, unlike stones and props.
+  // At their contact with the moving grid, let foam ride a short distance
+  // up the sheet instead of cutting a sharp depth-test edge at every fold.
+  var join=0.;
+  let overlap=ground.y-p.y;
+  if(z<v.pos.z){
+    if(overlap>.21||overlap<0.||distance(ground,p)>1.28){discard;}
+    let hit=textureLoad(opaque,vec2i(v.pos.xy),0).a;
+    if(hit<=0.||hit>=.999||openWater()+g.sugar.w<=0.){discard;}
+    join=1.;
+  }
   let thickness=length(ground-p);
   let shore=exp(-thickness*3.);
   let water=openWater();
@@ -182,7 +224,7 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   // the reflected image and transmitted bed meet the true silhouette.
   let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
   let contact=water*(1.-smoothstep(.0,.105,gap));
-  let t=g.eye.w*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
+  let t=mix(g.eye.w,1.61*g.cascadePhase.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.
   let current=vec2f(-.33,.49+g.river.x*3.9);
@@ -224,7 +266,8 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   let small=1.-water*smoothstep(.008,.036,pixel);
   let local=micro*(0.53+v.foam.x+shore)+detail*(0.14*small);
   let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
-  let slope=local*scale*(1.-.73*contact)-.29*meniscus*wall*sqrt(g.fluid.z/72.);
+  let smoothSkin=mix(1.,.38+.44*g.syrup.x,g.sugar.w);
+  let slope=local*scale*(1.-.73*contact)*smoothSkin-.29*meniscus*wall*sqrt(g.fluid.z/72.);
   let n=normalize(v.normal+vec3f(slope.x,0.,slope.y));
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
@@ -260,7 +303,7 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
   let fresnel=schlick(f0,mu);
   var offset=vec2f(n.x,-n.z)*.19;
-  if((ingredientShare(0.)+ingredientShare(3.)>0.)&&(g.style.x==3.||g.style.x==4.)){
+  if((ingredientShare(0.)+ingredientShare(3.)+g.sugar.w>0.)&&(g.style.x==3.||g.style.x==4.)){
     // Project the ray into the Y-mirrored scene so waves still bend the
     // reflection in the right direction when the camera orbits or rolls.
     let travel=min(2.,.16/v.pos.w);
@@ -313,8 +356,20 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
       lace=mix(a,b,blend);
     }
     let gathered=max(raft,edge)*g.surface.x*(.61+.86*lace);
-    let coverage=smoothstep(.46,.93,(aerated+gathered)*g.fx.y+flecks*.91);
-    foam=mix(foam,coverage*sat(g.fx.y*6.),water);
+    // The transported bubble field supplies the long-lived boundary. Within
+    // that band, convection separates the foam into ridges and isolated rafts.
+    let front=delta.y-.46*ridge;
+    let decay=1./(1.+.91*front*front+4.*pow(abs(delta.x),6.));
+    let curl=g.raft.y*(turbulence-.5)+.11*sin(11.*delta.x+g.cascadePhase.x*2.);
+    let ridges=.5+.5*cos(12.*front-4.63*g.cascadePhase.x*g.raft.x+6.1*curl);
+    let bubbles=smoothstep(.16,.79,.49*turbulence+.31*grainFoam+.37*ridges);
+    let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
+    let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
+    let coverage=smoothstep(.45,.93,(aerated+gathered+islands)*g.fx.y+flecks*.91);
+    let channelGap=smoothstep(.14,.54,.66*grainFoam+.34*turbulence);
+    let deepBubbles=sat(.39*air+v.foam.x*.76);
+    let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
+    foam=mix(foam,broken*sat(g.fx.y*6.),water);
 
     // Filter small bubbles over a pixel and a short shutter interval.
     // Both patterns follow bank-tangent advection, fading out at reset.
@@ -332,7 +387,7 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
     }
     // Fine bubbles scatter skylight. Larger cells open windows to the
     // tinted water, with a brighter lip pointing toward the sun.
-    let froth=skyTint()*(.48+.38*cells+.19*turbulence)+lightColor()*(.085*l);
+    let froth=skyTint()*(.31+.51*cells+.23*turbulence+.14*breaking)+lightColor()*(.087*l);
     let shade=1.-.27*contact-.12*(1.-coverage);
     white=mix(white,froth*shade*(1.+.45*pocket.y),water);
     foam*=1.-water*pocket.x*(.67-.31*coverage);
@@ -347,6 +402,25 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
     let materialID=select(g.scene.w,g.ingredient.w,layer>0);
     let pigment=select(g.tint.rgb,g.ingredient.rgb,layer>0);
     color=baseColor;
+    if(syrupPhase(materialID)>0.){
+      let ribbon=noise(q*.36+micro*.21);
+      let hue=syrupPigment(materialID,pigment);
+      let absorption=syrupTransmission(materialID,dist*3.4/g.surface.y);
+      let body=hue*(.035+.12*l+.039*ribbon)*(.56+.78*turbulence);
+      // At contact the depth texture sees the submerged strand. In the
+      // zero-path limit its radiance must pass through without an added rim.
+      let edgeLight=absorption*(1.-absorption)*g.sugar.x*(.08+.32*l)*vec3f(.9,.47,.062);
+      let glaze=mix(body,bed,absorption)+edgeLight;
+      let pocket=foamPockets(q*4.7+ribbon*.81,pixel*8.);
+      let bubbles=g.sugar.y*smoothstep(.42,.76,ribbon)*(1.-smoothstep(.008,.047,pixel));
+      let airLight=bubbles*(pocket.y*(.08+.34*l)-pocket.x*.23*glaze);
+      let mirror=sat((.081+.93*fresnel)*g.coiling.w*g.waves.w*g.surface.w);
+      let skyLight=environment(reflectedDir,.096);
+      let round=smoothstep(.032,.37,length(v.normal.xz));
+      color=mix(glaze+airLight,reflected+(.11+.42*round)*skyLight,mirror);
+      color+=min(vec3f(2.),lightColor()*spec)*g.coiling.w*g.surface.w+foam*hue*g.sugar.z;
+      color+=fireLight(p,n,view,glaze,.12)+strike(p,n,view,glaze);
+    }
     if(materialID==3.){
       let drift=g.eye.w*g.slick.y;
       let tile=p.xz*g.slick.x*.51+vec2f(sin(drift*.31),-drift*.15);
@@ -430,6 +504,22 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   color=mix(color,vec3f(.72,.85,.91),g.wakeFx.y*v.glint*(.55+.45*turbulence));
   color+=lightColor()*g.wakeFx.z*v.glint*v.glint*max(.08,sat(dot(n,g.sun.xyz)));
   color+=rig(p,n,view,volume,.11);
+  if(g.checkArc.w>0.){
+    let angle=g.checkGrid.z;
+    let rot=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
+    let coord=rot*(p.xz+vec2f(0.,-g.eye.w*g.checkGrid.w))/g.checkGrid.x;
+    let tile=checkerValue(coord);
+    let ink=checkerTint(g.checkGrid.y)*.23+vec3f(.013);
+    let board=mix(ink,vec3f(.81,.87,.96),mix(.5,tile,g.checkTone.x));
+    let gloss=mix(board*(.62+.34*skyTint()),reflected,.12+.28*fresnel);
+    color=mix(color,gloss,g.checkArc.w*(1.-.84*foam));
+  }
+  if(g.checkBall.w>0.){
+    let center=g.checkBall.xz-g.checkBall.y*g.sun.xz/max(.48,g.sun.y);
+    let offset=p.xz-mix(g.checkBall.xz,center,.31);
+    let radius=g.checkBall.w*(.89+.28*g.checkArc.y);
+    color*=1.-.72*exp(-dot(offset,offset)/(radius*radius)-.55*g.checkArc.y);
+  }
   if(g.ice.x*g.crystal.w>0.){
     // Stationary fracture network in pool space. The waterfall keeps an
     // open lead below the impact while shallows and sheltered banks glaze.
@@ -465,7 +555,15 @@ fn foamPockets(q:vec2f,span:f32)->vec2f {
   }
   // Keep the visible submerged object ID through refraction.
   let seen=textureLoad(opaque,clamp(vec2i(through*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
-  return vec4f(atmospheric(p,waterPaint(color)),select(1.,seen,seen>=44.&&seen<64.));
+  var result=atmospheric(p,waterPaint(color));
+  if(join>0.){
+    let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
+    let fade=smoothstep(.0,.061+.098*foam+.019*micro.x,overlap);
+    let weight=max(fade,smoothstep(.61,1.28,thickness));
+    result=mix(result,curtain.rgb,weight);
+    return vec4f(result,mix(1.,curtain.a,weight));
+  }
+  return vec4f(result,select(1.,seen,seen>=44.&&seen<64.));
 }
 
 // Trace a refracted sun ray from each moving grid vertex down to terrain.

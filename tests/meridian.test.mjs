@@ -26,8 +26,21 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  meridian, meridianBank, meridianAdvice, meridianControls, meridianTerrain, meridianUniforms,
-  defaults, validateSettings, exactValue, morph, assignable, modulate, fieldKey, islandMachinery, indexBearing,
+  meridian,
+  meridianBank,
+  meridianAdvice,
+  meridianControls,
+  meridianTerrain,
+  meridianUniforms,
+  defaults,
+  validateSettings,
+  exactValue,
+  morph,
+  assignable,
+  modulate,
+  fieldKey,
+  islandMachinery,
+  indexBearing,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('island machinery is optional in old scenes and its live controls preserve the terrain cache', () => {
@@ -89,20 +102,26 @@ test('only grounded feet enter the wave raster, with moving parts tied to separa
   for (const preview of [false, true]) {
     const s = { ...defaults, jetty: 12, skiff: 1.6, signalTower: 1.8, tideWheel: 1.65, orrery: 2 }
     const groups = new Set()
-    let triangles = 0, bed = Infinity, top = -Infinity
-    islandMachinery(s, (a, b, c, kind, finish) => {
-      groups.add(kind)
-      triangles++
-      assert.ok([...a, ...b, ...c].every(Number.isFinite))
-      const [x, y, z] = b.map((v, i) => v - a[i])
-      const [dx, dy, dz] = c.map((v, i) => v - a[i])
-      assert.ok(Math.hypot(y * dz - z * dy, z * dx - x * dz, x * dy - y * dx) > 1e-9)
-      if (kind === 4) {
-        bed = Math.min(bed, a[1], b[1], c[1])
-        top = Math.max(top, a[1], b[1], c[1])
-        assert.ok(finish < 1)
-      } else assert.ok(finish >= 10)
-    }, preview)
+    let triangles = 0,
+      bed = Infinity,
+      top = -Infinity
+    islandMachinery(
+      s,
+      (a, b, c, kind, finish) => {
+        groups.add(kind)
+        triangles++
+        assert.ok([...a, ...b, ...c].every(Number.isFinite))
+        const [x, y, z] = b.map((v, i) => v - a[i])
+        const [dx, dy, dz] = c.map((v, i) => v - a[i])
+        assert.ok(Math.hypot(y * dz - z * dy, z * dx - x * dz, x * dy - y * dx) > 1e-9)
+        if (kind === 4) {
+          bed = Math.min(bed, a[1], b[1], c[1])
+          top = Math.max(top, a[1], b[1], c[1])
+          assert.ok(finish < 1)
+        } else assert.ok(finish >= 10)
+      },
+      preview,
+    )
     assert.ok(bed < -s.depth && top < 3)
     assert.ok(triangles < 40000)
     assert.deepEqual(groups, new Set([4, 5.125, 5.25, 5.375, 5.5, 5.625, 5.75, 5.875, 5.9375]))
@@ -113,7 +132,9 @@ test('the skiff straddles the waterline and keeps clear of the jetty when it tur
   const free = { ...defaults, skiff: 1, jettyX: 0.2, jettyZ: 2.5 }
   const boat = (patch) => meridianUniforms({ ...free, ...patch }).slice(8, 12)
   assert.deepEqual(boat({}), [free.jettyX, free.jettyZ, 1, 0])
-  let min = Infinity, max = -Infinity, beam = 0
+  let min = Infinity,
+    max = -Infinity,
+    beam = 0
   islandMachinery(free, (a, b, c, kind) => {
     assert.equal(kind, 5.9375)
     for (const [x, y] of [a, b, c]) {

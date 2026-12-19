@@ -83,8 +83,7 @@ export async function startupTest() {
         bytes,
         maps: time('cascade:materials'),
         terrain: time('landscape-ready'),
-        meshRequests: performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.bin'))
-          .length,
+        meshRequests: performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.bin')).length,
         mask: performance.getEntriesByName('cascade:materials')[0]?.detail,
         paint: time('first-contentful-paint'),
         ready: el.lab.ready,

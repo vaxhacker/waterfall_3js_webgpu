@@ -120,6 +120,29 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       size=vec2f(2.25*radius,2.25*radius+tail);
       detail=(1.-u)*(.72+.28*r.x);
     }
+  } else if(family==8u){
+    // Birth is evaluated once along each trajectory. Closing the valve
+    // leaves all puffs already in flight to disperse instead of blinking.
+    let life=g.fogPulse.x*(.77+.46*r.z);
+    let u=fract(r.w+t/life);
+    let age=life*u;
+    let pulse=fract((t-age)*g.fogPulse.z);
+    let valve=select(1.-smoothstep(g.fogPulse.w*.85,g.fogPulse.w,pulse),1.,g.fogPulse.z==0.||g.fogPulse.w>=1.);
+    let drive=(1.-exp(-.61*age))/.61;
+    let spread=age*g.fanCone.z;
+    let across=normalize(vec3f(g.fogAxis.z,0.,-g.fogAxis.x));
+    let side=cos(phase)*across+sin(phase)*cross(g.fogAxis.xyz,across);
+    let start=g.fogNozzle.xyz;
+    let jet=g.fogAxis.xyz*(g.fogNozzle.w*drive*(.74+.51*r.y));
+    p=start+jet+side*spread*sqrt(r.y);
+    p+=vec3f(wind*(age-drive),age*g.fogAxis.w,0.)+.23*drive*moteEddy(p,t);
+    p+=fanVelocity(start+.5*jet)*min(.51,.25*(age-drive));
+    p.y=.036+abs(p.y);
+    let scale=g.fanCone.w*(.16+1.45*sqrt(u))*(.69+.73*r.z);
+    size=vec2f(1.31,.94)*scale;
+    alpha=g.fogPulse.y*valve*smoothstep(.0,.08,u)*(1.-smoothstep(.36,1.,u));
+    spin=(r.y-.5)*3.1+.36*age;
+    detail=age+t*.17;
   } else if(family==7u){
     let height=g.sparkle.w;
     let radius=sqrt(r.z)*g.sparkle.z;
@@ -148,6 +171,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     size=vec2f(g.flyFlow.x*(.74+.52*r.w)*5.);
     spin=.53*sin(phase+beat);
   }
+  if(family!=8u){p+=fanVelocity(p)*(.045+.037*r.y);}
   let world=warp(p);
   let d=distance(world,g.eye.xyz);
   alpha*=smoothstep(.38,1.46,d)*(1.-smoothstep(25.,62.,d));
@@ -165,7 +189,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   let detail=v.attrs.z;
   var alpha=v.attrs.y;
   var color=vec3f(0.);
-  if(family<=1u){
+  if(family<=1u||family==8u){
     let fog=family==0u;
     let q=uv*2.7+v.world.xz*1.32;
     let clock=detail*select(.72,.22,fog);
@@ -177,6 +201,10 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let phase=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),7.);
     let rim=g.fire.x*glowColor(g.fire.z)*exp(-.97*distance(v.world,g.pit.xyz));
     color=skyTint()*.51+vec3f(.29,.34,.38)+lightColor()*(.032+.125*phase)+rim;
+    if(family==8u){
+      let tint=pigment(g.jetTint.x*2.*PI);
+      color=(color+g.jetTint.z*(.27+.66*field))*mix(vec3f(1.),tint,g.jetTint.y);
+    }
     alpha=1.-exp(-tau);
   } else if(family==2u||family==4u){
     let fray=noise(uv*5.+detail*14.);

@@ -1,42 +1,43 @@
-import {jetImpacts} from '../sim/drains'
+import { syrupDrag } from '../sim/syrup'
+import { jetImpacts } from '../sim/drains'
 import { designerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
-import { envelope,fallTime, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
+import { envelope, fallTime, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
 import waveShader from './waves.wgsl'
 import landingShader from './landing.wgsl'
-import {landingShape} from '../sim/whitewater'
-const code=landingShader+waveShader
+import { landingShape } from '../sim/whitewater'
+const code = landingShader + waveShader
 
 const STRIDE = 256
 const STEP_FLOATS = 28 // Seven vec4s in waves.wgsl
 const MAX_STEPS = 128
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
-const kernels = new WeakMap<GPUDevice, {layout: GPUBindGroupLayout; pipeline: GPUComputePipeline}>()
+const kernels = new WeakMap<GPUDevice, { layout: GPUBindGroupLayout; pipeline: GPUComputePipeline }>()
 function wavePipeline(device: GPUDevice) {
   const cached = kernels.get(device)
   if (cached) return cached
-    const visibility = GPUShaderStage.COMPUTE
-    const layout = device.createBindGroupLayout({
-      entries: [
-        { binding: 0, visibility, buffer: { type: 'uniform', hasDynamicOffset: true } },
-        { binding: 1, visibility, buffer: { type: 'read-only-storage' } },
-        { binding: 2, visibility, buffer: { type: 'storage' } },
-        { binding: 3, visibility, buffer: { type: 'read-only-storage' } },
-        { binding: 4, visibility, buffer: { type: 'read-only-storage' } },
-      ],
-    })
-    const pipeline = device.createComputePipeline({
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      compute: {
-        module: device.createShaderModule({ code, label: 'Capillary wave equation' }),
-        entryPoint: 'integrate',
-      },
-    })
-  const kernel = {layout,pipeline}
-  kernels.set(device,kernel)
+  const visibility = GPUShaderStage.COMPUTE
+  const layout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility, buffer: { type: 'uniform', hasDynamicOffset: true } },
+      { binding: 1, visibility, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility, buffer: { type: 'storage' } },
+      { binding: 3, visibility, buffer: { type: 'read-only-storage' } },
+      { binding: 4, visibility, buffer: { type: 'read-only-storage' } },
+    ],
+  })
+  const pipeline = device.createComputePipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    compute: {
+      module: device.createShaderModule({ code, label: 'Capillary wave equation' }),
+      entryPoint: 'integrate',
+    },
+  })
+  const kernel = { layout, pipeline }
+  kernels.set(device, kernel)
   return kernel
 }
 
@@ -61,7 +62,7 @@ export class WaveGrid {
       size: MAX_STEPS * STRIDE,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
-    const {layout,pipeline} = wavePipeline(device)
+    const { layout, pipeline } = wavePipeline(device)
     this.pipeline = pipeline
     this.groups = this.buffers.map((buffer, i) =>
       device.createBindGroup({
@@ -87,9 +88,9 @@ export class WaveGrid {
     if (count > MAX_STEPS) throw new RangeError('Too many physics steps per frame')
     const courant = (waveSpeed(s) * dt * this.n) / s.basin
     const damping = 0.64 + Math.log10(1 + s.viscosity) * 1.8
-    if(s.outfallCount>0){
-      for(const source of jetImpacts(s,steps*STEP,sim.time)){
-        if(sim.impacts.length>=MAX_IMPACTS)break
+    if (s.outfallCount > 0) {
+      for (const source of jetImpacts(s, steps * STEP, sim.time)) {
+        if (sim.impacts.length >= MAX_IMPACTS) break
         sim.impacts.push(source)
       }
     }
@@ -105,12 +106,12 @@ export class WaveGrid {
       this.device.queue.writeBuffer(this.hits, 0, this.hitData, 0, offset)
       sim.impacts.length = 0
     }
-    const shape=designerUniforms(s)
+    const shape = designerUniforms(s)
     const [mix, flare] = shape
     const width = s.lip * (1 + (flare - 1) * mix)
-    const feed=riverFlow(s)
-    const flow=(feed+(sim.transit.profile[15]!-feed)*s.fallDelay)/10.5
-    const flight=fallTime(s)
+    const feed = riverFlow(s)
+    const flow = (feed + (sim.transit.profile[15]! - feed) * s.fallDelay) / 10.5
+    const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
     // Only time, discharge and the first-step impact count vary per dispatch.
     this.values.set([
@@ -130,8 +131,11 @@ export class WaveGrid {
       (s.basin - 24) * 0.5,
       s.current,
       s.plunge,
-      s.foamLife,0,0,0,
-      ...landingShape(s,shape),
+      s.foamLife,
+      (s.foamDrift * thaw) / syrupDrag(s),
+      s.foamCurl,
+      s.impactSurge,
+      ...landingShape(s, shape),
     ])
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
@@ -143,7 +147,11 @@ export class WaveGrid {
         this.values[offset + 8] = 0
       }
       this.values[offset + 4] = time
-      this.values[offset + 5] = flow * envelope(sim.transit.seconds-(sim.time-time)*s.fallDirection-flight, s) * thaw*Math.min(1.5,Math.abs(s.fallDirection))
+      this.values[offset + 5] =
+        flow *
+        envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s) *
+        thaw *
+        Math.min(1.5, Math.abs(s.fallDirection))
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
       pass.dispatchWorkgroups(this.n / 8, this.n / 8)
       this.active = 1 - this.active

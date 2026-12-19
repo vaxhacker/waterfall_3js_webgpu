@@ -27,23 +27,31 @@ progress::-moz-progress-bar {
   background: var(--aqua);
   border-radius: 6px;
 }
-@media (prefers-reduced-motion:no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   progress::-webkit-progress-value {
-    transition: width .26s ease-out;
+    transition: width 0.26s ease-out;
   }
   :host([busy])::after {
-    position:absolute;
-    content:'';
-    inset:0;
-    background:linear-gradient(90deg,transparent 20%, #fff6,transparent 80%);
-    animation:travel 1.65s linear infinite;
+    position: absolute;
+    content: '';
+    inset: 0;
+    background: linear-gradient(90deg, transparent 20%, #fff6, transparent 80%);
+    animation: travel 1.65s linear infinite;
   }
   @keyframes travel {
-    from { transform:translateX(-100%) }
-    to { transform:translateX(100%) }
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
   }
 }
-@media (forced-colors:active) {
-  progress { appearance:auto; }
-  :host([busy])::after { display:none; }
+@media (forced-colors: active) {
+  progress {
+    appearance: auto;
+  }
+  :host([busy])::after {
+    display: none;
+  }
 }

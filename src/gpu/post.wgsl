@@ -261,21 +261,31 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }
   var orbitColor=vec3f(0.);
   if(g.julia.x>0.){
-    let angle=g.eye.w*g.fractal.z;
+    let angle=g.eye.w*g.fractal.z+g.orbitFrame.w;
     let point=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.)*2.6/g.julia.w;
-    var z=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle))*point;
+    let location=g.orbitFrame.xy+mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle))*point/g.orbitFrame.z;
+    var z=location*(1.-g.orbitMap.x);
+    let c=mix(g.julia.yz,location,g.orbitMap.x);
     var distanceToAxis=2.;
     var iterations=0.;
-    for(var j=0;j<12+6*i32(g.fractal.w);j++){
-      z=vec2f(z.x*z.x-z.y*z.y,2.*z.x*z.y)+g.julia.yz;
-      distanceToAxis=min(distanceToAxis,abs(z.y));
+    for(var j=0;j<12+6*i32(g.fractal.w)+i32(g.orbitTrap.x);j++){
+      let f=mix(z,abs(z),g.orbitMap.y)*vec2f(1.,1.-2.*g.orbitMap.z);
+      let square=vec2f(f.x*f.x-f.y*f.y,2.*f.x*f.y);
+      let cube=vec2f(square.x*f.x-square.y*f.y,square.y*f.x+square.x*f.y);
+      z=mix(square,cube,g.orbitMap.w)+c;
+      let trap=select(abs(z.y),abs(length(z)-g.orbitTrap.y),g.orbitTrap.y>0.);
+      distanceToAxis=min(distanceToAxis,trap);
       iterations+=1.;
       if(dot(z,z)>64.){iterations-=log2(log2(length(z)));break;}
     }
-    let curl=iterations*.35+angle;
-    let trap=exp(-11.*distanceToAxis);
-    orbitColor=(.5+.5*cos(curl+vec3f(.2,2.23,4.27)))*(.34+.66*trap);
-    uv=clamp(uv+g.julia.x*vec2f(cos(curl),sin(curl))*(.016+.084*trap),vec2f(.001),vec2f(.999));
+    let curl=iterations*.35*g.orbitTrap.w+angle;
+    let trap=exp(-g.orbitTrap.z*distanceToAxis);
+    // Integrate contours that become narrower than a pixel. Filtering
+    // also limits the change in refraction near the escape boundary.
+    let resolution=1.-smoothstep(.9,4.8,fwidth(curl));
+    let palette=.5+.5*resolution*cos(curl+g.orbitGrade.x+vec3f(.2,2.23,4.27));
+    orbitColor=palette*(.34+.66*trap)*g.orbitGrade.y;
+    uv=clamp(uv+g.julia.x*g.orbitGrade.w*vec2f(cos(curl),sin(curl))*(.016+.084*trap)*resolution,vec2f(.001),vec2f(.999));
   }
   let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
   let band=hash(floor(q.pos.y/19.)+clock*3.1);
@@ -286,6 +296,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     uv.x=fract(uv.x+g.damage.x*((hash(band)-.5)*tear+loss*(block-.5)*.5));
     uv.y=fract(uv.y+loss*(band-.5)*.38);
   }
+  if(drawing){uv=celCoordinates(uv);}
   if(g.style.x==CONSOLE){uv=(floor(uv*raster())+.5)/raster();}
   if(g.style.x==7.){
     let cells=g.screen.xy/max(1.,g.screen.y/420.);
@@ -298,6 +309,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     uv=(floor(uv*dims)+.5)/dims;
   }
   var c=sampleHDR(uv);
+  if(drawing&&g.style.x==16.){c=wetPigment(uv,c);}
   if(g.style.x==N64){
     let dx=vec2f(g.screen.y/(g.screen.x*g.cartridge.w),0.);
     c=mix(c,(sampleHDR(uv-dx)+sampleHDR(uv+dx))*.5,g.cartridge.z*.47);
@@ -374,14 +386,17 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
   }
-  if(any(g.desktop>vec4f(0.))||g.saver.y>0.||g.pipes.x+g.tunnel.x+g.ribbons.x+g.tank.x>0.){
+  if(g.soap.y+g.plasma.y+g.maze.x>0.||any(g.desktop>vec4f(0.))||g.saver.y>0.||g.pipes.x+g.tunnel.x+g.ribbons.x+g.tank.x>0.){
     let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
     let actor=tag==61.||tag==62.||(tag>=44.&&tag<=46.);
     let p=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.);
     let t=g.eye.w*g.enamel.w;
     let r=length(p);
     let theta=atan2(p.y,p.x+.000001);
-    var desktop=c*(1.-g.desktop.x);
+    var desktop=c*select(1.-g.desktop.x,1.,g.ricochet.w>0.);
+    if(g.maze.x>0.){desktop=mazeView(desktop,uv);}
+    if(g.plasma.y>0.){desktop=plasmaField(desktop,p,uv,t);}
+    if(g.soap.y>0.){desktop=soapFilm(desktop,p,uv,t);}
     if(g.desktop.y>0.){
       let grid=vec2f(theta*51.,log(max(.002,r))*4.4-t*3.5);
       let lane=floor(grid.x);
@@ -493,7 +508,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
       c=mix(c,hue*(.33+.98*k)+pow(k,8.)*.82,k*g.demo.y);
     }
   }
-  if(g.julia.x>0.){c=mix(c,orbitColor*(.28+1.35*luma(c))+c*.55,g.julia.x);}
+  if(g.julia.x>0.){c=mix(c,orbitColor*(.28+1.35*luma(c))+c*g.orbitGrade.z,g.julia.x);}
   c=printFilm(c,q.pos.xy);
   if(g.style.x==GUILD){
     let y=max(.018,luma(c));
@@ -541,7 +556,8 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     let border=abs(lensDistance(q.uv)-1.)*g.screen.y*g.timeLens.z;
     c+=vec3f(.62,.9,1.)*g.lensTrim.y*exp(-border*.59);
   }
-  var result=satColor(c)+paper.specular;
+  if(drawing){c=studioFinish(c,uv,q.pos.xy);}
+  var result=satColor(c)+select(paper.specular,vec3f(0.),drawing&&g.style.x==12.);
   if(g.lens.z>0. && abs(q.uv.y-.5)>.394){result=vec3f(0.);}
   if(g.transition.x==1.){
     let shift=u32(round(fade*g.passage.w));

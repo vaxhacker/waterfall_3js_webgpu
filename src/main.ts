@@ -1,12 +1,12 @@
-import {updateWindowStyle} from './ui/window-theme'
-import {applyPatch} from './sim/recipe'
+import { updateWindowStyle } from './ui/window-theme'
+import { applyPatch } from './sim/recipe'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
-import {framingKeys} from './sim/framing'
+import { framingKeys } from './sim/framing'
 import './ui/action'
 import './ui/launch'
-import type {LaunchStatus} from './ui/launch'
+import type { LaunchStatus } from './ui/launch'
 import './ui/replay'
 import type { InstantReplay } from './ui/replay'
 import './ui/benchmark'
@@ -16,27 +16,28 @@ import './ui/recorder'
 import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
 import './ui/objects'
-import { modulate, retune,editMapping,type MappingEdit } from './sim/modulation'
+import { modulate, retune, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
-import { readShare } from './sim/share'
-import { resumeAfterReload,versionLabel } from './ui/release'
+import { readShare, readTour } from './sim/share'
+import { resumeAfterReload, versionLabel } from './ui/release'
 import { highlights } from './sim/show'
-import { galleryTour,TourPlayer, tours, parseTour, sceneIndex, cueSettings, type Cue, type Tour } from './sim/tours'
+import {
+  galleryTour,
+  TourPlayer,
+  tours,
+  parseTour,
+  sceneIndex,
+  cueSettings,
+  type Cue,
+  type Tour,
+} from './sim/tours'
 import { defaultSlides, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
 import { cueChooser, tourHold } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { Lab } from './lab'
-import {
-  defaults,
-  type Parameter,
-  preset,
-  presets,
-  tools,
-  type Settings,
-  type Tool,
-} from './sim/settings'
+import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { icon, logo } from './ui/icons'
 import { action } from './ui/shared'
 import { shellStyles } from './ui/style'
@@ -78,6 +79,7 @@ const help = [
   ['Show equations', 'M'],
   ['Probe pixel and surface', 'P'],
   ['Capture PNG', 'C'],
+  ['Copy PNG', 'Shift C'],
   ['Record / stop video', 'V'],
   ['Showcase · Instant replay', 'F · U'],
   ['Hide or show controls', 'H'],
@@ -129,8 +131,7 @@ export class CascadeLab extends LitElement {
     this.popup = null
     this.lab.keys.clear()
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
-      this.resetTrack()
-      this.lab.applyScene(text)
+      this.lab.applyScene(text, () => this.resetTrack())
       this.requestUpdate()
     })
     this.requestUpdate()
@@ -192,13 +193,14 @@ export class CascadeLab extends LitElement {
   private message = ''
   private timer = 0
   private slideshow = false
+  private galleryChange = false
   private tourMenu = false
   private options: SlideOptions = matchMedia('(prefers-reduced-motion: reduce)').matches
     ? { ...defaultSlides, mode: 'Cut' }
     : defaultSlides
   private readonly track = new SlideTrack()
   private tour: TourPlayer | null = null
-  private upcoming: {cue:Cue; settings:Settings}|undefined
+  private upcoming: { cue: Cue; settings: Settings } | undefined
   private presenting = false
   private showcasing = false
   private startShowcase = () => {
@@ -235,7 +237,7 @@ export class CascadeLab extends LitElement {
     const player = this.tour
     if (!player?.seek(position)) return
     this.track.reset()
-    this.upcoming=undefined
+    this.upcoming = undefined
     present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
     this.lab.settings = cueSettings(player.current, this.lab.settings)
@@ -356,9 +358,10 @@ export class CascadeLab extends LitElement {
       this.slideshow = false
       if (this.presenting) this.exitPresentation()
     }
+    this.galleryChange = false
     this.manualOptions = undefined
     this.destination = null
-    this.upcoming=undefined
+    this.upcoming = undefined
     if (this.track.active || this.lab.stage.preparing) {
       this.lab.stage.cancel()
       present(this.canvas)
@@ -368,11 +371,11 @@ export class CascadeLab extends LitElement {
   private toggleSlides() {
     const enable = !this.tour
     this.resetTrack()
-    if(enable) {
+    if (enable) {
       // Preserve the active scene's camera, sliders and clock on entry.
-      this.tour=new TourPlayer(galleryTour(this.index,this.options))
-      this.slideshow=true
-      this.lab.sim.paused=false
+      this.tour = new TourPlayer(galleryTour(this.index, this.options))
+      this.slideshow = true
+      this.lab.sim.paused = false
     }
     this.menu(null)
   }
@@ -388,7 +391,8 @@ export class CascadeLab extends LitElement {
         !document.hidden &&
         !this.studio.shadowRoot?.querySelector('dialog[open]') &&
         mix.advance(Math.min(dt, 0.2))
-      ) this.syncMix()
+      )
+        this.syncMix()
       return
     }
     if (
@@ -405,12 +409,22 @@ export class CascadeLab extends LitElement {
     const transitionTime = this.tour ? this.tour.tick(elapsed) : elapsed
     if (transitionTime === undefined) {
       if (this.tour && next) {
-        const display=this.lab.settings
-        const plan=this.upcoming
-        if (plan?.cue !== next || plan.settings.quality!==display.quality || plan.settings.hdr!==display.hdr || plan.settings.size!==display.size)
-          this.upcoming={cue:next,settings:cueSettings(next,display)}
-        const remaining=this.tour.holdRemaining
-        this.lab.stage.prepare(this.upcoming!.settings,this.tour.current.mode.endsWith('morph'),remaining,elapsed)
+        const display = this.lab.settings
+        const plan = this.upcoming
+        if (
+          plan?.cue !== next ||
+          plan.settings.quality !== display.quality ||
+          plan.settings.hdr !== display.hdr ||
+          plan.settings.size !== display.size
+        )
+          this.upcoming = { cue: next, settings: cueSettings(next, display) }
+        const remaining = this.tour.holdRemaining
+        this.lab.stage.prepare(
+          this.upcoming!.settings,
+          this.tour.current.mode.endsWith('morph'),
+          remaining,
+          elapsed,
+        )
       }
       return
     }
@@ -440,7 +454,9 @@ export class CascadeLab extends LitElement {
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       next && !this.track.active
-        ? this.upcoming?.cue === next ? this.upcoming.settings : cueSettings(next,this.lab.settings)
+        ? this.upcoming?.cue === next
+          ? this.upcoming.settings
+          : cueSettings(next, this.lab.settings)
         : undefined,
     )
     if (!frame) return
@@ -449,20 +465,38 @@ export class CascadeLab extends LitElement {
     this.lab.stage.transition(frame)
     if (frame.complete) {
       this.destination = null
-      this.upcoming=undefined
+      this.upcoming = undefined
       this.tour?.advance()
-      if(this.slideshow && this.options.shuffle && this.tour?.position===0){
-        const held=this.tour.held
-        this.tour=new TourPlayer(galleryTour(this.index,this.options),held)
+      if (this.galleryChange) this.updateGallery()
+      else if (this.slideshow && this.options.shuffle && this.tour?.position === 0) {
+        const held = this.tour.held
+        this.tour = new TourPlayer(galleryTour(this.index, this.options), held)
       }
     }
     if (frame.swap) this.lab.invalidate()
     present(this.canvas, frame)
-    if(!this.showcasing) this.requestUpdate()
+    if (!this.showcasing) this.requestUpdate()
+  }
+  private updateGallery() {
+    const player = this.tour
+    if (!this.slideshow || !player) return
+    // Let an in-flight transition land on its existing destination. The
+    // next dwell and transition use the new settings.
+    this.galleryChange = player.departing
+    if (player.departing) return
+    const shuffle = !!this.options.shuffle
+    if (shuffle !== (player.tour.name === 'Shuffled gallery')) {
+      this.tour = new TourPlayer(galleryTour(this.index, this.options), player.held)
+    } else {
+      const { shuffle: _, ...exit } = this.options
+      player.tour.cues = player.tour.cues.map(({ scene }) => ({ ...exit, scene }))
+    }
+    this.upcoming = undefined
+    this.lab.stage.cancel()
   }
   private configure = (e: CustomEvent<SlideOptions>) => {
     this.options = e.detail
-    this.resetTrack()
+    this.updateGallery()
     this.requestUpdate()
   }
   private canvas!: HTMLCanvasElement
@@ -473,15 +507,20 @@ export class CascadeLab extends LitElement {
   }
   private readLink = async () => {
     const hash = location.hash
-    if (!hash.startsWith('#scene=')) return
+    if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
+      if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
+        const selected = await readTour(hash)
+        if (location.hash === hash && this.isConnected) this.playTour(selected)
+        return
+      }
       const json = await readShare(hash)
       if (location.hash !== hash || !this.isConnected) return
-      this.resetTrack()
-      this.lab.applyScene(json)
+      this.lab.applyScene(json, () => this.resetTrack())
+      this.menu(null)
       this.hint('Shared scene loaded')
     } catch {
-      this.hint('This scene link is invalid or out of date.')
+      if (location.hash === hash) this.hint('This link is invalid or out of date.')
     }
   }
   protected override firstUpdated() {
@@ -500,8 +539,8 @@ export class CascadeLab extends LitElement {
           this.presenting = !!state.presenting
         }
         if (state.options) this.options = state.options
-        this.slideshow=state.gallery===true || (!this.tour && !!state.slides)
-        if(this.slideshow && !this.tour)this.tour=new TourPlayer(galleryTour(this.index,this.options))
+        this.slideshow = state.gallery === true || (!this.tour && !!state.slides)
+        if (this.slideshow && !this.tour) this.tour = new TourPlayer(galleryTour(this.index, this.options))
         resumed = true
         this.hint('Updated · Scene restored')
       }
@@ -538,12 +577,14 @@ export class CascadeLab extends LitElement {
       this.requestUpdate()
       this.lab.invalidate()
     })
-    this.lab.onStats = () => {if(!this.showcasing) this.requestUpdate()}
+    this.lab.onStats = () => {
+      if (!this.showcasing) this.requestUpdate()
+    }
     this.lab.onLoading = (step, label) => {
       const status = this.renderRoot.querySelector<LaunchStatus>('launch-status')
       if (status) {
-        status.step=step
-        status.label=label
+        status.step = step
+        status.label = label
       }
     }
     this.lab.needsLiveReadout = () =>
@@ -591,8 +632,8 @@ export class CascadeLab extends LitElement {
   }
   private menu(name: Popup, e?: MouseEvent, tourMenu = false) {
     if (this.popup === 'slides') {
-      const target=this.renderRoot.querySelector<HTMLButtonElement>('.tour-options')
-      target?.focus({preventScroll:true})
+      const target = this.renderRoot.querySelector<HTMLButtonElement>('.tour-options')
+      target?.focus({ preventScroll: true })
     }
     if (name === null)
       this.renderRoot
@@ -608,7 +649,13 @@ export class CascadeLab extends LitElement {
     this.tourMenu = tourMenu
     // The main canvas rests behind this menu. Give the worker a head start on
     // Showcase's first landscape without interrupting an active tour or mix.
-    if (this.popup === 'slides' && this.lab.ready && !this.tour && !this.lab.crossfader && !this.lab.stage.preparing) {
+    if (
+      this.popup === 'slides' &&
+      this.lab.ready &&
+      !this.tour &&
+      !this.lab.crossfader &&
+      !this.lab.stage.preparing
+    ) {
       const opening = highlights(this.lab.camera.reducedMotion).cues[0]!
       landscapes.prefetch(cueSettings(opening, this.lab.settings))
     }
@@ -662,7 +709,7 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
-    this.change(new CustomEvent('tune',{detail:editMapping(this.editable,event.detail)}))
+    this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
   }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
     const { key, bit } = event.detail
@@ -695,7 +742,7 @@ export class CascadeLab extends LitElement {
     this.setEdited(retune(this.editable, applyPatch(this.editable, patch), this.lab.sim.signalTime))
     if (patch.path) this.lab.camera.clock = 0
     if (
-      framingKeys.some(k => patch[k] !== undefined) ||
+      framingKeys.some((k) => patch[k] !== undefined) ||
       patch.region ||
       patch.path === 'Upstream' ||
       (patch.riverEnabled !== undefined && this.editable.path === 'Upstream')
@@ -745,7 +792,7 @@ export class CascadeLab extends LitElement {
   }
   private sound = async () => {
     try {
-      if(!this.lab.audio.enabled && this.lab.chain.mode==='Mic') this.lab.chain.disconnect()
+      if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mic') this.lab.chain.disconnect()
       await this.lab.audio.toggle()
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
@@ -761,6 +808,20 @@ export class CascadeLab extends LitElement {
     if ((this.popup === 'presets' || this.popup === 'slides') && e.key === 'Escape') {
       e.preventDefault()
       this.menu(null)
+      return
+    }
+    if (
+      this.popup === 'slides' &&
+      e.key.toLowerCase() === 'f' &&
+      !e.repeat &&
+      !(
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      )
+    ) {
+      e.preventDefault()
+      this.startShowcase()
       return
     }
     if (this.popup === 'presets' || this.popup === 'slides') return
@@ -780,8 +841,7 @@ export class CascadeLab extends LitElement {
       else if (this.presenting && !this.popup) this.exitPresentation()
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
-      }
-      else if (!this.popup && this.math) void this.showMath()
+      } else if (!this.popup && this.math) void this.showMath()
       else this.menu(null)
       return
     }
@@ -859,7 +919,7 @@ export class CascadeLab extends LitElement {
         this.showMath()
         break
       case 'c':
-        this.lab.snapshot()
+        if (!e.repeat) void this.lab.snapshot(e.shiftKey)
         break
       case '.':
         this.lab.step()
@@ -939,10 +999,22 @@ export class CascadeLab extends LitElement {
                   </button>
                   ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}`
           }
-          ${!tour ? html`<button class="mix-launch" aria-label="Scene crossfader"
-            aria-pressed=${!!this.lab.crossfader} aria-expanded=${!!this.lab.crossfader && !this.mixCollapsed}
-            aria-keyshortcuts="/" title="Blend two live scenes with a crossfader (/)"
-            ?disabled=${!this.lab.ready} @click=${() => this.openMix()}>A/B<span> mix</span></button>` : nothing}
+          ${
+            !tour
+              ? html`<button
+                  class="mix-launch"
+                  aria-label="Scene crossfader"
+                  aria-pressed=${!!this.lab.crossfader}
+                  aria-expanded=${!!this.lab.crossfader && !this.mixCollapsed}
+                  aria-keyshortcuts="/"
+                  title="Blend two live scenes with a crossfader (/)"
+                  ?disabled=${!this.lab.ready}
+                  @click=${() => this.openMix()}
+                >
+                  A/B<span> mix</span>
+                </button>`
+              : nothing
+          }
           <div class="tour-actions">
             ${tour ? tourHold(tour, this.holdTour) : nothing}
             <button
@@ -958,9 +1030,10 @@ export class CascadeLab extends LitElement {
               aria-label="Choose a tour"
               title="Browse tours and slideshows"
               aria-expanded=${showTours}
-              @click=${(e: MouseEvent) => this.menu('slides',e,!this.slideshow)}
+              @click=${(e: MouseEvent) => this.menu('slides', e, !this.slideshow)}
             >
-              <span>Tours</span> ${!tour ? html`<small>${tours.length}</small>` : nothing}${icon(showTours ? 'up' : 'down', 14)}
+              <span>Tours</span>
+              ${!tour ? html`<small>${tours.length}</small>` : nothing}${icon(showTours ? 'up' : 'down', 14)}
             </button>
           </div>
         </div>
@@ -1047,16 +1120,18 @@ export class CascadeLab extends LitElement {
           >
             ${icon(t, 22)}${t}
           </button>
-          ${menu
-            ? html`<button
-                class="nozzle"
-                aria-label=${(t === 'Float' ? 'Object' : t) + ' settings'}
-                aria-expanded=${this.popup === menu}
-                @click=${() => this.tool(t, menu)}
-              >
-                ${icon(this.popup === menu ? 'down' : 'up', 13)}
-              </button>`
-            : nothing}
+          ${
+            menu
+              ? html`<button
+                  class="nozzle"
+                  aria-label=${(t === 'Float' ? 'Object' : t) + ' settings'}
+                  aria-expanded=${this.popup === menu}
+                  @click=${() => this.tool(t, menu)}
+                >
+                  ${icon(this.popup === menu ? 'down' : 'up', 13)}
+                </button>`
+              : nothing
+          }
           ${this.popup === menu ? this.toolPanel(menu, live) : nothing}
         </div>`
       })}
@@ -1084,7 +1159,9 @@ export class CascadeLab extends LitElement {
               ? html`<div class="glass rates">
                   <flow-slider
                     param="timeScale"
-                    .amounts=${live.routeAmounts.timeScale} .ranges=${live.routeRanges.timeScale} .sources=${live}
+                    .amounts=${live.routeAmounts.timeScale}
+                    .ranges=${live.routeRanges.timeScale}
+                    .sources=${live}
                     .mask=${live.routes.timeScale ?? 0}
                     .value=${live.timeScale}
                     @tune=${this.change}
@@ -1155,6 +1232,13 @@ export class CascadeLab extends LitElement {
           href="https://github.com/vaxhacker/waterfall_3js_webgpu"
           >Source on GitHub <span aria-hidden="true">↗</span></a
         >
+        <a
+          class="source license"
+          target="_blank"
+          rel="license noopener noreferrer"
+          href="https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/LICENSE"
+          >AGPL v3</a
+        >
         <span class="release-id" aria-label="Release version">${versionLabel}</span>
         <div class="mobile-options">
           ${this.sceneButtons()}
@@ -1170,7 +1254,7 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
-    updateWindowStyle(this.style,live)
+    updateWindowStyle(this.style, live)
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
@@ -1178,7 +1262,11 @@ export class CascadeLab extends LitElement {
         .replaying=${this.replay?.armed ?? false}
         .lab=${lab}
         @begin-score=${() => {
-          this.resetTrack()
+          if (lab.crossfader) {
+            // Suspend the mix while retaining its cancel snapshot and tray state.
+            lab.stage.cancel()
+            lab.crossfader = undefined
+          } else this.resetTrack()
           this.slideshow = false
           this.popup = null
           lab.keys.clear()
@@ -1193,6 +1281,7 @@ export class CascadeLab extends LitElement {
       <scene-studio
         .settings=${this.lab.settings}
         .index=${this.lab.index}
+        .copyFrame=${() => this.lab.snapshot(true)}
         @shuffle=${this.shuffle}
       ></scene-studio>
       <canvas
@@ -1248,7 +1337,7 @@ export class CascadeLab extends LitElement {
             held: this.tour?.held,
             presenting: this.presenting,
             slides: !!this.tour,
-            gallery:this.slideshow,
+            gallery: this.slideshow,
             options: this.options,
           })}
         .busy=${() => !lab.ready || this.showcasing || !!lab.chain.mode || !!this.popup || this.score.busy || this.recorder.busy || this.replay.busy || !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
@@ -1274,14 +1363,17 @@ export class CascadeLab extends LitElement {
                   this.popup === 'slides'
                     ? html`<slide-settings
                         .editor=${this.tourMenu}
-                        .activeTour=${this.slideshow?undefined:this.tour?.tour}
+                        .activeTour=${this.slideshow ? undefined : this.tour?.tour}
                         .playing=${this.slideshow}
                         @showcase=${this.startShowcase}
                         .settings=${lab.settings}
                         .index=${this.index}
                         .options=${this.options}
                         .preview=${lab.ready ? lab.preview : undefined}
-                        @playback-view=${(e: CustomEvent<boolean>)=>{this.tourMenu=e.detail;this.requestUpdate()}}
+                        @playback-view=${(e: CustomEvent<boolean>) => {
+                          this.tourMenu = e.detail
+                          this.requestUpdate()
+                        }}
                         @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                         @present-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail, true)}
                         @toggle-slides=${() => {
@@ -1314,10 +1406,17 @@ export class CascadeLab extends LitElement {
                         .beatClock=${lab.audio.readStep}
                         .meterLevels=${lab.audio.meterLevels}
                         .base=${this.editable}
-                        @start-defaults=${()=>this.setEdited({
-                          ...defaults,hdr:lab.settings.hdr,size:lab.settings.size,quality:lab.settings.quality
-                        }, true)}
-                        @restart-recipe=${()=>this.setEdited({...this.editable,lfoClock:defaults.lfoClock}, true)}
+                        @start-defaults=${() =>
+                          this.setEdited(
+                            {
+                              ...defaults,
+                              hdr: lab.settings.hdr,
+                              size: lab.settings.size,
+                              quality: lab.settings.quality,
+                            },
+                            true,
+                          )}
+                        @restart-recipe=${() => this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock }, true)}
                         @test-splash=${this.testSplash}
                         @test-skip=${this.testSkip}
                         @hearth-action=${(event: CustomEvent<string>) => {
@@ -1330,17 +1429,18 @@ export class CascadeLab extends LitElement {
                         .audioEnabled=${lab.audio.enabled}
                         @toggle-audio=${this.sound}
                         .time=${sim.signalTime}
-                        .settings=${lab.crossfader||lab.settings.liquidMix||live.liquidMix ? modulate(this.editable, sim.signalTime, lab.chain.value) : live}
+                        .settings=${lab.crossfader || lab.settings.liquidMix || live.liquidMix ? modulate(this.editable, sim.signalTime, lab.chain.value) : live}
                         @map-lfo=${this.mapLFO}
                         @route-amount=${this.routeAmount}
                         @tune=${this.change}
                         @upstream=${() => {
-                          this.setEdited({
-                            ...this.editable,
-                            path: 'Upstream',
-                            roll: 0,
-                            inverted: false,
-                          })
+                          this.setEdited(
+                            applyPatch(this.editable, {
+                              path: 'Upstream',
+                              roll: 0,
+                              inverted: false,
+                            }),
+                          )
                           this.lab.camera.frame(this.editable)
                           this.lab.camera.arrival = this.editable.settle
                           this.updateLayout()
@@ -1350,8 +1450,9 @@ export class CascadeLab extends LitElement {
                           this.lab.invalidate()
                         }}
                         @minimize=${this.togglePanel}
-                        @reset-all=${() => lab.crossfader ? this.setEdited(preset(this.index, this.editable), true) : this.load(this.index)}
-                      >${lab.crossfader ? html`<span slot="heading">Editing ${lab.crossfader.side}</span>` : nothing}</flow-inspector>`
+                        @reset-all=${() => (lab.crossfader ? this.setEdited(preset(this.index, this.editable), true) : this.load(this.index))}
+                        >${lab.crossfader ? html`<span slot="heading">Editing ${lab.crossfader.side}</span>` : nothing}</flow-inspector
+                      >`
                     : html`<button class="glass reopen" aria-label="Simulation" @click=${this.togglePanel}>
                         ${icon('sliders', 17)}<span>Simulation</span>
                       </button>`
@@ -1407,17 +1508,27 @@ export class CascadeLab extends LitElement {
                     ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
                   </div>
                 </aside>
-                ${lab.crossfader && !this.mixCollapsed
-                  ? html`<scene-crossfader .mix=${lab.crossfader} .notice=${this.message}
-                    @crossfade=${(e:CustomEvent<'active' | undefined>)=>this.syncMix(e.detail)}
-                    @choose-endpoint=${(e:CustomEvent<Side>)=>{
-                      this.mixPicker=e.detail
-                      this.menu('presets')
-                      if (!small()) void this.updateComplete.then(() =>
-                        this.renderRoot.querySelector('preset-browser')?.shadowRoot?.querySelector('input')?.focus())
-                    }}
-                    @finish-mix=${(e:CustomEvent<MixAction>)=>this.finishMix(e.detail)}
-                  ></scene-crossfader>` : this.dock(live)}
+                ${
+                  lab.crossfader && !this.mixCollapsed
+                    ? html`<scene-crossfader
+                        .mix=${lab.crossfader}
+                        .notice=${this.message}
+                        @crossfade=${(e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)}
+                        @choose-endpoint=${(e: CustomEvent<Side>) => {
+                          this.mixPicker = e.detail
+                          this.menu('presets')
+                          if (!small())
+                            void this.updateComplete.then(() =>
+                              this.renderRoot
+                                .querySelector('preset-browser')
+                                ?.shadowRoot?.querySelector('input')
+                                ?.focus(),
+                            )
+                        }}
+                        @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
+                      ></scene-crossfader>`
+                    : this.dock(live)
+                }
                 <div class="glass corner">
                   <button
                     class="square"

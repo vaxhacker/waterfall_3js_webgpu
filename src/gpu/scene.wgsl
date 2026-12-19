@@ -23,6 +23,7 @@ struct Varyings {
   @location(1) normal:vec3f,
   @location(2) kind:vec2f,
   @location(3) local:vec3f,
+  @location(4) @interpolate(linear) tri:vec3f,
 }
 
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
@@ -39,7 +40,7 @@ fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{
   let flutter=.32*g.flex.x*sin(t*7.3+p.x*4.35+phase*2.);
   let bendScale=g.forest.w*bend*(.032+abs(g.physics.y)*.033);
   let d=axis*bendScale*(motion*gust+flutter+.48*g.physics.y);
-  return vec3f(d.x,bendScale*flutter,d.y+.18*bendScale*sin(t+phase));
+  return vec3f(d.x,bendScale*flutter,d.y+.18*bendScale*sin(t+phase))+.025*bend*fanVelocity(p);
 }
 fn displace(v:Geometry)->vec3f {
   var p=v.p;
@@ -75,7 +76,7 @@ fn displace(v:Geometry)->vec3f {
   return warp(p);
 }
 @vertex fn shadowVS(v:Geometry)->@builtin(position) vec4f {return g.light*vec4f(displace(v),1.);}
-@vertex fn rockVS(v:Geometry)->Varyings {
+@vertex fn rockVS(v:Geometry,@builtin(vertex_index) vid:u32)->Varyings {
   let p=displace(v);
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
   var normal=v.n;
@@ -91,7 +92,10 @@ fn displace(v:Geometry)->vec3f {
     shade*=exp(-1.03*g.living.y*(1.-smoothstep(.0,.36,h)));
     shade*=1.+g.living.z*(hash(fract(v.kind.x)*827.)-.5)*.56;
   }
-  return Varyings(clip(p),p,normal,vec2f(id,shade),v.p);
+  // Unindexed procedural terrain is stored as triples. Project barycentric
+  // weights linearly in screen space to keep wires a constant pixel width.
+  let tri=select(vec3f(0.),vec3f(1.),vec3u(vid%3u)==vec3u(0u,1u,2u));
+  return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri);
 }
 // Weathering follows world coordinates so veins stay on the stone during camera motion.
 fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
@@ -110,6 +114,30 @@ fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
   return mix(c,vec3f(.67,.76,.8)*luminance,.67)+gold*gilt*(.18+luminance);
 }
 // A world-space grain keeps cut layers aligned across boulders and scanned stone.
+fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3f {
+ let facet=cross(dpdx(p),dpdy(p));
+ let normal=facet*inverseSqrt(max(1e-16,dot(facet,facet)));
+ let side=select(-1.,1.,dot(normal,view)>0.);
+ let f=normalize(mix(n,normal*side,g.workstation.x)+vec3f(0.,1e-6,0.));
+ let spec=pow(sat(dot(reflect(-view,f),view)),g.workstation.w);
+ let head=sat(dot(f,view));
+ let fill=sat(dot(f,g.sun.xyz));
+ let tone=round(dot(base,vec3f(2.3,5.8,.8))+.64*round(p.y));
+ let scale=select(.64,.31,g.style.x==POLYGON);
+ let color=.55+.47*cos(g.modeler.z+tone*1.51+vec3f(0.,-2.094395,2.094395));
+ let pigment=mix(base,color*scale,g.modeler.y);
+ let diffuse=.14+.83*fill+.64*g.workstation.y*head;
+ var result=mix(lit,pigment*diffuse,g.wire.w)+.83*g.workstation.z*spec;
+ let d=length(p-g.eye.xyz);
+ let mist=1.-exp(-.079*g.vrSky.x*d);
+ let horizon=.43+.36*cos(g.vrSky.z+vec3f(0.,-2.0944,2.0944));
+ result=mix(result,horizon,mist);
+ let bary=tri/max(fwidth(tri),vec3f(.00001));
+ let near=min(bary.x,min(bary.y,bary.z));
+ let line=1.-smoothstep(g.wire.y*.45-.46,g.wire.y*.45+.46,near);
+ let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
+ return mix(result,wire,g.wire.x*line*(1.-mist));
+}
 fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
@@ -307,7 +335,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   }
   if(g.style.x==FANTASY){color=patina(color,p,n,plant);}
   if(g.style.x==CONSOLE){n=normalize(mix(n,v.normal,.62));}
-  let snow=smoothstep(0.59,0.91,n.y*0.47+blotch*0.65+g.ice.z*0.54-0.18)*g.ice.z*smoothstep(-0.01,0.34,p.y);
+  let snow=unmelted(p)*smoothstep(0.59,0.91,n.y*0.47+blotch*0.65+g.ice.z*0.54-0.18)*g.ice.z*smoothstep(-0.01,0.34,p.y);
   color=mix(color,vec3f(0.79,0.89,1.),snow);
   if(g.style.x==7.&&!plant){
     let cell=floor(p*12./g.paint.w);
@@ -366,7 +394,10 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     color=guildPaint(color,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
+  if(!plant&&!fixture&&g.scene.x>=14.&&kind!=6){
+    let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
+    color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
+  }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
     let finish=stoneFinish(p,color,view,n);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
     metallic=select(.035,.78,g.scene.x==7.);
@@ -466,6 +497,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   lit+=livingGlow;
   if(g.scene.w==5.&&!plant){lit+=lavaBounce(p,n,view,color,rough);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
+  if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   var tag=select(1.,10.+f32(kind),plant);
   if(terrace){tag=90.;}
   return vec4f(atmospheric(p,gradeTarget(lit,select(g.stoneGrade,g.plantGrade,plant))),tag);
@@ -499,7 +531,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let wet=g.fx.x*max(max(select(0.,g.storm.y*.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*.8+.3));
   let surface=builtMaterial(v,normalize(v.normal),view,finish,wet,footprint);
   let n=surface.normal;
-  let snow=smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);
+  let snow=unmelted(p)*smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);
   let color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
   var rough=surface.rough;
   let metallic=surface.metalness;
@@ -528,6 +560,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   lit+=surface.glow;
   if(g.scene.w==5.){lit+=lavaBounce(p,n,view,color,rough);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
+  if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   var tag=select(85.,86.,finish>=32);
   if(finish>=64){tag=87.;}
   if(finish>=100){tag=select(88.,89.,finish==104||finish==105);}
@@ -667,7 +700,11 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     albedo=guildPaint(albedo,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&g.scene.x>=6.){
+  var millMetal=0.;
+  if(!plant&&g.scene.x>=14.){
+    let skin=millSurface(p,normalize(v.n),n,wet,footprint);
+    albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
+  }else if(!plant&&g.scene.x>=6.){
     let finish=stoneFinish(p,albedo,view,n);
     albedo=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
@@ -698,7 +735,7 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let hemi=.48+.38*n.y;
   let skyLight=g.ambient.x*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
-  let snow=g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
+  let snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
   albedo=mix(albedo,vec3f(.76,.85,.92),snow);
   let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
   if(g.style.x==3.||g.style.x==4.){rough=sqrt(rough*rough+min(.14,variance*.14));}
@@ -710,11 +747,16 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
     if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
     if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}
+    if(millMetal>0.){
+      c+=environment(dir,rough)*albedo*millMetal*.56;
+      c+=lightColor()*ggx(n,view,rough,.48)*shade*.45*millMetal;
+    }
   }
   if(g.style.w==2.){c*=.29;}
   if(g.scene.w==5.&&!plant){c+=lavaBounce(p,n,view,albedo,rough);}
   if(g.style.w==12.){c+=sluiceLight(p,n,view,albedo,rough,false);}
   c+=livingGlow+rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
+  if(modelView()){c=modelSurface(p,n,view,albedo,c,vec3f(1.));}
   return vec4f(atmospheric(p,gradeTarget(c,select(g.stoneGrade,g.plantGrade,plant))),select(1.,20.+f32(id),plant));
 }
 

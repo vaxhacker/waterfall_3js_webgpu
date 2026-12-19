@@ -5,7 +5,7 @@ import { emit } from './fields'
 import { foundation } from './foundation'
 import recipeStyles from './styles/recipe-grid.css'
 
-export type Recipe<T extends object=Settings> = {
+export type Recipe<T extends object = Settings> = {
   name: string
   patch: Partial<T>
   description?: string
@@ -17,7 +17,7 @@ export function matchesRecipe<T extends object>(settings: T, patch: Partial<T>) 
 }
 
 /** Accept a simple preset map or named, individually described patches. */
-export class RecipeButtons<T extends object=Settings> extends LitElement {
+export class RecipeButtons<T extends object = Settings> extends LitElement {
   static override properties = {
     recipes: { attribute: false },
     base: { attribute: false },

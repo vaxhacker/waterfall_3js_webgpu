@@ -1,6 +1,7 @@
-import {readDrums} from './drum-fires'
-import type {CrossfaderState} from './crossfader'
-import {horizonStyles,plantLayouts} from './scenery'
+import { readAirMotion } from './air-motion'
+import { readDrums } from './drum-fires'
+import type { CrossfaderState } from './crossfader'
+import { horizonStyles, plantLayouts } from './scenery'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
@@ -11,7 +12,7 @@ import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } f
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
-import { type CameraRig } from './camera'
+import type { CameraRig } from './camera'
 import { MAX_BODIES, solidDensity, type Body, type Simulation } from './dynamics'
 import {
   shapes,
@@ -70,11 +71,11 @@ const choices = {
   ball: balls,
   bed: beds,
   liquid: Object.keys(liquids),
-  liquidB:Object.keys(liquids),
+  liquidB: Object.keys(liquids),
   shelter: shelters,
   backdrop: horizons,
-  horizonStyle:horizonStyles,
-  plantLayout:plantLayouts,
+  horizonStyle: horizonStyles,
+  plantLayout: plantLayouts,
   look: looks,
   demo: demos,
   birdDetail: plumageLevels,
@@ -142,22 +143,22 @@ export function validateSettings(input: unknown): Settings {
         signals: vector('signals', -1, 1),
         triggers: vector('triggers', 0, 1e6),
       }
-    } else if (key === 'routeAmounts'||key==='routeRanges') {
+    } else if (key === 'routeAmounts' || key === 'routeRanges') {
       const amounts = record(value ?? {})
       for (const [name, bits] of Object.entries(amounts)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter))
           throw Error('Invalid route destination')
         for (const [bit, amount] of Object.entries(record(bits))) {
           if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
-          if(key==='routeAmounts') number(amount, -1, 1)
+          if (key === 'routeAmounts') number(amount, -1, 1)
           else {
-            const map=record(amount)
-            const [,low,high]=controls[name as Parameter]
-            const floor=number(map.min,low,high)
-            number(map.max,floor,high)
-            number(map.scale,0,100)
-            number(map.curve,.1,5)
-            if(Object.keys(map).length!==4)throw Error('Invalid mapping range')
+            const map = record(amount)
+            const [, low, high] = controls[name as Parameter]
+            const floor = number(map.min, low, high)
+            number(map.max, floor, high)
+            number(map.scale, 0, 100)
+            number(map.curve, 0.1, 5)
+            if (Object.keys(map).length !== 4) throw Error('Invalid mapping range')
           }
         }
       }
@@ -203,7 +204,13 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
   )
 }
 
-export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation, index: number,crossfader?:CrossfaderState) {
+export function sceneJSON(
+  settings: Settings,
+  camera: CameraRig,
+  sim: Simulation,
+  index: number,
+  crossfader?: CrossfaderState,
+) {
   const h = sim.hearth
   return JSON.stringify({
     version: 1,
@@ -224,12 +231,13 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       riverTravel: sim.riverTravel,
-      transit:sim.transit.snapshot(),
+      transit: sim.transit.snapshot(),
+      airMotion: sim.airMotion.snapshot(),
       paused: sim.paused,
       skips: sim.skips,
       skipSchedule: sim.skipSchedule.snapshot(),
       quench: sim.quench.snapshot(),
-      drumFires:sim.drumFires.snapshot(),
+      drumFires: sim.drumFires.snapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
       hearth: {
         state: h.state,
@@ -258,8 +266,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     timeScale: number(physics.speed, 0.05, 2),
     ...record(data.settings),
   })
-  if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES)
-    throw Error('Invalid body count')
+  if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
   const bodies: Body[] = physics.bodies.map((item) => {
     const b = record(item)
     if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
@@ -272,8 +279,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       radius: number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
       angle: number(b.angle),
       skips: count(b.skips),
-      ...(b.kind==='Oil drum'?{heat:number(b.heat??1,0,1)}:{}),
-      ...(b.overBrink!==undefined?{overBrink:flag(b.overBrink)}:{}),
+      ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
+      ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
   })
@@ -312,15 +319,19 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     steamAge: number(h.steamAge === undefined ? 0 : h.steamAge, 0),
     wet: number(h.wet === undefined ? +(h.state === 'Floating') : h.wet, 0, 1),
   }
-  const transit=physics.transit==null?null:record(physics.transit)
-  if(transit&&(!Array.isArray(transit.profile)||transit.profile.length!==16))throw Error('Invalid discharge history')
-  const profile=transit?{
-    seconds:number(transit.seconds,-2e6,2e6),
-    cycles:number(transit.cycles,-1e8,1e8),
-    profile:(transit.profile as unknown[]).map(q=>number(q,0,24))
-  }:null
+  const transit = physics.transit == null ? null : record(physics.transit)
+  if (transit && (!Array.isArray(transit.profile) || transit.profile.length !== 16))
+    throw Error('Invalid discharge history')
+  const profile = transit
+    ? {
+        seconds: number(transit.seconds, -2e6, 2e6),
+        cycles: number(transit.cycles, -1e8, 1e8),
+        profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
+      }
+    : null
+  const airMotion = readAirMotion(physics.airMotion)
   const schedule = readSkipSchedule(physics.skipSchedule)
-  const drums=readDrums(physics.drumFires)
+  const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
   // Validate the entire snapshot before mutating the live simulation.
   camera.reset()
@@ -329,6 +340,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   Object.assign(camera, motion)
   sim.clear()
   sim.transit.restore(profile)
+  sim.airMotion.restore(airMotion)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
   sim.drumFires.restore(drums)

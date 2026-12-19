@@ -69,6 +69,7 @@ struct FlameBounds {
   @location(0) ndc:vec2f,
   @location(1) @interpolate(flat) base:vec3f,
   @location(2) @interpolate(flat) shape:vec3f,
+  @location(3) @interpolate(flat) time:f32,
 }
 const fireMin=vec3f(-1.6,-.13,-1.6);
 const fireMax=vec3f(1.6,1.23,1.6);
@@ -88,7 +89,7 @@ const fireMax=vec3f(1.6,1.23,1.6);
     hi=max(hi,p.xy/p.w);
   }
   let ndc=clamp(mix(lo,hi,corner(id)),vec2f(-1.),vec2f(1.));
-  return FlameBounds(vec4f(ndc,.5,1.),ndc,base,vec3f(r,h,lean));
+  return FlameBounds(vec4f(ndc,.5,1.),ndc,base,vec3f(r,h,lean),select(g.gasPhase.x,g.gasPhase.w,held));
 }
 
 // Trilinear value noise using adjacent, offset slices of the grain texture.
@@ -125,8 +126,7 @@ struct FlameSample {
   if(exit<=entry){discard;}
 
   let burn=flicker();
-  let speed=g.combustion.y*sqrt(g.physics.x*v.shape.y);
-  let clock=g.eye.w*speed/v.shape.y;
+  let clock=v.time;
   let curl=g.combustion.z;
   let blue=smoothstep(1.,6.,g.fireHeat.z);
   let steps=16+i32(g.post.w)*10;
@@ -210,7 +210,11 @@ struct FlameSample {
     let launch=g.plume.x*sqrt(2.*g0*h)*(.51+1.01*r.y);
     let apex=log(1.+drag*launch/g0)/drag;
     let duration=1.64*apex;
-    let u=fract(seed+g.eye.w/duration);
+    let lane=r.y*7.;
+    let i0=min(6u,u32(lane));
+    let i1=i0+1u;
+    let phase=mix(g.sparkPhase[i0/4u][i0%4u],g.sparkPhase[i1/4u][i1%4u],fract(lane));
+    let u=fract(seed+phase);
     let age=u*duration;
     let damp=exp(-drag*age);
     let travel=(1.-damp)/drag;
@@ -238,7 +242,7 @@ struct FlameSample {
   if(!steam){
     let speed=.42*g.plume.z*sqrt(g0*h);
     let lifetime=min(4.5,4.8/max(.1,speed))*(.78+r.x*.44);
-    let t=fract(seed+g.eye.w/lifetime);
+    let t=fract(seed+g.gasPhase.z/(.78+r.x*.44));
     let rise=speed*lifetime*t/(1.+.65*t);
     let spread=g.fireTrail.w*rise;
     let offset=radial*(.65*g.combustion.x*r.y+.42*spread);
@@ -329,12 +333,13 @@ struct FlameSample {
   let snow=mode>=5.;
   let r=vec3f(hash(k+2.),hash(k+9.),hash(k+3.));
   let speed=select(select(8.7,1.28,snow),0.87*g.leaves.y,leaf)*(0.74+r.z*0.59)*g.storm.w*sqrt(g.physics.x/9.81);
-  let t=fract(hash(k+7.)+g.eye.w*speed/13.);
+  let travel=select(select(8.7,1.28,snow)*g.stormTravel.y,.87*g.stormTravel.w,leaf);
+  let t=fract(hash(k+7.)+travel*(.74+r.z*.59)/13.);
   var y=13.*(1.-t);
   if(hail && t>0.83){y=sin((t-0.83)*18.48)*0.51;}
   let breeze=select(g.storm.z+select(0.,6.,mode==3.||mode==6.),g.physics.y+0.65,leaf);
   let swirl=sin(g.eye.w*1.2+6.*t+r.z*10.)*select(0.,select(.68,.68*g.leaves.w,leaf),leaf||snow);
-  let x=fract(r.x+(breeze*g.eye.w+swirl)/23.)*23.-11.5;
+  let x=fract(r.x+(select(g.stormTravel.x,g.stormTravel.z,leaf)+swirl)/23.)*23.-11.5;
   var p=vec3f(x,y,19.*r.y-6.8+swirl);
   if(leaf){
    p.x=x*g.canopy.z+sin(g.eye.w+floor(r.x*8.))*g.leaf.z*2.;
@@ -348,8 +353,37 @@ struct FlameSample {
   if(leaf){size=vec2f(.034*(1.+.32*g.canopy.y*sin(k+g.eye.w*2.)),.078)*(.72+r.z)*g.canopy.x;a=1.;}
   let spin=select(atan2(breeze,speed),g.eye.w*2.*g.leaves.z+k,leaf);
   if(leaf && r.z>g.weather.w){a=0.;}
-  a*=smoothstep(0.56,1.55,distance(warp(p),g.eye.xyz));
-  return billboard(id,warp(p),size,select(mode,7.,leaf),a,spin);
+  p+=fanVelocity(p)*select(.033,.153,leaf||snow);
+  let world=warp(p);
+  if(!leaf&&snow){
+    // Keep a subpixel flake's energy continuous as it falls through a
+    // pixel. The foggy near field softens rather than becoming white discs.
+    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+    let footprint=2.*max(.01,clip(world).w)/(g.screen.y*max(.01,proj));
+    let sigma=sqrt(size.x*size.x+footprint*footprint*.73);
+    a*=size.x*size.y/(sigma*sigma);
+    size=vec2f(sigma);
+    if(g.smoke.w>0.){
+      // Snow entrained at the edge of a hot plume melts on the way in.
+      let height=g.fire.y*g.smoke.w;
+      let q=p-g.pit.xyz;
+      let lane=clamp(q.y/max(.01,height),0.,1.);
+      let radius=length(q.xz-vec2f(fireBend(height)*lane,0.));
+      let zone=g.combustion.x+height*.18;
+      let warm=1.-smoothstep(height*.65,height*1.6+.5,q.y);
+      a*=1.-warm*g.smoke.w*(1.-smoothstep(zone*.36,zone*1.39,radius));
+    }
+  }
+  if(!leaf&&!snow&&!hail){
+    // Thin oblique streaks straddle several sample centers. Cover the
+    // pixel footprint and preserve the integrated opacity of the drop.
+    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+    let width=max(size.x,1.55*max(.001,clip(world).w)/(g.screen.y*max(.01,proj)));
+    a*=size.x/width;
+    size.x=width;
+  }
+  a*=smoothstep(0.56,1.55,distance(world,g.eye.xyz));
+  return billboard(id,world,size,select(mode,7.,leaf),a,spin);
 }
 @fragment fn weatherFS(v:Particle)->@location(0) vec4f{
   let r=dot(v.uv,v.uv);
@@ -359,7 +393,13 @@ struct FlameSample {
   var c=skyTint()*1.23;
   if(mode>=4.5){
     alpha=pow(1.-r,0.29+g.weather.y*2.);
-    c=vec3f(0.86,0.92,1.)*1.62;
+    c=vec3f(.8,.89,1.)*mix(.71,1.38,sat(.49*g.sun.y+.52));
+    if(mode<6.5&&g.fire.x>0.){
+      let gas=warp(g.pit.xyz+vec3f(0.,g.fire.y*.54,0.));
+      let d=v.world-gas;
+      let heat=1.-exp(-.61*g.fire.x/(.32+dot(d,d)));
+      c=mix(c,glowColor(g.fire.z)*1.32,heat);
+    }
   }
   if(mode>6.5){
     c=mix(vec3f(0.28,0.52,0.048),vec3f(0.94,0.18,0.016),g.grove.z);

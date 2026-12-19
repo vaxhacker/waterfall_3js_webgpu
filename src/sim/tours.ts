@@ -7,7 +7,7 @@ import { saverScenes } from './saver'
 import { showcase, highlights } from './show'
 import { validateSettings } from './config'
 import { initialClock, motionDefaults, presets, preset, type Settings } from './settings'
-import { SceneOrder,minHold, transitions, type SlideOptions, type Transition } from './slides'
+import { SceneOrder, minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -24,11 +24,17 @@ export const sceneIndex = (name: string) => presets.findIndex((p) => p.name === 
 
 // A slideshow is an ordinary tour over the library. Hold, jump, prepare
 // and playback then share one clock and one transition implementation.
-export function galleryTour(first:number,options:SlideOptions,random=Math.random):Tour{
+export function galleryTour(first: number, options: SlideOptions, random = Math.random): Tour {
   const order = new SceneOrder(random)
-  const {shuffle,...exit} = options
-  const indices = presets.map((_,i)=>!i || !shuffle ? (first+i)%presets.length : order.next(first,presets.length))
-  return {name:shuffle?'Shuffled gallery':'Gallery slideshow',loop:true,cues:indices.map(index=>({...exit,scene:presets[index]!.name}))}
+  const { shuffle, ...exit } = options
+  const indices = presets.map((_, i) =>
+    !i || !shuffle ? (first + i) % presets.length : order.next(first, presets.length),
+  )
+  return {
+    name: shuffle ? 'Shuffled gallery' : 'Gallery slideshow',
+    loop: true,
+    cues: indices.map((index) => ({ ...exit, scene: presets[index]!.name })),
+  }
 }
 
 export function cue(
@@ -577,7 +583,11 @@ export const tours: Tour[] = [
   ...reels.map(({ name, scenes, guests }) => ({
     name,
     loop: true,
-    cues: [...scenes,...(guests??[])].map(({ name, exit }) => ({ scene: name, keepVolume:true, ...exit })),
+    cues: [...scenes, ...(guests ?? [])].map(({ name, exit }) => ({
+      scene: name,
+      keepVolume: true,
+      ...exit,
+    })),
   })),
   environments,
 ]
@@ -622,6 +632,33 @@ export function parseTour(source: string): Tour {
   })
   return { name: data.name.trim(), loop: data.loop, cues }
 }
+// Compare the normalized player form. The authoring objects and a
+// round-tripped copy can have different property insertion order.
+export function sameTour(a: Tour, b: Tour) {
+  if (a === b) return true
+  if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
+  const normalized = (t: Tour) => JSON.stringify(parseTour(JSON.stringify(t)))
+  return normalized(a) === normalized(b)
+}
+
+// Preserve entries from other versions, even when one of their scenes
+// no longer exists. Never overwrite a damaged collection with an empty one.
+export function tourShelf(source: string | null) {
+  const entries: unknown = JSON.parse(source ?? '[]')
+  if (!Array.isArray(entries))
+    throw Error('Saved tours could not be read. Copy the tour JSON to keep this edit.')
+  const tours: Tour[] = []
+  const unavailable: unknown[] = []
+  for (const entry of entries) {
+    try {
+      tours.push(parseTour(JSON.stringify(entry)))
+    } catch {
+      unavailable.push(entry)
+    }
+  }
+  return { tours, unavailable }
+}
+
 export function cueSettings(c: Cue, display: Settings): Settings {
   const base = c.settings ?? preset(sceneIndex(c.scene), display)
   return {
@@ -660,7 +697,7 @@ export class TourPlayer {
     return this.leaving
   }
   get holdRemaining() {
-    return Math.max(0,this.current.hold-this.elapsed)
+    return Math.max(0, this.current.hold - this.elapsed)
   }
   get remaining() {
     const c = this.current

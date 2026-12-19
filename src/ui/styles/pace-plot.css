@@ -12,7 +12,8 @@
   align-content: space-between;
   padding-bottom: 14px;
 }
-.unit, .time {
+.unit,
+.time {
   padding-top: 2px;
 }
 svg {
@@ -33,7 +34,8 @@ svg {
   stroke: #fffd;
   stroke-width: 1.5;
 }
-.gaps, .queue {
+.gaps,
+.queue {
   stroke-width: 2;
 }
 .gaps {
@@ -43,10 +45,13 @@ svg {
   stroke: var(--queue-color);
 }
 @media (forced-colors: active) {
-  .frames, .target, .guide {
+  .frames,
+  .target,
+  .guide {
     stroke: CanvasText;
   }
-  .gaps, .queue {
+  .gaps,
+  .queue {
     stroke: Highlight;
   }
 }

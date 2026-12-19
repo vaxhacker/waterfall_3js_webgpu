@@ -58,7 +58,7 @@ section {
 .slot small {
   right: 6px;
   background: #241506da;
-  color: #ffe0aa;
+  color: var(--silver-ink, #ffe0aa);
 }
 .slot span {
   position: absolute;

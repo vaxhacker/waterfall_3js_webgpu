@@ -99,7 +99,7 @@ try {
   await inspector.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
       window.amount = detail
-      panel.settings = { ...panel.settings,...window.model.editMapping(panel.settings,detail) }
+      panel.settings = { ...panel.settings, ...window.model.editMapping(panel.settings, detail) }
     }),
   )
   const channelA = button('LFO A · Flow rate')
@@ -118,35 +118,44 @@ try {
   assert.equal(await amount.inputValue(), '-100')
   await amount.press('ArrowRight')
   assert.equal(await page.evaluate(() => window.amount.amount), -0.99)
-  const mapRange=inspector.locator('route-range')
+  const mapRange = inspector.locator('route-range')
   await mapRange.getByRole('checkbox').check()
-  assert.equal(await mapRange.getByLabel('Max',{exact:true}).inputValue(),'24')
-  await mapRange.getByLabel('Min',{exact:true}).fill('3.125')
-  await mapRange.getByLabel('Min',{exact:true}).press('Enter')
-  assert.equal(await inspector.evaluate(panel=>panel.settings.routeRanges.flow[1].min),3.125)
-  await mapRange.getByLabel('Curve',{exact:true}).fill('2.6')
-  await mapRange.getByLabel('Curve',{exact:true}).press('Escape')
-  assert.equal(await inspector.evaluate(panel=>panel.settings.routeRanges.flow[1].curve),1)
+  assert.equal(await mapRange.getByLabel('Max', { exact: true }).inputValue(), '24')
+  await mapRange.getByLabel('Min', { exact: true }).fill('3.125')
+  await mapRange.getByLabel('Min', { exact: true }).press('Enter')
+  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
+  const lower = mapRange.getByLabel('Min', { exact: true })
+  await lower.fill('')
+  await lower.press('Enter')
+  assert.equal(await lower.inputValue(), '3.125')
+  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
+  await mapRange.getByLabel('Curve', { exact: true }).fill('2.6')
+  await mapRange.getByLabel('Curve', { exact: true }).press('Escape')
+  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].curve), 1)
   await mapRange.getByRole('checkbox').uncheck()
-  assert.deepEqual(await inspector.evaluate(panel=>panel.settings.routeRanges),{})
+  assert.deepEqual(await inspector.evaluate((panel) => panel.settings.routeRanges), {})
   await amount.press('Enter')
   await channelA.click()
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 1 })
-  const exact=inspector.getByLabel('Exact value · Flow rate',{exact:true})
+  const exact = inspector.getByLabel('Exact value · Flow rate', { exact: true })
   await button('Edit value · Flow rate').click()
   await exact.fill('6.0375')
   await exact.press('Enter')
-  assert.equal(await inspector.evaluate(panel=>panel.settings.flow),6.0375)
+  assert.equal(await inspector.evaluate((panel) => panel.settings.flow), 6.0375)
   await button('Edit value · Flow rate').click()
-  assert.equal(await exact.inputValue(),'6.0375')
+  assert.equal(await exact.inputValue(), '6.0375')
   await exact.fill('9')
   await exact.press('Escape')
-  assert.equal(await inspector.evaluate(panel=>panel.settings.flow),6.0375)
+  assert.equal(await inspector.evaluate((panel) => panel.settings.flow), 6.0375)
   await button('Pin Flow rate').click()
   await find.fill('tempo')
-  const paths=await inspector.locator('control-path').evaluateAll(items=>Object.fromEntries(items.map(item=>[item.field,item.shadowRoot.textContent.trim()])))
-  assert.match(paths.audioTempo,/Sound › Make sound › Rhythm › Shared clock/)
-  assert.match(paths.tempo,/LFO › Sync to tempo/)
+  const paths = await inspector
+    .locator('control-path')
+    .evaluateAll((items) =>
+      Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.textContent.trim()])),
+    )
+  assert.match(paths.audioTempo, /Sound › Make sound › Rhythm › Shared clock/)
+  assert.match(paths.tempo, /LFO › Sync to tempo/)
   await find.fill('mOoN styLe')
   await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
   await button('Pin Moon style').click()
@@ -188,50 +197,55 @@ try {
     const inspector = document.querySelector('flow-inspector')
     const root = inspector.shadowRoot
     const issues = []
-    const locations={}
-    function capture(control,key){
-      if(!key||locations[key])return
-      const path=[]
-      let top=control
-      for(let node=control;node&&node!==root;node=node.parentNode??node.host){
-        if(node.parentNode===root.querySelector('article'))top=node
-        if(node.localName==='settings-details' && node.heading)path.unshift(node.heading)
-        if(node.dataset?.panel)path.unshift(node.dataset.panel)
-        if(node.localName==='lfo-rack'&&key!=='tempo')path.unshift('LFO '+node.channel)
-        if(node.localName==='side-chain')path.unshift('Mic visualizer')
-        if(node.localName==='sound-studio')path.unshift('Make sound')
-        if(node.parentNode?.localName==='section'||node.parentNode?.host?.localName==='rhythm-studio'){
-          for(let sib=node.previousElementSibling;sib;sib=sib.previousElementSibling){
-            if(sib.localName==='strong'){
-              if(sib.textContent.trim().length<25)path.unshift(sib.textContent.trim())
+    const locations = {}
+    function capture(control, key) {
+      if (!key || locations[key]) return
+      const path = []
+      let top = control
+      for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
+        if (node.parentNode === root.querySelector('article')) top = node
+        if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
+        if (node.dataset?.panel) path.unshift(node.dataset.panel)
+        if (node.localName === 'lfo-rack' && key !== 'tempo') path.unshift('LFO ' + node.channel)
+        if (node.localName === 'side-chain') path.unshift('Mic visualizer')
+        if (node.localName === 'sound-studio') path.unshift('Make sound')
+        if (
+          node.parentNode?.localName === 'section' ||
+          node.parentNode?.host?.localName === 'rhythm-studio'
+        ) {
+          for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
+            if (sib.localName === 'strong') {
+              if (sib.textContent.trim().length < 25) path.unshift(sib.textContent.trim())
               break
             }
           }
         }
       }
-      for(let el=top.previousElementSibling;el;el=el.previousElementSibling){
-        if(!el.matches('.advanced'))continue
-        if(el.classList.contains('open'))path.unshift(el.dataset.group)
+      for (let el = top.previousElementSibling; el; el = el.previousElementSibling) {
+        if (!el.matches('.advanced')) continue
+        if (el.classList.contains('open')) path.unshift(el.dataset.group)
         break
       }
       // Recipes list changed controls from any tab, not their home panels.
-      if(path.includes('Scene recipe'))return
-      locations[key]=[inspector.tab,...new Set(path)].join(' › ')
+      if (path.includes('Scene recipe')) return
+      locations[key] = [inspector.tab, ...new Set(path)].join(' › ')
     }
     async function collect() {
       await inspector.updateComplete
       // Traverse Lit panels at any depth. Strip controls, EQ sections and
       // recipe banks can all be composed without maintaining a tag list.
-      const roots=[root]
-      for(const r of roots){
-        const children=[...r.querySelectorAll('*')].filter(node=>node.shadowRoot && node.localName!=='flow-slider')
-        await Promise.all(children.map(node=>node.updateComplete))
-        roots.push(...children.map(node=>node.shadowRoot))
+      const roots = [root]
+      for (const r of roots) {
+        const children = [...r.querySelectorAll('*')].filter(
+          (node) => node.shadowRoot && node.localName !== 'flow-slider',
+        )
+        await Promise.all(children.map((node) => node.updateComplete))
+        roots.push(...children.map((node) => node.shadowRoot))
       }
-      const fields=(selector)=>roots.flatMap(r=>[...r.querySelectorAll(selector)])
-      for(const toggle of fields('button[data-setting]'))capture(toggle,toggle.dataset.setting)
+      const fields = (selector) => roots.flatMap((r) => [...r.querySelectorAll(selector)])
+      for (const toggle of fields('button[data-setting]')) capture(toggle, toggle.dataset.setting)
       for (const slider of fields('flow-slider')) {
-        capture(slider,slider.param)
+        capture(slider, slider.param)
         await slider.updateComplete
         const shadow = slider.shadowRoot
         const input = shadow.querySelector('input')
@@ -254,7 +268,7 @@ try {
         seen.add(slider.param)
       }
       for (const field of fields('flow-select')) {
-        capture(field,field.field)
+        capture(field, field.field)
         await field.updateComplete
         const select = field.shadowRoot.querySelector('select')
         if (
@@ -327,13 +341,22 @@ try {
       labels: labels.size,
     }
   })
-  const {locations}=result
+  const { locations } = result
   delete result.locations
-  if(process.argv.includes('--write-paths')){
-    const groups={}
-    for(const [key,path] of Object.entries(locations)) (groups[path]??=[]).push(key)
-    const data=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b)).map(([path,keys])=>`  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`).join('\n')
-    await writeFile('src/ui/setting-locations.ts',`// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\n`)
+  if (process.argv.includes('--write-paths')) {
+    const groups = {}
+    for (const [key, path] of Object.entries(locations)) {
+      groups[path] ??= []
+      groups[path].push(key)
+    }
+    const data = Object.entries(groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([path, keys]) => `  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`)
+      .join('\n')
+    await writeFile(
+      'src/ui/setting-locations.ts',
+      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\n`,
+    )
   }
   assert.deepEqual(result.issues, [])
   assert.deepEqual(result.missing, [])
@@ -471,7 +494,9 @@ try {
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
   assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
-  const totalGroups = await page.evaluate(() => new Set(window.model.presets.map(x => window.model.category(x.name))).size)
+  const totalGroups = await page.evaluate(
+    () => new Set(window.model.presets.map((x) => window.model.category(x.name))).size,
+  )
   assert.equal(await library.locator('h3').count(), totalGroups)
   assert.equal(await library.locator('h3').filter({ hasText: 'Living water' }).count(), 1)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
@@ -486,7 +511,7 @@ try {
         const sheet = new Image()
         sheet.src = url.slice(5, -2)
         await sheet.decode()
-        return sheet.width === 8 * 324 && sheet.height === Math.ceil(window.model.presets.length / 8) * 184
+        return sheet.width === 15 * 260 && sheet.height === Math.ceil(window.model.presets.length / 15) * 148
       }),
   )
   await page.screenshot({ path: '.cache/library.png' })
@@ -513,8 +538,10 @@ try {
   assert.equal(await search.inputValue(), 'rain')
   assert.equal(await cards.count(), rainCount)
   await search.fill('Ember Grotto')
-  await library.getByRole('group', { name: 'Scene tags' })
-    .getByRole('button', { name: 'Filter by blue hour' }).click()
+  await library
+    .getByRole('group', { name: 'Scene tags' })
+    .getByRole('button', { name: 'Filter by blue hour' })
+    .click()
   assert.equal(await search.inputValue(), 'Ember Grotto #blue-hour')
   assert.equal(await cards.count(), 1)
   await search.press('ArrowDown')
@@ -528,9 +555,29 @@ try {
     assert.equal(await cards.count(), 8)
     assert.equal(await library.locator('h3').filter({ hasText: category }).count(), 1)
   }
-  for (const style of ['PlayStation', 'Elden Ring']) {
+  for (const [style, names] of [
+    ['Myst', ['Vesper Quay', 'The Saltfern Mill']],
+    ['Julia', ['A Vein of Glass', 'The Copper Seahorse']],
+    ['Portland', ['Multnomah Falls', 'Latourell Falls']],
+    ['Tetsunori Tawaraya', ['Neon Mycelium']],
+    ['H. R. Giger', ['The Singing Spine', 'Amber Lens']],
+    ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
+    ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],
+    [
+      'Elden Ring',
+      [
+        'Tithe of Gold',
+        'The Pale Choir',
+        'The Mercurial Well',
+        'Harvest of Cinders',
+        'The Blue Inheritance',
+        'The Pale Flood',
+      ],
+    ],
+  ]) {
     await search.fill(style)
-    assert.equal(await cards.count(), 4)
+    const results = await cards.locator('strong').allTextContents()
+    for (const name of names) assert.ok(results.includes(name), 'Search for ' + style + ' missed ' + name)
   }
   await chooser('Preset category').selectOption('Space')
   assert.equal(await cards.count(), 0)
@@ -555,7 +602,7 @@ try {
   await quick.waitFor({ timeout: 3000 })
   await page.mouse.up()
   assert.equal(await quick.isVisible(), true)
-  assert.equal(await page.evaluate(()=>window.morphClicks),1)
+  assert.equal(await page.evaluate(() => window.morphClicks), 1)
   await quick.getByRole('button', { name: 'Whirlpool' }).click()
   await quick.getByLabel('Warp').press('End')
   await quick.getByRole('button', { name: /Start morph/ }).click()
@@ -594,7 +641,7 @@ try {
     const slides = document.createElement('slide-settings')
     window.starts = window.stops = 0
     slides.settings = window.model.defaults
-    slides.preview = (canvas, index, read) => {
+    slides.preview = (canvas, _index, read) => {
       window.starts++
       window.currentPreview = read
       canvas.dataset.ready = 'yes'
@@ -630,43 +677,46 @@ try {
   await slides.getByText('Random', { exact: true }).click()
   assert.equal(await slides.evaluate((el) => el.options.shuffle), true)
   await slides.getByRole('button', { name: 'Tours', exact: true }).click()
-  const picker=slides.locator('tour-picker')
-  const afterDark=picker.getByRole('option',{name:'After dark',exact:true})
-  const edit=slides.getByRole('button',{name:'Edit tour',exact:true})
-  assert.equal(await edit.getAttribute('aria-expanded'),'false')
-  assert.equal(await slides.locator('tour-sequence,[aria-label="Tour name"]').count(),0)
+  const picker = slides.locator('tour-picker')
+  const afterDark = picker.getByRole('option', { name: 'After dark', exact: true })
+  const edit = slides.getByRole('button', { name: 'Edit tour', exact: true })
+  assert.equal(await edit.getAttribute('aria-expanded'), 'false')
+  assert.equal(await slides.locator('tour-sequence,[aria-label="Tour name"]').count(), 0)
   await afterDark.hover()
-  await picker.getByRole('tooltip').getByText('After dark',{exact:true}).waitFor()
-  assert.ok(await picker.locator('figure').count()<=4)
+  await picker.getByRole('tooltip').getByText('After dark', { exact: true }).waitFor()
+  assert.ok((await picker.locator('figure').count()) <= 4)
   await afterDark.click()
-  assert.equal(await afterDark.getAttribute('aria-selected'),'true')
+  assert.equal(await afterDark.getAttribute('aria-selected'), 'true')
   await page.screenshot({ path: '.cache/tours.png' })
   await picker.getByRole('searchbox').fill('manitoba')
   await picker.getByRole('searchbox').press('ArrowDown')
   await picker.getByRole('tooltip').waitFor()
-  const bookends=await picker.locator('figcaption span').allTextContents()
-  assert.equal(bookends.length,4)
-  assert.deepEqual(bookends.slice(0,2),['01','02'])
-  assert.equal(+bookends[3],+bookends[2]+1)
-  await picker.getByRole('option',{name:'Committees of Manitoba'}).press('Escape')
-  assert.equal(await afterDark.count(),0)
+  const bookends = await picker.locator('figcaption span').allTextContents()
+  assert.equal(bookends.length, 4)
+  assert.deepEqual(bookends.slice(0, 2), ['01', '02'])
+  assert.equal(+bookends[3], +bookends[2] + 1)
+  await picker.getByRole('option', { name: 'Committees of Manitoba' }).press('Escape')
+  assert.equal(await afterDark.count(), 0)
   await picker.getByRole('searchbox').fill('')
-  for(const width of [320,375,390,571,680,681,820,1440]){
-    await page.setViewportSize({width,height:width<680?640:730})
-    const section=slides.locator('section')
-    assert.ok(await section.evaluate(el=>el.clientWidth+1>=el.scrollWidth),'Picker overflow at '+width)
-    const play=await slides.getByRole('button',{name:'Play tour'}).boundingBox()
-    assert.ok(play.y+play.height<=640,'Cannot play without scrolling at '+width)
-    if(width===390)await page.screenshot({path:'.cache/tours-mobile.png'})
+  for (const width of [320, 375, 390, 571, 680, 681, 820, 1440]) {
+    await page.setViewportSize({ width, height: width < 680 ? 640 : 730 })
+    const section = slides.locator('section')
+    assert.ok(
+      await section.evaluate((el) => el.clientWidth + 1 >= el.scrollWidth),
+      'Picker overflow at ' + width,
+    )
+    const play = await slides.getByRole('button', { name: 'Play tour' }).boundingBox()
+    assert.ok(play.y + play.height <= 640, 'Cannot play without scrolling at ' + width)
+    if (width === 390) await page.screenshot({ path: '.cache/tours-mobile.png' })
   }
-  await page.setViewportSize({width:1200,height:800})
+  await page.setViewportSize({ width: 1200, height: 800 })
   await edit.click()
   assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
-  assert.equal(await slides.locator('select[aria-label^="Scene "]').count(),1)
-  await slides.getByRole('button',{name:/Edit scene 3 ·/}).click()
+  assert.equal(await slides.locator('select[aria-label^="Scene "]').count(), 1)
+  await slides.getByRole('button', { name: /Edit scene 3 ·/ }).click()
   assert.equal(await chooser('Scene 3').inputValue(), 'Black Mass')
   assert.ok((await chooser('Scene 3').boundingBox()).width > 200)
-  await page.screenshot({path:'.cache/tour-edit.png'})
+  await page.screenshot({ path: '.cache/tour-edit.png' })
   await slides.getByRole('button', { name: 'New', exact: true }).click()
   await slides.getByRole('button', { name: '+ Scene', exact: true }).click()
   await chooser('Scene 2').selectOption({ label: 'Black Mass' })
@@ -682,8 +732,8 @@ try {
   assert.equal(tour.cues[2].settings.liquid, 'Water')
   await edit.click()
   await edit.press('Enter')
-  assert.equal(await chooser('Tour name').inputValue(),'My tour')
-  assert.equal(await slides.locator('tour-sequence button').count(),3)
+  assert.equal(await chooser('Tour name').inputValue(), 'My tour')
+  assert.equal(await slides.locator('tour-sequence button').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
@@ -691,15 +741,22 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')
   assert.equal(await chooser('Loop').isChecked(), false)
   await page.setViewportSize({ width: 320, height: 568 })
-  assert.ok(
-    await slides
-      .locator('tour-editor')
-      .evaluate((el) =>
-        [...el.shadowRoot.querySelectorAll('.cue,.row')].every(
-          (row) => row.scrollWidth <= row.clientWidth + 1,
-        ),
-      ),
+  const overflow = await slides.locator('tour-editor').evaluate((el) =>
+    [...el.shadowRoot.querySelectorAll('.cue,.row')]
+      .filter((row) => row.scrollWidth > row.clientWidth + 1)
+      .map((row) => ({
+        name: row.className,
+        actual: row.scrollWidth,
+        expected: row.clientWidth,
+        children: [...row.children].map((child) => [
+          child.tagName,
+          child.className,
+          child.clientWidth,
+          child.scrollWidth,
+        ]),
+      })),
   )
+  assert.deepEqual(overflow, [])
   await slides.evaluate((el) => el.remove())
   assert.deepEqual(await page.evaluate(() => [window.starts, window.stops]), [1, 1])
   console.log('Stable equation layouts, responsive library and transition controls passed')

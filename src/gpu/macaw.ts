@@ -68,11 +68,7 @@ export function macaw(quality = 2): Float32Array {
         const a = profile[i]!,
           b = profile[i + 1]!
         const mix = (k: number) => a[k]! + (b[k]! - a[k]!) * (u * count - i)
-        return new Vector3(
-          mix(0),
-          mix(1) + mix(2) * Math.sin(v * 2 * pi),
-          z + mix(3) * Math.cos(v * 2 * pi),
-        )
+        return new Vector3(mix(0), mix(1) + mix(2) * Math.sin(v * 2 * pi), z + mix(3) * Math.cos(v * 2 * pi))
       },
       0,
       true,

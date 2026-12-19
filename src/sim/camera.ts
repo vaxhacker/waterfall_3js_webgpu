@@ -1,4 +1,4 @@
-import {angleOfView} from './lens'
+import { angleOfView } from './lens'
 import type { Settings } from './settings'
 import {
   Matrix4,

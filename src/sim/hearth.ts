@@ -49,9 +49,7 @@ export class Hearth {
     this.state = 'Airborne'
   }
   get atFire() {
-    return (
-      this.state === 'Heating' || (this.state === 'Held' && this.tip.distanceToSquared(PIT) < 0.75 ** 2)
-    )
+    return this.state === 'Heating' || (this.state === 'Held' && this.tip.distanceToSquared(PIT) < 0.75 ** 2)
   }
   quench(dose: number, retain = true) {
     const released = Math.min(dose, this.heat)
@@ -70,10 +68,7 @@ export class Hearth {
       if (this.steam < 0.0001) this.steam = this.steamAge = 0
     }
     if (this.state !== 'Floating') this.wet *= 2 ** (-dt / s.fireDrying)
-    if (
-      !s.fire &&
-      (this.state === 'Heating' || (this.state === 'Airborne' && this.destination === 'Fire'))
-    ) {
+    if (!s.fire && (this.state === 'Heating' || (this.state === 'Airborne' && this.destination === 'Fire'))) {
       this.lift()
     }
     if (this.state === 'Airborne') {

@@ -2,11 +2,12 @@
    controls as glass. Title ornaments occupy empty room only. */
 .glass > header:has(> h2) {
   background: var(--desk-bar, transparent);
-  color: var(--desk-ink, inherit);
+  color: var(--desk-head-ink, inherit);
+  box-shadow: var(--desk-head-fill, none);
 }
 .glass > header > h2 svg,
 .glass > header > b {
-  color: var(--desk-ink, var(--aqua));
+  color: var(--desk-head-ink, var(--aqua));
 }
 .glass > header > h2:after {
   content: '';
@@ -31,8 +32,51 @@ button.square:enabled:active,
     animation: var(--desk-open, none);
   }
   @keyframes window-reveal {
-    from { clip-path: inset(44% 48%); }
-    60% { clip-path: inset(0% 22%); }
-    to { clip-path: inset(0); }
+    from {
+      clip-path: inset(44% 48%);
+    }
+    60% {
+      clip-path: inset(0% 22%);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
+}
+
+.glass header h2 {
+  font-weight: var(--desk-title-weight, 600);
+}
+:where(.glass) button:is(.square, [aria-pressed], [role='tab']) {
+  background-image: var(--desk-highlight, none);
+  border-radius: var(--desk-round, var(--ui-radius));
+}
+:where(.glass) button:is(.square, [role='tab']):not(:disabled):active {
+  background-image: none;
+}
+:where(.glass) button[aria-pressed='true'] {
+  box-shadow: var(--desk-field, none);
+}
+.glass > header > .muted {
+  color: var(--desk-head-ink, var(--ui-muted));
+}
+.glass > header > .muted button.square {
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-button-surface, transparent);
+  box-shadow: var(--desk-bevel, none);
+}
+.glass > header > .muted button.square:hover {
+  color: var(--desk-ink, white);
+  background: var(--desk-text, var(--ui-hover));
+}
+.glass button.square {
+  background-image: var(--desk-control, var(--desk-highlight, none));
+  color: var(--silver-ink, inherit);
+  box-shadow: var(--desk-motion, var(--desk-button, none));
+}
+.glass > header > .muted button.square:active {
+  box-shadow: var(--desk-field, none);
+}
+.glass header h2 {
+  font-size: var(--desk-title-size, 17px);
 }

@@ -1,5 +1,9 @@
-:host { flex: none; min-width: 0; }
-button, input {
+:host {
+  flex: none;
+  min-width: 0;
+}
+button,
+input {
   color: var(--aqua);
   font: inherit;
   font-size: 12px;
@@ -12,7 +16,19 @@ button, input {
   line-height: 15px;
   text-align: right;
 }
-button { cursor: text; white-space: nowrap; }
-button:hover, button:focus-visible { border-color: color-mix(in srgb,var(--aqua) 55%,transparent); }
-input { width: 10ch; background: #0006; border-color: var(--aqua); }
-input:invalid { border-color: #fa9090; }
+button {
+  cursor: text;
+  white-space: nowrap;
+}
+button:hover,
+button:focus-visible {
+  border-color: color-mix(in srgb, var(--aqua) 55%, transparent);
+}
+input {
+  width: 10ch;
+  background: #0006;
+  border-color: var(--aqua);
+}
+input:invalid {
+  border-color: #fa9090;
+}

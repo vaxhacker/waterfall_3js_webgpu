@@ -27,6 +27,25 @@ const { CameraRig, Terrain, preset, presets, landscape, populate, station } = aw
 )
 const scene = (name) => preset(presets.findIndex((p) => p.name === name))
 
+test('a scanned rock raster matches its expanded triangles at a nonzero mesh and index offset', () => {
+  const positions = [
+    [-2, 1, 0],
+    [1, 2, 0],
+    [1, 3, 2],
+    [-2, 1.5, 2],
+    [0, 5, -1],
+  ]
+  const triangles = [0, 1, 2, 2, 3, 0]
+  const packed = new Float32Array(triangles.flatMap((i) => [...positions[i], 0, 1, 0, 0, 1]))
+  const reference = new Terrain(packed, triangles.length, 31)
+  const indexed = new Terrain(new Float32Array(), 0, 31)
+  const base = 47
+  const indices = new Uint32Array([4, 1, 3, ...triangles, 1, 3, 4].map((i) => i + base))
+  indexed.addIndexed(new Float32Array(positions.flat()), indices, base, 3, triangles.length)
+  assert.ok(reference.at(0, 1) > 0)
+  assert.deepEqual(indexed.heights, reference.heights)
+})
+
 test('the ice altar reaches the bed and leaves water on both sides of its exposed rock', () => {
   const s = scene('Altar of Ice')
   const { vertices, solidCount } = landscape(s)

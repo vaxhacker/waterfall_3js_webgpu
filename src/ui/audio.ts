@@ -22,16 +22,7 @@ import './instruments'
 
 const preserveMix = ['audioLevel', ...mixerKeys] as const
 const instruments = ['Chant', 'Synth', 'Carrier'] as const
-const panels = [
-  'Mixer',
-  'Mixes',
-  'Voices',
-  'Water',
-  ...instruments,
-  'Rhythm',
-  'Reverb',
-  'Output EQ',
-] as const
+const panels = ['Mixer', 'Mixes', 'Voices', 'Water', ...instruments, 'Rhythm', 'Reverb', 'Output EQ'] as const
 const groups = Array.from(new Set(rooms.map((room) => room.group)), (group) => ({
   label: group === 'Measured' ? group : `${group} · synth`,
   rooms: rooms.map((room, index) => ({ ...room, index })).filter((room) => room.group === group),
@@ -87,15 +78,25 @@ class SoundStudio extends SettingsPanel {
         padding-top: 13px;
         border-top: 1px solid #ffffff22;
       }
-      [hidden] { display: none; }
+      [hidden] {
+        display: none;
+      }
       .panels {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 4px;
       }
-      .panels button { padding: 3px; }
-      .panels button:first-child { grid-column: 1 / -1; font-weight: 650; }
-      .panels [aria-pressed='true'] { color: var(--aqua); background: #ffffff16; }
+      .panels button {
+        padding: 3px;
+      }
+      .panels button:first-child {
+        grid-column: 1 / -1;
+        font-weight: 650;
+      }
+      .panels [aria-pressed='true'] {
+        color: var(--aqua);
+        background: #ffffff16;
+      }
       button {
         font-size: 12px;
         min-height: 33px;
@@ -115,7 +116,8 @@ class SoundStudio extends SettingsPanel {
         border: 1px solid #ffffff29;
         border-radius: 9px;
       }
-      optgroup, option {
+      optgroup,
+      option {
         background: hsl(var(--tint) 11%);
       }
     `,
@@ -143,22 +145,39 @@ class SoundStudio extends SettingsPanel {
       <div role="group" aria-label="Sound controls" class="panels">
         ${panels.map(
           (name) => html`
-          <button aria-pressed=${this.panel === name} @click=${() => (this.panel = name)}>${name}</button>
-        `,
+            <button aria-pressed=${this.panel === name} @click=${() => (this.panel = name)}>${name}</button>
+          `,
         )}
       </div>
       <section data-panel="Mixer" ?hidden=${this.panel !== 'Mixer'}>
-        <sound-mixer .settings=${s} .pins=${this.pins}
+        <sound-mixer
+          .settings=${s}
+          .pins=${this.pins}
           .reader=${this.panel === 'Mixer' && this.enabled ? this.meterLevels : undefined}
         ></sound-mixer>
       </section>
       <section data-panel="Mixes" ?hidden=${this.panel !== 'Mixes'}>
         <strong>Sessions</strong>
-        <small>Dub, leftfield synths, tape chords and wordless chant. All mixes keep your channel strips and master volume.</small>
-        <recipe-buttons grid subject="Sessions" .recipes=${sessions} .settings=${s} .preserve=${preserveMix}></recipe-buttons>
+        <small
+          >Dub, leftfield synths, tape chords and wordless chant. All mixes keep your channel strips and
+          master volume.</small
+        >
+        <recipe-buttons
+          grid
+          subject="Sessions"
+          .recipes=${sessions}
+          .settings=${s}
+          .preserve=${preserveMix}
+        ></recipe-buttons>
         <strong>Divine Moment of Truth</strong>
         <small>Four original mixes built around the DMT carrier tone. Shape the pair in Carrier.</small>
-        <recipe-buttons grid subject="Carrier mixes" .recipes=${divine} .settings=${s} .preserve=${preserveMix}></recipe-buttons>
+        <recipe-buttons
+          grid
+          subject="Carrier mixes"
+          .recipes=${divine}
+          .settings=${s}
+          .preserve=${preserveMix}
+        ></recipe-buttons>
         <strong>Studio</strong>
         <recipe-buttons
           grid
@@ -180,10 +199,10 @@ class SoundStudio extends SettingsPanel {
       </section>
       ${instruments.map(
         (kind) => html`
-        <section data-panel=${kind} ?hidden=${this.panel !== kind}>
-          <instrument-studio .instrument=${kind} .settings=${s} .pins=${this.pins}></instrument-studio>
-        </section>
-      `,
+          <section data-panel=${kind} ?hidden=${this.panel !== kind}>
+            <instrument-studio .instrument=${kind} .settings=${s} .pins=${this.pins}></instrument-studio>
+          </section>
+        `,
       )}
       <section data-panel="Output EQ" ?hidden=${this.panel !== 'Output EQ'}>
         <eq-studio bus="audio" .settings=${s} .pins=${this.pins}></eq-studio>
@@ -196,8 +215,8 @@ class SoundStudio extends SettingsPanel {
           s.birds
             ? html`<small>Each call pans with a bird as it crosses the gorge.</small>`
             : html`<button @click=${() => this.tune({ birds: 3, audioMacaw: 44, audioMacawChance: 65 })}>
-              Add three calling macaws
-            </button>`
+                Add three calling macaws
+              </button>`
         }
         ${this.sliders('audioMacaw', 'audioMacawChance')}
         <strong>Harmony</strong>
@@ -208,29 +227,42 @@ class SoundStudio extends SettingsPanel {
       <section data-panel="Reverb" ?hidden=${this.panel !== 'Reverb'}>
         <strong>Convolution reverb</strong>
         <small>Change just the reverb, or choose a space and adjust the reflections.</small>
-        <recipe-buttons grid subject="Reverb presets" .recipes=${reverbPresets} .settings=${s}></recipe-buttons>
+        <recipe-buttons
+          grid
+          subject="Reverb presets"
+          .recipes=${reverbPresets}
+          .settings=${s}
+        ></recipe-buttons>
         <select
           aria-label="Reverb space"
           @change=${(e: Event) => this.tune({ audioRoom: Number((e.target as HTMLSelectElement).value) })}
         >
           ${groups.map(
-            (group) => html`<optgroup label=${group.label}>
-            ${group.rooms.map(
-              ({ name, index }) => html`
-              <option value=${index} ?selected=${Math.round(s.audioRoom) === index}>${index} · ${name}</option>
-            `,
-            )}
-          </optgroup>`,
+            (group) =>
+              html`<optgroup label=${group.label}>
+                ${group.rooms.map(
+                  ({ name, index }) => html`
+                    <option value=${index} ?selected=${Math.round(s.audioRoom) === index}>
+                      ${index} · ${name}
+                    </option>
+                  `,
+                )}
+              </optgroup>`,
           )}
         </select>
         <small>${room.file ? 'Measured' : 'Synthesized'} · ${room.description}</small>
         ${this.sliders('audioRoom', 'audioReverb', 'audioSize')}
         <strong>Pre-delay</strong>
-        <small>Left ${Math.round(left * 1000)} ms · Right ${Math.round(right * 1000)} ms
-          <br />Each beat step adds a 32nd note at ${Math.round(s.audioTempo)} BPM.</small>
+        <small
+          >Left ${Math.round(left * 1000)} ms · Right ${Math.round(right * 1000)} ms <br />Each beat step adds
+          a 32nd note at ${Math.round(s.audioTempo)} BPM.</small
+        >
         ${this.sliders('audioPredelay', 'audioDelayBeats', 'audioStereoOffset')}
         <strong>Reflections</strong>
-        <small>Tail extension reaches 60 seconds. Long tails spread across four delay lines. Lower the cutoff to darken each return.</small>
+        <small
+          >Tail extension reaches 60 seconds. Long tails spread across four delay lines. Lower the cutoff to
+          darken each return.</small
+        >
         ${this.sliders('audioEarly', 'audioDiffusion', 'audioTail', 'audioWidth')}
         <strong>Tone &amp; motion</strong>
         ${this.sliders('audioLowCut', 'audioDamping', 'audioWander', 'audioWanderRate')}
@@ -246,7 +278,9 @@ class SoundStudio extends SettingsPanel {
         ${this.sliders('audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch', 'audioPlayhead', 'audioSpread', 'audioReverse', 'audioResonance')}
       </section>
       <section data-panel="Rhythm" ?hidden=${this.panel !== 'Rhythm'}>
-        <rhythm-studio .settings=${s} .pins=${this.pins}
+        <rhythm-studio
+          .settings=${s}
+          .pins=${this.pins}
           .clock=${this.panel === 'Rhythm' && this.enabled && s.audioEuclid ? this.beatClock : undefined}
         ></rhythm-studio>
       </section>

@@ -9,10 +9,14 @@
   animation: hold-morph 440ms linear;
 }
 @keyframes hold-morph {
-  from { transform: scaleX(0); }
+  from {
+    transform: scaleX(0);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .morph:active::after { animation: none; }
+  .morph:active::after {
+    animation: none;
+  }
 }
 .morph {
   position: relative;
@@ -158,7 +162,7 @@ h2 {
   padding: 0 13px;
 }
 .search {
-  color: #a7bcbe;
+  color: var(--silver-ink, #a7bcbe);
 }
 .search:focus-within,
 .filter:focus-within {
@@ -166,7 +170,7 @@ h2 {
 }
 input,
 select {
-  color: #eefafa;
+  color: var(--silver-ink, #eefafa);
   min-width: 0;
   font: inherit;
   font-size: var(--ui-label);
@@ -179,7 +183,7 @@ input {
   width: clamp(130px, 16vw, 290px);
 }
 input::placeholder {
-  color: #a8babc;
+  color: var(--silver-ink, #a8babc);
 }
 input:focus,
 select:focus {

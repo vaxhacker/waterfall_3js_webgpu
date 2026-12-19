@@ -36,10 +36,7 @@ export class ColorStudio extends SettingsPanel {
     this.notice = ''
   }
 
-  static override styles = [
-    ...super.styles,
-    colorStyles,
-  ]
+  static override styles = [...super.styles, colorStyles]
 
   protected override willUpdate() {
     if (!this.target) {
@@ -181,11 +178,7 @@ export class ColorStudio extends SettingsPanel {
           }}
         />
         <button aria-label=${'Copy ' + id + ' HEX'} @click=${() => this.copy(active)}>Copy HEX</button>
-        <button
-          aria-label=${'Reset ' + id + ' color'}
-          title=${'Reset ' + id + ' color'}
-          @click=${this.reset}
-        >
+        <button aria-label=${'Reset ' + id + ' color'} title=${'Reset ' + id + ' color'} @click=${this.reset}>
           ${icon('reset', 15)}
         </button>
       </div>

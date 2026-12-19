@@ -1,19 +1,19 @@
-import {Crossfader} from './sim/crossfader'
+import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
 import { loadScans } from './gpu/field'
 import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
 import type { ProbePoint, Reading } from './gpu/probe'
-import { airState, riverFlow } from './sim/environment'
-import {pickRiver} from './sim/channel'
+import { riverFlow } from './sim/environment'
+import { pickRiver } from './sim/channel'
 import { STEP } from './sim/dynamics'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
-import { modulate } from './sim/modulation'
+import { liveSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
-import { tagPNG } from './sim/png'
+import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
 import { loadRock, streamedMaps } from './gpu/materials'
 import { Renderer } from './gpu/renderer'
@@ -38,30 +38,42 @@ export class Lab {
     return this.stage.renderer
   }
   readonly audio = new FallsAudio()
-  readonly chain = new Sidechain(() => (this.audio.enabled ? this.audio.output : undefined), () => this.settings)
+  readonly chain = new Sidechain(
+    () => (this.audio.enabled ? this.audio.output : undefined),
+    () => this.settings,
+  )
   settings: Settings = preset(0)
-  constructor(){
+  constructor() {
     this.camera.frame(this.settings)
-    this.chain.addEventListener('status',this.bindWaterInput)
+    this.chain.addEventListener('status', this.bindWaterInput)
   }
-  private bindWaterInput=()=>{
-    if(this.chain.mode==='Water')this.sim.waterInput=this.chain
+  private bindWaterInput = () => {
+    if (this.chain.mode === 'Water') this.sim.waterInput = this.chain
     else delete this.sim.waterInput
   }
   get live() {
-    return airState(modulate(this.settings, this.sim.signalTime, this.chain.value), this.sim.time)
+    return liveSettings(this.settings, this.sim, this.chain.value)
   }
   index = 0
-  crossfader:Crossfader|undefined
+  crossfader: Crossfader | undefined
   readonly keys = new Set<string>()
   json() {
-    return sceneJSON(this.settings, this.camera, this.sim, this.index,this.crossfader?.serialize())
+    return sceneJSON(
+      this.settings,
+      this.camera,
+      this.sim,
+      this.index,
+      this.crossfader?.serialize(this.sim.signalTime),
+    )
   }
-  applyScene(text: string) {
-    const saved:unknown=JSON.parse(text)?.crossfader
-    const mix=saved===undefined?undefined:Crossfader.restore(saved)
+  applyScene(text: string, beforeReplace?: () => void) {
+    const saved: unknown = JSON.parse(text)?.crossfader
+    const mix = saved === undefined ? undefined : Crossfader.restore(saved)
     const { index, settings } = restoreScene(text, this.camera, this.sim)
-    this.crossfader=mix
+    // An invalid import must leave the current tour or A/B mix intact.
+    // restoreScene validates the whole file before writing any live state.
+    beforeReplace?.()
+    this.crossfader = mix
     this.index = index
     this.settings = settings
     this.renderer?.clear()
@@ -117,6 +129,7 @@ export class Lab {
     this.hdrActive = enabled
     if (hdr && !enabled) {
       this.settings = { ...this.settings, hdr: false }
+      this.crossfader?.display(this.settings)
       this.onNotice(this.hdrAvailable ? 'Could not configure an HDR canvas. Using SDR.' : this.hdrMessage)
     }
     this.dirty = true
@@ -128,7 +141,7 @@ export class Lab {
   private device?: GPUDevice
   private maps?: GPUTexture
   recordSize: { width: number; height: number } | undefined
-  private capture = false
+  private capture: FrameCapture | undefined
   private single = false
   private disposed = false
   private frame = 0
@@ -183,8 +196,8 @@ export class Lab {
         this.fail('Graphics device lost. ' + message + ' Reload to restart at Auto resolution.')
     })
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
-    this.format=navigator.gpu.getPreferredCanvasFormat()
-    const format=this.format
+    this.format = navigator.gpu.getPreferredCanvasFormat()
+    const format = this.format
     context.configure({
       device,
       format,
@@ -195,7 +208,9 @@ export class Lab {
     const info = adapter.info
     const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
     this.pacer.software = !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
-    this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label].filter(Boolean).join(' · ')
+    this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
+      .filter(Boolean)
+      .join(' · ')
     if (this.pacer.software) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
@@ -204,14 +219,14 @@ export class Lab {
     let first = true
     const waitingFor = (label: string) => {
       if (first && !this.disposed) this.onLoading(4, label)
-      first=false
+      first = false
     }
     const [maps] = await Promise.all([
-      loadRock(device, () => this.invalidate()).then((atlas)=>{
+      loadRock(device, () => this.invalidate()).then((atlas) => {
         waitingFor('Loading terrain')
         return atlas
       }),
-      loadScans().then(()=>waitingFor('Loading textures')),
+      loadScans().then(() => waitingFor('Loading textures')),
     ])
     this.maps = maps
     if (this.disposed) return
@@ -293,7 +308,7 @@ export class Lab {
         }
       }
       const { camera, sim } = stage
-      const s = airState(modulate(base, sim.signalTime), sim.time)
+      const s = liveSettings(base, sim)
       const dt = warmup ? 1 / 60 : Math.min(elapsed, 0.08)
       const steps = sim.advance(dt, s)
       camera.advance(dt, s, stationary)
@@ -322,10 +337,14 @@ export class Lab {
     }
   }
   private fail(reason: string) {
+    this.capture?.cancel(reason)
+    this.capture = undefined
     cancelAnimationFrame(this.frame)
     this.onError(reason)
   }
   dispose() {
+    this.capture?.cancel()
+    this.capture = undefined
     this.disposed = true
     cancelAnimationFrame(this.frame)
     clearTimeout(this.previewExpiry)
@@ -347,8 +366,14 @@ export class Lab {
   invalidate() {
     this.dirty = true
   }
-  snapshot() {
-    this.capture = true
+  async snapshot(clipboard = false) {
+    if (this.capture || this.disposed) return 'A capture is already in progress.'
+    const request = new FrameCapture(clipboard)
+    this.capture = request
+    this.invalidate()
+    const message = await request.finish()
+    if (!this.disposed) this.onNotice(message)
+    return message
   }
   step() {
     this.sim.paused = true
@@ -392,11 +417,12 @@ export class Lab {
       return
     }
     try {
-      const previous=this.sim
-      if (this.chain.mode && this.chain.mode!=='Water') this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+      const previous = this.sim
+      if (this.chain.mode && this.chain.mode !== 'Water')
+        this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
-      if(this.sim!==previous) delete previous.waterInput
-      if(this.chain.mode==='Water')this.bindWaterInput()
+      if (this.sim !== previous) delete previous.waterInput
+      if (this.chain.mode === 'Water') this.bindWaterInput()
       const canvas = this.canvas!,
         device = this.device!,
         settings = this.live
@@ -447,14 +473,19 @@ export class Lab {
         const live = this.live
         let sample: FrameSample | undefined
         const renderer = this.renderer!
-        if (this.stats.gpuAvailable && (logging || !this.pacer.software) &&
-            this.stats.drawNumber++ % (logging ? 5 : 12) === 0) {
+        if (
+          this.stats.gpuAvailable &&
+          (logging || !this.pacer.software) &&
+          this.stats.drawNumber++ % (logging ? 5 : 12) === 0
+        ) {
           // Readback can arrive after a scene change. Associate it with the
           // originating draw even if a new benchmark section is now active.
-          renderer.gpuSample = logging ? (ms) => {
-            this.sampleGpu(ms)
-            if (sample) sample.gpuMs = ms
-          } : this.sampleGpu
+          renderer.gpuSample = logging
+            ? (ms) => {
+                this.sampleGpu(ms)
+                if (sample) sample.gpuMs = ms
+              }
+            : this.sampleGpu
         }
         this.stage.draw(
           output,
@@ -467,9 +498,14 @@ export class Lab {
         renderer.gpuSample = undefined
         if (logging) {
           sample = {
-            atMs: performance.now(), kind: 'submit',
-            pending: this.pacer.pending, limit: this.ready ? this.pacer.limit : 2,
-            scene: this.index, width, height, quality: live.quality,
+            atMs: performance.now(),
+            kind: 'submit',
+            pending: this.pacer.pending,
+            limit: this.ready ? this.pacer.limit : 2,
+            scene: this.index,
+            width,
+            height,
+            quality: live.quality,
             phase: this.stage.blending ? 'blend' : this.stage.preparing ? 'prepare' : 'single',
           }
           this.stats.push(now, start, sample)
@@ -503,16 +539,9 @@ export class Lab {
           }
         })
         if (this.capture) {
-          this.capture = false
-          const config = this.json()
-          canvas.toBlob(async (blob) => {
-            if (!blob) return this.onNotice('The browser could not encode this resolution.')
-            const link = document.createElement('a')
-            link.href = URL.createObjectURL(await tagPNG(blob, config))
-            link.download = `Cascɐdè-${width}x${height}-${Date.now()}.png`
-            link.click()
-            setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-          })
+          const capture = this.capture
+          this.capture = undefined
+          capture.encode(canvas, this.json())
         }
       } else if (logging) this.stats.suspend()
       if (this.audio.enabled)
@@ -543,20 +572,20 @@ export class Lab {
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
     const tool = this.drag?.action ?? this.tool
-    const s=this.live
+    const s = this.live
     return this.camera.pick(
       (e.clientX - rect.left) / rect.width,
       (e.clientY - rect.top) / rect.height,
-      ray => {
-        if(tool==='Stick') return pickHearth(ray,s,this.sim,false)
-        if(tool==='Pour'||tool==='Splash'){
-          const drum=this.sim.drumFires.pick(ray,s)
-          if(drum)return drum
-          const hearth=pickHearth(ray,s,this.sim,true)
-          if(hearth) return hearth
+      (ray) => {
+        if (tool === 'Stick') return pickHearth(ray, s, this.sim, false)
+        if (tool === 'Pour' || tool === 'Splash') {
+          const drum = this.sim.drumFires.pick(ray, s)
+          if (drum) return drum
+          const hearth = pickHearth(ray, s, this.sim, true)
+          if (hearth) return hearth
         }
-        return pickRiver(ray,s)
-      }
+        return pickRiver(ray, s)
+      },
     )
   }
   private distance() {
@@ -614,11 +643,17 @@ export class Lab {
       this.sim.pourAt
     ) {
       const { x, z } = this.sim.pourAt
-      this.settings = {
-        ...this.settings,
+      const patch = {
         pourX: Math.max(-10, Math.min(10, x)),
         pourZ: Math.max(-24, Math.min(15, z)),
       }
+      if (this.crossfader) {
+        this.crossfader.edit({ ...this.crossfader.active.settings, ...patch })
+        const frame = this.crossfader.frame()
+        this.settings = frame.settings
+        this.stage.scrub(frame)
+      } else this.settings = { ...this.settings, ...patch }
+      this.invalidate()
       this.onStats()
     }
     this.sim.pourAt = null
@@ -640,9 +675,9 @@ export class Lab {
         !clicked && target.y > 0 ? target : undefined,
       )
     if (action === 'Skip') {
-      if(clicked && point.y>5) {
+      if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
-        this.sim.skip(point,new Vector3(0,0,1),this.live)
+        this.sim.skip(point, new Vector3(0, 0, 1), this.live)
       } else if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)
         start.y = 0

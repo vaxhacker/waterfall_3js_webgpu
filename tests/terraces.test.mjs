@@ -58,7 +58,8 @@ test('Cloud Terraces is optional, and only paint changes without rebuilding the 
     assert.throws(() => validateSettings({ ...defaults, [key]: maximum + step }))
   }
   assert.deepEqual(validateSettings(legacy), defaults)
-  for (const { patch } of terraceBank.recipes) validateSettings({ ...defaults, ...terraceBank.base, ...patch })
+  for (const { patch } of terraceBank.recipes)
+    validateSettings({ ...defaults, ...terraceBank.base, ...patch })
 })
 
 test('all six landscapes have editable settings and a unique gallery entry', () => {

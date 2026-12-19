@@ -39,7 +39,7 @@ nav button {
   line-height: 1.15;
   min-height: 31px;
   background: #ffffff07;
-  color: #d2e0e2;
+  color: var(--silver-ink, #d2e0e2);
   border-radius: 6px;
 }
 nav button[aria-selected='true'] {
@@ -78,7 +78,7 @@ dt {
 }
 .formula {
   grid-column: 1/-1;
-  color: #bccfd1;
+  color: var(--silver-ink, #bccfd1);
   font:
     12px/1.5 ui-monospace,
     monospace;
@@ -90,7 +90,7 @@ dt {
 }
 .reading span {
   font-size: 11px;
-  color: #c0d3d4;
+  color: var(--silver-ink, #c0d3d4);
 }
 .summary {
   display: grid;
@@ -106,7 +106,7 @@ dt {
 }
 .summary dt {
   font-size: var(--ui-detail);
-  color: #ccdbdc;
+  color: var(--silver-ink, #ccdbdc);
   white-space: nowrap;
 }
 .summary .reading {
@@ -133,7 +133,7 @@ figcaption {
 }
 .scale {
   font-size: 11px;
-  color: #b9cccc;
+  color: var(--silver-ink, #b9cccc);
 }
 figure svg {
   display: block;
@@ -147,7 +147,7 @@ figure svg {
 p {
   font-size: var(--ui-detail);
   line-height: 1.5;
-  color: #bbcecf;
+  color: var(--silver-ink, #bbcecf);
   margin: 12px 0 0;
 }
 details {

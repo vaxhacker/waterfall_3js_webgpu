@@ -115,8 +115,9 @@ export class ScorePanel extends LitElement {
       this.status = 'Disconnect the sidechain and finish recording before running the test.'
       return
     }
-    emit(this, 'begin-score', null)
+    // Save both slots before the shell releases the second renderer.
     this.previous = lab.json()
+    emit(this, 'begin-score', null)
     this.priorOffset = lab.offset
     this.reduced = lab.camera.reducedMotion
     this.priorAudio = lab.audio.enabled
@@ -285,16 +286,26 @@ export class ScorePanel extends LitElement {
       <div class="readings">
         <div class="row">
           <span class="gap" title="Intervals of at least 100 ms">${gaps100ms} ≥100 ms</span>
-          <span class="blocked" title="Callbacks skipped because the queue limit was reached">Queue full ${queueSkips}</span>
+          <span class="blocked" title="Callbacks skipped because the queue limit was reached"
+            >Queue full ${queueSkips}</span
+          >
           <span title="Callbacks skipped to stay on pace">Paced ${pacedSkips}</span>
         </div>
         <div class="row">
-          <span title="95th percentile interval between animation callbacks">Callback p95 · ${milliseconds(callbackMs?.p95)}</span>
-          <span>${age >= 500 ? `Waiting ${milliseconds(age)}` : `Max gap · ${milliseconds(frameMs?.max)}`}</span>
+          <span title="95th percentile interval between animation callbacks"
+            >Callback p95 · ${milliseconds(callbackMs?.p95)}</span
+          >
+          <span
+            >${age >= 500 ? `Waiting ${milliseconds(age)}` : `Max gap · ${milliseconds(frameMs?.max)}`}</span
+          >
         </div>
         <div class="row">
-          <span title="Mean wall time from callback entry through command submission">CPU submit · ${milliseconds(cpuMs?.mean)}</span>
-          <span title="Sampled main graphics passes on the active scene">GPU · ${gpuMs ? milliseconds(gpuMs.mean) : stats.gpuAvailable ? 'Sampling' : 'Unavailable'}</span>
+          <span title="Mean wall time from callback entry through command submission"
+            >CPU submit · ${milliseconds(cpuMs?.mean)}</span
+          >
+          <span title="Sampled main graphics passes on the active scene"
+            >GPU · ${gpuMs ? milliseconds(gpuMs.mean) : stats.gpuAvailable ? 'Sampling' : 'Unavailable'}</span
+          >
         </div>
         <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · ${Math.round(live.tempo)} BPM</small>
       </div>`
@@ -304,8 +315,8 @@ export class ScorePanel extends LitElement {
     const size = courses[this.mode]
     const paused = this.lab.sim.paused
     return html`${
-      this.monitor && !this.running && !this.concealed
-        ? html`<article class="monitor glass">
+        this.monitor && !this.running && !this.concealed
+          ? html`<article class="monitor glass">
               <header>
                 ${paused ? 'Paused · last frames' : `${this.lab.live.quality} · ${this.lab.dimensions}`}
                 ${action('close', 'Hide performance monitor', this.watch)}
@@ -317,8 +328,8 @@ export class ScorePanel extends LitElement {
                 <button @click=${() => this.open()}>Waterfall Sim score</button>
               </footer>
             </article>`
-        : nothing
-    }
+          : nothing
+      }
       <dialog
         class=${this.running ? 'glass run' : 'glass'}
         aria-label="Performance"
@@ -337,7 +348,8 @@ export class ScorePanel extends LitElement {
                       >${this.status} · ${this.mode}</span
                     >
                   </div>
-                  <flow-progress label="Benchmark progress" .value=${this.progress}></flow-progress>${this.readings()}
+                  <flow-progress label="Benchmark progress" .value=${this.progress}></flow-progress
+                  >${this.readings()}
                 `
               : html`
                   ${
@@ -385,7 +397,8 @@ export class ScorePanel extends LitElement {
                   <small
                     >${size.width} × ${size.height} ·
                     ${this.mode === 'Quick check' ? 'Playback check only' : '3 scenes · 8 seconds each after warmup'}.
-                    Runs in SDR. Stops slides and tours, then restores your scene. Keep this tab visible.</small
+                    Runs in SDR. Stops slides and tours, then restores your scene. Keep this tab
+                    visible.</small
                   >
                   <small
                     >1,000 points at a steady 60 FPS. Each scene contributes 80% average FPS and 20% slowest
@@ -393,8 +406,8 @@ export class ScorePanel extends LitElement {
                   >
                   <small
                     >${this.lab.stats.gpuAvailable ? 'GPU time covers the main graphics passes. It does not measure total GPU usage.' : 'WebGPU is rendering. This browser does not expose GPU timing.'}
-                    The live graph shows 8 seconds of submissions. The dashed line marks 60 FPS.
-                    Amber ticks mark a full queue and red marks gaps of 100 ms or more.</small
+                    The live graph shows 8 seconds of submissions. The dashed line marks 60 FPS. Amber ticks
+                    mark a full queue and red marks gaps of 100 ms or more.</small
                   >
                   ${this.status && this.status !== 'Complete' ? html`<span role="status">${this.status}</span>` : nothing}
                   <footer>

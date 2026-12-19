@@ -1,3 +1,5 @@
+import './cataract.test.mjs'
+import './syrup.test.mjs'
 import './machines.test.mjs'
 import './ticket.test.mjs'
 import './foundry.test.mjs'
@@ -9,6 +11,7 @@ import './scene-search.test.mjs'
 import './meridian.test.mjs'
 import './pacing.test.mjs'
 import './replay.test.mjs'
+import './animated.test.mjs'
 import './tours.test.mjs'
 import './crossfader.test.mjs'
 import './motes.test.mjs'
@@ -84,10 +87,23 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  Simulation, reels,
+  Simulation,
+  reels,
   saverUniforms,
-  liquids,liquidState,mixtureRecipes,fraction,mixtureUniforms,shareOf,CascadeTransit,
-  exactValue, sceneRecipe,applyPatch,editMapping,menuChoices,switches,searchSettings,
+  liquids,
+  liquidState,
+  mixtureRecipes,
+  fraction,
+  mixtureUniforms,
+  shareOf,
+  CascadeTransit,
+  exactValue,
+  sceneRecipe,
+  applyPatch,
+  editMapping,
+  menuChoices,
+  switches,
+  searchSettings,
   saverRecipes,
   saverScenes,
   oilRecipes,
@@ -142,7 +158,11 @@ const {
   riverSurface,
   riverVelocity,
   riverFlow,
-  focalLength,angleOfView,lensExposure,primeKit,irisKit,
+  focalLength,
+  angleOfView,
+  lensExposure,
+  primeKit,
+  irisKit,
   focusDistance,
   orbitalIrradiance,
   lampUniforms,
@@ -723,15 +743,15 @@ test('plant bases are embedded in the raster of the actual scanned rock ledges',
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
   const batch = populate(s, terrain)
   assert.ok(batch.values.length <= 512 * 16)
-  const planted=groundPlants(vertices, roots, terrain,s)
-  assert.ok(planted.length<vertices.length && planted.length>solidCount*8)
+  const planted = groundPlants(vertices, roots, terrain, s)
+  assert.ok(planted.length < vertices.length && planted.length > solidCount * 8)
   const active = roots.filter((root) => terrain.at(root.x, root.z) > 0.04)
-  assert.equal(active.length,roots.length)
-  for(const root of roots){
-    assert.ok(root.end<=planted.length && root.start<root.end)
-    close(root.y,terrain.at(root.x,root.z)-.074)
-    const kind=Math.floor(vertices[root.start+6])
-    assert.ok(root.y<=(kind===10 ? 2.1:3.3))
+  assert.equal(active.length, roots.length)
+  for (const root of roots) {
+    assert.ok(root.end <= planted.length && root.start < root.end)
+    close(root.y, terrain.at(root.x, root.z) - 0.074)
+    const kind = Math.floor(vertices[root.start + 6])
+    assert.ok(root.y <= (kind === 10 ? 2.1 : 3.3))
   }
   assert.ok(active.length > 52)
   const hemp = active.filter((r) => Math.floor(vertices[r.start + 6]) === 10)
@@ -881,7 +901,7 @@ test('random order exhausts the other scenes and never immediately repeats', () 
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 21+reels.length)
+  assert.equal(tours.length, 21 + reels.length)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -905,7 +925,7 @@ test('Electronica pulses on the beat without widening the plunge or pumping the 
     let gap = designerUniforms(scene)[5]
     let pulse = 0
     for (let frame = 0; frame <= 96; frame++) {
-      const live = modulate(scene, frame * beat / 24)
+      const live = modulate(scene, (frame * beat) / 24)
       const profile = designerUniforms(live)
       close(live.flow, scene.flow)
       close(live.lip, scene.lip)
@@ -1053,7 +1073,7 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 204+reels.reduce((count,reel)=>count+reel.scenes.length,0))
+  assert.equal(presets.length, 204 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 
@@ -1438,7 +1458,13 @@ test('oil finishes restore all eight film uniforms and validate through scene se
 })
 
 test('screensavers share geometry batches and ship silent in ordinary worlds', () => {
-  const breakfast = sceneProps.filter((item) => item.module === 'saver')
+  const savers = sceneProps.filter((item) => item.module === 'saver')
+  const breakfast = savers.filter((item) => 'generate' in item.geometry)
+  const checker = savers.find((item) => item.id === 'checkerball')
+  assert.equal(checker.instances(preset(0)), 0)
+  assert.equal(checker.instances({ ...s, checkerBall: 0.5 }), 1)
+  assert.equal(checker.geometry.vertices, 64 * 32 * 6)
+  assert.equal(identify(63, s).label, 'Checkerball')
   assert.equal(breakfast.length, 2)
   for (const item of breakfast) {
     assert.equal(item.instances(preset(0)), 0)
@@ -1515,163 +1541,200 @@ test('quality lock reserves morph capacity, protects fixed output and recovers w
 })
 
 test('all scene recipes reproduce every preset and tour stop using only available controls', () => {
-  const catalogue=[...presets.map((p,i)=>[p.name,preset(i)]),...tours.flatMap(t=>t.cues.map(c=>[t.name+' / '+c.scene,cueSettings(c,defaults)]))]
-  for(const screen of saverScenes)assert.ok(presets.some(p=>p.name===screen.name),screen.name)
-  for(const [k,v] of Object.entries(defaults))if(typeof v!=='object')assert.ok(searchSettings(k).includes(k),'Unsearchable '+k)
-  for(const [name,target] of catalogue){
-    let state=defaults
-    for(const key of sceneRecipe(target)){
-      const value=target[key], message=`${name} • ${key} ${value}`
-      if(typeof value==='number')assert.equal(exactValue(key,String(value)),value,message)
-      else if(typeof value==='string')assert.ok(menuChoices[key][1].includes(value),message)
-      else assert.ok(typeof value==='boolean'&&switches[key],message)
-      state=applyPatch(state,{[key]:value})
+  const catalogue = [
+    ...presets.map((p, i) => [p.name, preset(i)]),
+    ...tours.flatMap((t) => t.cues.map((c) => [t.name + ' / ' + c.scene, cueSettings(c, defaults)])),
+  ]
+  for (const screen of saverScenes)
+    assert.ok(
+      presets.some((p) => p.name === screen.name),
+      screen.name,
+    )
+  for (const [k, v] of Object.entries(defaults))
+    if (typeof v !== 'object') assert.ok(searchSettings(k).includes(k), 'Unsearchable ' + k)
+  for (const [name, target] of catalogue) {
+    let state = defaults
+    for (const key of sceneRecipe(target)) {
+      const value = target[key],
+        message = `${name} • ${key} ${value}`
+      if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, message)
+      else if (typeof value === 'string') assert.ok(menuChoices[key][1].includes(value), message)
+      else assert.ok(typeof value === 'boolean' && switches[key], message)
+      state = applyPatch(state, { [key]: value })
     }
-    const routes={}
-    for(const [key,mask] of Object.entries(target.routes)){
-      assert.ok(assignable(key),name+' '+key)
-      for(const bit of [1,2,4,8,16]){
-        if(!(mask&bit))continue
-        routes[key]=(routes[key]??0)|bit
-        const amount=target.routeAmounts[key]?.[bit]
-        const range=target.routeRanges[key]?.[bit]
-        if(amount===undefined&&!range)continue
-        const pct=Math.round((amount??1)*100)
-        assert.ok(Math.abs(pct)<=100)
-        state={...state,...editMapping(state,{key,bit,amount:pct/100,range})}
+    const routes = {}
+    for (const [key, mask] of Object.entries(target.routes)) {
+      assert.ok(assignable(key), name + ' ' + key)
+      for (const bit of [1, 2, 4, 8, 16]) {
+        if (!(mask & bit)) continue
+        routes[key] = (routes[key] ?? 0) | bit
+        const amount = target.routeAmounts[key]?.[bit]
+        const range = target.routeRanges[key]?.[bit]
+        if (amount === undefined && !range) continue
+        const pct = Math.round((amount ?? 1) * 100)
+        assert.ok(Math.abs(pct) <= 100)
+        state = { ...state, ...editMapping(state, { key, bit, amount: pct / 100, range }) }
       }
     }
-    const result={...state,routes}
-    const differs=Object.keys(target).filter(k=>{try{assert.deepEqual(result[k],target[k]);return false}catch{return true}})
-    assert.deepEqual(differs,[],name+' • '+differs.slice(0,10).join(', '))
-    assert.equal(Object.keys(target).length,Object.keys(defaults).length,name)
+    const result = { ...state, routes }
+    const differs = Object.keys(target).filter((k) => {
+      try {
+        assert.deepEqual(result[k], target[k])
+        return false
+      } catch {
+        return true
+      }
+    })
+    assert.deepEqual(differs, [], name + ' • ' + differs.slice(0, 10).join(', '))
+    assert.equal(Object.keys(target).length, Object.keys(defaults).length, name)
   }
 })
 
-test('mapping ranges scale, shape, reverse and mix with legacy relative LFO and sidechain connections',()=>{
- const range={min:4,max:12,curve:2,scale:4}
- const mapped=(state,bit,amount,r=range,key='flow')=>({...state,...editMapping(state,{key,bit,amount,range:r})})
- const base={...defaults,flow:10,depthA:25,rateA:1,shapeA:'Sine',phaseA:0,chainDepth:25}
- const a=mapped(base,1,1)
- close(modulate(a,.75).flow,4)
- close(modulate(a,.25).flow,12)
- close(modulate(a,0).flow,6)
- close(modulate(mapped(base,1,-1),.25).flow,4)
- close(modulate(mapped(base,1,.5),.25).flow,11)
- const mic=mapped(base,16,1)
- close(modulate(mic,0,0).flow,4)
- close(modulate(mic,0,.125).flow,6)
- close(modulate(mic,0,.3).flow,12)
- close(modulate({...mic,chainDepth:-25},0,0).flow,12)
- close(modulate({...mic,chainDepth:-25},0,-.25).flow,4)
- close(modulate(mapped(a,16,1),.25,0).flow,8)
- close(modulate(mapped(a,16,1,null),.25,.1).flow,14.4)
- const vis=mapped(base,1,1,{min:1,max:100,curve:1,scale:4},'viscosity')
- close(modulate(vis,0).viscosity,10)
- assert.deepEqual(base.routeRanges,{})
- const disabled=mapped(a,1,1,null)
- assert.deepEqual(disabled.routeRanges,{})
- close(modulate(disabled,.25).flow,16)
+test('mapping ranges scale, shape, reverse and mix with legacy relative LFO and sidechain connections', () => {
+  const range = { min: 4, max: 12, curve: 2, scale: 4 }
+  const mapped = (state, bit, amount, r = range, key = 'flow') => ({
+    ...state,
+    ...editMapping(state, { key, bit, amount, range: r }),
+  })
+  const base = { ...defaults, flow: 10, depthA: 25, rateA: 1, shapeA: 'Sine', phaseA: 0, chainDepth: 25 }
+  const a = mapped(base, 1, 1)
+  close(modulate(a, 0.75).flow, 4)
+  close(modulate(a, 0.25).flow, 12)
+  close(modulate(a, 0).flow, 6)
+  close(modulate(mapped(base, 1, -1), 0.25).flow, 4)
+  close(modulate(mapped(base, 1, 0.5), 0.25).flow, 11)
+  const mic = mapped(base, 16, 1)
+  close(modulate(mic, 0, 0).flow, 4)
+  close(modulate(mic, 0, 0.125).flow, 6)
+  close(modulate(mic, 0, 0.3).flow, 12)
+  close(modulate({ ...mic, chainDepth: -25 }, 0, 0).flow, 12)
+  close(modulate({ ...mic, chainDepth: -25 }, 0, -0.25).flow, 4)
+  close(modulate(mapped(a, 16, 1), 0.25, 0).flow, 8)
+  close(modulate(mapped(a, 16, 1, null), 0.25, 0.1).flow, 14.4)
+  const vis = mapped(base, 1, 1, { min: 1, max: 100, curve: 1, scale: 4 }, 'viscosity')
+  close(modulate(vis, 0).viscosity, 10)
+  assert.deepEqual(base.routeRanges, {})
+  const disabled = mapped(a, 1, 1, null)
+  assert.deepEqual(disabled.routeRanges, {})
+  close(modulate(disabled, 0.25).flow, 16)
 })
 
-test('mapping ranges survive saves, URLs, self-modulation and reject malformed bounds',async()=>{
- const range={min:.02,max:2,curve:1.5,scale:3}
- const mapped={...defaults,...editMapping(defaults,{key:'rateA',bit:1,amount:.85,range})}
- const url=await shareURL(sceneJSON(mapped,new CameraRig(),new Simulation(),0),'https://example.test/')
- const restored=restoreScene(await readShare(new URL(url).hash),new CameraRig(),new Simulation()).settings
- assert.deepEqual(restored,mapped)
- for(const t of [0,.5,1,2.1,2.25,3])close(modulate(restored,t).rateA,modulate(structuredClone(mapped),t).rateA)
- for(const partial of [{min:3},{max:99},{scale:-1},{scale:NaN},{curve:0},{curve:6},{hidden:10}]){
-   assert.throws(()=>validateSettings({...mapped,routeRanges:{rateA:{1:{...range,...partial}}}}))
- }
+test('mapping ranges survive saves, URLs, self-modulation and reject malformed bounds', async () => {
+  const range = { min: 0.02, max: 2, curve: 1.5, scale: 3 }
+  const mapped = { ...defaults, ...editMapping(defaults, { key: 'rateA', bit: 1, amount: 0.85, range }) }
+  const url = await shareURL(sceneJSON(mapped, new CameraRig(), new Simulation(), 0), 'https://example.test/')
+  const restored = restoreScene(
+    await readShare(new URL(url).hash),
+    new CameraRig(),
+    new Simulation(),
+  ).settings
+  assert.deepEqual(restored, mapped)
+  for (const t of [0, 0.5, 1, 2.1, 2.25, 3])
+    close(modulate(restored, t).rateA, modulate(structuredClone(mapped), t).rateA)
+  for (const partial of [
+    { min: 3 },
+    { max: 99 },
+    { scale: -1 },
+    { scale: NaN },
+    { curve: 0 },
+    { curve: 6 },
+    { hidden: 10 },
+  ]) {
+    assert.throws(() =>
+      validateSettings({ ...mapped, routeRanges: { rateA: { 1: { ...range, ...partial } } } }),
+    )
+  }
 })
 
-test('lens kit drives real projection, bokeh, stops and continuous auto to telephoto morphs',()=>{
- const rig=new CameraRig()
- for(const {patch} of primeKit) {
-    const s=validateSettings({...defaults,...patch})
-    rig.update(16/9,s.fov,0,s)
-    close(focalLength(s),patch.lensMm)
-    close(rig.camera.fov,angleOfView(s))
-    close(rig.camera.projectionMatrix.elements[5],2*patch.lensMm/s.sensor)
- }
- for(const {patch} of irisKit)validateSettings({...defaults,...patch})
- const auto={...defaults,sensor:24,fov:48,lensMm:0,exposure:0,fStop:2.8,exposureLink:100}
- const tele={...auto,lensMm:150}
- close(angleOfView(tele),9.1478425)
- close(focalLength(morph(auto,tele,.5,false)),Math.sqrt(focalLength(auto)*150))
- close(angleOfView(morph(auto,tele,.00001,false)),48)
- close(lensExposure(auto),0)
- close(lensExposure({...auto,exposureTime:250}),-1)
- close(lensExposure({...auto,fStop:1.4}),2)
- close(lensExposure({...auto,exposureLink:0,neutralDensity:4,fStop:1.4}),-4)
+test('lens kit drives real projection, bokeh, stops and continuous auto to telephoto morphs', () => {
+  const rig = new CameraRig()
+  for (const { patch } of primeKit) {
+    const s = validateSettings({ ...defaults, ...patch })
+    rig.update(16 / 9, s.fov, 0, s)
+    close(focalLength(s), patch.lensMm)
+    close(rig.camera.fov, angleOfView(s))
+    close(rig.camera.projectionMatrix.elements[5], (2 * patch.lensMm) / s.sensor)
+  }
+  for (const { patch } of irisKit) validateSettings({ ...defaults, ...patch })
+  const auto = { ...defaults, sensor: 24, fov: 48, lensMm: 0, exposure: 0, fStop: 2.8, exposureLink: 100 }
+  const tele = { ...auto, lensMm: 150 }
+  close(angleOfView(tele), 9.1478425)
+  close(focalLength(morph(auto, tele, 0.5, false)), Math.sqrt(focalLength(auto) * 150))
+  close(angleOfView(morph(auto, tele, 0.00001, false)), 48)
+  close(lensExposure(auto), 0)
+  close(lensExposure({ ...auto, exposureTime: 250 }), -1)
+  close(lensExposure({ ...auto, fStop: 1.4 }), 2)
+  close(lensExposure({ ...auto, exposureLink: 0, neutralDensity: 4, fStop: 1.4 }), -4)
 })
 
-test('liquid mixer preserves pure endpoints, volume fractions, optical mixing and numerical bounds',()=>{
- const state={...s,liquidB:'Honey'}
- assert.equal(liquidState(state),state)
- const equal={...state,liquidMix:50}
- const v=liquidState(equal)
- close(v.viscosity,Math.sqrt(8500))
- close(v.density,(997+1420)/2)
- close(v.tension,66.5)
- close(v.absorption,(.62+1.8)/2)
- const p=n=>(n*n-1)/(n*n+2)
- close(p(v.ior),(p(1.333)+p(1.49))/2)
- close(fraction({...equal,mixBias:1}),2/3)
- close(shareOf({...equal,mixBias:-1},'Water'),2/3)
- assert.equal(equal.viscosity,1)
- for(const a of Object.keys(liquids)) for(const b of Object.keys(liquids)) {
-   for(const w of [0,.25,.5,.999,1]){
-    const patch={...s,...withLiquid(a),liquidB:b,liquidMix:100*w,mixSurface:.8,mixDrag:3}
-    const x=liquidState(patch)
-    for(const k of Object.keys(withLiquid(a)))if(k!=='liquid'){
-      assert.ok(controls[k][1]<=x[k]&&x[k]<=controls[k][2],a+' / '+b+' / '+k)
-      if(w===0||w===1)assert.equal(x[k],liquids[w===1?b:a][k])
+test('liquid mixer preserves pure endpoints, volume fractions, optical mixing and numerical bounds', () => {
+  const state = { ...s, liquidB: 'Honey' }
+  assert.equal(liquidState(state), state)
+  const equal = { ...state, liquidMix: 50 }
+  const v = liquidState(equal)
+  close(v.viscosity, Math.sqrt(8500))
+  close(v.density, (997 + 1420) / 2)
+  close(v.tension, 66.5)
+  close(v.absorption, (0.62 + 1.8) / 2)
+  const p = (n) => (n * n - 1) / (n * n + 2)
+  close(p(v.ior), (p(1.333) + p(1.49)) / 2)
+  close(fraction({ ...equal, mixBias: 1 }), 2 / 3)
+  close(shareOf({ ...equal, mixBias: -1 }, 'Water'), 2 / 3)
+  assert.equal(equal.viscosity, 1)
+  for (const a of Object.keys(liquids))
+    for (const b of Object.keys(liquids)) {
+      for (const w of [0, 0.25, 0.5, 0.999, 1]) {
+        const patch = { ...s, ...withLiquid(a), liquidB: b, liquidMix: 100 * w, mixSurface: 0.8, mixDrag: 3 }
+        const x = liquidState(patch)
+        for (const k of Object.keys(withLiquid(a)))
+          if (k !== 'liquid') {
+            assert.ok(controls[k][1] <= x[k] && x[k] <= controls[k][2], a + ' / ' + b + ' / ' + k)
+            if (w === 0 || w === 1) assert.equal(x[k], liquids[w === 1 ? b : a][k])
+          }
+        close(shareOf(x, a) + (a !== b ? shareOf(x, b) : 0), 1)
+      }
     }
-    close(shareOf(x,a)+ (a!==b?shareOf(x,b):0),1)
-   }
- }
- for(const recipe of Object.values(mixtureRecipes)){
-   const d=validateSettings(applyPatch(s,recipe))
-   assert.notEqual(d.liquid,d.liquidB)
-   const values=mixtureUniforms(d)
-   assert.equal(values.length,12)
-   assert.ok(values.every(Number.isFinite))
-   assert.deepEqual(airState(d,1),liquidState(d))
- }
+  for (const recipe of Object.values(mixtureRecipes)) {
+    const d = validateSettings(applyPatch(s, recipe))
+    assert.notEqual(d.liquid, d.liquidB)
+    const values = mixtureUniforms(d)
+    assert.equal(values.length, 12)
+    assert.ok(values.every(Number.isFinite))
+    assert.deepEqual(airState(d, 1), liquidState(d))
+  }
 })
 
-test('signed waterfall transport integrates cycles, reverses linked currents and saves its moving profile',async()=>{
- const sim=new Simulation()
- const rig=new CameraRig()
- const up={...s,riverEnabled:true,riverLinked:true,fallDirection:-1,fallSmoothing:0}
- const down={...up,fallDirection:1}
- close(riverVelocity(up),-riverVelocity(down))
- const plain={...up,riverLinked:false,riverVelocity:1}
- close(riverVelocity(plain),1)
- for(let i=0;i<30;i++)sim.tick(up)
- assert.ok(sim.transit.seconds<0&&sim.transit.cycles<0&&sim.riverTravel<0)
- const prior=sim.transit.seconds
- sim.tick({...up,fallDirection:0})
- close(sim.transit.seconds,prior)
- sim.tick({...up,flow:16})
- assert.ok(sim.transit.profile[15]>sim.transit.profile[0])
- const original=sceneJSON(up,rig,sim,0)
- const loaded=new Simulation()
- restoreScene(original,rig,loaded)
- assert.deepEqual(loaded.transit.snapshot(),sim.transit.snapshot())
- loaded.tick(up);sim.tick(up)
- assert.deepEqual(loaded.transit.snapshot(),sim.transit.snapshot())
- const bad=JSON.parse(original)
- bad.physics.transit.profile[3]=-1
- assert.throws(()=>restoreScene(JSON.stringify(bad),rig,loaded))
- assert.deepEqual(loaded.transit.snapshot(),sim.transit.snapshot())
- const feed=new CascadeTransit()
- feed.advance(down,STEP,5,1)
- feed.advance(down,STEP,20,1)
- assert.equal(feed.profile[0],20)
- assert.equal(feed.profile[15],5)
- for(let i=0;i<500;i++)feed.advance(down,STEP,20,1)
- close(feed.profile[15],20,.001)
+test('signed waterfall transport integrates cycles, reverses linked currents and saves its moving profile', async () => {
+  const sim = new Simulation()
+  const rig = new CameraRig()
+  const up = { ...s, riverEnabled: true, riverLinked: true, fallDirection: -1, fallSmoothing: 0 }
+  const down = { ...up, fallDirection: 1 }
+  close(riverVelocity(up), -riverVelocity(down))
+  const plain = { ...up, riverLinked: false, riverVelocity: 1 }
+  close(riverVelocity(plain), 1)
+  for (let i = 0; i < 30; i++) sim.tick(up)
+  assert.ok(sim.transit.seconds < 0 && sim.transit.cycles < 0 && sim.riverTravel < 0)
+  const prior = sim.transit.seconds
+  sim.tick({ ...up, fallDirection: 0 })
+  close(sim.transit.seconds, prior)
+  sim.tick({ ...up, flow: 16 })
+  assert.ok(sim.transit.profile[15] > sim.transit.profile[0])
+  const original = sceneJSON(up, rig, sim, 0)
+  const loaded = new Simulation()
+  restoreScene(original, rig, loaded)
+  assert.deepEqual(loaded.transit.snapshot(), sim.transit.snapshot())
+  loaded.tick(up)
+  sim.tick(up)
+  assert.deepEqual(loaded.transit.snapshot(), sim.transit.snapshot())
+  const bad = JSON.parse(original)
+  bad.physics.transit.profile[3] = -1
+  assert.throws(() => restoreScene(JSON.stringify(bad), rig, loaded))
+  assert.deepEqual(loaded.transit.snapshot(), sim.transit.snapshot())
+  const feed = new CascadeTransit()
+  feed.advance(down, STEP, 5, 1)
+  feed.advance(down, STEP, 20, 1)
+  assert.equal(feed.profile[0], 20)
+  assert.equal(feed.profile[15], 5)
+  for (let i = 0; i < 500; i++) feed.advance(down, STEP, 20, 1)
+  close(feed.profile[15], 20, 0.001)
 })

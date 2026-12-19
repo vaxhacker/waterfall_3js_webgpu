@@ -35,7 +35,7 @@ export class MoteControls extends SettingsPanel {
         )}
       </settings-details>
       <settings-details heading="Glitter">
-        ${this.sliders('glitter','glitterSize','glitterFall','glitterSpin','glitterHue','glitterSpread','glitterGain','glitterStars','glitterDrift','glitterReach','glitterHeight','glitterZ')}
+        ${this.sliders('glitter', 'glitterSize', 'glitterFall', 'glitterSpin', 'glitterHue', 'glitterSpread', 'glitterGain', 'glitterStars', 'glitterDrift', 'glitterReach', 'glitterHeight', 'glitterZ')}
       </settings-details>
       <settings-details heading="Pollen &amp; insects">
         ${this.sliders('pollen', 'pollenSize', 'pollenFall', 'pollenLight', 'pollenHue')}

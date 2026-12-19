@@ -1,3 +1,4 @@
+import { industrialBeds } from './industrial'
 import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
 import { category, note } from './gallery'
@@ -44,6 +45,13 @@ export function settingTags(s: Settings) {
   }
   if (s.region === 'Pyramids') add('egypt', 'desert')
   if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
+  if (industrialBeds.some((b) => b === s.bed)) add('industrial', 'industrial surfaces', 'mill')
+  if (s.vrTemple || s.vrMill || s.vrShapes || s.vrShips || s.vrTowers)
+    add('VRML', 'VRML97', 'workstation', '1990s')
+  if (s.vrTemple) add('temple', 'orb')
+  if (s.vrMill) add('windmill')
+  if (s.vrTowers) add('towers')
+  if (s.vrShips) add('spaceships', 'UFO', 'saucer')
   if (s.signalTower) add('signal tower', 'lighthouse', 'beacon')
   if (s.tideWheel) add('waterwheel', 'water wheel', 'tide mill', 'clockwork')
   if (s.orrery) {
@@ -69,6 +77,9 @@ export function settingTags(s: Settings) {
   if (s.liquidMix < 100) add(s.liquid)
   if (s.liquidMix > 0) add(s.liquidB)
   if (s.liquidMix > 0 && s.liquidMix < 100) add('mixed liquids', 'blend', 'mixture')
+  if (tags.includes('Honey') || tags.includes('Molasses') || tags.includes('Maple syrup'))
+    add('syrup', 'viscous', 'sticky')
+  if (tags.includes('Molasses')) add('blackstrap', 'treacle')
   if (tags.includes('Magma')) add('lava', 'volcanic')
   if (tags.includes('Liquid metal')) add('mercury', 'quicksilver')
   if (tags.includes('Kool-Aid')) add('koolaid', 'punch')
@@ -84,13 +95,16 @@ export function settingTags(s: Settings) {
   if (s.weather === 'Snow') add('winter', 'snowfall')
   if (['Rain', 'Drizzle', 'Sideways rain'].includes(s.weather)) add('rain', 'rainy')
   if (s.lightning) add('lightning', 'flashes', 'thunder', 'storm', s.boltType)
-  if (s.mist >= 30 || s.groundFog) add('mist', 'fog')
+  if (s.mist >= 30 || s.groundFog || s.fogClouds) add('mist', 'fog')
+  if (s.fanPower) add('wind', 'fan', 'wind machine')
+  if (s.fogClouds) add('fog machine', 'nozzle')
   if (s.fire) add('fire', 'campfire', 'embers', 'flame')
   if (s.altar) add('altar', 'ritual', 'occult')
   if (s.ash) add('ash')
   if (s.glitter) add('glitter', 'sparkles')
   if (s.fireflies) add('fireflies', 'insects')
   if (s.foliage) {
+    if (s.pines && s.palms < 16) add('evergreen', 'pine', 'spruce', 'trees')
     if (vines) {
       add('ivy', 'vines', 'creepers')
       if (s.vineDensity) add('climbing vines')
@@ -166,7 +180,17 @@ export function settingTags(s: Settings) {
   if (s.lattice) add('vector tunnel', 'tunnel')
   if (s.ribbons) add('ribbons', 'trails')
   if (s.aquarium) add('desktop aquarium', 'fish', 'aquarium')
+  if (s.mystify) add('mystify', 'bouncing lines', 'Qix')
+  if (s.hypercube) add('hypercube', 'tesseract', '4d', 'four dimensions')
+  if (s.soap) add('bubbles', 'soap', 'thin film')
+  if (s.interference) add('plasma', 'moiré', 'interference')
+  if (s.brickMaze) add('3d maze', 'maze', 'labyrinth', 'raycasting')
   const desktop =
+    s.mystify ||
+    s.hypercube ||
+    s.soap ||
+    s.interference ||
+    s.brickMaze ||
     s.toasters ||
     s.toastSlices ||
     s.saverRose ||
@@ -177,11 +201,17 @@ export function settingTags(s: Settings) {
     s.lattice ||
     s.ribbons ||
     s.aquarium
-  if (desktop) add('screensaver', 'desktop', 'retro')
+  if (desktop || s.checkerBall || s.checkerFloor) add('screensaver', 'desktop', 'retro')
+  if (s.checkerBall || s.checkerFloor) add('Amiga', 'checkerboard', 'boing ball', 'checkerball', 'demoscene')
   if (s.demo !== 'Off') add(s.demo, 'demo')
   if (s.pattern !== 'None') add(s.pattern, 'deformation')
   if (s.space === 'Möbius strip') add('moebius')
-  if (s.julia) add('fractal', 'julia', 'Julia set')
+  if (s.julia) {
+    add('fractal', 'julia', 'Julia set')
+    if (s.orbitPlane > 0) add('Mandelbrot')
+    if (s.orbitFold > 0.95 && s.orbitPlane > 0.95) add('burning ship')
+    if (s.orbitCubic > 0) add('cubic')
+  }
   if (s.glitch) add('glitch')
   if (s.autoSkip) add('skipping stones', s.skipPattern)
   if (s.pourLocked) add('pour', s.nozzle)
@@ -272,9 +302,26 @@ type SearchEntry = ReturnType<typeof searchEntry>
 
 type SceneInfo = Pick<(typeof presets)[number], 'name' | 'description' | 'tags'>
 
+// Common spelling variants should find the work without becoming visible labels.
+const aliases: Record<string, string[]> = {
+  'Paul Kirchner': ['Paul', 'Kirchner', 'Kirchener Paul', 'Kirchner Paul', 'Kirchener'],
+  'H. R. Giger': ['Giger', 'HR Giger', 'H.R. Giger', 'Hans Ruedi Giger'],
+  Mœbius: ['Moebius', 'Mobius'],
+  'Luan Tie': ['Luaan Tie', 'LuanTie'],
+  'Jesse Jacobs': ['Jessa Jacobs'],
+  'Takato Yamamoto': ['Ajoato Yamamato'],
+  'Will Sweeney': ['Will Sweeny'],
+}
+
 export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) {
   const group = category(name)
-  const labels = [...tags, ...settingTags(s), group, ...(groupTags[group] ?? [])]
+  const labels = [
+    ...tags,
+    ...tags.flatMap((term) => aliases[term] ?? []),
+    ...settingTags(s),
+    group,
+    ...(groupTags[group] ?? []),
+  ]
   return searchEntry(name, labels, `${description} ${note(name)}`)
 }
 

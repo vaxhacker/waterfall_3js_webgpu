@@ -85,9 +85,9 @@ export class SlideSettings extends LitElement {
       this.stop = this.preview?.(this.renderRoot.querySelector('canvas')!, this.index, () => this.demo)
     }, 145)
   }
-  private setView(tours:boolean) {
-    this.editor=tours
-    emit(this,'playback-view',tours)
+  private setView(tours: boolean) {
+    this.editor = tours
+    emit(this, 'playback-view', tours)
   }
   private change(options: Partial<SlideOptions>) {
     const next = options === defaultSlides ? { ...defaultSlides } : { ...this.options, ...options }
@@ -120,13 +120,19 @@ export class SlideSettings extends LitElement {
       <section class="glass" aria-label="Tour and slideshow settings">
         <header>
           <div class="views" role="group" aria-label="Playback">
-            <button class="showreel" aria-label="Showcase" aria-keyshortcuts="F" data-tip="Watch the one-minute Showcase without controls. Click or press any key to return." @click=${()=>emit(this,'showcase',null)}>
-              ${icon('showcase',14)} Showcase <small>1 min</small>
+            <button
+              class="showreel"
+              aria-label="Showcase"
+              aria-keyshortcuts="F"
+              data-tip="Watch the one-minute Showcase without controls. Click or press any key to return."
+              @click=${() => emit(this, 'showcase', null)}
+            >
+              ${icon('showcase', 14)} Showcase <small>1 min</small>
             </button>
-            <button aria-pressed=${this.editor} @click=${()=>this.setView(true)}>
+            <button aria-pressed=${this.editor} @click=${() => this.setView(true)}>
               ${icon('play', 13)}Tours
             </button>
-            <button aria-pressed=${!this.editor} @click=${()=>this.setView(false)}>
+            <button aria-pressed=${!this.editor} @click=${() => this.setView(false)}>
               ${icon('slideshow', 16)}Slideshow
             </button>
           </div>

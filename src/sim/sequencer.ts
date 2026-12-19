@@ -283,8 +283,7 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
       const wow = Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
         const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
         return (
-          s.audioSynthWow *
-          (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
+          s.audioSynthWow * (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
         )
       })
       for (const o of [carrier, body]) {

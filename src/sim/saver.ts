@@ -50,15 +50,7 @@ const fields = {
     'Slide the flock across the valley. Reverse to fly back up the screen.',
   ),
   toastFlap: field(1.56, 'Wing beat', 0, 6, 0.01, 'Hz', 'Sweep the individual pinions up and down.'),
-  toastSpan: field(
-    1,
-    'Wingspan',
-    0.15,
-    2,
-    0.01,
-    '×',
-    'Stretch the articulated wings from the brass hinges.',
-  ),
+  toastSpan: field(1, 'Wingspan', 0.15, 2, 0.01, '×', 'Stretch the articulated wings from the brass hinges.'),
   toastGlide: field(
     0.63,
     'Glide slope',

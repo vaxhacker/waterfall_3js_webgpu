@@ -8,6 +8,9 @@ export const terraceBank = {
   recipes: terraceRecipes,
   fields: ['rainTemple', 'twinShrines', 'roundLookout', 'stoneGateway', 'courtWalls', 'causeway', 'chacMool'],
   groups: [
-    { title: 'Platforms & paint', fields: ['terraceLevels', 'terraceSpread', 'terraceRelief', 'terracePaint'] },
+    {
+      title: 'Platforms & paint',
+      fields: ['terraceLevels', 'terraceSpread', 'terraceRelief', 'terracePaint'],
+    },
   ],
 } as const satisfies ParameterBankSpec

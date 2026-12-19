@@ -48,7 +48,10 @@ async function checkCopy(panel, types) {
       restore(navigator, 'clipboard', clipboard)
     }
   })
-  assert.deepEqual(attempts.writes.map(([type]) => type), types)
+  assert.deepEqual(
+    attempts.writes.map(([type]) => type),
+    types,
+  )
   for (const [type, blobType, size] of attempts.writes) {
     assert.equal(type, blobType)
     assert.ok(size > 0)

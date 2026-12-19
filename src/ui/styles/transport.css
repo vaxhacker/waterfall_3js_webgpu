@@ -7,7 +7,7 @@
   align-items: center;
   gap: 3px;
   padding: 8px;
-  border-radius: 19px;
+  border-radius: var(--desk-round, 19px);
 }
 .tool-pair,
 .tool-panel {
@@ -19,7 +19,7 @@
   min-width: 62px;
   height: 56px;
   font-size: var(--ui-detail);
-  color: #d1dcdf;
+  color: var(--silver-ink, #d1dcdf);
   font-weight: 500;
   border: 1px solid transparent;
   border-radius: 11px;

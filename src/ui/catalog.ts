@@ -1,4 +1,4 @@
-import {horizonStyles,plantLayouts} from '../sim/scenery'
+import { horizonStyles, plantLayouts } from '../sim/scenery'
 import {
   themes,
   planetTypes,
@@ -45,12 +45,12 @@ export const choices = {
   path: ['Camera path', paths],
   pattern: ['Distortion', distortions],
   liquid: ['Liquid', Object.keys(liquids)],
-  liquidB:['Liquid B',Object.keys(liquids)],
+  liquidB: ['Liquid B', Object.keys(liquids)],
   ball: ['Float tool · material', balls],
   region: ['Landscape', regions],
   backdrop: ['Skybox', horizons],
-  horizonStyle:['Distant terrain',horizonStyles],
-  plantLayout:['Planting pattern',plantLayouts],
+  horizonStyle: ['Distant terrain', horizonStyles],
+  plantLayout: ['Planting pattern', plantLayouts],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -135,15 +135,19 @@ const normalize = (text: string) =>
 
 const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
 const synonyms: Partial<Record<Field, string>> = {
-  ...Object.fromEntries(Object.keys(meridianControls).map(key => [key, 'meridian isles island machinery'])),
+  ...Object.fromEntries(Object.keys(meridianControls).map((key) => [key, 'meridian isles island machinery'])),
   signalTower: 'meridian isles island lighthouse beacon',
   tideWheel: 'meridian isles island waterwheel water wheel mill',
   orrery: 'meridian isles island armillary observatory planets',
   skiff: 'meridian isles island boat rowboat dinghy ferry',
   ...Object.fromEntries(
-    ['stackHeight', 'windows', ...Object.keys(stationControls)].map((key) => [key, 'power station substation']),
+    ['stackHeight', 'windows', ...Object.keys(stationControls)].map((key) => [
+      key,
+      'power station substation',
+    ]),
   ),
-  look: 'RuneScape OSRS',
+  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop',
+  look: 'Guild classic Briarfall',
   skipShape: 'stone',
   skipColor: 'stone colour',
   skipRadius: 'rock size',

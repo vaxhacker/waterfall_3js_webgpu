@@ -1,3 +1,4 @@
+import { syrupDrag } from './syrup'
 import type { Settings } from './settings'
 import { Vector3 } from 'three'
 
@@ -103,13 +104,7 @@ const tau = 2 * Math.PI
 export const pourRate = (s: Settings, time: number) =>
   560 * s.discharge * (1 - s.pourPulse * (0.5 - 0.5 * Math.cos(tau * time * s.pourRate)))
 
-export function pourDrop(
-  s: Settings,
-  time: number,
-  sequence: number,
-  origin: Vector3,
-  random: () => number,
-) {
+export function pourDrop(s: Settings, time: number, sequence: number, origin: Vector3, random: () => number) {
   const a = (s.pourHeading * Math.PI) / 180
   const theta = ((s.nozzle === 'Fountain' ? 180 - s.pourTilt : s.pourTilt) * Math.PI) / 180
   const axis = new Vector3(Math.sin(a) * Math.sin(theta), -Math.cos(theta), -Math.cos(a) * Math.sin(theta))
@@ -136,6 +131,6 @@ export function pourDrop(
     .addScaledVector(side, scatter * (random() - 0.5))
     .addScaledVector(up, scatter * (random() - 0.5))
     .normalize()
-    .multiplyScalar(s.pourSpeed)
+    .multiplyScalar(s.pourSpeed / Math.sqrt(syrupDrag(s)))
   return { position, velocity }
 }

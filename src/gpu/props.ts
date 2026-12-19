@@ -1,17 +1,29 @@
 import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
+import { mill, pavilion, saucer, tower, study } from './web-worlds'
 import { macaw } from './macaw'
 
 type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
 
 export type SceneProp = {
   id: string
-  module: 'landscape' | 'cascade' | 'saver'
+  module: 'landscape' | 'cascade' | 'saver' | 'archive'
   vertex: string
   fragment: string
   transparent?: boolean
   instances: (s: Settings) => number
   geometry: Geometry
+}
+
+function archive(id: string, generate: () => Float32Array, instances: SceneProp['instances']): SceneProp {
+  return {
+    id,
+    module: 'archive',
+    vertex: 'archiveVS',
+    fragment: 'archiveFS',
+    instances,
+    geometry: { generate },
+  }
 }
 
 // Order is also draw order. Opaque props write depth before emissive particles.
@@ -33,6 +45,14 @@ export const sceneProps: readonly SceneProp[] = [
     geometry: { vertices: 3 * 144 },
   },
   {
+    id: 'evergreen',
+    module: 'cascade',
+    vertex: 'pineVS',
+    fragment: 'pineFS',
+    instances: (s) => (s.foliage ? Math.max(0, Math.min(16 - s.palms, s.pines)) : 0),
+    geometry: { vertices: 6 * (8 * 8 + 8 * 84) },
+  },
+  {
     id: 'grove',
     module: 'cascade',
     vertex: 'floraVS',
@@ -47,6 +67,19 @@ export const sceneProps: readonly SceneProp[] = [
     fragment: 'marineFS',
     instances: (s) => s.fish + s.rays + s.jellies,
     geometry: { vertices: 6 * 16 * 18 },
+  },
+  archive('pavilion', pavilion, (s) => +(s.vrTemple > 0)),
+  archive('mill', mill, (s) => +(s.vrMill > 0)),
+  archive('saucer', saucer, (s) => Math.round(s.vrShips)),
+  archive('tower', tower, (s) => Math.round(s.vrTowers) * 2),
+  archive('study', study, (s) => +(s.vrShapes > 0)),
+  {
+    id: 'checkerball',
+    module: 'saver',
+    vertex: 'checkerVS',
+    fragment: 'checkerFS',
+    instances: (s) => (s.checkerBall > 0 ? 1 : 0),
+    geometry: { vertices: 64 * 32 * 6 },
   },
   {
     id: 'toaster',
@@ -93,7 +126,7 @@ export class PropPass {
         pass.draw(geometry.vertices, count)
         continue
       }
-      const key = `${item.id}:${level}`
+      const key = `${item.id}:${item.id === 'macaw' ? level : 0}`
       let mesh = this.meshes.get(key)
       if (!mesh) {
         const vertices = geometry.generate(level)

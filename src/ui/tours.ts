@@ -1,4 +1,5 @@
-import {guard} from 'lit/directives/guard.js'
+import './link-button'
+import { guard } from 'lit/directives/guard.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
 import { tourDuration } from './tour-picker'
@@ -7,7 +8,16 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { icon } from './icons'
 import { presets, type Settings } from '../sim/settings'
-import { cue, parseTour, tours, type Cue, type Tour, type TourPlayer } from '../sim/tours'
+import {
+  cue,
+  parseTour,
+  sameTour,
+  tourShelf,
+  tours,
+  type Cue,
+  type Tour,
+  type TourPlayer,
+} from '../sim/tours'
 import './morph'
 import { minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
 
@@ -30,7 +40,7 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
         select.blur()
       }}
     >
-      ${guard([tour,position],()=>tour.cues.map((c, i) => html`<option .selected=${i === position}>${i + 1}. ${c.scene}${c.wait ? ' · Wait' : ''}</option>`))}
+      ${guard([tour, position], () => tour.cues.map((c, i) => html`<option .selected=${i === position}>${i + 1}. ${c.scene}${c.wait ? ' · Wait' : ''}</option>`))}
     </select>
   </label>`
 }
@@ -48,8 +58,7 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
 
 function savedTours(): Tour[] {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    return Array.isArray(data) ? data.map((item) => parseTour(JSON.stringify(item))) : []
+    return tourShelf(localStorage.getItem(storageKey)).tours
   } catch {
     return []
   }
@@ -57,8 +66,8 @@ function savedTours(): Tour[] {
 export class TourEditor extends LitElement {
   static override properties = {
     draft: { state: true },
-    editing: {type:Boolean, reflect:true},
-    activeCue:{state:true},
+    editing: { type: Boolean, reflect: true },
+    activeCue: { state: true },
     saved: { state: true },
     message: { state: true },
     json: { state: true },
@@ -67,8 +76,8 @@ export class TourEditor extends LitElement {
     activeTour: { attribute: false },
   }
   declare draft: Tour
-  declare editing:boolean
-  declare activeCue:number
+  declare editing: boolean
+  declare activeCue: number
   declare saved: Tour[]
   declare message: string
   declare json: string | null
@@ -79,8 +88,8 @@ export class TourEditor extends LitElement {
   constructor() {
     super()
     this.saved = savedTours()
-    this.editing=false
-    this.activeCue=0
+    this.editing = false
+    this.activeCue = 0
     this.draft = structuredClone(this.source!)
     this.message = ''
     this.json = null
@@ -90,9 +99,7 @@ export class TourEditor extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     const active = this.activeTour
     if (changes.has('activeTour') && active) {
-      const source = [...tours, ...this.saved].find(
-        (t) => t === active || (t.name === active.name && JSON.stringify(t) === JSON.stringify(active)),
-      )
+      const source = [...tours, ...this.saved].find((t) => sameTour(t, active))
       this.replace(active, source)
     }
   }
@@ -101,7 +108,7 @@ export class TourEditor extends LitElement {
     this.draft = structuredClone(tour)
     this.message = ''
     this.json = null
-    this.activeCue=0
+    this.activeCue = 0
   }
   private updateDraft(patch: Partial<Tour>) {
     this.source = null
@@ -117,14 +124,14 @@ export class TourEditor extends LitElement {
     const cues = [...this.draft.cues]
     const removed = cues.splice(i, 1)[0]!
     if (step) cues.splice(i + step, 0, removed)
-    this.activeCue=Math.min(cues.length-1,i+step)
+    this.activeCue = Math.min(cues.length - 1, i + step)
     this.updateDraft({ cues })
   }
   private add(capture = false) {
     const item = cue(presets[this.index]!.name)
     if (capture && this.settings) item.settings = structuredClone(this.settings)
     this.updateDraft({ cues: [...this.draft.cues, item] })
-    this.activeCue=this.draft.cues.length-1
+    this.activeCue = this.draft.cues.length - 1
   }
   private run(mode: 'play' | 'save' | 'present') {
     try {
@@ -133,14 +140,15 @@ export class TourEditor extends LitElement {
         emit(this, mode === 'play' ? 'play-tour' : 'present-tour', tour)
         return
       }
-      const next = [tour, ...this.saved.filter((t) => t.name !== tour.name)]
-      localStorage.setItem(storageKey, JSON.stringify(next))
+      const shelf = tourShelf(localStorage.getItem(storageKey))
+      const next = [tour, ...shelf.tours.filter((t) => t.name !== tour.name)]
+      localStorage.setItem(storageKey, JSON.stringify([...next, ...shelf.unavailable]))
       this.saved = next
       this.source = tour
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
-      this.editing=true
-      this.message= error instanceof Error ? error.message : String(error)
+      this.editing = true
+      this.message = error instanceof Error ? error.message : String(error)
     }
   }
   private number(i: number, key: 'hold' | 'out' | 'in') {
@@ -206,31 +214,62 @@ export class TourEditor extends LitElement {
   }
   private actions() {
     return html`<div class="row actions">
-      <button class="play" @click=${()=>this.run('play')} aria-description="Play this tour with its own timing and transitions.">${icon('play',14)}Play tour</button>
-      <button @click=${()=>this.run('present')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
-        ${icon('slideshow',17)}Present
-      </button>
+        <button
+          class="play"
+          @click=${() => this.run('play')}
+          aria-description="Play this tour with its own timing and transitions."
+        >
+          ${icon('play', 14)}Play tour
+        </button>
+        <button
+          @click=${() => this.run('present')}
+          aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view."
+        >
+          ${icon('slideshow', 17)}Present
+        </button>
+        <library-link class="icon" .item=${this.draft}></library-link>
       </div>
       <p class="note">Play follows the timing. Present waits for you to advance.</p>
-      <button class="disclosure" aria-label="Edit tour" aria-controls="edit" aria-expanded=${this.editing}
-        @click=${async()=>{this.editing=!this.editing;await this.updateComplete;this.renderRoot.querySelector<HTMLButtonElement>('.disclosure')?.focus({preventScroll:true})}}>
-        ${icon('sliders',16)}Edit tour ${icon(this.editing?'up':'down',15)}
+      <button
+        class="disclosure"
+        aria-label="Edit tour"
+        aria-controls="edit"
+        aria-expanded=${this.editing}
+        @click=${async () => {
+          this.editing = !this.editing
+          await this.updateComplete
+          this.renderRoot.querySelector<HTMLButtonElement>('.disclosure')?.focus({ preventScroll: true })
+        }}
+      >
+        ${icon('sliders', 16)}Edit tour ${icon(this.editing ? 'up' : 'down', 15)}
       </button>`
   }
   protected override render() {
-    const {cues}=this.draft
+    const { cues } = this.draft
     return html`
-      ${this.editing?html`<div class="edit-title">
-        <strong>${this.draft.name||'Untitled tour'}</strong>
-        <span>${cues.length} ${cues.length===1?'scene':'scenes'} · ${tourDuration(this.draft)}</span></div>${this.actions()}`:html`
-      <tour-picker .source=${this.source} .saved=${this.saved} .draft=${this.draft}
-        @select-tour=${(e:CustomEvent<Tour>)=>this.replace(e.detail,e.detail)}>
-        ${this.actions()}
-      </tour-picker>`}
-      <div id="edit" ?hidden=${!this.editing}>${this.editing?this.editor():nothing}</div>
-      `
+      ${
+        this.editing
+          ? html`<div class="edit-title">
+                <strong>${this.draft.name || 'Untitled tour'}</strong>
+                <span
+                  >${cues.length} ${cues.length === 1 ? 'scene' : 'scenes'} ·
+                  ${tourDuration(this.draft)}</span
+                >
+              </div>
+              ${this.actions()}`
+          : html` <tour-picker
+              .source=${this.source}
+              .saved=${this.saved}
+              .draft=${this.draft}
+              @select-tour=${(e: CustomEvent<Tour>) => this.replace(e.detail, e.detail)}
+            >
+              ${this.actions()}
+            </tour-picker>`
+      }
+      <div id="edit" ?hidden=${!this.editing}>${this.editing ? this.editor() : nothing}</div>
+    `
   }
-  private editor(){
+  private editor() {
     return html`<div class="row edit">
         <button
           @click=${() => this.replace({ name: 'My tour', loop: true, cues: [cue(presets[this.index]!.name)] })}
@@ -295,14 +334,20 @@ export class TourEditor extends LitElement {
                 </button>
               </div>`
       }
-      <tour-sequence .cues=${this.draft.cues} .active=${this.activeCue}
-       @edit-cue=${(e:CustomEvent<number>)=>this.activeCue=e.detail}></tour-sequence>
-      ${this.row(this.draft.cues[this.activeCue]!,this.activeCue)}
+      <tour-sequence
+        .cues=${this.draft.cues}
+        .active=${this.activeCue}
+        @edit-cue=${(e: CustomEvent<number>) => (this.activeCue = e.detail)}
+      ></tour-sequence>
+      ${this.row(this.draft.cues[this.activeCue]!, this.activeCue)}
       <div class="row">
         <button @click=${() => this.add()}>+ Scene</button
         ><button @click=${() => this.add(true)}>+ Current settings</button>
       </div>
-      <div class="note">Hold sets the time on screen. Out and In set the two halves of the transition. Save keeps a copy in this browser.</div>`
+      <div class="note">
+        Hold sets the time on screen. Out and In set the two halves of the transition. Save keeps a copy in
+        this browser.
+      </div>`
   }
 }
 customElements.define('tour-editor', TourEditor)

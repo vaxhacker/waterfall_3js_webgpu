@@ -77,11 +77,7 @@ function schema<B extends EQBus>(bus: B) {
   }
   return { defaults, controls, advice }
 }
-export const {
-  defaults: inputEQDefaults,
-  controls: inputEQControls,
-  advice: inputEQAdvice,
-} = schema('chain')
+export const { defaults: inputEQDefaults, controls: inputEQControls, advice: inputEQAdvice } = schema('chain')
 export const {
   defaults: outputEQDefaults,
   controls: outputEQControls,
@@ -164,7 +160,8 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
     first = false
   }
   function disconnect() {
-    for (const node of [input,direct,lowCut,highCut,...filters.map(band=>band.node),wet,output]) node.disconnect()
+    for (const node of [input, direct, lowCut, highCut, ...filters.map((band) => band.node), wet, output])
+      node.disconnect()
   }
   return { input, output, update, disconnect }
 }
@@ -201,17 +198,11 @@ function coefficients(type: Filter, omega: number, gain: number, q: number) {
   return [b, sign * 2 * b, b, 1 + alpha, -2 * c, 1 - alpha] as const
 }
 
-export function eqCurve<B extends EQBus>(
-  bus: B,
-  s: Tuning<B>,
-  frequencies: readonly number[],
-  rate = 48000,
-) {
+export function eqCurve<B extends EQBus>(bus: B, s: Tuning<B>, frequencies: readonly number[], rate = 48000) {
   const value = (name: Field) => s[eqKey(bus, name)]
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
   const sections: ReturnType<typeof coefficients>[] = []
-  if (value('LowCut') > 0)
-    sections.push(coefficients('highpass', angle(value('LowCut')), 0, 10 ** (-3 / 20)))
+  if (value('LowCut') > 0) sections.push(coefficients('highpass', angle(value('LowCut')), 0, 10 ** (-3 / 20)))
   if (value('HighCut') < 20000)
     sections.push(coefficients('lowpass', angle(value('HighCut')), 0, 10 ** (-3 / 20)))
   for (const { type, id } of bands) {

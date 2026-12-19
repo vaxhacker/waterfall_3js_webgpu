@@ -1,3 +1,4 @@
+import './link-button'
 import library from './styles/library.css'
 import cards from './styles/cards.css'
 import previewStyles from './styles/preview.css'
@@ -11,19 +12,37 @@ import type { Side } from '../sim/crossfader'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { note } from '../sim/gallery'
-import { sceneCatalog as scenes, sceneFilter, searchTags, tagKey, toggleTag, type Scene } from '../sim/scene-search'
+import {
+  sceneCatalog as scenes,
+  sceneFilter,
+  searchTags,
+  tagKey,
+  toggleTag,
+  type Scene,
+} from '../sim/scene-search'
 import './thumbnail'
 import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
 const quickTags = [
-  'realistic', 'night', 'rain', 'fire', 'ice', 'wildlife',
-  'space', 'surreal', 'retro', 'ambient', 'music', 'telephoto',
+  'realistic',
+  'night',
+  'rain',
+  'fire',
+  'ice',
+  'wildlife',
+  'space',
+  'surreal',
+  'retro',
+  'ambient',
+  'music',
+  'telephoto',
 ]
 const groups = [
   ...new Set([
     'Natural wonders',
+    'Headwaters',
     'World falls',
     'What if?',
     'Headliners',
@@ -83,13 +102,7 @@ export class PresetBrowser extends LitElement {
     this.group = all
     this.query = ''
   }
-  static override styles = [
-    ...foundation,
-    library,
-    cards,
-    previewStyles,
-    libraryLayout,
-  ]
+  static override styles = [...foundation, library, cards, previewStyles, libraryLayout]
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
@@ -163,7 +176,9 @@ export class PresetBrowser extends LitElement {
       aria-label=${`Filter by ${label}`}
       aria-pressed=${active.has(key)}
       @click=${() => this.filter(this.group, toggleTag(this.query, label))}
-    >${key}</button>`
+    >
+      ${key}
+    </button>`
   }
   private hold = 0
   private origin: [number, number] | undefined
@@ -176,7 +191,7 @@ export class PresetBrowser extends LitElement {
   }
   private openMorph(i: number) {
     this.cancelHold()
-    if(this.picker().shadowRoot?.querySelector('dialog[open]'))return
+    if (this.picker().shadowRoot?.querySelector('dialog[open]')) return
     this.release()
     this.tiles?.pause()
     const picker = this.picker()
@@ -243,27 +258,39 @@ export class PresetBrowser extends LitElement {
         <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
       </button>
       <div class="actions">
-        ${this.endpoint ? this.assign(i) : html`
-          <button
-            aria-label=${`Load ${scene.name}`}
-            title="Switch to this scene immediately"
-            @click=${() => emit(this, 'choose', i)}
-          >
-            Load
-          </button>
-          ${this.morphButton(i)}
-          ${this.mix(i)}`}
+        ${
+          this.endpoint
+            ? this.assign(i)
+            : html` <button
+                  aria-label=${`Load ${scene.name}`}
+                  title="Switch to this scene immediately"
+                  @click=${() => emit(this, 'choose', i)}
+                >
+                  Load
+                </button>
+                ${this.morphButton(i)} ${this.mix(i)}`
+        }
       </div>
     </div>`
   }
   private assign(i: number) {
-    return html`<button class="load" aria-label=${`Use ${scenes[i]!.name} as scene ${this.endpoint}`}
-      @click=${() => emit(this, 'choose', i)}>Use as ${this.endpoint}</button>`
+    return html`<button
+      class="load"
+      aria-label=${`Use ${scenes[i]!.name} as scene ${this.endpoint}`}
+      @click=${() => emit(this, 'choose', i)}
+    >
+      Use as ${this.endpoint}
+    </button>`
   }
   private mix(i: number) {
-    return html`<button class="mix" aria-label=${`A/B mix with ${scenes[i]!.name}`}
+    return html`<button
+      class="mix"
+      aria-label=${`A/B mix with ${scenes[i]!.name}`}
       title="Open the scene crossfader with your current settings on A and this preset on B."
-      @click=${() => emit(this, 'mix-with', i)}>A/B<span> mix</span></button>`
+      @click=${() => emit(this, 'mix-with', i)}
+    >
+      A/B<span> mix</span>
+    </button>`
   }
   protected override render() {
     const matches = sceneFilter(this.query)
@@ -285,7 +312,9 @@ export class PresetBrowser extends LitElement {
       <section class="glass" aria-label="Scene library">
         <header>
           <div class="heading">
-            <h2>${icon('gallery', 21)}${this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}</h2>
+            <h2>
+              ${icon('gallery', 21)}${this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}
+            </h2>
             <span role="status">${count} ${count === 1 ? 'preset' : 'presets'}</span>
             ${this.preview ? html`<button class="rolling" aria-pressed=${this.rolling} title="Animate visible cards one at a time. Hover takes priority. Flashing scenes are skipped." @click=${() => (this.rolling = !this.rolling)}>${icon('play', 13)}Live tiles</button>` : nothing}
           </div>
@@ -362,7 +391,10 @@ export class PresetBrowser extends LitElement {
                     <canvas width="384" height="216" aria-label="Live preset preview"></canvas
                     ><span class="live">LIVE</span>
                   </div>
-                  <h4>${scene.name}</h4>
+                  <div class="detail-name">
+                    <h4>${scene.name}</h4>
+                    <library-link .item=${scene.index}></library-link>
+                  </div>
                   <p>${note(scene.name)}</p>
                   <div class="tags scene-tags" role="group" aria-label="Scene tags">
                     ${scene.tags.map((label) => this.tagButton(label, active))}
@@ -384,11 +416,13 @@ export class PresetBrowser extends LitElement {
                   <footer>
                     ${this.endpoint ? this.assign(scene.index) : html`${this.morphButton(scene.index, true)}${this.mix(scene.index)}`}
                     ${
-                      this.endpoint ? nothing : scene.index === this.index
-                        ? html`<span class="active">${icon('check', 16)}Current scene</span>`
-                        : html`<button class="load" @click=${() => emit(this, 'choose', scene.index)}>
-                            Load scene ${icon('right', 16)}
-                          </button>`
+                      this.endpoint
+                        ? nothing
+                        : scene.index === this.index
+                          ? html`<span class="active">${icon('check', 16)}Current scene</span>`
+                          : html`<button class="load" @click=${() => emit(this, 'choose', scene.index)}>
+                              Load scene ${icon('right', 16)}
+                            </button>`
                     }
                   </footer>
                 </aside>`

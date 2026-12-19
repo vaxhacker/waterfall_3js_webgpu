@@ -1,3 +1,15 @@
-:host { display:grid; gap:4px; min-width:0; }
-.path { color:var(--ui-muted,#b5c7cc); font-size:11px; line-height:1.38; letter-spacing:.012em; overflow-wrap:anywhere; }
-.path:empty {display:none;}
+:host {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.path {
+  color: var(--ui-muted, #b5c7cc);
+  font-size: 11px;
+  line-height: 1.38;
+  letter-spacing: 0.012em;
+  overflow-wrap: anywhere;
+}
+.path:empty {
+  display: none;
+}

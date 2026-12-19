@@ -1,12 +1,8 @@
-import {liquidState} from './liquid-mix'
-import type { Settings } from './settings'
+import { riverFlow } from './discharge'
+import { mixtureProperties } from './liquid-mix'
+import { copySettings, type Settings } from './settings'
 
-// Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
-// at the same headroom as the flow control.
-export function riverFlow(s: Settings) {
-  if (!s.riverEnabled || !s.riverLinked) return s.flow
-  return Math.min(24, (s.flow * s.riverWidth * s.riverDepth * s.riverSpeed) / (4.2 * 0.75))
-}
+export { riverFlow }
 
 export const riverProfiles = {
   'Quiet bend': {
@@ -53,7 +49,7 @@ export const riverProfiles = {
 export function riverVelocity(s: Settings) {
   if (!s.riverEnabled) return 0
   const speed = s.riverLinked ? riverFlow(s) / (s.riverWidth * s.riverDepth) : s.riverVelocity
-  return speed * (1 - s.freeze / 100)*(s.riverLinked?s.fallDirection:1)
+  return speed * (1 - s.freeze / 100) * (s.riverLinked ? s.fallDirection : 1)
 }
 
 export function riverSurface(s: Settings) {
@@ -79,9 +75,15 @@ export function iceThickness(s: Settings, t: number) {
 export function focusDistance(s: Settings, t: number) {
   return Math.max(0.5, s.focus + s.focusPull * Math.sin(t * s.pullRate * 2 * Math.PI))
 }
-export {focalLength} from './lens'
+export { focalLength } from './lens'
 export function airState(s: Settings, t: number) {
-  return liquidState(s.iceHours || s.iceGrowth ? { ...s, freeze: 500 * iceThickness(s, t) } : s)
+  return s.iceHours || s.iceGrowth || s.liquidMix ? applyAir(copySettings(s), t) : s
+}
+// Only call on a private frame copy.
+export function applyAir(s: Settings, t: number) {
+  if (s.iceHours || s.iceGrowth) s.freeze = 500 * iceThickness(s, t)
+  if (s.liquidMix) Object.assign(s, mixtureProperties(s))
+  return s
 }
 export function fireDynamics(s: Settings) {
   const convection = Math.sqrt(s.gravity * s.flame)

@@ -28,7 +28,11 @@ export class RouteList extends LitElement {
       keys.filter((key) => this.routes[key]! & source.bit).map((key) => ({ ...source, key })),
     )
     if (!connections.length) return nothing
-    return html`<div class="maplist" role="group" aria-label=${this.sidechain ? 'Sidechain mappings' : 'LFO mappings'}>
+    return html`<div
+      class="maplist"
+      role="group"
+      aria-label=${this.sidechain ? 'Sidechain mappings' : 'LFO mappings'}
+    >
       ${repeat(
         connections,
         ({ key, bit }) => bit + ':' + key,

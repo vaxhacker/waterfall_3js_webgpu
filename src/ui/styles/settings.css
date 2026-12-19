@@ -24,7 +24,7 @@ button.pin {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #a6babd;
+  color: var(--desk-mid, #a6babd);
 }
 button.pin[aria-pressed='true'],
 button.pin:hover {

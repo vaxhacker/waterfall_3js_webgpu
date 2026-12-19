@@ -1,15 +1,15 @@
-import {hasVines} from './creepers'
-import {bankPosition,patchDensity,plantSite} from './planting'
+import { hasVines } from './creepers'
+import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
 import { formation } from './outcrops'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
-import {foundryTerrain} from '../sim/foundry'
-import {hallTerrain,excavated} from '../sim/liminal'
-import {machineTerrain,machineExcavated} from '../sim/machines'
-import {transitTerrain} from '../sim/transit-station'
-import {maskTerrain} from '../sim/mask'
-import {terraceTerrain} from '../sim/terraces'
+import { foundryTerrain } from '../sim/foundry'
+import { hallTerrain, excavated } from '../sim/liminal'
+import { machineTerrain, machineExcavated } from '../sim/machines'
+import { transitTerrain } from '../sim/transit-station'
+import { maskTerrain } from '../sim/mask'
+import { terraceTerrain } from '../sim/terraces'
 import { meridianTerrain } from '../sim/meridian-controls'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -34,12 +34,12 @@ export const fieldKey = (s: Settings) =>
     formation(s),
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
     s.altar,
-    ...foundryTerrain.map(key=>s[key]),
-    ...hallTerrain.map(key=>s[key]),
-    ...machineTerrain.map(key=>s[key]),
-    ...transitTerrain.map(key=>s[key]),
-    ...maskTerrain.map(key=>s[key]),
-    ...terraceTerrain.map(key=>s[key]),
+    ...foundryTerrain.map((key) => s[key]),
+    ...hallTerrain.map((key) => s[key]),
+    ...machineTerrain.map((key) => s[key]),
+    ...transitTerrain.map((key) => s[key]),
+    ...maskTerrain.map((key) => s[key]),
+    ...terraceTerrain.map((key) => s[key]),
     ...meridianTerrain.map((key) => s[key]),
     s.stackHeight,
     s.monumentHeight,
@@ -84,8 +84,7 @@ function decode(geometry: Uint8Array) {
     offset += 8
     for (let v = 0; v < count; v++) {
       for (let k = 0; k < 8; k++) {
-        vertices[(base + v) * 8 + k] =
-          stream.getInt16(offset, true) / (k < 3 ? 8192 : k < 6 ? 32767 : 16384)
+        vertices[(base + v) * 8 + k] = stream.getInt16(offset, true) / (k < 3 ? 8192 : k < 6 ? 32767 : 16384)
         offset += 2
       }
     }
@@ -138,8 +137,7 @@ export function populate(s: Settings, terrain: Terrain) {
   }
   const matrix = new Matrix4(),
     v = new Vector3()
-  const contacts = new Float32Array(30000 * 3 * 8)
-  const coords = new Float32Array(17000 * 3)
+  const coords = new Float32Array(Math.max(...meshes.map((mesh) => mesh.count)) * 3)
   let shapeRocks = true
   function place(
     id: number,
@@ -151,7 +149,7 @@ export function populate(s: Settings, terrain: Terrain) {
     solid = true,
     density = 0,
   ) {
-    if((excavated(s)||machineExcavated(s))&&id<5)return
+    if ((excavated(s) || machineExcavated(s)) && id < 5) return
     if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
       roll += Math.sign(pos[0]) * s.rockTilt * 0.5
@@ -186,16 +184,10 @@ export function populate(s: Settings, terrain: Terrain) {
       v.fromArray(vertices, (mesh.base + i) * 8)
         .applyMatrix4(matrix)
         .toArray(coords, i * 3)
-    for (let i = 0; i < mesh.length; i++) {
-      const j = (indices[mesh.start + i]! - mesh.base) * 3
-      contacts[i * 8] = coords[j]!
-      contacts[i * 8 + 1] = coords[j + 1]!
-      contacts[i * 8 + 2] = coords[j + 2]!
-    }
-    terrain.add(contacts, mesh.length)
+    terrain.addIndexed(coords, indices, mesh.base, mesh.start, mesh.length)
   }
 
-  const spread=(x:number,z:number)=>bankPosition(s,x,z)
+  const spread = (x: number, z: number) => bankPosition(s, x, z)
   {
     // Exposed layers of the spillway and projecting shoulders of the gorge.
     for (const side of [-1, 1]) {
@@ -275,8 +267,8 @@ export function populate(s: Settings, terrain: Terrain) {
         const bank = side * (2.98 + i * 0.23) - 0.6
         const x = spread(bank, z)
         place(2, [x, -0.24, z], unit(0.94), i * 2.21)
-        const site=plantSite(terrain,x,z,'fern',s,17)
-        if(site)
+        const site = plantSite(terrain, x, z, 'fern', s, 17)
+        if (site)
           place(
             5,
             [site.x, site.y - 0.11, site.z],
@@ -293,22 +285,32 @@ export function populate(s: Settings, terrain: Terrain) {
     for (let i = 0; i < 235; i++) {
       const sign = i % 2 === 0 ? -1 : 1,
         z = random() * 13 - 3.86
-      const inner=s.plantLayout==='Waterside'?2.44:2.91
-      const width=s.plantLayout==='Waterside'?1.6:2.11
+      const inner = s.plantLayout === 'Waterside' ? 2.44 : 2.91
+      const width = s.plantLayout === 'Waterside' ? 1.6 : 2.11
       const x = spread(-0.61 + sign * (inner + random() * width), z)
       const bush = i % 5 === 0
-      const site=plantSite(terrain,x,z,bush?'shrub':'fern',s,5)
-      if(!site) continue
+      const site = plantSite(terrain, x, z, bush ? 'shrub' : 'fern', s, 5)
+      if (!site) continue
       const id = bush ? 7 + (i % 2) : i % 4 === 0 ? 9 : 5 + Math.floor(random() * 2)
-      const r = (bush ? .62+random()*.76 : .63+random()*1.15)*(.84+.16*Math.exp(-.71*site.y))
-      const density=patchDensity(random()*.97,site.x,site.z,s.plantLayout)
-      place(id,[site.x,site.y-.094*r,site.z],unit(r),i*2.4,-.16*site.dz,.12*sign+.18*site.dx,false,density)
+      const r =
+        (bush ? 0.62 + random() * 0.76 : 0.63 + random() * 1.15) * (0.84 + 0.16 * Math.exp(-0.71 * site.y))
+      const density = patchDensity(random() * 0.97, site.x, site.z, s.plantLayout)
+      place(
+        id,
+        [site.x, site.y - 0.094 * r, site.z],
+        unit(r),
+        i * 2.4,
+        -0.16 * site.dz,
+        0.12 * sign + 0.18 * site.dx,
+        false,
+        density,
+      )
     }
     for (const side of [-1, 1])
       for (let i = 0; i < 15; i++) {
         const z = random() * 9 - 5.3
-        const x = spread(side * (4.62 + random() * 1.32) - 0.75,z)
-        const site=plantSite(terrain,x,z,'shrub',s,9)
+        const x = spread(side * (4.62 + random() * 1.32) - 0.75, z)
+        const site = plantSite(terrain, x, z, 'shrub', s, 9)
         if (!site) continue
         place(
           7 + (i % 2),
@@ -340,14 +342,17 @@ export function uploadScans(device: GPUDevice) {
     device.queue.writeBuffer(buffer, 0, data)
     return buffer
   }
-  const {vertices,indices}=fieldScans()
-  return { vertices:upload(vertices, GPUBufferUsage.VERTEX), indices:upload(indices, GPUBufferUsage.INDEX) }
+  const { vertices, indices } = fieldScans()
+  return { vertices: upload(vertices, GPUBufferUsage.VERTEX), indices: upload(indices, GPUBufferUsage.INDEX) }
 }
 
 export class Field {
   private readonly instances: GPUBuffer
   private draws: ReturnType<typeof populate>['draws'] = []
-  constructor(private readonly device: GPUDevice, private readonly meshes: ReturnType<typeof uploadScans>) {
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly meshes: ReturnType<typeof uploadScans>,
+  ) {
     this.instances = device.createBuffer({
       size: 64 * 512,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,

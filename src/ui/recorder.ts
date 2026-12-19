@@ -199,65 +199,66 @@ export class ClipRecorder extends LitElement {
           ${this.clip ? html`<media-export .source=${this.clip}></media-export>` : nothing}
         </section>
         <section>
-        ${
-          !this.available.length
-            ? html`<small>This browser has no supported canvas video encoder.</small>`
-            : html`<small
-                  >${canvas?.width} × ${canvas?.height} · Captures the scene in real time without controls.
-                  Recording resumes playback. The browser sets the actual frame rate.</small
-                >
-                <label
-                  >Format<select
-                    .value=${this.format}
-                    @change=${(e: Event) => (this.format = (e.target as HTMLSelectElement).value)}
+          ${
+            !this.available.length
+              ? html`<small>This browser has no supported canvas video encoder.</small>`
+              : html`<small
+                    >${canvas?.width} × ${canvas?.height} · Captures the scene in real time without controls.
+                    Recording resumes playback. The browser sets the actual frame rate.
+                    ${this.clip ? nothing : 'When you stop, save the video or create a GIF or animated PNG.'}</small
                   >
-                    ${this.available.map((f) => html`<option value=${f.type}>${f.name}</option>`)}
-                  </select></label
-                >
-                <label
-                  >Length (seconds)<input
-                    type="number"
-                    min="1"
-                    max="300"
-                    .value=${String(this.duration)}
-                    @change=${(e: Event) => {
-                      this.duration = Math.max(
-                        1,
-                        Math.min(300, Math.round((e.target as HTMLInputElement).valueAsNumber || 15)),
-                      )
-                      ;(e.target as HTMLInputElement).value = String(this.duration)
-                    }}
-                /></label>
-                <label
-                  >Frame rate<select
-                    @change=${(e: Event) => (this.fps = Number((e.target as HTMLSelectElement).value))}
+                  <label
+                    >Format<select
+                      .value=${this.format}
+                      @change=${(e: Event) => (this.format = (e.target as HTMLSelectElement).value)}
+                    >
+                      ${this.available.map((f) => html`<option value=${f.type}>${f.name}</option>`)}
+                    </select></label
                   >
-                    ${[24, 30, 50, 60].map((n) => html`<option ?selected=${this.fps === n} value=${n}>${n} fps</option>`)}
-                  </select></label
-                >
-                <label
-                  >Video bit rate<select
-                    @change=${(e: Event) => (this.rate = Number((e.target as HTMLSelectElement).value))}
+                  <label
+                    >Length (seconds)<input
+                      type="number"
+                      min="1"
+                      max="300"
+                      .value=${String(this.duration)}
+                      @change=${(e: Event) => {
+                        this.duration = Math.max(
+                          1,
+                          Math.min(300, Math.round((e.target as HTMLInputElement).valueAsNumber || 15)),
+                        )
+                        ;(e.target as HTMLInputElement).value = String(this.duration)
+                      }}
+                  /></label>
+                  <label
+                    >Frame rate<select
+                      @change=${(e: Event) => (this.fps = Number((e.target as HTMLSelectElement).value))}
+                    >
+                      ${[24, 30, 50, 60].map((n) => html`<option ?selected=${this.fps === n} value=${n}>${n} fps</option>`)}
+                    </select></label
                   >
-                    ${[4, 8, 16, 32, 64, 100].map((n) => html`<option ?selected=${this.rate === n} value=${n}>${n} Mb/s</option>`)}
-                  </select></label
-                >
-                <label
-                  >Waterfall audio<input
-                    type="checkbox"
-                    .checked=${this.sound}
-                    ?disabled=${!this.lab?.audio.enabled}
-                    @change=${(e: Event) => (this.sound = (e.target as HTMLInputElement).checked)}
-                /></label>
-                <small
-                  >${this.lab?.audio.enabled ? 'Captures the full Cascɐdè mix.' : 'Enable audio before opening this panel to record sound.'}
-                  Target size ≈ ${((this.duration * this.rate) / 8).toFixed(1)} MB. Keep this tab
-                  visible.</small
-                >
-                <footer>
-                  <button @click=${this.start}>Start recording</button>
-                </footer>`
-        }
+                  <label
+                    >Video bit rate<select
+                      @change=${(e: Event) => (this.rate = Number((e.target as HTMLSelectElement).value))}
+                    >
+                      ${[4, 8, 16, 32, 64, 100].map((n) => html`<option ?selected=${this.rate === n} value=${n}>${n} Mb/s</option>`)}
+                    </select></label
+                  >
+                  <label
+                    >Waterfall audio<input
+                      type="checkbox"
+                      .checked=${this.sound}
+                      ?disabled=${!this.lab?.audio.enabled}
+                      @change=${(e: Event) => (this.sound = (e.target as HTMLInputElement).checked)}
+                  /></label>
+                  <small
+                    >${this.lab?.audio.enabled ? 'Captures the full Cascɐdè mix.' : 'Enable audio before opening this panel to record sound.'}
+                    Target size ≈ ${((this.duration * this.rate) / 8).toFixed(1)} MB. Keep this tab
+                    visible.</small
+                  >
+                  <footer>
+                    <button @click=${this.start}>Start recording</button>
+                  </footer>`
+          }
         </section>
       </dialog>
       ${

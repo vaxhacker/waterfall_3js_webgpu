@@ -41,7 +41,7 @@ small,
 output {
   display: block;
   font-size: var(--ui-detail);
-  color: #cbe4e0;
+  color: var(--silver-ink, #cbe4e0);
   margin: 8px 0;
   line-height: 1.55;
 }

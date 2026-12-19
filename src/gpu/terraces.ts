@@ -20,7 +20,11 @@ const ochre = 6 + 4 / 64,
 function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number, yaw = 0) {
   const c = Math.cos(yaw),
     d = Math.sin(yaw)
-  const world = ([x, y, z]: Point): Point => [cx + scale * (c * x + d * z), scale * y, cz + scale * (c * z - d * x)]
+  const world = ([x, y, z]: Point): Point => [
+    cx + scale * (c * x + d * z),
+    scale * y,
+    cz + scale * (c * z - d * x),
+  ]
   const bed = (-s.depth - 0.12) / scale
   function face(a: Point, b: Point, p: Point, q: Point, finish: number, shade = 1) {
     const l = world(a),
@@ -236,7 +240,16 @@ function gateway({ bed, block, comb, frieze }: Site) {
       const h = 5.91 + j * 0.354
       const inner = 2.79 - 0.298 * j
       const outer = 5.49 - 0.045 * j
-      block(sign * (inner + outer) * 0.5, 0, (outer - inner) * 0.5, 1.13, h, h + 0.354, field, 0.83 + 0.04 * j)
+      block(
+        sign * (inner + outer) * 0.5,
+        0,
+        (outer - inner) * 0.5,
+        1.13,
+        h,
+        h + 0.354,
+        field,
+        0.83 + 0.04 * j,
+      )
       block(sign * (inner + 0.21), 0, 0.21, 1.27, h, h + 0.354, lime)
     }
   }
@@ -410,7 +423,9 @@ function sculpture({ block, bed, turn, world }: Site, tri: Triangle, preview: bo
       for (let j = 0; j < steps; j++) {
         const a = (j * tau) / steps,
           r = w * rounded(Math.cos(a))
-        ring.push(world([x - r * Math.sin(angle), y + 0.6 + r * Math.cos(angle), z + d * rounded(Math.sin(a))]))
+        ring.push(
+          world([x - r * Math.sin(angle), y + 0.6 + r * Math.cos(angle), z + d * rounded(Math.sin(a))]),
+        )
       }
       let a = last.at(-1),
         b = ring.at(-1)
@@ -426,7 +441,16 @@ function sculpture({ block, bed, turn, world }: Site, tri: Triangle, preview: bo
       last = ring
     }
   }
-  function relief(x: number, y: number, z: number, w: number, h: number, d: number, material = lime, shade = 1) {
+  function relief(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    material = lime,
+    shade = 1,
+  ) {
     carve(
       z,
       [

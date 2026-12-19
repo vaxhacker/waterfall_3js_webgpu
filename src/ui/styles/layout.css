@@ -251,9 +251,15 @@
   }
 }
 @media (max-width: 375px) {
-  .take-tour {width:30px}
-  .tour-options {padding-inline:5px}
-  .take-tour svg{width:12px}
+  .take-tour {
+    width: 30px;
+  }
+  .tour-options {
+    padding-inline: 5px;
+  }
+  .take-tour svg {
+    width: 12px;
+  }
   .wood {
     font-size: 11px;
     gap: 2px;
@@ -297,26 +303,48 @@
 }
 
 /* Reserve the bottom strip while both scenes are under the fader. */
-@media (min-width:811px) and (min-height:551px) {
-  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 236px)}
-  @media(max-width:1439px) {
-    .info:has(~ scene-crossfader) {bottom:calc(var(--edge) + 112px)}
-    .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 326px)}
+@media (min-width: 811px) and (min-height: 551px) {
+  flow-inspector:has(~ scene-crossfader) {
+    max-height: calc(100dvh - 236px);
   }
-  @media(max-width:1160px) {
-    scene-crossfader ~ .corner {bottom:calc(var(--edge) + 112px)}
-    flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 276px)}
+  @media (max-width: 1439px) {
+    .info:has(~ scene-crossfader) {
+      bottom: calc(var(--edge) + 112px);
+    }
+    .info:has(~ scene-crossfader) live-math {
+      max-height: calc(100dvh - 326px);
+    }
+  }
+  @media (max-width: 1160px) {
+    scene-crossfader ~ .corner {
+      bottom: calc(var(--edge) + 112px);
+    }
+    flow-inspector:has(~ scene-crossfader) {
+      max-height: calc(100dvh - 276px);
+    }
   }
 }
-@media (max-width:810px), (max-height:550px) {
-  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 208px)}
-  .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 262px)}
+@media (max-width: 810px), (max-height: 550px) {
+  flow-inspector:has(~ scene-crossfader) {
+    max-height: calc(100dvh - 208px);
+  }
+  .info:has(~ scene-crossfader) live-math {
+    max-height: calc(100dvh - 262px);
+  }
 }
-@media (max-width:514px) {
-  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 256px)}
-  .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 304px)}
+@media (max-width: 514px) {
+  flow-inspector:has(~ scene-crossfader) {
+    max-height: calc(100dvh - 256px);
+  }
+  .info:has(~ scene-crossfader) live-math {
+    max-height: calc(100dvh - 304px);
+  }
 }
-.disconnect:has(~ scene-crossfader) {bottom:calc(var(--edge) + 118px)}
-@media(max-width:514px){
-  .disconnect:has(~ scene-crossfader) {bottom:calc(var(--edge) + 164px)}
+.disconnect:has(~ scene-crossfader) {
+  bottom: calc(var(--edge) + 118px);
+}
+@media (max-width: 514px) {
+  .disconnect:has(~ scene-crossfader) {
+    bottom: calc(var(--edge) + 164px);
+  }
 }

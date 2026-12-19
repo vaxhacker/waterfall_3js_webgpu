@@ -38,6 +38,32 @@ fn neighbors(p:vec2i,d:vec2i,center:f32,hasBed:bool)->vec2f {
   if(hasBed && ground(b)>0.){return vec2f(near,center);}
   return vec2f(near,src[b.y*n+b.x].x);
 }
+// First-order upwind transport. The source stencil shares the boundary
+// transform with the wave solver. A blocked port returns the center value.
+fn upstream(p:vec2i,center:f32)->f32{
+  let a=address(p);
+  let value=src[a.y*i32(u.mesh.x)+a.x].z;
+  return select(value,center,value<0.);
+}
+fn drift(p:vec2i,center:f32,q:vec2f,t:f32,flow:f32)->f32 {
+  if(u.hydraulics.y<=0.){return center;}
+  let tangent=u.axis.xy;
+  let downstream=vec2f(-tangent.y,tangent.x);
+  let spread=clamp(q.x,-1.,1.);
+  let outward=clamp(q.y*4.+.54,-.48,1.);
+  let reach=1./(1.+.43*dot(q,q));
+  let eddy=u.hydraulics.z*vec2f(
+    sin(6.3*q.x+1.15*t+q.y)*cos(3.24*q.y-1.1*t),
+    -cos(6.3*q.x+1.15*t+q.y)*sin(3.24*q.y-1.1*t));
+  let slip=sqrt(flow)*reach*(vec2f(.87*spread,outward*1.51)+.84*eddy);
+  let travel=tangent*slip.x+downstream*(slip.y+u.extent.z);
+  let cells=travel*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
+  // Give the center at least 5% of the weight even on the finest grid.
+  let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
+  let dir=vec2i(sign(cells));
+  let ports=vec2f(upstream(p-vec2i(dir.x,0),center),upstream(p-vec2i(0,dir.y),center));
+  return center+dot(w,ports-center);
+}
 @compute @workgroup_size(8,8)
 fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let p=vec2i(gid.xy);
@@ -54,10 +80,14 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let t=u.forcing.x;
   let flow=u.forcing.y;
   let q=landing(coord,u.input.y,sqrt(flow),u.span,u.axis);
-  let impact=exp(-q.y*q.y*3.8-pow(abs(q.x),6.));
+  let surge=sin(3.53*coord.x-4.88*t+.83*sin(t*1.34))*.61+.39*cos(2.66*q.y+2.78*coord.x+5.71*t);
+  let across=q.y-.17*u.hydraulics.w*surge;
+  let impact=exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*surge);
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
   v+=flow*u.extent.w*impact*(sin(coord.x*8.+t*10.)*cos(q.y*8.-t*14.)+0.5*sin(coord.x*21.+q.y*14.+t*22.))*dt*18.;
-  var foam=max(prev.z*exp(-dt/u.hydraulics.x),impact*min(1.,flow));
+  var carried=max(0.,prev.z);
+  if(flow>0.||carried>0.){carried=drift(p,carried,q,t,flow);}
+  var foam=max(carried*exp(-dt/u.hydraulics.x),impact*min(1.,flow));
   for(var i=0u;i<u32(u.input.x);i++){
     let hit=hits[i];
     let delta=coord-hit.xy;

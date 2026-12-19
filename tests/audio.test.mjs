@@ -410,8 +410,7 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   assert.equal(new Set(patches.map((mix) => JSON.stringify(mix))).size, tour.cues.length)
   for (const [i, c] of tour.cues.entries()) {
     assert.equal(c.hold + c.in + c.out, 45)
-    for (const [k, value] of Object.entries(patches[i]))
-      assert.equal(c.settings[k], value, c.scene + ' ' + k)
+    for (const [k, value] of Object.entries(patches[i])) assert.equal(c.settings[k], value, c.scene + ' ' + k)
     const next = tour.cues[(i + 1) % tour.cues.length]
     const scan = new Set()
     for (const audioLevel of [0, 23, 91]) {

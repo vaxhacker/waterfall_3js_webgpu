@@ -127,6 +127,17 @@ struct Globals {
   stars:array<vec4f,6>,
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
   carving:vec4f,patina:vec4f,
+  cel:vec4f,celLine:vec4f,celFilm:vec4f,celBack:vec4f,celEdge:vec4f,ega:vec4f,adventure:vec4f,brush:vec4f,knife:vec4f,canvas:vec4f,workstation:vec4f,wire:vec4f,vrSky:vec4f,modeler:vec4f,
+  syrup:vec4f,coiling:vec4f,sugar:vec4f,
+  brinkLight:vec4f,breakup:vec4f,breakupFlow:vec4f,raft:vec4f,rebound:vec4f,
+  fir:vec4f,cone:vec4f,needles:vec4f,
+  fanSource:vec4f,fanAxis:vec4f,fanCone:vec4f,fogNozzle:vec4f,fogAxis:vec4f,fogPulse:vec4f,jetTint:vec4f,
+  orbitMap:vec4f,orbitFrame:vec4f,orbitTrap:vec4f,orbitGrade:vec4f,
+  checkBall:vec4f,checkInk:vec4f,checkArc:vec4f,checkGrid:vec4f,checkTone:vec4f,
+  millStock:vec4f,patinaWear:vec4f,millCoat:vec4f,millRelief:vec4f,
+  webShrine:vec4f,webMotion:vec4f,webMill:vec4f,webCity:vec4f,webOrbit:vec4f,webStudy:vec4f,webInk:vec4f,
+  stormTravel:vec4f,gasPhase:vec4f,sparkPhase:array<vec4f,2>,
+  mystify:vec4f, ricochet:vec4f, hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f, maze:vec4f, mazeStock:vec4f, mazeCamera:vec4f, mazeWalls:array<vec4f,3>,
   worldLight:vec4f,worldAir:vec4f,worldCloud:vec4f,worldStorm:vec4f,worldRings:vec4f,worldHaze:vec4f,
 }
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -140,6 +151,35 @@ const FANTASY = 6.;
 const N64 = 9.;
 const GUILD = 10.;
 const PULSE = 11.;
+const VRML = 17.;
+fn syrupPhase(id:f32)->f32{return select(0.,1.,id==1.||id==15.||id==16.);}
+// Green optical depth per reference cell. The red and blue bands
+// approximate amber pigments. Maple transmission is independent of drag.
+fn syrupTransmission(id:f32,path:f32)->vec3f{
+  let maple=-log(max(.01,g.fallMotion.z));
+  let depth=select(select(.19,.41,id==15.),maple/2.45,id==16.);
+  return exp(-path*g.tint.w*depth*vec3f(.29,1.,3.94));
+}
+fn syrupPigment(id:f32,pigment:vec3f)->vec3f{
+  if(id!=16.){return pigment;}
+  let light=g.fallMotion.z;
+  return vec3f(.045+light*1.14,.005+.54*light*light,.001+.043*light*light*light);
+}
+fn syrupLane(pitch:f32,travel:f32)->f32{
+  let drift=g.syrup.w*(.142*sin(7.2*travel+1.9*pitch)+.061*sin(16.1*travel-2.7*pitch));
+  return fract(.5+pitch+drift+.25*(1.+cos(PI*g.syrup.z)))-.5;
+}
+// Orbit grows near contact. Use the signed integrated flight phase for
+// both the strand and the pool, avoiding a jump as temperature changes.
+fn syrupBend(t:f32,seed:f32)->vec2f{
+  let wave=sin((t-g.cascadePhase.y)*8.21+seed);
+  let coil=2.*PI*g.coiling.y*g.cascadePhase.y+seed+31.*(1.-t);
+  let radius=g.coiling.x*(.064+.19*(1.-g.syrup.x))*smoothstep(.86,.99,t);
+  return g.sugar.w*(vec2f(.21,.12)*g.syrup.w*wave*t+radius*vec2f(cos(coil),sin(coil)));
+}
+fn isEffluent(id:f32)->bool{return id==13.||id==14.;}
+const POLYGON = 18.;
+fn modelView()->bool{return g.style.x==VRML||g.style.x==POLYGON;}
 fn raster()->vec2f {
   let height=min(g.screen.y,g.game.x);
   return round(g.screen.xy*(height/g.screen.y));
@@ -285,8 +325,15 @@ fn glowColor(kelvin:f32)->vec3f {
   let inv=1./max(500.,kelvin);
   return vec3f(1.,2.30544*exp(-4024.55*inv),6.28788*exp(-9837.79*inv));
 }
+// A dry inner ring and softened snow line follow the surviving fire.
+fn unmelted(p:vec3f)->f32 {
+ if(g.smoke.w<=0.){return 1.;}
+ let r=length(p-warp(g.pit.xyz));
+ let width=.76+.16*g.fire.y+.34*g.combustion.x;
+ return mix(1.,smoothstep(.45*width,1.39*width,r),g.smoke.w);
+}
 fn flicker()->f32 {
-  let clock=g.eye.w*g.fireLamp.x*g.combustion.y*sqrt(g.physics.x/g.fire.y);
+  let clock=g.gasPhase.y;
   let pulse=.114*sin(clock*4.21)+.066*sin(clock*8.73+1.2);
   let fuel=.29*(noise(vec2f(clock*4.7,17.))-.5);
   return 1.+g.fire.w*(pulse+fuel);
@@ -310,7 +357,7 @@ fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   let speed=g.combustion.y*sqrt(g.physics.x*h);
   let lean=fireBend(h);
   let radius=g.fireLamp.y;
-  let clock=g.eye.w*speed/h;
+  let clock=g.gasPhase.x;
   let pulse=flicker();
   let gas=glowColor(g.fire.z*(1.+.38*g.fireHeat.x-.56*g.fireHeat.y));
   let chroma=mix(gas,vec3f(.12,.42,1.),.92*smoothstep(1.,6.,g.fireHeat.z));
@@ -684,6 +731,12 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
     let column=exp(-h*65.-vertical*6.);
     color+=solarColor()*g.droplet.w*(halo*(g.halo.y*.108+g.halo.x*dog*.94)+.38*column*g.iceLight.z+.056*g.iceLight.w*exp(-pow(abs(theta-.80285)/(width*1.25),2.)))/(1.+rough*23.);
   }
+  if(modelView()){
+    let level=round(sat(abs(dir.y)*1.77)*g.vrSky.w)/g.vrSky.w;
+    let wash=.5+.49*cos(g.vrSky.z+vec3f(0.,-2.0944,2.0944));
+    let zenith=select(wash*.28,wash.zyx*.05,dir.y<0.);
+    color=mix(color,mix(.4+wash*.76,zenith,sqrt(level)),g.vrSky.y);
+  }
   return gradeTarget(color,g.skyTintGrade)+lightColor()*(pow(sun,8.)*0.21+pow(sun,170.)*1.7+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
 }
 fn shadow(p:vec3f) -> f32 {
@@ -741,6 +794,11 @@ fn warp(source:vec3f)->vec3f {
 }
 fn clip(p:vec3f)->vec4f {
   let q=g.vp*vec4f(p.x,p.y*(1.-2.*g.detail.z),p.z,1.);
+  if(modelView() && g.modeler.w>0.&&q.w>.001){
+    let fine=vec2f(g.screen.x/g.screen.y,1.)*160.;
+    let snapped=round(q.xy*fine/q.w)*q.w/fine;
+    return vec4f(mix(q.xy,snapped,g.modeler.w),q.zw);
+  }
   if(g.style.x==CONSOLE && q.w>.001){
     let grid=raster()*.5;
     let ndc=q.xy/q.w;
@@ -812,4 +870,18 @@ fn contaminated(id:f32, tint:vec3f, base:vec3f, coarse:f32, fine:f32, edge:f32)-
   let acid=tint*(.13+.33*coarse+.14*fine)+vec3f(.061,.17,.014)*foam;
   return mix(base,acid,.79)+(tint*.76+vec3f(.067,.018,.002))*pulse*g.fluorescence.x*
     (.17+.38*coarse+fleck*(.21+.89*foam));
+}
+
+// Analytic box filter for a unit checker. Integration over a pixel footprint
+// fades both the horizon and the sphere's poles without stochastic shimmer.
+fn checkerIntegral(x:vec2f)->vec2f{
+ return 1.-abs(2.*fract(x*.5)-1.);
+}
+fn checkerValue(q:vec2f)->f32{
+ let size=max(fwidth(q),vec2f(.0001));
+ let a=(checkerIntegral(q+.5*size)-checkerIntegral(q-.5*size))/size;
+ return .5+.5*a.x*a.y;
+}
+fn checkerTint(h:f32)->vec3f{
+ return clamp(3.*abs(2.*fract(h+vec3f(0.,.666667,.333333))-1.)-1.,vec3f(0.),vec3f(1.));
 }

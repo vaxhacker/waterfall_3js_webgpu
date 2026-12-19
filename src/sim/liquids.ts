@@ -89,10 +89,45 @@ export const liquids = {
     absorption: 4,
   },
   Sand: {
-    tint: [.81,.48,.193], density:1590,viscosity:64,tension:1,ior:1.54,absorption:4,
+    tint: [0.81, 0.48, 0.193],
+    density: 1590,
+    viscosity: 64,
+    tension: 1,
+    ior: 1.54,
+    absorption: 4,
   },
-  Sewage: { tint:[.137,.129,.052], viscosity:24, tension:41, ior:1.359, density:1035, absorption:3.8 },
-  'Toxic waste': { tint:[.158,.94,.025], viscosity:9, tension:47, ior:1.394, density:1160, absorption:3.1 },
+  Sewage: {
+    tint: [0.137, 0.129, 0.052],
+    viscosity: 24,
+    tension: 41,
+    ior: 1.359,
+    density: 1035,
+    absorption: 3.8,
+  },
+  'Toxic waste': {
+    tint: [0.158, 0.94, 0.025],
+    viscosity: 9,
+    tension: 47,
+    ior: 1.394,
+    density: 1160,
+    absorption: 3.1,
+  },
+  Molasses: {
+    tint: [0.246, 0.046, 0.0043],
+    viscosity: 19500,
+    tension: 74,
+    ior: 1.502,
+    density: 1440,
+    absorption: 3.65,
+  },
+  'Maple syrup': {
+    tint: [0.81, 0.21, 0.009],
+    viscosity: 182,
+    tension: 65,
+    ior: 1.456,
+    density: 1326,
+    absorption: 2.45,
+  },
 } as const
 export type Liquid = keyof typeof liquids
 export function withLiquid(liquid: Liquid) {

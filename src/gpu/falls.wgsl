@@ -121,6 +121,33 @@ fn ribbonCoverage(x:f32,flight:f32)->f32{
   return cover;
 }
 
+// Normalized distance across a strand, round face and travelling neck.
+// The same cross section controls silhouettes, depth and the optical path.
+fn syrupCord(x:f32,t:f32)->vec3f{
+  let travel=t-g.cascadePhase.y;
+  let pitch=x*g.syrup.z;
+  let lane=syrupLane(pitch,travel);
+  let bead=g.coiling.z*(.215*sin(13.7*travel-2.4*pitch)+.118*sin(23.4*travel+1.67*pitch));
+  let spread=1.+.41*smoothstep(.953,1.,t)*g.coiling.x;
+  let radius=mix(.51,.293,smoothstep(.06,.75,t))*(1.+bead)*spread;
+  let side=lane/radius;
+  return vec3f(side,sqrt(max(0.,1.-side*side)),bead);
+}
+// Approximate the second refraction at the far side of a rounded bead.
+// Keep the environment fallback for reflected views and off-screen rays.
+fn syrupBackdrop(p:vec3f,v:vec3f,n:vec3f,width:f32,ambient:vec3f)->vec3f{
+  if(g.brinkLight.z<=0.||g.detail.z>0.){return ambient;}
+  let normal=select(n,-n,dot(n,v)<0.);
+  let inside=refract(-v,normal,1./g.fluid.w);
+  let exitNormal=normal-2.*dot(normal,inside)*inside;
+  let outside=refract(inside,-exitNormal,g.fluid.w);
+  let sample=project(p+g.brinkLight.z*(width*inside+.71*outside));
+  let edge=min(sample,1.-sample);
+  let visible=smoothstep(.01,.074,min(edge.x,edge.y));
+  let scene=textureSampleLevel(backdrop,linear,clamp(sample,vec2f(.001),vec2f(.999)),0.).rgb;
+  return mix(ambient,min(scene,vec3f(2.4)),visible);
+}
+
 @vertex fn fallsVS(@builtin(vertex_index) id:u32,@builtin(instance_index) sourceIndex:u32)->Ribbon{
   // Fully gathered falls have no surviving secondary fragments. Compact
   // the draw to the three primary sheets and preserve their layer seeds.
@@ -130,6 +157,11 @@ fn ribbonCoverage(x:f32,flight:f32)->f32{
   let upstream=g.channel.x>0.;
   let main=upstream&&instance==0u;
   let layer=f32(instance/5u);
+  // The scattering sheets are redundant behind a continuous viscous
+  // surface. Keep one connected layer so the wet lip cannot draw twice.
+  if(g.sugar.w>=1.&&layer>.5){
+    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.));
+  }
   let s=stream(instance%5u);
   let x=uv.x-0.5;
   // One row exactly on the crest, shared by both halves of the same mesh.
@@ -141,19 +173,28 @@ fn ribbonCoverage(x:f32,flight:f32)->f32{
     let water=warp(channelSurface(x,d));
     return Ribbon(clip(water),water,vec3f(x,-g.cascadePhase.x,0.),0.,d,vec2f(0.,BRINK.x+3.9*x*g.cascade.y));
   }
-  let t=select(uv.y*1.5-.43,1.07*f32(row-lipRow)/f32(m-lipRow),upstream);
+  let uFree=select(uv.y*1.5-.43,1.07*f32(row-lipRow)/f32(m-lipRow),upstream);
+  let t=mix(uFree,mix(uFree,sqrt(max(0.,uFree)),.52),ingredientShare(0.)*smoothstep(.002,.28,uFree));
   let fall=max(0.,t);
   let frozen=g.ice.x;
   let speedLane=fbm(vec2f(9.2*(s.x+x*s.y),layer*3.21+5.));
-  let clock=t*g.physics.z*(1.+.23*g.striae.y*(speedLane-.5))-g.cascadePhase.x;
+  let laneTime=t*(1.+.23*g.striae.y*(speedLane-.5));
+  let clock=laneTime*g.physics.z-g.cascadePhase.x;
+  // Keep the number of beads constant along the fall even when the
+  // viscosity changes. Their phase is the integrated displacement.
+  let advected=mix(clock,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
   let flow=sqrt(arrivalFlow(fall)*flowPulse(-clock)/10.5);
   let channel=noise(vec2f(x*11.+s.x*5.,13.));
   let overhang=(channel-0.5)*g.cascade.w;
   let resin=ingredientShare(6.)+ingredientShare(3.);
   let neck=mix(1.,1./sqrt(1.+fall*fall*g.resin.z),resin);
-  let width=s.y*g.cascade.y*mix(0.13+0.87*flow,1.,frozen)*(0.94+fall*fall*g.cascadePhase.w)*neck;
+  // R² v stays constant along a round moving thread. Match syrupDraw at
+  // the pool, using the local delayed discharge for a changing feed.
+  let speedRatio=2.*s.z*fall/((1.48+.75*flow)*g.cascade.z*mix(1.,.52,sqrt(frozen)));
+  let draw=mix(1.,inverseSqrt(sqrt(1.+speedRatio*speedRatio)),g.syrup.y*g.sugar.w);
+  let width=draw*s.y*g.cascade.y*mix(0.13+0.87*flow,1.,frozen)*(0.94+fall*fall*g.cascadePhase.w)*neck;
   let visc=1./(1.+g.fluid.y*0.64);
-  let u=vec2f(x*s.y*8.+instanceOffset(instance),clock*1.67);
+  let u=vec2f(x*s.y*8.+instanceOffset(instance),advected*1.67);
   let turbulence=g.fallMotion.y*(fbm(u)-0.5)*visc*g.cascade.w*(1.-.88*sqrt(frozen))*g.hydraulic.x;
   let ledge=overhang*(0.32+0.36*t);
   let ribs=fbm(vec2f((s.x+s.y*x)*3.1,3.9));
@@ -168,11 +209,38 @@ fn ribbonCoverage(x:f32,flight:f32)->f32{
   p.x+=disintegrate*(t*t*pulses*.79+(ribs-.5)*.26);
   p.z+=disintegrate*(.54*fall*pulses+(ribs-.5)*.76);
   p.y+=ledge*(1.-fall)*0.39;
+  if(g.sugar.w>0.){
+    // Broad syrup strands keep their cross sections as they stretch.
+    // Suppress independent displacement of the three spray sheets.
+    let arc=vec3f(s.x+width*x+(.19+.38*g.physics.y)*fall*fall,s.z*(1.-fall*fall),
+      s.w+t*(1.48+.75*flow)*g.impactAxis.w+min(0.,t)*7.);
+    p=mix(p,arc+vec3f(0.,0.,.012*layer),g.sugar.w*.97);
+  }
   if(ingredientShare(0.)>0.&&fall>0.){
     let tumble=ingredientShare(0.)*(speedLane-.5)*g.cascade.w*(1.-frozen);
     p.z+=tumble*fall*1.8;
     p.x+=fall*fall*(.74*tumble+.28*sin(x*35.+s.x)*tumble);
     p.y+=.065*tumble*(1.-fall);
+  }
+  if(fall>0.&&ingredientShare(0.)>0.){
+    let moving=currentFold(x,fall,advected,layer,s.x);
+    let gate=select(smoothstep(0.,.072,fall),smoothstep(0.,.22,fall),upstream);
+    p+=moving*gate*ingredientShare(0.)*(1.-frozen)*g.fallMotion.y*g.cascade.w;
+  }
+  if(ingredientShare(0.)>0.&&fall>0.){
+    // Displace the sheet with resolved bends. Keep the sub-mesh filaments
+    // in shading so neighboring paths cannot cross dozens of times per row.
+    let smoothTravel=vec2f((s.x+x*s.y)*.89+layer*5.7,advected*1.68/max(.49,g.breakupFlow.w));
+    let longWave=noise(smoothTravel)-.5;
+    let knots=noise(smoothTravel*vec2f(1.57,2.14)+longWave*.42)-.5;
+    let choppy=visc*g.cascade.w*g.fallMotion.y*(1.-frozen);
+    let splay=(.08+.26*fall)*longWave*g.breakup.y+(.038+.073*abs(x))*fall*knots*g.breakup.z;
+    let ctr=s.x+width*x+.19*fall*fall+.38*g.physics.y*fall*fall;
+    let vel=t*(1.48+.75*flow)*g.cascade.z*mix(1.,.52,sqrt(frozen));
+    let rolling=vec3f(ctr+choppy*splay,s.z-fall*fall*s.z+.031*layer+choppy*longWave*.073,
+       s.w+vel+layer*.19+choppy*((.24+.37*fall)*longWave*g.breakupFlow.x+knots*g.breakup.y*.146));
+    let strength=ingredientShare(0.)*(1.-frozen)*smoothstep(.0,.23,fall);
+    p=mix(p,rolling,strength*vec3f(.94,.88,.86));
   }
   if(upstream){
     let across=(s.x-BRINK.x+x*s.y*g.cascade.y)/(3.9*g.cascade.y);
@@ -184,6 +252,16 @@ fn ribbonCoverage(x:f32,flight:f32)->f32{
   let source=vec2f(f32(instance%5u),p.x);
   if(g.fallShape.x>0. && fall>0.){p=sculptFall(p,s,x,fall,width);}
   if(g.fallShape.x>0.){p=siteFlight(p,x,t,flow);}
+  if(g.sugar.w>0.&&t>0.){
+    let cord=syrupCord(x,fall);
+    let bend=syrupBend(fall,s.x+.63*x*g.syrup.z);
+    let radius=min(.38,.29*width/g.syrup.z)*(1.+cord.z);
+    let relief=smoothstep(0.,.36,t)*g.syrup.y*radius*cord.y;
+    let fold=g.sugar.w*smoothstep(.86,1.,t)*sat(g.coiling.x)*(1.-g.syrup.x);
+    p.x+=bend.x;
+    p.y*=1.-.45*fold;
+    p.z+=bend.y+(g.sugar.w+.39*fold)*relief;
+  }
   p=warp(p);
   return Ribbon(clip(p),p,vec3f(x,clock,fall),layer,select(-1.,-fall,main),source);
 }
@@ -258,10 +336,16 @@ fn riverColor(r:Ribbon)->vec3f {
     let ripple=cos(track.y*8.6+1.4*dune);
     liquid=mix(liquid,tint*(1.-.48*g.sand.y)*(.49+.32*quartz+.37*dune+.12*g.sand.w*ripple)*(.42+.67*s),sand);
   }
-  if(g.scene.w>=13.||g.ingredient.w>=13.){
-    let a=select(liquid,contaminated(g.scene.w,g.tint.rgb,liquid,broad,detail,foam),g.scene.w>=13.);
-    let b=select(liquid,contaminated(g.ingredient.w,g.ingredient.rgb,liquid,broad,detail,foam),g.ingredient.w>=13.);
+  if(isEffluent(g.scene.w)||isEffluent(g.ingredient.w)){
+    let a=select(liquid,contaminated(g.scene.w,g.tint.rgb,liquid,broad,detail,foam),isEffluent(g.scene.w));
+    let b=select(liquid,contaminated(g.ingredient.w,g.ingredient.rgb,liquid,broad,detail,foam),isEffluent(g.ingredient.w));
     liquid=mix(a,b,ratio);
+  }
+  if(g.sugar.w>0.){
+    let weight=mix(syrupPhase(g.scene.w),syrupPhase(g.ingredient.w),ratio);
+    let hue=mix(syrupPigment(g.scene.w,g.tint.rgb),syrupPigment(g.ingredient.w,g.ingredient.rgb),ratio);
+    let syrup=hue*(.12+.23*s+.14*broad)+reflection*(.074+.85*fres)*g.coiling.w;
+    liquid=mix(liquid,syrup,weight);
   }
   if(ratio>0.){liquid+=mixtureFoam(ratio,noise(track*13.));}
   if(g.ice.x<=0.){return liquid;}
@@ -292,13 +376,17 @@ fn thread(uv:vec2f,footprint:f32)->f32{
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
   let track=mix(r.world.x,r.source.y,g.fallShape.x);
-  let uv=vec2f(track*5.+r.layer*36.,r.coords.y*1.74);
+  let phaseTime=mix(r.coords.y,1.61*(r.coords.z-g.cascadePhase.y),g.sugar.w);
+  let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
   let footprint=g.striae.z*length(fwidth(uv*vec2f(g.striae.x,.58)));
+  let cordPixel=min(.3,1.6*fwidth(r.coords.x)*g.syrup.z);
+  let trapped=vec2f(r.coords.x*g.syrup.z*8.,phaseTime*28.);
+  let airPixel=length(fwidth(trapped));
   if(r.feed>=0.){
     return vec4f(atmospheric(r.world,waterPaint(riverColor(r))),1.);
   }
   if(g.ice.x>.999){discard;}
-  if ((arrivalFlow(r.coords.z)*flowPulse(-r.coords.y)<=0.01 && g.ice.x<0.01) || r.world.y<0.) {discard;}
+  if ((arrivalFlow(r.coords.z)*flowPulse(-r.coords.y)<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)) {discard;}
   let t=r.coords.z;
   let p=r.world;
   let visc=1./(1.+g.fluid.y*0.64);
@@ -328,6 +416,16 @@ fn thread(uv:vec2f,footprint:f32)->f32{
     let strand=smoothstep(.33,.51,abs(cord)+.31*(clump-.5));
     alpha=mix(alpha,edge*open*strand*flowPulse(-r.coords.y)*(.79+.21*strands),resin);
   }
+  let treacle=mix(syrupPhase(g.scene.w),syrupPhase(g.ingredient.w),ratio);
+  var cord=vec3f(0.);
+  if(treacle>0.){
+    cord=syrupCord(r.coords.x,t);
+    let face=1.-smoothstep(.97-cordPixel,1.+cordPixel,abs(cord.x));
+    let rope=mix(1.,face,smoothstep(.05,.54,t)*sat(1.19*g.syrup.y));
+    let taper=1.-smoothstep(.463,.5,abs(r.coords.x));
+    // A thin film at the lip draws out into separate cords.
+    alpha=mix(alpha,taper*open*rope*flowPulse(-r.coords.y)*(.94+.06*cord.y),treacle);
+  }
   let photoWater=waterPart>0.&&(g.style.x==3.||g.style.x==4.);
   // A sheet entrains air as it accelerates. Carry the broad, opaque
   // lobes with the streaks instead of stamping stationary stripes on top.
@@ -343,7 +441,7 @@ fn thread(uv:vec2f,footprint:f32)->f32{
     if(photoWater){
       let mass=smoothstep(.19,.62,clump*.58+strands*.25+.17*front-.05*r.layer);
       let sheet=edge*open*min(1.,flowPulse(-r.coords.y)*3.)*mass;
-      alpha=mix(alpha,sheet,.23+.42*entrained)*(.51+.66*opacity);
+      alpha=mix(alpha,sheet,.27+.42*entrained)*(.51+.63*opacity);
     }
     alpha=mix(prior,alpha,waterPart);
   }
@@ -375,12 +473,13 @@ fn thread(uv:vec2f,footprint:f32)->f32{
     alpha*=ribbonCoverage(r.coords.x,t);
   }
   if(r.source.x>.5){alpha*=g.entrain.w;}
+  if(r.layer>.5){alpha*=1.-smoothstep(.4,1.,g.sugar.w);}
   let separation=g.cascade.w*visc*(1.-ice)*smoothstep(.0,.61,t);
   let threshold=.065+separation*(.04+.18*(1.-streak)+.11*abs(r.coords.x));
   alpha*=smoothstep(.2*threshold,1.35*threshold,alpha);
   if(alpha<.024){discard;}
   let n=normalize(vec3f((fine-.5)*1.28+(strands-.5)*.74+.34*bend,1.-smoothstep(0.,.28,t)+.36*(front-.5),.25+smoothstep(0.,.2,t)));
-  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),photoWater);
+  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),photoWater||treacle>0.);
   let v=normalize(eye-p);
   let visibility=shadow(p);
   var s=visibility;
@@ -442,6 +541,50 @@ fn thread(uv:vec2f,footprint:f32)->f32{
         let scatter=.024+.3*pow(sat(dot(-v,g.sun.xyz)),5.);
         let path=opticalDepth*(1.4-.64*abs(mu));
         color+=lightColor()*scatter*path*exp(-path)*g.whitewater.x*(.24+.76*visibility);
+        let sheet=cataract(r,v,color,warpUV,footprint,visibility,clump,air,entrained);
+        color=sheet.color;
+        alpha*=mix(1.,sheet.coverage,waterPart);
+        // A continuous glossy film rounds the top turn before breakup.
+        let crestOpacity=g.brinkLight.y*edge*(1.-smoothstep(.0,.43,t));
+        alpha=max(alpha,crestOpacity*waterPart*open*min(1.,flowPulse(-r.coords.y)*2.3));
+      }
+    }
+    if(syrupPhase(materialID)>0.){
+      let pigmentSyrup=syrupPigment(materialID,pigment);
+      let face=clamp(cord.x,-1.,1.);
+      let lip=1.-smoothstep(.0,.36,t);
+      let arc=g.syrup.y*(1.-.72*lip);
+      let ripple=.3*(clump-.5)+.17*(swirl-.5)+.32*cord.z;
+      let turn=smoothstep(.91,1.,t)*sat(g.coiling.x)*(1.-g.syrup.x);
+      let candy=normalize(vec3f(arc*face+ripple,1.21*lip+.39*cord.z+.28*(front-.5)+.67*turn,
+                              .94-.76*lip+arc*(cord.y-.86)));
+      let mu=sat(abs(dot(v,candy)));
+      let optical=g.breakup.x*(.07+mix(.94,cord.y,arc))*(1.+cord.z)*(1.18-.39*t);
+      let hue=syrupTransmission(materialID,optical*43.);
+      let body=pigmentSyrup*(.038+.097*s+.053*front);
+      let back=syrupBackdrop(p,v,candy,optical*2.4,body);
+      let lit=.089+.15*s+.51*pow(sat(dot(-v,g.sun.xyz)),5.);
+      let caustic=exp(-pow(abs((face+1.09*dot(v,candy)-.21*ripple)/.22),2.));
+      let glow=lit*(.26+.55*abs(face)+1.46*caustic)*hue*vec3f(1.,1.21,.76)*g.sugar.x;
+      let ray=reflect(-v,candy);
+      let glass=environment(ray,.085+cordPixel*.22);
+      let base=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
+      let spec=lightColor()*visibility*min(1.48,ggx(candy,v,.135+cordPixel*.22,base));
+      let fres=schlick(base,mu);
+      let shine=exp(-pow(abs((ray.x-.86)/(.021+cordPixel*.3)),2.))*smoothstep(-.31,.56,ray.z);
+      color=body*(1.-hue)+glow+back*hue*g.brinkLight.y*1.23;
+      color+=g.coiling.w*(glass*(.014+.98*fres)+spec+(.071+.92*swirl)*shine*skyTint());
+      // Isolated bubbles travel with the bead. Fade subpixel rings before
+      // they can turn to white noise in a distant view.
+      if(g.sugar.y>0.&&airPixel<.37){
+        let random=textureLoad(grain,vec2i(floor(trapped))&vec2i(511),0).rgb;
+        let d=fract(trapped)-.5-.59*(random.xy-.5);
+        let gap=length(d)-(.046+.14*random.z*random.z);
+        let cut=1.-smoothstep(-airPixel,.04+airPixel,gap);
+        let edge=1.-smoothstep(.0,.04+.51*airPixel,abs(gap));
+        let weight=g.sugar.y*(1.-smoothstep(.09,.37,airPixel))*smoothstep(.68,.91,random.x);
+        let fleck=edge*(.19+.41*sat(.51-3.6*d.y));
+        color+=weight*(fleck*(.68*hue+.32*skyTint())-.53*cut*color);
       }
     }
     if(materialID==5.){color=magma(uv*vec2f(.71,2.4));}
@@ -530,7 +673,15 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   let curtain=(i%32768u)%3u==0u;
   let lane=select(0u,(i%32768u)%5u,r.w<.37*g.entrain.w && g.plunging.z==0.);
   let s=stream(lane);
-  let t=fract(hash(k+23.)+(g.cascadePhase.y+shift/g.physics.z)*(0.5+r.z)*select(1.32,0.66,mist));
+  let cycles=g.cascadePhase.y+shift/g.physics.z;
+  let scatter=hash(k+23.);
+  let fraction=ingredientShare(0.);
+  let returnJet=!mist&&!curtain && fraction>0.;
+  let restitution=.08+.31*r.y*r.y;
+  // Use the signed integral of the fall rate. Speed modulation must not
+  // reset an entire plume by multiplying the current rate by elapsed time.
+  var t=fract(scatter+cycles*(.5+r.z)*select(1.32,.66,mist));
+  if(returnJet){t=fract(scatter+cycles/(2.*restitution));}
   let flow=sqrt(arrivalFlow(select(1.,t,curtain&&!mist))/10.5);
   let x=s.x+(r.x-0.5)*s.y*flow*g.cascade.y;
   let strength=visc*flow*g.cascade.w;
@@ -554,6 +705,23 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
     if(g.scene.w==3.||g.scene.w==5.){a*=.065/(1.+g.fluid.y);}
   }
   p.x+=t*t*g.physics.y*0.48;
+  // Rebound from the local foot of each jet, then apply the same curved
+  // lip, gather, spiral and landing shelf as the parent fall.
+  var sideways=vec2f(0.);
+  var exitSpeed=0.;
+  if(returnJet){
+    let incoming=2.*s.z/max(.16,g.physics.z);
+    exitSpeed=min(sqrt(6.8*g.physics.x),incoming*restitution*g.rebound.x*sqrt(flow));
+    let height=exitSpeed*exitSpeed/(2.*g.physics.x);
+    let flightTime=2.*exitSpeed/g.physics.x;
+    let bearing=hash(k+4.7)*2.*PI;
+    sideways=vec2f(cos(bearing),sin(bearing)+.34)*g.rebound.y*(.39+.68*r.w)*exitSpeed;
+    let horizontal=sideways*t*flightTime;
+    let position=vec3f(x+horizontal.x+(.38*g.physics.y+.19)*(1.-g.fallShape.x),
+                       .018+height*4.*t*(1.-t),
+                       s.w+(1.48+.75*flow)*g.impactAxis.w+.15+horizontal.y);
+    p=mix(p,position,fraction);
+  }
   if(g.fallShape.x>0.){
     let flight=select(1.,t,curtain&&!mist);
     let span=s.y*flow*g.cascade.y*(.94+g.cascadePhase.w*flight*flight);
@@ -576,14 +744,41 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   if(!mist){
     size*=g.droplet.x*vec2f(1.,1.+g.droplet.y*g.droplet.z*(r.y*r.y*1.65-0.34));
   }
+  var lean=(r.x-0.5)*g.droplet.z*1.35;
+  var kind=select(0.,9.,mist);
+  if(fraction>0.&&!mist){
+    let fine=sat(g.rebound.z*fraction);
+    if(returnJet){
+      lean=mix(lean,-atan2(sideways.x,exitSpeed*(1.-2.*t)+.001),fraction*.79);
+      size.y*=1.+.71*abs(1.-2.*t)*fine;
+      a*=smoothstep(.0,.093,t)*smoothstep(.0,.09,g.rebound.x);
+      if((i%32768u)%7u==1u){
+        // Clusters of air and fine spray at the base of a breaking jet.
+        // They grow while the rising water loses its vertical momentum.
+        kind=10.;
+        let radius=(.021+.064*r.w)*(.58+.96*t)*sqrt(flow);
+        size=vec2f(radius*(1.08+.29*r.x),radius*(.51+.56*r.z));
+        a*=.27*fraction*g.rebound.w*burst*(1.-smoothstep(.21,1.07,p.y));
+        lean*=.31;
+      }
+    }
+    if(kind<1.){
+      size*=mix(1.,.43+.29*r.w,fine);
+      a*=mix(1.,.24+.49*r.y,fine);
+    }
+  }
   if(g.timeLens.z>0.&&g.detail.z==0.){
     let center=clip(warp(p));
     let uv=center.xy/max(.0001,center.w)*vec2f(.5,-.5)+.5;
     let weight=lensMask(uv);
     a*=select(1.-weight,weight,i>=32768u);
   }
+  a*=mix(1.,select(g.sugar.z,.03*g.sugar.z,mist),g.sugar.w);
+  if(mist){a*=g.rebound.w;}
+  p+=fanVelocity(p)*select(.038,.116,mist)*t*t;
+  if(kind<1.&&fraction>.0){size*=mix(1.,.56+.28*hash(k+1.821),fraction);}
   let opacity=a*min(1.,flow)*(1.-g.ice.x)*flowPulse(clock-t*g.physics.z);
-  return billboard(id,warp(p),size,select(0.,9.,mist),opacity,(r.x-0.5)*g.droplet.z*1.35);
+  return billboard(id,warp(p),size,kind,opacity,lean);
 }
 @fragment fn objectsFS(v:Particle)->@location(0) vec4f {
   if(v.attrs.x<0.5 && g.detail.z==0.){discard;}
@@ -600,6 +795,12 @@ fn particleColor(v:Particle)->vec4f {
     let d=flowNoise(v.uv*3.+v.world.xz);
     let sun=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),8.);
     let lit=skyTint()*(.87+.25*g.whitewater.y)+lightColor()*g.whitewater.x*(.019+.15*sun);
+    if(kind>9.5){
+      let froth=flowNoise(v.uv*5.+v.world.xz*3.1+.49*d);
+      let ball=smoothstep(.02,.82,1.-r2+froth*.78-.33);
+      let bubbles=lit*(.47+.29*froth+.32*d+.21*(1.-v.uv.y));
+      return vec4f(bubbles,v.attrs.y*ball);
+    }
     let dust=g.scene.w==12.;
     return vec4f(select(lit,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*.91,dust),v.attrs.y*(1.-r2)*d*select(1.,1.-g.sand.y,dust));
   }
@@ -607,7 +808,11 @@ fn particleColor(v:Particle)->vec4f {
   let h=sat(dot(n,normalize(vec3f(-0.42,0.56,0.73))));
   let gloss=pow(h,46.);
   var c=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*0.78+skyTint()*(0.19+0.76*r2+0.65*sat(n.y))+gloss*4.;
-  if(g.scene.w>=13.&&kind==0.){c=contaminated(g.scene.w,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x),c,h,v.attrs.z,.18);}
+  if(isEffluent(g.scene.w)&&kind==0.){c=contaminated(g.scene.w,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x),c,h,v.attrs.z,.18);}
+  if(g.sugar.w>0.&&kind==0.){
+    let syrup=mix(syrupPigment(g.scene.w,g.tint.rgb),syrupPigment(g.ingredient.w,g.ingredient.rgb),g.blend.x);
+    c=mix(c,syrup*(.32+.67*h)+g.coiling.w*(2.76*gloss+.13*r2),g.sugar.w);
+  }
   if(g.scene.w==12. && kind==0.){c=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*(.37+.68*h+.19*noise(v.uv*6.+v.attrs.z))*(1.-.36*g.sand.y);}
   if(g.scene.w==3. && kind==0.){
     let film=slickFilm(g.resin.x*(1.+g.oilSkin.y*.11*sin(v.attrs.z*11.)),n.z);
@@ -667,8 +872,16 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
   c+=skyTint()*(rim*0.75+spec*4.+caustic*0.67);
   if((g.scene.w==4.||g.scene.w==5.)){c+=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*1.2;}
   if(g.scene.w==6.||g.scene.w==8.||g.scene.w==11.){c=mix(c,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*.67,0.92)+spec;}
-  if(g.scene.w>=13.){c=contaminated(g.scene.w,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x),c,mu,.43,.07)+spec;}
+  if(isEffluent(g.scene.w)){c=contaminated(g.scene.w,mix(g.tint.rgb,g.ingredient.rgb,g.blend.x),c,mu,.43,.07)+spec;}
   if(g.scene.w==12.){c=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*(.42+.48*mu+.23*noise(v.uv*12.+v.attrs.z))*(1.-.35*g.sand.y);}
+  if(g.sugar.w>0.){
+    let hue=mix(syrupPigment(g.scene.w,g.tint.rgb),syrupPigment(g.ingredient.w,g.ingredient.rgb),g.blend.x);
+    let path=2.4*abs(dot(n,inside));
+    let clear=mix(syrupTransmission(g.scene.w,path),syrupTransmission(g.ingredient.w,path),g.blend.x);
+    let bead=mix(.21*hue,transmitted+g.sugar.x*.84*caustic,clear);
+    let glaze=mix(bead,reflected,sat(fresnel*g.coiling.w))+g.coiling.w*skyTint()*(.16*rim+3.7*spec);
+    c=mix(c,glaze,g.sugar.w);
+  }
   return vec4f(gradeTarget(c,g.waterGrade),1.);
 }
 
@@ -859,6 +1072,12 @@ struct Solid {
   let rim=smoothstep(.77,1.,v.uv.y);
   if(froth<.29 && rim<.35){discard;}
   let lit=mix(mix(g.tint.rgb,g.ingredient.rgb,g.blend.x)*.41,skyTint()*1.65,sat(froth*.77+rim*.89));
+  if(g.sugar.w>0.){
+    let syrup=mix(syrupPigment(g.scene.w,g.tint.rgb),syrupPigment(g.ingredient.w,g.ingredient.rgb),g.blend.x);
+    let skin=syrup*(.21+.36*froth)+.21*g.coiling.w*rim*skyTint();
+    let wet=mix(1.,g.sugar.z,g.sugar.w);
+    return vec4f(mix(lit,skin,g.sugar.w),wet*(.38+.55*rim)*sin(PI*v.attrs.x));
+  }
   return vec4f(lit,(.38+.55*rim)*sin(PI*v.attrs.x));
 }
 

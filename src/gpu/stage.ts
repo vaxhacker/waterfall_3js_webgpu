@@ -1,10 +1,10 @@
-import { airState } from '../sim/environment'
+import { incomingDimensions } from '../sim/performance'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
-import { modulate } from '../sim/modulation'
+import { liveSettings } from '../sim/modulation'
 import type { SlideFrame } from '../sim/slides'
 import type { Settings } from '../sim/settings'
-import {landscapes} from './cache'
+import { landscapes } from './cache'
 import type { Renderer } from './renderer'
 
 const stationary = new Set<string>()
@@ -18,8 +18,11 @@ export class Stage {
   renderer?: Renderer
   private incoming: Stage | null = null
   private planned: Settings | undefined
-  get preparing(){return !!this.planned}
+  get preparing() {
+    return !!this.planned
+  }
   private image: GPUTexture | null = null
+  private blendBudget = 1
   private effect: SlideFrame | undefined
   private blend: SlideFrame | null = null
   private reversed: boolean | undefined
@@ -33,9 +36,9 @@ export class Stage {
     this.renderer = renderer
     this.sim.terrain = renderer.terrain
   }
-  private arrival(target:Settings, staged=false) {
+  private arrival(target: Settings, staged = false) {
     const next = new Stage()
-    next.attach(this.renderer!.partner(target,staged))
+    next.attach(this.renderer!.partner(target, staged))
     next.camera.frame(target)
     next.camera.reducedMotion = this.camera.reducedMotion
     this.incoming = next
@@ -43,23 +46,23 @@ export class Stage {
   }
   // A tour's next shot is usually far away in gallery order. Prepare only that
   // one shot, off the critical path. Do not start its physics or camera clock.
-  prepare(target: Settings, morph:boolean, remaining:number,dt:number) {
-    if(!this.renderer || this.blend) return
-    if(this.planned !== target) {
+  prepare(target: Settings, morph: boolean, remaining: number, dt: number) {
+    if (!this.renderer || this.blend) return
+    if (this.planned !== target) {
       this.cancel()
-      this.planned=target
+      this.planned = target
       landscapes.prefetch(target)
       this.renderer.prefetch(target)
     }
-    if(!this.incoming) {
-      if(!landscapes.has(target)) return
-      this.arrival(target,true).renderer!.warm(target,morph)
+    if (!this.incoming) {
+      if (!landscapes.has(target)) return
+      this.arrival(target, true).renderer!.warm(target, morph)
     }
-    const frames=Math.max(1, Math.floor((remaining - .3) / Math.max(1/45,dt)))
+    const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
   }
   cancel() {
-    this.planned=undefined
+    this.planned = undefined
     this.incoming?.destroy()
     this.incoming = null
     this.effect = undefined
@@ -81,6 +84,11 @@ export class Stage {
     else if (this.reversed !== frame.incoming) {
       const other = this.incoming ?? this.arrival(frame.settings)
       other.sim.paused = this.sim.paused
+      // The detector follows the active simulation, even when a manual
+      // pointer event swaps the stages between two animation frames.
+      if (this.sim.waterInput) other.sim.waterInput = this.sim.waterInput
+      else delete other.sim.waterInput
+      delete this.sim.waterInput
       const { camera, sim, renderer } = this
       this.camera = other.camera
       this.sim = other.sim
@@ -107,7 +115,11 @@ export class Stage {
     if (!this.renderer) return
     if (this.planned && this.planned !== frame.target) this.cancel()
     const effect =
-      !frame.complete && (frame.mode === 'Cut' || frame.mode === 'Fade' || frame.mode === 'Bitshift' || frame.mode === 'Ring mod')
+      !frame.complete &&
+      (frame.mode === 'Cut' ||
+        frame.mode === 'Fade' ||
+        frame.mode === 'Bitshift' ||
+        frame.mode === 'Ring mod')
         ? frame
         : undefined
     if (frame.swap) {
@@ -127,7 +139,7 @@ export class Stage {
       if (!this.incoming) this.arrival(frame.target)
       this.blend = frame
     }
-    this.effect=effect
+    this.effect = effect
   }
   draw(output: GPUTexture, settings: Settings, steps: number, dt: number, offset: number, budgetScale = 1) {
     const renderer = this.renderer!
@@ -139,18 +151,18 @@ export class Stage {
       this.incoming?.renderer?.stageUpload(4)
     }
     if (frame && next && this.blending) {
-      if (
-        this.image &&
-        Math.abs(this.image.width * output.height - this.image.height * output.width) >
-          Math.max(output.width, output.height)
-      ) {
+      // Lock the governor's budget for each automatic transition. Long
+      // A/B sessions, display resizes and captures can change resolution.
+      if (!this.image || this.scrubbing || budgetScale === 1) this.blendBudget = budgetScale
+      const [width, height] = incomingDimensions(output.width, output.height, this.blendBudget)
+      if (this.image && (this.image.width !== width || this.image.height !== height)) {
         this.image.destroy()
         this.image = null
       }
-      this.image ??= renderer.compositeTarget(output.width, output.height, budgetScale)
+      this.image ??= renderer.compositeTarget(output.width, output.height, this.blendBudget)
       const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
       if (this.scrubbing) next.sim.paused = this.sim.paused
-      const state = airState(modulate(frame.target, next.sim.signalTime), next.sim.time)
+      const state = liveSettings(frame.target, next.sim)
       const budget = next.sim.advance(elapsed, state)
       next.camera.advance(elapsed, state, stationary)
       next.camera.update(output.width / output.height, state.fov, offset, state)

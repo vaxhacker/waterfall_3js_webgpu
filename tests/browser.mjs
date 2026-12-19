@@ -47,7 +47,11 @@ export async function smokeTest(url) {
     const desktop = process.argv.includes('--desktop')
     const crossfader = process.argv.includes('--crossfader')
     const studioTest = process.argv.includes('--studio')
+    const skins = process.argv.includes('--skins')
+    const links = process.argv.includes('--links')
     const compact =
+      links ||
+      skins ||
       crossfader ||
       desktop ||
       studioTest ||
@@ -73,6 +77,16 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (links) {
+      await (await import('./links.mjs')).linksTest(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (skins) {
+      await (await import('./desktops.mjs')).verifyDesktops(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (crossfader) {
       await (await import('./crossfader.mjs')).crossfaderTest(page)
       assert.deepEqual(errors, [])
@@ -85,7 +99,8 @@ export async function smokeTest(url) {
       await search.fill('runescape')
       assert.equal(await library.locator('.card').count(), 11)
       await search.fill('after dark')
-      assert.equal(await library.locator('.card').count(), 6)
+      assert.ok((await library.locator('.card').count()) >= 15)
+      assert.equal(await library.locator('.card').filter({ hasText: 'Breakfast at 3 AM' }).count(), 1)
       const tile = library.locator('article canvas[data-time]')
       await (await import('./performance-trace.mjs')).timeLiveTile(button('Live tiles'), tile)
       const first = await tile.evaluate((el) => el.parentElement.dataset.preview)
@@ -109,7 +124,7 @@ export async function smokeTest(url) {
       await button('Take a tour').waitFor()
       console.log('Showcase, click return and keyboard return passed')
       await button('Choose a tour').click()
-      await page.getByRole('option',{name:'Midnight desktop',exact:true}).click()
+      await page.getByRole('option', { name: 'Midnight desktop', exact: true }).click()
       await button('Present').click()
       await page.locator('.scene span').filter({ hasText: 'Breakfast at 3 AM' }).waitFor()
       await button('Resume tour').waitFor()
@@ -217,7 +232,7 @@ export async function smokeTest(url) {
               .shadowRoot.querySelector('clip-recorder')
               .shadowRoot.querySelector('video')?.currentTime > 0.05,
         )
-        await (await import('./animated-browser.mjs')).checkAnimatedExport(page,recorder,'gif')
+        await (await import('./animated-browser.mjs')).checkAnimatedExport(page, recorder, 'gif')
         await button('Close video export').click()
         console.log('Recorded and played exported video', download.suggestedFilename())
         await button('Resume').click()
@@ -248,7 +263,7 @@ export async function smokeTest(url) {
         await replay.getByRole('button', { name: 'Restart replay' }).click()
         const [retained] = await Promise.all([page.waitForEvent('download'), link.click()])
         await retained.saveAs('.cache/retained.webm')
-        await (await import('./animated-browser.mjs')).checkAnimatedExport(page,replay,'apng')
+        await (await import('./animated-browser.mjs')).checkAnimatedExport(page, replay, 'apng')
         await button('Back to live').click()
         await page.keyboard.press('1')
         await button('Pause').click()
@@ -339,7 +354,7 @@ export async function smokeTest(url) {
       await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()
       await button('Stop tour').click()
       await button('Choose a tour').click()
-      await page.getByRole('option',{name:'The Bell of Briarfall',exact:true}).click()
+      await page.getByRole('option', { name: 'The Bell of Briarfall', exact: true }).click()
       await button('Play tour').click()
       await page.locator('.scene').getByText('The Silent Bell', { exact: true }).waitFor()
       await button('Stop tour').click()
@@ -354,15 +369,19 @@ export async function smokeTest(url) {
       await button('Cascade morph').click()
       await button('Start slideshow').click()
       await button('Stop slideshow').waitFor()
-      await page.locator('.scene span').filter({hasText:'Golden Hour'}).waitFor()
+      await page.locator('.scene span').filter({ hasText: 'Golden Hour' }).waitFor()
       await button('Stop slideshow').click()
       assert.deepEqual(errors, [])
       console.log('Slideshow advanced and stopped through the shared tour player')
       await button('Choose a tour').click()
       const query = page.getByLabel('Search tours')
-      for(const [term,title] of [['Myst','The Meridian Isles'],['FSOL','Environments'],['Androcell','Other Frequencies']]){
+      for (const [term, title] of [
+        ['Myst', 'The Meridian Isles'],
+        ['FSOL', 'Environments'],
+        ['Androcell', 'Other Frequencies'],
+      ]) {
         await query.fill(term)
-        await page.getByRole('option',{name:title,exact:true}).waitFor()
+        await page.getByRole('option', { name: title, exact: true }).waitFor()
       }
       await query.fill('')
       await button('Edit tour').click()
@@ -370,7 +389,7 @@ export async function smokeTest(url) {
       await page.getByText(/Saved .*Opening night.* in this browser/).waitFor({ timeout: 10000 })
       await button('New').click()
       await button('Edit tour').click()
-      await page.getByRole('option',{name:'Saved · Opening night',exact:true}).click()
+      await page.getByRole('option', { name: 'Saved · Opening night', exact: true }).click()
       await button('Play tour').click()
       await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()
       await button('Stop tour').click()
@@ -457,7 +476,7 @@ export async function smokeTest(url) {
       assert.equal(await page.locator('.maplist button').count(), 4)
       await button('Clear all mappings').click()
       await button('Fluid').click()
-      assert.equal(await button('Stop slideshow').count(),0)
+      assert.equal(await button('Stop slideshow').count(), 0)
       await page.locator('.scene').click()
       await page.getByLabel('Preset category').selectOption('Space')
       const preview = page.locator('preset-browser canvas')

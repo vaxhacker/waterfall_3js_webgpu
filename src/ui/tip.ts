@@ -62,7 +62,7 @@ function description(node: HTMLElement) {
     node.getAttribute('aria-label') ||
     labelText ||
     node.querySelector('strong')?.textContent ||
-    (label && label.querySelector('span')?.textContent) ||
+    label?.querySelector('span')?.textContent ||
     (node.matches('button,summary,a') ? node.textContent : '') ||
     ''
   const heading = name.replace(/\s+/g, ' ').trim()

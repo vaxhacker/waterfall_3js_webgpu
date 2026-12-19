@@ -1,14 +1,7 @@
-import {focalLength} from './lens'
-import { framingKeys } from './framing'
-import {foundryTerrain} from './foundry'
-import {hallTerrain} from './liminal'
-import {machineTerrain} from './machines'
-import {transitTerrain} from './transit-station'
-import {maskTerrain} from './mask'
-import {terraceTerrain} from './terraces'
-import { meridianTerrain } from './meridian-controls'
+import { focalLength } from './lens'
+import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionDuration, type TransitionShape } from './transition'
-import { controls, preset, presets, type Settings, type Parameter } from './settings'
+import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
   Cut: 'Switch to the next scene in one frame.',
@@ -37,25 +30,24 @@ export interface SlideOptions extends Partial<TransitionShape> {
 }
 export const defaultSlides: SlideOptions = { shuffle: false, mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
 const keys = Object.keys(controls) as Parameter[]
-const terrain = new Set<Parameter>([
-  ...framingKeys,
-  ...foundryTerrain,...hallTerrain,...machineTerrain,...transitTerrain,...maskTerrain,...terraceTerrain,...meridianTerrain,
-  'terrainSeed',
-  'basin',
-  'depth',
-  'opening',
-  'bankStart',
-  'rockHeight',
-  'rockWidth',
-  'rockTilt',
-  'monumentHeight',
-  'monumentSpacing',
-  'tiers',
-  'caveHeight',
-  'stackHeight',
-])
 const water = new Set<Parameter>([
-  'fallDelay','fallSmoothing','fallSpread','fallFlutter','fallDirection','flow','liquidMix','mixBias','mixPattern','mixScale','mixSwirl','mixStretch','mixSpeed','mixBoundary','mixFoam','mixDrag','mixSurface',
+  'fallDelay',
+  'fallSmoothing',
+  'fallSpread',
+  'fallFlutter',
+  'fallDirection',
+  'flow',
+  'liquidMix',
+  'mixBias',
+  'mixPattern',
+  'mixScale',
+  'mixSwirl',
+  'mixStretch',
+  'mixSpeed',
+  'mixBoundary',
+  'mixFoam',
+  'mixDrag',
+  'mixSurface',
   'ripple',
   'tension',
   'travel',
@@ -74,7 +66,12 @@ const water = new Set<Parameter>([
   'waveK',
 ])
 const lens = new Set<Parameter>([
-  'lensMm','sensor','fStop','exposureTime','exposureLink','neutralDensity',
+  'lensMm',
+  'sensor',
+  'fStop',
+  'exposureTime',
+  'exposureLink',
+  'neutralDensity',
   'focus',
   'aperture',
   'fov',
@@ -98,15 +95,15 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   if (t >= 1) return to
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
-  const s = { ...surface }
+  const s = copySettings(surface)
   for (const key of keys) {
-    if (terrain.has(key) || from[key] === to[key]) continue
+    if (from[key] === to[key] || !assignable(key)) continue
     const delay = water.has(key) ? 0 : lens.has(key) ? lag : lag / 2
     const f = smooth(stagger ? (t - delay) / (1 - lag) : t)
-    const a = key==='lensMm'?focalLength(from):from[key],
-      b = key==='lensMm'?focalLength(to):to[key]
+    const a = key === 'lensMm' ? focalLength(from) : from[key],
+      b = key === 'lensMm' ? focalLength(to) : to[key]
     const hue =
-      (key.endsWith('Hue') && controls[key][1]===0 && controls[key][2]===360) ||
+      (key.endsWith('Hue') && controls[key][1] === 0 && controls[key][2] === 360) ||
       key === 'glassTint' ||
       key === 'accentHue' ||
       key === 'signalHue' ||
@@ -116,12 +113,20 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
       key === 'seaHue'
     const value = hue
       ? (a + (((b - a + 540) % 360) - 180) * f + 360) % 360
-      : key === 'viscosity' || key === 'density' || key === 'iso'||key==='lensMm'||key==='fStop'||key==='exposureTime'
+      : key === 'viscosity' ||
+          key === 'density' ||
+          key === 'iso' ||
+          key === 'lensMm' ||
+          key === 'fStop' ||
+          key === 'exposureTime'
         ? a * (b / a) ** f
         : a + (b - a) * f
-    s[key] = controls[key][3] === 1 ? Math.round(value) : value
+    // Stagger can reach an endpoint before its peers. Avoid carrying a
+    // one-ulp undershoot into validation, serialized scenes or a GPU pass.
+    const [, min, max, step] = controls[key]
+    s[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(value) : value))
   }
-  return s
+  return carryFeedback(surface, s)
 }
 
 export interface SlideFrame {
@@ -202,7 +207,7 @@ export class SlideTrack {
       next,
       swapped: false,
     }
-    const pass=this.passage
+    const pass = this.passage
     const time = this.elapsed - options.hold
     const duration = transitionDuration(options)
     const complete = time >= duration
@@ -223,8 +228,8 @@ export class SlideTrack {
         ? phase
         : (Number(incoming) + phase) * 0.5
     const level = blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
-    const curve=pass.shape.fadeCurve*(incoming?pass.shape.fadeInEase:pass.shape.fadeOutEase)
-    const visibility=mode==='Fade'?level**curve:level
+    const curve = pass.shape.fadeCurve * (incoming ? pass.shape.fadeInEase : pass.shape.fadeOutEase)
+    const visibility = mode === 'Fade' ? level ** curve : level
     const state = blending
       ? morph(pass.from, pass.to, t, mode === 'Cascade morph', pass.shape.stagger / 100)
       : incoming

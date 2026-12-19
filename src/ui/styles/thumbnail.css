@@ -1,13 +1,12 @@
 :host {
-  display:block;
-  position:relative;
-  overflow:hidden;
-  aspect-ratio:16/9;
-  background:#0b2226;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+  background: #0b2226;
 }
 span {
-  position:absolute;
-  inset:0;
-  background-size:810% auto;
-  background-repeat:no-repeat;
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
 }

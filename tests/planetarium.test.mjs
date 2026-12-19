@@ -18,15 +18,34 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary' },
-  target: 'es2022', format: 'esm', platform: 'node', bundle: true, write: false,
+  target: 'es2022',
+  format: 'esm',
+  platform: 'node',
+  bundle: true,
+  write: false,
 })
 const {
-  planetarium, planetariumUniforms, planetariumBank, orbitTour, defaults, controls, presets, preset,
-  planetTypes, validateSettings, assignable, modulate, exactValue, sceneRecipe, applyPatch, CameraRig, Vector3,
+  planetarium,
+  planetariumUniforms,
+  planetariumBank,
+  orbitTour,
+  defaults,
+  controls,
+  presets,
+  preset,
+  planetTypes,
+  validateSettings,
+  assignable,
+  modulate,
+  exactValue,
+  sceneRecipe,
+  applyPatch,
+  CameraRig,
+  Vector3,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('planetarium dials are live, restore old scenes and occupy distinct GPU components', () => {
-  const fields = [...planetariumBank.fields, ...planetariumBank.groups.flatMap(group => group.fields)]
+  const fields = [...planetariumBank.fields, ...planetariumBank.groups.flatMap((group) => group.fields)]
   assert.deepEqual(fields.sort(), Object.keys(planetarium.controls).sort())
   const legacy = { ...defaults }
   const layout = Object.entries(planetarium.controls)
@@ -50,13 +69,25 @@ test('planetarium dials are live, restore old scenes and occupy distinct GPU com
 
 test('eight worlds in solar order can be rebuilt from the exposed controls', () => {
   const worlds = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
-  assert.deepEqual(orbitTour.map(shot => shot.options.planetType), worlds)
+  assert.deepEqual(
+    orbitTour.map((shot) => shot.options.planetType),
+    worlds,
+  )
   // Mapped worlds retain their original atlas indices. The procedural
   // additions follow them in the same order as the shader branches.
-  assert.deepEqual(planetTypes.slice(5, 13), ['Earth', 'Jupiter', 'Mars', 'Mercury', 'Venus', 'Saturn', 'Uranus', 'Neptune'])
-  for (const {name, options, tags} of orbitTour) {
+  assert.deepEqual(planetTypes.slice(5, 13), [
+    'Earth',
+    'Jupiter',
+    'Mars',
+    'Mercury',
+    'Venus',
+    'Saturn',
+    'Uranus',
+    'Neptune',
+  ])
+  for (const { name, options, tags } of orbitTour) {
     assert.ok(tags.includes('planetarium') && tags.includes(options.planetType), name)
-    const index = presets.findIndex(scene => scene.name === name)
+    const index = presets.findIndex((scene) => scene.name === name)
     assert.ok(index >= 0, name)
     const s = preset(index)
     assert.deepEqual(validateSettings(JSON.parse(JSON.stringify(s))), s, name)
@@ -81,7 +112,7 @@ test('eight worlds in solar order can be rebuilt from the exposed controls', () 
 test('camera drift keeps each planet in view throughout its shot', () => {
   for (const { name, options, exit } of orbitTour) {
     const rig = new CameraRig()
-    for (const phase of [0, .25, .5, .75, 1]) {
+    for (const phase of [0, 0.25, 0.5, 0.75, 1]) {
       const seconds = phase * exit.hold
       const s = modulate({ ...defaults, ...options }, seconds)
       assert.ok(planetariumUniforms(s).every(Number.isFinite), name)
@@ -89,11 +120,14 @@ test('camera drift keeps each planet in view throughout its shot', () => {
       rig.arrival = seconds
       rig.clock = seconds * s.drift
       rig.update(16 / 9, s.fov, 0, s)
-      const az = (s.longitude + seconds * s.orbitSpeed) * Math.PI / 180
-      const el = s.latitude * Math.PI / 180
+      const az = ((s.longitude + seconds * s.orbitSpeed) * Math.PI) / 180
+      const el = (s.latitude * Math.PI) / 180
       const direction = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
       const center = direction.multiplyScalar(100).add(rig.camera.position).project(rig.camera)
-      assert.ok(s.planet > 0 && center.z > 0 && center.z < 1 && Math.abs(center.x) < 1 && Math.abs(center.y) < 1, name)
+      assert.ok(
+        s.planet > 0 && center.z > 0 && center.z < 1 && Math.abs(center.x) < 1 && Math.abs(center.y) < 1,
+        name,
+      )
     }
   }
 })

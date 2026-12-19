@@ -1,17 +1,18 @@
 :host {
   /* The scene supplies accent, tint and glass properties on the app host.
      Local tokens keep controls legible over both sunlit water and dark sky. */
+  --inherited-aqua: var(--aqua, #62eed8);
   --ui-label: 13px;
   --ui-detail: 12px;
-  --ui-stroke: 1px solid #ffffff30;
-  --ui-on-accent: #092426;
-  --ui-muted: var(--desk-text, #c1d5d6);
+  --ui-stroke: var(--desk-ruler, 1px solid #ffffff30);
+  --ui-on-accent: var(--desk-inverse, #092426);
+  --ui-muted: var(--silver-ink, var(--desk-text, #c1d5d6));
   --ui-hover: #ffffff16;
   --ui-radius: var(--desk-corner, 9px);
-  color-scheme: dark;
-  color: #f3fbfc;
+  color-scheme: var(--desk-style, dark);
+  color: var(--silver-ink, #f3fbfc);
   font:
-    14px/1.4 var(--desk-font,Inter),
+    14px/1.4 var(--desk-font, Inter),
     'Segoe UI',
     Arial,
     sans-serif;
@@ -57,6 +58,10 @@ svg {
   vertical-align: middle;
 }
 .glass {
+  --silver-ink: var(--desk-face);
+  --aqua: var(--desk-color, var(--window-accent, var(--inherited-aqua)));
+  --ui-muted: var(--silver-ink, var(--desk-text, #c1d5d6));
+  color: var(--silver-ink, inherit);
   --glass-surface:
     linear-gradient(
       155deg,
@@ -69,10 +74,8 @@ svg {
   background: var(--desk-panel, var(--glass-surface));
   backdrop-filter: blur(var(--blur)) saturate(125%);
   border: 1px solid hsl(var(--tint) 92% / var(--rim));
-  --glass-shadow:
-    0 5px 32px #020a0c36,
-    inset 0 1px 0 #fffffe05;
-  box-shadow: var(--desk-rim,var(--glass-shadow));
+  --glass-shadow: 0 5px 32px #020a0c36, inset 0 1px 0 #fffffe05;
+  box-shadow: var(--desk-rim, var(--glass-shadow));
   border-radius: var(--radius);
 }
 .line {

@@ -21,18 +21,73 @@ export const detectorDefaults = {
   chainHigh: 9000,
   chainCurve: 1,
 }
-export const contactDefaults={senseDrops:1,senseStone:1,senseSplash:.8,senseObjects:1,senseRain:0,senseRadius:0,senseX:0,senseZ:1.8}
-export const chainDefaults = { ...detectorDefaults, ...inputEQDefaults,...contactDefaults, ...compressorDefaults }
-export type ContactKind='senseDrops'|'senseStone'|'senseSplash'|'senseObjects'|'senseRain'
-export interface WaterInput{
-  impact(s:ChainSettings,kind:ContactKind,strength:number,x:number,z:number):void
-  sampleWater(s:ChainSettings,dt:number):void
+export const contactDefaults = {
+  senseDrops: 1,
+  senseStone: 1,
+  senseSplash: 0.8,
+  senseObjects: 1,
+  senseRain: 0,
+  senseRadius: 0,
+  senseX: 0,
+  senseZ: 1.8,
 }
-export const impactPresets={
- 'Every skip':{...contactDefaults,senseDrops:0,senseObjects:0,senseSplash:0,chainAttack:3,chainHold:26,chainRelease:320,chainDepth:40,chainAdsr:65},
- 'Droplet taps':{...contactDefaults,senseStone:0,senseDrops:1.8,senseObjects:0,senseSplash:0,chainAttack:4,chainHold:10,chainRelease:115,chainAdsr:23,chainDepth:32},
- 'Rain on tin':{...contactDefaults,senseRain:1.4,senseDrops:0,senseObjects:0,senseStone:0,senseSplash:0,chainAttack:2,chainHold:15,chainRelease:173,chainAdsr:12,chainDepth:35},
- 'All impacts':{...contactDefaults,senseRain:.45,chainAttack:6,chainHold:12,chainRelease:235,chainDepth:32,chainAdsr:0},
+export const chainDefaults = {
+  ...detectorDefaults,
+  ...inputEQDefaults,
+  ...contactDefaults,
+  ...compressorDefaults,
+}
+export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseObjects' | 'senseRain'
+export interface WaterInput {
+  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number): void
+  sampleWater(s: ChainSettings, dt: number): void
+}
+export const impactPresets = {
+  'Every skip': {
+    ...contactDefaults,
+    senseDrops: 0,
+    senseObjects: 0,
+    senseSplash: 0,
+    chainAttack: 3,
+    chainHold: 26,
+    chainRelease: 320,
+    chainDepth: 40,
+    chainAdsr: 65,
+  },
+  'Droplet taps': {
+    ...contactDefaults,
+    senseStone: 0,
+    senseDrops: 1.8,
+    senseObjects: 0,
+    senseSplash: 0,
+    chainAttack: 4,
+    chainHold: 10,
+    chainRelease: 115,
+    chainAdsr: 23,
+    chainDepth: 32,
+  },
+  'Rain on tin': {
+    ...contactDefaults,
+    senseRain: 1.4,
+    senseDrops: 0,
+    senseObjects: 0,
+    senseStone: 0,
+    senseSplash: 0,
+    chainAttack: 2,
+    chainHold: 15,
+    chainRelease: 173,
+    chainAdsr: 12,
+    chainDepth: 35,
+  },
+  'All impacts': {
+    ...contactDefaults,
+    senseRain: 0.45,
+    chainAttack: 6,
+    chainHold: 12,
+    chainRelease: 235,
+    chainDepth: 32,
+    chainAdsr: 0,
+  },
 }
 type ChainSettings = typeof chainDefaults
 export type ChainDesign = typeof detectorDefaults
@@ -40,14 +95,14 @@ export const chainKeys = Object.keys(detectorDefaults) as (keyof ChainDesign)[]
 export const chainControls = {
   ...inputEQControls,
   ...compressor.controls,
-  senseDrops:['Drop sensitivity',0,4,.01,'×'],
-  senseStone:['Skip sensitivity',0,4,.01,'×'],
-  senseSplash:['Splash sensitivity',0,4,.01,'×'],
-  senseObjects:['Object sensitivity',0,4,.01,'×'],
-  senseRain:['Rain sensitivity',0,4,.01,'×'],
-  senseRadius:['Pickup radius',0,24,.1,'m'],
-  senseX:['Pickup X',-12,12,.01,'m'],
-  senseZ:['Pickup Z',-24,44,.01,'m'],
+  senseDrops: ['Drop sensitivity', 0, 4, 0.01, '×'],
+  senseStone: ['Skip sensitivity', 0, 4, 0.01, '×'],
+  senseSplash: ['Splash sensitivity', 0, 4, 0.01, '×'],
+  senseObjects: ['Object sensitivity', 0, 4, 0.01, '×'],
+  senseRain: ['Rain sensitivity', 0, 4, 0.01, '×'],
+  senseRadius: ['Pickup radius', 0, 24, 0.1, 'm'],
+  senseX: ['Pickup X', -12, 12, 0.01, 'm'],
+  senseZ: ['Pickup Z', -24, 44, 0.01, 'm'],
   chainDepth: ['Sidechain depth', -100, 100, 0.1, '%'],
   chainGain: ['Input trim', -36, 48, 0.1, 'dB'],
   chainGate: ['Noise floor', -90, -6, 1, 'dB'],
@@ -68,28 +123,33 @@ export const chainControls = {
 export const chainAdvice: Record<keyof typeof chainDefaults, string> = {
   ...inputEQAdvice,
   ...compressor.advice,
-  chainCompress: 'Level the microphone or local file before analysis. Mix and water impacts bypass compression. The original sound stays private.',
-  senseDrops:'Listen to simulated drops entering the river and pool, including pour and splash droplets.',
-  senseStone:'Catch stone skips and the final plunge. Stronger impacts open the envelope farther.',
-  senseSplash:'Detect the initial impulse from Splash. Drop sensitivity controls the returning spray.',
-  senseObjects:'Follow impacts from dropped objects like balls and doors.',
-  senseRain:'Follow simulated rain, drizzle and hail strikes on the pool.',
-  senseRadius:'Listen across the whole scene at zero. Raise to isolate a circle with a soft falloff near its edge.',
-  senseX:'Move the pickup left or right in world metres. Use the probe to read a position.',
-  senseZ:'Move the pickup upstream with negative values or toward the foreground with positive values.',
+  chainCompress:
+    'Level the microphone or local file before analysis. Mix and water impacts bypass compression. The original sound stays private.',
+  senseDrops: 'Listen to simulated drops entering the river and pool, including pour and splash droplets.',
+  senseStone: 'Catch stone skips and the final plunge. Stronger impacts open the envelope farther.',
+  senseSplash: 'Detect the initial impulse from Splash. Drop sensitivity controls the returning spray.',
+  senseObjects: 'Follow impacts from dropped objects like balls and doors.',
+  senseRain: 'Follow simulated rain, drizzle and hail strikes on the pool.',
+  senseRadius:
+    'Listen across the whole scene at zero. Raise to isolate a circle with a soft falloff near its edge.',
+  senseX: 'Move the pickup left or right in world metres. Use the probe to read a position.',
+  senseZ: 'Move the pickup upstream with negative values or toward the foreground with positive values.',
   chainDepth: 'Scale the input envelope. Negative depth turns peaks into dips.',
   chainGain: 'Amplify the analysis signal without changing the speaker volume.',
   chainGate: 'Ignore sound below this threshold after input trim and transient focus.',
   chainPeak: 'At zero, follow average energy (RMS). Raise this to catch short peaks like finger snaps.',
   chainTransient: 'Turn down steady sounds. At 100%, only bursts above the recent level get through.',
-  chainAdsr: 'Blend the continuous level follower with a triggered envelope. Zero bypasses ADSR. At 100% only the envelope drives your routes.',
+  chainAdsr:
+    'Blend the continuous level follower with a triggered envelope. Zero bypasses ADSR. At 100% only the envelope drives your routes.',
   chainThreshold: 'Start an attack when the input reaches this level and clears the noise floor.',
-  chainHysteresis: 'How far the input must fall below threshold to close the gate. Raise it to avoid repeated triggers.',
+  chainHysteresis:
+    'How far the input must fall below threshold to close the gate. Raise it to avoid repeated triggers.',
   chainAttack: 'Time for ADSR to reach its peak. Also smooths the rise of the continuous follower.',
   chainDecay: 'Time for ADSR to fall from its peak to the sustain level.',
   chainSustain: 'Level held after decay while the gate stays open. Set zero for a single pulse.',
   chainHold: 'Keep the gate open across short gaps. Also hold peaks in the continuous follower.',
-  chainRelease: 'Time for ADSR to fade once the gate closes. Also smooths the fall of the continuous follower.',
+  chainRelease:
+    'Time for ADSR to fade once the gate closes. Also smooths the fall of the continuous follower.',
   chainLow: 'Remove rumble before measuring energy.',
   chainHigh: 'Reduce treble to follow the bass. If the cuts cross, the band opens between them.',
   chainCurve: 'Lower values bring out quiet sounds. Raise this to isolate the loudest peaks.',
@@ -173,8 +233,8 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
   const eq = createEqualizer(ctx, 'chain')
   const analyser = ctx.createAnalyser()
   analyser.fftSize = size
-  const insert=external ? inputCompressor(eq.output,high) : undefined
-  if(!external) eq.output.connect(high)
+  const insert = external ? inputCompressor(eq.output, high) : undefined
+  if (!external) eq.output.connect(high)
   let lowCut = 0
   let highCut = 0
   function update(s: ChainSettings, initial = false) {
@@ -198,7 +258,9 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
   return {
     analyser,
     update,
-    get reduction(){return insert?.reduction ?? 0},
+    get reduction() {
+      return insert?.reduction ?? 0
+    },
     disconnect() {
       source.disconnect(eq.input)
       insert?.disconnect()
@@ -209,25 +271,25 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
   }
 }
 
-type Source = 'Mic' | 'File' | 'Mix'|'Water'
+type Source = 'Mic' | 'File' | 'Mix' | 'Water'
 export class Sidechain extends EventTarget implements WaterInput {
-  private power=0
-  private peak=0
+  private power = 0
+  private peak = 0
   // Accumulate short contacts at the same fixed rate as the integrator.
   // No MediaStream, microphone or running AudioContext is needed.
-  impact(s:ChainSettings,kind:ContactKind,strength:number,x:number,z:number){
-    if(this.mode!=='Water')return
-    const distance=s.senseRadius ? Math.hypot(s.senseX-x,s.senseZ-z)/s.senseRadius : 0
-    const amplitude=Math.min(1,Math.max(0,strength)*s[kind]*Math.max(0,1-distance**2))
-    this.power+=amplitude*amplitude
-    this.peak=Math.max(this.peak,amplitude)
+  impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number) {
+    if (this.mode !== 'Water') return
+    const distance = s.senseRadius ? Math.hypot(s.senseX - x, s.senseZ - z) / s.senseRadius : 0
+    const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * Math.max(0, 1 - distance ** 2))
+    this.power += amplitude * amplitude
+    this.peak = Math.max(this.peak, amplitude)
   }
-  sampleWater(s:ChainSettings,dt:number){
-    if(this.mode!=='Water')return
-    const level=Math.min(1,Math.sqrt(this.power)*.58)
-    this.follower.sample(s,level,Math.max(level,this.peak),dt)
-    this.value=this.level*s.chainDepth/100
-    this.power=this.peak=0
+  sampleWater(s: ChainSettings, dt: number) {
+    if (this.mode !== 'Water') return
+    const level = Math.min(1, Math.sqrt(this.power) * 0.58)
+    this.follower.sample(s, level, Math.max(level, this.peak), dt)
+    this.value = (this.level * s.chainDepth) / 100
+    this.power = this.peak = 0
   }
   private serial = 0
   private owned: AudioContext | undefined
@@ -250,7 +312,9 @@ export class Sidechain extends EventTarget implements WaterInput {
   get input() {
     return this.follower.input
   }
-  get reduction() {return this.graph?.reduction ?? 0}
+  get reduction() {
+    return this.graph?.reduction ?? 0
+  }
   get stage() {
     return this.follower.envelope.stage
   }
@@ -260,7 +324,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   disconnect() {
     ++this.serial
-    this.power=this.peak=0
+    this.power = this.peak = 0
     for (const track of this.media?.getTracks() ?? []) track.stop()
     this.graph?.disconnect()
     if (this.owned) void this.owned.close()
@@ -272,18 +336,22 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   async connect(mode: Source, file?: File) {
     this.disconnect()
-    if(mode==='Water'){
-      this.mode=mode
+    if (mode === 'Water') {
+      this.mode = mode
       this.notify('Water impacts active')
       return
     }
     if (mode === 'Mic') {
       if (globalThis.isSecureContext === false) {
-        this.notify('The microphone needs a secure page. Open Cascɐdè over HTTPS or on localhost, then choose Connect mic.')
+        this.notify(
+          'The microphone needs a secure page. Open Cascɐdè over HTTPS or on localhost, then choose Connect mic.',
+        )
         return
       }
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        this.notify('This page cannot request a microphone. Open it directly in a browser with microphone support, or use Audio file.')
+        this.notify(
+          'This page cannot request a microphone. Open it directly in a browser with microphone support, or use Audio file.',
+        )
         return
       }
     }
@@ -330,7 +398,7 @@ export class Sidechain extends EventTarget implements WaterInput {
           source = player
         }
       }
-      this.graph = analysisGraph(source, this.buffer.length, this.base?.() ?? chainDefaults, mode!=='Mix')
+      this.graph = analysisGraph(source, this.buffer.length, this.base?.() ?? chainDefaults, mode !== 'Mix')
       this.notify(mode === 'File' && file ? file.name : mode === 'Mix' ? 'Cascɐdè mix' : 'Microphone active')
     } catch (error) {
       if (id !== this.serial) return

@@ -1,27 +1,36 @@
-import {lensAdvice} from '../sim/lens'
-import {mixtureAdvice} from '../sim/liquid-mix'
-import {cascadeAdvice} from '../sim/cascade'
-import {frameAdvice} from '../sim/framing'
-import {illuminationAdvice} from '../sim/illumination'
-import {night,terminal} from '../sim/night-effects'
-import {terraces} from '../sim/terraces'
-import {planetarium} from '../sim/planetarium'
-import {foundry} from '../sim/foundry'
-import {effluent} from '../sim/effluent'
-import {liminal} from '../sim/liminal'
-import {machines} from '../sim/machines'
-import {stationArt} from '../sim/transit-station'
-import {suns} from '../sim/suns'
-import {printmaking} from '../sim/printmaking'
-import {mask} from '../sim/mask'
-import {growth} from '../sim/growth'
-import {whitewater} from '../sim/whitewater'
-import {veil} from '../sim/veil'
-import {sandAdvice} from '../sim/sand'
-import {whirlAdvice} from '../sim/whirlpool'
+import { lensAdvice } from '../sim/lens'
+import { mixtureAdvice } from '../sim/liquid-mix'
+import { cascadeAdvice } from '../sim/cascade'
+import { frameAdvice } from '../sim/framing'
+import { illuminationAdvice } from '../sim/illumination'
+import { night, terminal } from '../sim/night-effects'
+import { terraces } from '../sim/terraces'
+import { planetarium } from '../sim/planetarium'
+import { foundry } from '../sim/foundry'
+import { effluent } from '../sim/effluent'
+import { liminal } from '../sim/liminal'
+import { machines } from '../sim/machines'
+import { stationArt } from '../sim/transit-station'
+import { suns } from '../sim/suns'
+import { printmaking } from '../sim/printmaking'
+import { mask } from '../sim/mask'
+import { cel } from '../sim/cel'
+import { syrup } from '../sim/syrup'
+import { evergreen } from '../sim/evergreen'
+import { airjet } from '../sim/airjet'
+import { orbits } from '../sim/orbits'
+import { checker } from '../sim/checker'
+import { industrial } from '../sim/industrial'
+import { webWorld } from '../sim/vr-world'
+import { idle } from '../sim/idle'
+import { growth } from '../sim/growth'
+import { whitewater } from '../sim/whitewater'
+import { veil } from '../sim/veil'
+import { sandAdvice } from '../sim/sand'
+import { whirlAdvice } from '../sim/whirlpool'
 import { stationAdvice } from '../sim/station'
 import { meridianAdvice } from '../sim/meridian-controls'
-import {sceneryAdvice} from '../sim/scenery'
+import { sceneryAdvice } from '../sim/scenery'
 import { saverAdvice } from '../sim/saver'
 import { moteAdvice } from '../sim/motes'
 import { oilAdvice } from '../sim/oil'
@@ -87,6 +96,15 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...suns.advice,
   ...printmaking.advice,
   ...mask.advice,
+  ...cel.advice,
+  ...syrup.advice,
+  ...evergreen.advice,
+  ...airjet.advice,
+  ...orbits.advice,
+  ...checker.advice,
+  ...industrial.advice,
+  ...webWorld.advice,
+  ...idle.advice,
   ...growth.advice,
   ...whitewater.advice,
   ...veil.advice,
@@ -125,11 +143,15 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   path: 'Move the camera automatically. Upstream frames the optional river.',
   filter: 'Process the image after film and lens effects.',
   stock: 'Choose a film-inspired response curve. Set its contribution with stock strength.',
-  theme: 'Choose the color, glass and shape of the windows. Amiga Workbench and Atari ST also change the controls, lettering and title bars.',
-  desktopRelief:'Set the raised edge and pressed depth of the classic desktop buttons. Zero leaves a flat outline.',
-  desktopStripe:'Change the spacing between the horizontal rules in classic title bars.',
-  desktopOpen:'Reveal classic windows in four steps. Zero opens instantly. Reduced motion also turns this off.',
-  desktopShade:'Deepen the panel color behind classic window controls. Window opacity still reveals the scene behind them.',
+  theme:
+    'Choose the color, glass and shape of the windows. Classic desktops also change the controls, lettering and title bars.',
+  desktopRelief:
+    'Set the raised edge and pressed depth of the classic desktop buttons. Zero leaves a flat outline.',
+  desktopStripe: 'Change the spacing between the horizontal rules in classic title bars.',
+  desktopOpen:
+    'Reveal classic windows in four steps. Zero opens instantly. Reduced motion also turns this off.',
+  desktopShade:
+    'Deepen the panel color behind classic window controls. Window opacity still reveals the scene behind them.',
   lettering: 'Style interface text independently of world shading.',
   size: 'Set the longest output edge. Auto can reduce resolution to keep motion smooth.',
   quality: 'Increase simulation grid density, spray count and reflection detail.',
@@ -252,7 +274,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   demoRate: 'Reverse the animation with negative values, or hold the phase at zero.',
   demoScale: 'Resize the repeated pattern or distortion.',
   demoFolds: 'Choose how many wedges surround the center.',
-  fStop: 'Open the iris with a lower f-number for softer backgrounds. Exposure link can brighten the image as well.',
+  fStop:
+    'Open the iris with a lower f-number for softer backgrounds. Exposure link can brighten the image as well.',
   blades: 'Fewer blades produce more angular out-of-focus highlights.',
   irisAngle: 'Rotate the polygon formed by the iris blades.',
   roundIris: 'Smooth the corners of the aperture toward a circle.',
@@ -375,7 +398,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   bokeh: 'Give bright details more weight in the lens blur.',
   filterMix: 'Blend the selected display format into the image.',
   pixel: 'Set the sampling cell size for display filters.',
-  highlights: 'Limit highlights relative to reference white in linear light. At 1× the image matches SDR. The display may impose a lower ceiling.',
+  highlights:
+    'Limit highlights relative to reference white in linear light. At 1× the image matches SDR. The display may impose a lower ceiling.',
   basin: 'Extend the simulated pool toward the viewer.',
   opening: 'Spread the foreground banks apart.',
   depth: 'Lower the bed beneath the water.',

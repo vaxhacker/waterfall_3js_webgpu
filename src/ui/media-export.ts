@@ -1,6 +1,6 @@
 import './progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds } from '../sim/animated'
+import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, minLoopSeconds } from '../sim/animated'
 import { foundation } from './foundation'
 import exportStyles from './styles/media-export.css'
 import { animationFromVideo } from './video-frames'
@@ -8,7 +8,11 @@ import { animationFromVideo } from './video-frames'
 /** The owner of a file keeps its URL alive for both preview and download. */
 export class MediaFile {
   readonly url: string
-  constructor(readonly file: Blob, readonly name: string, readonly seconds: number) {
+  constructor(
+    readonly file: Blob,
+    readonly name: string,
+    readonly seconds: number,
+  ) {
     this.url = URL.createObjectURL(file)
   }
   dispose() {
@@ -121,7 +125,7 @@ export class MediaExport extends LitElement {
       <button type="button" @click=${() => this.copy(asset, label)}>Copy ${label}</button>
     </div>`
   }
-  private select(key: keyof Settings, label: string, choices: number[], suffix: string) {
+  private select(key: keyof Settings, label: string, choices: readonly number[], suffix: string) {
     return html`<label>
       ${label}
       <select
@@ -136,18 +140,27 @@ export class MediaExport extends LitElement {
   }
   protected override render() {
     if (!this.source) return nothing
-    const latest = Math.max(0, Math.floor((this.source.seconds - 0.04) * 10) / 10)
+    const latest = Math.max(0, Math.floor((this.source.seconds - minLoopSeconds) * 10) / 10)
+    const { start, seconds } = this.settings
+    const end = Math.min(this.source.seconds, start + seconds)
     const busy = this.progress !== undefined
     return html`
       ${this.actions(this.source, this.label)}
-      <details @toggle=${(event: Event) => {
-        if (!(event.target as HTMLDetailsElement).open) this.clear()
-      }}>
+      <details
+        @toggle=${(event: Event) => {
+          if (!(event.target as HTMLDetailsElement).open) this.clear()
+        }}
+      >
         <summary>GIF or animated PNG</summary>
         <fieldset aria-label="Animation settings" ?disabled=${busy}>
-          <label>Start (s)
+          <label
+            >Start (s)
             <input
-              type="number" min="0" max=${latest} step="0.1" .value=${String(this.settings.start)}
+              type="number"
+              min="0"
+              max=${latest}
+              step="0.1"
+              .value=${String(this.settings.start)}
               @change=${(event: Event) => {
                 this.clear()
                 const input = event.target as HTMLInputElement
@@ -161,20 +174,27 @@ export class MediaExport extends LitElement {
           ${this.select('width', 'Max width', loopWidths, 'px')}
           ${this.select('fps', 'Frame rate', loopRates, 'fps')}
         </fieldset>
-        <small>Silent loop at normal speed. Stops at the end of the clip.</small>
-        ${busy
-          ? html`<div class="actions">
-              <flow-progress busy label="Animation progress" .value=${this.progress}></flow-progress>
-              ${Math.round(this.progress! * 100)}%
-              <button type="button" @click=${this.clear}>Cancel</button>
-            </div>`
-          : html`<div class="actions">
-              <button type="button" @click=${() => this.create('gif')}>Create GIF</button>
-              <button type="button" @click=${() => this.create('apng')}>Create animated PNG</button>
-            </div>`}
-        ${this.result
-          ? this.actions(this.result, this.result.file.type === 'image/gif' ? 'GIF' : 'animated PNG')
-          : nothing}
+        <small
+          >Silent loop at normal speed · ${start.toFixed(2)}–${end.toFixed(2)} s of
+          ${this.source.seconds.toFixed(2)} s</small
+        >
+        ${
+          busy
+            ? html`<div class="actions">
+                <flow-progress busy label="Animation progress" .value=${this.progress}></flow-progress>
+                ${Math.round(this.progress! * 100)}%
+                <button type="button" @click=${this.clear}>Cancel</button>
+              </div>`
+            : html`<div class="actions">
+                <button type="button" @click=${() => this.create('gif')}>Create GIF</button>
+                <button type="button" @click=${() => this.create('apng')}>Create animated PNG</button>
+              </div>`
+        }
+        ${
+          this.result
+            ? this.actions(this.result, this.result.file.type === 'image/gif' ? 'GIF' : 'animated PNG')
+            : nothing
+        }
       </details>
       <output role="status">${this.notice}</output>
     `

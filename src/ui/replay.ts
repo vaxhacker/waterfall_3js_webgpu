@@ -109,7 +109,7 @@ export class InstantReplay extends LitElement {
       source.cancelVideoFrameCallback(callback)
       source.pause()
       const stream = source.srcObject as MediaStream | null
-      for(const track of stream?.getTracks()??[])track.stop()
+      for (const track of stream?.getTracks() ?? []) track.stop()
       source.srcObject = null
     }
     try {
@@ -279,12 +279,7 @@ export class InstantReplay extends LitElement {
   protected override render() {
     const review = this.finishing ? undefined : this.clip
     return html`
-      <dialog
-        class="glass"
-        aria-label="Instant replay"
-        ?data-review=${!!review}
-        @close=${this.closePreview}
-      >
+      <dialog class="glass" aria-label="Instant replay" ?data-review=${!!review} @close=${this.closePreview}>
         <header>
           <h2>${icon('replay')} Instant replay</h2>
           ${action('close', 'Close instant replay', () => this.dialog.close())}
@@ -303,7 +298,8 @@ export class InstantReplay extends LitElement {
                           </p>
                           <small
                             >Only the scene is captured. Up to ${replaySeconds} seconds of silent video stay
-                            in memory at up to 1080p and ${replayFps} fps. Keep this tab visible.</small
+                            in memory at up to 1080p and ${replayFps} fps. Keep this tab visible. Save the
+                            replay as WebM, GIF or animated PNG.</small
                           >`
                       : html`<p>
                           This browser needs WebCodecs with VP8 and canvas capture for instant replay. Try
@@ -331,7 +327,11 @@ export class InstantReplay extends LitElement {
                 >
                   ${icon('replay', 16)} Replay last ${replaySeconds} s
                 </button>
-                <flow-progress label="Replay buffer" .max=${replaySeconds} .value=${this.filled}></flow-progress>
+                <flow-progress
+                  label="Replay buffer"
+                  .max=${replaySeconds}
+                  .value=${this.filled}
+                ></flow-progress>
                 ${action('close', 'Turn off replay', () => this.disarm())}
               </div>
             `

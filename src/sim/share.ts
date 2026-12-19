@@ -1,4 +1,5 @@
-import {Crossfader} from './crossfader'
+import { parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
+import { Crossfader } from './crossfader'
 import { preset, presets } from './settings'
 import { presetPatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
@@ -25,6 +26,100 @@ async function transform(data: Uint8Array<ArrayBuffer>, encode: boolean) {
   }
 }
 
+const maxHash = 32768
+const tourPrefix = '#tour=1.'
+export const playSite = 'https://vaxhacker.github.io/waterfall_3js_webgpu/'
+
+function link(base: string, hash: string) {
+  if (hash.length > maxHash) throw Error('This link would be too long. Save a JSON file instead.')
+  const url = new URL(base)
+  url.search = ''
+  url.hash = hash
+  return url.href
+}
+
+// IDs derive from the stable catalog titles, so inserting a new reel or
+// reordering the browser cannot change which work a bookmark opens.
+export function entryCode(name: string) {
+  let n = 2166136261
+  for (let i = 0; i < name.length; i++) n = Math.imul(n ^ name.charCodeAt(i), 16777619)
+  return (n >>> 0).toString(36)
+}
+export function presetURL(index: number, base = playSite) {
+  const item = presets[index]
+  if (!item) throw invalid()
+  return link(base, '#p=' + entryCode(item.name))
+}
+async function encode(raw: unknown) {
+  const data = new TextEncoder().encode(JSON.stringify(raw))
+  if (data.length > limit) throw Error('Too much data for a link. Save a JSON file instead.')
+  const bytes = await transform(data, true)
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+}
+async function decode(hash: string, head: string): Promise<unknown> {
+  if (!hash.startsWith(head) || hash.length > maxHash) throw invalid()
+  const text = hash.slice(head.length)
+  if (!/^[\w-]+$/.test(text)) throw invalid()
+  const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+}
+
+export async function tourURL(tour: Tour, base = playSite) {
+  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
+  const builtIn = tours.find((t) => sameTour(t, tour))
+  if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
+  const checked = parseTour(JSON.stringify(tour))
+  const cues = checked.cues.map(({ settings, ...cue }) =>
+    settings
+      ? {
+          ...cue,
+          patch: presetPatch(sceneIndex(cue.scene), settings),
+        }
+      : cue,
+  )
+  return link(base, tourPrefix + (await encode({ ...checked, cues })))
+}
+export async function readTour(hash: string): Promise<Tour> {
+  if (hash.startsWith('#t=')) {
+    const tour = tours.find((t) => entryCode(t.name) === hash.slice(3))
+    if (!tour) throw invalid()
+    return tour
+  }
+  const data = await decode(hash, tourPrefix)
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !('cues' in data) ||
+    !Array.isArray(data.cues) ||
+    data.cues.length > 512
+  )
+    throw invalid()
+  const cues = data.cues.map((cue: unknown) => {
+    if (
+      !cue ||
+      typeof cue !== 'object' ||
+      !('scene' in cue) ||
+      typeof cue.scene !== 'string' ||
+      'settings' in cue
+    )
+      throw invalid()
+    if (!('patch' in cue)) return cue
+    const i = sceneIndex(cue.scene)
+    if (i < 0) throw invalid()
+    return { ...cue, settings: patched(i, cue.patch) }
+  })
+  return parseTour(JSON.stringify({ ...data, cues }))
+}
+function patched(index: number, patch: unknown) {
+  if (index < 0 || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
+  const settings = preset(index)
+  if (Object.keys(patch).some((key) => !Object.hasOwn(settings, key))) throw invalid()
+  return { ...settings, ...patch }
+}
+
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
 // those between slider steps after morphs. Bodies and grid data stay in files.
 export async function shareURL(json: string, base: string) {
@@ -33,44 +128,43 @@ export async function shareURL(json: string, base: string) {
   const { index, settings } = restoreScene(json, camera, simulation)
   const patch = presetPatch(index, settings)
   const { preset: name, camera: view, physics } = JSON.parse(sceneJSON(settings, camera, simulation, index))
-  const { time, signalTime, riverTravel, paused } = physics
-  const mix:unknown=JSON.parse(json)?.crossfader
-  const saved=mix===undefined?[]:[Crossfader.restore(mix).serialize()]
-  const data = new TextEncoder().encode(
-    JSON.stringify([name, patch, view, time, signalTime, riverTravel, paused,...saved]),
+  const { time, signalTime, riverTravel, paused, transit, airMotion } = physics
+  const mix: unknown = JSON.parse(json)?.crossfader
+  const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
+  const tail = airMotion
+    ? [saved ?? null, transit ?? null, airMotion]
+    : transit
+      ? [saved ?? null, transit]
+      : saved
+        ? [saved]
+        : []
+  return link(
+    base,
+    prefix + (await encode([name, patch, view, time, signalTime, riverTravel, paused, ...tail])),
   )
-  const bytes = await transform(data, true)
-  const value = btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
-  const url = new URL(base)
-  url.search = ''
-  url.hash = prefix + value
-  return url.href
 }
+
 export async function readShare(hash: string) {
-  if (!hash.startsWith(prefix) || hash.length > 32768) throw invalid()
-  const text = hash.slice(prefix.length)
-  if (!/^[\w-]+$/.test(text)) throw invalid()
-  const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
-    c.charCodeAt(0),
-  )
-  const raw: unknown = JSON.parse(new TextDecoder().decode(await transform(bytes, false)))
-  if (!Array.isArray(raw) || (raw.length!==7 && raw.length!==8)) throw invalid()
-  const [name, patch, camera, time, signalTime, riverTravel, paused] = raw
+  if (hash.startsWith('#p=')) {
+    const index = presets.findIndex((item) => entryCode(item.name) === hash.slice(3))
+    if (index < 0) throw invalid()
+    const camera = new CameraRig()
+    const settings = preset(index)
+    camera.frame(settings)
+    return sceneJSON(settings, camera, new Simulation(), index)
+  }
+  const raw = await decode(hash, prefix)
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 10) throw invalid()
+  const [name, patch, camera, time, signalTime, riverTravel, paused, mix, transit, airMotion] = raw
   const index = presets.findIndex((p) => p.name === name)
-  if (index < 0 || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
-  const settings = preset(index)
-  if (Object.keys(patch).some((key) => !Object.hasOwn(settings, key))) throw invalid()
   const rig = new CameraRig(),
     sim = new Simulation()
-  const scene = JSON.parse(sceneJSON({ ...settings, ...patch }, rig, sim, index))
+  const scene = JSON.parse(sceneJSON(patched(index, patch), rig, sim, index))
   const json = JSON.stringify({
     ...scene,
-    crossfader:raw.length===8 ? Crossfader.restore(raw[7]).serialize() : undefined,
+    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
     camera,
-    physics: { ...scene.physics, time, signalTime, riverTravel, paused },
+    physics: { ...scene.physics, time, signalTime, riverTravel, paused, transit: transit ?? null, airMotion },
   })
   restoreScene(json, rig, sim)
   return json

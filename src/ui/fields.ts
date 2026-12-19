@@ -1,4 +1,5 @@
-import {choices,isChoice,isSwitch,switches,sliderLabel} from './catalog'
+import { desktopFor } from '../sim/desktops'
+import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
 import './precise-value'
 import './route-range'
 import focusStyles from './styles/focus.css'
@@ -8,7 +9,7 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
-import { controls, type Parameter,type RouteRange, type Settings } from '../sim/settings'
+import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
@@ -34,8 +35,8 @@ export class FlowSlider extends LitElement {
     compact: { type: Boolean },
     mapping: { state: true },
     amounts: { attribute: false },
-    ranges:{attribute:false},
-    sources:{attribute:false},
+    ranges: { attribute: false },
+    sources: { attribute: false },
     editing: { state: true },
   }
   declare mask: number
@@ -152,8 +153,13 @@ export class FlowSlider extends LitElement {
             amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
           })}
       />
-      <route-range .param=${this.param} .range=${this.ranges?.[bit]} .mic=${bit===16} .depth=${bit===16?this.sources?.chainDepth:this.sources?.[`depth${channels[Math.log2(bit)]!}`]}
-        @edit-range=${(e:CustomEvent<RouteRange|null>)=>emit(this,'route-amount',{key:this.param,bit,amount:this.amounts?.[bit]??1,range:e.detail})}>
+      <route-range
+        .param=${this.param}
+        .range=${this.ranges?.[bit]}
+        .mic=${bit === 16}
+        .depth=${bit === 16 ? this.sources?.chainDepth : this.sources?.[`depth${channels[Math.log2(bit)]!}`]}
+        @edit-range=${(e: CustomEvent<RouteRange | null>) => emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, range: e.detail })}
+      >
       </route-range>
     </div>`
   }
@@ -232,6 +238,22 @@ export class FlowSelect extends LitElement {
   declare value: string
   declare options: readonly string[]
   static override styles = [focusStyles, selectStyles]
+  private readonly option = (o: string) =>
+    html`<option value=${o} ?selected=${o === this.value}>${o}</option>`
+  private choices() {
+    if (this.field !== 'theme') return this.options.map(this.option)
+    const groups = new Map<string, string[]>()
+    for (const value of this.options) {
+      const key = desktopFor(value)?.group ?? 'Glass'
+      const list = groups.get(key) ?? []
+      list.push(value)
+      groups.set(key, list)
+    }
+    return Array.from(
+      groups,
+      ([label, list]) => html`<optgroup label=${label}>${list.map(this.option)}</optgroup>`,
+    )
+  }
   protected override render() {
     return html`<div class="row">
         <label data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
@@ -244,7 +266,7 @@ export class FlowSelect extends LitElement {
           aria-description=${advice[this.field]}
           @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
         >
-          ${this.options.map((o) => html`<option value=${o} ?selected=${o === this.value}>${o}</option>`)}</select
+          ${this.choices()}</select
         >${icon('down', 16)}
       </div>`
   }
@@ -293,7 +315,9 @@ export abstract class SettingsPanel extends LitElement {
       .label=${label}
       .compact=${!!this.pins}
       .mask=${this.settings.routes[key] ?? 0}
-      .amounts=${this.settings.routeAmounts?.[key]} .ranges=${this.settings.routeRanges?.[key]} .sources=${this.settings}
+      .amounts=${this.settings.routeAmounts?.[key]}
+      .ranges=${this.settings.routeRanges?.[key]}
+      .sources=${this.settings}
       .value=${this.settings[key]}
       >${this.pin(key, label)}</flow-slider
     >`

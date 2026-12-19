@@ -15,9 +15,10 @@ export interface ClipSize {
   seconds: number
 }
 
-export const loopWidths = [240, 320, 480, 640]
-export const loopRates = [6, 10, 12, 15]
+export const loopWidths = [240, 320, 480, 640] as const
+export const loopRates = [6, 10, 12, 15] as const
 export const maxLoopSeconds = 6
+export const minLoopSeconds = 0.04
 
 export function animationPlan(source: ClipSize, options: AnimationOptions) {
   const { start, fps, width, seconds } = options
@@ -32,7 +33,7 @@ export function animationPlan(source: ClipSize, options: AnimationOptions) {
   )
     throw Error('Check the animation settings.')
   const duration = Math.min(seconds, source.seconds - start)
-  if (duration < 0.04) throw Error('Choose an earlier start or a longer clip.')
+  if (duration < minLoopSeconds) throw Error('Choose an earlier start or a longer clip.')
   const frames = Math.max(2, Math.round(duration * fps))
   // Keep the source aspect ratio, never upscale and limit the total work
   // even for portrait video. At most 24 million RGB pixels before deflate.

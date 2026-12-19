@@ -1,11 +1,11 @@
 import { svg } from 'lit'
 
 const symbols = {
+  link: 'M11 6 13 4a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-7 0M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0',
   swap: 'M3 8h18l-4-4M21 16H3l4 4',
   showcase: 'M9 3 7 9 1 11l6 2 2 6 2-6 6-2-6-2-2-6ZM18 2v5m-2.5-2.5h5M19 14v7m-3.5-3.5h7',
   replay: 'M3 11a9 9 0 1 1 3 7M3 5v6h6M10 8l6 4-6 4z',
-  meter:
-    'M3 17a9.5 9.5 0 1 1 18 0M5 14H3M7 9 5 7M12 7V4M19 14h2M12 16l6-8M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  meter: 'M3 17a9.5 9.5 0 1 1 18 0M5 14H3M7 9 5 7M12 7V4M19 14h2M12 16l6-8M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   video: 'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M16 10l6-4v12l-6-4M6 9h3',
   probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

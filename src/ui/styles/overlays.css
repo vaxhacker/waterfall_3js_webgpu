@@ -47,6 +47,7 @@ live-math {
   opacity: 1;
 }
 .hint {
+  color: #f1f6f6;
   position: absolute;
   bottom: calc(100% + 12px);
   left: 50%;

@@ -1,21 +1,37 @@
-:host{display:block;min-width:0}
-nav{
-  position:relative;
-  display:flex;
-  gap:5px;
-  overflow-x:auto;
-  scrollbar-width:thin;
-  overscroll-behavior-x:contain;
-  padding-bottom:4px;
+:host {
+  display: block;
+  min-width: 0;
 }
-button{
-  border:2px solid transparent;
-  position:relative;
-  overflow:hidden;
-  width:76px;
-  flex:none;
-  outline-offset:-3px;
+nav {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
 }
-button[aria-current=step]{border-color:var(--aqua)}
-scene-thumb{width:100%;}
-span{position:absolute;left:0;bottom:0;font:11px monospace;color:white;background:#061719ce;border-top-right-radius:4px;padding:3px 6px}
+button {
+  border: 2px solid transparent;
+  position: relative;
+  overflow: hidden;
+  width: 76px;
+  flex: none;
+  outline-offset: -3px;
+}
+button[aria-current='step'] {
+  border-color: var(--aqua);
+}
+scene-thumb {
+  width: 100%;
+}
+span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font: 11px monospace;
+  color: white;
+  background: #061719ce;
+  border-top-right-radius: 4px;
+  padding: 3px 6px;
+}

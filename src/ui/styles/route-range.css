@@ -1,14 +1,71 @@
-:host { display:block; margin-top:3px; font-size:12px; }
-.bar,.toggle { display:flex; align-items:center; gap:4px; }
-.bar { justify-content:space-between; min-height:27px; }
-button,.toggle { cursor:pointer; }
-.toggle { font-weight:500; }
-button, input { color:inherit; font:inherit; min-width:0; border-radius:5px; box-sizing:border-box; }
-button { background:none; border:0; color:var(--aqua); padding:3px 1px; }
-button:hover { text-decoration:underline; }
-input[type=checkbox] { accent-color:var(--aqua); margin:0 2px 0 0; }
-.fields { display:grid; gap:6px 8px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-block:4px 6px; }
-.fields label { display:grid; gap:2px; color:#ccdbdb; }
-input[type=number] { background:#0005; color:var(--aqua); border:1px solid #fff3; padding:4px; width:100%; font-variant-numeric:tabular-nums; }
-input:invalid { border-color:#fa9090; }
-small { display:block; margin:4px 0; font-size:11px; opacity:.8; }
+:host {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.bar,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bar {
+  justify-content: space-between;
+  min-height: 27px;
+}
+button,
+.toggle {
+  cursor: pointer;
+}
+.toggle {
+  font-weight: 500;
+}
+button,
+input {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+button {
+  background: none;
+  border: 0;
+  color: var(--aqua);
+  padding: 3px 1px;
+}
+button:hover {
+  text-decoration: underline;
+}
+input[type='checkbox'] {
+  accent-color: var(--aqua);
+  margin: 0 2px 0 0;
+}
+.fields {
+  display: grid;
+  gap: 6px 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 4px 6px;
+}
+.fields label {
+  display: grid;
+  gap: 2px;
+  color: #ccdbdb;
+}
+input[type='number'] {
+  background: #0005;
+  color: var(--aqua);
+  border: 1px solid #fff3;
+  padding: 4px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+input:invalid {
+  border-color: #fa9090;
+}
+small {
+  display: block;
+  margin: 4px 0;
+  font-size: 11px;
+  opacity: 0.8;
+}

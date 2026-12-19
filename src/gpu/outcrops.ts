@@ -18,8 +18,7 @@ export function formation(s: Settings) {
     if (s.bed === 'Marble') return 'salt'
     if (s.bed === 'Sandstone' || s.bed === 'Clay') return 'mesa'
   }
-  if (s.bed === 'Glacial ice' && (s.region === 'Open highlands' || s.region === 'Frozen moon'))
-    return 'ice'
+  if (s.bed === 'Glacial ice' && (s.region === 'Open highlands' || s.region === 'Frozen moon')) return 'ice'
   return ''
 }
 

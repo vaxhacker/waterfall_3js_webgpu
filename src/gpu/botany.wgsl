@@ -78,6 +78,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
    p+=scale*(ring*(.046-.027*t+.111*bulb)+vec3f(.39*t*sin(phase),t*(1.32+r),.42*t*cos(phase)));
   }
  }
+ p+=fanVelocity(p)*.028*t*select(.38,1.,kind==1.);
  p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
  return Flora(clip(p),p,uv,vec3f(kind,r,seed));
 }

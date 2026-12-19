@@ -105,10 +105,8 @@ export const chantControls = {
 export const chantAdvice: Record<keyof Chant, string> = {
   audioChant: 'Blend the wordless voices. They follow the audio tempo and the common root pitch.',
   audioChantStyle: 'Choose a pair of original melodic phrases. The next cycle varies their inner notes.',
-  audioChantRegister:
-    'Transpose the chant around the shared root pitch without moving its vocal resonances.',
-  audioChantPace:
-    'Multiply the audio tempo for the singers only. Higher values shorten the notes and rests.',
+  audioChantRegister: 'Transpose the chant around the shared root pitch without moving its vocal resonances.',
+  audioChantPace: 'Multiply the audio tempo for the singers only. Higher values shorten the notes and rests.',
   audioChantLegato: 'Connect the notes with a pitch glide and reduce the gaps between vowels.',
   audioChantTurn: 'Bend up to a new pitch and add a small turn before the next note.',
   audioChantVibrato: 'Let each voice quiver independently by up to this many cents.',

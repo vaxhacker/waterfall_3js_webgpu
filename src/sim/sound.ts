@@ -57,13 +57,7 @@ function noiseBuffer(ctx: AudioContext, impulse = false) {
   return buffer
 }
 
-export function grainShape(
-  s: AudioDesign,
-  seconds: number,
-  position: number,
-  pan: number,
-  reverse = false,
-) {
+export function grainShape(s: AudioDesign, seconds: number, position: number, pan: number, reverse = false) {
   const length = s.audioGrainSize / 1000
   const rate = 2 ** (s.audioPitch / 12)
   const spread = s.audioSpread / 100
@@ -499,13 +493,7 @@ export class FallsAudio {
     this.studio?.silence()
   }
 
-  update(
-    flow: number,
-    distance: number,
-    paused: boolean,
-    design: SoundScene = audioDefaults,
-    sceneTime = 0,
-  ) {
+  update(flow: number, distance: number, paused: boolean, design: SoundScene = audioDefaults, sceneTime = 0) {
     if (!this.studio || !this.enabled) return
     if (paused) this.studio.silence()
     else this.studio.update(flow, distance, design, sceneTime)

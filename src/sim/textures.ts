@@ -136,15 +136,7 @@ const dials = {
     0.12,
     'Break up flat fills with stationary fibers and warm paper.',
   ],
-  printLight: [
-    'White reserve',
-    0,
-    1,
-    0.01,
-    '',
-    0.42,
-    'Keep white spray and bright reflections free of ink.',
-  ],
+  printLight: ['White reserve', 0, 1, 0.01, '', 0.42, 'Keep white spray and bright reflections free of ink.'],
   inkShadow: ['Shadow fill', 0, 1, 0.01, '', 0.2, 'Flood low tones with solid ink.'],
   inkBias: ['Tone bias', -0.48, 0.48, 0.01, '', 0, 'Move the boundaries between flat color bands.'],
   n64Size: [
@@ -210,15 +202,7 @@ const dials = {
   pulseHue: ['Palette phase', 0, 360, 1, '°', 170, 'Rotate the starting palette.'],
   pulseSpread: ['Spectrum', 0, 3, 0.01, '×', 0.78, 'Stretch the rainbow across each cycle.'],
   pulseAmount: ['Living surface', 0, 1, 0.01, '', 0.83, 'Blend original shading with the moving material.'],
-  pulseSpin: [
-    'Spiral arms',
-    -8,
-    8,
-    1,
-    '',
-    2,
-    'Turn concentric waves into a spiral around the splash zone.',
-  ],
+  pulseSpin: ['Spiral arms', -8, 8, 1, '', 2, 'Turn concentric waves into a spiral around the splash zone.'],
   surfaceHue: [
     'Material hue',
     -180,
