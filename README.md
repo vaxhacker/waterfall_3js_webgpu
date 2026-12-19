@@ -2,7 +2,7 @@
 
 # Cascɐdè
 
-**[Play Cascɐdè in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** · [Source on GitHub](https://github.com/vaxhacker/waterfall_3js_webgpu) · [World falls](#world-falls) · [Impossible atlas](#impossible-atlas) · [Three original tours](#three-original-tours) · [Performance](#startup-and-frame-budget)
+**[Play Cascɐdè in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** · [Source on GitHub](https://github.com/vaxhacker/waterfall_3js_webgpu) · [AGPL v3](LICENSE) · [World falls](#world-falls) · [Impossible atlas](#impossible-atlas) · [Three original tours](#three-original-tours) · [Performance](#startup-and-frame-budget)
 
 Sculpt a river, skip a stone and pause the splash to fly between the drops. This real-time waterfall simulator uses strict TypeScript, Three.js, WebGPU and Lit. It opens in **Hidden Sanctuary**. The library holds 228 scenes in 29 categories, including 173 using Ultra photorealistic shading.
 
@@ -431,3 +431,7 @@ npm run test:browser
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
 
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
+
+## License
+
+Cascɐdè is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).

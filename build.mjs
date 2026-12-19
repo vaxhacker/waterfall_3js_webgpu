@@ -11,6 +11,7 @@ const pageHTML=(await readFile('public/index.html','utf8')).replace('<head>',`<h
 const destination = develop ? '.cache/dev' : 'dist'
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
+await cp('LICENSE', destination + '/LICENSE.txt')
 const options = {
   plugins: [litStyles],
   entryPoints: ['src/main.ts'],
@@ -93,6 +94,8 @@ if (develop) {
     .update(workerName)
     .update(script)
     .update(JSON.stringify(audio))
+    .update(await readFile('LICENSE'))
+    .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
     .update(await readFile('public/intro.webm'))
     .update(await readFile('public/preview.webp'))
     .digest('hex')
@@ -125,6 +128,7 @@ if (develop) {
       'preview.webp',
       'intro.webm',
       'version.json',
+      'LICENSE.txt',
       'THIRD-PARTY-NOTICES.txt',
       workerName,
       ...Object.keys(audio),
