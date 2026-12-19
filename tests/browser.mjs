@@ -172,6 +172,7 @@ export async function smokeTest(url) {
       return
     }
     if (bench) {
+      await (await import('./display.mjs')).checkDisplay(page)
       const meter = page.locator('score-panel')
       await button('Performance').click()
       await meter.getByLabel('Quality lock').selectOption('60')
@@ -185,6 +186,9 @@ export async function smokeTest(url) {
       const { readFile } = await import('node:fs/promises')
       const stats = JSON.parse(await readFile('.cache/score.json', 'utf8'))
       assert.equal(stats.scenes.length, 3)
+      assert.ok(stats.adapter)
+      assert.equal(stats.display, 'SDR')
+      assert.equal(typeof stats.gpuTimestamps, 'boolean')
       assert.ok(stats.scenes.every((s) => s.count >= 2 && s.fps > 0))
       await meter.getByRole('button', { name: 'Show monitor' }).click()
       await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()

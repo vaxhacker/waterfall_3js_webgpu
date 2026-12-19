@@ -1,3 +1,4 @@
+import { FramePacer } from './sim/frame-pacing'
 import { FrameLog } from './sim/benchmark'
 import { loadScans } from './gpu/field'
 import { landscapes } from './gpu/cache'
@@ -62,8 +63,15 @@ export class Lab {
   onNotice = (_message: string) => {}
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
+  private canExtend = false
+  private readonly highRange = matchMedia('(dynamic-range: high)')
   get hdrAvailable() {
-    return matchMedia('(dynamic-range: high)').matches && !!this.context?.getConfiguration
+    return this.canExtend && this.highRange.matches
+  }
+  get hdrMessage() {
+    if (!this.canExtend) return 'SDR output. This browser does not expose extended WebGPU tone mapping.'
+    if (!this.highRange.matches) return 'SDR output. This window needs a display with HDR enabled.'
+    return this.hdrActive ? 'Switch to SDR output' : 'Extend highlights on this HDR display'
   }
   private configureRange(hdr: boolean) {
     const context = this.context!,
@@ -74,6 +82,7 @@ export class Lab {
         context.configure({
           device,
           format: 'rgba16float',
+          colorSpace: 'srgb',
           usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
           alphaMode: 'opaque',
           toneMapping: { mode: 'extended' },
@@ -93,7 +102,7 @@ export class Lab {
     this.hdrActive = enabled
     if (hdr && !enabled) {
       this.settings = { ...this.settings, hdr: false }
-      this.onNotice('Extended HDR is unavailable on this display. Using SDR.')
+      this.onNotice(this.hdrAvailable ? 'Could not configure an HDR canvas. Using SDR.' : this.hdrMessage)
     }
     this.dirty = true
     this.onStats()
@@ -121,7 +130,12 @@ export class Lab {
   onReading = (_r: Reading) => {}
   private sampledPoint: ProbePoint | undefined
   private lastSample = 0
-  private pending = 0
+  readonly pacer = new FramePacer()
+  adapterLabel = 'WebGPU'
+  private readonly sampleGpu = (ms: number) => {
+    this.pacer.measure(ms)
+    if (this.stats.enabled) this.stats.measure(ms)
+  }
   private drag?: { x: number; y: number; action: Tool | 'pan'; point: Vector3 }
   private pointers = new Map<number, Vector3>()
   private pinch = 0
@@ -161,7 +175,14 @@ export class Lab {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
       alphaMode: 'opaque',
     })
-    if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
+    this.canExtend = !!context.getConfiguration?.()?.toneMapping
+    const info = adapter.info
+    const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
+    this.pacer.software = !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+    this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
+      .filter(Boolean)
+      .join(' · ')
+    if (this.pacer.software) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
     const [maps] = await Promise.all([loadRock(device, () => this.invalidate()), loadScans()])
@@ -202,6 +223,8 @@ export class Lab {
     stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
     if (!thumbnail) landscapes.prefetch(preset(targetIndex ?? index))
+    const pace = new FramePacer()
+    pace.software = this.pacer.software
     let warmup = 1
     let stopped = false,
       frame = 0,
@@ -209,7 +232,7 @@ export class Lab {
     const draw = (now: number) => {
       if (stopped) return
       const elapsed = (now - before) / 1000
-      if (!warmup && elapsed < 1 / (thumbnail ? 20 : 65)) {
+      if (!pace.allow(now) || (!warmup && elapsed < 1 / (thumbnail ? 20 : 65))) {
         frame = requestAnimationFrame(draw)
         return
       }
@@ -246,15 +269,14 @@ export class Lab {
       camera.advance(dt, s, stationary)
       camera.update(16 / 9, s.fov, 0, s)
       stage.draw(context.getCurrentTexture(), s, steps, dt, 0)
+      const id = pace.submit(now)
+      warmup = 0
+      const time = sim.time.toFixed(3)
       void device.queue.onSubmittedWorkDone().then(() => {
-        if (stopped) return
-        if (warmup) {
-          warmup--
-          before = performance.now()
-        }
-        if (!warmup) canvas.dataset.time = sim.time.toFixed(3)
-        frame = requestAnimationFrame(draw)
+        pace.complete(id, performance.now())
+        if (!stopped) canvas.dataset.time = time
       })
+      frame = requestAnimationFrame(draw)
     }
     frame = requestAnimationFrame(draw)
     return () => {
@@ -329,7 +351,7 @@ export class Lab {
       this.frames = 0
       return
     }
-    if (this.pending >= 2) return
+    if (!this.pacer.allow(now, this.ready)) return
     try {
       this.chain.tick(this.settings, Math.min(0.5, (now - this.before) / 1000))
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
@@ -358,7 +380,7 @@ export class Lab {
       }
       // PNG export uses the SDR output transform even on HDR displays.
       const hdr = settings.hdr && !this.capture && !this.recordSize
-      if (hdr !== this.hdrActive) this.configureRange(hdr)
+      if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       const moving = this.camera.advance(dt, settings, this.keys)
       if (
         !this.sim.paused ||
@@ -383,7 +405,11 @@ export class Lab {
         const live = this.live
         if (this.renderer)
           this.renderer.gpuSample =
-            this.stats.enabled && this.stats.drawNumber++ % 5 === 0 ? this.stats.measure : undefined
+            this.stats.gpuAvailable &&
+            (this.stats.enabled || !this.pacer.software) &&
+            this.stats.drawNumber++ % (this.stats.enabled ? 5 : 12) === 0
+              ? this.sampleGpu
+              : undefined
         this.stage.draw(
           output,
           live,
@@ -410,9 +436,10 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        this.pending++
+        const submitted = this.pacer.submit(now)
         void device.queue.onSubmittedWorkDone().then(() => {
-          this.pending--
+          this.pacer.complete(submitted, performance.now())
+          if (this.disposed) return
           if (!this.ready) {
             this.ready = true
             this.onStats()

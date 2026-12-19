@@ -528,7 +528,7 @@ export class CascadeLab extends LitElement {
     const patch = e.detail
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
-      this.hint('HDR needs an HDR display and a browser with extended WebGPU output. Using SDR.')
+      this.hint(this.lab.hdrMessage)
       return
     }
     if (patch.intro !== undefined || patch.settle !== undefined) this.lab.camera.arrival = 0
@@ -1309,12 +1309,13 @@ export class CascadeLab extends LitElement {
                 <div class="glass corner">
                   <button
                     class="square"
-                    title="Extended dynamic range"
+                    title=${lab.hdrMessage}
+                    aria-description=${lab.hdrMessage}
                     aria-pressed=${lab.hdrActive}
                     aria-label="Toggle HDR"
                     @click=${() => this.change(new CustomEvent('tune', { detail: { hdr: !lab.hdrActive } }))}
                   >
-                    HDR
+                    ${lab.hdrAvailable ? 'HDR' : 'SDR'}
                   </button>
                   ${action('focus', 'Reset camera (R)', () => this.home())}
                   ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}

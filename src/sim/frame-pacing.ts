@@ -1,0 +1,75 @@
+// A fence means "this work has finished". Its promise may settle much later.
+// Treat it as a safety limit, not as a clock. Some WebGPU implementations
+// deliver an entire batch of completions about once every 100 ms.
+export class FramePacer {
+  software = false
+  private sent = 0
+  private retired = 0
+  private due = 0
+  private lastTick = 0
+  private refresh = 16.67
+  private cost = 0
+  private pressure = 0
+  private lastSubmit = 0
+  private stalled = false
+  private queuedAt = 0
+  private lastRetired = 0
+  private burst = 0
+
+  get pending() {
+    return this.sent - this.retired
+  }
+  get gpuMs() {
+    return this.cost
+  }
+  get interval() {
+    return Math.max(this.pressure, this.cost * 1.035)
+  }
+  // Late promises need a longer window even on very fast adapters.
+  // Keep actual outstanding work bounded if a device stops responding.
+  get limit() {
+    if (this.software) return 2
+    return Math.min(18, Math.max(2, 1 + Math.ceil(112 / Math.max(this.refresh, this.interval))))
+  }
+  allow(now: number, ready = true) {
+    const delta = now - this.lastTick
+    this.lastTick = now
+    if (delta >= 3 && delta <= 42) this.refresh += (delta - this.refresh) * 0.22
+    if (this.stalled) {
+      // Residual work after the last batch is more informative than a
+      // single slow fence. Allow one newly submitted frame across a poll.
+      if (this.pending > 1 && now - this.lastSubmit < 210) {
+        this.pressure = Math.min(150, Math.max(this.interval, this.refresh) * 1.14)
+      } else this.pressure *= 0.91
+      this.stalled = false
+    }
+    if (this.pending >= (ready ? this.limit : 2)) return false
+    return now + 0.45 >= this.due
+  }
+  submit(now: number) {
+    this.lastSubmit = now
+    // Carry the fractional remainder across vsyncs without a burst after a pause.
+    this.due = Math.max(now - this.refresh * 0.93, this.due) + this.interval
+    if (this.due < now) this.due = now
+    return ++this.sent
+  }
+  complete(id: number, time: number) {
+    if (id <= this.retired || id > this.sent) return
+    const finished = id - this.retired
+    this.retired = id
+    if (time - this.lastRetired > 3) {
+      this.queuedAt = time
+      this.burst = 0
+    }
+    this.burst += finished
+    this.lastRetired = time
+    if (!this.software && (this.burst > 1 || time - this.queuedAt > 3 || this.pending > 1 || this.pressure)) {
+      this.stalled = true
+    }
+  }
+  measure(ms: number) {
+    // Shader compilation and device initialization are not recurring costs.
+    if (this.software || !(ms > 0 && ms < 180)) return
+    this.cost += (ms - this.cost) * (this.cost ? 0.32 : 1)
+  }
+}

@@ -361,6 +361,12 @@ Hover or keyboard-focus an inspector control for a short explanation. On narrow 
 
 ## Startup and frame budget
 
+The monitor identifies the adapter when the browser provides a name. **Software adapter** means frames are being rasterized on the CPU. An unavailable GPU timer only means that the browser withheld timestamps. The benchmark runs in SDR and its download records the adapter label, timing support and output type.
+
+Version 1.0.1 decouples frame pacing from WebGPU completion callbacks. Some [Firefox builds batch these callbacks](https://bugzilla.mozilla.org/show_bug.cgi?id=1870699). A bounded queue and occasional asynchronous GPU measurements let the renderer keep sending frames between batches. Frame intervals measure submission cadence, which may differ from the frames a display presents.
+
+The corner indicator reads **SDR** when the browser or display cannot provide [extended WebGPU output](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/configure). Hover or press it for the reason. On compatible systems, HDR headroom sets a linear brightness limit relative to reference white. Shadows and midtones stay on the same curve as SDR. The operating system and display can limit the final brightness.
+
 **Performance → Show monitor** displays frame time, FPS, 1% low, tempo and GPU timestamps when available. The timestamps measure graphics passes. The browser does not expose reliable whole-card utilization or temperature. **Quality lock** targets 30–144 FPS. It adjusts Auto resolution and reserves capacity for the incoming scene in a morph. Fixed output dimensions stay fixed. A target cannot guarantee a minimum FPS.
 
 **Waterfall Sim score** runs The Emerald Window, Copper Mine and Symbiotic Sea. At 1080p Ultra or 4K Ultra each shot warms up for 2.5 seconds and measures 8 seconds. A steady 60 FPS scores 1,000. Each scene contributes `0.8 × mean FPS + 0.2 × 1% low`. The result averages the three and multiplies by 1,000 / 60. Compare runs at the same resolution and refresh rate. Quick check is unscored. Download the results as JSON.

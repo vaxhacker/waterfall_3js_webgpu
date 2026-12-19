@@ -1,3 +1,4 @@
+import './pacing.test.mjs'
 import './replay.test.mjs'
 import './tours.test.mjs'
 import './motes.test.mjs'

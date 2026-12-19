@@ -217,6 +217,10 @@ export class ScorePanel extends LitElement {
       ...courses[this.lastMode],
       score: this.score,
       unit: 'ms',
+      adapter: this.lab.adapterLabel,
+      display: 'SDR',
+      gpuTimestamps: this.lab.stats.gpuAvailable,
+      timing: 'Animation frame submission, GPU time for main graphics passes',
       scenes: this.sections.map((s) => ({ ...s, ...frameStats(s.frames) })),
     }
     const a = document.createElement('a')
@@ -234,6 +238,7 @@ export class ScorePanel extends LitElement {
         ><span>1% low · ${low.toFixed(1)}</span>
       </div>
       <pace-plot .data=${frames.slice(-150)}></pace-plot>
+      <small>${this.lab.adapterLabel} · ${this.lab.hdrActive ? 'HDR' : 'SDR'}</small>
       <div class="row">
         <span
           >GPU ·
@@ -324,14 +329,15 @@ export class ScorePanel extends LitElement {
                   <small
                     >${size.width} × ${size.height} ·
                     ${this.mode === 'Quick check' ? 'Playback check only' : '3 scenes · 8 seconds each after warmup'}.
-                    Stops slides and tours, then restores your scene. Keep this tab visible.</small
+                    Runs in SDR. Stops slides and tours, then restores your scene. Keep this tab
+                    visible.</small
                   >
                   <small
                     >1,000 points at a steady 60 FPS. Each scene contributes 80% average FPS and 20% slowest
                     1%. Compare the same resolution and display refresh rate.</small
                   >
                   <small
-                    >${this.lab.stats.gpuAvailable ? 'GPU time covers the main graphics passes.' : 'This browser does not expose GPU timing.'}
+                    >${this.lab.stats.gpuAvailable ? 'GPU time covers the main graphics passes. It does not measure total GPU usage.' : 'WebGPU is rendering. This browser does not expose GPU timing.'}
                     The graph shows frame time. The dashed line marks 60 FPS.</small
                   >
                   ${this.status && this.status !== 'Complete' ? html`<span role="status">${this.status}</span>` : nothing}

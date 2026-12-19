@@ -319,7 +319,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   bokeh: 'Give bright details more weight in the lens blur.',
   filterMix: 'Blend the selected display format into the image.',
   pixel: 'Set the sampling cell size for display filters.',
-  highlights: 'Allow brighter highlights on a compatible HDR display.',
+  highlights: 'Limit highlights relative to reference white in linear light. At 1× the image matches SDR. The display may impose a lower ceiling.',
   basin: 'Extend the simulated pool toward the viewer.',
   opening: 'Spread the foreground banks apart.',
   depth: 'Lower the bed beneath the water.',

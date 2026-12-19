@@ -175,6 +175,30 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
   return composite(formatted,transitionUV(q.uv));
 }
+// The canvas carries extended sRGB. Headroom is a multiple of *linear*
+// reference white. A value of 2 encodes to ~1.353 on the float target.
+fn outputSRGB(v:vec3f)->vec3f {
+  return select(1.055*pow(max(v,vec3f(0.)),vec3f(1./2.4))-.055,v*12.92,v<=vec3f(.0031308));
+}
+struct Print {
+  base:vec3f,
+  specular:vec3f,
+}
+fn printRange(scene:vec3f,headroom:f32)->Print {
+  // Bound radiance before squaring, including overdriven particle layers.
+  let c=clamp(scene,vec3f(0.),vec3f(8192.));
+  let sdr=clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),vec3f(0.),vec3f(1.));
+  let base=outputSRGB(sdr);
+  let peak=max(c.r,max(c.g,c.b));
+  let room=headroom-1.;
+  if(room<=0.||peak<=1.){return Print(base,vec3f(0.));}
+  // A continuous shoulder with zero initial slope keeps diffuse tones
+  // identical. Drive all primaries from one peak to retain highlight hue.
+  let slope=(peak-1.)*(peak-1.);
+  let light=room*slope/(slope+8.*room);
+  return Print(base,outputSRGB(sdr+light*(c/peak))-base);
+}
+
 @fragment fn finish(q:Quad)->@location(0) vec4f {
   var uv=q.uv;
   let blend=transitionUV(uv);
@@ -405,9 +429,8 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
     let highlights=smoothstep(.23,.95,y);
     c=shadows*gradeTarget(c,g.darkGrade)+(1.-shadows-highlights)*gradeTarget(c,g.midGrade)+highlights*gradeTarget(c,g.brightGrade);
   }
-  let extended=(vec3f(1.)-exp(-max(c-1.,vec3f(0.))*.32))*max(0.,g.flags.w-1.)*g.flags.z;
-  c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);
-  c=pow(clamp(c,vec3f(0.),vec3f(1.)),vec3f(1./2.2));
+  let paper=printRange(c,select(1.,g.flags.w,g.flags.z>0.));
+  c=paper.base;
 
   if(g.style.x==1.){
     // Ink and pigment at a fixed page size. Integrate the hatch strokes
@@ -515,7 +538,7 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
     let border=abs(lensDistance(q.uv)-1.)*g.screen.y*g.timeLens.z;
     c+=vec3f(.62,.9,1.)*g.lensTrim.y*exp(-border*.59);
   }
-  var result=satColor(c)+extended;
+  var result=satColor(c)+paper.specular;
   if(g.lens.z>0. && abs(uv.y-.5)>.394){result=vec3f(0.);}
   if(g.transition.x==1.){
     let shift=u32(round(fade*g.passage.w));
@@ -527,6 +550,9 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
     result*=g.transition.y*(1.+g.passage.w*fade*carrier);
   }else if(g.transition.x==3.){
     result=mix(result,vec3f(1.),g.passage.y*(1.-g.transition.z)*(1.-g.transition.z));
+  }
+  if(g.transition.x==2. && g.flags.z>0.){
+    result=clamp(result,vec3f(0.),outputSRGB(vec3f(g.flags.w)));
   }
   if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,1.);}
   return composite(result,blend);

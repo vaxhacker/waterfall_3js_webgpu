@@ -1,5 +1,5 @@
-// Timestamp just the graphics passes. No queue fence or buffer allocation
-// is added to normal, unmonitored frames.
+// Sample graphics passes asynchronously. Reuse the same readback on
+// monitored frames and for the less frequent pacing samples.
 export class RenderTimer {
   private readonly query: GPUQuerySet
   private readonly resolve: GPUBuffer
