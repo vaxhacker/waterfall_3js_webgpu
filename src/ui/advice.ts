@@ -1,3 +1,14 @@
+import { saverAdvice } from '../sim/saver'
+import { moteAdvice } from '../sim/motes'
+import { oilAdvice } from '../sim/oil'
+import { skyAdvice } from '../sim/sky'
+import { splashAdvice } from '../sim/splash'
+import { steamAdvice } from '../sim/steam'
+import { lifeAdvice } from '../sim/life'
+import { rippleAdvice } from '../sim/ripples'
+import { chainAdvice } from '../sim/sidechain'
+import { audioAdvice } from '../sim/audio-design'
+import { colorAdvice } from '../sim/color'
 import { opticsAdvice } from '../sim/optics'
 import { textureAdvice } from '../sim/textures'
 import { designerAdvice } from '../sim/designer'
@@ -29,6 +40,22 @@ const lamps = Object.fromEntries(
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...lamps,
+  ...moteAdvice,
+  ...saverAdvice,
+  ...oilAdvice,
+  ...skyAdvice,
+  ...splashAdvice,
+  ...steamAdvice,
+  tipDelay: 'Wait this long before showing a hint on hover or keyboard focus.',
+  tipWidth: 'Set the line length of hints within the available space.',
+  tipOpacity: 'Control how much of the scene shows behind a tooltip.',
+  tipSize: 'Change the reading size of tooltip text.',
+  ...lifeAdvice,
+  ...rippleAdvice,
+  ...chainAdvice,
+  ...audioAdvice,
+  routeAmounts: 'Individual strength and direction of each mapping.',
+  ...colorAdvice,
   ...opticsAdvice,
   ...textureAdvice,
   ...designerAdvice,
@@ -181,6 +208,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   airTemp: 'Cold air grows the ice shell during exposure. Positive temperatures melt it.',
   iceHours: 'Set how long the starting ice has been exposed to the selected air temperature.',
   iceGrowth: 'Advance the freezing or melting clock by hours for each simulated second.',
+  iceGrain: 'Change the scale of the frozen plates. Smaller crystals produce more fine seams.',
+  iceFissure: 'Illuminate hairline cracks inside the ice and along the edges of frozen plates.',
+  iceScatter: 'Increase the absorption of warm light through thick ice, leaving blue depths.',
+  iceGlaze: 'Grow a stationary ice skin inward from sheltered water as the falls freeze.',
   iceRidge: 'Thicken the rigid columns of ice.',
   iceVeins: 'Increase light scattered by fractures and trapped air.',
   iceDrip: 'Speed up drops leaving partially frozen tips. Zero stops them.',

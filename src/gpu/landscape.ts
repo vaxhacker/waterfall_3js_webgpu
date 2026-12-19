@@ -93,11 +93,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     k = 0.55,
     mat = 0,
     tilt = (rand() - 0.5) * 0.6,
+    foundation = false,
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
     if (mat === 4) return
     if (mat === 5 && ordinary) return
-    if (mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1) return
+    if (!foundation && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
+      return
     if (mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
     const avg = Math.cbrt(rx * ry * rz)
     const pos = templates[avg < 0.19 ? 0 : avg < 0.6 || mat === 4 ? 1 : avg < 1.4 ? 2 : 3]!
@@ -142,7 +144,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const cliff = rise * (0.54 + ridges * 0.35 + 0.073 * spur)
     const terrace = Math.sin(4.3 * cliff + 0.49 * fold) * 0.14
     const dune = rise * (0.29 + ridges * 0.19) + 0.38 * Math.sin(0.59 * x + 0.26 * z + ridges)
-    const relief = area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
+    const escarpment = rise * (0.58 + 0.21 * ridges) + 0.43 * fold
+    const benches = 2.6 * Math.floor(escarpment / 2.6) + 0.24 * (escarpment % 2.6)
+    const relief =
+      area === 13 ? benches + spur * 0.22 : area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
     const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
     return [x, y, z]
   }
@@ -218,7 +223,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   rock(-3.8, 0.05, 6.7, 1.44, 0.76, 1.32)
   rock(3.35, 0.02, 5.95, 1.64, 0.91, 1.42)
   rock(-2.72, -0.1, 6.32, 0.65, 0.47, 0.65)
-  rock(1.6, -0.09, 4.23, 0.73, 0.45, 0.54)
+  rock(s.region === 'Cavern' ? 3.62 : 1.6, s.region === 'Cavern' ? -0.48 : -0.09, 4.23, 0.73, 0.45, 0.54)
 
   for (let i = 0; i < 50; i++) {
     const t = (TAU * i) / 50,
@@ -241,7 +246,38 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   rock(1.08, 4.86, -3.08, 0.65, 1.54, 0.54, 0.47)
   rock(-1.64, 6.22, -3.31, 0.37, 0.32, 0.54, 0.58)
-  rock(-3.06, 3.1, -2.35, 0.82, 0.59, 1.12, 0.48)
+  // Tie the left buttress into the bank and the bed. An isolated cap here
+  // appears suspended when the thaw opens the neighboring ribbon.
+  rock(-3.84, 0.96, -3.03, 0.74, 1.93, 0.81, 0.48)
+  if (s.region === 'Redwall canyon') {
+    // Nested sandstone abutments with stepped caps. The lowest course
+    // penetrates the bed. Subsequent courses overlap along the entire wall.
+    for (const sign of [-1, 1]) {
+      for (let column = 0; column < 12; column++) {
+        const z = -13 + column * 2.57
+        const x = sign * (7.12 + 1.26 * Math.sin(column * 1.75 + sign) + Math.max(z, 0) * 0.49)
+        const top = Math.max(
+          2,
+          Math.round(s.rockHeight * (7 + Math.sin(3.5 + sign * column * 1.09) * 2 - Math.max(z, 0) * 0.36)),
+        )
+        for (let layer = 0; layer < top; layer++) {
+          const width = (2.26 - (1.12 * layer) / top) * s.rockWidth
+          rock(
+            x + sign * (0.18 * layer + s.rockTilt),
+            layer * 1.28 - 0.34,
+            z,
+            width,
+            1.11,
+            2.27,
+            0.42,
+            0,
+            0.037 * sign,
+            true,
+          )
+        }
+      }
+    }
+  }
   placeTerrain(s, tri, preview)
   cavern(s, tri, preview)
   if (area === 3) {

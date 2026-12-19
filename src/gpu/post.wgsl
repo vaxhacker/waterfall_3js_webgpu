@@ -147,15 +147,18 @@ fn transitionUV(point:vec2f)->Composite{
   var arrivalUV=uv;
   if(t>0.){
     let cascade=g.signal.w<0.;
-    let water=fbm(vec2f(uv.x*19.,uv.y*4.-t*3.))-.5;
+    let ripple=uv/g.passage.x;
+    let motion=t*g.passage.y;
+    let water=fbm(vec2f(ripple.x*19.,ripple.y*4.-motion*3.))-.5;
     let seam=(uv.y-.5)*select(.17,.82,cascade)+water*select(.06,.17,cascade);
     let feather=.055+g.materials.y*select(.86,.53,cascade);
     let edge=.5*select(.23,.99,cascade)+feather;
-    let k=t*t*(3.-2.*t);
+    let eased=t*t*(3.-2.*t);
+    let k=eased+g.passage.z*eased*(1.-eased);
     blendWeight=smoothstep(seam-feather,seam+feather,(2.*k-1.)*edge);
     let p=uv-.5;
     let spin=g.materials.w*vec2f(-p.y,p.x)*exp(-dot(p,p)*5.);
-    let wave=vec2f(water,.24*sin(uv.x*19.+t*6.)+water)*select(.085,.21,cascade);
+    let wave=vec2f(water,.24*sin(ripple.x*19.+motion*6.)+water)*select(.085,.21,cascade);
     let field=(spin+wave*g.materials.z)*sin(PI*t);
     uv=clamp(uv+field*blendWeight,vec2f(.001),vec2f(.999));
     arrivalUV=clamp(arrivalUV-field*(1.-blendWeight),vec2f(.001),vec2f(.999));
@@ -178,13 +181,15 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
   uv=blend.exit;
   let fade=1.-g.transition.y;
   let radiusFromCenter=length((uv-.5)*vec2f(g.screen.x/g.screen.y,1.));
-  let phaseAngle=2.*PI*(12.*radiusFromCenter-2.*g.transition.z);
+  let phaseAngle=2.*PI*(g.passage.x*radiusFromCenter-g.passage.y*g.transition.z);
   if(g.transition.x==1.){
-    let row=floor(q.pos.y/max(1.,g.screen.y/64.));
-    let glitch=hash(row+floor(g.transition.z*18.)*67.);
-    uv.x=fract(uv.x+round((glitch-.5)*64.*fade*fade)/128.);
+    let row=floor(q.pos.y/max(1.,g.screen.y/g.passage.x));
+    let glitch=hash(row+floor(g.transition.z*g.passage.y)*67.);
+    uv.x=fract(uv.x+round((glitch-.5)*64.*g.passage.z*fade*fade)/128.);
   }else if(g.transition.x==2.){
-    uv=clamp(uv+(uv-.5)*sin(phaseAngle)*.09*fade,vec2f(.001),vec2f(.999));
+    uv=clamp(uv+(uv-.5)*sin(phaseAngle)*g.passage.z*fade,vec2f(.001),vec2f(.999));
+  }else if(g.transition.x==3.){
+    uv=.5+(uv-.5)/(1.+g.passage.x*(1.-g.transition.z)*(1.-g.transition.z));
   }
   if(g.timeLens.z>0.){
     uv=mix(uv,g.timeLens.xy+(uv-g.timeLens.xy)/g.lensTrim.x,lensMask(uv));
@@ -311,23 +316,135 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
   }
   c+=b.rgb*g.optics.y+lightColor()*b.a*g.optics.z*0.35;
   c+=b.rgb*vec3f(.39,.061,.016)*g.emulsion.z;
+  if(g.flare.x>0.&&all(g.screen.zw>vec2f(0.))&&all(g.screen.zw<vec2f(1.))){
+    let aspect=vec2f(g.screen.x/g.screen.y,1.);
+    let origin=g.screen.zw;
+    var visibility=0.;
+    for(var i=0;i<7;i++){
+      let a=2.4*f32(i);
+      let pos=origin+.006*sqrt(f32(i))*vec2f(cos(a),sin(a))/aspect;
+      visibility+=smoothstep(.99993,.99999,sampleZ(pos))/7.;
+    }
+    let p=(uv-origin)*aspect;
+    let r=length(p);
+    let angle=atan2(p.y,p.x+.000001)-g.ghosts.w;
+    let rays=pow(abs(cos(angle*g.ghosts.z*.5)),72.);
+    let streak=exp(-abs(r*sin(angle))*480.-r*4.5)*g.ghosts.y;
+    var lens=solarColor()*(.13*streak+(.08+.42*rays)*exp(-r*27./g.flare.z));
+    for(var i=0;i<i32(g.flare.w);i++){
+      let f=f32(i);
+      let loc=origin+(.5-origin)*(.58+hash(f+32.)*1.89)*g.flare.y;
+      let x=length((uv-loc)*aspect)/(g.flare.z*(.009+.087*hash(f+17.)));
+      let spectrum=.52+.48*cos(f*4.35+vec3f(0.,2.,4.));
+      let rim=x-1.+vec3f(.086,0.,-.086)*g.ghosts.x;
+      lens+=spectrum*(.125*exp(-rim*rim*125.)+.045*(1.-smoothstep(.8,1.,x)));
+    }
+    c+=lens*g.flare.x*visibility*g.droplet.w;
+  }
   if(g.damage.x>0.){
     let shift=vec2f(g.damage.z*g.damage.x*(.3+tear)/g.screen.x,0.);
     c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
   }
+  if(any(g.desktop>vec4f(0.))||g.saver.y>0.){
+    let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
+    let actor=tag==61.||tag==62.||(tag>=44.&&tag<=46.);
+    let p=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.);
+    let t=g.eye.w*g.enamel.w;
+    let r=length(p);
+    let theta=atan2(p.y,p.x+.000001);
+    var desktop=c*(1.-g.desktop.x);
+    if(g.desktop.y>0.){
+      let grid=vec2f(theta*51.,log(max(.002,r))*4.4-t*3.5);
+      let lane=floor(grid.x);
+      let cell=vec2f(grid.x,grid.y+hash(lane)*23.);
+      let id=lane+floor(cell.y)*311.;
+      let sparkle=hash(id);
+      let spot=fract(cell)-vec2f(.19+.62*hash(id+7.),.5);
+      let d=length(spot*vec2f(1.,4.6));
+      let lum=(1.-smoothstep(.028,.135,d))*smoothstep(.45,.92,sparkle)*smoothstep(.05,.51,r);
+      desktop+=g.desktop.y*vec3f(.64,.84,1.45)*lum*2.;
+    }
+    if(g.desktop.z>0.){
+      let lake=p.y-.228;
+      let x=p.x+select(0.,.015*sin(p.y*276.+t*3.2)*smoothstep(0.,.21,lake),lake>0.);
+      let column=floor(x*14.);
+      let height=.047+pow(hash(column+9.),1.31)*.322;
+      if(abs(lake)<height&&fract(x*14.)>.041){
+        let pixel=vec2f(x*144.,abs(lake)*81.);
+        let seed=floor(pixel.x)+floor(pixel.y)*239.;
+        let power=step(.59,hash(seed+floor(t*.57+hash(seed+9.))));
+        let lit=power*step(.32,fract(pixel.x))*step(.39,fract(pixel.y));
+        let pane=mix(vec3f(1.37,.54,.14),vec3f(.17,.72,1.25),hash(seed+41.));
+        let strength=select(1.,.36*exp(-lake*5.),lake>0.);
+        desktop=mix(desktop,vec3f(.008,.013,.032)+pane*lit*strength*g.desktop.z,.86);
+      }
+    }
+    if(g.desktop.w>0.){
+      let a=g.saver.x*theta+t*.74;
+      let b=t*1.71+theta;
+      for(var j=0;j<7;j++){
+        let f=f32(j);
+        let path=.237+.135*cos(a+.16*f)+.047*sin(3.*b-f*.32);
+        let d=abs(r-path);
+        let line=1.-smoothstep(.00046,.00137+1./g.screen.y,d);
+        let ink=.5+.5*cos(f*.5+b+vec3f(0.,2.1,4.2));
+        desktop+=g.desktop.w*ink*(line+.11*exp(-d*140.));
+      }
+    }
+    let beam=length(p-vec2f(.48*cos(t*1.37),.31*sin(t*1.85)));
+    desktop*=1.-g.saver.y*smoothstep(.115,.153,beam);
+    c=select(desktop,c,actor);
+  }
   c*=g.film.y/100.*exp2(g.sun.w)*(1.-0.72*dot(uv-0.5,uv-0.5));
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
   c=max(vec3f(0.),c-0.012);
+  if(g.darkGrade.w+g.midGrade.w+g.brightGrade.w>0.){
+    let y=luma(c);
+    let shadows=1.-smoothstep(.01,.19,y);
+    let highlights=smoothstep(.23,.95,y);
+    c=shadows*gradeTarget(c,g.darkGrade)+(1.-shadows-highlights)*gradeTarget(c,g.midGrade)+highlights*gradeTarget(c,g.brightGrade);
+  }
   let extended=(vec3f(1.)-exp(-max(c-1.,vec3f(0.))*.32))*max(0.,g.flags.w-1.)*g.flags.z;
   c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);
   c=pow(clamp(c,vec3f(0.),vec3f(1.)),vec3f(1./2.2));
 
   if(g.style.x==1.){
-    let paper=fbm(uv*470.);
-    let ink=length(vec2f(dpdx(luma(c)),dpdy(luma(c))));
-    let hatch=step(0.48,fract((q.pos.x+q.pos.y)*0.24));
-    c=mix(c,vec3f(1.,0.79,0.51)*luma(c),0.7)*(0.79+paper*0.39)-sat(ink*2.)*0.38-hatch*sat(0.48-luma(c))*0.24;
+    // Ink and pigment at a fixed page size. Integrate the hatch strokes
+    // over a pixel to suppress shimmer as the plate moves through the lens.
+    let page=uv*g.screen.xy*(1080./g.screen.y);
+    let fibers=noise(page*vec2f(.19,1.86));
+    let stain=fbm(page*.022);
+    let y=sat(luma(c));
+    let cut=page/g.folio.w+stain*.44;
+    let aa=clamp(1080./(g.screen.y*g.folio.w),.035,.48);
+    let stroke=abs(fract(vec2f(cut.x+.74*cut.y,cut.y-.78*cut.x))-.5);
+    let hatch=1.-smoothstep(vec2f(.075)-aa*.5,vec2f(.075)+aa*.5,stroke);
+    let ink=sat(g.folio.x*(2.46*length(vec2f(dpdx(y),dpdy(y)))+.32*abs(fibers-.5)));
+    let lines=sat(g.folio.z*(hatch.x*sat(.98-1.7*y)+hatch.y*sat(.66-1.74*y)));
+    let leaf=vec3f(1.,.62,.083)*(.87+.31*fibers)+.22*smoothstep(.58,.86,stain);
+    let vellum=vec3f(1.,.876,.64)*(1.+g.vellum.x*(.23*(stain-.5)+.17*(fibers-.5)));
+    let black=vec3f(.095,.054,.073);
+    let azurite=vec3f(.073,.25,.39);
+    let verdigris=vec3f(.21,.49,.4);
+    let clay=vec3f(.72,.19,.093);
+    let chroma=c.r-c.b+.15*(stain-.5);
+    var mineral=mix(azurite,verdigris,smoothstep(-.13,.03,c.g-c.b));
+    mineral=mix(mineral,clay,smoothstep(.015,.18,chroma));
+    let axis=vec3f(.57735027);
+    mineral=mineral*cos(g.vellum.w)+cross(axis,mineral)*sin(g.vellum.w)+axis*dot(axis,mineral)*(1.-cos(g.vellum.w));
+    let wash=mix(mix(black,mineral,smoothstep(0.,.39,y)),vellum,smoothstep(.38,.84,y));
+    c=mix(c,wash,g.folio.y);
+    c=mix(c,black,sat(.88*ink+.68*lines));
+    c=mix(c,leaf,sat(g.vellum.y*(ink*1.8+.17)*smoothstep(.46,.81,y+stain*.2)));
+    let edge=min(uv,1.-uv)*g.screen.xy*(1080./g.screen.y);
+    let d=min(edge.x,edge.y);
+    let band=abs(d-19.);
+    let lozenge=abs(fract((page.x+page.y)*.053)-.5)+band*.035;
+    let jewel=mix(clay,azurite,step(.5,fract((page.x+page.y)*.0265)));
+    let rule=select(select(jewel,leaf,lozenge>.35),leaf,band>5.);
+    let pigment=select(vellum,rule,band<7.||abs(d-31.)<1.5);
+    c=mix(c,pigment,g.vellum.z*(1.-smoothstep(32.,35.,d)));
   }else if(g.style.x==2.){
     c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c);
   }else if(g.style.x==FANTASY){
@@ -401,13 +518,15 @@ fn composite(color:vec3f,blend:Composite)->vec4f{
   var result=satColor(c)+extended;
   if(g.lens.z>0. && abs(uv.y-.5)>.394){result=vec3f(0.);}
   if(g.transition.x==1.){
-    let shift=u32(round(fade*6.));
+    let shift=u32(round(fade*g.passage.w));
     let bytes=vec3u(round(satColor(result)*255.));
     let crushed=vec3f((bytes>>vec3u(shift))<<vec3u(shift))/255.;
     result=mix(result,crushed,fade)*g.transition.y;
   }else if(g.transition.x==2.){
     let carrier=cos(phaseAngle+vec3f(0.,2.0944,-2.0944));
-    result*=g.transition.y*(1.+.95*fade*carrier);
+    result*=g.transition.y*(1.+g.passage.w*fade*carrier);
+  }else if(g.transition.x==3.){
+    result=mix(result,vec3f(1.),g.passage.y*(1.-g.transition.z)*(1.-g.transition.z));
   }
   if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,1.);}
   return composite(result,blend);

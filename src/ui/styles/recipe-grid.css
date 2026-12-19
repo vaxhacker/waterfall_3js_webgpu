@@ -1,0 +1,31 @@
+:host,
+.controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: var(--ui-label);
+}
+.recipes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.recipes button {
+  min-height: 36px;
+  padding: 6px;
+  border: var(--ui-stroke);
+}
+.recipes button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: var(--aqua);
+}
+details {
+  border-top: var(--ui-stroke);
+}
+summary {
+  padding: 11px 0 2px;
+  color: var(--aqua);
+  cursor: pointer;
+}
+.controls {
+  padding-top: 12px;
+}

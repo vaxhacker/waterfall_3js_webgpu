@@ -1,0 +1,78 @@
+.scene.cues {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  background: #00111550;
+}
+.scene.cues:hover {
+  background: var(--ui-hover);
+}
+.cues:focus-within {
+  outline: 2px solid var(--aqua);
+}
+.cues select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.cues option {
+  color: #f3fbfc;
+  background: #102227;
+}
+.cues b {
+  color: var(--aqua);
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.cues i {
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  left: 4px;
+  right: 4px;
+  background: var(--aqua);
+  transform-origin: left;
+  pointer-events: none;
+}
+.tour-actions .auto {
+  padding: 0 8px;
+  font-size: var(--ui-detail);
+  border-radius: 9px 0 0 9px;
+}
+.tour-actions .stop {
+  border-left: 1px solid #06241f42;
+  border-radius: 0;
+  width: 31px;
+}
+.chooser button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.presenting ~ :is(flow-inspector, .dock, .reopen, .info, .corner),
+.presenting .studio-actions {
+  display: none;
+}
+@media (max-width: 570px) {
+  .tour-actions .auto {
+    width: 31px;
+    padding: 0;
+  }
+  .auto span,
+  .scene.cues > svg {
+    display: none;
+  }
+  .scene.cues {
+    gap: 4px;
+  }
+  .presenting .utilities .exit {
+    display: inline-flex;
+  }
+  .presenting .utilities button:not(.exit) {
+    display: none;
+  }
+}

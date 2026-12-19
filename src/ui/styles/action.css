@@ -1,0 +1,24 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+.text {
+  gap: 6px;
+  height: 34px;
+  padding-inline: 9px;
+  color: var(--action-color, inherit);
+  font-size: var(--ui-detail);
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.55;
+}
+button[aria-pressed='true'] {
+  border-color: currentColor;
+  color: var(--aqua);
+}
+@media (max-width: 1250px) {
+  .text span {
+    display: none;
+  }
+}

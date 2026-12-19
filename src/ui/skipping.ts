@@ -1,3 +1,4 @@
+import recipegridStyles from './styles/recipe-grid.css'
 import { css, html } from 'lit'
 import { skipDefaults, skipPatterns, skipRecipes } from '../sim/skipping'
 import { SettingsPanel } from './fields'
@@ -8,42 +9,15 @@ const keys = Object.keys(skipDefaults) as (keyof typeof skipDefaults)[]
 export class SkipControls extends SettingsPanel {
   static override styles = [
     ...super.styles,
+    recipegridStyles,
     css`
-      :host,
-      .controls {
-        display: grid;
-        gap: 12px;
-        font-size: 13px;
-      }
-      .recipes {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-      }
-      button {
-        min-height: 36px;
-        padding: 6px;
-        border: 1px solid #ffffff2b;
-      }
-      button[aria-pressed='true'] {
-        border-color: var(--aqua);
-      }
       .toggle {
+        min-height: 36px;
         padding: 8px 12px;
+        border: var(--ui-stroke);
       }
       .toggle span {
         margin-left: auto;
-      }
-      details {
-        border-top: 1px solid #ffffff1c;
-      }
-      summary {
-        color: var(--aqua);
-        cursor: pointer;
-        padding: 11px 0 2px;
-      }
-      .controls {
-        padding-top: 12px;
       }
     `,
   ]

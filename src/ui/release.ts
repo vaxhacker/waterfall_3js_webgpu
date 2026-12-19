@@ -1,5 +1,5 @@
+import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
-import { shared } from './shared'
 
 const storageKey = 'cascade:resume'
 const build = document.querySelector<HTMLMetaElement>('meta[name="cascade-version"]')?.content
@@ -30,7 +30,7 @@ export class ReleaseNotice extends LitElement {
   snapshot?: () => string
   busy?: () => boolean
   static override styles = [
-    shared,
+    ...foundation,
     css`
       :host {
         position: fixed;

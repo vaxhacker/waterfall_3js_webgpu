@@ -1,48 +1,41 @@
-import { LitElement, css, html, nothing, type PropertyValues } from 'lit'
+import slidesStyles from './styles/slides.css'
+import { foundation } from './foundation'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { cache } from 'lit/directives/cache.js'
 import {
   defaultSlides,
+  minHold,
   transitions,
-  type SlideFrame,
+  type TransitionShape,
   type SlideOptions,
   type Transition,
 } from '../sim/slides'
+import type { Tour } from '../sim/tours'
 import './morph'
-import { minHold, type MorphShape } from '../sim/slides'
 import './tours'
 import { presets, type Settings } from '../sim/settings'
-import { shared, action } from './shared'
+import { action } from './shared'
 import { emit } from './fields'
 import { icon } from './icons'
 import type { Preview } from './browser'
 
-// Apply the same compositor effects to the live canvas and the isolated audition.
-export function present(canvas: HTMLCanvasElement, frame?: SlideFrame) {
-  const style = canvas.style
-  const visible = frame?.visibility ?? 1
-  const darkness = 1 - visible
-  style.clipPath =
-    frame?.mode === 'Iris'
-      ? `circle(${72 * visible}% at center)`
-      : frame?.mode === 'Wipe'
-        ? `inset(0 ${frame.incoming ? darkness * 100 : 0}% 0 ${frame.incoming ? 0 : darkness * 100}%)`
-        : ''
-  style.opacity = frame?.mode === 'Fade' ? String(visible) : ''
-  if (!frame || frame.complete) {
-    style.clipPath = style.opacity = ''
-  }
-}
+export { present } from './present'
 
 export class SlideSettings extends LitElement {
   static override properties = {
     preview: { attribute: false },
     settings: { attribute: false },
     editor: { state: true },
+    activeTour: { attribute: false },
+    playing: { type: Boolean },
     options: { attribute: false },
     index: { type: Number },
     audition: { state: true },
   }
   declare settings?: Settings
   declare editor: boolean
+  declare activeTour?: Tour
+  declare playing: boolean
   declare options: SlideOptions
   declare index: number
   declare audition: Transition | null
@@ -53,148 +46,12 @@ export class SlideSettings extends LitElement {
   constructor() {
     super()
     this.editor = false
+    this.playing = false
     this.options = defaultSlides
     this.audition = null
     this.index = 0
   }
-  static override styles = [
-    shared,
-    css`
-      :host {
-        position: fixed;
-        inset: 76px 0 0;
-        z-index: 7;
-        display: flex;
-        justify-content: center;
-        align-items: flex-start;
-      }
-      section.glass {
-        width: min(375px, 94vw);
-        max-height: calc(100% - 12px);
-        overflow: auto;
-        overscroll-behavior: contain;
-        scrollbar-width: thin;
-        padding: 14px 18px 18px;
-        background-color: hsl(var(--tint) 5% / 0.58);
-      }
-      section.glass:has(tour-editor) {
-        width: min(480px, 94vw);
-      }
-      header,
-      .lineup,
-      label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      label {
-        margin-top: 12px;
-        font-size: 13px;
-        flex-wrap: wrap;
-        gap: 5px;
-      }
-      output {
-        font: 13px monospace;
-        color: var(--aqua);
-      }
-      input {
-        accent-color: var(--aqua);
-        width: 100%;
-        height: 18px;
-        margin: 0;
-        cursor: pointer;
-      }
-      h3 {
-        font-size: 12px;
-        font-weight: 500;
-        color: #c4d3d4;
-        margin: 18px 0 9px;
-      }
-      .modes {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-      }
-      .modes button {
-        font-size: 13px;
-        border: 1px solid #ffffff20;
-        justify-content: start;
-        padding: 9px 10px;
-      }
-      .modes button[aria-pressed='true'] {
-        border-color: var(--aqua);
-      }
-      .lineup {
-        gap: 16px;
-      }
-      .lineup label {
-        flex: 1;
-      }
-      p {
-        font-size: 12px;
-        color: #d0dee0;
-        line-height: 1.45;
-        min-height: 35px;
-        margin: 8px 0 0;
-      }
-      .frame {
-        position: relative;
-        overflow: hidden;
-        aspect-ratio: 16/9;
-        background: #02090b;
-        border-radius: 10px;
-        margin-top: 13px;
-      }
-      .frame span {
-        position: absolute;
-        top: 8px;
-        left: 8px;
-        background: #071019bc;
-        border-radius: 5px;
-        padding: 4px 8px;
-        font-size: 11px;
-        color: #e4fefa;
-      }
-      canvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-      }
-      .route {
-        font-size: 12px;
-        color: var(--aqua);
-        margin: 6px 0 0;
-        text-align: center;
-      }
-      .reset {
-        color: var(--aqua);
-        font-size: 12px;
-        padding: 6px 8px;
-      }
-      .backdrop {
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-      }
-      @media (max-width: 810px), (max-height: 550px) {
-        :host {
-          inset: 62px 0 0;
-        }
-      }
-      @media (max-height: 715px) {
-        .frame {
-          width: min(65%, 230px);
-          margin: 8px auto 0;
-        }
-        .modes button {
-          padding-block: 6px;
-        }
-        h3 {
-          margin-top: 8px;
-        }
-      }
-    `,
-  ]
+  static override styles = [...foundation, slidesStyles]
   private release() {
     clearTimeout(this.pending)
     this.stop?.()
@@ -222,6 +79,7 @@ export class SlideSettings extends LitElement {
     }
     if (!changes.has('index') && !changes.has('preview') && !changes.has('editor')) return
     this.release()
+    if (changes.has('editor')) this.renderRoot.querySelector('section')?.scrollTo(0, 0)
     if (this.editor) return
     this.pending = window.setTimeout(() => {
       this.stop = this.preview?.(this.renderRoot.querySelector('canvas')!, this.index, () => this.demo)
@@ -257,17 +115,28 @@ export class SlideSettings extends LitElement {
     return html`<div class="backdrop" @click=${dismiss}></div>
       <section class="glass" aria-label="Slideshow settings">
         <header>
-          <h2>${icon('slideshow')}Slideshow</h2>
-          <button class="reset" aria-pressed=${this.editor} @click=${() => (this.editor = !this.editor)}>
-            ${this.editor ? 'Timing' : 'Tours'}
-          </button>
+          <div class="views" role="group" aria-label="Playback">
+            <button aria-pressed=${this.editor} @click=${() => (this.editor = true)}>
+              ${icon('play', 13)}Tours
+            </button>
+            <button aria-pressed=${!this.editor} @click=${() => (this.editor = false)}>
+              ${icon('slideshow', 16)}Slideshow
+            </button>
+          </div>
           ${this.editor ? nothing : html`<button class="reset" @click=${() => this.change(defaultSlides)}>Reset</button>`}
           ${action('close', 'Close slideshow settings', dismiss)}
         </header>
-        ${
+        ${cache(
           this.editor
-            ? html`<tour-editor .index=${this.index} .settings=${this.settings}></tour-editor>`
-            : html`${this.range('Time per scene', 'hold')}
+            ? html`<tour-editor
+                .index=${this.index}
+                .settings=${this.settings}
+                .activeTour=${this.activeTour}
+              ></tour-editor>`
+            : html`<button class="start" @click=${() => emit(this, 'toggle-slides', null)}>
+                  ${this.playing ? 'Stop slideshow' : html`${icon('play', 14)}Start slideshow`}
+                </button>
+                ${this.range('Time per scene', 'hold')}
                 <div class="modes">
                   <button
                     aria-pressed=${!this.options.shuffle}
@@ -316,16 +185,16 @@ export class SlideSettings extends LitElement {
                 ${this.options.mode === 'Cut' ? nothing : html`<div class="lineup">${this.range(blending ? 'First half' : 'Fade out', 'out')}${this.range(blending ? 'Second half' : 'Fade in', 'in')}</div>`}
                 ${
                   blending
-                    ? html`<div class="modes">
-                          ${[0, 0.5, 1].map((hold) => html`<button ?disabled=${hold < minHold(this.options)} aria-pressed=${hold === this.options.hold} @click=${() => this.change({ hold })}>${hold === 0 ? 'Continuous' : hold + ' s'}</button>`)}
-                        </div>
-                        <morph-controls
-                          .options=${this.options}
-                          @shape-change=${(event: CustomEvent<Partial<MorphShape>>) => this.change(event.detail)}
-                        ></morph-controls>`
+                    ? html`<div class="modes holds">
+                        ${[0, 0.5, 1].map((hold) => html`<button ?disabled=${hold < minHold(this.options)} aria-pressed=${hold === this.options.hold} @click=${() => this.change({ hold })}>${hold === 0 ? 'Continuous' : hold + ' s'}</button>`)}
+                      </div>`
                     : nothing
-                } `
-        }
+                }
+                <morph-controls
+                  .options=${this.options}
+                  @shape-change=${(event: CustomEvent<Partial<TransitionShape>>) => this.change(event.detail)}
+                ></morph-controls>`,
+        )}
       </section>`
   }
 }

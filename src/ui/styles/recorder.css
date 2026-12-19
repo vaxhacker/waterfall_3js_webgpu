@@ -1,0 +1,81 @@
+:host {
+  display: contents;
+}
+dialog {
+  width: min(385px, 94vw);
+}
+label,
+.recording {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+label {
+  padding: 7px 0;
+  font-size: var(--ui-label);
+}
+select,
+input[type='number'] {
+  width: 146px;
+  background: #0e2127;
+  border: 1px solid #fff3;
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: var(--ui-label);
+}
+small,
+output {
+  display: block;
+  font-size: var(--ui-detail);
+  color: #cbe4e0;
+  margin: 8px 0;
+  line-height: 1.55;
+}
+output {
+  color: var(--aqua);
+}
+.recording {
+  position: fixed;
+  z-index: 10;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff685e;
+}
+.recording button,
+footer button,
+a {
+  padding: 9px 12px;
+  border-radius: var(--ui-radius);
+  background: #ffffff1f;
+  color: inherit;
+  text-decoration: none;
+}
+a,
+footer button:first-child {
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+  font-weight: 650;
+}
+footer {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+video {
+  width: 100%;
+  max-height: 30dvh;
+  border-radius: 8px;
+  background: black;
+  margin-top: 8px;
+}

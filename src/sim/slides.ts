@@ -1,3 +1,4 @@
+import { readShape, transitionDefaults, transitionDuration, type TransitionShape } from './transition'
 import { controls, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -11,12 +12,14 @@ export const transitions = {
   'Cascade morph': 'Change the water first, then the light, then the camera.',
 } as const
 export type Transition = keyof typeof transitions
-export const morphDefaults = { feather: 55, warp: 36, swirl: 0 }
+const { feather, warp, swirl } = transitionDefaults
+export const morphDefaults = { feather, warp, swirl }
 export type MorphShape = typeof morphDefaults
+export type { TransitionShape } from './transition'
 export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
   return options.mode.endsWith('morph') && options.in + options.out > 0 ? 0 : 1
 }
-export interface SlideOptions extends Partial<MorphShape> {
+export interface SlideOptions extends Partial<TransitionShape> {
   shuffle?: boolean
   mode: Transition
   hold: number
@@ -77,17 +80,23 @@ const smooth = (x: number) => {
 
 // Discrete properties and terrain dimensions change once when the new stage takes over.
 // Continually rebuilding the height field would stall both physics and rendering.
-export function morph(from: Settings, to: Settings, t: number, stagger: boolean) {
+export function morph(from: Settings, to: Settings, t: number, stagger: boolean, lag = 0.36) {
   if (t <= 0) return from
   if (t >= 1) return to
   const s = { ...from }
   for (const key of keys) {
     if (terrain.has(key) || from[key] === to[key]) continue
-    const delay = water.has(key) ? 0 : lens.has(key) ? 0.36 : 0.18
-    const f = smooth(stagger ? (t - delay) / 0.64 : t)
+    const delay = water.has(key) ? 0 : lens.has(key) ? lag : lag / 2
+    const f = smooth(stagger ? (t - delay) / (1 - lag) : t)
     const a = from[key],
       b = to[key]
-    const hue = key === 'glassTint' || key === 'accentHue' || key === 'skipHue' || key === 'alienHue'
+    const hue =
+      (key.startsWith('tint') && key.endsWith('Hue')) ||
+      key === 'glassTint' ||
+      key === 'accentHue' ||
+      key === 'skipHue' ||
+      key === 'alienHue' ||
+      key === 'seaHue'
     const value = hue
       ? (a + (((b - a + 540) % 360) - 180) * f + 360) % 360
       : key === 'viscosity' || key === 'density' || key === 'iso'
@@ -99,7 +108,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean)
 }
 
 export interface SlideFrame {
-  shape: MorphShape
+  shape: TransitionShape
   progress: number
   target: Settings
   settings: Settings
@@ -112,6 +121,7 @@ export interface SlideFrame {
 }
 
 interface Passage {
+  shape: TransitionShape
   from: Settings
   to: Settings
   next: number
@@ -169,36 +179,40 @@ export class SlideTrack {
         destination ??
         (options.shuffle ? this.order.next(index, presets.length) : index + 1)) % presets.length
     const pass = (this.passage ??= {
+      shape: { ...transitionDefaults, ...readShape(options) },
       from: settings,
       to: arrival ?? preset(next, settings),
       next,
       swapped: false,
     })
     const time = this.elapsed - options.hold
-    const complete = mode === 'Cut' || time >= options.out + options.in
+    const duration = transitionDuration(options)
+    const complete = time >= duration
     const blending = mode === 'Soft morph' || mode === 'Cascade morph'
-    const incoming = complete || time >= options.out
+    const incoming = mode === 'Cut' || complete || time >= options.out
     const swap = (blending ? complete : incoming) && !pass.swapped
     if (swap) pass.swapped = true
-    const phase = complete ? 1 : incoming ? (time - options.out) / options.in : time / options.out
+    const phase = complete
+      ? 1
+      : mode === 'Cut'
+        ? time / duration
+        : incoming
+          ? (time - options.out) / options.in
+          : time / options.out
     const t = complete
       ? 1
-      : options.in === 0 || options.out === 0
+      : mode === 'Cut' || options.in === 0 || options.out === 0
         ? phase
         : (Number(incoming) + phase) * 0.5
-    const visibility = blending ? 1 : smooth(incoming ? phase : 1 - phase)
+    const visibility = blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
     const state = blending
-      ? morph(pass.from, pass.to, t, mode === 'Cascade morph')
+      ? morph(pass.from, pass.to, t, mode === 'Cascade morph', pass.shape.stagger / 100)
       : incoming
         ? pass.to
         : pass.from
     if (complete) this.finish()
     return {
-      shape: {
-        feather: options.feather ?? morphDefaults.feather,
-        warp: options.warp ?? morphDefaults.warp,
-        swirl: options.swirl ?? 0,
-      },
+      shape: pass.shape,
       progress: t,
       target: pass.to,
       settings: state,

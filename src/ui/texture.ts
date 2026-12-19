@@ -30,7 +30,8 @@ class TextureStudio extends SettingsPanel {
   protected override render() {
     if (!Object.hasOwn(prints, this.settings.look)) return nothing
     const look = this.settings.look as StudioLook
-    return html`<div class="recipes">
+    return html`${look === 'Guild classic' ? html`<small>For the RuneScape-inspired adventure, play The Bell of Briarfall from the tour menu.</small>` : nothing}
+      <div class="recipes">
         ${Object.entries(prints[look]).map(
           ([name, patch]) =>
             html`<button

@@ -1,6 +1,6 @@
 import { DataUtils, Vector3 } from 'three'
 import type { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
+import { balls, type Settings } from '../sim/settings'
 import type { Simulation } from '../sim/dynamics'
 import type { WaveGrid } from './solver'
 import { riverFlow, riverVelocity } from '../sim/environment'
@@ -11,6 +11,7 @@ export interface ProbePoint {
 }
 export interface Reading extends ProbePoint {
   hex: string
+  target?: 'Water' | 'Stone' | 'Plants' | 'Sky' | 'Fire'
   label: string
   detail: string
   position: string
@@ -18,13 +19,78 @@ export interface Reading extends ProbePoint {
 
 // Depth textures cannot be partially copied to a CPU buffer. Read one opaque
 // sample and one wave-grid cell with a single invocation, only while probing.
+// The linear color texture stores the material identifier in the unused
+// alpha channel. Read it before the display pass makes pixels opaque.
+export function identify(
+  id: number,
+  s: Settings,
+): Pick<Reading, 'label' | 'detail' | 'target'> | undefined {
+  const plant: Record<number, string> = {
+    11: 'Leaf',
+    12: 'Branch',
+    13: 'Foliage',
+    17: 'Fern',
+    18: 'Grass',
+    19: 'Seed head',
+    20: 'Hemp',
+    21: 'Shrub',
+    22: 'Wood',
+    27: 'Fern',
+    28: 'Shrub',
+    29: 'Shrub',
+    34: 'Palm trunk',
+    35: 'Palm frond',
+    36: 'Mushroom',
+    37: 'Tendril',
+  }
+  if (plant[id])
+    return {
+      label: plant[id]!,
+      target: 'Plants',
+      detail:
+        id === 36
+          ? s.mushroom + ' · ' + s.fungi + ' caps'
+          : id === 20
+            ? 'Hemp · ' + s.hemp + ' stems'
+            : 'Wind ' + s.wind.toFixed(1) + ' m/s · ' + s.look,
+    }
+  const prop: Record<number, string> = {
+    41: 'Macaw',
+    42: 'Bat',
+    43: 'Hearth wood',
+    44: 'Reef fish',
+    45: 'Manta ray',
+    46: 'Moon jelly',
+    51: 'Skipping stone',
+    61: 'Flying toaster',
+    62: 'Buttered toast',
+  }
+  const label = prop[id] ?? (id >= 52 ? balls[id - 52] : undefined)
+  if (!label) return
+  if (id === 61 || id === 62)
+    return { label, detail: `${s.toastFlap.toFixed(2)} Hz · ${Math.round(s.toastHeat * 100)}% brown` }
+  if (id === 43) return { label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
+  return {
+    label,
+    detail:
+      id >= 44 && id <= 46
+        ? 'Swimming · ' + s.swimSpeed.toFixed(2) + '×'
+        : id === 41
+          ? s.birdDetail + ' · ' + s.birds + ' birds'
+          : id === 42
+            ? s.bats + ' bats'
+            : 'Gravity ' + s.gravity.toFixed(1) + ' m/s²',
+  }
+}
 const code = `
 @group(0) @binding(0) var depth:texture_depth_2d;
 @group(0) @binding(1) var<storage,read> waves:array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> sampleData:array<u32>;
+@group(0) @binding(3) var tags:texture_2d<f32>;
 @compute @workgroup_size(1) fn pick(){
  let pos=vec2i(i32(sampleData[0]),i32(sampleData[1]));
  let wave=waves[sampleData[2]];
+ sampleData[4]=u32(round(textureLoad(tags,pos,0).a));
  sampleData[0]=bitcast<u32>(textureLoad(depth,pos,0));
  sampleData[1]=bitcast<u32>(wave.x);
  sampleData[2]=bitcast<u32>(wave.y);
@@ -60,11 +126,11 @@ export class PixelProbe {
       compute: { module: device.createShaderModule({ code }), entryPoint: 'pick' },
     })
     this.sample = device.createBuffer({
-      size: 16,
+      size: 20,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     })
     this.result = device.createBuffer({
-      size: 24,
+      size: 28,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     })
   }
@@ -72,6 +138,7 @@ export class PixelProbe {
     point: ProbePoint,
     output: GPUTexture,
     depth: GPUTexture,
+    tags: GPUTexture,
     grid: WaveGrid,
     rig: CameraRig,
     s: Settings,
@@ -103,6 +170,7 @@ export class PixelProbe {
           layout: pipeline.getBindGroupLayout(0),
           entries: [
             { binding: 0, resource: depth.createView() },
+            { binding: 3, resource: tags.createView() },
             { binding: 1, resource: { buffer: grid.current } },
             { binding: 2, resource: { buffer: this.sample } },
           ],
@@ -111,6 +179,7 @@ export class PixelProbe {
       pass.dispatchWorkgroups(1)
       pass.end()
       cmd.copyBufferToBuffer(this.sample, 0, this.result, 0, 16)
+      cmd.copyBufferToBuffer(this.sample, 16, this.result, 24, 4)
       cmd.copyTextureToBuffer(
         { texture: output, origin: [x, y] },
         { buffer: this.result, offset: 16 },
@@ -152,7 +221,18 @@ export class PixelProbe {
               .toArray()
               .map((v) => v.toFixed(2))
               .join('  ') + ' m'
-      return { ...point, label, detail, hex, position }
+      const found = identify(new Uint32Array(buf, 24, 1)[0]!, s)
+      return {
+        ...point,
+        label,
+        detail,
+        hex,
+        position,
+        ...found,
+        ...(found && body && !found.target
+          ? { detail: `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s` }
+          : {}),
+      }
     } finally {
       if (this.result.mapState === 'mapped') this.result.unmap()
       this.busy = false

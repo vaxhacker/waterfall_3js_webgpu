@@ -1,0 +1,91 @@
+@media (min-width: 1620px) {
+  .grid {
+    --columns: 4;
+  }
+}
+@media (max-width: 1130px) {
+  .grid {
+    --columns: 2;
+  }
+  .body {
+    --detail-width: 39%;
+  }
+}
+@media (max-width: 899px), (max-height: 519px) {
+  .body {
+    grid-template-columns: 1fr;
+  }
+  .grid {
+    --columns: 3;
+  }
+  aside {
+    display: none;
+  }
+  .heading span {
+    display: none;
+  }
+}
+@media (max-width: 810px), (max-height: 550px) {
+  :host {
+    inset: 63px 0 0;
+  }
+  section.glass {
+    height: calc(100% - 12px);
+  }
+}
+@media (max-width: 690px) {
+  :host {
+    --space: 14px;
+  }
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    padding-block: 12px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .heading span {
+    display: block;
+  }
+  .tools {
+    grid-row: 2;
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .search input {
+    width: 100%;
+  }
+  .grid {
+    --columns: 2;
+    --gap: 10px;
+    --ratio: 1.24;
+    --actions: 38px;
+  }
+  .caption {
+    inset: auto 10px 10px;
+  }
+  .caption small {
+    font-size: 11px;
+  }
+  article {
+    scrollbar-gutter: auto;
+  }
+  .collection + .collection {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 360px) {
+  .grid {
+    --columns: 1;
+    --ratio: 2;
+  }
+  .card .picture {
+    width: 100%;
+    height: auto;
+    top: 50%;
+    translate: -50% -50%;
+  }
+}

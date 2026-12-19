@@ -18,6 +18,9 @@ export class Stage {
   private image: GPUTexture | null = null
   private effect: SlideFrame | undefined
   private blend: SlideFrame | null = null
+  get blending() {
+    return this.blend !== null
+  }
   attach(renderer: Renderer) {
     this.renderer = renderer
     this.sim.terrain = renderer.terrain
@@ -37,7 +40,9 @@ export class Stage {
   transition(frame: SlideFrame) {
     if (!this.renderer) return
     this.effect =
-      !frame.complete && (frame.mode === 'Bitshift' || frame.mode === 'Ring mod') ? frame : undefined
+      !frame.complete && (frame.mode === 'Cut' || frame.mode === 'Bitshift' || frame.mode === 'Ring mod')
+        ? frame
+        : undefined
     if (frame.swap) {
       if (this.incoming?.renderer) {
         this.renderer.destroy()
@@ -62,7 +67,7 @@ export class Stage {
       this.blend = frame
     }
   }
-  draw(output: GPUTexture, settings: Settings, steps: number, dt: number, offset: number) {
+  draw(output: GPUTexture, settings: Settings, steps: number, dt: number, offset: number, budgetScale = 1) {
     const renderer = this.renderer!
     const frame = this.blend
     const next = this.incoming
@@ -75,7 +80,7 @@ export class Stage {
         this.image.destroy()
         this.image = null
       }
-      this.image ??= renderer.compositeTarget(output.width, output.height)
+      this.image ??= renderer.compositeTarget(output.width, output.height, budgetScale)
       const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
       const state = airState(modulate(frame.target, next.sim.signalTime), next.sim.time)
       const budget = next.sim.advance(elapsed, state)

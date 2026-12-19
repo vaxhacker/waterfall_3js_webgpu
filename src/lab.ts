@@ -1,6 +1,11 @@
+import { FrameLog } from './sim/benchmark'
+import { loadScans } from './gpu/field'
+import { landscapes } from './gpu/cache'
+import { Sidechain } from './sim/sidechain'
 import type { ProbePoint, Reading } from './gpu/probe'
 import { airState, riverFlow } from './sim/environment'
 import { STEP } from './sim/dynamics'
+import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
 import { modulate } from './sim/modulation'
@@ -12,9 +17,13 @@ import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
 import { FallsAudio } from './sim/sound'
-import { preset, defaults, resolution, type Settings, type Tool } from './sim/settings'
+import { presets, preset, defaults, resolution, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
+  get dimensions() {
+    return this.canvas ? this.canvas.width + ' × ' + this.canvas.height : 'Starting'
+  }
+  readonly stats = new FrameLog()
   readonly stage = new Stage()
   get camera() {
     return this.stage.camera
@@ -26,9 +35,10 @@ export class Lab {
     return this.stage.renderer
   }
   readonly audio = new FallsAudio()
+  readonly chain = new Sidechain(() => (this.audio.enabled ? this.audio.output : undefined))
   settings: Settings = { ...defaults }
   get live() {
-    return airState(modulate(this.settings, this.sim.signalTime), this.sim.time)
+    return airState(modulate(this.settings, this.sim.signalTime, this.chain.value), this.sim.time)
   }
   index = 0
   readonly keys = new Set<string>()
@@ -93,6 +103,7 @@ export class Lab {
   private context?: GPUCanvasContext
   private device?: GPUDevice
   private maps?: GPUTexture
+  recordSize: { width: number; height: number } | undefined
   private capture = false
   private single = false
   private disposed = false
@@ -101,7 +112,7 @@ export class Lab {
   private lastMotion = 0
   private report = 0
   private frames = 0
-  private readonly governor = new ResolutionGovernor()
+  readonly governor = new ResolutionGovernor()
   private previewStage: Stage | undefined
   private previewExpiry = 0
   obscured = () => false
@@ -125,7 +136,9 @@ export class Lab {
       )
     const context = canvas.getContext('webgpu')
     if (!context) throw new Error('This browser could not initialize a WebGPU canvas.')
+    this.stats.gpuAvailable = adapter.features.has('timestamp-query')
     const device = await adapter.requestDevice({
+      requiredFeatures: this.stats.gpuAvailable ? ['timestamp-query'] : [],
       requiredLimits: {
         maxTextureDimension2D: Math.min(16384, adapter.limits.maxTextureDimension2D),
       },
@@ -151,7 +164,8 @@ export class Lab {
     if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
-    const maps = (this.maps = await loadRock(device, () => this.invalidate()))
+    const [maps] = await Promise.all([loadRock(device, () => this.invalidate()), loadScans()])
+    this.maps = maps
     if (this.disposed) return
     this.stage.attach(new Renderer(device, format, maps, this.settings))
     this.before = this.report = performance.now()
@@ -159,14 +173,20 @@ export class Lab {
   }
   // Only the material atlas and compiled pipelines are shared. Time, camera,
   // wave buffers and render targets belong to this single hovered scene.
-  readonly preview = (canvas: HTMLCanvasElement, index: number, slides?: () => SlideOptions) => {
+  readonly preview = (
+    canvas: HTMLCanvasElement,
+    index: number,
+    slides?: () => SlideOptions,
+    targetIndex?: number,
+  ) => {
     const device = this.device,
       context = canvas.getContext('webgpu')
     if (!context || !device || !this.renderer) return () => {}
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
-    let base: Settings = { ...preset(index), quality: 'Low' }
+    const source = targetIndex === undefined ? preset(index) : this.settings
+    let base: Settings = { ...source, quality: 'Low' }
     context.configure({ device, format: this.format, alphaMode: 'opaque' })
     clearTimeout(this.previewExpiry)
     const stage = (this.previewStage ??= new Stage())
@@ -180,14 +200,16 @@ export class Lab {
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
     stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
-    let warmup = 2
+    const thumbnail = canvas.hasAttribute('data-tile')
+    if (!thumbnail) landscapes.prefetch(preset(targetIndex ?? index))
+    let warmup = 1
     let stopped = false,
       frame = 0,
       before = performance.now()
     const draw = (now: number) => {
       if (stopped) return
       const elapsed = (now - before) / 1000
-      if (!warmup && elapsed < 1 / 65) {
+      if (!warmup && elapsed < 1 / (thumbnail ? 20 : 65)) {
         frame = requestAnimationFrame(draw)
         return
       }
@@ -200,14 +222,15 @@ export class Lab {
           track.reset()
           stage.cancel()
           present(canvas)
-          base = { ...preset(current), quality: 'Low' }
+          base = { ...(current === index ? source : preset(current)), quality: 'Low' }
         }
         const frame = track.advance(
           Math.min(0.2, elapsed),
           current,
           base,
           selected,
-          current === index ? index + 1 : index,
+          current === index ? (targetIndex ?? index + 1) : index,
+          current !== index && targetIndex !== undefined ? { ...source, quality: 'Low' } : undefined,
         )
         if (frame) {
           base = frame.settings
@@ -257,7 +280,9 @@ export class Lab {
     this.previewStage?.destroy()
     if (this.maps) streamedMaps(this.maps)?.stop()
     this.stage.destroy()
+    landscapes.dispose()
     this.device?.destroy()
+    this.chain.disconnect()
     this.audio.close()
   }
   clear(framing = this.settings) {
@@ -294,6 +319,7 @@ export class Lab {
     }
     this.invalidate()
   }
+  private lastPrefetch = -1
   private animate = (now: number) => {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.animate)
@@ -305,6 +331,7 @@ export class Lab {
     }
     if (this.pending >= 2) return
     try {
+      this.chain.tick(this.settings, Math.min(0.5, (now - this.before) / 1000))
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
       const canvas = this.canvas!,
         device = this.device!,
@@ -316,26 +343,28 @@ export class Lab {
         settings.quality === 'Low'
           ? Math.min(1, 1100 / Math.max(canvas.clientWidth, canvas.clientHeight))
           : window.devicePixelRatio
-      const { width, height } = resolution(
-        settings.size,
-        canvas.clientWidth * autoScale * adaptive,
-        canvas.clientHeight * autoScale * adaptive,
-        device.limits.maxTextureDimension2D,
-      )
+      const { width, height } =
+        this.recordSize ??
+        resolution(
+          settings.size,
+          canvas.clientWidth * autoScale * adaptive,
+          canvas.clientHeight * autoScale * adaptive,
+          device.limits.maxTextureDimension2D,
+        )
       const resized = canvas.width !== width || canvas.height !== height
       if (resized) {
         canvas.width = width
         canvas.height = height
       }
       // PNG export uses the SDR output transform even on HDR displays.
-      const hdr = settings.hdr && !this.capture
+      const hdr = settings.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive) this.configureRange(hdr)
       const moving = this.camera.advance(dt, settings, this.keys)
       if (
         !this.sim.paused ||
         moving ||
         this.single ||
-        (this.probe && this.probe !== this.sampledPoint && now - this.lastSample >= 90) ||
+        (this.probe && this.probe !== this.sampledPoint && now - this.lastSample >= 142) ||
         this.dirty ||
         resized ||
         this.camera.auto ||
@@ -352,8 +381,19 @@ export class Lab {
         this.camera.update(width / height, settings.fov, offset, settings)
         const output = this.context!.getCurrentTexture()
         const live = this.live
-        this.stage.draw(output, live, steps, dt, offset)
-        if (this.probe && now - this.lastSample >= 65) {
+        if (this.renderer)
+          this.renderer.gpuSample =
+            this.stats.enabled && this.stats.drawNumber++ % 5 === 0 ? this.stats.measure : undefined
+        this.stage.draw(
+          output,
+          live,
+          steps,
+          dt,
+          offset,
+          this.recordSize || this.capture ? 1 : this.governor.incomingScale,
+        )
+        if (this.stats.enabled) this.stats.push(now)
+        if (this.probe && now - this.lastSample >= (this.probe === this.sampledPoint ? 250 : 142)) {
           this.lastSample = now
           const sample = this.renderer?.inspect(this.probe, output, this.camera, live, this.sim)
           if (sample) this.sampledPoint = this.probe
@@ -366,10 +406,7 @@ export class Lab {
             })
         }
         this.frames++
-        if (
-          (Object.keys(settings.routes).length || this.needsLiveReadout()) &&
-          now - this.lastMotion > 33
-        ) {
+        if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()
         }
@@ -388,23 +425,30 @@ export class Lab {
             if (!blob) return this.onError('The browser could not encode this resolution.')
             const link = document.createElement('a')
             link.href = URL.createObjectURL(await tagPNG(blob, config))
-            link.download = `Cascade-${width}x${height}-${Date.now()}.png`
+            link.download = `Cascɐdè-${width}x${height}-${Date.now()}.png`
             link.click()
             setTimeout(() => URL.revokeObjectURL(link.href), 30000)
           })
         }
       }
-      if (now - this.report >= 400) {
-        this.fps = Math.round((1000 * this.frames) / (now - this.report))
-        if (!this.sim.paused && this.ready && settings.size === 'Auto' && !document.hidden)
-          this.governor.sample(this.fps)
-        this.frames = 0
-        this.report = now
+      if (this.audio.enabled)
         this.audio.update(
           riverFlow(settings) * (1 - settings.freeze / 100),
           this.camera.radius,
           this.sim.paused,
+          settings,
         )
+      if (now - this.report >= 400) {
+        if (this.ready && this.lastPrefetch !== this.index) {
+          this.lastPrefetch = this.index
+          landscapes.prefetch(preset((this.index + 1) % presets.length))
+        }
+        this.fps = Math.round((1000 * this.frames) / (now - this.report))
+        if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden)
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto')
+        this.frames = 0
+        this.report = now
+
         this.onStats()
       }
     } catch (error) {
@@ -413,7 +457,14 @@ export class Lab {
   }
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
-    return this.camera.pick((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height)
+    const tool = this.drag?.action ?? this.tool
+    return this.camera.pick(
+      (e.clientX - rect.left) / rect.width,
+      (e.clientY - rect.top) / rect.height,
+      tool === 'Pour' || tool === 'Splash' || tool === 'Stick'
+        ? (ray) => pickHearth(ray, this.live, this.sim, tool !== 'Stick')
+        : undefined,
+    )
   }
   private distance() {
     const [a, b] = this.pointers.values()
@@ -483,10 +534,18 @@ export class Lab {
     delete this.drag
     if (e.type === 'pointercancel') return
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
-    const dir = this.position(e).sub(point).normalize()
+    const target = this.position(e)
+    const dir = target.clone().sub(point).normalize()
     if (action === 'Float') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
-    if (action === 'Stick') this.sim.hearth.release(this.live, this.position(e))
-    if (action === 'Splash') this.sim.splash(point, this.live, 1, clicked ? new Vector3() : dir)
+    if (action === 'Stick') this.sim.hearth.release(this.live, target)
+    if (action === 'Splash')
+      this.sim.splash(
+        point,
+        this.live,
+        1,
+        clicked ? new Vector3() : dir,
+        !clicked && target.y > 0 ? target : undefined,
+      )
     if (action === 'Skip') {
       if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)

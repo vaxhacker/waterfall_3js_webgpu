@@ -1,4 +1,5 @@
 import { horizons, type Settings } from '../sim/settings'
+import galaxy from '../materials/galaxy.webp'
 import starter from '../materials/start.webp'
 import sky0 from '../materials/sky0.webp'
 import sky1 from '../materials/sky1.webp'
@@ -120,9 +121,8 @@ export class MaterialStream {
   private readonly pipeline: GPUComputePipeline
   private readonly pending = new Set<number>()
   private readonly requested = new Set<number>()
-  private readonly attempted = new Set<number>()
   private readonly failed = new Set<number>()
-  private running = false
+  private running = 0
   private stopped = false
   private lastSky = ''
   private lastPlanet = ''
@@ -148,10 +148,10 @@ export class MaterialStream {
       },
     })
   }
-  mipmaps(first: number, count: number, level: number) {
+  mipmaps(first: number, count: number, level: number, texture = this.texture) {
     const cmd = this.device.createCommandEncoder()
     const layer = (mip: number) =>
-      this.texture.createView({
+      texture.createView({
         dimension: '2d-array',
         baseArrayLayer: first,
         arrayLayerCount: count,
@@ -161,9 +161,9 @@ export class MaterialStream {
     let input = layer(level)
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
-    for (let i = level + 1; i < this.texture.mipLevelCount; i++) {
+    for (let i = level + 1; i < texture.mipLevelCount; i++) {
       const output = layer(i)
-      const n = Math.ceil((2048 >> i) / 8)
+      const n = Math.ceil((texture.width >> i) / 8)
       pass.setBindGroup(
         0,
         this.device.createBindGroup({
@@ -174,7 +174,7 @@ export class MaterialStream {
           ],
         }),
       )
-      pass.dispatchWorkgroups(n, n, count)
+      pass.dispatchWorkgroups(n, Math.ceil((texture.height >> i) / 8), count)
       input = output
     }
     pass.end()
@@ -212,31 +212,71 @@ export class MaterialStream {
       this.want(west + 1)
     }
   }
+  galaxyView?: GPUTextureView
+  private panorama: GPUTexture | undefined
+  private loadingGalaxy = false
+  private async loadGalaxy() {
+    this.loadingGalaxy = true
+    try {
+      const image = await decode(galaxy)
+      try {
+        if (this.stopped) return
+        const texture = this.device.createTexture({
+          label: 'Milky Way 8K',
+          size: [image.width, image.height],
+          format: 'rgba8unorm',
+          mipLevelCount: 13,
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.STORAGE_BINDING |
+            GPUTextureUsage.COPY_DST |
+            GPUTextureUsage.RENDER_ATTACHMENT,
+        })
+        this.panorama = texture
+        this.device.queue.copyExternalImageToTexture({ source: image }, { texture }, [
+          image.width,
+          image.height,
+        ])
+        this.mipmaps(0, 1, 0, texture)
+        this.galaxyView = texture.createView()
+        this.redraw()
+      } finally {
+        image.close()
+      }
+    } catch {
+      console.warn('Keeping procedural stars. Panorama unavailable.')
+    } finally {
+      this.loadingGalaxy = false
+    }
+  }
   request(s: Settings) {
     const planet = s.planet ? s.planetType : '',
       moon = s.moon ? s.moonType : ''
     if (this.lastSky !== s.backdrop) {
       this.lastSky = s.backdrop
       const sky = horizons.indexOf(s.backdrop)
+      if (sky >= 9 && sky <= 11 && !this.loadingGalaxy && !this.galaxyView) void this.loadGalaxy()
       if (sky >= 1 && sky <= 6) this.want(12 + sky)
     }
     if (planet !== this.lastPlanet) this.globe((this.lastPlanet = planet))
     if (moon !== this.lastMoon) this.globe((this.lastMoon = moon))
-    if (!this.running && this.pending.size && !this.stopped) {
-      this.running = true
-      requestAnimationFrame(() => void this.step())
+    // Submit the first preview frame before starting full-resolution traffic.
+    if (!this.running && this.pending.size && !this.stopped) setTimeout(() => this.pump(), 0)
+  }
+  // Let browser decodes overlap earlier GPU work. Keep at most three 16 MiB
+  // layers in flight, including any uploads waiting for a busy GPU queue.
+  private pump() {
+    while (!this.stopped && this.running < 3 && this.pending.size) {
+      const index = this.pending.values().next().value!
+      this.pending.delete(index)
+      this.running++
+      void this.step(index).finally(() => {
+        this.running--
+        this.pump()
+      })
     }
   }
-  // Never enqueue a wall of decodes/uploads between two animation frames.
-  private async step() {
-    if (this.stopped) return
-    const item = this.pending.values().next()
-    if (item.done) {
-      this.running = false
-      return
-    }
-    const index = item.value
-    this.pending.delete(index)
+  private async step(index: number) {
     try {
       const image = await decode(layers[index]!, true)
       try {
@@ -259,24 +299,22 @@ export class MaterialStream {
         if (!this.failed.has(index)) {
           this.failed.add(index)
           this.pending.add(index)
+          return
         } else if (index >= terrainLayers) this.requested.delete(index)
       }
     }
     if (this.stopped) return
-    if (index < terrainLayers && !this.attempted.has(index)) {
-      this.attempted.add(index)
-      this.baseCount++
-    }
+    if (index < terrainLayers) this.baseCount++
     if (this.detailed && index < terrainLayers && this.viewIsSmall) {
       this.viewIsSmall = false
       this.view = this.texture.createView()
       performance.mark('cascade:materials', { detail: this.mask })
     }
     if (index >= terrainLayers || this.detailed) this.redraw()
-    if (!this.stopped) requestAnimationFrame(() => void this.step())
   }
   stop() {
     this.stopped = true
+    this.panorama?.destroy()
   }
 }
 

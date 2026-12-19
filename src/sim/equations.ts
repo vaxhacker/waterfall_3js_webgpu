@@ -13,7 +13,7 @@ import {
   solidDensity,
   LIP,
 } from './dynamics'
-import { flash, boiling } from './thermal'
+import { flash, boiling, quenchEnergy } from './thermal'
 import { channels, frequency, oscillator, lfoEnvelope } from './modulation'
 
 export const topics = [
@@ -226,6 +226,12 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   fire('Green to red', '2.30544 exp(−4024.55/T)', 2.30544 * Math.exp(-4024.55 / s.warmth))
   fire('Blue to red', '6.28788 exp(−9837.79/T)', 6.28788 * Math.exp(-9837.79 / s.warmth))
   fire('Light source radius', '.25 + .76 r', 0.25 + 0.76 * s.flameRadius, 'm')
+  const { fuel, enthalpy, buoyancy, rise } = quenchEnergy(s)
+  fire('Bed heat reserve', 'Q = 1220 √(H/1.5) · (T/1750) / cooling', fuel, 'kJ')
+  fire('Heat per kg', 'q = 2257 + 4.18 max(0,Tᵦ−Tʷ) + 334 ice', enthalpy, 'kJ/kg')
+  fire('Water to quench', 'm = Q / q', fuel / enthalpy, 'kg')
+  fire('Drying rate', 'k = ln(2) / drying half-life', Math.LN2 / s.fireDrying, '/s')
+  fire('Moisture after 1 s', '100 exp(−k · 1 s)', 100 * 2 ** (-1 / s.fireDrying), '%')
   optics('Focal length', 'f = sensor / (2 tan(FOV / 2))', focalLength(s), 'mm')
   optics('Entrance pupil', 'f / N', focalLength(s) / s.fStop, 'mm')
   optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
@@ -238,7 +244,19 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   heat('Base vent rate', 'rate · H · v / (.45+4r)', bath.frequency, 'Hz')
   heat('Ejection speed', 'kick · v (.7+H)', bath.velocity, 'm/s')
   heat('Stick heating time constant', '1600 / (flame · warmth)', 1600 / (s.flame * s.warmth), 's')
-  heat('Steam half-life', 'ln 2 / 1.28', Math.log(2) / 1.28, 's')
+  heat('Steam half-life', 'τ = time to half density', s.steamFade, 's')
+  heat('Vapor buoyancy', 'B = max(.02,(Tᵦ−Tₐ)/(273.15+Tᵦ))', buoyancy)
+  heat('Steam speed', 'u = lift · √(2gB)', rise, 'm/s')
+  const life = s.steamLife
+  const entrainment = Math.log1p(1.14 * life) / 1.14
+  heat('Rise time integral', 'D = ln(1 + 1.14 · life) / 1.14', entrainment, 's')
+  heat('Wisp rise scale', 'y = u · D', rise * entrainment, 'm')
+  heat(
+    'Wisp drift',
+    'wind · coupling · (t − .55(1−e^(−t/.55)))',
+    s.wind * s.steamDrift * (life + 0.55 * Math.expm1(-life / 0.55)),
+    'm',
+  )
   const weather = section('Weather'),
     strike = flash(s, t)
   weather('Gravity speed ratio', '√(g / 9.81)', Math.sqrt(s.gravity / 9.81))

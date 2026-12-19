@@ -1,3 +1,16 @@
+import { incomingDimensions } from '../sim/performance'
+import { transitionUniforms } from '../sim/transition'
+import { RenderTimer } from './timer'
+import { saverUniforms } from '../sim/saver'
+import breakfast from './breakfast.wgsl'
+import { moteUniforms, moteBatches } from '../sim/motes'
+import motes from './motes.wgsl'
+import { oilUniforms } from '../sim/oil'
+import { skyUniforms } from '../sim/sky'
+import { lifeUniforms } from '../sim/life'
+import { rippleUniforms } from '../sim/ripples'
+import marine from './marine.wgsl'
+import { colorUniforms } from '../sim/color'
 import { OpticalClock } from '../sim/optics'
 import { PixelProbe, type ProbePoint } from './probe'
 import { textureUniforms } from '../sim/textures'
@@ -35,8 +48,8 @@ import {
   spaces,
   type Settings,
 } from '../sim/settings'
-import { groundPlants, landscape } from './landscape'
-import { Terrain } from '../sim/terrain'
+import { landscapes } from './cache'
+import type { Terrain } from '../sim/terrain'
 import { WaveGrid } from './solver'
 import common from './common.wgsl'
 import channel from './channel.wgsl'
@@ -52,7 +65,7 @@ const FLOAT: GPUTextureFormat = 'rgba16float'
 const DEPTH: GPUTextureFormat = 'depth32float'
 const blend: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
-  alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+  alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
 }
 const geo: GPUVertexBufferLayout = {
   arrayStride: 32,
@@ -115,6 +128,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     texture(3, true),
     { binding: 4, visibility: F, sampler: { type: 'comparison' } },
     storage(5),
+    texture(8),
     { binding: 7, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
     { binding: 6, visibility: F, buffer: { type: 'read-only-storage' } },
   ])
@@ -125,7 +139,8 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4)])
   const shader = (label: string, body: string) => device.createShaderModule({ code: common + body, label })
   const env = shader('Landscape', channel + scene),
-    drops = shader('Cascade', channel + falls + elements + weather + botany)
+    drops = shader('Cascade', channel + falls + elements + weather + botany + marine + motes)
+  let kitchen: GPUShaderModule | undefined
   const surface = shader('Refraction', pool),
     grade = shader('Optics', post)
   function pipeline(
@@ -162,7 +177,9 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
                   blend:
                     fs === 'boltFS' || fs === 'rayFS'
                       ? { ...blend, color: { operation: 'add', srcFactor: 'one', dstFactor: 'one' } }
-                      : blend,
+                      : fs === 'fallsFS'
+                        ? { ...blend, alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'zero' } }
+                        : blend,
                 }
               : {}),
           },
@@ -217,11 +234,20 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   return {
     prop: (item: SceneProp) =>
       optional('prop:' + item.id, () =>
-        pipeline(item.module === 'landscape' ? env : drops, item.vertex, item.fragment, {
-          geometry: 'generate' in item.geometry,
-          depth: item.transparent ? 'read' : 'write',
-          transparent: !!item.transparent,
-        }),
+        pipeline(
+          item.module === 'saver'
+            ? (kitchen ??= shader('Breakfast', breakfast))
+            : item.module === 'landscape'
+              ? env
+              : drops,
+          item.vertex,
+          item.fragment,
+          {
+            geometry: 'generate' in item.geometry,
+            depth: item.transparent ? 'read' : 'write',
+            transparent: !!item.transparent,
+          },
+        ),
       ),
     rays,
     get rayLight() {
@@ -244,13 +270,16 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     finish,
     shadow,
     get bolt() {
-      return optional('bolt', () =>
-        pipeline(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }),
-      )
+      return optional('bolt', () => pipeline(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }))
     },
     get bubble() {
       return optional('bubble', () =>
         pipeline(drops, 'bubbleVS', 'bubbleFS', { depth: 'write', transparent: true }),
+      )
+    },
+    get motes() {
+      return optional('motes', () =>
+        pipeline(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true }),
       )
     },
     get vapor() {
@@ -297,9 +326,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     pool: pipeline(surface, 'poolVS', 'poolFS', { extra: water }),
     bloom: pipeline(grade, 'quad', 'bloomFS', { extra: bright }),
     get display() {
-      return optional('display', () =>
-        pipeline(grade, 'quad', 'display', { extra: finish, output: format }),
-      )
+      return optional('display', () => pipeline(grade, 'quad', 'display', { extra: finish, output: format }))
     },
     get displayHDR() {
       return optional('displayHDR', () =>
@@ -335,7 +362,7 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
-  private readonly frameData = new Float32Array(1024)
+  private readonly frameData = new Float32Array(2048)
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
   private bindings?: ReturnType<Renderer['makeBindings']>
   private readonly field: Field
@@ -403,13 +430,12 @@ export class Renderer {
     this.props = new PropPass(this.p.prop, (data) => this.upload(data, GPUBufferUsage.VERTEX))
     this.field = new Field(device)
     this.area = fieldKey(settings)
-    const { vertices, solidCount, roots } = landscape(settings, this.miniature)
+    const { vertices, solidCount, terrain, field } = landscapes.read(settings, this.miniature)
     if (this.miniature) this.previewVertices = new Float32Array(vertices.buffer)
     this.counts = [solidCount, vertices.length / 8]
-    this.terrain = new Terrain(vertices, solidCount, settings.basin, settings.depth)
-    this.field.update(settings, this.terrain)
+    this.terrain = terrain
+    this.field.update(settings, this.terrain, field)
     this.plantRoots()
-    groundPlants(vertices, roots, this.terrain)
     this.stone = this.upload(vertices, GPUBufferUsage.VERTEX)
     this.bed = this.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
     this.bodies = device.createBuffer({
@@ -436,15 +462,9 @@ export class Renderer {
       mipmapFilter: 'linear',
     })
     this.uniforms = [0, 1].map(() =>
-      device.createBuffer({ size: 4096, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      device.createBuffer({ size: 8192, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
     )
-    this.shared = [
-      this.noise.createView(),
-      linear,
-      this.view(this.shadow),
-      compare,
-      { buffer: this.bodies },
-    ]
+    this.shared = [this.noise.createView(), linear, this.view(this.shadow), compare, { buffer: this.bodies }]
     this.sunGroup = this.group(this.p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
   }
   preview(format: GPUTextureFormat, s: Settings) {
@@ -453,10 +473,10 @@ export class Renderer {
   partner(s: Settings) {
     return new Renderer(this.device, FLOAT, this.maps, s, this.p, this.miniature)
   }
-  compositeTarget(w: number, h: number) {
-    const scale = Math.min(1, 1920 / Math.max(w, h))
+  compositeTarget(w: number, h: number, budget: number) {
+    const [width, height] = incomingDimensions(w, h, budget)
     return this.device.createTexture({
-      size: [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))],
+      size: [width, height],
       format: FLOAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
@@ -478,7 +498,12 @@ export class Renderer {
   // Resizing replaces the targets, streaming swaps the atlas view, and a
   // transition changes the destination. Within each set, waves ping-pong
   // between two buffers while all other resources keep their identities.
-  private makeBindings(rt: ReturnType<typeof targets>, atlas: GPUTextureView, destination: GPUTexture) {
+  private makeBindings(
+    rt: ReturnType<typeof targets>,
+    atlas: GPUTextureView,
+    destination: GPUTexture,
+    galaxy: GPUTextureView,
+  ) {
     const { p } = this
     const opaque = this.view(rt.opaque),
       depth = this.view(rt.depth)
@@ -495,6 +520,7 @@ export class Renderer {
     return {
       rt,
       atlas,
+      galaxy,
       destination,
       history,
       sunMap,
@@ -516,7 +542,7 @@ export class Renderer {
         if (!groups) {
           groups = {
             globals: this.uniforms.map((uniform) =>
-              this.group(p.globals, [{ buffer: uniform }, ...this.shared, { buffer }, atlas]),
+              this.group(p.globals, [{ buffer: uniform }, ...this.shared, { buffer }, atlas, galaxy]),
             ),
             water: this.group(p.water, [
               { buffer },
@@ -550,13 +576,16 @@ export class Renderer {
   clear() {
     this.reset = true
   }
+  private timer?: RenderTimer
+  gpuSample: ((ms: number) => void) | undefined
   private probe?: PixelProbe
   inspect(point: ProbePoint, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
     if (!this.images || !this.grid || this.probe?.busy) return
     this.probe ??= new PixelProbe(this.device)
-    return this.probe.read(point, output, this.images.depth, this.grid, camera, s, sim)
+    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim)
   }
   destroy() {
+    this.timer?.dispose()
     this.probe?.destroy()
     this.history?.destroy()
     this.sunMap?.destroy()
@@ -600,7 +629,7 @@ export class Renderer {
     sim: Simulation,
     s: Settings,
     steps: number,
-    mix?: { image: GPUTexture; progress: number; shape: import('../sim/slides').MorphShape },
+    mix?: { image: GPUTexture; progress: number; shape: import('../sim/slides').TransitionShape },
     displayFormat = output.format,
     effect?: import('../sim/slides').SlideFrame,
   ) {
@@ -610,15 +639,18 @@ export class Renderer {
       h = output.height
     const area = fieldKey(s)
     if (area !== this.area) {
-      const { vertices, solidCount, roots } = landscape(s, this.miniature, this.previewVertices)
+      const { vertices, solidCount, terrain, field } = landscapes.read(
+        s,
+        this.miniature,
+        this.previewVertices,
+      )
       if (this.miniature) this.previewVertices = new Float32Array(vertices.buffer)
       this.area = area
       this.stone.destroy()
       this.counts = [solidCount, vertices.length / 8]
-      this.terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
-      this.field.update(s, this.terrain)
+      this.terrain = terrain
+      this.field.update(s, this.terrain, field)
       this.plantRoots()
-      groundPlants(vertices, roots, this.terrain)
       this.stone = this.upload(vertices, GPUBufferUsage.VERTEX)
       sim.terrain = this.terrain
       device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
@@ -670,15 +702,17 @@ export class Renderer {
     const stream = streamedMaps(this.maps)
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
+    const galaxy = stream?.galaxyView ?? this.view(this.noise)
     const destination = mix?.image ?? rt.glow
     if (
       this.bindings?.rt !== rt ||
       this.bindings.atlas !== atlas ||
+      this.bindings.galaxy !== galaxy ||
       this.bindings.destination !== destination ||
       this.bindings.history !== this.history ||
       this.bindings.sunMap !== this.sunMap
     )
-      this.bindings = this.makeBindings(rt, atlas, destination)
+      this.bindings = this.makeBindings(rt, atlas, destination, galaxy)
     const bindings = this.bindings
     const { globals, water: waterGroup, rays } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
@@ -784,14 +818,14 @@ export class Renderer {
         s.phase,
         s.harmonic,
         s.chaos,
-        s.fire ? s.firePower : 0,
+        s.fire ? sim.quench.burn * s.firePower : 0,
         s.flame,
         s.warmth,
         s.flicker / 100,
         s.embers / 100,
         s.smoke / 100,
         s.steam / 100,
-        +s.fire,
+        s.fire ? sim.quench.burn : 0,
         ...sim.hearth.tip.toArray(),
         sim.hearth.heat,
         ...sim.hearth.steamAt.toArray(),
@@ -1050,13 +1084,26 @@ export class Renderer {
         s.palmDry,
         s.palmLight,
         s.palmTwist * rad,
-        effect?.mode === 'Bitshift' ? 1 : effect?.mode === 'Ring mod' ? 2 : 0,
+        effect?.mode === 'Bitshift' ? 1 : effect?.mode === 'Ring mod' ? 2 : effect?.mode === 'Cut' ? 3 : 0,
         effect?.visibility ?? 1,
         effect?.progress ?? 0,
         0,
         ...designerUniforms(s),
         ...textureUniforms(s),
         ...optics,
+        ...colorUniforms(s),
+        ...lifeUniforms(s),
+        ...rippleUniforms(s),
+        ...sim.quench.uniforms(s),
+        ...skyUniforms(s),
+        ...oilUniforms(s),
+        ...moteUniforms(s, sim),
+        ...saverUniforms(s),
+        s.iceGrain,
+        s.iceFissure,
+        s.iceScatter,
+        s.iceGlaze,
+        ...transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode),
       ]
       const u = this.frameData
       u.set(values)
@@ -1088,8 +1135,7 @@ export class Renderer {
       data[i + 9] = b.angle
       // The final two floats are zero padding.
     }
-    if (sim.bodies.length)
-      device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, sim.bodies.length * 12)
+    if (sim.bodies.length) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, sim.bodies.length * 12)
     const count = this.counts[+s.foliage]!
     const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
       view: this.view(image),
@@ -1163,8 +1209,15 @@ export class Renderer {
     })
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
+    const sampleTime = this.gpuSample
+    const timer =
+      sampleTime && device.features.has('timestamp-query') && !this.timer?.busy
+        ? (this.timer ??= new RenderTimer(device))
+        : undefined
+    const clouds = moteBatches(s, sim)
     for (let i = reflect ? 1 : 0; i >= 0; i--) {
       const pass = cmd.beginRenderPass({
+        ...(timer && i === (reflect ? 1 : 0) ? timer.start() : {}),
         colorAttachments: [color(i ? rt.mirror : rt.opaque)],
         depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
       })
@@ -1177,7 +1230,7 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(p.sky)
       pass.draw(3)
-      this.props.draw(pass, s, birdLevel)
+      this.props.draw(pass, s, birdLevel, !!i)
       if (discharge > 0 || s.freeze > 0 || s.riverEnabled) {
         const m = subdivisions[i]!
         pass.setPipeline(p.curtain)
@@ -1202,9 +1255,9 @@ export class Renderer {
         pass.setPipeline(p.logs)
         if (s.fire) pass.draw(16 * 12, 7, 0, 1)
         if (sim.hearth.state !== 'Ready') pass.draw(16 * 12, 1)
-        if (s.fire || sim.hearth.heat > 0.04) {
+        if ((s.fire && sim.quench.burn > 0) || sim.hearth.heat > 0.04) {
           pass.setPipeline(p.flame)
-          if (s.fire) pass.draw(6, 1)
+          if (s.fire && sim.quench.burn > 0) pass.draw(6, 1)
           if (sim.hearth.heat > 0.04) pass.draw(6, 1, 0, 1)
         }
         pass.setPipeline(p.plume)
@@ -1213,6 +1266,10 @@ export class Renderer {
       if (solidCount) {
         pass.setPipeline(p.bodies)
         pass.draw(6 * 32 * 18, solidCount)
+      }
+      if (clouds.length) {
+        pass.setPipeline(p.motes)
+        for (const { count, first } of clouds) pass.draw(6, count, 0, first)
       }
       if (crown) {
         pass.setPipeline(p.crown)
@@ -1275,7 +1332,10 @@ export class Renderer {
     // graded input to the optional pixel format pass, even at 16K.
     const filtered = s.filter !== 'None' && s.filterMix > 0
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
-      const pass = cmd.beginRenderPass({ colorAttachments: [color(target)] })
+      const pass = cmd.beginRenderPass({
+        ...(timer && target === output ? timer.end() : {}),
+        colorAttachments: [color(target)],
+      })
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, globals[0]!)
       pass.setBindGroup(1, inputs)
@@ -1290,6 +1350,8 @@ export class Renderer {
     const target = filtered ? rt.opaque : output
     postPass(target, target.format === FLOAT ? p.extended : p.output, bindings.finish)
     if (filtered) postPass(output, output.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    timer?.encode(cmd)
     device.queue.submit([cmd.finish()])
+    if (timer && sampleTime) void timer.measure(sampleTime)
   }
 }

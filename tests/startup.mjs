@@ -16,6 +16,7 @@ export async function startupTest() {
     ],
   })
   try {
+    console.log('Chrome', browser.version(), 'WebGPU SwiftShader, 384 × 216')
     const page = await browser.newPage({ viewport: { width: 384, height: 216 } })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
@@ -52,7 +53,6 @@ export async function startupTest() {
       queue.submit = function (...args) {
         const now = Math.round(performance.now())
         submit.apply(this, args)
-        const clock = document.querySelector('cascade-lab')?.lab?.sim.time
         if (presenting && profile.frames.length < 5) {
           presenting = false
           const frame = { submit: now, clock: document.querySelector('cascade-lab').lab.sim.time }
@@ -64,7 +64,9 @@ export async function startupTest() {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: 90000 })
     await page.waitForFunction(
       () =>
-        (window.boot.frames[3]?.done && performance.getEntriesByName('cascade:materials').length) ||
+        (window.boot.frames[3]?.done &&
+          performance.getEntriesByName('cascade:materials').length &&
+          performance.getEntriesByName('landscape-ready').length) ||
         document.querySelector('cascade-lab')?.error,
       null,
       { timeout: 120000 },
@@ -80,6 +82,9 @@ export async function startupTest() {
         ...window.boot,
         bytes,
         maps: time('cascade:materials'),
+        terrain: time('landscape-ready'),
+        meshRequests: performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.bin'))
+          .length,
         mask: performance.getEntriesByName('cascade:materials')[0]?.detail,
         paint: time('first-contentful-paint'),
         ready: el.lab.ready,
@@ -93,6 +98,8 @@ export async function startupTest() {
     assert.ok(profile.ready)
     assert.equal(profile.mask & 4095, 4095)
     assert.equal(profile.readbacks, 0)
+    assert.equal(profile.meshRequests, 1, 'Preload and app should share the packed geometry request')
+    assert.ok(profile.terrain, 'Worker should prepare the next landscape using the shared scans')
     await page.screenshot({ path: '.cache/startup.png' })
     assert.ok(profile.frames[3].clock > profile.frames[0].clock)
     assert.deepEqual(errors, [])

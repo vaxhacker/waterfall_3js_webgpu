@@ -1,0 +1,66 @@
+.replay {
+  padding: 9px;
+  color: var(--aqua);
+  border: var(--ui-stroke);
+}
+.toggle {
+  justify-content: space-between;
+  font-size: var(--ui-label);
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toggle-row .toggle {
+  flex: 1;
+}
+button.pin {
+  min-height: 26px;
+  width: 26px;
+  flex: none;
+  padding: 0;
+  margin-block: -3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #a6babd;
+}
+button.pin[aria-pressed='true'],
+button.pin:hover {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+button.pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.toggle.with-switch {
+  background: none;
+  color: inherit;
+}
+.switch {
+  display: flex;
+  width: 30px;
+  border-radius: 12px;
+  background: #ffffff31;
+  padding: 3px;
+}
+.switch:before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: #e8eeee;
+  border-radius: 50%;
+}
+[aria-pressed='true'] .switch {
+  justify-content: end;
+  background: var(--aqua);
+}
+[aria-pressed='true'] .switch:before {
+  background: #142020;
+}
+small {
+  font-size: var(--ui-detail);
+  line-height: 1.55;
+  color: var(--ui-muted);
+}

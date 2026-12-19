@@ -10,6 +10,9 @@ export async function smokeTest(url) {
     channel: 'chrome',
     headless: true,
     args: [
+      ...(process.argv.includes('--studio')
+        ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+        : []),
       '--enable-unsafe-webgpu',
       '--use-angle=swiftshader',
       '--use-vulkan=swiftshader',
@@ -38,8 +41,20 @@ export async function smokeTest(url) {
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
+    const captureMode = process.argv.includes('--capture')
     const optics = process.argv.includes('--optics')
-    const compact = library || optics || tour || process.argv.includes('--compact')
+    const bench = process.argv.includes('--benchmark')
+    const desktop = process.argv.includes('--desktop')
+    const studioTest = process.argv.includes('--studio')
+    const compact =
+      desktop ||
+      studioTest ||
+      bench ||
+      captureMode ||
+      library ||
+      optics ||
+      tour ||
+      process.argv.includes('--compact')
     if (compact) {
       // Keep the full desktop UI while limiting raster cost on the software adapter.
       await page.locator('cascade-lab').evaluate((root) => {
@@ -56,6 +71,218 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (desktop) {
+      const library = page.locator('preset-browser')
+      await page.locator('.scene').click()
+      const search = library.getByLabel('Search presets')
+      await search.fill('runescape')
+      assert.equal(await library.locator('.card').count(), 11)
+      await search.fill('after dark')
+      assert.equal(await library.locator('.card').count(), 6)
+      await button('Live tiles').click()
+      const tile = library.locator('article canvas[data-time]')
+      await tile.waitFor()
+      const first = await tile.evaluate((el) => el.parentElement.dataset.preview)
+      await tile.evaluate((el) => Promise.all(el.getAnimations().map((anim) => anim.finished)))
+      await page.screenshot({ path: '.cache/rolling.png' })
+      await library.locator(`article [data-preview="${first}"] canvas`).waitFor({ state: 'detached' })
+      await tile.waitFor()
+      assert.notEqual(first, await tile.evaluate((el) => el.parentElement.dataset.preview))
+      console.log('Live thumbnail rotation and both library aliases passed')
+      await button('Live tiles').click()
+      await button('Close scene library').click()
+      await button('Showcase').click()
+      await button('Take a tour').waitFor({ state: 'detached' })
+      await page.mouse.click(570, 345)
+      await button('Take a tour').waitFor()
+      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      await page.keyboard.press('f')
+      await button('Take a tour').waitFor({ state: 'detached' })
+      await page.keyboard.press('Escape')
+      await button('Take a tour').waitFor()
+      console.log('Showcase, click return and keyboard return passed')
+      await button('Choose a tour').click()
+      await page.getByLabel('Tour presets').selectOption({ label: 'Midnight desktop' })
+      await button('Present').click()
+      await page.locator('.scene span').filter({ hasText: 'Breakfast at 3 AM' }).waitFor()
+      await button('Resume tour').waitFor()
+      await page.keyboard.press('End')
+      await page.locator('.scene span').filter({ hasText: 'Butter Beyond Orion' }).waitFor()
+      await button('Previous cue').click()
+      await page.locator('.scene span').filter({ hasText: 'The Night Watchman' }).waitFor()
+      await page.getByLabel('Go to cue').selectOption({ index: 3 })
+      await page.locator('.scene span').filter({ hasText: 'Rose Plotter' }).waitFor()
+      await page.keyboard.press('Escape')
+      await button('Exit presentation').waitFor({ state: 'detached' })
+      await button('Resume tour').click()
+      await button('Hold tour').click()
+      await button('Stop tour').click()
+      assert.deepEqual(errors, [])
+      console.log('Manual presentation, cue jump, previous, hold and return passed')
+      return
+    }
+    if (studioTest) {
+      const app = page.locator('cascade-lab')
+      await page.screenshot({ path: '.cache/sim-dashboard.png' })
+      await button('Randomize (X)').click()
+      const studio = page.locator('scene-studio')
+      await studio.getByLabel('Seed').fill('Seattle')
+      await studio.getByRole('button', { name: 'Remix', exact: true }).click()
+      await page.screenshot({ path: '.cache/random.png' })
+      await studio.getByRole('button', { name: 'Coherent', exact: true }).click()
+      await studio.getByLabel('Recipe').hover()
+      await page.getByRole('tooltip').waitFor({ timeout: 3000 })
+      await studio.getByRole('button', { name: 'Close', exact: true }).click()
+      await button('Splash settings').click()
+      await button('Lotus').click()
+      await button('Test burst').click()
+      assert.ok(await app.evaluate((el) => el.lab.sim.bodies.length > 50))
+      await button('Close splash settings').click()
+      await button('Sound').click()
+      await button('Sidechain').click()
+      await button('Connect mic').click()
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.level > 0, null, {
+        timeout: 45000,
+      })
+      assert.equal(await app.evaluate((el) => el.lab.audio.enabled), false)
+      await button('Disconnect sidechain').click()
+      const side = page.locator('side-chain')
+      await side.locator('input[type=file]').setInputFiles('public/audio/water.wav')
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.level > 0, null, {
+        timeout: 45000,
+      })
+      await button('Disconnect input').click()
+      await button('Sidechain').click()
+      await button('Drones').click()
+      await button('Enable audio').click()
+      await button('Mute audio').click()
+      await page.screenshot({ path: '.cache/sim-audio.png' })
+      console.log('Seeded studio, splash, fake mic, silent WAV input and drone playback passed')
+      await button('World').click()
+      await button('Particles & fog').click()
+      await button('Firestorm').click()
+      await button('Advance one step (.)').click()
+      await button('Campfire & steam').click()
+      await button('Douse fire').click()
+      assert.ok(await app.evaluate((el) => el.lab.sim.quench.out))
+      await button('Relight').click()
+      assert.ok(await app.evaluate((el) => !el.lab.sim.quench.out))
+      console.log('Dousing and relighting the campfire passed')
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (bench) {
+      const meter = page.locator('score-panel')
+      await button('Performance').click()
+      await meter.getByLabel('Quality lock').selectOption('60')
+      assert.equal(await meter.evaluate((el) => el.lab.governor.target), 60)
+      await meter.getByLabel('Test resolution').selectOption('Quick check')
+      await meter.getByRole('button', { name: 'Run test' }).click()
+      const report = meter.getByRole('button', { name: 'Download results' })
+      await report.waitFor({ timeout: 210000 })
+      const [download] = await Promise.all([page.waitForEvent('download'), report.click()])
+      await download.saveAs('.cache/score.json')
+      const { readFile } = await import('node:fs/promises')
+      const stats = JSON.parse(await readFile('.cache/score.json', 'utf8'))
+      assert.equal(stats.scenes.length, 3)
+      assert.ok(stats.scenes.every((s) => s.count >= 2 && s.fps > 0))
+      await meter.getByRole('button', { name: 'Show monitor' }).click()
+      await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()
+      await button('Hide performance monitor').click()
+      console.log(
+        'Benchmarked all scenes, restored snapshot',
+        stats.scenes.map((s) => s.gpu.length),
+      )
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (captureMode) {
+      if (!process.argv.includes('--pin')) {
+        await button('Record video').click()
+        const recorder = page.locator('clip-recorder')
+        await recorder.getByLabel('Length (seconds)').fill('60')
+        await recorder.getByRole('button', { name: 'Start recording' }).click()
+        await page.waitForFunction(() => document.querySelector('cascade-lab').lab.sim.time > 0.38, null, {
+          timeout: 90000,
+        })
+        await button('Stop recording').click()
+        const save = recorder.getByRole('link', { name: 'Save video' })
+        await save.waitFor({ timeout: 20000 })
+        const [download] = await Promise.all([page.waitForEvent('download'), save.click()])
+        await download.saveAs('.cache/test-clip.webm')
+        const video = recorder.locator('video')
+        await video.evaluate((el) => el.play())
+        await page.waitForFunction(
+          () =>
+            document
+              .querySelector('cascade-lab')
+              .shadowRoot.querySelector('clip-recorder')
+              .shadowRoot.querySelector('video')?.currentTime > 0.05,
+        )
+        await button('Close video export').click()
+        console.log('Recorded and played exported video', download.suggestedFilename())
+        await button('Resume').click()
+        await button('Instant replay').click()
+        const replay = page.locator('instant-replay')
+        await button('Enable replay').click()
+        const buffer = replay.getByLabel('Replay buffer')
+        await buffer.waitFor()
+        await page.keyboard.press('3')
+        await page.mouse.click(562, 454)
+        await page.waitForFunction(
+          () =>
+            document
+              .querySelector('cascade-lab')
+              .shadowRoot.querySelector('instant-replay')
+              .shadowRoot.querySelector('progress')?.value >= 2,
+          null,
+          { timeout: 90000 },
+        )
+        await page.keyboard.press('u')
+        const link = replay.getByRole('link', { name: 'Save replay' })
+        await link.waitFor({ timeout: 30000 })
+        const videoClip = replay.locator('video')
+        await videoClip.evaluate((video) => video.play())
+        await replay.getByLabel('Replay speed').selectOption('0.25')
+        assert.equal(await videoClip.evaluate((video) => video.playbackRate), 0.25)
+        await replay.getByLabel('Replay position').press('Home')
+        await replay.getByRole('button', { name: 'Restart replay' }).click()
+        const [retained] = await Promise.all([page.waitForEvent('download'), link.click()])
+        await retained.saveAs('.cache/retained.webm')
+        await button('Back to live').click()
+        await page.keyboard.press('1')
+        await button('Pause').click()
+        console.log('Replay capture, speed, seek, restart, export and return passed')
+      }
+      await button('Probe').click()
+      await page.mouse.click(510, 452)
+      await page.waitForTimeout(3000)
+      console.log(
+        'Probe',
+        await page
+          .locator('cascade-lab')
+          .evaluate((el) => [el.pinned, el.pinning, el.reading?.label, el.lab.probe]),
+      )
+      await page.screenshot({ path: '.cache/probe-check.png' })
+      const pin = page.locator('scene-probe color-studio')
+      await pin.getByRole('button', { name: 'Water', exact: true }).click({ timeout: 25000 })
+      await pin.getByRole('button', { name: 'Apply sample to Water' }).click()
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.settings.tintWaterAmount > 0)
+      await pin.getByRole('button', { name: 'Grade scene' }).click()
+      await page.screenshot({ path: '.cache/grade-pin.png' })
+      await button('Unpin').click()
+      await button('Probe').click()
+      console.log('Pinned sample and graded water')
+      await page.locator('.scene').press('Enter')
+      await page.getByLabel('Search presets').fill('lunar falls')
+      await button('Morph to Lunar Falls').press('ArrowDown')
+      await page.locator('quick-morph canvas[data-time]').waitFor({ timeout: 90000 })
+      await page.screenshot({ path: '.cache/morph-live.png' })
+      await page.keyboard.press('Escape')
+      console.log('Quick morph GPU preview ready')
+      assert.deepEqual(errors, [])
+      return
+    }
     if (optics) {
       const sample = async () => {
         await page.mouse.move(720, 500)
@@ -65,6 +292,17 @@ export async function smokeTest(url) {
           await el.lab.device.queue.onSubmittedWorkDone()
         })
       }
+      await button('Fluid').click()
+      await button('Oil & glue').click()
+      await button('Petrol blue').click()
+      assert.deepEqual(
+        await page
+          .locator('cascade-lab')
+          .evaluate(({ lab }) => [lab.settings.liquid, lab.settings.filmNm, lab.settings.ior]),
+        ['Oil', 277, 1.47],
+      )
+      await button('Advance one step (.)').click()
+      await button('Reset preset').click()
       await button('Render').click()
       await button('Light & time').click()
       await button('Afterglow').click()
@@ -97,6 +335,19 @@ export async function smokeTest(url) {
       return
     }
     if (tour) {
+      await button('Take a tour').click()
+      await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()
+      await button('Stop tour').click()
+      await button('Choose a tour').click()
+      await page.getByLabel('Tour presets').selectOption({ label: 'The Bell of Briarfall' })
+      await button('Play tour').click()
+      await page.locator('.scene').getByText('The Silent Bell', { exact: true }).waitFor()
+      await button('Stop tour').click()
+      console.log('Direct tour and Briarfall passed')
+      await page.locator('.scene').press('Enter')
+      await page.getByLabel('Search presets').fill('Hidden Sanctuary')
+      await page.getByLabel('Search presets').press('Enter')
+      await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()
       const toggle = button('Slideshow')
       assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
       await button('Slideshow settings').click()
@@ -138,11 +389,18 @@ export async function smokeTest(url) {
         await page.locator('.scene').getByText(title, { exact: true }).waitFor()
         assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), look)
       }
-      for (const width of [320, 375, 390, 570, 571, 811, 900, 1024, 1440]) {
+      await button('Minimize controls').click()
+      for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
         await page.setViewportSize({ width, height: 800 })
         const chooser = await page.locator('.chooser').boundingBox()
         const utilities = await page.locator('.utilities').boundingBox()
         assert.ok(chooser.x + chooser.width <= utilities.x, 'Chooser overlaps utilities at ' + width)
+        const tools = await page.locator('.readouts').boundingBox()
+        const neighbor = await page.locator(width <= 810 ? '.reopen' : '.dock').boundingBox()
+        assert.ok(
+          tools.x + tools.width <= neighbor.x || tools.y + tools.height <= neighbor.y,
+          'Readout overlap at ' + width,
+        )
       }
       assert.deepEqual(errors, [])
       console.log('Game worlds, keyboard search and compact header spacing passed')
@@ -189,6 +447,7 @@ export async function smokeTest(url) {
       await page.getByText('Base vent rate').waitFor()
       await page.getByRole('tab', { name: 'Waves', exact: true }).click()
       await page.locator('live-math summary').click()
+      await button('Map LFO · Flow rate').click()
       await button('LFO A · Flow rate').click()
       await button('LFO B · Flow rate').click()
       await button('LFO C · Flow rate').click()
@@ -206,6 +465,10 @@ export async function smokeTest(url) {
       const start = await preview.getAttribute('data-time')
       await page.locator(`preset-browser canvas[data-time="${start}"]`).waitFor({ state: 'detached' })
       assert.equal(await time.textContent(), frozen)
+      await page.waitForFunction(() => performance.getEntriesByName('landscape-ready').length > 0, null, {
+        timeout: 15000,
+      })
+      console.log('Background landscape preparation passed')
       await page.screenshot({ path: '.cache/gallery-live.png' })
       await page.keyboard.press('Escape')
       await button('Slideshow settings').click()
@@ -229,7 +492,7 @@ export async function smokeTest(url) {
       const shot = page.waitForEvent('download')
       await button('Save PNG (C)').click()
       const capture = await shot
-      assert.match(capture.suggestedFilename(), /^Cascade-.*png$/)
+      assert.match(capture.suggestedFilename(), /^Cascɐdè-.*png$/)
       await capture.saveAs('.cache/snapshot.png')
       await button('Turn world upside down (I)').click()
       await button('View / copy scene JSON (J)').click()
@@ -268,9 +531,9 @@ export async function smokeTest(url) {
     await page.getByLabel('Filter', { exact: true }).selectOption('BBS ANSI')
     await page.getByLabel('Filter', { exact: true }).selectOption('None')
     await button('Interface glass').click()
-    await page.getByLabel('Window theme').selectOption('Aero glass')
+    await page.getByLabel('Window theme', { exact: true }).selectOption('Aero glass')
     await button('Interface glass').click()
-    assert.equal(await page.locator('flow-select select').first().inputValue(), 'Ultra photorealistic')
+    assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), 'Ultra photorealistic')
     console.log('Display filters and UI theme passed')
     await button('Camera & motion').click()
     await page.getByLabel('Camera path', { exact: true }).selectOption('Drift')

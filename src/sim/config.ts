@@ -1,6 +1,10 @@
+import { mushrooms } from './life'
+import { generateScene, type Shuffle } from './random'
+export type { Shuffle } from './random'
 import { waterfallShapes } from './designer'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { steamDefaults, readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import { type CameraRig } from './camera'
@@ -30,19 +34,18 @@ import {
   lettering,
   models,
   paths,
-  preset,
   presets,
   regions,
   sizes,
   skies,
   spaces,
   weatherTypes,
-  withLiquid,
   type Parameter,
   type Settings,
 } from './settings'
 
 const choices = {
+  mushroom: mushrooms,
   waterfallShape: waterfallShapes,
   nozzle: nozzles,
   shapeA: shapes,
@@ -76,7 +79,6 @@ const choices = {
   weather: weatherTypes,
 }
 type Choice = keyof typeof choices
-type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]
 
 function number(x: unknown, min = -1e6, max = 1e6) {
   if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
@@ -100,7 +102,7 @@ function vec(x: unknown) {
   return new Vector3(number(x[0]), number(x[1]), number(x[2]))
 }
 export function validateSettings(input: unknown): Settings {
-  const o = record(input)
+  const o: Record<string, unknown> = { ...steamDefaults, ...record(input) }
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]
@@ -117,6 +119,17 @@ export function validateSettings(input: unknown): Settings {
         signals: vector('signals', -1, 1),
         triggers: vector('triggers', 0, 1e6),
       }
+    } else if (key === 'routeAmounts') {
+      const amounts = record(value ?? {})
+      for (const [name, bits] of Object.entries(amounts)) {
+        if (!Object.hasOwn(controls, name) || !assignable(name as Parameter))
+          throw Error('Invalid route destination')
+        for (const [bit, amount] of Object.entries(record(bits))) {
+          if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
+          number(amount, -1, 1)
+        }
+      }
+      result[key] = structuredClone(amounts)
     } else if (key === 'routes') {
       const routes = record(value)
       for (const [target, mask] of Object.entries(routes))
@@ -126,7 +139,7 @@ export function validateSettings(input: unknown): Settings {
           typeof mask !== 'number' ||
           !Number.isInteger(mask) ||
           mask < 1 ||
-          mask >= 1 << channels.length
+          mask >= 1 << (channels.length + 1)
         )
           throw Error('Invalid LFO route')
       result[key] = { ...routes }
@@ -143,73 +156,8 @@ export function validateSettings(input: unknown): Settings {
   return result as Settings
 }
 
-export interface Shuffle {
-  wild: boolean
-  strength: number
-  tilt: number
-  shape: number
-  includeDisplay: boolean
-}
 export function randomScene(current: Settings, options: Shuffle, random = Math.random) {
-  const pick = <T>(values: readonly T[]) => values[Math.floor(random() * values.length)]!
-  const index = Math.floor(random() * presets.length)
-  const next = preset(index, current)
-  const { wild, strength, tilt, shape, includeDisplay } = options
-  if (!includeDisplay) next.model = current.model
-  if (wild) {
-    for (const key of Object.keys(choices) as Choice[]) {
-      if (!includeDisplay && ['quality', 'size', 'model'].includes(key)) continue
-      Object.assign(next, { [key]: pick<string>(choices[key]) })
-    }
-    for (const key of Object.keys(defaults) as Switch[])
-      if (typeof defaults[key] === 'boolean') next[key] = random() > 0.5
-    if (!includeDisplay) next.hdr = current.hdr
-    Object.assign(next, withLiquid(next.liquid))
-  }
-  for (const key of Object.keys(controls) as Parameter[]) {
-    const [, lo, hi, step] = controls[key]
-    const span = hi - lo
-    const u = random() * 2 - 1
-    const shaped = Math.sign(u) * Math.abs(u) ** shape
-    const offset = (shaped + tilt) * strength
-    const relative = key === 'viscosity' || key === 'density'
-    const center = relative ? Math.log(next[key] / lo) / Math.log(hi / lo) : (next[key] - lo) / span
-    const x = wild ? 0.5 + offset * 0.5 : center + offset * 0.13
-    const raw = relative ? lo * (hi / lo) ** x : lo + x * span
-    next[key] = Number(Math.max(lo, Math.min(hi, lo + Math.round((raw - lo) / step) * step)).toFixed(4))
-  }
-  if (!wild) {
-    next.pi = defaults.pi
-    const original = preset(index)
-    next.iso = original.iso
-    for (const key of [
-      'iceHours',
-      'iceGrowth',
-      'bats',
-      'palms',
-      'fungi',
-      'spores',
-      'tendrils',
-      'birds',
-      'keyPower',
-      'fillPower',
-      'rimPower',
-      'lightning',
-      'glitch',
-      'julia',
-      'skipGlow',
-      'rayFocus',
-      'shutter',
-      'bubbleRadius',
-    ] as const)
-      if (!original[key]) next[key] = 0
-    next.roll = Math.round(tilt * 12 + next.roll * 0.09)
-    next.gravity = Math.max(1.2, next.gravity)
-    if (next.bed !== 'Glacial ice') next.freeze = next.frost = 0
-    next.lightning = next.weather === 'Clear' ? 0 : next.lightning
-    next.aperture = Math.min(32, next.aperture)
-  }
-  return { index, settings: next }
+  return generateScene(current, options, choices, random)
 }
 
 export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation, index: number) {
@@ -235,6 +183,7 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
       paused: sim.paused,
       skips: sim.skips,
       skipSchedule: sim.skipSchedule.snapshot(),
+      quench: sim.quench.snapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
       hearth: {
         state: h.state,
@@ -245,6 +194,8 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
         steamAt: h.steamAt.toArray(),
         heat: h.heat,
         steam: h.steam,
+        steamAge: h.steamAge,
+        wet: h.wet,
       },
     },
   })
@@ -309,8 +260,11 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     steamAt: vec(h.steamAt),
     heat: number(h.heat, 0, 1),
     steam: number(h.steam, 0, 1),
+    steamAge: number(h.steamAge === undefined ? 0 : h.steamAge, 0),
+    wet: number(h.wet === undefined ? +(h.state === 'Floating') : h.wet, 0, 1),
   }
   const schedule = readSkipSchedule(physics.skipSchedule)
+  const quench = readQuench(physics.quench)
   // Validate the entire snapshot before mutating the live simulation.
   camera.reset()
   const { target, ...motion } = view
@@ -318,6 +272,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   Object.assign(camera, motion)
   sim.clear()
   sim.skipSchedule.restore(schedule)
+  sim.quench.restore(quench)
   Object.assign(sim, state)
   sim.bodies.push(...bodies)
   Object.assign(sim.hearth, hearth)

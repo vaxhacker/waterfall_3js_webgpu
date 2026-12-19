@@ -10,11 +10,13 @@ export class Hearth {
   state: StickState = 'Ready'
   heat = 0
   steam = 0
+  steamAge = 0
+  wet = 0
   destination: 'Fire' | 'Pool' = 'Pool'
   remaining = 0
 
   reset() {
-    this.heat = this.steam = this.remaining = 0
+    this.heat = this.wet = this.steam = this.steamAge = this.remaining = 0
     this.tip.set(-0.42, 1.32, 5.7)
     this.state = 'Ready'
     this.destination = 'Pool'
@@ -46,8 +48,28 @@ export class Hearth {
     this.velocity.y += (s.gravity * t) / 2
     this.state = 'Airborne'
   }
-  tick(dt: number, s: Settings, time: number) {
-    this.steam *= Math.exp(-dt * 1.28)
+  get atFire() {
+    return (
+      this.state === 'Heating' || (this.state === 'Held' && this.tip.distanceToSquared(PIT) < 0.75 ** 2)
+    )
+  }
+  quench(dose: number, retain = true) {
+    const released = Math.min(dose, this.heat)
+    if (released > 0) {
+      if (released > this.steam || this.steamAt.distanceToSquared(this.tip) > 0.4) this.steamAge = 0
+      this.steam = Math.min(1, this.steam + released)
+      this.steamAt.copy(this.tip)
+      this.heat -= released
+    }
+    if (retain) this.wet = Math.min(1, this.wet + dose)
+  }
+  tick(dt: number, s: Settings, time: number, burn = 1) {
+    if (this.steam > 0) {
+      this.steam *= 2 ** (-dt / s.steamFade)
+      this.steamAge += dt
+      if (this.steam < 0.0001) this.steam = this.steamAge = 0
+    }
+    if (this.state !== 'Floating') this.wet *= 2 ** (-dt / s.fireDrying)
     if (
       !s.fire &&
       (this.state === 'Heating' || (this.state === 'Airborne' && this.destination === 'Fire'))
@@ -68,18 +90,15 @@ export class Hearth {
         } else {
           this.tip.y = 0
           this.state = 'Floating'
-          this.steam = this.heat
-          this.steamAt.copy(this.tip)
-          this.heat = 0
+          this.quench(1)
           return true
         }
       }
     }
     if (this.state === 'Floating') this.tip.y = 0.045 * Math.sin(time * 4.4)
-    const burning =
-      s.fire && (this.state === 'Heating' || (this.state === 'Held' && this.tip.distanceTo(PIT) < 0.75))
+    const burning = s.fire && burn > 0 && this.atFire && !this.wet
     this.heat = burning
-      ? 1 - (1 - this.heat) * Math.exp((-dt * s.flame * s.warmth) / 1600)
+      ? 1 - (1 - this.heat) * Math.exp((-dt * burn * s.flame * s.warmth) / 1600)
       : this.heat * Math.exp(-dt * 0.14)
     return false
   }

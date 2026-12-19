@@ -1,9 +1,13 @@
-import { LitElement, css, html, nothing, type PropertyDeclarations } from 'lit'
+import focusStyles from './styles/focus.css'
+import sliderStyles from './styles/slider.css'
+import selectStyles from './styles/select.css'
+import settingsStyles from './styles/settings.css'
+import { foundation } from './foundation'
+import { LitElement, html, nothing, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { icon, type Icon } from './icons'
-import { shared } from './shared'
 
 export const lfoColors: Record<Channel, string> = {
   A: 'var(--aqua)',
@@ -11,112 +15,142 @@ export const lfoColors: Record<Channel, string> = {
   C: '#c9a4ff',
   D: '#ffe675',
 }
-type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
+export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
+export type Field = SettingKey<number | string | boolean>
 
 export function emit<T>(node: Element, name: string, detail: T) {
   node.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }))
 }
 
 export class FlowSlider extends LitElement {
-  static override properties = { mask: { type: Number }, param: { type: String }, value: { type: Number } }
+  static override properties = {
+    mask: { type: Number },
+    param: { type: String },
+    value: { type: Number },
+    label: {},
+    compact: { type: Boolean },
+    mapping: { state: true },
+    amounts: { attribute: false },
+    editing: { state: true },
+  }
   declare mask: number
   declare param: Parameter
   declare value: number
-  static override styles = css`
-    :host {
-      display: block;
-      font-size: 13px;
-    }
-    .row {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-    }
-    .row button {
-      font: 600 10px system-ui;
-      border: 1px solid #ffffff42;
-      border-radius: 5px;
-      flex: none;
-      height: 19px;
-      width: 19px;
-      cursor: pointer;
-      background: #0b141893;
-      color: #c5d5d8;
-      padding: 0;
-    }
-    .row button[aria-pressed='true'] {
-      background: var(--signal);
-      border-color: var(--signal);
-      box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 45%, transparent);
-      color: #0b1514;
-    }
-    .row button:hover {
-      border-color: white;
-    }
-    label {
-      flex: 1;
-      display: flex;
-      align-items: baseline;
-      min-width: 0;
-      gap: 4px;
-      justify-content: space-between;
-      line-height: 19px;
-    }
-    label span {
-      overflow-wrap: anywhere;
-    }
-    output {
-      white-space: nowrap;
-      color: var(--aqua);
-      font-size: 12px;
-      font-weight: 550;
-      font-variant-numeric: tabular-nums;
-    }
-    input {
-      appearance: none;
-      height: 20px;
-      cursor: pointer;
-      width: 100%;
-      display: block;
-      margin: 3px 0 0;
-      background: transparent;
-      accent-color: var(--aqua);
-    }
-    input::-webkit-slider-runnable-track {
-      background: linear-gradient(90deg, var(--aqua) var(--fill), #ffffff29 var(--fill));
-      height: 4px;
-      border-radius: 6px;
-    }
-    input::-moz-range-track {
-      background: linear-gradient(90deg, var(--aqua) var(--fill), #ffffff29 var(--fill));
-      height: 4px;
-      border-radius: 6px;
-    }
-    input::-webkit-slider-thumb {
-      appearance: none;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--aqua);
-      margin-top: -4px;
-      box-shadow:
-        0 0 0 2px #142724,
-        0 0 10px #51ffcc70;
-    }
-    input::-moz-range-thumb {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--aqua);
-      border: 2px solid #142724;
-    }
-    input:hover::-webkit-slider-thumb {
-      background: white;
-      transform: scale(1.14);
-    }
-  `
+  declare label: string | undefined
+  declare compact: boolean
+  declare mapping: boolean
+  declare amounts?: Partial<Record<number, number>>
+  declare private editing: number
+  private hold = 0
+  private held = false
+
+  private cancelHold() {
+    clearTimeout(this.hold)
+  }
+  override disconnectedCallback() {
+    this.cancelHold()
+    super.disconnectedCallback()
+  }
+  private async openAmount(bit: number) {
+    this.cancelHold()
+    this.editing = bit
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLInputElement>('.amount input')?.focus()
+  }
+  private closeAmount() {
+    this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus()
+    this.editing = 0
+  }
+  private routeButton(label: string, bit: number, channel?: Channel) {
+    const name = channel ? 'LFO ' + channel : 'Sidechain'
+    const color = channel ? lfoColors[channel] : '#fa91bc'
+    const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
+    return html`<button
+      class=${channel ? '' : 'sidechain'}
+      style=${'--signal:' + color}
+      data-bit=${bit}
+      aria-label=${name + ' · ' + label}
+      aria-keyshortcuts="ArrowDown"
+      aria-expanded=${this.editing === bit}
+      aria-pressed=${!!(this.mask & bit)}
+      data-tip=${'Amount ' + amount + '%. Click to toggle. Hold or press ↓ to adjust.'}
+      aria-description="Click to toggle. Hold or press the down arrow to adjust the amount."
+      @pointerdown=${(e: PointerEvent) => {
+        this.cancelHold()
+        this.held = false
+        if (e.button === 0 && e.isPrimary)
+          this.hold = window.setTimeout(() => {
+            this.held = true
+            void this.openAmount(bit)
+          }, 440)
+      }}
+      @pointerup=${this.cancelHold}
+      @pointerleave=${this.cancelHold}
+      @pointercancel=${this.cancelHold}
+      @contextmenu=${(e: Event) => {
+        e.preventDefault()
+        this.held = true
+        void this.openAmount(bit)
+      }}
+      @keydown=${(e: KeyboardEvent) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          e.stopPropagation()
+          void this.openAmount(bit)
+        }
+      }}
+      @click=${(e: MouseEvent) => {
+        this.cancelHold()
+        if (this.held && e.detail) return
+        this.editing = 0
+        emit(this, 'map-lfo', { key: this.param, bit })
+      }}
+    >
+      ${channel ?? '●'}
+    </button>`
+  }
+  private amountEditor(label: string) {
+    const bit = this.editing
+    const name = bit === 16 ? 'Sidechain' : 'LFO ' + channels[Math.log2(bit)]
+    const value = Math.round((this.amounts?.[bit] ?? 1) * 100)
+    return html`<div
+      class="amount"
+      @keydown=${(e: KeyboardEvent) => {
+        e.stopPropagation()
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault()
+          this.closeAmount()
+        }
+      }}
+    >
+      <div class="row">
+        <label for="amt">${name} amount <output>${value}%</output></label>
+        <button class="map" aria-label="Close amount" @click=${this.closeAmount}>${icon('close', 14)}</button>
+      </div>
+      <input
+        id="amt"
+        type="range"
+        min="-100"
+        max="100"
+        step="1"
+        .value=${String(value)}
+        aria-description="Set the strength of this connection. Negative values reverse the signal."
+        aria-label=${name + ' amount · ' + label}
+        aria-valuetext=${value + '%'}
+        style="--fill:${(value + 100) / 2}%"
+        @input=${(e: Event) =>
+          emit(this, 'route-amount', {
+            key: this.param,
+            bit,
+            amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
+          })}
+      />
+    </div>`
+  }
+  static override styles = [focusStyles, sliderStyles]
   protected override render() {
-    const [label, min, max, step, unit] = controls[this.param]
+    const [name, min, max, step, unit] = controls[this.param]
+    const label = this.label ?? name
     const value = this.value
     const log = this.param === 'viscosity'
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
@@ -127,10 +161,40 @@ export class FlowSlider extends LitElement {
       const raw = log ? min * (max / min) ** (x / 1000) : x
       emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
     }
+    const mappable = assignable(this.param)
+    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    const routing =
+      !mappable || (this.compact && !this.mapping)
+        ? nothing
+        : html`<div class="channels ${this.compact ? 'routing' : ''}">
+            ${this.compact ? 'LFO' : nothing}
+            ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
+            ${this.routeButton(label, 16)}
+          </div>`
     return html`<div class="row">
-        <label data-tip=${advice[this.param]} for="v"
-          ><span>${label}</span><output>${display}</output></label
-        >${assignable(this.param) ? channels.map((letter, i) => html`<button style=${'--signal:' + lfoColors[letter]} aria-label=${`LFO ${letter} · ${label}`} title=${`Map ${label} to LFO ${letter}`} aria-pressed=${!!(this.mask & (1 << i))} @click=${() => emit(this, 'map-lfo', { key: this.param, bit: 1 << i })}>${letter}</button>`) : ''}
+        <label data-tip=${advice[this.param]} for="v"><span>${label}</span><output>${display}</output></label>
+        ${
+          !mappable
+            ? nothing
+            : !this.compact
+              ? routing
+              : html`<button
+                  class=${mapped ? 'map active' : 'map'}
+                  aria-label=${'Map LFO · ' + label}
+                  aria-expanded=${!!this.mapping}
+                  aria-description=${
+                    (mapped ? 'Mapped to ' + mapped + '. ' : '') +
+                    'Choose A–D to animate this setting or the dot to follow sound. Hold a source to adjust its strength.'
+                  }
+                  @click=${() => {
+                    this.mapping = !this.mapping
+                    this.editing = 0
+                  }}
+                >
+                  ${icon('math', 17)}
+                </button>`
+        }
+        <slot></slot>
       </div>
       <input
         id="v"
@@ -144,7 +208,8 @@ export class FlowSlider extends LitElement {
         aria-description=${advice[this.param]}
         style="--fill:${pct * 100}%"
         @input=${set}
-      />`
+      />
+      ${this.compact ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }
 customElements.define('flow-slider', FlowSlider)
@@ -155,68 +220,22 @@ export class FlowSelect extends LitElement {
   declare field: SettingKey<string>
   declare value: string
   declare options: readonly string[]
-  static override styles = css`
-    label {
-      display: block;
-      color: #d2deda;
-      font-size: 13px;
-    }
-    div {
-      display: flex;
-      align-items: center;
-      position: relative;
-      margin-top: 9px;
-    }
-    select {
-      appearance: none;
-      border: 1px solid #ffffff21;
-      border-radius: 9px;
-      background: #ffffff0d;
-      color: #f5fffc;
-      cursor: pointer;
-      padding: 0 32px 0 12px;
-      width: 100%;
-      height: 40px;
-      font: inherit;
-      font-size: 14px;
-      font-weight: 500;
-    }
-    option {
-      background: hsl(var(--tint) 11%);
-    }
-    select:hover {
-      background: #ffffff18;
-    }
-    select:focus-visible {
-      outline: 2px solid var(--aqua);
-    }
-    svg {
-      position: absolute;
-      pointer-events: none;
-      right: 12px;
-    }
-    svg:first-child {
-      left: 12px;
-      color: var(--aqua);
-    }
-    svg + select {
-      padding-left: 40px;
-    }
-  `
+  static override styles = [focusStyles, selectStyles]
   protected override render() {
-    return html`<label data-tip=${advice[this.field]}
-      >${this.label}
-      <div>
+    return html`<div class="row">
+        <label data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
+      </div>
+      <div class="input" data-tip=${advice[this.field]}>
         ${this.field === 'liquid' ? icon('droplet', 18) : ''}
         <select
+          id="v"
           aria-label=${this.label}
           aria-description=${advice[this.field]}
           @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
         >
-          ${this.options.map((o) => html`<option ?selected=${o === this.value}>${o}</option>`)}</select
+          ${this.options.map((o) => html`<option value=${o} ?selected=${o === this.value}>${o === 'Guild classic' ? 'Guild classic · RuneScape inspired' : o}</option>`)}</select
         >${icon('down', 16)}
-      </div></label
-    >`
+      </div>`
   }
 }
 customElements.define('flow-select', FlowSelect)
@@ -224,67 +243,48 @@ customElements.define('flow-select', FlowSelect)
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
-  static override properties: PropertyDeclarations = { settings: { attribute: false } }
+  static override properties: PropertyDeclarations = {
+    settings: { attribute: false },
+    pins: { attribute: false },
+  }
   declare settings: Settings
+  declare pins: readonly Field[] | undefined
 
-  static override styles = [
-    shared,
-    css`
-      .replay {
-        padding: 9px;
-        color: var(--aqua);
-        border: 1px solid #ffffff29;
-      }
-      .toggle {
-        justify-content: space-between;
-        font-size: 13px;
-      }
-      .toggle.with-switch {
-        background: none;
-        color: inherit;
-      }
-      .switch {
-        display: flex;
-        width: 30px;
-        border-radius: 12px;
-        background: #ffffff31;
-        padding: 3px;
-      }
-      .switch:before {
-        content: '';
-        width: 12px;
-        height: 12px;
-        background: #e8eeee;
-        border-radius: 50%;
-      }
-      [aria-pressed='true'] .switch {
-        justify-content: end;
-        background: var(--aqua);
-      }
-      [aria-pressed='true'] .switch:before {
-        background: #142020;
-      }
-      small {
-        font-size: 12px;
-        line-height: 1.55;
-        color: #b2caca;
-      }
-    `,
-  ]
+  static override styles = [...foundation, settingsStyles]
 
   protected tune(patch: Partial<Settings>) {
     emit(this, 'tune', patch)
   }
 
+  private pin(field: Field, label: string) {
+    if (!this.pins) return nothing
+    const pinned = this.pins.includes(field)
+    const action = (pinned ? 'Unpin ' : 'Pin ') + label
+    return html`<button
+      class="pin"
+      aria-label=${action}
+      aria-description=${pinned ? 'Remove this shortcut from Favorites.' : 'Keep this control in Favorites across scenes.'}
+      aria-pressed=${pinned}
+      @click=${(e: Event) => emit(e.currentTarget as Element, 'pin-setting', field)}
+    >
+      ${icon('pin', 15)}
+    </button>`
+  }
+
+  protected slider(key: Parameter, label: string = controls[key][0]) {
+    return html`<flow-slider
+      .param=${key}
+      .label=${label}
+      .compact=${!!this.pins}
+      .mask=${this.settings.routes[key] ?? 0}
+      .amounts=${this.settings.routeAmounts?.[key]}
+      .value=${this.settings[key]}
+      >${this.pin(key, label)}</flow-slider
+    >`
+  }
+
   protected sliders(...keys: Parameter[]) {
-    return keys.map(
-      (key) =>
-        html`<flow-slider
-          .param=${key}
-          .mask=${this.settings.routes[key] ?? 0}
-          .value=${this.settings[key]}
-        ></flow-slider>`,
-    )
+    return keys.map((key) => this.slider(key))
   }
 
   protected select(label: string, field: SettingKey<string>, options: readonly string[]) {
@@ -293,16 +293,13 @@ export abstract class SettingsPanel extends LitElement {
       .field=${field}
       .options=${options}
       .value=${this.settings[field]}
-    ></flow-select>`
+      >${this.pin(field, label)}</flow-select
+    >`
   }
 
-  protected toggle(
-    label: string,
-    field: SettingKey<boolean>,
-    options: { icon?: Icon; text?: boolean } = {},
-  ) {
+  protected toggle(label: string, field: SettingKey<boolean>, options: { icon?: Icon; text?: boolean } = {}) {
     const on = this.settings[field]
-    return html`<button
+    const toggle = html`<button
       class=${options.text ? 'toggle' : 'toggle with-switch'}
       aria-label=${label}
       data-tip=${advice[field]}
@@ -313,5 +310,6 @@ export abstract class SettingsPanel extends LitElement {
       ${options.icon ? icon(options.icon, 19) : nothing} ${label}
       ${options.text ? html`<span>${on ? 'On' : 'Off'}</span>` : html`<span class="switch"></span>`}
     </button>`
+    return this.pins ? html`<div class="toggle-row">${toggle}${this.pin(field, label)}</div>` : toggle
   }
 }

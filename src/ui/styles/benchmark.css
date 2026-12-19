@@ -1,0 +1,78 @@
+:host {
+  display: contents;
+}
+dialog {
+  width: min(414px, 96vw);
+  max-height: 94dvh;
+  font-size: var(--ui-label);
+  font-variant-numeric: tabular-nums;
+}
+dialog.run {
+  margin: auto auto 3vh;
+  width: min(475px, 94vw);
+}
+dialog.run::backdrop {
+  background: transparent;
+}
+article {
+  display: grid;
+  gap: 13px;
+}
+label,
+.metrics,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.metrics {
+  color: var(--aqua);
+  font-size: var(--ui-label);
+  flex-wrap: wrap;
+}
+.monitor {
+  position: fixed;
+  z-index: 8;
+  bottom: 110px;
+  left: 16px;
+  width: min(308px, 90vw);
+  padding: 14px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ui-detail);
+}
+small {
+  font-size: var(--ui-detail);
+  line-height: 1.52;
+  color: var(--ui-muted);
+}
+output {
+  font-size: 26px;
+  color: var(--aqua);
+  font-weight: 600;
+}
+select,
+footer button,
+.download {
+  border: 1px solid #ffffff35;
+  border-radius: 8px;
+  padding: 9px;
+  background: #10283188;
+  color: inherit;
+}
+footer button:first-child {
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+  font-weight: 650;
+}
+progress {
+  width: 100%;
+  accent-color: var(--aqua);
+  height: 5px;
+}
+
+@media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
+  .monitor {
+    bottom: 184px;
+  }
+}

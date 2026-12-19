@@ -7,6 +7,10 @@ declare module '*.webp' {
   export default src
 }
 declare module '*.bin' {
-  const data: Uint8Array
+  const data: Uint8Array | string
   export default data
+}
+declare module '*.css' {
+  const styles: import('lit').CSSResult
+  export default styles
 }

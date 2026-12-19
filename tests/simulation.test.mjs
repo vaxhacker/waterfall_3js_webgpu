@@ -1,3 +1,9 @@
+import './replay.test.mjs'
+import './tours.test.mjs'
+import './motes.test.mjs'
+import './steam.test.mjs'
+import './audio.test.mjs'
+import './random.test.mjs'
 import './skipping.test.mjs'
 import './landmarks.test.mjs'
 import './river.test.mjs'
@@ -9,6 +15,16 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+    export * from './src/sim/saver'
+    export * from './src/sim/benchmark'
+    export * from './src/sim/oil'
+    export * from './src/gpu/cache'
+    export * from './src/sim/sky'
+    export * from './src/sim/splash'
+    export * from './src/sim/life'
+    export * from './src/sim/ripples'
+    export * from './src/sim/sidechain'
+    export * from './src/sim/color'
     export * from './src/sim/environment'
     export * from './src/sim/optics'
     export * from './src/gpu/probe'
@@ -17,6 +33,7 @@ const { outputFiles } = await build({
     export * from './src/sim/designer'
     export * from './src/sim/pour'
     export * from './src/sim/performance'
+    export * from './src/sim/show'
     export * from './src/sim/tours'
     export * from './src/sim/lighting'
     export * from './src/ui/advice'
@@ -47,9 +64,33 @@ const { outputFiles } = await build({
 })
 const {
   Simulation,
+  saverUniforms,
+  saverRecipes,
+  saverScenes,
+  oilRecipes,
+  oilUniforms,
+  identify,
+  LandscapeCache,
+  simScore,
+  frameStats,
+  constellations,
+  splashRecipes,
+  skyUniforms,
+  lifeUniforms,
+  habitats,
+  mushrooms,
+  rippleUniforms,
+  follow,
+  colorTargets,
+  colorPatch,
+  colorHex,
+  colorUniforms,
+  colorPalette,
   advice,
   SceneOrder,
   ResolutionGovernor,
+  highlights,
+  incomingDimensions,
   dropletRadius,
   iceThickness,
   airState,
@@ -305,8 +346,7 @@ test('a skipping stone transfers momentum across a contact cell boundary', () =>
   sim.float(new Vector3(1.37, 0, 1), { ...s, ball: 'Rubber' })
   const [rock, ball] = sim.bodies
   ball.p.y = rock.p.y
-  const momentum = () =>
-    sim.bodies.reduce((sum, b) => sum + solidDensity[b.kind] * b.radius ** 3 * b.v.x, 0)
+  const momentum = () => sim.bodies.reduce((sum, b) => sum + solidDensity[b.kind] * b.radius ** 3 * b.v.x, 0)
   const before = momentum()
   collide(sim.bodies, s.bounce)
   close(momentum(), before)
@@ -524,7 +564,7 @@ test('LFO shapes, tempo sync, fan-out, summed routes, detaching and clamp', () =
   }
   for (const key of ['bogus', 'shapeB', 'basin', 'loopD'])
     assert.throws(() => validateSettings({ ...s, routes: { [key]: 2 } }))
-  for (const mask of [0, -1, 16, 1.5, '3', NaN])
+  for (const mask of [0, -1, 32, 1.5, '3', NaN])
     assert.throws(() => validateSettings({ ...s, routes: { flow: mask } }))
 })
 test('four LFOs share targets and nested rate, phase and depth routes stay bounded and repeatable', () => {
@@ -806,8 +846,8 @@ test('random order exhausts the other scenes and never immediately repeats', () 
   assert.equal(bag.next(0, 1), 0)
 })
 
-test('each shipped tour resolves every scene by name and returns to its first cue', () => {
-  assert.equal(tours.length, 12)
+test('each shipped tour resolves every scene and respects its loop setting', () => {
+  assert.equal(tours.length, 23)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -815,7 +855,7 @@ test('each shipped tour resolves every scene by name and returns to its first cu
       assert.deepEqual(cueSettings(player.current, s), cue.settings ?? preset(sceneIndex(cue.scene)))
       player.advance()
     }
-    assert.deepEqual(player.current, tour.cues[0])
+    assert.deepEqual(player.current, tour.loop ? tour.cues[0] : tour.cues.at(-1))
   }
 })
 
@@ -954,7 +994,7 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 160)
+  assert.equal(presets.length, 228)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 
@@ -1145,7 +1185,7 @@ test('all profiles and texture recipes preserve the GPU layout and validate', ()
   for (const [look, recipes] of Object.entries(prints)) {
     for (const patch of Object.values(recipes)) {
       const values = textureUniforms(validateSettings({ ...s, look, ...printRecipe(look, patch) }))
-      assert.equal(values.length, 44)
+      assert.equal(values.length, 52)
       assert.ok(values.every(Number.isFinite))
     }
   }
@@ -1213,4 +1253,204 @@ test('all surfaces have bounded ledge friction and restitution', () => {
     validateSettings({ ...s, bed })
     assert.ok(pair.every((n) => n >= 0 && n <= 1))
   }
+})
+
+test('all color channels survive import and hue takes the short path across red', () => {
+  const scene = { ...s }
+  for (const target of colorTargets) {
+    for (const hex of ['#1122ff', '#bc7b45', '#ff0000', '#345678', '#000000', '#ffffff']) {
+      Object.assign(scene, colorPatch(target, hex))
+      assert.equal(colorHex(scene, target), hex)
+    }
+    assert.deepEqual(colorPatch(target, 'red!'), {})
+    scene[`tint${target}Amount`] = 72
+  }
+  assert.deepEqual(validateSettings(scene), scene)
+  assert.equal(colorUniforms(scene).length, 32)
+  assert.equal(colorUniforms(scene)[3], 0.72)
+  assert.equal(colorPalette('#7633ea', 'Triadic')[2], '#7633ea')
+  close(morph({ ...s, tintPlantsHue: 359 }, { ...s, tintPlantsHue: 1 }, 0.5, false).tintPlantsHue, 0)
+})
+test('sidechain is silent at the gate, attack and release follow time, routes add with signed amounts', () => {
+  assert.equal(follow(s, 0, 0, 0.1), 0)
+  const high = follow(s, 1, 0, 0.03)
+  assert.ok(high > 0 && high < 1)
+  close(follow(s, 1, high, 0.03), follow(s, 1, 0, 0.06))
+  assert.ok(follow(s, 0, high, 0.15) < high)
+  const base = {
+    ...s,
+    audioGrains: 50,
+    shapeA: 'Sine',
+    phaseA: 90,
+    depthA: 10,
+    routes: { audioGrains: 17 },
+    routeAmounts: { audioGrains: { 1: 0.5, 16: -0.5 } },
+  }
+  assert.deepEqual(validateSettings(base), base)
+  close(modulate(base, 0, 0.1).audioGrains, 50)
+  close(modulate(base, 0, 0).audioGrains, 55)
+  for (const bits of [{ 1: 2 }, { 1: NaN }, { 32: 0 }, { 16: 'a' }])
+    assert.throws(() => validateSettings({ ...base, routeAmounts: { audioGrains: bits } }))
+  const osc = { ...s, shapeA: 'Smooth random', rateA: 1, phaseA: 0 }
+  assert.ok(Math.abs(oscillator(osc, 'A', 0.9999) - oscillator(osc, 'A', 1.0001)) < 0.00001)
+  assert.notEqual(oscillator(osc, 'A', 0.25), oscillator(osc, 'A', 0.42))
+})
+test('reef, mushroom, halo and ripple controls have complete shader blocks and presets', () => {
+  for (const scene of [...habitats, ...constellations]) {
+    const settings = validateSettings(preset(sceneIndex(scene.name)))
+    assert.equal(skyUniforms(settings).length, 20)
+    assert.equal(lifeUniforms(settings).length, 20)
+    assert.equal(rippleUniforms(settings).length, 12)
+  }
+  assert.deepEqual(
+    mushrooms.map((mushroom) => lifeUniforms({ ...s, mushroom })[0]),
+    [0, 1, 2, 3, 4, 5, 6, 7],
+  )
+  assert.throws(() => validateSettings({ ...s, mushroom: 'Unlisted' }))
+})
+test('the probe decodes leaf, palm, mushroom, marine and throwable tags', () => {
+  for (const [id, name] of [
+    [20, 'Hemp'],
+    [28, 'Shrub'],
+    [35, 'Palm frond'],
+    [36, 'Mushroom'],
+    [41, 'Macaw'],
+    [45, 'Manta ray'],
+    [51, 'Skipping stone'],
+    [57, 'Door'],
+  ]) {
+    assert.equal(identify(id, s)?.label, name)
+  }
+  assert.equal(identify(20, s).target, 'Plants')
+  assert.equal(identify(1, s), undefined)
+})
+test('all shaped splashes stay finite, reach all azimuths and keep shared gravity', () => {
+  for (const recipe of Object.values(splashRecipes)) {
+    const scene = validateSettings({ ...s, ...recipe })
+    const sim = new Simulation()
+    sim.splash(new Vector3(0, 0, 2), scene)
+    assert.ok(sim.bodies.length > 10)
+    assert.ok(sim.bodies.every((b) => Number.isFinite(b.v.length()) && b.v.y >= 0))
+    assert.ok(sim.bodies.some((b) => b.v.x > 0) && sim.bodies.some((b) => b.v.x < 0))
+    const vy = sim.bodies[0].v.y
+    sim.tick(scene)
+    assert.ok(sim.bodies[0].v.y < vy)
+  }
+})
+test('Waterfall Sim v1 reference, 1% low and uneven run lengths are reproducible', () => {
+  const sixty = Array(120).fill(1000 / 60)
+  assert.equal(simScore([sixty, sixty, sixty]), 1000)
+  assert.equal(simScore([[1000 / 30], sixty, sixty]), 833)
+  assert.equal(simScore([[], sixty, sixty]), null)
+  const spike = Array(100).fill(10)
+  spike[99] = 125
+  assert.equal(frameStats(spike).low, 8)
+  assert.equal(spike[99], 125)
+  assert.equal(frameStats([]).fps, 0)
+})
+test('a warm landscape skips generation without sharing mutable preview buffers', () => {
+  const cache = new LandscapeCache()
+  const start = performance.now()
+  const data = cache.read(s)
+  const cold = performance.now() - start
+  const warmStart = performance.now()
+  const same = cache.read({ ...s, flow: 2 })
+  const warm = performance.now() - warmStart
+  assert.equal(data, same)
+  assert.equal(cache.has({ ...s, caveHeight: 1.4 }), false)
+  assert.notEqual(data.vertices.buffer, cache.read(s, true).vertices.buffer)
+  cache.dispose()
+  assert.equal(cache.has(s), false)
+  console.log('Landscape preparation ms', cold.toFixed(2), warm.toFixed(3))
+})
+
+test('oil finishes restore all eight film uniforms and validate through scene settings', () => {
+  const seen = new Set()
+  for (const patch of Object.values(oilRecipes)) {
+    const scene = validateSettings({ ...s, ...withLiquid('Oil'), ...patch })
+    const film = oilUniforms(scene)
+    assert.equal(film.length, 8)
+    assert.ok(film.every(Number.isFinite))
+    seen.add(film.join('/'))
+    assert.equal(scene.filmNm, patch.filmNm)
+    assert.equal(scene.oilShine, patch.oilShine)
+  }
+  assert.equal(seen.size, 4)
+})
+
+test('screensavers share geometry batches and ship silent in ordinary worlds', () => {
+  const breakfast = sceneProps.filter((item) => item.module === 'saver')
+  assert.equal(breakfast.length, 2)
+  for (const item of breakfast) {
+    assert.equal(item.instances(preset(0)), 0)
+    const geometry = item.geometry.generate(0)
+    assert.ok(geometry.length > 240 && geometry.length % 24 === 0)
+    assert.ok(geometry.every(Number.isFinite))
+  }
+  for (const recipe of Object.values(saverRecipes)) {
+    const data = saverUniforms(validateSettings({ ...s, ...recipe }))
+    assert.equal(data.length, 20)
+    assert.ok(data.every(Number.isFinite))
+  }
+  for (const scene of saverScenes) assert.equal(category(scene.name), 'Screensavers')
+  assert.equal(identify(61, s).label, 'Flying toaster')
+  assert.equal(identify(62, s).label, 'Buttered toast')
+})
+
+test('documentary and imagined waterfalls stay separate in the library and on tour', () => {
+  for (const [label, name, count] of [
+    ['World falls', 'Twenty falls', 20],
+    ['What if?', 'Impossible atlas', 8],
+  ]) {
+    const scenes = presets.filter((p) => category(p.name) === label).map((p) => p.name)
+    assert.equal(scenes.length, count)
+    assert.deepEqual(
+      tours.find((t) => t.name === name).cues.map((c) => c.scene),
+      scenes,
+    )
+    for (const title of scenes) {
+      const scene = validateSettings(preset(sceneIndex(title)))
+      assert.equal(scene.look, 'Ultra photorealistic')
+      assert.ok(scene.flow > 0)
+    }
+  }
+})
+
+test('Showcase runs once for exactly a minute with optional reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const show = highlights(reduced)
+    assert.equal(show.loop, false)
+    assert.equal(show.cues.length, 7)
+    assert.equal(
+      show.cues.reduce((n, c) => n + c.hold + c.out + c.in, 0),
+      60,
+    )
+    for (const c of show.cues) {
+      assert.ok(sceneIndex(c.scene) >= 0)
+      assert.equal(validateSettings(c.settings).lightning, 0)
+      if (reduced) {
+        assert.equal(c.mode, 'Cut')
+        assert.equal(c.settings.path, 'Manual')
+      }
+    }
+  }
+})
+
+test('quality lock reserves morph capacity, protects fixed output and recovers with hysteresis', () => {
+  const governor = new ResolutionGovernor()
+  assert.deepEqual(incomingDimensions(3840, 2160), [1920, 1080])
+  governor.target = 60
+  assert.ok(governor.incomingScale < 1)
+  for (let i = 0; i < 20; i++) governor.sample(20, true, false)
+  close(governor.incomingScale, 0.4)
+  assert.deepEqual(incomingDimensions(2160, 3840, governor.incomingScale), [432, 768])
+  assert.equal(governor.scale, 1)
+  for (let i = 0; i < 3; i++) governor.sample(60, true)
+  close(governor.incomingScale, 0.4)
+  governor.sample(60, true)
+  close(governor.incomingScale, 0.45)
+  governor.sample(42)
+  close(governor.sample(42), 0.9)
+  governor.target = 0
+  assert.equal(governor.incomingScale, 1)
 })

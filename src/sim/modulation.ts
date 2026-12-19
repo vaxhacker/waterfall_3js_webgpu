@@ -72,18 +72,29 @@ export function oscillator(s: Settings, id: Channel, t: number) {
       return f < 0.5 ? level : -level
     case 'Saw':
       return level * (2 * f - 1)
-    case 'Hold': {
-      const x = Math.sin(Math.floor(phase) * 17.87 + id.charCodeAt(0)) * 32442
-      return level * (2 * (x - Math.floor(x)) - 1)
+    case 'Hold':
+    case 'Smooth random': {
+      const random = (index: number) => {
+        const x = Math.sin(index * 17.87 + id.charCodeAt(0)) * 32442
+        return 2 * (x - Math.floor(x)) - 1
+      }
+      const index = Math.floor(phase)
+      const here = random(index)
+      return (
+        level *
+        (s[`shape${id}`] === 'Hold' ? here : here + (random(index + 1) - here) * f * f * (3 - 2 * f))
+      )
     }
   }
 }
 
-function apply(base: Settings, out: Settings, keys: Parameter[], signals: number[]) {
+function apply(base: Settings, out: Settings, keys: Parameter[], signals: number[], input: number) {
   for (const key of keys) {
     const mask = base.routes[key]!
-    let delta = 0
-    for (let i = 0; i < channels.length; i++) if (mask & (1 << i)) delta += signals[i]!
+    const amounts = base.routeAmounts[key]
+    let delta = mask & 16 ? input * (amounts?.[16] ?? 1) : 0
+    for (let i = 0; i < channels.length; i++)
+      if (mask & (1 << i)) delta += signals[i]! * (amounts?.[1 << i] ?? 1)
     const [, min, max, step] = controls[key]
     const x = key === 'viscosity' ? base[key] * (max / min) ** delta : base[key] + (max - min) * delta
     out[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
@@ -95,7 +106,7 @@ function apply(base: Settings, out: Settings, keys: Parameter[], signals: number
 const samples = 120
 const checkpointSeconds = 30
 const cache = new WeakMap<Settings, LfoClock>()
-function sample(base: Settings, t: number, keys: Parameter[]) {
+function sample(base: Settings, t: number, keys: Parameter[], input = 0) {
   const out = { ...base }
   const feedback = keys.filter((key) => internal.has(key))
   const origin = t < base.lfoClock.time ? initialClock : base.lfoClock
@@ -119,7 +130,7 @@ function sample(base: Settings, t: number, keys: Parameter[]) {
     }
     for (let j = start; j < tick; j++) {
       out.lfoClock = clock
-      apply(base, out, feedback, clock.signals)
+      apply(base, out, feedback, clock.signals, input)
       const time = origin.time + (j + 1) / samples
       clock = {
         time,
@@ -129,7 +140,7 @@ function sample(base: Settings, t: number, keys: Parameter[]) {
       }
     }
     cache.set(base, clock)
-    apply(base, out, feedback, clock.signals)
+    apply(base, out, feedback, clock.signals, input)
   }
   out.lfoClock = {
     ...clock,
@@ -143,6 +154,7 @@ function sample(base: Settings, t: number, keys: Parameter[]) {
     out,
     keys.filter((key) => !internal.has(key)),
     signals,
+    input,
   )
   return out
 }
@@ -167,8 +179,8 @@ export function retune(base: Settings, next: Settings, t: number): Settings {
   )
   return { ...next, lfoClock: { ...clock, triggers } }
 }
-export function modulate(base: Settings, t: number) {
+export function modulate(base: Settings, t: number, input = 0) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && t >= base.lfoClock.time) return base
-  return sample(base, t, keys)
+  return sample(base, t, keys, input)
 }

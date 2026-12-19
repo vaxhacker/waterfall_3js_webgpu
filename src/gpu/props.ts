@@ -1,11 +1,12 @@
 import type { Settings } from '../sim/settings'
+import { toaster, bread } from './breakfast'
 import { macaw } from './macaw'
 
 type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
 
 export type SceneProp = {
   id: string
-  module: 'landscape' | 'cascade'
+  module: 'landscape' | 'cascade' | 'saver'
   vertex: string
   fragment: string
   transparent?: boolean
@@ -40,6 +41,30 @@ export const sceneProps: readonly SceneProp[] = [
     geometry: { vertices: 6 * 20 * 10 },
   },
   {
+    id: 'reef',
+    module: 'cascade',
+    vertex: 'marineVS',
+    fragment: 'marineFS',
+    instances: (s) => s.fish + s.rays + s.jellies,
+    geometry: { vertices: 6 * 16 * 18 },
+  },
+  {
+    id: 'toaster',
+    module: 'saver',
+    vertex: 'breakfastVS',
+    fragment: 'breakfastFS',
+    instances: (s) => s.toasters,
+    geometry: { generate: toaster },
+  },
+  {
+    id: 'toast',
+    module: 'saver',
+    vertex: 'breakfastVS',
+    fragment: 'breakfastFS',
+    instances: (s) => s.toastSlices,
+    geometry: { generate: bread },
+  },
+  {
     id: 'spore',
     module: 'cascade',
     vertex: 'sporeVS',
@@ -57,8 +82,9 @@ export class PropPass {
     private readonly upload: (vertices: Float32Array) => GPUBuffer,
     private readonly catalog = sceneProps,
   ) {}
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number) {
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false) {
     for (const item of this.catalog) {
+      if (mirror && item.id === 'reef') continue
       const count = item.instances(settings)
       if (count <= 0) continue
       pass.setPipeline(this.pipeline(item))

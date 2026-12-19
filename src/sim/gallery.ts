@@ -1,5 +1,9 @@
+import { saverScenes } from './saver'
+import { reels } from './reels'
+import { constellations } from './sky'
+import { habitats } from './life'
 import { electronica } from './electronica'
-import { places } from './places'
+import { places, worldCircuit, impossiblePlaces } from './places'
 import { questScenes } from './quest'
 import { nature } from './nature'
 import { nocturnes } from './night'
@@ -2772,7 +2776,12 @@ for (const [category, entries] of Object.entries(originals)) {
   for (const [name, note] of Object.entries(entries)) captions.set(name, { category, note })
 }
 for (const { name, note } of questScenes) captions.set(name, { category: 'Briarfall', note })
-for (const scene of [...additions, ...electronica]) captions.set(scene.name, scene)
+for (const { name: category, scenes } of reels)
+  for (const { name, note } of scenes) captions.set(name, { category, note })
+for (const scene of saverScenes) captions.set(scene.name, { category: 'Screensavers', note: scene.note })
+for (const scene of habitats) captions.set(scene.name, { category: 'Living water', note: scene.note })
+for (const scene of [...additions, ...electronica, ...constellations, ...worldCircuit, ...impossiblePlaces])
+  captions.set(scene.name, scene)
 
 export const collection: Scene[] = additions.map(({ name, description, options }) => ({
   name,

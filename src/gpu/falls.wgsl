@@ -348,20 +348,26 @@ fn riverColor(r:Ribbon)->vec3f {
   }
   if(g.scene.w==5.){color=magma(uv*vec2f(.71,2.4));}
   if(g.scene.w==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
+  if(g.scene.w==11.){color=g.tint.rgb*(.23+fine*.59+.41*strands)+vec3f(.092,.037,.007)*smoothstep(.68,.86,fine);}
   if(g.scene.w==8.){color=g.tint.rgb*(.42+.36*fine+.24*strands);}
   if(g.scene.w==10.){
     color=vec3f(.31,.001,.003)*(.28+.91*strands+.41*clump)+lightColor()*(.031*pow(fine,9.)+ggx(n,v,.17,.022)*.18);
   }
   if(g.scene.w==9.){color=mix(color,g.tint.rgb*(.38+.57*fine),.53);}
   if(g.scene.w==3.||g.scene.w==6.){
-    let resinNormal=normalize(vec3f((strands-.5)*1.4+.31*sin(p.x*35.),(fine-.5)*.28,.88));
+    let oilMode=g.scene.w==3.;
+    let gloss=select(.132,g.oilSkin.z,oilMode);
+    let fold=sin(p.x*31.+clump*9.+swirl*2.);
+    let resinNormal=normalize(vec3f((strands-.5)*1.19+.27*fold,(fine-.5)*.28,.88));
     let mu=abs(dot(v,resinNormal));
-    let spec=ggx(resinNormal,v,.132,.038)*lightColor()*s;
-    let env=sky(reflect(-v,resinNormal));
+    let spec=ggx(resinNormal,v,gloss,.038)*lightColor()*s;
+    let env=environment(reflect(-v,resinNormal),gloss);
     let lacquer=schlick(.048,mu);
-    let oil=vec3f(.088,.039,.003)*(.18+.77*strands)+g.resin.y*slickFilm(g.resin.x*(.61+clump+.17*strands),mu)*(.054+.18*lacquer);
+    let skin=smoothstep(g.slick.w-.12,g.slick.w+.1,.65*clump+.35*swirl);
+    let thickness=g.resin.x*max(.12,1.+g.oilSkin.y*(clump+.12*strands-.49));
+    let oil=vec3f(.042,.018,.005)*(.18+.77*strands)+skin*g.resin.y*slickFilm(thickness,mu)*(.056+.19*lacquer);
     let paste=g.tint.rgb*(.38+.32*strands+.21*swirl+.18*s+g.resin.w*.3*pow(fine,5.));
-    color=mix(select(oil,paste,g.scene.w==6.),env,.074+lacquer*.84)+spec;
+    color=mix(select(oil,paste,g.scene.w==6.),env,select(.074+lacquer*.84,(.031+lacquer)*g.oilSkin.w,oilMode))+spec;
   }
   color+=rig(p,n,v,color,.17)+strike(p,n,v,color);
   color+=fireLight(p,n,v,color,0.15);
@@ -421,6 +427,8 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
     p.x+=sin(k+t*3.)*.87*t*g.pattern.z;
     p.z+=r.y*0.94;
     a=.12*sin(t*PI)*g.optics.w/(1.+1.23*g.post.w*g.post.w);
+    // Viscous oil atomizes poorly. Keep a faint haze at the impact line.
+    if(g.scene.w==3.||g.scene.w==5.){a*=.065/(1.+g.fluid.y);}
   }
   p.x+=t*t*g.physics.y*0.48;
   if(g.fallShape.x>0.){
@@ -472,6 +480,10 @@ fn particleColor(v:Particle)->vec4f {
   let h=sat(dot(n,normalize(vec3f(-0.42,0.56,0.73))));
   let gloss=pow(h,46.);
   var c=g.tint.rgb*0.78+skyTint()*(0.19+0.76*r2+0.65*sat(n.y))+gloss*4.;
+  if(g.scene.w==3. && kind==0.){
+    let film=slickFilm(g.resin.x*(1.+g.oilSkin.y*.11*sin(v.attrs.z*11.)),n.z);
+    c=g.tint.rgb*(.09+.31*h)+g.resin.y*film*(.055+.18*r2)+skyTint()*(.06+.39*r2*r2)*g.oilSkin.w+gloss*1.8;
+  }
   if(abs(kind-1.)<0.5){c=vec3f(0.078,0.066,0.055)*(0.5+h)+gloss;}
   if(kind>1.5){
     c=vec3f(0.79,0.39,0.12)*(0.27+h)+gloss*0.3;
@@ -483,7 +495,7 @@ fn particleColor(v:Particle)->vec4f {
   c+=fireLight(v.world,n,normalize(g.eye.xyz-v.world),c,0.38);
   if(kind>0.){c*=0.75+0.46*noise(v.uv*22.+v.attrs.z);}
   if((g.scene.w==4.||g.scene.w==5.) && kind==0.){c+=g.tint.rgb*1.9;}
-  return vec4f(c,v.attrs.y*select(1.,0.61+0.38*r2,kind==0.));
+  return vec4f(select(c,gradeTarget(c,g.waterGrade),kind==0.),v.attrs.y*select(1.,0.61+0.38*r2,kind==0.));
 }
 
 // Frozen close-ups use two analytic sphere intersections per user droplet.
@@ -516,13 +528,17 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
   var c=mix(transmitted,g.tint.rgb,clamp(g.tint.w*0.24,0.,0.89));
   c*=0.32+0.64*mu;
   c=mix(c,reflected,select(fresnel,0.96,g.scene.w==2.));
+  if(g.scene.w==3.){
+    let film=slickFilm(g.resin.x*(1.+g.oilSkin.y*.11*sin(v.attrs.z*11.)),mu);
+    c=mix(g.tint.rgb*.22+.08*transmitted+film*g.resin.y*.14,reflected,sat((.1+fresnel)*g.oilSkin.w));
+  }
   let rim=pow(sat(1.-mu),2.);
   let spec=pow(sat(dot(n,normalize(view+up*0.68-right*0.57))),116.);
   let caustic=pow(sat(dot(n,normalize(view-up*1.22+right*0.65))),15.);
   c+=skyTint()*(rim*0.75+spec*4.+caustic*0.67);
   if((g.scene.w==4.||g.scene.w==5.)){c+=g.tint.rgb*1.2;}
-  if(g.scene.w==6.||g.scene.w==8.){c=mix(c,g.tint.rgb*.67,0.92)+spec;}
-  return vec4f(c,1.);
+  if(g.scene.w==6.||g.scene.w==8.||g.scene.w==11.){c=mix(c,g.tint.rgb*.67,0.92)+spec;}
+  return vec4f(gradeTarget(c,g.waterGrade),1.);
 }
 
 struct Solid {
@@ -623,7 +639,7 @@ struct Solid {
   var color=base*(skyTint()*(.26+.18*n.y)+lightColor()*sat(dot(n,g.sun.xyz))*l*.29);
   color+=lightColor()*l*spec*.53+env*select(schlick(.04,dot(n,view)),.88,v.kind==4.);
   color+=fireLight(v.p,n,view,base,rough);
-  return vec4f(atmospheric(v.p,color),1.);
+  return vec4f(atmospheric(v.p,color),50.+v.kind);
 }
 @vertex fn crownVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
   let ring=g.rings[i];
@@ -664,7 +680,8 @@ struct Solid {
  let direction=vec3f(cos(angle),0.,sin(angle));
  let t=min(1.,uv.y);
  let width=(.045+.122*b)*g.frost.x*cover*sqrt(g.ice.x);
- let ridges=1.+.045*sin(t*56.+seed)+.11*sin(angle*5.+t*2.+b);
+ let shelf=smoothstep(.49,.91,cluster);
+ let ridges=1.+.051*sin(t*67.+seed)+.135*sin(angle*5.+t*2.+b)+.46*shelf*(1.-t);
  let rad=width*(.035+pow(1.-t,.59))*ridges;
  let root=vec3f(s.x+across*s.y*g.cascade.y,s.z-.24*(1.-cluster)+.08*b,s.w+.02+.32*b+.17*sin(11.*across));
  var p=root+vec3f(.12*t*(a-.5),-lengthIce*t,.09*t*t+.016*sin(6.*t+seed)*t)+direction*rad;
@@ -682,18 +699,23 @@ struct Solid {
  if(v.info.y<.001||v.info.z<.001||v.p.y<0.){discard;}
  let view=normalize(g.eye.xyz-v.p);
  let axis=normalize(geom+1e-10);
- let noiseField=fbm(vec2f(v.uv.x*18.+v.info.x*3.,v.p.y*1.66));
- let cracks=exp(-76.*abs(fbm(v.p.xy*vec2f(7.,26.)+noiseField)-.5));
+ let spatial=v.p/g.crystal.x;
+ let noiseField=fbm(vec2f((spatial.x+spatial.z*.65)*19.+v.info.x*3.,spatial.y*1.66));
+ let cracks=g.crystal.y*exp(-87.*abs(fbm(spatial.xy*vec2f(4.,18.)+noiseField)-.5));
  let n=normalize(axis*select(-1.,1.,dot(view,axis)>0.)+vec3f((noiseField-.5)*.56,cracks*.29,0.));
  let mu=sat(dot(n,view));
  let sun=shadow(v.p);
  let fres=schlick(.018,mu);
  let thickness=2.*v.info.y*(1.-sat(v.uv.y))/max(.3,mu);
- let blue=exp(-vec3f(7.4,2.71,1.18)*thickness);
- let air=sat(g.frost.y*(cracks*.49+noiseField*.57)+g.ice.z*.22);
+ let blue=exp(-vec3f(7.4,2.71,1.18)*thickness*g.crystal.z);
+ let prismatic=environment(refract(-view,n,1./1.31),.16);
+ let bands=.5+.5*sin(spatial.y*39.+7.*noiseField+v.info.x*24.);
+ let air=sat(g.frost.y*(cracks*.56+noiseField*.47+bands*bands*.24)+g.ice.z*.26);
  let ice=mix(blue*vec3f(.19,.46,.61),vec3f(.76,.92,1.),air);
  let diffuse=ice*(skyTint()*.56+sun*lightColor()*(.052+.18*sat(dot(n,g.sun.xyz))));
  let glint=ggx(n,view,.085+air*.12,.024)*sun*lightColor();
- let color=mix(diffuse,sky(reflect(-view,n)),.06+fres*.82)+glint+rig(v.p,n,view,ice,.16)+fireLight(v.p,n,view,ice,.16);
+ let scatter=blue*(prismatic*.39+vec3f(.071,.129,.17))*g.ice.w*(1.-air);
+ let fractureLight=vec3f(.45,.72,.87)*cracks*(.14+.31*sun);
+ let color=mix(diffuse+scatter+fractureLight,environment(reflect(-view,n),.032+air*.16),.06+fres*.82)+glint+rig(v.p,n,view,ice,.16)+fireLight(v.p,n,view,ice,.16);
  return vec4f(atmospheric(v.p,color),1.-.61*g.ice.w*(1.-fres)*(1.-air));
 }

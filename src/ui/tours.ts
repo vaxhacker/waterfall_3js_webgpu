@@ -1,12 +1,60 @@
-import { LitElement, css, html, nothing } from 'lit'
+import toursStyles from './styles/tours.css'
+import { foundation } from './foundation'
+import { transitionDuration } from '../sim/transition'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
-import { shared } from './shared'
+import { icon } from './icons'
 import { presets, type Settings } from '../sim/settings'
-import { cue, parseTour, tours, type Cue, type Tour } from '../sim/tours'
+import { cue, parseTour, tours, type Cue, type Tour, type TourPlayer } from '../sim/tours'
 import './morph'
-import { minHold, type MorphShape, transitions, type Transition } from '../sim/slides'
+import { minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
+
+export function cueChooser(player: TourPlayer, jump: (position: number) => void) {
+  const { position, held, departing, current, remaining, progress, tour } = player
+  const count = `${position + 1}/${tour.cues.length}`
+  return html`<label class="scene cues" title=${`${tour.name} · Go to cue`}>
+    <b>${count}</b>
+    <span aria-live="polite">${current.scene}</span>
+    <small>${departing ? current.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
+    ${icon('down', 15)}
+    <i style=${`transform:scaleX(${progress})`}></i>
+    <select
+      aria-label="Go to cue"
+      @change=${(e: Event) => {
+        const select = e.target as HTMLSelectElement
+        jump(select.selectedIndex)
+        select.blur()
+      }}
+    >
+      ${tour.cues.map((c, i) => html`<option .selected=${i === position}>${i + 1}. ${c.scene}${c.wait ? ' · Wait' : ''}</option>`)}
+    </select>
+  </label>`
+}
+
+export function tourHold(player: TourPlayer, toggle: () => void) {
+  return html`<button
+    class="auto"
+    aria-label=${player.held ? 'Resume tour' : 'Hold tour'}
+    title=${player.held ? 'Resume automatic timing (T)' : 'Hold on a live scene (T)'}
+    @click=${toggle}
+  >
+    ${icon(player.held ? 'play' : 'pause', 14)}<span>${player.held ? 'Auto' : 'Hold'}</span>
+  </button>`
+}
+
+function duration({ cues, loop }: Tour) {
+  let seconds = 0
+  for (const [i, item] of cues.entries()) {
+    seconds += item.hold
+    if (loop || i < cues.length - 1) seconds += transitionDuration(item)
+  }
+  if (!Number.isFinite(seconds)) return 'Check timing'
+  const total = Math.round(seconds)
+  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`
+}
+
 function savedTours(): Tour[] {
   try {
     const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
@@ -23,6 +71,7 @@ export class TourEditor extends LitElement {
     json: { state: true },
     index: { type: Number },
     settings: { attribute: false },
+    activeTour: { attribute: false },
   }
   declare draft: Tour
   declare saved: Tour[]
@@ -30,150 +79,68 @@ export class TourEditor extends LitElement {
   declare json: string | null
   declare index: number
   declare settings?: Settings
+  declare activeTour?: Tour
+  private source: Tour | null = tours[0]!
   constructor() {
     super()
     this.saved = savedTours()
-    this.draft = structuredClone(tours[0]!)
+    this.draft = structuredClone(this.source!)
     this.message = ''
     this.json = null
     this.index = 0
   }
-  static override styles = [
-    shared,
-    css`
-      :host {
-        display: grid;
-        gap: 12px;
-        font-size: 12px;
-      }
-      select,
-      input,
-      textarea {
-        font: inherit;
-        color: inherit;
-        background: #061719ad;
-        border: 1px solid #b3e0ee33;
-        min-width: 0;
-        padding: 8px;
-        border-radius: 8px;
-      }
-      option {
-        background: #102227;
-        color: white;
-      }
-      button {
-        background: #ffffff12;
-        padding: 8px 10px;
-        border-radius: 9px;
-      }
-      button:hover {
-        background: #a9dcec2c;
-      }
-      button:disabled {
-        opacity: 0.4;
-      }
-      .play {
-        color: #06241f;
-        background: var(--aqua);
-        font-weight: 650;
-      }
-      .play:hover {
-        background: white;
-      }
-      .row {
-        display: flex;
-        gap: 7px;
-        align-items: center;
-        flex-wrap: nowrap;
-      }
-      .row > * {
-        flex: 1;
-        min-width: 0;
-      }
-      .row .icon {
-        flex: 0 0 auto;
-      }
-      .cue {
-        background: #0b151771;
-        border-radius: 11px;
-        padding: 10px;
-        display: grid;
-        gap: 8px;
-      }
-      .cue:focus-within {
-        outline: 1px solid var(--aqua);
-      }
-      .row .num {
-        font: 11px monospace;
-        color: var(--aqua);
-        flex: 0 0 auto;
-      }
-      label {
-        display: grid;
-        gap: 4px;
-        min-width: 0;
-        color: #deeaeb;
-      }
-      input[type='number'] {
-        width: 100%;
-      }
-      .row .saved {
-        flex: 0 0 auto;
-        color: var(--aqua);
-      }
-      .note {
-        line-height: 1.4;
-        color: #bfd4db;
-      }
-      .strip {
-        display: grid;
-        gap: 8px;
-        max-height: min(40dvh, 420px);
-        overflow: auto;
-        scrollbar-width: thin;
-        padding: 2px;
-      }
-      textarea {
-        font: 12px monospace;
-        resize: vertical;
-      }
-    `,
-  ]
-  private replace(tour: Tour) {
+  static override styles = [...foundation, toursStyles]
+  protected override willUpdate(changes: PropertyValues<this>) {
+    const active = this.activeTour
+    if (changes.has('activeTour') && active) {
+      const source = [...tours, ...this.saved].find(
+        (t) => t === active || (t.name === active.name && JSON.stringify(t) === JSON.stringify(active)),
+      )
+      this.replace(active, source)
+    }
+  }
+  private replace(tour: Tour, source: Tour | null = null) {
+    this.source = source
     this.draft = structuredClone(tour)
     this.message = ''
     this.json = null
+    this.renderRoot.querySelector('.strip')?.scrollTo(0, 0)
+  }
+  private updateDraft(patch: Partial<Tour>) {
+    this.source = null
+    this.draft = { ...this.draft, ...patch }
+    this.message = ''
   }
   private edit(i: number, patch: Partial<Cue>) {
     const next = { ...this.draft.cues[i]!, ...patch }
     next.hold = Math.max(minHold(next), next.hold)
-    this.draft = { ...this.draft, cues: this.draft.cues.map((c, j) => (i === j ? next : c)) }
-    this.message = ''
+    this.updateDraft({ cues: this.draft.cues.map((c, j) => (i === j ? next : c)) })
   }
   private move(i: number, step: number) {
     const cues = [...this.draft.cues]
     const removed = cues.splice(i, 1)[0]!
     if (step) cues.splice(i + step, 0, removed)
-    this.draft = { ...this.draft, cues }
+    this.updateDraft({ cues })
   }
   private add(capture = false) {
     const item = cue(presets[this.index]!.name)
     if (capture && this.settings) item.settings = structuredClone(this.settings)
-    this.draft = { ...this.draft, cues: [...this.draft.cues, item] }
+    this.updateDraft({ cues: [...this.draft.cues, item] })
     void this.updateComplete.then(() =>
       this.renderRoot.querySelector('.cue:last-child')?.scrollIntoView({ block: 'nearest' }),
     )
   }
-  private run(save: boolean) {
+  private run(mode: 'play' | 'save' | 'present') {
     try {
       const tour = parseTour(JSON.stringify(this.draft))
-      if (!save) {
-        emit(this, 'play-tour', tour)
+      if (mode !== 'save') {
+        emit(this, mode === 'play' ? 'play-tour' : 'present-tour', tour)
         return
       }
       const next = [tour, ...this.saved.filter((t) => t.name !== tour.name)]
       localStorage.setItem(storageKey, JSON.stringify(next))
       this.saved = next
+      this.source = tour
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
       this.message = String(error)
@@ -202,12 +169,11 @@ export class TourEditor extends LitElement {
           @change=${(e: Event) => {
             const { settings, ...current } = item
             if (current.scene === (e.target as HTMLSelectElement).value) return
-            this.draft = {
-              ...this.draft,
+            this.updateDraft({
               cues: this.draft.cues.map((c, j) =>
                 i === j ? { ...current, scene: (e.target as HTMLSelectElement).value } : c,
               ),
-            }
+            })
           }}
         >
           ${presets.map(({ name }) => html`<option .selected=${item.scene === name}>${name}</option>`)}
@@ -226,51 +192,83 @@ export class TourEditor extends LitElement {
       <div class="row">
         ${this.number(i, 'hold')}${item.mode === 'Cut' ? nothing : html`${this.number(i, 'out')}${this.number(i, 'in')}`}
       </div>
-      ${item.mode.endsWith('morph') ? html`<morph-controls .options=${item} @shape-change=${(e: CustomEvent<Partial<MorphShape>>) => this.edit(i, e.detail)}></morph-controls>` : nothing}
+      <label class="wait">
+        <input
+          type="checkbox"
+          aria-label=${`Wait for presenter on cue ${i + 1}`}
+          .checked=${!!item.wait}
+          @change=${() => this.edit(i, { wait: !item.wait })}
+        />
+        Wait for presenter
+      </label>
+      <morph-controls
+        .options=${item}
+        @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(i, e.detail)}
+      ></morph-controls>
     </div>`
   }
   protected override render() {
     const all = [...tours, ...this.saved]
-    return html`<div class="row">
-        <select
-          aria-label="Tour presets"
-          @change=${(e: Event) => {
-            const node = e.target as HTMLSelectElement
-            this.replace(all[Number(node.value)]!)
-            node.selectedIndex = 0
-          }}
-        >
-          <option disabled selected>Tour presets</option>
-          ${all.map((t, i) => html`<option value=${i}>${i >= tours.length ? 'Saved · ' : ''}${t.name}</option>`)}</select
-        ><button
-          class="icon"
+    const { cues, loop } = this.draft
+    return html`<div class="library">
+        <div class="row">
+          <select
+            aria-label="Tour presets"
+            @change=${(e: Event) => {
+              const selected = all[Number((e.target as HTMLSelectElement).value)]!
+              this.replace(selected, selected)
+            }}
+          >
+            <option disabled .selected=${!this.source}>Custom tour</option>
+            ${all.map((t, i) => html`<option value=${i} .selected=${this.source === t}>${i >= tours.length ? 'Saved · ' : ''}${t.name}</option>`)}
+          </select>
+          <button class="play" @click=${() => this.run('play')}>${icon('play', 13)}Play tour</button>
+        </div>
+        <div class="summary" aria-live="polite">
+          <div>
+            <strong
+              >${cues.length} ${cues.length === 1 ? 'scene' : 'scenes'} ·
+              ${cues.some((c) => c.wait) ? 'Presenter cues' : duration(this.draft) + (loop ? ' per loop' : '')}</strong
+            >
+            ${cues[0]!.scene}${cues.length > 1 ? ` → ${cues.at(-1)!.scene}` : ''}
+          </div>
+          <button @click=${() => this.run('present')} title="Start with manual advance and a clean view">
+            ${icon('slideshow', 16)}Present
+          </button>
+        </div>
+        <div class="note">
+          Present keeps each scene live until you advance. Use ← → to change cues, T for automatic timing and
+          H to hide controls.
+        </div>
+      </div>
+      <div class="row edit">
+        <strong>Edit tour</strong>
+        <button
           @click=${() => this.replace({ name: 'My tour', loop: true, cues: [cue(presets[this.index]!.name)] })}
         >
           New
+        </button>
+        <button @click=${() => this.run('save')}>Save</button>
+        <button
+          aria-expanded=${this.json !== null}
+          @click=${() => (this.json = this.json === null ? JSON.stringify(this.draft, null, 2) : null)}
+        >
+          JSON
         </button>
       </div>
       <div class="row">
         <input
           aria-label="Tour name"
           .value=${this.draft.name}
-          @input=${(e: Event) => (this.draft = { ...this.draft, name: (e.target as HTMLInputElement).value })}
+          @input=${(e: Event) => this.updateDraft({ name: (e.target as HTMLInputElement).value })}
         />
         <label class="row icon"
           ><input
             type="checkbox"
             .checked=${this.draft.loop}
-            @change=${() => (this.draft = { ...this.draft, loop: !this.draft.loop })}
+            @change=${() => this.updateDraft({ loop: !this.draft.loop })}
           />Loop</label
         >
-      </div>
-      <div class="row">
-        <button class="play" @click=${() => this.run(false)}>Play tour</button
-        ><button @click=${() => this.run(true)}>Save</button>
-        <button
-          @click=${() => (this.json = this.json === null ? JSON.stringify(this.draft, null, 2) : null)}
-        >
-          JSON
-        </button>
       </div>
       ${this.message ? html`<div role="status">${this.message}</div>` : nothing}
       ${

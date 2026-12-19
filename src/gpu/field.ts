@@ -39,34 +39,66 @@ export const fieldKey = (s: Settings) =>
     s.bankStart,
   ].join('/')
 
-function decode() {
+function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)
   const meshes = []
-  const vertices: number[] = [],
-    indices: number[] = []
-  let offset = 0
+  let offset = 0,
+    vertexCount = 0,
+    indexCount = 0
+  // Size the two GPU uploads from the small mesh headers. Fill typed storage
+  // directly instead of growing and copying two large JavaScript arrays.
   while (offset < geometry.byteLength) {
     const count = stream.getUint32(offset, true),
       length = stream.getUint32(offset + 4, true)
-    const base = vertices.length / 8
+    meshes.push({ base: vertexCount, count, start: indexCount, length })
+    vertexCount += count
+    indexCount += length
+    offset += 8 + count * 16 + length * 2
+    offset += offset % 4
+  }
+  const vertices = new Float32Array(vertexCount * 8)
+  const indices = new Uint32Array(indexCount)
+  offset = 0
+  for (const { base, count, start, length } of meshes) {
     offset += 8
     for (let v = 0; v < count; v++) {
       for (let k = 0; k < 8; k++) {
-        vertices.push(stream.getInt16(offset, true) / (k < 3 ? 8192 : k < 6 ? 32767 : 16384))
+        vertices[(base + v) * 8 + k] =
+          stream.getInt16(offset, true) / (k < 3 ? 8192 : k < 6 ? 32767 : 16384)
         offset += 2
       }
     }
-    meshes.push({ base, count, start: indices.length, length })
-    for (let i = 0; i < length; i++, offset += 2) indices.push(base + stream.getUint16(offset, true))
+    for (let i = 0; i < length; i++, offset += 2) indices[start + i] = base + stream.getUint16(offset, true)
     offset += offset % 4
   }
-  return { meshes, vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }
+  return { meshes, vertices, indices }
 }
-const { meshes, vertices, indices } = decode()
+
+// The hosted build preloads the packed scans as a cacheable binary asset.
+// Offline and test bundles embed the bytes. The worker reuses the decoded scans.
+export type Scans = ReturnType<typeof decode>
+let scans: Scans | undefined = geometry instanceof Uint8Array ? decode(geometry) : undefined
+
+export function useScans(data: Scans) {
+  scans = data
+}
+export function fieldScans() {
+  if (!scans) throw Error('Landscape scans have not loaded.')
+  return scans
+}
+export async function loadScans() {
+  if (scans) return
+  if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
+  const response = await fetch(geometry)
+  if (!response.ok) throw Error('Unable to load landscape scans.')
+  scans = decode(new Uint8Array(await response.arrayBuffer()))
+}
+
 type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
 export function populate(s: Settings, terrain: Terrain) {
+  const { meshes, vertices, indices } = fieldScans()
   const groups = meshes.map(() => [] as number[])
   const cave = s.region === 'Cavern'
   const meadow = [
@@ -169,7 +201,7 @@ export function populate(s: Settings, terrain: Terrain) {
     if (s.region !== 'Mud flats' || s.flow > 0) place(3, [-3.96, 1.92, -2.41], [1.38, 1.12, 1.07], 2.1)
     place(2, [spread(-3.66, 6.39), 0.09, 6.39], [1.18, 0.83, 1.14], 1.25)
     place(4, [spread(2.94, 6.88), -0.15, 6.88], [1.48, 0.75, 1.12], 2.72)
-    place(1, [1.88, -0.16, 3.33], [0.68, 0.55, 0.61], 1.9)
+    place(1, [cave ? 3.64 : 1.88, cave ? -0.65 : -0.16, 3.33], [0.68, 0.55, 0.61], 1.9)
     place(2, [-2.54, -0.07, 1.7], [0.46, 0.34, 0.45], 1.23)
     place(3, [spread(-2.76, 7.12), 0.06, 7.12], [0.42, 0.38, 0.35], 0.55)
     for (const side of [-1, 1])
@@ -191,7 +223,8 @@ export function populate(s: Settings, terrain: Terrain) {
     if (deep || s.shelter === 'Rock shelter') {
       place(0, [x - 1.15, y + 1.06, z - 2.4], [1.62, 1.64, 0.88], 0.42)
       place(0, [x - 2.6, y + 1.08, z - 0.1], [2.11, 1.8, 0.86], 1.55)
-      if (deep) place(2, [x - 1.95, y + 0.68, z + 1.25], [0.94, 1.45, 0.79], 1.8)
+      // Keep the stone ledge below the sightline to the fire.
+      if (deep) place(2, [x - 2.61, y - 0.26, z + 0.45], [1.28, 0.57, 0.91], 1.8)
     }
   }
 
@@ -267,6 +300,7 @@ export class Field {
       device.queue.writeBuffer(buffer, 0, data)
       return buffer
     }
+    const { vertices, indices } = fieldScans()
     this.vertices = upload(vertices, GPUBufferUsage.VERTEX)
     this.indices = upload(indices, GPUBufferUsage.INDEX)
     this.instances = device.createBuffer({
@@ -274,8 +308,8 @@ export class Field {
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     })
   }
-  update(s: Settings, terrain: Terrain) {
-    const { draws, values } = populate(s, terrain)
+  update(s: Settings, terrain: Terrain, field = populate(s, terrain)) {
+    const { draws, values } = field
     this.draws = draws
     if (values.length) this.device.queue.writeBuffer(this.instances, 0, values)
   }

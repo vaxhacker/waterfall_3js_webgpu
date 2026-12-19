@@ -1,4 +1,5 @@
-import { css, html, svg, nothing } from 'lit'
+import lfoStyles from './styles/lfo.css'
+import { html, svg, nothing } from 'lit'
 import {
   channels,
   destination,
@@ -21,77 +22,7 @@ export class LfoRack extends SettingsPanel {
   }
   static override styles = [
     ...super.styles,
-    css`
-      :host {
-        display: grid;
-        gap: 12px;
-        min-width: 0;
-        font-variant-numeric: tabular-nums;
-      }
-      .bank {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 5px;
-      }
-      .bank button {
-        display: grid;
-        gap: 4px;
-        padding: 6px;
-        justify-content: stretch;
-        color: var(--signal);
-        background: #0004;
-        border: 1px solid #ffffff24;
-      }
-      .bank button[aria-pressed='true'] {
-        border-color: currentColor;
-        background: color-mix(in srgb, var(--signal) 14%, #0004);
-      }
-      .bank svg {
-        width: 100%;
-        height: auto;
-      }
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        color: var(--signal);
-      }
-      .scope {
-        display: block;
-        width: 100%;
-        background: #010a10a6;
-        border-radius: 7px;
-        color: var(--signal);
-      }
-      .maplist {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-      }
-      .maplist button {
-        padding: 4px 7px;
-        background: #ffffff12;
-        font-size: 12px;
-        color: var(--signal);
-      }
-      .maplist button:hover {
-        background: #ffffff26;
-      }
-      .maplist:empty {
-        display: none;
-      }
-      .env {
-        border-top: 1px solid #ffffff24;
-        padding-top: 8px;
-        display: grid;
-        gap: 10px;
-      }
-      .trigger {
-        font-size: 12px;
-        padding: 5px 8px;
-        background: #ffffff15;
-      }
-    `,
+    lfoStyles,
   ]
   private wave(id: Channel, mini = false) {
     const s = this.settings,
@@ -172,12 +103,14 @@ export class LfoRack extends SettingsPanel {
         <strong>LFO ${id}</strong>${frequency(s, id).toFixed(2)} Hz
       </header>
       <div style=${'--signal:' + lfoColors[id]}>${this.wave(id)}</div>
-      ${this.select('Waveform', `shape${id}`, shapes)}${this.toggle('Sync to tempo', `sync${id}`)}
+      ${this.select('Waveform', `shape${id}`, shapes)}${s[`shape${id}`] === 'Hold' ? html`<small>Random sample and hold · a new value on each cycle.</small>` : ''}${this.toggle('Sync to tempo', `sync${id}`)}
       ${this.sliders(s[`sync${id}`] ? `division${id}` : `rate${id}`, `depth${id}`, `phase${id}`)}
       <div class="env" style=${'--signal:' + lfoColors[id]}>
         ${this.toggle('ADSR envelope', `envelope${id}`)} ${s[`envelope${id}`] ? this.envelope(id) : nothing}
       </div>
-      <button class="replay" @click=${() => this.tune({ routes: {} })}>Clear all mappings</button>`
+      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {} })}>
+        Clear all mappings
+      </button>`
   }
 }
 customElements.define('lfo-rack', LfoRack)

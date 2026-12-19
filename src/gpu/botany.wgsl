@@ -7,6 +7,7 @@ struct Flora {
  @location(2) info:vec3f,
 }
 fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
+fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x==7.);}
 @vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
  let uv=(vec2f(f32(id/6u%10u),f32(id/60u))+corner(id))/vec2f(10.,20.);
  let t=uv.y;
@@ -51,8 +52,25 @@ fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
    kind=2.;
    let v=sat((t-.55)/.45);
    let cap=smoothstep(.55,.70,t);
-   let radius=mix(.048,.39*sqrt(max(0.,1.-pow(sat((v-.34)*1.516),2.))),cap);
-   p+=scale*(ring*radius*(1.+.067*sin(a*5.+seed))+vec3f(.082*sin(3.*t+seed)*t,.61*min(1.,t/.55)+.07*cap+.24*sin(1.57*sat((v-.34)*1.52)),0.));
+   let typeId=species(r);
+   let u=sat((t-.70)/.3);
+   let edge=cos(u*PI*.5);
+   var width=.39*edge;
+   var rise=.24*sin(u*PI*.5);
+   var stalk=.61;
+   var girth=.048;
+   switch typeId {
+    case 1u:{width=.38*edge; rise=.19*sin(u*PI*.5)+.038*pow(u,5.); girth=.046+.04*exp(-abs(t-.45)*96.);}
+    case 2u:{width=.176*pow(max(0.,1.-u),.65);rise=.36*u+.062*pow(u,6.);girth=.022;stalk=.68;}
+    case 3u:{width=.47*edge;rise=.31*sin(u*PI*.5);girth=.08+.055*exp(-8.*t);}
+    case 4u:{width=.48*(1.-u);rise=.21*cap-.21*u+.056*cos(a*6.+seed)*(1.-u);girth=.07;stalk=.45;}
+    case 5u:{width=.235*edge;rise=.42*sin(u*PI*.5);girth=.032;stalk=.46;}
+    case 6u:{width=.36*edge;rise=.13*sin(u*PI);stalk=.41;girth=.038;}
+    default:{}
+   }
+   let wave=sin(a*5.+seed+time*1.34);
+   let radius=mix(girth*(1.23-.35*t),width*g.caps.y,cap);
+   p+=scale*(ring*radius*(1.+.047*sin(a*5.+seed))+vec3f(.096*sin(3.*min(.55,t)+seed)*min(.55,t),stalk*g.caps.z*min(1.,t/.55)+.07*cap+rise+.043*g.mycelium.y*wave*width*cap,0.));
   }else{
    kind=3.;
    let phase=seed+5.*t+time*1.1;
@@ -89,17 +107,32 @@ fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
    glow=albedo*lightColor()*.22*g.leafColor.z*sat(dot(-n,g.sun.xyz));
  }else if(kind>=2.){
    let hue=g.alien.z+.64*(v.info.y-.5)+t*.84;
-   let gill=pow(abs(cos(v.uv.x*PI*32.)),5.);
-   let pulse=.79+.21*sin(g.eye.w*1.84+v.info.z);
+   let gill=pow(abs(cos(v.uv.x*PI*g.caps.w)),5.);
+   let pulse=.79+.21*sin(g.eye.w*1.84*g.mycelium.z+v.info.z);
    let speck=smoothstep(.75,.88,noise(v.uv*vec2f(41.,23.)+v.info.y));
    let cap=smoothstep(.51,.66,t);
    albedo=mix(vec3f(.19,.14,.124),pigment(hue)*.48,cap);
-   let mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
+   if(kind==2.){
+    let k=species(v.info.y);
+    var paint=pigment(hue)*.48;
+    let dots=sat(speck*g.mycelium.x);
+    switch k {
+     case 1u:{paint=mix(vec3f(.71,.43,.17),vec3f(.28,.079,.012),smoothstep(.73,.99,t));}
+     case 2u:{paint=mix(vec3f(.22,.085,.014),vec3f(.79,.58,.29),smoothstep(.64,.92,t));}
+     case 3u:{paint=mix(vec3f(.68,.023,.009),vec3f(.95,.84,.64),dots);}
+     case 4u:{paint=vec3f(.98,.35,.022);}
+     case 5u:{paint=vec3f(.66,.61,.56)*(.18+smoothstep(.67,.82,t+.056*gill));}
+     case 6u:{paint=vec3f(.34,.076,.44);}
+     default:{}
+    }
+    albedo=mix(vec3f(.62,.48,.34),paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));
+   }
+   let mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck*g.mycelium.x+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
    glow=g.alien.w*pigment(hue+.37)*mark*cap*pulse;
  }
  let light=shadow(v.p+n*.02);
  let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*.48*light*sat(dot(g.sun.xyz,n)))+lightColor()*light*ggx(n,view,.37,.036);
- return vec4f(atmospheric(v.p,lit+glow+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),1.);
+ return vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind);
 }
 @vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
  let k=f32(i)*13.39;
@@ -145,5 +178,5 @@ fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
  let skin=vec3f(.036,.013,.019)*(.43+.45*abs(sin(PI*4.*v.uv.x)));
  let edge=pow(1.-abs(dot(n,view)),3.);
  let c=skin*(.31+abs(dot(n,g.sun.xyz))*lightColor()*.27)+rig(v.p,n,view,skin,.52)+fireLight(v.p,n,view,skin,.5);
- return vec4f(atmospheric(v.p,c+edge*vec3f(.19,.073,.026)),1.);
+ return vec4f(atmospheric(v.p,c+edge*vec3f(.19,.073,.026)),42.);
 }

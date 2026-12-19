@@ -1,19 +1,16 @@
 import { css, html, LitElement } from 'lit'
-import { morphDefaults, type MorphShape } from '../sim/slides'
+import type { SlideOptions } from '../sim/slides'
+import { modeFields, transitionFields } from '../sim/transition'
 import { emit } from './fields'
 
-const descriptions = {
-  feather: 'Set how much of both scenes remains visible together.',
-  warp: 'Distort the blend with a moving field of ripples.',
-  swirl: 'Rotate the centre through the transition in either direction.',
-}
+// The same controls edit a single cue, the looping slideshow or the quick preview.
 export class MorphControls extends LitElement {
   static override properties = { options: { attribute: false } }
-  declare options: Partial<MorphShape>
+  declare options: SlideOptions
   static override styles = css`
     :host {
       display: block;
-      margin-top: 10px;
+      margin-top: 6px;
     }
     summary {
       color: var(--aqua);
@@ -24,38 +21,66 @@ export class MorphControls extends LitElement {
     label {
       display: grid;
       align-items: center;
-      grid-template-columns: 55px 1fr 46px;
-      gap: 7px;
+      grid-template-columns: minmax(64px, 92px) minmax(40px, 1fr) 63px;
+      gap: 6px;
       font-size: 12px;
       padding: 4px 0;
     }
     output {
       font-variant-numeric: tabular-nums;
       text-align: right;
+      color: var(--aqua);
     }
     input {
       accent-color: var(--aqua);
       width: 100%;
       min-width: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+    button {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: #c6dbdf;
+      font-size: 11px;
+      padding: 6px 0;
+    }
+    button:hover {
+      color: var(--aqua);
     }
   `
   protected override render() {
-    return html`<details>
-      <summary>Morph shape</summary>
-      ${(Object.keys(morphDefaults) as (keyof MorphShape)[]).map((key) => {
-        const value = this.options[key] ?? morphDefaults[key]
-        const label = key[0]!.toUpperCase() + key.slice(1)
-        return html`<label title=${descriptions[key]}
-          >${label}<input
+    const { mode } = this.options
+    const fields = modeFields[mode]
+    return html`<details ?open=${this.hasAttribute('expanded')}>
+      <summary>${mode.endsWith('morph') ? 'Morph shape' : mode + ' controls'}</summary>
+      ${fields.map((key) => {
+        const { label, initial, min, max, step, unit, hint } = transitionFields[key]
+        const value = this.options[key] ?? initial
+        return html`<label title=${hint}>
+          ${label}<input
             type="range"
             aria-label=${label}
-            min=${key === 'swirl' ? -100 : 0}
-            max="100"
+            aria-description=${hint}
+            min=${min}
+            max=${max}
+            step=${step}
             .value=${String(value)}
             @input=${(e: Event) => emit(this, 'shape-change', { [key]: (e.target as HTMLInputElement).valueAsNumber })}
-          /><output>${value}%</output></label
+          /><output>${value}${unit}</output></label
         >`
       })}
+      <button
+        @click=${() =>
+          emit(
+            this,
+            'shape-change',
+            Object.fromEntries(fields.map((k) => [k, transitionFields[k].initial])),
+          )}
+      >
+        Reset effect
+      </button>
     </details>`
   }
 }

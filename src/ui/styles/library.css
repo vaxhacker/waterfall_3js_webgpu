@@ -1,0 +1,224 @@
+.morph {
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+  user-select: none;
+}
+:host {
+  position: fixed;
+  inset: 76px 0 0;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  --space: clamp(18px, 1.8vw, 34px);
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(transparent, #0005 15%, #0006);
+}
+section.glass {
+  width: min(94vw, 1780px);
+  height: min(calc(100% - 34px), 1050px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: calc(var(--radius) + 5px);
+  background-color: hsl(var(--tint) 5% / 0.62);
+  box-shadow:
+    0 22px 85px #0009,
+    inset 0 1px #fff1;
+}
+header,
+.heading,
+.tools,
+.search,
+.filter,
+h3,
+.status,
+footer {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 16px;
+  padding: 18px var(--space);
+  border-bottom: 1px solid #e4fbff1c;
+}
+.heading {
+  gap: 12px;
+  margin-right: auto;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+.heading span {
+  border-left: 1px solid #fff3;
+  padding-left: 13px;
+  color: var(--ui-muted);
+  font-size: var(--ui-label);
+  white-space: nowrap;
+}
+.rolling {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #ffffff34;
+  border-radius: var(--ui-radius);
+  color: inherit;
+  padding: 7px 10px;
+  font-size: var(--ui-detail);
+  white-space: nowrap;
+}
+.rolling[aria-pressed='true'] {
+  color: var(--aqua);
+  border-color: currentColor;
+  background: #071c2088;
+}
+.picture canvas {
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 1080px) {
+  .heading:has(.rolling) span[role='status'] {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .rolling {
+    padding: 7px;
+  }
+  .rolling svg {
+    display: none;
+  }
+}
+.tools {
+  gap: 10px;
+}
+.search,
+.filter {
+  border-radius: 10px;
+  background: #0003;
+  border: 1px solid #ffffff24;
+  gap: 10px;
+  height: 39px;
+  padding: 0 13px;
+}
+.search {
+  color: #a7bcbe;
+}
+.search:focus-within,
+.filter:focus-within {
+  border-color: var(--aqua);
+}
+input,
+select {
+  color: #eefafa;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--ui-label);
+}
+input {
+  color-scheme: dark;
+  border: 0;
+  background: none;
+  padding: 0;
+  width: clamp(130px, 16vw, 290px);
+}
+input::placeholder {
+  color: #a8babc;
+}
+input:focus,
+select:focus {
+  outline: 0;
+}
+.filter {
+  position: relative;
+  padding: 0;
+  background: #ffffff09;
+}
+select {
+  appearance: none;
+  padding: 0 38px 0 14px;
+  height: 100%;
+  width: 100%;
+}
+.filter svg {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--aqua);
+}
+option {
+  color: white;
+  background: hsl(var(--tint) 11%);
+}
+.close {
+  border: 1px solid #fff2;
+  border-radius: 50%;
+}
+.body {
+  --detail-width: 36%;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--detail-width);
+  min-height: 0;
+}
+article,
+aside {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b9eded40 transparent;
+  padding: var(--space);
+  scroll-padding: 18px;
+}
+article {
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+}
+h3 {
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 14px;
+  letter-spacing: -0.01em;
+}
+h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #c9e9eb33, #c9e9eb0a);
+}
+h3 small {
+  font:
+    500 11px ui-monospace,
+    monospace;
+  color: var(--aqua);
+}
+.collection + .collection {
+  margin-top: 32px;
+}
+.grid {
+  --columns: 3;
+  --ratio: 1.56;
+  --gap: 14px;
+  --actions: 29px;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--gap);
+}
+@supports (contain-intrinsic-block-size: round(up, 1cqi, 1px)) {
+  .grid {
+    /* Reserve the exact row height so offscreen grids can skip layout
+       without moving the scrollbar or the selected scene. */
+    --rows: round(up, var(--count) / var(--columns), 1);
+    --width: calc((100cqi + var(--gap)) / var(--columns) - var(--gap));
+    --row: calc(var(--width) / var(--ratio) + 4px + var(--actions) + var(--gap));
+    contain-intrinsic-block-size: calc(var(--rows) * var(--row) - var(--gap));
+    content-visibility: auto;
+  }
+}

@@ -1,5 +1,6 @@
 import { css, html } from 'lit'
 import { opticsRecipes, opticsDefaults } from '../sim/optics'
+import './recipes'
 import { SettingsPanel } from './fields'
 class OpticalControls extends SettingsPanel {
   static override styles = [
@@ -9,27 +10,14 @@ class OpticalControls extends SettingsPanel {
         display: grid;
         gap: 13px;
       }
-      div {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-      }
-      button {
-        flex: auto;
-        border: 1px solid #ffffff33;
-        padding: 7px;
-        font-size: 12px;
-      }
-      button:hover {
-        border-color: var(--aqua);
-        color: var(--aqua);
-      }
     `,
   ]
   protected override render() {
-    return html`<div>
-        ${Object.entries(opticsRecipes).map(([name, recipe]) => html`<button title=${`Reset light and time effects to ${name}`} @click=${() => this.tune({ ...opticsDefaults, ...recipe })}>${name}</button>`)}
-      </div>
+    return html`<recipe-buttons
+        .recipes=${opticsRecipes}
+        .base=${opticsDefaults}
+        subject="light and time effects"
+      ></recipe-buttons>
       <strong>Wave caustics</strong
       >${this.sliders('rayFocus', 'rayDepth', 'raySpread', 'rayPrism', 'rayContrast')}
       <strong>Long exposure</strong

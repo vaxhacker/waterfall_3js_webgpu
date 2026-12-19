@@ -3,6 +3,7 @@ import {
   Matrix4,
   PerspectiveCamera,
   Plane,
+  type Ray,
   Raycaster,
   Vector2,
   Vector3,
@@ -58,6 +59,16 @@ export class CameraRig {
       this.radius = 16.8
       this.pitch = -0.024
       this.yaw = 0.05
+    } else if (s.region === 'Outer space' && s.jellies > 0) {
+      this.target.set(-0.52, 2.2, 1.1)
+      this.radius = 13.8
+      this.pitch = 0.13
+      this.yaw = 0.08
+    } else if (s.fish + s.rays + s.jellies > 0) {
+      this.target.set(-0.52, 1.27, 2.32)
+      this.radius = 10.62
+      this.pitch = 0.391
+      this.yaw = 0.085
     } else if (s.region === 'Mud flats') {
       this.target.set(-0.4, 0.55, 3.8)
       this.pitch = 0.32
@@ -225,8 +236,10 @@ export class CameraRig {
     this.reflected.copy(this.vp).scale(new Vector3(1, -1, 1))
   }
 
-  pick(x: number, y: number) {
+  pick(x: number, y: number, aboveWater?: (ray: Ray) => Vector3 | null) {
     this.picker.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera)
+    const target = aboveWater?.(this.picker.ray)
+    if (target) return target
     const point = this.picker.ray.intersectPlane(plane, new Vector3())
     if (!point || point.z < -3 || point.z > this.basin - 12 || Math.abs(point.x) > this.basin / 2) {
       const along = this.picker.ray.at(this.radius * 0.78, new Vector3())

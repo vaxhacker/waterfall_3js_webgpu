@@ -1,29 +1,106 @@
-import { css, html, LitElement } from 'lit'
+import tipStyles from './styles/tip.css'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import type { Settings } from '../sim/settings'
 
-// Delegate from a single overlay so hints can escape scrolling panels and
-// nested shadow roots. Native focus descriptions carry the same copy.
+// Keep the surface separate from the event delegate. A modal dialog makes the
+// rest of the document inert, so its hints must also belong to that dialog.
+class TipSurface extends LitElement {
+  heading = ''
+  message = ''
+  static override styles = tipStyles
+  protected override render() {
+    return html`${this.heading && this.heading !== this.message ? html`<strong>${this.heading}</strong>` : nothing}
+      <span role="tooltip">${this.message}</span>`
+  }
+}
+customElements.define('tip-surface', TipSurface)
+
+const selectors = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button]'
+const guidance: Record<string, string> = {
+  'Live math': 'Inspect live equations and tune the waves while the scene runs. Press M to toggle.',
+  Simulation: 'Open the controls for water, scenery, motion, sound and rendering.',
+  'Splash settings': 'Shape a single burst, focus a jet or scatter droplets and wakes in every direction.',
+  'Pour settings': 'Choose a nozzle and set the stream direction, pressure and rhythm.',
+  'Slideshow settings': 'Preview transitions and choose how long each scene plays.',
+  'Take a tour': 'Play a sequence of scenes with custom timing and transitions.',
+  'Time scale': 'Change playback speed without changing the physics settings.',
+  'Time per scene': 'Set the time between transitions. Continuous starts the next transition immediately.',
+  'First half': 'Set how long it takes to reach the midpoint of the morph.',
+  'Second half': 'Set how long it takes to settle into the new scene.',
+  'Reverb space': 'Choose the acoustic space used for the reflections in the mix.',
+  'Palette harmony': 'Choose how the suggested colors relate to the current tint.',
+  'Clear all mappings': 'Disconnect every modulation source and reset the amounts.',
+  Coherent: 'Start from a curated preset and vary its physics, lighting and lens.',
+  'All random': 'Vary the landscape, materials, switches and sliders independently.',
+  Strength: 'Set how far the randomized values can move.',
+  Tilt: 'Bias random values toward the low or high end of each range.',
+  Shape: 'Higher values keep more of the random choices near the middle.',
+  'Scene JSON': 'Edit a scene snapshot, or import a Cascɐdè image or saved JSON file.',
+  'Copy URL': 'Share the current settings and camera. Save JSON to include thrown objects.',
+  'Save JSON': 'Download the scene, camera and physics state for later.',
+  Apply: 'Restore the scene from the edited snapshot.',
+  'Frame rate': 'Choose how many frames to record per second.',
+  'Video bit rate': 'Higher bit rates retain more detail and produce larger files.',
+}
+
+function description(node: HTMLElement) {
+  if (node.hasAttribute('aria-describedby')) return
+  const field = node instanceof HTMLLabelElement ? node.control : node
+  const label = node.closest('label')
+  // Read the label's own text, excluding option lists, values and icons.
+  const labelText =
+    label &&
+    [...label.childNodes]
+      .filter((v) => v.nodeType === Node.TEXT_NODE)
+      .map((v) => v.textContent)
+      .join(' ')
+      .trim()
+  const name =
+    field?.getAttribute('aria-label') ||
+    node.getAttribute('aria-label') ||
+    labelText ||
+    node.querySelector('strong')?.textContent ||
+    (label && label.querySelector('span')?.textContent) ||
+    (node.matches('button,summary,a') ? node.textContent : '') ||
+    ''
+  const heading = name.replace(/\s+/g, ' ').trim()
+  const titled = node.closest<HTMLElement>('[title]')
+  const advice =
+    node.dataset.tip ||
+    node.getAttribute('aria-description') ||
+    node.closest<HTMLElement>('[data-tip]')?.dataset.tip
+  let message = advice || (Object.hasOwn(guidance, heading) && guidance[heading]) || titled?.title
+  if (!message) {
+    if (node.matches('.scene')) message = 'Browse the scene library or morph into another preset.'
+    else if (node.matches('.card'))
+      message = 'Load this scene. Choose Morph to blend it with the current view.'
+    else if (node.matches('[role=tab]'))
+      message = 'Inspect the live equations for ' + heading.toLowerCase() + '.'
+    else if (node.localName === 'summary')
+      message = (node.closest('details')?.open ? 'Hide ' : 'Show ') + heading.toLowerCase() + '.'
+    else if (node.hasAttribute('aria-expanded'))
+      message = (node.ariaExpanded === 'true' ? 'Hide ' : 'Show ') + heading.toLowerCase() + '.'
+    else if (node instanceof HTMLSelectElement) message = 'Choose ' + heading.toLowerCase() + '.'
+    else if (node.closest('.bank[aria-label="Sound presets"]'))
+      message = 'Load this mix while keeping your current volume.'
+    else if (node.closest('.choices')) message = 'Apply this pour pattern at the current nozzle position.'
+    else if (node.matches('[aria-pressed]'))
+      message = node.ariaPressed === 'true' ? 'Currently selected.' : 'Select ' + heading + '.'
+  }
+  return { heading, message: message || heading, titled }
+}
+
 class ControlTip extends LitElement {
-  static override styles = css`
-    :host {
-      position: fixed;
-      z-index: 100;
-      pointer-events: none;
-      display: none;
-      box-sizing: border-box;
-      max-width: min(268px, calc(100vw - 20px));
-      padding: 10px 13px;
-      border-radius: 10px;
-      background: hsl(var(--tint, 194 44%) 7% / 0.95);
-      color: #f3fafa;
-      border: 1px solid #c5fff234;
-      box-shadow: 0 10px 25px #0005;
-      font: 500 13px/1.42 system-ui;
-      letter-spacing: normal;
-      text-shadow: none;
-    }
-  `
+  static override properties = { settings: { attribute: false } }
+  declare settings?: Settings
+  private surface = new TipSurface()
   private timer = 0
-  private message = ''
+  private current: HTMLElement | undefined
+  private nativeTitle: { node: HTMLElement; value: string } | undefined
+  private listeners = new AbortController()
+  private roots = new WeakSet<ShadowRoot>()
+  private seen = new WeakSet<Event>()
+  private pointerDown = false
   private readonly events = [
     'pointerover',
     'pointerout',
@@ -31,48 +108,144 @@ class ControlTip extends LitElement {
     'focusout',
     'keydown',
     'pointerdown',
+    'pointerup',
+    'pointercancel',
     'wheel',
     'scroll',
+    'resize',
+    'close',
   ] as const
+
   override connectedCallback() {
     super.connectedCallback()
-    for (const event of this.events)
-      window.addEventListener(event, this.onEvent, { capture: true, passive: true })
-  }
-  override disconnectedCallback() {
-    for (const event of this.events) window.removeEventListener(event, this.onEvent, true)
-    clearTimeout(this.timer)
-    super.disconnectedCallback()
-  }
-  private onEvent = (e: Event) => {
-    clearTimeout(this.timer)
-    this.style.display = 'none'
-    if (e.type !== 'pointerover' && e.type !== 'focusin') return
-    if (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')) return
-    const node = e.composedPath().find((v): v is HTMLElement => v instanceof HTMLElement && !!v.dataset.tip)
-    if (!node) return
-    this.timer = window.setTimeout(
-      async () => {
-        if (!node.isConnected) return
-        this.message = node.dataset.tip!
-        this.requestUpdate()
-        await this.updateComplete
-        const box = node.getBoundingClientRect()
-        this.style.display = 'block'
-        this.style.left = Math.max(10, Math.min(innerWidth - this.offsetWidth - 10, box.left)) + 'px'
-        this.style.top =
-          Math.max(
-            8,
-            box.bottom + this.offsetHeight + 16 < innerHeight
-              ? box.bottom + 8
-              : box.top - this.offsetHeight - 8,
-          ) + 'px'
+    this.listeners = new AbortController()
+    this.roots = new WeakSet()
+    this.listen(window)
+    window.addEventListener(
+      'blur',
+      () => {
+        this.pointerDown = false
+        this.hide()
       },
-      e.type === 'focusin' ? 300 : 460,
+      { signal: this.listeners.signal },
     )
   }
-  protected override render() {
-    return html`<span role="tooltip">${this.message}</span>`
+  override disconnectedCallback() {
+    this.hide()
+    this.listeners.abort()
+    super.disconnectedCallback()
+  }
+
+  private listen(root: Window | ShadowRoot) {
+    for (const event of this.events) {
+      root.addEventListener(event, this.onEvent, {
+        capture: true,
+        passive: true,
+        signal: this.listeners.signal,
+      })
+    }
+  }
+
+  private hide = () => {
+    clearTimeout(this.timer)
+    this.current = undefined
+    this.surface.remove()
+    if (this.nativeTitle && !this.nativeTitle.node.title) this.nativeTitle.node.title = this.nativeTitle.value
+    this.nativeTitle = undefined
+  }
+
+  private onEvent = (e: Event) => {
+    if (this.seen.has(e)) return
+    this.seen.add(e)
+    if (e.type === 'pointerdown') this.pointerDown = true
+    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'keydown') this.pointerDown = false
+    if (e.type === 'scroll' && this.current?.matches(':focus') && !this.surface.isConnected) return
+    if (e.type !== 'pointerover' && e.type !== 'focusin') {
+      if (
+        e instanceof PointerEvent &&
+        e.type === 'pointerout' &&
+        e.relatedTarget instanceof Node &&
+        this.current?.contains(e.relatedTarget)
+      )
+        return
+      this.hide()
+      return
+    }
+
+    // Moving between siblings in one shadow tree can hide focus and hover
+    // events from the window. Subscribe once to each tree as we enter it.
+    const path = e.composedPath()
+    for (const item of path) {
+      if (item instanceof ShadowRoot && !this.roots.has(item)) {
+        this.roots.add(item)
+        this.listen(item)
+      }
+    }
+    const node = path.find((v): v is HTMLElement => v instanceof HTMLElement && v.matches(selectors))
+    if (this.current && node === this.current) return
+    this.hide()
+    if (!node || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
+      return
+    const hint = description(node)
+    if (!hint?.message) return
+    this.current = node
+    if (hint.titled?.title) {
+      // Avoid a second native tooltip appearing underneath the themed one.
+      this.nativeTitle = { node: hint.titled, value: hint.titled.title }
+      hint.titled.title = ''
+    }
+    const dialog = path.find((v): v is HTMLDialogElement => v instanceof HTMLDialogElement)
+    this.timer = window.setTimeout(
+      () => {
+        if (this.current !== node || !node.isConnected || !node.getClientRects().length) return this.hide()
+        const tip = this.surface
+        tip.heading = hint.heading
+        tip.message = hint.message
+        tip.popover = 'manual'
+        tip.style.visibility = 'hidden'
+        const parent = dialog ?? this.renderRoot
+        parent.appendChild(tip)
+        tip.requestUpdate()
+        void tip.updateComplete.then(() => {
+          if (!tip.isConnected || this.current !== node) return
+          tip.showPopover?.()
+          this.place()
+          tip.style.visibility = 'visible'
+        })
+      },
+      this.settings?.tipDelay ?? (e.type === 'focusin' ? 300 : 460),
+    )
+  }
+
+  protected override updated(changes: PropertyValues<this>) {
+    if (!this.surface.isConnected) return
+    if (!this.current?.isConnected) return this.hide()
+    // Live simulation updates need no layout reads unless the hint itself changes.
+    const before = changes.get('settings')
+    if (
+      before?.tipWidth !== this.settings?.tipWidth ||
+      before?.tipSize !== this.settings?.tipSize ||
+      before?.tipOpacity !== this.settings?.tipOpacity
+    )
+      this.place()
+  }
+
+  private place() {
+    const node = this.current
+    if (!node?.isConnected) return this.hide()
+    const tip = this.surface
+    const vars = tip.style
+    vars.setProperty('--tip-width', (this.settings?.tipWidth ?? 268) + 'px')
+    vars.setProperty('--tip-opacity', String((this.settings?.tipOpacity ?? 95) / 100))
+    vars.setProperty('--tip-size', (this.settings?.tipSize ?? 13) + 'px')
+    const box = node.getBoundingClientRect()
+    const width = tip.offsetWidth,
+      height = tip.offsetHeight
+    const left = box.left + (box.width - width) / 2
+    const below = box.bottom + 9
+    const top = below + height <= innerHeight - 8 ? below : box.top - height - 9
+    vars.left = Math.max(10, Math.min(innerWidth - width - 10, left)) + 'px'
+    vars.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px'
   }
 }
 customElements.define('control-tip', ControlTip)

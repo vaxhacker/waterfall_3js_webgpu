@@ -1,3 +1,17 @@
+import { worldCircuit, impossiblePlaces } from './places'
+import { reels } from './reels'
+import { saverDefaults, saverControls, saverScenes } from './saver'
+import { moteDefaults, moteControls } from './motes'
+import { oilDefaults, oilControls } from './oil'
+import { skyDefaults, skyControls, constellations } from './sky'
+import { splashDefaults, splashControls } from './splash'
+import { steamDefaults, steamControls } from './steam'
+import { audioPresets } from './audio-design'
+import { lifeDefaults, lifeControls, mushrooms, habitats } from './life'
+import { rippleDefaults, rippleControls } from './ripples'
+import { chainDefaults, chainControls } from './sidechain'
+import { audioDefaults, audioControls } from './audio-design'
+import { colorDefaults, colorControls } from './color'
 import { opticsDefaults, opticsControls } from './optics'
 import { textureDefaults, textureControls } from './textures'
 import { electronica } from './electronica'
@@ -88,6 +102,14 @@ export const liquids = {
     ior: 1.35,
     absorption: 3.9,
   },
+  Faeces: {
+    tint: [0.155, 0.061, 0.018],
+    viscosity: 12750,
+    tension: 108,
+    ior: 1.4,
+    density: 1095,
+    absorption: 4,
+  },
 } as const
 export type Liquid = keyof typeof liquids
 export const beds = [
@@ -156,6 +178,7 @@ export const regions = [
   'Mud flats',
   'Pyramids',
   'Power station',
+  'Redwall canyon',
 ] as const
 export const weatherTypes = [
   'Clear',
@@ -230,7 +253,7 @@ export const stocks = [
   'CineStill 800T',
   'Ilford HP5 Plus',
 ] as const
-export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold'] as const
+export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random'] as const
 export const channels = ['A', 'B', 'C', 'D'] as const
 export type Channel = (typeof channels)[number]
 export const lfoDials = {
@@ -286,9 +309,29 @@ export const horizons = [
   'Spruit sunrise',
   'Aurora',
   'Deep space',
+  'Milky Way',
+  'Red eclipse',
+  'Blood firmament',
+  'Violet dusk',
 ] as const
 import { skipDefaults, skipControls, skipPatterns } from './skipping'
 export const motionDefaults = {
+  ...moteDefaults,
+  ...saverDefaults,
+  ...oilDefaults,
+  ...skyDefaults,
+  ...splashDefaults,
+  ...steamDefaults,
+  tipDelay: 430,
+  tipWidth: 268,
+  tipOpacity: 95,
+  tipSize: 13,
+  ...lifeDefaults,
+  ...rippleDefaults,
+  ...chainDefaults,
+  ...audioDefaults,
+  routeAmounts: {},
+  ...colorDefaults,
   ...opticsDefaults,
   ...textureDefaults,
   ...designerDefaults,
@@ -423,6 +466,10 @@ export const motionDefaults = {
   iceHours: 0,
   iceGrowth: 0,
   iceRidge: 1,
+  iceGrain: 1,
+  iceFissure: 0.75,
+  iceScatter: 1,
+  iceGlaze: 0.78,
   iceVeins: 0.65,
   iceDrip: 0.48,
   earthClouds: 0.56,
@@ -633,6 +680,21 @@ export const motionDefaults = {
   pattern: 'None' as const,
 }
 export const controls = {
+  ...moteControls,
+  ...saverControls,
+  ...oilControls,
+  ...skyControls,
+  ...splashControls,
+  ...steamControls,
+  tipDelay: ['Tooltip delay', 50, 1800, 10, 'ms'],
+  tipWidth: ['Tooltip width', 180, 430, 1, 'px'],
+  tipOpacity: ['Tooltip opacity', 50, 100, 1, '%'],
+  tipSize: ['Tooltip text', 11, 19, 1, 'px'],
+  ...lifeControls,
+  ...rippleControls,
+  ...chainControls,
+  ...audioControls,
+  ...colorControls,
   ...opticsControls,
   ...textureControls,
   ...designerControls,
@@ -742,6 +804,10 @@ export const controls = {
   airTemp: ['Air temperature', -55, 35, 0.5, '°C'],
   iceHours: ['Cold exposure', 0, 240, 1, 'h'],
   iceGrowth: ['Time lapse', 0, 6, 0.01, 'h/s'],
+  iceGrain: ['Crystal scale', 0.25, 4, 0.01, '×'],
+  iceFissure: ['Ice fractures', 0, 2, 0.01, '×'],
+  iceScatter: ['Blue ice depth', 0, 2, 0.01, '×'],
+  iceGlaze: ['Pool ice', 0, 1, 0.01, ''],
   iceRidge: ['Icicle radius', 0.25, 2.5, 0.01, '×'],
   iceVeins: ['Trapped air', 0, 1, 0.01, ''],
   iceDrip: ['Drip rate', 0, 2, 0.01, '×'],
@@ -989,6 +1055,8 @@ export type Settings = Record<Parameter, number> &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     lfoClock: LfoClock
+    mushroom: (typeof mushrooms)[number]
+    routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>
     routes: Partial<Record<Parameter, number>>
     theme: (typeof themes)[number]
     planetType: (typeof planetTypes)[number]
@@ -1179,8 +1247,11 @@ export const presets: { name: string; description: string; options: Partial<Sett
     options: {
       region: 'Basalt needles',
       weather: 'Snow',
-      rain: 64,
+      rain: 34,
       freeze: 52,
+      iceGlaze: 0.62,
+      iceScatter: 0.9,
+      iceGrain: 0.78,
       icicles: 1.63,
       iceRidge: 1.23,
       turbulence: 0.58,
@@ -1243,9 +1314,12 @@ export const presets: { name: string; description: string; options: Partial<Sett
       weather: 'Blizzard',
       slant: 9,
       freeze: 100,
-      frost: 98,
-      icicles: 2.1,
-      rain: 66,
+      frost: 84,
+      icicles: 2.26,
+      iceGlaze: 0.96,
+      iceScatter: 1.11,
+      iceFissure: 1.22,
+      rain: 26,
       foliage: false,
       bed: 'Glacial ice',
       sky: 'Moonlight',
@@ -1502,11 +1576,35 @@ export const presets: { name: string; description: string; options: Partial<Sett
       region: 'Cavern',
       sky: 'Moonlight',
       foliage: false,
-      crust: 0.78,
-      flow: 12.4,
-      fluidity: 0.52,
-      bloom: 73,
-      foam: 10,
+      crust: 0.86,
+      magmaHeat: 0.91,
+      spray: 2,
+      mist: 3,
+      caveHeight: 1.23,
+      opening: 2.2,
+      flow: 8.7,
+      fluidity: 0.45,
+      breakup: 0.6,
+      foreground: 0,
+      aperture: 0,
+      bloom: 28,
+      foam: 0,
+      exposure: -0.73,
+      keyPower: 11,
+      keyHue: 23,
+      keyColor: 0.89,
+      keyX: -2.8,
+      keyY: 2.8,
+      keyZ: 1,
+      fillPower: 6,
+      fillHue: 216,
+      fillColor: 0.78,
+      ambient: 1.65,
+      skyPower: 1.15,
+      ash: 240,
+      ashLight: 0.56,
+      ashSize: 8,
+      ashFlutter: 1.6,
     },
   },
   {
@@ -1669,6 +1767,11 @@ export const presets: { name: string; description: string; options: Partial<Sett
     options: {
       pattern: 'Origami',
       look: 'Medieval',
+      folioHue: -72,
+      folioInk: 1.2,
+      folioPaper: 0.91,
+      folioGold: 0.36,
+      folioBorder: 0.22,
       folds: 6,
       amplitude: 1.6,
       region: 'Open highlands',
@@ -1938,12 +2041,39 @@ export const presets: { name: string; description: string; options: Partial<Sett
   },
   ...collection,
 ]
-for (const { name, description, scene, options } of questScenes) {
+const questSounds = [
+  'Ambient drift',
+  'Falls',
+  'High tides',
+  'Drones',
+  'Deep current',
+  'Rain glass',
+  'Ambient drift',
+  'Tape dub',
+  'Drones',
+  'Deep current',
+  'Rain glass',
+] as const
+for (const [i, { name, description, scene, options }] of questScenes.entries()) {
   const source = presets.find((p) => p.name === scene)
   if (!source) throw Error('Unknown quest scene ' + scene)
-  presets.push({ name, description, options: { ...source.options, ...options } })
+  presets.push({
+    name,
+    description,
+    options: { ...source.options, ...audioPresets[questSounds[i]!], ...options },
+  })
 }
 presets.push(...electronica.map(({ name, description, options }) => ({ name, description, options })))
+presets.push(...habitats.map(({ name, description, options }) => ({ name, description, options })))
+presets.push(
+  ...[
+    ...constellations,
+    ...saverScenes,
+    ...worldCircuit,
+    ...impossiblePlaces,
+    ...reels.flatMap(({ scenes }) => scenes),
+  ].map(({ name, description, options }) => ({ name, description, options })),
+)
 export function palette(theme: Settings['theme']) {
   const [
     glassTint,

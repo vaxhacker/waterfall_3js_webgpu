@@ -1,0 +1,55 @@
+import type { Settings } from './settings'
+
+export const rippleDefaults = {
+  rippleSize: 1,
+  rippleRate: 1,
+  rippleDecay: 1,
+  rippleBands: 1,
+  rippleSharp: 1,
+  rippleDrift: 0,
+  rippleSkew: 1,
+  rippleEcho: 0,
+  rippleTwist: 0,
+  rippleFoam: 0,
+  rippleGlint: 0,
+}
+export const rippleControls = {
+  rippleSize: ['Ring height', 0, 3, 0.01, '×'],
+  rippleRate: ['Ring speed', 0.1, 3, 0.01, '×'],
+  rippleDecay: ['Ring lifetime', 0.2, 3, 0.01, '×'],
+  rippleBands: ['Ring spacing', 0.45, 3, 0.01, '×'],
+  rippleSharp: ['Crest sharpness', 0.25, 3, 0.01, '×'],
+  rippleDrift: ['Wake drift', -2, 2, 0.01, 'm/s'],
+  rippleSkew: ['Ring stretch', 0.4, 2.5, 0.01, '×'],
+  rippleEcho: ['Secondary waves', 0, 1, 0.01, ''],
+  rippleTwist: ['Crest twist', -1, 1, 0.01, ''],
+  rippleFoam: ['Crest foam', 0, 1, 0.01, ''],
+  rippleGlint: ['Crest glint', 0, 3, 0.01, '×'],
+} as const
+export const rippleAdvice = {
+  rippleSize: 'Raise the impact waves from skips, splashes and the falling stream.',
+  rippleRate: 'Scale the gravity-dependent speed of expanding ripples.',
+  rippleDecay: 'Lengthen the decay of the eight most recent circular wakes.',
+  rippleBands: 'Distance between neighboring crests.',
+  rippleSharp: 'Concentrate the energy near the wave front.',
+  rippleDrift: 'Carry expanding rings downstream, or pull them against the current.',
+  rippleSkew: 'Stretch the wake along the banks or across the pool.',
+  rippleEcho: 'Mix in a delayed second set of waves.',
+  rippleTwist: 'Bend the ripple fronts into a rotating three-lobed spiral.',
+  rippleFoam: 'Paint air bubbles on the crests of moving wakes.',
+  rippleGlint: 'Concentrate the sun color on recent ripples.',
+}
+export const rippleUniforms = (s: Settings) => [
+  s.rippleSize,
+  s.rippleRate,
+  s.rippleDecay,
+  s.rippleBands,
+  s.rippleSharp,
+  s.rippleDrift,
+  s.rippleSkew,
+  s.rippleEcho,
+  s.rippleTwist,
+  s.rippleFoam,
+  s.rippleGlint,
+  0,
+]

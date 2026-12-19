@@ -109,3 +109,40 @@ export const showcase: Tour = {
     ),
   ],
 }
+
+// One unbroken minute. The final hold ends on a live, interactive scene.
+export function highlights(reducedMotion: boolean): Tour {
+  const scenes = [
+    'Grand Canyon · The Lost Spillway',
+    'The Kingfisher Road',
+    'Ice Cathedral',
+    'A Vote by Firelight',
+    'The Manta Garden',
+    'The Vacant Chair',
+    'The Field Without Us',
+  ]
+  return {
+    name: 'Showcase',
+    loop: false,
+    cues: scenes.map((scene, i) => {
+      const last = i === scenes.length - 1
+      const exit: SlideOptions =
+        reducedMotion || last
+          ? { hold: last ? 6 : 9, mode: 'Cut', out: 0, in: 0 }
+          : {
+              hold: 7,
+              mode: i === 1 || i === 4 ? 'Cascade morph' : 'Soft morph',
+              out: 0.9,
+              in: 1.1,
+              warp: 14,
+              feather: 88,
+              swirl: i === 4 ? 18 : -6,
+            }
+      return shot(scene, exit, {
+        intro: 0,
+        lightning: 0,
+        ...(reducedMotion ? { path: 'Manual', breath: 0 } : {}),
+      })
+    }),
+  }
+}

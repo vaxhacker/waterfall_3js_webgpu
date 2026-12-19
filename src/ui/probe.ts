@@ -1,63 +1,64 @@
-import { LitElement, css, html, nothing } from 'lit'
+import probeStyles from './styles/probe.css'
+import { foundation } from './foundation'
+import './color'
+import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
-import { shared } from './shared'
+import type { Settings } from '../sim/settings'
+import { emit } from './fields'
+import { icon } from './icons'
 
-class SceneProbe extends LitElement {
-  static override properties = { reading: { attribute: false } }
+export class SceneProbe extends LitElement {
+  static override properties = {
+    reading: { attribute: false },
+    pinned: { type: Boolean },
+    settings: { attribute: false },
+  }
   declare reading: Reading | undefined
-  static override styles = [
-    shared,
-    css`
-      :host {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 6;
-      }
-      section {
-        position: absolute;
-        padding: 9px 11px;
-        display: grid;
-        gap: 4px;
-        width: 192px;
-        font-size: 11px;
-        font-variant-numeric: tabular-nums;
-        box-sizing: border-box;
-        border-radius: 10px !important;
-      }
-      div {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-      i {
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
-        border: 1px solid #ffffff56;
-      }
-      span {
-        margin-left: auto;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
-      small {
-        font-size: 11px;
-        color: var(--aqua);
-      }
-    `,
-  ]
+  declare pinned: boolean
+  declare settings: Settings
+  static override styles = [...foundation, probeStyles]
+  private point?: { x: number; y: number }
+  move(p: { x: number; y: number }) {
+    this.point = p
+    const x = p.x * innerWidth,
+      y = p.y * innerHeight
+    // Keep the box on a composited layer. Delayed GPU samples update its
+    // contents only, never the cursor position.
+    this.style.setProperty('--probe-x', Math.round(Math.max(6, Math.min(x + 16, innerWidth - 230))) + 'px')
+    this.style.setProperty('--probe-y', Math.round(Math.max(6, Math.min(y + 19, innerHeight - 98))) + 'px')
+  }
+  protected override updated() {
+    if (this.reading && !this.point) this.move(this.reading)
+  }
   protected override render() {
     const p = this.reading
     if (!p) return nothing
-    const x = p.x * innerWidth,
-      y = p.y * innerHeight
-    const left = Math.max(6, x + 212 > innerWidth ? x - 208 : x + 16)
-    const top = Math.max(6, y + 103 > innerHeight ? y - 98 : y + 14)
-    return html`<section class="glass" style="left:${left}px;top:${top}px" aria-label="Scene probe">
-      <div><i style="background:${p.hex}"></i><b>${p.hex}</b><span>${p.label}</span></div>
-      <small>${p.detail}</small>${p.position}
+    const x = p.x * innerWidth
+    const reading = html`<div class="reading">
+      <i style="background:${p.hex}"></i><b>${p.hex}</b><span>${p.label}</span>
+    </div>`
+    if (this.pinned && this.settings) {
+      return html` <div class="marker" aria-hidden="true" style="left:${100 * p.x}%;top:${100 * p.y}%"></div>
+        <section
+          class="glass pinned"
+          style="--offset:${x < 355 ? x + 22 : 20}px"
+          aria-label="Pinned scene probe"
+        >
+          <header>
+            <h2>${icon('probe', 17)}Pinned color</h2>
+            <button @click=${() => emit(this, 'unpin', null)}>Unpin</button>
+          </header>
+          <article>
+            ${reading}
+            <div class="detail">${p.detail} · ${p.position}</div>
+            <color-studio .settings=${this.settings} .sample=${p}></color-studio>
+          </article>
+        </section>`
+    }
+    return html`<section class="glass moving" aria-label="Scene probe">
+      ${reading}
+      <small>${p.detail}</small><output>${p.position}</output>
+      <strong>Click to pin and edit color</strong>
     </section>`
   }
 }

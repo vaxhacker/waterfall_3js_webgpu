@@ -1,0 +1,55 @@
+:host {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 100;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(var(--tip-width), calc(100vw - 20px));
+  padding: 10px 13px;
+  border-radius: min(16px, var(--radius, 12px));
+  background:
+    linear-gradient(150deg, hsl(var(--tint, 194 44%) 91% / calc(var(--sheen, 0.14) * 0.5)), transparent 48%),
+    linear-gradient(
+      115deg,
+      hsl(var(--tint, 194 44%) 13% / var(--tip-opacity)),
+      hsl(var(--tint, 194 44%) 6% / var(--tip-opacity))
+    );
+  backdrop-filter: blur(var(--blur, 14px)) saturate(125%);
+  color: #f3fafa;
+  border: 1px solid hsl(var(--tint, 194 44%) 92% / var(--rim, 0.2));
+  box-shadow:
+    0 5px 24px #020b1059,
+    inset 0 1px 0 #ffffff08;
+  font:
+    450 var(--tip-size)/1.45 Inter,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  text-align: left;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+strong {
+  display: block;
+  color: var(--aqua, #62eed8);
+  font-family: var(--display, inherit);
+  font-variant-caps: var(--caps, normal);
+  text-shadow: var(--title-shadow, none);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host(:popover-open) {
+    animation: reveal 120ms ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(2px);
+    }
+  }
+}

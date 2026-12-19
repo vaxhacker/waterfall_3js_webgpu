@@ -3,9 +3,11 @@
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
 import { chromium } from 'playwright-core'
 
 const { outputFiles } = await build({
+  plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -39,11 +41,121 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
+  page.on('pageerror', (e) => console.warn(e.message))
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.setContent(
-    '<flow-inspector style="width:298px;max-height:640px"></flow-inspector><control-tip></control-tip>',
+  // A local, intercepted origin gives the panel real storage across reloads.
+  const origin = 'https://cascade.test/'
+  await page.route(origin, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<flow-inspector style="width:278px;max-height:640px"></flow-inspector><control-tip></control-tip>',
+    }),
   )
+  await page.goto(origin)
   await page.addScriptTag({ content: outputFiles[0].text })
+  if (process.argv.includes('--ui-performance')) {
+    const { profileInterface } = await import('./ui-performance.mjs')
+    console.log('Chrome', browser.version())
+    await profileInterface(page)
+  }
+  page.setDefaultTimeout(5000)
+  const inspector = page.locator('flow-inspector')
+  const button = (name) => inspector.getByRole('button', { name, exact: true })
+  const find = inspector.getByLabel('Search settings', { exact: true })
+  assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')
+  assert.equal(await inspector.locator('flow-slider,flow-select').count(), 6)
+  // The slider shares compiled CSS across instances, while each shadow root
+  // still inherits its scene color and provides a keyboard focus ring.
+  const sliders = inspector.locator('flow-slider')
+  assert.ok(
+    await sliders.evaluateAll(([a, b]) => {
+      const first = a.shadowRoot.adoptedStyleSheets
+      const second = b.shadowRoot.adoptedStyleSheets
+      return first.length > 0 && first.every((sheet) => second.includes(sheet))
+    }),
+  )
+  await inspector.evaluate((panel) => panel.style.setProperty('--aqua', '#89eca1'))
+  const mapButton = button('Map LFO · Flow rate')
+  await page.keyboard.press('Tab')
+  await mapButton.focus()
+  assert.equal(await mapButton.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid')
+  assert.equal(
+    await sliders
+      .first()
+      .locator('output')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color),
+    'rgb(137, 236, 161)',
+  )
+  await inspector.evaluate((panel) => panel.style.removeProperty('--aqua'))
+  assert.equal(await button('LFO A · Flow rate').count(), 0)
+  await button('Map LFO · Flow rate').click()
+  await inspector.evaluate((panel) =>
+    panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
+  )
+  await button('Sidechain · Flow rate').click()
+  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  await inspector.evaluate((panel) =>
+    panel.addEventListener('route-amount', ({ detail }) => {
+      const { key, bit, amount } = detail
+      window.amount = detail
+      panel.settings = { ...panel.settings, routeAmounts: { [key]: { [bit]: amount } } }
+    }),
+  )
+  const channelA = button('LFO A · Flow rate')
+  const amount = inspector.getByLabel('LFO A amount · Flow rate', { exact: true })
+  await channelA.hover()
+  await page.mouse.down()
+  await amount.waitFor()
+  await page.mouse.up()
+  assert.equal(await amount.inputValue(), '100')
+  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  await amount.press('Home')
+  assert.deepEqual(await page.evaluate(() => window.amount), { key: 'flow', bit: 1, amount: -1 })
+  await amount.press('Escape')
+  await amount.waitFor({ state: 'hidden' })
+  await channelA.press('ArrowDown')
+  assert.equal(await amount.inputValue(), '-100')
+  await amount.press('ArrowRight')
+  assert.equal(await page.evaluate(() => window.amount.amount), -0.99)
+  await amount.press('Enter')
+  await channelA.click()
+  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 1 })
+  await button('Pin Flow rate').click()
+  await find.fill('mOoN styLe')
+  await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
+  await button('Pin Moon style').click()
+  await find.fill('anti-aliasing')
+  await button('Pin Anti-aliasing · FXAA').click()
+  await find.fill('zz-no-matches')
+  await inspector.getByText(/No settings found/).waitFor()
+  await find.press('Escape')
+  assert.equal(await find.inputValue(), '')
+  await page.reload()
+  await page.addScriptTag({ content: outputFiles[0].text })
+  await button('Favorites').click()
+  await button('Unpin Flow rate').click()
+  await button('Unpin Moon style').click()
+  await button('Unpin Anti-aliasing · FXAA').click()
+  await inspector.getByText(/Pin a setting/).waitFor()
+  await find.fill('LFO D · Attack')
+  await button('Pin LFO D · Attack').click()
+  await button('World').click()
+  assert.equal(await find.inputValue(), '')
+  await button('Quick').click()
+  await mkdir('.cache', { recursive: true })
+  await page.addStyleTag({
+    content:
+      'body{--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123}',
+  })
+  await inspector.screenshot({ path: '.cache/quick.png' })
+  assert.ok(
+    await inspector.evaluate((panel) =>
+      [...panel.shadowRoot.querySelectorAll('nav,.tools,article')].every(
+        (el) => el.scrollWidth <= el.clientWidth,
+      ),
+    ),
+  )
   const result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),
@@ -55,14 +167,12 @@ try {
       await inspector.updateComplete
       const panels = [
         ...root.querySelectorAll(
-          'lfo-rack,skip-controls,river-controls,pour-controls,waterfall-designer,texture-studio,optical-controls',
+          'lfo-rack,skip-controls,river-controls,pour-controls,waterfall-designer,texture-studio,optical-controls,color-studio,sound-studio,side-chain,splash-controls,mote-controls',
         ),
       ]
       await Promise.all(panels.map((panel) => panel.updateComplete))
       const fields = (selector) =>
-        [root, ...panels.map((panel) => panel.shadowRoot)].flatMap((el) => [
-          ...el.querySelectorAll(selector),
-        ])
+        [root, ...panels.map((panel) => panel.shadowRoot)].flatMap((el) => [...el.querySelectorAll(selector)])
       for (const slider of fields('flow-slider')) {
         await slider.updateComplete
         const shadow = slider.shadowRoot
@@ -73,7 +183,16 @@ try {
           !Number.isFinite(input.valueAsNumber)
         )
           issues.push(slider.param)
-        if (shadow.querySelectorAll('button').length === 4) mapped.add(slider.param)
+        const map = shadow.querySelector('.map[aria-expanded=false]')
+        if (map) {
+          map.click()
+          await slider.updateComplete
+        }
+        if (
+          shadow.querySelectorAll('.channels button[aria-label^="LFO "]').length === 4 &&
+          shadow.querySelector('.channels button[aria-label^="Sidechain · "]')
+        )
+          mapped.add(slider.param)
         seen.add(slider.param)
       }
       for (const field of fields('flow-select')) {
@@ -95,6 +214,13 @@ try {
       for (const button of root.querySelectorAll('.advanced')) {
         button.click()
         await collect()
+        if (inspector.expanded === 'Color studio') {
+          const studio = root.querySelector('color-studio')
+          for (const button of studio.shadowRoot.querySelectorAll('.targets button')) {
+            button.click()
+            await collect()
+          }
+        }
         if (inspector.expanded === 'Upstream river') {
           inspector.settings = { ...inspector.settings, riverLinked: false }
           await collect()
@@ -114,6 +240,7 @@ try {
       { tab: 'Render', look: 'N64' },
       { tab: 'Render', look: 'Pulse' },
       { tab: 'Render', look: 'Guild classic' },
+      { tab: 'Render', look: 'Medieval' },
       { tab: 'Render', look: 'Elden Ring' },
       { tab: 'Render', filter: 'BBS ANSI', hdr: true },
     ]) {
@@ -144,6 +271,9 @@ try {
   assert.deepEqual(result.missing, [])
   assert.deepEqual(result.missingRoutes, [])
   const chooser = (label) => page.getByLabel(label, { exact: true })
+  // Re-enter the inspector from outside its shadow root for the delegated focus hint.
+  await page.mouse.click(900, 20)
+  await chooser('Filter').scrollIntoViewIfNeeded()
   await chooser('Filter').focus()
   const help = page.getByRole('tooltip')
   await help.waitFor({ timeout: 2500 })
@@ -160,8 +290,6 @@ try {
   await page.getByRole('button', { name: 'Glitch & bash' }).click()
   await page.getByRole('button', { name: 'Bash image' }).click()
   assert.ok(await page.evaluate(() => document.querySelector('flow-inspector').settings.glitch > 0))
-  await mkdir('.cache', { recursive: true })
-  page.setDefaultTimeout(5000)
   const bg = (await readFile('public/preview.webp')).toString('base64')
   await page.addStyleTag({
     content: `body{margin:0;--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123 url(data:image/webp;base64,${bg}) center/cover fixed}
@@ -222,7 +350,7 @@ try {
     assert.deepEqual(await math.locator('dt').allTextContents(), expected)
     count += expected.length
   }
-  assert.equal(count, 120)
+  assert.equal(count, 130)
   const geometry = async (name) => {
     await tab(name).click()
     return math.evaluate(async (panel) => {
@@ -265,13 +393,32 @@ try {
   await tab('Waves').press('End')
   assert.ok(await tab('Modulation').evaluate((b) => b.getBoundingClientRect().right <= innerWidth))
   assert.ok(await math.getByRole('tabpanel').evaluate((p) => p.scrollWidth <= p.clientWidth))
+  for (const name of ['Combustion', 'Heat & ice']) {
+    await tab(name).click()
+    assert.ok(await math.getByRole('tabpanel').evaluate((p) => p.scrollWidth <= p.clientWidth), name)
+  }
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(() => document.body.replaceChildren(document.createElement('preset-browser')))
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
   assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
-  assert.equal(await library.locator('h3').count(), 23)
+  assert.equal(await library.locator('h3').count(), 29)
+  assert.equal(await library.locator('h3').filter({ hasText: 'Living water' }).count(), 1)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
+  // Use the real bundled data URI here. A live tile can mask a missing still.
+  assert.ok(
+    await library
+      .locator('.picture span')
+      .first()
+      .evaluate(async (el) => {
+        const url = getComputedStyle(el).backgroundImage
+        if (!url.startsWith('url(')) return false
+        const sheet = new Image()
+        sheet.src = url.slice(5, -2)
+        await sheet.decode()
+        return sheet.width === 8 * 324 && sheet.height === Math.ceil(window.model.presets.length / 8) * 184
+      }),
+  )
   await page.screenshot({ path: '.cache/library.png' })
   await library.evaluate(async (el) => {
     const replacement = document.createElement('preset-browser')
@@ -284,6 +431,15 @@ try {
     list = await library.locator('article').boundingBox()
   assert.ok(rect.y >= list.y && rect.y + rect.height <= list.y + list.height)
   const search = chooser('Search presets')
+  for (const [alias, category] of [
+    ['Boards of Canada', 'Committees of Manitoba'],
+    ['Bastion', 'The Orchard Above the Storm'],
+    ['Hotline Miami', 'Hotline Broward County'],
+  ]) {
+    await search.fill(alias)
+    assert.equal(await cards.count(), 8)
+    assert.equal(await library.locator('h3').filter({ hasText: category }).count(), 1)
+  }
   for (const style of ['PlayStation', 'Elden Ring']) {
     await search.fill(style)
     assert.equal(await cards.count(), 4)
@@ -297,6 +453,24 @@ try {
   await library.evaluate((el) => el.addEventListener('morph', (e) => (window.target = e.detail)))
   await library.getByRole('button', { name: 'Morph to Lunar Falls' }).click()
   assert.equal(await page.evaluate(() => window.model.presets[window.target].name), 'Lunar Falls')
+  await library.evaluate((el) => el.addEventListener('quick-morph', (e) => (window.quickResult = e.detail)))
+  const morphButton = library.getByRole('button', { name: 'Morph to Lunar Falls' })
+  const quick = library.getByRole('dialog', { name: 'Quick morph' })
+  await morphButton.hover()
+  await page.mouse.down()
+  await quick.waitFor({ timeout: 3000 })
+  await page.mouse.up()
+  await quick.getByRole('button', { name: 'Whirlpool' }).click()
+  await quick.getByLabel('Warp').press('End')
+  await quick.getByRole('button', { name: /Start morph/ }).click()
+  const quickResult = await page.evaluate(() => window.quickResult)
+  assert.equal(quickResult.index, await page.evaluate(() => window.target))
+  assert.equal(quickResult.options.warp, 100)
+  assert.equal(quickResult.options.swirl, -85)
+  await morphButton.press('ArrowDown')
+  await quick.waitFor()
+  await page.keyboard.press('Escape')
+  await quick.waitFor({ state: 'hidden' })
   await cards.first().click()
   assert.equal(await page.evaluate(() => window.model.presets[window.chosen].name), 'Lunar Falls')
   await search.fill('')
@@ -352,7 +526,7 @@ try {
   await slides.getByText('Iris', { exact: true }).hover()
   assert.match(await slides.getByRole('tooltip').innerText(), /Iris/)
   assert.equal(await page.evaluate(() => window.currentPreview().mode), 'Iris')
-  await slides.getByText('Reset').click()
+  await slides.getByText('Reset', { exact: true }).click()
   assert.equal(await chooser('Time per scene').inputValue(), '14')
   await page.screenshot({ path: '.cache/slides.png' })
   await slides.getByText('Random', { exact: true }).click()

@@ -1,0 +1,121 @@
+:host {
+  /* The scene supplies accent, tint and glass properties on the app host.
+     Local tokens keep controls legible over both sunlit water and dark sky. */
+  --ui-label: 13px;
+  --ui-detail: 12px;
+  --ui-stroke: 1px solid #ffffff30;
+  --ui-on-accent: #092426;
+  --ui-muted: #c1d5d6;
+  --ui-hover: #ffffff16;
+  --ui-radius: 9px;
+  color-scheme: dark;
+  color: #f3fbfc;
+  font:
+    14px/1.4 Inter,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  letter-spacing: 0.005em;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+select {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: var(--ui-radius);
+  padding: 0;
+  transition:
+    color 0.16s,
+    background 0.16s;
+}
+button:where(:enabled):hover {
+  background: var(--ui-hover);
+  color: white;
+}
+[aria-pressed='true'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 10%, transparent);
+}
+button.square {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+svg {
+  flex: none;
+  vertical-align: middle;
+}
+.glass {
+  background:
+    linear-gradient(
+      155deg,
+      hsl(var(--tint) 92% / calc(0.45 * var(--sheen))),
+      transparent 23%,
+      hsl(var(--tint) 90% / calc(0.17 * var(--sheen))) 38%,
+      transparent 38.4%
+    ),
+    linear-gradient(115deg, hsl(var(--tint) 14% / var(--opacity)), hsl(var(--tint) 6% / var(--opacity)));
+  backdrop-filter: blur(var(--blur)) saturate(125%);
+  border: 1px solid hsl(var(--tint) 92% / var(--rim));
+  box-shadow:
+    0 5px 32px #020a0c36,
+    inset 0 1px 0 #fffffe05;
+  border-radius: var(--radius);
+}
+.line {
+  background: #efffff26;
+  height: 21px;
+  width: 1px;
+  margin: 0 4px;
+}
+.muted {
+  color: var(--ui-muted);
+}
+h2 {
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  margin: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+}
+h2,
+.brand,
+.scene span,
+.caption strong,
+h4 {
+  font-family: var(--display, inherit);
+  font-variant-caps: var(--caps, normal);
+  text-shadow: var(--title-shadow, inherit);
+}
+h2 svg {
+  color: var(--aqua);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+button:disabled {
+  cursor: default;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: hsl(var(--tint) 9%);
+    backdrop-filter: none;
+  }
+}

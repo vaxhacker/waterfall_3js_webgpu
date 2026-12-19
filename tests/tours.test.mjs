@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/sim/tours'
+      export * from './src/sim/transition'
+      export { present } from './src/ui/present'
+      export { transitions, SlideTrack } from './src/sim/slides'
+      export { preset } from './src/sim/settings'
+      export { saverScenes } from './src/sim/saver'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary' },
+  bundle: true,
+  target: 'es2022',
+  write: false,
+  platform: 'node',
+  format: 'esm',
+})
+const {
+  cue,
+  cueSettings,
+  parseTour,
+  preset,
+  saverScenes,
+  sceneIndex,
+  SlideTrack,
+  TourPlayer,
+  tours,
+  modeFields,
+  transitionFields,
+  transitionUniforms,
+  transitions,
+  transitionDuration,
+  present,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+const example = {
+  name: 'Field notes',
+  loop: false,
+  cues: [
+    cue('The Emerald Window', 2, 'Cascade morph', 0.5, 1.5),
+    { ...cue('Victoria Falls', 10, 'Cut'), wait: true },
+    cue('The Manta Garden', 3),
+  ],
+}
+
+test('manual presentation holds animated scenes and plays the programmed exit on advance', () => {
+  const player = new TourPlayer(example, true)
+  const track = new SlideTrack()
+  const source = sceneIndex(player.current.scene)
+  const next = sceneIndex(player.next.scene)
+  const render = (dt) => {
+    const elapsed = player.tick(dt)
+    return elapsed === undefined
+      ? undefined
+      : track.advance(
+          elapsed,
+          source,
+          preset(source),
+          { ...player.current, hold: 0 },
+          next,
+          cueSettings(player.next, preset(source)),
+        )
+  }
+  assert.equal(render(100), undefined)
+  assert.equal(player.progress, 0)
+  player.depart()
+  const midway = render(0.5)
+  assert.equal(midway.mode, 'Cascade morph')
+  assert.equal(midway.progress, 0.5)
+  assert.equal(midway.complete, false)
+  assert.equal(player.remaining, 1.5)
+  assert.equal(render(1.5).complete, true)
+  player.advance()
+  assert.equal(player.tick(200), undefined)
+  player.advance()
+  assert.equal(player.held, true)
+  assert.equal(player.tick(200), undefined)
+})
+
+test('holding the timer preserves elapsed time and never strands a half-finished transition', () => {
+  const player = new TourPlayer(example)
+  assert.equal(player.tick(1), undefined)
+  player.toggleHold()
+  assert.equal(player.tick(70), undefined)
+  assert.equal(player.remaining, 3)
+  player.toggleHold()
+  assert.equal(player.tick(1.25), 0.25)
+  assert.equal(player.departing, true)
+  player.toggleHold()
+  assert.equal(player.tick(1.75), 1.75)
+  assert.equal(player.progress, 1)
+  player.advance()
+  assert.equal(player.departing, false)
+  assert.equal(player.held, true)
+  assert.equal(player.tick(10), undefined)
+})
+
+test('wait cues survive JSON and release into automatic playback', () => {
+  const tour = parseTour(JSON.stringify(example))
+  assert.deepEqual(tour, example)
+  const player = new TourPlayer(tour)
+  player.advance()
+  assert.equal(player.held, true)
+  assert.equal(player.tick(30), undefined)
+  player.depart()
+  assert.equal(player.tick(0.1), 0.1)
+  player.advance()
+  assert.equal(player.held, false)
+  assert.equal(player.remaining, 3)
+  assert.equal(player.tick(2), undefined)
+  assert.equal(player.tick(1), 0)
+  assert.equal(player.next, undefined)
+  for (const wait of [null, 'yes', 1, []]) {
+    assert.throws(() => parseTour(JSON.stringify({ ...tour, cues: [{ ...tour.cues[0], wait }] })))
+  }
+})
+
+test('cue jumps reset the clock, rearm waits and honor the last non-looping scene', () => {
+  const player = new TourPlayer(example)
+  player.depart()
+  assert.equal(player.seek(2), true)
+  assert.equal(player.progress, 0)
+  player.advance()
+  for (const invalid of [-1, 3, 0.5, NaN]) assert.equal(player.seek(invalid), false)
+  assert.equal(player.position, 2)
+  player.seek(1)
+  player.toggleHold()
+  assert.equal(player.held, false)
+  player.seek(0)
+  player.seek(1)
+  assert.equal(player.held, true)
+})
+
+test('showcase tours include directed cameras, and Midnight desktop visits every saver once', () => {
+  for (const name of ['The Orrery', 'From ice to ocean']) {
+    const tour = tours.find((t) => t.name === name)
+    assert.deepEqual(parseTour(JSON.stringify(tour)), tour)
+    assert.ok(new Set(tour.cues.map((c) => c.settings.path)).size >= 3)
+    assert.ok(tour.cues.every((c) => sceneIndex(c.scene) >= 0))
+  }
+  const desktop = tours.find((t) => t.name === 'Midnight desktop')
+  assert.equal(desktop.loop, true)
+  assert.equal(desktop.cues.length, 6)
+  assert.deepEqual(
+    desktop.cues.map((c) => c.scene),
+    saverScenes.map((s) => s.name),
+  )
+})
+
+test('every transition control has bounded defaults, survives a script and rejects invalid values', () => {
+  for (const mode of Object.keys(transitions)) {
+    const fields = modeFields[mode]
+    assert.ok(fields.length >= 3)
+    const cueData = cue('The Manta Garden', 1, mode)
+    const script = (patch) => JSON.stringify({ ...example, cues: [{ ...cueData, ...patch }] })
+    const defaults = new SlideTrack().advance(1, 0, preset(0), cueData).shape
+    for (const key of fields) {
+      const { min, max, initial } = transitionFields[key]
+      assert.equal(defaults[key], initial)
+      assert.ok(initial >= min && initial <= max)
+      for (const value of [min, max]) {
+        const item = parseTour(script({ [key]: value })).cues[0]
+        assert.equal(item[key], value)
+        assert.equal(new SlideTrack().advance(1, 0, preset(0), item).shape[key], value)
+      }
+      for (const value of [min - 1, max + 1, null, '2'])
+        assert.throws(() => parseTour(script({ [key]: value })))
+    }
+  }
+})
+
+test('cuts switch immediately and only run a release when flash or punch is enabled', () => {
+  const track = new SlideTrack()
+  const shot = cue('The Manta Garden', 1, 'Cut')
+  assert.equal(transitionDuration(shot), 0)
+  assert.equal(track.advance(1, 0, preset(0), shot).complete, true)
+  const customized = { ...shot, cutZoom: 35, cutFlash: 10, cutRelease: 0.5 }
+  const start = track.advance(1, 0, preset(0), customized)
+  assert.ok(start.swap && !start.complete)
+  assert.equal(start.index, 1)
+  assert.equal(start.progress, 0)
+  assert.deepEqual(transitionUniforms(start.shape, start.mode), [0.35, 0.1, 0, 0])
+  const end = track.advance(0.5, 1, start.settings, customized)
+  assert.ok(!end.swap && end.complete)
+})
+
+test('GPU parameters preserve the classic strip, carrier and ripple defaults', () => {
+  const frame = (mode) => new SlideTrack().advance(1, 0, preset(0), cue('Victoria Falls', 1, mode))
+  const shape = frame('Bitshift').shape
+  assert.deepEqual(transitionUniforms(shape, 'Bitshift'), [64, 18, 1, 6])
+  assert.deepEqual(transitionUniforms(shape, 'Ring mod'), [12, 2, 0.09, 0.95])
+  assert.deepEqual(transitionUniforms(shape, 'Soft morph'), [1, 1, 0, 0])
+  assert.deepEqual(
+    transitionUniforms({ ...shape, waveRate: -2, bias: 25 }, 'Cascade morph'),
+    [1, -2, 0.25, 0],
+  )
+  assert.deepEqual(
+    transitionUniforms({ ...shape, ringBend: 0, ringCycles: -3 }, 'Ring mod'),
+    [12, -3, 0, 0.95],
+  )
+})
+
+test('compositor masks and focus clear between auditions and after interruption', () => {
+  const canvas = { style: {} }
+  const audition = (mode, patch) => {
+    const options = { ...cue('Victoria Falls', 1, mode, 1, 1), ...patch }
+    present(canvas, new SlideTrack().advance(1.5, 0, preset(0), options))
+  }
+  audition('Iris', { irisX: 20, irisEdge: 30 })
+  assert.match(canvas.style.maskImage, /at 20% 50%/)
+  audition('Wipe', { wipeAngle: 45, wipeSlats: 5 })
+  assert.match(canvas.style.maskImage, /315deg.*20%/)
+  audition('Fade', { fadeCurve: 2, fadeBlur: 8, fadeColor: 0 })
+  assert.equal(canvas.style.maskImage, '')
+  assert.equal(canvas.style.filter, 'blur(4px) saturate(50%)')
+  assert.equal(canvas.style.opacity, '0.25')
+  present(canvas)
+  assert.ok(Object.values(canvas.style).every((v) => v === ''))
+})

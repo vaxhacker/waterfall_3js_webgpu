@@ -73,8 +73,15 @@ struct Globals {
   fallShape:vec4f,fallRibbons:vec4f,fallPath:vec4f,fallSite:vec4f,
   outline:vec4f,press:vec4f,dots:vec4f,paper:vec4f,
   cartridge:vec4f,video:vec4f,guild:vec4f,realm:vec4f,
-  beat:vec4f,spectrum:vec4f,finish:vec4f,
+  beat:vec4f,spectrum:vec4f,finish:vec4f,folio:vec4f,vellum:vec4f,
   focusRays:vec4f,expose:vec4f,trail:vec4f,timeLens:vec4f,lensTrim:vec4f,
+  waterGrade:vec4f,stoneGrade:vec4f,plantGrade:vec4f,skyTintGrade:vec4f,
+  fireGrade:vec4f,darkGrade:vec4f,midGrade:vec4f,brightGrade:vec4f,
+  caps:vec4f,mycelium:vec4f,school:vec4f,diving:vec4f,reef:vec4f,
+  wakeSize:vec4f,wakeWave:vec4f,wakeFx:vec4f,quench:vec4f,vapor:vec4f,condensate:vec4f,halo:vec4f,iceLight:vec4f,flare:vec4f,ghosts:vec4f,galaxy:vec4f,slick:vec4f,oilSkin:vec4f,
+  emberFlow:vec4f,emberLight:vec4f,ashFlow:vec4f,pollenFlow:vec4f,flyFlow:vec4f,moteAir:vec4f,fogFlow:vec4f,fogSite:vec4f,mistFlow:vec4f,mistShape:vec4f,
+  flight:vec4f,bread:vec4f,enamel:vec4f,desktop:vec4f,saver:vec4f,crystal:vec4f,
+  passage:vec4f,
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -98,6 +105,24 @@ fn lensMask(uv:vec2f)->f32{
  return 1.-smoothstep(1.-g.timeLens.w,1.,lensDistance(uv));
 }
 fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
+// Share the long waves with the wet stone shader. The first component
+// is displacement, so the compiler can drop the slopes on the rock pass.
+fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
+  let modulation=dot(p,d.yx)*1.8+g.eye.w*0.72;
+  let angle=f*dot(p,d)-g.eye.w*g.waves.y*g.cascade.x*s*sqrt(g.physics.x*f)+g.math.y+g.math.w*sin(modulation);
+  let derivative=f*d+g.math.w*1.8*cos(modulation)*d.yx;
+  return vec3f(sin(angle*g.cycle.x),cos(angle*g.cycle.x)*derivative*g.cycle.x);
+}
+fn poolSwell(p:vec2f)->vec3f {
+  let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,0.74)
+        +0.022*swell(p,vec2f(-0.87,0.49),3.65,0.95)
+        +0.018*g.math.z*swell(p,vec2f(0.48,0.88),2.*g.math.x,1.04)
+        +0.012*swell(p,vec2f(-0.36,0.93),7.8,0.78);
+  return a*g.surface.z/(1.+g.fluid.y*.61);
+}
+fn openWater()->f32 {
+  return select(0.,1.-smoothstep(.04,.94,g.ice.x),g.scene.w==0.);
+}
 fn hash(x:f32)->f32 {
   var p=fract(vec3f(x)*vec3f(0.1031,0.1030,0.0973));
   p+=dot(p,p.yzx+33.33);
@@ -160,8 +185,14 @@ fn strike(p:vec3f,n:vec3f,v:vec3f,c:vec3f)->vec3f{
  return g.flash.x*boltTint()*(c*(.17+sat(dot(n,h)))+.62*pow(sat(dot(n,normalize(h+v))),48.))*19./(1.46+dot(delta,delta));
 }
 fn slickFilm(thickness:f32,cosine:f32)->vec3f{
- let optical=2.*g.fluid.w*thickness*sqrt(1.-(1.-cosine*cosine)/(g.fluid.w*g.fluid.w));
- return .5+.5*cos(2.*PI*optical/vec3f(650.,540.,455.));
+ // Snell's law gives the two-pass optical path through the film. Only
+ // the air → oil interface reverses phase for a film on water.
+ let optical=2.*thickness*sqrt(max(0.,g.fluid.w*g.fluid.w+cosine*cosine-1.));
+ let phase=2.*PI*optical/vec3f(640.,545.,453.);
+ // Average over finite sensor bands with a Gaussian coherence envelope.
+ // Fringes fade toward neutral at high orders and grazing angles.
+ let sigma=phase*vec3f(.055,.048,.043);
+ return .5-.5*cos(phase)*exp(-.5*sigma*sigma)*smoothstep(.02,.28,cosine);
 }
 fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
@@ -180,6 +211,13 @@ fn flicker()->f32 {
   let pulse=.114*sin(clock*4.21)+.066*sin(clock*8.73+1.2);
   let fuel=.29*(noise(vec2f(clock*4.7,17.))-.5);
   return 1.+g.fire.w*(pulse+fuel);
+}
+// Linear-light tinting keeps the original detail and dynamic range.
+fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
+ if(grade.w<=0.){return c;}
+ let light=dot(c,vec3f(.2126,.7152,.0722));
+ let painted=grade.rgb*(.018+light*2.4)+c*.07;
+ return mix(c,painted,grade.w);
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
@@ -217,7 +255,7 @@ fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
     let light=select(chroma*vec3f(1.,.67,.45),chroma,top);
     result+=light*falloff*(albedo*(.072+nl)+reflection);
   }
-  return result;
+  return gradeTarget(result,g.fireGrade);
 }
 fn guildPaint(c:vec3f,p:vec3f,plant:bool)->vec3f{
  let moss=smoothstep(.001,.042,c.g-c.r);
@@ -228,7 +266,8 @@ fn guildPaint(c:vec3f,p:vec3f,plant:bool)->vec3f{
  }
  return paint;
 }
-fn waterPaint(c:vec3f)->vec3f{
+fn waterPaint(source:vec3f)->vec3f{
+ let c=gradeTarget(source,g.waterGrade);
  if(g.style.x!=GUILD){return c;}
  let value=dot(c,vec3f(.21,.72,.07));
  let azure=mix(vec3f(.018,.18,.23),vec3f(.69,1.,.91),sat(value));
@@ -271,6 +310,7 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   return mix(c,haze,fog);
 }
+@group(0) @binding(8) var milkyWay:texture_2d<f32>;
 @group(0) @binding(7) var rockMaps:texture_2d_array<f32>;
 fn material(uv:vec2f,id:i32,lod:f32)->vec4f{
  let ready=(u32(g.materials.x)&(1u<<u32(id)))!=0u;
@@ -478,6 +518,34 @@ fn environment(dir:vec3f,rough:f32)->vec3f {
         let curtain=coord.y-.32+.081*sin(5.*a+g.eye.w*.13)+.038*sin(11.*a-.24*g.eye.w);
         let fibers=.44+.74*noise(vec2f(coord.x*680.,g.eye.w*.41));
         color+=mix(vec3f(.26,.063,.67),vec3f(.024,.94,.52),sat(1.+curtain*8.))*exp(-abs(curtain)*12.)*fibers*night;
+      }else if(g.horizon.x==12.){
+        let tone=smoothstep(.13,.51,coord.y);
+        color+=mix(vec3f(.044,.009,.115),vec3f(.69,.22,.29),tone);
+        for(var i=0;i<4;i++){
+          let x=f32(i);
+          let ridge=.446+.047*x-.115*fbm(vec2f(coord.x*(24.+x*13.),x+8.));
+          color=mix(color,vec3f(.16,.04,.235)*exp(-x*.94),smoothstep(ridge-.001,ridge+.001,coord.y));
+        }
+      }else if(g.horizon.x>=9.){
+        let angle=g.galaxy.y;
+        let rotated=vec3f(dir.x*cos(angle)-dir.y*sin(angle),dir.x*sin(angle)+dir.y*cos(angle),dir.z);
+        let uv=vec2f(fract(.5+(atan2(rotated.x,-rotated.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(rotated.y,-1.,1.))/PI+g.horizon.z,.002,.998));
+        var dust=vec3f(.13,.13,.23)*pow(night,2.);
+        if(textureDimensions(milkyWay).x>=4096u){
+          let image=textureSampleLevel(milkyWay,linear,uv,.28+g.skyGrade.z+rough*8.).rgb;
+          dust=pow(max(vec3f(0.),image-.044),vec3f(2.32));
+        }
+        color+=dust*g.galaxy.x+g.galaxy.z*vec3f(.64,.11,.93)*pow(night,4.);
+        if(g.horizon.x>=10.){
+          let red=vec3f(1.,.012,.026);
+          color=red*(dot(color,vec3f(.6,.93,.36))+.48*pow(night,3.))+vec3f(.029,.002,.034);
+          if(g.horizon.x==10.){
+            let disk=length(dir-normalize(vec3f(-.16,.25,-1.)))/(.133*g.galaxy.w);
+            color+=red*(exp(-abs(disk-1.)*5.)*(1.+1.5*night)+.056);
+            color+=vec3f(2.,.8,.29)*exp(-abs(disk-1.)*85.);
+            color=mix(vec3f(.001,.0001,.002),color,smoothstep(.983,1.,disk));
+          }
+        }
       }else{color+=mix(vec3f(.09,.19,.52),vec3f(.47,.095,.27),noise(coord*6.))*pow(night,4.8)*(1.1+1.3*fbm(coord*117.));}
     }
   }
@@ -490,7 +558,19 @@ fn environment(dir:vec3f,rough:f32)->vec3f {
   }
   color=planetLight(dir,g.planet,g.orbit.w,g.orbit.y,color);
   color=planetLight(dir,g.moon,g.celestial.x,0.,color);
-  return color+lightColor()*(pow(sun,8.)*0.21+pow(sun,170.)*1.7+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
+  if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
+    let theta=acos(clamp(dot(dir,g.sun.xyz),-1.,1.));
+    let width=max(.001,g.halo.w+rough*.24);
+    let offset=vec3f(.0,.008,.017)*g.iceLight.x;
+    let band=(theta-g.halo.z-offset)/width;
+    let halo=exp(-band*band*1.8);
+    let vertical=abs(asin(clamp(dir.y,-1.,1.))-asin(clamp(g.sun.y,-1.,1.)));
+    let dog=exp(-pow(vertical/g.iceLight.y,2.));
+    let h=distance(normalize(dir.xz+vec2f(1e-6)),normalize(g.sun.xz));
+    let column=exp(-h*65.-vertical*6.);
+    color+=solarColor()*g.droplet.w*(halo*(g.halo.y*.108+g.halo.x*dog*.94)+.38*column*g.iceLight.z+.056*g.iceLight.w*exp(-pow(abs(theta-.80285)/(width*1.25),2.)))/(1.+rough*23.);
+  }
+  return gradeTarget(color,g.skyTintGrade)+lightColor()*(pow(sun,8.)*0.21+pow(sun,170.)*1.7+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
 }
 fn shadow(p:vec3f) -> f32 {
   if (g.detail.w==0.) {return 1.;}

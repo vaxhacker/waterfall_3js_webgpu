@@ -1,12 +1,22 @@
+import './ui/action'
+import './ui/replay'
+import type { InstantReplay } from './ui/replay'
+import './ui/benchmark'
+import type { ScorePanel } from './ui/benchmark'
+import { Vector3 } from 'three'
+import './ui/recorder'
+import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
 import './ui/objects'
 import { retune } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { readShare } from './sim/share'
 import { resumeAfterReload } from './ui/release'
-import { TourPlayer, parseTour, sceneIndex, cueSettings, type Tour } from './sim/tours'
+import { highlights } from './sim/show'
+import { TourPlayer, tours, parseTour, sceneIndex, cueSettings, type Tour } from './sim/tours'
 import { defaultSlides, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
+import { cueChooser, tourHold } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { Lab } from './lab'
 import {
@@ -20,8 +30,8 @@ import {
   type Tool,
 } from './sim/settings'
 import { icon, logo } from './ui/icons'
-import { action, shared } from './ui/shared'
-import { style } from './ui/style'
+import { action } from './ui/shared'
+import { shellStyles } from './ui/style'
 import './ui/pour'
 import './ui/tip'
 import './ui/inspector'
@@ -51,20 +61,49 @@ const help = [
   ['Freeze and orbit droplets', 'B'],
   ['Reset camera', 'R'],
   ['Previous or next scene', '[  ]'],
+  ['Previous or next tour cue', '← → · PgUp PgDn'],
+  ['First or last cue', 'Home · End'],
+  ['Hold or resume tour', 'T'],
+  ['Leave presentation view', 'Esc'],
   ['Show equations', 'M'],
   ['Probe pixel and surface', 'P'],
   ['Capture PNG', 'C'],
+  ['Record / stop video', 'V'],
+  ['Showcase · Instant replay', 'F · U'],
   ['Hide or show controls', 'H'],
   ['Keyboard shortcuts', '?'],
 ]
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
-type Popup = 'slides' | 'presets' | 'rates' | 'pour' | 'objects' | 'help' | null
+type Popup = 'slides' | 'presets' | 'rates' | 'pour' | 'splash' | 'objects' | 'help' | null
 
 export class CascadeLab extends LitElement {
-  static override styles = [shared, style]
+  static override styles = shellStyles
   private readonly lab = new Lab()
   private get index() {
     return this.lab.index
+  }
+  private get score() {
+    return this.renderRoot.querySelector<ScorePanel>('score-panel')!
+  }
+  private get recorder() {
+    return this.renderRoot.querySelector<ClipRecorder>('clip-recorder')!
+  }
+  private get replay() {
+    return this.renderRoot.querySelector<InstantReplay>('instant-replay')!
+  }
+  private showReplay = () => {
+    if (this.recorder.busy) return this.hint('Finish recording before using instant replay.')
+    this.popup = null
+    this.lab.keys.clear()
+    this.replay.open(this.lab, this.canvas)
+    this.requestUpdate()
+  }
+  private record = () => {
+    if (this.replay.busy) return this.hint('Turn off instant replay before recording video.')
+    this.popup = null
+    this.lab.keys.clear()
+    this.recorder.open(this.lab, this.canvas)
+    this.requestUpdate()
   }
   private get studio() {
     return this.renderRoot.querySelector<SceneStudio>('scene-studio')!
@@ -105,9 +144,19 @@ export class CascadeLab extends LitElement {
   private popup: Popup = null
   private panel = !small()
   private math = false
+  private pinned = false
+  private pinning = false
+  private unpin = () => {
+    this.pinned = false
+    this.pinning = false
+    this.reading = undefined
+    this.lab.probe = undefined
+    this.requestUpdate()
+  }
   private probing = false
   private reading: Reading | undefined
   private toggleProbe = () => {
+    this.pinned = this.pinning = false
     this.probing = !this.probing
     if (this.probing) this.lab.tool = 'Orbit'
     this.lab.probe = this.probing ? { x: 0.5, y: 0.5 } : undefined
@@ -116,39 +165,86 @@ export class CascadeLab extends LitElement {
     this.updateLayout()
   }
   private pointProbe = (e: PointerEvent) => {
-    if (!this.probing || this.hiddenUI) return
+    if (!this.probing || this.hiddenUI || this.pinned || this.pinning) return
     const rect = this.canvas.getBoundingClientRect()
     const p = { x: (e.clientX - rect.x) / rect.width, y: (e.clientY - rect.y) / rect.height }
     this.lab.probe = p
-    const box = this.renderRoot.querySelector<HTMLElement & { reading: Reading }>('scene-probe')
-    if (box && this.reading) box.reading = { ...this.reading, ...p }
+    this.renderRoot.querySelector<import('./ui/probe').SceneProbe>('scene-probe')?.move(p)
   }
   private hiddenUI = false
   private error = ''
   private message = ''
   private timer = 0
   private slideshow = false
+  private tourMenu = false
   private options: SlideOptions = matchMedia('(prefers-reduced-motion: reduce)').matches
     ? { ...defaultSlides, mode: 'Cut' }
     : defaultSlides
   private readonly track = new SlideTrack()
   private tour: TourPlayer | null = null
-  private finalHold = 0
-  private playTour(tour: Tour) {
+  private presenting = false
+  private showcasing = false
+  private startShowcase = () => {
+    if (!this.lab.ready) return
+    if (this.probing) this.toggleProbe()
+    this.lab.keys.clear()
+    this.playTour(highlights(matchMedia('(prefers-reduced-motion: reduce)').matches))
+    this.showcasing = this.hiddenUI = true
+    this.updateLayout()
+  }
+  private endShowcase(event: Event) {
+    event.preventDefault()
     this.resetTrack()
-    const player = (this.tour = new TourPlayer(tour))
+    this.requestUpdate()
+  }
+  private playTour(tour: Tour, presenting = false) {
+    this.resetTrack()
+    if (presenting && this.probing) this.toggleProbe()
+    this.presenting = presenting
+    this.tour = new TourPlayer(tour, presenting)
+    this.jumpToCue(0)
+    this.lab.sim.paused = false
+    this.slideshow = true
+    this.menu(null)
+    this.updateLayout()
+    this.canvas.focus({ preventScroll: true })
+    if (!presenting) this.hint(tour.name)
+  }
+  private exitPresentation = () => {
+    this.presenting = false
+    this.updateLayout()
+  }
+  private jumpToCue = (position: number) => {
+    const player = this.tour
+    if (!player?.seek(position)) return
+    this.track.reset()
+    present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
     this.lab.settings = cueSettings(player.current, this.lab.settings)
     this.lab.clear()
-    this.lab.sim.paused = false
-    this.slideshow = true
-    this.finalHold = 0
-    this.menu(null)
-    this.hint(tour.name)
+    this.requestUpdate()
+  }
+  private stepCue = (direction: -1 | 1) => {
+    const player = this.tour
+    if (!player) return
+    const { position, tour } = player
+    if (direction === 1 && player.next && !player.departing && !this.lab.sim.paused) {
+      player.depart()
+      this.requestUpdate()
+      return
+    }
+    const dest = position + direction
+    this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
+  }
+  private holdTour = () => {
+    this.tour?.toggleHold()
+    this.requestUpdate()
   }
   private destination: number | null = null
-  private morphTo(index: number) {
+  private manualOptions: SlideOptions | undefined
+  private morphTo(index: number, options?: SlideOptions) {
     this.resetTrack()
+    this.manualOptions = options
     this.destination = index
     this.lab.sim.paused = false
     this.menu(null)
@@ -156,10 +252,16 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private resetTrack() {
+    if (this.showcasing) {
+      this.showcasing = this.hiddenUI = false
+      this.updateLayout()
+    }
     if (this.tour) {
       this.tour = null
       this.slideshow = false
+      if (this.presenting) this.exitPresentation()
     }
+    this.manualOptions = undefined
     this.destination = null
     if (this.track.active) {
       this.lab.stage.cancel()
@@ -185,26 +287,30 @@ export class CascadeLab extends LitElement {
       return
     const manual = this.destination !== null
     const next = this.tour?.next
+    const elapsed = Math.min(dt, 0.2)
+    const transitionTime = this.tour ? this.tour.tick(elapsed) : elapsed
+    if (transitionTime === undefined) return
     if (this.tour && !next) {
-      this.finalHold += dt
-      if (this.finalHold >= this.tour.current.hold) {
-        this.resetTrack()
-        this.requestUpdate()
-      }
+      this.resetTrack()
+      this.requestUpdate()
       return
     }
+    const morphOptions = this.manualOptions ?? this.options
     const options: SlideOptions = manual
       ? {
-          ...this.options,
+          ...morphOptions,
           hold: 0,
-          mode: this.options.mode === 'Soft morph' ? 'Soft morph' : 'Cascade morph',
+          mode:
+            this.manualOptions?.mode ?? (morphOptions.mode === 'Soft morph' ? 'Soft morph' : 'Cascade morph'),
         }
-      : (this.tour?.current ?? this.options)
+      : this.tour
+        ? { ...this.tour.current, hold: 0 }
+        : this.options
     if (manual && options.out + options.in === 0) {
       options.in = options.out = 0.75
     }
     const frame = this.track.advance(
-      Math.min(dt, 0.2),
+      transitionTime,
       this.index,
       this.lab.settings,
       options,
@@ -230,7 +336,7 @@ export class CascadeLab extends LitElement {
   }
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
-    this.lab.offset = this.panel && !this.hiddenUI && !small()
+    this.lab.offset = this.panel && !this.hiddenUI && !this.presenting && !small()
     this.lab.invalidate()
     this.requestUpdate()
   }
@@ -256,9 +362,11 @@ export class CascadeLab extends LitElement {
         const state = JSON.parse(snapshot)
         this.lab.applyScene(state.scene)
         if (state.tour) {
-          const player = new TourPlayer(parseTour(JSON.stringify(state.tour)))
-          for (let i = 0; i < player.tour.cues.length && i < state.position; i++) player.advance()
+          const player = new TourPlayer(parseTour(JSON.stringify(state.tour)), !!state.manual)
+          player.seek(state.position)
+          if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
           this.tour = player
+          this.presenting = !!state.presenting
         }
         this.slideshow = !!state.slides
         if (state.options) this.options = state.options
@@ -268,17 +376,39 @@ export class CascadeLab extends LitElement {
     } catch {
       this.hint('Updated · Unable to restore the previous scene')
     }
-    this.lab.obscured = () => this.popup === 'presets' || this.popup === 'slides'
+    this.lab.obscured = () => this.popup === 'presets' || this.popup === 'slides' || this.replay.reviewing
     this.lab.beforeRender = this.advanceSlides
     this.lab.onReading = (r) => {
+      if (this.pinned) return
+      if (this.pinning) {
+        if (r.x !== this.lab.probe?.x || r.y !== this.lab.probe?.y) return
+        this.pinned = true
+        this.pinning = false
+        this.lab.probe = undefined
+        this.requestUpdate()
+      }
+      const previous = this.reading
+      if (
+        !this.pinned &&
+        previous &&
+        previous.hex === r.hex &&
+        previous.detail === r.detail &&
+        previous.label === r.label &&
+        previous.position === r.position
+      )
+        return
       this.reading = r
-      const box = this.renderRoot.querySelector<HTMLElement & { reading: Reading }>('scene-probe')
-      if (box) box.reading = { ...r, ...this.lab.probe }
+      const box = this.renderRoot.querySelector<import('./ui/probe').SceneProbe>('scene-probe')
+      if (box) box.reading = r
     }
+    this.lab.chain.addEventListener('status', () => {
+      this.requestUpdate()
+      this.lab.invalidate()
+    })
     this.lab.onStats = () => this.requestUpdate()
     this.lab.needsLiveReadout = () =>
       this.math ||
-      this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.tab === 'LFO'
+      !!this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.showsLfo
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onError = (message) => {
       console.error(message)
@@ -319,12 +449,16 @@ export class CascadeLab extends LitElement {
     }, 3200)
     this.requestUpdate()
   }
-  private menu(name: Popup, e?: MouseEvent) {
+  private menu(name: Popup, e?: MouseEvent, tourMenu = false) {
     if (this.popup === 'slides')
-      this.renderRoot.querySelector<HTMLButtonElement>('.slide-options')?.focus({ preventScroll: true })
+      this.renderRoot
+        .querySelector<HTMLButtonElement>(this.tourMenu ? '.tour-options' : '.slide-options')
+        ?.focus({ preventScroll: true })
     if (this.popup === 'presets')
       this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
-    this.popup = this.popup === name ? null : name
+    const sameMenu = this.popup === name && (name !== 'slides' || this.tourMenu === tourMenu)
+    this.popup = sameMenu ? null : name
+    this.tourMenu = tourMenu
     if (this.popup === 'presets' || this.popup === 'slides') this.lab.keys.clear()
     this.requestUpdate()
     if (e?.detail === 0 && this.popup && (name === 'presets' || name === 'slides')) {
@@ -332,7 +466,7 @@ export class CascadeLab extends LitElement {
       void this.updateComplete.then(() => {
         this.renderRoot
           .querySelector(host)
-          ?.shadowRoot?.querySelector<HTMLInputElement>('input')
+          ?.shadowRoot?.querySelector<HTMLElement>(tourMenu ? 'button[aria-pressed=true]' : 'input')
           ?.focus({ preventScroll: true })
       })
     }
@@ -361,6 +495,23 @@ export class CascadeLab extends LitElement {
       : this.renderRoot.querySelector<HTMLButtonElement>('.math-button')
     button?.focus({ preventScroll: true })
   }
+  private testSplash = () => {
+    this.lab.sim.splash(new Vector3(-0.5, 0, 3.35), this.lab.live)
+    if (this.lab.sim.paused) this.lab.step()
+    this.lab.invalidate()
+  }
+  private routeAmount = (event: CustomEvent<{ key: Parameter; bit: number; amount: number }>) => {
+    const { key, bit, amount } = event.detail
+    const { routes, routeAmounts } = this.lab.settings
+    this.change(
+      new CustomEvent('tune', {
+        detail: {
+          routes: { ...routes, [key]: (routes[key] ?? 0) | bit },
+          routeAmounts: { ...routeAmounts, [key]: { ...routeAmounts[key], [bit]: amount } },
+        },
+      }),
+    )
+  }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
     this.resetTrack()
     const { key, bit } = event.detail
@@ -375,6 +526,7 @@ export class CascadeLab extends LitElement {
   private change = (e: CustomEvent<Partial<Settings>>) => {
     this.resetTrack()
     const patch = e.detail
+    if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint('HDR needs an HDR display and a browser with extended WebGPU output. Using SDR.')
       return
@@ -450,13 +602,16 @@ export class CascadeLab extends LitElement {
   private sound = async () => {
     try {
       await this.lab.audio.toggle()
+      if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
     } catch {
       this.hint('Audio is unavailable in this browser.')
     }
   }
   private key = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if (this.score.busy) return
+    if (this.showcasing && !e.repeat) return this.endShowcase(e)
     const target = e.composedPath()[0]
     if ((this.popup === 'presets' || this.popup === 'slides') && e.key === 'Escape') {
       e.preventDefault()
@@ -466,25 +621,50 @@ export class CascadeLab extends LitElement {
     if (this.popup === 'presets' || this.popup === 'slides') return
     if (
       e.composedPath().includes(this.studio) ||
+      e.composedPath().includes(this.recorder) ||
+      e.composedPath().includes(this.replay) ||
       target instanceof HTMLTextAreaElement ||
       target instanceof HTMLSelectElement ||
-      (target instanceof HTMLInputElement && e.key.startsWith('Arrow'))
+      (target instanceof HTMLInputElement && (target.type !== 'range' || e.key.startsWith('Arrow')))
     )
       return
     if (e.key === 'Escape') {
-      if (this.probing) this.toggleProbe()
+      if (this.pinned) this.unpin()
+      else if (this.probing) this.toggleProbe()
       else if (this.hiddenUI) this.hide()
+      else if (this.presenting && !this.popup) this.exitPresentation()
       else if (!this.popup && this.math) void this.showMath()
       else this.menu(null)
       return
     }
     if (this.popup === 'help' && e.key !== '?') return
+    if (this.tour && !this.popup && !(target instanceof HTMLInputElement)) {
+      const commands: Record<string, () => void> = {
+        arrowleft: () => this.stepCue(-1),
+        arrowright: () => this.stepCue(1),
+        pageup: () => this.stepCue(-1),
+        pagedown: () => this.stepCue(1),
+        home: () => this.jumpToCue(0),
+        end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
+        t: this.holdTour,
+      }
+      const command = commands[e.key.toLowerCase()]
+      if (command) {
+        e.preventDefault()
+        if (!e.repeat) command()
+        return
+      }
+    }
     const tool = tools[Number(e.key) - 1]
     if (tool) {
       this.tool(tool)
       return
     }
     const key = e.key.toLowerCase()
+    if (key === 'v' && !e.repeat) {
+      this.record()
+      return
+    }
     if (key === 'p' && !e.repeat) {
       this.toggleProbe()
       return
@@ -496,6 +676,12 @@ export class CascadeLab extends LitElement {
       return
     }
     switch (key) {
+      case 'u':
+        if (!e.repeat) this.showReplay()
+        break
+      case 'f':
+        if (!e.repeat) this.startShowcase()
+        break
       case 'i':
         if (!e.repeat) this.flip()
         break
@@ -550,7 +736,11 @@ export class CascadeLab extends LitElement {
   private top() {
     const full = !!document.fullscreenElement
     const enabled = this.lab.audio.enabled
-    return html`<header class="top">
+    const tour = this.tour
+    const showTours = this.popup === 'slides' && this.tourMenu
+    const showSlides = this.popup === 'slides' && !this.tourMenu
+    const tourAction = tour ? 'Stop tour' : 'Take a tour'
+    return html`<header class=${this.presenting ? 'top presenting' : 'top'}>
       <a
         class="brand"
         href="https://github.com/vaxhacker/waterfall_3js_webgpu"
@@ -564,17 +754,62 @@ export class CascadeLab extends LitElement {
       </button>
       <div class="preset">
         <div class="glass chooser">
-          ${action('left', 'Previous preset', () => this.load(this.index - 1), 17)}
-          <button
-            class="scene"
-            aria-expanded=${this.popup === 'presets'}
-            @click=${(e: MouseEvent) => this.menu('presets', e)}
-          >
-            ${icon('gallery', 16)} <span>${presets[this.index]!.name}</span
-            ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
-            >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
-          </button>
-          ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}
+          ${
+            tour
+              ? html`
+                  <button
+                    class="square"
+                    aria-label="Previous cue"
+                    title="Previous cue (←)"
+                    ?disabled=${!tour.position && !tour.tour.loop}
+                    @click=${() => this.stepCue(-1)}
+                  >
+                    ${icon('left', 17)}
+                  </button>
+                  ${cueChooser(tour, this.jumpToCue)}
+                  <button
+                    class="square"
+                    aria-label="Next cue"
+                    title="Next cue (→) · Press again to skip the transition"
+                    ?disabled=${!tour.next}
+                    @click=${() => this.stepCue(1)}
+                  >
+                    ${icon('right', 17)}
+                  </button>
+                `
+              : html`${action('left', 'Previous preset', () => this.load(this.index - 1), 17)}
+                  <button
+                    class="scene"
+                    aria-expanded=${this.popup === 'presets'}
+                    @click=${(e: MouseEvent) => this.menu('presets', e)}
+                  >
+                    ${icon('gallery', 16)} <span>${presets[this.index]!.name}</span
+                    ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
+                    >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
+                  </button>
+                  ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}`
+          }
+          ${!tour ? html`<flow-action class="showcase" label="Showcase" symbol="showcase" variant="text" hint="Play a one-minute tour (F). Click or press any key to return." @click=${this.startShowcase} ?disabled=${!this.lab.ready}></flow-action>` : nothing}
+          <div class="tour-actions">
+            ${tour ? tourHold(tour, this.holdTour) : nothing}
+            <button
+              class=${tour ? 'stop' : 'take-tour'}
+              aria-label=${tourAction}
+              title=${tour ? `Stop ${tour.tour.name} · ${tour.position + 1} / ${tour.tour.cues.length}` : `Play ${tours[0]!.name}`}
+              @click=${() => (tour ? this.toggleSlides() : this.playTour(tours[0]!))}
+            >
+              ${tour ? html`<span class="stop-mark"></span>` : html`${icon('play', 13)}${tourAction}`}
+            </button>
+            <button
+              class="tour-options"
+              aria-label="Choose a tour"
+              title="Choose or edit a tour"
+              aria-expanded=${showTours}
+              @click=${(e: MouseEvent) => this.menu('slides', e, true)}
+            >
+              ${icon(showTours ? 'up' : 'down', 15)}
+            </button>
+          </div>
           <button
             class="square slides"
             title=${this.tour ? `Stop tour · ${this.tour.tour.name}` : `Slideshow · ${this.options.hold} seconds per scene`}
@@ -588,10 +823,10 @@ export class CascadeLab extends LitElement {
             class="square slide-options"
             aria-label="Slideshow settings"
             title="Slideshow settings"
-            aria-expanded=${this.popup === 'slides'}
+            aria-expanded=${showSlides}
             @click=${(e: MouseEvent) => this.menu('slides', e)}
           >
-            ${icon(this.popup === 'slides' ? 'up' : 'down', 15)}
+            ${icon(showSlides ? 'up' : 'down', 15)}
           </button>
         </div>
       </div>
@@ -600,6 +835,18 @@ export class CascadeLab extends LitElement {
         ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : 'Enable waterfall audio', this.sound)}
         ${action('camera', 'Save PNG (C)', () => this.lab.snapshot())}
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
+        ${
+          this.presenting
+            ? html`<button
+                class="square exit"
+                title="Exit presentation (Esc)"
+                aria-label="Exit presentation"
+                @click=${this.exitPresentation}
+              >
+                ${icon('close', 17)}
+              </button>`
+            : nothing
+        }
       </div>
     </header>`
   }
@@ -616,9 +863,7 @@ export class CascadeLab extends LitElement {
       ${
         tool === 'Stick'
           ? html`<div class="hint wood">
-              <span
-                >${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span
-              >
+              <span>${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span>
               ${this.lab.settings.fire ? html`<button @click=${() => this.stick('Fire')}>Toss into fire</button>` : nothing}
               <button @click=${() => this.stick('Lift')}>
                 ${sim.hearth.state === 'Heating' ? 'Pull out' : 'Pick up'}
@@ -665,26 +910,41 @@ export class CascadeLab extends LitElement {
                   >
                     ${icon(this.popup === 'pour' ? 'down' : 'up', 13)}
                   </button>`
-                : t === 'Float'
+                : t === 'Splash'
                   ? html`<button
                       class="nozzle"
-                      aria-label="Object settings"
-                      aria-expanded=${this.popup === 'objects'}
-                      title="Choose a floating object"
+                      aria-label="Splash settings"
+                      aria-expanded=${this.popup === 'splash'}
                       @click=${() => {
                         if (this.probing) this.toggleProbe()
-                        this.lab.tool = 'Float'
+                        this.lab.tool = 'Splash'
                         if (small() && this.panel) this.togglePanel()
-                        this.menu('objects')
+                        this.menu('splash')
                       }}
                     >
-                      ${icon(this.popup === 'objects' ? 'down' : 'up', 13)}
+                      ${icon(this.popup === 'splash' ? 'down' : 'up', 13)}
                     </button>`
-                  : nothing
+                  : t === 'Float'
+                    ? html`<button
+                        class="nozzle"
+                        aria-label="Object settings"
+                        aria-expanded=${this.popup === 'objects'}
+                        title="Choose a floating object"
+                        @click=${() => {
+                          if (this.probing) this.toggleProbe()
+                          this.lab.tool = 'Float'
+                          if (small() && this.panel) this.togglePanel()
+                          this.menu('objects')
+                        }}
+                      >
+                        ${icon(this.popup === 'objects' ? 'down' : 'up', 13)}
+                      </button>`
+                    : nothing
             }`,
       )}
-      ${this.popup === 'objects' ? html`<object-controls .settings=${live} @tune=${this.change} @map-lfo=${this.mapLFO} @dismiss=${() => this.menu(null)}></object-controls>` : nothing}
-      ${this.popup === 'pour' ? html`<pour-controls .settings=${live} @tune=${this.change} @map-lfo=${this.mapLFO} @dismiss=${() => this.menu(null)}></pour-controls>` : nothing}
+      ${this.popup === 'splash' ? html`<splash-controls .settings=${live} @test-splash=${this.testSplash} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} @dismiss=${() => this.menu(null)}></splash-controls>` : nothing}
+      ${this.popup === 'objects' ? html`<object-controls .settings=${live} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} @dismiss=${() => this.menu(null)}></object-controls>` : nothing}
+      ${this.popup === 'pour' ? html`<pour-controls .settings=${live} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} @dismiss=${() => this.menu(null)}></pour-controls>` : nothing}
       <div class="line"></div>
       <div class="transport">
         <button
@@ -709,10 +969,12 @@ export class CascadeLab extends LitElement {
               ? html`<div class="glass rates">
                   <flow-slider
                     param="timeScale"
+                    .amounts=${live.routeAmounts.timeScale}
                     .mask=${live.routes.timeScale ?? 0}
                     .value=${live.timeScale}
                     @tune=${this.change}
                     @map-lfo=${this.mapLFO}
+                    @route-amount=${this.routeAmount}
                   ></flow-slider>
                   <div class="steps">
                     ${[0.05, 0.1, 0.25, 0.5, 1, 2].map(
@@ -784,6 +1046,7 @@ export class CascadeLab extends LitElement {
           ${this.sceneButtons()}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
+          <flow-action label="Start showcase" symbol="showcase" @click=${this.startShowcase}></flow-action>
           ${action('hide', 'Hide controls', () => this.hide())}
         </div>
       </section>
@@ -818,16 +1081,41 @@ export class CascadeLab extends LitElement {
     }
     for (const [key, value] of Object.entries(vars)) this.style.setProperty('--' + key, String(value))
     return html`
-      <control-tip></control-tip>
-      <scene-studio @shuffle=${this.shuffle}></scene-studio>
+      <control-tip .settings=${live}></control-tip>
+      <score-panel
+        .concealed=${this.hiddenUI || this.presenting || !!this.popup}
+        .replaying=${this.replay?.armed ?? false}
+        .lab=${lab}
+        @begin-score=${() => {
+          this.resetTrack()
+          this.slideshow = false
+          this.popup = null
+          lab.keys.clear()
+          if (this.probing) this.toggleProbe()
+        }}
+      ></score-panel>
+      <clip-recorder></clip-recorder>
+      <instant-replay
+        ?concealed=${this.hiddenUI || this.presenting || !!this.popup}
+        @armed-change=${() => this.requestUpdate()}
+      ></instant-replay>
+      <scene-studio
+        .settings=${this.lab.settings}
+        .index=${this.lab.index}
+        @shuffle=${this.shuffle}
+      ></scene-studio>
       <canvas
         tabindex="0"
         aria-label="Interactive waterfall. Press question mark for controls."
         class=${this.probing ? 'probing' : lab.tool === 'Orbit' ? 'orbit' : ''}
         @pointerdown=${(e: PointerEvent) => {
+          if (this.showcasing) return this.endShowcase(e)
           this.menu(null)
           if (this.probing) {
+            this.pinned = this.pinning = false
             this.pointProbe(e)
+            this.pinning = true
+            lab.invalidate()
             return
           }
           if (e.shiftKey && live.bubbleRadius > 0) {
@@ -846,7 +1134,7 @@ export class CascadeLab extends LitElement {
         }}
         @pointermove=${this.probing ? this.pointProbe : lab.move}
         @pointerleave=${() => {
-          if (this.probing) {
+          if (this.probing && !this.pinned && !this.pinning) {
             this.lab.probe = undefined
             this.reading = undefined
             this.requestUpdate()
@@ -854,13 +1142,24 @@ export class CascadeLab extends LitElement {
         }}
         @pointerup=${lab.up}
         @pointercancel=${lab.up}
-        @wheel=${lab.wheel}
+        @wheel=${this.showcasing ? this.endShowcase : lab.wheel}
         @contextmenu=${(e: Event) => e.preventDefault()}
       ></canvas>
-      ${this.probing ? html`<scene-probe .reading=${this.reading}></scene-probe>` : nothing}
+      ${this.probing ? html`<scene-probe .pinned=${this.pinned} .reading=${this.reading} .settings=${live} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} @unpin=${this.unpin}></scene-probe>` : nothing}
+      ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
       <release-notice
-        .snapshot=${() => JSON.stringify({ scene: lab.json(), tour: this.tour?.tour, position: this.tour?.position, slides: this.slideshow, options: this.options })}
-        .busy=${() => !lab.ready || !!this.popup || !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
+        .snapshot=${() =>
+          JSON.stringify({
+            scene: lab.json(),
+            tour: this.tour?.tour,
+            position: this.tour?.position,
+            manual: this.tour?.manual,
+            held: this.tour?.held,
+            presenting: this.presenting,
+            slides: this.slideshow,
+            options: this.options,
+          })}
+        .busy=${() => !lab.ready || this.showcasing || !!lab.chain.mode || !!this.popup || this.score.busy || this.recorder.busy || this.replay.busy || !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
       ></release-notice>
       ${
         this.error || !lab.ready
@@ -871,93 +1170,158 @@ export class CascadeLab extends LitElement {
           : nothing
       }
       ${
-        this.hiddenUI
-          ? html`<button class="glass show-ui square" aria-label="Show controls" @click=${this.hide}>
-              ${icon('eye')}
-            </button>`
-          : html`
-              <div class="veil"></div>
-              ${this.top()}
-              ${this.popup === 'slides' ? html`<slide-settings .settings=${lab.settings} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)} .index=${this.index} .options=${this.options} .preview=${lab.ready ? lab.preview : undefined} @configure=${this.configure} @dismiss=${() => this.menu(null)}></slide-settings>` : nothing}
-              ${
-                this.popup === 'presets'
-                  ? html`<preset-browser
-                      .preview=${lab.ready ? lab.preview : undefined}
-                      @dismiss=${() => this.menu(null)}
-                      .index=${this.index}
-                      @choose=${(e: CustomEvent<number>) => this.load(e.detail)}
-                      @morph=${(e: CustomEvent<number>) => this.morphTo(e.detail)}
-                    ></preset-browser>`
-                  : nothing
-              }
-              ${
-                this.panel
-                  ? html`<flow-inspector
-                      .time=${sim.signalTime}
-                      .settings=${live}
-                      @map-lfo=${this.mapLFO}
-                      @tune=${this.change}
-                      @upstream=${() => {
-                        this.resetTrack()
-                        this.lab.settings = {
-                          ...this.lab.settings,
-                          path: 'Upstream',
-                          roll: 0,
-                          inverted: false,
-                        }
-                        this.lab.camera.frame(this.lab.settings)
-                        this.lab.camera.arrival = this.lab.settings.settle
-                        this.updateLayout()
+        this.showcasing
+          ? nothing
+          : this.hiddenUI
+            ? html`<button class="glass show-ui square" aria-label="Show controls" @click=${this.hide}>
+                ${icon('eye')}
+              </button>`
+            : html`
+                <div class="veil"></div>
+                ${this.top()}
+                ${
+                  this.popup === 'slides'
+                    ? html`<slide-settings
+                        .editor=${this.tourMenu}
+                        .activeTour=${this.tour?.tour}
+                        .playing=${this.slideshow && !this.tour}
+                        .settings=${lab.settings}
+                        .index=${this.index}
+                        .options=${this.options}
+                        .preview=${lab.ready ? lab.preview : undefined}
+                        @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                        @present-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail, true)}
+                        @toggle-slides=${() => {
+                          if (this.tour) this.resetTrack()
+                          this.toggleSlides()
+                        }}
+                        @configure=${this.configure}
+                        @dismiss=${() => this.menu(null)}
+                      ></slide-settings>`
+                    : nothing
+                }
+                ${
+                  this.popup === 'presets'
+                    ? html`<preset-browser
+                        .preview=${lab.ready ? lab.preview : undefined}
+                        @dismiss=${() => this.menu(null)}
+                        .index=${this.index}
+                        @choose=${(e: CustomEvent<number>) => this.load(e.detail)}
+                        .options=${this.options}
+                        @quick-morph=${(e: CustomEvent<import('./ui/quick-morph').MorphRequest>) => this.morphTo(e.detail.index, e.detail.options)}
+                        @morph=${(e: CustomEvent<number>) => this.morphTo(e.detail)}
+                      ></preset-browser>`
+                    : nothing
+                }
+                ${
+                  this.panel
+                    ? html`<flow-inspector
+                        @test-splash=${this.testSplash}
+                        @hearth-action=${(event: CustomEvent<string>) => {
+                          if (event.detail === 'douse') sim.quench.douse(live)
+                          else sim.quench.relight()
+                          lab.invalidate()
+                          this.requestUpdate()
+                        }}
+                        @get-chain=${(e: CustomEvent<(c: Lab['chain']) => void>) => e.detail(lab.chain)}
+                        .audioEnabled=${lab.audio.enabled}
+                        @toggle-audio=${this.sound}
+                        .time=${sim.signalTime}
+                        .settings=${live}
+                        @map-lfo=${this.mapLFO}
+                        @route-amount=${this.routeAmount}
+                        @tune=${this.change}
+                        @upstream=${() => {
+                          this.resetTrack()
+                          this.lab.settings = {
+                            ...this.lab.settings,
+                            path: 'Upstream',
+                            roll: 0,
+                            inverted: false,
+                          }
+                          this.lab.camera.frame(this.lab.settings)
+                          this.lab.camera.arrival = this.lab.settings.settle
+                          this.updateLayout()
+                        }}
+                        @replay=${() => {
+                          this.lab.camera.arrival = 0
+                          this.lab.invalidate()
+                        }}
+                        @minimize=${this.togglePanel}
+                        @reset-all=${() => this.load(this.index)}
+                      ></flow-inspector>`
+                    : html`<button class="glass reopen" aria-label="Simulation" @click=${this.togglePanel}>
+                        ${icon('sliders', 17)}<span>Simulation</span>
+                      </button>`
+                }
+                <aside class="info">
+                  ${this.math ? html`<live-math .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  <div class="readouts">
+                    <button
+                      class="glass math-button"
+                      aria-label="Live math"
+                      aria-expanded=${this.math}
+                      @click=${this.showMath}
+                    >
+                      ${icon('math')} <span>Live math</span> ${icon(this.math ? 'down' : 'up', 14)}
+                    </button>
+                    <button
+                      class="glass square"
+                      title="Probe · Follow the pointer (P). Surface labels are estimates."
+                      aria-label="Probe"
+                      aria-pressed=${this.probing}
+                      @click=${this.toggleProbe}
+                    >
+                      ${icon('probe', 17)}
+                    </button>
+                    <flow-action
+                      symbol="meter"
+                      variant="glass"
+                      label="Performance"
+                      hint="GPU timings, quality lock and Waterfall Sim score"
+                      @click=${() => {
+                        this.menu(null)
+                        this.score.open()
                       }}
-                      @replay=${() => {
-                        this.lab.camera.arrival = 0
-                        this.lab.invalidate()
-                      }}
-                      @minimize=${this.togglePanel}
-                      @reset-all=${() => this.load(this.index)}
-                    ></flow-inspector>`
-                  : html`<button class="glass reopen" @click=${this.togglePanel}>
-                      ${icon('sliders', 17)}Simulation
-                    </button>`
-              }
-              <aside class="info">
-                ${this.math ? html`<live-math .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
-                <div class="readouts">
-                  <button class="glass math-button" aria-expanded=${this.math} @click=${this.showMath}>
-                    ${icon('math')} Live math ${icon(this.math ? 'down' : 'up', 14)}
-                  </button>
+                    ></flow-action>
+                    <flow-action
+                      symbol="video"
+                      variant="glass"
+                      label="Record video"
+                      hint="Record video (V)"
+                      @click=${this.record}
+                    ></flow-action>
+                    <flow-action
+                      symbol="replay"
+                      variant="glass"
+                      label="Instant replay"
+                      hint="Enable rolling capture or review the last six seconds (U)"
+                      .pressed=${this.replay?.armed ?? false}
+                      @click=${this.showReplay}
+                    ></flow-action>
+                  </div>
+                  <div class="stats">
+                    <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
+                    ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
+                  </div>
+                </aside>
+                ${this.dock(live)}
+                <div class="glass corner">
                   <button
-                    class="glass square"
-                    title="Probe · Follow the pointer (P). Surface labels are estimates."
-                    aria-label="Probe"
-                    aria-pressed=${this.probing}
-                    @click=${this.toggleProbe}
+                    class="square"
+                    title="Extended dynamic range"
+                    aria-pressed=${lab.hdrActive}
+                    aria-label="Toggle HDR"
+                    @click=${() => this.change(new CustomEvent('tune', { detail: { hdr: !lab.hdrActive } }))}
                   >
-                    ${icon('probe', 17)}
+                    HDR
                   </button>
+                  ${action('focus', 'Reset camera (R)', () => this.home())}
+                  ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
+                  ${action('hide', 'Hide interface (H)', () => this.hide())}
                 </div>
-                <div class="stats">
-                  <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
-                  ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
-                </div>
-              </aside>
-              ${this.dock(live)}
-              <div class="glass corner">
-                <button
-                  class="square"
-                  title="Extended dynamic range"
-                  aria-pressed=${lab.hdrActive}
-                  aria-label="Toggle HDR"
-                  @click=${() => this.change(new CustomEvent('tune', { detail: { hdr: !lab.hdrActive } }))}
-                >
-                  HDR
-                </button>
-                ${action('focus', 'Reset camera (R)', () => this.home())}
-                ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
-                ${action('hide', 'Hide interface (H)', () => this.hide())}
-              </div>
-              ${this.popup === 'help' ? this.shortcuts() : nothing}
-            `
+                ${this.popup === 'help' ? this.shortcuts() : nothing}
+              `
       }
     `
   }

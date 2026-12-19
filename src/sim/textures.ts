@@ -3,6 +3,70 @@ import type { Settings } from './settings'
 // One definition feeds the slider, reset value, tooltip, snapshot validation and LFO range.
 type Dial = readonly [string, number, number, number, string, number, string]
 const dials = {
+  folioInk: [
+    'Quill pressure',
+    0,
+    2,
+    0.01,
+    '×',
+    0.87,
+    'Deepen the outlines at changes in luminance and depth.',
+  ],
+  folioWash: [
+    'Pigment wash',
+    0,
+    1,
+    0.01,
+    '',
+    0.87,
+    'Repaint shadows in indigo, midtones in malachite and highlights in warm vellum.',
+  ],
+  folioHatch: [
+    'Crosshatching',
+    0,
+    2,
+    0.01,
+    '×',
+    0.87,
+    'Draw a second set of cut lines through the deepest shadow.',
+  ],
+  folioSpacing: [
+    'Cut spacing',
+    2,
+    24,
+    0.1,
+    'px',
+    6,
+    'Adjust the distance between the engraved lines at 1080p.',
+  ],
+  folioPaper: [
+    'Vellum grain',
+    0,
+    2,
+    0.01,
+    '×',
+    0.62,
+    'Layer fine paper fibers and aging stains into the pigment.',
+  ],
+  folioGold: ['Gold leaf', 0, 2, 0.01, '×', 0.68, 'Catch luminous contours with flecks of hammered gold.'],
+  folioBorder: [
+    'Illuminated edge',
+    0,
+    1,
+    0.01,
+    '',
+    0.62,
+    'Frame the page with ruled bands and a painted lozenge border.',
+  ],
+  folioHue: [
+    'Pigment rotation',
+    -180,
+    180,
+    1,
+    '°',
+    0,
+    'Rotate the illuminated pigments while preserving the paper and gold.',
+  ],
   lineWeight: [
     'Line width',
     0.3,
@@ -204,9 +268,14 @@ export const textureControls = fromDials(
 export const textureDefaults = fromDials((d) => d[5])
 export const textureAdvice = fromDials((d) => d[6])
 export const textureGroups = {
+  Medieval: keys.filter((k) => k.startsWith('folio')),
   'Comic ink': keys.filter(
     (k) =>
-      !k.startsWith('n64') && !k.startsWith('guild') && !k.startsWith('pulse') && !k.startsWith('surface'),
+      !k.startsWith('folio') &&
+      !k.startsWith('n64') &&
+      !k.startsWith('guild') &&
+      !k.startsWith('pulse') &&
+      !k.startsWith('surface'),
   ),
   N64: keys.filter((k) => k.startsWith('n64')),
   'Guild classic': keys.filter((k) => k.startsWith('guild')),
@@ -214,6 +283,20 @@ export const textureGroups = {
 }
 export type StudioLook = keyof typeof textureGroups
 export const prints = {
+  Medieval: {
+    'Book of hours': {},
+    Woodcut: {
+      folioHatch: 1.65,
+      folioInk: 1.6,
+      folioGold: 0,
+      folioPaper: 1.2,
+      folioWash: 1,
+      folioBorder: 0,
+      folioSpacing: 4.7,
+    },
+    Reliquary: { folioHue: 59, folioGold: 1.73, folioBorder: 1, folioInk: 0.63, folioHatch: 0.39 },
+    'Blue psalter': { folioHue: -32, folioWash: 1, folioGold: 1.3, folioPaper: 0.32, folioHatch: 0.5 },
+  },
   'Comic ink': {
     Sunday: {},
     Noir: { printChroma: 0, inkShadow: 0.61, inkLevels: 4, inkDots: 0.58, inkLift: 0, lineWeight: 2 },
@@ -324,5 +407,13 @@ export function textureUniforms(s: Settings) {
     s.surfaceColor,
     s.surfaceContrast,
     s.surfaceFinish,
+    s.folioInk,
+    s.folioWash,
+    s.folioHatch,
+    s.folioSpacing,
+    s.folioPaper,
+    s.folioGold,
+    s.folioBorder,
+    s.folioHue * rad,
   ]
 }

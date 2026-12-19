@@ -4,7 +4,8 @@ import { Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
 import { vents } from './thermal'
-import { Hearth } from './hearth'
+import { Hearth, PIT } from './hearth'
+import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
 
 export const STEP = 1 / 120
@@ -137,6 +138,7 @@ export function collide(bodies: Body[], bounce: number) {
 }
 export class Simulation {
   readonly hearth = new Hearth()
+  readonly quench = new Quench(this.hearth)
   readonly skipSchedule = new SkipSchedule()
   readonly ventData = new Float32Array(48 * 4)
   private rainBudget = 0
@@ -203,6 +205,7 @@ export class Simulation {
     this.rings.fill(0)
     this.nextRing = 0
     this.hearth.reset()
+    this.quench.restore()
     this.skipSchedule.restore()
     this.rainBudget = 0
   }
@@ -216,24 +219,54 @@ export class Simulation {
     if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius })
   }
 
-  splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3()) {
-    this.ring(p, scale)
-    this.hit(p, 4 * scale, 0.35 * scale)
+  splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
+    const pit = s.fire && Math.hypot(p.x - PIT.x, p.z - PIT.z) <= Math.max(0.66, s.flameRadius)
+    if (pit) this.quench.water(s, scale)
+    else if (this.hearth.state === 'Held' && this.hearth.tip.distanceToSquared(p) < 0.2 ** 2)
+      this.hearth.quench(scale)
+    // For a drag ending on a fire, aim the spray at the raised target.
+    // Integrate the same linear crosswind drag as the individual drops.
+    const y = Math.max(p.y, pit ? PIT.y : 0) + 0.04
+    const flight =
+      target && Math.sqrt((2 * (Math.max(0, target.y - y) + 0.75)) / s.gravity) + Math.sqrt(1.5 / s.gravity)
+    const travel = flight && -Math.expm1(-0.19 * flight) / 0.19
+    scale *= s.burstPower
+    if (s.burstWake > 0) {
+      this.ring(p, scale * s.burstWake)
+      this.hit(p, 4 * scale * s.burstWake, 0.35 * scale * s.burstRadius)
+    }
     const cohesion = 1 + s.tension / 400 + Math.log10(1 + s.viscosity) * 0.25
-    for (let i = 0; i < (820 * scale * s.spray) / 85 / cohesion; i++) {
-      const a = this.random() * 2 * Math.PI
-      const r = ((0.12 + this.random() ** 1.6) * s.force * 0.4 * scale) / cohesion
+    const count = Math.min(
+      MAX_BODIES - this.bodies.length,
+      (820 * scale * s.spray * s.burstDrops) / 85 / cohesion,
+    )
+    for (let i = 0; i < count; i++) {
+      const sector = this.random()
+      const turn = s.burstJets
+        ? ((i % s.burstJets) + 0.5 + (sector - 0.5) * s.burstNoise) / s.burstJets
+        : sector
+      const radial = this.random() ** 1.6
+      const a = ((s.burstYaw + (turn - 0.5) * s.burstArc + s.burstSpin * radial) * Math.PI) / 180
+      const r =
+        ((0.12 + radial + (1 - radial) * s.burstRing) * s.burstReach * s.force * 0.4 * scale) / cohesion
       const v = new Vector3(
         Math.cos(a) * r,
-        ((0.15 + this.random()) * s.force * 0.85 * scale) / cohesion,
+        ((0.15 + this.random()) * s.force * 0.85 * scale * s.burstLift) / cohesion,
         Math.sin(a) * r,
       )
-      v.addScaledVector(direction, s.force * scale * 0.45)
+      v.addScaledVector(direction, s.force * scale * 0.45 * s.burstToss)
+      if (target && flight && travel) {
+        v.set(
+          (target.x - p.x - s.wind * (flight - travel) + this.random() - 0.5) / travel,
+          (target.y - y + 0.5 * s.gravity * flight ** 2 + this.random() * 0.6 - 0.3) / flight,
+          (target.z - p.z + this.random() - 0.5) / flight,
+        )
+      }
       this.emit(
         'drop',
-        new Vector3(p.x + v.x * 0.04, 0.04, p.z + v.z * 0.04),
+        target ? new Vector3(p.x, y, p.z) : new Vector3(p.x + v.x * 0.04, y, p.z + v.z * 0.04),
         v,
-        dropletRadius(s, this.random() ** 2) * 1.07 * s.splashSize * cohesion,
+        dropletRadius(s, target ? this.random() : this.random() ** 2) * 1.07 * s.splashSize * cohesion,
       )
     }
   }
@@ -245,7 +278,8 @@ export class Simulation {
   }
   private jet(s: Settings, count: number) {
     const source = this.pourAt?.clone() ?? new Vector3(s.pourX, 0, s.pourZ)
-    source.y = Math.max(0, this.terrain?.at(source.x, source.z) ?? 0) + s.pourHeight
+    const pit = s.fire && Math.hypot(source.x - PIT.x, source.z - PIT.z) < 0.75
+    source.y = Math.max(source.y, pit ? PIT.y : 0, this.terrain?.at(source.x, source.z) ?? 0) + s.pourHeight
     const sample = () => this.random()
     for (let i = 0; i < count && this.bodies.length < MAX_BODIES; i++) {
       this.outlet %= s.pourJets
@@ -302,7 +336,9 @@ export class Simulation {
     // Integrate the current so changing speed never rewinds the water.
     this.riverTravel += STEP * riverVelocity(s)
     const drag = Math.log10(1 + s.viscosity) / s.fluidity
-    if (this.hearth.tick(STEP, s, this.time)) this.hit(this.hearth.tip, 2.4, 0.25)
+    this.quench.tick(STEP, s)
+    if (this.hearth.tick(STEP, s, this.time, this.quench.burn)) this.hit(this.hearth.tip, 2.4, 0.25)
+    this.quench.transfer(s)
     if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
       const hail = s.weather === 'Hail'
       this.rainBudget +=
@@ -371,9 +407,16 @@ export class Simulation {
         v.x -= STEP * s.warp * p.x * 0.5
         v.z += STEP * s.warp * p.z * 0.5
       }
-      // Project onto the local bed and split the impulse into normal rebound
-      // and tangential slip. A drop that wets a ledge leaves a decaying mark.
-      if (this.terrain && s.space !== 'Klein bottle' && s.space !== 'Möbius strip') {
+      if (
+        kind === 'drop' &&
+        (s.fire || this.hearth.state !== 'Ready') &&
+        this.quench.drop(s, p, oldY, radius)
+      ) {
+        this.hit(p, 0.22, Math.max(0.18, radius * 2))
+        p.y = -s.depth - 1
+      } else if (this.terrain && s.space !== 'Klein bottle' && s.space !== 'Möbius strip') {
+        // Project onto the local bed and split the impulse into normal rebound
+        // and tangential slip. A drop that wets a ledge leaves a decaying mark.
         const floor = this.terrain.at(p.x, p.z)
         if (floor > 0 && p.y < floor && oldY > 0) {
           const normal = this.terrain.normal(p.x, p.z)

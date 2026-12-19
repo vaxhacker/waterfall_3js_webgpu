@@ -1,0 +1,197 @@
+// A common, divergence-free current for particles at nearby positions. Each
+// component depends only on the two transverse coordinates.
+fn moteEddy(p:vec3f,t:f32)->vec3f {
+  return g.moteAir.y*(sin(p.yzx*1.63+t*vec3f(.61,.4,.33))+
+                       .43*cos(p.zxy*3.63-t*vec3f(.76,.51,.83)));
+}
+
+// Integrate linear drag on a fragment in the hot updraft. The air turns
+// toward the prevailing wind while vertical speed approaches settling speed.
+fn cinderPath(age:f32,r:vec4f,ash:bool)->vec3f {
+  let k=g.plume.y*(.69+.6*r.z);
+  let free=(1.-exp(-k*age))/k;
+  let dragTime=age-free;
+  let lift=g.emberFlow.y*sqrt(g.physics.x*g.fire.y)*(.48+.96*r.y);
+  let sink=select(.42,g.ashFlow.y,ash)*sqrt(g.physics.x/9.81)*(.6+.65*r.z);
+  let height=lift*free-sink*dragTime;
+  let radius=g.combustion.x*sqrt(r.z)+g.emberFlow.z*free*(.35+1.2*r.x);
+  let turn=r.x*2.*PI+g.emberFlow.w*(free+.33*dragTime)*(.56+.88*r.y);
+  let along=vec2f(cos(turn),sin(turn))*radius;
+  let p=g.pit.xyz+vec3f(along.x+g.physics.y*g.moteAir.z*dragTime,.12+height,along.y);
+  return p+.21*moteEddy(p,g.eye.w)*free;
+}
+
+// Use the same parametric landing site as the falling sheet, including the
+// curved rim, split curtains, altered width and two-stage plunge.
+fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
+  let s=stream(lane);
+  let span=s.y*g.cascade.y*(.13+.87*flow)*1.25;
+  let reach=(1.48+.75*flow)*g.cascade.z*mix(1.,.52,sqrt(g.ice.x));
+  let p=vec3f(s.x+span*x+.19+.38*g.physics.y,.08,s.w+reach);
+  return siteFlight(sculptFall(p,s,x,1.,span),x,1.,flow);
+}
+
+@vertex fn moteVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {
+  let family=i/4096u;
+  let index=i%4096u;
+  let k=f32(i)*.37439+g.moteAir.x*4.719;
+  let r=vec4f(hash(k+1.42),hash(k+8.72),hash(k+3.04),hash(k+9.19));
+  let t=g.eye.w;
+  let wind=g.physics.y*g.moteAir.z;
+  let phase=r.x*2.*PI;
+  var p=vec3f(0.);
+  var size=vec2f(0.);
+  var alpha=1.;
+  var spin=0.;
+  var detail=r.z;
+  if(family==0u){
+    // A finite bank continually sheds and reforms low strands. The envelope
+    // is local even in a strong wind and motion stops at zero evolution.
+    let clock=t*g.fogFlow.z;
+    let age=fract(r.w+clock*(.042+.054*r.z));
+    let radius=sqrt(r.y)*g.fogSite.z;
+    let center=g.fogSite.xy+radius*vec2f(cos(phase),sin(phase));
+    let drift=(age-.5)*g.fogSite.z*tanh(wind);
+    p=vec3f(center.x+drift,g.fogSite.w*(.62+.7*r.z),center.y);
+    let roll=moteEddy(p*.73,clock);
+    p+=vec3f(.39,g.fogFlow.y*.27,.32)*roll;
+    size=g.fogFlow.xy*(.76+.59*r.z);
+    spin=.105*roll.y;
+    detail=clock;
+    alpha=g.fogFlow.w*.44*sin(PI*age);
+  } else if(family==1u){
+    let lifetime=g.mistFlow.z*(.68+.62*r.w);
+    let u=fract(r.x+t/lifetime);
+    let age=u*lifetime;
+    let lane=select(0u,index%5u,r.w<.34);
+    let flow=sqrt(g.fluid.x*flowPulse(t-age-g.physics.z)/10.5);
+    let x=r.y-.5;
+    let origin=mistLanding(lane,x,flow);
+    let travel=log(1.+1.2*age)/1.2;
+    let fan=g.mistFlow.y*travel;
+    let heading=(r.z-.5)*3.5+g.mistFlow.w*travel;
+    let lift=g.mistFlow.x*travel*(.52+.82*r.w)*sqrt(g.physics.x/9.81);
+    p=origin+vec3f(fan*sin(heading)+wind*(age-travel),lift,fan*cos(heading));
+    p+=.18*travel*moteEddy(p,t);
+    size=g.mistShape.x*(.31+1.48*u)*(.69+.67*r.z)*vec2f(1.,g.mistShape.y);
+    spin=.42*g.mistFlow.w*travel;
+    detail=t;
+    alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.);
+    if(lane>0u){alpha*=1.-g.fallShape.x*g.fallPath.w;}
+  } else if(family==2u||family==3u){
+    let ash=family==2u;
+    let settle=select(g.pollenFlow.y,g.ashFlow.y,ash)*sqrt(g.physics.x/9.81);
+    let u=fract(r.y+t*settle*(.61+.8*r.w)/9.);
+    let across=fract(r.x+t*wind*(.76+.41*r.z)/18.);
+    p=vec3f(18.*(across-.5),9.*(1.-u),14.*r.z-4.);
+    p+=moteEddy(p*.6,t)*vec3f(.44,.25,.49);
+    let flutter=t*g.ashFlow.z*(1.7+4.6*r.z)+phase;
+    if(ash){
+      p.x+=.16*g.ashFlow.z*sin(flutter);
+      spin=flutter;
+    }
+    let radius=select(g.pollenFlow.x*1.76,g.ashFlow.x,ash)*(.53+.97*r.w);
+    size=radius*vec2f(1.,select(1.,.23+.77*abs(sin(flutter*.67)),ash));
+    alpha=smoothstep(0.,.08,u)*(1.-smoothstep(.92,1.,u))*smoothstep(0.,.06,min(across,1.-across));
+  } else if(family==4u||family==5u){
+    let ash=family==4u;
+    let life=g.emberFlow.x*(.68+.66*r.z);
+    let u=fract(r.w+t/life);
+    let age=u*life;
+    p=cinderPath(age,r,ash);
+    let after=g.moteAir.w;
+    // Birth times precede the last dousing for the remaining wisps only.
+    // Older embers follow their paths until cool instead of disappearing.
+    let alive=select(g.smoke.w,select(0.,1.,age>=after),after>=0.);
+    let burst=pow(.5+.5*cos(2.*PI*g.emberLight.w*(t-age)),5.);
+    alpha=alive*smoothstep(0.,.07,u)*(1.-smoothstep(.63,1.,u))*smoothstep(.0,.16,p.y);
+    alpha*=select(.37+1.13*burst,1.,g.emberLight.w==0.);
+    if(ash){
+      spin=phase+t*g.ashFlow.z*(1.4+3.*r.y);
+      size=g.ashFlow.x*(.45+r.y)*vec2f(1.,.2+.8*abs(cos(spin)));
+    }else{
+      let next=cinderPath(age+.014,r,false);
+      let a=clip(warp(p));
+      let b=clip(warp(next));
+      let delta=(b.xy/max(.01,b.w)-a.xy/max(.01,a.w))*g.screen.xy;
+      spin=atan2(-delta.x,delta.y+.00001)+radians(g.flags.y)+g.lens.w*PI;
+      let radius=g.emberLight.x*(.67+.76*r.z);
+      let tail=min(12.*radius,distance(p,next)*g.emberLight.y);
+      size=vec2f(2.25*radius,2.25*radius+tail);
+      detail=(1.-u)*(.72+.28*r.x);
+    }
+  } else {
+    // Persistent swarms share a slowly moving center while the members
+    // beat their wings, dodge and pulse on independent shorter cycles.
+    let group=f32(index%13u)+g.moteAir.x;
+    let clock=t*g.flyFlow.y;
+    let center=vec3f(hash(group+5.4)*9.-4.5,.54+2.18*hash(group),7.*hash(group+.71));
+    let leader=center+.42*moteEddy(center,clock)+vec3f(.6*tanh(wind)*sin(clock*.61),0.,0.);
+    let beat=clock*(.95+1.27*r.w);
+    p=leader+vec3f(sin(phase+beat),.52*sin(13.*r.z+beat*1.24),cos(beat*.93+13.*r.y))*(.4+.84*r.y);
+    p+=.11*sin(phase+beat*vec3f(4.2,5.1,3.7));
+    p.y=.15+abs(p.y);
+    let blink=cos(phase+2.*PI*g.flyFlow.w*t*(.85+.31*r.z));
+    detail=select(.03+.97*pow(sat(.48+.52*blink),4.),1.,g.flyFlow.w==0.);
+    size=vec2f(g.flyFlow.x*(.74+.52*r.w)*5.);
+    spin=.53*sin(phase+beat);
+  }
+  let world=warp(p);
+  let d=distance(world,g.eye.xyz);
+  alpha*=smoothstep(.38,1.46,d)*(1.-smoothstep(25.,62.,d));
+  if(alpha<.0001){size=vec2f(0.);}
+  var out=billboard(id,world,size,f32(family),alpha,spin);
+  out.attrs.z=detail;
+  return out;
+}
+
+@fragment fn moteFS(v:Particle)->@location(0) vec4f {
+  let uv=v.uv;
+  let r=dot(uv,uv);
+  if(r>=1.||v.attrs.y<.0001){discard;}
+  let family=u32(v.attrs.x+.5);
+  let detail=v.attrs.z;
+  var alpha=v.attrs.y;
+  var color=vec3f(0.);
+  if(family<=1u){
+    let fog=family==0u;
+    let q=uv*2.7+v.world.xz*1.32;
+    let clock=detail*select(.72,.22,fog);
+    let fold=vec2f(noise(q+clock),noise(q.yx-clock+17.1))-.5;
+    let field=fbm(q*1.86+g.moteAir.y*fold+vec2f(.33,-1.)*clock);
+    let feather=.25*select(g.mistShape.z,1.25,fog);
+    let edge=smoothstep(-feather,feather,field-.42-.37*r);
+    let tau=alpha*(1.-r)*(1.-r)*edge;
+    let phase=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),7.);
+    let rim=g.fire.x*glowColor(g.fire.z)*exp(-.97*distance(v.world,g.pit.xyz));
+    color=skyTint()*.51+vec3f(.29,.34,.38)+lightColor()*(.032+.125*phase)+rim;
+    alpha=1.-exp(-tau);
+  } else if(family==2u||family==4u){
+    let fray=noise(uv*5.+detail*14.);
+    let edge=abs(uv.x)+.28*uv.y+.26*sin(5.*uv.y+detail*7.);
+    alpha*=1.-smoothstep(.42,.87,max(r,edge)+.23*fray);
+    let ash=g.ashFlow.w*(.24+.76*detail)*(.54+.46*fray);
+    color=vec3f(.027)+ash*(skyTint()*.62+lightColor()*.106);
+    color+=glowColor(g.fire.z)*g.fire.x*.89*exp(-1.12*distance(v.world,g.pit.xyz));
+  } else if(family==3u){
+    let tint=.55+.45*cos(2.*PI*(g.pollenFlow.w+vec3f(0.,-.333,.333)));
+    let phase=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),6.);
+    let glint=.61+.39*cos(g.eye.w*1.31+detail*16.);
+    color=tint*(.42+g.pollenFlow.z*glint*(1.4+phase*2.));
+    alpha*=.92*exp(-6.*r)+.16*(1.-r);
+  } else if(family==5u){
+    let core=exp(-9.*r);
+    let kelvin=mix(820.,1.28*g.fire.z,detail);
+    color=gradeTarget(glowColor(kelvin)*g.emberLight.z*(1.4+6.1*core),g.fireGrade);
+    alpha*=(.24+.76*detail)*(.82*core+.43*(1.-r)*(1.-r));
+  } else {
+    let pulse=detail*g.flyFlow.z;
+    let body=1.-smoothstep(.007,.031,dot(uv,uv*vec2f(1.55,.46)));
+    let wing=vec2f(abs(uv.x)-.2,uv.y-.062*sin(g.eye.w*54.+v.world.x));
+    let wings=.59*exp(-dot(wing,wing*vec2f(42.,260.)));
+    let halo=pulse*(.74*exp(-4.7*r)+.24*(1.-r));
+    color=vec3f(.036,.031,.019)+wings*.48+vec3f(.66,1.,.072)*(halo+body*pulse*3.);
+    alpha*=body+wings+halo;
+  }
+  return vec4f(color,sat(alpha));
+}

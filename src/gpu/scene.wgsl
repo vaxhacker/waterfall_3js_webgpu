@@ -103,6 +103,15 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f)->vec4f {
  let damp=(1.-smoothstep(0.,1.84,p.y))*g.fx.x;
  return vec4f(mix(c,base*(.51+node*.7+.21*grain),.86)*(1.-damp*.32),mix(polish,.127,damp));
 }
+fn canyonStrata(p:vec3f,base:vec3f)->vec3f{
+ let layer=p.y*1.3+.13*p.x+.051*p.z+.18*noise(p.xz*.64);
+ let bands=fract(layer);
+ let color=mix(vec3f(.314,.066,.028),vec3f(.75,.317,.125),hash(floor(layer)));
+ let seam=1.-smoothstep(.017,.09,abs(bands-.22));
+ let grain=fbm(vec2f((p.x+p.z)*5.,p.y*12.));
+ let shelf=.24+.23*noise(vec2f(layer*31.,p.x*.49))+.36*seam+.83*grain;
+ return mix(base,base*.46+color*shelf,.59);
+}
 fn bedColor()->vec3f {
   if(g.scene.x==5.){return vec3f(.74,.51,.233);}
   if(g.scene.x==1.){return vec3f(0.53,0.82,0.98);}
@@ -112,6 +121,50 @@ fn bedColor()->vec3f {
   return vec3f(0.125,0.135,0.123);
 }
 @group(0) @binding(6) var<storage,read> moisture:array<vec4f>;
+// The solver stores values at grid vertices. Reconstruct them continuously
+// across the rock instead of stamping a square wet patch per impact.
+fn waterField(p:vec2f)->vec4f {
+  let n=i32(g.detail.x);
+  let uv=(p-vec2f(0.,g.pool.y))/g.pool.x+.5;
+  let q=clamp(uv*g.detail.x,vec2f(0.),vec2f(g.detail.x-1.));
+  let cell=min(vec2i(q),vec2i(n-2));
+  let id=cell.y*n+cell.x;
+  let f=q-vec2f(cell);
+  let a=mix(moisture[id],moisture[id+1],f.x);
+  let b=mix(moisture[id+n],moisture[id+n+1],f.x);
+  return mix(a,b,f.y);
+}
+// A fresh film fills the pits just above a wave crest. Spray reaches
+// farther up the face and drains back slowly with the solver's wetness.
+fn shoreFilm(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->f32 {
+  let amount=g.fx.x*openWater();
+  if(amount<=0.||p.y<-.56||p.y>1.1||g.scene.z>=2.||g.pattern.x!=0.){return 0.;}
+  let edge=g.pool.x*.5-max(abs(p.x),abs(p.z-g.pool.y));
+  if(edge<=0.){return 0.;}
+  // Reach one cell out from the solid side to sample the reflected wave.
+  let sampleAt=p.xz+face.xz*min(.19,g.pool.x/g.detail.x);
+  let wave=waterField(sampleAt);
+  let rise=sat(wave.y*.53)*g.waves.x;
+  let level=(poolSwell(p.xz-.1*face.xz).x+wave.x)*g.waves.x;
+  let wick=.032+.115*broad+.092*(fine-.5)+.19*wave.w+.055*rise;
+  let fade=.036+.62*min(pixel,.13);
+  let height=p.y-level;
+  let film=(1.-smoothstep(wick-fade,wick+fade,height))*smoothstep(-.42,-.035,height);
+  return amount*film*smoothstep(0.,.26,edge)*(1.-smoothstep(.62,1.1,p.y));
+}
+// A broad pool emitter plus the vertical cascade. Preserve the scanned
+// surface occlusion and roughness instead of adding orange to every rock.
+fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
+ let edge=vec3f(clamp(p.x,-1.6,1.6),-.14,clamp(p.z,-1.4,7.));
+ let fall=vec3f(-.38,clamp(p.y,.33,5.9),-1.73);
+ let v=edge-p+vec3f(0.,.001,.002);
+ let w=fall-p+vec3f(.001,0.,.002);
+ let flick=.74+.29*noise(p.xz*.74+g.eye.w*.18);
+ let hot=max(.0,dot(n,normalize(v)))/(1.+.33*dot(v,v));
+ let air=max(.0,dot(n,normalize(w)))/(1.+.18*dot(w,w));
+ let sheen=pow(sat(dot(reflect(-view,n),normalize(w))),mix(30.,4.,rough));
+ return vec3f(1.,.163,.018)*g.river.z*flick*((base+.022)*(hot*3.8+air*2.8+.37*exp(-abs(p.y)))+.31*sheen*(1.-rough));
+}
 @fragment fn rockFS(v:Varyings)->@location(0) vec4f {
   let p=v.world;
   let footprint=max(length(dpdx(p)),length(dpdy(p)));
@@ -123,8 +176,7 @@ fn bedColor()->vec3f {
   let uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   let fine=fbm(uv*12.);
   let blotch=fbm(uv*1.6+fine*0.42);
-  let tile=clamp(vec2i(((p.xz-vec2f(0.,g.pool.y))/g.pool.x+0.5)*g.detail.x),vec2i(0),vec2i(i32(g.detail.x)-1));
-  let splatter=moisture[tile.y*i32(g.detail.x)+tile.x].w;
+  let splatter=waterField(p.xz).w;
   let wet=g.fx.x*max(max(select(0.,g.storm.y*0.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(0.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*0.8+0.3));
   var color=bedColor();
   var rough=mix(0.8,0.17,wet);
@@ -268,6 +320,15 @@ fn bedColor()->vec3f {
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
     metallic=select(.035,.78,g.scene.x==7.);
   }
+  if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
+  var film=0.;
+  if(!plant){
+    let face=normalize(v.normal);
+    film=shoreFilm(p,face,blotch,fine,footprint)*(1.-metallic)*(1.-snow);
+    color*=1.-.31*film;
+    n=normalize(mix(n,face,.32*film));
+    rough=mix(rough,max(.14,rough*.56),film);
+  }
   let l=shadow(p+normalize(v.normal)*0.019);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
@@ -282,8 +343,8 @@ fn bedColor()->vec3f {
   var lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
   if(!plant){
     let reflectedDir=reflect(-view,n);
-    lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
-    if(g.scene.w==4.||g.scene.w==5.){lit+=g.tint.rgb*0.48*wet;}
+    lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
+    if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
   }
   if(plant){
     let backlit=pow(sat(dot(-view,g.sun.xyz)),4.)*(0.13+l*0.38);
@@ -365,8 +426,9 @@ fn bedColor()->vec3f {
     lit=lit*(.47+.34*snow)+g.nocturne.z*vec3f(1.65,.034,.004)*(.19*trim+symbol+spill)*(.88+.12*sin(g.eye.w*2.4));
   }
   if(g.style.w==2.){lit*=0.34;}
+  if(g.scene.w==5.&&!plant){lit+=lavaBounce(p,n,view,color,rough);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
-  return vec4f(atmospheric(p,lit),1.);
+  return vec4f(atmospheric(p,gradeTarget(lit,select(g.stoneGrade,g.plantGrade,plant))),select(1.,10.+f32(kind),plant));
 }
 
 struct Instance {
@@ -420,7 +482,8 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let p=v.p;
   let id=i32(round(v.data.x));
   let lod=log2(max(.0001,2048.*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
-  let fieldLod=log2(max(.0001,2048.*g.style.z*max(length(dpdx(p)),length(dpdy(p)))));
+  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  let fieldLod=log2(max(.0001,2048.*g.style.z*footprint));
   var tex=material(v.uv,id,lod);
   if(g.style.x==CONSOLE){
     tex=material((floor(v.uv*128.)+.5)/128.,id,4.);
@@ -497,6 +560,15 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     let finish=stoneFinish(p,albedo,view,n);
     albedo=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
+  if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo);}
+  var film=0.;
+  if(!plant){
+    let face=normalize(v.n);
+    film=shoreFilm(p,face,broad,fine,footprint);
+    albedo*=1.-.31*film;
+    n=normalize(mix(n,face,.32*film));
+    rough=mix(rough,max(.14+.13*smoothstep(.004,.054,footprint),rough*.56),film);
+  }
   let shade=shadow(p+normalize(v.n)*.012);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
@@ -509,14 +581,14 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   if(!plant){
     let dir=reflect(-view,n);
     let fresnel=schlick(.04,sat(dot(n,view)));
-    c+=environment(dir,rough)*fresnel*(.035+.63*wet)*sat(dir.y+.25);
+    c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
     if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
     if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}
   }
   if(g.style.w==2.){c*=.29;}
-  if(g.scene.w==5.){c+=vec3f(.74,.097,.008)*g.river.z*exp(-abs(p.y));}
+  if(g.scene.w==5.&&!plant){c+=lavaBounce(p,n,view,albedo,rough);}
   c+=rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
-  return vec4f(atmospheric(p,c),1.);
+  return vec4f(atmospheric(p,gradeTarget(c,select(g.stoneGrade,g.plantGrade,plant))),select(1.,20.+f32(id),plant));
 }
 
 struct Bird {
@@ -688,5 +760,5 @@ fn birdTurn(angle:f32)->mat2x2f {
   result+=mix(albedo,vec3f(1.),.13)*radiance*rim*.46;
   if(iris&&id==4u&&abs(p.z)>.114){result+=vec3f(1.5);}
   result+=rig(v.world,n,view,albedo,rough)+fireLight(v.world,n,view,albedo,rough);
-  return vec4f(atmospheric(v.world,result),1.);
+  return vec4f(atmospheric(v.world,result),41.);
 }

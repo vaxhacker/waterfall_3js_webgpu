@@ -1,3 +1,4 @@
+import { litStyles } from './build/styles.mjs'
 import { build, context } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -8,6 +9,7 @@ const destination = develop ? '.cache/dev' : 'dist'
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 const options = {
+  plugins: [litStyles],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -20,16 +22,28 @@ const options = {
   logLimit: 4,
 }
 if (develop) {
-  const ctx = await context(options)
+  const html = await readFile('public/index.html', 'utf8')
+  await writeFile(
+    destination + '/index.html',
+    html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js">'),
+  )
+  const { outfile, ...devOptions } = options
+  const ctx = await context({
+    ...devOptions,
+    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts' },
+    loader: { ...options.loader, '.bin': 'file' },
+    outdir: destination,
+  })
   await ctx.watch()
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
-  console.log(`Cascade → http://127.0.0.1:${port}`)
+  console.log(`Cascɐdè → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
   const html = await readFile('public/index.html', 'utf8')
   const [site, offline] = await Promise.all([
     build({
       ...options,
+      loader: { ...options.loader, '.bin': 'file' },
       metafile: true,
       outfile: undefined,
       outdir: destination,
@@ -42,46 +56,83 @@ if (develop) {
       logLevel: 'silent',
     }),
   ])
+  const worker = await build({
+    entryPoints: ['src/gpu/prepare-worker.ts'],
+    bundle: true,
+    write: false,
+    minify: true,
+    target: 'es2022',
+    // The page sends decoded mesh data once when it starts the worker.
+    loader: { '.bin': 'empty' },
+  })
+  const workerCode = worker.outputFiles[0].text
+  const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
+  await writeFile(destination + '/' + workerName, workerCode)
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.endsWith('.js'))
   const starter = outputs.find((file) => file.startsWith('assets/start-'))
-  if (!script || !starter) throw Error('Missing startup assets')
+  const geometry = outputs.find((file) => file.startsWith('assets/field-'))
+  if (!script || !starter || !geometry) throw Error('Missing startup assets')
   const marker = '<script defer src="app.js"></script>'
+  const audio = Object.fromEntries(
+    await Promise.all(
+      ['water', 'church', 'hall', 'reactor', 'forest'].map(async (name) => {
+        const file = 'audio/' + name + '.wav'
+        return [file, 'data:audio/wav;base64,' + (await readFile('public/' + file)).toString('base64')]
+      }),
+    ),
+  )
+  const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
+  const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
   const release = createHash('sha256')
+    .update(Buffer.concat(identity))
     .update(html)
+    .update(workerName)
     .update(script)
+    .update(JSON.stringify(audio))
     .update(await readFile('public/intro.webm'))
     .update(await readFile('public/preview.webp'))
     .digest('hex')
     .slice(0, 16)
   await writeFile('dist/version.json', JSON.stringify(release))
-  const siteHTML = html.replace('<head>', `<head><meta name="cascade-version" content="${release}">`)
+  const siteHTML = html.replace(
+    '<head>',
+    `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
+  )
   await writeFile(
     'dist/index.html',
     siteHTML.replace(
       marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="image" href="${starter}"><script defer src="${script}"></script>`,
+      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}"><script defer src="${script}"></script>`,
     ),
   )
   await writeFile(
     'dist/offline.html',
     html.replace(
       marker,
-      () => `<script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+      () =>
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script><script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
     'dist/site.json',
     JSON.stringify([
       'index.html',
+      ...branding,
       'preview.webp',
       'intro.webm',
       'version.json',
       'THIRD-PARTY-NOTICES.txt',
+      workerName,
+      ...Object.keys(audio),
       ...outputs,
     ]),
   )
-  if (test && process.argv.includes('--startup')) await (await import('./tests/startup.mjs')).startupTest()
+  if (test && process.argv.includes('--audio')) {
+    process.env.CASCADE_AUDIO_BROWSER = '1'
+    await import('./tests/audio.test.mjs')
+  } else if (test && process.argv.includes('--startup'))
+    await (await import('./tests/startup.mjs')).startupTest()
   else if (test) {
     await import('./tests/interface.mjs')
     if (!process.argv.includes('--interface')) {

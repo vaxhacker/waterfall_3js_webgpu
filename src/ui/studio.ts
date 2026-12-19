@@ -1,16 +1,30 @@
+import dialogStyles from './styles/dialog.css'
+import studioStyles from './styles/studio.css'
+import { foundation } from './foundation'
 import { shareURL } from '../sim/share'
-import { LitElement, css, html } from 'lit'
-import type { Shuffle } from '../sim/config'
+import { LitElement, html } from 'lit'
+import { randomScene, type Shuffle } from '../sim/config'
+import { colorHex, colorTargets } from '../sim/color'
+import { lockGroups, recipes, motionModes, shuffleDefaults, type Lock, type Recipe } from '../sim/random'
+import { defaults, presets, type Settings } from '../sim/settings'
 import { sceneFromPNG } from '../sim/png'
 import { emit } from './fields'
 import { icon } from './icons'
-import { action, shared } from './shared'
+import { action } from './shared'
 
 export type StudioMode = 'shuffle' | 'json'
 
 export class SceneStudio extends LitElement {
-  static override properties = { mode: {}, options: { attribute: false }, status: { state: true } }
-  declare mode: StudioMode
+  static override properties = {
+    settings: { attribute: false },
+    index: { attribute: false },
+    mode: {},
+    options: { attribute: false },
+    status: { state: true },
+  }
+  declare settings: Settings
+  declare index: number
+  declare mode: StudioMode | undefined
   declare options: Shuffle
   declare status: string
   private get editor() {
@@ -23,16 +37,20 @@ export class SceneStudio extends LitElement {
 
   constructor() {
     super()
-    this.options = { wild: false, tilt: 0, shape: 1, strength: 1, includeDisplay: false }
+    this.settings = defaults
+    this.index = 0
+    this.options = shuffleDefaults
   }
   async open(mode: StudioMode, json: string, apply: (text: string) => void) {
     this.link = ''
     this.mode = mode
+    if (mode === 'shuffle') this.updateOptions({ seed: this.freshSeed() })
     this.status = ''
     this.apply = apply
     await this.updateComplete
     if (mode === 'json') this.editor.value = this.pretty(json)
     this.dialog.showModal()
+    this.dialog.scrollTop = 0
   }
   private pretty(text: string) {
     const scene = JSON.parse(text)
@@ -73,7 +91,7 @@ export class SceneStudio extends LitElement {
   private save() {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([this.editor.value], { type: 'application/json' }))
-    a.download = 'Cascade-' + Date.now() + '.json'
+    a.download = 'Cascɐdè-' + Date.now() + '.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
   }
@@ -100,44 +118,209 @@ export class SceneStudio extends LitElement {
       this.status = String(error)
     }
   }
+  private lastSeed = ''
+  private freshSeed() {
+    return Math.floor(Math.random() * 2 ** 32)
+      .toString(36)
+      .padStart(7, '0')
+  }
+  private updateOptions(change: Partial<Shuffle>) {
+    this.options = { ...this.options, ...change }
+  }
   private slider(key: 'strength' | 'shape' | 'tilt', label: string, lo: number, hi: number) {
-    return html`<label
-      >${label}<output>${this.options[key].toFixed(2)}</output>
+    return html`<label class="distribution">
+      ${label}
       <input
         type="range"
         min=${lo}
         max=${hi}
+        aria-label=${label}
         .value=${String(this.options[key])}
         step="0.05"
-        @input=${(event: Event) => (this.options = { ...this.options, [key]: (event.target as HTMLInputElement).valueAsNumber })}
-    /></label>`
+        @input=${(event: Event) => this.updateOptions({ [key]: (event.target as HTMLInputElement).valueAsNumber })}
+      />
+      <output>${this.options[key].toFixed(2)}</output>
+    </label>`
   }
   private shuffle() {
-    const { wild, includeDisplay } = this.options
-    return html`<div>
-        ${['Coherent', 'All random'].map((label, i) => html`<button aria-pressed=${!!i === wild} @click=${() => (this.options = { ...this.options, wild: !!i })}>${label}</button>`)}
+    const { wild, remix, seed, locks = [], recipe, includeDisplay, includeAudio, motion } = this.options
+    const groups = Object.keys(lockGroups) as Lock[]
+    const options = { ...this.options, currentIndex: this.index }
+    const { settings: s, index, sound } = randomScene(this.settings, options)
+    const highlights = [
+      s.waterfallShape + ' falls',
+      s.liquid,
+      s.sky,
+      s.weather === 'Clear' ? '' : s.weather,
+      s.fish && s.fish + ' fish',
+      s.rays && s.rays + ' rays',
+      s.jellies && s.jellies + ' jellies',
+      s.fungi && s.mushroom,
+      sound,
+    ].filter(Boolean)
+    return html`<section class="generator">
+      <div class="profiles">
+        ${['Coherent', 'Remix', 'All random'].map(
+          (label, i) => html`
+            <button
+              aria-pressed=${i === (wild ? 2 : remix ? 1 : 0)}
+              @click=${() => this.updateOptions({ wild: i === 2, remix: i === 1 })}
+            >
+              ${label}
+            </button>
+          `,
+        )}
       </div>
-      <p>
-        ${wild ? 'Mix every material, landscape, switch and slider independently.' : 'Start with a curated preset, then vary its physics, lens and lighting.'}
-        Tilt favors higher or lower values. Higher shape keeps more values near the center.
+      <p class="hint">
+        ${
+          wild
+            ? 'Mix landscapes, materials and effects from across the gallery.'
+            : remix
+              ? 'Vary the current scene. Strength controls how far the sliders move.'
+              : 'Choose a recipe or draw a starting point from the full gallery.'
+        }
       </p>
+      <div class="inputs">
+        ${
+          wild || remix
+            ? ''
+            : html`<label
+                >Recipe
+                <select
+                  aria-label="Recipe"
+                  @change=${(e: Event) => this.updateOptions({ recipe: (e.target as HTMLSelectElement).value as Recipe })}
+                >
+                  ${Object.keys(recipes).map((name) => html`<option ?selected=${name === recipe}>${name}</option>`)}
+                </select>
+              </label>`
+        }
+        <label
+          >Seed
+          <input
+            type="text"
+            maxlength="64"
+            aria-label="Seed"
+            autocapitalize="off"
+            spellcheck="false"
+            .value=${String(seed ?? '')}
+            @input=${(e: Event) => this.updateOptions({ seed: (e.target as HTMLInputElement).value })}
+          />
+        </label>
+        <button title="Preview another seed" @click=${() => this.updateOptions({ seed: this.freshSeed() })}>
+          ${icon('shuffle', 15)} New seed
+        </button>
+      </div>
+      <aside>
+        <div class="sample">
+          <strong>${wild ? s.region : presets[index]!.name}</strong>
+          <span>${s.look}</span>
+        </div>
+        <span>${highlights.join(' · ')}</span>
+        <small>
+          ${s.flow.toFixed(1)} m³/s · ${s.gravity.toFixed(2)} m/s² · ${s.fov}° view
+          ${wild && includeDisplay ? html`<br />${s.size} · ${s.quality} · ${s.model}` : ''}
+        </small>
+        ${
+          s.tintWaterAmount || s.tintSkyAmount
+            ? html` <div class="swatches" aria-label="Scene tints">
+                ${colorTargets.map(
+                  (id) =>
+                    html`<span
+                      title=${id + ' · ' + colorHex(s, id)}
+                      style=${'background:' + colorHex(s, id)}
+                    ></span>`,
+                )}
+              </div>`
+            : ''
+        }
+      </aside>
+      ${
+        this.lastSeed && this.lastSeed !== seed
+          ? html`<button class="recall" @click=${() => this.updateOptions({ seed: this.lastSeed })}>
+              ${icon('reset', 13)} Last seed · ${this.lastSeed}
+            </button>`
+          : ''
+      }
       ${this.slider('strength', 'Strength', 0, 1.5)} ${this.slider('tilt', 'Tilt', -1, 1)}
       ${this.slider('shape', 'Shape', 0.1, 4)}
-      ${wild ? html`<label><input type="checkbox" .checked=${includeDisplay} @change=${() => (this.options = { ...this.options, includeDisplay: !includeDisplay })} /> Include quality, debug views and up to 16K resolution</label>` : ''}
-      <button
-        class="primary"
-        @click=${() => {
-          emit(this, 'shuffle', this.options)
-          this.dialog.close()
-        }}
-      >
-        ${icon('shuffle', 16)} Randomize scene
-      </button>`
+      <p class="hint">Tilt favors low or high values. Higher shape clusters values near the center.</p>
+      <div class="motion">
+        <label
+          >Motion
+          <select
+            aria-label="Motion"
+            ?disabled=${locks.includes('Modulation')}
+            @change=${(e: Event) => this.updateOptions({ motion: (e.target as HTMLSelectElement).value as (typeof motionModes)[number] })}
+          >
+            ${motionModes.map((name) => html`<option value=${name} ?selected=${name === motion}>${name === 'Scene' ? 'Automatic' : name}</option>`)}
+          </select>
+        </label>
+        <label
+          ><input
+            type="checkbox"
+            .checked=${!!includeAudio}
+            @change=${() => this.updateOptions({ includeAudio: !includeAudio })}
+          />
+          Remix sound</label
+        >
+      </div>
+      <details>
+        <summary>
+          ${icon('pin', 15)} Lock current settings <span>${locks.length} / ${groups.length}</span>
+        </summary>
+        <div class="locks">
+          ${groups.map(
+            (group) =>
+              html`<button
+                aria-pressed=${locks.includes(group)}
+                @click=${() =>
+                  this.updateOptions({
+                    locks: locks.includes(group) ? locks.filter((k) => k !== group) : [...locks, group],
+                  })}
+              >
+                ${locks.includes(group) ? icon('check', 13) : ''}${group}
+              </button>`,
+          )}
+        </div>
+        <div>
+          <button @click=${() => this.updateOptions({ locks: groups })}>Lock all</button>
+          <button @click=${() => this.updateOptions({ locks: [] })}>Unlock all</button>
+        </div>
+      </details>
+      ${
+        wild
+          ? html`<label class="display"
+              ><input
+                type="checkbox"
+                .checked=${includeDisplay}
+                @change=${() => this.updateOptions({ includeDisplay: !includeDisplay })}
+              />
+              Include quality, debug views and up to 16K resolution
+            </label>`
+          : ''
+      }
+      <footer>
+        <button @click=${() => this.updateOptions({ ...shuffleDefaults, remix: false, includeAudio: false })}>
+          Reset
+        </button>
+        <button
+          class="primary"
+          ?disabled=${!seed}
+          @click=${() => {
+            this.lastSeed = String(seed)
+            emit(this, 'shuffle', options)
+            this.dialog.close()
+          }}
+        >
+          ${icon('shuffle', 16)} Randomize scene
+        </button>
+      </footer>
+    </section>`
   }
   private json() {
     return html`<p>
-        Edit this snapshot or load a saved scene. Cascade PNGs store the same data in EXIF. Restoring
-        restarts the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
+        Edit this snapshot or load a saved scene. Cascɐdè PNGs store the same data in EXIF. Restoring restarts
+        the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
       </p>
       <textarea
         @input=${() => {
@@ -159,95 +342,26 @@ export class SceneStudio extends LitElement {
         <button @click=${() => this.renderRoot.querySelector('input')!.click()}>Open PNG / JSON</button>
         <button class="primary" @click=${this.restore}>Apply</button>
       </div>
-      ${this.link ? html`<input class="url" aria-label="Share URL" readonly style="width:100%" .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}
+      ${this.link ? html`<input class="url" aria-label="Share URL" readonly .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}
       <output role="status">${this.status}</output>`
   }
   protected override render() {
-    return html`<dialog class="glass" aria-labelledby="studio-title">
+    return html`<dialog
+      class="glass"
+      aria-labelledby="studio-title"
+      @close=${() => {
+        if (!this.dialog.open && this.mode === 'shuffle') this.mode = undefined
+      }}
+    >
       <header>
         <h2 id="studio-title">
           ${icon(this.mode ?? 'json')}${this.mode === 'json' ? 'Scene JSON' : 'Randomize'}
         </h2>
         ${action('close', 'Close', () => this.dialog.close())}
       </header>
-      ${this.mode === 'json' ? this.json() : this.shuffle()}
+      ${this.mode === 'json' ? this.json() : this.mode === 'shuffle' ? this.shuffle() : ''}
     </dialog>`
   }
-  static override styles = [
-    shared,
-    css`
-      dialog {
-        width: min(490px, 94vw);
-        max-height: 90dvh;
-        padding: 20px 24px;
-        color: inherit;
-        scrollbar-width: thin;
-      }
-      dialog::backdrop {
-        background: #0311118a;
-        backdrop-filter: blur(4px);
-      }
-      header,
-      div {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
-      }
-      p,
-      label {
-        display: block;
-        font-size: 13px;
-        line-height: 1.55;
-        color: #c7dada;
-        margin: 12px 0;
-      }
-      button:not(.square) {
-        font-size: 13px;
-        border: 1px solid #ffffff26;
-        padding: 9px 10px;
-        flex: auto;
-      }
-      .primary {
-        background: var(--aqua);
-        color: #0d2627;
-        font-weight: 600;
-      }
-      .primary:hover {
-        background: color-mix(in srgb, var(--aqua) 55%, white);
-        color: #0e2021;
-      }
-      input {
-        accent-color: var(--aqua);
-      }
-      input[type='range'] {
-        display: block;
-        width: 100%;
-        margin: 6px 0 15px;
-      }
-      output {
-        color: var(--aqua);
-        font-size: 13px;
-        overflow-wrap: anywhere;
-      }
-      label output {
-        float: right;
-      }
-      textarea {
-        width: 100%;
-        resize: vertical;
-        height: min(38dvh, 420px);
-        color: #cafff6;
-        background: #020c0e66;
-        border: 1px solid #ffffff26;
-        border-radius: 9px;
-        padding: 12px;
-        font: 12px/1.5 monospace;
-        margin-bottom: 12px;
-        scrollbar-width: thin;
-      }
-    `,
-  ]
+  static override styles = [...foundation, dialogStyles, studioStyles]
 }
 customElements.define('scene-studio', SceneStudio)

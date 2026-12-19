@@ -1,0 +1,120 @@
+aside {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--detail-width);
+  contain: strict;
+  border-left: 1px solid #deffff1a;
+  background: #0610134d;
+}
+.status {
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.status span {
+  color: #aec5c7;
+  letter-spacing: 0.05em;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.frame {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  aspect-ratio: 16/9;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0s;
+}
+.live {
+  left: 12px;
+  background: #041719cc;
+  letter-spacing: 0.08em;
+}
+.live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--aqua);
+  border-radius: 50%;
+}
+canvas:not([data-time]) + .live {
+  display: none;
+}
+canvas[data-time] {
+  opacity: 1;
+  transition: opacity 0.26s ease-in-out;
+}
+h4 {
+  font-size: clamp(23px, 2vw, 34px);
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+  margin: 22px 0 10px;
+}
+p {
+  line-height: 1.6;
+  color: #c6d7d7;
+  margin: 0;
+  text-wrap: pretty;
+}
+dl {
+  margin: 24px 0;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  padding: 17px 0;
+  border-block: 1px solid #fff2;
+  gap: 8px;
+}
+dt {
+  font-size: var(--ui-detail);
+  color: #9eb4b7;
+  margin-bottom: 6px;
+}
+dd {
+  margin: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+footer {
+  justify-content: space-between;
+  gap: 10px;
+  color: #bdd1d2;
+  font-size: var(--ui-label);
+}
+.load,
+.reset {
+  padding: 11px 17px;
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+  font-weight: 600;
+}
+.load:hover,
+.reset:hover {
+  filter: brightness(1.1);
+}
+.active {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--aqua);
+}
+.empty {
+  text-align: center;
+  margin: 12% auto;
+}
+.empty h4 {
+  font-size: 20px;
+}
+.reset {
+  margin-top: 16px;
+}
