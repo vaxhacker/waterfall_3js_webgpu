@@ -11,7 +11,7 @@ const options = {
   bundle: true,
   minify: !serve || test,
   target: 'es2022',
-  loader: { '.wgsl': 'text' },
+  loader: { '.wgsl': 'text', '.webp': 'dataurl' },
   outfile: destination + '/app.js',
   sourcemap: serve && !test,
   logLevel: 'info',

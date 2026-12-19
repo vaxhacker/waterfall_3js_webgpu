@@ -1,13 +1,27 @@
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
-import { beds, detail, liquids, models, skies, spaces, type Settings } from '../sim/settings'
+import { PIT } from '../sim/hearth'
+import {
+  balls,
+  looks,
+  regions,
+  weatherTypes,
+  beds,
+  detail,
+  liquids,
+  models,
+  skies,
+  spaces,
+  type Settings,
+} from '../sim/settings'
 import { landscape } from './landscape'
 import { Terrain } from '../sim/terrain'
 import { WaveGrid } from './solver'
 import common from './common.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
+import elements from './elements.wgsl'
 import pool from './pool.wgsl'
 import post from './post.wgsl'
 
@@ -72,6 +86,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     texture(3, true),
     { binding: 4, visibility: F, sampler: { type: 'comparison' } },
     storage(5),
+    { binding: 7, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
     { binding: 6, visibility: F, buffer: { type: 'read-only-storage' } },
   ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3)])
@@ -80,7 +95,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2)])
   const shader = (label: string, body: string) => device.createShaderModule({ code: common + body, label })
   const env = shader('Landscape', scene),
-    drops = shader('Cascade', falls)
+    drops = shader('Cascade', falls + elements)
   const surface = shader('Refraction', pool),
     grade = shader('Optics', post)
   function pipeline(
@@ -136,6 +151,10 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     bright,
     finish,
     shadow,
+    logs: pipeline(drops, 'logVS', 'logFS', { depth: 'write' }),
+    flame: pipeline(drops, 'flameVS', 'flameFS', { depth: 'read', transparent: true }),
+    plume: pipeline(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
+    weather: pipeline(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
     sky: pipeline(env, 'quad', 'atmosphere', { depth: 'read' }),
     rocks: pipeline(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write' }),
     curtain: pipeline(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true }),
@@ -169,17 +188,18 @@ function targets(device: GPUDevice, w: number, h: number, quality: number) {
 }
 export class Renderer {
   private readonly p: ReturnType<typeof makePipelines>
-  private readonly stone: GPUBuffer
+  private stone: GPUBuffer
+  private area: string
   private readonly bodyData = new Float32Array(MAX_BODIES * 12)
   private readonly bodies: GPUBuffer
   private readonly shadow: GPUTexture
   private readonly noise: GPUTexture
   private readonly uniforms: GPUBuffer[]
-  readonly terrain: Terrain
-  private readonly bed: GPUBuffer
+  terrain: Terrain
+  private bed: GPUBuffer
   private readonly shared: GPUBindingResource[]
   private readonly sunGroup: GPUBindGroup
-  private readonly counts: number[]
+  private counts: number[]
   private images?: ReturnType<typeof targets>
   private indices?: GPUBuffer
   private grid?: WaveGrid
@@ -191,13 +211,16 @@ export class Renderer {
   constructor(
     private readonly device: GPUDevice,
     format: GPUTextureFormat,
+    private readonly maps: GPUTexture,
+    settings: Settings,
   ) {
     this.p = makePipelines(device, format)
-    const { vertices, solidCount } = landscape()
+    this.area = settings.region + settings.fire
+    const { vertices, solidCount } = landscape(settings)
     this.counts = [solidCount, vertices.length / 8]
     this.stone = this.upload(vertices, GPUBufferUsage.VERTEX)
     this.terrain = new Terrain(vertices, solidCount)
-    this.bed = this.upload(this.terrain.heights, GPUBufferUsage.STORAGE)
+    this.bed = this.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
     this.bodies = device.createBuffer({
       size: this.bodyData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -211,6 +234,7 @@ export class Renderer {
     const linear = device.createSampler({
       magFilter: 'linear',
       minFilter: 'linear',
+      mipmapFilter: 'linear',
       addressModeU: 'repeat',
       addressModeV: 'repeat',
     })
@@ -218,9 +242,10 @@ export class Renderer {
       compare: 'less-equal',
       magFilter: 'linear',
       minFilter: 'linear',
+      mipmapFilter: 'linear',
     })
     this.uniforms = [0, 1].map(() =>
-      device.createBuffer({ size: 384, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      device.createBuffer({ size: 768, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
     )
     this.shared = [
       this.noise.createView(),
@@ -254,6 +279,7 @@ export class Renderer {
       this.bodies,
       this.bed,
       this.shadow,
+      this.maps,
       this.noise,
       ...this.uniforms,
       ...Object.values(this.images ?? {}),
@@ -282,6 +308,18 @@ export class Renderer {
     const { device, p } = this
     const w = output.width,
       h = output.height
+    if (s.region + s.fire !== this.area) {
+      const { vertices, solidCount } = landscape(s)
+      this.area = s.region + s.fire
+      this.stone.destroy()
+      this.stone = this.upload(vertices, GPUBufferUsage.VERTEX)
+      this.counts = [solidCount, vertices.length / 8]
+      this.terrain = new Terrain(vertices, solidCount)
+      sim.terrain = this.terrain
+      device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+      this.shadowKey = ''
+      this.clear()
+    }
     this.setup(w, h, q)
     const rt = this.images!,
       grid = this.grid!
@@ -292,7 +330,12 @@ export class Renderer {
     }
     grid.advance(cmd, sim, s, steps)
     const globals = this.uniforms.map((buffer) =>
-      this.group(this.p.globals, [{ buffer }, ...this.shared, { buffer: grid.current }]),
+      this.group(this.p.globals, [
+        { buffer },
+        ...this.shared,
+        { buffer: grid.current },
+        this.maps.createView(),
+      ]),
     )
     const sun = new Vector3().setFromSphericalCoords(
       1,
@@ -355,6 +398,68 @@ export class Renderer {
         h,
         sunScreen.z > 1 ? 9 : sunScreen.x * 0.5 + 0.5,
         0.5 - sunScreen.y * 0.5,
+        looks.indexOf(s.look),
+        s.grain / 100,
+        s.textureScale,
+        regions.indexOf(s.region),
+        s.fluidity,
+        s.lip,
+        s.reach,
+        s.breakup,
+        s.attack,
+        s.hold,
+        s.decay,
+        s.pulse / 100,
+        s.beads,
+        s.stretch,
+        s.variance / 100,
+        s.sunlight,
+        s.freeze / 100,
+        s.icicles,
+        s.frost / 100,
+        s.translucency / 100,
+        weatherTypes.indexOf(s.weather),
+        s.rain / 100,
+        s.slant,
+        s.fallSpeed,
+        s.flakes,
+        s.fluff / 100,
+        s.lightning / 100,
+        s.leafFall / 100,
+        s.shrubs / 100,
+        s.grass / 100,
+        s.hemp / 100,
+        s.sway,
+        s.hempHeight,
+        s.hempLeaf,
+        s.autumn / 100,
+        +s.foliage,
+        s.waveK,
+        s.phase,
+        s.harmonic,
+        s.chaos,
+        s.fire ? s.firePower : 0,
+        s.flame,
+        s.warmth,
+        s.flicker / 100,
+        s.embers / 100,
+        s.smoke / 100,
+        s.steam / 100,
+        +s.fire,
+        ...sim.hearth.tip.toArray(),
+        sim.hearth.heat,
+        ...sim.hearth.steamAt.toArray(),
+        sim.hearth.steam,
+        s.focus,
+        s.aperture / 100,
+        +s.bars,
+        +s.inverted,
+        ...PIT.toArray(),
+        +(s.fire || sim.hearth.state !== 'Ready'),
+        +(sim.hearth.state === 'Floating'),
+        s.roll,
+        0,
+        0,
       ])
       device.queue.writeBuffer(this.uniforms[i]!, 0, u)
     }
@@ -369,7 +474,7 @@ export class Renderer {
           b.v.y,
           b.v.z,
           b.age,
-          b.kind === 'drop' ? 0 : b.kind === 'stone' ? 1 : 2,
+          b.kind === 'drop' ? 0 : b.kind === 'stone' ? 1 : 2 + balls.indexOf(b.kind),
           b.angle,
           0,
           0,
@@ -392,7 +497,12 @@ export class Renderer {
       s.space,
       s.foliage,
       s.warp,
-      s.space === 'Gorge' ? 0 : sim.time,
+      s.space === 'Gorge' ? Math.floor(sim.time * 4) * Math.min(1, s.sway) : sim.time,
+      s.shrubs,
+      s.grass,
+      s.hemp,
+      s.hempHeight,
+      s.hempLeaf,
     ].join('/')
     if (s.shadows && this.shadowKey !== shadowKey) {
       const pass = cmd.beginRenderPass({ colorAttachments: [], depthStencilAttachment: z(this.shadow) })
@@ -420,11 +530,23 @@ export class Renderer {
       pass.setPipeline(p.rocks)
       pass.setVertexBuffer(0, this.stone)
       pass.draw(count)
-      if (s.flow > 0) {
+      if (s.flow > 0 || s.freeze > 0) {
         pass.setPipeline(p.curtain)
         pass.draw(m * m * 6, 15)
         pass.setPipeline(p.spray)
         pass.draw(6, [2600, 8500, 24000][q]!)
+      }
+      if (s.fire || sim.hearth.state !== 'Ready') {
+        pass.setPipeline(p.logs)
+        if (s.fire) pass.draw(16 * 6, 7, 0, 1)
+        if (sim.hearth.state !== 'Ready') pass.draw(16 * 6, 1)
+        if (s.fire || sim.hearth.heat > 0.04) {
+          pass.setPipeline(p.flame)
+          if (s.fire) pass.draw(6, 1)
+          if (sim.hearth.heat > 0.04) pass.draw(6, 1, 0, 1)
+        }
+        pass.setPipeline(p.plume)
+        pass.draw(6, 384)
       }
       if (sim.bodies.length) {
         pass.setPipeline(p.bodies)
@@ -458,6 +580,20 @@ export class Renderer {
       drops.setBindGroup(1, this.group(p.lens, [rt.opaque.createView()]))
       drops.draw(6, sim.bodies.length)
       drops.end()
+    }
+    if ((s.foliage && s.leafFall > 0) || s.weather !== 'Clear') {
+      const precip = cmd.beginRenderPass({
+        colorAttachments: [color(rt.color, 'load')],
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+      })
+      precip.setPipeline(p.weather)
+      precip.setBindGroup(0, globals[0]!)
+      if (s.foliage && s.leafFall > 0) precip.draw(6, 160)
+      if (s.weather !== 'Clear') {
+        const count = s.weather === 'Drizzle' ? 2400 : s.weather === 'Blizzard' ? 28000 : 12500
+        precip.draw(6, Math.floor((count * s.rain) / 100), 0, 160)
+      }
+      precip.end()
     }
     const inputs = [rt.color.createView(), rt.depth.createView()]
     for (const bloom of [true, false]) {

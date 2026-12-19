@@ -26,23 +26,35 @@ fn corner(id:u32)->vec2f {
   let x=uv.x-0.5;
   let t=uv.y*1.5-0.43;
   let fall=max(0.,t);
-  let flow=sqrt(g.fluid.x/10.5);
-  let clock=t*g.physics.z-g.eye.w;
-  let width=s.y*(0.16+0.84*flow)*(0.94+fall*fall*0.31);
+  let frozen=g.ice.x;
+  let clock=t*g.physics.z-g.eye.w*(1.-frozen);
+  let flow=sqrt(g.fluid.x*flowPulse(-clock)/10.5);
+  let channel=noise(vec2f(x*11.+s.x*5.,13.));
+  let overhang=(channel-0.5)*g.cascade.w;
+  let width=s.y*g.cascade.y*max(frozen,0.13+0.87*flow)*(0.94+fall*fall*0.31);
   let visc=1./(1.+g.fluid.y*0.64);
   let u=vec2f(x*width*8.+instanceOffset(instance),clock*2.4);
-  let turbulence=(fbm(u)-0.5)*visc;
+  let turbulence=(fbm(u)-0.5)*visc*g.cascade.w;
+  let ledge=overhang*(0.32+0.36*t);
+  let hanging=1.-smoothstep(frozen-0.09,frozen+0.09,channel);
   let jet=(noise(vec2f(u.x*0.36,13.8+layer*1.3))-0.5);
-  var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+t*(1.48+flow*0.75));
+  var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+ledge+t*(1.48+flow*0.75)*g.cascade.z);
   p.x+=turbulence*(0.17+fall*0.99)+jet*0.21+fall*fall*0.19+g.physics.y*fall*fall*0.38;
   p.y+=turbulence*0.18+layer*0.045;
   p.z+=jet*(0.58+fall*0.86)+turbulence*(0.26+fall*0.48)+layer*0.17+min(0.,t)*7.;
+  let root=s.z+ledge*0.39;
+  p.y+=ledge*(1.-fall)*0.39;
+  let spire=noise(vec2f(x*width*31.,layer*3.7));
+  let tip=root-(0.21+spire*0.44)*g.ice.y*s.z;
+  let length=mix(max(0.,tip),0.,step(0.32,channel));
+  p.y=mix(p.y,mix(root,max(-0.14,length),min(1.,fall*fall)),hanging*frozen);
+  p.z+=hanging*frozen*(0.18*spire-fall*0.74);
   p=warp(p);
   return Ribbon(clip(p),p,vec3f(x,clock,fall),layer);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 @fragment fn fallsFS(r:Ribbon)->@location(0) vec4f {
-  if (g.fluid.x<=0.01 || r.world.y<0.) {discard;}
+  if ((g.fluid.x*flowPulse(-r.coords.y)<=0.01 && g.ice.x<0.01) || r.world.y<0.) {discard;}
   let t=r.coords.z;
   let p=r.world;
   let visc=1./(1.+g.fluid.y*0.64);
@@ -55,7 +67,10 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
   let foam=sat((swirl*0.22+strands*0.52+fine*0.26-0.335)*2.8+t*0.22);
   let edge=(1.-smoothstep(0.39,0.5,abs(r.coords.x)));
   let streak=smoothstep(0.25,0.61,fbm(vec2f(p.x*3.1+t*0.23,8.5)));
-  let alpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
+  let liquidAlpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
+  let fluting=fbm(vec2f(p.x*42.,p.y*0.6));
+  let ice=smoothstep(0.,1.,sat(2.*g.ice.x+fluting-0.85));
+  let alpha=mix(liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.),edge*(1.-0.42*g.ice.w),ice);
   if(alpha<0.09){discard;}
   let n=normalize(vec3f((fine-0.5)*2.,1.-smoothstep(0.,0.24,t),0.18+smoothstep(0.,0.15,t)));
   let v=normalize(g.eye.xyz-p);
@@ -67,7 +82,17 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
   color*=light;
   color+=sky(reflect(-v,n))*schlick(0.035,dot(n,v))*0.44;
   color+=pow(sat(fine*1.18),6.)*lightColor()*0.17;
-  if(g.scene.w>=4.){color+=g.tint.rgb*(1.+fine*2.);}
+  if(g.scene.w==4.||g.scene.w==5.){color+=g.tint.rgb*(1.+fine*2.);}
+  if(g.scene.w==6.){color=vec3f(0.96,0.95,0.85)*(0.48+0.64*strands+pow(fine,4.));}
+  if(g.style.x>=2.){
+    let wisps=fbm(uv*vec2f(2.4,3.2)+vec2f(t*t*3.5,swirl*4.));
+    color*=0.67+0.66*wisps;
+    color+=smoothstep(0.39,0.79,wisps)*t*t*skyTint()*0.4;
+  }
+  let cracks=abs(fbm(p.xy*vec2f(8.,3.)+fluting)-0.5);
+  let crystal=mix(vec3f(0.055,0.22,0.36),vec3f(0.81,0.92,1.),sat(fluting*0.84+g.ice.z*0.32+0.45*exp(-cracks*86.)));
+  color=mix(color,crystal*skyTint()*(0.6+s+pow(fluting,8.)*3.),ice);
+  color+=fireLight(p,n,v,color,0.15);
   return vec4f(atmospheric(p,color),alpha*select(0.96,0.73,r.layer>0.));
 }
 
@@ -82,14 +107,19 @@ struct Particle {
 fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   let uv=corner(id)*2.-1.;
   let pos=clip(p);
-  let xy=pos.xy+uv*r*vec2f(length(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x)),length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+  let q=uv*r;
+  let a=rotation-radians(g.flags.y)-g.lens.w*PI;
+  let xy=pos.xy+vec2f(q.x*cos(a)-q.y*sin(a),q.y*cos(a)+q.x*sin(a))*vec2f(length(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x)),length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
   return Particle(vec4f(xy,pos.zw),p,uv,vec3f(kind,alpha,rotation));
 }
 @vertex fn bodiesVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {
   let b=bodies[i];
-  let width=select(1.,1.18,b.info.x==1.);
-  let height=select(1.+min(0.36,length(b.v.xyz)*0.025),0.48+abs(sin(b.info.y))*0.22,b.info.x==1.);
-  return billboard(id,warp(b.p.xyz),b.p.w*vec2f(width,height),b.info.x,1.,b.info.y);
+  let seed=hash(f32(i)+43.);
+  let volume=select(1.,g.droplet.x,b.info.x==0.);
+  let strain=select(0.,g.droplet.y*g.droplet.z*(0.27+seed)*length(b.v.xyz)/(9.+g.fluid.z*0.064),b.info.x==0.);
+  let width=select(inverseSqrt(1.+strain),1.18,b.info.x==1.);
+  let height=select(1.+strain,0.48+abs(sin(b.info.y))*0.22,b.info.x==1.);
+  return billboard(id,warp(b.p.xyz),b.p.w*volume*vec2f(width,height),b.info.x,1.,select(b.info.y*0.06,-atan2(b.v.x,b.v.y+0.001),b.info.x==0.));
 }
 @vertex fn sprayVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {
   let k=f32(i)*13.18;
@@ -100,15 +130,15 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   let mist=i%10u==0u;
   let curtain=i%3u==0u;
   let s=stream(select(0u,i%5u,r.w<0.37));
-  let x=s.x+(r.x-0.5)*s.y*flow;
-  let strength=visc*flow;
+  let x=s.x+(r.x-0.5)*s.y*flow*g.cascade.y;
+  let strength=visc*flow*g.cascade.w;
   let t=fract(hash(k+23.)+clock*(0.5+r.z)*select(1.32,0.66,mist)/g.physics.z);
   let velocity=vec2f((r.z-0.5)*3.,r.y*2.)*strength;
-  var p=vec3f(x+velocity.x*t,4.*t*(1.-t)*r.w*r.w*strength*1.75,s.w+2.15+velocity.y*t);
+  var p=vec3f(x+velocity.x*t,4.*t*(1.-t)*r.w*r.w*strength*1.75,s.w+2.15*g.cascade.z+velocity.y*t);
   var size=vec2f(0.005+0.017*r.z*r.z)*(1.+g.fluid.z*0.001);
   var a=0.92*(1.-t*t)*g.fx.z;
   if(curtain){
-    p=vec3f(x+(r.z-0.5)*0.74*t,s.z*(1.-t*t),s.w+t*(2.14+r.y*1.14));
+    p=vec3f(x+(r.z-0.5)*0.74*t,s.z*(1.-t*t),s.w+t*(2.14+r.y*1.14)*g.cascade.z);
     size.y*=1.+t*2.;
   }
   if(mist){
@@ -118,7 +148,11 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
     a=0.075*sin(t*PI)*g.optics.w/(1.+0.97*g.post.w*g.post.w);
   }
   p.x+=t*t*g.physics.y*0.48;
-  return billboard(id,warp(p),size,select(0.,3.,mist),a*min(1.,flow),0.);
+  if(!mist){
+    size*=g.droplet.x*vec2f(1.,1.+g.droplet.y*g.droplet.z*(r.y*r.y*1.65-0.34));
+  }
+  let opacity=a*min(1.,flow)*(1.-g.ice.x)*flowPulse(clock-t*g.physics.z);
+  return billboard(id,warp(p),size,select(0.,9.,mist),opacity,(r.x-0.5)*g.droplet.z*1.35);
 }
 @fragment fn objectsFS(v:Particle)->@location(0) vec4f {
   if(v.attrs.x<0.5 && g.detail.z==0.){discard;}
@@ -126,10 +160,11 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
 }
 @fragment fn particleFS(v:Particle)->@location(0) vec4f {return particleColor(v);}
 fn particleColor(v:Particle)->vec4f {
-  let r2=dot(v.uv,v.uv);
+  let wobble=1.+g.droplet.z*(0.095*v.uv.y+0.078*sin(3.*atan2(v.uv.y,v.uv.x)+v.attrs.z+g.eye.w*6.));
+  let r2=dot(v.uv,v.uv)*select(1.,max(1.,wobble),v.attrs.x<0.5);
   if(r2>1. || (g.detail.z>0. && v.world.y<0.)){discard;}
   let kind=v.attrs.x;
-  if(kind>2.5){
+  if(kind>8.5){
     let d=fbm(v.uv*3.+v.world.xz);
     return vec4f(skyTint()*1.36,v.attrs.y*(1.-r2)*d);
   }
@@ -138,9 +173,16 @@ fn particleColor(v:Particle)->vec4f {
   let gloss=pow(h,46.);
   var c=g.tint.rgb*0.78+skyTint()*(0.19+0.76*r2+0.65*sat(n.y))+gloss*4.;
   if(abs(kind-1.)<0.5){c=vec3f(0.078,0.066,0.055)*(0.5+h)+gloss;}
-  if(abs(kind-2.)<0.5){c=vec3f(0.94,0.35,0.06)*(0.5+h)+gloss*0.4;}
+  if(kind>1.5){
+    c=vec3f(0.79,0.39,0.12)*(0.27+h)+gloss*0.3;
+    if(abs(kind-3.)<0.5){c=vec3f(0.86,0.062,0.024)*(0.28+h)+gloss*0.9;}
+    if(abs(kind-4.)<0.5){c=sky(reflect(vec3f(0.,0.,-1.),n))*0.88+gloss;}
+    if(abs(kind-5.)<0.5){c=select(vec3f(1.,0.87,0.64),vec3f(0.05,0.55,0.94),sin(atan2(n.y,n.x)*4.+v.attrs.z)>0.)*(0.43+h);}
+    if(abs(kind-6.)<0.5){c=vec3f(0.37,0.16,0.045)*(0.61+0.21*sin(n.y*26.+sin(n.x*6.)))*(0.3+h);}
+  }
+  c+=fireLight(v.world,n,normalize(g.eye.xyz-v.world),c,0.38);
   if(kind>0.){c*=0.75+0.46*noise(v.uv*22.+v.attrs.z);}
-  if(g.scene.w>=4. && kind==0.){c+=g.tint.rgb*1.9;}
+  if((g.scene.w==4.||g.scene.w==5.) && kind==0.){c+=g.tint.rgb*1.9;}
   return vec4f(c,v.attrs.y*select(1.,0.61+0.38*r2,kind==0.));
 }
 
@@ -155,7 +197,8 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
   return mix(sky(d),background,weight);
 }
 @fragment fn lensFS(v:Particle)->@location(0) vec4f {
-  let r2=dot(v.uv,v.uv);
+  let wobble=1.+g.droplet.z*(0.095*v.uv.y+0.078*sin(3.*atan2(v.uv.y,v.uv.x)+v.attrs.z+g.eye.w*6.));
+  let r2=dot(v.uv,v.uv)*select(1.,max(1.,wobble),v.attrs.x<0.5);
   if(v.attrs.x>0.5 || r2>1.){discard;}
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -177,6 +220,7 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
   let spec=pow(sat(dot(n,normalize(view+up*0.68-right*0.57))),116.);
   let caustic=pow(sat(dot(n,normalize(view-up*1.22+right*0.65))),15.);
   c+=skyTint()*(rim*0.75+spec*4.+caustic*0.67);
-  if(g.scene.w>=4.){c+=g.tint.rgb*1.2;}
+  if((g.scene.w==4.||g.scene.w==5.)){c+=g.tint.rgb*1.2;}
+  if(g.scene.w==6.){c=mix(c,g.tint.rgb,0.86)+spec;}
   return vec4f(c,1.);
 }

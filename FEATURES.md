@@ -5,17 +5,33 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Simulation and interaction
 
 - [x] **Waterfall and flow rate** — five overlapping streams, each made of three tessellated sheets with gravity-driven flight, wind and animated turbulence. Set flow to zero to stop the source.
-- [x] **Different liquids** — water, honey, liquid metal, oil, plasma and magma. Switching liquids changes tint, density, viscosity, tension, optical index and absorption. Fictional liquids have artistic values.
+- [x] **Different liquids** — water, honey, liquid metal, oil, plasma, magma and Elmer’s Glue. Try White Ribbon for a milky, slow-moving cascade with elongated drops. Switching liquids changes tint, density, viscosity, tension, optical index and absorption. Fictional liquids have artistic values.
+- [x] **Lip, fluidity and flow envelope** — width, projection, breakup, attack, sustain, decay and pulse depth. The smooth pulse travels down each sheet with the flow. Fluidity alters flight time, swell phase, damping and underwater drag.
+- [x] **Drop variation** — size, stretch and shape variance affect waterfall spray and interactive drops. Speed and tension alter the aspect ratio of thrown droplets.
 - [x] **Surfaces and wetness** — mossy basalt, ice, sandstone, obsidian and chrome. A raster of the rock mesh supplies shoreline barriers, collision heights and slopes. Spray impacts leave wet marks that fade.
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
-- [x] **Buoyancy** — drop cork balls and adjust density, drag and uplift. The immersed fraction is estimated relative to the mean free surface.
+- [x] **Buoyancy and ball choices** — drop or flick cork, rubber, steel, beach and wood balls. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
+- [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six time scales cover 0.05× to 2×. Period advances one 120 Hz tick.
 - [x] **Alternative spaces** — low-gravity floating rocks in Orbit, twisted geometry and circulating forces in Vortex, and mirrored periodic boundaries in Klein bottle mode. The latter changes the topology of the pool and trajectories, with a visual bend for the scene. It skips ordinary rock collision boundaries to allow wraparound.
+- [x] **Möbius and Saddle** — Möbius mirrors the pool at one pair of edges and reverses transverse body velocity at that seam. Its other edges are open to bodies and clamped for the wave stencil. Saddle bends the visible pool and applies an opposing force along the two horizontal axes.
+- [x] **Campfire and stick** — toss a stick into the fire, lift, drag, toss again or quench. A heat state controls char glow, flame, carried light and the steam released on entry. Quenching adds a ripple. The throw uses a timed ballistic arc to a chosen target.
+
+## Environments and cinematography
+
+- [x] **Six landscapes** — cedar ravine, open highlands, sea arch, cavern, basalt needles and bamboo grove. Each has seeded geometry, its own framing and a terrain field that updates on landscape changes.
+- [x] **Vegetation and hemp** — procedural cedars, maple branches, shrubs, bamboo, silver grass, drifting leaves and seven-leaflet hemp. Controls for density, hemp height and leaf spread, wind sway and autumn color. The camera and plants use original designs.
+- [x] **Weather** — clear, drizzle, rain, sideways rain, hail, snow and blizzard. Precipitation has intensity, side drift, fall speed, size and fluffiness. Lightning, daylight intensity, wetness and haze are independent. Rain and hail generate statistical wave impulses.
+- [x] **Ice waterfall** — blend moving sheets into fluted ice. Adjust frozen fraction, icicle length, frost and ice transparency. Freezing suppresses the waterfall source and spray while the plunge pool stays liquid.
+- [x] **Firelit crevice** — Ember Grotto frames a fire against a blue cave. Flame slices, smoke, sparks, wet highlights, falloff, flicker and a mirrored fire pass share the scene clock. Separate controls for flame height, temperature, light power, flicker, sparks, smoke and steam.
+- [x] **Cinematic controls** — eased orbit, pan and zoom, fly keys, Drift, Crane, Dolly and Orbit paths, speed, field of view, roll and widescreen bars. Depth blur uses the opaque depth buffer in Film and both photographic looks.
+- [x] **Turn upside down** — the flip button and I key rotate the camera 180° while keeping pointer picking aligned. Gravity stays in world coordinates.
 
 ## Rendering
 
+- [x] **Five texture modes** — Retro preserves the procedural look. Medieval adds ink edges, hatching and parchment tones. Film uses grain and a color grade. Photorealistic uses triplanar color, roughness, occlusion and normal maps. Ultra photorealistic adds a finer layer of material detail. See [material credits](public/THIRD-PARTY-NOTICES.txt).
 - [x] **PBR lighting** — GGX highlights, geometric masking, Schlick Fresnel, roughness, metal response, wet rock shading and directional shadows.
 - [x] **Reflections** — a planar mirrored camera pass, perturbed by surface normals, plus procedural sky reflections.
 - [x] **Ray tracing and refraction** — Snell refraction, depth-buffer ray marching with four refinement steps, and entry and exit refraction for interactive droplets. Offscreen information is limited. The entire scene is not path traced.
@@ -28,9 +44,11 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Controls and code
 
-- [x] **Seven presets** — Emerald Falls, Golden Hour, Lunar Tide, Mercury Loop, Event Horizon, Caldera and Alien Spring.
-- [x] **Live parameters** — 28 sliders plus material, environment, detail, shading, resolution and effects selectors. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
-- [x] **Visible math** — live wave plot, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
+- [x] **22 presets** — Hidden Sanctuary is the default. Eighteen start in Ultra photorealistic. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](src/sim/settings.ts).
+- [x] **Randomize** — coherent variations around a preset or independent changes to all settings. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
+- [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a Cascade PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
+- [x] **Live parameters** — 80 sliders, 12 selectors and eight toggles. All 100 are available in the inspector. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
+- [x] **Visible math** — editable wave number, phase offset, harmonic amplitude, spatial modulation, damping and travel. Live swell plot, envelope discharge, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
 - [x] **Browser features** — pointer and touch controls, pinch zoom, keyboard shortcuts, fullscreen, optional synthesized stereo waterfall audio, clean PNG capture and interface hiding.
 - [x] **TypeScript, Three.js, WebGPU and Lit** — strict compiler settings, reusable custom elements, Three.js math and geometry, custom render and compute passes. Lit and Three.js are the only runtime packages.
 - [x] **Test suite** — Node tests for integration, parameter ranges, stability, optics, camera picking, resource limits, impacts, collision, buoyancy, skipping and topology. The Chrome test exercises the built application and desktop and mobile layouts.
@@ -38,13 +56,15 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Verified in this workspace
 
 - [x] Strict TypeScript check and production build
-- [x] All 12 automated physics and configuration tests
-- [x] Chrome using SwiftShader, including the Lit controls, pausing, stepping, mobile layout and PNG download
-- [x] All seven presets rendered with Dawn on software Vulkan
-- [x] Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using the same render pipelines with an offscreen output texture. See the [4K](renders/Emerald-Falls-4K.webp) and [16K](renders/Emerald-Falls-16K.webp) frames.
+- [x] All 22 automated tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
+- [x] Chrome using SwiftShader, including Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
+- [x] All 22 presets rendered with Dawn on software Vulkan
+- [x] Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using the same render pipelines with an offscreen output texture. See the new [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits
 
+- [ ] **Photographic equivalence** — Ultra photorealistic names the highest material setting. Foliage, terrain, spray and lighting remain real-time approximations. Flame color, heat and steam are visual models. Ice does not solve thermal transport. The stick has scripted targeting and a floating pose.
+- [ ] **Exact simulation replay** — scene files store settings, camera, clock, active bodies, playback and stick state. Restoring starts a fresh GPU wave field, moisture field, random sequence and pending input.
 - [ ] **Full volumetric fluid dynamics** — the pool is a height field and the falling water is a sheet and particle model. There is no volume-conserving 3D pressure solve. A single bed height cannot resolve caves or overhangs.
 - [ ] **Full-scene hardware ray tracing** — the renderer uses screen-space rays, analytic droplet interfaces and planar reflections. It has no hardware BVH or RTX-specific path.
 - [ ] **General curved-space physics** — the topology and force fields are specific to the supplied spaces. Camera and local lighting calculations use Euclidean geometry.

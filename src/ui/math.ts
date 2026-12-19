@@ -1,5 +1,5 @@
 import { LitElement, css, html, svg } from 'lit'
-import { fallTime, fresnel, waveSpeed, solverSteps, STEP, POOL } from '../sim/dynamics'
+import { envelope, fallTime, fresnel, waveSpeed, solverSteps, STEP, POOL } from '../sim/dynamics'
 import { detail, liquids, type Settings } from '../sim/settings'
 import { shared } from './shared'
 
@@ -17,6 +17,10 @@ export class LiveMath extends LitElement {
         overflow: auto;
         max-height: inherit;
         scrollbar-width: thin;
+      }
+      flow-slider {
+        display: block;
+        margin: 10px 0;
       }
       header,
       div {
@@ -58,26 +62,38 @@ export class LiveMath extends LitElement {
     const dt = STEP / solverSteps(s, grid)
     const flight = fallTime(s)
     const wave = Array.from({ length: 121 }, (_, i) => {
-      const phase = (i / 10) * 2.55 - this.time * s.travel * 0.74 * Math.sqrt(s.gravity * 2.55)
-      return (
-        (i === 0 ? 'M' : 'L') +
-        i * 2 +
-        ' ' +
-        (28 - (((12 * s.ripple) / 100) * Math.sin(phase)) / (1 + Math.log10(1 + s.viscosity) * 0.61))
-      )
+      const x = i / 10
+      const angle = (k: number, rate: number) =>
+        x * k -
+        this.time * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k) +
+        s.phase +
+        s.chaos * Math.sin(0.8448 * x * 1.8 + this.time * 0.72)
+      const h =
+        ((0.043 * Math.sin(angle(s.waveK, 0.74)) +
+          0.018 * s.harmonic * Math.sin(angle(2 * s.waveK, 1.04))) *
+          s.ripple) /
+        100 /
+        (1 + Math.log10(1 + s.viscosity) * 0.61)
+      return (i === 0 ? 'M' : 'L') + i * 2 + ' ' + (28 - 165 * h)
     }).join(' ')
     return html`<section class="glass">
       <header>
         <h2>Live equations</h2>
         <b>${this.time.toFixed(3)} s</b>
       </header>
-      <p>Primary swell · η = A sin(kx − ωt)</p>
+      <p>Swell · η = A sin(θ₁) + B sin(θ₂)</p>
       ${svg`<svg viewBox="0 0 240 56"><path d="M0 28h240" stroke="#ffffff28"/><path d=${wave} stroke="var(--aqua)" stroke-width="1.6" fill="none"/></svg>`}
+      <div>θ = kx − ωt + φ + m sin(ψ)</div>
+      ${(['waveK', 'phase', 'harmonic', 'chaos', 'damping', 'travel'] as const).map((key) => html`<flow-slider .param=${key} .value=${s[key]}></flow-slider>`)}
       <div>c = √(gh) · travel <b>${speed.toFixed(2)} m/s</b></div>
       <div>c Δt / Δx <b>${((speed * dt * grid) / POOL).toFixed(3)}</b></div>
       <div>Wave grid <b>${grid} × ${grid}</b></div>
-      <p>Fall time with viscosity correction</p>
-      <div>√(2H/g) · (1 + 0.12 log₁₀(1+μ))</div>
+      <div>
+        Flow × envelope × thaw
+        <b>${(s.flow * envelope(this.time, s) * (1 - s.freeze / 100)).toFixed(2)} m³/s</b>
+      </div>
+      <p>Fall time · viscosity and fluidity</p>
+      <div>√(2H/g) (1 + .12 log₁₀(1+μ)) / F</div>
       <div>H = 6.4 m <b>${flight.toFixed(2)} s</b></div>
       <p>Normal reflectance · 1 m red transmission</p>
       <div>F₀ = ((n−1)/(n+1))² <b>${(100 * fresnel(s.ior)).toFixed(2)}%</b></div>

@@ -1,4 +1,4 @@
-import { MAX_IMPACTS, POOL, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
+import { envelope, MAX_IMPACTS, POOL, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
 import code from './waves.wgsl'
@@ -78,20 +78,21 @@ export class WaveGrid {
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
     for (let i = 0; i < count; i++) {
+      const time = sim.time - (count - 1 - i) * dt
       this.values.set(
         [
           this.n,
           dt,
           courant ** 2,
-          damping,
-          sim.time - (count - 1 - i) * dt,
-          s.flow / 10.5,
+          (damping * s.damping) / s.fluidity,
+          time,
+          (s.flow / 10.5) * envelope(time, s) * (1 - s.freeze / 100),
           s.tension / 12500,
           spaces.indexOf(s.space),
           i === 0 ? nHits : 0,
           s.wind,
-          s.foam,
-          s.travel,
+          s.lip,
+          s.reach,
         ],
         (i * STRIDE) / 4,
       )

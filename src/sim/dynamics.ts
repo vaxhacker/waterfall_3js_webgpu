@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Terrain } from './terrain'
-import type { Settings } from './settings'
+import { defaults, type Settings } from './settings'
+import { Hearth } from './hearth'
 
 export const STEP = 1 / 120
 export const MAX_BODIES = 4096
@@ -9,7 +10,7 @@ export const POOL = 24
 export const LIP = 6.4
 
 export function fallTime(s: Settings) {
-  return Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * 0.12)
+  return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * 0.12)) / s.fluidity
 }
 
 export function fresnel(ior: number) {
@@ -25,7 +26,21 @@ export function solverSteps(s: Settings, n: number) {
   return Math.max(1, Math.ceil((waveSpeed(s) * STEP * n) / (POOL * 0.6)))
 }
 
-type Kind = 'drop' | 'stone' | 'cork'
+export function envelope(time: number, s: Settings) {
+  const u =
+    ((time % (s.attack + s.hold + s.decay)) + (s.attack + s.hold + s.decay)) % (s.attack + s.hold + s.decay)
+  const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
+  return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
+}
+export const solidDensity = {
+  stone: 2650,
+  Cork: 410,
+  Rubber: 940,
+  Steel: 7850,
+  'Beach ball': 85,
+  Wood: 670,
+}
+type Kind = 'drop' | keyof typeof solidDensity
 export interface Body {
   kind: Kind
   p: Vector3
@@ -52,7 +67,46 @@ export function wrapKlein(p: Vector3, v: Vector3) {
   if (Math.abs(p.x) > half) p.x -= Math.sign(p.x) * POOL
 }
 
+// Resolve only solids, in a uniform spatial hash. Spray never enters the contact pairs.
+export function collide(bodies: Body[], bounce: number) {
+  const bins = new Map<number, Body[]>()
+  const axis = new Vector3(),
+    relative = new Vector3()
+  for (const a of bodies) {
+    if (a.kind === 'drop') continue
+    const bucket = Math.floor(a.p.x / 1.2) + 64 * Math.floor(a.p.z / 1.2) + 4096 * Math.floor(a.p.y / 1.2)
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        for (let k = -1; k <= 1; k++) {
+          const neighbors = bins.get(bucket + i + 64 * j + 4096 * k)
+          if (!neighbors) continue
+          for (const b of neighbors) {
+            if (b.kind === 'drop') continue
+            axis.subVectors(a.p, b.p)
+            const d = axis.length(),
+              overlap = a.radius + b.radius - d
+            if (overlap <= 0) continue
+            if (d < 1e-7) axis.set(1, 0, 0)
+            else axis.divideScalar(d)
+            const ma = solidDensity[a.kind] * a.radius ** 3,
+              mb = solidDensity[b.kind] * b.radius ** 3
+            const weight = mb / (ma + mb)
+            a.p.addScaledVector(axis, overlap * weight)
+            b.p.addScaledVector(axis, -overlap * (1 - weight))
+            const closing = relative.subVectors(a.v, b.v).dot(axis)
+            if (closing >= 0) continue
+            const impulse = -(1 + bounce) * closing
+            a.v.addScaledVector(axis, impulse * weight)
+            b.v.addScaledVector(axis, -impulse * (1 - weight))
+          }
+        }
+    if (!bins.has(bucket)) bins.set(bucket, [])
+    bins.get(bucket)!.push(a)
+  }
+}
 export class Simulation {
+  readonly hearth = new Hearth()
+  private rainBudget = 0
   readonly bodies: Body[] = []
   readonly impacts: Impact[] = []
   terrain?: Terrain
@@ -75,6 +129,8 @@ export class Simulation {
     this.skips = this.budget = this.pourBudget = this.time = 0
     this.pourAt = null
     this.seed = 32
+    this.hearth.reset()
+    this.rainBudget = 0
   }
 
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
@@ -128,8 +184,13 @@ export class Simulation {
     this.emit('stone', new Vector3(p.x, 0.28, p.z), v, 0.16)
   }
 
-  float(p: Vector3) {
-    this.emit('cork', new Vector3(p.x, 1.6, p.z), new Vector3(), 0.21)
+  float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
+    this.emit(
+      s.ball,
+      new Vector3(p.x, s.dropHeight, p.z),
+      direction.clone().multiplyScalar(s.force * 0.55),
+      s.radius,
+    )
   }
 
   advance(seconds: number, s: Settings) {
@@ -146,7 +207,20 @@ export class Simulation {
 
   tick(s: Settings) {
     this.time += STEP
-    const drag = Math.log10(1 + s.viscosity)
+    const drag = Math.log10(1 + s.viscosity) / s.fluidity
+    if (this.hearth.tick(STEP, s, this.time)) this.hit(this.hearth.tip, 2.4, 0.25)
+    if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
+      const hail = s.weather === 'Hail'
+      this.rainBudget += STEP * s.rain * (s.weather === 'Drizzle' ? 0.34 : 1.7)
+      while (this.rainBudget >= 1) {
+        this.rainBudget--
+        this.hit(
+          new Vector3(this.random() * 10 - 5, 0, this.random() * 11 - 2),
+          hail ? 1.3 : 0.27,
+          (hail ? 0.16 : 0.095) * s.flakes,
+        )
+      }
+    }
     if (this.pourAt) {
       this.pourBudget += STEP * 560 * s.discharge
       const count = Math.floor(this.pourBudget)
@@ -165,7 +239,7 @@ export class Simulation {
         v.z += p.x * STEP * s.warp
       }
       if (kind !== 'drop') {
-        const density = kind === 'cork' ? 410 : 2650
+        const density = solidDensity[kind]
         const fraction = Math.max(0, Math.min(1, (radius - p.y) / (2 * radius)))
         v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
         if (fraction > 0) {
@@ -178,9 +252,14 @@ export class Simulation {
       }
       p.addScaledVector(v, STEP)
       if (s.space === 'Klein bottle') wrapKlein(p, v)
+      if (s.space === 'Möbius strip' && Math.abs(p.z) > POOL / 2) wrapKlein(p, v)
+      if (s.space === 'Saddle') {
+        v.x -= STEP * s.warp * p.x * 0.5
+        v.z += STEP * s.warp * p.z * 0.5
+      }
       // Project onto the local bed and split the impulse into normal rebound
       // and tangential slip. A drop that wets a ledge leaves a decaying mark.
-      if (this.terrain && s.space !== 'Klein bottle') {
+      if (this.terrain && s.space !== 'Klein bottle' && s.space !== 'Möbius strip') {
         const floor = this.terrain.at(p.x, p.z)
         if (floor > 0 && p.y < floor && oldY > 0) {
           const normal = this.terrain.normal(p.x, p.z)
@@ -190,7 +269,7 @@ export class Simulation {
             p.y = -3
           } else if (speed < 0) {
             const rebound = s.bed === 'Glacial ice' ? 0.68 : s.bed === 'Chrome' ? 0.76 : 0.39
-            v.addScaledVector(normal, -speed * (1 + rebound))
+            v.addScaledVector(normal, -speed * (1 + rebound * s.bounce))
             v.multiplyScalar(s.bed === 'Glacial ice' ? 0.98 : 0.81)
             p.y = Math.min(oldY + radius, floor + radius)
           }
@@ -219,5 +298,6 @@ export class Simulation {
         if (i < this.bodies.length) this.bodies[i] = last
       }
     }
+    collide(this.bodies, s.bounce)
   }
 }

@@ -1,4 +1,8 @@
+import { sceneJSON, restoreScene } from './sim/config'
+import { tagPNG } from './sim/png'
+import { PIT } from './sim/hearth'
 import { Vector3 } from 'three'
+import { loadRock } from './gpu/materials'
 import { Renderer } from './gpu/renderer'
 import { CameraRig } from './sim/camera'
 import { Simulation } from './sim/dynamics'
@@ -10,6 +14,18 @@ export class Lab {
   readonly sim = new Simulation()
   readonly audio = new FallsAudio()
   settings: Settings = { ...defaults }
+  index = 0
+  readonly keys = new Set<string>()
+  json() {
+    return sceneJSON(this.settings, this.camera, this.sim, this.index)
+  }
+  applyScene(text: string) {
+    const { index, settings } = restoreScene(text, this.camera, this.sim)
+    this.index = index
+    this.settings = settings
+    this.renderer?.clear()
+    this.invalidate()
+  }
   tool: Tool = 'Orbit'
   fps = 0
   offset = true
@@ -63,7 +79,7 @@ export class Lab {
     if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
-    this.renderer = new Renderer(device, format)
+    this.renderer = new Renderer(device, format, await loadRock(device), this.settings)
     this.sim.terrain = this.renderer.terrain
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -82,7 +98,7 @@ export class Lab {
   clear() {
     this.sim.clear()
     this.renderer?.clear()
-    this.camera.reset()
+    this.camera.frame(this.settings)
     this.invalidate()
   }
   invalidate() {
@@ -98,6 +114,7 @@ export class Lab {
   bullet() {
     this.camera.auto = !this.camera.auto
     if (this.camera.auto) {
+      this.settings = { ...this.settings, path: 'Manual' }
       this.sim.paused = true
       const drops = this.sim.bodies.filter((b) => b.kind === 'drop')
       const highest = drops.reduce<(typeof drops)[number] | undefined>(
@@ -136,18 +153,27 @@ export class Lab {
         canvas.width = width
         canvas.height = height
       }
-      if (!this.sim.paused || this.single || this.dirty || resized || this.camera.auto || this.capture) {
+      const moving = this.camera.advance(dt, settings, this.keys)
+      if (
+        !this.sim.paused ||
+        moving ||
+        this.single ||
+        this.dirty ||
+        resized ||
+        this.camera.auto ||
+        this.capture
+      ) {
         const steps = this.single ? 1 : this.sim.advance(dt, settings)
         if (this.single) {
           this.sim.tick(settings)
           this.onStats()
         }
         this.single = this.dirty = false
-        if (this.camera.auto) this.camera.yaw += dt * 0.45
         this.camera.update(
           width / height,
           settings.fov,
           this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0,
+          settings,
         )
         this.renderer!.render(this.context!.getCurrentTexture(), this.camera, this.sim, settings, steps)
         this.frames++
@@ -161,10 +187,11 @@ export class Lab {
         })
         if (this.capture) {
           this.capture = false
-          canvas.toBlob((blob) => {
+          const config = this.json()
+          canvas.toBlob(async (blob) => {
             if (!blob) return this.onError('The browser could not encode this resolution.')
             const link = document.createElement('a')
-            link.href = URL.createObjectURL(blob)
+            link.href = URL.createObjectURL(await tagPNG(blob, config))
             link.download = `Cascade-${width}x${height}-${Date.now()}.png`
             link.click()
             setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -202,9 +229,16 @@ export class Lab {
     const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.tool
     const point = this.position(e)
     this.drag = { x: e.clientX, y: e.clientY, action, point }
-    if (action === 'Orbit') this.camera.auto = false
+    if (action === 'Orbit' || action === 'pan') {
+      this.camera.auto = false
+    }
     if (action === 'Pour') this.sim.beginPour(point, this.settings)
-    if (action === 'Float') this.sim.float(point)
+    if (action === 'Stick') {
+      if (this.sim.hearth.state === 'Ready') {
+        this.settings = { ...this.settings, fire: true }
+        this.sim.hearth.toss(this.settings, 'Fire')
+      } else this.sim.hearth.lift()
+    }
     this.invalidate()
     this.onStats()
   }
@@ -217,12 +251,13 @@ export class Lab {
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
+      if (drag.action === 'Stick') this.sim.hearth.drag(this.position(e))
       if (drag.action === 'Pour') this.sim.pourAt = this.position(e)
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
-        if (drag.action === 'Orbit') this.camera.rotate(dx, dy)
-        else this.camera.pan(dx, dy)
+        if (drag.action === 'Orbit') this.camera.orbitBy(dx, dy)
+        else this.camera.panBy(dx, dy)
         drag.x = e.clientX
         drag.y = e.clientY
       }
@@ -238,6 +273,14 @@ export class Lab {
     if (e.type === 'pointercancel') return
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
     const dir = this.position(e).sub(point).normalize()
+    if (action === 'Float') this.sim.float(point, this.settings, clicked ? new Vector3() : dir)
+    if (action === 'Stick' && this.sim.hearth.state === 'Held') {
+      const dest = this.position(e)
+      if (!clicked || this.sim.hearth.heat < 0.1) {
+        const fire = dest.distanceTo(PIT) < 1.7
+        this.sim.hearth.toss(this.settings, fire ? 'Fire' : 'Pool', dest)
+      }
+    }
     if (action === 'Splash') this.sim.splash(point, this.settings, 1, clicked ? new Vector3() : dir)
     if (action === 'Skip') {
       if (clicked) {
@@ -251,7 +294,7 @@ export class Lab {
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()
-    this.camera.zoom(e.deltaY)
+    this.camera.zoomBy(e.deltaY)
     this.invalidate()
   }
 }

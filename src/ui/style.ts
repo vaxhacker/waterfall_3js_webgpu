@@ -121,6 +121,11 @@ export const style = css`
     margin-left: 3px;
   }
   .choices {
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - 106px);
+    scrollbar-width: thin;
+    scrollbar-color: #efffff38 transparent;
     margin: 9px auto 0;
     width: 100%;
     padding: 6px;
@@ -139,6 +144,11 @@ export const style = css`
     font-weight: 400;
     color: #b6c7c7;
     margin-top: 2px;
+  }
+  .studio-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
   .utilities {
     padding-inline: 7px;
@@ -304,6 +314,25 @@ export const style = css`
     border: 1px solid #faffff2b;
     border-radius: 10px;
   }
+  .wood {
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+    gap: 5px;
+    padding: 5px 7px;
+  }
+  .wood span {
+    padding: 0 6px;
+    color: var(--aqua);
+    font-variant-numeric: tabular-nums;
+  }
+  .wood button {
+    padding: 8px;
+    background: #ffffff10;
+  }
+  .wood button:hover {
+    background: #ffffff22;
+  }
   .scrim {
     position: absolute;
     inset: 0;
@@ -404,6 +433,7 @@ export const style = css`
     :host {
       --edge: 12px;
     }
+    .studio-actions,
     .brand {
       display: none;
     }
@@ -481,7 +511,15 @@ export const style = css`
     }
   }
   @media (max-width: 570px) {
-    .utilities button:first-child,
+    .dock {
+      max-width: 100vw;
+    }
+    .wood {
+      white-space: nowrap;
+      max-width: 98vw;
+    }
+
+    .utilities > button:first-of-type,
     .utilities button:last-child,
     .scene svg:first-child {
       display: none;
@@ -491,7 +529,7 @@ export const style = css`
       width: max-content;
     }
     .tool {
-      min-width: 43px;
+      min-width: clamp(35px, calc((100vw - 147px) / 6), 43px);
       height: 52px;
     }
     .tool svg {
@@ -524,8 +562,15 @@ export const style = css`
     }
   }
   @media (max-width: 375px) {
+    .wood {
+      font-size: 11px;
+      gap: 2px;
+    }
+    .wood button {
+      padding: 7px 5px;
+    }
     .tool {
-      min-width: 37px;
+      min-width: max(31px, calc((100vw - 126px) / 6));
       font-size: 10px;
     }
     .dock {

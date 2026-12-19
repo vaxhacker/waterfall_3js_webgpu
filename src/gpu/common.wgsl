@@ -14,6 +14,23 @@ struct Globals {
   fx: vec4f,        // wetness, foam, spray, refraction trace
   post: vec4f,      // AA, AO, debug, quality
   screen: vec4f,    // width, height, sun uv
+  style:vec4f,      // mode, grain, map scale, region
+  cascade:vec4f,    // fluidity, lip width, reach, breakup
+  timing:vec4f,     // attack, sustain, decay, depth
+  droplet:vec4f,    // size, stretch, variation, daylight
+  ice:vec4f,        // fraction, icicles, frost, transmission
+  storm:vec4f,      // type, rate, slant, speed
+  weather:vec4f,    // size, fluff, lightning, leaves
+  forest:vec4f,     // shrubs, grass, hemp, sway
+  grove:vec4f,      // height, spread, autumn, vegetation
+  math:vec4f,       // k, phase, harmonics, modulation
+  fire:vec4f,       // power, height, temperature, flicker
+  smoke:vec4f,      // sparks, smoke, steam, enabled
+  stick:vec4f,      // tip xyz, temperature
+  steam:vec4f,      // origin xyz, density
+  lens:vec4f,       // focus, iris, bars, inversion
+  pit:vec4f,        // origin xyz, stick visible
+  flags:vec4f,      // floating, roll
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -34,23 +51,55 @@ fn fbm(p:vec2f)->f32 {
   return 0.51*noise(p)+0.26*noise(p*2.07)+0.14*noise(p*4.19)+0.065*noise(p*8.32)+0.025*noise(p*16.4);
 }
 fn skyTint()->vec3f {
-  if (g.scene.y==1.) {return vec3f(1.0,0.47,0.23);}
+  if (g.scene.y==1.) {return vec3f(0.92,0.73,0.66);}
   if (g.scene.y==2.) {return vec3f(0.21,0.4,0.75);}
   if (g.scene.y==3.) {return vec3f(0.66,0.24,0.99);}
   return vec3f(0.65,0.9,1.0);
 }
-fn lightColor()->vec3f {
+fn solarColor()->vec3f {
   if (g.scene.y==1.) {return vec3f(6.,2.3,0.7);}
   if (g.scene.y==2.) {return vec3f(0.68,1.24,2.2);}
   if (g.scene.y==3.) {return vec3f(1.9,0.65,3.75);}
   return vec3f(6.4,5.43,3.67);
+}
+fn lightColor()->vec3f {
+  let t=g.eye.w;
+  let bolt=pow(max(0.,sin(t*1.45+cos(t*2.3))),72.)*g.weather.z;
+  return solarColor()*g.droplet.w+vec3f(1.6,2.6,4.2)*bolt;
+}
+fn flowPulse(t:f32)->f32{
+  let length=g.timing.x+g.timing.y+g.timing.z;
+  let u=fract(t/length)*length;
+  let k=min(u/g.timing.x,(length-u)/g.timing.z);
+  return mix(1.,smoothstep(0.,1.,k),g.timing.w);
+}
+fn glowColor()->vec3f{
+  let k=sat((g.fire.z-1100.)/2100.);
+  return mix(vec3f(1.,0.115,0.008),vec3f(1.,0.56,0.25),k*k);
+}
+fn flicker()->f32{
+  let t=g.eye.w;
+  return 1.+g.fire.w*(0.18*sin(t*9.)+0.11*sin(t*16.7)+0.44*(noise(vec2f(t*12.,3.))-0.5));
+}
+fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f{
+  if(g.fire.x==0. && g.stick.w<0.01){return vec3f(0.);}
+  var result=vec3f(0.);
+  for(var i=0;i<2;i++){
+    let lamp=select(g.pit.xyz+vec3f(0.12*sin(g.eye.w*5.),g.fire.y*0.42,0.),g.stick.xyz,i==1);
+    let d=warp(lamp)-p;
+    let l=normalize(d);
+    let falloff=select(g.fire.x*6.5,g.stick.w*g.stick.w*0.68,i==1)/(0.36+dot(d,d));
+    let spec=pow(sat(dot(normalize(view+l),n)),mix(128.,5.,rough));
+    result+=glowColor()*falloff*flicker()*(albedo*(0.09+sat(dot(n,l)))+spec*(1.-rough)*0.64);
+  }
+  return result;
 }
 fn atmospheric(p:vec3f,c:vec3f)->vec3f {
   let v=p-g.eye.xyz;
   let d=length(v);
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),5.);
   let haze=skyTint()*0.46+lightColor()*(forward*0.092+0.004);
-  let density=(0.002+0.010*g.optics.w)*(1.+0.95*forward);
+  let density=(0.002+0.010*g.optics.w+select(0.,g.storm.y*0.021,g.storm.x==6.))*(1.+0.95*forward);
   let fog=1.-exp(-max(0.,d-7.)*density);
   return mix(c,haze,fog);
 }
@@ -93,6 +142,11 @@ fn warp(pos:vec3f)->vec3f {
   if(g.scene.z<2.){return pos;}
   let twist=g.scene.z==3.;
   let k=g.physics.w*(1.-smoothstep(4.,11.,length(pos.xz)));
+  if(g.scene.z==5.){return pos+vec3f(0.,(pos.x*pos.x-pos.z*pos.z)*0.045*k,0.);}
+  if(g.scene.z==4.){
+    let b=sin(pos.z*0.54+g.eye.w*0.4)*0.52*k;
+    return vec3f(pos.x*cos(b)-pos.y*sin(b),pos.y*cos(b)+pos.x*sin(b),pos.z+sin(pos.x*0.8)*k);
+  }
   let a=select(sin(pos.z*0.47+g.eye.w*0.26)*0.42*k,k*pos.y*0.12,twist);
   let sc=vec2f(sin(a),cos(a));
   if(twist){return vec3f(pos.x*sc.y-pos.z*sc.x,pos.y,pos.z*sc.y+pos.x*sc.x);}

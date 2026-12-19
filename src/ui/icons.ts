@@ -1,6 +1,11 @@
 import { svg } from 'lit'
 
 const symbols = {
+  Stick: 'M3 20l8-9 1-7 2 1v4l6-6 2 2L5 22zM10 13l-5-1',
+  shuffle: 'M3 5h2q3 0 7 7t7 7h2m-4-4 4 4-4 4M3 19h2q2 0 5-4m4-6q2-4 5-4h2m-4-4 4 4-4 4',
+  json: 'M9 3H7Q5 3 5 6v3q0 3-3 3 3 0 3 3v3q0 3 2 3h2M15 3h2q2 0 2 3v3q0 3 3 3-3 0-3 3v3q0 3-2 3h-2',
+  flip: 'M3 12h18M5 9l7-6 7 6H5zm0 6h14l-7 6z',
+
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   down: 'M6 9l6 6 6-6',

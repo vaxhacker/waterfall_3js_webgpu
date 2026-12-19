@@ -49,6 +49,18 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   let uv=q.uv;
   var c=sampleHDR(uv);
   if(g.post.x>0.){c=antialias(uv,c);}
+  if(g.lens.y>0. && g.style.x>=2.){
+    let z=sampleZ(uv);
+    let depth=0.07/(1.-z*0.9995625);
+    let coc=abs(depth-g.lens.x)/max(1.,depth);
+    let radius=g.lens.y*min(coc,1.)*0.017;
+    var blur=vec3f(0.);
+    for(var i=0;i<12;i++){
+      let a=f32(i)*2.39996;
+      blur+=sampleHDR(uv+radius*sqrt(f32(i)/12.)*vec2f(cos(a)*g.screen.y/g.screen.x,sin(a)));
+    }
+    c=mix(c,blur/12.,smoothstep(0.2,2.,radius*g.screen.y));
+  }
   var ao=0.;
   if(g.post.y>0.){
     let z=sampleZ(uv);
@@ -71,5 +83,18 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   c=max(vec3f(0.),c-0.012);
   c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);
   c=pow(clamp(c,vec3f(0.),vec3f(1.)),vec3f(1./2.2));
-  return vec4f(c+(noise(q.pos.xy)-0.5)/255.,1.);
+  let film=(noise(q.pos.xy+floor(g.eye.w*24.)*14.)-0.5);
+  if(g.style.x==1.){
+    let paper=fbm(uv*470.);
+    let ink=length(vec2f(dpdx(luma(c)),dpdy(luma(c))));
+    let hatch=step(0.48,fract((q.pos.x+q.pos.y)*0.24));
+    c=mix(c,vec3f(1.,0.79,0.51)*luma(c),0.7)*(0.79+paper*0.39)-sat(ink*2.)*0.38-hatch*sat(0.48-luma(c))*0.24;
+  }else if(g.style.x==2.){
+    c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c)+film*0.067;
+  }else if(g.style.x>=3.){
+    let graded=c*(1.06-0.025*c)-0.017;
+    c=mix(c,graded,0.75);
+  }
+  if(g.lens.z>0. && abs(uv.y-0.5)>0.394){return vec4f(0.,0.,0.,1.);}
+  return vec4f(c+film*(g.style.y*0.14+0.00392),1.);
 }

@@ -6,18 +6,25 @@ import { action, shared } from './ui/shared'
 import { style } from './ui/style'
 import './ui/inspector'
 import './ui/math'
+import { randomScene, type Shuffle } from './sim/config'
+import './ui/studio'
+import type { SceneStudio, StudioMode } from './ui/studio'
 
 const hints: Record<Tool, string> = {
   Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',
   Pour: 'Hold and drag over the pool to pour',
   Splash: 'Click or flick to toss water · B freezes and orbits the spray',
   Skip: 'Click to aim or drag across the pool to skip a stone',
-  Float: 'Click the water to drop a buoyant ball',
+  Float: 'Drop or flick a ball · Choose its material in Fluid → Stones & balls',
+  Stick: 'Heat, lift or drag the stick into the pool',
 }
 const help = [
   ['Orbit, zoom, pan', 'Drag · Scroll · Shift + drag'],
   ['Orbit with any tool', 'Alt + drag'],
-  ['Select tool', '1 – 5'],
+  ['Select tool', '1 – 6'],
+  ['Fly · Lift · Boost', 'WASD · Q/E · Shift'],
+  ['Turn upside down', 'I'],
+  ['Randomize · Scene JSON', 'X · J'],
   ['Pause or resume', 'Space'],
   ['Step 1/120 second', '.'],
   ['Freeze and orbit droplets', 'B'],
@@ -34,7 +41,45 @@ type Popup = 'presets' | 'rates' | 'help' | null
 export class CascadeLab extends LitElement {
   static override styles = [shared, style]
   private readonly lab = new Lab()
-  private index = 0
+  private get index() {
+    return this.lab.index
+  }
+  private get studio() {
+    return this.renderRoot.querySelector<SceneStudio>('scene-studio')!
+  }
+  private open(mode: StudioMode) {
+    this.popup = null
+    this.lab.keys.clear()
+    void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
+      this.lab.applyScene(text)
+      this.requestUpdate()
+    })
+    this.requestUpdate()
+  }
+  private shuffle(e: CustomEvent<Shuffle>) {
+    const { index, settings } = randomScene(this.lab.settings, e.detail)
+    this.lab.index = index
+    this.lab.settings = settings
+    this.lab.clear()
+    this.requestUpdate()
+  }
+  private flip() {
+    this.lab.settings = { ...this.lab.settings, inverted: !this.lab.settings.inverted }
+    this.popup = null
+    this.updateLayout()
+  }
+  private stick(action: 'Fire' | 'Pool' | 'Lift') {
+    const { hearth } = this.lab.sim
+    if (action === 'Lift') hearth.lift()
+    else {
+      if (action === 'Fire') this.lab.settings = { ...this.lab.settings, fire: true }
+      hearth.toss(this.lab.settings, action)
+    }
+    this.lab.invalidate()
+    this.requestUpdate()
+  }
+  private release = (event: KeyboardEvent) => this.lab.keys.delete(event.key.toLowerCase())
+  private clearKeys = () => this.lab.keys.clear()
   private popup: Popup = null
   private panel = !small()
   private math = false
@@ -44,7 +89,7 @@ export class CascadeLab extends LitElement {
   private timer = 0
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
-    this.lab.offset = this.panel && !small()
+    this.lab.offset = this.panel && !this.hiddenUI && !small()
     this.lab.invalidate()
     this.requestUpdate()
   }
@@ -52,12 +97,15 @@ export class CascadeLab extends LitElement {
     this.canvas = this.renderRoot.querySelector('canvas')!
     this.lab.onStats = () => this.requestUpdate()
     this.lab.onError = (message) => {
+      console.error(message)
       this.error = message
       this.requestUpdate()
     }
     this.updateLayout()
     void this.lab.start(this.canvas).catch((error) => this.lab.onError(String(error)))
     window.addEventListener('keydown', this.key)
+    window.addEventListener('keyup', this.release)
+    window.addEventListener('blur', this.clearKeys)
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)
   }
@@ -66,6 +114,8 @@ export class CascadeLab extends LitElement {
     this.lab.dispose()
     clearTimeout(this.timer)
     window.removeEventListener('keydown', this.key)
+    window.removeEventListener('keyup', this.release)
+    window.removeEventListener('blur', this.clearKeys)
     window.removeEventListener('resize', this.updateLayout)
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
@@ -104,11 +154,13 @@ export class CascadeLab extends LitElement {
       ...patch,
       ...(patch.liquid ? withLiquid(patch.liquid) : {}),
     }
+    if (patch.path) this.lab.camera.clock = 0
+    if (patch.region) this.lab.camera.frame(this.lab.settings)
     this.lab.invalidate()
     this.requestUpdate()
   }
   private load(index: number) {
-    this.index = (index + presets.length) % presets.length
+    this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
     this.lab.clear()
     this.popup = null
@@ -116,6 +168,10 @@ export class CascadeLab extends LitElement {
   }
   private tool(tool: Tool) {
     this.lab.tool = tool
+    if (tool === 'Stick') {
+      this.lab.settings = { ...this.lab.settings, fire: true }
+      this.lab.invalidate()
+    }
     if (small() && this.panel) this.togglePanel()
     this.popup = null
     this.hint(hints[tool])
@@ -133,7 +189,8 @@ export class CascadeLab extends LitElement {
     )
   }
   private home() {
-    this.lab.camera.reset()
+    this.lab.settings = { ...this.lab.settings, path: 'Manual', roll: 0, inverted: false }
+    this.lab.camera.frame(this.lab.settings)
     this.updateLayout()
   }
   private async fullscreen() {
@@ -156,6 +213,8 @@ export class CascadeLab extends LitElement {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const target = e.composedPath()[0]
     if (
+      e.composedPath().includes(this.studio) ||
+      target instanceof HTMLTextAreaElement ||
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLInputElement && e.key.startsWith('Arrow'))
     )
@@ -171,7 +230,23 @@ export class CascadeLab extends LitElement {
       this.tool(tool)
       return
     }
-    switch (e.key.toLowerCase()) {
+    const key = e.key.toLowerCase()
+    if (['w', 'a', 's', 'd', 'q', 'e'].includes(key)) {
+      this.lab.keys.add(key)
+      if (e.shiftKey) this.lab.keys.add('shift')
+      e.preventDefault()
+      return
+    }
+    switch (key) {
+      case 'i':
+        if (!e.repeat) this.flip()
+        break
+      case 'x':
+        this.open('shuffle')
+        break
+      case 'j':
+        this.open('json')
+        break
       case ' ':
         if (target instanceof HTMLButtonElement && target.matches(':focus-visible')) return
         if (!e.repeat) this.pause()
@@ -209,6 +284,11 @@ export class CascadeLab extends LitElement {
     }
     e.preventDefault()
   }
+  private sceneButtons() {
+    return html`${action('shuffle', 'Randomize (X)', () => this.open('shuffle'))}
+    ${action('json', 'View / copy scene JSON (J)', () => this.open('json'))}
+    ${action('flip', 'Turn world upside down (I)', () => this.flip())}`
+  }
   private top() {
     const full = !!document.fullscreenElement
     const enabled = this.lab.audio.enabled
@@ -244,6 +324,7 @@ export class CascadeLab extends LitElement {
         }
       </div>
       <div class="glass utilities">
+        <div class="studio-actions">${this.sceneButtons()}<span class="line"></span></div>
         ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : 'Enable waterfall audio', this.sound)}
         ${action('camera', 'Save PNG (C)', () => this.lab.snapshot())}
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -260,7 +341,20 @@ export class CascadeLab extends LitElement {
           ? `${sim.skips} skips`
           : '')
     return html`<div class="glass dock" role="toolbar" aria-label="Interaction tools">
-      ${text ? html`<div class="hint" role="status">${text}</div>` : nothing}
+      ${
+        tool === 'Stick'
+          ? html`<div class="hint wood">
+              <span
+                >${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span
+              >
+              <button @click=${() => this.stick('Fire')}>Toss into fire</button>
+              <button @click=${() => this.stick('Lift')}>Pull out</button>
+              <button @click=${() => this.stick('Pool')}>Quench</button>
+            </div>`
+          : text
+            ? html`<div class="hint" role="status">${text}</div>`
+            : nothing
+      }
       ${tools.map((t, i) => html`<button class="tool" title=${hints[t] + ' (' + (i + 1) + ')'} aria-pressed=${tool === t} @click=${() => this.tool(t)}>${icon(t, 22)}${t}</button>`)}
       <div class="line"></div>
       <div class="transport">
@@ -340,6 +434,7 @@ export class CascadeLab extends LitElement {
           </button>
         </footer>
         <div class="mobile-options">
+          ${this.sceneButtons()}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
           ${action('hide', 'Hide controls', () => this.hide())}
@@ -351,6 +446,7 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     return html`
+      <scene-studio @shuffle=${this.shuffle}></scene-studio>
       <canvas
         tabindex="0"
         aria-label="Interactive waterfall. Press question mark for controls."
@@ -387,13 +483,12 @@ export class CascadeLab extends LitElement {
                     </button>`
               }
               <aside class="info">
-                ${this.math ? html`<live-math .settings=${lab.settings} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                ${this.math ? html`<live-math @tune=${this.change} .settings=${lab.settings} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                 <button class="glass math-button" aria-expanded=${this.math} @click=${this.showMath}>
                   ${icon('math')} Live math ${icon(this.math ? 'down' : 'up', 14)}
                 </button>
                 <div class="stats">
-                  <i></i
-                  ><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
+                  <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
                   ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
                 </div>
               </aside>
