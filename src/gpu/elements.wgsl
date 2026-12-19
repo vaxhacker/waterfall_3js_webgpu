@@ -88,25 +88,30 @@ struct LogVertex {
 
 @vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
   let k=f32(i)*2.93;
-  let leaf=i<160u;
+  let leaf=i<860u;
   let mode=g.storm.x;
   let hail=mode==4.;
   let snow=mode>=5.;
   let r=vec3f(hash(k+2.),hash(k+9.),hash(k+3.));
-  let speed=select(select(8.7,1.28,snow),0.87,leaf)*(0.74+r.z*0.59)*g.storm.w*sqrt(g.physics.x/9.81);
+  let speed=select(select(8.7,1.28,snow),0.87*g.leaves.y,leaf)*(0.74+r.z*0.59)*g.storm.w*sqrt(g.physics.x/9.81);
   let t=fract(hash(k+7.)+g.eye.w*speed/13.);
   var y=13.*(1.-t);
   if(hail && t>0.83){y=sin((t-0.83)*18.48)*0.51;}
   let breeze=select(g.storm.z+select(0.,6.,mode==3.||mode==6.),g.physics.y+0.65,leaf);
-  let swirl=sin(g.eye.w*1.2+6.*t+r.z*10.)*select(0.,0.68,leaf||snow);
+  let swirl=sin(g.eye.w*1.2+6.*t+r.z*10.)*select(0.,select(.68,.68*g.leaves.w,leaf),leaf||snow);
   let x=fract(r.x+(breeze*g.eye.w+swirl)/23.)*23.-11.5;
-  let p=vec3f(x,y,19.*r.y-6.8+swirl);
+  var p=vec3f(x,y,19.*r.y-6.8+swirl);
+  if(leaf){
+   p.x=x*g.canopy.z+sin(g.eye.w+floor(r.x*8.))*g.leaf.z*2.;
+   p.y+=sin(t*17.+k)*.48*g.leaf.y;
+   p.z=mix(r.y*10.-4.,p.z,g.leaf.x);
+  }
   let radius=(0.55+r.z)*g.weather.x;
   var size=vec2f(0.003,0.06+speed*0.009)*radius;
   var a=select(0.29,0.115,mode==1.);
   if(snow||hail){size=vec2f(select(0.027,0.018,snow))*radius;a=0.94;}
-  if(leaf){size=vec2f(0.029,0.073)*(0.72+r.z);a=1.;}
-  let spin=select(atan2(breeze,speed),g.eye.w*2.+k,leaf);
+  if(leaf){size=vec2f(.034*(1.+.32*g.canopy.y*sin(k+g.eye.w*2.)),.078)*(.72+r.z)*g.canopy.x;a=1.;}
+  let spin=select(atan2(breeze,speed),g.eye.w*2.*g.leaves.z+k,leaf);
   if(leaf && r.z>g.weather.w){a=0.;}
   a*=smoothstep(0.56,1.55,distance(warp(p),g.eye.xyz));
   return billboard(id,warp(p),size,select(mode,7.,leaf),a,spin);
@@ -123,7 +128,11 @@ struct LogVertex {
   }
   if(mode>6.5){
     c=mix(vec3f(0.28,0.52,0.048),vec3f(0.94,0.18,0.016),g.grove.z);
-    alpha=1.-smoothstep(0.02,0.12,abs(v.uv.x)+abs(v.uv.y)*0.67-0.57);
+    c=mix(c,vec3f(.91,.52,.04),smoothstep(.94-g.canopy.w,1.,hash(floor(v.attrs.z*3.))));
+    let d=v.uv.x+g.canopy.y*.19*v.uv.y*v.uv.y;
+    let serration=.043*sin(v.uv.y*37.);
+    alpha=1.-smoothstep(.0,.07,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
+    c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*cos(v.uv.y*25.-abs(d)*14.);
   }
   if(abs(mode-4.)<0.5){c*=0.55+pow(sat(1.-r),5.);}
   return vec4f(c,alpha*v.attrs.y);

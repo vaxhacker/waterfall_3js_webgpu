@@ -1,8 +1,18 @@
+import { assignable } from './modulation'
 import { Vector3 } from 'three'
 import { type CameraRig } from './camera'
 import { MAX_BODIES, solidDensity, type Body, type Simulation } from './dynamics'
 import {
+  shapes,
+  themes,
+  planetTypes,
+  moonTypes,
+  boltTypes,
+  stocks,
   balls,
+  filters,
+  distortions,
+  motionDefaults,
   beds,
   controls,
   defaults,
@@ -24,6 +34,15 @@ import {
 } from './settings'
 
 const choices = {
+  shapeA: shapes,
+  shapeB: shapes,
+  theme: themes,
+  planetType: planetTypes,
+  moonType: moonTypes,
+  boltType: boltTypes,
+  stock: stocks,
+  pattern: distortions,
+  filter: filters,
   ball: balls,
   bed: beds,
   liquid: Object.keys(liquids),
@@ -66,7 +85,17 @@ export function validateSettings(input: unknown): Settings {
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]
-    if (Object.hasOwn(controls, key)) {
+    if (key === 'routes') {
+      const routes = record(value)
+      for (const [target, mask] of Object.entries(routes))
+        if (
+          !Object.hasOwn(controls, target) ||
+          !assignable(target as Parameter) ||
+          ![1, 2, 3].includes(mask as number)
+        )
+          throw Error('Invalid LFO route')
+      result[key] = { ...routes }
+    } else if (Object.hasOwn(controls, key)) {
       const [, lo, hi] = controls[key as Parameter]
       result[key] = number(value, lo, hi)
     } else {
@@ -99,6 +128,7 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
     }
     for (const key of Object.keys(defaults) as Switch[])
       if (typeof defaults[key] === 'boolean') next[key] = random() > 0.5
+    if (!includeDisplay) next.hdr = current.hdr
     Object.assign(next, withLiquid(next.liquid))
   }
   for (const key of Object.keys(controls) as Parameter[]) {
@@ -114,6 +144,9 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
     next[key] = Number(Math.max(lo, Math.min(hi, lo + Math.round((raw - lo) / step) * step)).toFixed(4))
   }
   if (!wild) {
+    next.pi = defaults.pi
+    next.iso = preset(index).iso
+    if (!preset(index).glitch) next.glitch = 0
     next.roll = Math.round(tilt * 12 + next.roll * 0.09)
     next.gravity = Math.max(1.2, next.gravity)
     if (next.bed !== 'Glacial ice') next.freeze = next.frost = 0
@@ -136,6 +169,7 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
       radius: camera.radius,
       auto: camera.auto,
       clock: camera.clock,
+      arrival: camera.arrival,
     },
     physics: {
       time: sim.time,
@@ -159,7 +193,7 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))
   if (data.version !== 1) throw Error('Unsupported Cascade scene version')
-  const settings = validateSettings(data.settings)
+  const settings = validateSettings({ ...motionDefaults, ...record(data.settings) })
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
@@ -174,7 +208,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       p: vec(b.p),
       v: vec(b.v),
       age: number(b.age, 0, 30),
-      radius: number(b.radius, 0.001, 0.6),
+      radius: number(b.radius, 0.00001, 0.6),
       angle: number(b.angle),
       skips: count(b.skips),
     }
@@ -186,6 +220,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     target: vec(c.target),
     auto: flag(c.auto),
     clock: number(c.clock, 0),
+    arrival: number(c.arrival ?? 20, 0),
   }
   const state = {
     time: number(physics.time, 0),

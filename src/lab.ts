@@ -1,19 +1,22 @@
+import { modulate } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { tagPNG } from './sim/png'
-import { PIT } from './sim/hearth'
 import { Vector3 } from 'three'
 import { loadRock } from './gpu/materials'
 import { Renderer } from './gpu/renderer'
 import { CameraRig } from './sim/camera'
 import { Simulation } from './sim/dynamics'
 import { FallsAudio } from './sim/sound'
-import { defaults, resolution, type Settings, type Tool } from './sim/settings'
+import { preset, defaults, resolution, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
   readonly camera = new CameraRig()
   readonly sim = new Simulation()
   readonly audio = new FallsAudio()
   settings: Settings = { ...defaults }
+  get live() {
+    return modulate(this.settings, this.sim.time)
+  }
   index = 0
   readonly keys = new Set<string>()
   json() {
@@ -31,6 +34,39 @@ export class Lab {
   offset = true
   ready = false
   onStats = () => {}
+  needsLiveReadout = () => false
+  onNotice = (_message: string) => {}
+  hdrActive = false
+  private format: GPUTextureFormat = 'bgra8unorm'
+  get hdrAvailable() {
+    return matchMedia('(dynamic-range: high)').matches && !!this.context?.getConfiguration
+  }
+  private configureRange(hdr: boolean) {
+    const context = this.context!,
+      device = this.device!
+    let enabled = false
+    if (hdr && this.hdrAvailable) {
+      try {
+        context.configure({
+          device,
+          format: 'rgba16float',
+          alphaMode: 'opaque',
+          toneMapping: { mode: 'extended' },
+        })
+        enabled = context.getConfiguration()?.toneMapping?.mode === 'extended'
+      } catch {
+        enabled = false
+      }
+    }
+    if (!enabled) context.configure({ device, format: this.format, alphaMode: 'opaque' })
+    this.hdrActive = enabled
+    if (hdr && !enabled) {
+      this.settings = { ...this.settings, hdr: false }
+      this.onNotice('Extended HDR is unavailable on this display. Using SDR.')
+    }
+    this.dirty = true
+    this.onStats()
+  }
   onError = (_reason: string) => {}
   private canvas?: HTMLCanvasElement
   private context?: GPUCanvasContext
@@ -41,6 +77,7 @@ export class Lab {
   private disposed = false
   private frame = 0
   private before = 0
+  private lastMotion = 0
   private report = 0
   private frames = 0
   private dirty = true
@@ -51,6 +88,7 @@ export class Lab {
 
   async start(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    this.camera.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
     if (!adapter)
       throw new Error(
@@ -74,7 +112,7 @@ export class Lab {
         this.fail('Graphics device lost. ' + message + ' Reload to restart at Auto resolution.')
     })
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
-    const format = navigator.gpu.getPreferredCanvasFormat()
+    const format = (this.format = navigator.gpu.getPreferredCanvasFormat())
     context.configure({ device, format, alphaMode: 'opaque' })
     if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
       this.settings = { ...this.settings, quality: 'Low' }
@@ -83,6 +121,50 @@ export class Lab {
     this.sim.terrain = this.renderer.terrain
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
+  }
+  // Only the material atlas and compiled pipelines are shared. Time, camera,
+  // wave buffers and render targets belong to this single hovered scene.
+  readonly preview = (canvas: HTMLCanvasElement, index: number) => {
+    const device = this.device,
+      context = canvas.getContext('webgpu')
+    if (!context || !device || !this.renderer) return () => {}
+    const base = { ...preset(index), quality: 'Low' as const }
+    context.configure({ device, format: this.format, alphaMode: 'opaque' })
+    const camera = new CameraRig(),
+      sim = new Simulation()
+    camera.frame(base)
+    camera.reducedMotion = this.camera.reducedMotion
+    const renderer = this.renderer.preview(this.format, base)
+    sim.terrain = renderer.terrain
+    sim.time = 2.2
+    let stopped = false,
+      frame = 0,
+      before = performance.now() - 50
+    const draw = (now: number) => {
+      if (stopped) return
+      const elapsed = (now - before) / 1000
+      if (elapsed < 1 / 24) {
+        frame = requestAnimationFrame(draw)
+        return
+      }
+      before = now
+      const s = modulate(base, sim.time)
+      const steps = sim.advance(elapsed, s)
+      camera.advance(Math.min(elapsed, 0.1), s, new Set())
+      camera.update(16 / 9, s.fov, 0, s)
+      renderer.render(context.getCurrentTexture(), camera, sim, s, steps)
+      canvas.dataset.time = sim.time.toFixed(3)
+      void device.queue.onSubmittedWorkDone().then(() => {
+        if (!stopped) frame = requestAnimationFrame(draw)
+      })
+    }
+    frame = requestAnimationFrame(draw)
+    return () => {
+      stopped = true
+      cancelAnimationFrame(frame)
+      context.unconfigure()
+      renderer.destroy()
+    }
   }
   private fail(reason: string) {
     cancelAnimationFrame(this.frame)
@@ -135,7 +217,7 @@ export class Lab {
     try {
       const canvas = this.canvas!,
         device = this.device!,
-        settings = this.settings
+        settings = this.live
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
       const autoScale =
@@ -153,6 +235,9 @@ export class Lab {
         canvas.width = width
         canvas.height = height
       }
+      // PNG export uses the SDR output transform even on HDR displays.
+      const hdr = settings.hdr && !this.capture
+      if (hdr !== this.hdrActive) this.configureRange(hdr)
       const moving = this.camera.advance(dt, settings, this.keys)
       if (
         !this.sim.paused ||
@@ -175,8 +260,15 @@ export class Lab {
           this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0,
           settings,
         )
-        this.renderer!.render(this.context!.getCurrentTexture(), this.camera, this.sim, settings, steps)
+        this.renderer!.render(this.context!.getCurrentTexture(), this.camera, this.sim, this.live, steps)
         this.frames++
+        if (
+          (Object.keys(settings.routes).length || this.needsLiveReadout()) &&
+          now - this.lastMotion > 33
+        ) {
+          this.lastMotion = now
+          this.onStats()
+        }
         this.pending++
         void device.queue.onSubmittedWorkDone().then(() => {
           this.pending--
@@ -232,13 +324,8 @@ export class Lab {
     if (action === 'Orbit' || action === 'pan') {
       this.camera.auto = false
     }
-    if (action === 'Pour') this.sim.beginPour(point, this.settings)
-    if (action === 'Stick') {
-      if (this.sim.hearth.state === 'Ready') {
-        this.settings = { ...this.settings, fire: true }
-        this.sim.hearth.toss(this.settings, 'Fire')
-      } else this.sim.hearth.lift()
-    }
+    if (action === 'Pour') this.sim.beginPour(point, this.live)
+    if (action === 'Stick' && this.sim.hearth.state !== 'Ready') this.sim.hearth.lift()
     this.invalidate()
     this.onStats()
   }
@@ -273,21 +360,15 @@ export class Lab {
     if (e.type === 'pointercancel') return
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
     const dir = this.position(e).sub(point).normalize()
-    if (action === 'Float') this.sim.float(point, this.settings, clicked ? new Vector3() : dir)
-    if (action === 'Stick' && this.sim.hearth.state === 'Held') {
-      const dest = this.position(e)
-      if (!clicked || this.sim.hearth.heat < 0.1) {
-        const fire = dest.distanceTo(PIT) < 1.7
-        this.sim.hearth.toss(this.settings, fire ? 'Fire' : 'Pool', dest)
-      }
-    }
-    if (action === 'Splash') this.sim.splash(point, this.settings, 1, clicked ? new Vector3() : dir)
+    if (action === 'Float') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
+    if (action === 'Stick') this.sim.hearth.release(this.live, this.position(e))
+    if (action === 'Splash') this.sim.splash(point, this.live, 1, clicked ? new Vector3() : dir)
     if (action === 'Skip') {
       if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)
         start.y = 0
-        this.sim.skip(start, point.sub(start), this.settings)
-      } else this.sim.skip(point, dir, this.settings)
+        this.sim.skip(start, point.sub(start), this.live)
+      } else this.sim.skip(point, dir, this.live)
     }
     this.invalidate()
     this.onStats()

@@ -45,8 +45,77 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   }
   return vec4f(light,rays*exp(-length(toSun)*2.48)*0.0625);
 }
+// Photographic stage. ISO is relative to a metered ISO 100 exposure.
+fn printFilm(v:vec3f,p:vec2f)->vec3f{
+  var c=v;
+  let stock=g.film.x;
+  if(stock==1.){c=vec3f(.98,.92,.87)*v+vec3f(.042,.045,.059);}
+  if(stock==2.){c=pow(v,vec3f(.92,1.,1.14))*vec3f(1.04,1.,.96);}
+  if(stock==3.){c=mix(vec3f(luma(v)),v,1.32)*vec3f(1.04,1.06,1.11)-.052;}
+  if(stock==4.){c=v*vec3f(1.04,.97,.93)+(1.-v)*vec3f(.008,.054,.097);}
+  if(stock==5.){c=vec3f(dot(v,vec3f(.31,.59,.10))*1.12-.053);}
+  let frame=floor(g.eye.w*g.emulsion.x);
+  let xy=p/g.film.z+vec2f(37.,113.)*frame;
+  let grains=textureSampleLevel(grain,linear,xy/512.,0.).rgb-.5;
+  let chroma=vec3f(noise(xy+7.),noise(xy+67.),noise(xy+117.))-.5;
+  let grainPower=g.style.y*.36*sqrt(g.film.y/100.)+select(0.,.067,g.style.x==2.);
+  let result=(mix(v,c,g.emulsion.w)-.44)*g.emulsion.y+.44;
+  return result+mix(vec3f(grains.r),chroma,g.film.w)*grainPower*(1.-.6*sat(luma(result)));
+}
+fn displayFormat(c:vec3f,p:vec2f)->vec3f{
+  let mode=g.filterFx.x;
+  let size=g.filterFx.z;
+  let blocks=vec2f(size,size*select(1.,1.65,mode==4.));
+  let uv=(floor(p/blocks)+.5)*blocks/g.screen.xy;
+  let f=fract(p/blocks);
+  let raw=sampleHDR(uv)*exp2(g.sun.w)*g.film.y/100.;
+  let tile=pow(satColor(raw*(2.51*raw+.03)/(raw*(2.43*raw+.59)+.14)),vec3f(.455));
+  var result=c;
+  let y=luma(c);
+  let dither=fract(dot(floor(p),vec2f(.75487766,.5698403)))-.5;
+  if(mode==1.){
+    let chroma=round((tile-luma(tile))*11.)/11.;
+    let ringing=(y-luma(tile))*.17*cos(f.x*18.85);
+    result=vec3f(round(y*28.)/28.+ringing-.04*step(f.x,.07))+chroma;
+  }else if(mode==2.){
+    let palette=vec3f(7.,7.,3.);
+    result=round(mix(c,tile,.58)*palette+dither*.85)/palette;
+  }else if(mode==3.){
+    let even=step(.5,fract((p.y+floor(g.eye.w*30.))*.5));
+    result=mix(c,tile,even*.46)*(1.-even*.36);
+  }else if(mode==4.){
+    // 5x5 bitmaps for space, dot, colon, plus, star, hash, full block.
+    let glyph=array<u32,7>(0u,4194304u,131200u,4336772u,11053866u,11512810u,33554431u);
+    let index=u32(clamp(round(luma(tile)*7.),0.,6.));
+    let bit=u32(floor(f.y*5.)*5.+floor(f.x*5.));
+    let ink=f32((glyph[index]>>bit)&1u);
+    let ansi=step(vec3f(max(.17,max(tile.r,max(tile.g,tile.b))*.72)),tile);
+    result=vec3f(.015,.027,.049)+ink*(ansi*.68+step(.5,luma(tile))*.32);
+  }else if(mode==5.){
+    let mask=cos(2.*PI*(p.x/size+vec3f(0.,.33,.67)));
+    result=c*(.85+.16*mask+.14*sin(p.y*PI));
+  }else if(mode==6.){
+    result=array<vec3f,4>(vec3f(.043,.18,.15),vec3f(.19,.38,.2),vec3f(.52,.67,.086),vec3f(.74,.87,.29))[u32(round(sat(luma(tile))*3.))];
+  }else if(mode==7.){
+    let jitter=noise(vec2f(p.y*.3,floor(g.eye.w*24.)))-.5;
+    result=vec3f(tile.r,c.g,c.b)*(.89+.089*sin(p.y*PI))+jitter*.19;
+  }else if(mode==8.){
+    result=mix(vec3f(.05,.02,.013),vec3f(.98,.91,.73),smoothstep(.58*(1.-luma(tile)),.63*(1.-luma(tile))+.04,length(f-.5)));
+  }
+  return mix(c,result,g.filterFx.y);
+}
+fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
 @fragment fn finish(q:Quad)->@location(0) vec4f {
-  let uv=q.uv;
+  var uv=q.uv;
+  let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
+  let band=hash(floor(q.pos.y/19.)+clock*3.1);
+  let block=noise(floor(q.pos.xy/(g.filterFx.z*5.))+clock*173.);
+  let tear=step(1.-g.damage.x*.38,band)*g.damage.y;
+  let loss=step(1.-g.damage.x*g.damage.w*.78,block);
+  if(g.damage.x>0.){
+    uv.x=fract(uv.x+g.damage.x*((hash(band)-.5)*tear+loss*(block-.5)*.5));
+    uv.y=fract(uv.y+loss*(band-.5)*.38);
+  }
   var c=sampleHDR(uv);
   if(g.post.x>0.){c=antialias(uv,c);}
   if(g.lens.y>0. && g.style.x>=2.){
@@ -55,11 +124,16 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
     let coc=abs(depth-g.lens.x)/max(1.,depth);
     let radius=g.lens.y*min(coc,1.)*0.017;
     var blur=vec3f(0.);
-    for(var i=0;i<12;i++){
+    var weights=0.;
+    for(var i=0;i<24;i++){
       let a=f32(i)*2.39996;
-      blur+=sampleHDR(uv+radius*sqrt(f32(i)/12.)*vec2f(cos(a)*g.screen.y/g.screen.x,sin(a)));
+      let loc=uv+radius*sqrt(f32(i)/24.)*vec2f(cos(a)*g.screen.y/g.screen.x,sin(a));
+      let b=sampleHDR(loc);
+      let weight=(1.+min(luma(b),5.)*g.filterFx.w)*(.03+.97*smoothstep(-.005,.0001,sampleZ(loc)-z));
+      weights+=weight;
+      blur+=weight*b;
     }
-    c=mix(c,blur/12.,smoothstep(0.2,2.,radius*g.screen.y));
+    c=mix(c,blur/weights,smoothstep(0.2,2.,radius*g.screen.y));
   }
   var ao=0.;
   if(g.post.y>0.){
@@ -78,23 +152,32 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
     }
   }
   c+=b.rgb*g.optics.y+lightColor()*b.a*g.optics.z*0.35;
-  c*=exp2(g.sun.w)*(1.-0.72*dot(uv-0.5,uv-0.5));
+  c+=b.rgb*vec3f(.39,.061,.016)*g.emulsion.z;
+  if(g.damage.x>0.){
+    let shift=vec2f(g.damage.z*g.damage.x*(.3+tear)/g.screen.x,0.);
+    c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
+    c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
+  }
+  c*=g.film.y/100.*exp2(g.sun.w)*(1.-0.72*dot(uv-0.5,uv-0.5));
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
   c=max(vec3f(0.),c-0.012);
+  let extended=(vec3f(1.)-exp(-max(c-1.,vec3f(0.))*.32))*max(0.,g.flags.w-1.)*g.flags.z;
   c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);
   c=pow(clamp(c,vec3f(0.),vec3f(1.)),vec3f(1./2.2));
-  let film=(noise(q.pos.xy+floor(g.eye.w*24.)*14.)-0.5);
+
   if(g.style.x==1.){
     let paper=fbm(uv*470.);
     let ink=length(vec2f(dpdx(luma(c)),dpdy(luma(c))));
     let hatch=step(0.48,fract((q.pos.x+q.pos.y)*0.24));
     c=mix(c,vec3f(1.,0.79,0.51)*luma(c),0.7)*(0.79+paper*0.39)-sat(ink*2.)*0.38-hatch*sat(0.48-luma(c))*0.24;
   }else if(g.style.x==2.){
-    c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c)+film*0.067;
+    c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c);
   }else if(g.style.x>=3.){
     let graded=c*(1.06-0.025*c)-0.017;
     c=mix(c,graded,0.75);
   }
   if(g.lens.z>0. && abs(uv.y-0.5)>0.394){return vec4f(0.,0.,0.,1.);}
-  return vec4f(c+film*(g.style.y*0.14+0.00392),1.);
+  c=printFilm(c,q.pos.xy);
+  if(g.filterFx.x>0.){c=displayFormat(c,q.pos.xy);}
+  return vec4f(satColor(c)+extended,1.);
 }

@@ -1,4 +1,4 @@
-import { envelope, MAX_IMPACTS, POOL, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
+import { envelope, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
 import code from './waves.wgsl'
@@ -46,7 +46,7 @@ export class WaveGrid {
       device.createBindGroup({
         layout,
         entries: [
-          { binding: 0, resource: { buffer: this.params, size: 48 } },
+          { binding: 0, resource: { buffer: this.params, size: 64 } },
           { binding: 1, resource: { buffer } },
           { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
           { binding: 3, resource: { buffer: this.hits } },
@@ -64,7 +64,7 @@ export class WaveGrid {
     const dt = STEP / sub
     const count = steps * sub
     if (count > MAX_STEPS) throw new RangeError('Too many physics steps per frame')
-    const courant = (waveSpeed(s) * dt * this.n) / POOL
+    const courant = (waveSpeed(s) * dt * this.n) / s.basin
     const damping = 0.64 + Math.log10(1 + s.viscosity) * 1.8
     const nHits = sim.impacts.length
     if (nHits) {
@@ -93,6 +93,10 @@ export class WaveGrid {
           s.wind,
           s.lip,
           s.reach,
+          s.basin,
+          (s.basin - 24) * 0.5,
+          s.current,
+          0,
         ],
         (i * STRIDE) / 4,
       )

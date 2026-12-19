@@ -14,11 +14,22 @@ struct Varyings {
   @location(1) normal:vec3f,
   @location(2) kind:vec2f,
 }
-@group(0) @binding(7) var rockMaps:texture_2d_array<f32>;
+
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
   return textureSampleLevel(rockMaps,linear,p.zy,layer,lod).rgb*w.x+
     textureSampleLevel(rockMaps,linear,p.xz,layer,lod).rgb*w.y+
     textureSampleLevel(rockMaps,linear,p.xy,layer,lod).rgb*w.z;
+}
+fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{
+  let t=g.eye.w*g.breeze.x*g.cycle.x;
+  let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
+  let offset=dot(p.xz,axis)*4.6/g.flex.y;
+  let gust=1.+g.breeze.z*sin(2.*PI*t/g.breeze.w-offset*.43);
+  let motion=sin(t*1.67-offset+phase*.21)+.31*sin(t*2.71+p.z+phase);
+  let flutter=.32*g.flex.x*sin(t*7.3+p.x*4.35+phase*2.);
+  let bendScale=g.forest.w*bend*(.032+abs(g.physics.y)*.033);
+  let d=axis*bendScale*(motion*gust+flutter+.48*g.physics.y);
+  return vec3f(d.x,bendScale*flutter,d.y+.18*bendScale*sin(t+phase));
 }
 fn displace(v:Geometry)->vec3f {
   var p=v.p;
@@ -29,11 +40,9 @@ fn displace(v:Geometry)->vec3f {
     if(kind==10.){p=v.n+(p-v.n)*vec3f(g.grove.y,g.grove.x,g.grove.y);}
   }
   if(kind>=7. || kind==3. || kind==1.){
-    let gust=sin(dot(p.xz,vec2f(0.85,0.43))+g.eye.w*1.7)+0.35*sin(g.eye.w*4.2+p.z*2.);
-    let bend=select(sat(p.y*0.84),sat(p.y-v.n.y),kind==10.);
-    let wind=g.forest.w*bend*(0.04+abs(g.physics.y)*0.045);
-    p.x+=wind*(gust+0.56*g.physics.y);
-    p.z+=wind*0.28*cos(g.eye.w*1.3+p.x);
+    let bend=select(sat(p.y*.83),sat(p.y-v.n.y),kind==10.);
+    let amount=select(select(1.,g.flex.w,kind==8.||kind==9.),g.leaves.x,kind==10.);
+    p+=windBend(p,bend,fract(v.kind.x)*5.)*amount;
   }
   if(v.kind.x==5.){
     if(g.scene.z==0.){return vec3f(0.,-100.,0.);}
@@ -57,7 +66,7 @@ fn bedColor()->vec3f {
 @group(0) @binding(6) var<storage,read> moisture:array<vec4f>;
 @fragment fn rockFS(v:Varyings)->@location(0) vec4f {
   let p=v.world;
-  if(g.detail.z>0. && p.y<0.){discard;}
+  if((g.detail.z>0. && p.y<0.)||cutaway(p)){discard;}
   let view=normalize(g.eye.xyz-p);
   let kind=i32(v.kind.x+0.5);
   let plant=kind==1 || kind==2 || kind==3 || kind>=7;
@@ -65,7 +74,7 @@ fn bedColor()->vec3f {
   let uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   let fine=fbm(uv*12.);
   let blotch=fbm(uv*1.6+fine*0.42);
-  let tile=clamp(vec2i((p.xz/24.+0.5)*g.detail.x),vec2i(0),vec2i(i32(g.detail.x)-1));
+  let tile=clamp(vec2i(((p.xz-vec2f(0.,g.pool.y))/g.pool.x+0.5)*g.detail.x),vec2i(0),vec2i(i32(g.detail.x)-1));
   let splatter=moisture[tile.y*i32(g.detail.x)+tile.x].w;
   let wet=g.fx.x*max(max(select(0.,g.storm.y*0.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(0.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*0.8+0.3));
   var color=bedColor();
@@ -77,7 +86,7 @@ fn bedColor()->vec3f {
       color=mix(vec3f(0.081,0.16,0.018),mix(vec3f(0.98,0.46,0.024),vec3f(0.71,0.033,0.007),smoothstep(0.43,0.68,blotch)),smoothstep(0.42,0.94,g.grove.z+blotch*0.42));
     }
     if(kind==8){color=mix(vec3f(0.13,0.22,0.038),vec3f(0.53,0.32,0.095),g.grove.z);}
-    if(kind==9){color=vec3f(0.83,0.74,0.51);}
+    if(kind==9){color=vec3f(.55,.42,.19)*(.41+.86*fine);}
     if(kind==10){color=vec3f(0.068,0.225,0.023);}
     if(kind==11){color=vec3f(0.042,0.15,0.052);}
     if (kind==2||kind==12){color=vec3f(0.075,0.046,0.025);}
@@ -120,11 +129,23 @@ fn bedColor()->vec3f {
       rough=0.12+0.13*fine;
       metallic=select(0.25,0.85,g.scene.x==4.);
     }
+    if(kind==6){color=mix(color,vec3f(.62,.52,.37)*(.32+fine+.2*blotch),.62);}
+    if(g.style.w>=7.&&g.style.w<=9.){
+      let d=abs(blotch-.53);
+      color=vec3f(dot(color,vec3f(.4,.55,.24))+.03)*(1.+g.celestial.z*(smoothstep(.055,.09,d)-.5)*.41);
+    }
+    if(g.style.w==10.){color=mix(color,vec3f(.61,.5,.37),g.celestial.w*smoothstep(.26,.75,blotch));}
     if(p.y<0.){
       let flow=p.xz*3.+g.eye.w*0.39;
       let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*0.6)-1.);
-      color*=1.+2.6*exp(-caustic*30.);
+      color*=1.+g.river.y*2.6*exp(-caustic*30.);
     }
+  }
+  if(!plant&&g.style.w<7.&&g.grove.w>.5&&g.scene.x==0.){
+    let distant=smoothstep(12.,25.,length(p.xz))*smoothstep(-.1,1.,p.y);
+    let scrub=fbm(p.xz*.8+fine*.64);
+    let heath=mix(vec3f(.013,.032,.006),vec3f(.11,.16,.034),scrub*scrub*1.9);
+    color=mix(color,heath*(.38+fine*1.21),distant*.94);
   }
   let snow=smoothstep(0.59,0.91,n.y*0.47+blotch*0.65+g.ice.z*0.54-0.18)*g.ice.z*smoothstep(-0.01,0.34,p.y);
   color=mix(color,vec3f(0.79,0.89,1.),snow);
@@ -153,4 +174,137 @@ fn bedColor()->vec3f {
   if(g.style.w==2.){lit*=0.34;}
   lit+=fireLight(p,n,view,color,rough);
   return vec4f(atmospheric(p,lit),1.);
+}
+
+struct Instance {
+  @location(3) x:vec4f,
+  @location(4) y:vec4f,
+  @location(5) z:vec4f,
+  @location(6) data:vec4f,
+}
+struct Scan {
+  @builtin(position) pos:vec4f,
+  @location(0) p:vec3f,
+  @location(1) n:vec3f,
+  @location(2) uv:vec2f,
+  @location(3) data:vec4f,
+}
+fn scanPoint(v:Geometry,i:Instance)->vec3f{
+  let q=vec4f(v.p,1.);
+  var p=vec3f(dot(i.x,q),dot(i.y,q),dot(i.z,q));
+  if(i.data.x>=7.){
+    let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
+    if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
+    let weight=sat(length(p-vec3f(i.x.w,i.y.w,i.z.w))*1.3);
+    p+=windBend(p,weight,i.data.w)*select(1.,g.flex.z,i.data.x==7.);
+  }
+  return warp(p);
+}
+@vertex fn scanVS(v:Geometry,i:Instance)->Scan{
+  let p=scanPoint(v,i);
+  let n=normalize(vec3f(dot(cross(i.y.xyz,i.z.xyz),v.n),dot(cross(i.z.xyz,i.x.xyz),v.n),dot(cross(i.x.xyz,i.y.xyz),v.n)));
+  var shade=i.data;
+  if(i.data.x>=7.){shade.z*=.39+.61*smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)));}
+  return Scan(clip(p),p,n,v.kind,shade);
+}
+@vertex fn scanSun(v:Geometry,i:Instance)->Scan{
+  let p=scanPoint(v,i);
+  return Scan(g.light*vec4f(p,1.),p,v.n,v.kind,i.data);
+}
+@fragment fn cutout(v:Scan){
+  if(v.data.x>=7.&&textureSampleLevel(rockMaps,linear,v.uv,i32(round(v.data.x)),1.).a<.44){discard;}
+}
+fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
+  let u=cross(dpdy(p),n);
+  let v=cross(n,dpdx(p));
+  let t=u*dpdx(uv.x)+v*dpdy(uv.x);
+  let b=u*dpdx(uv.y)+v*dpdy(uv.y);
+  let scale=inverseSqrt(max(1.e-12,max(dot(t,t),dot(b,b))));
+  let flip=select(-1.,1.,dot(dpdx(p),u)>0.);
+  return normalize(n*tangent.z+(t*tangent.x-b*tangent.y)*scale*flip);
+}
+@fragment fn scanFS(v:Scan)->@location(0) vec4f {
+  let p=v.p;
+  let id=i32(round(v.data.x));
+  let tex=textureSample(rockMaps,linear,v.uv,id);
+  let bump=textureSample(rockMaps,linear,v.uv,min(id+1,6)).rgb*2.-1.;
+  var n=surfaceNormal(p,v.uv,normalize(v.n),bump);
+  if(tex.a<.41||cutaway(p)||(g.detail.z>0. && p.y<0.)){discard;}
+  let view=normalize(g.eye.xyz-p);
+  let plant=id>=7;
+  let uv=p.xz+p.y*vec2f(.41,.77);
+  let wet=g.fx.x*max(select(0.,g.storm.y,g.storm.x>0. && g.storm.x<5.),1.-smoothstep(.08,1.94,p.y));
+  var albedo=pow(tex.rgb,vec3f(2.2))*v.data.z;
+  let fine=fbm(uv*13.);
+  let broad=fbm(uv*1.7+vec2f(v.data.w));
+  var rough=mix(.76,.23,wet);
+  if(plant){
+    n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
+    let hue=mix(vec3f(.49,.86,.48),vec3f(1.14,1.12,.66),broad);
+    albedo*=mix(hue,vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
+    rough=.42;
+  }else{
+    let lichen=ridges(uv*8.);
+    let carpet=smoothstep(.37,.66,broad*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    let moss=vec3f(.053,.104,.019)*(.45+fine+g.fractal.x*lichen);
+    albedo=mix(albedo*vec3f(.61,.73,.78),moss,carpet*.84);
+    if(g.style.w>=7.&&g.style.w<=9.){albedo=vec3f(dot(albedo,vec3f(.6,.7,.35))+.05);}
+    if(g.scene.x>0.){albedo=mix(albedo,bedColor(),.78);}
+    if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
+    albedo*=1.-wet*.36;
+    if(g.style.x==4.){
+      let grit=textureSampleLevel(rockMaps,linear,uv*g.style.z,1,max(0.,log2(length(g.eye.xyz-p)*1800./g.screen.y))).xy-.5;
+      n=normalize(n+vec3f(grit.x,grit.y,0.)*.38);
+    }
+  }
+  let shade=shadow(p+n*.012);
+  let nl=sat(dot(n,g.sun.xyz));
+  let hemi=.48+.38*n.y;
+  let skyLight=skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
+  let leafLight=select(0.,.37*sat(dot(-n,g.sun.xyz))+.15*pow(sat(dot(-view,g.sun.xyz)),4.),plant);
+  let snow=g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
+  albedo=mix(albedo,vec3f(.76,.85,.92),snow);
+  let spec=ggx(n,view,rough,.043);
+  var c=albedo*(skyLight+lightColor()*(nl*.32+leafLight)*shade)+lightColor()*spec*shade*.48;
+  if(!plant){
+    let dir=reflect(-view,n);
+    let fresnel=schlick(.04,sat(dot(n,view)));
+    c+=sky(dir)*fresnel*(.035+.63*wet)*sat(dir.y+.25);
+    if(g.scene.x==4.){c=mix(c,sky(dir)*.82,.71);}
+  }
+  if(g.style.w==2.){c*=.29;}
+  if(g.scene.w==5.){c+=vec3f(.74,.097,.008)*g.river.z*exp(-abs(p.y));}
+  c+=fireLight(p,n,view,albedo,rough);
+  return vec4f(atmospheric(p,c),1.);
+}
+
+@vertex fn birdVS(v:Geometry,@builtin(instance_index) instance:u32)->Varyings{
+  let id=f32(instance);
+  let t=g.eye.w;
+  let seed=hash(id*17.42+1.);
+  let span=24.+g.flock.x*g.birds.x;
+  let x=fract((t*4.*g.flock.y+6.-id*1.27*g.birds.x)/span)*span-11.;
+  let y=g.flock.z+(.45*sin(x*.39+id)+(seed-.5)*2.1)*g.birds.y;
+  let z=3.42+(hash(84.+id)-.5)*4.*g.birds.y+sin(x*.24+id)*.73;
+  let phase=t*2.*PI*g.flock.w*(2.61+.71*seed)+id*6.87;
+  let a=abs(v.p.z);
+  let stroke=(.18+.92*sin(phase-a*1.57)) * sign(v.p.z)*v.kind.y;
+  let bank=stroke+sin(id+x*.43)*.29;
+  let rotation=mat2x2f(cos(bank),-sin(bank),sin(bank),cos(bank));
+  let offset=vec2f(0.,.078*sign(v.p.z)*v.kind.y);
+  let p=vec3f(v.p.x,rotation*(v.p.yz-offset)+offset)*g.birds.z;
+  let n=vec3f(v.n.x,rotation*v.n.yz);
+  let point=warp(vec3f(x,y,z)+p);
+  return Varyings(clip(point),point,n,vec2f(v.kind.x,id));
+}
+@fragment fn birdFS(v:Varyings)->@location(0)vec4f{
+ let n=normalize(v.normal);
+ let palette=array<vec3f,6>(vec3f(1.,.018,.006),vec3f(1.29,.58,.012),vec3f(.006,.142,.91),vec3f(.008,.44,.29),vec3f(1.,.88,.67),vec3f(.016,.011,.014));
+ let c=palette[u32(round(v.kind.x))];
+ let color=mix(vec3f(dot(c,vec3f(.3,.59,.11))),c,g.birds.w);
+ let rim=pow(1.-sat(dot(n,normalize(g.eye.xyz-v.world))),3.);
+ let detail=.78+.31*noise(v.world.xz*vec2f(64.,142.));
+ let sun=shadow(v.world)*sat(dot(n,g.sun.xyz));
+ let result=max(color,vec3f(.002))*detail*(.57+n.y*.24+sun*lightColor()*.23+g.spray.x*(rim*.39+.24));
+ return vec4f(atmospheric(v.world,result),1.);
 }

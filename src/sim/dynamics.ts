@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
+import { vents } from './thermal'
 import { Hearth } from './hearth'
 
 export const STEP = 1 / 120
@@ -23,7 +24,7 @@ export function waveSpeed(s: Settings) {
 
 export function solverSteps(s: Settings, n: number) {
   // 2-D five-point stencil. Leave room for the dispersive surface term.
-  return Math.max(1, Math.ceil((waveSpeed(s) * STEP * n) / (POOL * 0.6)))
+  return Math.max(1, Math.ceil((waveSpeed(s) * STEP * n) / (s.basin * 0.6)))
 }
 
 export function envelope(time: number, s: Settings) {
@@ -57,14 +58,15 @@ export interface Impact {
   radius: number
 }
 
-export function wrapKlein(p: Vector3, v: Vector3) {
-  const half = POOL / 2
-  if (Math.abs(p.z) > half) {
-    p.z -= Math.sign(p.z) * POOL
+export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
+  const center = (span - POOL) / 2
+  const half = span / 2
+  if (Math.abs(p.z - center) > half) {
+    p.z -= Math.sign(p.z - center) * span
     p.x = -p.x
     v.x = -v.x
   }
-  if (Math.abs(p.x) > half) p.x -= Math.sign(p.x) * POOL
+  if (Math.abs(p.x) > half) p.x -= Math.sign(p.x) * span
 }
 
 // Resolve only solids, in a uniform spatial hash. Spray never enters the contact pairs.
@@ -106,9 +108,45 @@ export function collide(bodies: Body[], bounce: number) {
 }
 export class Simulation {
   readonly hearth = new Hearth()
+  readonly ventData = new Float32Array(48 * 4)
   private rainBudget = 0
   readonly bodies: Body[] = []
   readonly impacts: Impact[] = []
+  readonly rings = new Float32Array(8 * 4)
+  private nextRing = 0
+  private ring(p: Vector3, size: number) {
+    this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
+    this.nextRing = (this.nextRing + 1) % 8
+  }
+  get fractionalTime() {
+    return this.paused ? 0 : Math.max(0, this.budget)
+  }
+  private skipSpray(p: Vector3, v: Vector3, s: Settings) {
+    const speed = Math.hypot(v.x, v.z)
+    const dx = v.x / speed,
+      dz = v.z / speed
+    const factor = Math.min(1.4, speed / 9)
+    this.ring(p, 0.34 * factor * s.wake)
+    this.hit(p, 1.44 * factor * s.wake, 0.135)
+    for (let j = 1; j <= 4; j++) {
+      this.hit(new Vector3(p.x - 0.092 * j * dx, 0, p.z - 0.092 * j * dz), s.wake * (0.67 - j * 0.1), 0.11)
+    }
+    for (let i = 0; i < (85 * factor * s.skipMist * s.spray) / 100; i++) {
+      const forward = speed * (this.random() * 0.49 - 0.12)
+      const across = (this.random() - 0.5) * 3.7 * factor
+      const velocity = new Vector3(
+        dx * forward - dz * across,
+        0.35 + this.random() ** 2 * 1.91 * factor,
+        dz * forward + dx * across,
+      )
+      this.emit(
+        'drop',
+        new Vector3(p.x, 0.012, p.z),
+        velocity,
+        (0.002 + this.random() ** 3 * 0.009) * s.splashSize,
+      )
+    }
+  }
   terrain?: Terrain
   time = 0
   paused = false
@@ -129,6 +167,8 @@ export class Simulation {
     this.skips = this.budget = this.pourBudget = this.time = 0
     this.pourAt = null
     this.seed = 32
+    this.rings.fill(0)
+    this.nextRing = 0
     this.hearth.reset()
     this.rainBudget = 0
   }
@@ -143,11 +183,12 @@ export class Simulation {
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3()) {
+    this.ring(p, scale)
     this.hit(p, 4 * scale, 0.35 * scale)
     const cohesion = 1 + s.tension / 400 + Math.log10(1 + s.viscosity) * 0.25
-    for (let i = 0; i < (320 * scale * s.spray) / 85 / cohesion; i++) {
+    for (let i = 0; i < (820 * scale * s.spray) / 85 / cohesion; i++) {
       const a = this.random() * 2 * Math.PI
-      const r = ((0.12 + this.random()) * s.force * 0.4 * scale) / cohesion
+      const r = ((0.12 + this.random() ** 1.6) * s.force * 0.4 * scale) / cohesion
       const v = new Vector3(
         Math.cos(a) * r,
         ((0.15 + this.random()) * s.force * 0.85 * scale) / cohesion,
@@ -158,7 +199,7 @@ export class Simulation {
         'drop',
         new Vector3(p.x + v.x * 0.04, 0.04, p.z + v.z * 0.04),
         v,
-        (0.012 + this.random() ** 3 * 0.055) * cohesion,
+        (0.0032 + this.random() ** 4 * 0.038) * s.splashSize * cohesion,
       )
     }
   }
@@ -211,7 +252,8 @@ export class Simulation {
     if (this.hearth.tick(STEP, s, this.time)) this.hit(this.hearth.tip, 2.4, 0.25)
     if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
       const hail = s.weather === 'Hail'
-      this.rainBudget += STEP * s.rain * (s.weather === 'Drizzle' ? 0.34 : 1.7)
+      this.rainBudget +=
+        STEP * s.rain * s.fallSpeed * Math.sqrt(s.gravity / 9.81) * (s.weather === 'Drizzle' ? 0.34 : 1.7)
       while (this.rainBudget >= 1) {
         this.rainBudget--
         this.hit(
@@ -221,6 +263,20 @@ export class Simulation {
         )
       }
     }
+    if (s.temperature > s.boilingPoint)
+      vents(this.ventData, s, this.time, this.terrain, STEP, (x, z, r, v) => {
+        const origin = new Vector3(x, 0.012, z)
+        this.hit(origin, Math.min(3, r * v * 3), r * 1.25)
+        for (let i = 0; i < (r * 44 * s.spray) / 100 && v > 0; i++) {
+          const a = this.random() * Math.PI * 2
+          const velocity = new Vector3(
+            Math.cos(a) * 0.52,
+            0.5 + this.random(),
+            Math.sin(a) * 0.52,
+          ).multiplyScalar(v)
+          this.emit('drop', origin.clone(), velocity, r * (0.025 + this.random() ** 2 * 0.13))
+        }
+      })
     if (this.pourAt) {
       this.pourBudget += STEP * 560 * s.discharge
       const count = Math.floor(this.pourBudget)
@@ -245,14 +301,15 @@ export class Simulation {
         if (fraction > 0) {
           const resistance = fraction * STEP * (4 + drag)
           v.multiplyScalar(Math.exp(-resistance))
-          v.z += resistance * (0.12 * Math.sin(this.time * 3 + p.x) + s.flow * 0.023)
+          v.z += resistance * (0.12 * Math.sin(this.time * 3 + p.x) + (s.current * s.flow) / 10.5)
           v.y += ((resistance * 0.32 * s.ripple) / 100) * Math.sin(this.time * 5 + p.z)
         }
         b.angle += STEP * (kind === 'stone' ? 2 * Math.PI * s.spin : 0.6)
       }
       p.addScaledVector(v, STEP)
-      if (s.space === 'Klein bottle') wrapKlein(p, v)
-      if (s.space === 'Möbius strip' && Math.abs(p.z) > POOL / 2) wrapKlein(p, v)
+      if (s.space === 'Klein bottle') wrapKlein(p, v, s.basin)
+      if (s.space === 'Möbius strip' && Math.abs(p.z - (s.basin - POOL) * 0.5) > s.basin / 2)
+        wrapKlein(p, v, s.basin)
       if (s.space === 'Saddle') {
         v.x -= STEP * s.warp * p.x * 0.5
         v.z += STEP * s.warp * p.z * 0.5
@@ -266,7 +323,7 @@ export class Simulation {
           const speed = v.dot(normal)
           if (kind === 'drop') {
             this.hit(p, 0.22, Math.max(0.18, radius * 2))
-            p.y = -3
+            p.y = -s.depth - 1
           } else if (speed < 0) {
             const rebound = s.bed === 'Glacial ice' ? 0.68 : s.bed === 'Chrome' ? 0.76 : 0.39
             v.addScaledVector(normal, -speed * (1 + rebound * s.bounce))
@@ -275,7 +332,7 @@ export class Simulation {
           }
         }
       }
-      if (p.y > -2.6 && p.y <= 0 && oldY > 0) {
+      if (p.y > -s.depth - 0.2 && p.y <= 0 && oldY > 0) {
         const horizontal = Math.hypot(v.x, v.z)
         const lift = horizontal * (0.28 + s.spin * 0.006) * Math.sqrt(s.density / 997)
         if (kind === 'stone' && horizontal > 2 && -v.y < lift && b.skips < 16) {
@@ -283,16 +340,17 @@ export class Simulation {
           v.multiplyScalar(Math.max(0.45, 0.92 - drag * 0.075))
           p.y = 0.012
           this.skips = ++b.skips
-          this.splash(p, s, 0.32)
+          this.skipSpray(p, v, s)
         } else {
+          if (kind !== 'drop' && v.y < -0.5) this.ring(p, Math.min(1.2, -v.y * radius * 0.55))
           this.hit(p, Math.min(4, -v.y * radius * 1.4), Math.max(0.12, radius * 1.4))
         }
       }
       if (
         (kind === 'drop' && p.y <= 0) ||
-        p.y < -2.6 ||
+        p.y < -s.depth - 0.2 ||
         b.age > 30 ||
-        Math.max(Math.abs(p.x), Math.abs(p.z)) > POOL / 2
+        Math.max(Math.abs(p.x), Math.abs(p.z - (s.basin - POOL) * 0.5)) > s.basin / 2
       ) {
         const last = this.bodies.pop()!
         if (i < this.bodies.length) this.bodies[i] = last

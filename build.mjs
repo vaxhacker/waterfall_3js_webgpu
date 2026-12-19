@@ -11,7 +11,7 @@ const options = {
   bundle: true,
   minify: !serve || test,
   target: 'es2022',
-  loader: { '.wgsl': 'text', '.webp': 'dataurl' },
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'binary' },
   outfile: destination + '/app.js',
   sourcemap: serve && !test,
   logLevel: 'info',
@@ -33,7 +33,8 @@ if (serve && !test) {
       () => `<script>${js.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
-  if (test) {
+  if (test) await import('./tests/interface.mjs')
+  if (test && !process.argv.includes('--interface')) {
     const { smokeTest } = await import('./tests/browser.mjs')
     await smokeTest(new URL('./dist/index.html', import.meta.url).href)
   }

@@ -120,31 +120,6 @@ export const style = css`
     color: #aac5c5;
     margin-left: 3px;
   }
-  .choices {
-    overflow: auto;
-    overscroll-behavior: contain;
-    max-height: calc(100dvh - 106px);
-    scrollbar-width: thin;
-    scrollbar-color: #efffff38 transparent;
-    margin: 9px auto 0;
-    width: 100%;
-    padding: 6px;
-  }
-  .choices button {
-    display: flex;
-    justify-content: space-between;
-    text-align: left;
-    padding: 9px 13px;
-    width: 100%;
-    font-size: 14px;
-  }
-  .choices small {
-    display: block;
-    font-size: 11.5px;
-    font-weight: 400;
-    color: #b6c7c7;
-    margin-top: 2px;
-  }
   .studio-actions {
     display: flex;
     align-items: center;
@@ -458,12 +433,6 @@ export const style = css`
     .preset {
       left: 45%;
     }
-    .choices {
-      width: 234px;
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-    }
     .info {
       top: 66px;
       bottom: auto;
@@ -524,6 +493,17 @@ export const style = css`
     .scene svg:first-child {
       display: none;
     }
+    .chooser .square {
+      width: 23px;
+    }
+    .chooser {
+      gap: 0;
+    }
+    .scene {
+      max-width: 136px;
+      overflow: hidden;
+      font-size: 12px;
+    }
     .preset {
       left: 50%;
       width: max-content;
@@ -568,6 +548,9 @@ export const style = css`
     }
     .wood button {
       padding: 7px 5px;
+    }
+    .scene {
+      max-width: 115px;
     }
     .tool {
       min-width: max(31px, calc((100vw - 126px) / 6));

@@ -1,11 +1,21 @@
 import { LitElement, html, nothing } from 'lit'
 import { Lab } from './lab'
-import { preset, presets, tools, withLiquid, type Settings, type Tool } from './sim/settings'
+import {
+  palette,
+  type Parameter,
+  preset,
+  presets,
+  tools,
+  withLiquid,
+  type Settings,
+  type Tool,
+} from './sim/settings'
 import { icon, logo } from './ui/icons'
 import { action, shared } from './ui/shared'
 import { style } from './ui/style'
 import './ui/inspector'
 import './ui/math'
+import './ui/browser'
 import { randomScene, type Shuffle } from './sim/config'
 import './ui/studio'
 import type { SceneStudio, StudioMode } from './ui/studio'
@@ -16,7 +26,7 @@ const hints: Record<Tool, string> = {
   Splash: 'Click or flick to toss water · B freezes and orbits the spray',
   Skip: 'Click to aim or drag across the pool to skip a stone',
   Float: 'Drop or flick a ball · Choose its material in Fluid → Stones & balls',
-  Stick: 'Heat, lift or drag the stick into the pool',
+  Stick: 'Click the pool to toss a stick · Drag to place it',
 }
 const help = [
   ['Orbit, zoom, pan', 'Drag · Scroll · Shift + drag'],
@@ -71,10 +81,7 @@ export class CascadeLab extends LitElement {
   private stick(action: 'Fire' | 'Pool' | 'Lift') {
     const { hearth } = this.lab.sim
     if (action === 'Lift') hearth.lift()
-    else {
-      if (action === 'Fire') this.lab.settings = { ...this.lab.settings, fire: true }
-      hearth.toss(this.lab.settings, action)
-    }
+    else hearth.toss(this.lab.live, action)
     this.lab.invalidate()
     this.requestUpdate()
   }
@@ -87,6 +94,47 @@ export class CascadeLab extends LitElement {
   private error = ''
   private message = ''
   private timer = 0
+  private slideshow = 0
+  private transition?: Animation
+  private toggleSlides() {
+    if (this.slideshow) {
+      clearInterval(this.slideshow)
+      this.slideshow = 0
+      this.transition?.cancel()
+    } else {
+      this.lab.sim.paused = false
+      this.slideshow = window.setInterval(async () => {
+        if (
+          this.popup ||
+          this.transition?.playState === 'running' ||
+          this.lab.sim.paused ||
+          this.studio.shadowRoot?.querySelector('dialog[open]') ||
+          document.hidden
+        )
+          return
+        const duration = this.lab.camera.reducedMotion ? 0 : 580
+        const outgoing = this.canvas.animate([{ opacity: 1 }, { opacity: 0.04 }], {
+          duration,
+          fill: 'forwards',
+          easing: 'ease-in-out',
+        })
+        this.transition = outgoing
+        try {
+          await outgoing.finished
+        } catch {
+          return
+        }
+        outgoing.cancel()
+        if (!this.slideshow || this.popup || this.lab.sim.paused) return
+        this.load(this.index + 1)
+        this.transition = this.canvas.animate([{ opacity: 0.04 }, { opacity: 1 }], {
+          duration: duration * 1.6,
+          easing: 'ease-out',
+        })
+      }, 14000)
+    }
+    this.requestUpdate()
+  }
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
     this.lab.offset = this.panel && !this.hiddenUI && !small()
@@ -96,6 +144,10 @@ export class CascadeLab extends LitElement {
   protected override firstUpdated() {
     this.canvas = this.renderRoot.querySelector('canvas')!
     this.lab.onStats = () => this.requestUpdate()
+    this.lab.needsLiveReadout = () =>
+      this.math ||
+      this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.tab === 'LFO'
+    this.lab.onNotice = (message) => this.hint(message)
     this.lab.onError = (message) => {
       console.error(message)
       this.error = message
@@ -111,6 +163,8 @@ export class CascadeLab extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    clearInterval(this.slideshow)
+    this.transition?.cancel()
     this.lab.dispose()
     clearTimeout(this.timer)
     window.removeEventListener('keydown', this.key)
@@ -147,11 +201,33 @@ export class CascadeLab extends LitElement {
     if (this.math && small()) this.panel = false
     this.updateLayout()
   }
+  private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
+    const { key, bit } = event.detail
+    const routes = { ...this.lab.settings.routes }
+    const mask = (routes[key] ?? 0) ^ bit
+    if (mask) routes[key] = mask
+    else delete routes[key]
+    this.lab.settings = { ...this.lab.settings, routes }
+    this.lab.invalidate()
+    this.requestUpdate()
+  }
   private change = (e: CustomEvent<Partial<Settings>>) => {
     const patch = e.detail
+    if (patch.hdr && !this.lab.hdrAvailable) {
+      this.hint('HDR needs an HDR display and a browser with extended WebGPU output. Using SDR.')
+      return
+    }
+    if (patch.intro !== undefined || patch.settle !== undefined) this.lab.camera.arrival = 0
     this.lab.settings = {
       ...this.lab.settings,
       ...patch,
+      ...(patch.theme ? palette(patch.theme) : {}),
+      ...(patch.liquid
+        ? {
+            temperature: patch.liquid === 'Methane' ? -170 : 18,
+            boilingPoint: patch.liquid === 'Methane' ? -161.5 : 100,
+          }
+        : {}),
       ...(patch.liquid ? withLiquid(patch.liquid) : {}),
     }
     if (patch.path) this.lab.camera.clock = 0
@@ -168,10 +244,6 @@ export class CascadeLab extends LitElement {
   }
   private tool(tool: Tool) {
     this.lab.tool = tool
-    if (tool === 'Stick') {
-      this.lab.settings = { ...this.lab.settings, fire: true }
-      this.lab.invalidate()
-    }
     if (small() && this.panel) this.togglePanel()
     this.popup = null
     this.hint(hints[tool])
@@ -308,18 +380,23 @@ export class CascadeLab extends LitElement {
             ${icon('scene', 18)} ${presets[this.index]!.name} ${icon('down', 15)}
           </button>
           ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}
+          <button
+            class="square slides"
+            title="Slideshow · 14 seconds per scene"
+            aria-label="Slideshow"
+            aria-pressed=${!!this.slideshow}
+            @click=${this.toggleSlides}
+          >
+            ${icon('slideshow', 17)}
+          </button>
         </div>
         ${
           this.popup === 'presets'
-            ? html`<div class="glass choices">
-                ${presets.map(
-                  (item, i) =>
-                    html` <button aria-pressed=${this.index === i} @click=${() => this.load(i)}>
-                      <span>${item.name}<small>${item.description}</small></span
-                      >${this.index === i ? icon('check', 16) : ''}
-                    </button>`,
-                )}
-              </div>`
+            ? html`<preset-browser
+                .preview=${this.lab.preview}
+                .index=${this.index}
+                @choose=${(e: CustomEvent<number>) => this.load(e.detail)}
+              ></preset-browser>`
             : nothing
         }
       </div>
@@ -347,9 +424,13 @@ export class CascadeLab extends LitElement {
               <span
                 >${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span
               >
-              <button @click=${() => this.stick('Fire')}>Toss into fire</button>
-              <button @click=${() => this.stick('Lift')}>Pull out</button>
-              <button @click=${() => this.stick('Pool')}>Quench</button>
+              ${this.lab.settings.fire ? html`<button @click=${() => this.stick('Fire')}>Toss into fire</button>` : nothing}
+              <button @click=${() => this.stick('Lift')}>
+                ${sim.hearth.state === 'Heating' ? 'Pull out' : 'Pick up'}
+              </button>
+              <button @click=${() => this.stick('Pool')}>
+                ${sim.hearth.heat > 0 ? 'Quench' : 'Toss into pool'}
+              </button>
             </div>`
           : text
             ? html`<div class="hint" role="status">${text}</div>`
@@ -445,6 +526,17 @@ export class CascadeLab extends LitElement {
   protected override render() {
     const { lab } = this
     const sim = lab.sim
+    const live = lab.live
+    const vars = {
+      aqua: `hsl(${live.accentHue} 83% 68%)`,
+      tint: `${live.glassTint} ${live.glassSaturation}%`,
+      opacity: live.glassOpacity / 100,
+      sheen: live.glassShine / 100,
+      rim: live.glassBorder / 100,
+      blur: live.glassBlur + 'px',
+      radius: live.roundness + 'px',
+    }
+    for (const [key, value] of Object.entries(vars)) this.style.setProperty('--' + key, String(value))
     return html`
       <scene-studio @shuffle=${this.shuffle}></scene-studio>
       <canvas
@@ -473,8 +565,14 @@ export class CascadeLab extends LitElement {
               ${
                 this.panel
                   ? html`<flow-inspector
-                      .settings=${lab.settings}
+                      .time=${sim.time}
+                      .settings=${live}
+                      @map-lfo=${this.mapLFO}
                       @tune=${this.change}
+                      @replay=${() => {
+                        this.lab.camera.arrival = 0
+                        this.lab.invalidate()
+                      }}
                       @minimize=${this.togglePanel}
                       @reset-all=${() => this.load(this.index)}
                     ></flow-inspector>`
@@ -483,7 +581,7 @@ export class CascadeLab extends LitElement {
                     </button>`
               }
               <aside class="info">
-                ${this.math ? html`<live-math @tune=${this.change} .settings=${lab.settings} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                ${this.math ? html`<live-math @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                 <button class="glass math-button" aria-expanded=${this.math} @click=${this.showMath}>
                   ${icon('math')} Live math ${icon(this.math ? 'down' : 'up', 14)}
                 </button>
@@ -494,6 +592,15 @@ export class CascadeLab extends LitElement {
               </aside>
               ${this.dock()}
               <div class="glass corner">
+                <button
+                  class="square"
+                  title="Extended dynamic range"
+                  aria-pressed=${lab.hdrActive}
+                  aria-label="Toggle HDR"
+                  @click=${() => this.change(new CustomEvent('tune', { detail: { hdr: !lab.hdrActive } }))}
+                >
+                  HDR
+                </button>
                 ${action('focus', 'Reset camera (R)', () => this.home())}
                 ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
                 ${action('hide', 'Hide interface (H)', () => this.hide())}

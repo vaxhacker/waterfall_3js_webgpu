@@ -10,14 +10,14 @@ export class Hearth {
   state: StickState = 'Ready'
   heat = 0
   steam = 0
-  destination: 'Fire' | 'Pool' = 'Fire'
+  destination: 'Fire' | 'Pool' = 'Pool'
   remaining = 0
 
   reset() {
     this.heat = this.steam = this.remaining = 0
     this.tip.set(-0.42, 1.32, 5.7)
     this.state = 'Ready'
-    this.destination = 'Fire'
+    this.destination = 'Pool'
     this.steamAt.setScalar(0)
     this.velocity.setScalar(0)
   }
@@ -32,7 +32,12 @@ export class Hearth {
     this.tip.copy(point)
     this.tip.y = 1.16
   }
+  release(s: Settings, point: Vector3) {
+    const nearFire = s.fire && Math.hypot(point.x - PIT.x, point.z - PIT.z) < 1.1
+    this.toss(s, nearFire ? 'Fire' : 'Pool', point)
+  }
   toss(s: Settings, into: 'Fire' | 'Pool', point?: Vector3) {
+    if (into === 'Fire' && !s.fire) return
     const target = into === 'Fire' ? PIT : (point ?? new Vector3(-0.45, 0, 3.48))
     const t = Math.min(1.4, Math.sqrt(3.6 / s.gravity))
     this.destination = into
@@ -43,6 +48,12 @@ export class Hearth {
   }
   tick(dt: number, s: Settings, time: number) {
     this.steam *= Math.exp(-dt * 1.28)
+    if (
+      !s.fire &&
+      (this.state === 'Heating' || (this.state === 'Airborne' && this.destination === 'Fire'))
+    ) {
+      this.lift()
+    }
     if (this.state === 'Airborne') {
       const step = Math.min(this.remaining, dt)
       this.tip.addScaledVector(this.velocity, step)

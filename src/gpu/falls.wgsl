@@ -36,12 +36,17 @@ fn corner(id:u32)->vec2f {
   let u=vec2f(x*width*8.+instanceOffset(instance),clock*2.4);
   let turbulence=(fbm(u)-0.5)*visc*g.cascade.w;
   let ledge=overhang*(0.32+0.36*t);
+  let ribs=fbm(vec2f((s.x+width*x)*3.1,3.9));
+  let pulses=fbm(u*vec2f(.54,1.76)+ribs*1.9)-.5;
   let hanging=1.-smoothstep(frozen-0.09,frozen+0.09,channel);
   let jet=(noise(vec2f(u.x*0.36,13.8+layer*1.3))-0.5);
   var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+ledge+t*(1.48+flow*0.75)*g.cascade.z);
   p.x+=turbulence*(0.17+fall*0.99)+jet*0.21+fall*fall*0.19+g.physics.y*fall*fall*0.38;
   p.y+=turbulence*0.18+layer*0.045;
   p.z+=jet*(0.58+fall*0.86)+turbulence*(0.26+fall*0.48)+layer*0.17+min(0.,t)*7.;
+  let disintegrate=g.cascade.w*visc*(1.-frozen);
+  p.x+=disintegrate*(t*t*pulses*.79+(ribs-.5)*.26);
+  p.z+=disintegrate*(.54*fall*pulses+(ribs-.5)*.76);
   let root=s.z+ledge*0.39;
   p.y+=ledge*(1.-fall)*0.39;
   let spire=noise(vec2f(x*width*31.,layer*3.7));
@@ -71,7 +76,8 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
   let fluting=fbm(vec2f(p.x*42.,p.y*0.6));
   let ice=smoothstep(0.,1.,sat(2.*g.ice.x+fluting-0.85));
   let alpha=mix(liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.),edge*(1.-0.42*g.ice.w),ice);
-  if(alpha<0.09){discard;}
+  let separation=g.cascade.w*visc*(1.-ice)*smoothstep(.0,.61,t);
+  if(alpha<.085+separation*(.04+.23*(1.-streak)+.13*abs(r.coords.x))){discard;}
   let n=normalize(vec3f((fine-0.5)*2.,1.-smoothstep(0.,0.24,t),0.18+smoothstep(0.,0.15,t)));
   let v=normalize(g.eye.xyz-p);
   let s=shadow(p);
@@ -89,6 +95,18 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
     color*=0.67+0.66*wisps;
     color+=smoothstep(0.39,0.79,wisps)*t*t*skyTint()*0.4;
   }
+  if(g.style.x>=3. && g.scene.w==0.){
+    let turbulence=fbm(uv*vec2f(1.12,4.)+vec2f(swirl,clump)*3.);
+    let bubble=fbm(uv*vec2f(3.41,14.6)+vec2f(turbulence,swirl)*4.36);
+    let deep=smoothstep(.21,.6,.76*streak+.23*turbulence);
+    color*=mix(vec3f(.34,.51,.58),vec3f(1.),deep)*(.53+.85*turbulence);
+    let froth=skyTint()*vec3f(.94,1.,1.05)*(.28+.59*bubble+.54*turbulence+smoothstep(.61,1.,t)*.54);
+    color=mix(color,froth,sat((.05+.74*t*t+.23*bubble)*g.fx.y));
+  }
+  if(g.scene.w==5.){color=magma(uv*vec2f(.71,2.4));}
+  if(g.scene.w==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
+  if(g.scene.w==8.){color=g.tint.rgb*(.42+.36*fine+.24*strands);}
+  if(g.scene.w==9.){color=mix(color,g.tint.rgb*(.38+.57*fine),.53);}
   let cracks=abs(fbm(p.xy*vec2f(8.,3.)+fluting)-0.5);
   let crystal=mix(vec3f(0.055,0.22,0.36),vec3f(0.81,0.92,1.),sat(fluting*0.84+g.ice.z*0.32+0.45*exp(-cracks*86.)));
   color=mix(color,crystal*skyTint()*(0.6+s+pow(fluting,8.)*3.),ice);
@@ -142,10 +160,11 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
     size.y*=1.+t*2.;
   }
   if(mist){
-    size=vec2f(0.19+t*0.82);
-    p.y=0.08+1.75*t*r.z;
+    size=vec2f(.22+t*.74);
+    p.y=.045+1.46*t*r.z;
+    p.x+=sin(k+t*3.)*.87*t*g.pattern.z;
     p.z+=r.y*0.94;
-    a=0.075*sin(t*PI)*g.optics.w/(1.+0.97*g.post.w*g.post.w);
+    a=.12*sin(t*PI)*g.optics.w/(1.+1.23*g.post.w*g.post.w);
   }
   p.x+=t*t*g.physics.y*0.48;
   if(!mist){
@@ -221,6 +240,87 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
   let caustic=pow(sat(dot(n,normalize(view-up*1.22+right*0.65))),15.);
   c+=skyTint()*(rim*0.75+spec*4.+caustic*0.67);
   if((g.scene.w==4.||g.scene.w==5.)){c+=g.tint.rgb*1.2;}
-  if(g.scene.w==6.){c=mix(c,g.tint.rgb,0.86)+spec;}
+  if(g.scene.w==6.||g.scene.w==8.){c=mix(c,g.tint.rgb*.67,0.92)+spec;}
   return vec4f(c,1.);
+}
+
+struct Solid {
+  @builtin(position) pos:vec4f,
+  @location(0) p:vec3f,
+  @location(1) n:vec3f,
+  @location(2) local:vec3f,
+  @location(3) @interpolate(flat) kind:f32,
+}
+@vertex fn solidVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Solid{
+  let b=bodies[i];
+  let cell=id/6u;
+  let uv=(vec2f(f32(cell%32u),f32(cell/32u))+corner(id))/vec2f(32.,18.);
+  let u=uv.x*2.*PI;
+  let v=uv.y*PI;
+  let n=vec3f(sin(v)*cos(u),cos(v),sin(v)*sin(u));
+  let stone=b.info.x==1.;
+  let a=b.info.y;
+  let rot=mat3x3f(vec3f(cos(a),0.,sin(a)),vec3f(0.,1.,0.),vec3f(-sin(a),0.,cos(a)));
+  let scale=select(vec3f(1.),vec3f(1.08,.37,.88)*(.92+.14*fbm(n.xy*3.+n.z)),stone);
+  let q=rot*(n*scale);
+  let p=warp(b.p.xyz+q*b.p.w);
+  return Solid(clip(p),p,normalize(rot*(n/scale)),n,b.info.x);
+}
+@fragment fn solidFS(v:Solid)->@location(0) vec4f {
+  if(g.detail.z>0.&&v.p.y<0.){discard;}
+  let view=normalize(g.eye.xyz-v.p);
+  let q=v.local;
+  let uv=vec2f(atan2(q.z,q.x)/PI,asin(clamp(q.y,-1.,1.))/PI);
+  let grainMask=fbm(q.xy*83.+q.z*13.);
+  let n=normalize(v.n+select(.017,.129,v.kind<2.5)*(textureSampleLevel(grain,linear,uv*1.4,0.).rgb-.5));
+  var base=vec3f(.43,.21,.072)*(.24+ grainMask*grainMask*2.61);
+  var rough=.49;
+  if(v.kind==1.){
+    let rock=textureSampleLevel(rockMaps,linear,q.xz*.18+q.y*.12,0,1.).rgb;
+    let band=1.-smoothstep(.012,.042,abs(q.z+q.y*.28+.064*grainMask+.14));
+    base=pow(rock,vec3f(2.2))*.56+vec3f(.15,.119,.086)*band;
+    rough=.23;
+  }
+  if(v.kind==3.){base=vec3f(.56,.017,.008)*(.72+grainMask*.51);rough=.36;}
+  if(v.kind==4.){base=vec3f(.04);rough=.125;}
+  if(v.kind==5.){
+    let panels=array<vec3f,6>(vec3f(.96,.02,.012),vec3f(1.),vec3f(.026,.36,.88),vec3f(.95),vec3f(1.,.71,.025),vec3f(.97));
+    let seam=fract((uv.x+1.)*3.);
+    base=panels[min(5u,u32((uv.x+1.)*3.))]*mix(.49,1.,smoothstep(.0,.019,min(seam,1.-seam)));
+    if(abs(q.y)>.975){base=vec3f(.89);}
+    rough=.22;
+  }
+  if(v.kind==6.){
+    let ring=sin(133.*length(q.xy+vec2f(.4,.12))+.85*grainMask+2.*sin(7.*q.z));
+    base=vec3f(.31,.121,.035)*(.75+.19*ring+.21*grainMask);
+  }
+  let wet=1.-smoothstep(.03,.32,v.p.y);
+  rough=mix(rough,.16,wet);
+  let l=shadow(v.p+n*.01);
+  let spec=ggx(n,view,rough,.042);
+  let r=reflect(-view,n);
+  let env=mix(sky(r),g.tint.rgb*.47,smoothstep(.02,.42,-r.y));
+  var color=base*(skyTint()*(.26+.18*n.y)+lightColor()*sat(dot(n,g.sun.xyz))*l*.29);
+  color+=lightColor()*l*spec*.53+env*select(schlick(.04,dot(n,view)),.88,v.kind==4.);
+  color+=fireLight(v.p,n,view,base,rough);
+  return vec4f(atmospheric(v.p,color),1.);
+}
+@vertex fn crownVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
+  let ring=g.rings[i];
+  let uv=corner(id);
+  let a=2.*PI*(f32(id/6u)+uv.x)/96.;
+  let size=ring.w*g.spray.z;
+  let age=sat((g.eye.w-ring.z)*sqrt(g.physics.x/9.81)/max(.05,.46*sqrt(size)));
+  let peak=(.46+.21*sin(a*13.)+.32*noise(vec2f(cos(a),sin(a))*13.))*sin(PI*age);
+  let radius=(.18+age*.69+uv.y*.154+peak*.072)*sqrt(size);
+  let p=vec3f(ring.x+cos(a)*radius,uv.y*peak*size-.024,ring.y+sin(a)*radius);
+  return Particle(clip(warp(p)),p,vec2f(a,uv.y),vec3f(age,size,peak));
+}
+@fragment fn crownFS(v:Particle)->@location(0) vec4f{
+  if(v.attrs.y<.001||v.attrs.x>=1.){discard;}
+  let froth=fbm(v.uv*vec2f(12.,5.));
+  let rim=smoothstep(.77,1.,v.uv.y);
+  if(froth<.29 && rim<.35){discard;}
+  let lit=mix(g.tint.rgb*.41,skyTint()*1.65,sat(froth*.77+rim*.89));
+  return vec4f(lit,(.38+.55*rim)*sin(PI*v.attrs.x));
 }

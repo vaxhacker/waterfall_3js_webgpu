@@ -1,7 +1,8 @@
 struct Step {
   mesh:vec4f,   // grid side, dt, Courant number squared, damping
   forcing:vec4f,// time, discharge, capillarity, topology
-  input:vec4f,  // impulses, wind, lip width, projection
+  input:vec4f,
+  extent:vec4f,  // impulses, wind, lip width, projection
 }
 @group(0) @binding(0) var<uniform> u:Step;
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
@@ -35,7 +36,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let lap=height(p-d,prev.x)+height(p+d,prev.x)+height(p-d.yx,prev.x)+height(p+d.yx,prev.x)-4.*prev.x;
   let far=height(p-2*d,prev.x)+height(p+2*d,prev.x)+height(p-2*d.yx,prev.x)+height(p+2*d.yx,prev.x)-4.*prev.x;
   let dt=u.mesh.y;
-  let coord=(vec2f(p)/u.mesh.x-0.5)*24.;
+  let coord=(vec2f(p)/u.mesh.x-0.5)*u.extent.x+vec2f(0.,u.extent.y);
   let t=u.forcing.x;
   let flow=u.forcing.y;
   let q=coord-vec2f(-0.72+u.input.y*0.38,-3.26+u.input.w*(1.48+sqrt(flow)*0.75));
@@ -55,7 +56,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     dst[idx]=vec4f(0.,0.,min(1.,foam),wet);
     return;
   }
-  let edge=select(smoothstep(9.4,12.,max(abs(coord.x),abs(coord.y))),0.,u.forcing.w==2. || u.forcing.w==4.);
+  let edge=select(smoothstep(.39,.5,max(abs(coord.x),abs(coord.y-u.extent.y))/u.extent.x),0.,u.forcing.w==2. || u.forcing.w==4.);
   v*=exp(-dt*(u.mesh.w+edge*7.));
   dst[idx]=vec4f(clamp(prev.x+dt*v,-0.65,0.65),v,min(1.,foam),wet);
 }

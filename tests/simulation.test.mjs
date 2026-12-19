@@ -7,6 +7,13 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
     export * from './src/sim/dynamics'
+    export * from './src/sim/modulation'
+    export * from './src/sim/gallery'
+    export * from './src/sim/thermal'
+    export * from './src/sim/equations'
+    export * from './src/gpu/landscape'
+    export * from './src/gpu/field'
+    export * from './src/gpu/macaw'
     export * from './src/sim/settings'
     export * from './src/sim/camera'
     export * from './src/sim/terrain'
@@ -15,6 +22,8 @@ const { outputFiles } = await build({
   `,
     resolveDir: process.cwd(),
   },
+  target: 'es2022',
+  loader: { '.bin': 'binary' },
   bundle: true,
   write: false,
   platform: 'node',
@@ -22,6 +31,22 @@ const { outputFiles } = await build({
 })
 const {
   Simulation,
+  modulate,
+  oscillator,
+  frequency,
+  category,
+  note,
+  boiling,
+  vents,
+  flash,
+  equations,
+  swellAt,
+  topics,
+  groundPlants,
+  populate,
+  landscape,
+  macaw,
+  motionDefaults,
   envelope,
   balls,
   collide,
@@ -67,7 +92,7 @@ test('all preset values fit the slider domains and reset does not mutate default
 
 test('the largest grid stays within the stability bound at max gravity and travel', () => {
   for (const n of [128, 256, 512]) {
-    const max = { ...s, gravity: 25, travel: 2 }
+    const max = { ...s, gravity: 25, travel: 2, basin: 24 }
     const sub = solverSteps(max, n)
     assert.ok((((waveSpeed(max) * STEP) / sub) * n) / POOL <= 0.6)
     assert.ok(sub * 24 <= 128)
@@ -265,11 +290,11 @@ test('precipitation disturbs the surface and snow leaves it alone', () => {
 test('Möbius wraps a mirrored end but leaves the sides open', () => {
   const sim = new Simulation()
   sim.float(new Vector3(2, 1, 11.999), s, new Vector3(0, 0, 1))
-  sim.tick({ ...s, space: 'Möbius strip', wind: 0 })
+  sim.tick({ ...s, space: 'Möbius strip', basin: 24, wind: 0 })
   close(sim.bodies[0].p.x, -2)
   assert.ok(sim.bodies[0].p.z < 0)
   sim.float(new Vector3(11.999, 1, 2), s, new Vector3(1, 0, 0))
-  sim.tick({ ...s, space: 'Möbius strip' })
+  sim.tick({ ...s, space: 'Möbius strip', basin: 24 })
   assert.equal(sim.bodies.length, 1)
 })
 
@@ -364,4 +389,163 @@ test('inverted rolled camera still picks its target and motion eases to rest', (
   for (let i = 0; i < 300; i++) camera.advance(0.01, profile, keys)
   close(camera.yaw, yaw + 0.5, 0.001)
   assert.equal(camera.advance(0.01, profile, keys), false)
+})
+
+test('the stick only targets a lit campfire and never switches it on', () => {
+  const { hearth } = new Simulation()
+  const pit = new Vector3(-2.52, 0, 4.32)
+  hearth.toss(s, 'Fire')
+  assert.equal(hearth.state, 'Ready')
+  hearth.release(s, pit)
+  assert.equal(hearth.destination, 'Pool')
+  for (let i = 0; i < 120; i++) hearth.tick(STEP, s, i * STEP)
+  assert.equal(hearth.state, 'Floating')
+  assert.equal(hearth.heat, 0)
+  const lit = { ...s, fire: true }
+  hearth.release(lit, pit)
+  assert.equal(hearth.destination, 'Fire')
+  hearth.tick(STEP, s, 0)
+  assert.equal(hearth.state, 'Held')
+  assert.equal(s.fire, false)
+})
+
+test('the categorized gallery covers every scene and all equation groups evaluate at live settings', () => {
+  const names = new Set(),
+    groups = new Set()
+  for (const [i, item] of presets.entries()) {
+    assert.ok(!names.has(item.name))
+    names.add(item.name)
+    groups.add(category(item.name))
+    assert.ok(note(item.name).length > 12, item.name)
+    const scene = preset(i)
+    assert.deepEqual(validateSettings(scene), scene)
+    for (const t of [0, 0.03, 4.7, 901.25]) {
+      const live = modulate(scene, t)
+      const model = equations(live, t)
+      assert.deepEqual(Object.keys(model), topics)
+      const rows = Object.values(model).flat()
+      assert.ok(rows.length > 60)
+      for (const { label, value } of rows) assert.ok(Number.isFinite(value), item.name + ' ' + label)
+    }
+  }
+  assert.equal(groups.has('Other'), false)
+  assert.ok(groups.size >= 11 && names.size >= 64)
+})
+test('LFO shapes, tempo sync, fan-out, summed routes, detaching and clamp', () => {
+  const base = {
+    ...s,
+    depthA: 12.5,
+    depthB: 25,
+    shapeB: 'Square',
+    phaseB: 0,
+    rateA: 1,
+    syncB: true,
+    tempo: 120,
+    divisionB: 8,
+    routes: { flow: 3, spin: 1, gravity: 2 },
+  }
+  close(frequency(base, 'B'), 0.25)
+  close(oscillator(base, 'A', 0.25), 1)
+  const live = modulate(base, 0.25)
+  close(live.flow, s.flow + 9)
+  close(live.gravity, s.gravity + 24.5 * 0.25)
+  assert.equal(live.spin, Math.round(s.spin + 7.5))
+  assert.equal(modulate({ ...base, depthB: 100 }, 0.25).flow, 24)
+  assert.equal(modulate({ ...base, routes: {} }, 0.25).flow, s.flow)
+  assert.equal(base.flow, s.flow)
+  for (const shape of ['Sine', 'Triangle', 'Saw', 'Square', 'Hold']) {
+    const osc = { ...s, shapeA: shape, rateA: 1 }
+    for (let i = 0; i < 100; i++) assert.ok(Math.abs(oscillator(osc, 'A', i * 0.03)) <= 1)
+    if (shape === 'Hold') close(oscillator(osc, 'A', 0.1), oscillator(osc, 'A', 0.99))
+  }
+  for (const key of ['bogus', 'shapeB', 'basin', 'rateA'])
+    assert.throws(() => validateSettings({ ...s, routes: { [key]: 2 } }))
+  assert.throws(() => validateSettings({ ...s, routes: { flow: 4 } }))
+})
+test('saved UI palette, LFO mappings and effect controls survive round-trip and old v1 scenes get defaults', () => {
+  const profile = {
+    ...s,
+    theme: 'Aero glass',
+    glassOpacity: 41,
+    routes: { pi: 3, flow: 1 },
+    stock: 'Kodak Gold 200',
+    iso: 400,
+    filter: 'BBS ANSI',
+    glitch: 0.1,
+  }
+  const rig = new CameraRig(),
+    sim = new Simulation()
+  const text = sceneJSON(profile, rig, sim, 0)
+  assert.deepEqual(restoreScene(text, rig, sim).settings, profile)
+  const old = JSON.parse(text)
+  for (const k of Object.keys(motionDefaults)) delete old.settings[k]
+  assert.deepEqual(restoreScene(JSON.stringify(old), rig, sim).settings, s)
+})
+test('changing π alters the analytic swell without changing camera projection or real gravity', () => {
+  assert.notEqual(swellAt(1, 3, s), swellAt(1, 3, { ...s, pi: 4 }))
+  close(swellAt(1, 3, { ...s, pi: 0 }), 0)
+  close(waveSpeed(s), waveSpeed({ ...s, pi: 0 }))
+})
+test('shared gravity, viscosity, tension and thaw drive bubble rate and ballistic ejection', () => {
+  const hot = { ...s, temperature: 127, bubble: 0.31 }
+  const base = boiling(hot)
+  assert.equal(boiling(s).heat, 0)
+  assert.equal(boiling({ ...hot, freeze: 100 }).frequency, 0)
+  close(boiling({ ...hot, gravity: s.gravity / 4 }).rise, base.rise * 0.5)
+  assert.ok(boiling({ ...hot, tension: 400 }).radius > base.radius)
+  assert.ok(boiling({ ...hot, viscosity: 10000 }).frequency < base.frequency)
+  const sim = new Simulation()
+  for (let i = 0; i < 90; i++) sim.tick(hot)
+  assert.ok(sim.bodies.length > 0 && sim.impacts.length > 0)
+  assert.ok(sim.bodies.every((b) => b.kind === 'drop'))
+  assert.ok(sim.impacts.length <= MAX_IMPACTS)
+  const data = new Float32Array(192)
+  vents(data, hot, 0.93, { at: () => 1 })
+  assert.ok(data.every((n, i) => i % 4 !== 2 || n === 0))
+})
+test('storm envelope uses simulation time with independent brightness and duration', () => {
+  const storm = { ...s, lightning: 70, boltRate: 4, flashDuration: 0.6 }
+  close(flash(storm, 4).power, 0.7)
+  close(flash(storm, 4.6).power, 0.7 * Math.exp(-3))
+  assert.equal(flash(s, 0).power, 0)
+  assert.notEqual(flash(storm, 0).x, flash(storm, 4).x)
+})
+test('plant bases are embedded in the raster of the actual scanned rock ledges', () => {
+  const { vertices, solidCount, roots } = landscape(s)
+  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
+  const batch = populate(s, terrain)
+  assert.ok(batch.values.length <= 512 * 16)
+  groundPlants(vertices, roots, terrain)
+  const active = roots.filter((root) => terrain.at(root.x, root.z) > 0.04)
+  assert.ok(active.length > 52)
+  const hemp = active.filter((r) => Math.floor(vertices[r.start + 6]) === 10)
+  assert.ok(hemp.length >= 4)
+  for (const root of hemp) close(vertices[root.start + 4], terrain.at(root.x, root.z) - 0.074)
+})
+test('articulated macaw mesh has a complete, finite triangle list with two wings and six material IDs', () => {
+  const data = macaw()
+  assert.equal(data.length % 24, 0)
+  assert.ok(data.every(Number.isFinite))
+  const materials = new Set(),
+    wings = new Set()
+  for (let i = 0; i < data.length; i += 8) {
+    materials.add(data[i + 6])
+    if (data[i + 7]) wings.add(Math.sign(data[i + 2]))
+  }
+  assert.equal(materials.size, 6)
+  assert.equal(wings.size, 2)
+})
+test('skip produces a narrow wake and fine spray, with serializable sub-millimetre drops', () => {
+  const sim = new Simulation(),
+    profile = { ...s, splashSize: 0.1 }
+  sim.skip(new Vector3(0, 0, 7), new Vector3(0, 0, -1), profile)
+  for (let i = 0; i < 70 && sim.skips === 0; i++) sim.tick(profile)
+  assert.ok(sim.skips > 0)
+  const spray = sim.bodies.filter((b) => b.kind === 'drop')
+  assert.ok(spray.length > 30 && spray.every((b) => b.radius < 0.0012))
+  assert.ok(sim.impacts.length >= 5)
+  assert.ok(sim.rings[3] > 0)
+  const camera = new CameraRig()
+  restoreScene(sceneJSON(profile, camera, sim, 0), camera, sim)
+  assert.equal(sim.bodies.length, spray.length + 1)
 })

@@ -17,18 +17,34 @@ export class CameraRig {
   readonly vp = new Matrix4()
   readonly inverse = new Matrix4()
   readonly reflected = new Matrix4()
+  private basin = 24
   private readonly picker = new Raycaster()
   yaw = 0
   pitch = 0
   radius = 15
   auto = false
   clock = 0
+  arrival = 0
+  reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
 
   frame(s: Settings) {
     this.reset()
-    if (s.region === 'Cavern') {
+    if (s.region === 'Mud flats') {
+      this.target.set(-0.4, 0.55, 3.8)
+      this.pitch = 0.32
+      this.radius = 7.6
+    } else if (['Lunar surface', 'Outer space', 'Frozen moon', 'Ancient ruins'].includes(s.region)) {
+      this.yaw = 0
+      this.pitch = -0.015
+      this.radius = 16.9
+    } else if (s.region === 'Open highlands' && s.hemp >= 95 && s.grass < 30) {
+      this.target.set(-2.32, 1.52, 5)
+      this.yaw = 0.21
+      this.pitch = 0.07
+      this.radius = 6.7
+    } else if (s.region === 'Cavern') {
       this.target.set(-1.85, 1.87, 0.4)
       this.pitch = 0.125
       this.yaw = 0.245
@@ -63,10 +79,13 @@ export class CameraRig {
   }
 
   advance(dt: number, s: Settings, keys: Set<string>) {
+    this.arrival += dt
+    if (this.auto) this.arrival = Math.max(this.arrival, s.settle)
     if (this.auto) this.yaw += dt * s.drift
     if (s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
+    if (moving || keys.size) this.arrival = Math.max(this.arrival, s.settle)
     if (moving) {
       const sign = s.inverted ? -1 : 1
       this.rotate(sign * this.pending.x * k, sign * this.pending.y * k)
@@ -86,7 +105,8 @@ export class CameraRig {
         )
         .clampScalar(-20, 20)
     }
-    return moving || keys.size > 0 || this.auto || s.path !== 'Manual'
+    const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
+    return sway || moving || keys.size > 0 || this.auto || s.path !== 'Manual'
   }
 
   constructor() {
@@ -96,6 +116,7 @@ export class CameraRig {
 
   reset() {
     this.clock = 0
+    this.arrival = 0
     this.pending.setScalar(0)
     this.panMotion.setScalar(0)
     this.target.set(-0.9, 2.18, -1.7)
@@ -123,19 +144,49 @@ export class CameraRig {
 
   update(aspect: number, fov: number, offset: number, s?: Settings) {
     const { camera, target, radius: r, yaw, pitch } = this
+    this.basin = s?.basin ?? 24
     camera.aspect = aspect
     camera.fov = fov
     const path = this.auto ? 'Manual' : s?.path
     const t = this.clock
-    const heading = yaw + (path === 'Orbit' ? t : path === 'Drift' ? 0.175 * Math.sin(t) : 0)
+    const deg = Math.PI / 180
+    const u = Math.min(1, this.arrival / (s?.settle ?? 1))
+    const entry = s && !this.reducedMotion && !this.auto ? s.intro * (1 - u) ** 2 * (1 + 2 * u) : 0
+    const angle = (this.arrival * 2 * (s?.pi ?? Math.PI)) / (s?.breathPeriod ?? 8)
+    const sway = s && !this.reducedMotion && !this.auto ? s.breath : 0
+    const heading =
+      yaw +
+      (path === 'Orbit' ? t : path === 'Drift' ? (s?.panArc ?? 9) * deg * Math.sin(t) : 0) +
+      deg * (entry * 3.6 * Math.cos(4 * u) + sway * 1.12 * Math.sin(angle))
+    const distance =
+      r *
+      (path === 'Dolly' ? 1 - (s?.push ?? 0.24) * (1 - Math.cos(t)) : 1) *
+      (1 + 0.053 * entry + 0.006 * sway * Math.sin(angle * 0.61))
+    const wide = clamp((distance - 14.5) / 17, 0, 1)
+    const lift = wide * wide * (3 - 2 * wide) * (s?.zoomRise ?? 38)
     const tilt =
       pitch +
-      (path === 'Crane' ? 0.23 * (1 - Math.cos(t)) : path === 'Drift' ? 0.043 * Math.sin(0.6 * t) : 0)
-    const distance = path === 'Dolly' ? r * (0.72 + 0.28 * Math.cos(t)) : r
-    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - tilt, heading).add(target)
+      deg *
+        (lift +
+          entry * 1.7 +
+          sway * 0.54 * Math.sin(angle * 0.74) +
+          (path === 'Crane'
+            ? (s?.crane ?? 26) * 0.5 * (1 - Math.cos(t))
+            : path === 'Drift'
+              ? (s?.tiltArc ?? 2.4) * Math.sin(0.6 * t)
+              : 0))
+    camera.position
+      .setFromSphericalCoords(distance, Math.PI / 2 - clamp(tilt, -0.55, 1.54), heading)
+      .add(target)
     camera.position.y = Math.max(0.12, camera.position.y)
     camera.lookAt(target)
-    camera.rotateZ((((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI) / 180)
+    camera.rotateZ(
+      (((s?.roll ?? 0) +
+        (s?.inverted ? 180 : 0) +
+        (s?.rollArc ?? 0) * (entry * Math.cos(u * 4) + sway * Math.sin(angle * 0.83))) *
+        Math.PI) /
+        180,
+    )
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8] = offset
@@ -148,7 +199,7 @@ export class CameraRig {
   pick(x: number, y: number) {
     this.picker.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera)
     const point = this.picker.ray.intersectPlane(plane, new Vector3())
-    if (!point || point.z < -3 || point.z > 11 || Math.abs(point.x) > 9) {
+    if (!point || point.z < -3 || point.z > this.basin - 12 || Math.abs(point.x) > this.basin / 2) {
       const along = this.picker.ray.at(this.radius * 0.78, new Vector3())
       return along.set(clamp(along.x, -5, 5), 0, clamp(along.z, -1, 8))
     }

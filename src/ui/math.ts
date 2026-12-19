@@ -1,10 +1,22 @@
-import { LitElement, css, html, svg } from 'lit'
-import { envelope, fallTime, fresnel, waveSpeed, solverSteps, STEP, POOL } from '../sim/dynamics'
-import { detail, liquids, type Settings } from '../sim/settings'
+import { LitElement, css, html, svg, nothing } from 'lit'
+import { equations, topics, swellAt } from '../sim/equations'
+import type { Settings } from '../sim/settings'
+import { emit } from './fields'
 import { shared } from './shared'
 
 export class LiveMath extends LitElement {
-  static override properties = { settings: { attribute: false }, time: {}, particles: {}, skips: {} }
+  static override properties = {
+    topic: { state: true },
+    settings: { attribute: false },
+    time: {},
+    particles: {},
+    skips: {},
+  }
+  declare topic: string
+  constructor() {
+    super()
+    this.topic = 'All equations'
+  }
   declare settings: Settings
   declare time: number
   declare particles: number
@@ -46,6 +58,40 @@ export class LiveMath extends LitElement {
         color: #b0c3c5;
         font-size: 12px;
       }
+      select {
+        background: #0a1c20;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        width: 100%;
+        border-radius: 8px;
+        padding: 8px;
+        margin: 12px 0 4px;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 18px 0 4px;
+        color: var(--aqua);
+      }
+      dl {
+        margin: 0;
+      }
+      dt {
+        font-size: 12px;
+        margin-top: 10px;
+      }
+      dd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font: 12px/1.6 monospace;
+        margin: 2px 0;
+        color: #c6d7d9;
+      }
+      dd b {
+        white-space: nowrap;
+      }
       svg {
         height: 56px;
         width: 100%;
@@ -57,55 +103,47 @@ export class LiveMath extends LitElement {
   ]
   protected override render() {
     const s = this.settings
-    const grid = [128, 256, 512][detail.indexOf(s.quality)]!
-    const speed = waveSpeed(s)
-    const dt = STEP / solverSteps(s, grid)
-    const flight = fallTime(s)
-    const wave = Array.from({ length: 121 }, (_, i) => {
-      const x = i / 10
-      const angle = (k: number, rate: number) =>
-        x * k -
-        this.time * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k) +
-        s.phase +
-        s.chaos * Math.sin(0.8448 * x * 1.8 + this.time * 0.72)
-      const h =
-        ((0.043 * Math.sin(angle(s.waveK, 0.74)) +
-          0.018 * s.harmonic * Math.sin(angle(2 * s.waveK, 1.04))) *
-          s.ripple) /
-        100 /
-        (1 + Math.log10(1 + s.viscosity) * 0.61)
-      return (i === 0 ? 'M' : 'L') + i * 2 + ' ' + (28 - 165 * h)
-    }).join(' ')
+    const table = equations(s, this.time, this.particles, this.skips)
+    const wave = Array.from(
+      { length: 121 },
+      (_, i) => (i ? 'L' : 'M') + i * 2 + ' ' + (28 - 165 * swellAt(i / 10, this.time, s)),
+    ).join(' ')
     return html`<section class="glass">
       <header>
         <h2>Live equations</h2>
         <b>${this.time.toFixed(3)} s</b>
       </header>
-      <p>Swell · η = A sin(θ₁) + B sin(θ₂)</p>
+      <select
+        aria-label="Equation topic"
+        @change=${(e: Event) => {
+          this.topic = (e.target as HTMLSelectElement).value
+          this.renderRoot.querySelector('section')?.scrollTo(0, 0)
+        }}
+      >
+        ${['All equations', ...topics].map((topic) => html`<option>${topic}</option>`)}
+      </select>
+      <p>Model values and analytic samples. The graph shows the four swell terms at z = 0.</p>
       ${svg`<svg viewBox="0 0 240 56"><path d="M0 28h240" stroke="#ffffff28"/><path d=${wave} stroke="var(--aqua)" stroke-width="1.6" fill="none"/></svg>`}
-      <div>θ = kx − ωt + φ + m sin(ψ)</div>
-      ${(['waveK', 'phase', 'harmonic', 'chaos', 'damping', 'travel'] as const).map((key) => html`<flow-slider .param=${key} .value=${s[key]}></flow-slider>`)}
-      <div>c = √(gh) · travel <b>${speed.toFixed(2)} m/s</b></div>
-      <div>c Δt / Δx <b>${((speed * dt * grid) / POOL).toFixed(3)}</b></div>
-      <div>Wave grid <b>${grid} × ${grid}</b></div>
-      <div>
-        Flow × envelope × thaw
-        <b>${(s.flow * envelope(this.time, s) * (1 - s.freeze / 100)).toFixed(2)} m³/s</b>
-      </div>
-      <p>Fall time · viscosity and fluidity</p>
-      <div>√(2H/g) (1 + .12 log₁₀(1+μ)) / F</div>
-      <div>H = 6.4 m <b>${flight.toFixed(2)} s</b></div>
-      <p>Normal reflectance · 1 m red transmission</p>
-      <div>F₀ = ((n−1)/(n+1))² <b>${(100 * fresnel(s.ior)).toFixed(2)}%</b></div>
-      <div>
-        T = exp(−σᵣd)
-        <b
-          >${(100 * Math.exp(-s.absorption * (2.05 - Math.min(0.66, liquids[s.liquid].tint[0]) * 0.83))).toFixed(1)}%</b
-        >
-      </div>
-      <p>Interactive bodies</p>
-      <div>Drops + objects <b>${this.particles}</b></div>
-      <div>Stone skips <b>${this.skips}</b></div>
+      <div>θ = π′/π · (kx − ωt + φ + m sin ψ)</div>
+      <flow-slider .mask=${s.routes.pi ?? 0} param="pi" .value=${s.pi}></flow-slider>
+      <button style="color:var(--aqua)" @click=${() => emit(this, 'tune', { pi: Math.PI })}>
+        Restore π
+      </button>
+      <p>π′ changes the cycles of swells, sway and distortions. Projection stays fixed.</p>
+      ${this.topic === 'All equations' || this.topic === 'Waves' ? (['waveK', 'phase', 'harmonic', 'chaos', 'damping', 'travel'] as const).map((key) => html`<flow-slider .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`) : nothing}
+      ${topics
+        .filter((topic) => this.topic === 'All equations' || this.topic === topic)
+        .map(
+          (topic) =>
+            html`<h3>${topic}</h3>
+              <dl>
+                ${table[topic].map(
+                  (row) =>
+                    html`<dt>${row.label}</dt>
+                      <dd>${row.formula}<b>${Number(row.value.toPrecision(4))} ${row.unit}</b></dd>`,
+                )}
+              </dl>`,
+        )}
     </section>`
   }
 }

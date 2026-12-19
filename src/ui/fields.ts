@@ -1,5 +1,6 @@
 import { LitElement, css, html } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
+import { assignable } from '../sim/modulation'
 import { icon } from './icons'
 
 export function emit<T>(node: Element, name: string, detail: T) {
@@ -7,7 +8,8 @@ export function emit<T>(node: Element, name: string, detail: T) {
 }
 
 export class FlowSlider extends LitElement {
-  static override properties = { param: { type: String }, value: { type: Number } }
+  static override properties = { mask: { type: Number }, param: { type: String }, value: { type: Number } }
+  declare mask: number
   declare param: Parameter
   declare value: number
   static override styles = css`
@@ -15,7 +17,35 @@ export class FlowSlider extends LitElement {
       display: block;
       font-size: 13px;
     }
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .row button {
+      font: 600 10px system-ui;
+      border: 1px solid #ffffff42;
+      border-radius: 50%;
+      height: 18px;
+      width: 18px;
+      cursor: pointer;
+      background: #0b141893;
+      color: #c5d5d8;
+      padding: 0;
+    }
+    .row button[aria-pressed='true'] {
+      background: var(--aqua);
+      color: #0b1514;
+    }
+    .row button:last-child[aria-pressed='true'] {
+      background: #ffb471;
+    }
+    .row button:hover {
+      border-color: white;
+    }
     label {
+      flex: 1;
+
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -82,7 +112,10 @@ export class FlowSlider extends LitElement {
       const raw = log ? min * (max / min) ** (x / 1000) : x
       emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
     }
-    return html`<label for="v">${label}<output>${display}</output></label>
+    return html`<div class="row">
+        <label for="v"><span>${label}</span><output>${display}</output></label
+        >${assignable(this.param) ? ['A', 'B'].map((letter, i) => html`<button aria-label=${`LFO ${letter} · ${label}`} title=${`Map ${label} to LFO ${letter}`} aria-pressed=${!!(this.mask & (1 << i))} @click=${() => emit(this, 'map-lfo', { key: this.param, bit: 1 << i })}>${letter}</button>`) : ''}
+      </div>
       <input
         id="v"
         type="range"
@@ -105,7 +138,35 @@ export class FlowSelect extends LitElement {
   declare value: string
   declare options: readonly string[]
   static override styles = css`
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .row button {
+      font: 600 10px system-ui;
+      border: 1px solid #ffffff42;
+      border-radius: 50%;
+      height: 18px;
+      width: 18px;
+      cursor: pointer;
+      background: #0b141893;
+      color: #c5d5d8;
+      padding: 0;
+    }
+    .row button[aria-pressed='true'] {
+      background: var(--aqua);
+      color: #0b1514;
+    }
+    .row button:last-child[aria-pressed='true'] {
+      background: #ffb471;
+    }
+    .row button:hover {
+      border-color: white;
+    }
     label {
+      flex: 1;
+
       display: block;
       color: #d2deda;
       font-size: 13px;
@@ -158,6 +219,7 @@ export class FlowSelect extends LitElement {
       <div>
         ${this.field === 'liquid' ? icon('droplet', 18) : ''}
         <select
+          aria-label=${this.label}
           @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
         >
           ${this.options.map((o) => html`<option ?selected=${o === this.value}>${o}</option>`)}</select

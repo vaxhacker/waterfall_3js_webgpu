@@ -2,9 +2,9 @@
 
 **[Launch Cascade on GitHub Pages](https://vaxhacker.github.io/waterfall_3js_webgpu/)** · [Source on GitHub](https://github.com/vaxhacker/waterfall_3js_webgpu)
 
-A real-time waterfall playground built with strict TypeScript, Three.js, WebGPU and Lit. Start in **Hidden Sanctuary** with the Ultra photorealistic texture mode. The scene chooser has 22 locations and variations, including a firelit cave, a frozen arch and a pool with a mirrored seam.
+A real-time waterfall playground built with strict TypeScript, Three.js, WebGPU and Lit. Start in **Hidden Sanctuary** with the Ultra photorealistic texture mode. The scene chooser has 64 scenes in 11 categories, including a firelit cave, a frozen arch and a pool with a mirrored seam.
 
-[Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md)
+[All 64 scenes](renders/Gallery.webp) · [Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md)
 
 ![Hidden Sanctuary in Cascade, with silver grass and autumn leaves around a turquoise plunge pool](public/preview.webp)
 
@@ -18,6 +18,40 @@ npm run play
 ```
 
 Open [Cascade on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. If WebGPU cannot start, the app shows a static render with a diagnostic.
+
+## Give someone a tour
+
+Open the scene name above the waterfall. Choose a category, then hover or keyboard-focus a title on a wide screen. Each moving preview runs the scene in a second 384 × 216 WebGPU canvas. Leave the item to release the preview. The main simulation keeps its own camera, time, lighting and wave grid.
+
+The small screen icon next to the selector starts a **slideshow**. It is off on startup. It advances every 14 seconds with a fade and waits while paused or browsing. Press **H** for an unobstructed view. Some presets contain lightning flashes. These are labeled in the menu. Use World → Lightning to lower their intensity or set it to zero.
+
+| Scene | What to watch |
+| --- | --- |
+| Hidden Sanctuary | Look for light catching the spray between the two banks. Drag to move around the foreground leaves. |
+| Through the Ferns | Move the focus from a near frond to the falling water. |
+| Macaw Crossing | Follow the bright feathers across the cascade. Try increasing flock size under World. |
+| The Sunken Forum | Fly between the weathered columns and over the arch. |
+| Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
+| Lunar Falls | Throw a ball under lunar gravity and watch how long it stays aloft. |
+| Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
+| Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
+| Beat Frequency | Watch two slightly different flow cycles reinforce and cancel every 20 seconds. |
+
+## Move a slider automatically
+
+Use the **A** and **B** dots next to a live control. A low-frequency oscillator (LFO) slowly moves the slider around its saved position. One oscillator can drive several controls, and both can drive the same one. Try A on flow and B on lip width. In **Simulation → LFO**, choose a waveform and change the rate, phase and depth. Sync uses beats per cycle at the shared tempo. Depth sets a percentage of the slider range. Viscosity uses its logarithmic range. Outputs are summed and limited to each slider's bounds.
+
+The scopes show two cycles centered on the current sample. Pause freezes both signals. Tap a mapping in the LFO panel to detach it and restore the base value. Pool dimensions and bank placement rebuild the terrain, so they and the oscillator controls are manual. **Live math** has an All equations view and a topic picker for 74 readings. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+
+## Compose the image
+
+Use **Render** to stack these stages. Color and display effects stay out of the physics solver.
+
+1. **Film stock & grain** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose Kodak Portra 400 or Gold 200, Fujifilm Velvia 50, CineStill 800T or Ilford HP5 Plus. These are artistic approximations. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
+2. **Filter** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. These simulate appearances. Captures stay PNG.
+3. **Glitch & bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Bash changes the seed. Set speed to zero to hold a pattern, or corruption to zero to bypass it.
+4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
+5. **Interface glass** adjusts the windows independently of the image. Try Aero glass or choose the tint, accent, saturation, opacity, blur, sheen, rim light and corners. The JSON and embedded scene include the interface theme, custom values and LFO routes. Captures omit the interface.
 
 ## Try this first
 
@@ -41,7 +75,12 @@ Open [Cascade on localhost](http://127.0.0.1:5173/). For an offline build, run `
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Render → Camera & motion | Choose Drift, Crane, Dolly or Orbit, then adjust easing, speed, lens blur, focus, field of view, roll and cinematic bars. Use Manual to stop the path. |
-| Live math | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows the primary swell and its harmonic. The grid separately simulates the impact waves. |
+| Live math | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
+| Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
+| Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. |
+| Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
+| World → Planets & moons | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
+| World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Increase Lightning to see strikes and tune afterglow, position and branching. |
 
 ## Save and remix
 
@@ -87,7 +126,7 @@ Resolution is independent of mesh detail. At 16∶9, 4K, 8K and 16K request 3840
 - [Simulation](src/sim/dynamics.ts) integrates interactive bodies at a fixed 120 Hz. Height samples from [the triangulated bed](src/sim/terrain.ts) drive collisions and feed the GPU boundary conditions. Drops add impulses and wet marks. A spatial hash finds neighboring stones and balls, and contact impulses use density, radius and restitution. The physics clock is independent of the camera clock.
 - [The compute kernel](src/gpu/waves.wgsl) advances height, vertical velocity, foam and moisture on two alternating grids. The interior approximates ηₜₜ = c²∇²η − γηₜ plus a short-range dispersive correction and localized forcing. The solver substeps until cΔt/Δx ≤ 0.6. The Klein bottle identifies the horizontal edges and reverses the tangent coordinate at the vertical seam.
 - [Falling sheets](src/gpu/falls.wgsl) use a flight-time parameter, gravity, seeded turbulence and advected noise. The pool combines computed gradients, directional waves and fine normal perturbations. [Refraction](src/gpu/pool.wgsl) follows Snell's law, marches against scene depth and attenuates each channel using exp(−σd). Droplets use two analytical sphere interfaces. Rays outside the view have limited scene information.
-- Photographic modes use local 2K color, normal and packed material maps from [Mossy Rock by Rob Tuytel](https://polyhaven.com/a/mossy_rock) (CC0), sampled on three axes. Ultra adds a second scale of surface detail. Original geometry, procedural wind, layered flames and local lights are rendered in real time.
+- Photographic modes use local 2K color, normal and packed material maps from [Mossy Rock by Rob Tuytel](https://polyhaven.com/a/mossy_rock) (CC0), sampled on three axes. Ultra adds a second scale of surface detail. Scans of [rock faces](https://polyhaven.com/a/rock_face_02), [mossy boulders](https://polyhaven.com/a/rock_moss_set_01), [ferns](https://polyhaven.com/a/fern_02) and shrubs are instanced in the gorge. The sky uses a [forest panorama](https://polyhaven.com/a/forest_slope). See [asset credits](public/THIRD-PARTY-NOTICES.txt).
 - [Parameters and presets](src/sim/settings.ts) define the units, ranges, material defaults and initial states. [Lit elements](src/ui) expose them to the inspector. Settings and captures stay local.
 
 ## Verification
@@ -98,5 +137,7 @@ npm test
 npm run build
 npm run test:browser
 ```
+
+For a focused browser run, append `-- --interface` for the Lit controls alone, `-- --controls` for the interaction tools and responsive layouts, or `-- --tour` for the slideshow. The component suite visits every inspector section, checks the labels and values on 218 sliders, and checks the 205 eligible modulation targets.
 
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
