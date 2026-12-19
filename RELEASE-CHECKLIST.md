@@ -91,9 +91,9 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] Improve frame diagnostics. Measure loading, preview response, the first transition and later transitions. Separate CPU submission, GPU pass timing and actual frame pacing.
 - [x] Run the linter, strict TypeScript, production build and complete Node suite on the final sources. Exercise the browser flows including startup, update recovery, playback, projection, crossfading, export, live tiles, input, audio and scoring.
 - [x] Update screenshots, controls, model limitations, performance measurements, public links and the release number in the docs. Check all generated file references.
-- [ ] Publish the complete version to the existing public GitHub repository and Pages. Confirm the deployment run, normal URL, release marker, downloaded files and automatic update behavior.
+- [x] Publish [source 0926931](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0926931) and [Pages 81eaf45](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/81eaf45). The [deployment](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50549198182) succeeded on 19 December 2026. Check the ordinary [play URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) and compare all 44 public files with build `e4fa4619fb3c58da`. All matched. Verify the GitHub README, animated cover, license, guide and catalog independently.
 
-### Release candidate measurements
+### Release 1.1 measurements
 
 - [x] Pass 266 Node tests with no failures or skips, strict TypeScript and the production build. Biome returned zero errors, 419 warnings and 228 informational diagnostics across 385 files. Non-null assertions account for 379 warnings.
 - [x] Run the automatic update test in Chrome. Defer the notice, resume its countdown, load a new marker and recover the prior flow and paused state.
