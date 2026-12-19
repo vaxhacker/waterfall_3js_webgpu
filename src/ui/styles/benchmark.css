@@ -1,5 +1,7 @@
 :host {
   display: contents;
+  --gap-color: #ffad9e;
+  --queue-color: #fbd680;
 }
 dialog {
   width: min(414px, 96vw);
@@ -17,29 +19,54 @@ dialog.run::backdrop {
 article {
   display: grid;
   gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
 }
 label,
 .metrics,
-.row {
+.row,
+.monitor header,
+.monitor footer {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 .metrics {
   color: var(--aqua);
   font-size: var(--ui-label);
-  flex-wrap: wrap;
+}
+.readings {
+  display: grid;
+  gap: 6px;
+  font-size: var(--ui-detail);
+  overflow-wrap: anywhere;
+}
+.blocked {
+  color: var(--queue-color);
+}
+.gap {
+  color: var(--gap-color);
 }
 .monitor {
+  --lift: 110px;
   position: fixed;
   z-index: 8;
-  bottom: 110px;
+  bottom: var(--lift);
   left: 16px;
-  width: min(308px, 90vw);
-  padding: 14px;
+  width: min(332px, 90vw);
+  max-height: calc(100dvh - var(--lift) - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  gap: 9px;
+  padding: 10px 14px 14px;
   font-variant-numeric: tabular-nums;
   font-size: var(--ui-detail);
+}
+.monitor header {
+  font-weight: 600;
+  font-size: var(--ui-label);
 }
 small {
   font-size: var(--ui-detail);
@@ -65,14 +92,21 @@ footer button:first-child {
   color: var(--ui-on-accent);
   font-weight: 650;
 }
-progress {
+.monitor footer button {
+  flex: auto;
+}
+flow-progress {
   width: 100%;
-  accent-color: var(--aqua);
   height: 5px;
 }
 
 @media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
   .monitor {
-    bottom: 184px;
+    --lift: 184px;
+  }
+}
+@media (max-height: 550px) {
+  .monitor {
+    --lift: 8px;
   }
 }

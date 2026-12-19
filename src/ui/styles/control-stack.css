@@ -1,0 +1,14 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.toggle:not(.with-switch) {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: var(--ui-stroke);
+}
+.toggle:not(.with-switch) span {
+  margin-left: auto;
+}

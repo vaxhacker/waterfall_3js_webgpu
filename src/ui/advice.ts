@@ -1,9 +1,34 @@
+import {lensAdvice} from '../sim/lens'
+import {mixtureAdvice} from '../sim/liquid-mix'
+import {cascadeAdvice} from '../sim/cascade'
+import {frameAdvice} from '../sim/framing'
+import {illuminationAdvice} from '../sim/illumination'
+import {night,terminal} from '../sim/night-effects'
+import {terraces} from '../sim/terraces'
+import {planetarium} from '../sim/planetarium'
+import {foundry} from '../sim/foundry'
+import {effluent} from '../sim/effluent'
+import {liminal} from '../sim/liminal'
+import {machines} from '../sim/machines'
+import {stationArt} from '../sim/transit-station'
+import {suns} from '../sim/suns'
+import {printmaking} from '../sim/printmaking'
+import {mask} from '../sim/mask'
+import {growth} from '../sim/growth'
+import {whitewater} from '../sim/whitewater'
+import {veil} from '../sim/veil'
+import {sandAdvice} from '../sim/sand'
+import {whirlAdvice} from '../sim/whirlpool'
+import { stationAdvice } from '../sim/station'
+import { meridianAdvice } from '../sim/meridian-controls'
+import {sceneryAdvice} from '../sim/scenery'
 import { saverAdvice } from '../sim/saver'
 import { moteAdvice } from '../sim/motes'
 import { oilAdvice } from '../sim/oil'
 import { skyAdvice } from '../sim/sky'
 import { splashAdvice } from '../sim/splash'
 import { steamAdvice } from '../sim/steam'
+import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain'
@@ -44,8 +69,31 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...saverAdvice,
   ...oilAdvice,
   ...skyAdvice,
+  ...frameAdvice,
+  ...sceneryAdvice,
+  ...whirlAdvice,
+  ...stationAdvice,
+  ...meridianAdvice,
+  ...illuminationAdvice,
+  ...night.advice,
+  ...terminal.advice,
+  ...terraces.advice,
+  ...planetarium.advice,
+  ...foundry.advice,
+  ...effluent.advice,
+  ...liminal.advice,
+  ...machines.advice,
+  ...stationArt.advice,
+  ...suns.advice,
+  ...printmaking.advice,
+  ...mask.advice,
+  ...growth.advice,
+  ...whitewater.advice,
+  ...veil.advice,
+  ...sandAdvice,
   ...splashAdvice,
   ...steamAdvice,
+  ...fireAdvice,
   tipDelay: 'Wait this long before showing a hint on hover or keyboard focus.',
   tipWidth: 'Set the line length of hints within the available space.',
   tipOpacity: 'Control how much of the scene shows behind a tooltip.',
@@ -54,9 +102,13 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...rippleAdvice,
   ...chainAdvice,
   ...audioAdvice,
+  routeRanges: 'Set each mapping’s minimum, maximum, input scale and response curve.',
   routeAmounts: 'Individual strength and direction of each mapping.',
   ...colorAdvice,
   ...opticsAdvice,
+  ...cascadeAdvice,
+  ...mixtureAdvice,
+  ...lensAdvice,
   ...textureAdvice,
   ...designerAdvice,
   ...pourAdvice,
@@ -73,7 +125,11 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   path: 'Move the camera automatically. Upstream frames the optional river.',
   filter: 'Process the image after film and lens effects.',
   stock: 'Choose a film-inspired response curve. Set its contribution with stock strength.',
-  theme: 'Apply a coordinated palette to the floating panels.',
+  theme: 'Choose the color, glass and shape of the windows. Amiga Workbench and Atari ST also change the controls, lettering and title bars.',
+  desktopRelief:'Set the raised edge and pressed depth of the classic desktop buttons. Zero leaves a flat outline.',
+  desktopStripe:'Change the spacing between the horizontal rules in classic title bars.',
+  desktopOpen:'Reveal classic windows in four steps. Zero opens instantly. Reduced motion also turns this off.',
+  desktopShade:'Deepen the panel color behind classic window controls. Window opacity still reveals the scene behind them.',
   lettering: 'Style interface text independently of world shading.',
   size: 'Set the longest output edge. Auto can reduce resolution to keep motion smooth.',
   quality: 'Increase simulation grid density, spray count and reflection detail.',
@@ -112,7 +168,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   dropMax: 'Largest spray radius before source scaling. Raise it to allow heavier beads.',
   dropBias: 'One spreads sizes evenly. Higher exponents favor mist, lower ones favor large drops.',
   stackHeight: 'Raise the four chimneys in Power station.',
-  windows: 'Control the glow of the turbine hall windows.',
+  windows: 'Adjust the light inside the Power station windows. This also scales the light they cast outside.',
   moonLight: 'Scale the light from the visible moon. A crescent contributes less than a full disc.',
   planetLight: 'Scale light reflected by the planet according to its phase and apparent size.',
   starlight: 'Add a cool diffuse contribution from the star field.',
@@ -196,7 +252,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   demoRate: 'Reverse the animation with negative values, or hold the phase at zero.',
   demoScale: 'Resize the repeated pattern or distortion.',
   demoFolds: 'Choose how many wedges surround the center.',
-  fStop: 'Lower f-numbers open the iris and make out-of-focus details softer.',
+  fStop: 'Open the iris with a lower f-number for softer backgrounds. Exposure link can brighten the image as well.',
   blades: 'Fewer blades produce more angular out-of-focus highlights.',
   irisAngle: 'Rotate the polygon formed by the iris blades.',
   roundIris: 'Smooth the corners of the aperture toward a circle.',
@@ -438,9 +494,9 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   reflection: 'Blend more of the reflected world into the pool.',
   normal: 'Amplify fine surface normals that distort reflections.',
   force: 'Set the speed of thrown objects and splashes.',
-  spin: 'Help the stone stay stable across shallow impacts.',
+  spin: 'Spin new stones faster to stabilize shallow skips and strengthen the turn from English.',
   buoyancy: 'Change the upward force on submerged objects.',
   warp: 'Increase curvature in the selected space.',
-  fov: 'Widen the lens to fit more of the scene.',
+  fov: 'Widen the lens to fit more of the scene. Set Focal length to zero for this dial to control the lens.',
   discharge: 'Change how many drops the Pour tool releases each second.',
 }

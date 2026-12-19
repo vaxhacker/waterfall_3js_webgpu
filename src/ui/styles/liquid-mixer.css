@@ -1,0 +1,6 @@
+.blend {font-variant-numeric:tabular-nums; background:#0003; font-size:11px; border-radius:7px; padding:9px;}
+.line {display:flex;justify-content:space-between;gap:6px;color:var(--aqua);}
+.line b:last-child{color:#ffbc83;text-align:right;}
+.bar{height:5px;border-radius:6px; margin:6px 0 10px;overflow:hidden;background:var(--aqua);}
+.bar i{display:block;height:100%;float:right;background:#ffbc83;}
+output{display:grid;grid-template-columns:auto auto;gap:4px 8px;color:inherit;}

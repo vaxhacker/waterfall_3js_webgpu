@@ -7,7 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { CameraRig } from './src/sim/camera'
-      export { preset, presets } from './src/sim/settings'
+      export { preset, presets, withLiquid } from './src/sim/settings'
+      export { Simulation } from './src/sim/dynamics'
+      export { pickRiver, riverAt, riverPoint } from './src/sim/channel'
+      export { whirlField, whirlAt } from './src/sim/whirlpool'
+      export { grainRestitution } from './src/sim/sand'
       export { fieldKey } from './src/gpu/field'
     `,
     resolveDir: process.cwd(),
@@ -19,7 +23,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 })
-const { CameraRig, preset, presets, fieldKey } = await import(
+const { CameraRig, preset, presets, fieldKey, Simulation, pickRiver,riverAt,riverPoint,whirlAt,whirlField,grainRestitution,withLiquid } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const scene = preset(presets.findIndex((p) => p.name === 'Before the Plunge'))
@@ -76,4 +80,112 @@ test('upstream tracking respects reduced motion', () => {
   rig.advance(12, scene, new Set())
   rig.update(16 / 9, scene.fov, 0, scene)
   assert.ok(initial.distanceTo(rig.camera.position) < 1e-8)
+})
+
+const run=(sim,settings,ticks)=>{for(let i=0;i<ticks;i++) sim.tick(settings)}
+const openRiver={...scene,riverEnabled:true,riverLength:20,riverWidth:6,riverLinked:false,riverVelocity:2.8,meander:0,riverGrade:.04,wind:0,riverRiffles:.2,dropHeight:.4,sky:'Sunlight',path:'Manual',ball:'Cork',spray:0}
+
+test('the mean upstream surface inverts bends, shoals and shaped crests',()=>{
+  for(const waterfallShape of ['Natural','Victoria','Horseshoe']){
+    const s={...openRiver,meander:1.85,waterfallShape}
+    for(const d of [.03,.4,1.5,3.5,8,12.6,15]) for(const u of [-.37,0,.31]){
+      const p=riverPoint(s,d,u)
+      const hit=riverAt(s,p.x,p.z)
+      assert.ok(hit && Math.abs(hit.d-d)<.008 && Math.abs(hit.u-u)<.004 && Math.abs(hit.height-p.y)<.004,JSON.stringify({waterfallShape,d,u,hit}))
+      assert.ok(hit.bed<hit.height)
+    }
+  }
+  assert.equal(riverAt({...scene,riverEnabled:false},0,-5),undefined)
+  assert.equal(riverAt(openRiver,9,-6),undefined)
+})
+
+test('the upstream camera picks the projected channel and leaves the pool reachable',()=>{
+  const rig=new CameraRig()
+  rig.frame(scene)
+  rig.update(16/9,scene.fov,.16,scene)
+  for (const p of [riverPoint(scene,4,.04),riverPoint(scene,1,-.11),new Vector3(-.72,0,1.2)]){
+    const q=p.clone().applyMatrix4(rig.vp)
+    const target=rig.pick((q.x+1)/2,(1-q.y)/2,ray=>pickRiver(ray,scene))
+    assert.ok(target.distanceTo(p)<.025,JSON.stringify({p,q,target}))
+  }
+})
+
+test('cork travels over the brink, clears the dry cliff and lands in the lower pool',()=>{
+  const sim=new Simulation(),s={...openRiver,riverGrade:.023}
+  sim.terrain={at:(_,z)=>z< -2.61?6.33:-2,normal:()=>new Vector3(0,1,0)}
+  const origin=riverPoint(s,3)
+  sim.float(origin,s)
+  const b=sim.bodies[0]
+  assert.equal(b.p.y,origin.y+s.dropHeight)
+  run(sim,s,90)
+  assert.ok(b.p.y>6 && b.p.z>origin.z)
+  assert.ok(sim.riverWakes.data.some(v=>v>0))
+  assert.equal(sim.impacts.length,0)
+  assert.ok(sim.rings.every(v=>v===0))
+  run(sim,s,410)
+  assert.ok(b.p.z>-3.2 && b.p.y<1, JSON.stringify(b.p))
+  assert.ok(sim.impacts.length>0)
+  assert.equal(sim.bodies.length,1)
+  sim.clear()
+  assert.ok(sim.riverWakes.data.every(v=>v===0))
+})
+
+test('tossed objects, rock skips, splashes and a pinned pour work beyond the lower grid',()=>{
+  const sim=new Simulation()
+  const p=riverPoint(openRiver,14)
+  const s={...openRiver,riverGrade:.01,pourX:p.x,pourZ:p.z,pourLocked:true,pourHeight:.51,pourTilt:0,pourSpread:.02}
+  sim.float(p,s)
+  sim.skip(p,new Vector3(0,0,1),s,12)
+  sim.splash(p,s)
+  assert.ok(sim.bodies.every(b=>b.p.y>6))
+  assert.equal(sim.impacts.length,0)
+  assert.ok(sim.riverWakes.data[3]>0)
+  run(sim,s,1)
+  assert.ok(sim.bodies.some(b=>b.kind==='drop' && b.p.y>6))
+  assert.ok(sim.bodies.some(b=>b.kind==='stone'))
+  sim.clear()
+  run(sim,s,141)
+  assert.ok(sim.bodies.length && sim.bodies.length<4096)
+  assert.ok(sim.riverWakes.data.some((v,i)=>i%4===3 && v>0))
+  assert.equal(sim.impacts.length,0)
+})
+
+test('whirlpool speed, free-surface depression and body motion share the same signed field',()=>{
+  const s={...openRiver,whirlX:0,whirlZ:3,whirlRadius:1.5,whirlSpeed:2,whirlDraw:.57,current:0,riverEnabled:false}
+  const field=whirlField(s)
+  const q=whirlAt(s,field,1.5,3)
+  assert.equal(q.vz,field.speed)
+  assert.equal(q.vx,-field.draw)
+  assert.ok(Math.abs(q.height+field.depth/Math.E)<1e-6)
+  assert.equal(whirlField({...s,gravity:s.gravity*2}).depth,field.depth/2)
+  assert.equal(whirlField({...s,freeze:100}).speed,0)
+  assert.equal(whirlField({...s,whirlSpeed:0}).depth,0)
+  assert.ok(whirlField({...s,whirlSpeed:10,gravity:.5}).depth<s.depth)
+  for (const dir of [-1,1]){
+    const sim=new Simulation()
+    sim.float(new Vector3(1.5,0,3),{...s,dropHeight:.12})
+    run(sim,{...s,whirlSpeed:dir*s.whirlSpeed},80)
+    const b=sim.bodies[0]
+    assert.ok(dir*(b.p.z-3)>.1 && b.p.x<1.5)
+  }
+})
+
+test('sand grains lose rebound with moisture and come to rest after a few impacts',()=>{
+  const dry={...openRiver,...withLiquid('Sand'),sandWet:0,sandRelease:1}
+  const damp={...dry,sandWet:1}
+  assert.ok(grainRestitution(dry)>grainRestitution(damp))
+  const sim=new Simulation()
+  const sample=(s)=>{
+    sim.clear()
+    sim.bodies.push({p:new Vector3(1,.01,2),v:new Vector3(0,-3,0),kind:'drop',age:0,radius:.03,skips:0,angle:0})
+    sim.tick(s)
+  }
+  sample(dry)
+  assert.ok(sim.bodies[0].v.y>0)
+  run(sim,dry,200)
+  assert.equal(sim.bodies.length,0)
+  sample(damp)
+  assert.equal(sim.bodies.length,0)
+  sample(openRiver)
+  assert.equal(sim.bodies.length,0)
 })

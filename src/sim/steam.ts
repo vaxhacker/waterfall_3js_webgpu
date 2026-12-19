@@ -3,6 +3,7 @@ import type { Settings } from './settings'
 import type { Simulation } from './dynamics'
 import { PIT, type Hearth } from './hearth'
 import { quenchEnergy } from './thermal'
+import { fireBend } from './fire'
 
 export const steamDefaults = {
   fireCooling: 1,
@@ -58,8 +59,7 @@ export function pickHearth(ray: Ray, s: Settings, sim: Simulation, pickStick = t
   const height = s.flame * sim.quench.burn
   const top = PIT.clone()
   top.y += height
-  const speed = s.flameSpeed * Math.sqrt(s.gravity * height)
-  top.x += 0.72 * height * Math.tanh((0.85 * s.wind) / Math.max(0.45, speed))
+  top.x += fireBend(s, height)
   return ray.distanceSqToSegment(PIT, top) <= Math.max(0.65, s.flameRadius) ** 2 ? PIT.clone() : null
 }
 

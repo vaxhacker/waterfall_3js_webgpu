@@ -10,7 +10,7 @@ export async function checkDisplay(page) {
     const adapter = await navigator.gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const buffer = device.createBuffer({
-      size: 2048 * 16,
+      size: (2048+3) * 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     })
     const read = device.createBuffer({
@@ -28,6 +28,11 @@ export async function checkDisplay(page) {
         let energy=select(f32(i)/128.,exp2(f32(i-384u)/12.)*3.,i>=384u);
         let p=printRange(energy*vec3f(1.,.25,0.),range);
         ramp[index.x]=vec4f(p.base+p.specular,p.base.r);
+        if(index.x==0u){
+          ramp[2048]=vec4f(plateShift(vec3f(25.,800.,32.),.5),0.);
+          ramp[2049]=vec4f(plateShift(vec3f(.1,.9,.04),1.),0.);
+          ramp[2050]=vec4f(plateShift(vec3f(.4),.4),0.);
+        }
       }`
     const pipeline = await device.createComputePipelineAsync({
       layout: 'auto',
@@ -67,5 +72,9 @@ export async function checkDisplay(page) {
     }
     assert.ok(Math.abs(last - headroom) < 0.0001)
   }
+  const [solar, ink, neutral]=[2048,2049,2050].map(i=>ramps.slice(i*4,i*4+3))
+  assert.ok(solar.every(x=>Math.abs(x)<1e-6), 'The sun and a white sky cannot create colored ink')
+  assert.ok(ink[0]>.2 && ink[1]<0 && ink[2]<0, 'An ink edge still splits into opposing red and cyan')
+  assert.ok(neutral.every(x=>Math.abs(x)<1e-6))
   console.log('WebGPU display ramp verified at 1×, 1.25×, 2× and 5× linear reference white')
 }

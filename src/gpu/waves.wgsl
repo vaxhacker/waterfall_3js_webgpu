@@ -4,6 +4,7 @@ struct Step {
   input:vec4f,
   extent:vec4f,  // impulses, wind, lip width, projection
   hydraulics:vec4f,
+  span:vec4f,axis:vec4f,
 }
 @group(0) @binding(0) var<uniform> u:Step;
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
@@ -52,10 +53,10 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let coord=(vec2f(p)/u.mesh.x-0.5)*u.extent.x+vec2f(0.,u.extent.y);
   let t=u.forcing.x;
   let flow=u.forcing.y;
-  let q=coord-vec2f(-0.72+u.input.y*0.38,-3.26+u.input.w*(1.48+sqrt(flow)*0.75));
-  let impact=exp(-q.y*q.y*4.-pow(abs(q.x)/(0.32+sqrt(flow)*2.1*u.input.z),6.));
+  let q=landing(coord,u.input.y,sqrt(flow),u.span,u.axis);
+  let impact=exp(-q.y*q.y*3.8-pow(abs(q.x),6.));
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
-  v+=flow*u.extent.w*impact*(sin(q.x*8.+t*10.)*cos(q.y*8.-t*14.)+0.5*sin(q.x*21.+q.y*14.+t*22.))*dt*18.;
+  v+=flow*u.extent.w*impact*(sin(coord.x*8.+t*10.)*cos(q.y*8.-t*14.)+0.5*sin(coord.x*21.+q.y*14.+t*22.))*dt*18.;
   var foam=max(prev.z*exp(-dt/u.hydraulics.x),impact*min(1.,flow));
   for(var i=0u;i<u32(u.input.x);i++){
     let hit=hits[i];

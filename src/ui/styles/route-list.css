@@ -1,0 +1,23 @@
+:host {
+  display: contents;
+}
+.maplist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+button {
+  min-height: 26px;
+  padding: 4px 7px;
+  gap: 5px;
+  background: #ffffff12;
+  font-size: var(--ui-detail);
+  color: var(--signal);
+  overflow-wrap: anywhere;
+}
+span {
+  font-variant-numeric: tabular-nums;
+}
+button:hover {
+  background: #ffffff26;
+}

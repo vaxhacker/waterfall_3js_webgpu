@@ -80,8 +80,54 @@ struct Globals {
   caps:vec4f,mycelium:vec4f,school:vec4f,diving:vec4f,reef:vec4f,
   wakeSize:vec4f,wakeWave:vec4f,wakeFx:vec4f,quench:vec4f,vapor:vec4f,condensate:vec4f,halo:vec4f,iceLight:vec4f,flare:vec4f,ghosts:vec4f,galaxy:vec4f,slick:vec4f,oilSkin:vec4f,
   emberFlow:vec4f,emberLight:vec4f,ashFlow:vec4f,pollenFlow:vec4f,flyFlow:vec4f,moteAir:vec4f,fogFlow:vec4f,fogSite:vec4f,mistFlow:vec4f,mistShape:vec4f,
-  flight:vec4f,bread:vec4f,enamel:vec4f,desktop:vec4f,saver:vec4f,crystal:vec4f,
+  foil:vec4f, sparkle:vec4f, glitter:vec4f,
+  flight:vec4f,bread:vec4f,enamel:vec4f,desktop:vec4f,saver:vec4f,
+  code:vec4f,terminal:vec4f,scanline:vec4f,
+  pipes:vec4f,tunnel:vec4f,ribbons:vec4f,tank:vec4f,oscillo:vec4f,
+  crystal:vec4f,
   passage:vec4f,
+  ranges:vec4f, ridge:vec4f, whitewater:vec4f, minerals:vec4f, living:vec4f,
+  riverWakes:array<vec4f,8>,
+  whirl:vec4f, // centre, core radius, signed speed
+  funnel:vec4f, // depression, inward pull, foam strength, arms
+  sand:vec4f, // grain scale, moisture, glints, wind ripple relief
+  ingredient:vec4f, // second tint and material id
+  blend:vec4f, // ratio, marbling, width, curl
+  marbling:vec4f, // stretch, travel, boundary, bubbles
+  cascadePhase:vec4f, // integrated seconds, cycles, signed speed, lower spread
+  fallMotion:vec4f, // discharge delay and flutter
+  discharge:array<vec4f,4>,
+  striae:vec4f,entrain:vec4f,plunging:vec4f,impactSpan:vec4f,impactAxis:vec4f,
+  lunarDisc:vec4f,lunarLight:vec4f,lunarFace:vec4f,
+  veilSky:vec4f,veilFold:vec4f,veilLight:vec4f,
+  shardField:vec4f,shardShape:vec4f,shardOrbit:vec4f,shardLight:vec4f,
+  season:vec4f,carpet:vec4f,lichens:vec4f,spores:vec4f,
+  hypha:vec4f,climb:vec4f,ivy:vec4f,support:vec4f,
+  beams:vec4f, // mist density, light reach, forward scatter, turbulence
+  lensLight:vec4f, // local flare gain, streak width and length, glare
+  coating:vec4f, // tint amount, hue, aperture facets, prism ring
+  fireBed:vec4f,fireFlow:vec4f,fireHeat:vec4f,fireLamp:vec4f,fireTrail:vec4f,
+  wheelHub:vec4f,orreryHub:vec4f, // pivot xyz, radius scale
+  isleSkiff:vec4f, // centre xz, scale, heading
+  isleTurn:vec4f, // axle yaw, jetty yaw, drive speed, dial
+  isleSignal:vec4f, // lamp hue, power, verdigris, shell lift
+  stationLight:vec4f, // lit fraction, kelvin, variation, spill
+  stationGlass:vec4f, // room depth, haze, reflections, bar width
+  stationYard:vec4f, // gate lamps, kelvin, beacons, weathering
+  stationSite:vec4f, // centre, wing offset, stack rim, bridge height
+  stationHalls:array<vec4f,3>, // pitch, sill, crown, facade plane
+  gateLamps:array<vec4f,3>, // mirrored x offset, height, depth, size
+  cityPlan:vec4f,cityBuild:vec4f,cityGlow:vec4f,cityLight:vec4f,cityAir:vec4f,cityCloud:vec4f,
+  cityDrain:vec4f,cityHeat:vec4f,cityFuel:vec4f,citySteel:vec4f,barrels:array<vec4f,6>,
+  steamJets:array<vec4f,16>,
+  sludge:vec4f,fluorescence:vec4f,
+  hall:vec4f,ceramic:vec4f,glaze:vec4f,tubes:vec4f,ballast:vec4f,
+  machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,
+  transitRide:vec4f,transitLight:vec4f,
+  stars:array<vec4f,6>,
+  mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
+  carving:vec4f,patina:vec4f,
+  worldLight:vec4f,worldAir:vec4f,worldCloud:vec4f,worldStorm:vec4f,worldRings:vec4f,worldHaze:vec4f,
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -113,6 +159,14 @@ fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
   let derivative=f*d+g.math.w*1.8*cos(modulation)*d.yx;
   return vec3f(sin(angle*g.cycle.x),cos(angle*g.cycle.x)*derivative*g.cycle.x);
 }
+// Free surface and its analytic world-space slopes. The same surface is
+// used at the wet line on stone, through the caustic pass and at contacts.
+fn whirlSurface(p:vec2f)->vec3f{
+  if(g.whirl.w==0.){return vec3f(0.);}
+  let q=(p-g.whirl.xy)/g.whirl.z;
+  let h=g.funnel.x*exp(-dot(q,q));
+  return vec3f(-h,2.*h*q/g.whirl.z);
+}
 fn poolSwell(p:vec2f)->vec3f {
   let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,0.74)
         +0.022*swell(p,vec2f(-0.87,0.49),3.65,0.95)
@@ -121,7 +175,7 @@ fn poolSwell(p:vec2f)->vec3f {
   return a*g.surface.z/(1.+g.fluid.y*.61);
 }
 fn openWater()->f32 {
-  return select(0.,1.-smoothstep(.04,.94,g.ice.x),g.scene.w==0.);
+  return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
 }
 fn hash(x:f32)->f32 {
   var p=fract(vec3f(x)*vec3f(0.1031,0.1030,0.0973));
@@ -134,11 +188,24 @@ fn noise(p:vec2f)->f32 {
 fn fbm(p:vec2f)->f32 {
   return 0.51*noise(p)+0.26*noise(p*2.07)+0.14*noise(p*4.19)+0.065*noise(p*8.32)+0.025*noise(p*16.4);
 }
+// A common plant clock keeps roots, fronds and contact shadows in phase.
+// Scatter changes the start, while the last shoot still finishes at 100%.
+fn plantProgress(p:vec3f,seed:f32)->f32{
+  if(g.season.x>=1.){return 1.;}
+  if(g.season.x<=0.){return 0.;}
+  let width=min(.89,.62*g.season.y+.61*abs(g.season.z));
+  let edge=smoothstep(.4,14.,length(p.xz-vec2f(0.,2.)));
+  let phase=select(1.-edge,edge,g.season.z>=0.);
+  let weight=g.season.y+abs(g.season.z);
+  let lag=width*(g.season.y*hash(seed)+abs(g.season.z)*phase)/max(.0001,weight);
+  return smoothstep(lag,lag+1.-width,g.season.x);
+}
 fn skyTint()->vec3f {
-  if (g.scene.y==1.) {return vec3f(0.92,0.73,0.66);}
-  if (g.scene.y==2.) {return vec3f(0.21,0.4,0.75);}
-  if (g.scene.y==3.) {return vec3f(0.66,0.24,0.99);}
-  return vec3f(0.65,0.9,1.0);
+  var tint=vec3f(0.65,0.9,1.0);
+  if (g.scene.y==1.) {tint=vec3f(0.92,0.73,0.66);}
+  if (g.scene.y==2.) {tint=vec3f(0.21,0.4,0.75);}
+  if (g.scene.y==3.) {tint=vec3f(0.66,0.24,0.99);}
+  return canopyTint(tint);
 }
 fn solarColor()->vec3f {
   if (g.scene.y==1.) {return vec3f(6.,2.3,0.7);}
@@ -153,13 +220,18 @@ fn lightColor()->vec3f {
 fn satelliteLight(body:vec4f,power:f32,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  if(power==0.){return vec3f(0.);}
  let d=vec3f(sin(body.y)*cos(body.z),sin(body.z),-cos(body.y)*cos(body.z));
- let warm=body.w==0.||body.w==2.||body.w>=6.;
+ let warm=body.w==0.||body.w==2.||(body.w>=6.&&body.w<=10.);
  let tint=select(vec3f(.53,.74,1.),vec3f(1.,.65,.37),warm);
  return tint*power*(c*sat(dot(n,d))+pow(sat(dot(n,normalize(v+d))),mix(118.,6.,rough))*(1.-rough));
 }
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
  light+=satelliteLight(g.moon,g.bounce.x,n,v,c,rough)+satelliteLight(g.planet,g.bounce.y,n,v,c,rough);
+ light+=shardSpill(p,n,v,c,rough);
+ light+=foundrySpill(p,n,v,c,rough);
+ light+=hallSpill(p,n,v,c,rough);
+ light+=companionSpill(n,v,c,rough);
+ light+=machineSpill(p,n,v,c,rough);
  if(g.lamps[0].w+g.lamps[3].w+g.lamps[6].w<=0.){return light;}
  for(var j=0u;j<3u;j++){
    let src=g.lamps[j*3u];
@@ -194,6 +266,13 @@ fn slickFilm(thickness:f32,cosine:f32)->vec3f{
  let sigma=phase*vec3f(.055,.048,.043);
  return .5-.5*cos(phase)*exp(-.5*sigma*sigma)*smoothstep(.02,.28,cosine);
 }
+fn arrivalFlow(travel:f32)->f32{
+  let u=sat(travel)*15.;
+  let i=u32(u);
+  let j=min(15u,i+1u);
+  let flow=mix(g.discharge[i/4u][i%4u],g.discharge[j/4u][j%4u],fract(u));
+  return mix(g.fluid.x,flow,g.fallMotion.x);
+}
 fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
   let u=fract(t/length)*length;
@@ -207,10 +286,16 @@ fn glowColor(kelvin:f32)->vec3f {
   return vec3f(1.,2.30544*exp(-4024.55*inv),6.28788*exp(-9837.79*inv));
 }
 fn flicker()->f32 {
-  let clock=g.eye.w*g.combustion.y*sqrt(g.physics.x/g.fire.y);
+  let clock=g.eye.w*g.fireLamp.x*g.combustion.y*sqrt(g.physics.x/g.fire.y);
   let pulse=.114*sin(clock*4.21)+.066*sin(clock*8.73+1.2);
   let fuel=.29*(noise(vec2f(clock*4.7,17.))-.5);
   return 1.+g.fire.w*(pulse+fuel);
+}
+// Local crosswind and buoyant rise compete. The same bounded shear is
+// used by the volume, the surface lights and the CPU water hit test.
+fn fireBend(h:f32)->f32 {
+  let speed=g.combustion.y*sqrt(g.physics.x*h);
+  return .72*h*tanh(.85*g.fireFlow.x/max(.45,speed));
 }
 // Linear-light tinting keeps the original detail and dynamic range.
 fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
@@ -221,13 +306,15 @@ fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
-  let h=g.fire.y;
+  let h=g.fire.y*max(.03,g.smoke.w);
   let speed=g.combustion.y*sqrt(g.physics.x*h);
-  let lean=.72*h*tanh(.85*g.physics.y/max(.45,speed));
-  let radius=.25+.76*g.combustion.x;
+  let lean=fireBend(h);
+  let radius=g.fireLamp.y;
   let clock=g.eye.w*speed/h;
   let pulse=flicker();
-  let chroma=glowColor(g.fire.z);
+  let gas=glowColor(g.fire.z*(1.+.38*g.fireHeat.x-.56*g.fireHeat.y));
+  let chroma=mix(gas,vec3f(.12,.42,1.),.92*smoothstep(1.,6.,g.fireHeat.z));
+  let coal=glowColor(g.fireLamp.w);
   // Two finite-radius emitters sample the hot bed and the rising gases.
   // The hand-held stick is an independent emitter even away from the pit.
   var result=vec3f(0.);
@@ -243,7 +330,7 @@ fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
     let distance2=max(1e-6,dot(d,d));
     let dir=d*inverseSqrt(distance2);
     let area=select(radius,.16,stick);
-    let weight=select(.54,.46,top);
+    let weight=select(g.fireLamp.z,1.-g.fireLamp.z,top);
     let flux=select(g.fire.x*weight*6.5,g.stick.w*g.stick.w*.31,stick);
     let falloff=flux*pulse/(distance2+area*area);
     let halfDir=normalize(dir+view+vec3f(0.,.00001,0.));
@@ -252,7 +339,7 @@ fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
     let spec=pow(sat(dot(n,halfDir)),mix(147.,4.,spread));
     let fresnel=.045+.955*pow(1.-sat(dot(view,halfDir)),5.);
     let reflection=(1.-rough)*spec*(.28+2.1*fresnel)*(.32+.68*nl);
-    let light=select(chroma*vec3f(1.,.67,.45),chroma,top);
+    let light=select(coal,chroma,top||stick);
     result+=light*falloff*(albedo*(.072+nl)+reflection);
   }
   return gradeTarget(result,g.fireGrade);
@@ -293,6 +380,11 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   let v=p-g.eye.xyz;
   let d=length(v);
+  if(g.hall.x>0.&&g.ballast.z>0.){
+    let fluorescent=hallTint(g.tubes.y,g.tubes.z);
+    let glass=fluorescent*(.095+g.tubes.x*.124)+skyTint()*.079;
+    c=mix(c,glass,1.-exp(-g.ballast.z*max(0.,d-3.4)*.083));
+  }
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),5.);
   let haze=skyTint()*0.46+lightColor()*(forward*0.092+0.004);
   let density=(0.002+0.010*g.optics.w+select(0.,g.storm.y*0.021,g.storm.x==6.))*(1.+0.95*forward);
@@ -474,8 +566,25 @@ fn planetLight(dir:vec3f,body:vec4f,phase:f32,rings:f32,bg:vec3f)->vec3f{
  }
  return color;
 }
+// Approximate thin two-sided leaf transmission with a broad back-facing
+// lobe and a narrower forward lobe. Absorbed blue light warms the edge.
+fn leafGlint(n:vec3f,eye:vec3f)->vec3f {
+  let angle=sat(dot(-eye,g.sun.xyz));
+  let lobe=mix(pow(angle,13.),pow(angle,2.),g.ridge.w);
+  let transmission=.21*sat(dot(-n,g.sun.xyz))+.37*lobe;
+  return g.ridge.z*transmission*vec3f(1.,.91,.52);
+}
 fn sky(dir:vec3f)->vec3f {return environment(dir,0.);}
-fn environment(dir:vec3f,rough:f32)->vec3f {
+// Shade the full sky once for a filtered, linear-light reflection
+// pyramid. Direct views retain native-resolution discs and star fields.
+@group(0) @binding(9) var radianceMap:texture_2d<f32>;
+fn environment(dir:vec3f,rough:f32)->vec3f{
+ let level=clamp(rough*7.,0.,f32(textureNumLevels(radianceMap)-1u));
+ let uv=angles(dir);
+ let limit=.5*exp2(ceil(level))/f32(textureDimensions(radianceMap).y);
+ return textureSampleLevel(radianceMap,linear,vec2f(uv.x,clamp(uv.y,limit,1.-limit)),level).rgb;
+}
+fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   let day=g.scene.y<2.;
   let sun=sat(dot(dir,g.sun.xyz));
   let uv=dir.xz/(abs(dir.y)+0.17);
@@ -507,7 +616,8 @@ fn environment(dir:vec3f,rough:f32)->vec3f {
   }
   if(g.horizon.x>0.){
     let coord=vec2f(fract(.5+(atan2(dir.x,-dir.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(dir.y,-1.,1.))/PI+g.horizon.z,.002,.998));
-    if(g.horizon.x<=6.){
+    if(g.horizon.x>=13.){color=digitalSky(coord,rough);}
+    else if(g.horizon.x<=6.){
       let tex=material(coord,12+i32(g.horizon.x),.4+rough*6.+g.skyGrade.z).rgb;
       color=pow(tex,vec3f(2.2))*(.94+smoothstep(.72,1.,tex.r)*.93);
     }else{
@@ -556,8 +666,12 @@ fn environment(dir:vec3f,rough:f32)->vec3f {
     let cone=pow(sat(dot(dir,normalize(vec3f(g.arcs.x,9.,-5.)-g.eye.xyz))),8.);
     color+=boltTint()*g.flash.x*g.flash.w*(.09+cloud*.37+cone*(.51+cloud*3.6));
   }
-  color=planetLight(dir,g.planet,g.orbit.w,g.orbit.y,color);
+  color+=companionSky(dir);
+  color=planetariumLight(dir,rough,color);
   color=planetLight(dir,g.moon,g.celestial.x,0.,color);
+  color=planetariumSky(dir,rough,color);
+  if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
+  color=foundryClouds(dir,rough,color);
   if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
     let theta=acos(clamp(dot(dir,g.sun.xyz),-1.,1.));
     let width=max(.001,g.halo.w+rough*.24);
@@ -661,4 +775,41 @@ struct Quad {
 @vertex fn quad(@builtin(vertex_index) id:u32)->Quad {
   let p=vec2f(f32((id<<1u)&2u),f32(id&2u));
   return Quad(vec4f(p*2.-1.,0.999999,1.),vec2f(p.x,1.-p.y));
+}
+
+// One fluid solver, with two optically distinct phases. Equal ingredients
+// and pure endpoints bypass both marbling and the second shading pass.
+fn ingredientShare(id:f32)->f32 {
+ return mix(select(0.,1.,g.scene.w==id),select(0.,1.,g.ingredient.w==id),g.blend.x);
+}
+fn stirred(st:vec2f)->f32 {
+ let w=g.blend.x;
+ if(g.scene.w==g.ingredient.w||w<=0.||w>=1.){return 0.;}
+ if(g.blend.y==0.){return w;}
+ let t=g.eye.w*g.marbling.y;
+ let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
+ let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
+ let f=fbm(u+twist*g.blend.w*2.06);
+ let edge=w+2.32*(.49-f)*4.*w*(1.-w);
+ let separate=smoothstep(.5-g.marbling.z,.5+g.marbling.z,edge);
+ return mix(w,separate,g.blend.y);
+}
+fn mixtureFoam(w:f32,a:f32)->vec3f {
+ return skyTint()*g.marbling.w*g.blend.y*(4.*w*(1.-w))*smoothstep(.59,.89,a);
+}
+
+// Add a suspended layer without losing the grazing reflection of the
+// surrounding pool. edge = fine aeration on the curtain, scum on the pool.
+fn contaminated(id:f32, tint:vec3f, base:vec3f, coarse:f32, fine:f32, edge:f32)->vec3f{
+  let foam=sat(edge*g.sludge.x);
+  if(id==13.){
+    let settled=tint*(.18+.67*coarse+.36*fine);
+    let raft=vec3f(.362,.284,.133)*(.52+.53*fine);
+    return mix(mix(base,settled,g.sludge.w*.92),raft,foam);
+  }
+  let pulse=1.-g.fluorescence.z*(.5-.5*cos(g.eye.w*2.*PI*g.fluorescence.w));
+  let fleck=g.fluorescence.y*(1.-smoothstep(.014,.091,abs(fine*.45+coarse*.55-.61)));
+  let acid=tint*(.13+.33*coarse+.14*fine)+vec3f(.061,.17,.014)*foam;
+  return mix(base,acid,.79)+(tint*.76+vec3f(.067,.018,.002))*pulse*g.fluorescence.x*
+    (.17+.38*coarse+fleck*(.21+.89*foam));
 }

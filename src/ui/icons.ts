@@ -1,6 +1,7 @@
 import { svg } from 'lit'
 
 const symbols = {
+  swap: 'M3 8h18l-4-4M21 16H3l4 4',
   showcase: 'M9 3 7 9 1 11l6 2 2 6 2-6 6-2-6-2-2-6ZM18 2v5m-2.5-2.5h5M19 14v7m-3.5-3.5h7',
   replay: 'M3 11a9 9 0 1 1 3 7M3 5v6h6M10 8l6 4-6 4z',
   meter:

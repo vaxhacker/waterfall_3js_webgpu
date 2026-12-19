@@ -1,64 +1,29 @@
-import { css, html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import type { SlideOptions } from '../sim/slides'
-import { modeFields, transitionFields } from '../sim/transition'
+import { type TransitionShape,fadeRecipes,modeFields, transitionDefaults,transitionFields } from '../sim/transition'
+import './recipes'
+import morphStyles from './styles/morph.css'
 import { emit } from './fields'
+
+const fadeBase=Object.fromEntries(modeFields.Fade.map(key=>[key,transitionDefaults[key]]))
 
 // The same controls edit a single cue, the looping slideshow or the quick preview.
 export class MorphControls extends LitElement {
   static override properties = { options: { attribute: false } }
   declare options: SlideOptions
-  static override styles = css`
-    :host {
-      display: block;
-      margin-top: 6px;
-    }
-    summary {
-      color: var(--aqua);
-      cursor: pointer;
-      font-size: 13px;
-      padding: 6px 0;
-    }
-    label {
-      display: grid;
-      align-items: center;
-      grid-template-columns: minmax(64px, 92px) minmax(40px, 1fr) 63px;
-      gap: 6px;
-      font-size: 12px;
-      padding: 4px 0;
-    }
-    output {
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-      color: var(--aqua);
-    }
-    input {
-      accent-color: var(--aqua);
-      width: 100%;
-      min-width: 0;
-      margin: 0;
-      cursor: pointer;
-    }
-    button {
-      background: transparent;
-      border: none;
-      cursor: pointer;
-      color: #c6dbdf;
-      font-size: 11px;
-      padding: 6px 0;
-    }
-    button:hover {
-      color: var(--aqua);
-    }
-  `
+  static override styles=morphStyles
   protected override render() {
     const { mode } = this.options
     const fields = modeFields[mode]
     return html`<details ?open=${this.hasAttribute('expanded')}>
       <summary>${mode.endsWith('morph') ? 'Morph shape' : mode + ' controls'}</summary>
+      ${mode==='Fade' ? html`<recipe-buttons subject="fade treatment" .recipes=${fadeRecipes}
+        .base=${fadeBase} .settings=${{...transitionDefaults,...this.options}}
+        @tune=${(e:CustomEvent<Partial<TransitionShape>>)=>{e.stopPropagation();emit(this,'shape-change',e.detail)}}></recipe-buttons>`:nothing}
       ${fields.map((key) => {
         const { label, initial, min, max, step, unit, hint } = transitionFields[key]
         const value = this.options[key] ?? initial
-        return html`<label title=${hint}>
+        return html`<label data-tip=${hint}>
           ${label}<input
             type="range"
             aria-label=${label}

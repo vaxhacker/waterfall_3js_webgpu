@@ -1,0 +1,17 @@
+:host {
+  display: block;
+  min-width: 0;
+  font-size: var(--ui-label);
+  border-top: var(--ui-stroke);
+}
+summary {
+  padding: 11px 0 2px;
+  color: var(--aqua);
+  cursor: pointer;
+}
+div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 12px;
+}

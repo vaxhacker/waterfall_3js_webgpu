@@ -1,3 +1,5 @@
+import {directionRecipes,cascadeDefaults} from '../sim/cascade'
+import './recipes'
 import { css, html, svg } from 'lit'
 import { designerDefaults, designerUniforms, waterfallShapes, type WaterfallShape } from '../sim/designer'
 import { SettingsPanel } from './fields'
@@ -120,7 +122,9 @@ export class WaterfallDesigner extends SettingsPanel {
     const s = this.settings
     const count = designerUniforms(s)[4]
     return html`
-      <div class="shapes" role="group" aria-label="Waterfall shape">
+      <recipe-buttons .recipes=${directionRecipes} .settings=${s} subject="flow direction"></recipe-buttons>
+      ${this.sliders('fallDirection','fallSpread','fallSmoothing','fallDelay','fallFlutter')}
+      <div class="shapes"  role="group" aria-label="Waterfall shape">
         ${tiles.map(
           ({ shape, sketch }) =>
             html`<button
@@ -139,7 +143,7 @@ export class WaterfallDesigner extends SettingsPanel {
       ${this.sliders('fallBands', 'fallGap', 'fallPleat', 'fallGather')}
       <h4>Flight path</h4>
       ${this.sliders('fallTwist', 'fallBend', 'fallArch', 'fallWave')}
-      <button class="replay" @click=${() => this.tune({ ...designerDefaults })}>
+      <button class="replay" @click=${() => this.tune({ ...designerDefaults,...cascadeDefaults })}>
         Reset waterfall design
       </button>
     `

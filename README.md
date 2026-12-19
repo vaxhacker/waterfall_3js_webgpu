@@ -6,7 +6,7 @@
 
 Sculpt a river, skip a stone and pause the splash to fly between the drops. This real-time waterfall simulator uses strict TypeScript, Three.js, WebGPU and Lit. It opens in **Hidden Sanctuary**. The library holds 228 scenes in 29 categories, including 173 using Ultra photorealistic shading.
 
-[All 228 scenes](renders/Gallery.webp) · [Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md)
+[All 228 scenes](renders/Gallery.webp) · [Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md) · [Release checklist](RELEASE-CHECKLIST.md)
 
 **For a one-minute demo**, press **F** or click **Showcase**. Seven live shots take you from an imaginary Grand Canyon spillway to an aurora. Click, scroll or press a key to return to the controls. To change the sequence, choose **Showcase** in the tour editor. For music, enable **Sound** before starting. Some other tours include lightning and flashing effects.
 

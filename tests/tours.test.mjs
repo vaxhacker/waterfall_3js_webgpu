@@ -22,6 +22,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  galleryTour,
   cue,
   cueSettings,
   parseTour,
@@ -218,8 +219,41 @@ test('compositor masks and focus clear between auditions and after interruption'
   assert.match(canvas.style.maskImage, /315deg.*20%/)
   audition('Fade', { fadeCurve: 2, fadeBlur: 8, fadeColor: 0 })
   assert.equal(canvas.style.maskImage, '')
-  assert.equal(canvas.style.filter, 'blur(4px) saturate(50%)')
-  assert.equal(canvas.style.opacity, '0.25')
+  assert.equal(canvas.style.filter,'')
+  assert.equal(canvas.style.opacity,'')
   present(canvas)
   assert.ok(Object.values(canvas.style).every((v) => v === ''))
+})
+
+test('fade curves meet at one colored frame independent of the two durations',()=>{
+ const exit={...cue('Victoria Falls',1,'Fade',2,4),fadeHue:240,fadeTint:100,fadeLight:80,fadeColor:40,fadeOutEase:2,fadeInEase:.5}
+ const at=seconds=>new SlideTrack().advance(seconds,0,preset(0),exit)
+ assert.equal(at(1).visibility,1)
+ assert.equal(at(2).visibility,.25)
+ assert.equal(at(3).visibility,0)
+ assert.equal(at(5).visibility,Math.sqrt(.5))
+ assert.equal(at(7).visibility,1)
+ assert.deepEqual(transitionUniforms(at(2).shape,'Fade'),[0,0,.8,.4])
+ const old=new SlideTrack().advance(2,0,preset(0),cue('Victoria Falls',1,'Fade',2,2))
+ assert.deepEqual(transitionUniforms(old.shape,'Fade'),[0,0,0,1])
+ assert.equal(old.visibility,.5)
+})
+
+test('generated slideshows use the tour player, starting here and visiting each scene once',()=>{
+ const base={...cue('Victoria Falls',1,'Soft morph',.2,.3),swirl:37}
+ for(const shuffle of [true,false]){
+   const raw=galleryTour(6,{...base,shuffle},()=>.25)
+   const tour=parseTour(JSON.stringify(raw))
+   assert.equal(new Set(tour.cues.map(c=>c.scene)).size,tour.cues.length)
+   const p=new TourPlayer(tour)
+   assert.equal(p.position,0)
+   assert.equal(p.current.swirl,37)
+   assert.equal(p.tick(.71),undefined)
+   assert.ok(Math.abs(p.tick(.4)-.11)<1e-5)
+   const one=p.current.scene
+   p.advance()
+   assert.notEqual(p.current.scene,one)
+   p.seek(tour.cues.length-1)
+   assert.equal(p.next.scene,one)
+ }
 })

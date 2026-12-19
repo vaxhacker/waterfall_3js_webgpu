@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import './frame-log.test.mjs'
 
 const bundle = await build({
   entryPoints: ['src/sim/frame-pacing.ts'],
@@ -9,7 +10,7 @@ const bundle = await build({
   format: 'esm',
 })
 const { FramePacer } = await import(
-  'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64')
+  `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 )
 
 // Deterministic rAF, queue and batched promise model. This tests scheduling,
@@ -77,6 +78,21 @@ test('blocked device, software and late notifications have bounded outstanding w
     for (const invalid of [NaN, 0, -1, Infinity, 247]) pace.measure(invalid)
     assert.equal(pace.gpuMs, 0)
   }
+})
+test('a long completion drought cannot trigger a burst on the first recovered callback', () => {
+  const pace = new FramePacer()
+  pace.measure(25)
+  const accepted = []
+  for (let t = 0; t < 3000; t += 8) {
+    if (pace.allow(t)) accepted.push(pace.submit(t))
+  }
+  assert.ok(accepted.length > 1 && accepted.length <= 18)
+  assert.ok(!pace.allow(3000))
+  pace.complete(accepted.at(-1), 3000)
+  assert.ok(pace.allow(3000))
+  pace.submit(3000)
+  assert.ok(!pace.allow(3008))
+  assert.ok(pace.allow(3032))
 })
 test('alternating quick and 100 ms callbacks keep a 120 Hz view moving', () => {
   const pace = new FramePacer()

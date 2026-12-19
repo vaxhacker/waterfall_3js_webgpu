@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+  font-size: var(--ui-label);
+}
+.heading {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.heading span {
+  color: var(--aqua);
+  font-size: var(--ui-detail);
+}
+slot {
+  display: block;
+  margin-left: auto;
+}
+.shapes,
+.colors {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+small {
+  display: block;
+  color: var(--ui-muted);
+  margin: 6px 0 12px;
+  font-size: var(--ui-detail);
+}
+button {
+  position: relative;
+  min-width: 0;
+  border: var(--ui-stroke);
+  font-size: var(--ui-detail);
+}
+.shapes button {
+  background: linear-gradient(#ffffff05, #04151840);
+  flex-direction: column;
+  padding: 3px 0 5px;
+  gap: 0;
+}
+.shapes svg {
+  height: 34px;
+  width: min(60px, 100%);
+}
+.colors button {
+  min-height: 36px;
+  border-color: transparent;
+}
+.shapes button:is(:hover, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+  color: var(--aqua);
+  border-color: currentColor;
+}
+.shapes button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.colors {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+.colors i {
+  display: block;
+  width: 25px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #ffffff35;
+  background:
+    radial-gradient(ellipse at 35% 20%, #ffffff80, transparent 48%, #07111f63),
+    linear-gradient(17deg, transparent 40%, #fff7 42%, transparent 47%), var(--mineral);
+}
+.colors button:is(:hover, [aria-pressed='true']) i {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
+}
+.colors button[aria-pressed='true'] i::before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 5px;
+  margin: 7px auto;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  filter: drop-shadow(0 1px 1px #03191b);
+}
+@container (max-width: 267px) {
+  .colors {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .colors button {
+    border-color: #ffffff21;
+  }
+}
+@media (forced-colors: active) {
+  i,
+  svg {
+    forced-color-adjust: none;
+  }
+}

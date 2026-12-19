@@ -20,6 +20,8 @@ const guidance: Record<string, string> = {
   'Live math': 'Inspect live equations and tune the waves while the scene runs. Press M to toggle.',
   Simulation: 'Open the controls for water, scenery, motion, sound and rendering.',
   'Splash settings': 'Shape a single burst, focus a jet or scatter droplets and wakes in every direction.',
+  'Skip settings': 'Choose a rock, curve its path with English or start an automatic pattern.',
+  'Object settings': 'Choose a floating object and tune how it lands.',
   'Pour settings': 'Choose a nozzle and set the stream direction, pressure and rhythm.',
   'Slideshow settings': 'Preview transitions and choose how long each scene plays.',
   'Take a tour': 'Play a sequence of scenes with custom timing and transitions.',

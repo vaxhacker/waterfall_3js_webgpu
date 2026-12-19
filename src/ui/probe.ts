@@ -51,6 +51,8 @@ export class SceneProbe extends LitElement {
           <article>
             ${reading}
             <div class="detail">${p.detail} · ${p.position}</div>
+            ${p.focalPlane===undefined?nothing:html`<button class="focus" type="button" aria-description="Set focus to the probed surface and stop the focus pull. Transparent layers use an estimate." @click=${()=>emit(this,'tune',{focus:p.focalPlane,focusPull:0})}>
+            Focus here · ${p.focalPlane.toFixed(2)} m</button>`}
             <color-studio .settings=${this.settings} .sample=${p}></color-studio>
           </article>
         </section>`
@@ -58,7 +60,7 @@ export class SceneProbe extends LitElement {
     return html`<section class="glass moving" aria-label="Scene probe">
       ${reading}
       <small>${p.detail}</small><output>${p.position}</output>
-      <strong>Click to pin and edit color</strong>
+      <strong>Click to pin, focus or edit color</strong>
     </section>`
   }
 }

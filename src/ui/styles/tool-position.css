@@ -1,0 +1,12 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+:host(:not([inline])) {
+  position: absolute;
+  width: min(335px, 94vw);
+  bottom: calc(100% + 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}

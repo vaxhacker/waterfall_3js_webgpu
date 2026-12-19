@@ -1,0 +1,13 @@
+:host {
+  gap: 15px;
+  color: inherit;
+}
+.reading {
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+}
+@media (max-height: 780px) {
+  :host {
+    gap: 11px;
+  }
+}

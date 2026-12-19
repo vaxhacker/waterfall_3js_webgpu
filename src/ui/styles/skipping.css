@@ -1,0 +1,40 @@
+:host(:not([inline])) {
+  width: min(358px, 94vw);
+}
+.english [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  background: #040e162e;
+  padding: 3px;
+  margin-top: 3px;
+  border-radius: var(--ui-radius);
+}
+.english button {
+  min-height: 32px;
+  gap: 3px;
+  font-size: var(--ui-detail);
+  border-radius: 6px;
+}
+.english [aria-pressed='true'] {
+  background: color-mix(in srgb, var(--aqua) 16%, transparent);
+  font-weight: 600;
+}
+.launch {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.throw {
+  flex: none;
+  padding: 0 12px;
+  min-height: 40px;
+  font-weight: 600;
+  font-size: var(--ui-label);
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+}
+.throw:hover {
+  color: var(--ui-on-accent);
+  background: color-mix(in srgb, var(--aqua) 65%, white);
+}

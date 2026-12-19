@@ -50,13 +50,13 @@ const dials = {
   ],
   folioGold: ['Gold leaf', 0, 2, 0.01, '×', 0.68, 'Catch luminous contours with flecks of hammered gold.'],
   folioBorder: [
-    'Illuminated edge',
+    'Relief contours',
     0,
     1,
     0.01,
     '',
     0.62,
-    'Frame the page with ruled bands and a painted lozenge border.',
+    'Trace depth changes on stone, foliage and the falling water with fine ink.',
   ],
   folioHue: [
     'Pigment rotation',

@@ -1,0 +1,328 @@
+// Indices are stored in scene files. Keep the original gorge and measured
+// responses in their original order, then append synthetic designs.
+export interface Space {
+  name: string
+  file: string
+  group: 'Original' | 'Measured' | 'Outdoors' | 'Plates' | '1980s digital' | 'Strange spaces'
+  description: string
+  model?:
+    | 'forest'
+    | 'cliffs'
+    | 'cirque'
+    | 'lake'
+    | 'plate'
+    | 'gate'
+    | 'reverse'
+    | 'bloom'
+    | 'hall'
+    | 'ice'
+    | 'orbit'
+    | 'stairs'
+    | 'well'
+    | 'cloud'
+  seconds?: number
+  damping?: number
+  taps?: readonly number[]
+}
+function recorded(name: string, file: string, description: string): Space {
+  return { group: 'Measured', name, file, description }
+}
+function synth(
+  group: Space['group'],
+  model: NonNullable<Space['model']>,
+  name: string,
+  description: string,
+  seconds: number,
+  damping: number,
+  taps: readonly number[] = [],
+): Space {
+  return { group, name, model, file: '', description, seconds, damping, taps }
+}
+export const rooms: Space[] = [
+  {
+    group: 'Original',
+    name: 'Cascɐdè gorge (synth)',
+    file: '',
+    description: 'Four wall reflections over a soft two-second wash.',
+  },
+  recorded('Wheldrake Wood', 'audio/forest.wav', 'Outdoor reflections measured in a stand of grand firs.'),
+  recorded('Central Hall, York', 'audio/hall.wav', 'Centre stalls in the University of York auditorium.'),
+  recorded('R1 Reactor Hall', 'audio/reactor.wav', 'A large industrial hall with a very long, dark tail.'),
+  recorded('First Baptist, Nashville', 'audio/church.wav', 'The view from the balcony, heard in stereo.'),
+  synth(
+    'Outdoors',
+    'forest',
+    'Pine clearing',
+    'Soft clusters of short, scattered returns between trunks.',
+    1.18,
+    0.63,
+    [16, 21, 39, 55, 74, 120],
+  ),
+  synth(
+    'Outdoors',
+    'cliffs',
+    'Sea cliffs',
+    'A hard rock face answers the water from one side, then the other.',
+    2.1,
+    0.24,
+    [25, 112, 142, 265, 390],
+  ),
+  synth(
+    'Outdoors',
+    'cirque',
+    'Alpine cirque',
+    'Wide gaps separate echoes from a half-circle of peaks.',
+    3.95,
+    0.45,
+    [93, 186, 318, 497, 729, 928],
+  ),
+  synth(
+    'Outdoors',
+    'lake',
+    'Far shore',
+    'A still lake with a distant, almost isolated slap from across the water.',
+    2.55,
+    0.36,
+    [41, 434, 482, 864],
+  ),
+  synth(
+    'Plates',
+    'plate',
+    'Bright steel plate',
+    'Fast diffusion and a bright, dense tail in a two-tank plate model.',
+    3.9,
+    0.17,
+  ),
+  synth(
+    'Plates',
+    'plate',
+    'Damped plate',
+    'A shorter, darker plate with more absorption on every pass.',
+    2.35,
+    0.65,
+  ),
+  synth(
+    '1980s digital',
+    'gate',
+    'Gated snare',
+    'A dense burst with a sudden cutoff. Shorten the room for tighter drums.',
+    0.47,
+    0.28,
+  ),
+  synth(
+    '1980s digital',
+    'reverse',
+    'Reverse gate',
+    'Each hit swells towards an abrupt stop, like a backwards reverb tail.',
+    0.92,
+    0.4,
+  ),
+  synth(
+    '1980s digital',
+    'bloom',
+    'Nonlinear bloom',
+    'A stepped attack expands into a wide, rounded burst.',
+    1.22,
+    0.38,
+  ),
+  synth(
+    '1980s digital',
+    'hall',
+    'Digital concert hall',
+    'A glassy, diffuse hall with a slow onset. Try a little tail modulation.',
+    4.2,
+    0.22,
+  ),
+  synth(
+    'Strange spaces',
+    'ice',
+    'Ice tunnel',
+    'Bright chirps sweep down the walls and spread into a thin hush.',
+    2.72,
+    0.18,
+  ),
+  synth(
+    'Strange spaces',
+    'orbit',
+    'Orbiting mirrors',
+    'An expanding train of reflections trades sides across the pool.',
+    3.8,
+    0.2,
+  ),
+  synth(
+    'Strange spaces',
+    'stairs',
+    'Endless stair',
+    'Reflections grow closer and closer until they fuse into a metallic buzz.',
+    2.65,
+    0.42,
+  ),
+  synth(
+    'Strange spaces',
+    'well',
+    'Gravity well',
+    'Deep resonant drops return through a dark, narrow shaft.',
+    4.3,
+    0.81,
+  ),
+  synth(
+    'Strange spaces',
+    'cloud',
+    'Cloud chamber',
+    'Two soft late blooms rise behind a nearly silent foreground.',
+    5.2,
+    0.56,
+  ),
+]
+export const reverbDefaults = {
+  audioRoom: 0,
+  audioReverb: 16,
+  audioPredelay: 18,
+  audioDelayBeats: 0,
+  audioStereoOffset: 0,
+  audioEarly: 0,
+  audioSize: 100,
+  audioDiffusion: 0,
+  audioTail: 0,
+  audioWidth: 100,
+  audioLowCut: 0,
+  audioDamping: 5500,
+  audioWander: 0,
+  audioWanderRate: 0.31,
+}
+export type ReverbSettings = typeof reverbDefaults
+export const reverbControls = {
+  audioRoom: ['Impulse response', 0, rooms.length - 1, 1, ''],
+  audioReverb: ['Reverb mix', 0, 100, 1, '%'],
+  audioPredelay: ['Pre-delay', 0, 1000, 1, 'ms'],
+  audioDelayBeats: ['Beat pre-delay', 0, 8, 1, '×'],
+  audioStereoOffset: ['Stereo offset', -120, 120, 1, 'ms'],
+  audioEarly: ['Early reflections', 0, 100, 1, '%'],
+  audioSize: ['Room size', 30, 200, 1, '%'],
+  audioDiffusion: ['Diffusion', 0, 100, 1, '%'],
+  audioTail: ['Tail extension', 0, 60, 0.1, 's'],
+  audioWidth: ['Reverb width', 0, 170, 1, '%'],
+  audioLowCut: ['Reverb low cut', 0, 1800, 1, 'Hz'],
+  audioDamping: ['Reverb cutoff', 400, 16000, 10, 'Hz'],
+  audioWander: ['Tail modulation', 0, 12, 0.1, 'ms'],
+  audioWanderRate: ['Modulation rate', 0.05, 2, 0.01, 'Hz'],
+} as const
+export const reverbAdvice: Record<keyof ReverbSettings, string> = {
+  audioRoom:
+    'Choose a measured or synthetic stereo response. Missing files fall back to the synthesized gorge.',
+  audioReverb: 'Crossfade from direct sound to reflections. At 100% only the wet signal remains.',
+  audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
+  audioDelayBeats:
+    'Add this many thirty-second notes at the audio tempo. Four gives an eighth note, six a dotted eighth.',
+  audioStereoOffset:
+    'Delay the right reflections by this many milliseconds. Negative values delay the left.',
+  audioEarly: 'Blend in a pair of near-wall reflections ahead of the long tail.',
+  audioSize:
+    'Stretch or compress the response, including gates and early reflections. Large measured spaces have a memory limit.',
+  audioDiffusion:
+    'Spread attacks through a chain of short all-pass delays. Low settings preserve distinct echoes.',
+  audioTail:
+    'Set the approximate low-frequency decay by 60 dB. Above 12 seconds four unequal delay lines spread the tail. High notes fade faster with damping.',
+  audioWidth:
+    'Set the side component of the reflections. Zero gives mono and 100% keeps the original stereo image.',
+  audioLowCut: 'Keep bass out of the wet signal to leave room for the kick and deep roar.',
+  audioDamping: 'Lower the cutoff to soften the reflections and absorb treble on successive repeats.',
+  audioWander: 'Modulate the left and right delay times independently for a moving, chorused tail.',
+  audioWanderRate: 'Set the speed of the reverb modulation. Raise Tail modulation to hear it.',
+}
+function patch(audioRoom: number, changes: Partial<ReverbSettings>): ReverbSettings {
+  return { ...reverbDefaults, audioRoom, ...changes }
+}
+// These apply to the wet rack only. Instruments, tempo and master level stay put.
+export const reverbPresets = {
+  'Open air': patch(5, {
+    audioReverb: 28,
+    audioEarly: 32,
+    audioLowCut: 110,
+    audioPredelay: 8,
+    audioDamping: 4400,
+  }),
+  'Lake echo': patch(8, {
+    audioReverb: 36,
+    audioWidth: 127,
+    audioStereoOffset: 23,
+    audioPredelay: 39,
+    audioSize: 116,
+  }),
+  'Studio plate': patch(9, {
+    audioReverb: 40,
+    audioPredelay: 49,
+    audioDamping: 9300,
+    audioLowCut: 170,
+    audioWidth: 119,
+  }),
+  'Velvet plate': patch(10, {
+    audioReverb: 44,
+    audioPredelay: 79,
+    audioWander: 1.3,
+    audioLowCut: 92,
+    audioTail: 2.8,
+  }),
+  '’80s kit': patch(11, {
+    audioReverb: 56,
+    audioDelayBeats: 1,
+    audioPredelay: 0,
+    audioDamping: 9600,
+    audioLowCut: 160,
+    audioSize: 84,
+  }),
+  'Reverse hit': patch(12, {
+    audioReverb: 52,
+    audioPredelay: 0,
+    audioDamping: 7300,
+    audioStereoOffset: -17,
+    audioWidth: 138,
+  }),
+  'Neon hall': patch(14, {
+    audioReverb: 54,
+    audioDelayBeats: 3,
+    audioLowCut: 250,
+    audioWander: 4.2,
+    audioWanderRate: 0.24,
+    audioDiffusion: 71,
+    audioTail: 4.2,
+  }),
+  'Zero gravity': patch(19, {
+    audioReverb: 68,
+    audioDelayBeats: 4,
+    audioWidth: 146,
+    audioDiffusion: 78,
+    audioLowCut: 125,
+    audioWander: 6,
+    audioWanderRate: 0.13,
+    audioTail: 7.1,
+  }),
+  'Endless observatory': patch(19, {
+    audioReverb: 68,
+    audioPredelay: 186,
+    audioStereoOffset: 37,
+    audioEarly: 23,
+    audioWidth: 147,
+    audioDiffusion: 89,
+    audioSize: 165,
+    audioLowCut: 135,
+    audioDamping: 4270,
+    audioWander: 7.3,
+    audioWanderRate: 0.12,
+    audioTail: 60,
+  }),
+  'Ice cathedral': patch(15, {
+    audioReverb: 61,
+    audioPredelay: 94,
+    audioStereoOffset: -19,
+    audioEarly: 41,
+    audioWidth: 134,
+    audioDiffusion: 93,
+    audioSize: 178,
+    audioLowCut: 210,
+    audioDamping: 9700,
+    audioWander: 3.4,
+    audioWanderRate: 0.19,
+    audioTail: 36.8,
+  }),
+}

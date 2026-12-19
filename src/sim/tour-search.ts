@@ -1,0 +1,61 @@
+import { sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
+import { tours, type Tour } from './tours'
+
+const byName = new Map(sceneCatalog.map((scene) => [scene.name, scene]))
+
+// Environments replaces the sound design of its source scenes. Searching
+// for that reference should lead to the mix that actually plays it.
+const inspirations = new Map([
+  ['Other Frequencies',['chant','Gregorian','Thai chant','Androcell','Infected Mushroom','Ambient Swim']],
+  ['Moonfall',['Elden Ring','veil','glintstone','dark fantasy']],
+  ['Cloud Terraces',['Aztec','Maya','Mayan','Mexica','Mesoamerican','Chac Mool']],
+  ['The Grand Tour',['planetary','solar system','planets','orrery']],
+  ['Neon Runoff',['cyberpunk','skycity','sewage','toxic waste','oil drum']],
+  ['Last Exit',['liminal','pool rooms','empty','indoor','fluorescent','subway']],
+  ['Machine Garden',['H. R. Giger','Giger','biomechanical','Luan Tie','Dirty Iron','乱铁','Luaan Tie','industrial science fiction']],
+  ['The Return Ticket',['Paul Kirchner','Kirchener Paul','transit','trolley','railway']],
+  ['Binary Light',['dual suns','binary stars','multiple suns','twin suns','triple suns']],
+  ['Paper Current',['Basil Wolverton','Mœbius','Moebius','Mobius','Jean Giraud','Jim Woodring','Spain Rodriguez','Jesse Jacobs','Will Sweeney','Will Sweeny','comics']],
+  ['The Black Index',['Jason Limon','Daniel Martin Diaz','Takato Yamamoto','Thomas Ott','Tetsunori Tawaraya','tetsunoritawaraya','scratchboard','monochrome']],
+  ['Environments', ['FSOL', 'The Future Sound of London', 'Future Sound of London', 'ambient music']],
+])
+
+function indexTour(tour: Tour) {
+  const aliases = tours.includes(tour) ? inspirations.get(tour.name) : undefined
+  const heading = searchEntry(tour.name, aliases ?? [])
+  const shots = tour.cues.map(({ scene, settings }) => {
+    const source = byName.get(scene)
+    if (!source) return searchEntry(scene, [])
+    return settings ? sceneEntry(source, settings) : source
+  })
+  return { heading, shots }
+}
+
+// Picker entries are immutable snapshots. Saving a new draft replaces the
+// entry, so the old search index can be collected with it.
+const cache = new WeakMap<Tour, ReturnType<typeof indexTour>>()
+
+export function searchTours(candidates: readonly Tour[], query: string) {
+  const { words, hashes, matches } = searchQuery(query)
+  if (!words && !hashes.length) return candidates
+  const partialTitle = (title: string) => !hashes.length && !!words && title.includes(words)
+  const found: { tour: Tour; rank: number }[] = []
+  for (const tour of candidates) {
+    let index = cache.get(tour)
+    if (!index) {
+      index = indexTour(tour)
+      cache.set(tour, index)
+    }
+    const { heading, shots } = index
+    // One shot must satisfy the whole filter. A tour containing one snowy
+    // day and one tropical night should not qualify for #snow #night.
+    if (partialTitle(heading.title) || matches(heading)) {
+      found.push({ tour, rank: heading.title === words ? 3 : 2 })
+      continue
+    }
+    const hits = shots.filter((shot) => partialTitle(shot.title) || matches(shot, heading))
+    // Prefer a dedicated show to an anthology that borrows one scene.
+    if (hits.length) found.push({ tour, rank: hits.length / shots.length })
+  }
+  return found.sort((a, b) => b.rank - a.rank).map(({ tour }) => tour)
+}

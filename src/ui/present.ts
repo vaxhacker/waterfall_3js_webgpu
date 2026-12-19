@@ -7,11 +7,7 @@ export function present(canvas: HTMLCanvasElement, frame?: SlideFrame) {
   if (!frame || frame.complete) return
   const { mode, visibility: visible, shape, incoming } = frame
   const darkness = 1 - visible
-  if (mode === 'Fade') {
-    style.opacity = String(visible ** shape.fadeCurve)
-    if (shape.fadeBlur || shape.fadeColor !== 100)
-      style.filter = `blur(${shape.fadeBlur * darkness}px) saturate(${100 + darkness * (shape.fadeColor - 100)}%)`
-  } else if (mode === 'Iris') {
+  if (mode === 'Iris') {
     const { irisX: x, irisY: y, irisEdge: edge } = shape
     if (!edge && x === 50 && y === 50) {
       style.clipPath = `circle(${72 * visible}% at center)`

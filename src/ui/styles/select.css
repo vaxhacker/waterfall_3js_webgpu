@@ -14,7 +14,8 @@
 select {
   appearance: none;
   border: 1px solid #ffffff21;
-  border-radius: 9px;
+  border-radius: var(--desk-corner,9px);
+  box-shadow: var(--desk-bevel,none);
   background: #ffffff0d;
   color: #f5fffc;
   cursor: pointer;

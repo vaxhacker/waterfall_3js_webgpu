@@ -22,7 +22,7 @@ export const pourDefaults = {
 }
 export const pourControls = {
   pourX: ['Source X', -10, 10, 0.05, 'm'],
-  pourZ: ['Source Z', -4, 15, 0.05, 'm'],
+  pourZ: ['Source Z', -24, 15, 0.05, 'm'],
   pourHeight: ['Nozzle height', 0.25, 10, 0.05, 'm'],
   pourSpeed: ['Exit speed', 0.1, 14, 0.1, 'm/s'],
   pourWidth: ['Nozzle radius', 0.01, 1, 0.01, 'm'],
@@ -40,7 +40,7 @@ export const pourAdvice: Record<keyof typeof pourDefaults, string> = {
   nozzle: 'Choose a round jet, flat fan, shower head, twisted strands or fountain.',
   pourLocked: 'Keep pouring from a fixed nozzle. Drag across the scene with Pour to move the source.',
   pourX: 'Place a continuous pour left or right of the pool centre.',
-  pourZ: 'Move the continuous pour from the falls toward the camera.',
+  pourZ: 'Place the pour along the river or pool. Negative values reach upstream.',
   pourHeight: 'Set the height of the outlet above water or exposed rock.',
   pourSpeed: 'Increase the speed at which drops leave the nozzle.',
   pourWidth: 'Change the opening of the nozzle or the radius of the outlet ring.',

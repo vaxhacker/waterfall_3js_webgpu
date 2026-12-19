@@ -1,0 +1,66 @@
+import { audioNodes } from './audio-nodes'
+import { defineDials } from './dials'
+
+export const compressor = defineDials({
+  chainCompThreshold: [-24, 'Compressor threshold', -80, 0, .1, 'dB', 'Reduce the loudest parts of the mic or file above this level. The trigger threshold comes later.'],
+  chainCompRatio: [3, 'Compression ratio', 1, 20, .1, ':1', 'At 4 to 1, every 4 dB over the knee adds about 1 dB at the detector.'],
+  chainCompKnee: [12, 'Soft knee', 0, 40, .1, 'dB', 'Ease into compression around the threshold. Zero makes a hard turn.'],
+  chainCompAttack: [8, 'Compressor attack', 0, 500, .1, 'ms', 'A fast response catches sharp peaks. A slower one lets drum hits through.'],
+  chainCompRelease: [180, 'Compressor release', 5, 1000, 1, 'ms', 'How quickly the input recovers after a loud passage. Use a longer release to smooth pumping.'],
+  chainCompTrim: [-4, 'Compressor makeup trim', -36, 24, .1, 'dB', 'Balance the compressed signal after the browser’s automatic makeup gain. Aim for similar detector levels when toggling.'],
+})
+export const compressorDefaults = { chainCompress: false, ...compressor.defaults }
+type CompressorSettings = typeof compressorDefaults
+export const compressorRecipes = {
+  'Quiet room': {chainCompThreshold:-42,chainCompRatio:2.6,chainCompKnee:19,chainCompAttack:17,chainCompRelease:330,chainCompTrim:-5},
+  'Even voice': {chainCompThreshold:-26,chainCompRatio:3.4,chainCompKnee:16,chainCompAttack:6,chainCompRelease:155,chainCompTrim:-4},
+  'Drum punch': {chainCompThreshold:-24,chainCompRatio:4.3,chainCompKnee:5,chainCompAttack:23,chainCompRelease:91,chainCompTrim:-8},
+  'Catch peaks': {chainCompThreshold:-13,chainCompRatio:17,chainCompKnee:2,chainCompAttack:.4,chainCompRelease:128,chainCompTrim:-7},
+  'Slow swell': {chainCompThreshold:-32,chainCompRatio:6,chainCompKnee:22,chainCompAttack:42,chainCompRelease:740,chainCompTrim:-7},
+} satisfies Record<string,typeof compressor.defaults>
+
+// Insert only on an isolated analysis bus. A direct connection during
+// bypass avoids the compressor's look-ahead delay and automatic gain.
+export function inputCompressor(source: AudioNode, sink: AudioNode) {
+  const ctx = source.context
+  const { set } = audioNodes(ctx)
+  let dynamics: DynamicsCompressorNode | undefined
+  let trim: GainNode | undefined
+  let enabled: boolean | undefined
+
+  function update(s: CompressorSettings) {
+    const switching = enabled !== s.chainCompress
+    if(switching){
+      if(enabled === false) source.disconnect(sink)
+      if(enabled && dynamics && trim) {
+        source.disconnect(dynamics)
+        dynamics.disconnect(trim)
+        trim.disconnect(sink)
+      }
+      enabled=s.chainCompress
+      if(!enabled) source.connect(sink)
+    }
+    if(!enabled) return
+    dynamics ??= ctx.createDynamicsCompressor()
+    trim ??= ctx.createGain()
+    const apply=(parameter:AudioParam,value:number)=>{
+      if(switching){
+        parameter.cancelScheduledValues(ctx.currentTime)
+        parameter.value=value
+      }
+      set(parameter,value,.012)
+    }
+    apply(dynamics.threshold,s.chainCompThreshold)
+    apply(dynamics.ratio,s.chainCompRatio)
+    apply(dynamics.knee,s.chainCompKnee)
+    apply(dynamics.attack,s.chainCompAttack/1000)
+    apply(dynamics.release,s.chainCompRelease/1000)
+    apply(trim.gain,10**(s.chainCompTrim/20))
+    if(switching) source.connect(dynamics).connect(trim).connect(sink)
+  }
+  return {
+    update,
+    get reduction(){return enabled && dynamics ? Math.max(0,-dynamics.reduction):0},
+    disconnect(){dynamics?.disconnect();trim?.disconnect()},
+  }
+}

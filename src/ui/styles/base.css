@@ -5,13 +5,13 @@
   --ui-detail: 12px;
   --ui-stroke: 1px solid #ffffff30;
   --ui-on-accent: #092426;
-  --ui-muted: #c1d5d6;
+  --ui-muted: var(--desk-text, #c1d5d6);
   --ui-hover: #ffffff16;
-  --ui-radius: 9px;
+  --ui-radius: var(--desk-corner, 9px);
   color-scheme: dark;
   color: #f3fbfc;
   font:
-    14px/1.4 Inter,
+    14px/1.4 var(--desk-font,Inter),
     'Segoe UI',
     Arial,
     sans-serif;
@@ -57,7 +57,7 @@ svg {
   vertical-align: middle;
 }
 .glass {
-  background:
+  --glass-surface:
     linear-gradient(
       155deg,
       hsl(var(--tint) 92% / calc(0.45 * var(--sheen))),
@@ -66,11 +66,13 @@ svg {
       transparent 38.4%
     ),
     linear-gradient(115deg, hsl(var(--tint) 14% / var(--opacity)), hsl(var(--tint) 6% / var(--opacity)));
+  background: var(--desk-panel, var(--glass-surface));
   backdrop-filter: blur(var(--blur)) saturate(125%);
   border: 1px solid hsl(var(--tint) 92% / var(--rim));
-  box-shadow:
+  --glass-shadow:
     0 5px 32px #020a0c36,
     inset 0 1px 0 #fffffe05;
+  box-shadow: var(--desk-rim,var(--glass-shadow));
   border-radius: var(--radius);
 }
 .line {

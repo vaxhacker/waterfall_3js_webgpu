@@ -17,8 +17,13 @@ export const transitionFields = {
   cutFlash: field('Flash', 0, 0, 100, '%', 'Wash the first incoming frame in white.'),
   cutRelease: field('Release', 0.3, 0.05, 2, ' s', 'How long the punch and flash take to settle.', 0.05),
   fadeCurve: field('Fade curve', 1, 0.25, 4, '×', 'Higher values keep the frame darker for longer.', 0.05),
-  fadeBlur: field('Defocus', 0, 0, 36, ' px', 'Soften the picture as it fades to black.'),
-  fadeColor: field('Saturation', 100, 0, 300, '%', 'Drain or intensify the colour near blackout.'),
+  fadeOutEase:field('Exit curve',1,.25,4,'×','Shape only the departing image. High values clear the frame sooner.',.05),
+  fadeInEase:field('Entry curve',1,.25,4,'×','Shape only the arriving image. Low values reveal it sooner.',.05),
+  fadeLight:field('Fade lightness',0,0,100,'%','Choose black at zero, white at full, or mix in a tinted light with Fade tint.'),
+  fadeHue:field('Fade hue',207,0,360,'°','Choose a color for the meeting point. Raise Fade lightness and Fade tint to see it.'),
+  fadeTint:field('Fade tint',0,0,100,'%','Set the color strength of the light between the two scenes. Zero keeps it neutral.'),
+  fadeBlur: field('Defocus', 0, 0, 36, ' px', 'Soften the picture as it fades.'),
+  fadeColor: field('Saturation', 100, 0, 300, '%', 'Drain or intensify the colour near the meeting point.'),
   irisX: field('Centre X', 50, 0, 100, '%', 'Move the closing point across the frame.'),
   irisY: field('Centre Y', 50, 0, 100, '%', 'Move the closing point down the frame.'),
   irisEdge: field('Edge width', 0, 0, 100, '%', 'Feather the aperture boundary.'),
@@ -60,7 +65,7 @@ export type TransitionShape = Record<TransitionKey, number>
 const morph = ['feather', 'warp', 'swirl', 'waveScale', 'waveRate', 'bias'] as const
 export const modeFields: Record<Transition, readonly TransitionKey[]> = {
   Cut: ['cutZoom', 'cutFlash', 'cutRelease'],
-  Fade: ['fadeCurve', 'fadeBlur', 'fadeColor'],
+  Fade: ['fadeCurve', 'fadeOutEase','fadeInEase','fadeLight','fadeHue','fadeTint','fadeBlur', 'fadeColor'],
   Iris: ['irisX', 'irisY', 'irisEdge'],
   Wipe: ['wipeAngle', 'wipeEdge', 'wipeSlats'],
   Bitshift: ['bitRows', 'bitSteps', 'bitShift', 'bitLoss'],
@@ -100,8 +105,26 @@ export function transitionDuration(
   return o.cutZoom || o.cutFlash ? (o.cutRelease ?? transitionDefaults.cutRelease) : 0
 }
 
+export const fadeRecipes = {
+ 'Darkroom':{fadeInEase:.83,fadeOutEase:1.13,fadeColor:12,fadeBlur:8},
+ 'White mist':{fadeLight:97,fadeTint:9,fadeHue:201,fadeColor:19,fadeBlur:24,fadeInEase:.66,fadeOutEase:.82},
+ 'Afterglow':{fadeLight:72,fadeTint:68,fadeHue:26,fadeColor:154,fadeBlur:18,fadeInEase:1.56,fadeOutEase:.72},
+ 'Blue hour':{fadeLight:27,fadeTint:83,fadeHue:232,fadeColor:57,fadeBlur:14,fadeInEase:.92,fadeOutEase:1.35},
+ 'Ultraviolet':{fadeLight:84,fadeTint:92,fadeHue:276,fadeColor:211,fadeBlur:9,fadeInEase:1.39,fadeOutEase:.49},
+} satisfies Record<string,Partial<TransitionShape>>
+
+// Scale the RGB channels independently of lightness. A neutral midpoint is
+// exactly black or paper white, including at either end of the hue range.
+export function fadeChannels(s:TransitionShape) {
+ const h=s.fadeHue/60
+ return [5,3,1].map(offset=>{
+   const k=(offset+h)%6
+   return s.fadeLight/100 * (1-s.fadeTint/100*Math.max(0,Math.min(k,4-k,1)))
+ })
+}
 export function transitionUniforms(s?: TransitionShape, mode?: Transition) {
   if (!s) return [0, 0, 0, 0]
+  if (mode === 'Fade') return [...fadeChannels(s),s.fadeColor/100]
   if (mode === 'Bitshift') return [s.bitRows, s.bitSteps, s.bitShift / 100, s.bitLoss]
   if (mode === 'Ring mod') return [s.ringCount, s.ringCycles, s.ringBend / 100, s.ringColor / 100]
   if (mode === 'Cut') return [s.cutZoom / 100, s.cutFlash / 100, 0, 0]

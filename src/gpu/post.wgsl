@@ -32,7 +32,7 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   var light=vec3f(0.);
   for(var i=0;i<16;i++){
     let a=f32(i)*2.4;
-    let c=sampleHDR(uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*0.004);
+    let c=sampleHDR(uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*mix(.0012,.0062,g.whitewater.w)*vec2f(g.screen.y/g.screen.x,1.));
     light+=max(vec3f(0.),c-0.71)*0.0625;
   }
   let toSun=g.screen.zw-uv;
@@ -45,6 +45,8 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
       rays+=smoothstep(0.9974,0.99999,sampleZ(coord))*(1.-k);
     }
   }
+  light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;
+  if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   return vec4f(light,rays*exp(-length(toSun)*2.48)*0.0625);
 }
 // Photographic stage. ISO is relative to a metered ISO 100 exposure.
@@ -60,7 +62,7 @@ fn printFilm(v:vec3f,p:vec2f)->vec3f{
   let xy=p/g.film.z+vec2f(37.,113.)*frame;
   let grains=textureSampleLevel(grain,linear,xy/512.,0.).rgb-.5;
   let chroma=vec3f(noise(xy+7.),noise(xy+67.),noise(xy+117.))-.5;
-  let grainPower=g.style.y*.36*sqrt(g.film.y/100.)+select(0.,.067,g.style.x==2.);
+  let grainPower=g.style.y*select(.36,.42,g.style.x==2.)*sqrt(g.film.y/100.);
   let result=(mix(v,c,g.emulsion.w)-.44)*g.emulsion.y+.44;
   return result+mix(vec3f(grains.r),chroma,g.film.w)*grainPower*(1.-.6*sat(luma(result)));
 }
@@ -165,7 +167,16 @@ fn transitionUV(point:vec2f)->Composite{
   }
   return Composite(uv,arrivalUV,blendWeight);
 }
-fn composite(color:vec3f,blend:Composite)->vec4f{
+fn composite(unprinted:vec3f,blend:Composite)->vec4f{
+  let color=pressDraw(unprinted,blend.exit*g.screen.xy,blend.exit);
+  // Fade after display effects so the two ends meet on the same
+  // neutral or tinted light. Capture and preview use this path too.
+  if(g.transition.x==4.){
+    let v=g.transition.y;
+    let toned=mix(vec3f(luma(color)),color,mix(g.passage.w,1.,v));
+    let ceiling=select(1.,g.flags.w,g.flags.z>0.);
+    return vec4f(clamp(mix(g.passage.xyz,toned,v),vec3f(0.),outputSRGB(vec3f(ceiling))),1.);
+  }
   if(blend.weight<=0.){return vec4f(color,1.);}
   let other=textureSampleLevel(destination,linear,blend.enter,0.).rgb;
   return vec4f(sqrt(mix(color*color,other*other,blend.weight)),1.);
@@ -197,6 +208,14 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
   let slope=(peak-1.)*(peak-1.);
   let light=room*slope/(slope+8.*room);
   return Print(base,outputSRGB(sdr+light*(c/peak))-base);
+}
+
+// Register the plates in paper space. Linear radiance differences can
+// exceed the entire ink gamut at a sun disk even on a plain white sky.
+fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
+  let plate=printRange(radiance*exposure-.012,1.).base;
+  let delta=plate.yz-plate.xx;
+  return vec3f(delta.x,.86*delta.y,delta.y)*.63;
 }
 
 @fragment fn finish(q:Quad)->@location(0) vec4f {
@@ -315,6 +334,15 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
       c=mix(c,blur/weights,smoothstep(0.24,1.65,radius*g.screen.y));
     }
   }
+  if(g.transition.x==4. && g.transition.w>.05){
+    let radius=g.transition.w/g.screen.xy;
+    var soft=vec3f(0.);
+    for(var j=0.;j<12.;j+=1.){
+      let a=j*2.39996;
+      soft+=sampleHDR(uv+radius*sqrt((j+.5)/12.)*vec2f(cos(a),sin(a)));
+    }
+    c=mix(c,soft/12.,smoothstep(.05,1.6,g.transition.w));
+  }
   if(g.lensTrim.w>0.){
     let exposed=textureSampleLevel(trailHistory,linear,uv,0.).rgb;
     let tint=.72+.28*cos(g.trail.y+vec3f(0.,-2.094,2.094));
@@ -338,39 +366,15 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
       b+=textureSampleLevel(glow,linear,clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992)),0.)/9.;
     }
   }
-  c+=b.rgb*g.optics.y+lightColor()*b.a*g.optics.z*0.35;
-  c+=b.rgb*vec3f(.39,.061,.016)*g.emulsion.z;
-  if(g.flare.x>0.&&all(g.screen.zw>vec2f(0.))&&all(g.screen.zw<vec2f(1.))){
-    let aspect=vec2f(g.screen.x/g.screen.y,1.);
-    let origin=g.screen.zw;
-    var visibility=0.;
-    for(var i=0;i<7;i++){
-      let a=2.4*f32(i);
-      let pos=origin+.006*sqrt(f32(i))*vec2f(cos(a),sin(a))/aspect;
-      visibility+=smoothstep(.99993,.99999,sampleZ(pos))/7.;
-    }
-    let p=(uv-origin)*aspect;
-    let r=length(p);
-    let angle=atan2(p.y,p.x+.000001)-g.ghosts.w;
-    let rays=pow(abs(cos(angle*g.ghosts.z*.5)),72.);
-    let streak=exp(-abs(r*sin(angle))*480.-r*4.5)*g.ghosts.y;
-    var lens=solarColor()*(.13*streak+(.08+.42*rays)*exp(-r*27./g.flare.z));
-    for(var i=0;i<i32(g.flare.w);i++){
-      let f=f32(i);
-      let loc=origin+(.5-origin)*(.58+hash(f+32.)*1.89)*g.flare.y;
-      let x=length((uv-loc)*aspect)/(g.flare.z*(.009+.087*hash(f+17.)));
-      let spectrum=.52+.48*cos(f*4.35+vec3f(0.,2.,4.));
-      let rim=x-1.+vec3f(.086,0.,-.086)*g.ghosts.x;
-      lens+=spectrum*(.125*exp(-rim*rim*125.)+.045*(1.-smoothstep(.8,1.,x)));
-    }
-    c+=lens*g.flare.x*visibility*g.droplet.w;
-  }
+  if(g.optics.y+g.emulsion.z+g.beams.x>0.){c+=b.rgb;}
+  c+=lightColor()*b.a*g.optics.z*.35;
+  if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}
   if(g.damage.x>0.){
     let shift=vec2f(g.damage.z*g.damage.x*(.3+tear)/g.screen.x,0.);
     c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
   }
-  if(any(g.desktop>vec4f(0.))||g.saver.y>0.){
+  if(any(g.desktop>vec4f(0.))||g.saver.y>0.||g.pipes.x+g.tunnel.x+g.ribbons.x+g.tank.x>0.){
     let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
     let actor=tag==61.||tag==62.||(tag>=44.&&tag<=46.);
     let p=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.);
@@ -416,11 +420,12 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
         desktop+=g.desktop.w*ink*(line+.11*exp(-d*140.));
       }
     }
+    desktop=nightScreen(p,t,desktop);
     let beam=length(p-vec2f(.48*cos(t*1.37),.31*sin(t*1.85)));
     desktop*=1.-g.saver.y*smoothstep(.115,.153,beam);
     c=select(desktop,c,actor);
   }
-  c*=g.film.y/100.*exp2(g.sun.w)*(1.-0.72*dot(uv-0.5,uv-0.5));
+  c*=g.film.y/100.*exp2(g.sun.w);
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
   c=max(vec3f(0.),c-0.012);
   if(g.darkGrade.w+g.midGrade.w+g.brightGrade.w>0.){
@@ -456,18 +461,17 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
     mineral=mix(mineral,clay,smoothstep(.015,.18,chroma));
     let axis=vec3f(.57735027);
     mineral=mineral*cos(g.vellum.w)+cross(axis,mineral)*sin(g.vellum.w)+axis*dot(axis,mineral)*(1.-cos(g.vellum.w));
-    let wash=mix(mix(black,mineral,smoothstep(0.,.39,y)),vellum,smoothstep(.38,.84,y));
-    c=mix(c,wash,g.folio.y);
-    c=mix(c,black,sat(.88*ink+.68*lines));
-    c=mix(c,leaf,sat(g.vellum.y*(ink*1.8+.17)*smoothstep(.46,.81,y+stain*.2)));
-    let edge=min(uv,1.-uv)*g.screen.xy*(1080./g.screen.y);
-    let d=min(edge.x,edge.y);
-    let band=abs(d-19.);
-    let lozenge=abs(fract((page.x+page.y)*.053)-.5)+band*.035;
-    let jewel=mix(clay,azurite,step(.5,fract((page.x+page.y)*.0265)));
-    let rule=select(select(jewel,leaf,lozenge>.35),leaf,band>5.);
-    let pigment=select(vellum,rule,band<7.||abs(d-31.)<1.5);
-    c=mix(c,pigment,g.vellum.z*(1.-smoothstep(32.,35.,d)));
+    // Contours follow the relief, never the frame. Reserve leaf for fine
+    // lit edges of middle-tone objects. White spray keeps its local hue.
+    let depth=log(max(.00042,1.-sampleZ(uv)*.99956));
+    let etched=smoothstep(.015,.32,fwidth(depth))*g.vellum.z;
+    let wash=mix(mix(black,mineral,smoothstep(.0,.46,y)),vellum,smoothstep(.38,.94,y));
+    let preserve=smoothstep(.58,.96,y);
+    let pigment=mix(wash,vec3f(y),.22+.56*preserve);
+    c=mix(c,pigment,g.folio.y*.79);
+    c=mix(c,black,sat(.58*ink+.58*lines+.44*etched)*(1.-.62*preserve));
+    let gild=smoothstep(.24,.64,y)*(1.-preserve)*sat(.65*ink+.41*etched)*smoothstep(.34,.72,stain);
+    c=mix(c,leaf,sat(g.vellum.y*gild));
   }else if(g.style.x==2.){
     c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c);
   }else if(g.style.x==FANTASY){
@@ -476,7 +480,6 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
     let sepia=mix(vec3f(.59,.76,.83),vec3f(1.15,.98,.72),amber);
     c=mix(c,sepia*y,.54);
     c=(c-.37)*1.14+.35+vec3f(.017,.028,.034);
-    c*=1.-.28*dot(uv-.5,uv-.5);
   }else if(g.style.x>=3.){
     let graded=c*(1.06-0.025*c)-0.017;
     c=mix(c,graded,0.75);
@@ -526,8 +529,8 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
     var pigment=max(vec3f(.01),mix(vec3f(y),c,g.press.y))*(tone+.045)/y;
     if(g.dots.w>0.){
       let dx=vec2f(g.dots.w/g.screen.x,0.);
-      pigment+=.63*(vec3f(1.,0.,0.)*(luma(sampleHDR(uv+dx))-luma(sampleHDR(uv)))+
-       vec3f(0.,.86,1.)*(luma(sampleHDR(uv-dx))-luma(sampleHDR(uv))));
+      let plate=vec3f(luma(sampleHDR(uv)),luma(sampleHDR(uv+dx)),luma(sampleHDR(uv-dx)));
+      pigment+=plateShift(plate,g.film.y/100.*exp2(g.sun.w));
     }
     let tooth=noise(q.pos.xy*.53);
     pigment*=1.+g.paper.x*(vec3f(.05,-.01,-.13)+(tooth-.5)*.52);
@@ -539,7 +542,7 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
     c+=vec3f(.62,.9,1.)*g.lensTrim.y*exp(-border*.59);
   }
   var result=satColor(c)+paper.specular;
-  if(g.lens.z>0. && abs(uv.y-.5)>.394){result=vec3f(0.);}
+  if(g.lens.z>0. && abs(q.uv.y-.5)>.394){result=vec3f(0.);}
   if(g.transition.x==1.){
     let shift=u32(round(fade*g.passage.w));
     let bytes=vec3u(round(satColor(result)*255.));

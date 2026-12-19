@@ -1,0 +1,319 @@
+import { chantStyles } from './chant-score'
+import { riverFlow } from './environment'
+import { category, note } from './gallery'
+import { angleOfView } from './lens'
+import { indexBearing } from './meridian-controls'
+import { preset, presets, type Settings } from './settings'
+
+const groupTags: Record<string, string[]> = {
+  Briarfall: ['RuneScape', 'OSRS', 'Old School RuneScape', 'fantasy', 'guild'],
+  Screensavers: ['After Dark', 'desktop', 'retro'],
+  'The Orchard Above the Storm': ['Bastion', 'fantasy', 'painterly'],
+  'Hotline Broward County': ['Hotline Miami', 'Florida', 'neon', 'noir'],
+  'Committees of Manitoba': ['Boards of Canada', 'BoC', 'analog', 'film'],
+  'Divine Moment of Truth': ['Divine Moments of Truth'],
+  'Into K-Space': ['K-Space', 'KSpace', 'breakbeat'],
+  'What if?': ['crypto', 'imaginary', 'simulated falls', 'impossible atlas'],
+  'World falls': ['documentary', 'world tour', 'landmark'],
+  'Natural wonders': ['nature', 'landscape'],
+  'Field studies': ['nature', 'documentary'],
+  'Game worlds': ['video game', 'fantasy'],
+  'Glitch lab': ['glitch', 'distortion'],
+  Demoscene: ['demo', 'visual effects'],
+  Electronica: ['electronic music', 'music', 'synthwave'],
+}
+
+// Include the effects that are active, never the inactive controls' defaults.
+// In particular a scene without a planet still has a planet type and phase.
+export function settingTags(s: Settings) {
+  const tags: string[] = [s.region, s.bed, s.sky, s.weather, s.look, s.space, s.theme]
+  const add = (...values: string[]) => tags.push(...values)
+  if (s.backdrop !== 'Landscape') add(s.backdrop, 'skybox', 'panorama')
+  if (s.backdrop === 'Red eclipse' || s.backdrop === 'Blood firmament') add('occult', 'red sky')
+  if (s.backdrop === 'Red eclipse') add('eclipse')
+  if (s.backdrop === 'Milky Way') add('galaxy', 'stars')
+  if (s.backdrop === 'Aurora') add('northern lights')
+  if (s.backdrop === 'Violet dusk') add('classic twilight')
+  if (s.horizonStyle !== 'None') add(s.horizonStyle)
+  if (s.shelter !== 'Landscape') add(s.shelter)
+  if (s.shelter === 'Deep cave' || s.region === 'Cavern') add('cave', 'grotto')
+  if (s.region === 'Power station') {
+    add('factory', 'industrial', 'power plant', 'substation', 'smokestacks', 'chimneys')
+    if (s.windows && s.windowCoverage) add('lit windows')
+    if (s.gateLights) add('sluice lamps')
+  }
+  if (s.region === 'Pyramids') add('egypt', 'desert')
+  if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
+  if (s.signalTower) add('signal tower', 'lighthouse', 'beacon')
+  if (s.tideWheel) add('waterwheel', 'water wheel', 'tide mill', 'clockwork')
+  if (s.orrery) {
+    add('orrery', 'armillary', 'clockwork', 'star lock', 'hidden sun')
+    if (s.meridianDial !== indexBearing && !s.routes.meridianDial) add('sleeper', 'secret')
+  }
+  if (s.jetty) add('jetty', 'pier', 'dock')
+  if (s.skiff) add('skiff', 'boat')
+  if (s.region === 'Lunar surface') add('moon', 'lunar')
+  if (s.region === 'Cedar ravine') add('forest', 'cedar')
+  if (s.region === 'Bamboo grove') add('jungle', 'bamboo')
+  if (s.mossCover > 0 && (s.bed === 'Mossy basalt' || s.mossCover > 1 || s.propGrowth)) add('moss')
+  if (s.lichen) add('lichen')
+  if (s.mold) add('mold', 'mould')
+  if (s.fungus) add('fungi', 'mycelium')
+  if (s.fungus && s.fungusGlow) add('foxfire', 'bioluminescence', 'glow')
+  const vines = s.foliage && (s.vineDensity || s.vineDrop)
+  if (s.growSeconds || s.propGrowth || s.mossCover > 1 || s.lichen || s.mold || s.fungus || vines)
+    add('growth')
+  if (s.growSeconds) add('time lapse', 'timelapse')
+  if (s.growSeconds && s.growCycle) add('regrowth')
+  if (s.propGrowth) add('overgrown', 'reclaimed')
+  if (s.liquidMix < 100) add(s.liquid)
+  if (s.liquidMix > 0) add(s.liquidB)
+  if (s.liquidMix > 0 && s.liquidMix < 100) add('mixed liquids', 'blend', 'mixture')
+  if (tags.includes('Magma')) add('lava', 'volcanic')
+  if (tags.includes('Liquid metal')) add('mercury', 'quicksilver')
+  if (tags.includes('Kool-Aid')) add('koolaid', 'punch')
+  if (tags.includes('Elmer’s Glue')) add('glue', 'white glue', 'elmer')
+  if (s.flow && s.fallStrength && s.waterfallShape !== 'Natural') add(s.waterfallShape)
+  if (s.flow && s.fallDirection < 0) add('reverse', 'upward', 'reverse waterfall')
+  if (s.flow && !s.fallDirection) add('suspended', 'stopped time')
+  if (s.flow >= 16) add('flood', 'high flow')
+  if (s.riverEnabled) add('river', 'upstream', 'rapids', 'headwaters')
+  if (s.whirlSpeed) add('whirlpool', 'vortex', 'eddy')
+  if (s.freeze || s.bed === 'Glacial ice') add('ice', 'frozen', 'winter')
+  if (s.weather === 'Blizzard') add('snow', 'winter', 'storm')
+  if (s.weather === 'Snow') add('winter', 'snowfall')
+  if (['Rain', 'Drizzle', 'Sideways rain'].includes(s.weather)) add('rain', 'rainy')
+  if (s.lightning) add('lightning', 'flashes', 'thunder', 'storm', s.boltType)
+  if (s.mist >= 30 || s.groundFog) add('mist', 'fog')
+  if (s.fire) add('fire', 'campfire', 'embers', 'flame')
+  if (s.altar) add('altar', 'ritual', 'occult')
+  if (s.ash) add('ash')
+  if (s.glitter) add('glitter', 'sparkles')
+  if (s.fireflies) add('fireflies', 'insects')
+  if (s.foliage) {
+    if (vines) {
+      add('ivy', 'vines', 'creepers')
+      if (s.vineDensity) add('climbing vines')
+      if (s.vineDrop) add('hanging vines')
+      if (s.vineFruit) add('flowers')
+      if (s.vineFruit && s.vineGlow) add('glowing flowers', 'bioluminescence', 'glow')
+    }
+    if (s.autumn >= 50) add('autumn', 'fall colors')
+    if (s.leafFall >= 15) add('falling leaves')
+    if (s.hemp >= 55) add('hemp', 'cannabis', 'marijuana')
+    if (s.grass >= 60) add('grass', 'reeds')
+    if (s.shrubs >= 70) add('foliage', 'ferns')
+  }
+  if (s.palms) add('palms', 'palm trees', 'tropical')
+  if (s.fungi) add('mushrooms', 'fungi', s.mushroom)
+  if (s.fungi && s.spores) add('spores')
+  if (s.birds) add('birds', 'macaws', 'parrots')
+  if (s.bats) add('bats')
+  if (s.birds || s.bats || s.fish || s.jellies || s.rays) add('wildlife', 'animals')
+  if (s.fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
+  if (s.fish) add('fish', 'school')
+  if (s.jellies) add('jellyfish', 'jellies')
+  if (s.rays) add('manta rays', 'rays')
+  if ((s.fungi && s.bioGlow > 0.5) || (s.jellies && s.seaGlow)) add('bioluminescence', 'glow')
+  if (tags.includes('bioluminescence')) add('bioluminescent')
+  if (s.sky === 'Moonlight') add('night', 'moonlit')
+  if (s.sky === 'Sunset') add('dusk', 'evening')
+  if (s.sky === 'Sunlight') add('daylight')
+  if (s.planet) add('planet', s.planetType)
+  if (s.planet && s.rings) add('rings')
+  if (s.moon) add('moon', s.moonType)
+  if (s.planet || s.moon || s.sky === 'Nebula' || s.region === 'Outer space') add('space', 'stars')
+  if (s.gravity < 6) add('low gravity')
+  if (s.sundogs) add('sundogs', 'sun dogs')
+  if (s.sundogs || s.halo) add('halo')
+  if (s.flare || s.lampFlare) {
+    add('flare', 'lens flare')
+    if (s.flareVeil) add('glare', 'veiling glare')
+  }
+  if (s.lampMist) add('light beams', 'volumetric lighting')
+  if (s.rayFocus) add('caustics', 'refraction')
+  if (s.shutter) add('long exposure', 'trails')
+  if (s.bubbleRadius) add('time lens')
+  if (s.stock !== 'Neutral') add(s.stock, 'film')
+  if (s.bars) add('widescreen', 'cinematic')
+  if (s.inverted) add('inverted', 'upside down')
+  if (s.timeScale < 0.8) add('slow motion', 'slowmo')
+  if (s.timeScale > 1.5) add('time lapse', 'timelapse')
+  if (s.path !== 'Manual') add(s.path, 'camera', 'camera movement')
+  if (s.focusPull) add('focus pull', 'rack focus')
+  if (s.aperture >= 30) add('bokeh', 'shallow focus')
+  if (s.lensMm) add('lens', 'camera', `${s.lensMm}mm`, `${s.lensMm} mm`)
+  if (angleOfView(s) >= 54) add('wide angle')
+  if (angleOfView(s) <= 30) add('telephoto', 'long lens', 'close-up')
+  if (s.filter !== 'None') add(s.filter, 'filter')
+  const terminal = s.backdrop === 'ASCII sky' || s.backdrop === 'Matrix rain'
+  if (terminal)
+    add(
+      s.backdrop === 'ASCII sky' ? 'ASCII' : 'Matrix',
+      'terminal',
+      'code',
+      'glyphs',
+      'digital rain',
+      'phosphor',
+    )
+  if (s.toasters) add('flying toasters')
+  if (s.toastSlices) add('toast')
+  if (s.saverRose) add('vector rose', 'spirograph')
+  if (s.saverCity) add('city lights', 'skyline')
+  if (s.saverStars) add('starfield')
+  if (s.saverSpot) add('spotlight')
+  if (s.pipes) add('pipes', 'chrome', 'plumbing')
+  if (s.lattice) add('vector tunnel', 'tunnel')
+  if (s.ribbons) add('ribbons', 'trails')
+  if (s.aquarium) add('desktop aquarium', 'fish', 'aquarium')
+  const desktop =
+    s.toasters ||
+    s.toastSlices ||
+    s.saverRose ||
+    s.saverCity ||
+    s.saverStars ||
+    s.saverSpot ||
+    s.pipes ||
+    s.lattice ||
+    s.ribbons ||
+    s.aquarium
+  if (desktop) add('screensaver', 'desktop', 'retro')
+  if (s.demo !== 'Off') add(s.demo, 'demo')
+  if (s.pattern !== 'None') add(s.pattern, 'deformation')
+  if (s.space === 'Möbius strip') add('moebius')
+  if (s.julia) add('fractal', 'julia', 'Julia set')
+  if (s.glitch) add('glitch')
+  if (s.autoSkip) add('skipping stones', s.skipPattern)
+  if (s.pourLocked) add('pour', s.nozzle)
+  if (Object.keys(s.routes).length) add('lfo', 'modulation')
+  if (Object.keys(s.routes).length && (s.syncA || s.syncB || s.syncC || s.syncD))
+    add('tempo sync', `${s.tempo} bpm`, `${s.tempo}bpm`)
+  if (Object.values(s.routes).some((mask) => mask & 16)) add('sidechain', 'audio reactive')
+  if (s.audioPad || s.audioGrains || s.audioCarrier) add('ambient', 'soundscape')
+  if (s.audioPad) add('drone')
+  if (s.audioGrains) add('granular')
+  if (s.audioCalls) add('bird calls', 'macaw calls')
+  if (s.audioCarrier) add('DMT', 'carrier', 'carrier tone', 'DMT carrier')
+  if (s.audioSynth) add('synth', 'sequencer')
+  if (s.audioChant || s.audioChoir) add('voices', 'choir')
+  if (s.audioChant) {
+    add('chant', 'chanting', 'wordless')
+    const phrase = chantStyles[s.audioChantStyle]?.name
+    if (phrase) add(phrase)
+    if (phrase?.startsWith('Thai')) add('Thai', 'Thai chant')
+    if (phrase?.startsWith('Gregorian')) add('Gregorian', 'Gregorian chant')
+  }
+  if (s.audioBeat || s.audioEuclid || s.audioSynth || s.audioBells || s.audioChant || s.audioChoir)
+    add('music', `${s.audioTempo} bpm`, `${s.audioTempo}bpm`)
+  if (s.audioBeat || s.audioEuclid) add('beat', 'drums', 'rhythm', 'percussion')
+  if (s.audioEuclid) add('euclidean', 'euclidean rhythm')
+  if (s.audioBells) add('bells')
+  if (s.look === 'PlayStation') add('ps1', 'psx')
+  if (s.look === 'N64') add('Nintendo 64', 'Nintendo64')
+  if (s.look === 'Comic ink') add('comic', 'comic book', 'cartoon')
+  if (s.look === 'Voxel') add('voxels', 'blocky')
+  if (['Retro', 'PlayStation', 'N64', 'Guild classic'].includes(s.look)) add('retro')
+  const surreal =
+    desktop ||
+    s.pattern !== 'None' ||
+    s.demo !== 'Off' ||
+    s.space !== 'Gorge' ||
+    s.fallDirection <= 0 ||
+    s.julia ||
+    s.inverted ||
+    terminal ||
+    s.backdrop === 'Deep space' ||
+    s.sky === 'Nebula'
+  if (surreal) add('surreal', 'mind bending', 'abstract')
+  else if (s.look === 'Ultra photorealistic' || s.look === 'Photorealistic') {
+    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && !s.glitch && s.filter === 'None')
+      add('realism', 'realistic', 'hyperrealistic', 'hyper realistic')
+  }
+  return tags
+}
+
+function normalize(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/\b(?:[a-z]\.)+[a-z]\b/g, (initials) => initials.replaceAll('.', ''))
+    .replace(/['‘’ʼ]/g, '')
+    .replace(/π/g, 'pi')
+    .replace(/[^\p{L}\d]+/gu, ' ')
+    .trim()
+}
+
+export const tagKey = (text: string) => `#${normalize(text).replaceAll(' ', '-')}`
+
+const hashtag = /#[^\s,#]+/g
+export function searchTags(query: string) {
+  return new Set(query.match(hashtag)?.map(tagKey))
+}
+
+export function toggleTag(query: string, label: string) {
+  const key = tagKey(label)
+  if (!searchTags(query).has(key)) return [query.trim(), key].filter(Boolean).join(' ')
+  return query
+    .replace(hashtag, (match) => (tagKey(match) === key ? ' ' : match))
+    .trim()
+    .replace(/\s+/g, ' ')
+}
+
+export function searchEntry(name: string, labels: readonly string[], caption = '') {
+  return {
+    title: normalize(name),
+    terms: ` ${normalize([name, caption, ...labels].join(' '))} `,
+    hashtags: new Set(labels.map(tagKey)),
+  }
+}
+
+type SearchEntry = ReturnType<typeof searchEntry>
+
+type SceneInfo = Pick<(typeof presets)[number], 'name' | 'description' | 'tags'>
+
+export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) {
+  const group = category(name)
+  const labels = [...tags, ...settingTags(s), group, ...(groupTags[group] ?? [])]
+  return searchEntry(name, labels, `${description} ${note(name)}`)
+}
+
+// Build the index once. Moving between previews never re-evaluates a preset.
+export const sceneCatalog = presets.map((scene, index) => {
+  const { name, description, tags } = scene
+  const s = preset(index)
+  return {
+    index,
+    name,
+    description,
+    group: category(name),
+    tags,
+    ...sceneEntry(scene, s),
+    liquid: s.liquid,
+    gravity: s.gravity,
+    flow: Number(riverFlow(s).toFixed(2)),
+    lightning: s.lightning,
+  }
+})
+export type Scene = (typeof sceneCatalog)[number]
+
+// Plain words may appear in any order. An explicit #tag matches one complete
+// label, so #fire does not bring up fireflies or a mention in the caption.
+export function searchQuery(query: string) {
+  const hashes = [...searchTags(query)]
+  const words = normalize(query.replace(hashtag, ' '))
+  // The K in “K-Space” is a whole word. Do not match any word starting in K.
+  const tokens = words
+    ? words.split(' ').map((word) => ` ${word}${word.length === 1 && words.length > 1 ? ' ' : ''}`)
+    : []
+  const matches = (entry: SearchEntry, context?: SearchEntry) =>
+    hashes.every((key) => entry.hashtags.has(key) || context?.hashtags.has(key)) &&
+    tokens.every((token) => entry.terms.includes(token) || context?.terms.includes(token))
+  return { words, hashes, matches }
+}
+
+export function sceneFilter(query: string): (scene: Scene) => boolean {
+  const { words, matches } = searchQuery(query)
+  const title = words && sceneCatalog.some((scene) => scene.title === words)
+  return (scene) => (!title || scene.title === words) && matches(scene)
+}

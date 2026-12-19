@@ -17,7 +17,7 @@ fn cinderPath(age:f32,r:vec4f,ash:bool)->vec3f {
   let radius=g.combustion.x*sqrt(r.z)+g.emberFlow.z*free*(.35+1.2*r.x);
   let turn=r.x*2.*PI+g.emberFlow.w*(free+.33*dragTime)*(.56+.88*r.y);
   let along=vec2f(cos(turn),sin(turn))*radius;
-  let p=g.pit.xyz+vec3f(along.x+g.physics.y*g.moteAir.z*dragTime,.12+height,along.y);
+  let p=g.pit.xyz+vec3f(along.x+g.fireFlow.x*g.moteAir.z*dragTime,.12+height,along.y);
   return p+.21*moteEddy(p,g.eye.w)*free;
 }
 
@@ -63,7 +63,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let lifetime=g.mistFlow.z*(.68+.62*r.w);
     let u=fract(r.x+t/lifetime);
     let age=u*lifetime;
-    let lane=select(0u,index%5u,r.w<.34);
+    let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
     let flow=sqrt(g.fluid.x*flowPulse(t-age-g.physics.z)/10.5);
     let x=r.y-.5;
     let origin=mistLanding(lane,x,flow);
@@ -120,6 +120,18 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       size=vec2f(2.25*radius,2.25*radius+tail);
       detail=(1.-u)*(.72+.28*r.x);
     }
+  } else if(family==7u){
+    let height=g.sparkle.w;
+    let radius=sqrt(r.z)*g.sparkle.z;
+    let speed=g.foil.y*sqrt(g.physics.x/9.81)*(.7+.6*r.w);
+    let age=fract(r.y+t*speed/height);
+    let wave=t*.58+phase;
+    p=vec3f(-.48+radius*cos(phase),height*(1.-age),g.glitter.z+radius*sin(phase));
+    p+=g.glitter.y*(vec3f(.28*sin(wave)+tanh(wind)*age,.16*cos(2.3*wave),.26*cos(wave))+.21*moteEddy(p,t));
+    alpha=smoothstep(.0,.06,age)*(1.-smoothstep(.92,1.,age));
+    spin=phase+t*2.*PI*g.foil.z*(.41+.86*r.w);
+    size=vec2f(.57+.43*abs(cos(spin)),1.)*(g.foil.x*3.7*(.62+.68*r.y));
+    detail=r.w;
   } else {
     // Persistent swarms share a slowly moving center while the members
     // beat their wings, dodge and pulse on independent shorter cycles.
@@ -184,6 +196,19 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let kelvin=mix(820.,1.28*g.fire.z,detail);
     color=gradeTarget(glowColor(kelvin)*g.emberLight.z*(1.4+6.1*core),g.fireGrade);
     alpha*=(.24+.76*detail)*(.82*core+.43*(1.-r)*(1.-r));
+  } else if(family==7u){
+    let hue=g.foil.w+g.sparkle.x*(detail-.5);
+    let tint=.56+.44*cos(2.*PI*(hue+vec3f(0.,-.333,.333)));
+    let cycle=2.*PI*(detail+g.eye.w*g.foil.z*(.41+.86*detail));
+    let view=normalize(g.eye.xyz-v.world);
+    let glitterNormal=normalize(vec3f(cos(cycle),sin(cycle*1.36),sin(cycle)));
+    let flash=pow(abs(dot(glitterNormal,normalize(view+g.sun.xyz))),14.);
+    let glow=pow(sat(.5+.5*sin(cycle+9.*detail)),16.);
+    let energy=(.24+flash*4.+glow*.49)*g.sparkle.y;
+    let shape=1.-smoothstep(.042,.11,r);
+    let spikes=exp(-abs(uv.x*uv.y)*120.)*(1.-r)*g.glitter.x;
+    alpha*=sat(shape+.45*exp(-6.*r)+spikes*glow);
+    color=tint*energy*(.41+skyTint()*.51+lightColor()*.45)+vec3f(flash+.18*glow)*energy;
   } else {
     let pulse=detail*g.flyFlow.z;
     let body=1.-smoothstep(.007,.031,dot(uv,uv*vec2f(1.55,.46)));

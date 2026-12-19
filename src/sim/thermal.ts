@@ -1,11 +1,12 @@
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
+import { coalKelvin } from './fire'
 
 // Water's sensible and latent heat in kJ/kg. Fuel is the effective heat
-// reserve in the glowing bed, scaled from a reference 1.5 m flame.
+// reserve in the glowing bed, scaled from a 1.5 m flame and 1120 K coals.
 export function quenchEnergy(s: Settings) {
   const enthalpy = 2257 + 4.18 * Math.max(0, s.boilingPoint - s.temperature) + (334 * s.freeze) / 100
-  const fuel = (1220 * Math.sqrt(s.flame / 1.5) * (s.warmth / 1750)) / s.fireCooling
+  const fuel = (1220 * s.fuelLoad * Math.sqrt(s.flame / 1.5) * (coalKelvin(s) / 1120)) / s.fireCooling
   const buoyancy = Math.max(0.02, (s.boilingPoint - s.airTemp) / (273.15 + s.boilingPoint))
   const rise = s.steamLift * Math.sqrt(2 * s.gravity * buoyancy)
   return { enthalpy, fuel, buoyancy, rise }

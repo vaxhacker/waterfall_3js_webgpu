@@ -1,13 +1,78 @@
 import { css, html, nothing } from 'lit'
-import { audioDefaults, audioPresets, rooms, type AudioDesign } from '../sim/audio-design'
+import {
+  divineNotes,
+  divinePresets,
+  environmentPresets,
+  reverbPresets,
+  rooms,
+  sessionNotes,
+  sessionPresets,
+  studioPresets,
+  type AudioDesign,
+} from '../sim/audio-design'
+import { mixerKeys, type MeterReader } from '../sim/mixer'
+import { delayTimes } from '../sim/reverb'
 import { SettingsPanel, emit } from './fields'
 import { icon } from './icons'
+import './recipes'
+import './equalizer'
+import './rhythm'
+import './mixer'
+import './instruments'
 
-const keys = Object.keys(audioDefaults) as (keyof AudioDesign)[]
+const preserveMix = ['audioLevel', ...mixerKeys] as const
+const instruments = ['Chant', 'Synth', 'Carrier'] as const
+const panels = [
+  'Mixer',
+  'Mixes',
+  'Voices',
+  'Water',
+  ...instruments,
+  'Rhythm',
+  'Reverb',
+  'Output EQ',
+] as const
+const groups = Array.from(new Set(rooms.map((room) => room.group)), (group) => ({
+  label: group === 'Measured' ? group : `${group} · synth`,
+  rooms: rooms.map((room, index) => ({ ...room, index })).filter((room) => room.group === group),
+}))
+const notes: Record<keyof typeof environmentPresets, string> = {
+  'Dawn canopy': 'A pair of birds calls across the water in Wheldrake Wood.',
+  'Spore print': 'High, scattered rain grains fall between hollow wooden taps.',
+  'Stone radio': 'A warm choir and resonant water answer a seventeen-step wood pattern.',
+  'Night relay': 'A slow broken beat carries flecks of metal through a reactor hall.',
+  Sounding: 'Low voices move below the swell of water pitched down almost two octaves.',
+  'Airless sea': 'Reversed water shimmers above a bright choir in a vaulted church.',
+  'Ice memory': 'Bells ring through frozen, narrow slices of the water recording.',
+  'Green return': 'Birdsong returns over a slow, open vowel and a receding tide.',
+}
+function bank<T extends string>(patches: Record<T, AudioDesign>, descriptions: Record<T, string>) {
+  return (Object.keys(patches) as T[]).map((name) => ({
+    name,
+    patch: patches[name],
+    description: descriptions[name],
+  }))
+}
+const environments = bank(environmentPresets, notes)
+const sessions = bank(sessionPresets, sessionNotes)
+const divine = bank(divinePresets, divineNotes)
 
 class SoundStudio extends SettingsPanel {
-  static override properties = { enabled: { type: Boolean } }
+  static override properties = {
+    enabled: { type: Boolean },
+    beatClock: { attribute: false },
+    meterLevels: { attribute: false },
+    panel: { state: true },
+  }
   declare enabled?: boolean
+  declare beatClock?: () => number
+  declare meterLevels?: MeterReader
+  declare private panel: (typeof panels)[number]
+
+  constructor() {
+    super()
+    this.panel = 'Mixes'
+  }
 
   static override styles = [
     ...super.styles,
@@ -22,11 +87,15 @@ class SoundStudio extends SettingsPanel {
         padding-top: 13px;
         border-top: 1px solid #ffffff22;
       }
-      .bank {
+      [hidden] { display: none; }
+      .panels {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 5px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
       }
+      .panels button { padding: 3px; }
+      .panels button:first-child { grid-column: 1 / -1; font-weight: 650; }
+      .panels [aria-pressed='true'] { color: var(--aqua); background: #ffffff16; }
       button {
         font-size: 12px;
         min-height: 33px;
@@ -46,7 +115,7 @@ class SoundStudio extends SettingsPanel {
         border: 1px solid #ffffff29;
         border-radius: 9px;
       }
-      option {
+      optgroup, option {
         background: hsl(var(--tint) 11%);
       }
     `,
@@ -54,7 +123,8 @@ class SoundStudio extends SettingsPanel {
 
   protected override render() {
     const s = this.settings
-    const active = (p: AudioDesign) => keys.every((k) => k === 'audioLevel' || s[k] === p[k])
+    const room = rooms[Math.round(s.audioRoom)]!
+    const [left, right] = delayTimes(s)
     return html`
       ${
         this.enabled === undefined
@@ -69,56 +139,116 @@ class SoundStudio extends SettingsPanel {
               </button>
             `
       }
-      <div class="bank" role="group" aria-label="Sound presets">
-        ${Object.entries(audioPresets).map(
-          ([name, patch]) => html`
-            <button
-              aria-pressed=${active(patch)}
-              @click=${() => this.tune({ ...patch, audioLevel: s.audioLevel })}
-            >
-              ${name}
-            </button>
-          `,
+      ${this.sliders('audioLevel', 'audioResponse')}
+      <div role="group" aria-label="Sound controls" class="panels">
+        ${panels.map(
+          (name) => html`
+          <button aria-pressed=${this.panel === name} @click=${() => (this.panel = name)}>${name}</button>
+        `,
         )}
       </div>
-      ${this.sliders('audioLevel', 'audioResponse')}
-      <section>
+      <section data-panel="Mixer" ?hidden=${this.panel !== 'Mixer'}>
+        <sound-mixer .settings=${s} .pins=${this.pins}
+          .reader=${this.panel === 'Mixer' && this.enabled ? this.meterLevels : undefined}
+        ></sound-mixer>
+      </section>
+      <section data-panel="Mixes" ?hidden=${this.panel !== 'Mixes'}>
+        <strong>Sessions</strong>
+        <small>Dub, leftfield synths, tape chords and wordless chant. All mixes keep your channel strips and master volume.</small>
+        <recipe-buttons grid subject="Sessions" .recipes=${sessions} .settings=${s} .preserve=${preserveMix}></recipe-buttons>
+        <strong>Divine Moment of Truth</strong>
+        <small>Four original mixes built around the DMT carrier tone. Shape the pair in Carrier.</small>
+        <recipe-buttons grid subject="Carrier mixes" .recipes=${divine} .settings=${s} .preserve=${preserveMix}></recipe-buttons>
+        <strong>Studio</strong>
+        <recipe-buttons
+          grid
+          subject="Sound presets"
+          hint="Load this mix while keeping your channel strips and master volume."
+          .recipes=${studioPresets}
+          .settings=${s}
+          .preserve=${preserveMix}
+        ></recipe-buttons>
+        <strong>Environments</strong>
+        <small>The Environments tour pairs all eight with scenes.</small>
+        <recipe-buttons
+          grid
+          subject="Environments"
+          .recipes=${environments}
+          .settings=${s}
+          .preserve=${preserveMix}
+        ></recipe-buttons>
+      </section>
+      ${instruments.map(
+        (kind) => html`
+        <section data-panel=${kind} ?hidden=${this.panel !== kind}>
+          <instrument-studio .instrument=${kind} .settings=${s} .pins=${this.pins}></instrument-studio>
+        </section>
+      `,
+      )}
+      <section data-panel="Output EQ" ?hidden=${this.panel !== 'Output EQ'}>
+        <eq-studio bus="audio" .settings=${s} .pins=${this.pins}></eq-studio>
+      </section>
+      <section data-panel="Voices" ?hidden=${this.panel !== 'Voices'}>
+        <strong>Environments</strong>
+        ${this.sliders('audioChoir', 'audioVowel', 'audioCalls', 'audioCallGap', 'audioPulse', 'audioOrbit')}
+        <strong>Macaw flybys</strong>
+        ${
+          s.birds
+            ? html`<small>Each call pans with a bird as it crosses the gorge.</small>`
+            : html`<button @click=${() => this.tune({ birds: 3, audioMacaw: 44, audioMacawChance: 65 })}>
+              Add three calling macaws
+            </button>`
+        }
+        ${this.sliders('audioMacaw', 'audioMacawChance')}
+        <strong>Harmony</strong>
+        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells')}
+        <strong>Effects</strong>
+        ${this.sliders('audioNoise', 'audioDrive', 'audioCutoff', 'audioEcho')}
+      </section>
+      <section data-panel="Reverb" ?hidden=${this.panel !== 'Reverb'}>
         <strong>Convolution reverb</strong>
+        <small>Change just the reverb, or choose a space and adjust the reflections.</small>
+        <recipe-buttons grid subject="Reverb presets" .recipes=${reverbPresets} .settings=${s}></recipe-buttons>
         <select
           aria-label="Reverb space"
-          @change=${(e: Event) => this.tune({ audioRoom: (e.target as HTMLSelectElement).selectedIndex })}
+          @change=${(e: Event) => this.tune({ audioRoom: Number((e.target as HTMLSelectElement).value) })}
         >
-          ${rooms.map(
-            ({ name }, i) => html`
-              <option ?selected=${Math.round(s.audioRoom) === i}>${i} · ${name}</option>
+          ${groups.map(
+            (group) => html`<optgroup label=${group.label}>
+            ${group.rooms.map(
+              ({ name, index }) => html`
+              <option value=${index} ?selected=${Math.round(s.audioRoom) === index}>${index} · ${name}</option>
             `,
+            )}
+          </optgroup>`,
           )}
         </select>
-        ${this.sliders('audioRoom', 'audioReverb', 'audioPredelay', 'audioDamping')}
+        <small>${room.file ? 'Measured' : 'Synthesized'} · ${room.description}</small>
+        ${this.sliders('audioRoom', 'audioReverb', 'audioSize')}
+        <strong>Pre-delay</strong>
+        <small>Left ${Math.round(left * 1000)} ms · Right ${Math.round(right * 1000)} ms
+          <br />Each beat step adds a 32nd note at ${Math.round(s.audioTempo)} BPM.</small>
+        ${this.sliders('audioPredelay', 'audioDelayBeats', 'audioStereoOffset')}
+        <strong>Reflections</strong>
+        <small>Tail extension reaches 60 seconds. Long tails spread across four delay lines. Lower the cutoff to darken each return.</small>
+        ${this.sliders('audioEarly', 'audioDiffusion', 'audioTail', 'audioWidth')}
+        <strong>Tone &amp; motion</strong>
+        ${this.sliders('audioLowCut', 'audioDamping', 'audioWander', 'audioWanderRate')}
       </section>
-      <section>
+      <section data-panel="Water" ?hidden=${this.panel !== 'Water'}>
         <strong>Water &amp; tide</strong>
         ${this.sliders('audioField', 'audioRoar', 'audioSpray', 'audioDrops', 'audioSwell', 'audioCycle')}
-      </section>
-      <section>
         <strong>Granular synth</strong>
         <small
           >Slice the water recording into overlapping grains. Map an LFO to sample position to scan through
           the loop.</small
         >
-        ${this.sliders('audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch', 'audioPlayhead', 'audioSpread')}
+        ${this.sliders('audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch', 'audioPlayhead', 'audioSpread', 'audioReverse', 'audioResonance')}
       </section>
-      <section>
-        <strong>Harmony</strong>
-        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells')}
-      </section>
-      <section>
-        <strong>Rhythm &amp; texture</strong>
-        ${this.sliders('audioBeat', 'audioTempo', 'audioSwing', 'audioBreaks', 'audioNoise')}
-      </section>
-      <section>
-        <strong>Effects</strong>
-        ${this.sliders('audioDrive', 'audioCutoff', 'audioEcho')}
+      <section data-panel="Rhythm" ?hidden=${this.panel !== 'Rhythm'}>
+        <rhythm-studio .settings=${s} .pins=${this.pins}
+          .clock=${this.panel === 'Rhythm' && this.enabled && s.audioEuclid ? this.beatClock : undefined}
+        ></rhythm-studio>
       </section>
     `
   }

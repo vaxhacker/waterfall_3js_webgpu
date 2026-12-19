@@ -1,7 +1,16 @@
+@fragment fn captureSky(q:Quad)->@location(0) vec4f{
+  let azimuth=(q.uv.x-.5)*2.*PI;
+  let elevation=(.5-q.uv.y)*PI;
+  let dir=vec3f(sin(azimuth)*cos(elevation),sin(elevation),-cos(azimuth)*cos(elevation));
+  return vec4f(skyRadiance(dir,0.),1.);
+}
+@fragment fn filterSky(q:Quad)->@location(0) vec4f{
+  return vec4f(textureSampleLevel(radianceMap,linear,q.uv,0.).rgb,1.);
+}
 @fragment fn atmosphere(q:Quad)->@location(0) vec4f {
   var dir=ray(q.uv);
   dir.y*=1.-2.*g.detail.z;
-  return vec4f(sky(dir),1.);
+  return vec4f(distantTerrain(dir,skyRadiance(dir,0.)),1.);
 }
 struct Geometry {
   @location(0) p: vec3f,
@@ -13,6 +22,7 @@ struct Varyings {
   @location(0) world:vec3f,
   @location(1) normal:vec3f,
   @location(2) kind:vec2f,
+  @location(3) local:vec3f,
 }
 
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
@@ -35,13 +45,19 @@ fn displace(v:Geometry)->vec3f {
   var p=v.p;
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
+  if(kind>=13.&&kind<=15.){return creeperPoint(v,kind);}
   if(kind>=7.){
     let density=select(select(g.forest.y,g.forest.x,kind==7.||kind==11.||kind==12.),g.forest.z,kind==10.);
     if(fract(v.kind.x)>=density){return vec3f(0.,-80.,0.);}
-    if(kind==10.){p=v.n+(p-v.n)*vec3f(g.grove.y,g.grove.x,g.grove.y);}
+    let sprout=plantProgress(select(p,v.n,kind==10.),fract(v.kind.x)*731.);
+    if(sprout<=0.){return vec3f(0.,-80.,0.);}
+    if(kind==10.){p=v.n+(p-v.n)*vec3f(g.grove.y,g.grove.x,g.grove.y)*sprout;}
+    if(kind==8.||kind==9.||kind==11.){p.y-=max(.0,length(v.n)-1.)*(1.-sprout);}
   }
   if(kind>=7. || kind==3. || kind==1.){
-    let bend=select(sat(p.y*.83),sat(p.y-v.n.y),kind==10.);
+    let blade=kind==8.||kind==9.||kind==11.;
+    let rooted=select(sat(p.y*.83),sat(length(v.n)-1.),blade);
+    let bend=select(rooted,smoothstep(.056,.97,p.y-v.n.y),kind==10.);
     let amount=select(select(1.,g.flex.w,kind==8.||kind==9.),g.leaves.x,kind==10.);
     p+=windBend(p,bend,fract(v.kind.x)*5.)*amount;
   }
@@ -50,18 +66,32 @@ fn displace(v:Geometry)->vec3f {
   if(v.kind.x==6.4375 && hash(v.kind.y*1137.21)<.32*g.masonry.y*g.masonry.y){
     return vec3f(0.,-80.,0.);
   }
+  if(v.kind.x==5.125&&v.kind.y>=180.&&v.kind.y<220.){p=transitMotion(p,i32(v.kind.y));}
   if(v.kind.x==5.){
     if(g.scene.z==0.){return vec3f(0.,-100.,0.);}
     p.y+=sin(g.eye.w*0.53+p.x)*0.6;
   }
+  if(v.kind.x>=5.25&&v.kind.x<6.){p=clockMotion(p,v.kind.x,true);}
   return warp(p);
 }
 @vertex fn shadowVS(v:Geometry)->@builtin(position) vec4f {return g.light*vec4f(displace(v),1.);}
 @vertex fn rockVS(v:Geometry)->Varyings {
   let p=displace(v);
-  let normal=select(v.n,normalize(vec3f(p.x-v.n.x,0.4,p.z-v.n.z)),floor(v.kind.x)==10.);
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
-  return Varyings(clip(p),p,normal,vec2f(id,abs(v.kind.y)));
+  var normal=v.n;
+  if(v.kind.x>=5.25&&v.kind.x<6.){normal=clockMotion(normal,v.kind.x,false);}
+  var shade=abs(v.kind.y);
+  if(id>=13.&&id<=15.){
+    normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
+    shade=.64+.4*hash(v.kind.x*33.+v.kind.y*121.);
+  }
+  if(id==8.||id==9.||id==10.||id==11.){
+    let h=select(sat(length(v.n)-1.),sat(v.p.y-v.n.y),id==10.);
+    normal=select(normalize(v.n),normalize(vec3f(p.x-v.n.x,.4,p.z-v.n.z)),id==10.);
+    shade*=exp(-1.03*g.living.y*(1.-smoothstep(.0,.36,h)));
+    shade*=1.+g.living.z*(hash(fract(v.kind.x)*827.)-.5)*.56;
+  }
+  return Varyings(clip(p),p,normal,vec2f(id,shade),v.p);
 }
 // Weathering follows world coordinates so veins stay on the stone during camera motion.
 fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
@@ -145,7 +175,7 @@ fn shoreFilm(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->f32 {
   let sampleAt=p.xz+face.xz*min(.19,g.pool.x/g.detail.x);
   let wave=waterField(sampleAt);
   let rise=sat(wave.y*.53)*g.waves.x;
-  let level=(poolSwell(p.xz-.1*face.xz).x+wave.x)*g.waves.x;
+  let level=(poolSwell(p.xz-.1*face.xz).x+wave.x)*g.waves.x+whirlSurface(p.xz).x;
   let wick=.032+.115*broad+.092*(fine-.5)+.19*wave.w+.055*rise;
   let fade=.036+.62*min(pixel,.13);
   let height=p.y-level;
@@ -169,8 +199,13 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   let p=v.world;
   let footprint=max(length(dpdx(p)),length(dpdy(p)));
   if(g.detail.z>0. && p.y<0.){discard;}
-  let view=normalize(g.eye.xyz-p);
   let kind=i32(v.kind.x+0.5);
+  let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.10;
+  let atStation=!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
+  let finish=i32(round(v.kind.y));
+  let fixture=atStation;
+  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),fixture);
+  let view=normalize(eye-p);
   let plant=kind==1 || kind==2 || kind==3 || kind>=7;
   var n=normalize(v.normal);
   let uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
@@ -190,20 +225,30 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     if(kind==9){color=vec3f(.55,.42,.19)*(.41+.86*fine);}
     if(kind==10){color=vec3f(0.068,0.225,0.023);}
     if(kind==11){color=vec3f(0.042,0.15,0.052);}
+    if(kind>=13&&kind<=15){
+      let angle=select(g.ivy.x,g.ivy.z,kind==15);
+      let leaf=leafPigment(angle+.27*(blotch-.5));
+      color=select(vec3f(.058,.061,.015),(.012+leaf*.254)*(.78+.45*fine),kind==14);
+      if(kind==15){color=.073+leaf*.76;}
+      rough=.44-wet*.19;
+    }
     if (kind==2||kind==12){color=vec3f(0.075,0.046,0.025);}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
     n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));
-  } else {
+  } else if(!fixture){
     let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
     let vein=smoothstep(0.06,0.23,abs(layers-0.54));
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
-    let moss=select(0.,smoothstep(0.51,0.7,blotch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
+    var mossPatch=blotch;
+    if(g.carpet.y!=1.){mossPatch=fbm(uv*1.6/g.carpet.y+fine*.42);}
+    let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
     let stone=fbm(uv*48.+layers*2.);
     let seams=smoothstep(0.01,0.064,abs(layers+fine*0.1-0.50));
     color*=max(0.1,0.12+1.28*layers+vein*0.51+spots.b*0.42+(stone-0.5)*1.6)*(0.54+0.46*seams);
-    color=mix(color,vec3f(0.103,0.165,0.025)*(0.08+fine+stone*0.83+spots.r*0.72),moss);
+    let mossTint=leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021);
+    color=mix(color,mossTint*(0.08+fine+stone*0.83+spots.r*0.72),moss);
     color*=1.-0.52*wet;
-    n=normalize(n+(spots*0.56+vec3f(fine-0.5,layers-0.5,blotch-0.5))*(0.68+0.45*moss));
+    n=normalize(n+(spots*0.56+vec3f(fine-0.5,layers-0.5,blotch-0.5))*(0.68+.69*g.carpet.w*moss));
     if(g.style.x>=2.){
       let scale=g.style.z/3.;
       var q=p*vec3f(scale,-scale,scale);
@@ -229,7 +274,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
       let tangent=vec3f(bump.x*axes.x,-bump.y*axes.y,(bump.x*w.x+bump.y*w.y));
       n=normalize(n+tangent*.84*g.finishDetail.x*(1.-.52*smoothstep(3.,6.,lod)));
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
-      let growth=vec3f(0.073,0.146,0.014)*smoothstep(0.18,0.65,base.g+0.21);
+      let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
       color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
       rough=mix(max(0.35,arm.g),.18+.17*smoothstep(2.,6.,lod),wet);
     }
@@ -272,7 +317,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     color=grass*(.65+floor(4.*chips)*.21);
     rough=.81;
   }
-  if(kind==6 && (g.style.w==6.||g.style.w==11.)){
+  if(!terrace && kind==6 && (g.style.w==6.||g.style.w==11.)){
     let desert=g.style.w==11.;
     let code=fract(v.kind.x);
     let face=normalize(v.normal);
@@ -310,12 +355,18 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     metallic=gold;
     n=normalize(mix(face,n,select(.13,.04,desert)+.17*erosion*pits));
   }
+  if(terrace){
+    color=terraceFinish(p,normalize(v.normal),v.kind.x,fine,blotch,wet,footprint);
+    n=normalize(mix(v.normal,n,.32));
+    metallic=0.;
+    rough=.78-.38*wet;
+  }
   if(g.style.x==GUILD){
     n=normalize(mix(n,normalize(v.normal),g.guild.x));
     color=guildPaint(color,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&g.scene.x>=6.&&kind!=6){
+  if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
     let finish=stoneFinish(p,color,view,n);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
     metallic=select(.035,.78,g.scene.x==7.);
@@ -329,26 +380,54 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14,rough*.56),film);
   }
+  if(!plant && (kind==0 || kind==4)){
+    let crust=evaporite(p,n,view,footprint);
+    color=mix(color,crust.rgb,crust.a);
+    rough=mix(rough,.53,crust.a);
+  }
+  var stationEmission=vec3f(0.);
+  if(atStation){
+    let surface=stationFinish(v.local,normalize(v.normal),view,finish,footprint,wet,fine,blotch);
+    color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
+    n=surface.normal;
+    rough=surface.rough;
+    metallic=surface.metalness;
+    stationEmission=surface.glow;
+  }
+  var livingGlow=vec3f(0.);
+  if((kind==0||kind==4||kind==6)&&(!atStation||finish<4||finish==5)){
+    let garden=colonize(p,n,view,wet,footprint,kind!=0,color,rough);
+    color=garden.base;
+    n=garden.normal;
+    rough=garden.rough;
+    livingGlow=garden.glow;
+  }
+  if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
   let l=shadow(p+normalize(v.normal)*0.019);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
-  if(g.style.x==4.){
-    rough=sqrt(rough*rough+.083*smoothstep(.002,.062,footprint));
+  // Integrate normal variance over the screen footprint. Bound the added
+  // roughness so glints on wet rock soften without erasing the material.
+  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
+  if(g.style.x==3.||g.style.x==4.){
+    rough=sqrt(rough*rough+min(.11,variance*.13)+.062*smoothstep(.003,.074,footprint));
   }
   let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
-  color*=v.kind.y*max(0.08,0.94+1.5*(blotch-0.5)+0.7*(fine-0.5));
+  if(!fixture){color*=v.kind.y*max(0.08,0.94+1.5*(blotch-0.5)+0.7*(fine-0.5));}
   let rim=pow(1.-sat(dot(n,view)),3.);
   let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
   let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
   var lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
-  if(!plant){
+  if(!plant&&(!atStation||finish!=4)){
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
     if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
   }
   if(plant){
-    let backlit=pow(sat(dot(-view,g.sun.xyz)),4.)*(0.13+l*0.38);
-    lit+=lightColor()*color*backlit;
+    let diffuseSky=skyTint()*(.19+.17*sat(n.y*.5+.5))*g.ambient.x;
+    let sunlit=lightColor()*l*(.26*sat(dot(n,g.sun.xyz))+leafGlint(n,view));
+    let leaf=color*max(.14,v.kind.y)*(diffuseSky+sunlit);
+    lit=mix(lit+lightColor()*color*leafGlint(n,view)*l,leaf,select(.12,.79,g.style.x==3.||g.style.x==4.));
     if(g.style.x>=3. && kind>=7 && kind<=11){
       let dew=pow(sat(dot(n,normalize(view+g.sun.xyz))),48.)*l*wet;
       lit+=lightColor()*(dew*0.15+pow(rim,2.)*0.012);
@@ -356,58 +435,16 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   }
   // At a distance the bevel returns become subpixel. Integrate their
   // highlight into the broad limestone face instead of sparkling points.
-  if(g.style.w==11.&&kind==6&&metallic==0.){
+  if(!terrace&&g.style.w==11.&&kind==6&&metallic==0.){
     let soft=color*(skyTint()*.25+lightColor()*.062);
     let cover=smoothstep(.011,.089,footprint);
     lit=mix(lit,soft,cover*.8);
   }
-  if(g.style.w==12.&&(kind==4||kind==6)&&p.z<0.){
-    let face=normalize(v.normal);
-    let finish=i32(round(v.kind.y));
-    let side=select(p.x,p.z,abs(face.x)>abs(face.z));
-    let streak=fbm(vec2f((p.x+.73*p.z)*6.,p.y*.49));
-    let stain=smoothstep(.47,.83,streak+.11*blotch);
-    var emission=vec3f(0.);
-    rough=.64;
-    color=vec3f(.32,.312,.27);
-    if(finish==1){
-      let rows=vec2f(side*2.95,p.y*6.2);
-      let brick=rows+vec2f(.5*floor(rows.y),0.);
-      let seam=abs(fract(brick)-.5);
-      let mortar=smoothstep(.39,.5,max(seam.x,seam.y));
-      let fired=hash(dot(floor(brick),vec2f(17.,.43)));
-      color=mix(vec3f(.155,.043,.018),vec3f(.31,.114,.055),fired)+mortar*.055;
-    }else if(finish==2){
-      // Board-formed concrete panels with runoff below the coping.
-      let edge=abs(fract(vec2f(side*.64,p.y*1.27))-.5);
-      color*=1.-.31*smoothstep(.47,.5,max(edge.x,edge.y))-.35*stain;
-      color*=.55+.45*smoothstep(.12,5.6,p.y+streak);
-    }else if(finish==3){
-      color=mix(vec3f(.025,.036,.042),vec3f(.155,.068,.021),stain*.55);
-      rough=.31;
-    }else if(finish==4){
-      let wing=abs(p.x+.72)>7.;
-      let pitch=select(select(1.38,1.26,p.y>10.78),1.07,wing);
-      let center=select(0.,sign(p.x+.72)*9.65,wing);
-      let bay=(p.x+.72-center)/pitch;
-      let grid=vec2f((fract(bay+.5)-.5)*4.,p.y*2.56);
-      let bars=abs(fract(grid)-.5);
-      let opening=1.-smoothstep(.31,.51,max(bars.x,bars.y));
-      let lamp=hash(floor(bay+.5)+floor(p.z)*29.+center);
-      let power=smoothstep(.24,.65,lamp)*(.61+.31*hash(dot(floor(grid),vec2f(2.7,43.))));
-      emission=vec3f(2.03,.854,.27)*opening*power*g.drops.w;
-      color=vec3f(.018,.041,.059);
-      rough=.19;
-    }else if(finish==5){
-      let band=1.-smoothstep(.013,.032,abs(fract((p.y-12.2)*.79)-.5));
-      color=vec3f(.58,.55,.47)*(1.-.32*stain-.41*band);
-    }else{
-      color=vec3f(.008);
+  if(g.style.w==12.){
+    lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);
+    if(p.y>5.8&&p.y<12.45&&p.z< -2.6&&(!atStation||finish!=4)){
+      lit+=stationSpill(stationBay(v.local),n,color);
     }
-    color*=.74+.36*fine+.27*blotch-.19*wet;
-    n=normalize(face+(n-face)*.075);
-    let facing=sat(dot(n,g.sun.xyz));
-    lit=color*(ambient+.51*facing*lightColor()*l)+lightColor()*l*ggx(n,view,rough,.045)*.34+emission;
   }
   if(g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4){
     let face=p.xy-vec2f(-.52,.88);
@@ -426,9 +463,78 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     lit=lit*(.47+.34*snow)+g.nocturne.z*vec3f(1.65,.034,.004)*(.19*trim+symbol+spill)*(.88+.12*sin(g.eye.w*2.4));
   }
   if(g.style.w==2.){lit*=0.34;}
+  lit+=livingGlow;
   if(g.scene.w==5.&&!plant){lit+=lavaBounce(p,n,view,color,rough);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
-  return vec4f(atmospheric(p,gradeTarget(lit,select(g.stoneGrade,g.plantGrade,plant))),select(1.,10.+f32(kind),plant));
+  var tag=select(1.,10.+f32(kind),plant);
+  if(terrace){tag=90.;}
+  return vec4f(atmospheric(p,gradeTarget(lit,select(g.stoneGrade,g.plantGrade,plant))),tag);
+}
+
+// One optional pipeline for the architectural range in the terrain
+// buffer. A forest or a plain river never pays to compile these materials.
+fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->FoundrySurface{
+  let p=v.world;
+  if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
+  if(finish<32){
+    let s=islandFinish(v.local,p,n,view,finish,wet,px);
+    return FoundrySurface(s.base,s.normal,s.rough,s.metalness,s.glow);
+  }
+  if(finish<100){return foundryFinish(v.local,p,n,view,finish,wet,px);}
+  if(finish<120){return hallMaterial(p,n,view,finish,px);}
+  if(finish<180){return machineFinish(v.local,p,n,view,finish,wet,px);}
+  if(finish<220){return transitFinish(v.local,p,n,view,finish,wet,px);}
+  return maskFinish(p,n,finish,wet,px);
+}
+@fragment fn builtFS(v:Varyings)->@location(0) vec4f {
+  let p=v.world;
+  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  if(g.detail.z>0. && p.y<0.){discard;}
+  let finish=i32(round(v.kind.y));
+  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let view=normalize(eye-p);
+  let uv=vec2f(p.x+p.z*.72,p.y+p.z*.58-p.x*.16);
+  let blotch=fbm(uv*1.6+fbm(uv*12.)*.42);
+  let splatter=waterField(p.xz).w;
+  let wet=g.fx.x*max(max(select(0.,g.storm.y*.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*.8+.3));
+  let surface=builtMaterial(v,normalize(v.normal),view,finish,wet,footprint);
+  let n=surface.normal;
+  let snow=smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);
+  let color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
+  var rough=surface.rough;
+  let metallic=surface.metalness;
+  let l=shadow(p+normalize(v.normal)*0.019);
+  let light=sat(dot(n,g.sun.xyz));
+  let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
+  // Integrate normal variance over the screen footprint. Bound the added
+  // roughness so glints on wet rock soften without erasing the material.
+  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
+  if(g.style.x==3.||g.style.x==4.){
+    rough=sqrt(rough*rough+min(.11,variance*.13)+.062*smoothstep(.003,.074,footprint));
+  }
+  let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
+  let rim=pow(1.-sat(dot(n,view)),3.);
+  let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
+  let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
+  var lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
+  {
+    let reflectedDir=reflect(-view,n);
+    lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
+    if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
+  }
+
+  if(g.style.w==12.){lit+=sluiceLight(p,n,view,color,rough,false);}
+  if(g.style.w==2.){lit*=.34;}
+  lit+=surface.glow;
+  if(g.scene.w==5.){lit+=lavaBounce(p,n,view,color,rough);}
+  lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
+  var tag=select(85.,86.,finish>=32);
+  if(finish>=64){tag=87.;}
+  if(finish>=100){tag=select(88.,89.,finish==104||finish==105);}
+  if(finish>=120){tag=select(91.,92.,finish>=140);}
+  if(finish>=180){tag=93.;}
+  if(finish>=220){tag=94.;}
+  return vec4f(atmospheric(p,gradeTarget(lit,g.stoneGrade)),tag);
 }
 
 struct Instance {
@@ -450,7 +556,9 @@ fn scanPoint(v:Geometry,i:Instance)->vec3f{
   if(i.data.x>=7.){
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
-    let weight=sat(length(p-vec3f(i.x.w,i.y.w,i.z.w))*1.3);
+    let base=vec3f(i.x.w,i.y.w,i.z.w);
+    p=base+(p-base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
+    let weight=smoothstep(.052,.85,length(p-base));
     p+=windBend(p,weight,i.data.w)*select(1.,g.flex.z,i.data.x==7.);
   }
   return warp(p);
@@ -459,7 +567,7 @@ fn scanPoint(v:Geometry,i:Instance)->vec3f{
   let p=scanPoint(v,i);
   let n=normalize(vec3f(dot(cross(i.y.xyz,i.z.xyz),v.n),dot(cross(i.z.xyz,i.x.xyz),v.n),dot(cross(i.x.xyz,i.y.xyz),v.n)));
   var shade=i.data;
-  if(i.data.x>=7.){shade.z*=.39+.61*smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)));}
+  if(i.data.x>=7.){shade.z*=exp(-g.living.y*(1.-smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)))));}
   return Scan(clip(p),p,n,v.kind,shade);
 }
 @vertex fn scanSun(v:Geometry,i:Instance)->Scan{
@@ -508,9 +616,12 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   }else{
     let lichen=ridges(uv*8.);
     albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
-    let carpet=smoothstep(.37,.66,broad*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
-    let moss=vec3f(.053,.104,.019)*(.45+fine+g.fractal.x*lichen);
+    var mossPatch=broad;
+    if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
+    let carpet=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    let moss=(vec3f(.012,.013,.018)+leafPigment(g.carpet.z)*vec3f(.164,.104,.104))*(.45+fine+g.fractal.x*lichen);
     albedo=mix(albedo*vec3f(.61,.73,.78),moss,carpet*.84);
+    n=normalize(n+(.25*carpet*(g.carpet.w-.65))*bump);
     if(g.style.w>=7.&&g.style.w<=9.){albedo=vec3f(dot(albedo,vec3f(.6,.7,.35))+.05);}
     if(g.scene.x>0.){albedo=mix(albedo,bedColor(),.78);}
     if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
@@ -569,13 +680,28 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14+.13*smoothstep(.004,.054,footprint),rough*.56),film);
   }
+  if(!plant){
+    let crust=evaporite(p,n,view,footprint);
+    albedo=mix(albedo,crust.rgb,crust.a);
+    rough=mix(rough,.53,crust.a);
+  }
+  var livingGlow=vec3f(0.);
+  if(!plant){
+    let garden=colonize(p,n,view,wet,footprint,false,albedo,rough);
+    albedo=garden.base;
+    n=garden.normal;
+    rough=garden.rough;
+    livingGlow=garden.glow;
+  }
   let shade=shadow(p+normalize(v.n)*.012);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
   let skyLight=g.ambient.x*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
-  let leafLight=select(0.,.37*sat(dot(-n,g.sun.xyz))+.15*pow(sat(dot(-view,g.sun.xyz)),4.),plant);
+  let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
   let snow=g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
   albedo=mix(albedo,vec3f(.76,.85,.92),snow);
+  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
+  if(g.style.x==3.||g.style.x==4.){rough=sqrt(rough*rough+min(.14,variance*.14));}
   let spec=ggx(n,view,rough,.043);
   var c=albedo*(skyLight+lightColor()*(nl*.32+leafLight)*shade)+lightColor()*spec*shade*.48;
   if(!plant){
@@ -587,7 +713,8 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   }
   if(g.style.w==2.){c*=.29;}
   if(g.scene.w==5.&&!plant){c+=lavaBounce(p,n,view,albedo,rough);}
-  c+=rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
+  if(g.style.w==12.){c+=sluiceLight(p,n,view,albedo,rough,false);}
+  c+=livingGlow+rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
   return vec4f(atmospheric(p,gradeTarget(c,select(g.stoneGrade,g.plantGrade,plant))),select(1.,20.+f32(id),plant));
 }
 

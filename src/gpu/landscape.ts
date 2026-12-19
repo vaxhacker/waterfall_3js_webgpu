@@ -1,8 +1,20 @@
+import {hasVines, creepers} from './creepers'
+import {bankPosition,patchDensity,plantSite,riverGround} from './planting'
 import { placeTerrain } from './place-terrain'
+import { outcrops } from './outcrops'
 import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry, Vector3 } from 'three'
 import { station } from './station'
+import { terraceArchitecture } from './terraces'
+import { foundryArchitecture } from './foundry'
+import {machineExcavated} from '../sim/machines'
+import {excavated} from '../sim/liminal'
+import { poolHall } from './liminal'
+import { machineSculpture } from './machines'
+import { transitArchitecture } from './transit-station'
+import { gargoyle } from './mask'
+import { islandMachinery } from './meridian'
 import { PIT } from '../sim/hearth'
 import { regions, type Settings } from '../sim/settings'
 import { LIP } from '../sim/dynamics'
@@ -14,17 +26,49 @@ interface Root {
   y: number
   z: number
 }
-export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain) {
+export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?:Settings) {
+  let removed=0,kept=0,cursor=0
   for (const root of roots) {
-    const y = terrain.at(root.x, root.z)
-    const delta = (y > 0.04 ? y - 0.074 : -10) - root.y
+    const kind=Math.floor(data[root.start+6]!)
+    const species=kind===10?'hemp':kind===11?'bamboo':'grass'
+    const site=plantSite(terrain,root.x,root.z,species,s,species==='grass'?1:25)
+    // Compact rejected blades out of the upload, including the shadow
+    // pass. Preserve geometry between clumps and leave solid offsets intact.
+    if(removed) data.copyWithin(cursor-removed,cursor,site?root.end:root.start)
+    cursor=root.end
+    if(!site){removed+=root.end-root.start;continue}
+    root.start-=removed
+    root.end-=removed
+    roots[kept++]=root
+    const dx=site.x-root.x
+    const dz=site.z-root.z
+    const base=site.y-.074
+    const dy=base-root.y
+    root.x+=dx
+    root.z+=dz
     for (let i = root.start; i < root.end; i += 8) {
       const h = data[i + 1]! - root.y
-      data[i + 1] = data[i + 1]! + delta
-      if (Math.floor(data[i + 6]!) === 10) data[i + 4] = data[i + 4]! + delta
-      data[i + 7] = data[i + 7]! * (0.35 + 0.65 * Math.min(1, Math.max(0, h * 2.2)))
+      data[i]=data[i]!+dx
+      data[i+1]=data[i+1]!+dy
+      data[i+2]=data[i+2]!+dz
+      if(kind===10){
+        data[i+3]=root.x
+        data[i+4]=base
+        data[i+5]=root.z
+      }else{
+        // Carry the bend weight in the length of each blade normal.
+        // Its direction is restored in the vertex shader. This keeps the
+        // position / normal / material stride shared with the rock mesh.
+        const weight=1+Math.min(1,Math.max(0,(h-.06)*.96))
+        const scale=weight/Math.max(.001,Math.hypot(data[i+3]!,data[i+4]!,data[i+5]!))
+        for(let j=3;j<=5;j++) data[i+j]=data[i+j]!*scale
+      }
     }
+    root.y=base
   }
+  if(removed) data.copyWithin(cursor-removed,cursor)
+  roots.length=kept
+  return data.subarray(0,data.length-removed)
 }
 
 type Vertex = [number, number, number]
@@ -40,7 +84,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const roots: Root[] = []
   const dryFlat = area === 10 && s.flow === 0
   const open = area >= 6 || area === 1 || area === 3 || area === 4
-  let seed = 736 + area * 16493
+  // Keep the original stream for seed zero. An independent seed in populate()
+  // places the scanned rocks and plants, even when preview tessellation changes.
+  const variant = Math.round(s.terrainSeed)
+  let seed = 736 + area * 16493 + Math.imul(variant, 0x9e3779b1)
   function rand() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -57,7 +104,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     b = new Vector3(),
     norm = new Vector3()
   let hempAnchor: Vertex = [0, 0, 0]
-  function tri(v: Vertex, w: Vertex, u: Vertex, mat: number, shade: number, normal?: Vertex) {
+  function tri(v: Vertex, w: Vertex, u: Vertex, mat: number, shade: number, normal?: Vertex, nw?: Vertex, nu?: Vertex) {
     if (mat >= 10 && mat < 11) norm.fromArray(hempAnchor)
     else if (normal) norm.fromArray(normal)
     else {
@@ -70,7 +117,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       larger.set(data)
       data = larger
     }
-    for (const vertex of [v, w, u]) {
+    // Optional smooth normals allow curved ornaments to share the static
+    // batch without changing the original flat shading of cut stone.
+    for (let index=0; index<3; index++) {
+      const vertex=index===0?v:index===1?w:u
+      if(index===1&&nw)norm.fromArray(nw)
+      if(index===2&&nu)norm.fromArray(nu)
       data[cursor++] = vertex[0]
       data[cursor++] = vertex[1]
       data[cursor++] = vertex[2]
@@ -126,17 +178,20 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   // Close the simulation perimeter with sloping ground and a distant ridge.
+  const phase = variant * Math.PI * (3 - Math.sqrt(5))
   function ridge(angle: number, j: number): Vertex {
     const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
     const x = Math.sin(angle) * rx,
       z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
     const fold =
-      Math.sin(0.43 * x + 0.19 * z) +
+      Math.sin(0.43 * x + 0.19 * z + phase) +
       Math.cos(0.52 * z - 0.17 * x) +
       Math.sin(0.25 * x + Math.cos(0.78 * z))
     const scree = 0.24 * Math.sin(2.56 * x + 0.92 * z) * Math.cos(z * 2.45)
-    const ridges = 0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z)) + 0.36 * Math.cos(0.26 * z + 0.2 * x)
-    const rise = Math.max(0, j - 5)
+    const ridges =
+      0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z) + phase) +
+      0.36 * Math.cos(0.26 * z + 0.2 * x - phase)
+    const rise = Math.max(0, j - 5)*(s.cityTowers>0 ? Math.max(0, 1-s.cityLift/9):1)
     // Keep the original submerged shelf. Above the strand, broad strata
     // split into gullies, with softer dune crests in the pyramid valley.
     const shelf = Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree
@@ -163,6 +218,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       tri(l, u, v, 0, 0.8)
       tri(v, r, l, 0, 0.8)
     }
+  const bankStart = cursor
   // Fractured ledges and the river shelf.
   for (let i = 0; i < 10; i++) {
     const x = -6.4 + i * 1.17
@@ -244,8 +300,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       rock(x, y, z, r, 0.48 + rand(), r * 1.17, 0.5, 0, side * (rand() - 0.22))
     }
   }
-  rock(1.08, 4.86, -3.08, 0.65, 1.54, 0.54, 0.47)
-  rock(-1.64, 6.22, -3.31, 0.37, 0.32, 0.54, 0.58)
+  // Seat the fixed cap stones below the moving river bed on seeded banks.
+  // The engineered sill replaces their exposed faces at the station.
+  const bedOffset = variant && s.riverEnabled ? 0.95 : 0
+  const inset = s.region === 'Power station' ? 1.24 : 0
+  rock(1.08, 4.86 - bedOffset - inset, -3.08 - inset, 0.65, 1.54, 0.54, 0.47)
+  rock(-1.64, 6.22 - bedOffset - inset, -3.31 - inset, 0.37, 0.32, 0.54, 0.58)
   // Tie the left buttress into the bank and the bed. An isolated cap here
   // appears suspended when the thaw opens the neighboring ribbon.
   rock(-3.84, 0.96, -3.03, 0.74, 1.93, 0.81, 0.48)
@@ -279,6 +339,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
   }
   placeTerrain(s, tri, preview)
+  outcrops(s, tri, preview)
   cavern(s, tri, preview)
   if (area === 3) {
     for (let i = 0; i < 95; i++) {
@@ -591,6 +652,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       face(edge(0, lip), edge(1, lip), edge(2, lip), edge(3, lip), carving, 0.97)
     }
   }
+  // Cut back natural banks for a freestanding pool hall. Keep the
+  // distant ridgeline, main channel and all independently placed objects.
+  if(excavated(s)||machineExcavated(s))cursor=bankStart
   // Build one continuous valley with a closed cliff face and sloping
   // foothills. riverBank() fits its cross sections to the live channel.
   const brink = LIP + 0.08
@@ -608,12 +672,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
         const x = riverX + Math.sign(i) * r
         const z = riverZ - d
-        const relief = Math.min(1, Math.max(0, (r - 2.7) / 2.2) + Math.max(0, (d - 20) / 3))
-        const fold = 0.64 * Math.sin(x * 0.8 + z * 0.74) + 0.52 * Math.cos(z * 0.64 - x * 0.23)
-        const rough = Math.sin(x * 4.35 + z * 2.17) * Math.cos(z * 3.71 - x) * 0.24
-        const bank = relief * (0.55 + fold + rough)
-        const slope = Math.max(0, r - 10, 1.7 * (d - 22)) ** 1.45
-        const y = brink + bank - slope
+        const y=riverGround(x,z)
         strip.push([x, y, z])
       }
       return strip
@@ -659,6 +718,15 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
     onRiver = false
   }
+  const machineryStart = cursor
+  foundryArchitecture(s, tri, preview)
+  poolHall(s, tri, preview)
+  machineSculpture(s, tri, preview)
+  transitArchitecture(s, tri, preview)
+  gargoyle(s, tri, preview)
+  islandMachinery(s, tri, preview)
+  const terraceStart=cursor
+  terraceArchitecture(s,tri,preview)
   const solidCount = cursor / 8
   // Fractional material IDs set the density threshold for a whole plant.
   // Hemp vertices store their root in the normal slot to scale around the soil.
@@ -698,8 +766,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const z = riverZ - rand() * 23
         const mat = 8 + rand() * 0.98
         for (let k = 0; k < 13; k++) {
-          const root: Vertex = [x + rand() * 0.22, brink - 0.11, z + rand() * 0.22]
+          const rx=x+rand()*.22
+          const rz=z+rand()*.22
+          const root: Vertex = [rx,riverGround(rx,rz)-.114,rz]
+          const start=cursor
           blade(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.021, mat, 0.81)
+          for(let n=start;n<cursor;n+=8){
+            const h=data[n+1]!-root[1]
+            const scale=(1+Math.max(0,h-.085))/Math.max(.001,Math.hypot(data[n+3]!,data[n+4]!,data[n+5]!))
+            for(let j=3;j<=5;j++) data[n+j]=data[n+j]!*scale
+          }
         }
       }
     }
@@ -710,6 +786,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     tri([x - w, y, z], [x + w, y, z], t, mat, 0.8, [0, 0, 1])
     tri([x, y, z - w], [x, y, z + w], t, mat, 0.8, [1, 0, 0])
   }
+  // Independent streams keep the same colonies across preview and full
+  // geometry even when the upper river has fewer triangles.
+  seed=318271+area*8071+Math.imul(variant,0x9e3779b1)
   for (let i = 0; i < 145; i++) {
     const side = i % 2 === 0 ? -1 : 1
     const z = rand() * 11.6 - 3.3,
@@ -717,7 +796,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     if (s.fire && Math.hypot(PIT.x - x, PIT.z - z) < 1.65) continue
     const y = rand() * 0.62 - 0.06
     const shade = 0.45 + rand(),
-      chance = rand() * 0.95
+      chance = patchDensity(rand()*.95,x,z,s.plantLayout)
     for (let j = 0; j < 23; j++) {
       const h = 0.38 + rand() * 0.87,
         u = rand() * TAU
@@ -756,10 +835,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         }
       }
       {
-        const x = data[start]!,
-          z = data[start + 2]!
+        const x=root[0], z=root[2]
         roots.push({
-          x: x * (1 + (s.opening - 1) * Math.min(1, Math.max(0, (z - s.bankStart) / 6))),
+          x:bankPosition(s,x,z),
           y,
           z,
           start,
@@ -776,34 +854,43 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           x = side * (3.71 + rand() * 1.58) - 0.73,
           y = rand() * 4.65 + 2.13
         if (area === 5) {
+          const start=cursor
           stem(x, 0, z, y + 4, 0.086, 11.01)
           for (let j = 0; j < 13; j++) {
             const r: Vertex = [x, j * 0.67, z]
             for (let l = 0; l < 8; l++)
               blade(r, rand() * TAU, rand() * 0.7, rand() * 0.45, 0.054, 11.01, 0.81, 0.66)
           }
+          roots.push({start,end:cursor,x:bankPosition(s,x,z),y:0,z})
         }
       }
     }
   }
   // Widen the foreground gradually, keeping the fire pit fixed in world space.
-  for (let i = (2 + 196 * 26 * 2) * 24; i < cursor; i += 8) {
+  for (let i = bankStart; i < cursor; i += 8) {
+    // Rigid machinery and its footings must retain the same bearing and
+    // circular cross-section when the river mouth widens.
+    if (i === machineryStart) i = solidCount * 8
+    if (i >= cursor) break
     const x = data[i]!,
       z = data[i + 2]!
     if (Math.abs(x) > 35 || (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
-    const spread = 1 + (s.opening - 1) * Math.min(1, Math.max(0, (z - s.bankStart) / 6))
+    const spread = bankPosition(s,1,z)
     data[i] = x * spread
     if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
   }
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   {
     for (let i = 0; i < (preview ? 11 : 38); i++) {
+      seed=1288+area*1237+Math.imul(variant,0x9e3779b1)+Math.imul(i+1,0x85ebca6b)
       const sign = i % 2 === 0 ? -1 : 1
-      const z = i < 4 ? 6.32 + i * 0.27 : rand() * 9 - 2
-      const x = i < 4 ? (sign < 0 ? -3.92 : 2.85) + 0.25 * rand() : sign * (3.27 + rand() * 0.92) - 0.51
+      const rows=s.plantLayout==='Cultivated'
+      const z = rows ? 7.83-Math.floor(i/2)*.55+.062*rand() : i < 4 ? 6.32 + i * 0.27 : rand() * 9 - 2
+      const raw = rows ? sign*(3.73+.08*rand())-.52 : i < 4 ? (sign < 0 ? -3.92 : 2.85) + 0.25 * rand() : sign * (3.27 + rand() * 0.92) - 0.51
+      const x=bankPosition(s,raw,z)
       if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 2) continue
       const y = i < 4 ? 0.43 : 0.04 + rand() * 0.51
-      const mat = 10 + (i < 4 ? i * 0.11 + 0.02 : rand())
+      const mat=10+(i<4?i*.11+.02:patchDensity(rand(),x,z,s.plantLayout))
       const h = i < 4 ? 1.55 + rand() * 0.35 : 0.92 + rand() * 0.89
       const start = cursor
       hempAnchor = [x, y, z]
@@ -836,5 +923,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       roots.push({ x, y, z, start, end: cursor })
     }
   }
-  return { vertices: data.subarray(0, cursor), solidCount, roots }
+  // Use final bank coordinates and keep moving brass instruments clear.
+  if(hasVines(s)){
+    creepers(data.subarray(0,machineryStart),s,preview,tri)
+    if(terraceStart<solidCount*8)creepers(data.subarray(terraceStart,solidCount*8),s,preview,tri)
+  }
+  return { vertices: data.subarray(0, cursor), solidCount, roots, architecture:{start:machineryStart/8,end:terraceStart/8} }
 }

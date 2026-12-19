@@ -76,3 +76,7 @@
     display: none;
   }
 }
+
+@media(max-width:460px){
+  .tour-actions:has(.stop) .tour-options span{display:none}
+}

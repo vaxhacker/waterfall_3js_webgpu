@@ -1,3 +1,4 @@
+import {horizonStyles,plantLayouts} from '../sim/scenery'
 import {
   themes,
   planetTypes,
@@ -31,19 +32,25 @@ import {
 import { waterfallShapes } from '../sim/designer'
 import { nozzles } from '../sim/pour'
 import { skipPatterns } from '../sim/skipping'
+import { stoneColors, stoneShapes } from '../sim/stone'
 import { mushrooms } from '../sim/life'
 import { destination } from '../sim/modulation'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
+import { stationControls } from '../sim/station'
+import { meridianControls } from '../sim/meridian-controls'
 
 // Share control definitions across tabs, search results and pinned settings.
 export const choices = {
   path: ['Camera path', paths],
   pattern: ['Distortion', distortions],
   liquid: ['Liquid', Object.keys(liquids)],
+  liquidB:['Liquid B',Object.keys(liquids)],
   ball: ['Float tool · material', balls],
   region: ['Landscape', regions],
   backdrop: ['Skybox', horizons],
+  horizonStyle:['Distant terrain',horizonStyles],
+  plantLayout:['Planting pattern',plantLayouts],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -65,6 +72,8 @@ export const choices = {
   waterfallShape: ['Waterfall shape', waterfallShapes],
   nozzle: ['Nozzle shape', nozzles],
   skipPattern: ['Throw pattern', skipPatterns],
+  skipShape: ['Rock shape', stoneShapes],
+  skipColor: ['Rock color', stoneColors],
   mushroom: ['Mushroom variety', mushrooms],
   shapeA: ['LFO A · Waveform', shapes],
   shapeB: ['LFO B · Waveform', shapes],
@@ -73,6 +82,7 @@ export const choices = {
 } as const satisfies Record<SettingKey<string>, readonly [string, readonly string[]]>
 
 export const switches = {
+  chainCompress: 'Compress external input',
   altar: 'Stone altar',
   fire: 'Campfire',
   foliage: 'Vegetation',
@@ -124,14 +134,26 @@ const normalize = (text: string) =>
     .trim()
 
 const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
+const synonyms: Partial<Record<Field, string>> = {
+  ...Object.fromEntries(Object.keys(meridianControls).map(key => [key, 'meridian isles island machinery'])),
+  signalTower: 'meridian isles island lighthouse beacon',
+  tideWheel: 'meridian isles island waterwheel water wheel mill',
+  orrery: 'meridian isles island armillary observatory planets',
+  skiff: 'meridian isles island boat rowboat dinghy ferry',
+  ...Object.fromEntries(
+    ['stackHeight', 'windows', ...Object.keys(stationControls)].map((key) => [key, 'power station substation']),
+  ),
+  look: 'RuneScape OSRS',
+  skipShape: 'stone',
+  skipColor: 'stone colour',
+  skipRadius: 'rock size',
+  skipEnglish: 'rock stone spin curve',
+  spin: 'rock skip',
+}
 const index = fields.map((key) => {
-  const label = normalize(
-    isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key),
-  )
+  const label = normalize(isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
-  const text = normalize(
-    [label, key, key === 'look' ? 'RuneScape OSRS' : '', key.replace(/[A-Z]/g, ' $&'), options].join(' '),
-  )
+  const text = normalize([label, key, synonyms[key], key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, text }
 })
 

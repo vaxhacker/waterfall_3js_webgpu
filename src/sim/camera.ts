@@ -1,3 +1,4 @@
+import {angleOfView} from './lens'
 import type { Settings } from './settings'
 import {
   Matrix4,
@@ -32,7 +33,12 @@ export class CameraRig {
 
   frame(s: Settings) {
     this.reset()
-    if (s.waterfallShape === 'Horseshoe' && s.path === 'Upstream') {
+    if (s.frameRadius > 0) {
+      this.target.set(s.frameX, s.frameY, s.frameZ)
+      this.yaw = (s.frameYaw * Math.PI) / 180
+      this.pitch = (s.framePitch * Math.PI) / 180
+      this.radius = Math.max(0.45, s.frameRadius)
+    } else if (s.waterfallShape === 'Horseshoe' && s.path === 'Upstream') {
       this.target.set(-0.72, 3.36, -2.4)
       this.radius = 16.5
       this.pitch = 0.44
@@ -185,7 +191,7 @@ export class CameraRig {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     camera.aspect = aspect
-    camera.fov = fov
+    camera.fov = s?.lensMm ? angleOfView(s) : fov
     const path = this.auto ? 'Manual' : s?.path
     const t = this.clock
     const deg = Math.PI / 180

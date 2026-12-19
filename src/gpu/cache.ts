@@ -72,6 +72,7 @@ export class LandscapeCache {
           this.store(data.key, {
             vertices: data.vertices,
             solidCount: data.solidCount,
+            architecture:data.architecture,
             terrain,
             field: data.field,
           })

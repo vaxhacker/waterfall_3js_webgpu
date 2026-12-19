@@ -16,6 +16,18 @@ function field(
 }
 
 const fields = {
+ glitter:field(0,'Glitter flakes',0,4000,1,'','Set the number of tiny spinning foil flakes caught in the light. Zero skips their draw call.'),
+ glitterSize:field(19,'Flake size',2,68,1,'mm','Increase the apparent size of individual reflective flakes.'),
+ glitterFall:field(.31,'Glitter fall',0,1.6,.01,'m/s','Settle the flakes under scene gravity. Zero leaves them suspended.'),
+ glitterSpin:field(.54,'Tumble rate',0,3,.01,'Hz','Rotate the foil normal in the light. Very low rates give long, quiet glints.'),
+ glitterHue:field(39,'Glitter hue',0,360,1,'°','Set the base colour of the metallic coating.'),
+ glitterSpread:field(.21,'Colour spread',0,1,.01,'','Vary the coating from a single tone to a full spectrum.'),
+ glitterGain:field(1.42,'Glitter intensity',0,6,.01,'×','Amplify brief directional glints before bloom and exposure.'),
+ glitterReach:field(4.3,'Glitter radius',.4,9,.05,'m','Set the width and depth of the cloud above the pool.'),
+ glitterHeight:field(5.4,'Glitter height',.4,10,.05,'m','Limit the vertical reach of the suspended flakes.'),
+ glitterStars:field(.21,'Glint spikes',0,1,.01,'','Stretch the brightest points into small diffraction stars.'),
+ glitterDrift:field(.58,'Glitter drift',0,2,.01,'×','Respond to the breeze and curl the cloud around the pool.'),
+ glitterZ:field(1.2,'Glitter centre',-3,10,.05,'m','Move the flakes from the lip into the foreground to catch the lens.'),
   cinders: field(
     120,
     'Airborne embers',
@@ -386,6 +398,8 @@ export const moteRecipes = [
     pollenLight: 1.9,
     pollenFall: 0.12,
   }),
+  recipe('Gold leaf', 'Sunlit pieces of warm foil drift over the pool.',{glitter:730,glitterSize:24,glitterFall:.34,glitterHue:43,glitterSpread:.08,glitterGain:1.9,glitterStars:.18}),
+  recipe('Disco spray','Rainbow glints tumble above the impact mist.',{glitter:1960,glitterSize:18,glitterFall:.51,glitterHue:205,glitterSpread:1,glitterGain:3.17,glitterStars:.59,glitterSpin:.74}),
   recipe('Fireflies', 'Small groups of fireflies blink above the pool.', {
     fireflies: 290,
     flyGlow: 2,
@@ -437,6 +451,7 @@ export function moteBatches(s: Settings, sim: State) {
     hot ? s.fireAsh : 0,
     hot ? s.cinders : 0,
     s.fireflies,
+    s.glitter,
   ]
   return counts.flatMap((value, i) => {
     const count = Math.round(value)
@@ -486,5 +501,8 @@ export function moteUniforms(s: Settings, sim: State) {
     s.mistAspect,
     s.mistSoftness,
     s.mistOpacity,
+    s.glitterSize*.001,s.glitterFall,s.glitterSpin,s.glitterHue/360,
+    s.glitterSpread,s.glitterGain,s.glitterReach,s.glitterHeight,
+    s.glitterStars,s.glitterDrift,s.glitterZ,0,
   ]
 }

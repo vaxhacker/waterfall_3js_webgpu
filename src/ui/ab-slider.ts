@@ -1,0 +1,68 @@
+import { html, LitElement } from 'lit'
+import { emit } from './fields'
+import { foundation } from './foundation'
+import slider from './styles/ab-slider.css'
+
+// A normalized A/B control. Native range dragging works with touch, mouse and
+// assistive technology. Arrow keys move in whole percentages for fast cueing.
+export class ABSlider extends LitElement {
+  static override styles = [...foundation, slider]
+  static override properties = { position: { type: Number }, a: {}, b: {} }
+  declare position: number
+  declare a: string
+  declare b: string
+
+  private seek(value: number) {
+    emit(this, 'seek', Math.max(0, Math.min(1, value)))
+  }
+
+  private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return
+    const step = e.shiftKey ? 10 : 1
+    const moves: Record<string, number> = {
+      ArrowLeft: -step,
+      ArrowDown: -step,
+      '-': -step,
+      ArrowRight: step,
+      ArrowUp: step,
+      '+': step,
+      '=': step,
+    }
+    const delta = moves[e.key]
+    if (delta === undefined) return
+    e.preventDefault()
+    this.seek((Math.round(this.position * 1000) + 10 * delta) / 1000)
+  }
+
+  focusSlider() {
+    this.renderRoot.querySelector('input')?.focus({ preventScroll: true })
+  }
+
+  protected override render() {
+    const b = Math.round(this.position * 100)
+    return html`
+      <button aria-label=${`Jump to A · ${this.a}`} title="Go to scene A (Home)" @click=${() => this.seek(0)}>
+        <b>A</b> ${100 - b}%
+      </button>
+      <div class="rail">
+        <input
+          type="range"
+          aria-label="Scene crossfader"
+          min="0"
+          max="100"
+          step=".1"
+          aria-valuetext=${`A · ${this.a} ${100 - b}%, B · ${this.b} ${b}%`}
+          aria-description="Drag to blend. Use the arrow keys to nudge, hold Shift for 10% or double-click for center."
+          .value=${String(this.position * 100)}
+          @keydown=${this.key}
+          @input=${(e: Event) => this.seek((e.target as HTMLInputElement).valueAsNumber / 100)}
+          @dblclick=${() => this.seek(0.5)}
+        />
+      </div>
+      <button aria-label=${`Jump to B · ${this.b}`} title="Go to scene B (End)" @click=${() => this.seek(1)}>
+        ${b}% <b>B</b>
+      </button>
+    `
+  }
+}
+customElements.define('ab-slider', ABSlider)

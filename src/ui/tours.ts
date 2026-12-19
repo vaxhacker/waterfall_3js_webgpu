@@ -1,6 +1,8 @@
+import {guard} from 'lit/directives/guard.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
-import { transitionDuration } from '../sim/transition'
+import { tourDuration } from './tour-picker'
+import './tour-sequence'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -28,7 +30,7 @@ export function cueChooser(player: TourPlayer, jump: (position: number) => void)
         select.blur()
       }}
     >
-      ${tour.cues.map((c, i) => html`<option .selected=${i === position}>${i + 1}. ${c.scene}${c.wait ? ' · Wait' : ''}</option>`)}
+      ${guard([tour,position],()=>tour.cues.map((c, i) => html`<option .selected=${i === position}>${i + 1}. ${c.scene}${c.wait ? ' · Wait' : ''}</option>`))}
     </select>
   </label>`
 }
@@ -44,17 +46,6 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
   </button>`
 }
 
-function duration({ cues, loop }: Tour) {
-  let seconds = 0
-  for (const [i, item] of cues.entries()) {
-    seconds += item.hold
-    if (loop || i < cues.length - 1) seconds += transitionDuration(item)
-  }
-  if (!Number.isFinite(seconds)) return 'Check timing'
-  const total = Math.round(seconds)
-  return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`
-}
-
 function savedTours(): Tour[] {
   try {
     const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
@@ -66,6 +57,8 @@ function savedTours(): Tour[] {
 export class TourEditor extends LitElement {
   static override properties = {
     draft: { state: true },
+    editing: {type:Boolean, reflect:true},
+    activeCue:{state:true},
     saved: { state: true },
     message: { state: true },
     json: { state: true },
@@ -74,6 +67,8 @@ export class TourEditor extends LitElement {
     activeTour: { attribute: false },
   }
   declare draft: Tour
+  declare editing:boolean
+  declare activeCue:number
   declare saved: Tour[]
   declare message: string
   declare json: string | null
@@ -84,6 +79,8 @@ export class TourEditor extends LitElement {
   constructor() {
     super()
     this.saved = savedTours()
+    this.editing=false
+    this.activeCue=0
     this.draft = structuredClone(this.source!)
     this.message = ''
     this.json = null
@@ -104,7 +101,7 @@ export class TourEditor extends LitElement {
     this.draft = structuredClone(tour)
     this.message = ''
     this.json = null
-    this.renderRoot.querySelector('.strip')?.scrollTo(0, 0)
+    this.activeCue=0
   }
   private updateDraft(patch: Partial<Tour>) {
     this.source = null
@@ -120,15 +117,14 @@ export class TourEditor extends LitElement {
     const cues = [...this.draft.cues]
     const removed = cues.splice(i, 1)[0]!
     if (step) cues.splice(i + step, 0, removed)
+    this.activeCue=Math.min(cues.length-1,i+step)
     this.updateDraft({ cues })
   }
   private add(capture = false) {
     const item = cue(presets[this.index]!.name)
     if (capture && this.settings) item.settings = structuredClone(this.settings)
     this.updateDraft({ cues: [...this.draft.cues, item] })
-    void this.updateComplete.then(() =>
-      this.renderRoot.querySelector('.cue:last-child')?.scrollIntoView({ block: 'nearest' }),
-    )
+    this.activeCue=this.draft.cues.length-1
   }
   private run(mode: 'play' | 'save' | 'present') {
     try {
@@ -143,7 +139,8 @@ export class TourEditor extends LitElement {
       this.source = tour
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
-      this.message = String(error)
+      this.editing=true
+      this.message= error instanceof Error ? error.message : String(error)
     }
   }
   private number(i: number, key: 'hold' | 'out' | 'in') {
@@ -207,42 +204,34 @@ export class TourEditor extends LitElement {
       ></morph-controls>
     </div>`
   }
-  protected override render() {
-    const all = [...tours, ...this.saved]
-    const { cues, loop } = this.draft
-    return html`<div class="library">
-        <div class="row">
-          <select
-            aria-label="Tour presets"
-            @change=${(e: Event) => {
-              const selected = all[Number((e.target as HTMLSelectElement).value)]!
-              this.replace(selected, selected)
-            }}
-          >
-            <option disabled .selected=${!this.source}>Custom tour</option>
-            ${all.map((t, i) => html`<option value=${i} .selected=${this.source === t}>${i >= tours.length ? 'Saved · ' : ''}${t.name}</option>`)}
-          </select>
-          <button class="play" @click=${() => this.run('play')}>${icon('play', 13)}Play tour</button>
-        </div>
-        <div class="summary" aria-live="polite">
-          <div>
-            <strong
-              >${cues.length} ${cues.length === 1 ? 'scene' : 'scenes'} ·
-              ${cues.some((c) => c.wait) ? 'Presenter cues' : duration(this.draft) + (loop ? ' per loop' : '')}</strong
-            >
-            ${cues[0]!.scene}${cues.length > 1 ? ` → ${cues.at(-1)!.scene}` : ''}
-          </div>
-          <button @click=${() => this.run('present')} title="Start with manual advance and a clean view">
-            ${icon('slideshow', 16)}Present
-          </button>
-        </div>
-        <div class="note">
-          Present keeps each scene live until you advance. Use ← → to change cues, T for automatic timing and
-          H to hide controls.
-        </div>
+  private actions() {
+    return html`<div class="row actions">
+      <button class="play" @click=${()=>this.run('play')} aria-description="Play this tour with its own timing and transitions.">${icon('play',14)}Play tour</button>
+      <button @click=${()=>this.run('present')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
+        ${icon('slideshow',17)}Present
+      </button>
       </div>
-      <div class="row edit">
-        <strong>Edit tour</strong>
+      <p class="note">Play follows the timing. Present waits for you to advance.</p>
+      <button class="disclosure" aria-label="Edit tour" aria-controls="edit" aria-expanded=${this.editing}
+        @click=${async()=>{this.editing=!this.editing;await this.updateComplete;this.renderRoot.querySelector<HTMLButtonElement>('.disclosure')?.focus({preventScroll:true})}}>
+        ${icon('sliders',16)}Edit tour ${icon(this.editing?'up':'down',15)}
+      </button>`
+  }
+  protected override render() {
+    const {cues}=this.draft
+    return html`
+      ${this.editing?html`<div class="edit-title">
+        <strong>${this.draft.name||'Untitled tour'}</strong>
+        <span>${cues.length} ${cues.length===1?'scene':'scenes'} · ${tourDuration(this.draft)}</span></div>${this.actions()}`:html`
+      <tour-picker .source=${this.source} .saved=${this.saved} .draft=${this.draft}
+        @select-tour=${(e:CustomEvent<Tour>)=>this.replace(e.detail,e.detail)}>
+        ${this.actions()}
+      </tour-picker>`}
+      <div id="edit" ?hidden=${!this.editing}>${this.editing?this.editor():nothing}</div>
+      `
+  }
+  private editor(){
+    return html`<div class="row edit">
         <button
           @click=${() => this.replace({ name: 'My tour', loop: true, cues: [cue(presets[this.index]!.name)] })}
         >
@@ -306,15 +295,14 @@ export class TourEditor extends LitElement {
                 </button>
               </div>`
       }
-      <div class="note">
-        Each scene holds, then transitions to the next. For morphs, Out and In time the first and second
-        halves. Save by name to keep a copy on this device.
-      </div>
-      <div class="strip">${this.draft.cues.map((c, i) => this.row(c, i))}</div>
+      <tour-sequence .cues=${this.draft.cues} .active=${this.activeCue}
+       @edit-cue=${(e:CustomEvent<number>)=>this.activeCue=e.detail}></tour-sequence>
+      ${this.row(this.draft.cues[this.activeCue]!,this.activeCue)}
       <div class="row">
         <button @click=${() => this.add()}>+ Scene</button
         ><button @click=${() => this.add(true)}>+ Current settings</button>
-      </div>`
+      </div>
+      <div class="note">Hold sets the time on screen. Out and In set the two halves of the transition. Save keeps a copy in this browser.</div>`
   }
 }
 customElements.define('tour-editor', TourEditor)

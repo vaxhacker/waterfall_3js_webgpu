@@ -125,7 +125,7 @@ export class LiveMath extends LitElement {
       <summary>Tune waves</summary>
       <p>θ = π′/π · (kx − ωt + φ + m sin ψ)</p>
       <p>π′ changes the cycles of swells, sway and distortions. Projection stays fixed.</p>
-      ${waveControls.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`)}
+      ${waveControls.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .ranges=${s.routeRanges[key]} .sources=${s} .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`)}
       <button @click=${() => emit(this, 'tune', { pi: Math.PI })}>Restore π</button>
     </details>`
   }

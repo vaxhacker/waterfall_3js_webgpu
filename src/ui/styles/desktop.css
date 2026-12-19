@@ -1,0 +1,38 @@
+/* Desktop treatments inherit the same panel contrast, radius, tint and focus
+   controls as glass. Title ornaments occupy empty room only. */
+.glass > header:has(> h2) {
+  background: var(--desk-bar, transparent);
+  color: var(--desk-ink, inherit);
+}
+.glass > header > h2 svg,
+.glass > header > b {
+  color: var(--desk-ink, var(--aqua));
+}
+.glass > header > h2:after {
+  content: '';
+  min-width: 0;
+  flex: 1;
+  height: var(--desk-stripe-height, 0);
+  background: var(--desk-stripe, none);
+}
+.glass > header:has(> h2) button:hover {
+  color: var(--desk-ink, white);
+  background-color: var(--desk-text, var(--ui-hover));
+}
+button.square {
+  box-shadow: var(--desk-button, none);
+}
+button.square:enabled:active,
+.glass button:enabled:active {
+  box-shadow: var(--desk-field, none);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(section, dialog[open], aside).glass {
+    animation: var(--desk-open, none);
+  }
+  @keyframes window-reveal {
+    from { clip-path: inset(44% 48%); }
+    60% { clip-path: inset(0% 22%); }
+    to { clip-path: inset(0); }
+  }
+}

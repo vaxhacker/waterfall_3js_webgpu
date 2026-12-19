@@ -1,21 +1,14 @@
-import toolpopoverStyles from './styles/tool-popover.css'
 import { html } from 'lit'
 import { balls } from '../sim/settings'
-import { SettingsPanel, emit } from './fields'
-import { action } from './shared'
+import { ToolControls } from './tool-popover'
 
-class ObjectControls extends SettingsPanel {
-  static override styles = [...super.styles, toolpopoverStyles]
+class ObjectControls extends ToolControls {
   protected override render() {
-    return html`<section class="glass">
-      <header>
-        <h2>Objects</h2>
-        ${action('close', 'Close object settings', () => emit(this, 'dismiss', null))}
-      </header>
+    return html`<tool-popover heading="Objects" close-label="Close object settings" .inline=${this.inline}>
       ${this.select('Drop object', 'ball', balls)}
       <small>Click the pool to drop. Flick to throw. Existing objects keep their material and size.</small>
       ${this.sliders('radius', 'dropHeight', 'force', 'bounce', 'wake', 'buoyancy', 'gravity')}
-    </section>`
+    </tool-popover>`
   }
 }
 customElements.define('object-controls', ObjectControls)

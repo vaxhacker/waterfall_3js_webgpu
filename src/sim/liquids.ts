@@ -1,0 +1,101 @@
+export const liquids = {
+  Water: {
+    tint: [0.025, 0.34, 0.31],
+    viscosity: 1,
+    tension: 72,
+    ior: 1.333,
+    density: 997,
+    absorption: 0.62,
+  },
+  Honey: {
+    tint: [1.0, 0.31, 0.016],
+    viscosity: 8500,
+    tension: 61,
+    ior: 1.49,
+    density: 1420,
+    absorption: 1.8,
+  },
+  'Liquid metal': {
+    tint: [0.64, 0.72, 0.83],
+    viscosity: 1.5,
+    tension: 485,
+    ior: 1.65,
+    density: 13540,
+    absorption: 4,
+  },
+  Oil: {
+    tint: [0.125, 0.044, 0.006],
+    viscosity: 110,
+    tension: 32,
+    ior: 1.47,
+    density: 910,
+    absorption: 1.2,
+  },
+  Plasma: {
+    tint: [0.06, 0.44, 1.0],
+    viscosity: 15,
+    tension: 145,
+    ior: 1.56,
+    density: 1850,
+    absorption: 2.5,
+  },
+  Magma: {
+    tint: [1.0, 0.075, 0.006],
+    viscosity: 18000,
+    tension: 350,
+    ior: 1.52,
+    density: 2650,
+    absorption: 4,
+  },
+  'Elmer’s Glue': {
+    tint: [0.91, 0.905, 0.82],
+    viscosity: 3800,
+    tension: 94,
+    ior: 1.45,
+    density: 1080,
+    absorption: 3.75,
+  },
+  'Kool-Aid': {
+    tint: [0.96, 0.006, 0.019],
+    viscosity: 1.3,
+    tension: 71,
+    ior: 1.348,
+    density: 1042,
+    absorption: 1.41,
+  },
+  Mud: { tint: [0.34, 0.22, 0.16], viscosity: 3600, tension: 84, ior: 1.41, density: 1660, absorption: 4 },
+  Methane: {
+    tint: [0.025, 0.26, 0.52],
+    viscosity: 0.2,
+    tension: 17,
+    ior: 1.29,
+    density: 423,
+    absorption: 0.32,
+  },
+  Blood: {
+    tint: [0.24, 0.002, 0.005],
+    density: 1060,
+    viscosity: 4.5,
+    tension: 56,
+    ior: 1.35,
+    absorption: 3.9,
+  },
+  Faeces: {
+    tint: [0.155, 0.061, 0.018],
+    viscosity: 12750,
+    tension: 108,
+    ior: 1.4,
+    density: 1095,
+    absorption: 4,
+  },
+  Sand: {
+    tint: [.81,.48,.193], density:1590,viscosity:64,tension:1,ior:1.54,absorption:4,
+  },
+  Sewage: { tint:[.137,.129,.052], viscosity:24, tension:41, ior:1.359, density:1035, absorption:3.8 },
+  'Toxic waste': { tint:[.158,.94,.025], viscosity:9, tension:47, ior:1.394, density:1160, absorption:3.1 },
+} as const
+export type Liquid = keyof typeof liquids
+export function withLiquid(liquid: Liquid) {
+  const { viscosity, tension, ior, density, absorption } = liquids[liquid]
+  return { liquid, viscosity, tension, ior, density, absorption }
+}

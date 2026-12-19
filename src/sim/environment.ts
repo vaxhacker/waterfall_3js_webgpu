@@ -1,3 +1,4 @@
+import {liquidState} from './liquid-mix'
 import type { Settings } from './settings'
 
 // Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
@@ -52,7 +53,7 @@ export const riverProfiles = {
 export function riverVelocity(s: Settings) {
   if (!s.riverEnabled) return 0
   const speed = s.riverLinked ? riverFlow(s) / (s.riverWidth * s.riverDepth) : s.riverVelocity
-  return speed * (1 - s.freeze / 100)
+  return speed * (1 - s.freeze / 100)*(s.riverLinked?s.fallDirection:1)
 }
 
 export function riverSurface(s: Settings) {
@@ -78,11 +79,9 @@ export function iceThickness(s: Settings, t: number) {
 export function focusDistance(s: Settings, t: number) {
   return Math.max(0.5, s.focus + s.focusPull * Math.sin(t * s.pullRate * 2 * Math.PI))
 }
-export function focalLength(s: Settings) {
-  return s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
-}
+export {focalLength} from './lens'
 export function airState(s: Settings, t: number) {
-  return s.iceHours || s.iceGrowth ? { ...s, freeze: 500 * iceThickness(s, t) } : s
+  return liquidState(s.iceHours || s.iceGrowth ? { ...s, freeze: 500 * iceThickness(s, t) } : s)
 }
 export function fireDynamics(s: Settings) {
   const convection = Math.sqrt(s.gravity * s.flame)

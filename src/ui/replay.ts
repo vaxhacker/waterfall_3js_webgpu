@@ -1,9 +1,11 @@
+import './progress'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
 import { ReplayBuffer, replayFps, replaySeconds } from '../sim/replay'
 import { foundation } from './foundation'
 import { action } from './shared'
 import { icon } from './icons'
+import { type MediaExport, MediaFile } from './media-export'
 import dialogStyles from './styles/dialog.css'
 import replayStyles from './styles/replay.css'
 
@@ -29,9 +31,7 @@ export class InstantReplay extends LitElement {
   private finishing = false
   private message = ''
   private filled = 0
-  private clip = ''
-  private filename = ''
-  private duration = 0
+  private clip: MediaFile | undefined
   private speed = 0.5
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
@@ -109,7 +109,7 @@ export class InstantReplay extends LitElement {
       source.cancelVideoFrameCallback(callback)
       source.pause()
       const stream = source.srcObject as MediaStream | null
-      stream?.getTracks().forEach((track) => track.stop())
+      for(const track of stream?.getTracks()??[])track.stop()
       source.srcObject = null
     }
     try {
@@ -183,12 +183,10 @@ export class InstantReplay extends LitElement {
       if (this.capture !== capture) return
       const result = capture.buffer.clip(capture.width, capture.height)
       if (!result) throw Error()
-      const url = URL.createObjectURL(result.file)
+      const clip = new MediaFile(result.file, `Cascɐdè-replay-${Date.now()}.webm`, result.seconds)
       this.disarm()
       this.clearClip()
-      this.duration = result.seconds
-      this.filename = `Cascɐdè-replay-${Date.now()}.webm`
-      this.clip = url
+      this.clip = clip
       this.requestUpdate()
       await this.updateComplete
       if (this.dialog.open && this.player) {
@@ -200,8 +198,12 @@ export class InstantReplay extends LitElement {
     }
   }
   private clearClip() {
-    if (this.clip) URL.revokeObjectURL(this.clip)
-    this.clip = ''
+    this.clip?.dispose()
+    this.clip = undefined
+  }
+  private closePreview() {
+    this.player?.pause()
+    this.renderRoot.querySelector<MediaExport>('media-export')?.reset()
   }
   override disconnectedCallback() {
     this.disarm()
@@ -214,7 +216,7 @@ export class InstantReplay extends LitElement {
     if (video.paused || restart) void video.play().catch(() => this.requestUpdate())
     else video.pause()
   }
-  private review() {
+  private review(clip: MediaFile) {
     const video = this.player
     const paused = video?.paused ?? true
     const position = video?.currentTime ?? 0
@@ -223,7 +225,7 @@ export class InstantReplay extends LitElement {
         playsinline
         .muted=${true}
         aria-label="Retained waterfall replay"
-        src=${this.clip}
+        src=${clip.url}
         @timeupdate=${() => this.requestUpdate()}
         @play=${() => this.requestUpdate()}
         @pause=${() => this.requestUpdate()}
@@ -246,7 +248,7 @@ export class InstantReplay extends LitElement {
           type="range"
           aria-label="Replay position"
           min="0"
-          max=${this.duration}
+          max=${clip.seconds}
           step="0.01"
           .value=${String(position)}
           aria-valuetext=${`${position.toFixed(2)} seconds`}
@@ -256,7 +258,7 @@ export class InstantReplay extends LitElement {
             this.requestUpdate()
           }}
         />
-        <span>${position.toFixed(1)} / ${this.duration.toFixed(1)} s</span>
+        <span>${position.toFixed(1)} / ${clip.seconds.toFixed(1)} s</span>
         <select
           aria-label="Replay speed"
           @change=${(event: Event) => {
@@ -271,16 +273,17 @@ export class InstantReplay extends LitElement {
         >Silent WebM · Saves at normal speed. Your last replay stays here until you replace it or
         reload.</small
       >
+      <media-export .source=${clip} label="replay"></media-export>
     `
   }
   protected override render() {
-    const review = this.clip && !this.finishing
+    const review = this.finishing ? undefined : this.clip
     return html`
       <dialog
         class="glass"
         aria-label="Instant replay"
         ?data-review=${!!review}
-        @close=${() => this.player?.pause()}
+        @close=${this.closePreview}
       >
         <header>
           <h2>${icon('replay')} Instant replay</h2>
@@ -292,7 +295,7 @@ export class InstantReplay extends LitElement {
             : html`
                 ${
                   review
-                    ? this.review()
+                    ? this.review(review)
                     : this.supported
                       ? html`<p>
                             Enable replay before the splash. Press <strong>U</strong> or choose
@@ -309,7 +312,6 @@ export class InstantReplay extends LitElement {
                 }
                 ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
                 <footer>
-                  ${review ? html`<a class="primary" href=${this.clip} download=${this.filename}>Save replay</a>` : nothing}
                   ${this.supported ? html`<button class=${review ? '' : 'primary'} @click=${this.arm}>Enable replay</button>` : nothing}
                   <button @click=${() => this.dialog.close()}>Back to live</button>
                 </footer>
@@ -329,7 +331,7 @@ export class InstantReplay extends LitElement {
                 >
                   ${icon('replay', 16)} Replay last ${replaySeconds} s
                 </button>
-                <progress aria-label="Replay buffer" max=${replaySeconds} value=${this.filled}></progress>
+                <flow-progress label="Replay buffer" .max=${replaySeconds} .value=${this.filled}></flow-progress>
                 ${action('close', 'Turn off replay', () => this.disarm())}
               </div>
             `

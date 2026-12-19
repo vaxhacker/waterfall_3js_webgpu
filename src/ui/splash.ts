@@ -1,30 +1,23 @@
-import toolpopoverStyles from './styles/tool-popover.css'
-import { html, nothing } from 'lit'
-import { SettingsPanel, emit } from './fields'
+import { html } from 'lit'
 import { splashDefaults, splashRecipes } from '../sim/splash'
-import { action } from './shared'
+import { emit } from './fields'
+import './recipes'
+import { ToolControls } from './tool-popover'
 
-class SplashControls extends SettingsPanel {
-  static override properties = { inline: { type: Boolean } }
-  declare inline: boolean
-  static override styles = [...super.styles, toolpopoverStyles]
+class SplashControls extends ToolControls {
   protected override render() {
-    return html`<section aria-label="Splash settings" class=${this.inline ? '' : 'glass'}>
-      ${
-        this.inline
-          ? nothing
-          : html`<header>
-              <h2>Splash</h2>
-              ${action('close', 'Close splash settings', () => emit(this, 'dismiss', null))}
-            </header>`
-      }
-      <div class="choices">
-        ${Object.entries(splashRecipes).map(([name, recipe]) => html`<button data-tip=${'Load the ' + name.toLowerCase() + ' splash pattern.'} @click=${() => this.tune({ ...splashDefaults, ...recipe })}>${name}</button>`)}
-      </div>
+    return html`<tool-popover heading="Splash" close-label="Close splash settings" .inline=${this.inline}>
+      <recipe-buttons
+        subject="Splash patterns"
+        hint="Load this splash pattern. Use Test burst to try it in the pool."
+        .recipes=${splashRecipes}
+        .base=${splashDefaults}
+        .settings=${this.settings}
+      ></recipe-buttons>
       <button class="replay" @click=${() => emit(this, 'test-splash', null)}>Test burst</button>
       ${this.sliders('burstPower', 'burstDrops', 'burstLift', 'burstReach', 'burstRing', 'burstArc', 'burstYaw', 'burstSpin', 'burstJets', 'burstNoise', 'burstWake', 'burstRadius', 'burstToss', 'spray', 'splashSize', 'crown', 'dropMin', 'dropMax', 'dropBias')}
       <button class="replay" @click=${() => this.tune({ ...splashDefaults })}>Reset pattern</button>
-    </section>`
+    </tool-popover>`
   }
 }
 customElements.define('splash-controls', SplashControls)

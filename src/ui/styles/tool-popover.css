@@ -2,16 +2,9 @@
   display: block;
   min-width: 0;
 }
-:host(:not([inline])) {
-  position: absolute;
-  width: min(335px, 94vw);
-  bottom: calc(100% + 13px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-}
 section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .glass {
@@ -21,23 +14,8 @@ section {
   padding: 16px;
   scrollbar-width: thin;
 }
-header,
-.choices {
+header {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-}
-h2 {
-  margin-right: auto;
-}
-.choices button {
-  border: var(--ui-stroke);
-  padding: 7px 9px;
-  font-size: var(--ui-detail);
-  flex: auto;
-}
-.choices button[aria-pressed='true'] {
-  color: var(--aqua);
-  border-color: var(--aqua);
 }

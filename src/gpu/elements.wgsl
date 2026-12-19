@@ -27,7 +27,7 @@ struct LogVertex {
   let right=normalize(cross(dir,vec3f(0.,1.,0.)));
   let up=normalize(cross(right,dir));
   let norm=radial.x*right+radial.y*up;
-  let radius=select(.073+.034*seed,.058,held)*(.89+.19*u)*(.97+.08*cos(angle*5.+seed));
+  let radius=select((.073+.034*seed)*g.fireBed.x,.058,held)*(.89+.19*u)*(.97+.08*cos(angle*5.+seed));
   let p=warp(start+dir*u+norm*radius);
   let n=select(norm,normalize(dir)*(2.*u-1.),cap);
   return LogVertex(clip(p),p,n,vec3f(radial,u),vec2f(f32(i),select(0.,1.,cap)));
@@ -54,7 +54,7 @@ struct LogVertex {
   let albedo=mix(bark,vec3f(.018,.013,.012)*(.41+detail)+ash*.12,max(ember,.86*wet));
   let n=normalize(v.normal+vec3f(grain-.5,detail-.5,ridges-.5)*.59);
   let view=normalize(g.eye.xyz-v.p);
-  let coal=glowColor(.64*g.fire.z);
+  let coal=glowColor(g.fireLamp.w);
   let emission=coal*ember*ember*(.27+seam*4.7+grain*.45)*g.plume.w*flicker();
   let direct=lightColor()*shadow(v.p+n*.012)*sat(dot(n,g.sun.xyz))*.23;
   let sheen=wet*pow(sat(dot(reflect(-view,n),g.sun.xyz)),24.)*direct;
@@ -77,8 +77,7 @@ const fireMax=vec3f(1.6,1.23,1.6);
   let h=select(g.fire.y*max(.03,g.smoke.w),g.stick.w*.48,held);
   let r=select(g.combustion.x*sqrt(max(.03,g.smoke.w)),.13*g.stick.w,held);
   let base=warp(select(g.pit.xyz,g.stick.xyz,held));
-  let speed=g.combustion.y*sqrt(g.physics.x*h);
-  let lean=.72*h*tanh(.85*g.physics.y/max(.45,speed));
+  let lean=fireBend(h);
   var lo=vec2f(1.);
   var hi=vec2f(-1.);
   for(var k=0u;k<8u;k++){
@@ -129,6 +128,7 @@ struct FlameSample {
   let speed=g.combustion.y*sqrt(g.physics.x*v.shape.y);
   let clock=g.eye.w*speed/v.shape.y;
   let curl=g.combustion.z;
+  let blue=smoothstep(1.,6.,g.fireHeat.z);
   let steps=16+i32(g.post.w)*10;
   let stride=(exit-entry)/f32(steps);
   let opticalStep=g.combustion.w*stride/v.shape.x;
@@ -141,35 +141,47 @@ struct FlameSample {
     let q=o+d*distance;
     let y=max(0.,q.y);
     let drift=vec2f(sin(7.5*y-3.31*clock),cos(8.3*y-2.6*clock));
-    let radial=q.xz-drift*(.027+.134*y)*curl;
-    if(dot(radial,radial)>2.18){continue;}
+    let offset=q.xz-drift*(.027+.134*y)*curl;
+    if(dot(offset,offset)>2.45){continue;}
+    // Trace back along a helix. Rotation preserves the cross-sectional
+    // area and leaves the fuel pockets anchored to the logs.
+    let twist=g.fireFlow.y*y;
+    let sc=vec2f(sin(twist),cos(twist));
+    let radial=vec2f(dot(offset,sc.yx),dot(offset,vec2f(-sc.x,sc.y)));
     // The base has four fuel pockets. As the gas rises the pockets
     // converge and entrain cooler air. All octaves advect upward.
-    let lift=3.7*y-clock*2.15;
-    let coarse=combustionNoise(vec3f(radial*2.45,lift));
+    let lift=(3.7*y-clock*2.15)*g.fireFlow.z;
+    let coarse=combustionNoise(vec3f(radial*2.45*g.fireFlow.z,lift));
     let delta=vec2f(coarse-.5,sin(lift+coarse*4.)*.32)*curl;
-    let flow=vec3f(radial*5.4+delta,1.58*lift+coarse);
+    let flow=vec3f(radial*5.4*g.fireFlow.z+delta,1.58*lift+coarse);
     let eddy=combustionNoise(flow);
     let fine=combustionNoise(2.17*flow.yzx+.67*eddy);
-    let turbulence=(coarse-.5)*.62+(eddy-.5)*.35+(fine-.5)*.16;
+    let turbulence=(coarse-.5)*.62+g.fireFlow.w*((eddy-.5)*.35+(fine-.5)*.16);
     let center=radial+delta*.29;
-    let s=1.-.6*y;
-    let heart=.58*burn-.54*y-length(center);
-    let left=.43-.54*y-length(center-vec2f(-.57,.14)*s);
-    let right=.39-.48*y-length(center-vec2f(.55,.22)*s);
-    let back=.36-.54*y-length(center-vec2f(.06,-.59)*s);
+    // An endpoint-preserving quadratic changes taper without moving
+    // either the fuel bed or the reference height of the crown.
+    let taper=y+(g.fireBed.z-1.)*y*max(0.,1.-y);
+    let s=g.fireBed.y*(1.-.6*taper);
+    let heart=.58*burn-.54*taper-length(center);
+    let left=.43-.54*taper-length(center-vec2f(-.57,.14)*s);
+    let right=.39-.48*taper-length(center-vec2f(.55,.22)*s);
+    let back=.36-.54*taper-length(center-vec2f(.06,-.59)*s);
     let margin=max(max(left,right),max(heart,back));
     let front=margin+turbulence*(.22+.78*curl);
-    let gate=smoothstep(-.13,.025,q.y)*(1.-smoothstep(1.,1.22,y));
-    let flame=smoothstep(-.08,.17,front)*gate;
+    let gate=smoothstep(-.13,.025,q.y)*(1.-smoothstep(1.,1.22,y))*(1.-smoothstep(1.26,1.58,length(q.xz)));
+    let flame=smoothstep(-.08,.17,front/g.fireBed.w)*gate;
     if(flame<.001){continue;}
     if(first==exit){first=distance;}
     let core=smoothstep(.01,.46,front);
-    let kelvin=g.fire.z*(.71+.57*core+.22*eddy-.16*y);
-    let source=glowColor(kelvin)*(.94+6.25*core+1.16*eddy)*burn;
-    // A thin blue reaction zone between the fuel and the luminous soot.
-    let base=exp(-15.*y)*smoothstep(-.04,.03,front)*(1.-smoothstep(.03,.19,front));
-    let emission=source+vec3f(.04,.29,1.35)*base;
+    // Relative fourth-power emission keeps the hot core bright while
+    // entrainment cools the tips. Wien ratios set chromaticity separately.
+    let relative=max(.25,.82+(.18+g.fireHeat.x)*core+.22*(eddy-.5)-g.fireHeat.y*y);
+    let square=relative*relative;
+    let source=glowColor(g.fire.z*relative)*(.45+1.95*square*square)*burn;
+    // A cleaner burn extends the blue reaction zone up the front and
+    // reduces the contribution of glowing soot inside the flame.
+    let base=exp(-mix(15.,1.35,blue)*y)*smoothstep(-.04,.03,front)*(1.-smoothstep(.03,.19+.4*blue,front));
+    let emission=g.fireHeat.w*(source*(1.-.91*blue)+vec3f(.04,.35,1.35)*base*g.fireHeat.z);
     let absorb=1.-exp(-opticalStep*flame*(1.3+1.58*core));
     radiance+=trans*absorb*emission;
     trans*=1.-absorb;
@@ -189,7 +201,7 @@ struct FlameSample {
   let radial=vec2f(cos(angle),sin(angle));
   let g0=g.physics.x;
   let h=g.fire.y;
-  let wind=g.physics.y;
+  let wind=g.fireFlow.x;
   let seed=hash(k+4.);
   if(sparks){
     // Exact drag trajectory with a constant wind. Choose a lifetime
@@ -205,30 +217,51 @@ struct FlameSample {
     let rise=(launch+g0/drag)*travel-g0*age/drag;
     let horizontal=radial*(r.z*g.combustion.x*.94+(.28+1.1*r.z)*travel)+vec2f(wind*(age-travel),0.);
     let pos=g.pit.xyz+vec3f(horizontal.x,.05+rise,horizontal.y);
-    let dx=wind+(radial.x*(.28+1.1*r.z)-wind)*damp;
-    let dy=(launch+g0/drag)*damp-g0/drag;
-    let size=(.003+.005*r.x)*vec2f(1.,1.+min(5.,length(vec2f(dx,dy))*.72));
+    // Use the projected travel during the exposure. This follows the
+    // viewing direction even in the mirrored pass and with camera roll.
+    let lateral=(.28+1.1*r.z)*damp;
+    let velocity=vec3f(wind*(1.-damp)+radial.x*lateral,(launch+g0/drag)*damp-g0/drag,radial.y*lateral);
+    let tail=velocity*min(age,g.fireTrail.y);
+    let p=warp(pos-.5*tail);
+    let a=clip(warp(pos));
+    let b=clip(warp(pos-tail));
+    let scale=vec2f(length(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x)),length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+    let streak=(a.xy-b.xy*a.w/max(.07,b.w))/scale;
+    let rotation=atan2(-streak.x,streak.y+1e-7)+radians(g.flags.y)+g.lens.w*PI;
+    let width=g.fireTrail.x*(.55+.9*r.x);
+    let size=vec2f(width,width+.5*min(.65,length(streak)));
     let alpha=g.smoke.w*g.smoke.x*smoothstep(0.,.07,u)*(1.-smoothstep(.44,1.,u))*smoothstep(0.,.04,rise);
-    return billboard(id,warp(pos),size,2.,alpha,atan2(-dx,dy));
+    var spark=billboard(id,p,size,2.,alpha,rotation);
+    spark.attrs.z=exp(-g.fireTrail.z*age);
+    return spark;
   }
   if(!steam){
     let speed=.42*g.plume.z*sqrt(g0*h);
     let lifetime=min(4.5,4.8/max(.1,speed))*(.78+r.x*.44);
     let t=fract(seed+g.eye.w/lifetime);
     let rise=speed*lifetime*t/(1.+.65*t);
-    let offset=radial*(.3*r.y+t*.22);
+    let spread=g.fireTrail.w*rise;
+    let offset=radial*(.65*g.combustion.x*r.y+.42*spread);
     let swirl=sin(t*7.+k+g.eye.w*.59)*t*.32;
-    let p=g.pit.xyz+vec3f(offset.x+swirl+wind*t*.69,.04+rise,offset.y+.26*t*sin(k+t*3.));
-    let size=(.12+.47*t)*(.75+r.z*.48);
+    let seconds=lifetime*t;
+    let drift=wind*(seconds-.55*(1.-exp(-seconds/.55)));
+    let p=g.pit.xyz+vec3f(offset.x+swirl+drift,.04+rise,offset.y+.26*t*sin(k+t*3.));
+    let size=(.12+.88*spread)*(.75+r.z*.48);
     return billboard(id,warp(p),vec2f(size),0.,g.smoke.y*g.smoke.w*.091*sin(PI*t),angle+t*1.15);
   }
 
   // The pit and tip have separate clocks. Stagger the first emissions so
   // the cloud forms at contact and rolls upward from the actual source.
   let pit=i<340u;
-  let density=select(g.steam.w,g.quench.x,pit)*g.smoke.z;
-  let elapsed=select(g.quench.w,g.quench.y,pit);
-  let source=select(g.steam.xyz,g.pit.xyz,pit);
+  var density=select(g.steam.w,g.quench.x,pit)*g.smoke.z;
+  var elapsed=select(g.quench.w,g.quench.y,pit);
+  var source=select(g.steam.xyz,g.pit.xyz,pit);
+  if(i>=384u){
+    let index=(i-384u)/32u*2u;
+    source=g.steamJets[index].xyz;
+    density=g.steamJets[index].w*g.smoke.z;
+    elapsed=g.steamJets[index+1u].x;
+  }
   let lifetime=g.vapor.y*(.72+.56*r.z);
   let age=elapsed-lifetime*.55*seed*seed;
   if(density<.0001||age<0.){
@@ -239,7 +272,7 @@ struct FlameSample {
   // Integrate lift u/(1 + k t) and horizontal acceleration toward the wind.
   let travel=log(1.+1.14*seconds)/1.14;
   let rise=g.vapor.x*travel*(.61+.55*r.y);
-  let drift=g.condensate.y*wind*(seconds-.55*(1.-exp(-seconds/.55)));
+  let drift=g.condensate.y*g.physics.y*(seconds-.55*(1.-exp(-seconds/.55)));
   let swirl=g.vapor.w*(sin(3.7*seconds+angle)-sin(angle))*.22;
   let radius=select(.08,.37,pit)*sqrt(r.z)+g.vapor.z*travel*(.5+r.x);
   let roll=angle+swirl+g.vapor.w*seconds*(r.y-.5);
@@ -272,15 +305,17 @@ struct FlameSample {
     return vec4f(g.condensate.w*lit,1.-exp(-tau));
   }
   if(v.attrs.x>1.5){
-    let spark=glowColor(g.fire.z*(1.1+.29*v.attrs.y));
-    return vec4f(spark*(3.+7.*exp(-6.*r)),sat(1.62*v.attrs.y*(1.-r)));
+    let heat=v.attrs.z;
+    let spark=glowColor(mix(293.,1.3*g.fire.z,heat));
+    let emission=spark*heat*heat*(3.+7.*exp(-6.*r));
+    return vec4f(gradeTarget(emission,g.fireGrade),sat(1.62*v.attrs.y*heat*(1.-r)));
   }
   // Shared with geothermal vapor. Both clouds receive skylight, only
   // the wood smoke gets a strong warm rim directly above the source.
   let puff=fbm(v.uv*3.6+v.world.xz*1.45+vec2f(0.,-g.eye.w*.39));
   let fog=(1.-r)*(1.-r)*smoothstep(.13,.82,puff);
   let vapor=v.attrs.x>.5;
-  let warm=glowColor(g.fire.z)*flicker()*g.fire.x*exp(-1.43*max(0.,v.world.y-g.pit.y));
+  let warm=gradeTarget(glowColor(g.fire.z),g.fireGrade)*flicker()*g.fire.x*exp(-1.43*distance(v.world,g.pit.xyz));
   let smoke=skyTint()*.24+vec3f(.067,.052,.044)+warm*.51;
   let white=vec3f(.62,.69,.76)+skyTint()*.53;
   return vec4f(select(smoke,white,vapor),sat(v.attrs.y*fog*1.48));

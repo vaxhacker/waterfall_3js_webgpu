@@ -4,6 +4,7 @@ import { foundation } from './foundation'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
 import { action } from './shared'
+import { type MediaExport, MediaFile } from './media-export'
 
 const formats = [
   { name: 'WebM · VP9', type: 'video/webm;codecs=vp9', extension: 'webm' },
@@ -32,13 +33,12 @@ export class ClipRecorder extends LitElement {
   declare private duration: number
   declare private fps: number
   declare private rate: number
-  declare private clip: string
+  declare private clip: MediaFile | undefined
   declare private sound: boolean
   private readonly available =
     typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream
       ? []
       : formats.filter((f) => MediaRecorder.isTypeSupported(f.type))
-  private fileName = ''
   private canvas?: HTMLCanvasElement
   private lab?: Lab
   private recorder: MediaRecorder | undefined
@@ -59,7 +59,6 @@ export class ClipRecorder extends LitElement {
     this.fps = 30
     this.duration = 15
     this.rate = 16
-    this.clip = ''
     this.sound = false
   }
   get busy() {
@@ -78,8 +77,12 @@ export class ClipRecorder extends LitElement {
     this.dialog.showModal()
   }
   private clearClip() {
-    if (this.clip) URL.revokeObjectURL(this.clip)
-    this.clip = ''
+    this.clip?.dispose()
+    this.clip = undefined
+  }
+  private closePreview() {
+    this.renderRoot.querySelector('video')?.pause()
+    this.renderRoot.querySelector<MediaExport>('media-export')?.reset()
   }
   override disconnectedCallback() {
     this.discard = true
@@ -150,8 +153,8 @@ export class ClipRecorder extends LitElement {
           if (chunks.length) {
             this.clearClip()
             const file = new Blob(chunks, { type: recorder.mimeType || format.type })
-            this.fileName = `Cascɐdè-${Date.now()}.${format.extension}`
-            this.clip = URL.createObjectURL(file)
+            const seconds = (performance.now() - start) / 1000
+            this.clip = new MediaFile(file, `Cascɐdè-${Date.now()}.${format.extension}`, seconds)
             this.message = `Clip ready · ${(file.size / 1e6).toFixed(2)} MB`
           } else this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
         }
@@ -184,13 +187,18 @@ export class ClipRecorder extends LitElement {
     return html`<dialog
         class="glass"
         aria-label="Video export"
-        @close=${() => this.renderRoot.querySelector('video')?.pause()}
+        ?data-review=${!!this.clip}
+        @close=${this.closePreview}
       >
         <header>
           <strong>Video export</strong>${action('close', 'Close video export', () => this.dialog.close())}
         </header>
-        ${this.clip ? html`<video playsinline muted controls src=${this.clip}></video>` : nothing}
-        <output role="status">${this.message}</output>
+        <section>
+          ${this.clip ? html`<video playsinline muted controls src=${this.clip.url}></video>` : nothing}
+          <output role="status">${this.message}</output>
+          ${this.clip ? html`<media-export .source=${this.clip}></media-export>` : nothing}
+        </section>
+        <section>
         ${
           !this.available.length
             ? html`<small>This browser has no supported canvas video encoder.</small>`
@@ -247,10 +255,10 @@ export class ClipRecorder extends LitElement {
                   visible.</small
                 >
                 <footer>
-                  <button @click=${this.start}>Start recording</button
-                  >${this.clip ? html`<a href=${this.clip} download=${this.fileName}>Save video</a>` : nothing}
+                  <button @click=${this.start}>Start recording</button>
                 </footer>`
         }
+        </section>
       </dialog>
       ${
         this.recording

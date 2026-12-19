@@ -1,0 +1,88 @@
+:host {
+  display:grid;
+  grid-template-columns:minmax(232px, .86fr) minmax(0,1.14fr);
+  align-items:stretch;
+  gap:18px;
+  --clip:clamp(235px,calc(100dvh - 222px),459px);
+}
+.browse {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  max-height:var(--clip);
+}
+label {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:var(--ui-muted);
+  background:#02141961;
+  border:var(--ui-stroke);
+  border-radius:var(--ui-radius);
+  padding:0 10px;
+  margin:0 0 8px;
+  flex:none;
+}
+label:focus-within {border-color:var(--aqua)}
+label span {font:11px ui-monospace,monospace;}
+input {
+  min-width:0;
+  width:100%;
+  height:36px;
+  background:none;
+  border:0;
+  color:inherit;
+  font:inherit;
+  font-size:var(--ui-label);
+  outline:none;
+}
+input::placeholder {color:var(--ui-muted)}
+.choices {
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#ffffff47 transparent;
+  padding-right:4px;
+}
+.choices button {
+  display:flex;
+  align-items:center;
+  justify-content:start;
+  padding:7px 8px;
+  border:1px solid transparent;
+  width:100%;
+  text-align:left;
+  outline-offset:-3px;
+}
+.choices button + button {margin-top:2px}
+button[aria-selected='true'] {
+  background:color-mix(in srgb,var(--aqua) 10%,transparent);
+  border-color:color-mix(in srgb,var(--aqua) 44%,transparent);
+  color:var(--aqua);
+}
+.choices button div {flex:1;min-width:0}
+strong,small{display:block;overflow-wrap:anywhere}
+strong{font-weight:560;font-size:var(--ui-label)}
+small {font-size:var(--ui-detail);color:var(--ui-muted);margin-top:1px;}
+scene-thumb {width:60px;flex:none;border-radius:5px}
+.selected{
+  min-width:0;
+  display:flex;
+  gap:10px;
+  flex-direction:column;
+  justify-content:space-between;
+}
+.empty {position:absolute;inset:60px 0 auto;text-align:center;font-size:var(--ui-label)}
+.empty button{color:var(--aqua);padding:5px}
+@media(max-width:680px){
+  :host{grid-template-columns:minmax(0,1fr);gap:11px}
+  .browse{height:clamp(139px,calc(100dvh - 412px),290px)}
+  .selected{gap:7px}
+  .choices button{padding:5px 6px}
+}
+@media(max-height:510px) and (min-width:681px){
+  :host{--clip:max(190px,calc(100dvh - 160px));gap:10px;}
+}

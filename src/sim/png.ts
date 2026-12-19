@@ -2,19 +2,31 @@
 // Store the portable ASCII JSON in IFD0 ImageDescription (0x010e).
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const magic = [137, 80, 78, 71, 13, 10, 26, 10]
+export const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+// Animated files also checksum every compressed frame. Do the polynomial
+// division once per possible byte instead of eight iterations per pixel byte.
+const remainders = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let i = 0; i < 8; i++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0)
+  return value
+})
 function crc(bytes: Uint8Array) {
   let value = 0xffffffff
-  for (const byte of bytes) {
-    value ^= byte
-    for (let i = 0; i < 8; i++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0)
-  }
+  for (const byte of bytes) value = (value >>> 8) ^ remainders[(value ^ byte) & 255]!
   return (value ^ 0xffffffff) >>> 0
+}
+export function pngChunk(type: string, data: Uint8Array) {
+  const bytes = new Uint8Array(data.length + 12)
+  const view = new DataView(bytes.buffer)
+  view.setUint32(0, data.length)
+  bytes.set(encoder.encode(type), 4)
+  bytes.set(data, 8)
+  view.setUint32(bytes.length - 4, crc(bytes.subarray(4, -4)))
+  return bytes
 }
 function verify(bytes: Uint8Array) {
   if (
     bytes.length < 45 ||
-    !magic.every((x, i) => bytes[i] === x) ||
+    !pngSignature.every((x, i) => bytes[i] === x) ||
     decoder.decode(bytes.subarray(12, 16)) !== 'IHDR'
   )
     throw Error('Invalid PNG')
@@ -24,20 +36,18 @@ export async function tagPNG(blob: Blob, json: string) {
   const text = encoder.encode(
     json.replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\0',
   )
-  const bytes = new Uint8Array(12 + 26 + text.length)
+  const bytes = new Uint8Array(26 + text.length)
   const v = new DataView(bytes.buffer)
-  v.setUint32(0, bytes.length - 12)
-  bytes.set(encoder.encode('eXIfMM'), 4)
-  v.setUint16(10, 42)
-  v.setUint32(12, 8)
-  v.setUint16(16, 1)
-  v.setUint16(18, 0x010e)
-  v.setUint16(20, 2)
-  v.setUint32(22, text.length)
-  v.setUint32(26, 26)
-  bytes.set(text, 34)
-  v.setUint32(bytes.length - 4, crc(bytes.subarray(4, -4)))
-  return new Blob([blob.slice(0, 33), bytes, blob.slice(33)], { type: 'image/png' })
+  bytes.set(encoder.encode('MM'))
+  v.setUint16(2, 42)
+  v.setUint32(4, 8)
+  v.setUint16(8, 1)
+  v.setUint16(10, 0x010e)
+  v.setUint16(12, 2)
+  v.setUint32(14, text.length)
+  v.setUint32(18, 26)
+  bytes.set(text, 26)
+  return new Blob([blob.slice(0, 33), pngChunk('eXIf', bytes), blob.slice(33)], { type: 'image/png' })
 }
 export async function sceneFromPNG(file: Blob) {
   const bytes = new Uint8Array(await file.slice(0, 8 * 1024 * 1024).arrayBuffer())

@@ -1,6 +1,12 @@
+import {fraction,shareOf} from './liquid-mix'
+import {lensExposure,angleOfView} from './lens'
+import {whirlField} from './whirlpool'
+import {grainRestitution} from './sand'
 import { pourRate } from './pour'
+import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { riverVelocity, riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
+import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from './fire'
 import { detail, liquids, type Settings } from './settings'
 import {
   dropletRadius,
@@ -101,8 +107,23 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
   waves('Wake speed', '√(.64g)', Math.sqrt(0.64 * s.gravity), 'm/s')
+  const whirl=whirlField(s)
+  waves('Orbital speed', 'uθ(R) = U',whirl.speed,'m/s')
+  waves('Inward current','−uᵣ(R) = A', whirl.draw,'m/s')
+  waves('Funnel at centre','D = min(.88h, eU²k/2g)',whirl.depth,'m')
+  waves('Funnel at core rim','Δh(R) = −D / e',-whirl.depth/Math.E,'m')
   const falls = section('Waterfall')
+  falls('Signed transport','v = d H / t',s.fallDirection*LIP/fallTime(s),'m/s')
+  falls('Flow smoothing','α = 1 − exp(−Δt/τ)',s.fallSmoothing?-Math.expm1(-STEP/s.fallSmoothing):1)
   falls('Reference lip', 'H', LIP, 'm')
+  if(s.liquidMix>0){
+    falls('B fraction','w = 2ᵇ x / (1 − x + 2ᵇ x)',100*fraction(s),'%')
+    falls('Mix density','ρ = (1−w)ρA + wρB',s.density,'kg/m³')
+    falls('Mix viscosity','μA¹⁻ʷ μBʷ 2⁴ʷ⁽¹⁻ʷ⁾ᵈ',s.viscosity,'mPa·s')
+    falls('Mixed IOR','n = √((1 + 2R) / (1 − R))',s.ior)
+    falls('Surface tension','σ̄ (1 + 4kw(1−w))',s.tension,'mN/m')
+  }
+  if(shareOf(s,'Sand')>0) falls('Grain restitution','ε = .53b(1 − .92m)',grainRestitution(s))
   falls('Gravity', 'g', s.gravity, 'm/s²')
   falls('Viscosity factor', 'V = 1 + .12 log₁₀(1+μ)', 1 + 0.12 * viscosity)
   falls('Flight time', 'τ = √(2H/g) V / F', fallTime(s), 's')
@@ -150,6 +171,10 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     'P · sin²(r) · (1+cos φ)/2',
     orbitalIrradiance(s.planet, s.planetPhase, s.planetLight),
   )
+  lights('Forward phase gain', '(1 + g) / (1 − g)²', (1+s.lampScatter)/(1-s.lampScatter)**2)
+  lights('Beam reach', 'dₘₐₓ',s.lampReach,'m')
+  lights('Lens ghost count','N',s.flareCount)
+  lights('Starburst step','360° / n',360/s.flareSpikes,'°')
   lights('Star fill', 'star gain · brightness', s.starlight * s.stars)
   for (const id of fixtures) {
     const distance = Math.hypot(s[`${id}X`], s[`${id}Y`], s[`${id}Z`])
@@ -196,43 +221,74 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     'm/s²',
   )
   body('Drag rate underwater', '4 + log₁₀(1+μ) / F', 4 + viscosity / s.fluidity, '/s')
+  body('Stone lift factor', s.skipShape, stoneProfiles[s.skipShape].lift, '×')
   body(
     'Skip threshold at launch',
-    'v (.28 + .006 spin) √(ρ / 997)',
-    s.force * (0.28 + 0.006 * s.spin) * Math.sqrt(s.density / 997),
+    'lift · v (.28 + .006 spin) √(ρ / 997)',
+    skipLift(s, s.force, s.density),
     'm/s',
   )
-  body('Spin', 'ω = 2π · spin', 2 * Math.PI * s.spin, 'rad/s')
+  body('Spin', 'ω = ±2π · spin', skipSpin(s), 'rad/s')
+  body('Turn at launch speed', '18° · English · r|ω| / (v + r|ω|)', skipTurn(s, s.skipRadius, s.force), '°')
   body('Unit closing speed impulse', 'J / mᵣ = 1 + e', 1 + s.bounce, 'm/s')
   const heat = section('Heat & ice'),
     bath = boiling(s)
   const fire = section('Combustion')
   const { speed: updraft, launch, apex, dragTime, peak, smoke } = fireDynamics(s)
+  const age = t % (1.64 * apex)
+  const spark = sparkAt(s, launch, age)
+  const core = 1 + s.coreBoost / 100
+  const radius = fireRadius(s)
+  const blueFront = Math.max(0, (s.blueBase - 1) / 5)
+  const soot = 1 - 0.91 * blueFront ** 2 * (3 - 2 * blueFront)
   fire('Plume velocity', 'u = speed · √(gH)', updraft, 'm/s')
   fire('Turnover frequency', 'u / H', updraft / s.flame, 'Hz')
+  fire('Local crosswind', 'w = wind + draft', s.wind + s.fireDraft, 'm/s')
+  fire('Tip bend', '.72H tanh(.85w / max(.45,u))', fireBend(s), 'm')
+  fire('Turn per metre', 'θ / H', s.flameTwist / s.flame, '°/m')
+  fire('Eddy width', 'r · scale / 2.45', (s.flameRadius * s.fireEddy) / 2.45, 'm')
   fire(
-    'Tip bend',
-    '0.72H tanh(.85w / max(.45,u))',
-    0.72 * s.flame * Math.tanh((0.85 * s.wind) / Math.max(0.45, updraft)),
-    'm',
+    'Primary flicker',
+    '4.21 · rate · u / (2πH)',
+    (4.21 * s.flickerRate * updraft) / (2 * Math.PI * s.flame),
+    'Hz',
   )
   fire('Spark velocity', 'v₀ = launch · √(2gH)', launch, 'm/s')
   fire('Time to apex', 't = ln(1 + k v₀ / g) / k', apex, 's')
   fire('Drag integral', 'D = (1 − exp(−kt)) / k', dragTime, 's')
   fire('Spark apex', 'y = (v₀ + g/k)D − gt/k', peak, 'm')
+  fire('Sample spark age', 'a = time mod (1.64 t)', age, 's')
+  fire('Height above launch', '(v₀ + g/k) D(a) − ga/k', spark.height, 'm')
+  fire('Spark wind drift', 'w · (a − D(a))', spark.drift, 'm')
+  fire('Spark temperature', '293 + (1.3T − 293) · 2^(−a / half-life)', spark.kelvin, 'K')
+  fire('Launch streak limit', 'min(650, v₀ · exposure)', Math.min(650, launch * s.sparkTrail), 'mm')
   fire('Smoke velocity', '.42 lift · √(gH)', smoke, 'm/s')
-  fire('Half-width transmission', 'T = exp(−density)', Math.exp(-s.fireDensity))
-  fire('Mean coal temperature', '.64 T', s.warmth * 0.64, 'K')
-  fire('Green to red', '2.30544 exp(−4024.55/T)', 2.30544 * Math.exp(-4024.55 / s.warmth))
-  fire('Blue to red', '6.28788 exp(−9837.79/T)', 6.28788 * Math.exp(-9837.79 / s.warmth))
-  fire('Light source radius', '.25 + .76 r', 0.25 + 0.76 * s.flameRadius, 'm')
+  fire('Smoke spread at 1 m', '1 m · tan(half-angle)', Math.tan((s.smokeAngle * Math.PI) / 180), 'm')
+  fire('Core transmission over r', 'exp(−(1.30 + 1.58) · density)', Math.exp(-2.88 * s.fireDensity))
+  fire('Mean coal temperature', 'Tᶜ = T · coal heat', coalKelvin(s), 'K')
+  fire('Core temperature', 'T₀ = T · (1 + gain)', s.warmth * core, 'K')
+  fire('Core at full height', 'T₀ − T · cooling', s.warmth * (core - s.tipCooling / 100), 'K')
+  fire('Glowing soot fraction', 'S = 1 − .91 smoothstep(1,6,blue)', soot)
+  fire('Core soot emission', 'S · glow · (.45 + 1.95 (T₀/T)⁴)', soot * s.flameGlow * (0.45 + 1.95 * core ** 4), '×')
+  const [, green, blue] = fireChroma(s.warmth)
+  fire('Green to red', '2.30544 exp(−4024.55/T)', green)
+  fire('Blue to red', '6.28788 exp(−9837.79/T)', blue)
+  fire('Light source radius', 'R = softness · (.25 + .76 r)', radius, 'm')
+  fire(
+    'Bed light at 1 m',
+    '6.5 · power · share / (1 + R²)',
+    (6.5 * s.firePower * s.bedLight) / (100 * (1 + radius ** 2)),
+    '×',
+  )
   const { fuel, enthalpy, buoyancy, rise } = quenchEnergy(s)
-  fire('Bed heat reserve', 'Q = 1220 √(H/1.5) · (T/1750) / cooling', fuel, 'kJ')
+  fire('Log radius scale', '√(fuel load)', Math.sqrt(s.fuelLoad), '×')
+  fire('Bed heat reserve', 'Q = 1220 · load · √(H/1.5) · (Tᶜ/1120) / cooling', fuel, 'kJ')
   fire('Heat per kg', 'q = 2257 + 4.18 max(0,Tᵦ−Tʷ) + 334 ice', enthalpy, 'kJ/kg')
   fire('Water to quench', 'm = Q / q', fuel / enthalpy, 'kg')
   fire('Drying rate', 'k = ln(2) / drying half-life', Math.LN2 / s.fireDrying, '/s')
   fire('Moisture after 1 s', '100 exp(−k · 1 s)', 100 * 2 ** (-1 / s.fireDrying), '%')
-  optics('Focal length', 'f = sensor / (2 tan(FOV / 2))', focalLength(s), 'mm')
+  optics('Focal length', s.lensMm>0?'f = lens setting':'f = sensor / (2 tan(FOV / 2))', focalLength(s), 'mm')
+  optics('Vertical view','2 atan(h / 2f)',angleOfView(s),'°')
   optics('Entrance pupil', 'f / N', focalLength(s) / s.fStop, 'mm')
   optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
   heat('Ice thickness', '√(h₀² − 2κ Tₐ t / ρL)', 0.2 * s.freeze, 'cm')
@@ -305,7 +361,8 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
   space('Planet spin', 't · spin', t * s.rotation, '°')
   const lens = section('Lens & film')
-  lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** s.exposure * s.iso) / 100, '×')
+  lens('Lens exposure','EV − ND + link log₂(125t (2.8/N)²)',lensExposure(s),'EV')
+  lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** lensExposure(s) * s.iso) / 100, '×')
   lens(
     'Trail retention at 60 Hz',
     '2^(−1 / (60 · shutter))',

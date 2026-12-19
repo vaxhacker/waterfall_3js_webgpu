@@ -1,16 +1,16 @@
 import lfoStyles from './styles/lfo.css'
+import './route-list'
 import { html, svg, nothing } from 'lit'
 import {
   channels,
-  destination,
   envelopeTimes,
   frequency,
   lfoEnvelope,
   oscillator,
   type Channel,
 } from '../sim/modulation'
-import { shapes, type Parameter } from '../sim/settings'
-import { emit, lfoColors, SettingsPanel } from './fields'
+import { shapes } from '../sim/settings'
+import { lfoColors, SettingsPanel } from './fields'
 
 export class LfoRack extends SettingsPanel {
   static override properties = { time: { type: Number }, channel: { state: true } }
@@ -64,7 +64,6 @@ export class LfoRack extends SettingsPanel {
   protected override render() {
     const id = this.channel,
       s = this.settings
-    const routes = Object.keys(s.routes) as Parameter[]
     return html`<small
         >Tap A–D beside a slider to map a signal. Try mapping a signal to its own rate or another LFO’s
         depth.</small
@@ -82,22 +81,7 @@ export class LfoRack extends SettingsPanel {
             </button>`,
         )}
       </div>
-      <div class="maplist">
-        ${channels.map((letter, i) =>
-          routes
-            .filter((key) => s.routes[key]! & (1 << i))
-            .map(
-              (key) =>
-                html`<button
-                  style=${'--signal:' + lfoColors[letter]}
-                  aria-label=${'Unmap ' + letter + ' from ' + destination(key)}
-                  @click=${() => emit(this, 'map-lfo', { key, bit: 1 << i })}
-                >
-                  ${letter} → ${destination(key)} ×
-                </button>`,
-            ),
-        )}
-      </div>
+      <route-list .routes=${s.routes}></route-list>
       ${this.sliders('tempo')}
       <header style=${'--signal:' + lfoColors[id]}>
         <strong>LFO ${id}</strong>${frequency(s, id).toFixed(2)} Hz
@@ -108,7 +92,7 @@ export class LfoRack extends SettingsPanel {
       <div class="env" style=${'--signal:' + lfoColors[id]}>
         ${this.toggle('ADSR envelope', `envelope${id}`)} ${s[`envelope${id}`] ? this.envelope(id) : nothing}
       </div>
-      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {} })}>
+      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {}, routeRanges:{} })}>
         Clear all mappings
       </button>`
   }

@@ -1,3 +1,6 @@
+import {choices,isChoice,isSwitch,switches,sliderLabel} from './catalog'
+import './precise-value'
+import './route-range'
 import focusStyles from './styles/focus.css'
 import sliderStyles from './styles/slider.css'
 import selectStyles from './styles/select.css'
@@ -5,7 +8,7 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter,type RouteRange, type Settings } from '../sim/settings'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
@@ -31,6 +34,8 @@ export class FlowSlider extends LitElement {
     compact: { type: Boolean },
     mapping: { state: true },
     amounts: { attribute: false },
+    ranges:{attribute:false},
+    sources:{attribute:false},
     editing: { state: true },
   }
   declare mask: number
@@ -40,6 +45,8 @@ export class FlowSlider extends LitElement {
   declare compact: boolean
   declare mapping: boolean
   declare amounts?: Partial<Record<number, number>>
+  declare ranges?: Partial<Record<number, RouteRange>>
+  declare sources?: Settings
   declare private editing: number
   private hold = 0
   private held = false
@@ -145,6 +152,9 @@ export class FlowSlider extends LitElement {
             amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
           })}
       />
+      <route-range .param=${this.param} .range=${this.ranges?.[bit]} .mic=${bit===16} .depth=${bit===16?this.sources?.chainDepth:this.sources?.[`depth${channels[Math.log2(bit)]!}`]}
+        @edit-range=${(e:CustomEvent<RouteRange|null>)=>emit(this,'route-amount',{key:this.param,bit,amount:this.amounts?.[bit]??1,range:e.detail})}>
+      </route-range>
     </div>`
   }
   static override styles = [focusStyles, sliderStyles]
@@ -172,7 +182,8 @@ export class FlowSlider extends LitElement {
             ${this.routeButton(label, 16)}
           </div>`
     return html`<div class="row">
-        <label data-tip=${advice[this.param]} for="v"><span>${label}</span><output>${display}</output></label>
+        <label data-tip=${advice[this.param]} for="v"><span>${label}</span></label>
+        <precise-value .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable
             ? nothing
@@ -233,7 +244,7 @@ export class FlowSelect extends LitElement {
           aria-description=${advice[this.field]}
           @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
         >
-          ${this.options.map((o) => html`<option value=${o} ?selected=${o === this.value}>${o === 'Guild classic' ? 'Guild classic · RuneScape inspired' : o}</option>`)}</select
+          ${this.options.map((o) => html`<option value=${o} ?selected=${o === this.value}>${o}</option>`)}</select
         >${icon('down', 16)}
       </div>`
   }
@@ -252,11 +263,16 @@ export abstract class SettingsPanel extends LitElement {
 
   static override styles = [...foundation, settingsStyles]
 
+  protected control(key: Field) {
+    if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
+    if (isSwitch(key)) return this.toggle(switches[key], key)
+    return this.slider(key, sliderLabel(key))
+  }
   protected tune(patch: Partial<Settings>) {
     emit(this, 'tune', patch)
   }
 
-  private pin(field: Field, label: string) {
+  protected pin(field: Field, label: string) {
     if (!this.pins) return nothing
     const pinned = this.pins.includes(field)
     const action = (pinned ? 'Unpin ' : 'Pin ') + label
@@ -277,7 +293,7 @@ export abstract class SettingsPanel extends LitElement {
       .label=${label}
       .compact=${!!this.pins}
       .mask=${this.settings.routes[key] ?? 0}
-      .amounts=${this.settings.routeAmounts?.[key]}
+      .amounts=${this.settings.routeAmounts?.[key]} .ranges=${this.settings.routeRanges?.[key]} .sources=${this.settings}
       .value=${this.settings[key]}
       >${this.pin(key, label)}</flow-slider
     >`
@@ -302,6 +318,7 @@ export abstract class SettingsPanel extends LitElement {
     const toggle = html`<button
       class=${options.text ? 'toggle' : 'toggle with-switch'}
       aria-label=${label}
+      data-setting=${field}
       data-tip=${advice[field]}
       aria-description=${advice[field]}
       aria-pressed=${on}

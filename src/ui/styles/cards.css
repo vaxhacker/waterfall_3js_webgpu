@@ -19,9 +19,37 @@
   background: #ffffff0b;
   color: #d5e7e7;
 }
-.actions button:last-child {
+.actions button.morph, .actions button:only-child {
   color: var(--aqua);
   background: color-mix(in srgb, var(--aqua) 7%, transparent);
+}
+.mix {
+  color: #ffdfab;
+  gap: 3px;
+  white-space: nowrap;
+}
+.actions button.mix {
+  color: #ffdfab;
+  background: #ffca7b13;
+}
+footer .mix {
+  padding: 11px 8px;
+}
+@container (max-width: 550px) {
+  .actions button.mix {
+    flex: 0.78;
+  }
+  .mix span {
+    display: none;
+  }
+  .actions button.morph {
+    flex: 1.4;
+  }
+}
+@media (max-width: 1120px) {
+  footer .mix span {
+    display: none;
+  }
 }
 .actions button:is(:hover, :focus-visible) {
   background: var(--aqua);
@@ -50,12 +78,6 @@
   height: 100%;
   z-index: -2;
   transition: transform 0.35s ease;
-}
-.picture span {
-  position: absolute;
-  inset: 0;
-  background-size: 810% auto;
-  background-repeat: no-repeat;
 }
 .card::after,
 .card::before {

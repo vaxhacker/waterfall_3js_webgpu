@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -10,6 +11,8 @@ const { outputFiles } = await build({
       export { Simulation, STEP } from './src/sim/dynamics'
       export { defaults } from './src/sim/settings'
       export { SkipSchedule, skipRecipes } from './src/sim/skipping'
+      export { stoneProfiles, stoneTints, stoneDefaults } from './src/sim/stone'
+      export { searchSettings } from './src/ui/catalog'
       export { Terrain } from './src/sim/terrain'
       export { landscape } from './src/gpu/landscape'
     `,
@@ -32,9 +35,13 @@ const {
   defaults,
   SkipSchedule,
   skipRecipes,
+  stoneProfiles,
+  stoneTints,
+  stoneDefaults,
+  searchSettings,
   Terrain,
   landscape,
-} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const profile = { ...defaults, autoSkip: true, skipBurst: 3, skipGap: 0.1, skipInterval: 1, skipJitter: 0 }
 
 function launches(settings, ticks) {
@@ -115,6 +122,85 @@ test('all five recipes launch real, skipping stones in the default landscape', (
       name,
     )
   }
+})
+
+function firstImpact(patch) {
+  const sim = new Simulation()
+  const settings = { ...defaults, force: 10, wind: 0, skipMist: 0, ...patch }
+  sim.skip(new Vector3(0, 0, 7), new Vector3(0, 0, -1), settings)
+  const stone = sim.bodies[0]
+  // Editing the panel between release and contact changes only later shots.
+  const next = { ...settings, ...stoneDefaults, spin: 0 }
+  for (let i = 0; i < 100 && !sim.impacts.length; i++) sim.tick(next)
+  assert.ok(sim.impacts.length)
+  return stone
+}
+
+test('English bends skips relative to the throw, with no speed gain or turn at zero spin', () => {
+  const straight = firstImpact({ skipEnglish: 0 })
+  const left = firstImpact({ skipEnglish: -100 })
+  const right = firstImpact({ skipEnglish: 100 })
+  const stopped = firstImpact({ skipEnglish: 100, spin: 0 })
+  for (const rock of [straight, left, right, stopped]) assert.equal(rock.skips, 1)
+  assert.ok(left.v.x < -1 && right.v.x > 1)
+  assert.equal(left.v.x, -right.v.x)
+  assert.equal(left.angle, -right.angle)
+  assert.equal(straight.v.x, 0)
+  assert.equal(stopped.v.x, 0)
+  assert.ok(Math.abs(straight.v.length() - right.v.length()) < 1e-9)
+})
+
+test('profiles change lift, and every mineral and shape round-trips through settings', () => {
+  assert.equal(firstImpact({ skipShape: 'Disc', force: 6 }).skips, 1)
+  assert.equal(firstImpact({ skipShape: 'Cobble', force: 6 }).skips, 0)
+  for (const [skipShape, profile] of Object.entries(stoneProfiles)) {
+    assert.ok(Number.isInteger(profile.mesh))
+    for (const [skipColor, tint] of Object.entries(stoneTints)) {
+      const s = { ...defaults, skipShape, skipColor }
+      const verified = validateSettings(s)
+      assert.equal(verified.skipShape, skipShape)
+      assert.equal(verified.skipColor, skipColor)
+      assert.equal(Math.fround(tint), tint)
+    }
+  }
+  assert.throws(() => validateSettings({ ...defaults, skipColor: 'Unknown' }), /skipColor/)
+  assert.throws(() => validateSettings({ ...defaults, skipShape: 'Unknown' }), /skipShape/)
+  assert.throws(() => validateSettings({ ...defaults, skipEnglish: -101 }), /invalid number/)
+  assert.ok(searchSettings('rock shape').includes('skipShape'))
+  assert.ok(searchSettings('rock size').includes('skipRadius'))
+  assert.ok(searchSettings('jade stone').includes('skipColor'))
+  assert.ok(searchSettings('English spin').includes('skipEnglish'))
+})
+
+test('automatic and manual stones keep individual releases across saves and older scenes still load', () => {
+  const sim = new Simulation()
+  const camera = new CameraRig()
+  const first = { spin: 33, skipEnglish: -75, skipColor: 'Jade', skipShape: 'Oval' }
+  const next = { spin: 12, skipEnglish: 70, skipColor: 'Jasper', skipShape: 'Tile' }
+  sim.tick({ ...profile, ...first })
+  sim.skip(new Vector3(1, 0, 3), new Vector3(1, 0, 0), { ...defaults, ...next, skipRadius: 0.26 })
+  const saved = sceneJSON(defaults, camera, sim, 0)
+  const restored = new Simulation()
+  restoreScene(saved, camera, restored)
+  assert.deepEqual(
+    restored.bodies.map((b) => b.stone),
+    [first, next],
+  )
+  assert.equal(restored.bodies[1].radius, 0.26)
+  for (const patch of [{ skipShape: 'Bad' }, { skipColor: 'Bad' }, { skipEnglish: 101 }, { spin: -1 }]) {
+    const invalid = JSON.parse(saved)
+    Object.assign(invalid.physics.bodies[1].stone, patch)
+    assert.throws(() => restoreScene(JSON.stringify(invalid), camera, restored))
+    assert.deepEqual(
+      restored.bodies.map((b) => b.stone),
+      [first, next],
+    )
+  }
+  const old = JSON.parse(saved)
+  for (const key of Object.keys(stoneDefaults)) delete old.settings[key]
+  for (const body of old.physics.bodies) delete body.stone
+  assert.deepEqual(restoreScene(JSON.stringify(old), camera, restored).settings, defaults)
+  assert.deepEqual(restored.bodies[0].stone, { ...stoneDefaults, spin: defaults.spin })
 })
 
 test('restoring a mid-group scene continues its sequence and rejects invalid timers atomically', () => {

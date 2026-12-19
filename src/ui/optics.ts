@@ -1,21 +1,17 @@
-import { css, html } from 'lit'
+import { html } from 'lit'
 import { opticsRecipes, opticsDefaults } from '../sim/optics'
 import './recipes'
 import { SettingsPanel } from './fields'
+import controlStack from './styles/control-stack.css'
+
 class OpticalControls extends SettingsPanel {
-  static override styles = [
-    ...super.styles,
-    css`
-      :host {
-        display: grid;
-        gap: 13px;
-      }
-    `,
-  ]
+  static override styles = [...super.styles, controlStack]
+
   protected override render() {
     return html`<recipe-buttons
         .recipes=${opticsRecipes}
         .base=${opticsDefaults}
+        .settings=${this.settings}
         subject="light and time effects"
       ></recipe-buttons>
       <strong>Wave caustics</strong

@@ -1,3 +1,11 @@
+import { framingKeys } from './framing'
+import {foundryTerrain} from './foundry'
+import {hallTerrain} from './liminal'
+import {machineTerrain} from './machines'
+import {transitTerrain} from './transit-station'
+import {maskTerrain} from './mask'
+import {terraceTerrain} from './terraces'
+import { meridianTerrain } from './meridian-controls'
 import {
   channels,
   controls,
@@ -6,12 +14,16 @@ import {
   type Channel,
   type LfoClock,
   type Parameter,
+  type RouteRange,
   type Settings,
 } from './settings'
 export { channels, type Channel }
 
 export const assignable = (key: Parameter) =>
   ![
+    ...framingKeys,
+    ...foundryTerrain,...hallTerrain,...machineTerrain,...transitTerrain,...maskTerrain,...terraceTerrain,...meridianTerrain,
+    'terrainSeed',
     'basin',
     'depth',
     'opening',
@@ -88,15 +100,58 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   }
 }
 
+export type MappingEdit={key:Parameter;bit:number;amount:number;range?:RouteRange|null}
+
+/** Edit a mapping without sharing a nested object with the original preset. */
+export function editMapping(base:Settings,{key,bit,amount,range}:MappingEdit){
+  const routes={...base.routes,[key]:(base.routes[key]??0)|bit}
+  const routeAmounts={...base.routeAmounts,[key]:{...base.routeAmounts[key],[bit]:amount}}
+  const routeRanges={...base.routeRanges}
+  if(range!==undefined){
+    const maps={...routeRanges[key]}
+    if(range===null)delete maps[bit]
+    else maps[bit]=range
+    if(Object.keys(maps).length)routeRanges[key]=maps
+    else delete routeRanges[key]
+  }
+  return {routes,routeAmounts,routeRanges}
+}
+
+const unit=(v:number)=>Math.min(1,Math.max(0,v))
+/** Depth is already applied to both source signals. Oscillators are bipolar,
+ * the detector opens from silence. Reverse a route before shaping its curve. */
+export function rangePosition(range:RouteRange,signal:number,mic:boolean,reverse:boolean){
+  let u=mic?unit(Math.abs(signal)*range.scale):unit(.5+.5*signal*range.scale)
+  if(reverse)u=1-u
+  return u**range.curve
+}
+
 function apply(base: Settings, out: Settings, keys: Parameter[], signals: number[], input: number) {
   for (const key of keys) {
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
-    let delta = mask & 16 ? input * (amounts?.[16] ?? 1) : 0
-    for (let i = 0; i < channels.length; i++)
-      if (mask & (1 << i)) delta += signals[i]! * (amounts?.[1 << i] ?? 1)
+    const ranges=base.routeRanges[key]
     const [, min, max, step] = controls[key]
-    const x = key === 'viscosity' ? base[key] * (max / min) ** delta : base[key] + (max - min) * delta
+    const logarithmic=key==='viscosity'
+    let delta=0, mapped=0, weight=0
+    for(let i=0;i<=channels.length;i++){
+      const bit=1<<i
+      if(!(mask&bit))continue
+      const amount=amounts?.[bit]??1
+      const mic=bit===16
+      const signal=mic?input:signals[i]!
+      const range=ranges?.[bit]
+      if(!range){delta+=signal*amount;continue}
+      const flip=mic && (signal<0 || (signal===0&&base.chainDepth<0))
+      const u=rangePosition(range,signal,mic,flip!==(amount<0))
+      const target=logarithmic?range.min*(range.max/range.min)**u:range.min+(range.max-range.min)*u
+      mapped+=target*Math.abs(amount)
+      weight+=Math.abs(amount)
+    }
+    // Absolute mappings share the destination proportionally. Keep the
+    // original value for any unused weight, then add relative modulation.
+    const origin=weight>1 ? mapped/weight : base[key]*(1-weight)+mapped
+    const x = logarithmic ? origin * (max / min) ** delta : origin + (max - min) * delta
     out[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
   }
 }

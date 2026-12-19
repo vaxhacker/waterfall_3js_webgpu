@@ -4,48 +4,23 @@ import previewStyles from './styles/preview.css'
 import libraryLayout from './styles/library-layout.css'
 import { foundation } from './foundation'
 import { LiveTiles } from './live-tiles'
-import { QuickMorph } from './quick-morph'
+import type { QuickMorph } from './quick-morph'
 import './quick-morph'
 import type { SlideOptions } from '../sim/slides'
-import { css, html, LitElement, nothing, unsafeCSS } from 'lit'
+import type { Side } from '../sim/crossfader'
+import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { riverFlow } from '../sim/environment'
-import { preset, presets } from '../sim/settings'
-import { category, note } from '../sim/gallery'
-import sheet from '../../renders/Gallery.webp'
+import { note } from '../sim/gallery'
+import { sceneCatalog as scenes, sceneFilter, searchTags, tagKey, toggleTag, type Scene } from '../sim/scene-search'
+import './thumbnail'
 import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
-const scenes = presets.map(({ name, description }, index) => {
-  const options = preset(index)
-  const { liquid, gravity, region, lightning, look, backdrop, demo, filter } = options
-  const flow = Number(riverFlow(options).toFixed(2))
-  const group = category(name)
-  const terms = [
-    name,
-    description,
-    region,
-    group,
-    liquid,
-    look,
-    backdrop,
-    demo,
-    filter,
-    note(name),
-    group === 'Briarfall' ? 'RuneScape inspired OSRS fantasy guild' : '',
-    group === 'Screensavers' ? 'After Dark desktop retro' : '',
-    group === 'The Orchard Above the Storm' ? 'Bastion fantasy painterly' : '',
-    group === 'Hotline Broward County' ? 'Hotline Miami Florida neon noir' : '',
-    group === 'Committees of Manitoba' ? 'Boards of Canada BoC' : '',
-    group === 'What if?' ? 'crypto imaginary simulated falls impossible atlas' : '',
-  ]
-    .join(' ')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-  return { index, name, description, group, liquid, gravity, flow, region, lightning, look, terms }
-})
+const quickTags = [
+  'realistic', 'night', 'rain', 'fire', 'ice', 'wildlife',
+  'space', 'surreal', 'retro', 'ambient', 'music', 'telephoto',
+]
 const groups = [
   ...new Set([
     'Natural wonders',
@@ -70,7 +45,6 @@ const groups = [
   name,
   items: scenes.filter((scene) => scene.group === name),
 }))
-type Scene = (typeof scenes)[number]
 export type Preview = (
   canvas: HTMLCanvasElement,
   index: number,
@@ -78,24 +52,19 @@ export type Preview = (
   targetIndex?: number,
 ) => () => void
 
-// The release contact sheet is in preset order with a two-pixel gutter around each tile.
-function thumbnail(index: number) {
-  const x = ((index % 8) * 324 + 2) / (2592 - 320)
-  const y = (Math.floor(index / 8) * 184 + 2) / 180
-  return `background-position:${x * 100}% top;top:${-y * 100}%`
-}
-
 export class PresetBrowser extends LitElement {
   static override properties = {
     preview: { attribute: false },
     options: { attribute: false },
     index: { type: Number },
+    endpoint: {},
     group: { state: true },
     query: { state: true },
     inspected: { state: true },
     rolling: { state: true },
   }
   declare index: number
+  declare endpoint?: Side
   declare group: string
   declare query: string
   declare inspected: number
@@ -120,13 +89,6 @@ export class PresetBrowser extends LitElement {
     cards,
     previewStyles,
     libraryLayout,
-    css`
-      /* The single-file edition embeds a large data URI. A CSS variable
-         can exceed the browser's custom-property limit. */
-      .picture span {
-        background-image: url('${unsafeCSS(sheet)}');
-      }
-    `,
   ]
   override connectedCallback() {
     super.connectedCallback()
@@ -194,6 +156,15 @@ export class PresetBrowser extends LitElement {
     this.inspected = -1
     this.renderRoot.querySelector('article')?.scrollTo(0, 0)
   }
+  private tagButton(label: string, active: Set<string>) {
+    const key = tagKey(label)
+    return html`<button
+      class="tag"
+      aria-label=${`Filter by ${label}`}
+      aria-pressed=${active.has(key)}
+      @click=${() => this.filter(this.group, toggleTag(this.query, label))}
+    >${key}</button>`
+  }
   private hold = 0
   private origin: [number, number] | undefined
   private cancelHold = () => {
@@ -205,6 +176,7 @@ export class PresetBrowser extends LitElement {
   }
   private openMorph(i: number) {
     this.cancelHold()
+    if(this.picker().shadowRoot?.querySelector('dialog[open]'))return
     this.release()
     this.tiles?.pause()
     const picker = this.picker()
@@ -257,6 +229,7 @@ export class PresetBrowser extends LitElement {
     return html`<div class="tile">
       <button
         class="card"
+        data-tip=${this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
         aria-pressed=${i === this.index}
         @pointerenter=${() => this.cue(i)}
         @pointerleave=${this.release}
@@ -264,32 +237,42 @@ export class PresetBrowser extends LitElement {
         @blur=${this.release}
         @click=${() => emit(this, 'choose', i)}
       >
-        <span class="picture" data-preview=${scene.lightning ? nothing : i}
-          ><span style=${thumbnail(i)}></span
-        ></span>
+        <scene-thumb class="picture" .index=${i} data-preview=${scene.lightning ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
         ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
         <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
       </button>
       <div class="actions">
-        <button
-          aria-label=${`Load ${scene.name}`}
-          title="Switch to this scene immediately"
-          @click=${() => emit(this, 'choose', i)}
-        >
-          Load
-        </button>
-        ${this.morphButton(i)}
+        ${this.endpoint ? this.assign(i) : html`
+          <button
+            aria-label=${`Load ${scene.name}`}
+            title="Switch to this scene immediately"
+            @click=${() => emit(this, 'choose', i)}
+          >
+            Load
+          </button>
+          ${this.morphButton(i)}
+          ${this.mix(i)}`}
       </div>
     </div>`
   }
+  private assign(i: number) {
+    return html`<button class="load" aria-label=${`Use ${scenes[i]!.name} as scene ${this.endpoint}`}
+      @click=${() => emit(this, 'choose', i)}>Use as ${this.endpoint}</button>`
+  }
+  private mix(i: number) {
+    return html`<button class="mix" aria-label=${`A/B mix with ${scenes[i]!.name}`}
+      title="Open the scene crossfader with your current settings on A and this preset on B."
+      @click=${() => emit(this, 'mix-with', i)}>A/B<span> mix</span></button>`
+  }
   protected override render() {
-    const terms = this.query.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/\s+/)
+    const matches = sceneFilter(this.query)
+    const active = searchTags(this.query)
     const sections = groups
       .filter((group) => this.group === all || this.group === group.name)
       .map(({ name, items }) => ({
         name,
-        items: items.filter((scene) => terms.every((word) => scene.terms.includes(word))),
+        items: items.filter(matches),
       }))
       .filter((group) => group.items.length)
     const count = sections.reduce((n, g) => n + g.items.length, 0)
@@ -302,7 +285,7 @@ export class PresetBrowser extends LitElement {
       <section class="glass" aria-label="Scene library">
         <header>
           <div class="heading">
-            <h2>${icon('gallery', 21)}Scene library</h2>
+            <h2>${icon('gallery', 21)}${this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}</h2>
             <span role="status">${count} ${count === 1 ? 'preset' : 'presets'}</span>
             ${this.preview ? html`<button class="rolling" aria-pressed=${this.rolling} title="Animate visible cards one at a time. Hover takes priority. Flashing scenes are skipped." @click=${() => (this.rolling = !this.rolling)}>${icon('play', 13)}Live tiles</button>` : nothing}
           </div>
@@ -311,7 +294,8 @@ export class PresetBrowser extends LitElement {
               >${icon('search', 17)}<input
                 type="search"
                 aria-label="Search presets"
-                placeholder="Search presets"
+                aria-description="Combine names, effects and #tags. Press Down to browse or Enter to load the first match."
+                placeholder="Names or #tags"
                 .value=${this.query}
                 @keydown=${(e: KeyboardEvent) => {
                   const first = this.renderRoot.querySelector<HTMLButtonElement>('.card')
@@ -340,9 +324,12 @@ export class PresetBrowser extends LitElement {
             ${icon('close', 18)}
           </button>
         </header>
+        <div class="tags quick-tags" role="group" aria-label="Quick tags">
+          ${quickTags.map((label) => this.tagButton(label, active))}
+        </div>
         <div class="body">
           <article>
-            ${guard([this.index, this.query, this.group], () =>
+            ${guard([this.index, this.query, this.group, this.endpoint], () =>
               sections.map(
                 ({ name, items }) =>
                   html`<div class="collection">
@@ -357,7 +344,7 @@ export class PresetBrowser extends LitElement {
               !count
                 ? html`<div class="empty">
                     <h4>No matching presets</h4>
-                    <p>Try a different name or category.</p>
+                    <p>Remove a tag or try a different category.</p>
                     <button class="reset" @click=${() => this.filter(all, '')}>Show all scenes</button>
                   </div>`
                 : nothing
@@ -371,12 +358,15 @@ export class PresetBrowser extends LitElement {
                     <span>${String(scene.index + 1).padStart(2, '0')} / ${scenes.length}</span>
                   </div>
                   <div class="frame">
-                    <span class="picture"><span style=${thumbnail(scene.index)}></span></span>
+                    <scene-thumb class="picture" .index=${scene.index}></scene-thumb>
                     <canvas width="384" height="216" aria-label="Live preset preview"></canvas
                     ><span class="live">LIVE</span>
                   </div>
                   <h4>${scene.name}</h4>
                   <p>${note(scene.name)}</p>
+                  <div class="tags scene-tags" role="group" aria-label="Scene tags">
+                    ${scene.tags.map((label) => this.tagButton(label, active))}
+                  </div>
                   <dl>
                     <div>
                       <dt>Liquid</dt>
@@ -392,9 +382,9 @@ export class PresetBrowser extends LitElement {
                     </div>
                   </dl>
                   <footer>
-                    ${this.morphButton(scene.index, true)}
+                    ${this.endpoint ? this.assign(scene.index) : html`${this.morphButton(scene.index, true)}${this.mix(scene.index)}`}
                     ${
-                      scene.index === this.index
+                      this.endpoint ? nothing : scene.index === this.index
                         ? html`<span class="active">${icon('check', 16)}Current scene</span>`
                         : html`<button class="load" @click=${() => emit(this, 'choose', scene.index)}>
                             Load scene ${icon('right', 16)}

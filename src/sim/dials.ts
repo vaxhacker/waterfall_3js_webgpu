@@ -1,0 +1,18 @@
+/** Declare each numeric property once. The same record powers initial values,
+ * slider domains, scene validation, search, mappings and accessible hints. */
+type Dial=readonly [value:number,label:string,min:number,max:number,step:number,unit:string,help:string]
+type Catalog=Record<string,Dial>
+type Range=readonly [string,number,number,number,string]
+export function defineDials<const T extends Catalog>(entries:T){
+ type Key=keyof T
+ const defaults={} as Record<Key,number>
+ const controls={} as Record<Key,Range>
+ const advice={} as Record<Key,string>
+ for(const key of Object.keys(entries) as Key[]){
+   const [value,label,min,max,step,unit,help]=entries[key]!
+   defaults[key]=value
+   controls[key]=[label,min,max,step,unit]
+   advice[key]=help
+ }
+ return {controls,defaults,advice}
+}

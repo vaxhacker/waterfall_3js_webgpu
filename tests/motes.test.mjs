@@ -34,7 +34,7 @@ const {
   moteBatches,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-test('particle controls use valid defaults and pack ten finite vectors at both limits', () => {
+test('particle controls use valid defaults and pack thirteen finite vectors at both limits', () => {
   const sim = new Simulation()
   assert.deepEqual(moteBatches(defaults, sim), [])
   for (const [key, [label, min, max, step]] of Object.entries(moteControls)) {
@@ -46,10 +46,10 @@ test('particle controls use valid defaults and pack ten finite vectors at both l
     const s = { ...defaults, fire: true }
     for (const [key, control] of Object.entries(moteControls)) s[key] = control[limit]
     const data = moteUniforms(validateSettings(s), sim)
-    assert.equal(data.length, 40)
+    assert.equal(data.length, 52)
     assert.ok(data.every(Number.isFinite))
     const groups = moteBatches(s, sim)
-    assert.equal(groups.length, limit === 1 ? 0 : 7)
+    assert.equal(groups.length, limit === 1 ? 0 : 8)
     for (const { count, first } of groups) {
       assert.ok(count < 4096 && Number.isInteger(count))
       assert.equal(first % 4096, 0)
@@ -68,7 +68,7 @@ test('particle recipes layer without reseeding other populations and round-trip 
     assert.equal(moteUniforms(single, sim)[20], combined.moteSeed)
   }
   const before = moteBatches(combined, sim)
-  assert.equal(before.length, 7)
+  assert.equal(before.length, 8)
   const noAsh = moteBatches({ ...combined, ash: 0 }, sim)
   assert.deepEqual(
     noAsh,

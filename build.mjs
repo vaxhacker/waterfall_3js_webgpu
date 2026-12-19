@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
+if(test&&process.argv.includes('--browser-log'))process.env.DEBUG='pw:browser'
 const develop = process.argv.includes('--serve') && !test
+const {version}=JSON.parse(await readFile('package.json','utf8'))
+const pageHTML=(await readFile('public/index.html','utf8')).replace('<head>',`<head><meta name="app-version" content="${version}">`)
 const destination = develop ? '.cache/dev' : 'dist'
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
@@ -22,7 +25,7 @@ const options = {
   logLimit: 4,
 }
 if (develop) {
-  const html = await readFile('public/index.html', 'utf8')
+  const html = pageHTML
   await writeFile(
     destination + '/index.html',
     html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js">'),
@@ -39,7 +42,7 @@ if (develop) {
   console.log(`Cascɐdè → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
-  const html = await readFile('public/index.html', 'utf8')
+  const html = pageHTML
   const [site, offline] = await Promise.all([
     build({
       ...options,
@@ -133,8 +136,14 @@ if (develop) {
     await import('./tests/audio.test.mjs')
   } else if (test && process.argv.includes('--startup'))
     await (await import('./tests/startup.mjs')).startupTest()
+  else if (test && process.argv.includes('--quality'))
+    await (await import('./tests/quality.mjs')).qualityTest()
+  else if (test && process.argv.includes('--showcase'))
+    await (await import('./tests/showcase.mjs')).showcaseTest()
   else if (test) {
-    await import('./tests/interface.mjs')
+    // Allow a focused rendering test while the atlas is being regenerated.
+    // The default browser suite always checks the complete interface.
+    if (!process.argv.includes('--smoke-only')) await import('./tests/interface.mjs')
     if (!process.argv.includes('--interface')) {
       const { smokeTest } = await import('./tests/browser.mjs')
       await smokeTest(new URL('./dist/offline.html', import.meta.url).href)

@@ -1,4 +1,13 @@
-import { audioDefaults, rooms, type AudioDesign } from './audio-design'
+import { audioNodes } from './audio-nodes'
+import { createChant } from './chant'
+import { createCarrier } from './carrier'
+import { createSequencer } from './sequencer'
+import { createEqualizer } from './equalizer'
+import { createMixer, type MeterReader, noSignal } from './mixer'
+import { createPercussion } from './percussion'
+import { createSoundscape, createTrails, type SoundScene } from './soundscape'
+import { createReverb } from './reverb'
+import { audioDefaults, type AudioDesign } from './audio-design'
 
 // A short overlap removes the field recording's loop seam. Playback starts
 // just after the head that was folded into the tail, including on wraparound.
@@ -48,132 +57,130 @@ function noiseBuffer(ctx: AudioContext, impulse = false) {
   return buffer
 }
 
-export function grainShape(s: AudioDesign, seconds: number, position: number, pan: number) {
+export function grainShape(
+  s: AudioDesign,
+  seconds: number,
+  position: number,
+  pan: number,
+  reverse = false,
+) {
   const length = s.audioGrainSize / 1000
   const rate = 2 ** (s.audioPitch / 12)
   const spread = s.audioSpread / 100
   const center = s.audioPlayhead / 100
   const region = Math.max(0, seconds - rate * length)
-  const offset = region * Math.min(1, Math.max(0, center + (position - 0.5) * spread))
+  const start = region * Math.min(1, Math.max(0, center + (position - 0.5) * spread))
+  // Mirror the window as well as the source. A stationary playhead must
+  // address the same part of the recording in both directions.
+  const offset = reverse ? region - start : start
   const level = 1 / Math.sqrt(Math.max(1, s.audioDensity * length * 0.375))
   return { length, rate, offset, pan: (2 * pan - 1) * spread, level }
+}
+
+function reverseSample(ctx: AudioContext, sample: AudioBuffer) {
+  const copy = ctx.createBuffer(sample.numberOfChannels, sample.length, sample.sampleRate)
+  for (let c = 0; c < sample.numberOfChannels; c++) {
+    const track = copy.getChannelData(c)
+    track.set(sample.getChannelData(c))
+    track.reverse()
+  }
+  return copy
+}
+
+const harmonics = [3, 4, 6, 8, 9, 12, 15] as const
+export function grainPitch(root: number, rate: number, position: number) {
+  // Move the bank up in octaves with the recording. A high transposition
+  // leaves very little energy in the lowest harmonics of the water.
+  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / root)))
+  const harmonic = harmonics[Math.floor(position * harmonics.length)] ?? 15
+  return root * 2 ** octave * harmonic
 }
 
 const hann = Float32Array.from({ length: 129 }, (_, i) => Math.sin((Math.PI * i) / 128) ** 2)
 
 function createStudio(ctx: AudioContext) {
   const pending = new AbortController()
-  const targets = new WeakMap<AudioParam, number>()
-  function set(param: AudioParam, value: number, transition = 0.035) {
-    if (targets.get(param) === value) return
-    targets.set(param, value)
-    param.setTargetAtTime(value, ctx.currentTime, transition)
-  }
-  function gain(value: number) {
-    const g = ctx.createGain()
-    g.gain.value = value
-    return g
-  }
-  function filter(type: BiquadFilterType, frequency: number) {
-    const f = ctx.createBiquadFilter()
-    f.type = type
-    f.frequency.value = frequency
-    f.Q.value = 0
-    return f
-  }
-  function oscillator(frequency: number, type: OscillatorType = 'sine') {
-    const o = ctx.createOscillator()
-    o.type = type
-    o.frequency.value = frequency
-    o.start()
-    return o
-  }
-  function pan(value: number) {
-    const p = ctx.createStereoPanner()
-    p.pan.value = value
-    return p
-  }
+  const nodes = audioNodes(ctx)
+  const { set, gain, filter, oscillator, pan } = nodes
   function saturate() {
     const limiter = ctx.createWaveShaper()
     limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2) * 0.5)
     return limiter
   }
 
-  const mix = gain(1)
-  const drive = gain(1)
-  const tone = filter('lowpass', 9800)
-  const send = gain(1)
+  // Match the existing master processing on the dry and room buses. The
+  // nonlinear drive cannot be subtracted after summing, and a dry-only
+  // channel's echoes must not leak back into the convolution send.
+  function processBus() {
+    const input = gain(1)
+    const drive = gain(1)
+    const tone = filter('lowpass', 9800)
+    const output = gain(1)
+    input.connect(filter('highpass', 27)).connect(drive).connect(saturate()).connect(tone).connect(output)
+    const delay = ctx.createDelay(2)
+    const echo = gain(0)
+    const feedback = gain(0)
+    tone.connect(delay).connect(filter('lowpass', 3400)).connect(echo).connect(output)
+    echo.connect(feedback).connect(delay)
+    let trails: ReturnType<typeof createTrails> | undefined
+    function update(s: AudioDesign) {
+      set(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
+      set(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
+      set(delay.delayTime, 45 / s.audioTempo)
+      set(echo.gain, s.audioEcho * 0.008)
+      set(feedback.gain, 0.77)
+      if (s.audioOrbit) trails ??= createTrails(nodes, tone, output)
+      trails?.(s)
+    }
+    return { input, output, update }
+  }
+  const dryBus = processBus()
+  const roomBus = processBus()
   const direct = gain(1)
   const wet = gain(0)
   const sum = gain(1)
   const output = gain(0)
-  mix.connect(filter('highpass', 27)).connect(drive).connect(saturate()).connect(tone).connect(send)
-  send.connect(direct).connect(sum)
+  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output)
+  const { inputs } = mixer
+  dryBus.output.connect(direct).connect(sum)
   wet.connect(sum)
-  // Bound both listening and capture peaks, including sudden preset and LFO changes.
-  sum.connect(saturate()).connect(output).connect(ctx.destination)
+  const equalizer = createEqualizer(ctx, 'audio')
+  sum.connect(equalizer.input)
+  // Bound listening and capture peaks after EQ, including sudden boosts.
+  equalizer.output.connect(saturate()).connect(output).connect(ctx.destination)
 
-  const delay = ctx.createDelay(2)
-  const echo = gain(0)
-  const feedback = gain(0)
-  tone.connect(delay).connect(filter('lowpass', 3400)).connect(echo).connect(send)
-  echo.connect(feedback).connect(delay)
+  const reverb = createReverb(
+    nodes,
+    roomBus.output,
+    wet,
+    noiseBuffer(ctx, true),
+    (file) => readSound(ctx, file, pending.signal),
+    pending.signal,
+  )
 
-  // Decode each selected space once. An obsolete request may populate the
-  // cache, but must never override a newer room choice.
-  const predelay = ctx.createDelay(0.5)
-  const damping = filter('lowpass', 5500)
-  send.connect(predelay).connect(damping)
-  const gorge = noiseBuffer(ctx, true)
-  const spaces = new Map<number, Promise<AudioBuffer>>()
-  let selected = -1
-  let roomReady = 0
-  let current: { convolver: ConvolverNode; level: GainNode } | undefined
-  function switchSpace(buffer: AudioBuffer) {
-    if (current?.convolver.buffer === buffer || pending.signal.aborted) return
-    const convolver = ctx.createConvolver()
-    convolver.buffer = buffer
-    const level = gain(0)
-    damping.connect(convolver).connect(level).connect(wet)
-    set(level.gain, 1)
-    const old = current
-    if (old) {
-      set(old.level.gain, 0)
-      setTimeout(() => {
-        damping.disconnect(old.convolver)
-        old.convolver.disconnect()
-        old.level.disconnect()
-      }, 230)
-    }
-    current = { convolver, level }
-  }
-  switchSpace(gorge)
-  function selectRoom(index: number) {
-    // Room indices can be LFO targets. Bound rebuilds even at audio-rate edits.
-    if (index === selected || ctx.currentTime < roomReady) return
-    roomReady = ctx.currentTime + 0.25
-    selected = index
-    const file = rooms[index]?.file
-    if (!file) return switchSpace(gorge)
-    let load = spaces.get(index)
-    if (!load) {
-      load = readSound(ctx, file, pending.signal).catch(() => gorge)
-      spaces.set(index, load)
-    }
-    void load.then((ir) => {
-      if (selected === index) switchSpace(ir)
-    })
-  }
-
-  const water = gain(1)
+  // Both water strips share one tide, including its phase and brightness.
   const wave = oscillator(0.12)
   const swell = gain(0)
-  const foam = filter('lowpass', 5200)
   const brightness = gain(0)
-  wave.connect(swell).connect(water.gain)
-  wave.connect(brightness).connect(foam.frequency)
-  water.connect(foam).connect(mix)
+  wave.connect(swell)
+  wave.connect(brightness)
+  function waterStrip(bus: AudioNode) {
+    const inlet = gain(1)
+    const foam = filter('lowpass', 5200)
+    swell.connect(inlet.gain)
+    brightness.connect(foam.frequency)
+    inlet.connect(foam).connect(bus)
+    return { inlet, foam }
+  }
+  const falls = waterStrip(inputs.Falls)
+  const recording = waterStrip(inputs.Field)
+  const water = falls.inlet
   const noise = noiseBuffer(ctx)
+  const percussion = createPercussion(nodes, noise, inputs.Rings)
+  const sequencer = createSequencer(nodes, inputs.Synth)
+  let chant: ReturnType<typeof createChant> | undefined
+  let lastChant = 0
+  let carrierPair: ReturnType<typeof createCarrier> | undefined
   function loop(buffer: AudioBuffer, rate: number) {
     const source = ctx.createBufferSource()
     source.buffer = buffer
@@ -191,8 +198,9 @@ function createStudio(ctx: AudioContext) {
   wind.start(0, 1.1)
   const field = gain(0)
   const substitute = gain(0.72)
-  deep.connect(substitute).connect(field).connect(water)
+  deep.connect(substitute).connect(field).connect(recording.inlet)
   let sample = noise
+  let reversed: AudioBuffer | undefined
   void readSound(ctx, 'audio/water.wav', pending.signal)
     .then((buffer) => {
       if (pending.signal.aborted) return
@@ -202,6 +210,7 @@ function createStudio(ctx: AudioContext) {
       source.connect(fade).connect(field)
       source.start(0, source.loopStart)
       sample = buffer
+      reversed = undefined
       set(fade.gain, 1, 0.12)
       set(substitute.gain, 0, 0.12)
     })
@@ -217,12 +226,12 @@ function createStudio(ctx: AudioContext) {
   oscillator(0.41).connect(gain(990)).connect(resonance.frequency)
   oscillator(3.31).connect(gain(84)).connect(carrier.frequency)
   carrier.connect(ring.gain)
-  wind.connect(resonance).connect(ring).connect(metal).connect(mix)
+  wind.connect(resonance).connect(ring).connect(metal).connect(inputs.Metal)
 
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
-  pad.connect(mix)
+  pad.connect(inputs.Drone)
   const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
     const o = oscillator(110 * ratio, i === 2 ? 'triangle' : 'sine')
     const motion = oscillator(0.02)
@@ -237,9 +246,9 @@ function createStudio(ctx: AudioContext) {
   const drums = gain(0)
   const bells = gain(0)
   const grains = gain(0)
-  drums.connect(mix)
-  bells.connect(mix)
-  grains.connect(mix)
+  drums.connect(inputs.Drums)
+  bells.connect(inputs.Bells)
+  grains.connect(inputs.Grains)
   function strike(
     bus: AudioNode,
     time: number,
@@ -276,10 +285,14 @@ function createStudio(ctx: AudioContext) {
     if (snare) strike(drums, time, 232, 164, 0.105, 0.29)
   }
   let design = audioDefaults
+  let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulse(step: number, time: number, tick: number) {
     const s = design
     const j = step % 16
     const breaks = s.audioBreaks / 100
+    if (s.audioEuclid) percussion.pulse(s, step, time)
+    if (s.audioSynth) sequencer.pulse(s, step, time, tick)
+    if (s.audioPulse) soundscape?.pulse(step, time, s.audioRoot)
     if (s.audioBeat) {
       if (j === 0 || j === 10 || ((j === 7 || j === 14) && Math.random() < breaks))
         strike(drums, time, 157, 44, 0.25, 0.83)
@@ -298,14 +311,27 @@ function createStudio(ctx: AudioContext) {
     }
   }
   function grain(time: number) {
-    const g = grainShape(design, sample.duration, Math.random(), Math.random())
+    const backwards = design.audioReverse > 0 && Math.random() * 100 < design.audioReverse
+    const g = grainShape(design, sample.duration, Math.random(), Math.random(), backwards)
     const src = ctx.createBufferSource()
-    src.buffer = sample
+    if (backwards) {
+      reversed ??= reverseSample(ctx, sample)
+      src.buffer = reversed
+    } else src.buffer = sample
     src.playbackRate.value = g.rate
-    const amp = gain(g.level)
     const window = gain(0)
     window.gain.setValueCurveAtTime(hann, time, g.length)
-    src.connect(window).connect(amp).connect(pan(g.pan)).connect(grains)
+    const tuned = design.audioResonance > 0 && Math.random() * 100 < design.audioResonance
+    if (tuned) {
+      const hz = grainPitch(design.audioRoot, g.rate, Math.random())
+      const resonator = filter('bandpass', Math.min(ctx.sampleRate * 0.44, hz))
+      resonator.Q.value = 18
+      src.connect(resonator).connect(window)
+    } else src.connect(window)
+    window
+      .connect(gain(g.level * (tuned ? 5.2 : 1)))
+      .connect(pan(g.pan))
+      .connect(grains)
     src.start(time, g.offset)
     src.stop(time + g.length)
   }
@@ -317,14 +343,28 @@ function createStudio(ctx: AudioContext) {
     nextGrain = 0,
     step = 0
   let timer: number | undefined
+  // A short history covers both the 140 ms lookahead and swing at 200 BPM.
+  // The UI reads the sounding step, never the most recently scheduled one.
+  const tickTimes: number[] = []
+  function readStep() {
+    if (timer === undefined) return -1
+    for (let i = tickTimes.length - 1; i >= 0; i--)
+      if (tickTimes[i]! <= ctx.currentTime) return step - tickTimes.length + i
+    return -1
+  }
   function schedule() {
     const now = ctx.currentTime + 0.008
     const horizon = now + 0.14
     const s = design
     const tick = 15 / s.audioTempo
+    soundscape?.schedule(s, now, horizon)
+    chant?.schedule(s, now, horizon)
     nextTick = Math.max(nextTick, now)
     while (nextTick < horizon) {
-      pulse(step, nextTick + (step % 2 ? (tick * s.audioSwing) / 100 : 0), tick)
+      const time = nextTick + (step % 2 ? (tick * s.audioSwing) / 100 : 0)
+      pulse(step, time, tick)
+      tickTimes.push(time)
+      if (tickTimes.length > 5) tickTimes.shift()
       nextTick += tick
       step++
     }
@@ -350,21 +390,49 @@ function createStudio(ctx: AudioContext) {
   }
 
   function silence() {
+    if (timer !== undefined) chant?.reset()
     clearInterval(timer)
     timer = undefined
+    tickTimes.length = 0
     set(output.gain, 0, 0.018)
   }
-  function update(flow: number, distance: number, s: AudioDesign) {
+  function update(flow: number, distance: number, s: SoundScene, sceneTime: number) {
     design = s
+    mixer.update(s)
+    dryBus.update(s)
+    roomBus.update(s)
+    equalizer.update(s)
+    percussion.update(s)
+    sequencer.update(s)
+    if (s.audioCarrier) {
+      carrierPair ??= createCarrier(nodes, inputs.Carrier, s)
+      carrierPair.update(s)
+    } else if (carrierPair) {
+      carrierPair.stop()
+      carrierPair = undefined
+    }
+    if (s.audioChant) {
+      chant ??= createChant(nodes, noise, inputs.Chant)
+      lastChant = ctx.currentTime
+    } else if (chant && ctx.currentTime - lastChant > 1) {
+      chant.stop()
+      chant = undefined
+    }
+    chant?.update(s)
+    if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
+      soundscape ??= createSoundscape(nodes, inputs, wind)
+    soundscape?.update(s, sceneTime)
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
     set(output.gain, 0.014 * s.audioLevel * response)
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
-    set(water.gain, 1 - s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
-    set(foam.frequency, cutoff)
+    for (const strip of [falls, recording]) {
+      set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
+      set(strip.foam.frequency, cutoff)
+    }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     set(roar.gain, s.audioRoar * 0.009)
     set(spray.gain, s.audioSpray * 0.014)
@@ -380,16 +448,9 @@ function createStudio(ctx: AudioContext) {
     set(carrier.frequency, 4.7 * s.audioRoot)
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
-    set(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
-    set(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
-    set(delay.delayTime, 45 / s.audioTempo)
-    set(echo.gain, s.audioEcho * 0.008)
-    set(feedback.gain, 0.77)
     set(direct.gain, Math.cos((s.audioReverb * Math.PI) / 200))
     set(wet.gain, Math.sin((s.audioReverb * Math.PI) / 200))
-    set(predelay.delayTime, s.audioPredelay / 1000)
-    set(damping.frequency, Math.min(s.audioDamping, ctx.sampleRate * 0.47))
-    if (s.audioReverb > 0) selectRoom(Math.round(s.audioRoom))
+    reverb(s)
     if (timer === undefined) {
       schedule()
       timer = window.setInterval(schedule, 40)
@@ -400,17 +461,24 @@ function createStudio(ctx: AudioContext) {
     pending.abort()
     void ctx.close()
   }
-  return { ctx, update, output, silence, close }
+  const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
+  return { ctx, update, output, silence, close, readStep, meterLevels }
 }
 
 export class FallsAudio {
   private studio: ReturnType<typeof createStudio> | undefined
+  private revision = 0
   enabled = false
+  readonly meterLevels: MeterReader = (id) =>
+    this.enabled && this.studio ? this.studio.meterLevels(id) : noSignal
+  readonly readStep = () => (this.enabled ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output
   }
 
   async toggle() {
+    if (this.enabled) return this.mute()
+    const token = ++this.revision
     if (!this.studio) {
       const ctx = new AudioContext()
       try {
@@ -422,15 +490,25 @@ export class FallsAudio {
     }
     const studio = this.studio
     await studio.ctx.resume()
-    if (studio !== this.studio) return
-    this.enabled = !this.enabled
-    if (!this.enabled) studio.silence()
+    if (token === this.revision && studio === this.studio) this.enabled = true
   }
 
-  update(flow: number, distance: number, paused: boolean, design: AudioDesign = audioDefaults) {
+  mute() {
+    this.revision++
+    this.enabled = false
+    this.studio?.silence()
+  }
+
+  update(
+    flow: number,
+    distance: number,
+    paused: boolean,
+    design: SoundScene = audioDefaults,
+    sceneTime = 0,
+  ) {
     if (!this.studio || !this.enabled) return
     if (paused) this.studio.silence()
-    else this.studio.update(flow, distance, design)
+    else this.studio.update(flow, distance, design, sceneTime)
   }
 
   capture() {
@@ -452,6 +530,7 @@ export class FallsAudio {
   }
 
   close() {
+    this.revision++
     this.studio?.close()
     this.studio = undefined
     this.enabled = false

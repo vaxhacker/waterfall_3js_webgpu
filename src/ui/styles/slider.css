@@ -1,6 +1,7 @@
 :host {
   display: block;
   font-size: 13px;
+  font-family: var(--desk-font, inherit);
 }
 .row,
 .channels {
@@ -110,29 +111,31 @@ input {
 }
 input::-webkit-slider-runnable-track {
   background: var(--track);
-  height: 4px;
-  border-radius: 6px;
+  height: var(--desk-track, 4px);
+  border-radius: var(--desk-corner, 6px);
+  box-shadow: var(--desk-field, none);
 }
 input::-moz-range-track {
   background: var(--track);
-  height: 4px;
-  border-radius: 6px;
+  height: var(--desk-track, 4px);
+  border-radius: var(--desk-corner, 6px);
+  box-shadow: var(--desk-field, none);
 }
 input::-webkit-slider-thumb {
   appearance: none;
-  width: 12px;
+  width: var(--desk-thumb,12px);
   height: 12px;
-  border-radius: 50%;
+  border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
-  margin-top: -4px;
+  margin-top: calc(var(--desk-track,4px) / 2 - 6px);
   box-shadow:
     0 0 0 2px #142724,
     0 0 10px color-mix(in srgb, var(--aqua) 44%, transparent);
 }
 input::-moz-range-thumb {
-  width: 12px;
+  width: var(--desk-thumb,12px);
   height: 12px;
-  border-radius: 50%;
+  border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
   border: 2px solid #142724;
 }

@@ -1,45 +1,38 @@
+import './progress'
+import './pace-plot'
 import dialogStyles from './styles/dialog.css'
 import benchmarkStyles from './styles/benchmark.css'
 import { foundation } from './foundation'
-import { LitElement, css, html, nothing, svg } from 'lit'
+import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
-import { courses, benchmarkScenes, frameStats, mean, simScore, type Course } from '../sim/benchmark'
+import {
+  courses,
+  benchmarkScenes,
+  frameStats,
+  plotWindowMs,
+  simScore,
+  summarize,
+  type Course,
+  type FrameSample,
+} from '../sim/benchmark'
 import { frameTargets } from '../sim/performance'
 import { preset, presets } from '../sim/settings'
 import { action } from './shared'
 import { emit } from './fields'
+import { versionLabel } from './release'
 
-class PacePlot extends LitElement {
-  static override properties = { data: { attribute: false } }
-  declare data: readonly number[]
-  static override styles = css`
-    :host {
-      display: block;
-    }
-    svg {
-      display: block;
-      width: 100%;
-      height: 55px;
-      background: #0004;
-      border-radius: 5px;
-    }
-  `
-  protected override render() {
-    const max = Math.max(33.34, ...this.data)
-    const y = (ms: number) => 53 - (50 * ms) / max
-    const points = this.data
-      .map((value, i) => `${(i * 300) / Math.max(1, this.data.length - 1)},${y(value)}`)
-      .join(' ')
-    return svg`<svg viewBox="0 0 300 55" preserveAspectRatio="none" aria-label="Frame time history in milliseconds">
-    <path d=${'M0 ' + y(1000 / 60) + ' h300'} stroke="#ffffff66" stroke-dasharray="3 3"/>
-    <polyline fill="none" stroke="var(--aqua)" stroke-width="1.4" points=${points}/>
-  </svg>`
-  }
-}
-customElements.define('pace-plot', PacePlot)
-
-type Segment = { name: string; frames: number[]; gpu: number[] }
+type Segment = { name: string; frames: number[]; samples: FrameSample[] }
 const modes = Object.keys(courses) as Course[]
+function downloadJSON(name: string, result: unknown) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' }))
+  a.download = `${name}-${Date.now()}.json`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
+
+const milliseconds = (n?: number) => (n === undefined ? '—' : `${n.toFixed(1)} ms`)
+
 export class ScorePanel extends LitElement {
   static override properties = {
     lab: { attribute: false },
@@ -69,7 +62,7 @@ export class ScorePanel extends LitElement {
   private lastMode: Course = '1080p Ultra'
   private priorAudio = false
   private get dialog() {
-    return this.renderRoot.querySelector('dialog')!
+    return this.renderRoot.querySelector('dialog')
   }
   get busy() {
     return this.running || !!this.renderRoot?.querySelector('dialog[open]')
@@ -82,20 +75,20 @@ export class ScorePanel extends LitElement {
   }
   open() {
     this.status = ''
-    this.dialog.showModal()
+    this.dialog?.showModal()
     this.requestUpdate()
   }
   private watch = () => {
     this.monitor = !this.monitor
     this.lab.stats.enabled = this.monitor
     this.lab.stats.reset()
-    if (this.monitor) this.dialog.close()
+    if (this.monitor) this.dialog?.close()
   }
   override connectedCallback() {
     super.connectedCallback()
     document.addEventListener('visibilitychange', this.visibility)
     this.tick = window.setInterval(() => {
-      if (this.monitor || this.running) this.requestUpdate()
+      if (this.running || (this.monitor && !this.concealed)) this.requestUpdate()
     }, 240)
   }
   override disconnectedCallback() {
@@ -106,6 +99,7 @@ export class ScorePanel extends LitElement {
   }
   private visibility = () => {
     if (document.hidden && this.running) this.stop('Run canceled because the tab was hidden.')
+    if (document.hidden && this.monitor) this.lab.stats.suspend()
   }
   private start() {
     const lab = this.lab
@@ -149,7 +143,7 @@ export class ScorePanel extends LitElement {
       this.stop('Complete')
       return
     }
-    this.sections.push({ name, frames: [], gpu: [] })
+    this.sections.push({ name, frames: [], samples: [] })
     lab.index = presets.findIndex((item) => item.name === name)
     lab.settings = {
       ...preset(lab.index),
@@ -163,7 +157,6 @@ export class ScorePanel extends LitElement {
     lab.camera.reducedMotion = false
     lab.sim.paused = false
     lab.stats.reset()
-    lab.stats.onGpu = undefined
     this.measuredAt = this.readyAt = 0
     this.status = 'Warming up'
     this.moving = false
@@ -174,17 +167,19 @@ export class ScorePanel extends LitElement {
     const { warmup, duration } = courses[this.mode]
     if (!this.readyAt) this.readyAt = now
     if (now - this.readyAt < warmup) return
-    const part = this.sections.at(-1)!
+    const part = this.sections.at(-1)
+    if (!part) return
     if (!this.measuredAt) {
       this.measuredAt = now
       this.status = 'Measuring'
-      this.lab.stats.onGpu = (ms) => part.gpu.push(ms)
+      this.lab.stats.clearSamples()
       return
     }
     if (delta > 0) part.frames.push(delta)
     this.progress =
       (this.sections.length - 1 + Math.min(1, (now - this.measuredAt) / duration)) / benchmarkScenes.length
     if (now - this.measuredAt < duration || part.frames.length < 2) return
+    part.samples = this.lab.stats.recent()
     this.moving = true
     queueMicrotask(() => {
       if (this.running) this.next()
@@ -196,7 +191,7 @@ export class ScorePanel extends LitElement {
     this.status = message
     if (message !== 'Complete') this.sections = []
     const lab = this.lab
-    lab.stats.onFrame = lab.stats.onGpu = undefined
+    lab.stats.onFrame = undefined
     lab.stats.enabled = this.monitor
     lab.stats.reset()
     lab.recordSize = undefined
@@ -210,40 +205,98 @@ export class ScorePanel extends LitElement {
   private get score() {
     return this.lastMode === 'Quick check' ? null : simScore(this.sections.map((s) => s.frames))
   }
-  private download() {
-    const result = {
+  private metadata() {
+    return {
       version: 1,
+      build: versionLabel,
+      browser:
+        navigator.userAgent.match(/(?:Firefox|Edg)\/\d+/)?.[0] ??
+        navigator.userAgent.match(/(?:Chrome|Version)\/\d+/)?.[0],
+      unit: 'ms',
+      adapter: this.lab.adapterLabel,
+      gpuTimestamps: this.lab.stats.gpuAvailable,
+    }
+  }
+  private download() {
+    downloadJSON('Waterfall-Sim-v1', {
+      ...this.metadata(),
       course: this.lastMode,
       ...courses[this.lastMode],
       score: this.score,
-      unit: 'ms',
-      adapter: this.lab.adapterLabel,
       display: 'SDR',
-      gpuTimestamps: this.lab.stats.gpuAvailable,
-      timing: 'Animation frame submission, GPU time for main graphics passes',
-      scenes: this.sections.map((s) => ({ ...s, ...frameStats(s.frames) })),
-    }
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }))
-    a.download = 'Waterfall-Sim-v1-' + Date.now() + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+      timing:
+        'Submitted animation frame timestamps for score. Diagnostics use wall time. GPU covers main graphics passes.',
+      scenes: this.sections.map(({ name, frames, samples }) => ({
+        name,
+        frames,
+        gpu: samples.flatMap((s) => s.gpuMs ?? []),
+        ...frameStats(frames),
+        diagnostics: summarize(samples),
+      })),
+    })
+  }
+  private trace() {
+    const samples = this.lab.stats.recent()
+    downloadJSON('Waterfall-Trace-v1', {
+      ...this.metadata(),
+      display: this.lab.hdrActive ? 'HDR' : 'SDR',
+      targetFps: this.lab.governor.target,
+      capturedAtMs: performance.now(),
+      paused: this.lab.sim.paused,
+      timing:
+        'Main canvas only. Completion is queue notification latency. GPU is sampled main graphics passes.',
+      summary: summarize(samples),
+      samples,
+    })
   }
   static override styles = [...foundation, dialogStyles, benchmarkStyles]
+  private coursePlot() {
+    let end = 0
+    const data = this.sections
+      .flatMap((s) => s.frames)
+      .map((frameMs) => {
+        end += frameMs
+        return { atMs: end, frameMs, kind: 'submit' }
+      })
+    return html`<pace-plot .data=${data} .end=${end} .span=${end}></pace-plot>`
+  }
   private readings() {
-    const { frames, gpu, gpuAvailable } = this.lab.stats
-    const { fps, ms, low } = frameStats(frames)
+    const { stats, sim, adapterLabel, hdrActive, live } = this.lab
+    const {
+      end,
+      samples,
+      fps,
+      age,
+      frameMs,
+      callbackMs,
+      cpuMs,
+      gpuMs,
+      gaps100ms,
+      queueSkips,
+      pacedSkips,
+      lowFps,
+    } = stats.snapshot(performance.now(), sim.paused)
     return html`<div class="metrics">
-        <span>${fps.toFixed(1)} FPS</span><span>${ms.toFixed(1)} ms</span
-        ><span>1% low · ${low.toFixed(1)}</span>
+        <span title="Submissions in the last second">${fps} FPS</span>
+        <span title="Mean interval between submissions">${milliseconds(frameMs?.mean)}</span>
+        <span>1% low · ${lowFps?.toFixed(1) ?? '—'}</span>
       </div>
-      <pace-plot .data=${frames.slice(-150)}></pace-plot>
-      <small>${this.lab.adapterLabel} · ${this.lab.hdrActive ? 'HDR' : 'SDR'}</small>
-      <div class="row">
-        <span
-          >GPU ·
-          ${gpu.length ? mean(gpu).toFixed(2) + ' ms' : gpuAvailable ? 'Sampling' : 'Unavailable'}</span
-        ><span>${Math.round(this.lab.live.tempo)} BPM</span>
+      <pace-plot .data=${samples} .end=${end} .span=${plotWindowMs}></pace-plot>
+      <div class="readings">
+        <div class="row">
+          <span class="gap" title="Intervals of at least 100 ms">${gaps100ms} ≥100 ms</span>
+          <span class="blocked" title="Callbacks skipped because the queue limit was reached">Queue full ${queueSkips}</span>
+          <span title="Callbacks skipped to stay on pace">Paced ${pacedSkips}</span>
+        </div>
+        <div class="row">
+          <span title="95th percentile interval between animation callbacks">Callback p95 · ${milliseconds(callbackMs?.p95)}</span>
+          <span>${age >= 500 ? `Waiting ${milliseconds(age)}` : `Max gap · ${milliseconds(frameMs?.max)}`}</span>
+        </div>
+        <div class="row">
+          <span title="Mean wall time from callback entry through command submission">CPU submit · ${milliseconds(cpuMs?.mean)}</span>
+          <span title="Sampled main graphics passes on the active scene">GPU · ${gpuMs ? milliseconds(gpuMs.mean) : stats.gpuAvailable ? 'Sampling' : 'Unavailable'}</span>
+        </div>
+        <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · ${Math.round(live.tempo)} BPM</small>
       </div>`
   }
   protected override render() {
@@ -251,18 +304,21 @@ export class ScorePanel extends LitElement {
     const size = courses[this.mode]
     const paused = this.lab.sim.paused
     return html`${
-        this.monitor && !this.running && !this.concealed
-          ? html`<article class="monitor glass">
+      this.monitor && !this.running && !this.concealed
+        ? html`<article class="monitor glass">
               <header>
-                ${paused ? 'Paused · last frames' : this.lab.live.quality + ' · ' + this.lab.dimensions}
+                ${paused ? 'Paused · last frames' : `${this.lab.live.quality} · ${this.lab.dimensions}`}
                 ${action('close', 'Hide performance monitor', this.watch)}
               </header>
               ${this.readings()}
               ${this.lab.governor.target ? html`<small>Target ${this.lab.governor.target} FPS · Next blend ${Math.round(this.lab.governor.incomingScale * 100)}%</small>` : nothing}
-              <button class="download" @click=${() => this.open()}>Waterfall Sim score</button>
+              <footer>
+                <button @click=${this.trace}>Download trace</button>
+                <button @click=${() => this.open()}>Waterfall Sim score</button>
+              </footer>
             </article>`
-          : nothing
-      }
+        : nothing
+    }
       <dialog
         class=${this.running ? 'glass run' : 'glass'}
         aria-label="Performance"
@@ -271,7 +327,7 @@ export class ScorePanel extends LitElement {
         <article>
           <header>
             <strong>Waterfall Sim score</strong>
-            ${this.running ? html`<button @click=${() => this.stop('Canceled')}>Cancel run</button>` : action('close', 'Close performance', () => this.dialog.close())}
+            ${this.running ? html`<button @click=${() => this.stop('Canceled')}>Cancel run</button>` : action('close', 'Close performance', () => this.dialog?.close())}
           </header>
           ${
             this.running
@@ -281,15 +337,15 @@ export class ScorePanel extends LitElement {
                       >${this.status} · ${this.mode}</span
                     >
                   </div>
-                  <progress max="1" value=${this.progress}></progress>${this.readings()}
+                  <flow-progress label="Benchmark progress" .value=${this.progress}></flow-progress>${this.readings()}
                 `
               : html`
                   ${
-                    this.sections.length
+                    this.sections.length && this.dialog?.open
                       ? html`
                           <div class="row">
                             ${this.lastMode} · v1
-                            <output>${this.score === null ? 'Unscored' : this.score + ' pts'}</output>
+                            <output>${this.score === null ? 'Unscored' : `${this.score} pts`}</output>
                           </div>
                           ${this.sections.map((s) => {
                             const { fps, low } = frameStats(s.frames)
@@ -297,7 +353,7 @@ export class ScorePanel extends LitElement {
                               ${s.name}<span>${fps.toFixed(1)} FPS · ${low.toFixed(1)} low</span>
                             </div>`
                           })}
-                          <pace-plot .data=${this.sections.flatMap((s) => s.frames)}></pace-plot>
+                          ${this.coursePlot()}
                           <button class="download" @click=${this.download}>Download results</button>
                         `
                       : nothing
@@ -312,7 +368,7 @@ export class ScorePanel extends LitElement {
                         this.requestUpdate()
                       }}
                     >
-                      ${frameTargets.map((rate) => html`<option .value=${String(rate)} ?selected=${rate === this.lab.governor.target}>${rate ? rate + ' FPS' : 'Off'}</option>`)}
+                      ${frameTargets.map((rate) => html`<option .value=${String(rate)} ?selected=${rate === this.lab.governor.target}>${rate ? `${rate} FPS` : 'Off'}</option>`)}
                     </select>
                   </label>
                   <small
@@ -329,8 +385,7 @@ export class ScorePanel extends LitElement {
                   <small
                     >${size.width} × ${size.height} ·
                     ${this.mode === 'Quick check' ? 'Playback check only' : '3 scenes · 8 seconds each after warmup'}.
-                    Runs in SDR. Stops slides and tours, then restores your scene. Keep this tab
-                    visible.</small
+                    Runs in SDR. Stops slides and tours, then restores your scene. Keep this tab visible.</small
                   >
                   <small
                     >1,000 points at a steady 60 FPS. Each scene contributes 80% average FPS and 20% slowest
@@ -338,7 +393,8 @@ export class ScorePanel extends LitElement {
                   >
                   <small
                     >${this.lab.stats.gpuAvailable ? 'GPU time covers the main graphics passes. It does not measure total GPU usage.' : 'WebGPU is rendering. This browser does not expose GPU timing.'}
-                    The graph shows frame time. The dashed line marks 60 FPS.</small
+                    The live graph shows 8 seconds of submissions. The dashed line marks 60 FPS.
+                    Amber ticks mark a full queue and red marks gaps of 100 ms or more.</small
                   >
                   ${this.status && this.status !== 'Complete' ? html`<span role="status">${this.status}</span>` : nothing}
                   <footer>

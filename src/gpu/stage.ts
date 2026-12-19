@@ -4,32 +4,67 @@ import { Simulation } from '../sim/dynamics'
 import { modulate } from '../sim/modulation'
 import type { SlideFrame } from '../sim/slides'
 import type { Settings } from '../sim/settings'
+import {landscapes} from './cache'
 import type { Renderer } from './renderer'
 
 const stationary = new Set<string>()
 
 // Keep the arriving camera, physics, and GPU wave grid when the transition
-// ends. Only the material atlas and immutable GPU pipelines are shared.
+// ends. Each stage has private clocks and writable buffers. Immutable data
+// such as meshes, noise and pipelines is shared across the renderer family.
 export class Stage {
   camera = new CameraRig()
   sim = new Simulation()
   renderer?: Renderer
   private incoming: Stage | null = null
+  private planned: Settings | undefined
+  get preparing(){return !!this.planned}
   private image: GPUTexture | null = null
   private effect: SlideFrame | undefined
   private blend: SlideFrame | null = null
+  private reversed: boolean | undefined
+  get scrubbing() {
+    return this.reversed !== undefined
+  }
   get blending() {
-    return this.blend !== null
+    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && this.blend.progress < 1))
   }
   attach(renderer: Renderer) {
     this.renderer = renderer
     this.sim.terrain = renderer.terrain
   }
+  private arrival(target:Settings, staged=false) {
+    const next = new Stage()
+    next.attach(this.renderer!.partner(target,staged))
+    next.camera.frame(target)
+    next.camera.reducedMotion = this.camera.reducedMotion
+    this.incoming = next
+    return next
+  }
+  // A tour's next shot is usually far away in gallery order. Prepare only that
+  // one shot, off the critical path. Do not start its physics or camera clock.
+  prepare(target: Settings, morph:boolean, remaining:number,dt:number) {
+    if(!this.renderer || this.blend) return
+    if(this.planned !== target) {
+      this.cancel()
+      this.planned=target
+      landscapes.prefetch(target)
+      this.renderer.prefetch(target)
+    }
+    if(!this.incoming) {
+      if(!landscapes.has(target)) return
+      this.arrival(target,true).renderer!.warm(target,morph)
+    }
+    const frames=Math.max(1, Math.floor((remaining - .3) / Math.max(1/45,dt)))
+    this.incoming?.renderer?.stageUpload(frames)
+  }
   cancel() {
+    this.planned=undefined
     this.incoming?.destroy()
     this.incoming = null
     this.effect = undefined
     this.blend = null
+    this.reversed = undefined
     this.image?.destroy()
     this.image = null
   }
@@ -37,10 +72,42 @@ export class Stage {
     this.cancel()
     this.renderer?.destroy()
   }
+  // The nearer scene receives camera moves, tool input and sound. Crossing
+  // centre exchanges ownership of the two live stages, never their contents.
+  // The shader still composites in its original order, even on a reversal.
+  scrub(frame: SlideFrame, replace?: 'active' | 'other') {
+    if (!this.renderer) return
+    if (!this.scrubbing) this.cancel()
+    else if (this.reversed !== frame.incoming) {
+      const other = this.incoming ?? this.arrival(frame.settings)
+      other.sim.paused = this.sim.paused
+      const { camera, sim, renderer } = this
+      this.camera = other.camera
+      this.sim = other.sim
+      this.renderer = other.renderer!
+      other.camera = camera
+      other.sim = sim
+      other.renderer = renderer
+    }
+    this.reversed = frame.incoming
+    const stage = replace === 'active' ? this : this.incoming
+    if (replace && stage) {
+      stage.sim.clear()
+      stage.renderer?.clear()
+      stage.camera.frame(replace === 'active' ? frame.settings : frame.target)
+    }
+    if (!this.incoming && (frame.progress === 0 || frame.progress === 1)) {
+      // Opening the strip never blocks on building a hidden landscape.
+      this.blend = frame
+      landscapes.prefetch(frame.target)
+      this.renderer.prefetch(frame.target)
+    } else this.transition(frame)
+  }
   transition(frame: SlideFrame) {
     if (!this.renderer) return
-    this.effect =
-      !frame.complete && (frame.mode === 'Cut' || frame.mode === 'Bitshift' || frame.mode === 'Ring mod')
+    if (this.planned && this.planned !== frame.target) this.cancel()
+    const effect =
+      !frame.complete && (frame.mode === 'Cut' || frame.mode === 'Fade' || frame.mode === 'Bitshift' || frame.mode === 'Ring mod')
         ? frame
         : undefined
     if (frame.swap) {
@@ -57,21 +124,21 @@ export class Stage {
         this.camera.frame(frame.target)
       }
     } else if (frame.mode === 'Soft morph' || frame.mode === 'Cascade morph') {
-      if (!this.incoming) {
-        const next = new Stage()
-        next.attach(this.renderer.partner(frame.target))
-        next.camera.frame(frame.target)
-        next.camera.reducedMotion = this.camera.reducedMotion
-        this.incoming = next
-      }
+      if (!this.incoming) this.arrival(frame.target)
       this.blend = frame
     }
+    this.effect=effect
   }
   draw(output: GPUTexture, settings: Settings, steps: number, dt: number, offset: number, budgetScale = 1) {
     const renderer = this.renderer!
     const frame = this.blend
     const next = this.incoming
-    if (frame && next) {
+    if (frame && !this.blending) {
+      if (!next && landscapes.has(frame.target))
+        this.arrival(frame.target, true).renderer!.warm(frame.target, true)
+      this.incoming?.renderer?.stageUpload(4)
+    }
+    if (frame && next && this.blending) {
       if (
         this.image &&
         Math.abs(this.image.width * output.height - this.image.height * output.width) >
@@ -82,17 +149,24 @@ export class Stage {
       }
       this.image ??= renderer.compositeTarget(output.width, output.height, budgetScale)
       const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
+      if (this.scrubbing) next.sim.paused = this.sim.paused
       const state = airState(modulate(frame.target, next.sim.signalTime), next.sim.time)
       const budget = next.sim.advance(elapsed, state)
       next.camera.advance(elapsed, state, stationary)
       next.camera.update(output.width / output.height, state.fov, offset, state)
-      // A floating point intermediate must still use the final display range.
-      next.renderer!.render(this.image, next.camera, next.sim, state, budget, undefined, output.format)
-      renderer.render(output, this.camera, this.sim, settings, steps, {
+      const mix = {
         image: this.image,
         shape: frame.shape,
         progress: frame.progress * (frame.mode === 'Cascade morph' ? -1 : 1),
-      })
+      }
+      // A floating point intermediate must still use the final display range.
+      if (this.reversed) {
+        renderer.render(this.image, this.camera, this.sim, settings, steps, undefined, output.format)
+        next.renderer!.render(output, next.camera, next.sim, state, budget, mix)
+      } else {
+        next.renderer!.render(this.image, next.camera, next.sim, state, budget, undefined, output.format)
+        renderer.render(output, this.camera, this.sim, settings, steps, mix)
+      }
     } else
       renderer.render(output, this.camera, this.sim, settings, steps, undefined, output.format, this.effect)
   }

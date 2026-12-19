@@ -1,7 +1,7 @@
 // Component tests run separately from shader compilation so every inspector
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { chromium } from 'playwright-core'
@@ -16,9 +16,10 @@ const { outputFiles } = await build({
    import './src/ui/math'
    import './src/ui/slides'
    import {equations, topics} from './src/sim/equations'
-   import {modulate} from './src/sim/modulation'
+   import {modulate,editMapping} from './src/sim/modulation'
    import {presets} from './src/sim/settings'
-   window.model={equations,topics,modulate,presets,defaults}
+   import {category} from './src/sim/gallery'
+   window.model={equations,topics,editMapping,modulate,presets,defaults,category}
    import './src/ui/browser'
    import {controls,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -97,9 +98,8 @@ try {
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
   await inspector.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
-      const { key, bit, amount } = detail
       window.amount = detail
-      panel.settings = { ...panel.settings, routeAmounts: { [key]: { [bit]: amount } } }
+      panel.settings = { ...panel.settings,...window.model.editMapping(panel.settings,detail) }
     }),
   )
   const channelA = button('LFO A · Flow rate')
@@ -118,10 +118,35 @@ try {
   assert.equal(await amount.inputValue(), '-100')
   await amount.press('ArrowRight')
   assert.equal(await page.evaluate(() => window.amount.amount), -0.99)
+  const mapRange=inspector.locator('route-range')
+  await mapRange.getByRole('checkbox').check()
+  assert.equal(await mapRange.getByLabel('Max',{exact:true}).inputValue(),'24')
+  await mapRange.getByLabel('Min',{exact:true}).fill('3.125')
+  await mapRange.getByLabel('Min',{exact:true}).press('Enter')
+  assert.equal(await inspector.evaluate(panel=>panel.settings.routeRanges.flow[1].min),3.125)
+  await mapRange.getByLabel('Curve',{exact:true}).fill('2.6')
+  await mapRange.getByLabel('Curve',{exact:true}).press('Escape')
+  assert.equal(await inspector.evaluate(panel=>panel.settings.routeRanges.flow[1].curve),1)
+  await mapRange.getByRole('checkbox').uncheck()
+  assert.deepEqual(await inspector.evaluate(panel=>panel.settings.routeRanges),{})
   await amount.press('Enter')
   await channelA.click()
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 1 })
+  const exact=inspector.getByLabel('Exact value · Flow rate',{exact:true})
+  await button('Edit value · Flow rate').click()
+  await exact.fill('6.0375')
+  await exact.press('Enter')
+  assert.equal(await inspector.evaluate(panel=>panel.settings.flow),6.0375)
+  await button('Edit value · Flow rate').click()
+  assert.equal(await exact.inputValue(),'6.0375')
+  await exact.fill('9')
+  await exact.press('Escape')
+  assert.equal(await inspector.evaluate(panel=>panel.settings.flow),6.0375)
   await button('Pin Flow rate').click()
+  await find.fill('tempo')
+  const paths=await inspector.locator('control-path').evaluateAll(items=>Object.fromEntries(items.map(item=>[item.field,item.shadowRoot.textContent.trim()])))
+  assert.match(paths.audioTempo,/Sound › Make sound › Rhythm › Shared clock/)
+  assert.match(paths.tempo,/LFO › Sync to tempo/)
   await find.fill('mOoN styLe')
   await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
   await button('Pin Moon style').click()
@@ -163,17 +188,50 @@ try {
     const inspector = document.querySelector('flow-inspector')
     const root = inspector.shadowRoot
     const issues = []
+    const locations={}
+    function capture(control,key){
+      if(!key||locations[key])return
+      const path=[]
+      let top=control
+      for(let node=control;node&&node!==root;node=node.parentNode??node.host){
+        if(node.parentNode===root.querySelector('article'))top=node
+        if(node.localName==='settings-details' && node.heading)path.unshift(node.heading)
+        if(node.dataset?.panel)path.unshift(node.dataset.panel)
+        if(node.localName==='lfo-rack'&&key!=='tempo')path.unshift('LFO '+node.channel)
+        if(node.localName==='side-chain')path.unshift('Mic visualizer')
+        if(node.localName==='sound-studio')path.unshift('Make sound')
+        if(node.parentNode?.localName==='section'||node.parentNode?.host?.localName==='rhythm-studio'){
+          for(let sib=node.previousElementSibling;sib;sib=sib.previousElementSibling){
+            if(sib.localName==='strong'){
+              if(sib.textContent.trim().length<25)path.unshift(sib.textContent.trim())
+              break
+            }
+          }
+        }
+      }
+      for(let el=top.previousElementSibling;el;el=el.previousElementSibling){
+        if(!el.matches('.advanced'))continue
+        if(el.classList.contains('open'))path.unshift(el.dataset.group)
+        break
+      }
+      // Recipes list changed controls from any tab, not their home panels.
+      if(path.includes('Scene recipe'))return
+      locations[key]=[inspector.tab,...new Set(path)].join(' › ')
+    }
     async function collect() {
       await inspector.updateComplete
-      const panels = [
-        ...root.querySelectorAll(
-          'lfo-rack,skip-controls,river-controls,pour-controls,waterfall-designer,texture-studio,optical-controls,color-studio,sound-studio,side-chain,splash-controls,mote-controls',
-        ),
-      ]
-      await Promise.all(panels.map((panel) => panel.updateComplete))
-      const fields = (selector) =>
-        [root, ...panels.map((panel) => panel.shadowRoot)].flatMap((el) => [...el.querySelectorAll(selector)])
+      // Traverse Lit panels at any depth. Strip controls, EQ sections and
+      // recipe banks can all be composed without maintaining a tag list.
+      const roots=[root]
+      for(const r of roots){
+        const children=[...r.querySelectorAll('*')].filter(node=>node.shadowRoot && node.localName!=='flow-slider')
+        await Promise.all(children.map(node=>node.updateComplete))
+        roots.push(...children.map(node=>node.shadowRoot))
+      }
+      const fields=(selector)=>roots.flatMap(r=>[...r.querySelectorAll(selector)])
+      for(const toggle of fields('button[data-setting]'))capture(toggle,toggle.dataset.setting)
       for (const slider of fields('flow-slider')) {
+        capture(slider,slider.param)
         await slider.updateComplete
         const shadow = slider.shadowRoot
         const input = shadow.querySelector('input')
@@ -196,6 +254,7 @@ try {
         seen.add(slider.param)
       }
       for (const field of fields('flow-select')) {
+        capture(field,field.field)
         await field.updateComplete
         const select = field.shadowRoot.querySelector('select')
         if (
@@ -211,7 +270,7 @@ try {
     for (const nav of root.querySelectorAll('nav button')) {
       nav.click()
       await collect()
-      for (const button of root.querySelectorAll('.advanced')) {
+      for (const button of root.querySelectorAll('.advanced, .sound-modes button')) {
         button.click()
         await collect()
         if (inspector.expanded === 'Color studio') {
@@ -260,6 +319,7 @@ try {
     }
     return {
       issues,
+      locations,
       missing: window.schema.filter((key) => !seen.has(key)),
       missingRoutes: window.mappable.filter((key) => !mapped.has(key)),
       seen: seen.size,
@@ -267,6 +327,14 @@ try {
       labels: labels.size,
     }
   })
+  const {locations}=result
+  delete result.locations
+  if(process.argv.includes('--write-paths')){
+    const groups={}
+    for(const [key,path] of Object.entries(locations)) (groups[path]??=[]).push(key)
+    const data=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b)).map(([path,keys])=>`  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`).join('\n')
+    await writeFile('src/ui/setting-locations.ts',`// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\n`)
+  }
   assert.deepEqual(result.issues, [])
   assert.deepEqual(result.missing, [])
   assert.deepEqual(result.missingRoutes, [])
@@ -290,6 +358,7 @@ try {
   await page.getByRole('button', { name: 'Glitch & bash' }).click()
   await page.getByRole('button', { name: 'Bash image' }).click()
   assert.ok(await page.evaluate(() => document.querySelector('flow-inspector').settings.glitch > 0))
+  await (await import('./settings-elements.mjs')).checkSettingsElements(page)
   const bg = (await readFile('public/preview.webp')).toString('base64')
   await page.addStyleTag({
     content: `body{margin:0;--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123 url(data:image/webp;base64,${bg}) center/cover fixed}
@@ -350,7 +419,7 @@ try {
     assert.deepEqual(await math.locator('dt').allTextContents(), expected)
     count += expected.length
   }
-  assert.equal(count, 130)
+  assert.ok(count >= 136, 'Keep the full equation catalogue available')
   const geometry = async (name) => {
     await tab(name).click()
     return math.evaluate(async (panel) => {
@@ -402,7 +471,8 @@ try {
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
   assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
-  assert.equal(await library.locator('h3').count(), 29)
+  const totalGroups = await page.evaluate(() => new Set(window.model.presets.map(x => window.model.category(x.name))).size)
+  assert.equal(await library.locator('h3').count(), totalGroups)
   assert.equal(await library.locator('h3').filter({ hasText: 'Living water' }).count(), 1)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
   // Use the real bundled data URI here. A live tile can mask a missing still.
@@ -431,6 +501,24 @@ try {
     list = await library.locator('article').boundingBox()
   assert.ok(rect.y >= list.y && rect.y + rect.height <= list.y + list.height)
   const search = chooser('Search presets')
+  const tags = library.getByRole('group', { name: 'Quick tags' })
+  const night = tags.getByRole('button', { name: 'Filter by night' })
+  await search.fill('rain')
+  const rainCount = await cards.count()
+  await night.press('Enter')
+  assert.equal(await search.inputValue(), 'rain #night')
+  assert.equal(await night.getAttribute('aria-pressed'), 'true')
+  assert.ok((await cards.count()) > 0 && (await cards.count()) < rainCount)
+  await night.click()
+  assert.equal(await search.inputValue(), 'rain')
+  assert.equal(await cards.count(), rainCount)
+  await search.fill('Ember Grotto')
+  await library.getByRole('group', { name: 'Scene tags' })
+    .getByRole('button', { name: 'Filter by blue hour' }).click()
+  assert.equal(await search.inputValue(), 'Ember Grotto #blue-hour')
+  assert.equal(await cards.count(), 1)
+  await search.press('ArrowDown')
+  assert.ok(await cards.first().evaluate((el) => el.matches(':focus')))
   for (const [alias, category] of [
     ['Boards of Canada', 'Committees of Manitoba'],
     ['Bastion', 'The Orchard Above the Storm'],
@@ -450,7 +538,13 @@ try {
   await search.fill('lunar falls')
   assert.equal(await cards.count(), 1)
   await library.evaluate((el) => el.addEventListener('choose', (e) => (window.chosen = e.detail)))
-  await library.evaluate((el) => el.addEventListener('morph', (e) => (window.target = e.detail)))
+  await library.evaluate((el) => {
+    window.morphClicks = 0
+    el.addEventListener('morph', (e) => {
+      window.morphClicks++
+      window.target = e.detail
+    })
+  })
   await library.getByRole('button', { name: 'Morph to Lunar Falls' }).click()
   assert.equal(await page.evaluate(() => window.model.presets[window.target].name), 'Lunar Falls')
   await library.evaluate((el) => el.addEventListener('quick-morph', (e) => (window.quickResult = e.detail)))
@@ -460,6 +554,8 @@ try {
   await page.mouse.down()
   await quick.waitFor({ timeout: 3000 })
   await page.mouse.up()
+  assert.equal(await quick.isVisible(), true)
+  assert.equal(await page.evaluate(()=>window.morphClicks),1)
   await quick.getByRole('button', { name: 'Whirlpool' }).click()
   await quick.getByLabel('Warp').press('End')
   await quick.getByRole('button', { name: /Start morph/ }).click()
@@ -477,6 +573,7 @@ try {
   for (const [width, height] of [
     [1024, 700],
     [844, 390],
+    [704, 800],
     [390, 844],
     [320, 560],
   ]) {
@@ -489,6 +586,7 @@ try {
       ),
       String(width),
     )
+    assert.ok((await search.boundingBox()).width >= 90, 'Search input width at ' + width)
     if (width === 390) await page.screenshot({ path: '.cache/library-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
@@ -532,11 +630,43 @@ try {
   await slides.getByText('Random', { exact: true }).click()
   assert.equal(await slides.evaluate((el) => el.options.shuffle), true)
   await slides.getByRole('button', { name: 'Tours', exact: true }).click()
-  await chooser('Tour presets').selectOption({ label: 'After dark' })
-  assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
-  assert.equal(await chooser('Scene 3').inputValue(), 'Black Mass')
+  const picker=slides.locator('tour-picker')
+  const afterDark=picker.getByRole('option',{name:'After dark',exact:true})
+  const edit=slides.getByRole('button',{name:'Edit tour',exact:true})
+  assert.equal(await edit.getAttribute('aria-expanded'),'false')
+  assert.equal(await slides.locator('tour-sequence,[aria-label="Tour name"]').count(),0)
+  await afterDark.hover()
+  await picker.getByRole('tooltip').getByText('After dark',{exact:true}).waitFor()
+  assert.ok(await picker.locator('figure').count()<=4)
+  await afterDark.click()
+  assert.equal(await afterDark.getAttribute('aria-selected'),'true')
   await page.screenshot({ path: '.cache/tours.png' })
-  assert.ok((await chooser('Scene 1').boundingBox()).width > 200)
+  await picker.getByRole('searchbox').fill('manitoba')
+  await picker.getByRole('searchbox').press('ArrowDown')
+  await picker.getByRole('tooltip').waitFor()
+  const bookends=await picker.locator('figcaption span').allTextContents()
+  assert.equal(bookends.length,4)
+  assert.deepEqual(bookends.slice(0,2),['01','02'])
+  assert.equal(+bookends[3],+bookends[2]+1)
+  await picker.getByRole('option',{name:'Committees of Manitoba'}).press('Escape')
+  assert.equal(await afterDark.count(),0)
+  await picker.getByRole('searchbox').fill('')
+  for(const width of [320,375,390,571,680,681,820,1440]){
+    await page.setViewportSize({width,height:width<680?640:730})
+    const section=slides.locator('section')
+    assert.ok(await section.evaluate(el=>el.clientWidth+1>=el.scrollWidth),'Picker overflow at '+width)
+    const play=await slides.getByRole('button',{name:'Play tour'}).boundingBox()
+    assert.ok(play.y+play.height<=640,'Cannot play without scrolling at '+width)
+    if(width===390)await page.screenshot({path:'.cache/tours-mobile.png'})
+  }
+  await page.setViewportSize({width:1200,height:800})
+  await edit.click()
+  assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
+  assert.equal(await slides.locator('select[aria-label^="Scene "]').count(),1)
+  await slides.getByRole('button',{name:/Edit scene 3 ·/}).click()
+  assert.equal(await chooser('Scene 3').inputValue(), 'Black Mass')
+  assert.ok((await chooser('Scene 3').boundingBox()).width > 200)
+  await page.screenshot({path:'.cache/tour-edit.png'})
   await slides.getByRole('button', { name: 'New', exact: true }).click()
   await slides.getByRole('button', { name: '+ Scene', exact: true }).click()
   await chooser('Scene 2').selectOption({ label: 'Black Mass' })
@@ -550,6 +680,10 @@ try {
   assert.equal(tour.cues[0].scene, 'Black Mass')
   assert.equal(tour.cues[0].hold, 2.5)
   assert.equal(tour.cues[2].settings.liquid, 'Water')
+  await edit.click()
+  await edit.press('Enter')
+  assert.equal(await chooser('Tour name').inputValue(),'My tour')
+  assert.equal(await slides.locator('tour-sequence button').count(),3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))

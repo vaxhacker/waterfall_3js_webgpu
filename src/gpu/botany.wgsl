@@ -78,7 +78,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
    p+=scale*(ring*(.046-.027*t+.111*bulb)+vec3f(.39*t*sin(phase),t*(1.32+r),.42*t*cos(phase)));
   }
  }
- p=warp(p);
+ p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
  return Flora(clip(p),p,uv,vec3f(kind,r,seed));
 }
 @fragment fn floraFS(v:Flora)->@location(0)vec4f{
@@ -128,10 +128,10 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
     albedo=mix(vec3f(.62,.48,.34),paint,cap)*(.67+.4*fine+.11*gill)*(1.-.42*smoothstep(.61,.68,t)*(1.-smoothstep(.69,.72,t)));
    }
    let mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck*g.mycelium.x+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
-   glow=g.alien.w*pigment(hue+.37)*mark*cap*pulse;
+   glow=g.alien.w*pigment(hue+.37)*pow(max(.001,mark),g.living.x)*cap*pulse;
  }
  let light=shadow(v.p+n*.02);
- let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*.48*light*sat(dot(g.sun.xyz,n)))+lightColor()*light*ggx(n,view,.37,.036);
+ let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*light*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+lightColor()*light*ggx(n,view,.37,.036);
  return vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind);
 }
 @vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{

@@ -39,23 +39,6 @@ header {
   border-radius: 7px;
   color: var(--signal);
 }
-.maplist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.maplist button {
-  padding: 4px 7px;
-  background: #ffffff12;
-  font-size: var(--ui-detail);
-  color: var(--signal);
-}
-.maplist button:hover {
-  background: #ffffff26;
-}
-.maplist:empty {
-  display: none;
-}
 .env {
   border-top: 1px solid #ffffff24;
   padding-top: 8px;

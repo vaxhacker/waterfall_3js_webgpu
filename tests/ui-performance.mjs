@@ -29,7 +29,8 @@ export async function profileInterface(page) {
     await measure(
       'World slider input',
       async () => {
-        input.value = (direction = !direction) ? input.min : input.max
+        direction = !direction
+        input.value = direction ? input.min : input.max
         input.dispatchEvent(new Event('input'))
         await panel.updateComplete
         await slider.updateComplete

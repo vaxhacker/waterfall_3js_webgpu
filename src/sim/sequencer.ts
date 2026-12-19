@@ -1,0 +1,324 @@
+import type { audioNodes } from './audio-nodes'
+
+// Two bars of sixteenth notes. The first pitch is a bass note, a separate
+// stack marks chord voicings. Positions may coincide across the two parts.
+type Hit = readonly [at: number, pitch: number, steps: number, accent: number, ...stack: number[]]
+type Sequence = {
+  name: string
+  bass: readonly Hit[]
+  upper: readonly Hit[]
+}
+export const synthPatterns: readonly Sequence[] = [
+  {
+    name: 'Orchard dub',
+    bass: [
+      [0, 0, 3, 1],
+      [5, 7, 1.4, 0.7],
+      [7, 0, 3, 0.94],
+      [11, 3, 1.1, 0.7],
+      [14, -2, 1.6, 0.8],
+      [16, 0, 3.7, 1],
+      [22, 7, 2, 0.76],
+      [25, 5, 1.6, 0.9],
+      [27, 3, 1.7, 0.65],
+      [30, -2, 1.4, 0.81],
+    ],
+    upper: [
+      [2, 19, 0.81, 0.8, 24, 27],
+      [10, 15, 0.74, 1, 19, 26],
+      [18, 19, 1, 0.9, 24, 27],
+      [23, 22, 0.62, 0.47, 26],
+      [26, 17, 0.92, 1, 24, 27],
+    ],
+  },
+  {
+    name: 'Rubber step',
+    bass: [
+      [1, 0, 2, 1],
+      [4, 0, 1.4, 0.85],
+      [7, 12, 1, 0.69],
+      [9, 7, 2.4, 0.92],
+      [13, 3, 1, 0.73],
+      [15, 5, 1, 0.65],
+      [17, 0, 2, 1],
+      [20, 0, 1, 0.84],
+      [22, -2, 2, 0.69],
+      [25, 5, 2.8, 0.91],
+      [29, 7, 1.3, 0.68],
+      [31, 3, 1, 0.57],
+    ],
+    upper: [
+      [0, 14, 1, 1, 19, 22],
+      [6, 26, 0.67, 0.65],
+      [10, 19, 2, 0.83, 24],
+      [14, 22, 0.75, 0.67, 29],
+      [22, 26, 0.56, 0.64],
+      [26, 17, 1.75, 1, 24, 27],
+      [30, 19, 1.22, 0.57, 26],
+    ],
+  },
+  {
+    name: 'Contrary motion',
+    bass: [
+      [0, 0, 2, 1],
+      [3, 3, 1, 0.82],
+      [5, 6, 2.3, 0.86],
+      [8, 7, 1.6, 0.74],
+      [11, 0, 2, 0.94],
+      [14, 1, 1.6, 0.7],
+      [16, 0, 1.7, 1],
+      [19, 6, 1.1, 0.71],
+      [22, 5, 1.2, 0.94],
+      [24, 3, 2, 0.8],
+      [27, -2, 0.7, 0.86],
+      [29, 0, 2, 0.68],
+    ],
+    upper: [
+      [0, 31, 1, 0.7],
+      [2, 27, 0.65, 0.9],
+      [4, 25, 1.5, 0.74],
+      [7, 24, 0.67, 1, 31],
+      [9, 22, 2, 0.77],
+      [13, 19, 0.66, 0.9],
+      [17, 18, 2, 0.7],
+      [20, 22, 0.76, 0.8, 27],
+      [23, 25, 1, 0.65],
+      [26, 31, 1.5, 0.95],
+      [30, 30, 0.63, 0.74],
+    ],
+  },
+  {
+    name: 'Stutter acid',
+    bass: [
+      [0, 0, 1, 1],
+      [2, 0, 0.9, 0.8],
+      [4, 12, 1.8, 1],
+      [6, 7, 1, 0.72],
+      [7, 10, 0.9, 0.71],
+      [9, 0, 3, 1],
+      [13, 3, 1.4, 0.77],
+      [16, 0, 1.3, 1],
+      [18, 7, 1.7, 0.9],
+      [21, 12, 1, 0.77],
+      [22, 10, 0.75, 0.66],
+      [24, 3, 3, 0.9],
+      [28, 1, 1, 0.83],
+      [30, -2, 1.1, 0.78],
+    ],
+    upper: [
+      [1, 24, 0.62, 1],
+      [5, 27, 0.57, 0.7],
+      [8, 19, 1.3, 1, 22],
+      [12, 18, 1.4, 0.62],
+      [15, 24, 0.74, 0.75],
+      [19, 29, 0.71, 1],
+      [23, 30, 1.2, 0.71],
+      [25, 22, 0.78, 0.85],
+      [29, 19, 1, 0.5, 24],
+    ],
+  },
+  {
+    name: 'Tape chords',
+    bass: [
+      [0, 0, 14, 0.92],
+      [16, -5, 12, 0.76],
+      [29, -2, 2.5, 0.53],
+    ],
+    upper: [
+      [0, 12, 9, 1, 19, 26, 28],
+      [10, 16, 5, 0.7, 21, 26],
+      [16, 14, 10, 0.91, 19, 23, 26],
+      [27, 12, 5, 0.65, 16, 23, 26],
+    ],
+  },
+  {
+    name: 'Firefly keys',
+    bass: [
+      [0, 0, 7, 0.85],
+      [9, 5, 4, 0.76],
+      [16, 3, 6, 0.81],
+      [24, -2, 6, 0.58],
+    ],
+    upper: [
+      [0, 24, 4, 1],
+      [3, 31, 4, 0.71],
+      [7, 26, 3.5, 0.87],
+      [11, 19, 3, 0.69],
+      [14, 24, 4, 0.57],
+      [18, 22, 4, 1],
+      [20, 26, 3, 0.65],
+      [24, 31, 4, 0.9],
+      [29, 19, 3, 0.72],
+    ],
+  },
+]
+export const synthDefaults = {
+  audioSynth: 0,
+  audioSynthPattern: 0,
+  audioSynthTune: 0,
+  audioSynthKeys: 56,
+  audioSynthTone: 1650,
+  audioSynthSweep: 62,
+  audioSynthPeak: 4,
+  audioSynthFM: 8,
+  audioSynthGlide: 28,
+  audioSynthWow: 4,
+  audioSynthLength: 1,
+  audioSynthWidth: 58,
+}
+type Synth = typeof synthDefaults
+type Tone = Synth & { audioRoot: number }
+export const synthControls = {
+  audioSynth: ['Synth level', 0, 100, 1, '%'],
+  audioSynthPattern: ['Synth sequence', 0, synthPatterns.length - 1, 1, ''],
+  audioSynthTune: ['Synth register', -12, 12, 1, 'st'],
+  audioSynthKeys: ['Upper keys', 0, 100, 1, '%'],
+  audioSynthTone: ['Filter peak', 200, 8800, 10, 'Hz'],
+  audioSynthSweep: ['Filter sweep', 0, 100, 1, '%'],
+  audioSynthPeak: ['Filter resonance', 0, 15, 0.1, 'dB'],
+  audioSynthFM: ['FM attack', 0, 100, 1, '%'],
+  audioSynthGlide: ['Bass glide', 0, 350, 1, 'ms'],
+  audioSynthWow: ['Tape wow', 0, 55, 1, 'ct'],
+  audioSynthLength: ['Note length', 0.2, 2, 0.05, '×'],
+  audioSynthWidth: ['Key spread', 0, 100, 1, '%'],
+} as const
+export const synthAdvice: Record<keyof Synth, string> = {
+  audioSynth: 'Blend the sequenced bass and upper keys into the mix.',
+  audioSynthPattern: 'Choose a pair of original bass and keyboard parts. Each loop lasts two bars.',
+  audioSynthTune: 'Move both parts in semitones. The bass follows the shared root pitch.',
+  audioSynthKeys: 'Balance the chords and high notes against the bass line.',
+  audioSynthTone: 'Set the brightest point in each note’s filter envelope.',
+  audioSynthSweep: 'Close the low-pass filter as each note decays. Zero holds the filter open.',
+  audioSynthPeak: 'Boost the frequencies near the filter cutoff for a more liquid sweep.',
+  audioSynthFM: 'Strike the oscillator with a short burst of frequency modulation.',
+  audioSynthGlide: 'Slide the bass from the preceding pitch. Zero gives each note a clean start.',
+  audioSynthWow: 'Let the pitches drift together like tape through a slowly turning capstan.',
+  audioSynthLength: 'Stretch the notes independently of tempo. Long notes can overlap.',
+  audioSynthWidth: 'Scatter the upper keys across the stereo field. The bass stays centred.',
+}
+function sound(audioSynthPattern: number, patch: Partial<Synth>): Synth {
+  return { ...synthDefaults, audioSynth: 68, audioSynthPattern, ...patch }
+}
+export const synthPresets = {
+  'Orchard dub': sound(0, { audioSynthTone: 1270, audioSynthGlide: 37, audioSynthPeak: 5 }),
+  'Rubber step': sound(1, {
+    audioSynthTone: 2140,
+    audioSynthSweep: 80,
+    audioSynthGlide: 87,
+    audioSynthPeak: 9.4,
+  }),
+  'Contrary motion': sound(2, {
+    audioSynthFM: 71,
+    audioSynthTone: 3260,
+    audioSynthGlide: 62,
+    audioSynthWidth: 90,
+    audioSynthKeys: 75,
+  }),
+  'Stutter acid': sound(3, {
+    audioSynthTone: 3700,
+    audioSynthSweep: 91,
+    audioSynthPeak: 12,
+    audioSynthFM: 31,
+    audioSynthGlide: 68,
+  }),
+  'Tape chords': sound(4, {
+    audioSynthTone: 1230,
+    audioSynthSweep: 18,
+    audioSynthKeys: 94,
+    audioSynthLength: 1.4,
+    audioSynthGlide: 130,
+    audioSynthWidth: 84,
+    audioSynthWow: 24,
+    audioSynthFM: 2,
+    audioSynthPeak: 1.7,
+  }),
+  'Firefly keys': sound(5, {
+    audioSynthTone: 2880,
+    audioSynthKeys: 89,
+    audioSynthLength: 1.3,
+    audioSynthWidth: 98,
+    audioSynthSweep: 49,
+    audioSynthWow: 11,
+    audioSynthFM: 29,
+  }),
+}
+
+export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode) {
+  const { ctx, gain, filter, pan, set } = nodes
+  const master = gain(0),
+    keys = gain(0)
+  master.connect(sink)
+  keys.connect(master)
+  let previous = 0
+  function note(s: Tone, hit: Hit, high: boolean, time: number, tick: number) {
+    const [, root, steps, accent, ...extra] = hit
+    const duration = Math.min(8, steps * tick * s.audioSynthLength)
+    const soft = s.audioSynthPattern >= 4
+    const attack = Math.min(soft ? 0.22 : 0.012, duration * (soft ? 0.21 : 0.095))
+    const end = time + duration
+    const voices = [root, ...extra]
+    const level = ((high ? 0.64 : 0.84) * accent) / Math.sqrt(voices.length)
+    const amp = gain(0)
+    amp.gain.setValueAtTime(0, time)
+    amp.gain.linearRampToValueAtTime(level, time + attack)
+    amp.gain.exponentialRampToValueAtTime(soft ? level * 0.42 : level * 0.19, time + duration * 0.79)
+    amp.gain.exponentialRampToValueAtTime(0.0001, end)
+
+    const top = Math.min(ctx.sampleRate * 0.44, s.audioSynthTone * (high ? 1.26 : 0.85) * accent)
+    const shape = filter('lowpass', top)
+    shape.Q.value = s.audioSynthPeak
+    shape.frequency.setValueAtTime(top, time + attack)
+    shape.frequency.exponentialRampToValueAtTime(top * 2 ** (-s.audioSynthSweep * 0.046), end)
+    amp.connect(shape).connect(high ? keys : master)
+
+    for (const [i, step] of voices.entries()) {
+      const hz = Math.min(ctx.sampleRate * 0.26, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12))
+      const stereo = high ? (Math.sin(hit[0] * 3.64 + i * 2.49 + 0.72) * s.audioSynthWidth) / 100 : 0
+      const place = pan(stereo)
+      place.connect(amp)
+      const carrier = ctx.createOscillator(),
+        body = ctx.createOscillator()
+      carrier.type = soft ? 'triangle' : 'sawtooth'
+      const glide = Math.min(duration * 0.62, s.audioSynthGlide * 0.001)
+      const wow = Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
+        const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
+        return (
+          s.audioSynthWow *
+          (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
+        )
+      })
+      for (const o of [carrier, body]) {
+        const from = !high && previous && glide ? previous : hz
+        o.frequency.setValueAtTime(from, time)
+        if (from !== hz) o.frequency.exponentialRampToValueAtTime(hz, time + glide)
+        o.detune.setValueCurveAtTime(wow, time, duration)
+        o.connect(gain(o === carrier ? 0.47 : 0.53)).connect(place)
+        o.start(time)
+        o.stop(end)
+      }
+      if (!high) previous = hz
+      if (s.audioSynthFM) {
+        const mod = ctx.createOscillator(),
+          index = gain(0)
+        mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
+        index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
+        index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
+        mod.connect(index).connect(carrier.frequency)
+        mod.start(time)
+        mod.stop(time + duration * 0.52)
+      }
+    }
+  }
+  function pulse(s: Tone, step: number, time: number, tick: number) {
+    const pattern = synthPatterns[Math.round(s.audioSynthPattern)]!
+    for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick)
+    if (s.audioSynthKeys)
+      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick)
+  }
+  function update(s: Tone) {
+    set(master.gain, s.audioSynth * 0.0076)
+    set(keys.gain, s.audioSynthKeys / 100)
+    if (!s.audioSynth) previous = 0
+  }
+  return { update, pulse }
+}

@@ -4,41 +4,46 @@
   gap: 10px;
   font-size: var(--ui-detail);
 }
-.library {
-  background: #0617198c;
-  border-radius: 12px;
-  padding: 12px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
+#edit:not([hidden]) {
+  display:grid;
+  gap:10px;
+  grid-template-columns:minmax(0,1fr);
 }
-.library select {
-  font-weight: 600;
-  font-size: 14px;
-  height: 38px;
+.actions button {
+  height:39px;
+  font-weight:600;
+  font-size:var(--ui-label);
+  gap:6px;
 }
-.summary {
-  line-height: 1.5;
-  color: #c6dbdf;
-  overflow-wrap: anywhere;
+.edit-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:var(--ui-label);
 }
-.summary strong {
-  display: block;
-  color: var(--aqua);
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
+.edit-title strong {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
-.summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 9px;
+.edit-title span {flex:none;color:var(--aqua)}
+.disclosure {
+  justify-content:flex-start;
+  gap:8px;
+  background:transparent;
+  color:var(--ui-muted);
+  width:100%;
+  padding:10px 6px;
+  border-radius:6px;
+  border-top:var(--ui-stroke);
+  font-size:var(--ui-label);
 }
-.summary button {
-  flex: none;
-  color: var(--aqua);
-  font-weight: 600;
+.disclosure[aria-expanded=true] {
+  color:var(--aqua);
+  background:#ffffff0d;
 }
+.disclosure svg:last-child{margin-left:auto}
 .wait {
   display: flex;
   align-items: center;
@@ -76,8 +81,8 @@ button:disabled {
 }
 .row .play {
   height: 38px;
-  flex: none;
-  padding-inline: 16px;
+  flex: 1.12;
+  padding-inline: 12px;
   font-size: var(--ui-label);
   color: #06241f;
   background: var(--aqua);
@@ -98,14 +103,6 @@ button:disabled {
 }
 .row .icon {
   flex: 0 0 auto;
-}
-.edit strong {
-  flex: 1 1 auto;
-  font-size: var(--ui-label);
-  font-weight: 600;
-}
-.edit button {
-  flex: none;
 }
 input[type='checkbox'] {
   accent-color: var(--aqua);
@@ -142,24 +139,9 @@ input[type='number'] {
   line-height: 1.4;
   color: #bfd4db;
 }
-.strip {
-  display: grid;
-  gap: 8px;
-  max-height: min(40dvh, 420px);
-  overflow: auto;
-  scrollbar-width: thin;
-  padding: 2px;
-}
 textarea {
   font: 12px monospace;
   resize: vertical;
 }
-@media (max-width: 380px) {
-  .library {
-    padding: 9px;
-  }
-  .library .row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
+p.note {margin:0;}
+@media(max-height:610px){p.note{display:none}}

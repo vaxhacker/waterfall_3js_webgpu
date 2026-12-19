@@ -1,5 +1,6 @@
-import { preset, presets, type Settings } from './settings'
-import { restoreScene, sceneJSON } from './config'
+import {Crossfader} from './crossfader'
+import { preset, presets } from './settings'
+import { presetPatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
 import { CameraRig } from './camera'
 
@@ -30,16 +31,13 @@ export async function shareURL(json: string, base: string) {
   const camera = new CameraRig(),
     simulation = new Simulation()
   const { index, settings } = restoreScene(json, camera, simulation)
-  const original = preset(index)
-  const patch = Object.fromEntries(
-    (Object.keys(settings) as (keyof Settings)[])
-      .filter((k) => JSON.stringify(settings[k]) !== JSON.stringify(original[k]))
-      .map((k) => [k, settings[k]]),
-  )
+  const patch = presetPatch(index, settings)
   const { preset: name, camera: view, physics } = JSON.parse(sceneJSON(settings, camera, simulation, index))
   const { time, signalTime, riverTravel, paused } = physics
+  const mix:unknown=JSON.parse(json)?.crossfader
+  const saved=mix===undefined?[]:[Crossfader.restore(mix).serialize()]
   const data = new TextEncoder().encode(
-    JSON.stringify([name, patch, view, time, signalTime, riverTravel, paused]),
+    JSON.stringify([name, patch, view, time, signalTime, riverTravel, paused,...saved]),
   )
   const bytes = await transform(data, true)
   const value = btoa(String.fromCharCode(...bytes))
@@ -59,7 +57,7 @@ export async function readShare(hash: string) {
     c.charCodeAt(0),
   )
   const raw: unknown = JSON.parse(new TextDecoder().decode(await transform(bytes, false)))
-  if (!Array.isArray(raw) || raw.length !== 7) throw invalid()
+  if (!Array.isArray(raw) || (raw.length!==7 && raw.length!==8)) throw invalid()
   const [name, patch, camera, time, signalTime, riverTravel, paused] = raw
   const index = presets.findIndex((p) => p.name === name)
   if (index < 0 || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
@@ -70,6 +68,7 @@ export async function readShare(hash: string) {
   const scene = JSON.parse(sceneJSON({ ...settings, ...patch }, rig, sim, index))
   const json = JSON.stringify({
     ...scene,
+    crossfader:raw.length===8 ? Crossfader.restore(raw[7]).serialize() : undefined,
     camera,
     physics: { ...scene.physics, time, signalTime, riverTravel, paused },
   })

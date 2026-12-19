@@ -1,0 +1,85 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  margin-top: 12px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+button,
+a {
+  padding: 9px 12px;
+  min-height: 36px;
+  border-radius: var(--ui-radius);
+  background: #ffffff1f;
+  font-size: var(--ui-label);
+}
+a {
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+  text-decoration: none;
+  font-weight: 650;
+}
+a:hover {
+  background: color-mix(in srgb, var(--aqua), white 22%);
+}
+details {
+  margin-top: 10px;
+  border-block: var(--ui-stroke);
+}
+summary {
+  color: var(--aqua);
+  font-size: var(--ui-label);
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 10px;
+}
+fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (min-width: 480px) {
+  fieldset {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+label,
+small,
+output {
+  display: block;
+  font-size: var(--ui-detail);
+  color: var(--ui-muted);
+}
+select,
+input {
+  margin-top: 4px;
+  display: block;
+  width: 100%;
+  font-size: var(--ui-label);
+  border-radius: var(--ui-radius);
+  border: var(--ui-stroke);
+  background: #0e2127;
+  color: white;
+  padding: 7px;
+}
+small,
+details .actions {
+  margin-block: 10px;
+}
+flow-progress {
+  flex: 1;
+  height: 7px;
+}
+output:not(:empty) {
+  margin-top: 8px;
+  color: var(--aqua);
+}

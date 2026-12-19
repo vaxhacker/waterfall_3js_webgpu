@@ -1,10 +1,11 @@
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
+import { stoneDefaults } from './stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
 type Pattern = (typeof skipPatterns)[number]
 
-export const skipDefaults = {
+const throwDefaults = {
   autoSkip: false,
   skipPattern: 'Wander' as Pattern,
   skipInterval: 5,
@@ -25,6 +26,9 @@ export const skipDefaults = {
   skipBands: 2,
 }
 
+// A pattern changes the launch and light show, keeping the chosen stone.
+export const skipDefaults = { ...throwDefaults, ...stoneDefaults }
+
 export const skipControls = {
   skipInterval: ['Group interval', 0.25, 20, 0.05, 's'],
   skipJitter: ['Timing variation', 0, 60, 1, '%'],
@@ -38,6 +42,7 @@ export const skipControls = {
   skipSpread: ['Fan angle', 0, 65, 1, '°'],
   skipHeight: ['Release height', 0.08, 0.65, 0.01, 'm'],
   skipRadius: ['Stone radius', 0.05, 0.3, 0.01, 'm'],
+  skipEnglish: ['English', -100, 100, 1, '%'],
   skipGlow: ['Ripple glow', 0, 6, 0.05, '×'],
   skipHue: ['Starting hue', 0, 360, 1, '°'],
   skipCycle: ['Hue rotation', -2, 2, 0.01, 'Hz'],
@@ -59,14 +64,17 @@ export const skipAdvice: Record<keyof typeof skipDefaults, string> = {
   skipSpread: 'Set the maximum angle to either side of the throw direction.',
   skipHeight: 'Release stones higher for longer flights and steeper water entries.',
   skipRadius: 'Change the size of new stones and their contact with other objects.',
+  skipShape: 'Choose a stone profile. Wider, flatter shapes skip more easily.',
+  skipColor: 'Tint new stones without changing the color of their ripples.',
+  skipEnglish: 'Turn left at negative values or right at positive values on each skip. Spin powers the turn.',
   skipGlow: 'Light up expanding impact rings. Zero restores natural water.',
   skipHue: 'Choose the first colour of the glowing ripples.',
   skipCycle: 'Turn the spectrum forward or backward. Zero holds the colour cycle still.',
   skipBands: 'Increase the number of glowing bands per metre.',
 }
 
-function recipe(name: string, description: string, patch: Partial<typeof skipDefaults>) {
-  return { name, description, options: { ...skipDefaults, ...patch, autoSkip: true } }
+function recipe(name: string, description: string, patch: Partial<typeof throwDefaults>) {
+  return { name, description, options: { ...throwDefaults, ...patch, autoSkip: true } }
 }
 
 export const skipRecipes = [

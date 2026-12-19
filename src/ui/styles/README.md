@@ -6,7 +6,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | --- | --- |
 | Layout of the main app | [Shell composition](../style.ts), [stage](stage.css), [toolbar](toolbar.css), [transport](transport.css), [overlays](overlays.css) and [layout breakpoints](layout.css) |
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
-| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool popovers](tool-popover.css) and [recipe grids](recipe-grid.css) |
+| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool popovers](tool-popover.css), [recipe buttons](recipe-grid.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
@@ -15,14 +15,29 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 Extend `SettingsPanel`. Compose styles in order of increasing specificity of purpose. The base class supplies the foundation, settings fields and pin buttons.
 
 ```ts
+import { html } from 'lit'
 import { SettingsPanel } from './fields'
-import recipeGrid from './styles/recipe-grid.css'
-import panelStyles from './styles/current.css'
+import './recipes'
+import './settings-details'
+import controlStack from './styles/control-stack.css'
+
+const currents = { Gentle: { flow: 3 }, Swift: { flow: 12 } }
 
 class CurrentControls extends SettingsPanel {
-  static override styles = [...super.styles, recipeGrid, panelStyles]
+  static override styles = [...super.styles, controlStack]
+
+  protected override render() {
+    return html`<recipe-buttons grid subject="current" .recipes=${currents} .settings=${this.settings}>
+      </recipe-buttons>
+      <settings-details heading="Flow" open>${this.sliders('flow', 'chop')}</settings-details>`
+  }
 }
+customElements.define('current-controls', CurrentControls)
 ```
+
+- [RecipeButtons](../recipes.ts) accepts a named patch map or a list of `{ name, patch, description }` entries. `base` supplies defaults. `preserve` lists settings to keep at their current values, such as nozzle position or volume. Selecting a button emits a composed `tune` event with the resulting patch, then `recipe-applied` with the name. Slot a reset button into the same grid when needed.
+- [SettingsDetails](../settings-details.ts) slots controls into native disclosures. The panel still owns the controls and receives their events. For a panel that can also open above the dock, extend [ToolControls](../tool-popover.ts) and wrap the fields in `<tool-popover>` as in [Pour](../pour.ts).
+- [RouteList](../route-list.ts) shows LFO connections by default. Set `sidechain` for audio connections and pass `amounts` to display signed percentages. Each removal emits `map-lfo` with the same key and bit as the slider.
 
 For a plain `LitElement`, start with `...foundation`. For a small isolated field, import only the focus rules and its local sheet. Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
 

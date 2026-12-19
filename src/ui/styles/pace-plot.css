@@ -1,0 +1,52 @@
+:host {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 7px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ui-muted);
+  text-align: right;
+}
+.axis {
+  display: grid;
+  align-content: space-between;
+  padding-bottom: 14px;
+}
+.unit, .time {
+  padding-top: 2px;
+}
+svg {
+  width: 100%;
+  height: 82px;
+  background: #0005;
+  border-radius: 5px;
+  fill: none;
+}
+.guide {
+  stroke: #ffffff24;
+}
+.frames {
+  stroke: var(--aqua);
+  stroke-width: 1.15;
+}
+.target {
+  stroke: #fffd;
+  stroke-width: 1.5;
+}
+.gaps, .queue {
+  stroke-width: 2;
+}
+.gaps {
+  stroke: var(--gap-color);
+}
+.queue {
+  stroke: var(--queue-color);
+}
+@media (forced-colors: active) {
+  .frames, .target, .guide {
+    stroke: CanvasText;
+  }
+  .gaps, .queue {
+    stroke: Highlight;
+  }
+}

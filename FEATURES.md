@@ -2,6 +2,8 @@
 
 Checked features are implemented. The notes identify the model used and the remaining limits. [Play Cascɐdè](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](README.md) for controls and the quality budget.
 
+[Follow the release checklist](RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
+
 ## This release
 
 - [x] **[Showcase](src/sim/show.ts)** runs a one-minute, seven-cue tour. Press F or choose the toolbar button. Input restores the controls. The normal editor supports manual presentation, individual waits, cue jumps and timed playback. Reduced-motion Showcase uses cuts and fixed camera paths.

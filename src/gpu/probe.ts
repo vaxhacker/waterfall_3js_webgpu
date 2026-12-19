@@ -15,6 +15,7 @@ export interface Reading extends ProbePoint {
   label: string
   detail: string
   position: string
+  focalPlane?:number
 }
 
 // Depth textures cannot be partially copied to a CPU buffer. Read one opaque
@@ -25,6 +26,15 @@ export function identify(
   id: number,
   s: Settings,
 ): Pick<Reading, 'label' | 'detail' | 'target'> | undefined {
+  if(id===85)return {label:'Island machinery',detail:'Meridian Isles',target:'Stone'}
+  if(id===86)return {label:'City works',detail:`${s.cityTowers} towers · ${s.cityLift} m lift`,target:'Stone'}
+  if(id===87)return {label:'Steel drum',detail:`${s.barrelHeat} K · ${s.barrelFlame} m flames`,target:'Fire'}
+  if(id===88)return {label:'Gallery',detail:`${s.hallBays} bays · ${s.tileWidth} m tiles`,target:'Stone'}
+  if(id===89)return {label:'Gallery light',detail:`${s.tubeHue}° · ${s.tubePower}×`}
+  if(id===91||id===92)return {label:id===91?'Biomechanical ribs':'Industrial machinery',detail:'Machine Garden',target:'Stone'}
+  if(id===94)return {label:'Spillway mask',detail:`${s.maskFangs} teeth · ${s.maskScale}×`,target:'Stone'}
+  if(id===93)return {label:'Transit station',detail:'The Return Ticket',target:'Stone'}
+  if(id===90)return {label:'Carved stone',detail:`Cloud Terraces · ${s.terraceLevels} tiers`,target:'Stone'}
   const plant: Record<number, string> = {
     11: 'Leaf',
     12: 'Branch',
@@ -35,6 +45,9 @@ export function identify(
     20: 'Hemp',
     21: 'Shrub',
     22: 'Wood',
+    23: 'Vine',
+    24: 'Ivy leaf',
+    25: 'Creeper flower',
     27: 'Fern',
     28: 'Shrub',
     29: 'Shrub',
@@ -62,6 +75,8 @@ export function identify(
     45: 'Manta ray',
     46: 'Moon jelly',
     51: 'Skipping stone',
+    81:'Ball',
+    82:'Oil drum',
     61: 'Flying toaster',
     62: 'Buttered toast',
   }
@@ -150,6 +165,7 @@ export class PixelProbe {
       const x = Math.min(width - 1, Math.max(0, Math.floor(width * point.x)))
       const y = Math.min(height - 1, Math.max(0, Math.floor(height * point.y)))
       const inv = rig.inverse.clone()
+      const view=rig.camera.matrixWorldInverse.clone()
       const world = (z: number) =>
         new Vector3((2 * (x + 0.5)) / width - 1, 1 - (2 * (y + 0.5)) / height, z).applyMatrix4(inv)
       const eye = rig.camera.position.clone()
@@ -228,6 +244,7 @@ export class PixelProbe {
         detail,
         hex,
         position,
+        ...(z<.999999||pool?{focalPlane:Math.min(35,Math.max(.5,-pos.clone().applyMatrix4(view).z))}:{}),
         ...found,
         ...(found && body && !found.target
           ? { detail: `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s` }

@@ -1,18 +1,19 @@
 import { readShape, transitionDuration } from './transition'
-import { places, worldCircuit, impossiblePlaces } from './places'
 import { electronica } from './electronica'
+import { environments } from './ambient-tour'
 import { reels } from './reels'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { showcase, highlights } from './show'
 import { validateSettings } from './config'
 import { initialClock, motionDefaults, presets, preset, type Settings } from './settings'
-import { minHold, transitions, type SlideOptions, type Transition } from './slides'
+import { SceneOrder,minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
   scene: string
   settings?: Settings
   wait?: boolean
+  keepVolume?: boolean
 }
 export interface Tour {
   name: string
@@ -20,6 +21,15 @@ export interface Tour {
   cues: Cue[]
 }
 export const sceneIndex = (name: string) => presets.findIndex((p) => p.name === name)
+
+// A slideshow is an ordinary tour over the library. Hold, jump, prepare
+// and playback then share one clock and one transition implementation.
+export function galleryTour(first:number,options:SlideOptions,random=Math.random):Tour{
+  const order = new SceneOrder(random)
+  const {shuffle,...exit} = options
+  const indices = presets.map((_,i)=>!i || !shuffle ? (first+i)%presets.length : order.next(first,presets.length))
+  return {name:shuffle?'Shuffled gallery':'Gallery slideshow',loop:true,cues:indices.map(index=>({...exit,scene:presets[index]!.name}))}
+}
 
 export function cue(
   scene: string,
@@ -39,6 +49,24 @@ function shot(c: Cue, settings: Partial<Settings>, feather = 80, warp = 18, swir
     ...c,
     ...(c.mode.endsWith('morph') ? { feather, warp, swirl } : {}),
     settings: { ...preset(index), intro: 0, ...settings },
+  }
+}
+
+// Include the exit in each shot's running time. Both location tours keep
+// the listener's volume and let the ambience change with the site.
+function locationShot(
+  scene: string,
+  seconds: number,
+  mode: 'Cut' | 'Fade' | 'Soft morph' | 'Cascade morph',
+  transition: number,
+  camera: Partial<Settings>,
+): Cue {
+  const c = cue(scene, seconds - transition, mode, transition / 2, transition / 2)
+  const cascade = mode === 'Cascade morph'
+  return {
+    ...shot(c, camera, cascade ? 84 : 96, cascade ? 12 : 4),
+    ...(mode.endsWith('morph') ? { waveRate: 0.35 } : {}),
+    keepVolume: true,
   }
 }
 
@@ -104,15 +132,17 @@ export const tours: Tour[] = [
   {
     name: '100% Electronica',
     loop: true,
-    cues: electronica.map(({ name }, i) =>
-      cue(
-        name,
-        i === 8 ? 8 : 6,
-        (['Cascade morph', 'Bitshift', 'Ring mod', 'Soft morph'] as const)[i % 4]!,
-        i % 4 === 0 ? 1.3 : 0.65,
-        i % 4 === 0 ? 1.7 : 0.85,
-      ),
-    ),
+    cues: electronica.map(({ name, options }, i) => {
+      // Three bars of the shot and a fourth to dissolve into the next scene.
+      const bar = 240 / options.tempo
+      const mode = i % 4 === 0 ? 'Cascade morph' : 'Soft morph'
+      return {
+        ...cue(name, bar * 3, mode, bar / 2, bar / 2),
+        feather: 90,
+        warp: 7,
+        waveRate: 0.35,
+      }
+    }),
   },
   {
     name: 'The Bell of Briarfall',
@@ -298,26 +328,29 @@ export const tours: Tour[] = [
       }),
       shot(cue('Niagara · Horseshoe Falls', 9, 'Cut', 0, 0), {
         path: 'Upstream',
-        drift: 0.2,
+        frameYaw: 16,
+        framePitch: 32,
+        frameZ: -3.26,
+        drift: 0.16,
         riverSpeed: 1.3,
         riverShear: 0.56,
         foam: 127,
       }),
       shot(
         cue('Victoria Falls', 7, 'Soft morph', 2, 1.5),
-        { path: 'Crane', drift: 0.25, crane: 10, shafts: 58, mistDrift: 0.97 },
+        { path: 'Crane', framePitch: -2, drift: 0.23, crane: 12, shafts: 47, mistDrift: 0.97 },
         85,
         29,
       ),
       shot(
         cue('Multnomah Falls', 8, 'Cascade morph', 1.5, 2.5),
-        { path: 'Drift', panArc: 4, tiltArc: 2.7, drift: 0.18, leafFall: 8 },
+        { path: 'Drift', frameYaw: -6, panArc: 7, tiltArc: 1.6, drift: 0.16, leafFall: 8 },
         79,
         15,
       ),
       shot(
         cue('Latourell Falls', 8, 'Soft morph', 1.8, 2.2),
-        { path: 'Dolly', drift: 0.21, push: 0.09, spray: 99, mist: 54 },
+        { path: 'Dolly', drift: 0.21, push: 0.06, frameY: 2.78, fov: 48, spray: 99, mist: 41 },
         90,
         11,
       ),
@@ -349,22 +382,204 @@ export const tours: Tour[] = [
   {
     name: 'Twenty falls',
     loop: true,
-    cues: [...places, ...worldCircuit].map(({ name }, i) =>
-      cue(name, 9, i % 5 === 0 ? 'Iris' : i % 3 === 1 ? 'Soft morph' : 'Cascade morph', 1.4, 1.8),
-    ),
+    // Four minutes. Cut between very different scales and dissolve where
+    // adjacent compositions share a crest, waterline or plume of spray.
+    cues: [
+      locationShot('Niagara · Horseshoe Falls', 12, 'Cut', 0, {
+        path: 'Upstream',
+        framePitch: 29,
+        frameYaw: 20,
+        drift: 0.12,
+      }),
+      locationShot('Victoria Falls', 14, 'Fade', 2, {
+        path: 'Drift',
+        frameYaw: -27,
+        panArc: 9,
+        tiltArc: 1.6,
+        drift: 0.12,
+      }),
+      locationShot('Multnomah Falls', 13, 'Soft morph', 2.4, {
+        path: 'Dolly',
+        push: 0.045,
+        drift: 0.2,
+        focusPull: 0.7,
+        pullRate: 0.055,
+      }),
+      locationShot('Latourell Falls', 10, 'Cut', 0, {
+        path: 'Crane',
+        framePitch: 4,
+        crane: 13,
+        drift: 0.22,
+      }),
+      locationShot('Iguazú Falls', 12, 'Cascade morph', 2.4, {
+        path: 'Drift',
+        frameYaw: -18,
+        panArc: 8,
+        tiltArc: 2,
+        drift: 0.13,
+      }),
+      locationShot('Angel Falls', 13, 'Soft morph', 2.8, {
+        path: 'Crane',
+        framePitch: -8,
+        crane: 5,
+        drift: 0.19,
+      }),
+      locationShot('Yosemite Falls', 11, 'Fade', 1.9, {
+        path: 'Dolly',
+        push: 0.06,
+        drift: 0.21,
+      }),
+      locationShot('Kaieteur Falls', 11, 'Cut', 0, {
+        path: 'Upstream',
+        framePitch: 24,
+        frameYaw: 18,
+        frameZ: -2.82,
+        drift: 0.15,
+      }),
+      locationShot('Skógafoss', 12, 'Soft morph', 2.8, {
+        path: 'Drift',
+        frameYaw: -4,
+        panArc: 7,
+        tiltArc: 1.7,
+        drift: 0.13,
+      }),
+      locationShot('Dettifoss', 10, 'Cut', 0, {
+        path: 'Crane',
+        framePitch: 4,
+        crane: 7,
+        drift: 0.24,
+      }),
+      locationShot('Seljalandsfoss', 13, 'Soft morph', 2.8, {
+        path: 'Drift',
+        frameYaw: -22,
+        panArc: 8,
+        tiltArc: 1.7,
+        drift: 0.12,
+      }),
+      locationShot('Gullfoss', 12, 'Cascade morph', 2.6, {
+        path: 'Upstream',
+        framePitch: 33,
+        frameYaw: -37,
+        drift: 0.16,
+      }),
+      locationShot('Plitvice Lakes', 13, 'Soft morph', 3.4, {
+        path: 'Crane',
+        framePitch: 7,
+        crane: 13,
+        drift: 0.19,
+      }),
+      locationShot('Havasu Falls', 13, 'Fade', 1.8, {
+        path: 'Dolly',
+        framePitch: 15,
+        push: 0.05,
+        drift: 0.2,
+        focusPull: 0.8,
+      }),
+      locationShot('Bản Giốc–Detian Falls', 12, 'Soft morph', 2.8, {
+        path: 'Drift',
+        frameYaw: -11,
+        panArc: 8,
+        tiltArc: 1.3,
+        drift: 0.13,
+      }),
+      locationShot('Jog Falls', 12, 'Cut', 0, {
+        path: 'Dolly',
+        push: 0.06,
+        drift: 0.2,
+      }),
+      locationShot('Tugela Falls', 11, 'Soft morph', 2.6, {
+        path: 'Crane',
+        framePitch: -6,
+        crane: 8,
+        drift: 0.22,
+      }),
+      locationShot('Sutherland Falls', 12, 'Soft morph', 2.8, {
+        path: 'Drift',
+        frameYaw: 14,
+        panArc: 6,
+        tiltArc: 2,
+        drift: 0.14,
+      }),
+      locationShot('Rhine Falls', 12, 'Cut', 0, {
+        path: 'Crane',
+        framePitch: 3,
+        crane: 8,
+        drift: 0.21,
+      }),
+      locationShot('Shoshone Falls', 12, 'Fade', 2, {
+        path: 'Drift',
+        frameYaw: 5,
+        panArc: 8,
+        tiltArc: 1.3,
+        drift: 0.13,
+      }),
+    ],
   },
   {
     name: 'Impossible atlas',
     loop: true,
-    cues: impossiblePlaces.map(({ name }, i) =>
-      cue(name, 10, i % 2 ? 'Soft morph' : 'Cascade morph', 1.3, 2.7),
-    ),
+    // Two minutes. Follow the desert into night, match salt to ice, then
+    // hold the final lead long enough to see the reflected aurora move.
+    cues: [
+      locationShot('Grand Canyon · The Lost Spillway', 15, 'Soft morph', 3, {
+        path: 'Crane',
+        framePitch: 2,
+        crane: 12,
+        drift: 0.17,
+      }),
+      locationShot('Sahara · The Green Return', 16, 'Fade', 2.4, {
+        path: 'Drift',
+        frameYaw: -10,
+        panArc: 7,
+        tiltArc: 1.2,
+        drift: 0.1,
+      }),
+      locationShot('Giza · Nile Above the Stars', 17, 'Fade', 2.6, {
+        path: 'Dolly',
+        push: 0.055,
+        drift: 0.15,
+        skyDrift: 0.17,
+      }),
+      locationShot('Death Valley · Badwater Break', 13, 'Soft morph', 3, {
+        path: 'Crane',
+        framePitch: 2,
+        crane: 7,
+        drift: 0.2,
+      }),
+      locationShot('Everest · The White Stair', 16, 'Cut', 0, {
+        path: 'Drift',
+        frameYaw: 8,
+        panArc: 7,
+        tiltArc: 2,
+        drift: 0.1,
+      }),
+      locationShot('Valles Marineris · First Rain', 14, 'Cascade morph', 2.8, {
+        path: 'Drift',
+        frameYaw: -27,
+        panArc: 9,
+        tiltArc: 2.5,
+        drift: 0.12,
+      }),
+      locationShot('Yellowstone · Sky Vent', 13, 'Soft morph', 3.2, {
+        path: 'Crane',
+        framePitch: 5,
+        crane: 6,
+        drift: 0.2,
+      }),
+      locationShot('Antarctica · The Black Lead', 16, 'Fade', 3, {
+        path: 'Dolly',
+        push: 0.05,
+        drift: 0.15,
+        skyDrift: 0.28,
+      }),
+    ],
   },
-  ...reels.map(({ name, scenes }) => ({
+  ...reels.map(({ name, scenes, guests }) => ({
     name,
     loop: true,
-    cues: scenes.map(({ name, exit }) => ({ scene: name, ...exit })),
+    cues: [...scenes,...(guests??[])].map(({ name, exit }) => ({ scene: name, keepVolume:true, ...exit })),
   })),
+  environments,
 ]
 export function parseTour(source: string): Tour {
   const data: unknown = JSON.parse(source)
@@ -388,6 +603,7 @@ export function parseTour(source: string): Tour {
       sceneIndex(c.scene) < 0 ||
       typeof c.mode !== 'string' ||
       (c.wait !== undefined && typeof c.wait !== 'boolean') ||
+      (c.keepVolume !== undefined && typeof c.keepVolume !== 'boolean') ||
       !Object.hasOwn(transitions, c.mode) ||
       ![c.hold, c.out, c.in].every(Number.isFinite) ||
       c.hold < minHold(c) ||
@@ -399,6 +615,7 @@ export function parseTour(source: string): Tour {
     return {
       ...cue(c.scene, c.hold, c.mode, c.out, c.in),
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
+      ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
       ...(c.settings ? { settings: validateSettings({ ...motionDefaults, ...c.settings }) } : {}),
     }
@@ -407,7 +624,14 @@ export function parseTour(source: string): Tour {
 }
 export function cueSettings(c: Cue, display: Settings): Settings {
   const base = c.settings ?? preset(sceneIndex(c.scene), display)
-  return { ...base, lfoClock: initialClock, hdr: display.hdr, quality: display.quality, size: display.size }
+  return {
+    ...base,
+    lfoClock: initialClock,
+    audioLevel: c.keepVolume ? display.audioLevel : base.audioLevel,
+    hdr: display.hdr,
+    quality: display.quality,
+    size: display.size,
+  }
 }
 export class TourPlayer {
   private index = 0
@@ -434,6 +658,9 @@ export class TourPlayer {
   }
   get departing() {
     return this.leaving
+  }
+  get holdRemaining() {
+    return Math.max(0,this.current.hold-this.elapsed)
   }
   get remaining() {
     const c = this.current

@@ -168,6 +168,18 @@
   .dock {
     max-width: 100vw;
   }
+  /* Put each settings button below its tool so both have a full-width hit area. */
+  .tool-pair {
+    display: flex;
+    flex-direction: column;
+    width: clamp(32px, calc((100vw - 142px) / 6), 55px);
+    gap: 1px;
+  }
+  .nozzle {
+    width: 100%;
+    height: 25px;
+    border-radius: 7px;
+  }
   .wood {
     white-space: nowrap;
     max-width: 98vw;
@@ -196,8 +208,9 @@
     font-size: var(--ui-detail);
   }
   .tool {
-    min-width: clamp(35px, calc((100vw - 187px) / 6), 43px);
-    height: 52px;
+    min-width: 0;
+    gap: 2px;
+    height: 42px;
   }
   .tool svg {
     width: 19px;
@@ -229,10 +242,6 @@
   }
 }
 @media (max-width: 460px) {
-  .chooser .slides,
-  .chooser .slide-options {
-    display: none;
-  }
   .scene {
     padding-inline: 3px;
     gap: 2px;
@@ -242,10 +251,9 @@
   }
 }
 @media (max-width: 375px) {
-  .take-tour svg,
-  .take-tour .stop-mark {
-    display: none;
-  }
+  .take-tour {width:30px}
+  .tour-options {padding-inline:5px}
+  .take-tour svg{width:12px}
   .wood {
     font-size: 11px;
     gap: 2px;
@@ -254,8 +262,10 @@
     padding: 7px 5px;
   }
   .tool {
-    min-width: max(28px, calc((100vw - 172px) / 6));
     font-size: 10px;
+  }
+  .tool-pair {
+    width: max(32px, calc((100vw - 128px) / 6));
   }
   .dock {
     padding: 4px;
@@ -284,4 +294,29 @@
   .reopen span {
     display: none;
   }
+}
+
+/* Reserve the bottom strip while both scenes are under the fader. */
+@media (min-width:811px) and (min-height:551px) {
+  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 236px)}
+  @media(max-width:1439px) {
+    .info:has(~ scene-crossfader) {bottom:calc(var(--edge) + 112px)}
+    .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 326px)}
+  }
+  @media(max-width:1160px) {
+    scene-crossfader ~ .corner {bottom:calc(var(--edge) + 112px)}
+    flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 276px)}
+  }
+}
+@media (max-width:810px), (max-height:550px) {
+  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 208px)}
+  .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 262px)}
+}
+@media (max-width:514px) {
+  flow-inspector:has(~ scene-crossfader) {max-height:calc(100dvh - 256px)}
+  .info:has(~ scene-crossfader) live-math {max-height:calc(100dvh - 304px)}
+}
+.disconnect:has(~ scene-crossfader) {bottom:calc(var(--edge) + 118px)}
+@media(max-width:514px){
+  .disconnect:has(~ scene-crossfader) {bottom:calc(var(--edge) + 164px)}
 }

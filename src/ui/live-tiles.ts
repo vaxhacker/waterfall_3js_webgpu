@@ -40,7 +40,7 @@ export class LiveTiles {
     this.enabled = true
     this.observer.disconnect()
     this.visible.clear()
-    this.list.querySelectorAll('[data-preview]').forEach((card) => this.observer.observe(card))
+    for(const card of this.list.querySelectorAll('[data-preview]')) this.observer.observe(card)
     this.list.addEventListener('scroll', this.schedule, { passive: true })
     document.addEventListener('visibilitychange', this.schedule)
     this.schedule()

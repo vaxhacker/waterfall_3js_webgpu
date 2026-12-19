@@ -1,6 +1,9 @@
+import { framingKeys } from './framing'
+import {night,terminal} from './night-effects'
 import { saverDefaults } from './saver'
 import { moteDefaults } from './motes'
 import { oilDefaults } from './oil'
+import {illuminationDefaults} from './illumination'
 import { skyDefaults } from './sky'
 import { splashDefaults } from './splash'
 import { audioDefaults, audioPresets } from './audio-design'
@@ -12,10 +15,30 @@ import { lifeDefaults, mushrooms } from './life'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
+import {mixtureDefaults} from './liquid-mix'
+import {cascadeDefaults} from './cascade'
+import {terraces} from './terraces'
+import {planetarium} from './planetarium'
+import {foundry} from './foundry'
+import {effluent} from './effluent'
+import {liminal} from './liminal'
+import {machines} from './machines'
+import {stationArt} from './transit-station'
+import {suns} from './suns'
+import {printmaking} from './printmaking'
+import {mask} from './mask'
+import {growth} from './growth'
+import {whitewater} from './whitewater'
+import {veil} from './veil'
+import {sandDefaults} from './sand'
+import {whirlDefaults} from './whirlpool'
 import { rippleDefaults } from './ripples'
 import { chainDefaults } from './sidechain'
 import { skipDefaults } from './skipping'
 import { steamDefaults } from './steam'
+import { fireDefaults } from './fire'
+import { stationDefaults } from './station'
+import { meridianDefaults } from './meridian-controls'
 import { textureDefaults, prints, printRecipe, type StudioLook } from './textures'
 import {
   channels,
@@ -45,6 +68,7 @@ const lfo = channels.flatMap((id) =>
 // device settings or sound. Every other setting belongs to exactly one lock.
 export const lockGroups = {
   Landscape: [
+    'terrainSeed',
     'region',
     'bed',
     'shelter',
@@ -57,9 +81,18 @@ export const lockGroups = {
     'caveHeight',
     'stackHeight',
     'windows',
+    ...keys(stationDefaults),
+    ...keys(terraces.defaults),
+    ...keys(foundry.defaults),
+    ...keys(liminal.defaults),
+    ...keys(machines.defaults),
+    ...keys(stationArt.defaults),
+    ...keys(mask.defaults),
+    ...keys(meridianDefaults),
     'rockHeight',
     'rockTilt',
-    'rockWidth',
+    'rockWidth','efflorescence','crystalScale','mineralHeight','mineralGlint',
+    'horizonStyle','horizonHeight','horizonDepth','horizonDistance','horizonRoughness','horizonTurn',
     'strata',
     'basin',
     'opening',
@@ -87,7 +120,8 @@ export const lockGroups = {
     'meander',
     'rapids',
     'riverLength',
-    'flow',
+    ...keys(whitewater.defaults),
+    ...keys(cascadeDefaults),'flow',
     'lip',
     'reach',
     'breakup',
@@ -109,6 +143,9 @@ export const lockGroups = {
   ],
   Liquid: [
     ...keys(oilDefaults),
+    ...keys(effluent.defaults),
+    ...keys(sandDefaults),
+    ...keys(mixtureDefaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',
@@ -148,8 +185,9 @@ export const lockGroups = {
   Pool: [
     ...keys(splashDefaults),
     ...keys(rippleDefaults),
+    ...keys(whirlDefaults),
     'shoreFoam',
-    'clearWater',
+    'clearWater','sprayLight','sprayThickness','waterfallFoam',
     'wake',
     'splashSize',
     'crown',
@@ -169,6 +207,9 @@ export const lockGroups = {
     'chop',
   ],
   'Sky & weather': [
+    ...keys(veil.defaults),
+    ...keys(planetarium.defaults),
+    ...keys(suns.defaults),
     ...keys(skyDefaults),
     'sky',
     'backdrop',
@@ -232,7 +273,9 @@ export const lockGroups = {
   'Light & fire': [
     ...keys(moteDefaults),
     ...keys(steamDefaults),
+    ...keys(fireDefaults),
     ...keys(lampDefaults),
+    ...keys(illuminationDefaults),
     'moonLight',
     'planetLight',
     'starlight',
@@ -286,6 +329,7 @@ export const lockGroups = {
     'spores',
   ],
   Plants: [
+    ...keys(growth.defaults),
     'foliage',
     'palmGirth',
     'palmTaper',
@@ -319,20 +363,22 @@ export const lockGroups = {
     'leafSpeed',
     'twirl',
     'swirl',
+    'plantLayout','plantVariation','rootShade',
     'shrubs',
     'grass',
     'hemp',
     'hempHeight',
     'hempLeaf',
     'sway',
-    'leafFall',
+    'leafFall','leafTransmission','leafScatter','biolumeFalloff',
     'autumn',
   ],
   Camera: [
+    ...framingKeys,
     'path',
     'inverted',
     'bars',
-    'fov',
+    'fov','lensMm','exposureLink','exposureTime','neutralDensity',
     'intro',
     'settle',
     'breath',
@@ -363,6 +409,7 @@ export const lockGroups = {
     'exposure',
   ],
   Textures: [
+    ...keys(printmaking.defaults),
     ...keys(textureDefaults),
     'look',
     'textureScale',
@@ -386,7 +433,7 @@ export const lockGroups = {
     ...keys(colorDefaults),
     'stock',
     'grainSize',
-    'grainColor',
+    'grainColor','bloomScatter',
     'filmRate',
     'contrast',
     'halation',
@@ -395,7 +442,7 @@ export const lockGroups = {
     'vibrance',
   ],
   Effects: [
-    ...keys(saverDefaults),
+    ...keys(saverDefaults),...keys(night.defaults),...keys(terminal.defaults),
     ...keys(opticsDefaults),
     'julia',
     'juliaX',
@@ -424,7 +471,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lfo, 'timeScale', 'tempo', 'routes', 'routeAmounts', 'lfoClock'],
+  Modulation: [...lfo, 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
   Tools: [
     ...keys(pourDefaults),
     ...keys(skipDefaults),
@@ -438,7 +485,7 @@ export const lockGroups = {
     'buoyancy',
     'discharge',
   ],
-  Interface: [...keys(palette('Lagoon')), 'lettering', ...tips],
+  Interface: [...keys(palette('Lagoon')), 'desktopRelief','desktopStripe','desktopOpen','desktopShade', 'lettering', ...tips],
 } satisfies Record<string, (keyof Settings)[]>
 
 export type Lock = keyof typeof lockGroups
@@ -712,6 +759,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  ...framingKeys,
   ...input,
   ...audio,
   ...lockGroups.Interface,
@@ -779,6 +827,7 @@ function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => nu
   s.bloom = Math.round(between(4, 73))
   s.mist = Math.round(between(0, 64))
   s.flow = snap('flow', between(2.1, 24))
+  s.lensMm=0
   s.fov = Math.round(between(37, 78))
   s.roll = Math.round(between(-24, 24))
   s.aperture = Math.round(between(0, 39))
@@ -789,7 +838,7 @@ function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => nu
   s.shutter = random() < 0.23 ? snap('shutter', between(0.05, 0.7)) : 0
   s.bubbleRadius = random() < 0.12 ? Math.round(between(9, 29)) : 0
   s.glitch = random() < 0.2 ? snap('glitch', between(0.03, 0.32)) : 0
-  if (random() < 0.88) Object.assign(s, saverDefaults)
+  if (random() < 0.88) Object.assign(s, saverDefaults,night.defaults)
   s.julia = random() < 0.18 ? snap('julia', between(0.1, 0.58)) : 0
   s.filterMix = snap('filterMix', between(0.12, 0.72))
   s.demoMix = snap('demoMix', between(0.08, 0.5))
@@ -822,6 +871,7 @@ function animate(s: Settings, mode: Shuffle['motion'], pick: Pick, strength: num
   if (mode === 'Scene' || !mode) return
   s.routes = {}
   s.routeAmounts = {}
+  s.routeRanges = {}
   s.lfoClock = structuredClone(defaults.lfoClock)
   if (mode === 'Off') return
   const pulse = mode === 'Pulse'
@@ -900,15 +950,18 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (!keep.has('routes') && !(remix && motion === 'Scene' && !options.locks?.length)) {
     // Never add a microphone feed or modulation to a protected destination.
     // Preserve an existing sidechain, including signed per-route depths.
-    const targets = new Set([...keys(current.routes), ...keys(s.routes), ...keys(s.routeAmounts)])
+    const targets = new Set([...keys(current.routes), ...keys(s.routes), ...keys(s.routeAmounts),...keys(s.routeRanges)])
     for (const key of targets) {
       const mic = (current.routes[key] ?? 0) & 16
       const mask = keep.has(key) ? 0 : (s.routes[key] ?? 0) & 15
       if (!mask) {
         delete s.routes[key]
         delete s.routeAmounts[key]
+        delete s.routeRanges[key]
       }
       if (mic || mask) s.routes[key] = mask | mic
+      const range=current.routeRanges[key]?.[16]
+      if(mic&&range)s.routeRanges[key]={...s.routeRanges[key],16:{...range}}
       if (mic && current.routeAmounts[key]?.[16] !== undefined)
         s.routeAmounts[key] = { ...s.routeAmounts[key], 16: current.routeAmounts[key]![16]! }
     }

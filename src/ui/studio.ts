@@ -1,3 +1,4 @@
+import {angleOfView} from '../sim/lens'
 import dialogStyles from './styles/dialog.css'
 import studioStyles from './styles/studio.css'
 import { foundation } from './foundation'
@@ -217,7 +218,7 @@ export class SceneStudio extends LitElement {
         </div>
         <span>${highlights.join(' · ')}</span>
         <small>
-          ${s.flow.toFixed(1)} m³/s · ${s.gravity.toFixed(2)} m/s² · ${s.fov}° view
+          ${s.flow.toFixed(1)} m³/s · ${s.gravity.toFixed(2)} m/s² · ${angleOfView(s).toFixed(1)}° view
           ${wild && includeDisplay ? html`<br />${s.size} · ${s.quality} · ${s.model}` : ''}
         </small>
         ${

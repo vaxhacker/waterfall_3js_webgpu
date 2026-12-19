@@ -8,6 +8,7 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   private readonly dx: number
   private readonly origin: number
+  get spacing(){return this.dx}
   constructor(vertices: Float32Array, vertexCount: number, span = POOL, depth = 2.4) {
     this.dx = span / N
     this.origin = POOL / 2 / this.dx

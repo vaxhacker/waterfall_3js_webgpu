@@ -258,8 +258,14 @@ export class MaterialStream {
       if (sky >= 9 && sky <= 11 && !this.loadingGalaxy && !this.galaxyView) void this.loadGalaxy()
       if (sky >= 1 && sky <= 6) this.want(12 + sky)
     }
-    if (planet !== this.lastPlanet) this.globe((this.lastPlanet = planet))
-    if (moon !== this.lastMoon) this.globe((this.lastMoon = moon))
+    if (planet !== this.lastPlanet) {
+      this.lastPlanet=planet
+      this.globe(planet)
+    }
+    if (moon !== this.lastMoon) {
+      this.lastMoon=moon
+      this.globe(moon)
+    }
     // Submit the first preview frame before starting full-resolution traffic.
     if (!this.running && this.pending.size && !this.stopped) setTimeout(() => this.pump(), 0)
   }

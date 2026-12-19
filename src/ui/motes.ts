@@ -1,80 +1,57 @@
-import recipegridStyles from './styles/recipe-grid.css'
 import { html } from 'lit'
 import { moteDefaults, moteRecipes } from '../sim/motes'
 import { SettingsPanel } from './fields'
 import { icon } from './icons'
+import './recipes'
+import './settings-details'
+import controlStack from './styles/control-stack.css'
 
 export class MoteControls extends SettingsPanel {
-  static override styles = [...super.styles, recipegridStyles]
+  static override styles = [...super.styles, controlStack]
 
   protected override render() {
-    const s = this.settings
     return html`
       <small>Layer effects by selecting more than one recipe. Firestorm and Last coals light the fire.</small>
-      <div class="recipes">
-        ${moteRecipes.map(
-          ({ name, description, patch }) => html`
-            <button
-              data-tip=${description}
-              aria-description=${description}
-              aria-pressed=${Object.keys(patch).every(
-                (key) => s[key as keyof typeof patch] === patch[key as keyof typeof patch],
-              )}
-              @click=${() => this.tune(patch)}
-            >
-              ${name}
-            </button>
-          `,
+      <recipe-buttons grid subject="Particles and fog" .recipes=${moteRecipes} .settings=${this.settings}>
+      </recipe-buttons>
+      <settings-details heading="Embers &amp; ash" open>
+        <small>Embers and campfire ash need a lit fire. Falling ash works anywhere.</small>
+        ${this.sliders(
+          'cinders',
+          'emberLife',
+          'emberLift',
+          'emberSpread',
+          'emberCurl',
+          'emberSize',
+          'emberTrail',
+          'emberGlow',
+          'emberBurst',
+          'fireAsh',
+          'ash',
+          'ashSize',
+          'ashFall',
+          'ashFlutter',
+          'ashLight',
         )}
-      </div>
-      <details open>
-        <summary>Embers &amp; ash</summary>
-        <div class="controls">
-          <small>Embers and campfire ash need a lit fire. Falling ash works anywhere.</small>
-          ${this.sliders(
-            'cinders',
-            'emberLife',
-            'emberLift',
-            'emberSpread',
-            'emberCurl',
-            'emberSize',
-            'emberTrail',
-            'emberGlow',
-            'emberBurst',
-            'fireAsh',
-            'ash',
-            'ashSize',
-            'ashFall',
-            'ashFlutter',
-            'ashLight',
-          )}
-        </div>
-      </details>
-      <details>
-        <summary>Pollen &amp; insects</summary>
-        <div class="controls">
-          ${this.sliders('pollen', 'pollenSize', 'pollenFall', 'pollenLight', 'pollenHue')}
-          <small>For gnats, turn Firefly glow down to zero.</small>
-          ${this.sliders('fireflies', 'flySize', 'flySpeed', 'flyGlow', 'flyBlink')}
-        </div>
-      </details>
-      <details>
-        <summary>Ground fog</summary>
-        <div class="controls">
-          ${this.sliders('groundFog', 'fogX', 'fogZ', 'fogRadius', 'fogHeight', 'fogSize', 'fogDepth', 'fogSpeed', 'fogOpacity')}
-        </div>
-      </details>
-      <details>
-        <summary>Waterfall mist</summary>
-        <div class="controls">
-          <small>Billows follow the landing points of the flowing ribbons.</small>
-          ${this.sliders('impactMist', 'mistRise', 'mistFan', 'mistLife', 'mistTwist', 'mistSize', 'mistAspect', 'mistSoftness', 'mistOpacity')}
-        </div>
-      </details>
-      <details>
-        <summary>Shared air currents</summary>
-        <div class="controls">${this.sliders('wind', 'moteWind', 'moteTurbulence', 'moteSeed')}</div>
-      </details>
+      </settings-details>
+      <settings-details heading="Glitter">
+        ${this.sliders('glitter','glitterSize','glitterFall','glitterSpin','glitterHue','glitterSpread','glitterGain','glitterStars','glitterDrift','glitterReach','glitterHeight','glitterZ')}
+      </settings-details>
+      <settings-details heading="Pollen &amp; insects">
+        ${this.sliders('pollen', 'pollenSize', 'pollenFall', 'pollenLight', 'pollenHue')}
+        <small>For gnats, turn Firefly glow down to zero.</small>
+        ${this.sliders('fireflies', 'flySize', 'flySpeed', 'flyGlow', 'flyBlink')}
+      </settings-details>
+      <settings-details heading="Ground fog">
+        ${this.sliders('groundFog', 'fogX', 'fogZ', 'fogRadius', 'fogHeight', 'fogSize', 'fogDepth', 'fogSpeed', 'fogOpacity')}
+      </settings-details>
+      <settings-details heading="Waterfall mist">
+        <small>Billows follow the landing points of the flowing ribbons.</small>
+        ${this.sliders('impactMist', 'mistRise', 'mistFan', 'mistLife', 'mistTwist', 'mistSize', 'mistAspect', 'mistSoftness', 'mistOpacity')}
+      </settings-details>
+      <settings-details heading="Shared air currents">
+        ${this.sliders('wind', 'moteWind', 'moteTurbulence', 'moteSeed')}
+      </settings-details>
       <button
         class="replay"
         @click=${() => this.tune(moteDefaults)}

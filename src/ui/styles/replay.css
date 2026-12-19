@@ -10,7 +10,7 @@ dialog[data-review] {
 video {
   display: block;
   width: 100%;
-  max-height: 54dvh;
+  max-height: 45dvh;
   margin: 10px 0;
   border-radius: var(--ui-radius);
   background: #030b0e;
@@ -65,8 +65,7 @@ p[role] {
 .bar button:first-child {
   color: var(--aqua);
 }
-.bar progress {
-  accent-color: var(--aqua);
+.bar flow-progress {
   width: 36px;
   height: 7px;
 }
@@ -74,13 +73,11 @@ footer {
   margin-top: 16px;
   flex-wrap: wrap;
 }
-footer button,
-footer a {
+footer button {
   color: inherit;
   border-radius: var(--ui-radius);
   background: #ffffff1f;
   padding: 10px 14px;
-  text-decoration: none;
 }
 footer .primary {
   background: var(--aqua);

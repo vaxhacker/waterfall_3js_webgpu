@@ -1,0 +1,50 @@
+import {controls,defaults,palette,withLiquid,type Settings,type Parameter} from './settings'
+
+/** Shared by the live editor and the preset-reproduction check. Changes
+ * submitted explicitly in a recipe always win over selector defaults. */
+export function applyPatch(s:Settings,patch:Partial<Settings>):Settings {
+  const material = patch.liquid
+  return {
+    ...s,
+    ...(patch.path==='Upstream'?{frameRadius:0}:{}),
+    ...(patch.theme?palette(patch.theme):{}),
+    ...(material ? {
+      ...withLiquid(material),
+      temperature:material==='Methane'?-170:18,
+      boilingPoint:material==='Methane'?-161.5:100,
+    }:{}),
+    ...patch,
+  }
+}
+
+export type EditableKey = { [K in keyof Settings]: Settings[K] extends number|string|boolean ? K : never }[keyof Settings]
+const selectors = ['theme','liquid','path'] as const
+const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
+  (key):key is EditableKey=>typeof defaults[key]!=='object' && !selectors.some(id=>id===key)
+)
+
+// Recipe order matters. Choosing a material, theme or camera path can set
+// other controls, so compute the rest against those newly selected values.
+export function sceneRecipe(s:Settings):EditableKey[]{
+  const fields:EditableKey[]=[]
+  let baseline=defaults
+  for(const key of selectors){
+    if(s[key]===baseline[key])continue
+    fields.push(key)
+    baseline=applyPatch(baseline,{[key]:s[key]})
+  }
+  for(const key of editable){
+    if(s[key]!==baseline[key] || (Object.hasOwn(controls,key)&&s.routes[key as Parameter]))fields.push(key)
+  }
+  return fields
+}
+
+/** Slider steps define drag sensitivity. An exact typed value may lie
+ * between drag positions, including the logarithmic viscosity steps. */
+export function exactValue(key:Parameter,input:string){
+  const [,min,max,step]=controls[key]
+  const value=Number(input)
+  if(!input.trim()||!Number.isFinite(value)||value<min||value>max) return
+  if(step===1&&!Number.isInteger(value))return
+  return value
+}

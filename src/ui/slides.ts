@@ -85,6 +85,10 @@ export class SlideSettings extends LitElement {
       this.stop = this.preview?.(this.renderRoot.querySelector('canvas')!, this.index, () => this.demo)
     }, 145)
   }
+  private setView(tours:boolean) {
+    this.editor=tours
+    emit(this,'playback-view',tours)
+  }
   private change(options: Partial<SlideOptions>) {
     const next = options === defaultSlides ? { ...defaultSlides } : { ...this.options, ...options }
     next.hold = Math.max(minHold(next), next.hold)
@@ -113,18 +117,21 @@ export class SlideSettings extends LitElement {
     const blending = this.options.mode.endsWith('morph')
     const dismiss = () => emit(this, 'dismiss', null)
     return html`<div class="backdrop" @click=${dismiss}></div>
-      <section class="glass" aria-label="Slideshow settings">
+      <section class="glass" aria-label="Tour and slideshow settings">
         <header>
           <div class="views" role="group" aria-label="Playback">
-            <button aria-pressed=${this.editor} @click=${() => (this.editor = true)}>
+            <button class="showreel" aria-label="Showcase" aria-keyshortcuts="F" data-tip="Watch the one-minute Showcase without controls. Click or press any key to return." @click=${()=>emit(this,'showcase',null)}>
+              ${icon('showcase',14)} Showcase <small>1 min</small>
+            </button>
+            <button aria-pressed=${this.editor} @click=${()=>this.setView(true)}>
               ${icon('play', 13)}Tours
             </button>
-            <button aria-pressed=${!this.editor} @click=${() => (this.editor = false)}>
+            <button aria-pressed=${!this.editor} @click=${()=>this.setView(false)}>
               ${icon('slideshow', 16)}Slideshow
             </button>
           </div>
           ${this.editor ? nothing : html`<button class="reset" @click=${() => this.change(defaultSlides)}>Reset</button>`}
-          ${action('close', 'Close slideshow settings', dismiss)}
+          ${action('close', 'Close playback settings', dismiss)}
         </header>
         ${cache(
           this.editor

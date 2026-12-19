@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+
+export async function crossfaderTest(page) {
+  const app = page.locator('cascade-lab')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const fader = page.locator('scene-crossfader')
+  const slider = fader.getByRole('slider', { name: 'Scene crossfader' })
+  const library = page.locator('preset-browser')
+  const search = library.getByRole('searchbox', { name: 'Search presets' })
+  const flow = page.locator('flow-inspector flow-slider').filter({ hasText: 'Flow rate' }).locator('#v')
+  const state = () =>
+    app.evaluate(({ lab }) => ({
+      flow: lab.settings.flow,
+      a: lab.crossfader?.slot('A').settings.flow,
+      b: lab.crossfader?.slot('B').settings.flow,
+      side: lab.crossfader?.side,
+      blending: lab.stage.blending,
+      scrubbing: lab.stage.scrubbing,
+      running: lab.crossfader?.running,
+    }))
+  async function frame() {
+    await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
+    await app.evaluate(({ lab }) => lab.device.queue.onSubmittedWorkDone())
+  }
+  async function position(percent) {
+    await slider.evaluate((node, n) => {
+      node.valueAsNumber = n
+      node.dispatchEvent(new Event('input'))
+    }, percent)
+  }
+
+  await flow.press('ArrowRight')
+  const original = (await state()).flow
+  await page.locator('.scene').click()
+  await search.fill('Lunar Falls')
+  await library.locator('.actions .mix').click()
+  await slider.waitFor()
+  console.log('Gallery mix opened')
+  assert.equal((await state()).a, original)
+  assert.equal(await slider.inputValue(), '0')
+  await slider.press('End')
+  await frame()
+  console.log('Scene B reached')
+  assert.equal((await state()).side, 'B')
+  assert.equal((await state()).blending, false)
+  await flow.press('End')
+  const edited = (await state()).b
+  assert.notEqual(edited, original)
+  await slider.press('Home')
+  assert.equal((await state()).flow, original)
+  await slider.press('ArrowRight')
+  assert.equal(await slider.inputValue(), '1')
+  await slider.press('Shift+ArrowRight')
+  assert.equal(await slider.inputValue(), '11')
+  await slider.press('Home')
+  const rail = await slider.boundingBox()
+  await page.mouse.move(rail.x + 10, rail.y + rail.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rail.x + rail.width * 0.5, rail.y + rail.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await frame()
+  console.log('Center frame rendered')
+  const halfway = await state()
+  assert.ok(halfway.blending)
+  assert.ok(Math.abs(halfway.flow - (edited + original) * 0.5) < 0.2)
+  await position(28)
+  const before = await state()
+  await button('Swap scenes').click()
+  assert.equal(await slider.inputValue(), '72')
+  assert.equal((await state()).flow, before.flow)
+  assert.equal((await state()).a, edited)
+  await button('Settings').click()
+  await fader.getByLabel('Morph style').selectOption('Cascade morph')
+  await fader.locator('morph-controls summary').click()
+  await fader.getByLabel('Warp', { exact: true }).press('End')
+  await fader.getByLabel('Sweep duration').press('Home')
+  await button('Loop').click()
+  await page.screenshot({ path: '.cache/crossfader-options.png' })
+  await page.keyboard.press('Escape')
+  await button('Sweep to A').click()
+  assert.equal((await state()).running, true)
+  await position(42)
+  assert.equal((await state()).running, false)
+  await frame()
+  await page.screenshot({ path: '.cache/crossfader-desktop.png' })
+  console.log('Live A/B, pointer drag, mirrored swap, keyboard steps, shape and sweep passed')
+
+  await fader.locator('.slot-A').click()
+  await search.fill('Grand Canyon')
+  assert.equal(await library.locator('.morph').count(), 0)
+  await search.press('Enter')
+  await fader.locator('.slot-A').getByText('Grand Canyon').waitFor()
+  await frame()
+  await button('Keep mix').click()
+  await fader.waitFor({ state: 'detached' })
+  await page.locator('.dock').waitFor()
+  assert.equal((await state()).blending, true)
+  await button('Scene crossfader').click()
+  assert.equal(await slider.inputValue(), '42')
+  await button('Cancel').click()
+  assert.equal((await state()).flow, original)
+  assert.equal((await state()).scrubbing, false)
+  await page.keyboard.press('/')
+  await position(36)
+  await button('View / copy scene JSON (J)').click()
+  const studio = page.locator('scene-studio')
+  const saved = JSON.parse(await studio.locator('textarea').inputValue())
+  assert.equal(saved.crossfader.position, 0.36)
+  await button('Copy URL').click()
+  const url = await studio.getByLabel('Share URL').inputValue()
+  await button('Apply').click()
+  await slider.waitFor()
+  await page.evaluate((value) => (location.hash = new URL(value).hash), url)
+  await page.getByText('Shared scene loaded').waitFor()
+  await frame()
+  assert.equal(await slider.inputValue(), '36')
+  assert.equal((await state()).blending, true)
+  console.log('Endpoint search, keep, cancel and A/B JSON and URL restore passed')
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1160, 800],
+    [900, 660],
+    [811, 555],
+    [844, 390],
+    [571, 620],
+    [490, 760],
+    [390, 844],
+    [320, 560],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const bad = await fader.evaluate((el) =>
+      Array.from(el.shadowRoot.querySelectorAll('section,footer,footer button'))
+        .filter((node) => node.scrollWidth > node.clientWidth + 1)
+        .map((node) => node.outerHTML.slice(0, 140)),
+    )
+    assert.deepEqual(bad, [], `fader overflow at ${width}`)
+    const box = await fader.boundingBox()
+    for (const selector of ['.corner', '.readouts', 'flow-inspector']) {
+      const neighbor = await page.locator(selector).boundingBox()
+      if (!neighbor) continue
+      assert.ok(
+        neighbor.y + neighbor.height <= box.y ||
+          neighbor.x >= box.x + box.width ||
+          neighbor.x + neighbor.width <= box.x,
+        `${selector} overlaps fader at ${width}`,
+      )
+    }
+    const chooser = await page.locator('.chooser').boundingBox()
+    const tools = await page.locator('.utilities').boundingBox()
+    assert.ok(chooser.x + chooser.width <= tools.x, `chooser overlaps at ${width}`)
+    if (width === 390 || width === 844) await page.screenshot({ path: `.cache/crossfader-${width}.png` })
+  }
+  await button('Settings').click()
+  await button('Capture settings to B').click()
+  assert.equal(await slider.inputValue(), '100')
+  await position(15)
+  const mixed = (await state()).flow
+  await button('Settings').click()
+  await button('Apply as one scene').click()
+  await frame()
+  assert.equal((await state()).flow, mixed)
+  assert.equal((await state()).scrubbing, false)
+  console.log('Desktop, narrow, phone and landscape layouts, capture and apply passed')
+}
