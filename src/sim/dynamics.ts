@@ -1,3 +1,4 @@
+import { riverFlow } from './environment'
 import { Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
@@ -10,6 +11,10 @@ export const MAX_IMPACTS = 32
 export const POOL = 24
 export const LIP = 6.4
 
+// Inverse-CDF sampling. Source factors keep skip mist finer than a poured jet.
+export function dropletRadius(s: Settings, quantile: number) {
+  return 0.001 * (s.dropMin + (s.dropMax - s.dropMin) * quantile ** s.dropBias)
+}
 export function fallTime(s: Settings) {
   return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * 0.12)) / s.fluidity
 }
@@ -143,14 +148,14 @@ export class Simulation {
         'drop',
         new Vector3(p.x, 0.012, p.z),
         velocity,
-        (0.002 + this.random() ** 3 * 0.009) * s.splashSize,
+        dropletRadius(s, this.random() ** 1.5) * 0.5 * s.splashSize,
       )
     }
   }
   terrain?: Terrain
   time = 0
   paused = false
-  speed = 1
+  signalTime = 0
   skips = 0
   pourAt: Vector3 | null = null
   private budget = 0
@@ -164,7 +169,7 @@ export class Simulation {
 
   clear() {
     this.bodies.length = this.impacts.length = 0
-    this.skips = this.budget = this.pourBudget = this.time = 0
+    this.skips = this.budget = this.pourBudget = this.time = this.signalTime = 0
     this.pourAt = null
     this.seed = 32
     this.rings.fill(0)
@@ -199,7 +204,7 @@ export class Simulation {
         'drop',
         new Vector3(p.x + v.x * 0.04, 0.04, p.z + v.z * 0.04),
         v,
-        (0.0032 + this.random() ** 4 * 0.038) * s.splashSize * cohesion,
+        dropletRadius(s, this.random() ** 2) * 1.07 * s.splashSize * cohesion,
       )
     }
   }
@@ -215,7 +220,12 @@ export class Simulation {
       const p = this.pourAt.clone()
       p.y = Math.max(3.4, (this.terrain?.at(p.x, p.z) ?? 0) + 1.8)
       const v = new Vector3((this.random() - 0.5) * width, -1.3, (this.random() - 0.5) * width)
-      this.emit('drop', p.addScaledVector(v, 0.26 + this.random() * 0.24), v, 0.047 + this.random() * 0.06)
+      this.emit(
+        'drop',
+        p.addScaledVector(v, 0.26 + this.random() * 0.24),
+        v,
+        dropletRadius(s, Math.sqrt(this.random())) * 3.6,
+      )
     }
   }
 
@@ -236,7 +246,10 @@ export class Simulation {
 
   advance(seconds: number, s: Settings) {
     if (this.paused) return 0
-    this.budget += Math.min(seconds, 0.1) * this.speed
+    const dt = Math.min(seconds, 0.1)
+    // The modulation clock runs independently so an oscillator can accelerate out of slow motion.
+    this.signalTime += dt
+    this.budget += dt * s.timeScale
     let steps = 0
     while (this.budget + 1e-10 >= STEP) {
       this.budget -= STEP
@@ -274,7 +287,7 @@ export class Simulation {
             0.5 + this.random(),
             Math.sin(a) * 0.52,
           ).multiplyScalar(v)
-          this.emit('drop', origin.clone(), velocity, r * (0.025 + this.random() ** 2 * 0.13))
+          this.emit('drop', origin.clone(), velocity, r * dropletRadius(s, this.random()) * 6)
         }
       })
     if (this.pourAt) {
@@ -301,7 +314,10 @@ export class Simulation {
         if (fraction > 0) {
           const resistance = fraction * STEP * (4 + drag)
           v.multiplyScalar(Math.exp(-resistance))
-          v.z += resistance * (0.12 * Math.sin(this.time * 3 + p.x) + (s.current * s.flow) / 10.5)
+          v.z +=
+            resistance *
+            (0.12 * Math.sin(this.time * 3 + p.x) +
+              (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
           v.y += ((resistance * 0.32 * s.ripple) / 100) * Math.sin(this.time * 5 + p.z)
         }
         b.angle += STEP * (kind === 'stone' ? 2 * Math.PI * s.spin : 0.6)

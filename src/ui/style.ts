@@ -240,11 +240,17 @@ export const style = css`
     position: absolute;
     z-index: 1;
     bottom: 57px;
-    padding: 5px;
-    left: -5px;
+    width: min(266px, 90vw);
+    padding: 14px;
+    right: 0;
     border-radius: 12px;
     display: flex;
     flex-direction: column;
+  }
+  .rates .steps {
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
   }
   .rates button {
     min-width: 68px;

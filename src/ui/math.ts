@@ -31,6 +31,7 @@ export class LiveMath extends LitElement {
     base: { attribute: false },
     paused: { type: Boolean },
     time: {},
+    signalTime: {},
     particles: {},
     skips: {},
   }
@@ -43,6 +44,7 @@ export class LiveMath extends LitElement {
   declare base?: Settings
   declare paused: boolean
   declare time: number
+  declare signalTime?: number
   declare particles: number
   declare skips: number
   private sampledAt = -Infinity
@@ -276,7 +278,7 @@ export class LiveMath extends LitElement {
     ) {
       this.sampledAt = now
       this.seconds = this.time
-      this.table = equations(this.settings, this.time, this.particles, this.skips)
+      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime)
     }
   }
 

@@ -9,6 +9,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+   import './src/ui/tip'
    import './src/ui/inspector'
    import './src/ui/math'
    import './src/ui/slides'
@@ -39,7 +40,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.setContent('<flow-inspector style="width:298px;max-height:640px"></flow-inspector>')
+  await page.setContent(
+    '<flow-inspector style="width:298px;max-height:640px"></flow-inspector><control-tip></control-tip>',
+  )
   await page.addScriptTag({ content: outputFiles[0].text })
   const result = await page.evaluate(async () => {
     const seen = new Set(),
@@ -54,14 +57,23 @@ try {
         await slider.updateComplete
         const shadow = slider.shadowRoot
         const input = shadow.querySelector('input')
-        if (!input?.labels.length || !Number.isFinite(input.valueAsNumber)) issues.push(slider.param)
+        if (
+          !input?.labels.length ||
+          !input.getAttribute('aria-description') ||
+          !Number.isFinite(input.valueAsNumber)
+        )
+          issues.push(slider.param)
         if (shadow.querySelectorAll('button').length === 2) mapped.add(slider.param)
         seen.add(slider.param)
       }
       for (const field of root.querySelectorAll('flow-select')) {
         await field.updateComplete
         const select = field.shadowRoot.querySelector('select')
-        if (!select?.labels.length || select.value !== inspector.settings[field.field])
+        if (
+          !select?.labels.length ||
+          !select.getAttribute('aria-description') ||
+          select.value !== inspector.settings[field.field]
+        )
           issues.push(field.field)
         labels.add(field.label)
       }
@@ -81,6 +93,8 @@ try {
       { tab: 'Fluid', liquid: 'Kool-Aid' },
       { tab: 'World', space: 'Vortex' },
       { tab: 'Render', look: 'PlayStation' },
+      { tab: 'Render', look: 'Voxel' },
+      { tab: 'Render', look: 'Comic ink' },
       { tab: 'Render', look: 'Elden Ring' },
       { tab: 'Render', filter: 'BBS ANSI', hdr: true },
     ]) {
@@ -102,6 +116,12 @@ try {
   assert.deepEqual(result.missing, [])
   assert.deepEqual(result.missingRoutes, [])
   const chooser = (label) => page.getByLabel(label, { exact: true })
+  await chooser('Filter').focus()
+  const help = page.getByRole('tooltip')
+  await help.waitFor({ timeout: 2500 })
+  assert.equal(await help.innerText(), await chooser('Filter').getAttribute('aria-description'))
+  await chooser('Filter').press('Escape')
+  await help.waitFor({ state: 'hidden', timeout: 1000 })
   await chooser('Filter').selectOption('JPEG')
   await page.getByText(/shared block color/).waitFor()
   await page.getByRole('button', { name: 'Interface glass' }).click()
@@ -136,7 +156,7 @@ try {
   const math = page.locator('live-math')
   const tab = (name) => math.getByRole('tab', { name, exact: true })
   assert.equal(await math.locator('dt').count(), 6)
-  assert.equal(await math.getByRole('tab').count(), 12)
+  assert.equal(await math.getByRole('tab').count(), 14)
   await math.screenshot({ path: '.cache/math.png' })
   const sampled = await math.evaluate(async (panel) => {
     const root = panel.shadowRoot
@@ -174,7 +194,7 @@ try {
     assert.deepEqual(await math.locator('dt').allTextContents(), expected)
     count += expected.length
   }
-  assert.equal(count, 74)
+  assert.equal(count, 105)
   const geometry = async (name) => {
     await tab(name).click()
     return math.evaluate(async (panel) => {
@@ -221,8 +241,8 @@ try {
   await page.evaluate(() => document.body.replaceChildren(document.createElement('preset-browser')))
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
-  assert.equal(await cards.count(), 72)
-  assert.equal(await library.locator('h3').count(), 12)
+  assert.equal(await cards.count(), 128)
+  assert.equal(await library.locator('h3').count(), 19)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
   await page.screenshot({ path: '.cache/library.png' })
   const search = chooser('Search presets')
@@ -236,6 +256,9 @@ try {
   await search.fill('lunar falls')
   assert.equal(await cards.count(), 1)
   await library.evaluate((el) => el.addEventListener('choose', (e) => (window.chosen = e.detail)))
+  await library.evaluate((el) => el.addEventListener('morph', (e) => (window.target = e.detail)))
+  await library.getByRole('button', { name: 'Morph to Lunar Falls' }).click()
+  assert.equal(await page.evaluate(() => window.model.presets[window.target].name), 'Lunar Falls')
   await cards.first().click()
   assert.equal(await page.evaluate(() => window.model.presets[window.chosen].name), 'Lunar Falls')
   await search.fill('')
@@ -260,6 +283,7 @@ try {
   await page.evaluate(() => {
     const slides = document.createElement('slide-settings')
     window.starts = window.stops = 0
+    slides.settings = window.model.defaults
     slides.preview = (canvas, index, read) => {
       window.starts++
       window.currentPreview = read
@@ -275,10 +299,11 @@ try {
   assert.equal(await chooser('Fade in').count(), 0)
   await slides.getByText('Cascade morph', { exact: true }).click()
   await chooser('Time per scene').press('Home')
-  await chooser('Fade out').press('End')
-  await chooser('Fade in').press('Home')
+  await chooser('First half').press('End')
+  await chooser('Second half').press('Home')
   assert.deepEqual(await slides.evaluate((el) => el.options), {
     mode: 'Cascade morph',
+    shuffle: false,
     in: 0,
     out: 10,
     hold: 1,
@@ -289,6 +314,43 @@ try {
   await slides.getByText('Reset').click()
   assert.equal(await chooser('Time per scene').inputValue(), '14')
   await page.screenshot({ path: '.cache/slides.png' })
+  await slides.getByText('Random', { exact: true }).click()
+  assert.equal(await slides.evaluate((el) => el.options.shuffle), true)
+  await slides.getByRole('button', { name: 'Tours', exact: true }).click()
+  await chooser('Tour presets').selectOption({ label: 'After dark' })
+  assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
+  assert.equal(await chooser('Scene 3').inputValue(), 'Black Mass')
+  await page.screenshot({ path: '.cache/tours.png' })
+  assert.ok((await chooser('Scene 1').boundingBox()).width > 200)
+  await slides.getByRole('button', { name: 'New', exact: true }).click()
+  await slides.getByRole('button', { name: '+ Scene', exact: true }).click()
+  await chooser('Scene 2').selectOption({ label: 'Black Mass' })
+  await chooser('Hold seconds 2').fill('2.5')
+  await chooser('Hold seconds 2').press('Tab')
+  await chooser('Move up cue 2').click()
+  await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
+  await slides.evaluate((el) => el.addEventListener('play-tour', (e) => (window.played = e.detail)))
+  await slides.getByRole('button', { name: 'Play tour', exact: true }).click()
+  const tour = await page.evaluate(() => window.played)
+  assert.equal(tour.cues[0].scene, 'Black Mass')
+  assert.equal(tour.cues[0].hold, 2.5)
+  assert.equal(tour.cues[2].settings.liquid, 'Water')
+  await slides.getByRole('button', { name: 'JSON', exact: true }).click()
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
+  await slides.getByRole('button', { name: 'Import tour' }).click()
+  assert.equal(await chooser('Tour name').inputValue(), 'No loop')
+  assert.equal(await chooser('Loop').isChecked(), false)
+  await page.setViewportSize({ width: 320, height: 568 })
+  assert.ok(
+    await slides
+      .locator('tour-editor')
+      .evaluate((el) =>
+        [...el.shadowRoot.querySelectorAll('.cue,.row')].every(
+          (row) => row.scrollWidth <= row.clientWidth + 1,
+        ),
+      ),
+  )
   await slides.evaluate((el) => el.remove())
   assert.deepEqual(await page.evaluate(() => [window.starts, window.stops]), [1, 1])
   console.log('Stable equation layouts, responsive library and transition controls passed')

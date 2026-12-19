@@ -73,6 +73,7 @@ fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
   return mix(c,vec3f(.67,.76,.8)*luminance,.67)+gold*gilt*(.18+luminance);
 }
 fn bedColor()->vec3f {
+  if(g.scene.x==5.){return vec3f(.74,.51,.233);}
   if(g.scene.x==1.){return vec3f(0.53,0.82,0.98);}
   if(g.scene.x==2.){return vec3f(0.51,0.19,0.066);}
   if(g.scene.x==3.){return vec3f(0.033,0.023,0.04);}
@@ -109,7 +110,7 @@ fn bedColor()->vec3f {
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
     n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));
   } else {
-    let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.)+blotch*2.);
+    let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
     let vein=smoothstep(0.06,0.23,abs(layers-0.54));
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
     let moss=select(0.,smoothstep(0.51,0.7,blotch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
@@ -168,9 +169,17 @@ fn bedColor()->vec3f {
   if(g.style.x==CONSOLE){n=normalize(mix(n,v.normal,.62));}
   let snow=smoothstep(0.59,0.91,n.y*0.47+blotch*0.65+g.ice.z*0.54-0.18)*g.ice.z*smoothstep(-0.01,0.34,p.y);
   color=mix(color,vec3f(0.79,0.89,1.),snow);
+  if(g.style.x==7.&&!plant){
+    let cell=floor(p*12./g.paint.w);
+    let chips=hash(dot(cell,vec3f(7.1,21.2,3.16)));
+    n=normalize(v.normal);
+    let grass=select(bedColor(),vec3f(.098,.31,.046),n.y>.9&&g.scene.x==0.&&p.y>0.);
+    color=grass*(.65+floor(4.*chips)*.21);
+    rough=.81;
+  }
   let l=shadow(p+n*0.022);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant);
-  let ambient=skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
+  let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
   color*=v.kind.y*max(0.08,0.94+1.5*(blotch-0.5)+0.7*(fine-0.5));
   let rim=pow(1.-sat(dot(n,view)),3.);
@@ -190,8 +199,38 @@ fn bedColor()->vec3f {
       lit+=lightColor()*(dew*0.15+pow(rim,2.)*0.012);
     }
   }
+  if(g.style.w==12.&&(kind==4||kind==6)){
+    let face=normalize(v.normal);
+    let side=p.x*.878-p.z*.479;
+    let brick=vec2f(side*2.8,p.y*6.2);
+    let bond=fract(brick+vec2f(.5*floor(brick.y),0.));
+    let mortar=smoothstep(0.,.084,min(bond.x,bond.y));
+    let red=mix(vec3f(.15,.064,.027),vec3f(.24,.058,.018),mortar);
+    let soot=smoothstep(17.,20.,p.y);
+    let material=select(red,vec3f(.72,.674,.55)*(1.-soot*.78),kind==6);
+    let row=vec2f(side*1.85,p.y*2.87);
+    let pane=fract(row);
+    let lamp=step(.19,pane.x)*step(.16,pane.y)*step(.37,hash(floor(row.x)+floor(row.y)*.07))*step(6.18,p.y)*step(p.y,9.1);
+    lit=material*(.14+.61*sat(dot(face,g.sun.xyz))*lightColor()*l)*(.54+.91*fine)*v.kind.y;
+    if(kind==4){lit+=lamp*vec3f(2.3,.66,.12)*g.drops.w;}
+  }
+  if(g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.4){
+    let face=p.xy-vec2f(-.52,.88);
+    var d=abs(length(face)-.432);
+    for(var i=0.;i<5.;i+=1.){
+      let a=i*2.*PI/5.;
+      let b=a+4.*PI/5.;
+      let start=vec2f(sin(a),-cos(a))*.42;
+      let line=vec2f(sin(b),-cos(b))*.42-start;
+      let q=face-start;
+      d=min(d,length(q-line*sat(dot(q,line)/dot(line,line))));
+    }
+    let trim=exp(-abs(p.y-1.424)*50.)+.7*exp(-abs(p.y-.35)*54.);
+    let symbol=exp(-d*68.)*step(3.72,p.z);
+    lit=lit*.39+g.nocturne.z*vec3f(1.65,.034,.004)*(.26*trim+symbol)*(.88+.12*sin(g.eye.w*2.4));
+  }
   if(g.style.w==2.){lit*=0.34;}
-  lit+=fireLight(p,n,view,color,rough);
+  lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   return vec4f(atmospheric(p,lit),1.);
 }
 
@@ -267,6 +306,7 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     rough=.42;
   }else{
     let lichen=ridges(uv*8.);
+    albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
     let carpet=smoothstep(.37,.66,broad*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     let moss=vec3f(.053,.104,.019)*(.45+fine+g.fractal.x*lichen);
     albedo=mix(albedo*vec3f(.61,.73,.78),moss,carpet*.84);
@@ -284,7 +324,7 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let shade=shadow(p+n*.012);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
-  let skyLight=skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
+  let skyLight=g.ambient.x*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(0.,.37*sat(dot(-n,g.sun.xyz))+.15*pow(sat(dot(-view,g.sun.xyz)),4.),plant);
   let snow=g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
   albedo=mix(albedo,vec3f(.76,.85,.92),snow);
@@ -298,37 +338,178 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   }
   if(g.style.w==2.){c*=.29;}
   if(g.scene.w==5.){c+=vec3f(.74,.097,.008)*g.river.z*exp(-abs(p.y));}
-  c+=fireLight(p,n,view,albedo,rough);
+  c+=rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
   return vec4f(atmospheric(p,c),1.);
 }
 
-@vertex fn birdVS(v:Geometry,@builtin(instance_index) instance:u32)->Varyings{
+struct Bird {
+  @builtin(position) pos:vec4f,
+  @location(0) world:vec3f,
+  @location(1) normal:vec3f,
+  @location(2) local:vec3f,
+  @location(3) feather:vec2f,
+  @location(4) @interpolate(flat) pigment:vec3f,
+}
+fn birdTurn(angle:f32)->mat2x2f {
+  let c=cos(angle);
+  let s=sin(angle);
+  return mat2x2f(c,s,-s,c);
+}
+
+@vertex fn birdVS(v:Geometry,@builtin(instance_index) instance:u32)->Bird {
   let id=f32(instance);
   let t=g.eye.w;
   let seed=hash(id*17.42+1.);
+  let size=g.birds.z*(.96+.1*hash(id+27.));
+  let spread=g.birds.y;
   let span=24.+g.flock.x*g.birds.x;
   let x=fract((t*4.*g.flock.y+6.-id*1.27*g.birds.x)/span)*span-11.;
-  let y=g.flock.z+(.45*sin(x*.39+id)+(seed-.5)*2.1)*g.birds.y;
-  let z=3.42+(hash(84.+id)-.5)*4.*g.birds.y+sin(x*.24+id)*.73;
-  let phase=t*2.*PI*g.flock.w*(2.61+.71*seed)+id*6.87;
-  let a=abs(v.p.z);
-  let stroke=(.18+.92*sin(phase-a*1.57)) * sign(v.p.z)*v.kind.y;
-  let bank=stroke+sin(id+x*.43)*.29;
-  let rotation=mat2x2f(cos(bank),-sin(bank),sin(bank),cos(bank));
-  let offset=vec2f(0.,.078*sign(v.p.z)*v.kind.y);
-  let p=vec3f(v.p.x,rotation*(v.p.yz-offset)+offset)*g.birds.z;
-  let n=vec3f(v.n.x,rotation*v.n.yz);
-  let point=warp(vec3f(x,y,z)+p);
-  return Varyings(clip(point),point,n,vec2f(v.kind.x,id));
+  // Consecutive birds take different depth lanes. Follow the analytic
+  // tangent rather than yawing the mesh independently of its direction.
+  let arc=.31*x+1.57*id;
+  let climb=.38*x+2.24*id;
+  let lane=fract(.618034*id+.18)-.5;
+  let spreadZ=min(2.3,spread);
+  let z=3.74+lane*3.34*spreadZ+.94*sin(arc);
+  let y=g.flock.z+(.51*sin(climb)+(seed-.5)*1.85)*spread;
+  let phase=2.*PI*t*g.flock.w*(2.61+.71*seed)+id*6.87;
+  let glide=smoothstep(.54,.97,sin(.93*t+seed*23.));
+  let effort=smoothstep(0.,.26,g.flock.w)*(1.-.91*glide);
+  let bodyLift=-.037*sin(phase-.75)*effort*size;
+  let origin=vec3f(x,max(.12+size*.65,y+bodyLift),z);
+  let pitch=.194*spread*cos(climb)+.036*effort*sin(phase-.5);
+  let forward=normalize(vec3f(1.,pitch,.2914*cos(arc)));
+  let flank=normalize(cross(forward,vec3f(0.,1.,0.)));
+  let frame=mat3x3f(forward,cross(flank,forward),flank);
+  let bank=-.36*sin(arc)*min(1.,g.flock.y);
+
+  var p=v.p;
+  var n=v.n;
+  let code=u32(v.kind.y);
+  let layer=f32(code>>16u);
+  let uv=vec2f(f32((code>>8u)&255u),f32(code&255u))/255.;
+  var roll=bank;
+  if(code>0u){
+    // Two successive rotations about shoulder and wrist keep the hand
+    // attached. Outer primaries bend later than the arm on the upstroke.
+    let side=sign(p.z);
+    let reach=abs(p.z)-.07;
+    let tip=smoothstep(.26,.59,reach);
+    let arm=.095+effort*(.91*sin(phase)-.08*sin(2.*phase));
+    let hand=.06+effort*(1.02*sin(phase-.71-tip*.17)-.14*cos(phase));
+    let armLength=min(reach,.255);
+    let handLength=reach-armLength;
+    let a=birdTurn(arm);
+    let b=birdTurn(hand);
+    let lift=a*vec2f(armLength,0.)+b*vec2f(handLength,0.);
+    let twist=mix(arm,hand,smoothstep(.215,.296,reach));
+    let skin=birdTurn(twist);
+    let curve=lift+skin*vec2f(0.,p.y-.05);
+    p=vec3f(p.x-.072*tip*effort*(1.+cos(phase)),.05+curve.y,side*(.07+curve.x));
+    let direction=skin*vec2f(side*n.z,n.y);
+    n=vec3f(n.x,direction.y,direction.x*side);
+  }else{
+    // The long tail acts as a rudder while the head stays nearly level.
+    let rudder=smoothstep(.185,.71,-p.x);
+    let head=smoothstep(.107,.218,p.x);
+    roll*=1.-head*.79;
+    let trim=birdTurn(rudder*(.15*sin(arc)-.052*cos(phase-.8)*effort)-head*pitch*.68);
+    p=vec3f(trim*(p.xy-vec2f(.16,.07))+vec2f(.16,.07),p.z);
+    n=vec3f(trim*n.xy,n.z);
+    p.z+=rudder*bank*.16;
+  }
+  let turn=birdTurn(roll);
+  let local=vec3f(p.x,turn*p.yz);
+  let point=warp(origin+frame*local*size);
+  let normal=frame*vec3f(n.x,turn*n.yz);
+  return Bird(clip(point),point,normal,v.p,uv,vec3f(v.kind.x,layer,seed));
 }
-@fragment fn birdFS(v:Varyings)->@location(0)vec4f{
- let n=normalize(v.normal);
- let palette=array<vec3f,6>(vec3f(1.,.018,.006),vec3f(1.29,.58,.012),vec3f(.006,.142,.91),vec3f(.008,.44,.29),vec3f(1.,.88,.67),vec3f(.016,.011,.014));
- let c=palette[u32(round(v.kind.x))];
- let color=mix(vec3f(dot(c,vec3f(.3,.59,.11))),c,g.birds.w);
- let rim=pow(1.-sat(dot(n,normalize(g.eye.xyz-v.world))),3.);
- let detail=.78+.31*noise(v.world.xz*vec2f(64.,142.));
- let sun=shadow(v.world)*sat(dot(n,g.sun.xyz));
- let result=max(color,vec3f(.002))*detail*(.57+n.y*.24+sun*lightColor()*.23+g.spray.x*(rim*.39+.24));
- return vec4f(atmospheric(v.world,result),1.);
+
+@fragment fn birdFS(v:Bird)->@location(0) vec4f {
+  let quality=g.lensKit.w;
+  let p=v.local;
+  let id=u32(v.pigment.x);
+  let layer=v.pigment.y;
+  let seed=v.pigment.z;
+  let eye=vec3f(g.eye.x,g.eye.y*(1.-2.*g.detail.z),g.eye.z);
+  let view=normalize(eye-v.world);
+  var n=normalize(v.normal);
+  // The same cambered surface carries the underside and top of each vane.
+  n=select(n,-n,dot(n,view)<0.);
+  let width=abs(2.*v.feather.y-1.);
+  let lengthwise=v.feather.x;
+  let barbPhase=lengthwise*54.-width*5.7;
+  let footprint=fwidth(barbPhase);
+  let cell=vec2f(p.x*29.+.5*abs(sin(p.y*34.)),p.y*48.+abs(p.z)*32.);
+  let bodyFootprint=length(fwidth(cell));
+  let pigment=array<vec3f,6>(vec3f(1.04,.034,.018),vec3f(1.27,.63,.014),
+    vec3f(.007,.127,.97),vec3f(.006,.38,.21),vec3f(.93,.82,.67),vec3f(.012,.01,.014));
+  var albedo=pigment[id];
+  let wing=layer>0.;
+  let bill=p.x>.302&&id>=4u;
+  let iris=!wing&&p.z*p.z>.011&&p.x>.24&&p.x<.29&&p.y>.108;
+  let feathers=wing||id==0u||id==2u;
+  var rough=select(.39,.65,feathers);
+  var relief=1.;
+  if(feathers){
+    // Feather patterns stay in the bind pose. No noise slides over a
+    // wing when it flaps or over the bird as it flies across the world.
+    if(id==0u){
+      albedo=mix(albedo,vec3f(.56,.009,.024),.51*(1.-smoothstep(-.22,.17,p.x)));
+      albedo.g*=.77+.55*seed;
+    }
+    if(id==2u||id==3u){
+      let tip=smoothstep(.28,.99,lengthwise);
+      albedo=mix(albedo,vec3f(.006,.066,.42),tip*.68);
+      albedo+=vec3f(.005,.12,.19)*(1.-tip)*(.42+.58*seed);
+    }
+    if(quality>.5){
+      if(wing&&layer<5.){
+        let center=1.-smoothstep(.006,.056+footprint*.018,width);
+        let edge=smoothstep(.68,1.,width);
+        let barbs=cos(2.*PI*barbPhase)*(1.-smoothstep(.2,.66,footprint));
+        relief=.78+.23*lengthwise+.18*center-.27*edge;
+        if(quality>1.5){
+          relief+=.112*barbs+.13*(noise(vec2f(lengthwise*162.,width*9.))-.5);
+        }
+      }else{
+        let row=fract(cell.y+.5*floor(cell.x));
+        let crest=fract(cell.x+.48*(row-.5)*(row-.5));
+        let scallop=smoothstep(.73,1.,crest)-.14;
+        relief=1.-.29*scallop*(1.-smoothstep(.22,.85,bodyFootprint));
+        if(quality>1.5){
+          let st=vec2f(p.x*97.-p.y*49.,p.z*285.+p.y*258.);
+          relief+=.24*(noise(st)-.5)*(1.-smoothstep(.09,.77,bodyFootprint));
+        }
+      }
+    }
+    if(wing){
+      let back=smoothstep(.17,.91,-n.y);
+      albedo=mix(albedo,vec3f(.49,.045,.024),back*.27);
+    }
+  }else if(bill){
+    let tip=smoothstep(.361,.404,p.x);
+    albedo*=1.-tip*(1.-smoothstep(.014,.109,p.y))*.89;
+    if(quality>1.5){albedo*=.91+.15*noise(p.xy*vec2f(520.,69.));}
+  }
+  if(iris){rough=.18;}
+  let saturation=select(1.,g.birds.w,feathers);
+  albedo=max(vec3f(.003),mix(vec3f(dot(albedo,vec3f(.28,.6,.12))),albedo,saturation));
+  let facing=sat(dot(n,view));
+  let sun=dot(n,g.sun.xyz);
+  let shade=shadow(v.world+n*.014);
+  let rim=pow(1.-facing,3.);
+  let skyFill=skyTint()*(.25+.17*n.y)+vec3f(.13,.117,.114);
+  let direct=lightColor()*shade*(.045+.26*sat(sun));
+  let transmission=select(0.,.23*sat(-sun)*(.34+.66*lengthwise),wing);
+  let radiance=g.spray.x;
+  let sheen=ggx(n,view,rough,.042)*shade;
+  let highlights=lightColor()*(.34+.18*radiance)*sheen;
+  let backlight=lightColor()*transmission*shade;
+  let ambient=skyFill+vec3f(.09+.18*radiance);
+  var result=albedo*relief*(ambient+direct+backlight)+highlights;
+  result+=mix(albedo,vec3f(1.),.13)*radiance*rim*.46;
+  if(iris&&id==4u&&abs(p.z)>.114){result+=vec3f(1.5);}
+  result+=rig(v.world,n,view,albedo,rough)+fireLight(v.world,n,view,albedo,rough);
+  return vec4f(atmospheric(v.world,result),1.);
 }

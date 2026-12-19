@@ -105,7 +105,7 @@ fn ripples(p:vec2f)->f32 {
   let micro=vec2f(ripples(q),ripples(q.yx*1.3+t*0.7))-0.5;
   let detail=textureSampleLevel(grain,linear,(p.xz*37.-t*1.8)/512.,0.).rg-0.5;
   let local=micro*(0.53+v.foam.x+shore)+detail*0.14;
-  let scale=g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
+  let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
   let n=normalize(v.normal+vec3f(local.x,0.,local.y)*scale);
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
@@ -138,8 +138,18 @@ fn ripples(p:vec2f)->f32 {
   if(g.scene.w==4.||g.scene.w==5.){color+=g.tint.rgb*(0.52+0.77*turbulence);}
   let white=skyTint()*(0.78+0.45*l+cells*0.4);
   color=mix(color,white,foam);
-  color+=fireLight(p,n,view,volume,0.12);
-  if(g.scene.w==6.){color=mix(color,g.tint.rgb*(0.57+turbulence*0.47),0.78);}
+  color+=strike(p,n,view,volume)+fireLight(p,n,view,volume,0.12);
+  if(g.scene.w==3.){
+    let slick=slickFilm(g.resin.x*(.45+turbulence+cells*.28),mu);
+    let oil=mix(vec3f(.019,.009,.003),vec3f(.24,.083,.007),exp(-dist*g.tint.w));
+    color=mix(oil*(.6+.62*l)+slick*g.resin.y*(.026+.19*fresnel),reflected,sat((.13+fresnel)*g.waves.w))+lightColor()*spec*.82+foam*.04;
+  }
+  if(g.scene.w==6.){
+    let curd=smoothstep(.47,.81,cells*.48+turbulence*.75);
+    let beads=smoothstep(.74,.77,noise(q*3.+cells*4.))*curd;
+    let cream=g.tint.rgb*(.37+.24*l+.24*curd+.22*beads);
+    color=mix(cream,reflected,sat(fresnel+.08)*g.waves.w)+lightColor()*spec*.54+foam*.12;
+  }
   if(g.scene.w==5.){
     color=magma((p.xz-vec2f(.02,.14)*g.eye.w*g.cascade.x)*2.47+micro*.41)+reflected*.056;
   }
@@ -153,5 +163,9 @@ fn ripples(p:vec2f)->f32 {
   if(g.post.z==1.){color=n*0.5+0.5;}
   if(g.post.z==2.){color=mix(vec3f(0.03,0.13,0.38),vec3f(1.,0.55,0.07),sat(v.foam.y*5.+0.5));}
   if(g.post.z==3.){color=vec3f(dist*0.19);}
+  if(g.scene.w==10.){
+    color=mix(vec3f(.12,.001,.003)*(.21+.69*turbulence+.41*foam),reflected,fresnel*.79)+lightColor()*spec*.44;
+  }
+  color+=rig(p,n,view,volume,.11);
   return vec4f(atmospheric(p,color),1.);
 }

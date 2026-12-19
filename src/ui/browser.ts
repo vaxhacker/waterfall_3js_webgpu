@@ -1,5 +1,6 @@
 import type { SlideOptions } from '../sim/slides'
 import { css, html, LitElement, nothing, unsafeCSS } from 'lit'
+import { riverFlow } from '../sim/environment'
 import { preset, presets } from '../sim/settings'
 import { category, note } from '../sim/gallery'
 import sheet from '../../renders/Gallery.webp'
@@ -9,12 +10,28 @@ import { shared } from './shared'
 
 const all = 'All scenes'
 const scenes = presets.map(({ name, description }, index) => {
-  const { liquid, gravity, flow, region, lightning, look } = preset(index)
+  const options = preset(index)
+  const { liquid, gravity, region, lightning, look, backdrop, demo, filter } = options
+  const flow = Number(riverFlow(options).toFixed(2))
   const group = category(name)
-  const terms = [name, description, region, group, liquid, look, note(name)].join(' ').toLowerCase()
+  const terms = [name, description, region, group, liquid, look, backdrop, demo, filter, note(name)]
+    .join(' ')
+    .toLowerCase()
   return { index, name, description, group, liquid, gravity, flow, region, lightning, look, terms }
 })
-const groups = [...new Set(scenes.map((scene) => scene.group))].map((name) => ({
+const rows = Math.ceil(scenes.length / 8)
+const groups = [
+  ...new Set([
+    'Headliners',
+    'Encore',
+    'Nightfall',
+    'Showpieces',
+    'Field studies',
+    'Demoscene',
+    'Glitch lab',
+    ...scenes.map((scene) => scene.group),
+  ]),
+].map((name) => ({
   name,
   items: scenes.filter((scene) => scene.group === name),
 }))
@@ -24,7 +41,7 @@ export type Preview = (canvas: HTMLCanvasElement, index: number, slides?: () => 
 // The release contact sheet is in preset order with a two-pixel gutter around each tile.
 function thumbnail(index: number) {
   const x = ((index % 8) * 324 + 2) / (2592 - 320)
-  const y = (Math.floor(index / 8) * 184 + 2) / (1656 - 180)
+  const y = (Math.floor(index / 8) * 184 + 2) / (rows * 184 - 180)
   return `background-position: ${x * 100}% ${y * 100}%`
 }
 
@@ -221,6 +238,32 @@ export class PresetBrowser extends LitElement {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 14px;
       }
+      .tile {
+        min-width: 0;
+      }
+      .actions {
+        display: flex;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .actions button {
+        min-width: 0;
+        flex: 1;
+        border-radius: 7px;
+        padding: 6px 0;
+        font-size: 12px;
+        font-weight: 550;
+        background: #ffffff0b;
+        color: #d5e7e7;
+      }
+      .actions button:last-child {
+        color: var(--aqua);
+        background: #72f3dc12;
+      }
+      .actions button:is(:hover, :focus-visible) {
+        background: var(--aqua);
+        color: #091e21;
+      }
       .card {
         position: relative;
         isolation: isolate;
@@ -235,7 +278,7 @@ export class PresetBrowser extends LitElement {
       }
       .picture {
         background-image: url('${unsafeCSS(sheet)}');
-        background-size: 810% 920%;
+        background-size: 810% ${(rows * 184 * 100) / 180}%;
         display: block;
         position: absolute;
         top: 0;
@@ -560,20 +603,38 @@ export class PresetBrowser extends LitElement {
   }
   private card(scene: Scene) {
     const i = scene.index
-    return html`<button
-      class="card"
-      aria-pressed=${i === this.index}
-      @pointerenter=${() => this.cue(i)}
-      @pointerleave=${this.release}
-      @focus=${() => this.cue(i)}
-      @blur=${this.release}
-      @click=${() => emit(this, 'choose', i)}
-    >
-      <span class="picture" style=${thumbnail(i)}></span>
-      ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
-      ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
-      <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
-    </button>`
+    return html`<div class="tile">
+      <button
+        class="card"
+        aria-pressed=${i === this.index}
+        @pointerenter=${() => this.cue(i)}
+        @pointerleave=${this.release}
+        @focus=${() => this.cue(i)}
+        @blur=${this.release}
+        @click=${() => emit(this, 'choose', i)}
+      >
+        <span class="picture" style=${thumbnail(i)}></span>
+        ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
+        ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
+        <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
+      </button>
+      <div class="actions">
+        <button
+          aria-label=${`Load ${scene.name}`}
+          title="Switch to this scene immediately"
+          @click=${() => emit(this, 'choose', i)}
+        >
+          Load
+        </button>
+        <button
+          aria-label=${`Morph to ${scene.name}`}
+          title="Blend into this scene using the slideshow timings"
+          @click=${() => emit(this, 'morph', i)}
+        >
+          Morph to
+        </button>
+      </div>
+    </div>`
   }
   protected override render() {
     const terms = this.query.trim().toLowerCase().split(/\s+/)
@@ -659,7 +720,7 @@ export class PresetBrowser extends LitElement {
                   </div>
                   <div class="frame">
                     <span class="picture" style=${thumbnail(scene.index)}></span>
-                    <canvas width="512" height="288" aria-label="Live preset preview"></canvas
+                    <canvas width="384" height="216" aria-label="Live preset preview"></canvas
                     ><span class="live">LIVE</span>
                   </div>
                   <h4>${scene.name}</h4>
@@ -679,7 +740,8 @@ export class PresetBrowser extends LitElement {
                     </div>
                   </dl>
                   <footer>
-                    <span>${scene.region} · ${scene.look}</span> ${
+                    <button class="load" @click=${() => emit(this, 'morph', scene.index)}>Morph to</button>
+                    ${
                       scene.index === this.index
                         ? html`<span class="active">${icon('check', 16)}Current scene</span>`
                         : html`<button class="load" @click=${() => emit(this, 'choose', scene.index)}>

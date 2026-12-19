@@ -1,6 +1,7 @@
 import type { Terrain } from '../sim/terrain'
 import { detailed } from './field'
 import { IcosahedronGeometry, Vector3 } from 'three'
+import { station } from './station'
 import { PIT } from '../sim/hearth'
 import { regions, type Settings } from '../sim/settings'
 import { LIP } from '../sim/dynamics'
@@ -32,7 +33,8 @@ const power = (n: number, k: number) => Math.sign(n) * Math.abs(n) ** k
 
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
-export function landscape(s: Settings) {
+export function landscape(s: Settings, preview = false, scratch?: Float32Array) {
+  const block = s.look === 'Voxel' ? s.blockSize : 0
   const photo = detailed(s),
     ordinary = s.space === 'Gorge'
   const area = regions.indexOf(s.region)
@@ -44,9 +46,13 @@ export function landscape(s: Settings) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const data = new Float32Array((photo ? 24 : 32) * 1024 * 1024)
+  // Preview buffers are reused after synchronous GPU upload. Grow on demand
+  // for densely planted or highly tessellated scenes.
+  let data = scratch ?? new Float32Array((preview ? 4 : photo ? 24 : 32) * 1024 * 1024)
   let cursor = 0
-  const templates = [1, 2, 4, 7].map((d) => new IcosahedronGeometry(1, d).getAttribute('position'))
+  const templates = (preview ? [0, 1, 2, 3] : [1, 2, 4, 7]).map((d) =>
+    new IcosahedronGeometry(1, d).getAttribute('position'),
+  )
   const a = new Vector3(),
     b = new Vector3(),
     norm = new Vector3()
@@ -58,6 +64,11 @@ export function landscape(s: Settings) {
       a.fromArray(w).sub(norm.fromArray(v))
       b.fromArray(u).sub(norm.fromArray(v))
       norm.crossVectors(a, b).normalize()
+    }
+    if (cursor + 24 > data.length) {
+      const larger = new Float32Array(Math.max(24, data.length * 2))
+      larger.set(data)
+      data = larger
     }
     for (const vertex of [v, w, u]) {
       data[cursor++] = vertex[0]
@@ -87,6 +98,30 @@ export function landscape(s: Settings) {
     if (photo && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
       return
     if (photo && mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
+    if (block && mat === 0) {
+      const snap = (v: number) => block * Math.round(v / block)
+      const x0 = snap(x - rx),
+        x1 = Math.max(x0 + block, snap(x + rx)),
+        z0 = snap(z - rz),
+        z1 = Math.max(z0 + block, snap(z + rz))
+      const lo = snap(y - ry),
+        hi = Math.max(lo + block, snap(y + ry))
+      const base: Vertex[] = [
+        [x0, lo, z1],
+        [x1, lo, z1],
+        [x1, lo, z0],
+        [x0, lo, z0],
+      ]
+      const roof = base.map(([u, , v]): Vertex => [u, hi, v])
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4
+        tri(base[i]!, base[j]!, roof[j]!, 0, 0.78)
+        tri(base[i]!, roof[j]!, roof[i]!, 0, 0.78)
+      }
+      tri(roof[0]!, roof[1]!, roof[2]!, 0, 1)
+      tri(roof[0]!, roof[2]!, roof[3]!, 0, 1)
+      return
+    }
     const avg = Math.cbrt(rx * ry * rz)
     const pos = templates[avg < 0.19 ? 0 : avg < 0.6 || mat === 4 ? 1 : avg < 1.4 ? 2 : 3]!
     const s = rand() * 9,
@@ -211,8 +246,9 @@ export function landscape(s: Settings) {
       const x = side * (6.4 + rand() * 4.5 + Math.sin(z * 0.56) * 1.1) - 0.6
       const h = (z < 0 ? 6.2 : 2.2) + rand() * 5 + Math.max(0, -z * 0.37)
       const slope = open ? Math.max(0.12, 0.45 - 0.04 * z) : area === 5 ? 0.6 : 1
-      const peak = area >= 6 ? 1.4 + 2.1 * rand() : area === 4 ? 2 + rand() * 12 : slope * h
-      const radius = area === 4 ? 0.56 : 1 + rand() * 1.8
+      const peak =
+        s.rockHeight * (area >= 6 ? 1.4 + 2.1 * rand() : area === 4 ? 2 + rand() * 12 : slope * h)
+      const radius = s.rockWidth * (area === 4 ? 0.56 : 1 + rand() * 1.8)
       const lane = x * (open ? 1.2 : 1)
       rock(
         lane,
@@ -223,7 +259,7 @@ export function landscape(s: Settings) {
         area === 4 ? 0.72 : 1.2 + rand(),
         area === 4 ? 0.28 : 0.42,
         0,
-        (rand() - 0.5) * 0.28,
+        (rand() - 0.5) * 0.28 + s.rockTilt * side * 0.45,
       )
       plants.push([lane, peak - 0.6, z])
     }
@@ -279,7 +315,7 @@ export function landscape(s: Settings) {
   if (area === 2 || area === 3) {
     for (let i = 0; i < 95; i++) {
       const u = (i / 94) * Math.PI
-      const h = area === 2 ? 6.5 : 8
+      const h = area === 2 ? 7.6 * s.caveHeight : 8
       const z = area === 2 ? rand() * 7 - 0.7 : rand() * 2 - 2
       rock(
         -0.78 + Math.cos(u) * 6.8,
@@ -296,8 +332,9 @@ export function landscape(s: Settings) {
       for (let i = 0; i < 58; i++) {
         const x = rand() * 15 - 8,
           z = rand() * 9 + 1.9
-        rock(x, 8.2 + rand(), z, 2.6, 1 + rand() * 1.4, 2.45, 0.5, 6)
-        rock(x, 6.3 + rand() * 1.4, z, 0.24 + rand() * 0.4, 0.5 + rand() * 1.4, 0.3, 0.72, 6)
+        rock(x, 9.0 * s.caveHeight + rand(), z, 2.6, 1 + rand() * 1.4, 2.45, 0.5, 6)
+        const length = 0.31 + rand() ** 3 * 1.8
+        rock(x, 8.42 * s.caveHeight - length * 0.54, z, 0.17 + rand() * 0.33, length, 0.28, 0.85, 6, 0)
       }
   }
   // Outside the original channel extend the banks and close the far end.
@@ -310,6 +347,32 @@ export function landscape(s: Settings) {
   }
   for (let i = -5; i <= 5; i++)
     rock(i * 1.25, -0.35, s.basin - 12.5 + rand(), 1.7, 1.16 + rand() * 0.82, 1.5, 0.59)
+  if (s.altar) {
+    // Stepped basalt dais in the shallows, with two carved uprights.
+    const slab = (x: number, z: number, w: number, d: number, y: number, top: number) => {
+      const base: Vertex[] = [
+        [x - w, y, z + d],
+        [x + w, y, z + d],
+        [x + w, y, z - d],
+        [x - w, y, z - d],
+      ]
+      const roof = base.map(([u, , v]): Vertex => [u, top, v])
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4
+        tri(base[i]!, base[j]!, roof[j]!, 4, 0.67)
+        tri(base[i]!, roof[j]!, roof[i]!, 4, 0.67)
+      }
+      tri(roof[0]!, roof[1]!, roof[2]!, 4, 0.92)
+      tri(roof[0]!, roof[2]!, roof[3]!, 4, 0.92)
+    }
+    for (let i = 0; i < 3; i++) slab(-0.52, 3.14, 1.68 - i * 0.19, 1.28 - i * 0.18, -0.44, 0.1 + i * 0.14)
+    slab(-0.52, 3.14, 1.08, 0.6, 0.38, 1.38)
+    slab(-0.52, 3.14, 1.27, 0.78, 1.38, 1.56)
+    for (const side of [-1, 1]) {
+      slab(-0.52 + side * 1.32, 2.67, 0.134, 0.146, 0.24, 1.97)
+      slab(-0.52 + side * 1.32, 2.67, 0.178, 0.197, 1.93, 2.05)
+    }
+  }
   const groveSeed = seed
   if (s.fire) {
     rock(PIT.x, -0.24, PIT.z, 1.12, 0.69, 1, 0.38, 0, 0)
@@ -319,6 +382,38 @@ export function landscape(s: Settings) {
     }
   }
   seed = groveSeed
+  if (s.region === 'Power station') station(s, tri)
+  if (s.region === 'Pyramids') {
+    // Nested limestone courses, with an eroded lip on the outer rows.
+    for (const [cx, z, size] of [
+      [-6.8, -17, 13.7],
+      [8.4, -13, 10.6],
+      [1.9, -30, 17.5],
+    ] as const) {
+      const height = size * s.monumentHeight
+      const x = cx * s.monumentSpacing
+      const step = height / s.tiers
+      const point = (level: number, corner: number, lift: number): Vertex => {
+        const r = 0.78 * size * (1 - level / s.tiers)
+        const a = Math.PI * 0.25 + corner * Math.PI * 0.5 + 0.32
+        return [x + Math.SQRT2 * r * Math.cos(a), level * step + lift, z + Math.SQRT2 * r * Math.sin(a)]
+      }
+      for (let i = 0; i < s.tiers; i++)
+        for (let face = 0; face < 4; face++) {
+          const a = point(i, face, 0),
+            b = point(i, face + 1, 0),
+            c = point(i, face, step),
+            d = point(i, face + 1, step)
+          const e = point(i + 1, face, 0),
+            f = point(i + 1, face + 1, 0)
+          const shade = 0.88 + 0.14 * rand()
+          tri(a, c, d, 6, shade)
+          tri(a, d, b, 6, shade)
+          tri(c, e, f, 6, shade)
+          tri(c, f, d, 6, shade)
+        }
+    }
+  }
   // Weathered drums, flutes, capitals and displaced lintels.
   if (area === 6) {
     function drum(x: number, y: number, z: number, rad: number, h: number, sides = 40, offset = 0) {
@@ -646,7 +741,7 @@ export function landscape(s: Settings) {
   }
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   if (photo) {
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < (preview ? 11 : 38); i++) {
       const sign = i % 2 === 0 ? -1 : 1
       const z = i < 4 ? 6.32 + i * 0.27 : rand() * 9 - 2
       const x = i < 4 ? (sign < 0 ? -3.92 : 2.85) + 0.25 * rand() : sign * (3.27 + rand() * 0.92) - 0.51
@@ -658,7 +753,7 @@ export function landscape(s: Settings) {
       hempAnchor = [x, y, z]
       stem(x, y, z, h, 0.015, mat)
       const offset = rand() * TAU
-      for (let j = 0; j < 28; j++) {
+      for (let j = 0; j < (preview ? 16 : 28); j++) {
         const t = j / 28,
           u = offset + j * 2.4
         const r: Vertex = [x, y + h * (0.19 + t * 0.81), z]
@@ -678,13 +773,12 @@ export function landscape(s: Settings) {
             mat,
             0.54 + rand() * 0.53,
             0.34,
-            12,
+            preview ? 4 : 12,
           )
         }
       }
       roots.push({ x, y, z, start, end: cursor })
     }
   }
-  if (cursor > data.length) throw new RangeError('Landscape exceeds vertex budget')
   return { vertices: data.subarray(0, cursor), solidCount, roots }
 }

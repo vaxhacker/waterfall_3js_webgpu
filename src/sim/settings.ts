@@ -1,3 +1,4 @@
+import { lampDefaults, lampControls } from './lighting'
 import { collection, category } from './gallery'
 export const liquids = {
   Water: {
@@ -24,7 +25,14 @@ export const liquids = {
     density: 13540,
     absorption: 4,
   },
-  Oil: { tint: [0.28, 0.39, 0.035], viscosity: 110, tension: 32, ior: 1.47, density: 910, absorption: 1.2 },
+  Oil: {
+    tint: [0.125, 0.044, 0.006],
+    viscosity: 110,
+    tension: 32,
+    ior: 1.47,
+    density: 910,
+    absorption: 1.2,
+  },
   Plasma: {
     tint: [0.06, 0.44, 1.0],
     viscosity: 15,
@@ -66,9 +74,17 @@ export const liquids = {
     density: 423,
     absorption: 0.32,
   },
+  Blood: {
+    tint: [0.24, 0.002, 0.005],
+    density: 1060,
+    viscosity: 4.5,
+    tension: 56,
+    ior: 1.35,
+    absorption: 3.9,
+  },
 } as const
 export type Liquid = keyof typeof liquids
-export const beds = ['Mossy basalt', 'Glacial ice', 'Sandstone', 'Obsidian', 'Chrome'] as const
+export const beds = ['Mossy basalt', 'Glacial ice', 'Sandstone', 'Obsidian', 'Chrome', 'Sand'] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
 export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Float', 'Stick'] as const
 export type Tool = (typeof tools)[number]
@@ -77,7 +93,7 @@ export const sizes = ['Auto', '1080p', '4K', '8K', '16K'] as const
 export const detail = ['Low', 'High', 'Ultra'] as const
 export const models = ['Physical', 'Normals', 'Wave height', 'Depth'] as const
 
-export const looks = [
+export const textureIds = [
   'Retro',
   'Medieval',
   'Film',
@@ -85,7 +101,20 @@ export const looks = [
   'Ultra photorealistic',
   'PlayStation',
   'Elden Ring',
+  'Voxel',
+  'Comic ink',
 ] as const
+export const looks = [
+  'Photorealistic',
+  'Ultra photorealistic',
+  'PlayStation',
+  'Elden Ring',
+  'Voxel',
+  'Comic ink',
+  'Retro',
+  'Medieval',
+  'Film',
+] as const satisfies readonly (typeof textureIds)[number][]
 export const regions = [
   'Cedar ravine',
   'Open highlands',
@@ -98,6 +127,8 @@ export const regions = [
   'Lunar surface',
   'Frozen moon',
   'Mud flats',
+  'Pyramids',
+  'Power station',
 ] as const
 export const weatherTypes = [
   'Clear',
@@ -109,7 +140,7 @@ export const weatherTypes = [
   'Blizzard',
 ] as const
 export const balls = ['Cork', 'Rubber', 'Steel', 'Beach ball', 'Wood'] as const
-export const paths = ['Manual', 'Drift', 'Crane', 'Dolly', 'Orbit'] as const
+export const paths = ['Manual', 'Drift', 'Crane', 'Dolly', 'Orbit', 'Upstream'] as const
 export const filters = [
   'None',
   'JPEG',
@@ -120,6 +151,8 @@ export const filters = [
   'Game Boy',
   'VHS',
   'Halftone',
+  'DOS',
+  'VGA',
 ] as const
 export const distortions = [
   'None',
@@ -130,8 +163,26 @@ export const distortions = [
   'Ripple tunnel',
   'Origami',
 ] as const
-export const planetTypes = ['Gas giant', 'Ocean', 'Ember', 'Ice', 'Cratered'] as const
-export const moonTypes = ['Cratered', 'Ice', 'Ember', 'Ocean', 'Gas giant'] as const
+export const planetTypes = [
+  'Gas giant',
+  'Ocean',
+  'Ember',
+  'Ice',
+  'Cratered',
+  'Earth',
+  'Jupiter',
+  'Mars',
+] as const
+export const moonTypes = [
+  'Cratered',
+  'Ice',
+  'Ember',
+  'Ocean',
+  'Gas giant',
+  'Earth',
+  'Jupiter',
+  'Mars',
+] as const
 export const boltTypes = ['Forked', 'Chain', 'Sheet', 'Florida', 'Crawler'] as const
 export const stocks = [
   'Neutral',
@@ -144,7 +195,118 @@ export const stocks = [
 export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold'] as const
 export const themes = ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite'] as const
 export const lettering = ['Match texture', 'Standard', 'PlayStation', 'Elden Ring'] as const
+export const demos = ['Off', 'Tunnel', 'Kaleidoscope', 'Copper bars', 'Liquid glass'] as const
+export const plumageLevels = ['Lo-fi', 'Hi-fi', 'Ultra hi-fi'] as const
+export const shelters = ['Landscape', 'Open bank', 'Rock shelter', 'Deep cave'] as const
+export const horizons = [
+  'Landscape',
+  'Alpine valley',
+  'Sunset clouds',
+  'Snowy park',
+  'Rogland night',
+  'Open fields',
+  'Spruit sunrise',
+  'Aurora',
+  'Deep space',
+] as const
 export const motionDefaults = {
+  altar: false,
+  bats: 0,
+  batSpeed: 1,
+  batSize: 1,
+  sigil: 1,
+
+  ...lampDefaults,
+  moonLight: 3,
+  planetLight: 1.3,
+  starlight: 0.018,
+  ambient: 1,
+  shadowFloor: 0,
+  sunRadius: 1,
+  ink: 0.89,
+  hatching: 0.52,
+  inkLevels: 4,
+  blockSize: 0.52,
+
+  dropMin: 5,
+  dropMax: 22,
+  dropBias: 2,
+  stackHeight: 1,
+  windows: 1,
+
+  turbulence: 1,
+  plunge: 1,
+  chop: 1,
+  foamLife: 1,
+  filmNm: 450,
+  oilShine: 1,
+  necking: 1,
+  resinBubbles: 0.8,
+  monumentHeight: 1,
+  monumentSpacing: 1,
+  tiers: 54,
+  caveHeight: 1,
+
+  riverEnabled: false,
+  shelter: 'Landscape' as const,
+  backdrop: 'Landscape' as const,
+  flameRadius: 0.46,
+  flameSpeed: 1,
+  fireCurl: 1,
+  fireDensity: 1,
+  sparkSpeed: 1,
+  sparkDrag: 1.2,
+  smokeLift: 1,
+  coalGlow: 1,
+  skyYaw: 0,
+  skyRise: 0,
+  skyPower: 1,
+  skyDrift: 0,
+
+  demo: 'Off' as const,
+  birdDetail: 'Ultra hi-fi' as const,
+  rockHeight: 1,
+  rockTilt: 0,
+  rockWidth: 1,
+  strata: 1,
+  palms: 0,
+  palmHeight: 1,
+  palmLean: 0.2,
+  fungi: 0,
+  fungusSize: 1,
+  alienHue: 180,
+  bioGlow: 1,
+  tendrils: 0,
+  spores: 0,
+  riverWidth: 4.2,
+  riverDepth: 0.75,
+  riverSpeed: 1,
+  meander: 0.8,
+  rapids: 0.25,
+  riverLength: 12,
+  demoMix: 0.7,
+  demoRate: 0.4,
+  demoScale: 1,
+  demoFolds: 6,
+  fStop: 2.8,
+  blades: 8,
+  irisAngle: 0,
+  roundIris: 0.85,
+  stretchLens: 1,
+  tiltFocus: 0,
+  focusPull: 0,
+  pullRate: 0.08,
+  sensor: 24,
+  airTemp: -12,
+  iceHours: 0,
+  iceGrowth: 0,
+  iceRidge: 1,
+  iceVeins: 0.65,
+  iceDrip: 0.48,
+  earthClouds: 0.56,
+  earthLongitude: 14,
+  earthTilt: 16,
+
   lettering: 'Match texture' as const,
   rasterLines: 240,
   vertexSnap: 0.65,
@@ -172,6 +334,7 @@ export const motionDefaults = {
   shapeB: 'Triangle' as const,
   syncA: false,
   syncB: false,
+  timeScale: 1,
   tempo: 120,
   rateA: 0.25,
   rateB: 0.14,
@@ -307,6 +470,23 @@ export const motionDefaults = {
   pattern: 'None' as const,
 }
 export const controls = {
+  bats: ['Bat colony', 0, 64, 1, ''],
+  batSpeed: ['Bat flight', 0, 3, 0.01, '×'],
+  batSize: ['Bat wingspan', 0.2, 3, 0.01, '×'],
+  sigil: ['Altar glow', 0, 5, 0.01, '×'],
+
+  ...lampControls,
+  moonLight: ['Moonlight', 0, 24, 0.1, '×'],
+  planetLight: ['Planet bounce', 0, 12, 0.1, '×'],
+  starlight: ['Starlight', 0, 1, 0.001, '×'],
+  ambient: ['Sky fill', 0, 3, 0.01, '×'],
+  shadowFloor: ['Shadow lift', 0, 1, 0.01, ''],
+  sunRadius: ['Sun disc radius', 0.15, 5, 0.01, '×'],
+  ink: ['Ink strength', 0, 1, 0.01, ''],
+  hatching: ['Crosshatch', 0, 1, 0.01, ''],
+  inkLevels: ['Color bands', 2, 12, 1, ''],
+  blockSize: ['Block width', 0.2, 1.2, 0.01, 'm'],
+
   glassOpacity: ['Window opacity', 0, 100, 1, '%'],
   glassBlur: ['Backdrop blur', 0, 44, 1, 'px'],
   glassTint: ['Glass hue', 0, 360, 1, '°'],
@@ -322,6 +502,77 @@ export const controls = {
   leafDepth: ['Near-camera drift', 0, 1, 0.01, ''],
   leafLift: ['Updraft', 0, 4, 0.01, '×'],
   leafClusters: ['Clumping', 0, 1, 0.01, ''],
+  rockHeight: ['Formation height', 0.4, 2, 0.01, '×'],
+  rockTilt: ['Fault tilt', -1, 1, 0.01, ''],
+  rockWidth: ['Formation width', 0.6, 1.45, 0.01, '×'],
+  strata: ['Strata frequency', 0.25, 3, 0.01, '×'],
+  palms: ['Palm trees', 0, 16, 1, ''],
+  palmHeight: ['Trunk height', 0.5, 1.5, 0.01, '×'],
+  palmLean: ['Lean toward pool', -1, 1, 0.01, ''],
+  fungi: ['Mushrooms', 0, 80, 1, ''],
+  fungusSize: ['Alien scale', 0.25, 3, 0.01, '×'],
+  alienHue: ['Pigment hue', 0, 360, 1, '°'],
+  bioGlow: ['Bioluminescence', 0, 3, 0.01, '×'],
+  tendrils: ['Tendrils', 0, 50, 1, ''],
+  spores: ['Spore clouds', 0, 100, 1, '%'],
+  riverWidth: ['Channel width', 1, 8, 0.1, 'm'],
+  riverDepth: ['Channel depth', 0.1, 2, 0.01, 'm'],
+  riverSpeed: ['Feed velocity', 0, 2.5, 0.01, '×'],
+  meander: ['Meander', -3, 3, 0.01, 'm'],
+  rapids: ['Rapids', 0, 1, 0.01, ''],
+  riverLength: ['Channel length', 4, 20, 0.1, 'm'],
+  demoMix: ['Mix', 0, 1, 0.01, ''],
+  demoRate: ['Phase speed', -3, 3, 0.01, '×'],
+  demoScale: ['Effect scale', 0.3, 4, 0.01, '×'],
+  demoFolds: ['Radial folds', 2, 16, 1, ''],
+  fStop: ['Aperture · f-number', 0.7, 22, 0.1, ''],
+  blades: ['Iris blades', 3, 14, 1, ''],
+  irisAngle: ['Iris rotation', -180, 180, 1, '°'],
+  roundIris: ['Blade rounding', 0, 1, 0.01, ''],
+  stretchLens: ['Anamorphic squeeze', 0.5, 2.5, 0.01, '×'],
+  tiltFocus: ['Focus tilt', -20, 20, 0.1, 'm'],
+  focusPull: ['Focus sweep', 0, 12, 0.1, 'm'],
+  pullRate: ['Rack focus rate', 0.01, 1, 0.01, 'Hz'],
+  sensor: ['Sensor height', 8, 52, 0.1, 'mm'],
+  airTemp: ['Air temperature', -55, 35, 0.5, '°C'],
+  iceHours: ['Cold exposure', 0, 240, 1, 'h'],
+  iceGrowth: ['Time lapse', 0, 6, 0.01, 'h/s'],
+  iceRidge: ['Icicle radius', 0.25, 2.5, 0.01, '×'],
+  iceVeins: ['Trapped air', 0, 1, 0.01, ''],
+  iceDrip: ['Drip rate', 0, 2, 0.01, '×'],
+  earthClouds: ['Cloud cover', 0, 1, 0.01, ''],
+  earthLongitude: ['Central meridian', -180, 180, 1, '°'],
+  earthTilt: ['North pole tilt', -70, 70, 1, '°'],
+  flameRadius: ['Burn radius', 0.12, 0.85, 0.01, 'm'],
+  flameSpeed: ['Convection', 0.05, 2.5, 0.01, '×'],
+  fireCurl: ['Flame curl', 0, 2, 0.01, '×'],
+  fireDensity: ['Optical density', 0.15, 3, 0.01, '×'],
+  sparkSpeed: ['Spark launch', 0.1, 3, 0.01, '×'],
+  sparkDrag: ['Spark drag', 0.2, 4, 0.01, '/s'],
+  smokeLift: ['Smoke lift', 0.1, 3, 0.01, '×'],
+  coalGlow: ['Coal glow', 0, 3, 0.01, '×'],
+  skyYaw: ['Sky rotation', -180, 180, 0.1, '°'],
+  skyRise: ['Horizon shift', -0.5, 0.5, 0.01, ''],
+  skyPower: ['Sky brightness', 0.05, 4, 0.01, '×'],
+  skyDrift: ['Sky drift', -6, 6, 0.01, '°/s'],
+  turbulence: ['Jet turbulence', 0, 2.5, 0.01, '×'],
+  plunge: ['Impact impulse', 0, 3, 0.01, '×'],
+  chop: ['Surface chop', 0, 3, 0.01, '×'],
+  foamLife: ['Foam lifetime', 0.1, 5, 0.01, 's'],
+  filmNm: ['Oil film', 60, 1600, 1, 'nm'],
+  oilShine: ['Iridescence', 0, 3, 0.01, '×'],
+  necking: ['Thread stretch', 0, 4, 0.01, '×'],
+  resinBubbles: ['Trapped bubbles', 0, 3, 0.01, '×'],
+  monumentHeight: ['Pyramid height', 0.6, 1.6, 0.01, '×'],
+  monumentSpacing: ['Pyramid spacing', 0.6, 1.6, 0.01, '×'],
+  tiers: ['Stone courses', 8, 96, 1, ''],
+  caveHeight: ['Vault clearance', 0.8, 1.55, 0.01, '×'],
+  dropMin: ['Fine radius', 0.1, 10, 0.1, 'mm'],
+  dropMax: ['Coarse radius', 10, 65, 0.1, 'mm'],
+  dropBias: ['Size exponent', 0.2, 8, 0.05, ''],
+  stackHeight: ['Chimney height', 0.55, 1.55, 0.01, '×'],
+  windows: ['Turbine hall lights', 0, 4, 0.01, '×'],
+  timeScale: ['Time scale', 0.05, 2, 0.01, '×'],
   tempo: ['Tempo', 30, 220, 1, 'BPM'],
   rateA: ['Rate', 0.01, 12, 0.01, 'Hz'],
   depthA: ['Depth', 0, 100, 0.1, '%'],
@@ -553,11 +804,17 @@ export type Settings = Record<Parameter, number> & {
   hdr: boolean
   pattern: (typeof distortions)[number]
   lettering: (typeof lettering)[number]
+  demo: (typeof demos)[number]
+  birdDetail: (typeof plumageLevels)[number]
+  shelter: (typeof shelters)[number]
+  backdrop: (typeof horizons)[number]
+  riverEnabled: boolean
   look: (typeof looks)[number]
   region: (typeof regions)[number]
   weather: (typeof weatherTypes)[number]
   ball: (typeof balls)[number]
   path: (typeof paths)[number]
+  altar: boolean
   fire: boolean
   inverted: boolean
   bars: boolean
@@ -722,6 +979,12 @@ export const presets: { name: string; description: string; options: Partial<Sett
       weather: 'Snow',
       rain: 64,
       freeze: 52,
+      icicles: 1.63,
+      iceRidge: 1.23,
+      turbulence: 0.58,
+      breakup: 1.14,
+      backdrop: 'Snowy park',
+      skyPower: 0.74,
       frost: 75,
       fluff: 95,
       bed: 'Glacial ice',
@@ -1257,10 +1520,15 @@ export const presets: { name: string; description: string; options: Partial<Sett
     options: {
       region: 'Lunar surface',
       sky: 'Sunlight',
-      planetType: 'Ocean',
-      planet: 9,
-      longitude: 16,
-      latitude: 13,
+      planetType: 'Earth',
+      planet: 6.55,
+      longitude: 14.8,
+      latitude: 14.9,
+      ringTilt: -15,
+      planetPhase: -33,
+      rotation: 0.32,
+      earthClouds: 0.43,
+      stars: 0.46,
       rings: 0,
       moon: 0,
       gravity: 1.62,

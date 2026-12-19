@@ -1,3 +1,4 @@
+import { riverFlow } from '../sim/environment'
 import { envelope, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
@@ -46,7 +47,7 @@ export class WaveGrid {
       device.createBindGroup({
         layout,
         entries: [
-          { binding: 0, resource: { buffer: this.params, size: 64 } },
+          { binding: 0, resource: { buffer: this.params, size: 80 } },
           { binding: 1, resource: { buffer } },
           { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
           { binding: 3, resource: { buffer: this.hits } },
@@ -86,7 +87,7 @@ export class WaveGrid {
           courant ** 2,
           (damping * s.damping) / s.fluidity,
           time,
-          (s.flow / 10.5) * envelope(time, s) * (1 - s.freeze / 100),
+          (riverFlow(s) / 10.5) * envelope(time, s) * (1 - s.freeze / 100),
           s.tension / 12500,
           spaces.indexOf(s.space),
           i === 0 ? nHits : 0,
@@ -96,7 +97,8 @@ export class WaveGrid {
           s.basin,
           (s.basin - 24) * 0.5,
           s.current,
-          0,
+          s.plunge,
+          s.foamLife,
         ],
         (i * STRIDE) / 4,
       )

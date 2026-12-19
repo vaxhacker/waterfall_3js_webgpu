@@ -6,6 +6,11 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+    export * from './src/sim/environment'
+    export * from './src/sim/performance'
+    export * from './src/sim/tours'
+    export * from './src/sim/lighting'
+    export * from './src/ui/advice'
     export * from './src/sim/dynamics'
     export * from './src/sim/modulation'
     export * from './src/sim/gallery'
@@ -32,6 +37,24 @@ const { outputFiles } = await build({
 })
 const {
   Simulation,
+  advice,
+  SceneOrder,
+  ResolutionGovernor,
+  dropletRadius,
+  iceThickness,
+  airState,
+  fireDynamics,
+  riverFlow,
+  focalLength,
+  focusDistance,
+  orbitalIrradiance,
+  lampUniforms,
+  tours,
+  parseTour,
+  TourPlayer,
+  cueSettings,
+  sceneIndex,
+  assignable,
   morph,
   transitions,
   SlideTrack,
@@ -599,7 +622,7 @@ test('cascade morph staggers the water, light and lens without rebuilding terrai
   close(mid.flow, 10)
   assert.equal(mid.fov, 62)
   close(mid.viscosity, 10)
-  assert.equal(mid.depth, 6)
+  assert.equal(mid.depth, 4)
   assert.equal(morph(from, to, 0.499, true).depth, 4)
   for (let i = 0; i < presets.length; i++) {
     const a = preset(i),
@@ -633,4 +656,220 @@ test('game looks, text styles and their slider values survive scene export and l
   for (const key of ['lettering', 'rasterLines', 'vertexSnap', 'dither', 'gilding', 'veil'])
     delete legacy.settings[key]
   assert.deepEqual(restoreScene(JSON.stringify(legacy), camera, sim).settings, s)
+})
+
+test('both live morphs keep the full image visible until the arriving stage takes over', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const track = new SlideTrack()
+    const from = preset(0),
+      target = { ...preset(1), flow: 3.7 }
+    const options = { hold: 0, mode, out: 1, in: 1 }
+    for (let i = 1; i <= 8; i++) {
+      const frame = track.advance(0.25, 0, from, options, 1, target)
+      close(frame.progress, i / 8)
+      assert.equal(frame.target, target)
+      assert.equal(frame.visibility, 1)
+      assert.equal(frame.swap, i === 8)
+      assert.equal(frame.index, i === 8 ? 1 : 0)
+      if (i === 8) assert.deepEqual(frame.settings, target)
+    }
+    assert.ok(!track.active)
+  }
+})
+
+test('random order exhausts the other scenes and never immediately repeats', () => {
+  const bag = new SceneOrder(() => 0.38)
+  assert.equal(defaultSlides.shuffle, false)
+  let current = 2
+  for (let i = 0; i < 3; i++) {
+    const seen = new Set([current])
+    while (seen.size < 8) {
+      current = bag.next(current, 8)
+      assert.ok(!seen.has(current))
+      seen.add(current)
+    }
+  }
+  assert.equal(bag.next(0, 1), 0)
+})
+
+test('each shipped tour resolves every scene by name and returns to its first cue', () => {
+  assert.equal(tours.length, 7)
+  for (const tour of tours) {
+    const player = new TourPlayer(parseTour(JSON.stringify(tour)))
+    for (const cue of tour.cues) {
+      assert.deepEqual(player.current, cue)
+      assert.deepEqual(cueSettings(player.current, s), preset(sceneIndex(cue.scene)))
+      player.advance()
+    }
+    assert.deepEqual(player.current, tour.cues[0])
+  }
+})
+
+test('custom non-looping tours retain settings and respect device preferences', () => {
+  const custom = { ...preset(7), timeScale: 0.24, routes: { timeScale: 2 }, quality: 'Ultra', hdr: true }
+  const first = { ...tours[0].cues[0], settings: custom }
+  const json = (patch) =>
+    JSON.stringify({ name: 'Local', loop: false, cues: [{ ...first, ...patch }, tours[0].cues[1]] })
+  const player = new TourPlayer(parseTour(json({})))
+  assert.ok(player.next)
+  assert.deepEqual(cueSettings(player.current, s), { ...custom, hdr: s.hdr, quality: s.quality })
+  player.advance()
+  assert.equal(player.next, undefined)
+  for (const patch of [
+    { scene: 'Missing' },
+    { hold: 0 },
+    { in: 11 },
+    { out: null },
+    { mode: 'constructor' },
+    { settings: { ...s, gravity: -1 } },
+  ])
+    assert.throws(() => parseTour(json(patch)))
+})
+
+test('time scale LFO follows its own clock and preserves legacy playback speed', () => {
+  const sim = new Simulation(),
+    rig = new CameraRig()
+  assert.ok(assignable('timeScale'))
+  const slow = {
+    ...s,
+    timeScale: 0.5,
+    shapeA: 'Sine',
+    syncA: false,
+    rateA: 1,
+    phaseA: 0,
+    depthA: 20,
+    routes: { timeScale: 1 },
+  }
+  assert.equal(sim.advance(0.1, slow), 6)
+  close(sim.time, 0.05)
+  close(sim.signalTime, 0.1)
+  assert.ok(modulate(slow, sim.signalTime).timeScale > 0.5)
+  sim.paused = true
+  sim.advance(0.1, slow)
+  close(sim.signalTime, 0.1)
+  const old = JSON.parse(sceneJSON(slow, rig, sim, 0))
+  delete old.settings.timeScale
+  delete old.physics.signalTime
+  const loaded = restoreScene(JSON.stringify(old), rig, sim)
+  close(loaded.settings.timeScale, 0.5)
+  close(sim.signalTime, sim.time)
+})
+
+test('droplet distribution has independent bounds and a quantile exponent', () => {
+  const g = { ...s, dropMin: 2, dropMax: 42, dropBias: 2 }
+  close(dropletRadius(g, 0), 0.002)
+  close(dropletRadius(g, 0.5), 0.012)
+  close(dropletRadius(g, 1), 0.042)
+  close(dropletRadius({ ...g, dropBias: 1 }, 0.5), 0.022)
+})
+
+test('a disabled river leaves the falls alone and an enabled channel scales discharge', () => {
+  const river = { ...s, flow: 10, riverWidth: 4.2, riverDepth: 0.75, riverSpeed: 2 }
+  close(riverFlow({ ...river, riverEnabled: false }), 10)
+  close(riverFlow({ ...river, riverEnabled: true }), 20)
+  close(riverFlow({ ...river, riverEnabled: true, flow: 20 }), 24)
+})
+
+test('the ice shell grows or thaws with degree-hours and stays fixed on pause', () => {
+  const cold = { ...s, airTemp: -20, iceGrowth: 1, iceHours: 0, freeze: 30 }
+  const sim = new Simulation()
+  close(iceThickness(cold, 0), 0.06)
+  assert.ok(airState(cold, 1).freeze > 30)
+  close(airState(cold, 1000).freeze, 100)
+  close(airState({ ...cold, airTemp: 10 }, 1000).freeze, 0)
+  sim.paused = true
+  sim.advance(0.1, cold)
+  close(airState(cold, sim.time).freeze, 30)
+})
+
+test('fire convection scales with gravity and spark drag lowers the apex', () => {
+  const values = fireDynamics(s)
+  close(fireDynamics({ ...s, gravity: s.gravity / 4 }).launch, values.launch / 2)
+  close(fireDynamics({ ...s, gravity: s.gravity / 4 }).speed, values.speed / 2)
+  assert.ok(values.peak > 0 && values.peak < values.launch ** 2 / (2 * s.gravity))
+  assert.ok(fireDynamics({ ...s, sparkDrag: 4 }).peak < values.peak)
+})
+
+test('spotlight axes, phase illumination, focal length and focus pull', () => {
+  const lights = lampUniforms({ ...s, keyTilt: 0, keyAzimuth: 90, keyPower: 22 })
+  assert.equal(lights.length, 36)
+  close(lights[3], 22)
+  close(lights[4], 1)
+  close(lights[6], 0)
+  close(orbitalIrradiance(30, 0, 4), 1)
+  close(orbitalIrradiance(30, 180, 4), 0)
+  close(focalLength({ ...s, sensor: 36, fov: 90 }), 18)
+  close(focusDistance({ ...s, focus: 3, focusPull: 2, pullRate: 1 }, 0.25), 5)
+})
+
+test('each macaw detail tier adds geometry and all three are finite', () => {
+  const meshes = [0, 1, 2].map((level) => macaw(level))
+  assert.ok(meshes[0].length < meshes[1].length && meshes[1].length < meshes[2].length)
+  for (const mesh of meshes) assert.ok(mesh.length % 24 === 0 && mesh.every(Number.isFinite))
+})
+
+test('adaptive resolution reacts to sustained frame times within a bounded range', () => {
+  const governor = new ResolutionGovernor()
+  assert.equal(governor.sample(12), 1)
+  assert.equal(governor.sample(12), 1)
+  close(governor.sample(12), 0.9)
+  for (let i = 0; i < 30; i++) governor.sample(14)
+  close(governor.scale, 0.6)
+  for (let i = 0; i < 40; i++) governor.sample(64)
+  close(governor.scale, 1)
+})
+
+test('Nightfall controls and every scene setting have a tooltip and round-trip', () => {
+  const blackMass = preset(sceneIndex('Black Mass'))
+  assert.equal(blackMass.liquid, 'Blood')
+  assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
+  assert.deepEqual(validateSettings(blackMass), blackMass)
+  for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
+  assert.equal(presets.length, 128)
+  assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
+})
+
+test('coherent variations do not start inactive thermal, wildlife or stage effects', () => {
+  let first = true
+  const { settings } = randomScene(
+    s,
+    { wild: false, strength: 1, tilt: 0, shape: 1, includeDisplay: false },
+    () => {
+      if (first) {
+        first = false
+        return 0
+      }
+      return 0.99
+    },
+  )
+  for (const key of [
+    'iceHours',
+    'iceGrowth',
+    'bats',
+    'palms',
+    'fungi',
+    'keyPower',
+    'fillPower',
+    'rimPower',
+    'lightning',
+    'glitch',
+  ])
+    if (!preset(0)[key]) assert.equal(settings[key], 0, key)
+})
+
+test('the altar has a solid top and respects the shoreline collision field', () => {
+  const ritual = preset(sceneIndex('Black Mass'))
+  const { vertices, solidCount } = landscape(ritual)
+  const terrain = new Terrain(vertices, solidCount, ritual.basin, ritual.depth)
+  close(terrain.at(-0.52, 3.14), 1.56)
+})
+
+test('a reused preview buffer matches freshly generated terrain after switching worlds', () => {
+  const first = landscape(preset(0), true, new Float32Array(1024))
+  const scratch = new Float32Array(first.vertices.buffer)
+  const scene = preset(sceneIndex('Altar of Ice'))
+  const reused = landscape(scene, true, scratch)
+  const fresh = landscape(scene, true)
+  assert.equal(reused.solidCount, fresh.solidCount)
+  assert.deepEqual(reused.vertices, fresh.vertices)
 })

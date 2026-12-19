@@ -1,3 +1,14 @@
+import sky0 from '../materials/sky0.webp'
+import sky1 from '../materials/sky1.webp'
+import sky2 from '../materials/sky2.webp'
+import sky3 from '../materials/sky3.webp'
+import sky4 from '../materials/sky4.webp'
+import sky5 from '../materials/sky5.webp'
+import jupiterWest from '../materials/jovian-0.webp'
+import jupiterEast from '../materials/jovian-1.webp'
+import marsWest from '../materials/mars-map-0.webp'
+import marsEast from '../materials/mars-map-1.webp'
+import earth from '../materials/earth.webp'
 import cliff from '../materials/rock_face_02.webp'
 import cliffNormal from '../materials/rock_face_02-n.webp'
 import stone from '../materials/rock_moss_set_01.webp'
@@ -24,6 +35,17 @@ const layers = [
   sorrel,
   west,
   east,
+  earth,
+  sky0,
+  sky1,
+  sky2,
+  sky3,
+  sky4,
+  sky5,
+  jupiterWest,
+  jupiterEast,
+  marsWest,
+  marsEast,
 ]
 
 export function atlas(device: GPUDevice) {

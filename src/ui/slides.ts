@@ -6,7 +6,8 @@ import {
   type SlideOptions,
   type Transition,
 } from '../sim/slides'
-import { presets } from '../sim/settings'
+import './tours'
+import { presets, type Settings } from '../sim/settings'
 import { shared, action } from './shared'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -23,21 +24,23 @@ export function present(canvas: HTMLCanvasElement, frame?: SlideFrame) {
       : frame?.mode === 'Wipe'
         ? `inset(0 ${frame.incoming ? darkness * 100 : 0}% 0 ${frame.incoming ? 0 : darkness * 100}%)`
         : ''
-  const blur = frame?.mode === 'Soft morph' || frame?.mode === 'Cascade morph'
-  style.opacity = frame?.mode === 'Fade' ? String(visible) : blur ? String(1 - darkness ** 8) : ''
-  style.filter = blur ? `blur(${darkness ** 4 * 14}px)` : ''
+  style.opacity = frame?.mode === 'Fade' ? String(visible) : ''
   if (!frame || frame.complete) {
-    style.clipPath = style.filter = style.opacity = ''
+    style.clipPath = style.opacity = ''
   }
 }
 
 export class SlideSettings extends LitElement {
   static override properties = {
     preview: { attribute: false },
+    settings: { attribute: false },
+    editor: { state: true },
     options: { attribute: false },
     index: { type: Number },
     audition: { state: true },
   }
+  declare settings?: Settings
+  declare editor: boolean
   declare options: SlideOptions
   declare index: number
   declare audition: Transition | null
@@ -47,6 +50,7 @@ export class SlideSettings extends LitElement {
   private pending = 0
   constructor() {
     super()
+    this.editor = false
     this.options = defaultSlides
     this.audition = null
     this.index = 0
@@ -70,6 +74,9 @@ export class SlideSettings extends LitElement {
         scrollbar-width: thin;
         padding: 14px 18px 18px;
         background-color: hsl(var(--tint) 5% / 0.58);
+      }
+      section.glass:has(tour-editor) {
+        width: min(480px, 94vw);
       }
       header,
       .lineup,
@@ -210,8 +217,9 @@ export class SlideSettings extends LitElement {
     ) {
       this.demo = { mode, hold: 0.9, out: outgoing, in: incoming }
     }
-    if (!changes.has('index') && !changes.has('preview')) return
+    if (!changes.has('index') && !changes.has('preview') && !changes.has('editor')) return
     this.release()
+    if (this.editor) return
     this.pending = window.setTimeout(() => {
       this.stop = this.preview?.(this.renderRoot.querySelector('canvas')!, this.index, () => this.demo)
     }, 145)
@@ -237,45 +245,69 @@ export class SlideSettings extends LitElement {
   }
   protected override render() {
     const mode = this.audition ?? this.options.mode
+    const blending = this.options.mode.endsWith('morph')
     const dismiss = () => emit(this, 'dismiss', null)
     return html`<div class="backdrop" @click=${dismiss}></div>
       <section class="glass" aria-label="Slideshow settings">
         <header>
           <h2>${icon('slideshow')}Slideshow</h2>
-          <button class="reset" @click=${() => this.change(defaultSlides)}>Reset</button>
+          <button class="reset" aria-pressed=${this.editor} @click=${() => (this.editor = !this.editor)}>
+            ${this.editor ? 'Timing' : 'Tours'}
+          </button>
+          ${this.editor ? nothing : html`<button class="reset" @click=${() => this.change(defaultSlides)}>Reset</button>`}
           ${action('close', 'Close slideshow settings', dismiss)}
         </header>
-        ${this.range('Time per scene', 'hold')}
-        <h3>Transition</h3>
-        <div
-          class="modes"
-          @pointerleave=${() => (this.audition = null)}
-          @focusout=${() => (this.audition = null)}
-        >
-          ${(Object.keys(transitions) as Transition[]).map(
-            (key) =>
-              html`<button
-                aria-pressed=${this.options.mode === key}
-                aria-describedby="demo"
-                @pointerenter=${() => (this.audition = key)}
-                @focus=${() => (this.audition = key)}
-                @click=${() => this.change({ mode: key })}
-              >
-                ${key}${key === this.options.mode ? icon('check', 14) : nothing}
-              </button>`,
-          )}
-        </div>
-        <div role="tooltip" id="demo">
-          <p>${transitions[mode]}</p>
-          <div class="frame">
-            <canvas width="384" height="216" aria-label="Live transition preview"></canvas>
-            <span>${mode} · Preview</span>
-          </div>
-          <div class="route">
-            ${presets[this.index]!.name} → ${presets[(this.index + 1) % presets.length]!.name}
-          </div>
-        </div>
-        ${this.options.mode === 'Cut' ? nothing : html`<div class="lineup">${this.range('Fade out', 'out')}${this.range('Fade in', 'in')}</div>`}
+        ${
+          this.editor
+            ? html`<tour-editor .index=${this.index} .settings=${this.settings}></tour-editor>`
+            : html`${this.range('Time per scene', 'hold')}
+                <div class="modes">
+                  <button
+                    aria-pressed=${!this.options.shuffle}
+                    @click=${() => this.change({ shuffle: false })}
+                    title="Follow the numbered scene sequence"
+                  >
+                    In order
+                  </button>
+                  <button
+                    aria-pressed=${!!this.options.shuffle}
+                    @click=${() => this.change({ shuffle: true })}
+                    title="Shuffle the remaining scenes without repeating one"
+                  >
+                    Random
+                  </button>
+                </div>
+                <h3>Transition</h3>
+                <div
+                  class="modes"
+                  @pointerleave=${() => (this.audition = null)}
+                  @focusout=${() => (this.audition = null)}
+                >
+                  ${(Object.keys(transitions) as Transition[]).map(
+                    (key) =>
+                      html`<button
+                        aria-pressed=${this.options.mode === key}
+                        aria-describedby="demo"
+                        @pointerenter=${() => (this.audition = key)}
+                        @focus=${() => (this.audition = key)}
+                        @click=${() => this.change({ mode: key })}
+                      >
+                        ${key}${key === this.options.mode ? icon('check', 14) : nothing}
+                      </button>`,
+                  )}
+                </div>
+                <div role="tooltip" id="demo">
+                  <p>${transitions[mode]}</p>
+                  <div class="frame">
+                    <canvas width="384" height="216" aria-label="Live transition preview"></canvas>
+                    <span>${mode} · Preview</span>
+                  </div>
+                  <div class="route">
+                    ${presets[this.index]!.name} → ${presets[(this.index + 1) % presets.length]!.name}
+                  </div>
+                </div>
+                ${this.options.mode === 'Cut' ? nothing : html`<div class="lineup">${this.range(blending ? 'First half' : 'Fade out', 'out')}${this.range(blending ? 'Second half' : 'Fade in', 'in')}</div>`} `
+        }
       </section>`
   }
 }

@@ -18,7 +18,11 @@ import {
   defaults,
   detail,
   liquids,
+  shelters,
+  horizons,
   looks,
+  demos,
+  plumageLevels,
   lettering,
   models,
   paths,
@@ -47,7 +51,11 @@ const choices = {
   ball: balls,
   bed: beds,
   liquid: Object.keys(liquids),
+  shelter: shelters,
+  backdrop: horizons,
   look: looks,
+  demo: demos,
+  birdDetail: plumageLevels,
   lettering,
   model: models,
   path: paths,
@@ -147,8 +155,24 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
   }
   if (!wild) {
     next.pi = defaults.pi
-    next.iso = preset(index).iso
-    if (!preset(index).glitch) next.glitch = 0
+    const original = preset(index)
+    next.iso = original.iso
+    for (const key of [
+      'iceHours',
+      'iceGrowth',
+      'bats',
+      'palms',
+      'fungi',
+      'spores',
+      'tendrils',
+      'birds',
+      'keyPower',
+      'fillPower',
+      'rimPower',
+      'lightning',
+      'glitch',
+    ] as const)
+      if (!original[key]) next[key] = 0
     next.roll = Math.round(tilt * 12 + next.roll * 0.09)
     next.gravity = Math.max(1.2, next.gravity)
     if (next.bed !== 'Glacial ice') next.freeze = next.frost = 0
@@ -175,7 +199,8 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
     },
     physics: {
       time: sim.time,
-      speed: sim.speed,
+      speed: settings.timeScale,
+      signalTime: sim.signalTime,
       paused: sim.paused,
       skips: sim.skips,
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
@@ -195,10 +220,15 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))
   if (data.version !== 1) throw Error('Unsupported Cascade scene version')
-  const settings = validateSettings({ ...motionDefaults, ...record(data.settings) })
+
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
+  const settings = validateSettings({
+    ...motionDefaults,
+    timeScale: number(physics.speed, 0.05, 2),
+    ...record(data.settings),
+  })
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES)
     throw Error('Invalid body count')
   const bodies: Body[] = physics.bodies.map((item) => {
@@ -226,7 +256,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   const state = {
     time: number(physics.time, 0),
-    speed: number(physics.speed, 0.05, 2),
+    signalTime: number(physics.signalTime ?? physics.time, 0),
     paused: flag(physics.paused),
     skips: count(physics.skips),
   }

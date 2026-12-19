@@ -1,48 +1,64 @@
-// Arc paths are continuous piecewise-linear displacements. Forks use the
-// same centerline at their origin, including horizontal cloud crawlers.
+// Piecewise-linear midpoint detail keeps both forks attached, even on
+// the same frame as a return stroke. No frame-dependent path jitter.
+fn arcNoise(t:f32,id:f32)->f32{
+  var x=t*5.;
+  var energy=.93;
+  var result=0.;
+  for(var i=0;i<6;i++){
+    let k=id+floor(x)+f32(i)*95.13;
+    result+=energy*(mix(hash(k),hash(k+1.),fract(x))-.5);
+    x*=2.;energy*=.66;
+  }
+  return result;
+}
 fn trunk(t:f32,k:f32)->vec3f{
- let x=g.arcs.x;
- var point=vec3f(x+sin(6.*t+k)*.59,t*13.,1.3-t*7.);
+ var point=vec3f(g.arcs.x+t*(hash(k+11.)-.5)*3.8,t*15.,1.3-t*7.);
  if(g.bolt.x==1.){
    let u=t*g.arcs.y;
    let arc=1.-abs(fract(u)*2.-1.);
-   point=vec3f((t-.5)*10.+x,1.8+1.26*arc+.93*sin(u*2.3),2.32+sin(t*6.));
- }else if(g.bolt.x==4.){point=vec3f(22.*t-11.+x,7.2+sin(5.*t+k),-5.);}
- let a=vec2f(t*14.,k);
- let rough=vec2f(fbm(a),fbm(a+11.))-.5;
- return point+vec3f(rough.x,rough.y*.51,0.)*1.46;
+   point=vec3f((t-.5)*10.+g.arcs.x,1.2+2.16*arc+.58*sin(u*2.3),2.32+sin(t*6.));
+ }else if(g.bolt.x==4.){point=vec3f(22.*t-11.+g.arcs.x,7.2+sin(5.*t+k),-5.);}
+ let rough=vec2f(arcNoise(t,k),arcNoise(t,k+28.));
+ return point+vec3f(rough.x,rough.y*select(1.4,.44,g.bolt.x==0.),0.)*1.82;
 }
-fn channel(t:f32,j:f32)->vec3f{
- let k=17.*g.arcs.w;
- if(j==0.){return trunk(t,k);}
- let start=.17+.74*hash(k+7.7*j);
+fn fork(t:f32,j:f32,k:f32)->vec3f{
+ let start=round((.17+.74*hash(k+7.7*j))*192.)/192.;
  let p=trunk(start,k);
  let side=select(-1.,1.,hash(j*4.2)>.5);
- let spread=vec3f(side*(.9+hash(j+k)*2.7),-1.7+hash(k+j*2.)*2.2,hash(j)-.5);
- let targetPoint=p+spread*g.bolt.w;
+ let spread=vec3f(side*(.85+hash(j+k)*2.7),-2.6+hash(k+j*2.)*2.9,hash(j)-.5);
  let foot=vec3f(p.x+spread.x*g.bolt.w,.03,1.2+hash(k+j)*1.6);
- let dest=select(targetPoint,foot,g.bolt.x==3.&&j<=3.);
- let off=vec3f(fbm(vec2f(15.*t,k+j))-.5,noise(vec2f(29.*t,k+j))-.5,0.);
- return mix(p,dest,t)+off*sin(t*PI)*.94;
+ let dest=select(p+spread*g.bolt.w,foot,g.bolt.x==3.&&j<=3.);
+ let off=vec3f(arcNoise(t,k+j),arcNoise(t,k+j+11.),0.);
+ return mix(p,dest,t)+off*sin(t*PI)*.78;
+}
+fn arcPosition(t:f32,j:f32)->vec3f{
+ let k=17.*g.arcs.w+1.3;
+ if(j==0.){return trunk(t,k);}
+ if(j<=g.bolt.y){return fork(t,j,k);}
+ let parent=1.+floor((j-g.bolt.y-1.)*.5);
+ let start=round(192.*(.18+.57*hash(k+j)))/192.;
+ let p=fork(start,parent,k);
+ return p+vec3f((hash(j*43.)-.5)*2.4*t+.31*arcNoise(t,k+j*16.)*t,-t*.96+.32*arcNoise(t,k+15.*j)*t,0.)*g.bolt.w;
 }
 @vertex fn boltVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->Particle{
  let u=corner(id);
- let f=(f32(id/6u)+u.y)/96.;
- let branch=f32(instance);
- let p=warp(channel(f,branch));
- let a=warp(channel(f-.006,branch));
- let b=warp(channel(f+.006,branch));
- let side=normalize(cross(normalize(b-a),g.eye.xyz-p));
- let width=select(1.,.47*(1.-.82*f),instance>0u);
- let w=.27*width*g.bolt.z;
+ let f=(f32(id/6u)+u.y)/192.;
+ let j=f32(instance);
+ let p=warp(arcPosition(f,j));
+ let side=normalize(cross(arcPosition(f+.004,j)-arcPosition(f-.004,j),g.eye.xyz-p));
+ let width=select(1.,select(.62,.29,j>g.bolt.y)*(1.-.92*f),instance>0u);
+ let minimum=length(g.eye.xyz-p)/g.screen.y;
+ let w=max(minimum, .133*width*g.bolt.z);
  let v=p+side*(u.x*2.-1.)*w;
- return Particle(clip(v),v,u*2.-1.,vec3f(branch,width,f));
+ return Particle(clip(v),v,u*2.-1.,vec3f(j,width,f));
 }
 @fragment fn boltFS(p:Particle)->@location(0) vec4f{
  let d=abs(p.uv.x);
- let corona=exp(-d*4.);
- let core=exp(-d*32.);
- return vec4f((vec3f(62.)*core+boltTint()*5.6*corona)*g.flash.x,sat(2.4*corona));
+ let aa=clamp(fwidth(p.uv.x),.012,1.);
+ let core=1.-smoothstep(.042,.063+aa*.55,d);
+ let corona=exp(-d*4.8);
+ let energy=g.flash.x*sqrt(p.attrs.y);
+ return vec4f((vec3f(.88,.94,1.)*13.*core+boltTint()*2.04*corona)*energy,1.);
 }
 @vertex fn bubbleVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->Particle{
  let data=g.vents[instance];

@@ -1,5 +1,6 @@
 import { LitElement, css, html } from 'lit'
-import { controls, type Parameter } from '../sim/settings'
+import { advice } from './advice'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { assignable } from '../sim/modulation'
 import { icon } from './icons'
 
@@ -113,7 +114,8 @@ export class FlowSlider extends LitElement {
       emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
     }
     return html`<div class="row">
-        <label for="v"><span>${label}</span><output>${display}</output></label
+        <label data-tip=${advice[this.param]} for="v"
+          ><span>${label}</span><output>${display}</output></label
         >${assignable(this.param) ? ['A', 'B'].map((letter, i) => html`<button aria-label=${`LFO ${letter} · ${label}`} title=${`Map ${label} to LFO ${letter}`} aria-pressed=${!!(this.mask & (1 << i))} @click=${() => emit(this, 'map-lfo', { key: this.param, bit: 1 << i })}>${letter}</button>`) : ''}
       </div>
       <input
@@ -124,6 +126,8 @@ export class FlowSlider extends LitElement {
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
         aria-valuetext=${display}
+        data-tip=${advice[this.param]}
+        aria-description=${advice[this.param]}
         style="--fill:${pct * 100}%"
         @input=${set}
       />`
@@ -134,7 +138,7 @@ customElements.define('flow-slider', FlowSlider)
 export class FlowSelect extends LitElement {
   static override properties = { label: {}, field: {}, value: {}, options: { attribute: false } }
   declare label: string
-  declare field: string
+  declare field: Exclude<keyof Settings, 'routes'>
   declare value: string
   declare options: readonly string[]
   static override styles = css`
@@ -214,12 +218,13 @@ export class FlowSelect extends LitElement {
     }
   `
   protected override render() {
-    return html`<label
+    return html`<label data-tip=${advice[this.field]}
       >${this.label}
       <div>
         ${this.field === 'liquid' ? icon('droplet', 18) : ''}
         <select
           aria-label=${this.label}
+          aria-description=${advice[this.field]}
           @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
         >
           ${this.options.map((o) => html`<option ?selected=${o === this.value}>${o}</option>`)}</select

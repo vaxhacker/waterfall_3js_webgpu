@@ -5,19 +5,34 @@ export const transitions = {
   Fade: 'Fade through black with independent timings.',
   Iris: 'Close and reopen a circular aperture.',
   Wipe: 'Sweep a shutter across the frame from left to right.',
-  'Soft morph': 'Ease sliders together as the lens slips out of focus.',
+  'Soft morph': 'Blend two live worlds as their controls move together.',
   'Cascade morph': 'Change the water first, then the light, then the camera.',
 } as const
 export type Transition = keyof typeof transitions
 export interface SlideOptions {
+  shuffle?: boolean
   mode: Transition
   hold: number
   out: number
   in: number
 }
-export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
+export const defaultSlides: SlideOptions = { shuffle: false, mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
 const keys = Object.keys(controls) as Parameter[]
-const terrain = new Set<Parameter>(['basin', 'depth', 'opening', 'bankStart'])
+const terrain = new Set<Parameter>([
+  'basin',
+  'depth',
+  'opening',
+  'bankStart',
+  'rockHeight',
+  'rockWidth',
+  'rockTilt',
+  'monumentHeight',
+  'monumentSpacing',
+  'tiers',
+  'caveHeight',
+  'stackHeight',
+  'blockSize',
+])
 const water = new Set<Parameter>([
   'flow',
   'ripple',
@@ -54,12 +69,12 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-// Discrete properties and terrain dimensions change once at the shutter.
+// Discrete properties and terrain dimensions change once when the new stage takes over.
 // Continually rebuilding the height field would stall both physics and rendering.
 export function morph(from: Settings, to: Settings, t: number, stagger: boolean) {
   if (t <= 0) return from
   if (t >= 1) return to
-  const s = { ...(t < 0.5 ? from : to) }
+  const s = { ...from }
   for (const key of keys) {
     if (terrain.has(key) || from[key] === to[key]) continue
     const delay = water.has(key) ? 0 : lens.has(key) ? 0.36 : 0.18
@@ -74,6 +89,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean)
 }
 
 export interface SlideFrame {
+  progress: number
   target: Settings
   settings: Settings
   index: number
@@ -90,13 +106,39 @@ interface Passage {
   next: number
   swapped: boolean
 }
+// Fisher-Yates bag. Every other scene appears once before refilling.
+export class SceneOrder {
+  private remaining: number[] = []
+  constructor(private readonly random: () => number = Math.random) {}
+  clear() {
+    this.remaining = []
+  }
+  next(current: number, size: number) {
+    if (size <= 1) return 0
+    if (!this.remaining.length) {
+      this.remaining = Array.from({ length: size }, (_, i) => i).filter((i) => i !== current)
+      for (let j = this.remaining.length - 1; j > 0; j--) {
+        const i = Math.floor(this.random() * (j + 1))
+        const tmp = this.remaining[j]!
+        this.remaining[j] = this.remaining[i]!
+        this.remaining[i] = tmp
+      }
+    }
+    return this.remaining.pop()!
+  }
+}
 export class SlideTrack {
+  private readonly order = new SceneOrder()
   private elapsed = 0
   private passage: Passage | null = null
   get active() {
     return this.passage !== null
   }
   reset() {
+    this.order.clear()
+    this.finish()
+  }
+  private finish() {
     this.elapsed = 0
     this.passage = null
   }
@@ -105,32 +147,46 @@ export class SlideTrack {
     index: number,
     settings: Settings,
     options: SlideOptions,
-    next = index + 1,
+    destination?: number,
+    arrival?: Settings,
   ): SlideFrame | undefined {
     this.elapsed += dt
     if (this.elapsed < options.hold) return
     const { mode } = options
-    next %= presets.length
-    const pass = (this.passage ??= { from: settings, to: preset(next, settings), next, swapped: false })
+    const next =
+      (this.passage?.next ??
+        destination ??
+        (options.shuffle ? this.order.next(index, presets.length) : index + 1)) % presets.length
+    const pass = (this.passage ??= {
+      from: settings,
+      to: arrival ?? preset(next, settings),
+      next,
+      swapped: false,
+    })
     const time = this.elapsed - options.hold
     const complete = mode === 'Cut' || time >= options.out + options.in
+    const blending = mode === 'Soft morph' || mode === 'Cascade morph'
     const incoming = complete || time >= options.out
-    const swap = incoming && !pass.swapped
+    const swap = (blending ? complete : incoming) && !pass.swapped
     if (swap) pass.swapped = true
     const phase = complete ? 1 : incoming ? (time - options.out) / options.in : time / options.out
-    const t = complete ? 1 : (Number(incoming) + phase) * 0.5
-    const visibility = smooth(incoming ? phase : 1 - phase)
-    const blending = mode === 'Soft morph' || mode === 'Cascade morph'
+    const t = complete
+      ? 1
+      : options.in === 0 || options.out === 0
+        ? phase
+        : (Number(incoming) + phase) * 0.5
+    const visibility = blending ? 1 : smooth(incoming ? phase : 1 - phase)
     const state = blending
       ? morph(pass.from, pass.to, t, mode === 'Cascade morph')
       : incoming
         ? pass.to
         : pass.from
-    if (complete) this.reset()
+    if (complete) this.finish()
     return {
+      progress: t,
       target: pass.to,
       settings: state,
-      index: incoming ? pass.next : index,
+      index: pass.swapped ? pass.next : index,
       swap,
       complete,
       mode,

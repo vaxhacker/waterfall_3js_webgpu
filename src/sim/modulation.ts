@@ -1,8 +1,22 @@
 import { controls, type Parameter, type Settings } from './settings'
 export type Channel = 'A' | 'B'
 export const assignable = (key: Parameter) =>
-  !['basin', 'depth', 'opening', 'bankStart', 'tempo'].includes(key) &&
-  !/(rate|depth|phase|division)[AB]$/.test(key)
+  ![
+    'basin',
+    'depth',
+    'opening',
+    'bankStart',
+    'rockHeight',
+    'rockWidth',
+    'rockTilt',
+    'monumentHeight',
+    'monumentSpacing',
+    'tiers',
+    'caveHeight',
+    'stackHeight',
+    'blockSize',
+    'tempo',
+  ].includes(key) && !/(rate|depth|phase|division)[AB]$/.test(key)
 export function frequency(s: Settings, id: Channel) {
   return s[`sync${id}`] ? s.tempo / 60 / s[`division${id}`] : s[`rate${id}`]
 }

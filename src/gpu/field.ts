@@ -15,13 +15,24 @@ export const instanceLayout: GPUVertexBufferLayout = {
     offset: 16 * i,
   })),
 }
-export const detailed = (s: Settings) => !['Medieval', 'Retro'].includes(s.look)
+export const detailed = (s: Settings) => !['Medieval', 'Retro', 'Voxel'].includes(s.look)
 export const fieldKey = (s: Settings) =>
   [
     s.region,
+    s.look === 'Voxel' ? s.blockSize : 0,
+    s.altar,
+    s.stackHeight,
+    s.monumentHeight,
+    s.monumentSpacing,
+    s.tiers,
+    s.caveHeight,
+    s.rockHeight,
+    s.rockTilt,
+    s.rockWidth,
     +(s.region === 'Mud flats' && s.flow === 0),
     +(s.space === 'Gorge'),
     +s.fire,
+    s.shelter,
     +detailed(s),
     s.basin,
     s.depth,
@@ -73,6 +84,7 @@ export function populate(s: Settings, terrain: Terrain) {
     v = new Vector3()
   const contacts = new Float32Array(30000 * 3 * 8)
   const coords = new Float32Array(17000 * 3)
+  let shapeRocks = true
   function place(
     id: number,
     pos: Point,
@@ -83,6 +95,10 @@ export function populate(s: Settings, terrain: Terrain) {
     solid = true,
     density = 0,
   ) {
+    if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
+      scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
+      roll += Math.sign(pos[0]) * s.rockTilt * 0.5
+    }
     const mesh = meshes[id]!
     matrix
       .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
@@ -164,17 +180,40 @@ export function populate(s: Settings, terrain: Terrain) {
       place(2, [x, -0.65 - random() * 0.7, z], unit(r), i * 3.8)
     }
   }
+  shapeRocks = false
   // A sheltered stone alcove on the left bank. Its ceiling casts shadows
   // but stays out of the single-height pool collision field below it.
-  if (cave || s.fire) {
+  const deep = s.shelter === 'Deep cave' || (s.shelter === 'Landscape' && cave)
+  if (s.fire || deep || s.shelter === 'Rock shelter') {
     const { x, y, z } = PIT
     place(3, [x - 0.75, y - 1.14, z - 0.04], [2.22, 0.99, 1.96], 1.67)
-    place(0, [x - 0.58, y + 0.97, z - 2.5], [1.95, 1.65, 0.88], 0.14)
-    place(0, [x - 2.49, y + 1.15, z], [1.95, 1.68, 0.91], 1.53)
-    place(2, [x - 1.64, y + 1.12, z + 1.13], [0.72, 1.85, 0.76], 1.8)
-    place(0, [x - 0.38, y + 3.28, z - 0.34], [2.28, 2.14, 0.67], -0.17, Math.PI / 2, 0, false)
-    place(4, [x + 1.26, y + 0.58, z - 1.16], [0.58, 1.47, 0.75], 0.2)
-    place(4, [x + 0.86, y + 2.84, z - 1.06], [1.3, 0.67, 0.82], 1.32, 0, 0.24, false)
+    if (deep || s.shelter === 'Rock shelter') {
+      place(0, [x - 0.58, y + 0.97, z - 2.5], [1.95, 1.65, 0.88], 0.14)
+      place(0, [x - 2.49, y + 1.15, z], [1.95, 1.68, 0.91], 1.53)
+      if (deep) place(2, [x - 1.64, y + 1.12, z + 1.13], [0.72, 1.85, 0.76], 1.8)
+      place(0, [x - 0.38, y + 3.28, z - 0.34], [2.28, 2.14, 0.67], -0.17, Math.PI / 2, 0, false)
+      if (deep) place(4, [x + 0.96, y + 0.33, z - 1.16], [0.58, 1.47, 0.75], 0.2)
+      place(4, [x + 0.54, y + 2.84, z - 1.06], [1.3, 0.67, 0.82], 1.32, 0, 0.24, false)
+      if (deep) {
+        // Overlapping ribs recess the hearth behind a broken limestone lip.
+        for (let i = 3; i < 9; i++) {
+          const a = 0.2 + (2.7 * i) / 8
+          place(
+            1 + (i % 4),
+            [
+              x - 0.65 + 2.58 * Math.cos(a),
+              y + 1.13 + 1.9 * Math.sin(a),
+              z - 0.82 + 0.28 * Math.sin(4 * a),
+            ],
+            [0.76, 1.01, 0.94],
+            a * 0.8,
+            0,
+            a - 0.54,
+            false,
+          )
+        }
+      }
+    }
   }
 
   if (detailed(s)) {

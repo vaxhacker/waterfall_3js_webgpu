@@ -1,3 +1,5 @@
+import { airState, riverFlow } from './sim/environment'
+import { STEP } from './sim/dynamics'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
 import { modulate } from './sim/modulation'
@@ -6,18 +8,26 @@ import { tagPNG } from './sim/png'
 import { Vector3 } from 'three'
 import { loadRock } from './gpu/materials'
 import { Renderer } from './gpu/renderer'
-import { CameraRig } from './sim/camera'
-import { Simulation } from './sim/dynamics'
+import { ResolutionGovernor } from './sim/performance'
+import { Stage } from './gpu/stage'
 import { FallsAudio } from './sim/sound'
 import { preset, defaults, resolution, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
-  readonly camera = new CameraRig()
-  readonly sim = new Simulation()
+  readonly stage = new Stage()
+  get camera() {
+    return this.stage.camera
+  }
+  get sim() {
+    return this.stage.sim
+  }
+  private get renderer() {
+    return this.stage.renderer
+  }
   readonly audio = new FallsAudio()
   settings: Settings = { ...defaults }
   get live() {
-    return modulate(this.settings, this.sim.time)
+    return airState(modulate(this.settings, this.sim.signalTime), this.sim.time)
   }
   index = 0
   readonly keys = new Set<string>()
@@ -74,7 +84,6 @@ export class Lab {
   private canvas?: HTMLCanvasElement
   private context?: GPUCanvasContext
   private device?: GPUDevice
-  private renderer?: Renderer
   private capture = false
   private single = false
   private disposed = false
@@ -83,6 +92,10 @@ export class Lab {
   private lastMotion = 0
   private report = 0
   private frames = 0
+  private readonly governor = new ResolutionGovernor()
+  private previewStage: Stage | undefined
+  private previewExpiry = 0
+  obscured = () => false
   private dirty = true
   private pending = 0
   private drag?: { x: number; y: number; action: Tool | 'pan'; point: Vector3 }
@@ -120,8 +133,7 @@ export class Lab {
     if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
-    this.renderer = new Renderer(device, format, await loadRock(device), this.settings)
-    this.sim.terrain = this.renderer.terrain
+    this.stage.attach(new Renderer(device, format, await loadRock(device), this.settings))
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
   }
@@ -136,20 +148,24 @@ export class Lab {
     let current = index
     let base: Settings = { ...preset(index), quality: 'Low' }
     context.configure({ device, format: this.format, alphaMode: 'opaque' })
-    const camera = new CameraRig(),
-      sim = new Simulation()
-    camera.frame(base)
-    camera.reducedMotion = this.camera.reducedMotion
-    const renderer = this.renderer.preview(this.format, base)
-    sim.terrain = renderer.terrain
-    sim.time = 2.2
+    clearTimeout(this.previewExpiry)
+    const stage = (this.previewStage ??= new Stage())
+    if (!stage.renderer) stage.attach(this.renderer.preview(this.format, base))
+    else {
+      stage.sim.clear()
+      stage.renderer.clear()
+    }
+    const stationary = new Set<string>()
+    stage.camera.frame(base)
+    stage.camera.reducedMotion = this.camera.reducedMotion
+    stage.sim.time = stage.sim.signalTime = 2.2
     let stopped = false,
       frame = 0,
       before = performance.now() - 50
     const draw = (now: number) => {
       if (stopped) return
       const elapsed = (now - before) / 1000
-      if (elapsed < 1 / 24) {
+      if (elapsed < 1 / 32) {
         frame = requestAnimationFrame(draw)
         return
       }
@@ -160,6 +176,7 @@ export class Lab {
         if (options !== selected) {
           options = selected
           track.reset()
+          stage.cancel()
           present(canvas)
           base = { ...preset(current), quality: 'Low' }
         }
@@ -173,19 +190,16 @@ export class Lab {
         if (frame) {
           base = frame.settings
           current = frame.index
-          if (frame.swap) {
-            sim.clear()
-            renderer.clear()
-            camera.frame(frame.target)
-          }
+          stage.transition(frame)
           present(canvas, frame)
         }
       }
-      const s = modulate(base, sim.time)
+      const { camera, sim } = stage
+      const s = airState(modulate(base, sim.signalTime), sim.time)
       const steps = sim.advance(elapsed, s)
-      camera.advance(Math.min(elapsed, 0.1), s, new Set())
+      camera.advance(Math.min(elapsed, 0.1), s, stationary)
       camera.update(16 / 9, s.fov, 0, s)
-      renderer.render(context.getCurrentTexture(), camera, sim, s, steps)
+      stage.draw(context.getCurrentTexture(), s, steps, elapsed, 0)
       canvas.dataset.time = sim.time.toFixed(3)
       void device.queue.onSubmittedWorkDone().then(() => {
         if (!stopped) frame = requestAnimationFrame(draw)
@@ -197,7 +211,11 @@ export class Lab {
       cancelAnimationFrame(frame)
       if (slides) present(canvas)
       context.unconfigure()
-      renderer.destroy()
+      stage.cancel()
+      this.previewExpiry = window.setTimeout(() => {
+        stage.destroy()
+        this.previewStage = undefined
+      }, 1600)
     }
   }
   private fail(reason: string) {
@@ -207,11 +225,14 @@ export class Lab {
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.frame)
-    this.renderer?.destroy()
+    clearTimeout(this.previewExpiry)
+    this.previewStage?.destroy()
+    this.stage.destroy()
     this.device?.destroy()
     this.audio.close()
   }
   clear(framing = this.settings) {
+    this.stage.cancel()
     this.sim.clear()
     this.renderer?.clear()
     this.camera.frame(framing)
@@ -247,6 +268,12 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.animate)
+    if (this.ready && this.obscured() && !this.capture) {
+      // Leave the last canvas frame in the compositor behind the menu.
+      this.before = this.report = now
+      this.frames = 0
+      return
+    }
     if (this.pending >= 2) return
     try {
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
@@ -255,14 +282,15 @@ export class Lab {
         settings = this.live
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
+      const adaptive = settings.size === 'Auto' && !this.capture ? this.governor.scale : 1
       const autoScale =
         settings.quality === 'Low'
           ? Math.min(1, 1100 / Math.max(canvas.clientWidth, canvas.clientHeight))
           : window.devicePixelRatio
       const { width, height } = resolution(
         settings.size,
-        canvas.clientWidth * autoScale,
-        canvas.clientHeight * autoScale,
+        canvas.clientWidth * autoScale * adaptive,
+        canvas.clientHeight * autoScale * adaptive,
         device.limits.maxTextureDimension2D,
       )
       const resized = canvas.width !== width || canvas.height !== height
@@ -285,17 +313,14 @@ export class Lab {
       ) {
         const steps = this.single ? 1 : this.sim.advance(dt, settings)
         if (this.single) {
+          this.sim.signalTime += STEP
           this.sim.tick(settings)
           this.onStats()
         }
         this.single = this.dirty = false
-        this.camera.update(
-          width / height,
-          settings.fov,
-          this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0,
-          settings,
-        )
-        this.renderer!.render(this.context!.getCurrentTexture(), this.camera, this.sim, this.live, steps)
+        const offset = this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0
+        this.camera.update(width / height, settings.fov, offset, settings)
+        this.stage.draw(this.context!.getCurrentTexture(), this.live, steps, dt, offset)
         this.frames++
         if (
           (Object.keys(settings.routes).length || this.needsLiveReadout()) &&
@@ -327,9 +352,15 @@ export class Lab {
       }
       if (now - this.report >= 400) {
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
+        if (!this.sim.paused && this.ready && settings.size === 'Auto' && !document.hidden)
+          this.governor.sample(this.fps)
         this.frames = 0
         this.report = now
-        this.audio.update(settings.flow, this.camera.radius, this.sim.paused)
+        this.audio.update(
+          riverFlow(settings) * (1 - settings.freeze / 100),
+          this.camera.radius,
+          this.sim.paused,
+        )
         this.onStats()
       }
     } catch (error) {

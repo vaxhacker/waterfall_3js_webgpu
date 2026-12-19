@@ -1,5 +1,6 @@
 @group(1) @binding(0) var hdr:texture_2d<f32>;
 @group(1) @binding(1) var sceneDepth:texture_depth_2d;
+@group(1) @binding(3) var destination:texture_2d<f32>;
 @group(1) @binding(2) var glow:texture_2d<f32>;
 
 fn sampleHDR(uv:vec2f)->vec3f {
@@ -102,11 +103,69 @@ fn displayFormat(c:vec3f,p:vec2f)->vec3f{
   }else if(mode==8.){
     result=mix(vec3f(.05,.02,.013),vec3f(.98,.91,.73),smoothstep(.58*(1.-luma(tile)),.63*(1.-luma(tile))+.04,length(f-.5)));
   }
+  if(mode==9.||mode==10.){
+    let cells=min(vec2f(320.,200.),g.screen.xy/size);
+    let pix=floor(p/g.screen.xy*cells);
+    let rgb=sampleHDR((pix+.5)/cells)*exp2(g.sun.w)*g.film.y/100.;
+    let source=pow(satColor(rgb*(2.51*rgb+.03)/(rgb*(2.43*rgb+.59)+.14)),vec3f(.455));
+    let grainCell=.11*(fract(dot(pix,vec2f(.75487,.56984)))-.5);
+    let corrected=satColor(source+grainCell);
+    if(mode==9.){
+      var best=9.;
+      for(var j=0u;j<16u;j++){
+        let bit=vec3f(f32((j>>2u)&1u),f32((j>>1u)&1u),f32(j&1u));
+        let palette=select(bit*(2./3.)+f32(j>>3u)/3.,vec3f(.667,.333,0.),j==6u);
+        let dist=dot(palette-corrected,palette-corrected);
+        if(dist<best){best=dist;result=palette;}
+      }
+    }else{
+      result=round(corrected*5.)/5.;
+      let gray=vec3f(round(luma(corrected)*39.)/39.);
+      if(distance(gray,corrected)<distance(result,corrected)){result=gray;}
+    }
+  }
   return mix(c,result,g.filterFx.y);
 }
 fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
 @fragment fn finish(q:Quad)->@location(0) vec4f {
   var uv=q.uv;
+  // Two independently simulated worlds. The moving seam follows a different
+  // path at each column and keeps both endpoints free of lens displacement.
+  let t=abs(g.signal.w);
+  var blendWeight=0.;
+  var arrivalUV=uv;
+  if(t>0.){
+    let cascade=g.signal.w<0.;
+    let water=fbm(vec2f(uv.x*19.,uv.y*4.-t*3.))-.5;
+    let seam=mix(.5,.12+.76*uv.y,select(.22,1.,cascade))+water*select(.09,.27,cascade);
+    let halfWidth=select(.41,.19,cascade);
+    blendWeight=smoothstep(seam-halfWidth,seam+halfWidth,t*1.24-.12);
+    let field=vec2f(water,.24*sin(uv.x*19.+t*6.)+water)*select(.026,.084,cascade);
+    uv=clamp(uv+field*blendWeight,vec2f(.001),vec2f(.999));
+    arrivalUV=clamp(arrivalUV-field*(1.-blendWeight),vec2f(.001),vec2f(.999));
+  }
+  let phase=g.eye.w*g.demo.z;
+  if(g.demo.x>0.&&g.demo.y>0.&&g.demo.x!=3.){
+    let aspect=vec2f(g.screen.x/g.screen.y,1.);
+    let center=(uv-.5)*aspect;
+    let r=max(.001,length(center));
+    let angle=atan2(center.y,center.x+.00001);
+    var sampleAt=uv;
+    if(g.demo.x==1.){
+      let a=angle+.21*sin(2.*angle+phase)+phase*.25;
+      let depth=-log(r)*g.demo.w+phase;
+      sampleAt=vec2f(a*g.globe.x/(2.*PI),depth*.76+.27*sin(3.*a+phase));
+    }else if(g.demo.x==2.){
+      let slice=2.*PI/g.globe.x;
+      let a=abs(fract((angle+phase*.27)/slice+.5)-.5)*slice+phase*.18;
+      sampleAt=.5+r*g.demo.w*vec2f(sin(a),-cos(a))/aspect;
+    }else{
+      let p=center*11.*g.demo.w;
+      sampleAt+=.061*vec2f(sin(phase*2.+p.y+cos(p.x-phase)),sin(p.x+.8*cos(p.y+phase)-phase));
+    }
+    let repeatUV=1.-abs(fract(sampleAt*.5)*2.-1.);
+    uv=mix(uv,repeatUV,g.demo.y);
+  }
   let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
   let band=hash(floor(q.pos.y/19.)+clock*3.1);
   let block=noise(floor(q.pos.xy/(g.filterFx.z*5.))+clock*173.);
@@ -117,24 +176,41 @@ fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
     uv.y=fract(uv.y+loss*(band-.5)*.38);
   }
   if(g.style.x==CONSOLE){uv=(floor(uv*raster())+.5)/raster();}
+  if(g.style.x==7.){
+    let cells=g.screen.xy/max(1.,g.screen.y/420.);
+    uv=(floor(uv*cells)+.5)/cells;
+  }
   var c=sampleHDR(uv);
   if(g.post.x>0.){c=antialias(uv,c);}
   if(g.lens.y>0. && g.style.x>=2.){
     let z=sampleZ(uv);
     let depth=0.07/(1.-z*0.9995625);
-    let coc=abs(depth-g.lens.x)/max(1.,depth);
-    let radius=g.lens.y*min(coc,1.)*0.017;
-    var blur=vec3f(0.);
-    var weights=0.;
-    for(var i=0;i<24;i++){
-      let a=f32(i)*2.39996;
-      let loc=uv+radius*sqrt(f32(i)/24.)*vec2f(cos(a)*g.screen.y/g.screen.x,sin(a));
-      let b=sampleHDR(loc);
-      let weight=(1.+min(luma(b),5.)*g.filterFx.w)*(.03+.97*smoothstep(-.005,.0001,sampleZ(loc)-z));
-      weights+=weight;
-      blur+=weight*b;
+    // Thin lens circle of confusion in sensor heights. The blur trim
+    // magnifies small circles for miniature and macro shots.
+    let focus=max(.5,g.lens.x+(uv.y-.5)*g.iris.z);
+    let coc=abs(depth-focus)/max(.07,depth);
+    let f=g.iris.w;
+    let diameter=f*f*coc/(g.lensKit.x*(1000.*focus-f)*g.frost.w);
+    let radius=min(.064,g.lens.y*diameter*15.);
+    if(radius*g.screen.y>.24){
+      var blur=vec3f(0.);
+      var weights=0.;
+      let taps=i32(min(12.+10.*g.post.w,6.+ceil(radius*g.screen.y*3.)));
+      let blades=g.lensKit.y;
+      let halfArc=PI/blades;
+      for(var i=0;i<taps;i++){
+        let a=f32(i)*2.39996+g.lensKit.z;
+        let theta=(fract((a-g.lensKit.z)/(2.*halfArc)+.5)-.5)*2.*halfArc;
+        let polygon=mix(cos(halfArc)/cos(theta),1.,g.iris.x);
+        let offset=vec2f(cos(a)*g.screen.y/g.screen.x*g.iris.y,sin(a)/sqrt(g.iris.y));
+        let loc=uv+radius*polygon*sqrt(f32(i)/f32(taps))*offset;
+        let b=sampleHDR(loc);
+        let weight=(1.+min(luma(b),5.)*g.filterFx.w)*(.03+.97*smoothstep(-.005,.0001,sampleZ(loc)-z));
+        weights+=weight;
+        blur+=weight*b;
+      }
+      c=mix(c,blur/weights,smoothstep(0.24,1.65,radius*g.screen.y));
     }
-    c=mix(c,blur/weights,smoothstep(0.2,2.,radius*g.screen.y));
   }
   var ao=0.;
   if(g.post.y>0.){
@@ -184,7 +260,15 @@ fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
     let graded=c*(1.06-0.025*c)-0.017;
     c=mix(c,graded,0.75);
   }
-  if(g.lens.z>0. && abs(uv.y-0.5)>0.394){return vec4f(0.,0.,0.,1.);}
+
+  if(g.demo.x==3.){
+    for(var i=0.;i<6.;i+=1.){
+      let y=.5+.39*sin(phase*1.8+i*1.6+.62*sin(uv.x*5.*g.demo.w+phase+i));
+      let k=sat(1.-abs(y-uv.y)*22./g.demo.w);
+      let hue=.54+.46*cos(i*2.+phase+vec3f(0.,2.,4.));
+      c=mix(c,hue*(.33+.98*k)+pow(k,8.)*.82,k*g.demo.y);
+    }
+  }
   c=printFilm(c,q.pos.xy);
   if(g.style.x==CONSOLE){
     let p=vec2u(floor(uv*raster()))%4u;
@@ -192,6 +276,25 @@ fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
     let offset=(pattern[p.y*4u+p.x]+.5)*g.signal.z/8.;
     c=round(c*31.+offset)/31.;
   }
+  if(g.style.x==8.){
+    let px=vec2f(max(1.,g.screen.y/610.))/g.screen.xy;
+    let zd=vec2f(sampleZ(uv+px*vec2f(1.,0.))-sampleZ(uv-px*vec2f(1.,0.)),sampleZ(uv+px*vec2f(0.,1.))-sampleZ(uv-px*vec2f(0.,1.)));
+    let edges=smoothstep(.045,.43,length(zd)/max(.001,1.-sampleZ(uv)));
+    let y=max(.001,luma(c));
+    let tone=floor(y*g.paint.z+.4)/g.paint.z;
+    let paper=vec3f(.036,.022,.033);
+    let xy=q.uv*vec2f(g.screen.x/g.screen.y,1.)*815.;
+    let hatch=step(.56,sin(.99*(xy.y+xy.x)))*(1.-smoothstep(.06,.41,y));
+    let crossHatch=step(.54,sin(.87*(xy.y-xy.x)))*(1.-smoothstep(.05,.26,y));
+    let pigment=max(vec3f(.01),mix(vec3f(y),c,1.42))*(tone+.07)/y;
+    c=mix(pigment,paper,sat(edges*g.paint.x+.66*g.paint.y*(hatch+crossHatch)));
+  }
   if(g.filterFx.x>0.){c=displayFormat(c,q.pos.xy);}
-  return vec4f(satColor(c)+extended,1.);
+  var result=satColor(c)+extended;
+  if(g.lens.z>0. && abs(uv.y-.5)>.394){result=vec3f(0.);}
+  if(t>0.){
+    let other=textureSampleLevel(destination,linear,arrivalUV,0.).rgb;
+    result=sqrt(mix(result*result,other*other,blendWeight));
+  }
+  return vec4f(result,1.);
 }

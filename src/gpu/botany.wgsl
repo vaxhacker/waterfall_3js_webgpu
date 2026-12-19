@@ -1,0 +1,141 @@
+// Parameter patches use terrain samples gathered after the scan collision pass.
+// Stalks, fronds and caps share the same tessellation and lighting pass.
+struct Flora {
+ @builtin(position) pos:vec4f,
+ @location(0) p:vec3f,
+ @location(1) uv:vec2f,
+ @location(2) info:vec3f,
+}
+fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
+@vertex fn floraVS(@builtin(vertex_index) id:u32,@builtin(instance_index) idx:u32)->Flora{
+ let uv=(vec2f(f32(id/6u%10u),f32(id/60u))+corner(id))/vec2f(10.,20.);
+ let t=uv.y;
+ let a=2.*PI*uv.x;
+ let ring=vec3f(cos(a),0.,sin(a));
+ let palmCount=u32(g.wild.x)*14u;
+ let stem=idx%14u;
+ let palm=idx<palmCount;
+ let j=select(idx-palmCount,idx/14u,palm);
+ let seed=13.71*f32(j)+.7;
+ let r=hash(seed);
+ let root=g.roots[select(16u+j%16u,j,palm)];
+ let time=g.eye.w;
+ var p=root.xyz;
+ var kind=0.;
+ let gust=(sin(time*1.85+seed)+.47*sin(4.3*time+p.z))*g.forest.w;
+ if(palm){
+  let h=(2.8+1.7*r)*g.wild.y;
+  let v=select(1.,t,stem==0u);
+  p+=vec3f(-root.w*h*g.wild.z*(.35*v+.65*v*v)+.07*gust*v*v,h*v,.31*sin(4.*v+seed)*v);
+  if(stem==0u){
+   p+=ring*(.146-.075*t+.054*exp(-12.*t))*(1.+.063*sin(t*105.));
+  }else{
+   kind=1.;
+   let angle=seed+f32(stem)*2.39996;
+   let axis=vec3f(cos(angle),0.,sin(angle));
+   let side=vec3f(-axis.z,0.,axis.x);
+   let arch=f32(stem)/13.;
+   let u=uv.x*2.-1.;
+   let reach=g.wild.y*(1.18+.43*hash(angle)+.83*arch);
+   let leaf=sin(PI*t)*(.32+.14*arch);
+   p+=axis*t*reach+side*u*leaf;
+   p.y+=g.wild.y*(t*(1.95-.67*arch)-t*t*(.96+1.48*arch))-.48*abs(u)*leaf;
+   p+=vec3f(.14*gust,.1*sin(angle+time*3.)*g.forest.w,.084*gust)*t*t;
+  }
+ }else{
+  let scale=(.52+.84*r)*g.alien.y;
+  let offset=hash(seed+7.)*6.28;
+  p+=.064*floor(f32(j)/16.)*vec3f(cos(offset),0.,sin(offset));
+  if(f32(j)<g.alien.x){
+   kind=2.;
+   let v=sat((t-.55)/.45);
+   let cap=smoothstep(.55,.70,t);
+   let radius=mix(.048,.39*sqrt(max(0.,1.-pow(sat((v-.34)*1.516),2.))),cap);
+   p+=scale*(ring*radius*(1.+.067*sin(a*5.+seed))+vec3f(.082*sin(3.*t+seed)*t,.61*min(1.,t/.55)+.07*cap+.24*sin(1.57*sat((v-.34)*1.52)),0.));
+  }else{
+   kind=3.;
+   let phase=seed+5.*t+time*1.1;
+   let bulb=smoothstep(.76,.94,t)*(1.-smoothstep(.94,1.,t));
+   p+=scale*(ring*(.046-.027*t+.111*bulb)+vec3f(.39*t*sin(phase),t*(1.32+r),.42*t*cos(phase)));
+  }
+ }
+ p=warp(p);
+ return Flora(clip(p),p,uv,vec3f(kind,r,seed));
+}
+@fragment fn floraFS(v:Flora)->@location(0)vec4f{
+ let view=normalize(g.eye.xyz-v.p);
+ let geom=cross(dpdx(v.p),dpdy(v.p));
+ let normal=normalize(geom+vec3f(1e-10));
+ let n=normal*select(-1.,1.,dot(normal,view)>0.);
+ let t=v.uv.y;
+ let x=abs(v.uv.x*2.-1.);
+ let kind=v.info.x;
+ let fine=noise(v.uv*vec2f(57.,143.));
+ var albedo=vec3f(.23,.14,.064)*(.45+fine*.41+.63*fract(t*36.+fine*.11));
+ var glow=vec3f(0.);
+ if(kind==1.){
+   let rib=fract((t-.094*x)*34.+x*.11*sin(t*63.));
+   if(x>.042 && (rib<.025+.24*x*x || t<.035)){discard;}
+   albedo=mix(vec3f(.016,.094,.008),vec3f(.18,.37,.026),sat(.28*sqrt(t)+.32*v.info.y+.22*fine+.13*cos(rib*6.28)));
+   albedo*=.65+.42*abs(n.y)+.65*exp(-x*64.);
+   glow=albedo*lightColor()*.22*sat(dot(-n,g.sun.xyz));
+ }else if(kind>=2.){
+   let hue=g.alien.z+.64*(v.info.y-.5)+t*.84;
+   let gill=pow(abs(cos(v.uv.x*PI*32.)),5.);
+   let pulse=.79+.21*sin(g.eye.w*1.84+v.info.z);
+   let speck=smoothstep(.75,.88,noise(v.uv*vec2f(41.,23.)+v.info.y));
+   let cap=smoothstep(.51,.66,t);
+   albedo=mix(vec3f(.19,.14,.124),pigment(hue)*.48,cap);
+   let mark=select(.1+.58*gill*(1.-smoothstep(.68,.76,t))+.75*speck+exp(-abs(t-.702)*85.),.15+smoothstep(.79,.91,t)*1.4,kind==3.);
+   glow=g.alien.w*pigment(hue+.37)*mark*cap*pulse;
+ }
+ let light=shadow(v.p+n*.02);
+ let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*.48*light*sat(dot(g.sun.xyz,n)))+lightColor()*light*ggx(n,view,.37,.036);
+ return vec4f(atmospheric(v.p,lit+glow+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),1.);
+}
+@vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
+ let k=f32(i)*13.39;
+ let t=fract(g.eye.w*(.12+.14*hash(k))+hash(k+.37));
+ let p=g.roots[16u+i%16u].xyz+vec3f(sin(k+4.*t)*.52+t*g.physics.y, .42+2.3*t,cos(k+5.*t)*.72);
+ return billboard(id,warp(p),vec2f(.014+.017*hash(k+3.)),0.,sin(PI*t),k);
+}
+@fragment fn sporeFS(p:Particle)->@location(0)vec4f{
+ return vec4f(pigment(g.alien.z+sin(p.attrs.z))*g.alien.w*3.4,p.attrs.y*exp(-dot(p.uv,p.uv)*4.));
+}
+
+// Two swept membranes meet a spindle body. Each trailing lobe scallops
+// between finger bones and lags the shoulder through a wingbeat.
+@vertex fn batVS(@builtin(vertex_index) id:u32,@builtin(instance_index) bird:u32)->Flora{
+ let seed=17.31*f32(bird)+.4;
+ let clock=g.eye.w*g.nocturne.x;
+ let t=seed+clock*(.48+.54*hash(seed));
+ let c=vec3f(-.4+sin(t)*5.8,2.1+hash(seed+2.)*3.2+.51*sin(t*3.+seed),3.2+cos(t)*3.4);
+ let forward=normalize(vec3f(5.8*cos(t),1.5*cos(t*3.+seed),-3.4*sin(t)));
+ let transverse=normalize(cross(forward,vec3f(0.,1.,0.)));
+ let up=cross(transverse,forward);
+ let batPart=id/144u;
+ let uv=(vec2f(f32(id/6u%12u),f32((id%144u)/72u))+corner(id))/vec2f(12.,2.);
+ var offset=vec3f(0.);
+ if(batPart<2u){
+   let x=uv.x;
+   let sign=select(-1.,1.,batPart==1u);
+   let flap=sin(clock*(24.+hash(seed)*11.)+seed-1.37*x);
+   let span=x*(.87+.13*flap);
+   let edge=.12+.28*sin(x*3.5)-.27*x*x;
+   let chord=(.51+.13*sin(x*PI)-.21*abs(sin(x*4.*PI)))*sqrt(1.-x);
+   offset=sign*transverse*span+up*(.63*flap*x+.17*sin(PI*x)-.06*uv.y)+forward*(edge-uv.y*chord);
+ }else{
+   let angle=uv.x*2.*PI;
+   offset=forward*(uv.y-.5)*.68+(.025+.102*sin(PI*uv.y))*(up*sin(angle)+transverse*cos(angle));
+ }
+ let pos=warp(c+offset*g.nocturne.y*(.24+.18*hash(seed+5.)));
+ return Flora(clip(pos),pos,uv,vec3f(f32(batPart),seed,0.));
+}
+@fragment fn batFS(v:Flora)->@location(0)vec4f{
+ let n=normalize(cross(dpdx(v.p),dpdy(v.p))+vec3f(.0000001));
+ let view=normalize(g.eye.xyz-v.p);
+ let skin=vec3f(.036,.013,.019)*(.43+.45*abs(sin(PI*4.*v.uv.x)));
+ let edge=pow(1.-abs(dot(n,view)),3.);
+ let c=skin*(.31+abs(dot(n,g.sun.xyz))*lightColor()*.27)+rig(v.p,n,view,skin,.52)+fireLight(v.p,n,view,skin,.5);
+ return vec4f(atmospheric(v.p,c+edge*vec3f(.19,.073,.026)),1.);
+}

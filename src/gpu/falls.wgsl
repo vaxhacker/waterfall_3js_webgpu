@@ -20,45 +20,89 @@ fn corner(id:u32)->vec2f {
 }
 @vertex fn fallsVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->Ribbon{
   let m=u32(g.detail.y);
-  let uv=(vec2f(f32((id/6u)%m),f32(id/(6u*m)))+corner(id))/f32(m);
+  let uv=vec2f(f32(id%(m+1u)),f32(id/(m+1u)))/f32(m);
+  if(instance>=15u){
+    let sign=select(-1.,1.,instance==16u);
+    let u=uv.y;
+    let x=-.72+g.inlet.w*sin(5.*u)*smoothstep(.0,.27,u)+sign*(g.inlet.x*.5-.23+3.8*uv.x);
+    let z=-3.26-u*g.channel.x;
+    let stones=fbm(vec2f(x,z)*1.74);
+    let ridge=smoothstep(.0,.48,uv.x);
+    let y=6.48+u*.79-.27+ridge*(.33+1.34*stones)+.37*stones;
+    let bank=warp(vec3f(x,y,z));
+    return Ribbon(clip(bank),bank,vec3f(uv,0.),3.);
+  }
   let layer=f32(instance/5u);
   let s=stream(instance%5u);
   let x=uv.x-0.5;
   let t=uv.y*1.5-0.43;
   let fall=max(0.,t);
   let frozen=g.ice.x;
-  let clock=t*g.physics.z-g.eye.w*(1.-frozen);
+  let speedLane=fbm(vec2f(9.2*(s.x+x*s.y),layer*3.21+5.));
+  let clock=t*g.physics.z*(1.+.26*(speedLane-.5))-g.eye.w;
   let flow=sqrt(g.fluid.x*flowPulse(-clock)/10.5);
   let channel=noise(vec2f(x*11.+s.x*5.,13.));
   let overhang=(channel-0.5)*g.cascade.w;
-  let width=s.y*g.cascade.y*max(frozen,0.13+0.87*flow)*(0.94+fall*fall*0.31);
+  let resin=g.scene.w==6.||g.scene.w==3.;
+  let neck=select(1.,1./sqrt(1.+fall*fall*g.resin.z),resin);
+  let width=s.y*g.cascade.y*mix(0.13+0.87*flow,1.,frozen)*(0.94+fall*fall*0.31)*neck;
   let visc=1./(1.+g.fluid.y*0.64);
   let u=vec2f(x*width*8.+instanceOffset(instance),clock*2.4);
-  let turbulence=(fbm(u)-0.5)*visc*g.cascade.w;
+  let turbulence=(fbm(u)-0.5)*visc*g.cascade.w*(1.-.88*sqrt(frozen))*g.hydraulic.x;
   let ledge=overhang*(0.32+0.36*t);
   let ribs=fbm(vec2f((s.x+width*x)*3.1,3.9));
   let pulses=fbm(u*vec2f(.54,1.76)+ribs*1.9)-.5;
-  let hanging=1.-smoothstep(frozen-0.09,frozen+0.09,channel);
+
   let jet=(noise(vec2f(u.x*0.36,13.8+layer*1.3))-0.5);
-  var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+ledge+t*(1.48+flow*0.75)*g.cascade.z);
+  var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+ledge+t*(1.48+flow*0.75)*g.cascade.z*mix(1.,.52,sqrt(frozen)));
   p.x+=turbulence*(0.17+fall*0.99)+jet*0.21+fall*fall*0.19+g.physics.y*fall*fall*0.38;
   p.y+=turbulence*0.18+layer*0.045;
   p.z+=jet*(0.58+fall*0.86)+turbulence*(0.26+fall*0.48)+layer*0.17+min(0.,t)*7.;
   let disintegrate=g.cascade.w*visc*(1.-frozen);
   p.x+=disintegrate*(t*t*pulses*.79+(ribs-.5)*.26);
   p.z+=disintegrate*(.54*fall*pulses+(ribs-.5)*.76);
-  let root=s.z+ledge*0.39;
   p.y+=ledge*(1.-fall)*0.39;
-  let spire=noise(vec2f(x*width*31.,layer*3.7));
-  let tip=root-(0.21+spire*0.44)*g.ice.y*s.z;
-  let length=mix(max(0.,tip),0.,step(0.32,channel));
-  p.y=mix(p.y,mix(root,max(-0.14,length),min(1.,fall*fall)),hanging*frozen);
-  p.z+=hanging*frozen*(0.18*spire-fall*0.74);
+  if(t<0.&&instance%5u==0u&&g.channel.x>0.){
+    let v=-t/.43;
+    let join=smoothstep(0.,.24,v);
+    let z=s.w-v*g.channel.x;
+    let wave=fbm(vec2f(x*9.,(z-g.inlet.z*g.eye.w)*2.1));
+    let bend=g.inlet.w*sin(v*5.)*smoothstep(.0,.27,v);
+    p=mix(p,vec3f(s.x+x*g.inlet.x+bend,s.z+.12+v*.79+g.channel.y*(wave-.5)*.52,z),join);
+  }
+  if(g.scene.w==0.&&fall>0.){
+    let tumble=(speedLane-.5)*g.cascade.w*(1.-frozen);
+    p.z+=tumble*fall*1.8;
+    p.x+=fall*fall*(.74*tumble+.28*sin(x*35.+s.x)*tumble);
+    p.y+=.065*tumble*(1.-fall);
+  }
   p=warp(p);
   return Ribbon(clip(p),p,vec3f(x,clock,fall),layer);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 @fragment fn fallsFS(r:Ribbon)->@location(0) vec4f {
+  if(r.layer>2.5){
+    let uv=r.world.xz*.31+fbm(r.world.xz*1.16)*.21;
+    let tex=textureSampleLevel(rockMaps,linear,uv,0,1.).rgb;
+    let moss=fbm(r.world.xz*.83);
+    let stone=mix(pow(tex,vec3f(2.1)),vec3f(.038,.07,.014),smoothstep(.35,.78,moss))*(.38+.17*lightColor()*shadow(r.world));
+    return vec4f(atmospheric(r.world,stone),1.);
+  }
+  if(g.channel.x>0.&&r.world.z< -4.4&&r.world.y>6.){
+    if(r.layer>.5){discard;}
+    let q=vec2f(r.world.x,r.world.z-g.inlet.z*g.eye.w);
+    let chop=fbm(q*vec2f(3.,5.));
+    let steep=vec2f(chop,fbm(q*6.+chop))-.5;
+    let n=normalize(vec3f(steep.x*(.21+g.channel.y),1.,steep.y*(.23+g.channel.y)));
+    let v=normalize(g.eye.xyz-r.world);
+    let fres=schlick(.03,sat(dot(v,n)));
+    let sand=textureSampleLevel(rockMaps,linear,r.world.xz*.37+steep*.078,0,2.).rgb;
+    let body=mix(g.tint.rgb*.45,sand*sand,exp(-g.tint.w*g.inlet.y*2.));
+    let water=mix(body,sky(reflect(-v,n)),fres+.086)+ggx(n,v,.18,.024)*lightColor();
+    let foam=smoothstep(.76,1.04,chop+abs(r.coords.x)*.37+g.channel.y*.12)*min(1.,g.inlet.z);
+    return vec4f(atmospheric(r.world,mix(water,skyTint(),foam)),1.);
+  }
+  if(g.ice.x>.999){discard;}
   if ((g.fluid.x*flowPulse(-r.coords.y)<=0.01 && g.ice.x<0.01) || r.world.y<0.) {discard;}
   let t=r.coords.z;
   let p=r.world;
@@ -73,9 +117,20 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
   let edge=(1.-smoothstep(0.39,0.5,abs(r.coords.x)));
   let streak=smoothstep(0.25,0.61,fbm(vec2f(p.x*3.1+t*0.23,8.5)));
   let liquidAlpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
-  let fluting=fbm(vec2f(p.x*42.,p.y*0.6));
-  let ice=smoothstep(0.,1.,sat(2.*g.ice.x+fluting-0.85));
-  let alpha=mix(liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.),edge*(1.-0.42*g.ice.w),ice);
+  let ice=g.ice.x;
+  let open=1.-smoothstep(.01,.12,ice)+smoothstep(.01,.12,ice)*smoothstep(ice-.09,ice+.08,noise(vec2f(r.coords.x*47.,5.+r.layer)));
+  var alpha=liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.)*open;
+  if(g.scene.w==3. || g.scene.w==6.){
+    let w=r.coords.x*mix(18.,6.,sat(r.layer*.44))+r.layer*.23;
+    let cord=sin(w*PI+1.42*swirl+g.resin.z*t*.67);
+    let strand=smoothstep(.33,.51,abs(cord)+.31*(clump-.5));
+    alpha=edge*open*strand*flowPulse(-r.coords.y)*(.79+.21*strands);
+  }
+  if(g.scene.w==0.){
+    let striation=fbm(vec2f(r.coords.x*27.+.37*swirl,r.layer+4.*t));
+    let pores=smoothstep(.28,.52,striation+.21*(strands-.47)+.085*(1.-t));
+    alpha*=.12+.88*pores;
+  }
   let separation=g.cascade.w*visc*(1.-ice)*smoothstep(.0,.61,t);
   if(alpha<.085+separation*(.04+.23*(1.-streak)+.13*abs(r.coords.x))){discard;}
   let n=normalize(vec3f((fine-0.5)*2.,1.-smoothstep(0.,0.24,t),0.18+smoothstep(0.,0.15,t)));
@@ -106,10 +161,21 @@ fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
   if(g.scene.w==5.){color=magma(uv*vec2f(.71,2.4));}
   if(g.scene.w==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
   if(g.scene.w==8.){color=g.tint.rgb*(.42+.36*fine+.24*strands);}
+  if(g.scene.w==10.){
+    color=vec3f(.31,.001,.003)*(.28+.91*strands+.41*clump)+lightColor()*(.031*pow(fine,9.)+ggx(n,v,.17,.022)*.18);
+  }
   if(g.scene.w==9.){color=mix(color,g.tint.rgb*(.38+.57*fine),.53);}
-  let cracks=abs(fbm(p.xy*vec2f(8.,3.)+fluting)-0.5);
-  let crystal=mix(vec3f(0.055,0.22,0.36),vec3f(0.81,0.92,1.),sat(fluting*0.84+g.ice.z*0.32+0.45*exp(-cracks*86.)));
-  color=mix(color,crystal*skyTint()*(0.6+s+pow(fluting,8.)*3.),ice);
+  if(g.scene.w==3.||g.scene.w==6.){
+    let resinNormal=normalize(vec3f((strands-.5)*1.4+.31*sin(p.x*35.),(fine-.5)*.28,.88));
+    let mu=abs(dot(v,resinNormal));
+    let spec=ggx(resinNormal,v,.132,.038)*lightColor()*s;
+    let env=sky(reflect(-v,resinNormal));
+    let lacquer=schlick(.048,mu);
+    let oil=vec3f(.088,.039,.003)*(.18+.77*strands)+g.resin.y*slickFilm(g.resin.x*(.61+clump+.17*strands),mu)*(.054+.18*lacquer);
+    let paste=g.tint.rgb*(.38+.32*strands+.21*swirl+.18*s+g.resin.w*.3*pow(fine,5.));
+    color=mix(select(oil,paste,g.scene.w==6.),env,.074+lacquer*.84)+spec;
+  }
+  color+=rig(p,n,v,color,.17)+strike(p,n,v,color);
   color+=fireLight(p,n,v,color,0.15);
   return vec4f(atmospheric(p,color),alpha*select(0.96,0.73,r.layer>0.));
 }
@@ -153,7 +219,7 @@ fn billboard(id:u32,p:vec3f,r:vec2f,kind:f32,alpha:f32,rotation:f32)->Particle {
   let t=fract(hash(k+23.)+clock*(0.5+r.z)*select(1.32,0.66,mist)/g.physics.z);
   let velocity=vec2f((r.z-0.5)*3.,r.y*2.)*strength;
   var p=vec3f(x+velocity.x*t,4.*t*(1.-t)*r.w*r.w*strength*1.75,s.w+2.15*g.cascade.z+velocity.y*t);
-  var size=vec2f(0.005+0.017*r.z*r.z)*(1.+g.fluid.z*0.001);
+  var size=vec2f(mix(g.drops.x,g.drops.y,pow(r.z,g.drops.z)))*(1.+g.fluid.z*0.001);
   var a=0.92*(1.-t*t)*g.fx.z;
   if(curtain){
     p=vec3f(x+(r.z-0.5)*0.74*t,s.z*(1.-t*t),s.w+t*(2.14+r.y*1.14)*g.cascade.z);
@@ -323,4 +389,57 @@ struct Solid {
   if(froth<.29 && rim<.35){discard;}
   let lit=mix(g.tint.rgb*.41,skyTint()*1.65,sat(froth*.77+rim*.89));
   return vec4f(lit,(.38+.55*rim)*sin(PI*v.attrs.x));
+}
+
+// Fixed seeds build a rigid ice fringe. Only the separated tip droplets
+// move, with distance below the stalactite proportional to g t² / 2.
+@vertex fn iceVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Flora{
+ let ring=id/72u;
+ let uv=(vec2f(f32((id/6u)%12u),f32(ring))+corner(id))/vec2f(12.,16.);
+ let seed=f32(i)*4.863;
+ let a=hash(seed+13.);
+ let b=hash(seed+18.);
+ let c=hash(seed+7.);
+ let s=stream(select(0u,1u+i%4u,i>=108u));
+ let across=select((f32(i)+a)/108.-.5,b-.5,i>=108u);
+ let edge=smoothstep(.21,.49,abs(across));
+ let cover=smoothstep(a*.89,a*.89+.1,g.ice.x*(.83+.17*edge));
+ let cluster=noise(vec2f(13.*across+s.x*3.,17.));
+ let lengthIce=min(s.z+.3,(.22+s.z*(.07+.7*c*c)*(.26+cluster))*g.ice.y*sqrt(g.ice.x)*cover);
+ let angle=uv.x*2.*PI;
+ let direction=vec3f(cos(angle),0.,sin(angle));
+ let t=min(1.,uv.y);
+ let width=(.045+.122*b)*g.frost.x*cover*sqrt(g.ice.x);
+ let ridges=1.+.045*sin(t*56.+seed)+.11*sin(angle*5.+t*2.+b);
+ let rad=width*(.035+pow(1.-t,.59))*ridges;
+ let root=vec3f(s.x+across*s.y*g.cascade.y,s.z-.24*(1.-cluster)+.08*b,s.w+.02+.32*b+.17*sin(11.*across));
+ var p=root+vec3f(.12*t*(a-.5),-lengthIce*t,.09*t*t+.016*sin(6.*t+seed)*t)+direction*rad;
+ if(ring>=16u){
+   let age=fract(g.eye.w*(.31+.63*c)*g.frost.z+seed);
+   let drip=select(.023*cover*(1.-g.ice.x),0.,g.frost.z==0.);
+   let v=(uv.y-1.)*16.-1.;
+   p+=drip*(direction*(1.-abs(v))+vec3f(0.,1.74*v,0.))-vec3f(0.,.5*g.physics.x*age*age,0.);
+ }
+ p=warp(p);
+ return Flora(clip(p),p,uv,vec3f(a,width,lengthIce));
+}
+@fragment fn iceFS(v:Flora)->@location(0)vec4f{
+ let geom=cross(dpdx(v.p),dpdy(v.p));
+ if(v.info.y<.001||v.info.z<.001||v.p.y<0.){discard;}
+ let view=normalize(g.eye.xyz-v.p);
+ let axis=normalize(geom+1e-10);
+ let noiseField=fbm(vec2f(v.uv.x*18.+v.info.x*3.,v.p.y*1.66));
+ let cracks=exp(-76.*abs(fbm(v.p.xy*vec2f(7.,26.)+noiseField)-.5));
+ let n=normalize(axis*select(-1.,1.,dot(view,axis)>0.)+vec3f((noiseField-.5)*.56,cracks*.29,0.));
+ let mu=sat(dot(n,view));
+ let sun=shadow(v.p);
+ let fres=schlick(.018,mu);
+ let thickness=2.*v.info.y*(1.-sat(v.uv.y))/max(.3,mu);
+ let blue=exp(-vec3f(7.4,2.71,1.18)*thickness);
+ let air=sat(g.frost.y*(cracks*.49+noiseField*.57)+g.ice.z*.22);
+ let ice=mix(blue*vec3f(.19,.46,.61),vec3f(.76,.92,1.),air);
+ let diffuse=ice*(skyTint()*.56+sun*lightColor()*(.052+.18*sat(dot(n,g.sun.xyz))));
+ let glint=ggx(n,view,.085+air*.12,.024)*sun*lightColor();
+ let color=mix(diffuse,sky(reflect(-view,n)),.06+fres*.82)+glint+rig(v.p,n,view,ice,.16)+fireLight(v.p,n,view,ice,.16);
+ return vec4f(atmospheric(v.p,color),1.-.61*g.ice.w*(1.-fres)*(1.-air));
 }

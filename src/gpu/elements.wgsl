@@ -1,89 +1,244 @@
-// Solid branches are tapered cylinders with glowing char at the hot end.
+// Each branch uses sixteen quads around its bark and a triangle fan
+// at each end. Interpolate the local radial vector across the UV seam.
 struct LogVertex {
   @builtin(position) position:vec4f,
   @location(0) p:vec3f,
   @location(1) normal:vec3f,
-  @location(2) uv:vec2f,
-  @location(3) heat:f32,
+  @location(2) wood:vec3f,
+  @location(3) @interpolate(flat) part:vec2f,
 }
-@vertex fn logVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->LogVertex{
+@vertex fn logVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->LogVertex {
+  let cap=id>=96u;
   let uv=corner(id);
-  let a=2.*PI*(f32(id/6u)+uv.x)/16.;
+  let sector=select(f32(id/6u)+uv.x,f32((id/3u)%16u+min(1u,id%3u)),cap);
+  let center=cap&&id%3u==2u;
+  let angle=2.*PI*sector/16.;
+  let u=select(uv.y,select(0.,1.,id>=144u),cap);
+  let radial=vec2f(cos(angle),sin(angle))*select(1.,0.,center);
+  let held=i==0u;
+  let seed=hash(f32(i)+31.);
   let rotation=f32(i)*2.4;
   let side=vec3f(cos(rotation),0.,sin(rotation));
-  let held=i==0u;
-  let dir=select(-side+vec3f(0.,0.27,0.),vec3f(1.1,select(0.51,0.06,g.flags.x>0.),0.55),held);
-  let start=select(g.pit.xyz+side*0.53-vec3f(0.,0.14,0.),g.stick.xyz,held);
+  let tilt=.14+.28*seed;
+  let branch=-side*(.8+.22*seed)+vec3f(.11*sin(rotation),tilt,-.11*cos(rotation));
+  let dir=select(branch,vec3f(1.1,select(.51,.06,g.flags.x>0.),.55),held);
+  let base=g.pit.xyz+side*(.54+.07*seed)-vec3f(0.,.14,0.);
+  let start=select(base,g.stick.xyz,held);
   let right=normalize(cross(dir,vec3f(0.,1.,0.)));
   let up=normalize(cross(right,dir));
-  let norm=cos(a)*right+sin(a)*up;
-  let r=select(0.098,0.06,held)*(0.87+0.24*uv.y)*(0.9+0.14*cos(a*5.));
-  let p=warp(start+dir*uv.y+norm*r);
-  let heat=select(g.smoke.w*(1.-abs(uv.y-0.5)*1.36),g.stick.w*(1.-uv.y),held);
-  return LogVertex(clip(p),p,norm,vec2f(a,uv.y),heat);
-}
-@fragment fn logFS(v:LogVertex)->@location(0) vec4f{
-  let grain=fbm(v.uv*vec2f(12.,4.));
-  let charred=vec3f(0.22,0.085,0.029)*grain;
-  let glow=glowColor()*pow(sat(v.heat*1.33),4.)*(0.54+smoothstep(0.55,0.7,grain)*5.);
-  let view=normalize(g.eye.xyz-v.p);
-  return vec4f(charred*(0.37+sat(v.normal.y))+fireLight(v.p,v.normal,view,charred,0.65)+glow,1.);
+  let norm=radial.x*right+radial.y*up;
+  let radius=select(.073+.034*seed,.058,held)*(.89+.19*u)*(.97+.08*cos(angle*5.+seed));
+  let p=warp(start+dir*u+norm*radius);
+  let n=select(norm,normalize(dir)*(2.*u-1.),cap);
+  return LogVertex(clip(p),p,n,vec3f(radial,u),vec2f(f32(i),select(0.,1.,cap)));
 }
 
-// A local volume is evaluated in front-to-back slices through the flame.
-// The same volume is sampled by the reflected camera.
-@vertex fn flameVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
-  let main=i==0u;
-  let h=select(g.stick.w*0.48,g.fire.y,main);
-  let base=select(g.stick.xyz,g.pit.xyz,main);
-  return billboard(id,warp(base+vec3f(0.,h*0.44,0.)),vec2f(0.63,0.67)*h,10.,h,f32(i));
+@fragment fn logFS(v:LogVertex)->@location(0) vec4f {
+  let u=v.wood.z;
+  let radial=v.wood.xy;
+  let held=v.part.x==0.;
+  let cap=v.part.y>.5;
+  let seed=v.part.x*21.3;
+  let uv=radial*vec2f(8.,12.)+u*vec2f(1.2,3.4)+seed;
+  let ridges=fbm(uv);
+  let grain=fbm(uv*2.83+ridges*1.5);
+  let rings=.5+.5*cos(58.*length(radial)+ridges*4.);
+  let detail=select(ridges*.56+grain*.44,.34*rings+.66*grain,cap);
+  let heat=select(g.smoke.w*(1.-abs(u-.51)*1.59),g.stick.w*(1.-u),held);
+  let cracked=abs(noise(uv*1.8+grain*1.4)-.51);
+  let seam=1.-smoothstep(.012,.083,cracked);
+  let ember=smoothstep(.4,1.,heat+detail*.24);
+  let ash=smoothstep(.7,.87,grain)*ember;
+  let bark=vec3f(.22,.083,.026)*(.28+detail)*select(1.,1.72,cap);
+  let albedo=mix(bark,vec3f(.018,.013,.012)*(.41+detail)+ash*.12,ember);
+  let n=normalize(v.normal+vec3f(grain-.5,detail-.5,ridges-.5)*.59);
+  let view=normalize(g.eye.xyz-v.p);
+  let coal=glowColor(.64*g.fire.z);
+  let emission=coal*ember*ember*(.27+seam*4.7+grain*.45)*g.plume.w*flicker();
+  let direct=lightColor()*shadow(v.p+n*.012)*sat(dot(n,g.sun.xyz))*.23;
+  let color=albedo*(skyTint()*.21+direct)+fireLight(v.p,n,view,albedo,.72)+emission;
+  return vec4f(atmospheric(v.p,color),1.);
 }
-@fragment fn flameFS(v:Particle)->@location(0) vec4f{
-  let uv=vec2f(v.uv.x,v.uv.y*(1.-2.*g.detail.z));
-  let y=0.44+uv.y*0.67;
-  if(y < -0.1 || y>1.1){discard;}
-  let clock=g.eye.w*(1.35+g.fire.w);
-  let drift=sin(clock*2.34+y*6.)*0.044+sin(clock*4.21-y*4.)*0.048;
-  let x=uv.x*0.63-(drift+g.physics.y*0.048)*y;
-  let width=select(0.48/g.fire.y,0.19,v.attrs.z>0.5);
-  let inv=1./max(width,0.02);
-  var scatter=vec3f(0.);
-  var trans=1.;
-  for(var j=0;j<12;j++){
-    let z=(f32(j)-5.5)*0.155;
-    let coord=vec2f(x*inv*2.+z*0.77,y*5.-clock*1.5);
-    let turbulence=fbm(coord+vec2f(fbm(coord*1.63+z),z*3.2));
-    let curl=sin(5.*z+clock+y*8.)*0.14;
-    let radius=length(vec2f(x*inv+curl,z));
-    let shape=1.-y-radius*0.88+(turbulence-0.53)*1.54;
-    let opacity=smoothstep(0.02,0.37,shape)*smoothstep(-0.10,0.06,y)*0.49;
-    let emission=mix(glowColor()*vec3f(1.,0.4,0.07),vec3f(1.,0.89,0.52),smoothstep(0.2,0.9,shape));
-    scatter+=trans*opacity*emission*(1.36+shape*7.)*flicker();
-    trans*=1.-opacity;
+
+// Project the eight corners of a wind-sheared volume. Both camera passes
+// trace through this same field, including when looking down on the fire.
+struct FlameBounds {
+  @builtin(position) pos:vec4f,
+  @location(0) ndc:vec2f,
+  @location(1) @interpolate(flat) base:vec3f,
+  @location(2) @interpolate(flat) shape:vec3f,
+}
+const fireMin=vec3f(-1.6,-.13,-1.6);
+const fireMax=vec3f(1.6,1.23,1.6);
+@vertex fn flameVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->FlameBounds {
+  let held=i==1u;
+  let h=select(g.fire.y,g.stick.w*.48,held);
+  let r=select(g.combustion.x,.13*g.stick.w,held);
+  let base=warp(select(g.pit.xyz,g.stick.xyz,held));
+  let speed=g.combustion.y*sqrt(g.physics.x*h);
+  let lean=.72*h*tanh(.85*g.physics.y/max(.45,speed));
+  var lo=vec2f(1.);
+  var hi=vec2f(-1.);
+  for(var k=0u;k<8u;k++){
+    let q=mix(fireMin,fireMax,vec3f(f32(k&1u),f32((k>>1u)&1u),f32(k>>2u)));
+    let p=clip(base+vec3f(q.x*r+q.y*lean,q.y*h,q.z*r));
+    if(p.w<=.07){lo=vec2f(-1.);hi=vec2f(1.);break;}
+    lo=min(lo,p.xy/p.w);
+    hi=max(hi,p.xy/p.w);
   }
-  if(trans>0.992){discard;}
-  return vec4f(scatter/max(0.01,1.-trans),1.-trans);
+  let ndc=clamp(mix(lo,hi,corner(id)),vec2f(-1.),vec2f(1.));
+  return FlameBounds(vec4f(ndc,.5,1.),ndc,base,vec3f(r,h,lean));
 }
-@vertex fn plumeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
+
+// Trilinear value noise using adjacent, offset slices of the grain texture.
+fn combustionNoise(p:vec3f)->f32 {
+  let i=floor(p);
+  let f=fract(p);
+  let w=f*f*(3.-2.*f);
+  let stepZ=vec2f(37.,157.);
+  let q=i.xy+w.xy+stepZ*i.z+.5;
+  return mix(noise(q),noise(q+stepZ),w.z);
+}
+fn fireLocal(d:vec3f,shape:vec3f)->vec3f {
+  let y=d.y/shape.y;
+  return vec3f((d.x-y*shape.z)/shape.x,y,d.z/shape.x);
+}
+struct FlameSample {
+  @location(0) light:vec4f,
+  @builtin(frag_depth) depth:f32,
+}
+@fragment fn flameFS(v:FlameBounds)->FlameSample {
+  let reflectY=vec3f(1.,1.-2.*g.detail.z,1.);
+  let camera=g.eye.xyz*reflectY;
+  let wp=g.inv*vec4f(v.ndc,.98,1.);
+  let rayDir=normalize(wp.xyz/wp.w-g.eye.xyz)*reflectY;
+  let o=fireLocal(camera-v.base,v.shape);
+  let d=fireLocal(rayDir,v.shape);
+  let inv=1./select(d,vec3f(1e-7),abs(d)<vec3f(1e-7));
+  let a=(fireMin-o)*inv;
+  let b=(fireMax-o)*inv;
+  let near=min(a,b);
+  let far=max(a,b);
+  let entry=max(.071,max(near.x,max(near.y,near.z)));
+  let exit=min(far.x,min(far.y,far.z));
+  if(exit<=entry){discard;}
+
+  let burn=flicker();
+  let speed=g.combustion.y*sqrt(g.physics.x*v.shape.y);
+  let clock=g.eye.w*speed/v.shape.y;
+  let curl=g.combustion.z;
+  let steps=16+i32(g.post.w)*10;
+  let stride=(exit-entry)/f32(steps);
+  let opticalStep=g.combustion.w*stride/v.shape.x;
+  let jitter=.31+.38*noise(v.pos.xy);
+  var radiance=vec3f(0.);
+  var trans=1.;
+  var first=exit;
+  for(var j=0;j<steps;j++){
+    let distance=entry+stride*(f32(j)+jitter);
+    let q=o+d*distance;
+    let y=max(0.,q.y);
+    let drift=vec2f(sin(7.5*y-3.31*clock),cos(8.3*y-2.6*clock));
+    let radial=q.xz-drift*(.027+.134*y)*curl;
+    if(dot(radial,radial)>2.18){continue;}
+    // The base has four fuel pockets. As the gas rises the pockets
+    // converge and entrain cooler air. All octaves advect upward.
+    let lift=3.7*y-clock*2.15;
+    let coarse=combustionNoise(vec3f(radial*2.45,lift));
+    let delta=vec2f(coarse-.5,sin(lift+coarse*4.)*.32)*curl;
+    let flow=vec3f(radial*5.4+delta,1.58*lift+coarse);
+    let eddy=combustionNoise(flow);
+    let fine=combustionNoise(2.17*flow.yzx+.67*eddy);
+    let turbulence=(coarse-.5)*.62+(eddy-.5)*.35+(fine-.5)*.16;
+    let center=radial+delta*.29;
+    let s=1.-.6*y;
+    let heart=.58*burn-.54*y-length(center);
+    let left=.43-.54*y-length(center-vec2f(-.57,.14)*s);
+    let right=.39-.48*y-length(center-vec2f(.55,.22)*s);
+    let back=.36-.54*y-length(center-vec2f(.06,-.59)*s);
+    let margin=max(max(left,right),max(heart,back));
+    let front=margin+turbulence*(.22+.78*curl);
+    let gate=smoothstep(-.13,.025,q.y)*(1.-smoothstep(1.,1.22,y));
+    let flame=smoothstep(-.08,.17,front)*gate;
+    if(flame<.001){continue;}
+    if(first==exit){first=distance;}
+    let core=smoothstep(.01,.46,front);
+    let kelvin=g.fire.z*(.71+.57*core+.22*eddy-.16*y);
+    let source=glowColor(kelvin)*(.94+6.25*core+1.16*eddy)*burn;
+    // A thin blue reaction zone between the fuel and the luminous soot.
+    let base=exp(-15.*y)*smoothstep(-.04,.03,front)*(1.-smoothstep(.03,.19,front));
+    let emission=source+vec3f(.04,.29,1.35)*base;
+    let absorb=1.-exp(-opticalStep*flame*(1.3+1.58*core));
+    radiance+=trans*absorb*emission;
+    trans*=1.-absorb;
+    if(trans<.012){break;}
+  }
+  if(trans>.995){discard;}
+  let pos=clip(camera+first*rayDir);
+  return FlameSample(vec4f(radiance/(1.-trans),1.-trans),sat(pos.z/max(.0001,pos.w)));
+}
+
+@vertex fn plumeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {
   let k=f32(i)*3.76;
   let sparks=i<200u;
   let steam=i>=264u;
-  let r=vec3f(hash(k),hash(k+7.),hash(k+12.));
-  let t=fract(hash(k+4.)+g.eye.w*(0.41+r.x*0.34)*select(1.,1.7,sparks));
-  let h=t*select(2.45,3.5,sparks)*r.z+0.06;
-  var p=select(g.pit.xyz,g.steam.xyz,steam);
-  p+=vec3f((r.x-0.5)*(0.53+t)+h*g.physics.y*0.21+sin(5.*t+r.x*8.)*t*0.25,h,(r.y-0.5)*0.64);
-  let size=select(vec2f(0.14+t*0.48),vec2f(0.006,0.022)*(0.54+r.y),sparks);
-  var alpha=select(g.smoke.y*0.14,g.smoke.x*1.45,sparks)*g.smoke.w;
-  if(steam){alpha=g.smoke.z*g.steam.w*0.62;}
-  return billboard(id,warp(p),size,select(select(0.,1.,steam),2.,sparks),alpha*sin(PI*t),r.x);
+  let r=vec3f(hash(k+.8),hash(k+7.),hash(k+12.));
+  let angle=2.*PI*r.x;
+  let radial=vec2f(cos(angle),sin(angle));
+  let g0=g.physics.x;
+  let h=g.fire.y;
+  let wind=g.physics.y;
+  let seed=hash(k+4.);
+  if(sparks){
+    // Exact drag trajectory with a constant wind. Choose a lifetime
+    // relative to apex time so changing gravity changes the whole arc.
+    let drag=g.plume.y;
+    let launch=g.plume.x*sqrt(2.*g0*h)*(.51+1.01*r.y);
+    let apex=log(1.+drag*launch/g0)/drag;
+    let duration=1.64*apex;
+    let u=fract(seed+g.eye.w/duration);
+    let age=u*duration;
+    let damp=exp(-drag*age);
+    let travel=(1.-damp)/drag;
+    let rise=(launch+g0/drag)*travel-g0*age/drag;
+    let horizontal=radial*(r.z*g.combustion.x*.94+(.28+1.1*r.z)*travel)+vec2f(wind*(age-travel),0.);
+    let pos=g.pit.xyz+vec3f(horizontal.x,.05+rise,horizontal.y);
+    let dx=wind+(radial.x*(.28+1.1*r.z)-wind)*damp;
+    let dy=(launch+g0/drag)*damp-g0/drag;
+    let size=(.003+.005*r.x)*vec2f(1.,1.+min(5.,length(vec2f(dx,dy))*.72));
+    let alpha=g.smoke.w*g.smoke.x*smoothstep(0.,.07,u)*(1.-smoothstep(.44,1.,u))*smoothstep(0.,.04,rise);
+    return billboard(id,warp(pos),size,2.,alpha,atan2(-dx,dy));
+  }
+  // With y = speed * age / (1 + .65 t), the initial speed matches
+  // the live equation. Each puff slows as it entrains the cooler air.
+  let speed=.42*g.plume.z*sqrt(g0*h);
+  let lifetime=select(min(4.5,4.8/max(.1,speed)),1.32,steam)*(.78+r.x*.44);
+  let t=fract(seed+g.eye.w/lifetime);
+  let rise=select(speed*lifetime*t/(1.+.65*t),t*1.76,steam);
+  let offset=radial*(.3*r.y+t*.22);
+  let swirl=sin(t*7.+k+g.eye.w*.59)*t*.32;
+  let source=select(g.pit.xyz,g.steam.xyz,steam);
+  let p=source+vec3f(offset.x+swirl+wind*t*.69,.04+rise,offset.y+.26*t*sin(k+t*3.));
+  let size=(.12+.47*t)*(.75+r.z*.48);
+  let alpha=select(g.smoke.y*g.smoke.w*.091,g.smoke.z*g.steam.w*.48,steam);
+  return billboard(id,warp(p),vec2f(size),select(0.,1.,steam),alpha*sin(PI*t),angle+t*1.15);
 }
-@fragment fn plumeFS(v:Particle)->@location(0) vec4f{
+@fragment fn plumeFS(v:Particle)->@location(0) vec4f {
   let r=dot(v.uv,v.uv);
-  if(r>=1.){discard;}
-  let swirl=fbm(v.uv*4.+v.world.xy*2.);
-  let c=select(vec3f(0.37,0.29,0.24),vec3f(0.84,0.93,1.05),v.attrs.x>0.5);
-  return vec4f(select(c,glowColor()*6.,v.attrs.x>1.5),sat(v.attrs.y*(1.-r)*swirl));
+  if(r>=1.||v.attrs.y<.0001){discard;}
+  if(v.attrs.x>1.5){
+    let spark=glowColor(g.fire.z*(1.1+.29*v.attrs.y));
+    return vec4f(spark*(3.+7.*exp(-6.*r)),sat(1.62*v.attrs.y*(1.-r)));
+  }
+  // Shared with geothermal vapor. Both clouds receive skylight, only
+  // the wood smoke gets a strong warm rim directly above the source.
+  let puff=fbm(v.uv*3.6+v.world.xz*1.45+vec2f(0.,-g.eye.w*.39));
+  let fog=(1.-r)*(1.-r)*smoothstep(.13,.82,puff);
+  let vapor=v.attrs.x>.5;
+  let warm=glowColor(g.fire.z)*flicker()*g.fire.x*exp(-1.43*max(0.,v.world.y-g.pit.y));
+  let smoke=skyTint()*.24+vec3f(.067,.052,.044)+warm*.51;
+  let white=vec3f(.62,.69,.76)+skyTint()*.53;
+  return vec4f(select(smoke,white,vapor),sat(v.attrs.y*fog*1.48));
 }
 
 @vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{

@@ -1,5 +1,17 @@
+import { fixtures, orbitalIrradiance } from './lighting'
+import { riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
 import { detail, liquids, type Settings } from './settings'
-import { STEP, fallTime, envelope, fresnel, waveSpeed, solverSteps, solidDensity, LIP } from './dynamics'
+import {
+  dropletRadius,
+  STEP,
+  fallTime,
+  envelope,
+  fresnel,
+  waveSpeed,
+  solverSteps,
+  solidDensity,
+  LIP,
+} from './dynamics'
 import { flash, boiling } from './thermal'
 import { frequency, oscillator } from './modulation'
 
@@ -7,8 +19,10 @@ export const topics = [
   'Waves',
   'Waterfall',
   'Optics',
+  'Lighting',
   'Objects',
   'Heat & ice',
+  'Combustion',
   'Weather',
   'Wind & leaves',
   'Flock',
@@ -48,7 +62,7 @@ export function swellAt(x: number, t: number, s: Settings) {
   )
 }
 
-export function equations(s: Settings, t: number, particles = 0, skips = 0) {
+export function equations(s: Settings, t: number, particles = 0, skips = 0, signalTime = t) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<
     Topic,
     Reading[]
@@ -94,15 +108,50 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0) {
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
   falls('Pulse period', 'P = attack + hold + decay', s.attack + s.hold + s.decay, 's')
   falls('Envelope', 'E = 1 − d (1 − smoothstep(u))', pulse)
-  falls('Discharge', 'Q = flow · E · thaw', s.flow * pulse * thaw, 'm³/s')
-  falls('Mass flow', 'ṁ = ρ Q', s.density * s.flow * pulse * thaw, 'kg/s')
+  falls('Upstream flow', s.riverEnabled ? 'Qᵤ = min(24, Q₀ W D v / 3.15)' : 'Qᵤ = Q₀', riverFlow(s), 'm³/s')
+  falls(
+    'Channel velocity',
+    'v = Qᵤ / WD',
+    s.riverEnabled ? riverFlow(s) / (s.riverWidth * s.riverDepth) : 0,
+    'm/s',
+  )
+  falls('Discharge', 'Q = Qᵤ · E · thaw', riverFlow(s) * pulse * thaw, 'm³/s')
+  falls('Mass flow', 'ṁ = ρ Q', s.density * riverFlow(s) * pulse * thaw, 'kg/s')
   falls(
     'Ideal hydraulic power',
     'ρgHQ / 1000',
-    (s.density * s.gravity * LIP * s.flow * pulse * thaw) / 1000,
+    (s.density * s.gravity * LIP * riverFlow(s) * pulse * thaw) / 1000,
     'kW',
   )
+  falls('Median drop radius', 'r₅₀ = rₘᵢₙ + Δr · 0.5ᵏ', 1000 * dropletRadius(s, 0.5), 'mm')
+  falls(
+    'Mean drop radius',
+    'r̅ = rₘᵢₙ + Δr / (k+1)',
+    s.dropMin + (s.dropMax - s.dropMin) / (s.dropBias + 1),
+    'mm',
+  )
   falls('Pour budget', '560 · discharge', 560 * s.discharge, 'drops/s')
+  const lights = section('Lighting')
+  lights(
+    'Lunar contribution',
+    'P · sin²(r) · (1+cos φ)/2',
+    orbitalIrradiance(s.moon, s.moonPhase, s.moonLight),
+  )
+  lights(
+    'Planet contribution',
+    'P · sin²(r) · (1+cos φ)/2',
+    orbitalIrradiance(s.planet, s.planetPhase, s.planetLight),
+  )
+  lights('Star fill', 'star gain · brightness', s.starlight * s.stars)
+  for (const id of fixtures) {
+    const distance = Math.hypot(s[`${id}X`], s[`${id}Y`], s[`${id}Z`])
+    lights(`${id} distance from origin`, 'd = √(x²+y²+z²)', distance, 'm')
+    lights(
+      `${id} gain before cone`,
+      'P / (d²+r²)',
+      s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2),
+    )
+  }
   const optics = section('Optics')
   const f0 = fresnel(s.ior)
   optics('Normal reflectance', 'F₀ = ((n−1)/(n+1))²', 100 * f0, '%')
@@ -149,6 +198,30 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0) {
   body('Unit closing speed impulse', 'J / mᵣ = 1 + e', 1 + s.bounce, 'm/s')
   const heat = section('Heat & ice'),
     bath = boiling(s)
+  const fire = section('Combustion')
+  const { speed: updraft, launch, apex, dragTime, peak, smoke } = fireDynamics(s)
+  fire('Plume velocity', 'u = speed · √(gH)', updraft, 'm/s')
+  fire('Turnover frequency', 'u / H', updraft / s.flame, 'Hz')
+  fire(
+    'Tip bend',
+    '0.72H tanh(.85w / max(.45,u))',
+    0.72 * s.flame * Math.tanh((0.85 * s.wind) / Math.max(0.45, updraft)),
+    'm',
+  )
+  fire('Spark velocity', 'v₀ = launch · √(2gH)', launch, 'm/s')
+  fire('Time to apex', 't = ln(1 + k v₀ / g) / k', apex, 's')
+  fire('Drag integral', 'D = (1 − exp(−kt)) / k', dragTime, 's')
+  fire('Spark apex', 'y = (v₀ + g/k)D − gt/k', peak, 'm')
+  fire('Smoke velocity', '.42 lift · √(gH)', smoke, 'm/s')
+  fire('Half-width transmission', 'T = exp(−density)', Math.exp(-s.fireDensity))
+  fire('Mean coal temperature', '.64 T', s.warmth * 0.64, 'K')
+  fire('Green to red', '2.30544 exp(−4024.55/T)', 2.30544 * Math.exp(-4024.55 / s.warmth))
+  fire('Blue to red', '6.28788 exp(−9837.79/T)', 6.28788 * Math.exp(-9837.79 / s.warmth))
+  fire('Light source radius', '.25 + .76 r', 0.25 + 0.76 * s.flameRadius, 'm')
+  optics('Focal length', 'f = sensor / (2 tan(FOV / 2))', focalLength(s), 'mm')
+  optics('Entrance pupil', 'f / N', focalLength(s) / s.fStop, 'mm')
+  optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
+  heat('Ice thickness', '√(h₀² − 2κ Tₐ t / ρL)', 0.2 * s.freeze, 'cm')
   heat('Thaw factor', '1 − ice / 100', thaw)
   heat('Excess temperature', 'T − Tᵦ', s.temperature - s.boilingPoint, '°C')
   heat('Active heat', 'clamp(ΔT/20) · thaw', bath.heat)
@@ -219,12 +292,13 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0) {
   )
   lens('Glitch sample', 'floor(t · Hz) + seed', Math.floor(t * s.scramble) + s.glitchSeed)
   const lfo = section('Modulation')
+  lfo('Time scale', 'Δtₛᵢₘ / Δtₚₗₐᵧ', s.timeScale, '×')
   for (const id of ['A', 'B'] as const) {
     lfo('LFO ' + id, s[`sync${id}`] ? 'tempo / (60 · beats)' : 'rate', frequency(s, id), 'Hz')
     lfo(
       'Range offset ' + id,
       s[`shape${id}`] + '(f t + φ / 360) · depth',
-      oscillator(s, id, t) * s[`depth${id}`],
+      oscillator(s, id, signalTime) * s[`depth${id}`],
       '%',
     )
   }

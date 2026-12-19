@@ -16,7 +16,9 @@ export class Terrain {
   }
   add(vertices: Float32Array, vertexCount: number) {
     for (let i = 0; i < vertexCount * 8; i += 24) {
-      if (vertices[i + 6] !== 0) continue
+      // Include basalt slabs and the stepped altar in the pool boundary.
+      const material = vertices[i + 6]
+      if (material !== 0 && material !== 4) continue
       const ax = vertices[i]! / this.dx + N / 2,
         ay = vertices[i + 1]!,
         az = vertices[i + 2]! / this.dx + this.origin

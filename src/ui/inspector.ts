@@ -1,3 +1,5 @@
+import { advice } from './advice'
+import { fixtures, lampParts } from '../sim/lighting'
 import { frequency, oscillator, type Channel } from '../sim/modulation'
 import { controls, shapes, themes } from '../sim/settings'
 import { LitElement, css, html, svg } from 'lit'
@@ -10,7 +12,11 @@ import {
   filters,
   distortions,
   balls,
+  shelters,
+  horizons,
   looks,
+  demos,
+  plumageLevels,
   lettering,
   paths,
   regions,
@@ -38,6 +44,8 @@ const formatAdvice: Record<Settings['filter'], string> = {
   CRT: 'Simulated phosphor stripes and scanlines. Pixel block sets stripe width.',
   'Game Boy': 'Four shades of green sampled on a square grid.',
   VHS: 'Scanline noise and channel bleed.',
+  DOS: 'Sixteen EGA colors with a black, cyan and magenta shadow ramp.',
+  VGA: 'A 320 by 200 style raster with a 216-color cube and a gray ramp.',
   Halftone: 'An ink dot in each cell grows as the image darkens.',
 }
 const tabs = ['Fluid', 'World', 'Motion', 'LFO', 'Render'] as const
@@ -227,7 +235,7 @@ export class FlowInspector extends LitElement {
         ></flow-slider>`,
     )
   }
-  private select(label: string, field: keyof Settings, options: readonly string[]) {
+  private select(label: string, field: Exclude<keyof Settings, 'routes'>, options: readonly string[]) {
     return html`<flow-select
       .label=${label}
       .field=${field}
@@ -235,9 +243,11 @@ export class FlowInspector extends LitElement {
       .value=${this.settings[field]}
     ></flow-select>`
   }
-  private toggle(label: string, field: keyof Settings) {
+  private toggle(label: string, field: Exclude<keyof Settings, 'routes'>) {
     return html`<button
       class="toggle"
+      data-tip=${advice[field]}
+      aria-description=${advice[field]}
       aria-pressed=${this.settings[field]}
       @click=${() => emit(this, 'tune', { [field]: !this.settings[field] })}
     >
@@ -287,7 +297,7 @@ export class FlowInspector extends LitElement {
         </button>`
     if (this.tab === 'Motion')
       return html` ${this.select('Camera path', 'path', paths)}
-        ${this.sliders('intro', 'settle', 'breath', 'breathPeriod')}
+        ${this.sliders('timeScale', 'intro', 'settle', 'breath', 'breathPeriod')}
         <button class="replay" @click=${() => emit(this, 'replay', null)}>Replay entrance</button>
         ${this.group('Camera travel', this.sliders('drift', 'panArc', 'tiltArc', 'rollArc', 'push', 'crane', 'smoothing', 'zoomRise'))}
         ${this.group('Wind & gusts', this.sliders('wind', 'sway', 'breeze', 'bearing', 'gust', 'gustPeriod', 'windScale', 'flutter'))}
@@ -304,7 +314,10 @@ export class FlowInspector extends LitElement {
         ${this.select('Liquid', 'liquid', Object.keys(liquids))}
         ${this.settings.liquid === 'Magma' ? this.sliders('magmaHeat', 'crust') : this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
         ${this.sliders('flow', 'fluidity', 'viscosity', 'tension', 'ripple', 'vibrance')}
+        ${this.group('Upstream river', html`${this.toggle('Upstream river', 'riverEnabled')}<button class="replay" ?disabled=${!this.settings.riverEnabled} @click=${() => emit(this, 'upstream', null)}>River view</button><small>Enable the river for an overhead view. Width, depth and feed velocity control the discharge over the lip.</small>${this.sliders('riverWidth', 'riverDepth', 'riverSpeed', 'riverLength', 'meander', 'rapids')}`)}
         ${this.group('Boiling & mud', html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => emit(this, 'tune', { temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
+        ${this.group('Hydrodynamics', this.sliders('turbulence', 'plunge', 'chop', 'foamLife', 'fluidity', 'viscosity', 'tension', 'gravity', 'damping', 'current'))}
+        ${this.group('Oil & glue', html`<small>Oil has a thin reflective skin. Stretch narrows both liquids as they fall.</small>${this.sliders('filmNm', 'oilShine', 'necking', 'resinBubbles')}`)}
         ${this.group('Pool & shoreline', this.sliders('basin', 'opening', 'bankStart', 'depth', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection'))}
         ${this.group(
           'Lip & envelope',
@@ -314,31 +327,43 @@ export class FlowInspector extends LitElement {
               flow.</small
             >`,
         )}
-        ${this.group('Spray & droplets', this.sliders('splashSize', 'crown', 'foam', 'spray', 'beads', 'stretch', 'variance', 'discharge'))}
+        ${this.group('Spray & droplets', this.sliders('dropMin', 'dropMax', 'dropBias', 'splashSize', 'crown', 'foam', 'spray', 'beads', 'stretch', 'variance', 'discharge'))}
         ${this.group('Stones & balls', html`${this.select('Float tool · material', 'ball', balls)}${this.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy', 'gravity')}`)}
         ${this.group('Advanced physics', this.sliders('travel', 'waveK', 'phase', 'harmonic', 'chaos', 'damping', 'ior', 'density', 'absorption'))}
       `
     if (this.tab === 'World')
       return html`
-        ${this.select('Landscape', 'region', regions)}
+        ${this.select('Landscape', 'region', regions)} ${this.select('Skybox', 'backdrop', horizons)}
+        ${this.group('Horizon', this.sliders('skyYaw', 'skyRise', 'skyPower', 'skyDrift'))}
         ${this.select('Surface', 'bed', beds)}${this.select('Space', 'space', spaces)}
         ${!['Gorge', 'Orbit'].includes(this.settings.space) ? this.sliders('warp') : ''}
         ${this.sliders('gravity', 'wind')}
-        ${this.group('Macaw flock', this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow'))}
-        ${this.group('Planets & moons', html`<small>Set an angular radius above zero to show each body.</small>${this.select('Planet style', 'planetType', planetTypes)}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.select('Moon style', 'moonType', moonTypes)}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'stars', 'craters', 'haze')}`)}
+        ${this.group('Landmarks', this.sliders('stackHeight', 'windows', 'monumentHeight', 'monumentSpacing', 'tiers', 'caveHeight'))}
+        ${this.group('Rock formations', this.sliders('rockHeight', 'rockWidth', 'rockTilt', 'strata'))}
+        ${this.group('Palm trees', this.sliders('palms', 'palmHeight', 'palmLean'))}
+        ${this.group('Alien flora', this.sliders('fungi', 'tendrils', 'fungusSize', 'alienHue', 'bioGlow', 'spores'))}
+        ${this.group('Altar & bats', html`${this.toggle('Stone altar', 'altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
+        ${this.group('Macaw flock', html`${this.select('Macaw detail', 'birdDetail', plumageLevels)}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
+        ${this.group('Planets & moons', html`<small>Set an angular radius above zero to show each body.</small>${this.select('Planet style', 'planetType', planetTypes)}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'earthLongitude', 'earthTilt', 'earthClouds', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.select('Moon style', 'moonType', moonTypes)}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'stars', 'craters', 'haze')}`)}
         ${this.group('Lightning', html`<small>Includes bright flashes. Set intensity to zero to disable.</small>${this.select('Lightning style', 'boltType', boltTypes)}${this.sliders('lightning', 'boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
         ${this.group('Weather & storms', html`${this.select('Weather', 'weather', weatherTypes)}${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'lightning', 'mist', 'wetness')}`)}
-        ${this.group('Ice waterfall', this.sliders('freeze', 'icicles', 'frost', 'translucency'))}
-        ${this.group('Campfire & steam', html`${this.toggle('Campfire', 'fire')}${this.sliders('flame', 'warmth', 'firePower', 'flicker', 'embers', 'smoke', 'steam')}<small>Use Stick to heat the wood, pull it out and quench it in the pool.</small>`)}
+        ${this.group('Ice waterfall', this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'frost', 'translucency'))}
+        ${this.group('Campfire & steam', html`${this.toggle('Campfire', 'fire')}${this.select('Fire setting', 'shelter', shelters)}${this.sliders('flameRadius', 'flameSpeed', 'fireCurl', 'fireDensity', 'sparkSpeed', 'sparkDrag', 'smokeLift', 'coalGlow')}${this.sliders('flame', 'warmth', 'firePower', 'flicker', 'embers', 'smoke', 'steam')}<small>Use Stick to heat the wood, pull it out and quench it in the pool.</small>`)}
         ${this.group('Vegetation & hemp', html`${this.toggle('Vegetation', 'foliage')}${this.sliders('shrubs', 'grass', 'hemp', 'hempHeight', 'hempLeaf', 'hempFlex', 'foreground', 'sway', 'autumn', 'leafFall')}`)}
+        ${fixtures.map((id) => this.group(`${id[0]!.toUpperCase() + id.slice(1)} light`, html`<small>Raise power to turn on this source. A 180° cone lights all directions.</small>${this.sliders(...lampParts.map((part) => `${id}${part}` as const))}`))}
+        ${this.group('Celestial light', this.sliders('moonLight', 'planetLight', 'starlight', 'ambient', 'shadowFloor', 'sunRadius'))}
         ${this.group('Sky & sunlight', html`${this.select('Lighting', 'sky', skies)}${this.sliders('sun', 'elevation', 'sunlight', 'mist', 'wetness')}`)}
       `
     return html`
       ${this.select('Texture mode', 'look', looks)}
+      ${this.settings.look === 'Voxel' ? this.sliders('blockSize') : ''}
+      ${this.settings.look === 'Comic ink' ? this.sliders('ink', 'hatching', 'inkLevels') : ''}
       ${this.settings.look === 'PlayStation' ? html`<small>Low-resolution textures, 15-bit color and snapped geometry.</small>${this.sliders('rasterLines', 'vertexSnap', 'dither')}` : ''}
       ${this.settings.look === 'Elden Ring' ? html`<small>Tarnished stone, amber foliage and low-lying mist.</small>${this.sliders('gilding', 'veil')}` : ''}
       ${this.select('Filter', 'filter', filters)}
       ${this.settings.filter !== 'None' ? html`<small>${formatAdvice[this.settings.filter]} PNG capture keeps the look.</small>${this.sliders('filterMix', 'pixel')}` : ''}
+      ${this.group('Demoscene', html`${this.select('Demoscene effect', 'demo', demos)}${this.sliders('demoMix', 'demoRate', 'demoScale', 'demoFolds')}`)}
+      ${this.group('Lens & bokeh', html`<small>Lower f-numbers widen the aperture. Sweep moves the focal plane around the focus distance.</small>${this.sliders('fov', 'sensor', 'focus', 'fStop', 'aperture', 'bokeh', 'blades', 'roundIris', 'irisAngle', 'stretchLens', 'tiltFocus', 'focusPull', 'pullRate')}`)}
       ${this.group('Interface glass', html`${this.select('Window theme', 'theme', themes)}${this.select('Text mode', 'lettering', lettering)}${this.sliders('glassOpacity', 'glassBlur', 'glassTint', 'accentHue', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}`)}
       ${this.group('Film stock & grain', html`${this.select('Stock emulation', 'stock', stocks)}${this.sliders('filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate')}<small>ISO changes gain and noise. Stock names describe creative approximations. Film runs before format effects.</small>`)}
       ${this.group('Glitch & bash', html`<button class="replay" @click=${() => emit(this, 'tune', { glitch: Math.max(0.7, this.settings.glitch), glitchSeed: Math.floor(Math.random() * 1000) })}>Bash image</button>${this.sliders('glitch', 'tear', 'split', 'blockLoss', 'scramble', 'glitchSeed')}<small>Only changes displayed pixels. Set corruption to zero for a clean signal.</small>`)}

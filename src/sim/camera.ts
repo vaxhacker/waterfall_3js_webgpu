@@ -31,7 +31,22 @@ export class CameraRig {
 
   frame(s: Settings) {
     this.reset()
-    if (s.region === 'Mud flats') {
+    if (s.path === 'Upstream' && s.riverEnabled) {
+      this.target.set(-0.72, 5.9, -3.26 - s.riverLength * 0.34)
+      this.radius = 11 + s.riverLength * 0.28
+      this.pitch = 0.86
+      this.yaw = -0.25
+    } else if (s.region === 'Power station') {
+      this.target.set(-0.2, 7.1, -5)
+      this.pitch = -0.118
+      this.radius = 21
+      this.yaw = -0.08
+    } else if (s.region === 'Pyramids') {
+      this.target.set(-0.5, 4.7, -1.2)
+      this.radius = 16.8
+      this.pitch = -0.024
+      this.yaw = 0.05
+    } else if (s.region === 'Mud flats') {
       this.target.set(-0.4, 0.55, 3.8)
       this.pitch = 0.32
       this.radius = 7.6
