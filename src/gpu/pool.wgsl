@@ -1,0 +1,130 @@
+@group(1) @binding(0) var<storage,read> field:array<vec4f>;
+@group(1) @binding(1) var opaque:texture_2d<f32>;
+@group(1) @binding(2) var depth:texture_depth_2d;
+@group(1) @binding(3) var mirror:texture_2d<f32>;
+
+struct Pool {
+  @builtin(position) pos:vec4f,
+  @location(0) world:vec3f,
+  @location(1) normal:vec3f,
+  @location(2) foam:vec2f,
+}
+fn cell(p:vec2i)->vec4f {
+  let n=i32(g.detail.x);
+  let q=clamp(p,vec2i(0),vec2i(n-1));
+  return field[q.y*n+q.x];
+}
+fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
+  let angle=f*dot(p,d)-g.eye.w*g.waves.y*s*sqrt(g.physics.x*f);
+  let a=sin(angle);
+  let b=f*cos(angle);
+  return vec3f(a,b*d.x,b*d.y);
+}
+@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {
+  let n=u32(g.detail.x);
+  let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
+  let coord=(vec2f(ij)/f32(n)-0.5)*24.;
+  let data=cell(ij);
+  let d=vec2i(1,0);
+  let slope=vec2f(cell(ij+d).x-cell(ij-d).x,cell(ij+d.yx).x-cell(ij-d.yx).x)*f32(n)/48.;
+  let t=g.eye.w;
+  let viscosity=1./(1.+g.fluid.y*0.61);
+  let a=0.043*swell(coord,vec2f(0.48,0.88),2.55,0.74)
+        +0.022*swell(coord,vec2f(-0.87,0.49),3.65,0.95)
+        +0.012*swell(coord,vec2f(-0.36,0.93),7.8,0.78);
+  let delta=coord-vec2f(-0.76,-1.59);
+  let impact=length(delta*vec2f(0.6,1.));
+  let ring=sin(impact*8.-t*g.waves.y*6.5)*exp(-impact*0.65)*g.fluid.x*0.012;
+  let scale=g.waves.x;
+  let h=(a.x*viscosity+data.x+ring)*scale;
+  let grad=(slope+a.yz*viscosity)*scale;
+  let world=warp(vec3f(coord.x,h,coord.y));
+  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(data.z,h));
+}
+fn readDepth(uv:vec2f)->f32 {
+  let size=vec2i(textureDimensions(depth));
+  return textureLoad(depth,clamp(vec2i(uv*vec2f(size)),vec2i(0),size-1),0);
+}
+fn point(uv:vec2f,z:f32)->vec3f {
+  let p=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  return p.xyz/p.w;
+}
+fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
+  var prev=0.;
+  var result=project(origin+dir*min(1.,thickness)*0.63);
+  for(var i=1;i<=18;i++){
+    let dist=0.029*f32(i*i);
+    let q=origin+dir*dist;
+    let uv=project(q);
+    if(any(uv<vec2f(0.))||any(uv>vec2f(1.))){break;}
+    let hit=point(uv,readDepth(uv));
+    if(length(hit-g.eye.xyz)<length(q-g.eye.xyz)){
+      var lo=prev;
+      var hi=dist;
+      for(var j=0;j<4;j++){
+        let mid=(lo+hi)*0.5;
+        let pos=origin+dir*mid;
+        let test=project(pos);
+        let actual=point(test,readDepth(test));
+        if(length(actual-g.eye.xyz)<length(pos-g.eye.xyz)){hi=mid;}else{lo=mid;}
+      }
+      result=project(origin+dir*lo);
+      break;
+    }
+    prev=dist;
+  }
+  return clamp(result,vec2f(0.001),vec2f(0.999));
+}
+fn ripples(p:vec2f)->f32 {
+  return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
+}
+@fragment fn poolFS(v:Pool)->@location(0) vec4f {
+  let p=v.world;
+  let view=normalize(g.eye.xyz-p);
+  let uv=v.pos.xy/g.screen.xy;
+  if(readDepth(uv)<v.pos.z){discard;}
+  let ground=point(uv,readDepth(uv));
+  let thickness=length(ground-p);
+  let shore=exp(-thickness*3.);
+  let t=g.eye.w*g.waves.y/(1.+g.fluid.y*0.57);
+  let q=p.xz*4.+vec2f(t*0.33,-t*1.42);
+  let micro=vec2f(ripples(q),ripples(q.yx*1.3+t*0.7))-0.5;
+  let detail=textureSampleLevel(grain,linear,(p.xz*37.-t*1.8)/512.,0.).rg-0.5;
+  let local=micro*(0.53+v.foam.x+shore)+detail*0.14;
+  let scale=g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
+  let n=normalize(v.normal+vec3f(local.x,0.,local.y)*scale);
+  let dir=refract(-view,n,1./g.fluid.w);
+  var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
+  if(g.fx.w>0.){through=trace(p,dir,thickness);}
+  through=clamp(through,vec2f(0.001),vec2f(0.999));
+  var end=point(through,readDepth(through));
+  if(end.y>p.y+0.05){through=uv;end=ground;}
+  let dist=min(12.,length(end-p));
+  let trans=exp(-g.tint.w*dist*(vec3f(2.05,0.85,0.88)-min(g.tint.rgb,vec3f(0.66))*0.83));
+  let bed=textureSampleLevel(opaque,linear,through,0.).rgb;
+  let l=shadow(p);
+  let volume=g.tint.rgb*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  var color=mix(volume,bed,trans);
+  let reflectedDir=reflect(-view,n);
+  let mu=abs(dot(view,n));
+  let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
+  let fresnel=schlick(f0,mu);
+  let sampleUV=clamp(uv+vec2f(n.x,-n.z)*0.19,vec2f(0.002),vec2f(0.998));
+  let reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
+  let metal=g.scene.w==2.;
+  let spec=ggx(n,view,0.126,f0)*l;
+  color=mix(color,reflected,sat(select(fresnel+0.075,0.96,metal)*g.waves.w))+lightColor()*spec;
+  color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.);
+  let delta=p.xz-vec2f(-0.72+0.38*g.physics.y,-1.05);
+  let turbulence=fbm(q*1.3+micro*2.);
+  let cells=fbm(q*5.3+turbulence*3.);
+  let air=exp(-pow(abs(delta.x)/(0.7+1.88*sqrt(g.fluid.x/10.5)),4.)-delta.y*delta.y*0.77)*min(1.,g.fluid.x/8.);
+  let foam=smoothstep(0.53,0.95,(max(air,v.foam.x)*1.16+shore*0.63+abs(v.foam.y)*0.68)*g.fx.y + turbulence*0.71+cells*0.49-0.36);
+  if(g.scene.w>=4.){color+=g.tint.rgb*(0.52+0.77*turbulence);}
+  let white=skyTint()*(0.78+0.45*l+cells*0.4);
+  color=mix(color,white,foam);
+  if(g.post.z==1.){color=n*0.5+0.5;}
+  if(g.post.z==2.){color=mix(vec3f(0.03,0.13,0.38),vec3f(1.,0.55,0.07),sat(v.foam.y*5.+0.5));}
+  if(g.post.z==3.){color=vec3f(dist*0.19);}
+  return vec4f(atmospheric(p,color),1.);
+}

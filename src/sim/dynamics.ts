@@ -1,0 +1,223 @@
+import { Vector3 } from 'three'
+import type { Terrain } from './terrain'
+import type { Settings } from './settings'
+
+export const STEP = 1 / 120
+export const MAX_BODIES = 4096
+export const MAX_IMPACTS = 32
+export const POOL = 24
+export const LIP = 6.4
+
+export function fallTime(s: Settings) {
+  return Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * 0.12)
+}
+
+export function fresnel(ior: number) {
+  return ((ior - 1) / (ior + 1)) ** 2
+}
+
+export function waveSpeed(s: Settings) {
+  return Math.sqrt(s.gravity * 1.15) * s.travel
+}
+
+export function solverSteps(s: Settings, n: number) {
+  // 2-D five-point stencil. Leave room for the dispersive surface term.
+  return Math.max(1, Math.ceil((waveSpeed(s) * STEP * n) / (POOL * 0.6)))
+}
+
+type Kind = 'drop' | 'stone' | 'cork'
+export interface Body {
+  kind: Kind
+  p: Vector3
+  v: Vector3
+  radius: number
+  age: number
+  skips: number
+  angle: number
+}
+export interface Impact {
+  x: number
+  z: number
+  strength: number
+  radius: number
+}
+
+export function wrapKlein(p: Vector3, v: Vector3) {
+  const half = POOL / 2
+  if (Math.abs(p.z) > half) {
+    p.z -= Math.sign(p.z) * POOL
+    p.x = -p.x
+    v.x = -v.x
+  }
+  if (Math.abs(p.x) > half) p.x -= Math.sign(p.x) * POOL
+}
+
+export class Simulation {
+  readonly bodies: Body[] = []
+  readonly impacts: Impact[] = []
+  terrain?: Terrain
+  time = 0
+  paused = false
+  speed = 1
+  skips = 0
+  pourAt: Vector3 | null = null
+  private budget = 0
+  private pourBudget = 0
+  private seed = 32
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 4294967296
+  }
+
+  clear() {
+    this.bodies.length = this.impacts.length = 0
+    this.skips = this.budget = this.pourBudget = this.time = 0
+    this.pourAt = null
+    this.seed = 32
+  }
+
+  private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
+    if (this.bodies.length >= MAX_BODIES) return
+    this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
+  }
+
+  private hit(p: Vector3, strength: number, radius: number) {
+    if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius })
+  }
+
+  splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3()) {
+    this.hit(p, 4 * scale, 0.35 * scale)
+    const cohesion = 1 + s.tension / 400 + Math.log10(1 + s.viscosity) * 0.25
+    for (let i = 0; i < (320 * scale * s.spray) / 85 / cohesion; i++) {
+      const a = this.random() * 2 * Math.PI
+      const r = ((0.12 + this.random()) * s.force * 0.4 * scale) / cohesion
+      const v = new Vector3(
+        Math.cos(a) * r,
+        ((0.15 + this.random()) * s.force * 0.85 * scale) / cohesion,
+        Math.sin(a) * r,
+      )
+      v.addScaledVector(direction, s.force * scale * 0.45)
+      this.emit(
+        'drop',
+        new Vector3(p.x + v.x * 0.04, 0.04, p.z + v.z * 0.04),
+        v,
+        (0.012 + this.random() ** 3 * 0.055) * cohesion,
+      )
+    }
+  }
+
+  beginPour(point: Vector3, s: Settings) {
+    this.pourAt = point
+    this.jet(s, 16)
+  }
+  private jet(s: Settings, count: number) {
+    if (!this.pourAt) return
+    const width = Math.sqrt(s.discharge)
+    for (let i = 0; i < count; i++) {
+      const p = this.pourAt.clone()
+      p.y = Math.max(3.4, (this.terrain?.at(p.x, p.z) ?? 0) + 1.8)
+      const v = new Vector3((this.random() - 0.5) * width, -1.3, (this.random() - 0.5) * width)
+      this.emit('drop', p.addScaledVector(v, 0.26 + this.random() * 0.24), v, 0.047 + this.random() * 0.06)
+    }
+  }
+
+  skip(p: Vector3, direction: Vector3, s: Settings) {
+    this.skips = 0
+    const v = new Vector3(direction.x, 0, direction.z).normalize().multiplyScalar(s.force)
+    this.emit('stone', new Vector3(p.x, 0.28, p.z), v, 0.16)
+  }
+
+  float(p: Vector3) {
+    this.emit('cork', new Vector3(p.x, 1.6, p.z), new Vector3(), 0.21)
+  }
+
+  advance(seconds: number, s: Settings) {
+    if (this.paused) return 0
+    this.budget += Math.min(seconds, 0.1) * this.speed
+    let steps = 0
+    while (this.budget + 1e-10 >= STEP) {
+      this.budget -= STEP
+      this.tick(s)
+      steps++
+    }
+    return steps
+  }
+
+  tick(s: Settings) {
+    this.time += STEP
+    const drag = Math.log10(1 + s.viscosity)
+    if (this.pourAt) {
+      this.pourBudget += STEP * 560 * s.discharge
+      const count = Math.floor(this.pourBudget)
+      this.pourBudget -= count
+      this.jet(s, count)
+    }
+    for (let i = this.bodies.length - 1; i >= 0; i--) {
+      const b = this.bodies[i]!
+      const { p, v, radius, kind } = b
+      const oldY = p.y
+      b.age += STEP
+      v.y -= s.gravity * STEP
+      v.x += (s.wind - v.x) * STEP * (kind === 'drop' ? 0.19 : 0.012)
+      if (s.space === 'Vortex') {
+        v.x -= p.z * STEP * s.warp
+        v.z += p.x * STEP * s.warp
+      }
+      if (kind !== 'drop') {
+        const density = kind === 'cork' ? 410 : 2650
+        const fraction = Math.max(0, Math.min(1, (radius - p.y) / (2 * radius)))
+        v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
+        if (fraction > 0) {
+          const resistance = fraction * STEP * (4 + drag)
+          v.multiplyScalar(Math.exp(-resistance))
+          v.z += resistance * (0.12 * Math.sin(this.time * 3 + p.x) + s.flow * 0.023)
+          v.y += ((resistance * 0.32 * s.ripple) / 100) * Math.sin(this.time * 5 + p.z)
+        }
+        b.angle += STEP * (kind === 'stone' ? 2 * Math.PI * s.spin : 0.6)
+      }
+      p.addScaledVector(v, STEP)
+      if (s.space === 'Klein bottle') wrapKlein(p, v)
+      // Project onto the local bed and split the impulse into normal rebound
+      // and tangential slip. A drop that wets a ledge leaves a decaying mark.
+      if (this.terrain && s.space !== 'Klein bottle') {
+        const floor = this.terrain.at(p.x, p.z)
+        if (floor > 0 && p.y < floor && oldY > 0) {
+          const normal = this.terrain.normal(p.x, p.z)
+          const speed = v.dot(normal)
+          if (kind === 'drop') {
+            this.hit(p, 0.22, Math.max(0.18, radius * 2))
+            p.y = -3
+          } else if (speed < 0) {
+            const rebound = s.bed === 'Glacial ice' ? 0.68 : s.bed === 'Chrome' ? 0.76 : 0.39
+            v.addScaledVector(normal, -speed * (1 + rebound))
+            v.multiplyScalar(s.bed === 'Glacial ice' ? 0.98 : 0.81)
+            p.y = Math.min(oldY + radius, floor + radius)
+          }
+        }
+      }
+      if (p.y > -2.6 && p.y <= 0 && oldY > 0) {
+        const horizontal = Math.hypot(v.x, v.z)
+        const lift = horizontal * (0.28 + s.spin * 0.006) * Math.sqrt(s.density / 997)
+        if (kind === 'stone' && horizontal > 2 && -v.y < lift && b.skips < 16) {
+          v.y = Math.min(lift, -v.y * 0.66 + s.tension * 0.002)
+          v.multiplyScalar(Math.max(0.45, 0.92 - drag * 0.075))
+          p.y = 0.012
+          this.skips = ++b.skips
+          this.splash(p, s, 0.32)
+        } else {
+          this.hit(p, Math.min(4, -v.y * radius * 1.4), Math.max(0.12, radius * 1.4))
+        }
+      }
+      if (
+        (kind === 'drop' && p.y <= 0) ||
+        p.y < -2.6 ||
+        b.age > 30 ||
+        Math.max(Math.abs(p.x), Math.abs(p.z)) > POOL / 2
+      ) {
+        const last = this.bodies.pop()!
+        if (i < this.bodies.length) this.bodies[i] = last
+      }
+    }
+  }
+}

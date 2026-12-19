@@ -1,0 +1,476 @@
+import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
+import type { CameraRig } from '../sim/camera'
+import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
+import { beds, detail, liquids, models, skies, spaces, type Settings } from '../sim/settings'
+import { landscape } from './landscape'
+import { Terrain } from '../sim/terrain'
+import { WaveGrid } from './solver'
+import common from './common.wgsl'
+import scene from './scene.wgsl'
+import falls from './falls.wgsl'
+import pool from './pool.wgsl'
+import post from './post.wgsl'
+
+const FLOAT: GPUTextureFormat = 'rgba16float'
+const DEPTH: GPUTextureFormat = 'depth32float'
+const blend: GPUBlendState = {
+  color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+  alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+}
+const geo: GPUVertexBufferLayout = {
+  arrayStride: 32,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+    { shaderLocation: 1, offset: 12, format: 'float32x3' },
+    { shaderLocation: 2, offset: 24, format: 'float32x2' },
+  ],
+}
+function gridIndices(n: number) {
+  const values = new Uint32Array(n * n * 6)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = j * (n + 1) + i
+      values.set([k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1], (j * n + i) * 6)
+    }
+  return values
+}
+function randomTexture(device: GPUDevice) {
+  const noise = device.createTexture({
+    size: [512, 512],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  })
+  const values = new Uint8Array(512 * 512 * 4)
+  let seed = 31
+  for (let i = 0; i < values.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    values[i] = seed >>> 24
+  }
+  device.queue.writeTexture({ texture: noise }, values, { bytesPerRow: 2048 }, [512, 512])
+  return noise
+}
+function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
+  return device.createBindGroupLayout({ entries })
+}
+function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
+  const F = GPUShaderStage.FRAGMENT,
+    V = GPUShaderStage.VERTEX
+  const texture = (binding: number, depth = false, visibility: number = F): GPUBindGroupLayoutEntry => ({
+    binding,
+    visibility,
+    texture: { sampleType: depth ? 'depth' : 'float' },
+  })
+  const storage = (binding: number): GPUBindGroupLayoutEntry => ({
+    binding,
+    visibility: V,
+    buffer: { type: 'read-only-storage' },
+  })
+  const globals = layoutFor(device, [
+    { binding: 0, visibility: F | V, buffer: {} },
+    texture(1, false, F | V),
+    { binding: 2, visibility: F | V, sampler: {} },
+    texture(3, true),
+    { binding: 4, visibility: F, sampler: { type: 'comparison' } },
+    storage(5),
+    { binding: 6, visibility: F, buffer: { type: 'read-only-storage' } },
+  ])
+  const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3)])
+  const lens = layoutFor(device, [texture(0)])
+  const bright = layoutFor(device, [texture(0), texture(1, true)])
+  const finish = layoutFor(device, [texture(0), texture(1, true), texture(2)])
+  const shader = (label: string, body: string) => device.createShaderModule({ code: common + body, label })
+  const env = shader('Landscape', scene),
+    drops = shader('Cascade', falls)
+  const surface = shader('Refraction', pool),
+    grade = shader('Optics', post)
+  function pipeline(
+    module: GPUShaderModule,
+    vs: string,
+    fs: string,
+    opts: {
+      geometry?: boolean
+      depth?: 'write' | 'read'
+      transparent?: boolean
+      extra?: GPUBindGroupLayout
+      output?: GPUTextureFormat
+    } = {},
+  ) {
+    return device.createRenderPipeline({
+      label: fs,
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: opts.extra ? [globals, opts.extra] : [globals],
+      }),
+      vertex: { module, entryPoint: vs, buffers: opts.geometry ? [geo] : [] },
+      fragment: {
+        module,
+        entryPoint: fs,
+        targets: [{ format: opts.output ?? FLOAT, ...(opts.transparent ? { blend } : {}) }],
+      },
+      ...(opts.depth
+        ? {
+            depthStencil: {
+              format: DEPTH,
+              depthWriteEnabled: opts.depth === 'write',
+              depthCompare: 'less-equal',
+            },
+          }
+        : {}),
+    })
+  }
+  const shadow = device.createRenderPipeline({
+    label: 'Sun shadow map',
+    layout: 'auto',
+    vertex: { module: env, entryPoint: 'shadowVS', buffers: [geo] },
+    depthStencil: {
+      format: DEPTH,
+      depthWriteEnabled: true,
+      depthCompare: 'less',
+      depthBias: 2,
+      depthBiasSlopeScale: 1.5,
+    },
+  })
+  return {
+    globals,
+    water,
+    lens,
+    bright,
+    finish,
+    shadow,
+    sky: pipeline(env, 'quad', 'atmosphere', { depth: 'read' }),
+    rocks: pipeline(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write' }),
+    curtain: pipeline(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true }),
+    spray: pipeline(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    glass: pipeline(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
+    bodies: pipeline(drops, 'bodiesVS', 'objectsFS', { depth: 'write', transparent: true }),
+    pool: pipeline(surface, 'poolVS', 'poolFS', { extra: water }),
+    bloom: pipeline(grade, 'quad', 'bloomFS', { extra: bright }),
+    output: pipeline(grade, 'quad', 'finish', { extra: finish, output: format }),
+  }
+}
+
+function targets(device: GPUDevice, w: number, h: number, quality: number) {
+  function make(label: string, format: GPUTextureFormat, divisor = 1, extra = 0) {
+    return device.createTexture({
+      label,
+      format,
+      size: [Math.ceil(w / divisor), Math.ceil(h / divisor)],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra,
+    })
+  }
+  const div = quality === 2 && w < 4500 ? 1 : quality === 0 ? 3 : 2
+  return {
+    opaque: make('Bed', FLOAT, 1, GPUTextureUsage.COPY_SRC),
+    depth: make('Depth', DEPTH),
+    color: make('Pool', FLOAT, 1, GPUTextureUsage.COPY_DST),
+    mirror: make('Reflection', FLOAT, div),
+    mirrorZ: make('Reflection depth', DEPTH, div),
+    glow: make('Bloom', FLOAT, 4),
+  }
+}
+export class Renderer {
+  private readonly p: ReturnType<typeof makePipelines>
+  private readonly stone: GPUBuffer
+  private readonly bodyData = new Float32Array(MAX_BODIES * 12)
+  private readonly bodies: GPUBuffer
+  private readonly shadow: GPUTexture
+  private readonly noise: GPUTexture
+  private readonly uniforms: GPUBuffer[]
+  readonly terrain: Terrain
+  private readonly bed: GPUBuffer
+  private readonly shared: GPUBindingResource[]
+  private readonly sunGroup: GPUBindGroup
+  private readonly counts: number[]
+  private images?: ReturnType<typeof targets>
+  private indices?: GPUBuffer
+  private grid?: WaveGrid
+  private shadowKey = ''
+  private reset = false
+  private quality = -1
+  private width = 0
+  private height = 0
+  constructor(
+    private readonly device: GPUDevice,
+    format: GPUTextureFormat,
+  ) {
+    this.p = makePipelines(device, format)
+    const { vertices, solidCount } = landscape()
+    this.counts = [solidCount, vertices.length / 8]
+    this.stone = this.upload(vertices, GPUBufferUsage.VERTEX)
+    this.terrain = new Terrain(vertices, solidCount)
+    this.bed = this.upload(this.terrain.heights, GPUBufferUsage.STORAGE)
+    this.bodies = device.createBuffer({
+      size: this.bodyData.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    this.shadow = device.createTexture({
+      size: [3072, 3072],
+      format: DEPTH,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    })
+    this.noise = randomTexture(device)
+    const linear = device.createSampler({
+      magFilter: 'linear',
+      minFilter: 'linear',
+      addressModeU: 'repeat',
+      addressModeV: 'repeat',
+    })
+    const compare = device.createSampler({
+      compare: 'less-equal',
+      magFilter: 'linear',
+      minFilter: 'linear',
+    })
+    this.uniforms = [0, 1].map(() =>
+      device.createBuffer({ size: 384, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+    )
+    this.shared = [
+      this.noise.createView(),
+      linear,
+      this.shadow.createView(),
+      compare,
+      { buffer: this.bodies },
+    ]
+    this.sunGroup = this.group(this.p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
+  }
+  private group(layout: GPUBindGroupLayout, resources: GPUBindingResource[]) {
+    return this.device.createBindGroup({
+      layout,
+      entries: resources.map((resource, binding) => ({ resource, binding })),
+    })
+  }
+  private upload(data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags) {
+    const buf = this.device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true })
+    new Uint8Array(buf.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+    buf.unmap()
+    return buf
+  }
+  clear() {
+    this.reset = true
+  }
+  destroy() {
+    this.indices?.destroy()
+    this.grid?.destroy()
+    for (const item of [
+      this.stone,
+      this.bodies,
+      this.bed,
+      this.shadow,
+      this.noise,
+      ...this.uniforms,
+      ...Object.values(this.images ?? {}),
+    ])
+      item.destroy()
+  }
+  private setup(w: number, h: number, q: number) {
+    if (q !== this.quality) {
+      this.grid?.destroy()
+      this.indices?.destroy()
+      const n = [128, 256, 512][q]!
+      this.grid = new WaveGrid(this.device, n, this.bed)
+      this.indices = this.upload(gridIndices(n), GPUBufferUsage.INDEX)
+    }
+    if (w !== this.width || h !== this.height || q !== this.quality) {
+      for (const tex of Object.values(this.images ?? {})) tex.destroy()
+      this.images = targets(this.device, w, h, q)
+      this.width = w
+      this.height = h
+      this.quality = q
+    }
+  }
+
+  render(output: GPUTexture, camera: CameraRig, sim: Simulation, s: Settings, steps: number) {
+    const q = detail.indexOf(s.quality)
+    const { device, p } = this
+    const w = output.width,
+      h = output.height
+    this.setup(w, h, q)
+    const rt = this.images!,
+      grid = this.grid!
+    const cmd = device.createCommandEncoder()
+    if (this.reset) {
+      grid.clear(cmd)
+      this.reset = false
+    }
+    grid.advance(cmd, sim, s, steps)
+    const globals = this.uniforms.map((buffer) =>
+      this.group(this.p.globals, [{ buffer }, ...this.shared, { buffer: grid.current }]),
+    )
+    const sun = new Vector3().setFromSphericalCoords(
+      1,
+      ((90 - s.elevation) * Math.PI) / 180,
+      ((180 - s.sun) * Math.PI) / 180,
+    )
+    const lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
+    lamp.coordinateSystem = WebGPUCoordinateSystem
+    lamp.updateProjectionMatrix()
+    lamp.position.copy(sun).multiplyScalar(46)
+    lamp.lookAt(0, 0, 0)
+    lamp.updateMatrixWorld()
+    const light = new Matrix4().multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse)
+    const sunScreen = sun.clone().multiplyScalar(100).add(camera.camera.position).applyMatrix4(camera.vp)
+    const m = [44, 88, 152][q]!
+    for (let i = 0; i < 2; i++) {
+      const u = new Float32Array([
+        ...camera.vp.elements,
+        ...camera.inverse.elements,
+        ...light.elements,
+        ...camera.camera.position.toArray(),
+        sim.time,
+        ...sun.toArray(),
+        s.exposure,
+        s.flow,
+        Math.log10(1 + s.viscosity),
+        s.tension,
+        s.ior,
+        s.ripple / 100,
+        s.travel,
+        s.normal / 100,
+        s.reflection / 100,
+        ...liquids[s.liquid].tint,
+        s.absorption,
+        beds.indexOf(s.bed),
+        skies.indexOf(s.sky),
+        spaces.indexOf(s.space),
+        Object.keys(liquids).indexOf(s.liquid),
+        s.vibrance / 100,
+        s.bloom / 100,
+        s.shafts / 100,
+        s.mist / 100,
+        s.gravity,
+        s.wind,
+        fallTime(s),
+        s.warp,
+        grid.n,
+        m,
+        i,
+        +s.shadows,
+        s.wetness / 100,
+        s.foam / 100,
+        s.spray / 100,
+        +s.trace,
+        +s.aa,
+        +s.ao,
+        models.indexOf(s.model),
+        q,
+        w,
+        h,
+        sunScreen.z > 1 ? 9 : sunScreen.x * 0.5 + 0.5,
+        0.5 - sunScreen.y * 0.5,
+      ])
+      device.queue.writeBuffer(this.uniforms[i]!, 0, u)
+    }
+    sim.bodies.forEach((b, i) => {
+      this.bodyData.set(
+        [
+          b.p.x,
+          b.p.y,
+          b.p.z,
+          b.radius,
+          b.v.x,
+          b.v.y,
+          b.v.z,
+          b.age,
+          b.kind === 'drop' ? 0 : b.kind === 'stone' ? 1 : 2,
+          b.angle,
+          0,
+          0,
+        ],
+        i * 12,
+      )
+    })
+    if (sim.bodies.length)
+      device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, sim.bodies.length * 12)
+    const count = this.counts[+s.foliage]!
+    const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
+      view: image.createView(),
+      depthClearValue: 1,
+      depthLoadOp: 'clear',
+      depthStoreOp: 'store',
+    })
+    const shadowKey = [
+      s.sun,
+      s.elevation,
+      s.space,
+      s.foliage,
+      s.warp,
+      s.space === 'Gorge' ? 0 : sim.time,
+    ].join('/')
+    if (s.shadows && this.shadowKey !== shadowKey) {
+      const pass = cmd.beginRenderPass({ colorAttachments: [], depthStencilAttachment: z(this.shadow) })
+      pass.setPipeline(p.shadow)
+      pass.setBindGroup(0, this.sunGroup)
+      pass.setVertexBuffer(0, this.stone)
+      pass.draw(count)
+      pass.end()
+      this.shadowKey = shadowKey
+    }
+    const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({
+      view: image.createView(),
+      loadOp,
+      storeOp: 'store',
+      clearValue: [0, 0, 0, 1],
+    })
+    for (let i = 1; i >= 0; i--) {
+      const pass = cmd.beginRenderPass({
+        colorAttachments: [color(i ? rt.mirror : rt.opaque)],
+        depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
+      })
+      pass.setBindGroup(0, globals[i]!)
+      pass.setPipeline(p.sky)
+      pass.draw(3)
+      pass.setPipeline(p.rocks)
+      pass.setVertexBuffer(0, this.stone)
+      pass.draw(count)
+      if (s.flow > 0) {
+        pass.setPipeline(p.curtain)
+        pass.draw(m * m * 6, 15)
+        pass.setPipeline(p.spray)
+        pass.draw(6, [2600, 8500, 24000][q]!)
+      }
+      if (sim.bodies.length) {
+        pass.setPipeline(p.bodies)
+        pass.draw(6, sim.bodies.length)
+      }
+      pass.end()
+    }
+    cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    const water = cmd.beginRenderPass({ colorAttachments: [color(rt.color, 'load')] })
+    water.setPipeline(p.pool)
+    water.setBindGroup(0, globals[0]!)
+    water.setBindGroup(
+      1,
+      this.group(p.water, [
+        { buffer: grid.current },
+        rt.opaque.createView(),
+        rt.depth.createView(),
+        rt.mirror.createView(),
+      ]),
+    )
+    water.setIndexBuffer(this.indices!, 'uint32')
+    water.drawIndexed(grid.n * grid.n * 6)
+    water.end()
+    if (sim.bodies.length) {
+      const drops = cmd.beginRenderPass({
+        colorAttachments: [color(rt.color, 'load')],
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+      })
+      drops.setPipeline(p.glass)
+      drops.setBindGroup(0, globals[0]!)
+      drops.setBindGroup(1, this.group(p.lens, [rt.opaque.createView()]))
+      drops.draw(6, sim.bodies.length)
+      drops.end()
+    }
+    const inputs = [rt.color.createView(), rt.depth.createView()]
+    for (const bloom of [true, false]) {
+      const pass = cmd.beginRenderPass({ colorAttachments: [color(bloom ? rt.glow : output)] })
+      pass.setPipeline(bloom ? p.bloom : p.output)
+      pass.setBindGroup(0, globals[0]!)
+      pass.setBindGroup(
+        1,
+        bloom ? this.group(p.bright, inputs) : this.group(p.finish, [...inputs, rt.glow.createView()]),
+      )
+      pass.draw(3)
+      pass.end()
+    }
+    device.queue.submit([cmd.finish()])
+  }
+}

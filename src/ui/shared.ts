@@ -1,0 +1,98 @@
+import { css, html } from 'lit'
+import { icon, type Icon } from './icons'
+
+export const shared = css`
+  :host {
+    color: #f3fbfc;
+    font:
+      14px/1.4 Inter,
+      'Segoe UI',
+      Arial,
+      sans-serif;
+    letter-spacing: 0.005em;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  button,
+  select {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border-radius: 9px;
+    padding: 0;
+    transition:
+      color 0.16s,
+      background 0.16s;
+  }
+  button:hover {
+    background: #ffffff13;
+    color: white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--aqua);
+    outline-offset: 2px;
+  }
+  [aria-pressed='true'] {
+    color: var(--aqua);
+    background: #57f2d418;
+  }
+  button.square {
+    width: 34px;
+    height: 34px;
+    flex: none;
+  }
+  svg {
+    flex: none;
+    vertical-align: middle;
+  }
+  .glass {
+    background: linear-gradient(115deg, #112023ed, #0b1418e6);
+    backdrop-filter: blur(23px) saturate(120%);
+    border: 1px solid #e8f8fc29;
+    box-shadow:
+      0 5px 32px #020a0c36,
+      inset 0 1px 0 #fffffe05;
+    border-radius: 16px;
+  }
+  .line {
+    background: #efffff26;
+    height: 21px;
+    width: 1px;
+    margin: 0 4px;
+  }
+  .muted {
+    color: #aec0c1;
+  }
+  h2 {
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: -0.025em;
+    margin: 0;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex: 1;
+  }
+  h2 svg {
+    color: var(--aqua);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+`
+export function action(name: Icon, label: string, fn: () => void, size = 19) {
+  return html`<button title=${label} aria-label=${label} class="square" @click=${fn}>
+    ${icon(name, size)}
+  </button>`
+}
