@@ -132,3 +132,11 @@ Downsampled to 4096 × 2048 and split into two WebP atlas tiles.
 https://www.solarsystemscope.com/textures/
 Licensed under Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
+
+Earth cloud cover and night illumination
+MODIS cloud composite by Reto Stöckli, NASA Earth Observatory, The Blue Marble (2002).
+https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/
+Black Marble 2016, NASA Earth Observatory, using Suomi NPP VIIRS data.
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+The cloud and city-light masks were resampled and packed together in atmosphere.webp.
+The lighting, rotation and cloud movement are simulated. NASA does not endorse this project.

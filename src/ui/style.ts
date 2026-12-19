@@ -6,6 +6,7 @@ export const style = css`
     --edge: 26px;
     display: block;
     isolation: isolate;
+    background: black;
     user-select: none;
   }
   canvas,
@@ -36,7 +37,15 @@ export const style = css`
     background: #0b2226 url('preview.webp') center/cover;
     pointer-events: none;
   }
+  .loading video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   .loading p {
+    position: relative;
     padding: 13px 20px;
     max-width: min(410px, 90%);
     background: #0a1519e8;
@@ -68,6 +77,24 @@ export const style = css`
   }
   .mobile-help {
     display: none;
+  }
+  a.brand,
+  .help a.source {
+    color: inherit;
+    text-decoration: none;
+  }
+  .help a.source {
+    display: inline-flex;
+    gap: 5px;
+    font-size: 12px;
+    color: #c9dcdc;
+    padding: 10px 0 3px;
+  }
+  a.brand:is(:hover, :focus-visible),
+  .help a.source:is(:hover, :focus-visible) {
+    color: var(--aqua);
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   .brand {
     display: flex;
@@ -134,7 +161,7 @@ export const style = css`
   .chooser .square[aria-pressed='true'],
   .scene[aria-expanded='true'] {
     color: var(--aqua);
-    background: #63edce15;
+    background: color-mix(in srgb, var(--aqua) 9%, transparent);
   }
   .scene svg:first-child {
     color: var(--aqua);
@@ -171,6 +198,18 @@ export const style = css`
     font-size: 13px;
     font-weight: 550;
   }
+  .readouts {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .readouts .square[aria-pressed='true'] {
+    color: var(--aqua);
+    outline: 1px solid var(--aqua);
+  }
+  canvas.probing {
+    cursor: crosshair;
+  }
   .math-button svg:first-child,
   .reopen svg {
     color: var(--aqua);
@@ -202,8 +241,25 @@ export const style = css`
     border-radius: 11px;
   }
   .tool[aria-pressed='true'] {
-    border-color: #59efcf42;
-    background: #46ddbf24;
+    border-color: color-mix(in srgb, var(--aqua) 26%, transparent);
+    background: color-mix(in srgb, var(--aqua) 14%, transparent);
+  }
+  .nozzle {
+    width: 21px;
+    height: 44px;
+    margin-left: -5px;
+    color: var(--aqua);
+    background: #ffffff0c;
+  }
+  .nozzle[aria-expanded='true'] {
+    background: #ffffff26;
+  }
+  @media (max-width: 600px) {
+    .nozzle {
+      width: 18px;
+      min-width: 18px;
+      margin-inline: -4px -1px;
+    }
   }
   .dock .line {
     height: 35px;
@@ -223,7 +279,7 @@ export const style = css`
   }
   .pause:hover {
     color: #03241d;
-    background: #aefff1;
+    background: color-mix(in srgb, var(--aqua) 60%, white);
   }
   .speed {
     position: relative;
@@ -313,7 +369,7 @@ export const style = css`
     padding: 8px 14px;
     font-size: 12px;
     pointer-events: none;
-    background: #09191ddd;
+    background: hsl(var(--tint) 7% / 0.9);
     box-shadow: 0 2px 12px #0002;
     border: 1px solid #faffff2b;
     border-radius: 10px;
@@ -551,7 +607,7 @@ export const style = css`
       width: max-content;
     }
     .tool {
-      min-width: clamp(35px, calc((100vw - 147px) / 6), 43px);
+      min-width: clamp(35px, calc((100vw - 187px) / 6), 43px);
       height: 52px;
     }
     .tool svg {
@@ -592,7 +648,7 @@ export const style = css`
       padding: 7px 5px;
     }
     .tool {
-      min-width: max(31px, calc((100vw - 126px) / 6));
+      min-width: max(28px, calc((100vw - 172px) / 6));
       font-size: 10px;
     }
     .dock {

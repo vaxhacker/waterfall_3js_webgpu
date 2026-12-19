@@ -1,6 +1,7 @@
 import { svg } from 'lit'
 
 const symbols = {
+  probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   slideshow: 'M3 4h18v14H3zM9 8l6 3-6 3zM12 19v3M8 22h8',
@@ -48,5 +49,11 @@ export type Icon = keyof typeof symbols
 export function icon(name: Icon, size = 20) {
   return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill=${name === 'play' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${name === 'pause' ? 3.7 : 1.75} stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]}/></svg>`
 }
-export const logo = svg`<svg width="38" height="38" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
-<path d="M1 28C12 26 9 4 25 4h4C17 9 22 32 1 28Z"/><path d="M6 33C25 32 19 6 35 6h3C28 11 31 40 6 33Z" opacity=".83"/><path d="M22 36c10-4 9-15 16-18-2 7 0 17-16 18Z" opacity=".63"/></svg>`
+export const logo = svg`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 48 48" fill="none">
+ <circle cx="31" cy="12" r="6.8" fill="#fddaa2"/>
+ <path fill="#abcac0" d="M2 20 11 6 19 15 24 9 33 21 41 14 47 31 34 28 16 28Z" opacity=".55"/>
+ <path fill="#142f35" d="M1 16H24L33 21 30 36 41 40H8L6 33 14 29 13 24 4 22Z"/>
+ <path fill="#b3dbd1" d="M1 15 Q8 17 17 15 C31 13 22 33 39 38 L19 39 C25 26 24 18 16 18 L2 18Z"/>
+ <path fill="#fffdf4" d="M6 15 Q13 15 20 14 C30 14 24 32 36 36 25 36 29 15 19 16 11 18 8 16 6 15Z"/>
+ <path stroke="#f4fff7" stroke-width="1.3" stroke-linecap="round" d="M20 18C27 21 18 33 23 35 M5 38 Q17 35 22 37 T44 37 M12 41H33 M18 44H26"/>
+ <g fill="#def3ed"><circle cx="17" cy="32" r="1"/><circle cx="39" cy="34" r="1"/><circle cx="32" cy="27" r=".8"/></g></svg>`

@@ -3,13 +3,20 @@ import { controls, preset, presets, type Settings, type Parameter } from './sett
 export const transitions = {
   Cut: 'Switch to the next scene in one frame.',
   Fade: 'Fade through black with independent timings.',
+  Bitshift: 'Lose a few bits per channel as horizontal strips slide apart, then recover the picture.',
+  'Ring mod': 'Ripple through a circular carrier wave that shifts color and luminance.',
   Iris: 'Close and reopen a circular aperture.',
   Wipe: 'Sweep a shutter across the frame from left to right.',
   'Soft morph': 'Blend two live worlds as their controls move together.',
   'Cascade morph': 'Change the water first, then the light, then the camera.',
 } as const
 export type Transition = keyof typeof transitions
-export interface SlideOptions {
+export const morphDefaults = { feather: 55, warp: 36, swirl: 0 }
+export type MorphShape = typeof morphDefaults
+export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
+  return options.mode.endsWith('morph') && options.in + options.out > 0 ? 0 : 1
+}
+export interface SlideOptions extends Partial<MorphShape> {
   shuffle?: boolean
   mode: Transition
   hold: number
@@ -31,7 +38,6 @@ const terrain = new Set<Parameter>([
   'tiers',
   'caveHeight',
   'stackHeight',
-  'blockSize',
 ])
 const water = new Set<Parameter>([
   'flow',
@@ -81,14 +87,19 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean)
     const f = smooth(stagger ? (t - delay) / 0.64 : t)
     const a = from[key],
       b = to[key]
-    const value =
-      key === 'viscosity' || key === 'density' || key === 'iso' ? a * (b / a) ** f : a + (b - a) * f
+    const hue = key === 'glassTint' || key === 'accentHue' || key === 'skipHue' || key === 'alienHue'
+    const value = hue
+      ? (a + (((b - a + 540) % 360) - 180) * f + 360) % 360
+      : key === 'viscosity' || key === 'density' || key === 'iso'
+        ? a * (b / a) ** f
+        : a + (b - a) * f
     s[key] = controls[key][3] === 1 ? Math.round(value) : value
   }
   return s
 }
 
 export interface SlideFrame {
+  shape: MorphShape
   progress: number
   target: Settings
   settings: Settings
@@ -183,6 +194,11 @@ export class SlideTrack {
         : pass.from
     if (complete) this.finish()
     return {
+      shape: {
+        feather: options.feather ?? morphDefaults.feather,
+        warp: options.warp ?? morphDefaults.warp,
+        swirl: options.swirl ?? 0,
+      },
       progress: t,
       target: pass.to,
       settings: state,

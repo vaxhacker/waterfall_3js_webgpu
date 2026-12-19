@@ -1,3 +1,9 @@
+import { opticsDefaults, opticsControls } from './optics'
+import { textureDefaults, textureControls } from './textures'
+import { electronica } from './electronica'
+import { questScenes } from './quest'
+import { waterfallShapes, designerDefaults, designerControls } from './designer'
+import { nozzles, pourControls, pourDefaults } from './pour'
 import { lampDefaults, lampControls } from './lighting'
 import { collection, category } from './gallery'
 export const liquids = {
@@ -84,7 +90,22 @@ export const liquids = {
   },
 } as const
 export type Liquid = keyof typeof liquids
-export const beds = ['Mossy basalt', 'Glacial ice', 'Sandstone', 'Obsidian', 'Chrome', 'Sand'] as const
+export const beds = [
+  'Mossy basalt',
+  'Glacial ice',
+  'Sandstone',
+  'Obsidian',
+  'Chrome',
+  'Sand',
+  'Opal',
+  'Copper',
+  'Marble',
+  'Jade',
+  'Ametrine',
+  'Lava rock',
+  'Clay',
+  'Slate',
+] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
 export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Float', 'Stick'] as const
 export type Tool = (typeof tools)[number]
@@ -103,6 +124,9 @@ export const textureIds = [
   'Elden Ring',
   'Voxel',
   'Comic ink',
+  'N64',
+  'Guild classic',
+  'Pulse',
 ] as const
 export const looks = [
   'Photorealistic',
@@ -111,6 +135,9 @@ export const looks = [
   'Elden Ring',
   'Voxel',
   'Comic ink',
+  'N64',
+  'Guild classic',
+  'Pulse',
   'Retro',
   'Medieval',
   'Film',
@@ -139,7 +166,18 @@ export const weatherTypes = [
   'Snow',
   'Blizzard',
 ] as const
-export const balls = ['Cork', 'Rubber', 'Steel', 'Beach ball', 'Wood'] as const
+export const balls = [
+  'Cork',
+  'Rubber',
+  'Steel',
+  'Beach ball',
+  'Wood',
+  'Door',
+  'Crate',
+  'Tennis ball',
+  'Basketball',
+  'Ball',
+] as const
 export const paths = ['Manual', 'Drift', 'Crane', 'Dolly', 'Orbit', 'Upstream'] as const
 export const filters = [
   'None',
@@ -193,7 +231,47 @@ export const stocks = [
   'Ilford HP5 Plus',
 ] as const
 export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold'] as const
-export const themes = ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite'] as const
+export const channels = ['A', 'B', 'C', 'D'] as const
+export type Channel = (typeof channels)[number]
+export const lfoDials = {
+  rate: ['Rate', 0.01, 12, 0.01, 'Hz'],
+  depth: ['Depth', 0, 100, 0.1, '%'],
+  phase: ['Phase', 0, 360, 1, '°'],
+  division: ['Beats per cycle', 0.25, 32, 0.25, ''],
+  attack: ['Attack', 0.01, 8, 0.01, 's'],
+  decay: ['Decay', 0.01, 8, 0.01, 's'],
+  sustain: ['Sustain', 0, 100, 1, '%'],
+  hold: ['Sustain time', 0, 16, 0.01, 's'],
+  release: ['Release', 0.01, 8, 0.01, 's'],
+} as const
+export type LfoKey = `${keyof typeof lfoDials}${Channel}`
+const lfoControls = Object.fromEntries(
+  channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
+) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
+export type LfoClock = { time: number; cycles: number[]; signals: number[]; triggers: number[] }
+export const initialClock: LfoClock = {
+  time: 0,
+  cycles: [0, 0, 0, 0],
+  signals: [0, 0, 0, 0],
+  triggers: [0, 0, 0, 0],
+}
+// A theme is a complete set of glass tokens. The menu and JSON validator
+// both derive their available choices from this one registry.
+export const palettes = {
+  Lagoon: [194, 170, 44, 14, 19, 76, 21, 15],
+  'Aero glass': [209, 193, 78, 72, 67, 43, 14, 10],
+  Amber: [18, 39, 52, 26, 29, 76, 25, 12],
+  Orchid: [272, 316, 51, 25, 30, 73, 23, 18],
+  Polar: [214, 198, 55, 27, 39, 74, 14, 12],
+  Graphite: [208, 182, 8, 5, 14, 84, 10, 6],
+  Canopy: [151, 93, 39, 18, 26, 77, 22, 14],
+  'Arcade phosphor': [146, 119, 25, 7, 36, 85, 5, 4],
+  'Liquid neon': [253, 328, 62, 36, 52, 68, 24, 18],
+  'Volcanic glass': [7, 23, 46, 20, 31, 82, 15, 9],
+  'Lunar dust': [224, 219, 21, 13, 24, 79, 20, 12],
+} as const
+export const themes = Object.keys(palettes) as (keyof typeof palettes)[]
+
 export const lettering = ['Match texture', 'Standard', 'PlayStation', 'Elden Ring'] as const
 export const demos = ['Off', 'Tunnel', 'Kaleidoscope', 'Copper bars', 'Liquid glass'] as const
 export const plumageLevels = ['Lo-fi', 'Hi-fi', 'Ultra hi-fi'] as const
@@ -209,7 +287,13 @@ export const horizons = [
   'Aurora',
   'Deep space',
 ] as const
+import { skipDefaults, skipControls, skipPatterns } from './skipping'
 export const motionDefaults = {
+  ...opticsDefaults,
+  ...textureDefaults,
+  ...designerDefaults,
+  ...pourDefaults,
+  ...skipDefaults,
   altar: false,
   bats: 0,
   batSpeed: 1,
@@ -221,6 +305,19 @@ export const motionDefaults = {
   planetLight: 1.3,
   starlight: 0.018,
   ambient: 1,
+  skyContrast: 1,
+  skySaturation: 1,
+  skyBlur: 0,
+  courseHeight: 1,
+  ruinWear: 0.46,
+  monumentGold: 0.24,
+  julia: 0,
+  juliaX: -0.745,
+  juliaY: 0.113,
+  juliaZoom: 1,
+  relief: 1,
+  microDetail: 1,
+  penumbra: 1,
   shadowFloor: 0,
   sunRadius: 1,
   ink: 0.89,
@@ -248,6 +345,15 @@ export const motionDefaults = {
   caveHeight: 1,
 
   riverEnabled: false,
+  riverLinked: true,
+  riverGrade: 0.037,
+  riverRiffles: 0.32,
+  riverShear: 0.34,
+  riverSilt: 0.14,
+  riverVelocity: 1.2,
+  riverTurbulence: 0.48,
+  riverChop: 0.46,
+  riverFoam: 42,
   shelter: 'Landscape' as const,
   backdrop: 'Landscape' as const,
   flameRadius: 0.46,
@@ -269,6 +375,22 @@ export const motionDefaults = {
   rockTilt: 0,
   rockWidth: 1,
   strata: 1,
+  palmGirth: 1,
+  palmTaper: 0.51,
+  palmCurve: 1,
+  palmBark: 1,
+  palmFronds: 13,
+  palmReach: 1,
+  palmWidth: 1,
+  palmDroop: 1,
+  palmSplits: 1,
+  palmRibs: 34,
+  palmSway: 1,
+  palmTempo: 1,
+  palmTint: 0,
+  palmDry: 0.12,
+  palmLight: 1,
+  palmTwist: 0,
   palms: 0,
   palmHeight: 1,
   palmLean: 0.2,
@@ -330,20 +452,61 @@ export const motionDefaults = {
   leafLift: 1,
   leafClusters: 0.2,
   routes: {},
-  shapeA: 'Sine' as const,
-  shapeB: 'Triangle' as const,
-  syncA: false,
-  syncB: false,
+  lfoClock: initialClock,
   timeScale: 1,
   tempo: 120,
+  shapeA: 'Sine' as const,
+  shapeB: 'Triangle' as const,
+  shapeC: 'Saw' as const,
+  shapeD: 'Sine' as const,
+  syncA: false,
+  syncB: false,
+  syncC: false,
+  syncD: false,
   rateA: 0.25,
   rateB: 0.14,
+  rateC: 0.5,
+  rateD: 0.075,
   depthA: 12,
   depthB: 8,
+  depthC: 6,
+  depthD: 10,
   phaseA: 0,
   phaseB: 90,
+  phaseC: 0,
+  phaseD: 180,
   divisionA: 4,
   divisionB: 8,
+  divisionC: 2,
+  divisionD: 16,
+  envelopeA: false,
+  envelopeB: false,
+  envelopeC: false,
+  envelopeD: false,
+  loopA: true,
+  loopB: true,
+  loopC: true,
+  loopD: true,
+  attackA: 0.4,
+  attackB: 0.4,
+  attackC: 0.4,
+  attackD: 0.4,
+  decayA: 0.6,
+  decayB: 0.6,
+  decayC: 0.6,
+  decayD: 0.6,
+  sustainA: 60,
+  sustainB: 60,
+  sustainC: 60,
+  sustainD: 60,
+  holdA: 2,
+  holdB: 2,
+  holdC: 2,
+  holdD: 2,
+  releaseA: 1,
+  releaseB: 1,
+  releaseC: 1,
+  releaseD: 1,
   planetType: 'Gas giant' as const,
   moonType: 'Cratered' as const,
   boltType: 'Forked' as const,
@@ -470,6 +633,11 @@ export const motionDefaults = {
   pattern: 'None' as const,
 }
 export const controls = {
+  ...opticsControls,
+  ...textureControls,
+  ...designerControls,
+  ...pourControls,
+  ...skipControls,
   bats: ['Bat colony', 0, 64, 1, ''],
   batSpeed: ['Bat flight', 0, 3, 0.01, '×'],
   batSize: ['Bat wingspan', 0.2, 3, 0.01, '×'],
@@ -480,10 +648,23 @@ export const controls = {
   planetLight: ['Planet bounce', 0, 12, 0.1, '×'],
   starlight: ['Starlight', 0, 1, 0.001, '×'],
   ambient: ['Sky fill', 0, 3, 0.01, '×'],
+  skyContrast: ['Sky contrast', 0.5, 2, 0.01, '×'],
+  skySaturation: ['Sky saturation', 0, 2, 0.01, '×'],
+  skyBlur: ['Horizon softness', 0, 6, 0.05, ''],
+  courseHeight: ['Block scale', 0.4, 2, 0.01, '×'],
+  ruinWear: ['Stone erosion', 0, 1, 0.01, ''],
+  monumentGold: ['Gilding', 0, 1, 0.01, ''],
+  julia: ['Julia mix', 0, 1, 0.01, ''],
+  juliaX: ['Real part', -1.6, 1.6, 0.001, ''],
+  juliaY: ['Imaginary part', -1.2, 1.2, 0.001, 'i'],
+  juliaZoom: ['Julia zoom', 0.3, 6, 0.01, '×'],
+  relief: ['Surface relief', 0, 2, 0.01, '×'],
+  microDetail: ['Fine detail', 0, 2, 0.01, '×'],
+  penumbra: ['Shadow softness', 0.2, 2.5, 0.01, '×'],
   shadowFloor: ['Shadow lift', 0, 1, 0.01, ''],
   sunRadius: ['Sun disc radius', 0.15, 5, 0.01, '×'],
   ink: ['Ink strength', 0, 1, 0.01, ''],
-  hatching: ['Crosshatch', 0, 1, 0.01, ''],
+  hatching: ['Line shading', 0, 1, 0.01, ''],
   inkLevels: ['Color bands', 2, 12, 1, ''],
   blockSize: ['Block width', 0.2, 1.2, 0.01, 'm'],
 
@@ -506,6 +687,22 @@ export const controls = {
   rockTilt: ['Fault tilt', -1, 1, 0.01, ''],
   rockWidth: ['Formation width', 0.6, 1.45, 0.01, '×'],
   strata: ['Strata frequency', 0.25, 3, 0.01, '×'],
+  palmGirth: ['Trunk width', 0.35, 2, 0.01, '×'],
+  palmTaper: ['Trunk taper', 0, 0.82, 0.01, ''],
+  palmCurve: ['Trunk curve', 0, 2, 0.01, '×'],
+  palmBark: ['Bark ridges', 0, 2, 0.01, '×'],
+  palmFronds: ['Fronds per crown', 4, 24, 1, ''],
+  palmReach: ['Frond length', 0.45, 1.75, 0.01, '×'],
+  palmWidth: ['Frond width', 0.3, 2, 0.01, '×'],
+  palmDroop: ['Frond droop', 0.35, 1.6, 0.01, '×'],
+  palmSplits: ['Split leaves', 0, 2, 0.01, '×'],
+  palmRibs: ['Leaflet pairs', 12, 60, 1, ''],
+  palmSway: ['Palm sway', 0, 3, 0.01, '×'],
+  palmTempo: ['Palm tempo', 0, 3, 0.01, '×'],
+  palmTint: ['Frond tint', -45, 65, 1, '°'],
+  palmDry: ['Dry tips', 0, 1, 0.01, ''],
+  palmLight: ['Backlit leaves', 0, 3, 0.01, '×'],
+  palmTwist: ['Crown rotation', -180, 180, 1, '°'],
   palms: ['Palm trees', 0, 16, 1, ''],
   palmHeight: ['Trunk height', 0.5, 1.5, 0.01, '×'],
   palmLean: ['Lean toward pool', -1, 1, 0.01, ''],
@@ -517,6 +714,14 @@ export const controls = {
   spores: ['Spore clouds', 0, 100, 1, '%'],
   riverWidth: ['Channel width', 1, 8, 0.1, 'm'],
   riverDepth: ['Channel depth', 0.1, 2, 0.01, 'm'],
+  riverVelocity: ['River speed', 0, 8, 0.01, 'm/s'],
+  riverTurbulence: ['River turbulence', 0, 2.5, 0.01, '×'],
+  riverChop: ['River chop', 0, 3, 0.01, '×'],
+  riverFoam: ['River foam', 0, 200, 1, '%'],
+  riverGrade: ['River slope', 0, 0.14, 0.001, 'm/m'],
+  riverRiffles: ['Riffle height', 0, 1, 0.01, ''],
+  riverShear: ['Bank drag', 0, 1, 0.01, ''],
+  riverSilt: ['Suspended silt', 0, 1, 0.01, ''],
   riverSpeed: ['Feed velocity', 0, 2.5, 0.01, '×'],
   meander: ['Meander', -3, 3, 0.01, 'm'],
   rapids: ['Rapids', 0, 1, 0.01, ''],
@@ -574,15 +779,7 @@ export const controls = {
   windows: ['Turbine hall lights', 0, 4, 0.01, '×'],
   timeScale: ['Time scale', 0.05, 2, 0.01, '×'],
   tempo: ['Tempo', 30, 220, 1, 'BPM'],
-  rateA: ['Rate', 0.01, 12, 0.01, 'Hz'],
-  depthA: ['Depth', 0, 100, 0.1, '%'],
-  phaseA: ['Phase', 0, 360, 1, '°'],
-  divisionA: ['Beats per cycle', 0.25, 32, 0.25, ''],
-  rateB: ['Rate', 0.01, 12, 0.01, 'Hz'],
-  depthB: ['Depth', 0, 100, 0.1, '%'],
-  phaseB: ['Phase', 0, 360, 1, '°'],
-  divisionB: ['Beats per cycle', 0.25, 32, 0.25, ''],
-
+  ...lfoControls,
   planet: ['Planet radius', 0, 32, 0.1, '°'],
   longitude: ['Planet azimuth', -180, 180, 1, '°'],
   latitude: ['Planet elevation', -75, 89, 1, '°'],
@@ -734,7 +931,7 @@ export const controls = {
   embers: ['Sparks', 0, 100, 1, '%'],
   smoke: ['Wood smoke', 0, 100, 1, '%'],
   steam: ['Steam', 0, 200, 1, '%'],
-  radius: ['Ball radius', 0.09, 0.58, 0.01, 'm'],
+  radius: ['Object radius', 0.09, 0.58, 0.01, 'm'],
   dropHeight: ['Release height', 0.4, 7, 0.1, 'm'],
   bounce: ['Restitution', 0, 1, 0.01, ''],
   waveK: ['Wave number k', 0.3, 14, 0.05, 'rad/m'],
@@ -788,49 +985,54 @@ export const controls = {
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
 } as const
 export type Parameter = keyof typeof controls
-export type Settings = Record<Parameter, number> & {
-  routes: Partial<Record<Parameter, number>>
-  shapeA: (typeof shapes)[number]
-  shapeB: (typeof shapes)[number]
-  syncA: boolean
-  syncB: boolean
-  theme: (typeof themes)[number]
-  planetType: (typeof planetTypes)[number]
-  moonType: (typeof moonTypes)[number]
-  boltType: (typeof boltTypes)[number]
-  stock: (typeof stocks)[number]
+export type Settings = Record<Parameter, number> &
+  Record<`shape${Channel}`, (typeof shapes)[number]> &
+  Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    lfoClock: LfoClock
+    routes: Partial<Record<Parameter, number>>
+    theme: (typeof themes)[number]
+    planetType: (typeof planetTypes)[number]
+    moonType: (typeof moonTypes)[number]
+    boltType: (typeof boltTypes)[number]
+    stock: (typeof stocks)[number]
 
-  filter: (typeof filters)[number]
-  hdr: boolean
-  pattern: (typeof distortions)[number]
-  lettering: (typeof lettering)[number]
-  demo: (typeof demos)[number]
-  birdDetail: (typeof plumageLevels)[number]
-  shelter: (typeof shelters)[number]
-  backdrop: (typeof horizons)[number]
-  riverEnabled: boolean
-  look: (typeof looks)[number]
-  region: (typeof regions)[number]
-  weather: (typeof weatherTypes)[number]
-  ball: (typeof balls)[number]
-  path: (typeof paths)[number]
-  altar: boolean
-  fire: boolean
-  inverted: boolean
-  bars: boolean
-  liquid: Liquid
-  bed: (typeof beds)[number]
-  space: (typeof spaces)[number]
-  sky: (typeof skies)[number]
-  size: (typeof sizes)[number]
-  quality: (typeof detail)[number]
-  model: (typeof models)[number]
-  aa: boolean
-  ao: boolean
-  trace: boolean
-  shadows: boolean
-  foliage: boolean
-}
+    filter: (typeof filters)[number]
+    hdr: boolean
+    pattern: (typeof distortions)[number]
+    lettering: (typeof lettering)[number]
+    demo: (typeof demos)[number]
+    birdDetail: (typeof plumageLevels)[number]
+    shelter: (typeof shelters)[number]
+    backdrop: (typeof horizons)[number]
+    waterfallShape: (typeof waterfallShapes)[number]
+    nozzle: (typeof nozzles)[number]
+    pourLocked: boolean
+    autoSkip: boolean
+    skipPattern: (typeof skipPatterns)[number]
+    riverEnabled: boolean
+    riverLinked: boolean
+    look: (typeof looks)[number]
+    region: (typeof regions)[number]
+    weather: (typeof weatherTypes)[number]
+    ball: (typeof balls)[number]
+    path: (typeof paths)[number]
+    altar: boolean
+    fire: boolean
+    inverted: boolean
+    bars: boolean
+    liquid: Liquid
+    bed: (typeof beds)[number]
+    space: (typeof spaces)[number]
+    sky: (typeof skies)[number]
+    size: (typeof sizes)[number]
+    quality: (typeof detail)[number]
+    model: (typeof models)[number]
+    aa: boolean
+    ao: boolean
+    trace: boolean
+    shadows: boolean
+    foliage: boolean
+  }
 export function withLiquid(liquid: Liquid) {
   const { viscosity, tension, ior, density, absorption } = liquids[liquid]
   return { liquid, viscosity, tension, ior, density, absorption }
@@ -1047,7 +1249,16 @@ export const presets: { name: string; description: string; options: Partial<Sett
       foliage: false,
       bed: 'Glacial ice',
       sky: 'Moonlight',
-      mist: 122,
+      mist: 85,
+      fov: 43,
+      iceRidge: 1.12,
+      keyX: -1.8,
+      keyZ: 0.6,
+      keyHue: 184,
+      keyColor: 0.8,
+      keyPower: 9,
+      keyCone: 45,
+      keyAzimuth: 22,
     },
   },
   {
@@ -1242,6 +1453,15 @@ export const presets: { name: string; description: string; options: Partial<Sett
       gravity: 3.1,
       travel: 1.8,
       vibrance: 155,
+      oilShine: 1.58,
+      opening: 1.9,
+      keyX: -2.4,
+      keyY: 4.2,
+      keyZ: 0.6,
+      keyHue: 159,
+      keyColor: 0.82,
+      keyPower: 13.2,
+      keyAzimuth: 24,
     },
   },
 
@@ -1293,12 +1513,17 @@ export const presets: { name: string; description: string; options: Partial<Sett
     name: 'Through the Ferns',
     description: 'Foreground · Soft focus',
     options: {
-      aperture: 66,
+      fov: 39,
+      opening: 0.9,
+      shrubs: 100,
+      leafSize: 1.25,
+      aperture: 50,
       bokeh: 1.15,
       foreground: 1,
-      focus: 13.2,
+      focus: 14.5,
+      roll: -2,
       path: 'Drift',
-      panArc: 2.1,
+      panArc: 5,
       drift: 0.2,
       breath: 0.31,
     },
@@ -1307,6 +1532,15 @@ export const presets: { name: string; description: string; options: Partial<Sett
     name: 'Quiet Current',
     description: 'Motion · Barely there',
     options: {
+      sky: 'Moonlight',
+      fov: 61,
+      opening: 1.75,
+      bankStart: 1.8,
+      foreground: 0,
+      vibrance: 82,
+      exposure: 0.25,
+      sunlight: 0.94,
+      ambient: 1.28,
       intro: 0.43,
       breath: 0.31,
       breeze: 0.4,
@@ -1343,8 +1577,10 @@ export const presets: { name: string; description: string; options: Partial<Sett
       hempFlex: 1.08,
       aperture: 28,
       focus: 7,
+      fov: 54,
       breath: 0.4,
       panArc: 2.1,
+      tiltArc: 1.1,
       path: 'Drift',
       drift: 0.18,
     },
@@ -1358,7 +1594,8 @@ export const presets: { name: string; description: string; options: Partial<Sett
       region: 'Bamboo grove',
       path: 'Dolly',
       drift: 0.11,
-      push: 0.11,
+      push: 0.09,
+      fov: 50,
       intro: 0.5,
       sunlight: 0.72,
     },
@@ -1488,12 +1725,17 @@ export const presets: { name: string; description: string; options: Partial<Sett
     options: {
       region: 'Ancient ruins',
       sky: 'Moonlight',
-      moon: 7,
+      fov: 56,
+      intro: 0.23,
+      zoomRise: 10,
+      moon: 4.5,
+      moonX: -25,
+      moonY: 16,
       planet: 9,
+      longitude: 23,
       planetType: 'Ocean',
       rings: 0,
       fire: true,
-      moonY: 13,
     },
   },
   {
@@ -1502,9 +1744,14 @@ export const presets: { name: string; description: string; options: Partial<Sett
     options: {
       region: 'Outer space',
       sky: 'Nebula',
-      planet: 15,
+      fov: 59,
+      intro: 0.2,
+      zoomRise: 9,
+      planet: 13,
+      longitude: 12,
       latitude: 13,
       moon: 4.1,
+      moonX: -18,
       moonType: 'Ice',
       bed: 'Obsidian',
       foliage: false,
@@ -1522,7 +1769,10 @@ export const presets: { name: string; description: string; options: Partial<Sett
       sky: 'Sunlight',
       planetType: 'Earth',
       planet: 6.55,
-      longitude: 14.8,
+      fov: 52,
+      intro: 0.23,
+      zoomRise: 10,
+      longitude: 17,
       latitude: 14.9,
       ringTilt: -15,
       planetPhase: -33,
@@ -1557,8 +1807,19 @@ export const presets: { name: string; description: string; options: Partial<Sett
       ringTilt: 22,
       planetPhase: 62,
       moon: 3,
-      moonX: 12,
+      moonX: 16,
+      moonY: 18,
       moonType: 'Ember',
+      fov: 53,
+      intro: 0.28,
+      zoomRise: 10,
+      keyX: -2.5,
+      keyY: 4.5,
+      keyZ: 0.8,
+      keyHue: 186,
+      keyColor: 0.68,
+      keyPower: 14,
+      keyAzimuth: 24,
       gravity: 16.5,
       foliage: false,
       temperature: -170,
@@ -1584,11 +1845,16 @@ export const presets: { name: string; description: string; options: Partial<Sett
       flow: 0,
       temperature: 124,
       boilingPoint: 101,
-      bubble: 0.32,
+      bubble: 0.39,
       boilRate: 0.68,
       ventCount: 42,
       ventZ: 4.6,
-      vapor: 0.53,
+      vapor: 0.22,
+      fov: 40,
+      wetness: 86,
+      sun: 51,
+      elevation: 29,
+      contrast: 1.1,
       foam: 12,
       ripple: 39,
       mist: 24,
@@ -1672,14 +1938,12 @@ export const presets: { name: string; description: string; options: Partial<Sett
   },
   ...collection,
 ]
-export const palettes = {
-  Lagoon: [194, 170, 44, 14, 19, 76, 21, 15],
-  'Aero glass': [209, 193, 78, 72, 67, 43, 14, 10],
-  Amber: [18, 39, 52, 26, 29, 76, 25, 12],
-  Orchid: [272, 316, 51, 25, 30, 73, 23, 18],
-  Polar: [214, 198, 55, 27, 39, 74, 14, 12],
-  Graphite: [208, 182, 8, 5, 14, 84, 10, 6],
-} as const
+for (const { name, description, scene, options } of questScenes) {
+  const source = presets.find((p) => p.name === scene)
+  if (!source) throw Error('Unknown quest scene ' + scene)
+  presets.push({ name, description, options: { ...source.options, ...options } })
+}
+presets.push(...electronica.map(({ name, description, options }) => ({ name, description, options })))
 export function palette(theme: Settings['theme']) {
   const [
     glassTint,
@@ -1703,22 +1967,25 @@ export function palette(theme: Settings['theme']) {
     roundness,
   }
 }
+function sceneTheme(group: string, s: Partial<Settings>): Settings['theme'] {
+  if (s.filter === 'DOS' || s.filter === 'BBS ANSI' || s.filter === 'Game Boy' || s.look === 'Retro')
+    return 'Arcade phosphor'
+  if (s.liquid === 'Magma' || s.fire || s.altar) return 'Volcanic glass'
+  if (s.region === 'Lunar surface') return 'Lunar dust'
+  if (s.region === 'Pyramids' || s.sky === 'Sunset' || group === 'Ruins' || group === 'Geothermal')
+    return 'Amber'
+  if (s.backdrop === 'Deep space' || group === 'Space') return 'Orchid'
+  if (group === 'Weather' || s.bed === 'Glacial ice' || s.region === 'Frozen moon') return 'Polar'
+  if (group === 'Cinema' || s.look === 'Film') return 'Graphite'
+  if (group === 'Math') return 'Aero glass'
+  if (group === 'Demoscene' || group === 'Glitch lab') return 'Liquid neon'
+  if (s.palms || s.shrubs || s.hemp) return 'Canopy'
+  return 'Lagoon'
+}
 export function preset(index: number, current: Settings = defaults): Settings {
   const item = presets[index]
   const group = category(item?.name ?? '')
-  const theme =
-    item?.options.theme ??
-    (group === 'Space'
-      ? 'Orchid'
-      : group === 'Weather'
-        ? 'Polar'
-        : group === 'Cinema'
-          ? 'Graphite'
-          : group === 'Ruins' || group === 'Geothermal'
-            ? 'Amber'
-            : group === 'Math'
-              ? 'Aero glass'
-              : 'Lagoon')
+  const theme = item?.options.theme ?? sceneTheme(group, item?.options ?? {})
   return {
     ...defaults,
     ...palette(theme),

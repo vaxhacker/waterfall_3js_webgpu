@@ -1,9 +1,13 @@
-import { assignable } from './modulation'
+import { waterfallShapes } from './designer'
+import { nozzles } from './pour'
+import { skipPatterns, readSkipSchedule } from './skipping'
+import { assignable, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import { type CameraRig } from './camera'
 import { MAX_BODIES, solidDensity, type Body, type Simulation } from './dynamics'
 import {
   shapes,
+  channels,
   themes,
   planetTypes,
   moonTypes,
@@ -39,13 +43,18 @@ import {
 } from './settings'
 
 const choices = {
+  waterfallShape: waterfallShapes,
+  nozzle: nozzles,
   shapeA: shapes,
   shapeB: shapes,
+  shapeC: shapes,
+  shapeD: shapes,
   theme: themes,
   planetType: planetTypes,
   moonType: moonTypes,
   boltType: boltTypes,
   stock: stocks,
+  skipPattern: skipPatterns,
   pattern: distortions,
   filter: filters,
   ball: balls,
@@ -95,13 +104,29 @@ export function validateSettings(input: unknown): Settings {
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]
-    if (key === 'routes') {
+    if (key === 'lfoClock') {
+      const clock = record(value)
+      const vector = (field: string, lo: number, hi: number) => {
+        const data = clock[field]
+        if (!Array.isArray(data) || data.length !== channels.length) throw Error('Invalid LFO clock')
+        return data.map((x) => number(x, lo, hi))
+      }
+      result[key] = {
+        time: number(clock.time, 0),
+        cycles: vector('cycles', 0, 2e7),
+        signals: vector('signals', -1, 1),
+        triggers: vector('triggers', 0, 1e6),
+      }
+    } else if (key === 'routes') {
       const routes = record(value)
       for (const [target, mask] of Object.entries(routes))
         if (
           !Object.hasOwn(controls, target) ||
           !assignable(target as Parameter) ||
-          ![1, 2, 3].includes(mask as number)
+          typeof mask !== 'number' ||
+          !Number.isInteger(mask) ||
+          mask < 1 ||
+          mask >= 1 << channels.length
         )
           throw Error('Invalid LFO route')
       result[key] = { ...routes }
@@ -171,6 +196,11 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
       'rimPower',
       'lightning',
       'glitch',
+      'julia',
+      'skipGlow',
+      'rayFocus',
+      'shutter',
+      'bubbleRadius',
     ] as const)
       if (!original[key]) next[key] = 0
     next.roll = Math.round(tilt * 12 + next.roll * 0.09)
@@ -187,7 +217,7 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
   return JSON.stringify({
     version: 1,
     preset: presets[index]?.name,
-    settings,
+    settings: snapshotLfo(settings, sim.signalTime),
     camera: {
       target: camera.target.toArray(),
       yaw: camera.yaw,
@@ -201,8 +231,10 @@ export function sceneJSON(settings: Settings, camera: CameraRig, sim: Simulation
       time: sim.time,
       speed: settings.timeScale,
       signalTime: sim.signalTime,
+      riverTravel: sim.riverTravel,
       paused: sim.paused,
       skips: sim.skips,
+      skipSchedule: sim.skipSchedule.snapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
       hearth: {
         state: h.state,
@@ -240,7 +272,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       p: vec(b.p),
       v: vec(b.v),
       age: number(b.age, 0, 30),
-      radius: number(b.radius, 0.00001, 0.6),
+      radius: number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
       angle: number(b.angle),
       skips: count(b.skips),
     }
@@ -257,6 +289,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const state = {
     time: number(physics.time, 0),
     signalTime: number(physics.signalTime ?? physics.time, 0),
+    riverTravel: number(physics.riverTravel ?? 0, 0, 1e8),
     paused: flag(physics.paused),
     skips: count(physics.skips),
   }
@@ -277,12 +310,14 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     heat: number(h.heat, 0, 1),
     steam: number(h.steam, 0, 1),
   }
+  const schedule = readSkipSchedule(physics.skipSchedule)
   // Validate the entire snapshot before mutating the live simulation.
   camera.reset()
   const { target, ...motion } = view
   camera.target.copy(target)
   Object.assign(camera, motion)
   sim.clear()
+  sim.skipSchedule.restore(schedule)
   Object.assign(sim, state)
   sim.bodies.push(...bodies)
   Object.assign(sim.hearth, hearth)

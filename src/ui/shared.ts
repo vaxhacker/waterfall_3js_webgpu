@@ -43,7 +43,7 @@ export const shared = css`
   }
   [aria-pressed='true'] {
     color: var(--aqua);
-    background: #57f2d418;
+    background: color-mix(in srgb, var(--aqua) 10%, transparent);
   }
   button.square {
     width: 34px;
@@ -58,14 +58,14 @@ export const shared = css`
     background:
       linear-gradient(
         155deg,
-        rgb(226 248 255 / calc(0.45 * var(--sheen))),
+        hsl(var(--tint) 92% / calc(0.45 * var(--sheen))),
         transparent 23%,
-        rgb(215 245 255 / calc(0.17 * var(--sheen))) 38%,
+        hsl(var(--tint) 90% / calc(0.17 * var(--sheen))) 38%,
         transparent 38.4%
       ),
       linear-gradient(115deg, hsl(var(--tint) 14% / var(--opacity)), hsl(var(--tint) 6% / var(--opacity)));
     backdrop-filter: blur(var(--blur)) saturate(125%);
-    border: 1px solid rgb(232 248 252 / var(--rim));
+    border: 1px solid hsl(var(--tint) 92% / var(--rim));
     box-shadow:
       0 5px 32px #020a0c36,
       inset 0 1px 0 #fffffe05;

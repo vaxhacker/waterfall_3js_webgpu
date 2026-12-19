@@ -38,7 +38,8 @@ export async function smokeTest(url) {
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
-    const compact = library || tour || process.argv.includes('--compact')
+    const optics = process.argv.includes('--optics')
+    const compact = library || optics || tour || process.argv.includes('--compact')
     if (compact) {
       // Keep the full desktop UI while limiting raster cost on the software adapter.
       await page.locator('cascade-lab').evaluate((root) => {
@@ -55,6 +56,46 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (optics) {
+      const sample = async () => {
+        await page.mouse.move(720, 500)
+        await page.locator('scene-probe b').waitFor()
+        await page.locator('cascade-lab').evaluate(async (el) => {
+          await new Promise(requestAnimationFrame)
+          await el.lab.device.queue.onSubmittedWorkDone()
+        })
+      }
+      await button('Render').click()
+      await button('Light & time').click()
+      await button('Afterglow').click()
+      await button('Probe').click()
+      await sample()
+      await button('Advance one step (.)').click()
+      await sample()
+      await page.screenshot({ path: '.cache/time-lens.png' })
+      await button('Off').click()
+      await button('Probe').click()
+      await button('Light & time').click()
+      await page.getByLabel('Texture mode', { exact: true }).selectOption('Comic ink')
+      await button('Risograph').click()
+      await button('Object settings').click()
+      await page.getByLabel('Drop object', { exact: true }).selectOption('Door')
+      await button('Close object settings').click()
+      await page.mouse.click(660, 610)
+      await button('Advance one step (.)').click()
+      await button('Probe').click()
+      await sample()
+      const info = await page.locator('cascade-lab').evaluate((el) => ({
+        shape: el.lab.sim.bodies.some((b) => b.kind === 'Door'),
+        history: !!el.lab.stage.renderer.history,
+        rays: !!el.lab.stage.renderer.sunMap,
+        offset: el.lab.settings.misprint,
+      }))
+      assert.deepEqual(info, { shape: true, history: false, rays: false, offset: 3 })
+      assert.deepEqual(errors, [])
+      console.log('WebGPU light footprints, history, time lens, probe, risograph and door passed')
+      return
+    }
     if (tour) {
       const toggle = button('Slideshow')
       assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
@@ -111,6 +152,34 @@ export async function smokeTest(url) {
     const studio = page.locator('scene-studio')
     if (!controlsOnly) {
       await page.screenshot({ path: '.cache/start.png' })
+      if (compact && !library) {
+        await button('Probe').click()
+        await page.mouse.move(551, 454)
+        await page.locator('scene-probe b').waitFor({ timeout: 45000 })
+        assert.match(await page.locator('scene-probe b').textContent(), /^#[0-9a-f]{6}$/)
+        await page.screenshot({ path: '.cache/probe.png' })
+        await button('Probe').click()
+        await button('Pour settings').click()
+        await button('Lotus').click()
+        await button('Continuous pour').click()
+        await button('Close pour settings').click()
+        await button('Stop pour').click()
+        await button('Object settings').click()
+        await page.getByLabel('Drop object', { exact: true }).selectOption('Door')
+        await button('Close object settings').click()
+        await button('Orbit').click()
+        await button('View / copy scene JSON (J)').click()
+        await button('Copy URL').click()
+        const link = await studio.getByLabel('Share URL').inputValue()
+        assert.match(link, /#scene=1\.[a-zA-Z0-9_-]+$/)
+        await button('Apply').click()
+        await page.evaluate((url) => (location.hash = new URL(url).hash), link)
+        await page.getByText('Shared scene loaded').waitFor()
+        await button('View / copy scene JSON (J)').click()
+        assert.equal(JSON.parse(await studio.locator('textarea').inputValue()).settings.ball, 'Door')
+        await button('Apply').click()
+        console.log('GPU probe, object and pour panels, and URL round trip passed')
+      }
       await button('Live math').click()
       await page.getByText('Live equations').waitFor()
       const time = page.locator('live-math header b')
@@ -122,8 +191,10 @@ export async function smokeTest(url) {
       await page.locator('live-math summary').click()
       await button('LFO A · Flow rate').click()
       await button('LFO B · Flow rate').click()
+      await button('LFO C · Flow rate').click()
+      await button('LFO D · Flow rate').click()
       await button('LFO').click()
-      assert.equal(await page.locator('.maplist button').count(), 2)
+      assert.equal(await page.locator('.maplist button').count(), 4)
       await button('Clear all mappings').click()
       await button('Fluid').click()
       assert.equal(await button('Slideshow').getAttribute('aria-pressed'), 'false')
@@ -146,7 +217,7 @@ export async function smokeTest(url) {
       await page.screenshot({ path: '.cache/slide-live.png' })
       assert.equal(await time.textContent(), frozen)
       await button('Close slideshow settings').click()
-      console.log('Math, dual LFO and animated hover preview passed')
+      console.log('Math, four LFOs and animated hover preview passed')
       await button('Advance one step (.)').click()
       await page.getByText(frozen, { exact: true }).waitFor({ state: 'hidden' })
       assert.ok(Math.abs(parseFloat(await time.textContent()) - parseFloat(frozen) - 1 / 120) < 0.001)

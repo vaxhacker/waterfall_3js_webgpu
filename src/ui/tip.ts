@@ -13,7 +13,7 @@ class ControlTip extends LitElement {
       max-width: min(268px, calc(100vw - 20px));
       padding: 10px 13px;
       border-radius: 10px;
-      background: #071819f2;
+      background: hsl(var(--tint, 194 44%) 7% / 0.95);
       color: #f3fafa;
       border: 1px solid #c5fff234;
       box-shadow: 0 10px 25px #0005;

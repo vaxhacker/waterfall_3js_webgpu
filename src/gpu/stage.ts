@@ -16,6 +16,7 @@ export class Stage {
   renderer?: Renderer
   private incoming: Stage | null = null
   private image: GPUTexture | null = null
+  private effect: SlideFrame | undefined
   private blend: SlideFrame | null = null
   attach(renderer: Renderer) {
     this.renderer = renderer
@@ -24,6 +25,7 @@ export class Stage {
   cancel() {
     this.incoming?.destroy()
     this.incoming = null
+    this.effect = undefined
     this.blend = null
     this.image?.destroy()
     this.image = null
@@ -34,6 +36,8 @@ export class Stage {
   }
   transition(frame: SlideFrame) {
     if (!this.renderer) return
+    this.effect =
+      !frame.complete && (frame.mode === 'Bitshift' || frame.mode === 'Ring mod') ? frame : undefined
     if (frame.swap) {
       if (this.incoming?.renderer) {
         this.renderer.destroy()
@@ -81,8 +85,10 @@ export class Stage {
       next.renderer!.render(this.image, next.camera, next.sim, state, budget, undefined, output.format)
       renderer.render(output, this.camera, this.sim, settings, steps, {
         image: this.image,
+        shape: frame.shape,
         progress: frame.progress * (frame.mode === 'Cascade morph' ? -1 : 1),
       })
-    } else renderer.render(output, this.camera, this.sim, settings, steps)
+    } else
+      renderer.render(output, this.camera, this.sim, settings, steps, undefined, output.format, this.effect)
   }
 }

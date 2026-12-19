@@ -1,3 +1,6 @@
+import './skipping.test.mjs'
+import './landmarks.test.mjs'
+import './river.test.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -7,6 +10,12 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
     export * from './src/sim/environment'
+    export * from './src/sim/optics'
+    export * from './src/gpu/probe'
+    export * from './src/sim/share'
+    export * from './src/sim/textures'
+    export * from './src/sim/designer'
+    export * from './src/sim/pour'
     export * from './src/sim/performance'
     export * from './src/sim/tours'
     export * from './src/sim/lighting'
@@ -19,6 +28,7 @@ const { outputFiles } = await build({
     export * from './src/sim/slides'
     export * from './src/gpu/landscape'
     export * from './src/gpu/field'
+    export * from './src/gpu/props'
     export * from './src/gpu/macaw'
     export * from './src/sim/settings'
     export * from './src/sim/camera'
@@ -44,6 +54,29 @@ const {
   iceThickness,
   airState,
   fireDynamics,
+  readColor,
+  OpticalClock,
+  opticsRecipes,
+  surfaceResponse,
+  shareURL,
+  readShare,
+  prints,
+  printRecipe,
+  textureUniforms,
+  designerUniforms,
+  waterfallShapes,
+  themes,
+  palette,
+  fieldKey,
+  textureIds,
+  nozzles,
+  pourRate,
+  pourRecipes,
+  PropPass,
+  sceneProps,
+  riverProfiles,
+  riverSurface,
+  riverVelocity,
   riverFlow,
   focalLength,
   focusDistance,
@@ -60,6 +93,9 @@ const {
   SlideTrack,
   defaultSlides,
   modulate,
+  retune,
+  lfoEnvelope,
+  channels,
   oscillator,
   frequency,
   category,
@@ -251,7 +287,7 @@ test('attack, hold and decay shape the waterfall and repeat continuously', () =>
   close(fallTime({ ...s, fluidity: 2 }), fallTime(s) / 2)
 })
 
-test('all five ball materials obey the gravity slider before immersion', () => {
+test('all throwable objects obey the gravity slider before immersion', () => {
   for (const ball of balls)
     for (const gravity of [0.5, 9.81, 25]) {
       const profile = { ...s, ball, gravity, dropHeight: 4 }
@@ -486,9 +522,87 @@ test('LFO shapes, tempo sync, fan-out, summed routes, detaching and clamp', () =
     for (let i = 0; i < 100; i++) assert.ok(Math.abs(oscillator(osc, 'A', i * 0.03)) <= 1)
     if (shape === 'Hold') close(oscillator(osc, 'A', 0.1), oscillator(osc, 'A', 0.99))
   }
-  for (const key of ['bogus', 'shapeB', 'basin', 'rateA'])
+  for (const key of ['bogus', 'shapeB', 'basin', 'loopD'])
     assert.throws(() => validateSettings({ ...s, routes: { [key]: 2 } }))
-  assert.throws(() => validateSettings({ ...s, routes: { flow: 4 } }))
+  for (const mask of [0, -1, 16, 1.5, '3', NaN])
+    assert.throws(() => validateSettings({ ...s, routes: { flow: mask } }))
+})
+test('four LFOs share targets and nested rate, phase and depth routes stay bounded and repeatable', () => {
+  assert.deepEqual(channels, ['A', 'B', 'C', 'D'])
+  const all = validateSettings({
+    ...s,
+    flow: 12,
+    shapeA: 'Square',
+    shapeB: 'Square',
+    shapeC: 'Square',
+    shapeD: 'Square',
+    phaseD: 0,
+    routes: { flow: 15 },
+  })
+  close(modulate(all, 0).flow, 12 + 24 * 0.36)
+  const base = {
+    ...all,
+    shapeA: 'Sine',
+    shapeC: 'Triangle',
+    routes: { rateA: 1, depthB: 4, phaseC: 2, flow: 15, divisionD: 8, tempo: 4 },
+    syncD: true,
+  }
+  const permuted = { ...base, routes: Object.fromEntries(Object.entries(base.routes).reverse()) }
+  for (let i = 0; i < 300; i++) modulate(base, i / 100)
+  const live = modulate(base, 3)
+  assert.deepEqual(live, modulate(permuted, 3))
+  assert.deepEqual(live, modulate(base, 3))
+  assert.deepEqual(live, validateSettings(live))
+  assert.notEqual(live.lfoClock.cycles[0], 3 * base.rateA)
+  const edited = retune(base, { ...base, rateA: 11 }, 3)
+  close(edited.lfoClock.cycles[0], live.lfoClock.cycles[0])
+  const rig = new CameraRig(),
+    sim = new Simulation()
+  sim.signalTime = 3.25
+  const back = restoreScene(sceneJSON(edited, rig, sim, 0), rig, sim).settings
+  assert.deepEqual(modulate(back, 3.25), modulate(edited, 3.25))
+  for (let t = 4; t <= 96; t += 2) modulate(edited, t)
+  sim.signalTime = 96.125
+  const resumed = restoreScene(sceneJSON(edited, rig, sim, 0), rig, sim).settings
+  assert.ok(sim.signalTime - resumed.lfoClock.time < 1 / 120)
+  close(modulate(resumed, 96.375).flow, modulate(edited, 96.375).flow)
+  const late = modulate(base, 1e6)
+  assert.deepEqual(validateSettings(late), late)
+  assert.deepEqual(late, modulate(permuted, 1e6))
+})
+test('LFO envelopes gate depth through ADSR, hold, release, single shot and retrigger', () => {
+  const patch = {
+    ...s,
+    envelopeD: true,
+    attackD: 1,
+    decayD: 1,
+    sustainD: 50,
+    holdD: 1,
+    releaseD: 1,
+    shapeD: 'Square',
+    phaseD: 0,
+    rateD: 0.01,
+    routes: { flow: 8 },
+  }
+  const loop = retune(s, patch, 12)
+  for (const [elapsed, level] of [
+    [0, 0],
+    [0.5, 0.5],
+    [1, 1],
+    [1.5, 0.75],
+    [2.5, 0.5],
+    [3.5, 0.25],
+    [4, 0],
+    [5, 1],
+  ]) {
+    close(lfoEnvelope(loop, 'D', 12 + elapsed), level)
+    close(Math.abs(modulate(loop, 12 + elapsed).flow - s.flow), level * 2.4)
+  }
+  const once = retune(loop, { ...loop, loopD: false }, 20)
+  close(lfoEnvelope(once, 'D', 21), 1)
+  close(lfoEnvelope(once, 'D', 25), 0)
+  close(lfoEnvelope(once, 'A', 25), 1)
+  assert.throws(() => validateSettings({ ...once, lfoClock: { ...once.lfoClock, cycles: [1, 2] } }))
 })
 test('saved UI palette, LFO mappings and effect controls survive round-trip and old v1 scenes get defaults', () => {
   const profile = {
@@ -693,16 +807,28 @@ test('random order exhausts the other scenes and never immediately repeats', () 
 })
 
 test('each shipped tour resolves every scene by name and returns to its first cue', () => {
-  assert.equal(tours.length, 7)
+  assert.equal(tours.length, 12)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
       assert.deepEqual(player.current, cue)
-      assert.deepEqual(cueSettings(player.current, s), preset(sceneIndex(cue.scene)))
+      assert.deepEqual(cueSettings(player.current, s), cue.settings ?? preset(sceneIndex(cue.scene)))
       player.advance()
     }
     assert.deepEqual(player.current, tour.cues[0])
   }
+})
+
+test('tour playback starts fresh LFOs and envelopes while keeping the saved controls and routes', () => {
+  const saved = retune(
+    s,
+    { ...s, envelopeC: true, loopC: false, rateD: 2, routes: { flow: 4, phaseD: 8 } },
+    91,
+  )
+  const replay = cueSettings({ ...tours[0].cues[0], settings: saved }, s)
+  assert.equal(saved.lfoClock.time, 91)
+  assert.deepEqual(replay, { ...saved, lfoClock: s.lfoClock })
+  close(lfoEnvelope(replay, 'C', replay.attackC), 1)
 })
 
 test('custom non-looping tours retain settings and respect device preferences', () => {
@@ -717,7 +843,10 @@ test('custom non-looping tours retain settings and respect device preferences', 
   assert.equal(player.next, undefined)
   for (const patch of [
     { scene: 'Missing' },
-    { hold: 0 },
+    { hold: -1 },
+    { mode: 'Cut', hold: 0 },
+    { swirl: -101 },
+    { feather: 101 },
     { in: 11 },
     { out: null },
     { mode: 'constructor' },
@@ -825,7 +954,7 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 128)
+  assert.equal(presets.length, 160)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 
@@ -872,4 +1001,216 @@ test('a reused preview buffer matches freshly generated terrain after switching 
   const fresh = landscape(scene, true)
   assert.equal(reused.solidCount, fresh.solidCount)
   assert.deepEqual(reused.vertices, fresh.vertices)
+})
+
+test('the continuous fractal tour crosses all six boundaries without blackout', () => {
+  const tour = tours.find((t) => t.name === 'Fractal Fever')
+  const player = new TourPlayer(parseTour(JSON.stringify(tour)))
+  const track = new SlideTrack()
+  for (const cue of tour.cues) {
+    assert.ok(cue.settings.julia > 0)
+    assert.equal(cue.hold, 0)
+    assert.ok(cue.mode.endsWith('morph'))
+    const next = player.next
+    const step = () =>
+      track.advance(0.125, sceneIndex(cue.scene), cue.settings, cue, sceneIndex(next.scene), next.settings)
+    let frame = step()
+    assert.equal(frame.shape.swirl, cue.swirl)
+    for (let i = 0; !frame.complete && i < 90; i++) {
+      assert.equal(frame.visibility, 1)
+      validateSettings(frame.settings)
+      frame = step()
+    }
+    assert.equal(frame.swap, true)
+    assert.equal(frame.index, sceneIndex(next.scene))
+    player.advance()
+  }
+  assert.equal(player.current.scene, tour.cues[0].scene)
+})
+test('river recipes use a shared discharge and can detach surface and transport', () => {
+  for (const shape of Object.values(riverProfiles)) {
+    const attached = validateSettings({ ...s, ...shape, riverEnabled: true, riverLinked: true })
+    close(riverVelocity(attached) * shape.riverWidth * shape.riverDepth, riverFlow(attached))
+    const free = {
+      ...attached,
+      riverLinked: false,
+      riverVelocity: 0.78,
+      riverChop: 0.4,
+      riverTurbulence: 0.2,
+      riverFoam: 16,
+    }
+    close(riverFlow(free), shape.flow)
+    assert.deepEqual(riverSurface(free), [0.2, 0.4, 0.16])
+    close(riverVelocity({ ...free, freeze: 50 }), 0.39)
+    close(riverVelocity({ ...free, riverEnabled: false }), 0)
+    const sim = new Simulation()
+    sim.tick(free)
+    close(sim.riverTravel, 0.78 * STEP)
+  }
+})
+
+test('prop registry batches by species and reuses the same mesh for reflections', () => {
+  assert.equal(new Set(sceneProps.map((item) => item.id)).size, sceneProps.length)
+  const draws = [],
+    bound = []
+  let uploads = 0,
+    released = 0
+  const pass = {
+    setPipeline: (id) => bound.push(id),
+    setVertexBuffer: () => {},
+    draw: (n, count) => draws.push([n, count]),
+  }
+  const registry = new PropPass(
+    (item) => item.id,
+    (vertices) => {
+      uploads++
+      return { size: vertices.byteLength, destroy: () => released++ }
+    },
+  )
+  const scene = { ...s, birds: 2, bats: 3, fungi: 2, tendrils: 1, palms: 1, spores: 5 }
+  for (const level of [0, 0, 1]) registry.draw(pass, scene, level)
+  assert.equal(uploads, 2)
+  assert.deepEqual(bound.slice(0, 4), ['macaw', 'bat', 'grove', 'spore'])
+  assert.deepEqual(
+    draws.slice(0, 4).map((d) => d[1]),
+    [2, 3, 17, 30],
+  )
+  assert.ok(draws.every(([vertices]) => vertices % 3 === 0))
+  registry.destroy()
+  assert.equal(released, 2)
+})
+test('texture changes keep all roots, terrain samples and instance batches in the same world', () => {
+  const base = preset(130)
+  const key = fieldKey(base)
+  const frame = landscape(base, true)
+  for (const look of textureIds) {
+    const candidate = { ...base, look, blockSize: 1.12 }
+    assert.equal(fieldKey(candidate), key)
+    const copy = landscape(candidate, true)
+    assert.equal(copy.solidCount, frame.solidCount, look)
+    assert.equal(copy.vertices.length, frame.vertices.length)
+    assert.ok(
+      copy.vertices.every((value, i) => value === frame.vertices[i]),
+      look,
+    )
+    assert.deepEqual(copy.roots, frame.roots)
+  }
+})
+test('every palette is complete and scene transitions take the short hue path', () => {
+  for (const theme of themes) {
+    const settings = { ...s, ...palette(theme) }
+    assert.equal(settings.theme, theme)
+    validateSettings(settings)
+  }
+  const mid = morph({ ...s, accentHue: 355 }, { ...s, accentHue: 5 }, 0.5, false)
+  close(mid.accentHue, 0)
+})
+test('all pour recipes follow gravity and pulse timing across pause and release', () => {
+  assert.equal(Object.keys(pourRecipes).length, nozzles.length)
+  for (const recipe of Object.values(pourRecipes)) {
+    const profile = validateSettings({ ...s, ...recipe, pourLocked: true })
+    const sim = new Simulation()
+    sim.advance(0.1, profile)
+    assert.ok(sim.bodies.length > 0)
+    const { v } = sim.bodies[0]
+    const entry = v.y
+    sim.tick({ ...profile, pourLocked: false })
+    close(v.y, entry - profile.gravity * STEP)
+    sim.paused = true
+    const count = sim.bodies.length
+    sim.advance(0.2, profile)
+    assert.equal(sim.bodies.length, count)
+  }
+  close(pourRate({ ...s, pourPulse: 1, pourRate: 2 }, 0.25), 0)
+})
+test('the smallest skip droplets survive JSON round trip', () => {
+  const sim = new Simulation(),
+    camera = new CameraRig()
+  const profile = { ...s, dropMin: 0.1, dropMax: 10, dropBias: 4, splashSize: 0.1 }
+  sim.skip(new Vector3(0, 0, 6), new Vector3(0, 0, -1), profile, 10)
+  for (let i = 0; i < 120 && !sim.skips; i++) sim.tick(profile)
+  assert.ok(sim.bodies.some((body) => body.kind === 'drop' && body.radius < 1e-5))
+  const json = sceneJSON(profile, camera, sim, 0)
+  restoreScene(json, camera, sim)
+})
+
+test('all profiles and texture recipes preserve the GPU layout and validate', () => {
+  for (const shape of waterfallShapes) {
+    const profile = validateSettings({ ...s, waterfallShape: shape })
+    const values = designerUniforms(profile)
+    assert.equal(values.length, 16)
+    assert.ok(values.every(Number.isFinite))
+    assert.equal(designerUniforms({ ...profile, fallStrength: 0 })[0], 0)
+  }
+  for (const [look, recipes] of Object.entries(prints)) {
+    for (const patch of Object.values(recipes)) {
+      const values = textureUniforms(validateSettings({ ...s, look, ...printRecipe(look, patch) }))
+      assert.equal(values.length, 44)
+      assert.ok(values.every(Number.isFinite))
+    }
+  }
+})
+test('URL fragments keep exact settings and camera while omitting bodies and unrelated query data', async () => {
+  for (const i of [0, 97, 136, 145, 150]) {
+    const camera = new CameraRig(),
+      sim = new Simulation()
+    const settings = {
+      ...preset(i),
+      fallWave: 1.0123,
+      theme: 'Amber',
+      inkDots: 0.83,
+      routes: { fallWave: 3, inkDots: 1 },
+    }
+    camera.frame(settings)
+    camera.yaw = -0.55
+    sim.paused = true
+    sim.skip(new Vector3(0, 0, 7), new Vector3(0, 0, -1), settings, 9)
+    const url = new URL(
+      await shareURL(sceneJSON(settings, camera, sim, i), 'https://example.com/demo/?foo=4#old'),
+    )
+    assert.match(url.hash, /^#scene=1\.[A-Za-z0-9_-]+$/)
+    assert.ok(url.href.length < 1050)
+    assert.equal(url.search, '')
+    const result = restoreScene(await readShare(url.hash), camera, sim)
+    assert.deepEqual(result.settings, settings)
+    assert.equal(result.index, i)
+    assert.equal(sim.bodies.length, 0)
+    assert.equal(sim.paused, true)
+    close(camera.yaw, -0.55)
+  }
+  for (const hash of ['#scene=1.', '!', '#scene=1.zzzzzz', '#scene=1.' + 'A'.repeat(40000)])
+    await assert.rejects(readShare(hash))
+})
+
+test('local spray reverses independently and shutter decay agrees across frame rates', () => {
+  const a = new OpticalClock(),
+    b = new OpticalClock()
+  for (const recipe of Object.values(opticsRecipes)) validateSettings({ ...s, ...recipe })
+  const slow = { ...s, bubbleRadius: 10, bubbleSpeed: -0.5, shutter: 0.4 }
+  a.tick(20, slow)
+  b.tick(20, slow)
+  close(a.tick(20.4, slow)[5], 0.5)
+  close(a.tick(20.4, slow)[11], 19.8)
+  let survival = 1
+  for (let i = 1; i <= 24; i++) survival *= b.tick(20 + i / 60, slow)[5]
+  close(survival, 0.5)
+  close(b.tick(20.4, slow)[11], 19.8)
+  b.reset()
+  const restart = b.tick(55, slow)
+  assert.equal(restart[5], 0)
+  assert.equal(restart[11], 55)
+})
+test('probe reads BGRA, RGBA and extended half-float samples', () => {
+  const bytes = new ArrayBuffer(24)
+  new Uint8Array(bytes, 16).set([12, 85, 177, 255])
+  assert.equal(readColor(bytes, 'bgra8unorm'), '#b1550c')
+  assert.equal(readColor(bytes, 'rgba8unorm'), '#0c55b1')
+  new Uint16Array(bytes, 16).set([0x4000, 0x3800, 0, 0x3c00])
+  assert.equal(readColor(bytes, 'rgba16float'), '#ff8000')
+})
+test('all surfaces have bounded ledge friction and restitution', () => {
+  for (const [bed, pair] of Object.entries(surfaceResponse)) {
+    validateSettings({ ...s, bed })
+    assert.ok(pair.every((n) => n >= 0 && n <= 1))
+  }
 })

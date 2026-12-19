@@ -1,3 +1,4 @@
+import { shareURL } from '../sim/share'
 import { LitElement, css, html } from 'lit'
 import type { Shuffle } from '../sim/config'
 import { sceneFromPNG } from '../sim/png'
@@ -25,6 +26,7 @@ export class SceneStudio extends LitElement {
     this.options = { wild: false, tilt: 0, shape: 1, strength: 1, includeDisplay: false }
   }
   async open(mode: StudioMode, json: string, apply: (text: string) => void) {
+    this.link = ''
     this.mode = mode
     this.status = ''
     this.apply = apply
@@ -36,6 +38,29 @@ export class SceneStudio extends LitElement {
     const scene = JSON.parse(text)
     return JSON.stringify(scene, null, scene.physics?.bodies?.length > 100 ? 0 : 2)
   }
+  private async copyLink() {
+    let url: string
+    try {
+      url = await shareURL(
+        this.editor.value,
+        location.protocol === 'file:' ? 'https://vaxhacker.github.io/waterfall_3js_webgpu/' : location.href,
+      )
+    } catch {
+      this.status = 'Check the scene JSON before sharing.'
+      return
+    }
+    this.link = url
+    this.requestUpdate()
+    try {
+      await navigator.clipboard.writeText(url)
+      this.status = 'Scene URL copied.'
+    } catch {
+      await this.updateComplete
+      this.renderRoot.querySelector<HTMLInputElement>('.url')?.select()
+      this.status = 'Press Ctrl+C or ⌘C to copy the link.'
+    }
+  }
+  private link = ''
   private async copy() {
     try {
       await navigator.clipboard.writeText(this.editor.value)
@@ -60,6 +85,7 @@ export class SceneStudio extends LitElement {
     try {
       const png = file.name.toLowerCase().endsWith('.png')
       if (!png && file.size > 8 * 1024 * 1024) throw Error('Choose a JSON file under 8 MB.')
+      this.link = ''
       this.editor.value = this.pretty(png ? await sceneFromPNG(file) : await file.text())
       this.status = 'Loaded ' + file.name + '. Choose Apply to restore it.'
     } catch (error) {
@@ -111,16 +137,29 @@ export class SceneStudio extends LitElement {
   private json() {
     return html`<p>
         Edit this snapshot or load a saved scene. Cascade PNGs store the same data in EXIF. Restoring
-        restarts the ripple grid.
+        restarts the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
       </p>
-      <textarea aria-label="Scene JSON" spellcheck="false" autocapitalize="off"></textarea>
+      <textarea
+        @input=${() => {
+          if (this.link) {
+            this.link = ''
+            this.status = ''
+            this.requestUpdate()
+          }
+        }}
+        aria-label="Scene JSON"
+        spellcheck="false"
+        autocapitalize="off"
+      ></textarea>
       <input type="file" accept=".json,.png" hidden @change=${this.read} />
       <div>
+        <button @click=${this.copyLink}>Copy URL</button>
         <button @click=${this.copy}>Copy JSON</button>
         <button @click=${this.save}>Save JSON</button>
         <button @click=${() => this.renderRoot.querySelector('input')!.click()}>Open PNG / JSON</button>
         <button class="primary" @click=${this.restore}>Apply</button>
       </div>
+      ${this.link ? html`<input class="url" aria-label="Share URL" readonly style="width:100%" .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}
       <output role="status">${this.status}</output>`
   }
   protected override render() {
@@ -176,7 +215,7 @@ export class SceneStudio extends LitElement {
         font-weight: 600;
       }
       .primary:hover {
-        background: #b2fff1;
+        background: color-mix(in srgb, var(--aqua) 55%, white);
         color: #0e2021;
       }
       input {

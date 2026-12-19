@@ -15,11 +15,10 @@ export const instanceLayout: GPUVertexBufferLayout = {
     offset: 16 * i,
   })),
 }
-export const detailed = (s: Settings) => !['Medieval', 'Retro', 'Voxel'].includes(s.look)
 export const fieldKey = (s: Settings) =>
   [
     s.region,
-    s.look === 'Voxel' ? s.blockSize : 0,
+    ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
     s.altar,
     s.stackHeight,
     s.monumentHeight,
@@ -32,8 +31,8 @@ export const fieldKey = (s: Settings) =>
     +(s.region === 'Mud flats' && s.flow === 0),
     +(s.space === 'Gorge'),
     +s.fire,
+    +s.riverEnabled,
     s.shelter,
-    +detailed(s),
     s.basin,
     s.depth,
     s.opening,
@@ -140,11 +139,11 @@ export function populate(s: Settings, terrain: Terrain) {
 
   const spread = (x: number, z: number) =>
     x * (1 + (s.opening - 1) * Math.min(1, Math.max(0, (z - s.bankStart) / 6)))
-  if (detailed(s)) {
+  {
     // Exposed layers of the spillway and projecting shoulders of the gorge.
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
-        const z = -4.65 + i * 3.64
+        const z = i === 0 && s.region === 'Power station' ? -6.6 : -4.65 + i * 3.64
         const h = meadow ? 1.4 : 3.3 + random() * 1.85
         place(
           0,
@@ -163,8 +162,10 @@ export function populate(s: Settings, terrain: Terrain) {
         place(1 + (i % 4), [x, r * 0.24 - 0.13, z], [r, r * 0.74, r], random() * 6.28, random() * 0.45)
       }
     }
-    if (s.region !== 'Mud flats' || s.flow > 0)
-      for (let i = 0; i < 4; i++) place(0, [-4.9 + i * 2.84, 2.55, -4.62], [1.43, 2.74, 1.27], 0.04 * i)
+    if (s.region !== 'Mud flats' || s.flow > 0) {
+      const z = s.region === 'Power station' ? -6.62 : -4.62
+      for (let i = 0; i < 4; i++) place(0, [-4.9 + i * 2.84, 2.55, z], [1.43, 2.74, 1.27], 0.04 * i)
+    }
     if (s.region !== 'Mud flats' || s.flow > 0) place(3, [-3.96, 1.92, -2.41], [1.38, 1.12, 1.07], 2.1)
     place(2, [spread(-3.66, 6.39), 0.09, 6.39], [1.18, 0.83, 1.14], 1.25)
     place(4, [spread(2.94, 6.88), -0.15, 6.88], [1.48, 0.75, 1.12], 2.72)
@@ -188,35 +189,13 @@ export function populate(s: Settings, terrain: Terrain) {
     const { x, y, z } = PIT
     place(3, [x - 0.75, y - 1.14, z - 0.04], [2.22, 0.99, 1.96], 1.67)
     if (deep || s.shelter === 'Rock shelter') {
-      place(0, [x - 0.58, y + 0.97, z - 2.5], [1.95, 1.65, 0.88], 0.14)
-      place(0, [x - 2.49, y + 1.15, z], [1.95, 1.68, 0.91], 1.53)
-      if (deep) place(2, [x - 1.64, y + 1.12, z + 1.13], [0.72, 1.85, 0.76], 1.8)
-      place(0, [x - 0.38, y + 3.28, z - 0.34], [2.28, 2.14, 0.67], -0.17, Math.PI / 2, 0, false)
-      if (deep) place(4, [x + 0.96, y + 0.33, z - 1.16], [0.58, 1.47, 0.75], 0.2)
-      place(4, [x + 0.54, y + 2.84, z - 1.06], [1.3, 0.67, 0.82], 1.32, 0, 0.24, false)
-      if (deep) {
-        // Overlapping ribs recess the hearth behind a broken limestone lip.
-        for (let i = 3; i < 9; i++) {
-          const a = 0.2 + (2.7 * i) / 8
-          place(
-            1 + (i % 4),
-            [
-              x - 0.65 + 2.58 * Math.cos(a),
-              y + 1.13 + 1.9 * Math.sin(a),
-              z - 0.82 + 0.28 * Math.sin(4 * a),
-            ],
-            [0.76, 1.01, 0.94],
-            a * 0.8,
-            0,
-            a - 0.54,
-            false,
-          )
-        }
-      }
+      place(0, [x - 1.15, y + 1.06, z - 2.4], [1.62, 1.64, 0.88], 0.42)
+      place(0, [x - 2.6, y + 1.08, z - 0.1], [2.11, 1.8, 0.86], 1.55)
+      if (deep) place(2, [x - 1.95, y + 0.68, z + 1.25], [0.94, 1.45, 0.79], 1.8)
     }
   }
 
-  if (detailed(s)) {
+  {
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
         const z = 7.85 + i * 0.43

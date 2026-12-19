@@ -3,8 +3,62 @@ import type { Settings } from './settings'
 // Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
 // at the same headroom as the flow control.
 export function riverFlow(s: Settings) {
-  if (!s.riverEnabled) return s.flow
+  if (!s.riverEnabled || !s.riverLinked) return s.flow
   return Math.min(24, (s.flow * s.riverWidth * s.riverDepth * s.riverSpeed) / (4.2 * 0.75))
+}
+
+export const riverProfiles = {
+  'Quiet bend': {
+    riverLength: 17,
+    riverWidth: 6,
+    riverDepth: 0.9,
+    riverGrade: 0.012,
+    riverRiffles: 0.1,
+    riverShear: 0.51,
+    riverSilt: 0.04,
+    riverSpeed: 0.53,
+    flow: 7.2,
+    meander: 2.42,
+    rapids: 0.1,
+  },
+  'Alpine run': {
+    riverLength: 18,
+    riverWidth: 4.4,
+    riverDepth: 0.61,
+    riverGrade: 0.087,
+    riverRiffles: 0.91,
+    riverShear: 0.68,
+    riverSilt: 0.09,
+    riverSpeed: 1.18,
+    flow: 12.3,
+    meander: -1.24,
+    rapids: 0.81,
+  },
+  'Flood tide': {
+    riverLength: 20,
+    riverWidth: 7.6,
+    riverDepth: 1.52,
+    riverGrade: 0.048,
+    riverRiffles: 0.54,
+    riverShear: 0.74,
+    riverSilt: 0.79,
+    riverSpeed: 0.74,
+    flow: 9.4,
+    meander: 1.84,
+    rapids: 0.54,
+  },
+} satisfies Record<string, Partial<Settings>>
+
+export function riverVelocity(s: Settings) {
+  if (!s.riverEnabled) return 0
+  const speed = s.riverLinked ? riverFlow(s) / (s.riverWidth * s.riverDepth) : s.riverVelocity
+  return speed * (1 - s.freeze / 100)
+}
+
+export function riverSurface(s: Settings) {
+  return s.riverLinked
+    ? ([s.turbulence, s.chop, s.foam / 100] as const)
+    : ([s.riverTurbulence, s.riverChop, s.riverFoam / 100] as const)
 }
 
 // One-phase Stefan approximation. The initial fraction represents a

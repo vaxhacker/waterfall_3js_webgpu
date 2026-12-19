@@ -53,7 +53,17 @@ try {
     const issues = []
     async function collect() {
       await inspector.updateComplete
-      for (const slider of root.querySelectorAll('flow-slider')) {
+      const panels = [
+        ...root.querySelectorAll(
+          'lfo-rack,skip-controls,river-controls,pour-controls,waterfall-designer,texture-studio,optical-controls',
+        ),
+      ]
+      await Promise.all(panels.map((panel) => panel.updateComplete))
+      const fields = (selector) =>
+        [root, ...panels.map((panel) => panel.shadowRoot)].flatMap((el) => [
+          ...el.querySelectorAll(selector),
+        ])
+      for (const slider of fields('flow-slider')) {
         await slider.updateComplete
         const shadow = slider.shadowRoot
         const input = shadow.querySelector('input')
@@ -63,10 +73,10 @@ try {
           !Number.isFinite(input.valueAsNumber)
         )
           issues.push(slider.param)
-        if (shadow.querySelectorAll('button').length === 2) mapped.add(slider.param)
+        if (shadow.querySelectorAll('button').length === 4) mapped.add(slider.param)
         seen.add(slider.param)
       }
-      for (const field of root.querySelectorAll('flow-select')) {
+      for (const field of fields('flow-select')) {
         await field.updateComplete
         const select = field.shadowRoot.querySelector('select')
         if (
@@ -85,16 +95,25 @@ try {
       for (const button of root.querySelectorAll('.advanced')) {
         button.click()
         await collect()
+        if (inspector.expanded === 'Upstream river') {
+          inspector.settings = { ...inspector.settings, riverLinked: false }
+          await collect()
+          inspector.settings = { ...inspector.settings, riverLinked: true }
+        }
       }
     }
     for (const patch of [
-      { tab: 'LFO', syncA: true, syncB: true },
+      { tab: 'LFO', envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true },
+      { tab: 'LFO', syncA: true, syncB: true, syncC: true, syncD: true },
       { tab: 'Fluid', liquid: 'Magma' },
       { tab: 'Fluid', liquid: 'Kool-Aid' },
       { tab: 'World', space: 'Vortex' },
       { tab: 'Render', look: 'PlayStation' },
       { tab: 'Render', look: 'Voxel' },
       { tab: 'Render', look: 'Comic ink' },
+      { tab: 'Render', look: 'N64' },
+      { tab: 'Render', look: 'Pulse' },
+      { tab: 'Render', look: 'Guild classic' },
       { tab: 'Render', look: 'Elden Ring' },
       { tab: 'Render', filter: 'BBS ANSI', hdr: true },
     ]) {
@@ -102,6 +121,15 @@ try {
       inspector.tab = tab
       inspector.settings = { ...inspector.settings, ...settings }
       await collect()
+      if (tab === 'LFO') {
+        const rack = root.querySelector('lfo-rack')
+        for (const button of rack.shadowRoot.querySelectorAll('.bank button')) {
+          button.click()
+          await collect()
+          if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
+            issues.push('LFO ' + rack.channel)
+        }
+      }
     }
     return {
       issues,
@@ -194,7 +222,7 @@ try {
     assert.deepEqual(await math.locator('dt').allTextContents(), expected)
     count += expected.length
   }
-  assert.equal(count, 105)
+  assert.equal(count, 120)
   const geometry = async (name) => {
     await tab(name).click()
     return math.evaluate(async (panel) => {
@@ -241,10 +269,20 @@ try {
   await page.evaluate(() => document.body.replaceChildren(document.createElement('preset-browser')))
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
-  assert.equal(await cards.count(), 128)
-  assert.equal(await library.locator('h3').count(), 19)
+  assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
+  assert.equal(await library.locator('h3').count(), 23)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
   await page.screenshot({ path: '.cache/library.png' })
+  await library.evaluate(async (el) => {
+    const replacement = document.createElement('preset-browser')
+    replacement.index = 122
+    el.replaceWith(replacement)
+    await replacement.updateComplete
+  })
+  const active = library.locator('.card[aria-pressed="true"]')
+  const rect = await active.boundingBox(),
+    list = await library.locator('article').boundingBox()
+  assert.ok(rect.y >= list.y && rect.y + rect.height <= list.y + list.height)
   const search = chooser('Search presets')
   for (const style of ['PlayStation', 'Elden Ring']) {
     await search.fill(style)
@@ -306,8 +344,11 @@ try {
     shuffle: false,
     in: 0,
     out: 10,
-    hold: 1,
+    hold: 0,
   })
+  await slides.getByText('Morph shape').click()
+  await chooser('Swirl').press('End')
+  assert.equal(await slides.evaluate((el) => el.options.swirl), 100)
   await slides.getByText('Iris', { exact: true }).hover()
   assert.match(await slides.getByRole('tooltip').innerText(), /Iris/)
   assert.equal(await page.evaluate(() => window.currentPreview().mode), 'Iris')

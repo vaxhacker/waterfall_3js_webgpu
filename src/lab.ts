@@ -1,3 +1,4 @@
+import type { ProbePoint, Reading } from './gpu/probe'
 import { airState, riverFlow } from './sim/environment'
 import { STEP } from './sim/dynamics'
 import { SlideTrack, type SlideOptions } from './sim/slides'
@@ -6,7 +7,7 @@ import { modulate } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { tagPNG } from './sim/png'
 import { Vector3 } from 'three'
-import { loadRock } from './gpu/materials'
+import { loadRock, streamedMaps } from './gpu/materials'
 import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
@@ -63,6 +64,7 @@ export class Lab {
         context.configure({
           device,
           format: 'rgba16float',
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
           alphaMode: 'opaque',
           toneMapping: { mode: 'extended' },
         })
@@ -71,7 +73,13 @@ export class Lab {
         enabled = false
       }
     }
-    if (!enabled) context.configure({ device, format: this.format, alphaMode: 'opaque' })
+    if (!enabled)
+      context.configure({
+        device,
+        format: this.format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        alphaMode: 'opaque',
+      })
     this.hdrActive = enabled
     if (hdr && !enabled) {
       this.settings = { ...this.settings, hdr: false }
@@ -84,6 +92,7 @@ export class Lab {
   private canvas?: HTMLCanvasElement
   private context?: GPUCanvasContext
   private device?: GPUDevice
+  private maps?: GPUTexture
   private capture = false
   private single = false
   private disposed = false
@@ -97,6 +106,10 @@ export class Lab {
   private previewExpiry = 0
   obscured = () => false
   private dirty = true
+  probe: ProbePoint | undefined
+  onReading = (_r: Reading) => {}
+  private sampledPoint: ProbePoint | undefined
+  private lastSample = 0
   private pending = 0
   private drag?: { x: number; y: number; action: Tool | 'pan'; point: Vector3 }
   private pointers = new Map<number, Vector3>()
@@ -129,11 +142,18 @@ export class Lab {
     })
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
     const format = (this.format = navigator.gpu.getPreferredCanvasFormat())
-    context.configure({ device, format, alphaMode: 'opaque' })
+    context.configure({
+      device,
+      format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      alphaMode: 'opaque',
+    })
     if (adapter.info?.isFallbackAdapter || /llvmpipe|swiftshader/i.test(adapter.info?.description ?? '')) {
       this.settings = { ...this.settings, quality: 'Low' }
     }
-    this.stage.attach(new Renderer(device, format, await loadRock(device), this.settings))
+    const maps = (this.maps = await loadRock(device, () => this.invalidate()))
+    if (this.disposed) return
+    this.stage.attach(new Renderer(device, format, maps, this.settings))
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
   }
@@ -158,14 +178,16 @@ export class Lab {
     const stationary = new Set<string>()
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
-    stage.sim.time = stage.sim.signalTime = 2.2
+    stage.camera.arrival = 6
+    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
+    let warmup = 2
     let stopped = false,
       frame = 0,
-      before = performance.now() - 50
+      before = performance.now()
     const draw = (now: number) => {
       if (stopped) return
       const elapsed = (now - before) / 1000
-      if (elapsed < 1 / 32) {
+      if (!warmup && elapsed < 1 / 65) {
         frame = requestAnimationFrame(draw)
         return
       }
@@ -196,13 +218,19 @@ export class Lab {
       }
       const { camera, sim } = stage
       const s = airState(modulate(base, sim.signalTime), sim.time)
-      const steps = sim.advance(elapsed, s)
-      camera.advance(Math.min(elapsed, 0.1), s, stationary)
+      const dt = warmup ? 1 / 60 : Math.min(elapsed, 0.08)
+      const steps = sim.advance(dt, s)
+      camera.advance(dt, s, stationary)
       camera.update(16 / 9, s.fov, 0, s)
-      stage.draw(context.getCurrentTexture(), s, steps, elapsed, 0)
-      canvas.dataset.time = sim.time.toFixed(3)
+      stage.draw(context.getCurrentTexture(), s, steps, dt, 0)
       void device.queue.onSubmittedWorkDone().then(() => {
-        if (!stopped) frame = requestAnimationFrame(draw)
+        if (stopped) return
+        if (warmup) {
+          warmup--
+          before = performance.now()
+        }
+        if (!warmup) canvas.dataset.time = sim.time.toFixed(3)
+        frame = requestAnimationFrame(draw)
       })
     }
     frame = requestAnimationFrame(draw)
@@ -227,6 +255,7 @@ export class Lab {
     cancelAnimationFrame(this.frame)
     clearTimeout(this.previewExpiry)
     this.previewStage?.destroy()
+    if (this.maps) streamedMaps(this.maps)?.stop()
     this.stage.destroy()
     this.device?.destroy()
     this.audio.close()
@@ -306,6 +335,7 @@ export class Lab {
         !this.sim.paused ||
         moving ||
         this.single ||
+        (this.probe && this.probe !== this.sampledPoint && now - this.lastSample >= 90) ||
         this.dirty ||
         resized ||
         this.camera.auto ||
@@ -320,7 +350,21 @@ export class Lab {
         this.single = this.dirty = false
         const offset = this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0
         this.camera.update(width / height, settings.fov, offset, settings)
-        this.stage.draw(this.context!.getCurrentTexture(), this.live, steps, dt, offset)
+        const output = this.context!.getCurrentTexture()
+        const live = this.live
+        this.stage.draw(output, live, steps, dt, offset)
+        if (this.probe && now - this.lastSample >= 65) {
+          this.lastSample = now
+          const sample = this.renderer?.inspect(this.probe, output, this.camera, live, this.sim)
+          if (sample) this.sampledPoint = this.probe
+          void sample
+            ?.then((reading) => {
+              if (this.probe) this.onReading(reading)
+            })
+            .catch(() => {
+              if (!this.disposed) this.onNotice('Probe unavailable on this device')
+            })
+        }
         this.frames++
         if (
           (Object.keys(settings.routes).length || this.needsLiveReadout()) &&
@@ -419,6 +463,20 @@ export class Lab {
   }
   up = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId)
+    if (
+      e.type !== 'pointercancel' &&
+      this.drag?.action === 'Pour' &&
+      this.settings.pourLocked &&
+      this.sim.pourAt
+    ) {
+      const { x, z } = this.sim.pourAt
+      this.settings = {
+        ...this.settings,
+        pourX: Math.max(-10, Math.min(10, x)),
+        pourZ: Math.max(-4, Math.min(15, z)),
+      }
+      this.onStats()
+    }
     this.sim.pourAt = null
     if (!this.drag) return
     const { action, point, x, y } = this.drag

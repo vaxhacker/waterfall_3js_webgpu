@@ -3,7 +3,8 @@ import { emit } from './fields'
 import { shared } from './shared'
 import { presets, type Settings } from '../sim/settings'
 import { cue, parseTour, tours, type Cue, type Tour } from '../sim/tours'
-import { transitions, type Transition } from '../sim/slides'
+import './morph'
+import { minHold, type MorphShape, transitions, type Transition } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
 function savedTours(): Tour[] {
@@ -144,7 +145,9 @@ export class TourEditor extends LitElement {
     this.json = null
   }
   private edit(i: number, patch: Partial<Cue>) {
-    this.draft = { ...this.draft, cues: this.draft.cues.map((c, j) => (i === j ? { ...c, ...patch } : c)) }
+    const next = { ...this.draft.cues[i]!, ...patch }
+    next.hold = Math.max(minHold(next), next.hold)
+    this.draft = { ...this.draft, cues: this.draft.cues.map((c, j) => (i === j ? next : c)) }
     this.message = ''
   }
   private move(i: number, step: number) {
@@ -183,7 +186,7 @@ export class TourEditor extends LitElement {
       >${label} · s<input
         type="number"
         aria-label=${`${label} seconds ${i + 1}`}
-        min=${key === 'hold' ? 1 : 0}
+        min=${key === 'hold' ? minHold(item) : 0}
         max=${key === 'hold' ? 180 : 10}
         step=".1"
         .value=${String(item[key])}
@@ -223,6 +226,7 @@ export class TourEditor extends LitElement {
       <div class="row">
         ${this.number(i, 'hold')}${item.mode === 'Cut' ? nothing : html`${this.number(i, 'out')}${this.number(i, 'in')}`}
       </div>
+      ${item.mode.endsWith('morph') ? html`<morph-controls .options=${item} @shape-change=${(e: CustomEvent<Partial<MorphShape>>) => this.edit(i, e.detail)}></morph-controls>` : nothing}
     </div>`
   }
   protected override render() {

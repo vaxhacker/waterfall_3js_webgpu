@@ -1,5 +1,6 @@
+import { pourRate } from './pour'
 import { fixtures, orbitalIrradiance } from './lighting'
-import { riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
+import { riverVelocity, riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
 import { detail, liquids, type Settings } from './settings'
 import {
   dropletRadius,
@@ -13,7 +14,7 @@ import {
   LIP,
 } from './dynamics'
 import { flash, boiling } from './thermal'
-import { frequency, oscillator } from './modulation'
+import { channels, frequency, oscillator, lfoEnvelope } from './modulation'
 
 export const topics = [
   'Waves',
@@ -108,13 +109,20 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
   falls('Pulse period', 'P = attack + hold + decay', s.attack + s.hold + s.decay, 's')
   falls('Envelope', 'E = 1 − d (1 − smoothstep(u))', pulse)
-  falls('Upstream flow', s.riverEnabled ? 'Qᵤ = min(24, Q₀ W D v / 3.15)' : 'Qᵤ = Q₀', riverFlow(s), 'm³/s')
+  falls(
+    'Feed to lip',
+    s.riverEnabled && s.riverLinked ? 'Qᵤ = min(24, Q₀ W D v / 3.15)' : 'Qᵤ = Q₀',
+    riverFlow(s),
+    'm³/s',
+  )
   falls(
     'Channel velocity',
-    'v = Qᵤ / WD',
-    s.riverEnabled ? riverFlow(s) / (s.riverWidth * s.riverDepth) : 0,
+    !s.riverEnabled ? 'v = 0' : s.riverLinked ? 'v = thaw · Qᵤ / WD' : 'v = thaw · vᵣ',
+    riverVelocity(s),
     'm/s',
   )
+  falls('River rise', 'Δh = S L + 0.11', s.riverEnabled ? s.riverLength * s.riverGrade + 0.11 : 0, 'm')
+  falls('Froude number', 'Fr = v / √(gD)', riverVelocity(s) / Math.sqrt(s.gravity * s.riverDepth))
   falls('Discharge', 'Q = Qᵤ · E · thaw', riverFlow(s) * pulse * thaw, 'm³/s')
   falls('Mass flow', 'ṁ = ρ Q', s.density * riverFlow(s) * pulse * thaw, 'kg/s')
   falls(
@@ -130,7 +138,7 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     s.dropMin + (s.dropMax - s.dropMin) / (s.dropBias + 1),
     'mm',
   )
-  falls('Pour budget', '560 · discharge', 560 * s.discharge, 'drops/s')
+  falls('Pour budget', '560 Q (1 − A sin² πft)', pourRate(s, t), 'drops/s')
   const lights = section('Lighting')
   lights(
     'Lunar contribution',
@@ -266,18 +274,28 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   flock('Flight loop', '24 + count · spacing', 24 + s.birds * s.spacing, 'm')
   flock(
     'Lead bird x',
-    '(vt + 6) mod L − 11',
-    ((4 * t * s.flight + 6) % (24 + s.birds * s.spacing)) - 11,
+    '(vt + 9.2) mod L − 11',
+    ((4 * t * s.flight + 9.2) % (24 + s.birds * s.spacing)) - 11,
     'm',
   )
   const space = section('Space')
   space('Pattern phase', '2π′ · rate · t', 2 * s.pi * s.rate * t, 'rad')
+  space('Julia constant |c|', 'zₙ₊₁ = zₙ² + c', Math.hypot(s.juliaX, s.juliaY))
+  space('Julia budget', '12 + 6 · octaves', 12 + 6 * s.detailLayers)
   space('Fractal weight', 'Σ .54 · .49ⁱ', (0.54 * (1 - 0.49 ** s.detailLayers)) / 0.51)
   space('Planet azimuth', 'α₀ + t ω', s.longitude + t * s.orbitSpeed, '°')
   space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
   space('Planet spin', 't · spin', t * s.rotation, '°')
   const lens = section('Lens & film')
   lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** s.exposure * s.iso) / 100, '×')
+  lens(
+    'Trail retention at 60 Hz',
+    '2^(−1 / (60 · shutter))',
+    s.shutter > 0 ? 100 * 2 ** (-1 / (60 * s.shutter)) : 0,
+    '%',
+  )
+  lens('Local spray speed', 'clock · speed', s.bubbleRadius > 0 ? s.bubbleSpeed : 1, '×')
+  lens('Light bend at 45°', 'asin(sin(π/4) / IOR)', (180 / Math.PI) * Math.asin(Math.SQRT1_2 / s.ior), '°')
   lens('Film frame', 'floor(t · fps)', Math.floor(t * s.filmRate))
   lens(
     'Grain amplitude',
@@ -293,7 +311,8 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   lens('Glitch sample', 'floor(t · Hz) + seed', Math.floor(t * s.scramble) + s.glitchSeed)
   const lfo = section('Modulation')
   lfo('Time scale', 'Δtₛᵢₘ / Δtₚₗₐᵧ', s.timeScale, '×')
-  for (const id of ['A', 'B'] as const) {
+  for (const id of channels) {
+    lfo('Envelope ' + id, 'ADSR(t) · 100', lfoEnvelope(s, id, signalTime) * 100, '%')
     lfo('LFO ' + id, s[`sync${id}`] ? 'tempo / (60 · beats)' : 'rate', frequency(s, id), 'Hz')
     lfo(
       'Range offset ' + id,

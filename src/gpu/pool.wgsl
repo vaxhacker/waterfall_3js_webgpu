@@ -8,11 +8,27 @@ struct Pool {
   @location(0) world:vec3f,
   @location(1) normal:vec3f,
   @location(2) foam:vec2f,
+  @location(3) bank:vec2f,
 }
 fn cell(p:vec2i)->vec4f {
   let n=i32(g.detail.x);
   let q=clamp(p,vec2i(0),vec2i(n-1));
   return field[q.y*n+q.x];
+}
+fn heightAt(p:vec2i,center:f32)->f32 {
+  let sample=cell(p);
+  return select(sample.x,center,sample.z<0.);
+}
+// The wave solver marks solid cells with negative foam. Take the gradient
+// of that mask over two physical radii to soften the stepped collision grid.
+fn bankAt(p:vec2i,r:f32)->vec2f {
+  let a=vec2i(max(1,i32(round(r))),0);
+  let b=vec2i(max(1,i32(round(r*.707))));
+  let c=vec2i(-b.x,b.y);
+  let axis=vec2f(sat(-cell(p+a).z)-sat(-cell(p-a).z),sat(-cell(p+a.yx).z)-sat(-cell(p-a.yx).z));
+  let diag=sat(-cell(p+b).z)-sat(-cell(p-b).z);
+  let other=sat(-cell(p+c).z)-sat(-cell(p-c).z);
+  return (axis+.707*vec2f(diag-other,diag+other))*.414;
 }
 fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
   let modulation=dot(p,d.yx)*1.8+g.eye.w*0.72;
@@ -21,20 +37,27 @@ fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
   let a=sin(angle*g.cycle.x);
   return vec3f(a,cos(angle*g.cycle.x)*derivative*g.cycle.x);
 }
-@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {
+@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {return waveVertex(id);}
+fn waveVertex(id:u32)->Pool {
   let n=u32(g.detail.x);
   let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
   let coord=(vec2f(ij)/f32(n)-0.5)*g.pool.x+vec2f(0.,g.pool.y);
   let data=cell(ij);
   let d=vec2i(1,0);
-  let slope=vec2f(cell(ij+d).x-cell(ij-d).x,cell(ij+d.yx).x-cell(ij-d.yx).x)*f32(n)/(.2e1*g.pool.x);
+  // Mirror solid neighbours here as in the solver, so the zero stored on
+  // land cannot produce a false slope at the edge of a passing wave.
+  let cells=f32(n)/g.pool.x;
+  let slope=vec2f(heightAt(ij+d,data.x)-heightAt(ij-d,data.x),
+                  heightAt(ij+d.yx,data.x)-heightAt(ij-d.yx,data.x))*(.5*cells);
   let t=g.eye.w;
   let viscosity=1./(1.+g.fluid.y*0.61);
-  let a=0.043*swell(coord,vec2f(0.48,0.88),g.math.x,0.74)
-        +0.022*swell(coord,vec2f(-0.87,0.49),3.65,0.95)
-        +0.018*g.math.z*swell(coord,vec2f(0.48,0.88),2.*g.math.x,1.04)
-        +0.012*swell(coord,vec2f(-0.36,0.93),7.8,0.78);
-  let delta=coord-vec2f(-0.76,-1.59);
+  let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
+  let bend=coord+bank*.16;
+  let a=0.043*swell(bend,vec2f(0.48,0.88),g.math.x,0.74)
+        +0.022*swell(bend,vec2f(-0.87,0.49),3.65,0.95)
+        +0.018*g.math.z*swell(bend,vec2f(0.48,0.88),2.*g.math.x,1.04)
+        +0.012*swell(bend,vec2f(-0.36,0.93),7.8,0.78);
+  let delta=coord-vec2f(-0.72+0.38*g.physics.y,-3.26+(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z);
   let impact=length(delta*vec2f(0.6,1.));
   let ring=(1.-g.ice.x)*sin(impact*8.-t*g.waves.y*6.5)*exp(-impact*0.65)*g.fluid.x*0.012;
   let scale=g.waves.x;
@@ -50,10 +73,13 @@ fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
       wake+=vec3f(sin(19.*path),cos(19.*path)*19.*d/radius)*magnitude;
     }
   }
-  let h=(a.x*viscosity*g.surface.z+data.x+ring+wake.x)*scale;
-  let grad=(slope+a.yz*viscosity*g.surface.z+wake.yz)*scale;
+  // Project the analytic swells onto the bank tangent, leaving the
+  // reflected finite-difference wave and its pressure at the wall intact.
+  let wave=a*viscosity*g.surface.z+wake;
+  let h=(wave.x+data.x+ring)*scale;
+  let grad=(slope+wave.yz-bank*dot(wave.yz,bank))*scale;
   let world=warp(vec3f(coord.x,h,coord.y));
-  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(data.z,h));
+  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(max(0.,data.z),h),bank);
 }
 fn readDepth(uv:vec2f)->f32 {
   let size=vec2i(textureDimensions(depth));
@@ -101,8 +127,20 @@ fn ripples(p:vec2f)->f32 {
   let thickness=length(ground-p);
   let shore=exp(-thickness*3.);
   let t=g.eye.w*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
-  let q=p.xz*4.+vec2f(t*0.33,-t*(.49+g.river.x*3.9));
-  let micro=vec2f(ripples(q),ripples(q.yx*1.3+t*0.7))-0.5;
+  // Bend the current around the same contour. Cross-fade two bounded
+  // displacements so the flow map cannot stretch with simulation time.
+  let current=vec2f(-.33,.49+g.river.x*3.9);
+  let bank=v.bank;
+  let turning=bank*dot(current,bank);
+  let q=p.xz*4.-t*current;
+  let phase=fract(t*.5);
+  let q0=q+turning*(phase*2.-1.);
+  let q1=q+turning*(fract(phase+.5)*2.-1.);
+  var micro=vec2f(ripples(q0),ripples(q0.yx*1.3+t*.7))-.5;
+  if(dot(bank,bank)>.001){
+    let other=vec2f(ripples(q1),ripples(q1.yx*1.3+t*.7))-.5;
+    micro=mix(micro,other,abs(phase*2.-1.));
+  }
   let detail=textureSampleLevel(grain,linear,(p.xz*37.-t*1.8)/512.,0.).rg-0.5;
   let local=micro*(0.53+v.foam.x+shore)+detail*0.14;
   let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
@@ -120,21 +158,45 @@ fn ripples(p:vec2f)->f32 {
   let l=shadow(p);
   let volume=g.tint.rgb*(0.24+0.35*l+0.12*exp(-dist*0.5));
   var color=mix(volume,bed,trans);
+  if(g.focusRays.x>0.&&end.y<0.){
+    let uvBed=(end.xz-vec2f(0.,g.pool.y))/g.pool.x+.5;
+    let unit=1./f32(textureDimensions(sunMap).x);
+    let delta=g.focusRays.w*unit*vec2f(.82,.57);
+    let focus=vec3f(sampleBeam(uvBed+delta,unit),sampleBeam(uvBed,unit),sampleBeam(uvBed-delta,unit));
+    let flux=pow(max(focus-.74,vec3f(0.)),vec3f(.68));
+    let fadeDepth=exp(-dist*.19)*smoothstep(.0,.16,dist);
+    color+=(bed+.061)*trans*min(flux,vec3f(4.))*fadeDepth*l*g.focusRays.x*(1.-g.ice.x)*max(.0,g.sun.y);
+  }
   let reflectedDir=reflect(-view,n);
   let mu=abs(dot(view,n));
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
   let fresnel=schlick(f0,mu);
-  let sampleUV=clamp(uv+vec2f(n.x,-n.z)*0.19,vec2f(0.002),vec2f(0.998));
+  var offset=vec2f(n.x,-n.z)*.19;
+  if(g.scene.w==0.&&(g.style.x==3.||g.style.x==4.)){
+    // Project the ray into the Y-mirrored scene so waves still bend the
+    // reflection in the right direction when the camera orbits or rolls.
+    let travel=min(2.,.16/v.pos.w);
+    let deltaUV=project(p+reflectedDir*vec3f(1.,-1.,1.)*travel)-uv;
+    let chop=sat(v.foam.x+.7*length(bank)+shore);
+    let edge=min(uv,1.-uv);
+    offset=clamp(deltaUV,vec2f(-.065),vec2f(.065))*mix(.4,.8,chop)*smoothstep(0.,.052,min(edge.x,edge.y));
+  }
+  let sampleUV=clamp(uv+offset,vec2f(0.002),vec2f(0.998));
   let reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
   let metal=g.scene.w==2.;
   let spec=ggx(n,view,0.126,f0)*l;
   color=mix(color,reflected,sat(select(fresnel+0.075,0.96,metal)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w;
   color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.);
-  let delta=p.xz-vec2f(-0.72+0.38*g.physics.y,-3.26+2.23*g.cascade.z);
+  let delta=p.xz-vec2f(-0.72+0.38*g.physics.y,-3.26+(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z);
   let turbulence=fbm(q*1.3+micro*2.);
   let cells=fbm(q*5.3+turbulence*3.)+g.fractal.x*(ridges(q*3.6)-.5);
-  let air=(1.-g.ice.x)*flowPulse(g.eye.w-g.physics.z)*exp(-pow(abs(delta.x)/(0.7+1.88*sqrt(g.fluid.x/10.5)*g.cascade.y),4.)-delta.y*delta.y*0.77)*min(1.,g.fluid.x/8.);
-  let foam=smoothstep(0.53,0.95,(max(air,v.foam.x)*1.16+shore*.63*g.surface.x+abs(v.foam.y)*0.68)*g.fx.y + turbulence*0.71+cells*0.49-0.36);
+  let air=(1.-g.ice.x)*flowPulse(g.eye.w-g.physics.z)*exp(-pow(abs(delta.x)/(0.7+1.88*sqrt(g.fluid.x/10.5)*g.cascade.y*mix(1.,g.fallShape.y,g.fallShape.x)),4.)-delta.y*delta.y*0.77)*min(1.,g.fluid.x/8.);
+  // More aeration where water meets the upstream face, a broken seam
+  // along the flanks and sheltered water in the lee.
+  let pressure=max(0.,dot(bank,normalize(current)));
+  let runup=sqrt(1.-g.ice.x)*sat(g.fluid.x/10.+abs(g.river.x)*.38)*(.79*length(bank)+.35*pressure);
+  let wash=max(shore*.63,runup*(.62+.74*turbulence))*g.surface.x;
+  let foam=smoothstep(0.53,0.95,(max(air,v.foam.x)*1.16+wash+abs(v.foam.y)*0.68)*g.fx.y + turbulence*0.71+cells*0.49-0.36);
   if(g.scene.w==4.||g.scene.w==5.){color+=g.tint.rgb*(0.52+0.77*turbulence);}
   let white=skyTint()*(0.78+0.45*l+cells*0.4);
   color=mix(color,white,foam);
@@ -166,6 +228,65 @@ fn ripples(p:vec2f)->f32 {
   if(g.scene.w==10.){
     color=mix(vec3f(.12,.001,.003)*(.21+.69*turbulence+.41*foam),reflected,fresnel*.79)+lightColor()*spec*.44;
   }
+  if(g.skipping.x>0.){
+    for(var j=0;j<8;j++){
+      let hit=g.rings[j];
+      let age=g.eye.w-hit.z;
+      if(hit.w<=0.||age<0.||age>=2.6){continue;}
+      let r=distance(hit.xy,p.xz);
+      let path=r-age*sqrt(g.physics.x*.64);
+      let phase=path*g.skipping.w;
+      let crest=.5+.5*cos(2.*PI*phase);
+      let spectrum=.52+.48*cos(2.*PI*(g.skipping.y+g.eye.w*g.skipping.z+.11*phase+hit.z*.073+vec3f(0.,-.333,.333)));
+      let energy=exp(-4.2*path*path-1.5*age)*(1.-smoothstep(2.25,2.6,age));
+      color+=spectrum*(.11+crest*crest*crest)*energy*sqrt(hit.w)*g.skipping.x;
+    }
+  }
   color+=rig(p,n,view,volume,.11);
-  return vec4f(atmospheric(p,color),1.);
+  return vec4f(atmospheric(p,waterPaint(color)),1.);
+}
+
+// Trace a refracted sun ray from each moving grid vertex down to terrain.
+// The receiver projection folds where rays cross. Additive blending sums
+// the footprints and the Jacobian scales flux inversely with their area.
+@group(1) @binding(4) var sunMap:texture_2d<f32>;
+@group(1) @binding(5) var<storage,read> terrainHeight:array<f32>;
+struct Beam{
+ @builtin(position) position:vec4f,
+ @location(0) source:vec2f,
+ @location(1) strength:f32,
+}
+fn receiver(p:vec2f)->f32{
+ let uv=(p-vec2f(0.,g.pool.y))/g.pool.x+.5;
+ let cellId=vec2u(clamp(uv*256.,vec2f(0.),vec2f(255.)));
+ return min(-.04,terrainHeight[cellId.y*256u+cellId.x]);
+}
+@vertex fn rayVS(@builtin(vertex_index) id:u32)->Beam {
+ let v=waveVertex(id);
+ let p=v.world;
+ let dir=refract(-normalize(g.sun.xyz),normalize(v.normal),1./g.fluid.w);
+ let slope=dir.xz/max(.13,-dir.y);
+ let first=p.xz+slope*max(.02,p.y-receiver(p.xz));
+ let landing=p.xz+g.focusRays.y*slope*max(.02,p.y-receiver(first));
+ let offset=vec2f(0.,g.pool.y);
+ let uv=(landing-offset)/g.pool.x;
+ let incident=(p.xz-offset)/g.pool.x;
+ return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.foam.x));
+}
+@fragment fn rayFS(v:Beam)->@location(0) vec4f{
+ let x=dpdx(v.source)*g.lensTrim.z;
+ let y=dpdy(v.source)*g.lensTrim.z;
+ let flux=abs(x.x*y.y-x.y*y.x);
+ return vec4f(min(6.,pow(min(8.,flux),g.expose.x))*v.strength,0.,0.,1.);
+}
+fn sampleBeam(p:vec2f,unit:f32)->f32{
+ let r=unit*g.focusRays.z*vec2f(1.,0.);
+ let uv=clamp(p,vec2f(r.x+unit),vec2f(1.-r.x-unit));
+ let a=textureSampleLevel(sunMap,linear,uv,0.).r;
+ if(g.focusRays.z<.01){return a;}
+ return .4*a+.15*(
+ textureSampleLevel(sunMap,linear,uv+r,0.).r+
+ textureSampleLevel(sunMap,linear,uv-r,0.).r+
+ textureSampleLevel(sunMap,linear,uv+r.yx,0.).r+
+ textureSampleLevel(sunMap,linear,uv-r.yx,0.).r);
 }

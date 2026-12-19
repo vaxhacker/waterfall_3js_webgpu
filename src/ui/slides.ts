@@ -6,6 +6,8 @@ import {
   type SlideOptions,
   type Transition,
 } from '../sim/slides'
+import './morph'
+import { minHold, type MorphShape } from '../sim/slides'
 import './tours'
 import { presets, type Settings } from '../sim/settings'
 import { shared, action } from './shared'
@@ -210,12 +212,13 @@ export class SlideSettings extends LitElement {
     const incoming = this.options.in / speed
     const outgoing = this.options.out / speed
     if (
+      changes.has('options') ||
       this.demo.mode !== mode ||
       this.demo.hold !== 0.9 ||
       this.demo.in !== incoming ||
       this.demo.out !== outgoing
     ) {
-      this.demo = { mode, hold: 0.9, out: outgoing, in: incoming }
+      this.demo = { ...this.options, mode, hold: 0.9, out: outgoing, in: incoming }
     }
     if (!changes.has('index') && !changes.has('preview') && !changes.has('editor')) return
     this.release()
@@ -225,19 +228,23 @@ export class SlideSettings extends LitElement {
     }, 145)
   }
   private change(options: Partial<SlideOptions>) {
-    emit(this, 'configure', { ...this.options, ...options })
+    const next = options === defaultSlides ? { ...defaultSlides } : { ...this.options, ...options }
+    next.hold = Math.max(minHold(next), next.hold)
+    emit(this, 'configure', next)
   }
   private range(label: string, key: 'hold' | 'out' | 'in') {
     const seconds = this.options[key]
     const hold = key === 'hold'
     return html`<label
-      >${label}<output>${seconds.toFixed(hold ? 0 : 1)} s</output>
+      >${label}<output
+        >${hold && seconds === 0 ? 'Continuous' : seconds.toFixed(hold && Number.isInteger(seconds) ? 0 : 1) + ' s'}</output
+      >
       <input
         type="range"
         aria-label=${label}
-        min=${hold ? 1 : 0}
+        min=${hold ? minHold(this.options) : 0}
         max=${hold ? 180 : 10}
-        step=${hold ? 1 : 0.1}
+        step="0.1"
         .value=${String(seconds)}
         @input=${(e: Event) => this.change({ [key]: (e.target as HTMLInputElement).valueAsNumber })}
       />
@@ -306,7 +313,18 @@ export class SlideSettings extends LitElement {
                     ${presets[this.index]!.name} → ${presets[(this.index + 1) % presets.length]!.name}
                   </div>
                 </div>
-                ${this.options.mode === 'Cut' ? nothing : html`<div class="lineup">${this.range(blending ? 'First half' : 'Fade out', 'out')}${this.range(blending ? 'Second half' : 'Fade in', 'in')}</div>`} `
+                ${this.options.mode === 'Cut' ? nothing : html`<div class="lineup">${this.range(blending ? 'First half' : 'Fade out', 'out')}${this.range(blending ? 'Second half' : 'Fade in', 'in')}</div>`}
+                ${
+                  blending
+                    ? html`<div class="modes">
+                          ${[0, 0.5, 1].map((hold) => html`<button ?disabled=${hold < minHold(this.options)} aria-pressed=${hold === this.options.hold} @click=${() => this.change({ hold })}>${hold === 0 ? 'Continuous' : hold + ' s'}</button>`)}
+                        </div>
+                        <morph-controls
+                          .options=${this.options}
+                          @shape-change=${(event: CustomEvent<Partial<MorphShape>>) => this.change(event.detail)}
+                        ></morph-controls>`
+                    : nothing
+                } `
         }
       </section>`
   }

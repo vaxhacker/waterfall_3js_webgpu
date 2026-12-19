@@ -1,6 +1,9 @@
+import { electronica } from './electronica'
+import { questScenes } from './quest'
+import { showcase } from './show'
 import { validateSettings } from './config'
-import { presets, preset, type Settings } from './settings'
-import { transitions, type SlideOptions, type Transition } from './slides'
+import { initialClock, motionDefaults, presets, preset, type Settings } from './settings'
+import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -22,6 +25,38 @@ export function cue(
 ): Cue {
   return { scene, hold, mode, out, in: incoming }
 }
+// The current cue controls the exit. These six variations share a clock
+// with the simulation, so pausing freezes the fractal and its modulation.
+function spiral(
+  name: string,
+  x: number,
+  y: number,
+  zoom: number,
+  strength: number,
+  swirl: number,
+  seconds: number,
+): Cue {
+  const base = preset(sceneIndex(name))
+  return {
+    ...cue(name, 0, swirl < 0 ? 'Soft morph' : 'Cascade morph', seconds * 0.5, seconds * 0.5),
+    feather: 82,
+    warp: 44,
+    swirl,
+    settings: {
+      ...base,
+      detailGain: 0.8,
+      detailLayers: 6,
+      detailDrift: 0.11,
+      julia: strength,
+      juliaX: x,
+      juliaY: y,
+      juliaZoom: zoom,
+      rateB: 0.037,
+      depthB: 2,
+      routes: { ...base.routes, juliaZoom: 2 },
+    },
+  }
+}
 export const tours: Tour[] = [
   {
     name: 'Opening night',
@@ -33,6 +68,49 @@ export const tours: Tour[] = [
       cue('The Great Red Spot', 11, 'Cascade morph', 2, 2),
       cue('The Sunken Sun', 9),
       cue('The Dreaming Reef', 12),
+    ],
+  },
+  {
+    name: 'Signal orbit',
+    loop: true,
+    cues: [
+      cue('Periapsis', 7, 'Bitshift', 0.4, 0.6),
+      cue('Memory Card Sea', 6, 'Bitshift', 0.4, 0.6),
+      cue('Tunnel Vision', 5, 'Ring mod', 0.8, 1.2),
+      cue('Exit Through Europa', 5, 'Ring mod', 1, 1),
+      cue('Gravity Rose', 6, 'Soft morph', 1.2, 1.8),
+      cue('Two Oceans', 8, 'Soft morph', 1, 1),
+    ],
+  },
+  showcase,
+  {
+    name: '100% Electronica',
+    loop: true,
+    cues: electronica.map(({ name }, i) =>
+      cue(
+        name,
+        i === 8 ? 8 : 6,
+        (['Cascade morph', 'Bitshift', 'Ring mod', 'Soft morph'] as const)[i % 4]!,
+        i % 4 === 0 ? 1.3 : 0.65,
+        i % 4 === 0 ? 1.7 : 0.85,
+      ),
+    ),
+  },
+  {
+    name: 'The Bell of Briarfall',
+    loop: true,
+    cues: questScenes.map(({ name, exit }) => ({ scene: name, ...exit })),
+  },
+  {
+    name: 'Fractal Fever',
+    loop: true,
+    cues: [
+      spiral('Glass Harmonica', -0.745, 0.113, 1.2, 0.48, 24, 7),
+      spiral('Mycelium Engine', -0.8, 0.156, 0.85, 0.78, -43, 8),
+      spiral('Infinite Fold', -0.4, 0.6, 1.38, 0.88, 33, 6),
+      spiral('Exit Through Europa', 0.285, 0.01, 1.64, 0.58, -28, 8),
+      spiral('Motor Oil Mirage', -0.70176, -0.3842, 1.3, 0.76, 52, 6),
+      spiral('Solar Disc', -0.835, -0.2321, 1, 0.61, -22, 7),
     ],
   },
   {
@@ -117,7 +195,9 @@ export function parseTour(source: string): Tour {
       typeof c.mode !== 'string' ||
       !Object.hasOwn(transitions, c.mode) ||
       ![c.hold, c.out, c.in].every(Number.isFinite) ||
-      c.hold < 1 ||
+      c.hold < minHold(c) ||
+      [c.feather, c.warp].some((v) => v !== undefined && (!Number.isFinite(v) || v < 0 || v > 100)) ||
+      (c.swirl !== undefined && (!Number.isFinite(c.swirl) || Math.abs(c.swirl) > 100)) ||
       c.hold > 180 ||
       Math.min(c.out, c.in) < 0 ||
       Math.max(c.out, c.in) > 10
@@ -125,18 +205,24 @@ export function parseTour(source: string): Tour {
       throw Error(`Check the scene, transition and timing on cue ${i + 1}.`)
     return {
       ...cue(c.scene, c.hold, c.mode, c.out, c.in),
-      ...(c.settings ? { settings: validateSettings(c.settings) } : {}),
+      ...(c.feather !== undefined ? { feather: c.feather } : {}),
+      ...(c.warp !== undefined ? { warp: c.warp } : {}),
+      ...(c.swirl !== undefined ? { swirl: c.swirl } : {}),
+      ...(c.settings ? { settings: validateSettings({ ...motionDefaults, ...c.settings }) } : {}),
     }
   })
   return { name: data.name.trim(), loop: data.loop, cues }
 }
 export function cueSettings(c: Cue, display: Settings): Settings {
   const base = c.settings ?? preset(sceneIndex(c.scene), display)
-  return { ...base, hdr: display.hdr, quality: display.quality, size: display.size }
+  return { ...base, lfoClock: initialClock, hdr: display.hdr, quality: display.quality, size: display.size }
 }
 export class TourPlayer {
   private index = 0
   constructor(readonly tour: Tour) {}
+  get position() {
+    return this.index
+  }
   get current() {
     return this.tour.cues[this.index]!
   }

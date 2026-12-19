@@ -1,0 +1,133 @@
+import type { Settings } from './settings'
+
+export const opticsDefaults = {
+  rayFocus: 0,
+  rayDepth: 1,
+  raySpread: 0.7,
+  rayPrism: 0.8,
+  rayContrast: 1.6,
+  shutter: 0,
+  trailMix: 0.8,
+  trailThreshold: 0.54,
+  trailGain: 1.1,
+  trailTint: 205,
+  trailColor: 0.27,
+  bubbleRadius: 0,
+  bubbleX: 50,
+  bubbleY: 53,
+  bubbleSpeed: 0,
+  bubbleEdge: 12,
+  bubbleScale: 1,
+  bubbleRim: 0.16,
+}
+export const opticsControls = {
+  rayFocus: ['Focused sunlight', 0, 4, 0.01, '×'],
+  rayDepth: ['Receiver depth', 0.1, 2, 0.01, '×'],
+  raySpread: ['Sun blur', 0, 5, 0.05, 'px'],
+  rayPrism: ['Spectral offset', 0, 6, 0.05, 'px'],
+  rayContrast: ['Focus contrast', 0.1, 4, 0.01, '×'],
+  shutter: ['Shutter half-life', 0, 5, 0.01, 's'],
+  trailMix: ['Trail opacity', 0, 1, 0.01, ''],
+  trailThreshold: ['Light threshold', 0, 5, 0.01, ''],
+  trailGain: ['Trail gain', 0.2, 4, 0.01, '×'],
+  trailTint: ['Trail hue', 0, 360, 1, '°'],
+  trailColor: ['Tint strength', 0, 1, 0.01, ''],
+  bubbleRadius: ['Lens radius', 0, 100, 1, '%'],
+  bubbleX: ['Lens horizontal', 0, 100, 0.1, '%'],
+  bubbleY: ['Lens vertical', 0, 100, 0.1, '%'],
+  bubbleSpeed: ['Spray time', -2, 2, 0.01, '×'],
+  bubbleEdge: ['Soft edge', 1, 100, 1, '%'],
+  bubbleScale: ['Magnification', 1, 4, 0.01, '×'],
+  bubbleRim: ['Lens rim', 0, 1, 0.01, ''],
+} as const
+export const opticsAdvice: Record<keyof typeof opticsDefaults, string> = {
+  rayFocus: 'Project sunlight through the moving wave grid onto the bed. Zero skips the extra GPU pass.',
+  rayDepth: 'Scale the distance a refracted ray travels to the terrain before depositing light.',
+  raySpread: 'Spread the refracted sunlight across neighboring pixels to soften narrow bright lines.',
+  rayPrism: 'Separate the red and blue samples around each bright focus.',
+  rayContrast: 'Raise the concentration of light needed to form a bright caustic.',
+  shutter: 'Time before a previous bright sample fades to half intensity. Zero frees the history texture.',
+  trailMix: 'Blend the accumulated light into the current image before bloom and film.',
+  trailThreshold: 'Minimum scene brightness that leaves a trail. Raise this to isolate glints.',
+  trailGain: 'Amplify retained highlights once before the film pass.',
+  trailTint: 'Color of the long exposure streaks.',
+  trailColor: 'Mix the trail tint with the natural highlights.',
+  bubbleRadius: 'Radius of the local spray clock as a fraction of image height. Shift-click to center it.',
+  bubbleX: 'Position from the left edge of the picture.',
+  bubbleY: 'Position from the top edge of the picture.',
+  bubbleSpeed: 'Run the waterfall spray inside the lens backward, frozen, or up to twice as fast.',
+  bubbleEdge: 'Feather between the two spray clocks.',
+  bubbleScale: 'Enlarge the water and scenery under the lens.',
+  bubbleRim: 'Brightness of the thin edge of the lens.',
+}
+
+export const opticsRecipes = {
+  'Sun pool': { rayFocus: 1.72, rayContrast: 1.4, rayPrism: 1.25, raySpread: 0.8 },
+  'Silver trails': {
+    shutter: 0.37,
+    trailMix: 0.9,
+    trailTint: 205,
+    trailColor: 0.44,
+    trailGain: 1.26,
+    trailThreshold: 0.55,
+  },
+  'Stopped spray': { bubbleRadius: 21, bubbleSpeed: 0, bubbleScale: 1.54, bubbleEdge: 15, bubbleRim: 0.3 },
+  Rewind: { bubbleRadius: 27, bubbleSpeed: -0.32, bubbleScale: 1.15, bubbleRim: 0.26 },
+  Afterglow: {
+    shutter: 0.64,
+    trailThreshold: 0.68,
+    trailGain: 1.34,
+    trailColor: 0.64,
+    trailTint: 178,
+    rayFocus: 1.85,
+    bubbleRadius: 22,
+    bubbleSpeed: 0.085,
+    bubbleScale: 1.26,
+  },
+  Off: opticsDefaults,
+} satisfies Record<string, Partial<Settings>>
+
+// Keep the two time domains independent of frame rate. Zero local speed
+// captures the instant of activation even when simulation time is hours old.
+export class OpticalClock {
+  private previous = -1
+  private local = 0
+  private active = false
+  private recording = false
+  reset() {
+    this.previous = -1
+    this.recording = this.active = false
+  }
+  tick(time: number, s: Settings) {
+    const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous
+    const running = s.bubbleRadius > 0
+    this.local = running && this.active && this.previous <= time ? this.local + dt * s.bubbleSpeed : time
+    const retention =
+      this.recording && s.shutter > 0 && time >= this.previous ? Math.pow(0.5, dt / s.shutter) : 0
+    this.recording = s.shutter > 0
+    this.previous = time
+    this.active = running
+    return [
+      s.rayFocus,
+      s.rayDepth,
+      s.raySpread,
+      s.rayPrism,
+      s.rayContrast,
+      retention,
+      s.trailMix,
+      s.trailThreshold,
+      s.trailGain,
+      (s.trailTint * Math.PI) / 180,
+      s.trailColor,
+      this.local,
+      s.bubbleX * 0.01,
+      s.bubbleY * 0.01,
+      s.bubbleRadius * 0.01,
+      s.bubbleEdge * 0.01,
+      s.bubbleScale,
+      s.bubbleRim,
+      0,
+      0,
+    ]
+  }
+}

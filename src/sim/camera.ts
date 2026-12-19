@@ -31,11 +31,23 @@ export class CameraRig {
 
   frame(s: Settings) {
     this.reset()
-    if (s.path === 'Upstream' && s.riverEnabled) {
-      this.target.set(-0.72, 5.9, -3.26 - s.riverLength * 0.34)
-      this.radius = 11 + s.riverLength * 0.28
-      this.pitch = 0.86
-      this.yaw = -0.25
+    if (s.waterfallShape === 'Horseshoe' && s.path === 'Upstream') {
+      this.target.set(-0.72, 3.36, -2.4)
+      this.radius = 16.5
+      this.pitch = 0.44
+      this.yaw = 0.36
+    } else if (s.path === 'Upstream' && s.riverEnabled) {
+      // Look across the brink from downstream. Tighter gorges need a
+      // straighter sight line to clear the near wall.
+      const palms = s.palms >= 8
+      const open = s.region === 'Open highlands' && s.riverWidth > 2 && !palms
+      const short = clamp((12 - s.riverLength) / 8, 0, 1)
+      const narrow = clamp((2.8 - s.riverWidth) / 1.8, 0, 1)
+      this.target.set(-0.72, 3.92, -3.26 - s.riverLength * 0.08)
+      this.radius = 15.1 + s.riverLength * 0.105
+      // A short or confined reach disappears behind its own sill from below.
+      this.pitch = (open ? 0.46 : 0.55) + 0.21 * short + 0.09 * narrow + (palms ? 0.08 : 0)
+      this.yaw = open ? 0.66 : palms ? 0.03 : 0.19
     } else if (s.region === 'Power station') {
       this.target.set(-0.2, 7.1, -5)
       this.pitch = -0.118
@@ -76,6 +88,7 @@ export class CameraRig {
       this.yaw = -0.088
       this.radius = 12.95
     } else if (s.region === 'Basalt needles') {
+      if (s.waterfallShape === 'Latourell') this.yaw = -0.23
       this.pitch = 0.27
       this.radius = 15
     }
@@ -172,6 +185,7 @@ export class CameraRig {
     const heading =
       yaw +
       (path === 'Orbit' ? t : path === 'Drift' ? (s?.panArc ?? 9) * deg * Math.sin(t) : 0) +
+      (path === 'Upstream' && s?.riverEnabled && !this.reducedMotion ? 0.075 * Math.sin(t) : 0) +
       deg * (entry * 3.6 * Math.cos(4 * u) + sway * 1.12 * Math.sin(angle))
     const distance =
       r *

@@ -22,7 +22,11 @@ const scenes = presets.map(({ name, description }, index) => {
 const rows = Math.ceil(scenes.length / 8)
 const groups = [
   ...new Set([
+    'Natural wonders',
+    'World falls',
     'Headliners',
+    'Briarfall',
+    'Electronica',
     'Encore',
     'Nightfall',
     'Showpieces',
@@ -47,6 +51,7 @@ function thumbnail(index: number) {
 
 export class PresetBrowser extends LitElement {
   static override properties = {
+    preview: { attribute: false },
     index: { type: Number },
     group: { state: true },
     query: { state: true },
@@ -56,7 +61,7 @@ export class PresetBrowser extends LitElement {
   declare group: string
   declare query: string
   declare inspected: number
-  preview?: Preview
+  declare preview?: Preview
   private pending = 0
   private stop: (() => void) | undefined
   private readonly wide = matchMedia('(min-width: 900px) and (min-height: 520px)')
@@ -187,7 +192,7 @@ export class PresetBrowser extends LitElement {
       }
       option {
         color: white;
-        background: #10272b;
+        background: hsl(var(--tint) 11%);
       }
       .close {
         border: 1px solid #fff2;
@@ -258,7 +263,7 @@ export class PresetBrowser extends LitElement {
       }
       .actions button:last-child {
         color: var(--aqua);
-        background: #72f3dc12;
+        background: color-mix(in srgb, var(--aqua) 7%, transparent);
       }
       .actions button:is(:hover, :focus-visible) {
         background: var(--aqua);
@@ -301,7 +306,12 @@ export class PresetBrowser extends LitElement {
         box-shadow: inset 0 0 0 1px #fff2;
       }
       .card::before {
-        background: linear-gradient(0deg, #030d10f2 0%, #030d109c 31%, transparent 75%);
+        background: linear-gradient(
+          0deg,
+          hsl(var(--tint) 4% / 0.95) 0%,
+          hsl(var(--tint) 4% / 0.61) 31%,
+          transparent 75%
+        );
         z-index: -1;
       }
       .card:is(:hover, :focus-visible)::after {
@@ -391,7 +401,7 @@ export class PresetBrowser extends LitElement {
         width: 100%;
         height: 100%;
         opacity: 0;
-        transition: opacity 0.18s;
+        transition: opacity 0s;
       }
       .live {
         left: 12px;
@@ -410,6 +420,7 @@ export class PresetBrowser extends LitElement {
       }
       canvas[data-time] {
         opacity: 1;
+        transition: opacity 0.26s ease-in-out;
       }
       h4 {
         font-size: clamp(23px, 2vw, 34px);
@@ -579,6 +590,26 @@ export class PresetBrowser extends LitElement {
     this.release()
     super.disconnectedCallback()
   }
+  protected override firstUpdated() {
+    const list = this.renderRoot.querySelector('article')!
+    const card = list.querySelector<HTMLElement>('.card[aria-pressed="true"]')
+    if (!card) return
+    list.scrollTop = Math.max(
+      0,
+      card.getBoundingClientRect().top -
+        list.getBoundingClientRect().top -
+        (list.clientHeight - card.offsetHeight) * 0.43,
+    )
+  }
+  protected override updated(changes: Map<PropertyKey, unknown>) {
+    if (
+      changes.has('preview') &&
+      this.preview &&
+      (this.inspected >= 0 || (this.group === all && !this.query)) &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      this.cue(this.inspected < 0 ? this.index : this.inspected)
+  }
   private release = () => {
     clearTimeout(this.pending)
     this.stop?.()
@@ -587,12 +618,12 @@ export class PresetBrowser extends LitElement {
     if (canvas) delete canvas.dataset.time
   }
   private cue(i: number) {
-    if (!this.wide.matches) return
+    if (!this.wide.matches || (i === this.inspected && this.stop)) return
     this.release()
     this.inspected = i
     this.pending = window.setTimeout(() => {
       this.stop = this.preview?.(this.renderRoot.querySelector('canvas')!, i)
-    }, 165)
+    }, 105)
   }
   private filter(group: string, query: string) {
     this.release()

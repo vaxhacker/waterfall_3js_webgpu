@@ -1,5 +1,6 @@
+import { placeTerrain } from './place-terrain'
+import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
-import { detailed } from './field'
 import { IcosahedronGeometry, Vector3 } from 'three'
 import { station } from './station'
 import { PIT } from '../sim/hearth'
@@ -34,9 +35,7 @@ const power = (n: number, k: number) => Math.sign(n) * Math.abs(n) ** k
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
 export function landscape(s: Settings, preview = false, scratch?: Float32Array) {
-  const block = s.look === 'Voxel' ? s.blockSize : 0
-  const photo = detailed(s),
-    ordinary = s.space === 'Gorge'
+  const ordinary = s.space === 'Gorge'
   const area = regions.indexOf(s.region)
   const roots: Root[] = []
   const dryFlat = area === 10 && s.flow === 0
@@ -48,8 +47,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   // Preview buffers are reused after synchronous GPU upload. Grow on demand
   // for densely planted or highly tessellated scenes.
-  let data = scratch ?? new Float32Array((preview ? 4 : photo ? 24 : 32) * 1024 * 1024)
+  let data = scratch ?? new Float32Array((preview ? 4 : 24) * 1024 * 1024)
   let cursor = 0
+  let onRiver = false
   const templates = (preview ? [0, 1, 2, 3] : [1, 2, 4, 7]).map((d) =>
     new IcosahedronGeometry(1, d).getAttribute('position'),
   )
@@ -77,8 +77,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       data[cursor++] = norm.x
       data[cursor++] = norm.y
       data[cursor++] = norm.z
-      data[cursor++] = mat
-      data[cursor++] = shade
+      // The moving channel sits on a fixed rock foundation. Keep its
+      // reference mesh out of the pool raster, and mark it for riverBank().
+      data[cursor++] = onRiver && mat === 0 ? 0.01 : mat
+      data[cursor++] = onRiver ? -shade : shade
     }
   }
   function rock(
@@ -93,35 +95,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     tilt = (rand() - 0.5) * 0.6,
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
-    if (photo && mat === 4) return
-    if (photo && mat === 5 && ordinary) return
-    if (photo && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
-      return
-    if (photo && mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
-    if (block && mat === 0) {
-      const snap = (v: number) => block * Math.round(v / block)
-      const x0 = snap(x - rx),
-        x1 = Math.max(x0 + block, snap(x + rx)),
-        z0 = snap(z - rz),
-        z1 = Math.max(z0 + block, snap(z + rz))
-      const lo = snap(y - ry),
-        hi = Math.max(lo + block, snap(y + ry))
-      const base: Vertex[] = [
-        [x0, lo, z1],
-        [x1, lo, z1],
-        [x1, lo, z0],
-        [x0, lo, z0],
-      ]
-      const roof = base.map(([u, , v]): Vertex => [u, hi, v])
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4
-        tri(base[i]!, base[j]!, roof[j]!, 0, 0.78)
-        tri(base[i]!, roof[j]!, roof[i]!, 0, 0.78)
-      }
-      tri(roof[0]!, roof[1]!, roof[2]!, 0, 1)
-      tri(roof[0]!, roof[2]!, roof[3]!, 0, 1)
-      return
-    }
+    if (mat === 4) return
+    if (mat === 5 && ordinary) return
+    if (mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1) return
+    if (mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
     const avg = Math.cbrt(rx * ry * rz)
     const pos = templates[avg < 0.19 ? 0 : avg < 0.6 || mat === 4 ? 1 : avg < 1.4 ? 2 : 3]!
     const s = rand() * 9,
@@ -144,59 +121,6 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
     for (let i = 0; i < pos.count; i += 3) tri(vertex(i), vertex(i + 1), vertex(i + 2), mat, shade)
   }
-  function pine(x: number, y: number, z: number, h: number, far: boolean) {
-    const lean = h * (rand() - 0.5) * 0.14
-    const w = (0.085 + rand() * 0.09) * h
-    const shade = 0.5 + rand() * 0.85
-    for (let i = 0; i < 4; i++) {
-      const t = (i * Math.PI) / 2
-      tri(
-        [x + h * 0.018 * Math.cos(t), y, z + h * 0.018 * Math.sin(t)],
-        [x + lean, y + h, z],
-        [x - h * 0.018 * Math.sin(t), y, z + h * 0.018 * Math.cos(t)],
-        2,
-        shade,
-        up,
-      )
-    }
-    const branches = far ? 38 : 150
-    for (let i = 0; i < branches; i++) {
-      const f = 0.08 + (0.91 * i) / branches,
-        t = i * 2.4 + rand(),
-        ax = x + lean * f,
-        ay = y + f * h
-      const r = w * (1.1 - f) ** 0.74 * (0.5 + 0.65 * rand()),
-        cos = Math.cos(t),
-        sin = Math.sin(t)
-      const tx = ax + r * cos,
-        tz = z + r * sin,
-        ty = ay - r * (0.06 + rand() * 0.63)
-      const n: Vertex = [cos, 0.4, sin]
-      tri([ax, ay + h * 0.05, z], [tx, ty, tz], [ax, ay - r * 0.45, z], 1, shade, n)
-      const count = far ? 2 : 6
-      for (let j = 0; j < count; j++) {
-        const alpha = rand(),
-          sign = j % 2 === 0 ? -1 : 1
-        const dx = ax + cos * r * alpha,
-          dz = z + sin * r * alpha,
-          dy = ay + (ty - ay) * alpha
-        const length = r * (0.28 + rand() * 0.31)
-        tri(
-          [dx, dy, dz],
-          [
-            dx + length * (cos + sin * sign),
-            dy + length * (rand() - 0.65),
-            dz + length * (sin - cos * sign),
-          ],
-          [dx + 0.3 * r * cos, dy - r * 0.21, dz + 0.3 * r * sin],
-          1,
-          shade * (0.7 + 0.5 * rand()),
-          n,
-        )
-      }
-    }
-  }
-
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   // Close the simulation perimeter with sloping ground and a distant ridge.
@@ -211,16 +135,22 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const scree = 0.24 * Math.sin(2.56 * x + 0.92 * z) * Math.cos(z * 2.45)
     const ridges = 0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z)) + 0.36 * Math.cos(0.26 * z + 0.2 * x)
     const rise = Math.max(0, j - 5)
-    const y =
-      j === 0
-        ? -s.depth - 0.02
-        : Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree + rise * (0.56 + ridges * 0.35)
+    // Keep the original submerged shelf. Above the strand, broad strata
+    // split into gullies, with softer dune crests in the pyramid valley.
+    const shelf = Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree
+    const spur = Math.abs(Math.sin(x * 0.54 + z * 0.18 + 0.69 * fold))
+    const cliff = rise * (0.54 + ridges * 0.35 + 0.073 * spur)
+    const terrace = Math.sin(4.3 * cliff + 0.49 * fold) * 0.14
+    const dune = rise * (0.29 + ridges * 0.19) + 0.38 * Math.sin(0.59 * x + 0.26 * z + ridges)
+    const relief = area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
+    const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
     return [x, y, z]
   }
-  for (let i = 0; i < 196; i++)
+  const sectors = preview ? 156 : 336
+  for (let i = 0; i < sectors; i++)
     for (let j = 0; j < 26; j++) {
-      const a = (TAU * i) / 196,
-        b = (TAU * (i + 1)) / 196
+      const a = (TAU * i) / sectors,
+        b = (TAU * (i + 1)) / sectors
       const l = ridge(a, j),
         r = ridge(b, j),
         u = ridge(a, j + 1),
@@ -231,15 +161,17 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   // Fractured ledges and the river shelf.
   for (let i = 0; i < 10; i++) {
     const x = -6.4 + i * 1.17
-    rock(x, 2.45, -5.7, 1.35, 3.26 + rand() * 0.38, 2.25, 0.31, 0, 0.04)
-    rock(x, LIP - 0.75 - rand() * 0.23, -4.86, 1.05, 0.75, 1.62, 0.44, 0, 0.07)
+    const bed = s.riverEnabled ? 0.96 : 0
+    // Recess the natural lip behind the concrete gate faces.
+    const recess = s.region === 'Power station' ? 2 : 0
+    rock(x, 2.45 - bed, -5.7 - recess, 1.35, 3.26 + rand() * 0.38, 2.25, 0.31, 0, 0.04)
+    rock(x, LIP - 0.75 - bed - rand() * 0.23, -4.86 - recess, 1.05, 0.75, 1.62, 0.44, 0, 0.07)
   }
   for (let i = 0; i < 28; i++) {
     const x = rand() * 12 - 6.8
     const z = -2.95 - rand() * 0.65
     rock(x, rand() * 1.1 - 0.3, z, 0.55 + rand(), 0.55 + rand() * 1.25, 0.35 + rand() * 0.65)
   }
-  const plants: Vertex[] = []
   for (const side of [-1, 1]) {
     for (let i = 0; i < 54; i++) {
       const z = rand() * 25 - 12
@@ -249,7 +181,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       const peak =
         s.rockHeight * (area >= 6 ? 1.4 + 2.1 * rand() : area === 4 ? 2 + rand() * 12 : slope * h)
       const radius = s.rockWidth * (area === 4 ? 0.56 : 1 + rand() * 1.8)
-      const lane = x * (open ? 1.2 : 1)
+      const lane = x * (open ? 1.2 : 1) + (s.riverEnabled && z < -2 ? 3.2 * side : 0)
       rock(
         lane,
         peak / 2 - 1,
@@ -261,7 +193,6 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         0,
         (rand() - 0.5) * 0.28 + s.rockTilt * side * 0.45,
       )
-      plants.push([lane, peak - 0.6, z])
     }
     for (let i = 0; i < 78; i++) {
       const z = rand() * 15 - 4
@@ -306,17 +237,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       const r = 0.35 + rand() * 1.14
       const y = rand() * (open ? 2.4 : 6.95)
       rock(x, y, z, r, 0.48 + rand(), r * 1.17, 0.5, 0, side * (rand() - 0.22))
-      if (j % 3 === 0) plants.push([x, y + 0.55, z])
     }
   }
   rock(1.08, 4.86, -3.08, 0.65, 1.54, 0.54, 0.47)
   rock(-1.64, 6.22, -3.31, 0.37, 0.32, 0.54, 0.58)
   rock(-3.06, 3.1, -2.35, 0.82, 0.59, 1.12, 0.48)
-  if (area === 2 || area === 3) {
+  placeTerrain(s, tri, preview)
+  cavern(s, tri, preview)
+  if (area === 3) {
     for (let i = 0; i < 95; i++) {
       const u = (i / 94) * Math.PI
-      const h = area === 2 ? 7.6 * s.caveHeight : 8
-      const z = area === 2 ? rand() * 7 - 0.7 : rand() * 2 - 2
+      const h = 8
+      const z = rand() * 2 - 2
       rock(
         -0.78 + Math.cos(u) * 6.8,
         Math.sin(u) * h + 1.35,
@@ -328,14 +260,6 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         6,
       )
     }
-    if (area === 2)
-      for (let i = 0; i < 58; i++) {
-        const x = rand() * 15 - 8,
-          z = rand() * 9 + 1.9
-        rock(x, 9.0 * s.caveHeight + rand(), z, 2.6, 1 + rand() * 1.4, 2.45, 0.5, 6)
-        const length = 0.31 + rand() ** 3 * 1.8
-        rock(x, 8.42 * s.caveHeight - length * 0.54, z, 0.17 + rand() * 0.33, length, 0.28, 0.85, 6, 0)
-      }
   }
   // Outside the original channel extend the banks and close the far end.
   for (let z = 10.7; z < s.basin - 10; z += 1.36) {
@@ -348,29 +272,61 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   for (let i = -5; i <= 5; i++)
     rock(i * 1.25, -0.35, s.basin - 12.5 + rand(), 1.7, 1.16 + rand() * 0.82, 1.5, 0.59)
   if (s.altar) {
-    // Stepped basalt dais in the shallows, with two carved uprights.
-    const slab = (x: number, z: number, w: number, d: number, y: number, top: number) => {
-      const base: Vertex[] = [
-        [x - w, y, z + d],
-        [x + w, y, z + d],
-        [x + w, y, z - d],
-        [x - w, y, z - d],
-      ]
-      const roof = base.map(([u, , v]): Vertex => [u, top, v])
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4
-        tri(base[i]!, base[j]!, roof[j]!, 4, 0.67)
-        tri(base[i]!, roof[j]!, roof[i]!, 4, 0.67)
-      }
-      tri(roof[0]!, roof[1]!, roof[2]!, 4, 0.92)
-      tri(roof[0]!, roof[2]!, roof[3]!, 4, 0.92)
+    // The cut stone sits on a fractured outcrop. Bedrock continues below
+    // the pool floor and the ledges above it split the current to both sides.
+    const savedSeed = seed
+    const cx = -0.52,
+      cz = 3.14
+    rock(cx, -0.42, cz, 1.59, 0.67, 1.25, 0.36, 0, -0.024)
+    for (let i = 0; i < 17; i++) {
+      const angle = (TAU * (i + rand() * 0.5)) / 17
+      const r = 0.23 + rand() * 0.37
+      const x = cx + Math.cos(angle) * 1.46
+      const z = cz + Math.sin(angle) * 1.21
+      rock(x, -0.23, z, r, 0.31 + rand() * 0.23, r * 0.86, 0.42)
+      rock(x + 0.24 * Math.cos(angle), -0.17, z + 0.24 * Math.sin(angle), 0.19, 0.22, 0.26)
     }
-    for (let i = 0; i < 3; i++) slab(-0.52, 3.14, 1.68 - i * 0.19, 1.28 - i * 0.18, -0.44, 0.1 + i * 0.14)
-    slab(-0.52, 3.14, 1.08, 0.6, 0.38, 1.38)
-    slab(-0.52, 3.14, 1.27, 0.78, 1.38, 1.56)
+    seed = savedSeed
+    // Clipped corners, a bevel around the coping, and inset courses.
+    const slab = (x: number, z: number, w: number, d: number, y: number, top: number) => {
+      const cut = Math.min(0.12, w * 0.32)
+      const bevel = Math.min(cut * 0.32, (top - y) * 0.2)
+      function rim(height: number, inset: number): Vertex[] {
+        const u = w - inset,
+          v = d - inset
+        return [
+          [x - u + cut, height, z + v],
+          [x + u - cut, height, z + v],
+          [x + u, height, z + v - cut],
+          [x + u, height, z - v + cut],
+          [x + u - cut, height, z - v],
+          [x - u + cut, height, z - v],
+          [x - u, height, z - v + cut],
+          [x - u, height, z + v - cut],
+        ]
+      }
+      const base = rim(y, 0),
+        edge = rim(top - bevel, 0),
+        cap = rim(top, bevel)
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8
+        tri(base[i]!, base[j]!, edge[j]!, 4, 0.67)
+        tri(base[i]!, edge[j]!, edge[i]!, 4, 0.67)
+        tri(edge[i]!, edge[j]!, cap[j]!, 4, 0.88)
+        tri(edge[i]!, cap[j]!, cap[i]!, 4, 0.88)
+        tri([x, top, z], cap[i]!, cap[j]!, 4, 0.92)
+        tri([x, y, z], base[j]!, base[i]!, 4, 0.56)
+      }
+    }
+    slab(cx, cz, 1.34, 0.94, -s.depth - 0.2, 0.28)
+    slab(cx, cz, 1.21, 0.81, 0.28, 0.41)
+    slab(cx, cz, 1.03, 0.6, 0.41, 1.33)
+    slab(cx, cz, 1.11, 0.66, 1.33, 1.4)
+    slab(cx, cz, 1.22, 0.74, 1.4, 1.56)
     for (const side of [-1, 1]) {
-      slab(-0.52 + side * 1.32, 2.67, 0.134, 0.146, 0.24, 1.97)
-      slab(-0.52 + side * 1.32, 2.67, 0.178, 0.197, 1.93, 2.05)
+      const x = cx + side * 1.18
+      slab(x, 2.56, 0.13, 0.14, 0.26, 1.96)
+      slab(x, 2.56, 0.16, 0.17, 1.96, 2.05)
     }
   }
   const groveSeed = seed
@@ -382,44 +338,135 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
   }
   seed = groveSeed
-  if (s.region === 'Power station') station(s, tri)
+  if (s.region === 'Power station') {
+    station(s, tri)
+    // The retaining walls terminate in the exposed shoulders of the valley.
+    for (const side of [-1, 1]) {
+      rock(-0.72 + side * 12.3, -0.42, -8.5, 3.24, 5.6, 4.23, 0.43, 0, side * 0.15)
+      rock(-0.72 + side * 10.97, -0.21, -5.37, 2.38, 3.63, 2.66, 0.49, 0, side * 0.11)
+    }
+    seed = groveSeed
+  }
+  // Fractional material codes distinguish dressed stone, casing and metal
+  // inlays without another vertex buffer or an extra draw call.
+  const casing = 6.125,
+    gilding = 6.25,
+    carving = 6.375,
+    ashlar = 6.4375
+  function face(a: Vertex, b: Vertex, c: Vertex, d: Vertex, kind: number, tone: number) {
+    tri(a, b, c, kind, tone)
+    tri(a, c, d, kind, tone)
+  }
+  function course(
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    bottom: number,
+    top: number,
+    taper = 1,
+    kind = 6,
+  ) {
+    const ring = (y: number, r: number): Vertex[] => [
+      [x - w * r, y, z + d * r],
+      [x + w * r, y, z + d * r],
+      [x + w * r, y, z - d * r],
+      [x - w * r, y, z - d * r],
+    ]
+    const a = ring(bottom, 1),
+      b = ring(top, taper)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      face(a[i]!, a[j]!, b[j]!, b[i]!, kind, 0.93)
+    }
+    face(b[0]!, b[1]!, b[2]!, b[3]!, bottom < 0 ? 4 : kind, 0.97)
+    if (bottom > 0) face(a[3]!, a[2]!, a[1]!, a[0]!, kind, 0.71)
+  }
   if (s.region === 'Pyramids') {
-    // Nested limestone courses, with an eroded lip on the outer rows.
+    const savedSeed = seed
+    // A continuous core supports the toothed casing, even where individual
+    // blocks have spalled. The final course closes to a true apex.
     for (const [cx, z, size] of [
-      [-6.8, -17, 13.7],
-      [8.4, -13, 10.6],
-      [1.9, -30, 17.5],
+      [-8.8, -17.8, 14.1],
+      [9.4, -14, 11.25],
+      [1.1, -32, 19.1],
     ] as const) {
       const height = size * s.monumentHeight
       const x = cx * s.monumentSpacing
       const step = height / s.tiers
-      const point = (level: number, corner: number, lift: number): Vertex => {
-        const r = 0.78 * size * (1 - level / s.tiers)
-        const a = Math.PI * 0.25 + corner * Math.PI * 0.5 + 0.32
-        return [x + Math.SQRT2 * r * Math.cos(a), level * step + lift, z + Math.SQRT2 * r * Math.sin(a)]
-      }
-      for (let i = 0; i < s.tiers; i++)
-        for (let face = 0; face < 4; face++) {
-          const a = point(i, face, 0),
-            b = point(i, face + 1, 0),
-            c = point(i, face, step),
-            d = point(i, face + 1, step)
-          const e = point(i + 1, face, 0),
-            f = point(i + 1, face + 1, 0)
-          const shade = 0.88 + 0.14 * rand()
-          tri(a, c, d, 6, shade)
-          tri(a, d, b, 6, shade)
-          tri(c, e, f, 6, shade)
-          tri(c, f, d, 6, shade)
+      const retreat = (0.78 * size) / s.tiers
+      const cap = Math.max(1, Math.round(s.tiers * 0.069))
+      for (let k = 0; k < 4; k++) {
+        const angle = 0.54 + k * Math.PI * 0.5
+        const nx = Math.sin(angle),
+          nz = Math.cos(angle)
+        const at = (u: number, y: number, r: number): Vertex => [
+          x + nx * r + nz * u,
+          y,
+          z + nz * r - nx * u,
+        ]
+        const base = retreat * s.tiers
+        tri([x, 0.05, z], at(-base, 0.05, base), at(base, 0.05, base), 4, 0.8)
+        for (let i = 0; i < s.tiers; i++) {
+          const r = (s.tiers - i) * retreat
+          const y = step * i,
+            t = y + step
+          if (s.tiers - i <= cap) {
+            tri(at(-r, y, r), at(r, y, r), [x, height, z], gilding, 1)
+            break
+          }
+          const bottom = i === 0 ? -s.depth - 0.2 : y
+          face(at(-r, bottom, r), at(r, bottom, r), at(r, t, r), at(-r, t, r), casing, 0.72)
+          const inner = r - retreat
+          if (inner === 0) tri(at(-r, t, r), at(r, t, r), [x, t, z], gilding, 0.96)
+          else face(at(-r, t, r), at(r, t, r), at(inner, t, inner), at(-inner, t, inner), casing, 0.96)
+          // Stagger adjacent joints. Short return faces catch raking light.
+          const count = Math.ceil((2 * r) / (preview ? 2.25 : 1.03))
+          const offset = (i % 2) * 0.45
+          let left = -r
+          for (let j = 1; j <= count; j++) {
+            const right = j === count ? r : -r + (2 * r * (j - offset)) / count
+            const depth = Math.min(0.135, retreat * 0.56) * (0.44 + 0.56 * rand())
+            const upper = t - step * (0.02 + 0.09 * rand())
+            const tone = 0.77 + 0.38 * rand()
+            const l = left + 0.007,
+              h = right - 0.007
+            const a = at(l, y, r + depth),
+              b = at(h, y, r + depth)
+            const c = at(h, upper, r + depth * 0.89),
+              d = at(l, upper, r + depth * 0.89)
+            face(a, b, c, d, ashlar, tone)
+            face(d, c, at(h, t, r), at(l, t, r), ashlar, tone)
+            face(at(l, y, r), a, d, at(l, t, r), ashlar, tone)
+            face(b, at(h, y, r), at(h, t, r), c, ashlar, tone)
+            left = right
+          }
         }
+      }
     }
+    // Quarry-cut banks with tall tapering markers at the head of the pool.
+    for (const side of [-1, 1]) {
+      const x = -0.72 + side * 6.04
+      course(x, -4.15, 1.06, 1.12, -s.depth - 0.1, 4.63, 0.88)
+      course(x, -4.15, 0.96, 1.03, 4.63, 4.94, 1.07, carving)
+      course(x, -4.15, 0.67, 0.67, 4.94, 5.21, 0.92)
+      course(x, -4.15, 0.42, 0.42, 5.21, 8.06, 0.67, carving)
+      course(x, -4.15, 0.282, 0.282, 8.06, 8.64, 0.01, gilding)
+      for (let j = 0; j < 5; j++) {
+        const u = x + side * (1.68 + j * 1.43)
+        const top = 4.18 - j * 0.58 + rand() * 0.22
+        course(u, -4.4, 0.72, 1.21, -s.depth - 0.1, top, 0.97)
+        course(u, -4.4, 0.75, 1.25, top, top + 0.18, 0.97, carving)
+      }
+    }
+    seed = savedSeed
   }
   // Weathered drums, flutes, capitals and displaced lintels.
   if (area === 6) {
     function drum(x: number, y: number, z: number, rad: number, h: number, sides = 40, offset = 0) {
       function edge(k: number, top: number): Vertex {
         const t = (TAU * k) / sides + offset
-        const r = rad * (1 - 0.045 * top) * (sides > 8 && k % 2 ? 0.935 : 1)
+        const r = rad * (1 - 0.045 * top) * (sides > 8 && k % 2 ? 0.971 : 1)
         return [x + r * Math.sin(t), y + top * h, z + r * Math.cos(t)]
       }
       for (let i = 0; i < sides; i++) {
@@ -430,7 +477,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const tone = 0.81 + rand() * 0.19
         tri(l, r, c, 6, tone)
         tri(c, r, d, 6, tone)
-        tri([x, y + h, z], c, d, 6, tone, up)
+        // The submerged plinth blocks water, while lintels leave the channel clear.
+        tri([x, y + h, z], c, d, y < 0 ? 4 : 6, tone, up)
         tri([x, y, z], r, l, 6, tone, [0, -1, 0])
       }
     }
@@ -439,81 +487,143 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         const x = side * 3.84 - 0.68,
           z = 5.2 - j * 2.3
         const levels = j === 0 ? (side > 0 ? 2 : 4) : j === 1 ? 6 : 8
-        drum(x, -0.4, z, 1.43, 1.19, 4, Math.PI * 0.25)
+        drum(x, -s.depth - 0.1, z, 1.43, s.depth + 0.89, 4, Math.PI * 0.25)
         drum(x, 0.79, z, 0.92, 0.16, 4, Math.PI * 0.25)
-        drum(x, 0.95, z, 0.6, 0.21)
+        drum(x, 0.95, z, 0.64, 0.09)
+        drum(x, 1.04, z, 0.56, 0.05)
+        drum(x, 1.09, z, 0.61, 0.07)
         for (let k = 0; k < levels; k++)
-          drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.754)
+          drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.77)
         const y = 1.16 + 0.77 * levels
-        drum(x, y, z, 0.59, 0.18)
-        drum(x, y + 0.18, z, 0.96, 0.29, 4, Math.PI * 0.25)
-        if (j > 1) rock(x, y + 0.73, z, 0.64, 0.28, 1.2, 0.145, 6, 0)
+        // Turned neck, fillet, sloped echinus and a square abacus.
+        drum(x, y, z, 0.46, 0.08)
+        drum(x, y + 0.08, z, 0.55, 0.06)
+        course(x, z, 0.48, 0.48, y + 0.14, y + 0.31, 1.29, carving)
+        course(x, z, 0.65, 0.65, y + 0.31, y + 0.385, 1, gilding)
+        course(x, z, 0.69, 0.69, y + 0.385, y + 0.47)
+        if (j > 1) {
+          course(x, z, 0.51, 1.15, y + 0.47, y + 0.82)
+          course(x, z, 0.59, 1.15, y + 0.82, y + 0.97, 1, carving)
+          for (let i = -3; i <= 3; i++)
+            course(x + side * 0.56, z + i * 0.32, 0.07, 0.085, y + 0.68, y + 0.82)
+        }
       }
-      for (let j = 0; j < 5; j++)
-        rock(side * (2.36 + j * 0.39) - 0.64, j * 0.18 - 0.12, 2.5, 0.32, 0.26, 1.94, 0.15, 6, 0)
-    }
-    for (let j = 0; j < 15; j++)
-      rock(
-        -0.68 + 3.94 * Math.cos((j * Math.PI) / 14),
-        6.58 + 2.47 * Math.sin((j * Math.PI) / 14),
-        -4.2,
-        0.54,
-        0.54,
-        0.56,
-        0.19,
-        6,
-        (j * Math.PI) / 14,
-      )
-  }
-  const solidCount = cursor / 8
-  if (!photo) {
-    for (let i = 0; i < 115; i++) {
-      const x = rand() * 39 - 19,
-        z = -11 - rand() * 15
-      pine(x, 4.7, z, rand() * 8 + 2, true)
-    }
-    for (const [x, y, z] of plants) pine(x, y, z, rand() * 5 + 1.4, z < -4 || Math.abs(x) > 8)
-    for (let i = 0; i < 42; i++) {
-      const x = rand() * 16 - 8
-      pine(x, 5.4, -5.6 - rand() * 4, rand() * 3.8 + 1.1, false)
-    }
-    function fern(x: number, y: number, z: number, r: number) {
-      for (let i = 0; i < 18; i++) {
-        const t = i * 2.4,
-          dx = Math.cos(t) * r,
-          dz = Math.sin(t) * r,
-          h = rand() * r * 0.65 + r * 0.32
-        const shade = 0.64 + rand() * 0.7
-        const curve = (f: number, side = 0): Vertex => [
-          x + dx * f + dz * side,
-          y + f * h * (2.6 - 2.1 * f),
-          z + dz * f - dx * side,
-        ]
-        for (let j = 0; j < 9; j++) {
-          const f = j * 0.11,
-            w = 0.13 * (1 - f ** 2)
-          tri(curve(f), curve(f + 0.15, w), curve(f + 0.14), 3, shade, up)
-          tri(curve(f), curve(f + 0.15, -w), curve(f + 0.14), 3, shade, up)
+      // Individual sunken treads rise out of the water to each colonnade.
+      for (let j = 0; j < 5; j++) {
+        const x = side * (2.36 + j * 0.39) - 0.64
+        for (let t = 0; t < 7; t++) {
+          const z = 5.48 - t * 1.24
+          const top = j * 0.18 + 0.108 + rand() * 0.036
+          course(x, z, 0.214, 0.614, -s.depth - 0.08, top, 0.97)
         }
       }
     }
-    for (let i = 0; i < 130; i++) {
-      const x = (rand() < 0.5 ? -1 : 1) * (3.91 + rand()) - 0.77
-      fern(x, rand() * 6.48, rand() * 4 - 3.6, rand() * 0.45 + 0.23)
-    }
-    for (let i = 0; i < 350; i++) {
-      const side = rand() < 0.5 ? -1 : 1,
-        z = rand() * 13 - 3
-      fern(
-        side * (4.1 + rand() * 2 + Math.sin(z * 0.67) * 0.6) - 0.4,
-        rand() * 0.85 - 0.15,
-        z,
-        rand() * 0.7 + 0.25,
+    // Fitted radial voussoirs bridge the two rearmost capitals. The
+    // projecting keystone locks the arch over the waterfall.
+    const archPoint = (angle: number, r: number, z: number): Vertex => [
+      -0.68 + (3.42 + r) * Math.cos(angle),
+      8.275 + (0.81 + r) * Math.sin(angle),
+      z,
+    ]
+    for (let j = 0; j < 23; j++) {
+      const a = (j * Math.PI) / 23,
+        b = ((j + 1) * Math.PI) / 23
+      const key = j === 11
+      const reach = key ? 0.94 : 0.77 + rand() * 0.075
+      const near = key ? -3.22 : -3.39 + rand() * 0.055
+      const corner = (i: number, z: number) => archPoint(i < 2 ? a : b, i === 1 || i === 2 ? reach : 0, z)
+      for (let i = 0; i < 4; i++) {
+        const k = (i + 1) % 4
+        face(corner(i, near), corner(i, -4.56), corner(k, -4.56), corner(k, near), 6, 0.79)
+      }
+      face(
+        corner(0, near),
+        corner(1, near),
+        corner(2, near),
+        corner(3, near),
+        key ? gilding : 6,
+        0.79 + rand() * 0.34,
       )
+      face(corner(3, -4.56), corner(2, -4.56), corner(1, -4.56), corner(0, -4.56), 6, 0.9)
+      const rim = reach - 0.125
+      const edge = (i: number, z: number) => archPoint(i < 2 ? a : b, i === 1 || i === 2 ? reach : rim, z)
+      const lip = near + 0.036
+      for (let i = 0; i < 4; i++) {
+        const k = (i + 1) % 4
+        face(edge(i, lip), edge(i, near), edge(k, near), edge(k, lip), 6, 0.82)
+      }
+      face(edge(0, lip), edge(1, lip), edge(2, lip), edge(3, lip), carving, 0.97)
     }
-    fern(-3.55, 0.62, 6.66, 0.83)
-    fern(3.16, 0.73, 5.85, 1.1)
   }
+  // Build one continuous valley with a closed cliff face and sloping
+  // foothills. riverBank() fits its cross sections to the live channel.
+  const brink = LIP + 0.08
+  const riverX = -0.72
+  const riverZ = -3.26
+  if (s.riverEnabled) {
+    onRiver = true
+    const steps = preview ? 66 : 126
+    const half = preview ? 36 : 72
+    const row = (j: number) => {
+      const d = (26 * j) / steps
+      const strip: Vertex[] = []
+      for (let i = -half; i <= half; i++) {
+        const u = Math.abs(i) / half
+        const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
+        const x = riverX + Math.sign(i) * r
+        const z = riverZ - d
+        const relief = Math.min(1, Math.max(0, (r - 2.7) / 2.2) + Math.max(0, (d - 20) / 3))
+        const fold = 0.64 * Math.sin(x * 0.8 + z * 0.74) + 0.52 * Math.cos(z * 0.64 - x * 0.23)
+        const rough = Math.sin(x * 4.35 + z * 2.17) * Math.cos(z * 3.71 - x) * 0.24
+        const bank = relief * (0.55 + fold + rough)
+        const slope = Math.max(0, r - 10, 1.7 * (d - 22)) ** 1.45
+        const y = brink + bank - slope
+        strip.push([x, y, z])
+      }
+      return strip
+    }
+    let prev = row(0)
+    // Return the exposed face all the way down into the ledge below.
+    const bottom = ([x, , z]: Vertex): Vertex => [x, -s.depth - 4, z - 0.56]
+    for (let i = 1; i < prev.length; i++) {
+      const a = prev[i - 1]!,
+        b = prev[i]!
+      tri(a, bottom(a), b, 0, 0.68)
+      tri(b, bottom(a), bottom(b), 0, 0.68)
+    }
+    for (let j = 1; j <= steps; j++) {
+      const next = row(j)
+      for (let i = 1; i < next.length; i++) {
+        const a = prev[i - 1]!,
+          b = prev[i]!,
+          c = next[i - 1]!,
+          d = next[i]!
+        tri(a, b, c, 0, 0.84)
+        tri(c, b, d, 0, 0.84)
+      }
+      prev = next
+    }
+    for (const side of [-1, 1]) {
+      // Split up the near face into irregular, interlocking shoulders.
+      for (let i = 0; i < 11; i++) {
+        const x = riverX + side * (3.83 + 0.81 * i)
+        const h = 2.1 + 1.34 * rand()
+        rock(x, brink - h - rand() * 1.5, riverZ, 0.72 + rand(), h, 0.69 + rand(), 0.42)
+      }
+      for (let i = 0; i < (preview ? 54 : 146); i++) {
+        const r = 0.09 + rand() ** 2 * 0.72
+        const x = riverX + side * (2.86 + rand() ** 2 * 2.36)
+        rock(x, brink - r * 0.39, riverZ - rand() * 23, r, r * 0.85, r * 1.22, 0.57)
+      }
+      for (let i = 0; i < 16; i++) {
+        const r = 0.65 + rand() * 1.1
+        const x = riverX + side * (4.4 + rand() * 3.14)
+        rock(x, brink - r * 0.92, riverZ - rand() * 24, r, r * 1.43, r * 1.24, 0.46)
+      }
+    }
+    onRiver = false
+  }
+  const solidCount = cursor / 8
   // Fractional material IDs set the density threshold for a whole plant.
   // Hemp vertices store their root in the normal slot to scale around the soil.
   function blade(
@@ -544,12 +654,27 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       if (b > 0) tri(point(t, -a), point(u, b), point(u, -b), mat, shade, n)
     }
   }
+  if (s.riverEnabled) {
+    onRiver = true
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < (preview ? 58 : 142); i++) {
+        const x = riverX + side * (3.08 + rand() * 1.4)
+        const z = riverZ - rand() * 23
+        const mat = 8 + rand() * 0.98
+        for (let k = 0; k < 13; k++) {
+          const root: Vertex = [x + rand() * 0.22, brink - 0.11, z + rand() * 0.22]
+          blade(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.021, mat, 0.81)
+        }
+      }
+    }
+    onRiver = false
+  }
   function stem(x: number, y: number, z: number, h: number, w: number, mat: number) {
     const t: Vertex = [x, y + h, z]
     tri([x - w, y, z], [x + w, y, z], t, mat, 0.8, [0, 0, 1])
     tri([x, y, z - w], [x, y, z + w], t, mat, 0.8, [1, 0, 0])
   }
-  for (let i = 0; i < (photo ? 145 : 220); i++) {
+  for (let i = 0; i < 145; i++) {
     const side = i % 2 === 0 ? -1 : 1
     const z = rand() * 11.6 - 3.3,
       x = side * (3.76 + rand() * 1.35 + Math.sin(z * 0.65) * 0.53) - 0.57
@@ -570,7 +695,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           const off = u + rand() * 2
           const len = 0.12 + rand() * 0.15
           const rise = 0.14 + rand() * 0.27
-          if (photo) {
+          {
             // Fine paired awns follow a bowed central stalk.
             const t = n / 7
             const anchor: Vertex = [
@@ -591,10 +716,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
                 0.042,
                 3,
               )
-          } else blade(r, off, len, rise, 0.014, 9 + chance, shade, 0.17, 2)
+          }
         }
       }
-      if (photo) {
+      {
         const x = data[start]!,
           z = data[start + 2]!
         roots.push({
@@ -606,65 +731,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         })
       }
     }
-    if (!photo && i % 3 === 0) {
-      const h = 0.58 + rand() * 1.2
-      hempAnchor = [x, y, z]
-      stem(x, y, z, h, 0.024, 10 + chance)
-      for (let j = 0; j < 22; j++) {
-        const t = j / 22,
-          u = j * 2.4
-        const r: Vertex = [x, y + h * (0.27 + t * 0.73), z]
-        const reach = (1 - t) * 0.32
-        blade(r, u, reach, 0.075, 0.009, 10 + chance, 0.65, 0.05)
-        const base: Vertex = [x + reach * Math.cos(u), r[1] + 0.075, z + reach * Math.sin(u)]
-        for (let k = -3; k <= 3; k++) {
-          const len = (1 - Math.abs(k) * 0.17) * (0.21 + rand() * 0.19)
-          blade(
-            base,
-            u + k * 0.47,
-            len,
-            -len * 0.23,
-            0.027,
-            10 + chance,
-            shade * (0.77 + rand() * 0.56),
-            0.26,
-            7,
-          )
-        }
-      }
-    }
-    if (!photo && i % 2 === 0) {
-      const h = 0.8 + rand() * 1.48
-      stem(x, y, z, h, 0.035, 7 + chance)
-      for (let j = 0; j < 80; j++) {
-        const a = rand() * TAU,
-          f = rand()
-        const r: Vertex = [
-          x + Math.cos(a) * f * 0.64,
-          y + h - rand() * h * 0.68,
-          z + Math.sin(a) * f * 0.64,
-        ]
-        blade(r, a + rand(), 0.12 + rand() * 0.25, rand() * 0.25 - 0.08, 0.06, 7 + chance, shade, 0.31)
-      }
-    }
   }
-  if (!photo || area === 5) {
-    // Two crossed, tapered faces per branch keep the silhouette from any azimuth.
-    function branch(from: Vertex, to: Vertex, radius: number, mat: number) {
-      for (const offset of [
-        [radius, 0, 0],
-        [0, radius * 0.65, radius],
-      ] as Vertex[]) {
-        const edge = (p: Vertex, w: number): Vertex => [
-          p[0] + offset[0] * w,
-          p[1] + offset[1] * w,
-          p[2] + offset[2] * w,
-        ]
-        tri(edge(from, -1), edge(from, 1), edge(to, 0.37), mat, 0.8)
-        tri(edge(from, -1), edge(to, 0.37), edge(to, -0.37), mat, 0.8)
-      }
-    }
-    // Maple sprays frame the falls and catch backlight. Bamboo uses segmented stems.
+  if (area === 5) {
+    // Bamboo uses segmented stems.
     for (const side of [-1, 1]) {
       for (let i = 0; i < 20; i++) {
         const z = rand() * 7 - 4.2,
@@ -677,55 +746,6 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
             for (let l = 0; l < 8; l++)
               blade(r, rand() * TAU, rand() * 0.7, rand() * 0.45, 0.054, 11.01, 0.81, 0.66)
           }
-        }
-        if (photo) continue
-        const k = 7 + rand() * 0.94
-        const bark = k + 5
-        const fork: Vertex = [x + side * 0.55, y - 0.73, z - 0.36]
-        const crown: Vertex = [x, y - 0.18, z]
-        branch([x + side * 1.24, 0, z - 1.1], fork, 0.087, bark)
-        branch(fork, crown, 0.044, bark)
-        for (let j = 0; j < 12; j++) {
-          const a = j * 2.4
-          const end: Vertex = [
-            x + 1.04 * Math.cos(a),
-            y - 0.31 + Math.sin(j * 1.7) * 0.14,
-            z + 1.14 * Math.sin(a),
-          ]
-          branch(crown, end, 0.021, bark)
-          for (let m = 1; m < 4; m++) {
-            const f = m * 0.24
-            branch(
-              [x + (end[0] - x) * f, y - 0.2, z + (end[2] - z) * f],
-              [
-                x + Math.cos(a + 0.28) * (f + 0.22),
-                y + 0.28 - f * 0.53,
-                z + Math.sin(a + 0.28) * (f + 0.22),
-              ],
-              0.007,
-              bark,
-            )
-          }
-        }
-        for (let j = 0; j < 260; j++) {
-          const u = rand() * TAU,
-            f = Math.sqrt(rand())
-          const r: Vertex = [
-            x + Math.cos(u) * f * 1.15,
-            y + rand() * 0.51 - f * 0.66,
-            z + Math.sin(u) * f * 1.33,
-          ]
-          blade(
-            r,
-            u + rand(),
-            0.114 + rand() * 0.17,
-            rand() * 0.21 - 0.17,
-            0.068,
-            k,
-            0.47 + rand() * 0.81,
-            0.17,
-            2,
-          )
         }
       }
     }
@@ -740,7 +760,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
   }
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
-  if (photo) {
+  {
     for (let i = 0; i < (preview ? 11 : 38); i++) {
       const sign = i % 2 === 0 ? -1 : 1
       const z = i < 4 ? 6.32 + i * 0.27 : rand() * 9 - 2

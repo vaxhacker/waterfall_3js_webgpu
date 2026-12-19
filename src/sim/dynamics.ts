@@ -1,9 +1,11 @@
-import { riverFlow } from './environment'
+import { pourDrop, pourRate } from './pour'
+import { riverFlow, riverVelocity } from './environment'
 import { Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth } from './hearth'
+import { SkipSchedule } from './skipping'
 
 export const STEP = 1 / 120
 export const MAX_BODIES = 4096
@@ -38,6 +40,23 @@ export function envelope(time: number, s: Settings) {
   const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
   return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
 }
+// Illustrative restitution and tangential velocity retained on a wet ledge.
+export const surfaceResponse: Record<Settings['bed'], readonly [number, number]> = {
+  'Mossy basalt': [0.39, 0.81],
+  'Glacial ice': [0.68, 0.98],
+  Sandstone: [0.39, 0.81],
+  Obsidian: [0.56, 0.88],
+  Chrome: [0.76, 0.81],
+  Sand: [0.11, 0.59],
+  Opal: [0.48, 0.89],
+  Copper: [0.6, 0.83],
+  Marble: [0.62, 0.94],
+  Jade: [0.54, 0.87],
+  Ametrine: [0.55, 0.91],
+  'Lava rock': [0.29, 0.64],
+  Clay: [0.14, 0.66],
+  Slate: [0.51, 0.84],
+}
 export const solidDensity = {
   stone: 2650,
   Cork: 410,
@@ -45,6 +64,11 @@ export const solidDensity = {
   Steel: 7850,
   'Beach ball': 85,
   Wood: 670,
+  Door: 530,
+  Crate: 345,
+  'Tennis ball': 380,
+  Basketball: 92,
+  Ball: 750,
 }
 type Kind = 'drop' | keyof typeof solidDensity
 export interface Body {
@@ -113,6 +137,7 @@ export function collide(bodies: Body[], bounce: number) {
 }
 export class Simulation {
   readonly hearth = new Hearth()
+  readonly skipSchedule = new SkipSchedule()
   readonly ventData = new Float32Array(48 * 4)
   private rainBudget = 0
   readonly bodies: Body[] = []
@@ -156,9 +181,11 @@ export class Simulation {
   time = 0
   paused = false
   signalTime = 0
+  riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
   private budget = 0
+  private outlet = 0
   private pourBudget = 0
   private seed = 32
 
@@ -169,12 +196,14 @@ export class Simulation {
 
   clear() {
     this.bodies.length = this.impacts.length = 0
-    this.skips = this.budget = this.pourBudget = this.time = this.signalTime = 0
+    this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
+    this.outlet = 0
     this.pourAt = null
     this.seed = 32
     this.rings.fill(0)
     this.nextRing = 0
     this.hearth.reset()
+    this.skipSchedule.restore()
     this.rainBudget = 0
   }
 
@@ -210,29 +239,33 @@ export class Simulation {
   }
 
   beginPour(point: Vector3, s: Settings) {
+    this.outlet = 0
     this.pourAt = point
     this.jet(s, 16)
   }
   private jet(s: Settings, count: number) {
-    if (!this.pourAt) return
-    const width = Math.sqrt(s.discharge)
-    for (let i = 0; i < count; i++) {
-      const p = this.pourAt.clone()
-      p.y = Math.max(3.4, (this.terrain?.at(p.x, p.z) ?? 0) + 1.8)
-      const v = new Vector3((this.random() - 0.5) * width, -1.3, (this.random() - 0.5) * width)
+    const source = this.pourAt?.clone() ?? new Vector3(s.pourX, 0, s.pourZ)
+    source.y = Math.max(0, this.terrain?.at(source.x, source.z) ?? 0) + s.pourHeight
+    const sample = () => this.random()
+    for (let i = 0; i < count && this.bodies.length < MAX_BODIES; i++) {
+      this.outlet %= s.pourJets
+      const { position, velocity } = pourDrop(s, this.time, this.outlet++, source, sample)
+      // Stagger each drop within this tick to avoid visible stacks at high flow rates.
+      position.addScaledVector(velocity, (STEP * i) / count)
       this.emit(
         'drop',
-        p.addScaledVector(v, 0.26 + this.random() * 0.24),
-        v,
-        dropletRadius(s, Math.sqrt(this.random())) * 3.6,
+        position,
+        velocity,
+        Math.min(0.3, dropletRadius(s, Math.sqrt(sample())) * 3.6 * s.pourSize),
       )
     }
   }
 
-  skip(p: Vector3, direction: Vector3, s: Settings) {
+  skip(p: Vector3, direction: Vector3, s: Settings, speed = s.force) {
+    if (this.bodies.length >= MAX_BODIES) return
     this.skips = 0
-    const v = new Vector3(direction.x, 0, direction.z).normalize().multiplyScalar(s.force)
-    this.emit('stone', new Vector3(p.x, 0.28, p.z), v, 0.16)
+    const v = new Vector3(direction.x, 0, direction.z).normalize().multiplyScalar(speed)
+    this.emit('stone', new Vector3(p.x, s.skipHeight, p.z), v, s.skipRadius)
   }
 
   float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
@@ -261,6 +294,13 @@ export class Simulation {
 
   tick(s: Settings) {
     this.time += STEP
+    const stone = this.skipSchedule.tick(STEP, s, this.terrain)
+    if (stone) {
+      const { x, z, heading, speed } = stone
+      this.skip(new Vector3(x, 0, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
+    }
+    // Integrate the current so changing speed never rewinds the water.
+    this.riverTravel += STEP * riverVelocity(s)
     const drag = Math.log10(1 + s.viscosity) / s.fluidity
     if (this.hearth.tick(STEP, s, this.time)) this.hit(this.hearth.tip, 2.4, 0.25)
     if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
@@ -290,8 +330,8 @@ export class Simulation {
           this.emit('drop', origin.clone(), velocity, r * dropletRadius(s, this.random()) * 6)
         }
       })
-    if (this.pourAt) {
-      this.pourBudget += STEP * 560 * s.discharge
+    if (this.pourAt || s.pourLocked) {
+      this.pourBudget += STEP * pourRate(s, this.time)
       const count = Math.floor(this.pourBudget)
       this.pourBudget -= count
       this.jet(s, count)
@@ -309,10 +349,11 @@ export class Simulation {
       }
       if (kind !== 'drop') {
         const density = solidDensity[kind]
-        const fraction = Math.max(0, Math.min(1, (radius - p.y) / (2 * radius)))
+        const half = kind === 'Door' ? radius * 0.093 : kind === 'Crate' ? radius * 0.8 : radius
+        const fraction = Math.max(0, Math.min(1, (half - p.y) / (2 * half)))
         v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
         if (fraction > 0) {
-          const resistance = fraction * STEP * (4 + drag)
+          const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : 0))
           v.multiplyScalar(Math.exp(-resistance))
           v.z +=
             resistance *
@@ -341,9 +382,9 @@ export class Simulation {
             this.hit(p, 0.22, Math.max(0.18, radius * 2))
             p.y = -s.depth - 1
           } else if (speed < 0) {
-            const rebound = s.bed === 'Glacial ice' ? 0.68 : s.bed === 'Chrome' ? 0.76 : 0.39
+            const [rebound, slip] = surfaceResponse[s.bed]
             v.addScaledVector(normal, -speed * (1 + rebound * s.bounce))
-            v.multiplyScalar(s.bed === 'Glacial ice' ? 0.98 : 0.81)
+            v.multiplyScalar(slip)
             p.y = Math.min(oldY + radius, floor + radius)
           }
         }

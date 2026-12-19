@@ -1,9 +1,14 @@
-import { advice } from './advice'
+import './optics'
+import './texture'
+import './designer'
+import './pour'
+import './river'
+import './skipping'
 import { fixtures, lampParts } from '../sim/lighting'
-import { frequency, oscillator, type Channel } from '../sim/modulation'
-import { controls, shapes, themes } from '../sim/settings'
-import { LitElement, css, html, svg } from 'lit'
+import './lfo'
+import { css, html } from 'lit'
 import {
+  themes,
   planetTypes,
   moonTypes,
   boltTypes,
@@ -27,12 +32,11 @@ import {
   sizes,
   skies,
   spaces,
-  type Parameter,
   type Settings,
 } from '../sim/settings'
-import { emit } from './fields'
+import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
-import { action, shared } from './shared'
+import { action } from './shared'
 
 const formatAdvice: Record<Settings['filter'], string> = {
   None: '',
@@ -49,14 +53,12 @@ const formatAdvice: Record<Settings['filter'], string> = {
   Halftone: 'An ink dot in each cell grows as the image darkens.',
 }
 const tabs = ['Fluid', 'World', 'Motion', 'LFO', 'Render'] as const
-export class FlowInspector extends LitElement {
+export class FlowInspector extends SettingsPanel {
   static override properties = {
-    settings: { attribute: false },
     time: { type: Number },
     tab: { state: true },
     expanded: { state: true },
   }
-  declare settings: Settings
   declare time: number
   declare tab: (typeof tabs)[number]
   declare expanded: string
@@ -66,7 +68,7 @@ export class FlowInspector extends LitElement {
     this.expanded = ''
   }
   static override styles = [
-    shared,
+    ...super.styles,
     css`
       :host {
         display: block;
@@ -86,26 +88,6 @@ export class FlowInspector extends LitElement {
       }
       header {
         padding: 13px 11px 5px 20px;
-      }
-      .scope {
-        background: #010a10a6;
-        display: block;
-        width: 100%;
-        border-radius: 7px;
-        color: var(--aqua);
-      }
-      .scope.b {
-        color: #ffb471;
-      }
-      .maplist {
-        display: flex;
-        gap: 4px;
-        flex-wrap: wrap;
-      }
-      .maplist button {
-        padding: 4px 7px;
-        background: #ffffff15;
-        font-size: 12px;
       }
       nav {
         padding: 0 9px;
@@ -172,43 +154,6 @@ export class FlowInspector extends LitElement {
         margin-bottom: 0;
         border-bottom: 1px solid #ffffff1a;
       }
-      .replay {
-        padding: 9px;
-        color: var(--aqua);
-        border: 1px solid #ffffff29;
-      }
-      .toggle {
-        justify-content: space-between;
-        font-size: 13px;
-        background: none;
-        color: inherit;
-      }
-      .switch {
-        display: flex;
-        width: 30px;
-        border-radius: 12px;
-        background: #ffffff31;
-        padding: 3px;
-      }
-      .switch:before {
-        content: '';
-        width: 12px;
-        height: 12px;
-        background: #e8eeee;
-        border-radius: 50%;
-      }
-      [aria-pressed='true'] .switch {
-        justify-content: end;
-        background: var(--aqua);
-      }
-      [aria-pressed='true'] .switch:before {
-        background: #142020;
-      }
-      small {
-        font-size: 12px;
-        line-height: 1.55;
-        color: #b2caca;
-      }
       @media (max-height: 780px) {
         article {
           gap: 11px;
@@ -225,35 +170,6 @@ export class FlowInspector extends LitElement {
       }
     `,
   ]
-  private sliders(...keys: Parameter[]) {
-    return keys.map(
-      (key) =>
-        html`<flow-slider
-          .param=${key}
-          .mask=${this.settings.routes[key] ?? 0}
-          .value=${this.settings[key]}
-        ></flow-slider>`,
-    )
-  }
-  private select(label: string, field: Exclude<keyof Settings, 'routes'>, options: readonly string[]) {
-    return html`<flow-select
-      .label=${label}
-      .field=${field}
-      .options=${options}
-      .value=${this.settings[field]}
-    ></flow-select>`
-  }
-  private toggle(label: string, field: Exclude<keyof Settings, 'routes'>) {
-    return html`<button
-      class="toggle"
-      data-tip=${advice[field]}
-      aria-description=${advice[field]}
-      aria-pressed=${this.settings[field]}
-      @click=${() => emit(this, 'tune', { [field]: !this.settings[field] })}
-    >
-      ${label}<span class="switch"></span>
-    </button>`
-  }
   private group(label: string, fields: unknown) {
     const open = this.expanded === label
     return html`<button
@@ -268,33 +184,8 @@ export class FlowInspector extends LitElement {
         ${label} ${icon(open ? 'up' : 'down', 16)}</button
       >${open ? fields : ''}`
   }
-  private oscillator(id: Channel) {
-    const s = this.settings
-    const hz = frequency(s, id)
-    const points = Array.from(
-      { length: 129 },
-      (_, i) => `${i * 2},${34 - oscillator(s, id, this.time + (i - 64) / 64 / hz) * 28}`,
-    ).join(' ')
-    const bit = id === 'A' ? 1 : 2
-    return html`<strong>LFO ${id} · ${hz.toFixed(2)} Hz</strong>
-      ${svg`<svg class="scope ${id === 'B' ? 'b' : ''}" viewBox="0 0 256 68"><path d="M0 34H256 M128 0V68" stroke="#ffffff47"/><polyline stroke="currentColor" fill="none" stroke-width="1.6" points=${points}/><circle cx="128" cy=${34 - 28 * oscillator(s, id, this.time)} r="3" fill="currentColor"/></svg>`}
-      ${this.select('Waveform', `shape${id}`, shapes)} ${this.toggle('Sync to tempo', `sync${id}`)}
-      ${this.sliders(s[`sync${id}`] ? `division${id}` : `rate${id}`, `depth${id}`, `phase${id}`)}
-      <div class="maplist">
-        ${(Object.keys(s.routes) as Parameter[]).filter((k) => s.routes[k]! & bit).map((key) => html`<button @click=${() => emit(this, 'map-lfo', { key, bit })}>${controls[key][0]} ×</button>`)}
-      </div>`
-  }
   private renderTab() {
-    if (this.tab === 'LFO')
-      return html`<small
-          >Tap A or B next to a slider to animate it. Depth sets the fraction of its range. Pause freezes
-          both signals.</small
-        >${this.sliders('tempo')}${this.oscillator('A')}${this.oscillator('B')}<button
-          class="replay"
-          @click=${() => emit(this, 'tune', { routes: {} })}
-        >
-          Clear all mappings
-        </button>`
+    if (this.tab === 'LFO') return html`<lfo-rack .settings=${this.settings} .time=${this.time}></lfo-rack>`
     if (this.tab === 'Motion')
       return html` ${this.select('Camera path', 'path', paths)}
         ${this.sliders('timeScale', 'intro', 'settle', 'breath', 'breathPeriod')}
@@ -304,7 +195,7 @@ export class FlowInspector extends LitElement {
         ${this.group('Plants & falling leaves', this.sliders('hempFlex', 'grassFlex', 'fernFlex', 'leafFall', 'leafSpeed', 'swirl', 'twirl'))}
         ${this.group('Leaf shower', this.sliders('leafFall', 'leafSize', 'leafSpeed', 'leafLift', 'leafCurl', 'twirl', 'swirl', 'leafSpread', 'leafDepth', 'leafClusters', 'leafGold', 'autumn'))}
         ${this.group('Water & mist', this.sliders('eddies', 'mistDrift', 'swell', 'current', 'travel', 'ripple'))}
-        ${this.group('Experimental math', html`${this.select('Distortion', 'pattern', distortions)}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => emit(this, 'tune', { pi: Math.PI })}>Restore π</button>`)}
+        ${this.group('Experimental math', html`${this.select('Distortion', 'pattern', distortions)}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => this.tune({ pi: Math.PI })}>Restore π</button>`)}
         <small
           >Reduced motion on your device disables automatic sway. Drift arc and pitch affect the Drift
           path.</small
@@ -313,9 +204,13 @@ export class FlowInspector extends LitElement {
       return html`
         ${this.select('Liquid', 'liquid', Object.keys(liquids))}
         ${this.settings.liquid === 'Magma' ? this.sliders('magmaHeat', 'crust') : this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
-        ${this.sliders('flow', 'fluidity', 'viscosity', 'tension', 'ripple', 'vibrance')}
-        ${this.group('Upstream river', html`${this.toggle('Upstream river', 'riverEnabled')}<button class="replay" ?disabled=${!this.settings.riverEnabled} @click=${() => emit(this, 'upstream', null)}>River view</button><small>Enable the river for an overhead view. Width, depth and feed velocity control the discharge over the lip.</small>${this.sliders('riverWidth', 'riverDepth', 'riverSpeed', 'riverLength', 'meander', 'rapids')}`)}
-        ${this.group('Boiling & mud', html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => emit(this, 'tune', { temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
+        ${this.sliders('flow')}
+        ${this.group('Waterfall designer', html`<waterfall-designer .settings=${this.settings}></waterfall-designer>`)}
+        ${this.group('Upstream river', html`<river-controls .settings=${this.settings}></river-controls>`)}
+        ${this.group('Pour nozzle', html`<pour-controls inline .settings=${this.settings}></pour-controls>`)}
+        ${this.group('Rock skipping', html`<skip-controls .settings=${this.settings}></skip-controls>`)}
+        ${this.sliders('fluidity', 'viscosity', 'tension', 'ripple', 'vibrance')}
+        ${this.group('Boiling & mud', html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => this.tune({ temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
         ${this.group('Hydrodynamics', this.sliders('turbulence', 'plunge', 'chop', 'foamLife', 'fluidity', 'viscosity', 'tension', 'gravity', 'damping', 'current'))}
         ${this.group('Oil & glue', html`<small>Oil has a thin reflective skin. Stretch narrows both liquids as they fall.</small>${this.sliders('filmNm', 'oilShine', 'necking', 'resinBubbles')}`)}
         ${this.group('Pool & shoreline', this.sliders('basin', 'opening', 'bankStart', 'depth', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection'))}
@@ -334,13 +229,13 @@ export class FlowInspector extends LitElement {
     if (this.tab === 'World')
       return html`
         ${this.select('Landscape', 'region', regions)} ${this.select('Skybox', 'backdrop', horizons)}
-        ${this.group('Horizon', this.sliders('skyYaw', 'skyRise', 'skyPower', 'skyDrift'))}
+        ${this.group('Horizon', this.sliders('skyYaw', 'skyRise', 'skyPower', 'skyDrift', 'skyContrast', 'skySaturation', 'skyBlur'))}
         ${this.select('Surface', 'bed', beds)}${this.select('Space', 'space', spaces)}
         ${!['Gorge', 'Orbit'].includes(this.settings.space) ? this.sliders('warp') : ''}
         ${this.sliders('gravity', 'wind')}
-        ${this.group('Landmarks', this.sliders('stackHeight', 'windows', 'monumentHeight', 'monumentSpacing', 'tiers', 'caveHeight'))}
+        ${this.group('Landmarks', this.sliders('stackHeight', 'windows', 'monumentHeight', 'monumentSpacing', 'tiers', 'courseHeight', 'ruinWear', 'monumentGold', 'caveHeight'))}
         ${this.group('Rock formations', this.sliders('rockHeight', 'rockWidth', 'rockTilt', 'strata'))}
-        ${this.group('Palm trees', this.sliders('palms', 'palmHeight', 'palmLean'))}
+        ${this.group('Palm trees', this.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist'))}
         ${this.group('Alien flora', this.sliders('fungi', 'tendrils', 'fungusSize', 'alienHue', 'bioGlow', 'spores'))}
         ${this.group('Altar & bats', html`${this.toggle('Stone altar', 'altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
         ${this.group('Macaw flock', html`${this.select('Macaw detail', 'birdDetail', plumageLevels)}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
@@ -351,27 +246,31 @@ export class FlowInspector extends LitElement {
         ${this.group('Campfire & steam', html`${this.toggle('Campfire', 'fire')}${this.select('Fire setting', 'shelter', shelters)}${this.sliders('flameRadius', 'flameSpeed', 'fireCurl', 'fireDensity', 'sparkSpeed', 'sparkDrag', 'smokeLift', 'coalGlow')}${this.sliders('flame', 'warmth', 'firePower', 'flicker', 'embers', 'smoke', 'steam')}<small>Use Stick to heat the wood, pull it out and quench it in the pool.</small>`)}
         ${this.group('Vegetation & hemp', html`${this.toggle('Vegetation', 'foliage')}${this.sliders('shrubs', 'grass', 'hemp', 'hempHeight', 'hempLeaf', 'hempFlex', 'foreground', 'sway', 'autumn', 'leafFall')}`)}
         ${fixtures.map((id) => this.group(`${id[0]!.toUpperCase() + id.slice(1)} light`, html`<small>Raise power to turn on this source. A 180° cone lights all directions.</small>${this.sliders(...lampParts.map((part) => `${id}${part}` as const))}`))}
+        ${this.group('Stone and shadows', this.sliders('relief', 'microDetail', 'penumbra'))}
         ${this.group('Celestial light', this.sliders('moonLight', 'planetLight', 'starlight', 'ambient', 'shadowFloor', 'sunRadius'))}
         ${this.group('Sky & sunlight', html`${this.select('Lighting', 'sky', skies)}${this.sliders('sun', 'elevation', 'sunlight', 'mist', 'wetness')}`)}
       `
     return html`
       ${this.select('Texture mode', 'look', looks)}
       ${this.settings.look === 'Voxel' ? this.sliders('blockSize') : ''}
-      ${this.settings.look === 'Comic ink' ? this.sliders('ink', 'hatching', 'inkLevels') : ''}
+      ${['Comic ink', 'N64', 'Pulse', 'Guild classic'].includes(this.settings.look) ? html`<texture-studio .settings=${this.settings}></texture-studio>` : ''}
+      ${this.group('Light & time', html`<optical-controls .settings=${this.settings}></optical-controls>`)}
+      ${this.group('Material finish', this.sliders('surfaceHue', 'surfaceColor', 'surfaceContrast', 'surfaceFinish', 'textureScale', 'relief', 'microDetail'))}
       ${this.settings.look === 'PlayStation' ? html`<small>Low-resolution textures, 15-bit color and snapped geometry.</small>${this.sliders('rasterLines', 'vertexSnap', 'dither')}` : ''}
       ${this.settings.look === 'Elden Ring' ? html`<small>Tarnished stone, amber foliage and low-lying mist.</small>${this.sliders('gilding', 'veil')}` : ''}
       ${this.select('Filter', 'filter', filters)}
-      ${this.settings.filter !== 'None' ? html`<small>${formatAdvice[this.settings.filter]} PNG capture keeps the look.</small>${this.sliders('filterMix', 'pixel')}` : ''}
+      ${this.settings.filter !== 'None' ? html`<small>${formatAdvice[this.settings.filter]} PNG capture keeps the look.</small>${this.sliders('filterMix', 'pixel')}${this.settings.filter === 'CRT' && this.settings.look !== 'PlayStation' ? this.sliders('rasterLines') : ''}` : ''}
       ${this.group('Demoscene', html`${this.select('Demoscene effect', 'demo', demos)}${this.sliders('demoMix', 'demoRate', 'demoScale', 'demoFolds')}`)}
       ${this.group('Lens & bokeh', html`<small>Lower f-numbers widen the aperture. Sweep moves the focal plane around the focus distance.</small>${this.sliders('fov', 'sensor', 'focus', 'fStop', 'aperture', 'bokeh', 'blades', 'roundIris', 'irisAngle', 'stretchLens', 'tiltFocus', 'focusPull', 'pullRate')}`)}
       ${this.group('Interface glass', html`${this.select('Window theme', 'theme', themes)}${this.select('Text mode', 'lettering', lettering)}${this.sliders('glassOpacity', 'glassBlur', 'glassTint', 'accentHue', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}`)}
       ${this.group('Film stock & grain', html`${this.select('Stock emulation', 'stock', stocks)}${this.sliders('filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate')}<small>ISO changes gain and noise. Stock names describe creative approximations. Film runs before format effects.</small>`)}
-      ${this.group('Glitch & bash', html`<button class="replay" @click=${() => emit(this, 'tune', { glitch: Math.max(0.7, this.settings.glitch), glitchSeed: Math.floor(Math.random() * 1000) })}>Bash image</button>${this.sliders('glitch', 'tear', 'split', 'blockLoss', 'scramble', 'glitchSeed')}<small>Only changes displayed pixels. Set corruption to zero for a clean signal.</small>`)}
+      ${this.group('Glitch & bash', html`<button class="replay" @click=${() => this.tune({ glitch: Math.max(0.7, this.settings.glitch), glitchSeed: Math.floor(Math.random() * 1000) })}>Bash image</button>${this.sliders('glitch', 'tear', 'split', 'blockLoss', 'scramble', 'glitchSeed')}<small>Only changes displayed pixels. Set corruption to zero for a clean signal.</small>`)}
       ${this.toggle('HDR output', 'hdr')}${this.settings.hdr ? this.sliders('highlights') : ''}
       ${this.select('Resolution · longest edge', 'size', sizes)}
       ${['8K', '16K'].includes(this.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : ''}
       ${this.select('Wave mesh & particles', 'quality', detail)}
       ${this.group('Camera & motion', html`${this.select('Camera path', 'path', paths)}${this.sliders('drift', 'smoothing', 'fov', 'roll', 'focus', 'aperture', 'bokeh', 'foreground')}${this.toggle('Cinema bars', 'bars')}${this.toggle('Upside down', 'inverted')}<small>Fly with WASD and Q / E. Shift boosts speed. R resets the camera.</small>`)}
+      ${this.group('Julia set', this.sliders('julia', 'juliaX', 'juliaY', 'juliaZoom'))}
       ${this.group('Fractal detail', this.sliders('detailGain', 'detailScale', 'detailDrift', 'detailLayers'))}
       ${this.group('Light & texture', this.sliders('exposure', 'reflection', 'normal', 'bloom', 'shafts', 'textureScale', 'grain'))}
       ${this.select('Shading view', 'model', models)}

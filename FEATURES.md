@@ -2,21 +2,38 @@
 
 Checked features are implemented. The notes identify the model used and the remaining limits. [Play Cascade](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](README.md) for controls and the quality budget.
 
+## This release
+
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 123 presets using the Ultra photorealistic material mode. See [all 160 renders](renders/Gallery.webp).
+- [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](renders/World-Falls.webp) show the differences.
+- [x] **Waterfall designer** has 13 profiles and 12 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve and gathering. Profile sketches and the shader share the same parameters. [Shape comparison](renders/Designer.webp).
+- [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](renders/Headwaters.webp).
+- [x] **Skipping** includes scheduled throws, jitter, cadence, burst spacing, aim, fan and crossing patterns, wake light, hue cycling and a saved schedule. It follows the simulation clock.
+- [x] **Pour** has a reusable Lit panel in the inspector and beside the tool. Choose Stream, Fan, Shower, Helix or Fountain, control 15 parameters including discharge and leave the source running while orbiting.
+- [x] **Terrain and props** include an open cave hearth, submerged altar supports, spillway and stack details, pyramid block courses, erosion and gold controls. A [typed drawing registry](src/gpu/props.ts) supports cached meshes and procedural batches.
+- [x] **Palms** expose trunk taper, curvature, bark, leaves, ribs, splitting, dryness, light, tint, timing and sway. [All 12 texture modes](renders/Textures.webp) preserve the same mesh and plant anchors.
+- [x] **Texture studio** adds 44 sliders shared across four specialized panels and Material finish. Comic ink includes 19 controls counting the original three, four quick looks and adjustable misregistration, halftones, paper and line detail. [Eight additional surface treatments](renders/Surfaces.webp).
+- [x] **Light & time** adds 18 sliders. A refracted grid projects additive ray footprints on the terrain, a floating-point history retains bright trails, and a feathered time lens replays local spray with a separate clock. Shutter and caustic targets are allocated on demand.
+- [x] **Probe** reads one display pixel, a depth sample and a wave cell asynchronously. The floating readout follows the pointer and distinguishes inferred labels. [Probe screenshot](renders/Probe.webp).
+- [x] **Tours** include Chasing daylight, Signal orbit, Fractal Fever, The Bell of Briarfall and [100% Electronica](renders/Electronica.webp). Morph controls include feather, warp, swirl, zero hold and fractional holds. Transition previews use their own scene and clock.
+- [x] **Scene links** use compressed, URL-safe Base64 in the fragment. The link includes settings deltas, clock, routes and camera. JSON and PNG also store live objects.
+- [x] **Startup and updates** use a rendered preview, small starter atlas, progressive material loading, GPU mipmaps and cached bind groups. The published build checks the release marker and offers reload or deferral, with scene and tour recovery. The wordmark links to the source.
+
 ## Gallery and controls
 
 - [x] **Load and Morph to** on scene cards, search by effect or skybox, and a full set of stills rendered with the engine. Animated previews have their own camera, simulation, wave field and render targets.
-- [x] **Programmable tours** with seven [built-in sequences](src/sim/tours.ts). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](README.md#build-a-tour) includes a working script.
+- [x] **Programmable tours** with 12 [built-in sequences](src/sim/tours.ts). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](README.md#build-a-tour) includes a working script.
 - [x] **Random slideshow** uses a shuffled list of the other scenes. Automatic playback and random ordering both start off.
 - [x] **Live two-scene morphs** keep both views in motion. Soft morph crossfades them. Cascade morph warps the two images and staggers the controls. The arriving wave grid, camera and simulation keep running at the handoff.
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
 
-- [x] **128 scenes across 19 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 111 scenes start in the highest material mode.
-- [x] **Slideshow** beside the selector, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
+- [x] **160 scenes across 23 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 111 scenes start in the highest material mode.
+- [x] **Slideshow** beside the selector, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Bitshift, Ring mod, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
-- [x] **Two LFOs** with scopes, multiple mappings per oscillator, two oscillators per target, moving sliders, five waveforms, depth, phase, Hz and tempo sync. A and B controls appear on the live sliders. Terrain dimensions and LFO configuration stay manual.
-- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 105 readings in 13 topics, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
-- [x] **Translucent UI** with Lagoon, Aero glass, Amber, Orchid, Polar and Graphite. Tint and accent hue, opacity, saturation, blur, highlight, rim and corners travel with the scene.
+- [x] **Four LFOs** have independently routable targets, five waveforms, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.
+- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 120 readings in 13 topics, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
+- [x] **Translucent UI** with 11 complete palettes including Aero glass, Canopy, Volcanic glass, Lunar dust, Arcade phosphor and Liquid neon. Tint and accent hue, opacity, saturation, blur, highlight, rim and corners travel with the scene.
 - [x] **Motion direction** with entry and continuous sway, replay, settle time, pan, tilt, roll, zoom lift, crane and dolly controls. Device reduced-motion preference disables automatic sway.
 - [x] **Math presets** with helix, breathing, Lissajous, kaleidoscope, ripple and origami deformation. Experimental π changes the phase of swells, wind, sway and distortion while the underlying geometry constants stay fixed.
 
@@ -54,11 +71,11 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Different liquids** — water, honey, liquid metal, oil, plasma, magma, Elmer’s Glue, Kool-Aid, mud, methane and blood. Try White Ribbon for a milky, slow-moving cascade with elongated drops. Switching liquids changes tint, density, viscosity, tension, optical index and absorption. Fictional liquids have artistic values.
 - [x] **Lip, fluidity and flow envelope** — width, projection, breakup, attack, sustain, decay and pulse depth. The smooth pulse travels down each sheet with the flow. Fluidity alters flight time, swell phase, damping and underwater drag.
 - [x] **Drop variation** — size, stretch and shape variance affect waterfall spray and interactive drops. Speed and tension alter the aspect ratio of thrown droplets.
-- [x] **Surfaces and wetness** — mossy basalt, ice, sandstone, obsidian, chrome and sand. A raster of the rock mesh supplies shoreline barriers, collision heights and slopes. Spray impacts leave wet marks that fade.
+- [x] **Surfaces and wetness** — mossy basalt, ice, sandstone, obsidian, chrome, sand, opal, copper, marble, jade, ametrine, lava rock, clay and slate. Surface response sets rebound and tangential slip. A raster of the rock mesh supplies shoreline barriers, collision heights and slopes. Spray impacts leave wet marks that fade.
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
-- [x] **Buoyancy and ball choices** — drop or flick cork, rubber, steel, beach and wood balls. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
+- [x] **Buoyancy and ball choices** — use the arrow next to Float to choose cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door or a crate. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
 - [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six speed presets and a continuous slider cover 0.05× to 2×. Period advances one 120 Hz tick.
 - [x] **Alternative spaces** — low-gravity floating rocks in Orbit, twisted geometry and circulating forces in Vortex, and mirrored periodic boundaries in Klein bottle mode. The latter changes the topology of the pool and trajectories, with a visual bend for the scene. It skips ordinary rock collision boundaries to allow wraparound.
@@ -78,7 +95,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Rendering
 
 - [x] **Game worlds** has eight original scenes and two selectable heading styles. Text can follow the texture or be set independently. Scene JSON and PNG metadata retain the settings.
-- [x] **Nine texture modes** — Retro preserves the procedural look. Medieval adds ink edges, hatching and parchment tones. Film uses grain and a color grade. Photorealistic uses triplanar color, roughness, occlusion and normal maps. Ultra photorealistic adds a finer layer of material detail. PlayStation uses a virtual raster, pixelated materials, snapped vertices and 15-bit dithering. Elden Ring uses a world-space patina, ground haze and split toning. Voxel uses block terrain. Comic ink adds contour lines, color bands and crosshatching. See [material credits](public/THIRD-PARTY-NOTICES.txt).
+- [x] **Twelve texture modes** — Retro preserves the procedural look. Medieval adds ink edges, hatching and parchment tones. Film uses grain and a color grade. Photorealistic uses triplanar color, roughness, occlusion and normal maps. Ultra photorealistic adds a finer layer of material detail. PlayStation uses a virtual raster, pixelated materials, snapped vertices and 15-bit dithering. Elden Ring uses a world-space patina, ground haze and split toning. Voxel quantizes material samples in world space. Comic ink adds contour lines, color bands and crosshatching. N64 uses three-point texture filtering. Guild classic uses faceted light and a stepped palette. Pulse wraps animated color bands around surfaces. See [material credits](public/THIRD-PARTY-NOTICES.txt).
 - [x] **PBR lighting** — GGX highlights, geometric masking, Schlick Fresnel, roughness, metal response, wet rock shading and directional shadows.
 - [x] **Reflections** — a planar mirrored camera pass, perturbed by surface normals, plus procedural sky reflections.
 - [x] **Ray tracing and refraction** — Snell refraction, depth-buffer ray marching with four refinement steps, and entry and exit refraction for interactive droplets. Offscreen information is limited. The entire scene is not path traced.
@@ -94,7 +111,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](src/sim/settings.ts).
 - [x] **Randomize** — coherent variations around a preset or independent changes to all settings. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
 - [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a Cascade PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
-- [x] **Live parameters** — 341 sliders, 25 selectors and 13 toggles, plus LFO routing. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
+- [x] **Live parameters** — 510 sliders, 31 string settings and 26 toggles, plus LFO routing. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
 - [x] **Visible math** — editable wave number, phase offset, harmonic amplitude, spatial modulation, damping and travel. Live swell plot, envelope discharge, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
 - [x] **Browser features** — pointer and touch controls, pinch zoom, keyboard shortcuts, fullscreen, optional synthesized stereo waterfall audio, clean PNG capture and interface hiding.
 - [x] **TypeScript, Three.js, WebGPU and Lit** — strict compiler settings, reusable custom elements, Three.js math and geometry, custom render and compute passes. Lit and Three.js are the only runtime packages.
@@ -103,23 +120,26 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Verified in this workspace
 
 - [x] Strict TypeScript check and production build
-- [x] All 51 automated tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
-- [x] Lit component checks for 341 labeled sliders, 319 mapping pairs, conditional controls and filter and theme changes
+- [x] Cold Chrome startup with 3,347,217 initial request bytes, no CPU image readbacks and an advancing simulation clock. The browser test also checks update notification, deferral, reload and recovery. See [measurement conditions](README.md#startup-and-frame-budget).
+- [x] All 77 automated tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
+- [x] Lit component checks for 510 labeled sliders, 498 sets of four routing buttons, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including the automatic slideshow, tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [All 128 presets](renders/Gallery.webp) rendered with Dawn on software Vulkan
+- [x] [All 160 presets](renders/Gallery.webp) rendered with Dawn on software Vulkan
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits
 
-- [ ] **Tour playback** stores settings and transitions. Manual camera poses, thrown objects and the current wave field are outside the cue format. The arriving image during a morph is capped at 1920 pixels on the longer side until the handoff.
-- [ ] **Shadow and light transport** use a directional shadow map, local light and sky approximations. The additional lamps do not each trace their own shadows.
+The checklist above tracks delivered controls and tested behavior. These boundaries still apply to the simulation and measurements.
 
-- [ ] **Display calibration** — HDR playback on physical HDR hardware remains unverified. Film stock curves and format filters simulate visual qualities. The export format is PNG.
-- [ ] **Thermodynamics and astronomy** — vent rates use an empirical superheat model. The liquid parameters, planetary skies, lighting discharges and extraterrestrial scenes are artistic simulations. No full volumetric thermal transport, chemical reactions or orbital dynamics are solved.
-
-- [ ] **Photographic equivalence** — Ultra photorealistic names the highest material setting. Foliage, terrain, spray and lighting remain real-time approximations. Flame color, heat and steam are visual models. Ice thickness uses a single exposure history for the whole waterfall. The stick has scripted targeting and a floating pose.
-- [ ] **Exact simulation replay** — scene files store settings, camera, clock, active bodies, playback and stick state. Restoring starts a fresh GPU wave field, moisture field, random sequence and pending input.
-- [ ] **Full volumetric fluid dynamics** — the pool is a height field and the falling water is a sheet and particle model. There is no volume-conserving 3D pressure solve. A single bed height cannot resolve caves or overhangs.
-- [ ] **Full-scene hardware ray tracing** — the renderer uses screen-space rays, analytic droplet interfaces and planar reflections. It has no hardware BVH or RTX-specific path.
-- [ ] **General curved-space physics** — the topology and force fields are specific to the supplied spaces. Camera and local lighting calculations use Euclidean geometry.
-- [ ] **RTX 4090 benchmarking** — desktop GPU frame rates, browser presentation and PNG capture at 16K remain untested. The 16K still used an offscreen texture.
+| Area | Implemented | Remaining limit |
+| --- | --- | --- |
+| Camera and tour playback | Animated viewpoints, saved control snapshots and two simultaneous worlds | Tour cues restart camera and physics. Incoming images are capped at 1920 pixels on the long edge during a morph. |
+| Light transport | Directional shadows, local emitters, planar reflections, screen-space refraction, droplet interfaces and refracted sunlight | Off-screen rays have limited data. No hardware acceleration structure or per-lamp shadow maps. |
+| Shutter and time lens | HDR peak retention with adjustable decay and a local spray clock | This approximates a bright long exposure. Dropped objects and the pool stay on simulation time. |
+| Probe | GPU color, depth and solver samples | Object names are estimates from the ray, body positions and region. Transparent layers, displaced water, post effects and HDR can affect interpretation. |
+| Fluids and collisions | Height-field waves, parametric sheets, particles and mass-weighted body contacts | No 3D volume-conserving pressure solver. Single-valued terrain cannot represent overhang interiors. Door and crate contact bounds are approximate. |
+| Surfaces and realism | Scanned geometry, material maps, multiscale normals, procedural water and terrain | Ultra photorealistic names a shading mode. Geometry, plants, fire and spray retain visible approximations. World falls share the simulator’s dimensions. |
+| Temperature and planets | One-phase ice growth, boiling, fire, steam, planet maps and phase lighting | No volumetric heat transport, chemistry or orbital dynamics. |
+| Replay | Scene files include camera, speed, clocks, settings, objects and stick state | GPU waves, exposure history, wet marks and uncommitted inputs reset. Links depend on a named preset. Large time jumps without an oscillator checkpoint approximate initial feedback phase. |
+| Curved spaces | Edge identifications and configurable forces | View and lighting calculations remain Euclidean. |
+| Hardware verification | Chrome with SwiftShader and offscreen Vulkan renders, including earlier stills through 16K | Physical HDR, RTX 4090 frame rates, browser presentation and browser PNG capture at 16K are unverified. Film and display effects are simulations. Capture is SDR PNG. |

@@ -1,8 +1,17 @@
-import { LitElement, css, html } from 'lit'
+import { LitElement, css, html, nothing, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { assignable } from '../sim/modulation'
-import { icon } from './icons'
+import { assignable, channels, type Channel } from '../sim/modulation'
+import { icon, type Icon } from './icons'
+import { shared } from './shared'
+
+export const lfoColors: Record<Channel, string> = {
+  A: 'var(--aqua)',
+  B: '#ffb471',
+  C: '#c9a4ff',
+  D: '#ffe675',
+}
+type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 
 export function emit<T>(node: Element, name: string, detail: T) {
   node.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }))
@@ -20,39 +29,44 @@ export class FlowSlider extends LitElement {
     }
     .row {
       display: flex;
-      gap: 6px;
+      gap: 4px;
       align-items: center;
     }
     .row button {
       font: 600 10px system-ui;
       border: 1px solid #ffffff42;
-      border-radius: 50%;
-      height: 18px;
-      width: 18px;
+      border-radius: 5px;
+      flex: none;
+      height: 19px;
+      width: 19px;
       cursor: pointer;
       background: #0b141893;
       color: #c5d5d8;
       padding: 0;
     }
     .row button[aria-pressed='true'] {
-      background: var(--aqua);
+      background: var(--signal);
+      border-color: var(--signal);
+      box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 45%, transparent);
       color: #0b1514;
-    }
-    .row button:last-child[aria-pressed='true'] {
-      background: #ffb471;
     }
     .row button:hover {
       border-color: white;
     }
     label {
       flex: 1;
-
       display: flex;
       align-items: baseline;
+      min-width: 0;
+      gap: 4px;
       justify-content: space-between;
       line-height: 19px;
     }
+    label span {
+      overflow-wrap: anywhere;
+    }
     output {
+      white-space: nowrap;
       color: var(--aqua);
       font-size: 12px;
       font-weight: 550;
@@ -83,7 +97,7 @@ export class FlowSlider extends LitElement {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #74f4dc;
+      background: var(--aqua);
       margin-top: -4px;
       box-shadow:
         0 0 0 2px #142724,
@@ -93,7 +107,7 @@ export class FlowSlider extends LitElement {
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #74f4dc;
+      background: var(--aqua);
       border: 2px solid #142724;
     }
     input:hover::-webkit-slider-thumb {
@@ -116,7 +130,7 @@ export class FlowSlider extends LitElement {
     return html`<div class="row">
         <label data-tip=${advice[this.param]} for="v"
           ><span>${label}</span><output>${display}</output></label
-        >${assignable(this.param) ? ['A', 'B'].map((letter, i) => html`<button aria-label=${`LFO ${letter} · ${label}`} title=${`Map ${label} to LFO ${letter}`} aria-pressed=${!!(this.mask & (1 << i))} @click=${() => emit(this, 'map-lfo', { key: this.param, bit: 1 << i })}>${letter}</button>`) : ''}
+        >${assignable(this.param) ? channels.map((letter, i) => html`<button style=${'--signal:' + lfoColors[letter]} aria-label=${`LFO ${letter} · ${label}`} title=${`Map ${label} to LFO ${letter}`} aria-pressed=${!!(this.mask & (1 << i))} @click=${() => emit(this, 'map-lfo', { key: this.param, bit: 1 << i })}>${letter}</button>`) : ''}
       </div>
       <input
         id="v"
@@ -138,39 +152,11 @@ customElements.define('flow-slider', FlowSlider)
 export class FlowSelect extends LitElement {
   static override properties = { label: {}, field: {}, value: {}, options: { attribute: false } }
   declare label: string
-  declare field: Exclude<keyof Settings, 'routes'>
+  declare field: SettingKey<string>
   declare value: string
   declare options: readonly string[]
   static override styles = css`
-    .row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .row button {
-      font: 600 10px system-ui;
-      border: 1px solid #ffffff42;
-      border-radius: 50%;
-      height: 18px;
-      width: 18px;
-      cursor: pointer;
-      background: #0b141893;
-      color: #c5d5d8;
-      padding: 0;
-    }
-    .row button[aria-pressed='true'] {
-      background: var(--aqua);
-      color: #0b1514;
-    }
-    .row button:last-child[aria-pressed='true'] {
-      background: #ffb471;
-    }
-    .row button:hover {
-      border-color: white;
-    }
     label {
-      flex: 1;
-
       display: block;
       color: #d2deda;
       font-size: 13px;
@@ -196,7 +182,7 @@ export class FlowSelect extends LitElement {
       font-weight: 500;
     }
     option {
-      background: #12201f;
+      background: hsl(var(--tint) 11%);
     }
     select:hover {
       background: #ffffff18;
@@ -234,3 +220,98 @@ export class FlowSelect extends LitElement {
   }
 }
 customElements.define('flow-select', FlowSelect)
+
+// Keep the controls in the owning panel's shadow root so layout, focus and
+// composed tune/map-lfo events work the same in standalone and nested panels.
+export abstract class SettingsPanel extends LitElement {
+  static override properties: PropertyDeclarations = { settings: { attribute: false } }
+  declare settings: Settings
+
+  static override styles = [
+    shared,
+    css`
+      .replay {
+        padding: 9px;
+        color: var(--aqua);
+        border: 1px solid #ffffff29;
+      }
+      .toggle {
+        justify-content: space-between;
+        font-size: 13px;
+      }
+      .toggle.with-switch {
+        background: none;
+        color: inherit;
+      }
+      .switch {
+        display: flex;
+        width: 30px;
+        border-radius: 12px;
+        background: #ffffff31;
+        padding: 3px;
+      }
+      .switch:before {
+        content: '';
+        width: 12px;
+        height: 12px;
+        background: #e8eeee;
+        border-radius: 50%;
+      }
+      [aria-pressed='true'] .switch {
+        justify-content: end;
+        background: var(--aqua);
+      }
+      [aria-pressed='true'] .switch:before {
+        background: #142020;
+      }
+      small {
+        font-size: 12px;
+        line-height: 1.55;
+        color: #b2caca;
+      }
+    `,
+  ]
+
+  protected tune(patch: Partial<Settings>) {
+    emit(this, 'tune', patch)
+  }
+
+  protected sliders(...keys: Parameter[]) {
+    return keys.map(
+      (key) =>
+        html`<flow-slider
+          .param=${key}
+          .mask=${this.settings.routes[key] ?? 0}
+          .value=${this.settings[key]}
+        ></flow-slider>`,
+    )
+  }
+
+  protected select(label: string, field: SettingKey<string>, options: readonly string[]) {
+    return html`<flow-select
+      .label=${label}
+      .field=${field}
+      .options=${options}
+      .value=${this.settings[field]}
+    ></flow-select>`
+  }
+
+  protected toggle(
+    label: string,
+    field: SettingKey<boolean>,
+    options: { icon?: Icon; text?: boolean } = {},
+  ) {
+    const on = this.settings[field]
+    return html`<button
+      class=${options.text ? 'toggle' : 'toggle with-switch'}
+      aria-label=${label}
+      data-tip=${advice[field]}
+      aria-description=${advice[field]}
+      aria-pressed=${on}
+      @click=${() => this.tune({ [field]: !on })}
+    >
+      ${options.icon ? icon(options.icon, 19) : nothing} ${label}
+      ${options.text ? html`<span>${on ? 'On' : 'Off'}</span>` : html`<span class="switch"></span>`}
+    </button>`
+  }
+}

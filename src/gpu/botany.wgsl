@@ -12,35 +12,36 @@ fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
  let t=uv.y;
  let a=2.*PI*uv.x;
  let ring=vec3f(cos(a),0.,sin(a));
- let palmCount=u32(g.wild.x)*14u;
- let stem=idx%14u;
+ let pieces=1u+u32(g.crown.x);
+ let palmCount=u32(g.wild.x)*pieces;
+ let stem=idx%pieces;
  let palm=idx<palmCount;
- let j=select(idx-palmCount,idx/14u,palm);
+ let j=select(idx-palmCount,idx/pieces,palm);
  let seed=13.71*f32(j)+.7;
  let r=hash(seed);
  let root=g.roots[select(16u+j%16u,j,palm)];
- let time=g.eye.w;
+ let time=g.eye.w*select(1.,g.frond.w,palm);
  var p=root.xyz;
  var kind=0.;
- let gust=(sin(time*1.85+seed)+.47*sin(4.3*time+p.z))*g.forest.w;
+ let gust=(sin(time*1.85+seed)+.47*sin(4.3*time+p.z))*g.forest.w*g.frond.z;
  if(palm){
   let h=(2.8+1.7*r)*g.wild.y;
   let v=select(1.,t,stem==0u);
-  p+=vec3f(-root.w*h*g.wild.z*(.35*v+.65*v*v)+.07*gust*v*v,h*v,.31*sin(4.*v+seed)*v);
+  p+=vec3f(-root.w*h*g.wild.z*(v-.65*g.trunk.z*v*(1.-v))+.07*gust*v*v,h*v,.31*sin(4.*v+seed)*v);
   if(stem==0u){
-   p+=ring*(.146-.075*t+.054*exp(-12.*t))*(1.+.063*sin(t*105.));
+   p+=ring*g.trunk.x*(.146*(1.-g.trunk.y*t)+.084*exp(-12.*t))*(1.+.054*g.trunk.w*sin(t*105.));
   }else{
    kind=1.;
-   let angle=seed+f32(stem)*2.39996;
+   let angle=seed+f32(stem)*2.39996+g.leafColor.w;
    let axis=vec3f(cos(angle),0.,sin(angle));
    let side=vec3f(-axis.z,0.,axis.x);
-   let arch=f32(stem)/13.;
+   let arch=f32(stem)/g.crown.x;
    let u=uv.x*2.-1.;
-   let reach=g.wild.y*(1.18+.43*hash(angle)+.83*arch);
-   let leaf=sin(PI*t)*(.32+.14*arch);
+   let reach=g.crown.y*g.wild.y*(1.18+.43*hash(angle)+.83*arch);
+   let leaf=g.crown.z*sin(PI*t)*(.32+.14*arch);
    p+=axis*t*reach+side*u*leaf;
-   p.y+=g.wild.y*(t*(1.95-.67*arch)-t*t*(.96+1.48*arch))-.48*abs(u)*leaf;
-   p+=vec3f(.14*gust,.1*sin(angle+time*3.)*g.forest.w,.084*gust)*t*t;
+   p.y+=g.wild.y*(t*(1.95-.67*arch)-g.crown.w*t*t*(.96+1.48*arch))-.48*abs(u)*leaf;
+   p+=vec3f(.14*gust,.1*sin(angle+time*3.)*g.forest.w*g.frond.z,.084*gust)*t*t;
   }
  }else{
   let scale=(.52+.84*r)*g.alien.y;
@@ -69,16 +70,23 @@ fn pigment(h:f32)->vec3f{return .52+.48*cos(h+vec3f(0.,-2.0944,2.0944));}
  let n=normal*select(-1.,1.,dot(normal,view)>0.);
  let t=v.uv.y;
  let x=abs(v.uv.x*2.-1.);
+ let phase=(t-.094*x)*g.frond.y+x*.11*sin(t*63.);
+ let ribVisibility=1.-smoothstep(.13,.76,fwidth(phase));
  let kind=v.info.x;
  let fine=noise(v.uv*vec2f(57.,143.));
- var albedo=vec3f(.23,.14,.064)*(.45+fine*.41+.63*fract(t*36.+fine*.11));
+ let grain=fract(t*36.+fine*.11+.095*sin(v.uv.x*16.));
+ var albedo=vec3f(.23,.14,.064)*max(.16,.98+g.trunk.w*(fine*.41+.63*grain-.54));
  var glow=vec3f(0.);
  if(kind==1.){
-   let rib=fract((t-.094*x)*34.+x*.11*sin(t*63.));
-   if(x>.042 && (rib<.025+.24*x*x || t<.035)){discard;}
-   albedo=mix(vec3f(.016,.094,.008),vec3f(.18,.37,.026),sat(.28*sqrt(t)+.32*v.info.y+.22*fine+.13*cos(rib*6.28)));
+   let rib=fract(phase);
+   if(x>.042 && (rib<(.025+.24*x*x)*ribVisibility*g.frond.x || t<.035)){discard;}
+   albedo=mix(vec3f(.016,.094,.008),vec3f(.18,.37,.026),sat(.28*sqrt(t)+.32*v.info.y+.22*fine+.13*ribVisibility*cos(rib*6.28)));
    albedo*=.65+.42*abs(n.y)+.65*exp(-x*64.);
-   glow=albedo*lightColor()*.22*sat(dot(-n,g.sun.xyz));
+   let tint=g.leafColor.x;
+   albedo*=vec3f(1.-.63*tint,1.,max(.1,1.+1.69*tint));
+   let dry=smoothstep(1.07-g.leafColor.y*.91,1.18-g.leafColor.y*.63,t+.12*(fine-.5));
+   albedo=mix(albedo,vec3f(.38,.174,.023)*(.46+.76*fine),dry);
+   glow=albedo*lightColor()*.22*g.leafColor.z*sat(dot(-n,g.sun.xyz));
  }else if(kind>=2.){
    let hue=g.alien.z+.64*(v.info.y-.5)+t*.84;
    let gill=pow(abs(cos(v.uv.x*PI*32.)),5.);

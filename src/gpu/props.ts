@@ -1,0 +1,87 @@
+import type { Settings } from '../sim/settings'
+import { macaw } from './macaw'
+
+type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
+
+export type SceneProp = {
+  id: string
+  module: 'landscape' | 'cascade'
+  vertex: string
+  fragment: string
+  transparent?: boolean
+  instances: (s: Settings) => number
+  geometry: Geometry
+}
+
+// Order is also draw order. Opaque props write depth before emissive particles.
+export const sceneProps: readonly SceneProp[] = [
+  {
+    id: 'macaw',
+    module: 'landscape',
+    vertex: 'birdVS',
+    fragment: 'birdFS',
+    instances: (s) => s.birds,
+    geometry: { generate: macaw },
+  },
+  {
+    id: 'bat',
+    module: 'cascade',
+    vertex: 'batVS',
+    fragment: 'batFS',
+    instances: (s) => s.bats,
+    geometry: { vertices: 3 * 144 },
+  },
+  {
+    id: 'grove',
+    module: 'cascade',
+    vertex: 'floraVS',
+    fragment: 'floraFS',
+    instances: (s) => (s.palmFronds + 1) * s.palms + s.fungi + s.tendrils,
+    geometry: { vertices: 6 * 20 * 10 },
+  },
+  {
+    id: 'spore',
+    module: 'cascade',
+    vertex: 'sporeVS',
+    fragment: 'sporeFS',
+    transparent: true,
+    instances: (s) => s.spores * 6,
+    geometry: { vertices: 6 },
+  },
+]
+
+export class PropPass {
+  private readonly meshes = new Map<string, GPUBuffer>()
+  constructor(
+    private readonly pipeline: (prop: SceneProp) => GPURenderPipeline,
+    private readonly upload: (vertices: Float32Array) => GPUBuffer,
+    private readonly catalog = sceneProps,
+  ) {}
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number) {
+    for (const item of this.catalog) {
+      const count = item.instances(settings)
+      if (count <= 0) continue
+      pass.setPipeline(this.pipeline(item))
+      const geometry = item.geometry
+      if ('vertices' in geometry) {
+        pass.draw(geometry.vertices, count)
+        continue
+      }
+      const key = `${item.id}:${level}`
+      let mesh = this.meshes.get(key)
+      if (!mesh) {
+        const vertices = geometry.generate(level)
+        if (!vertices.length || vertices.length % 24 !== 0)
+          throw Error('Invalid triangle data for ' + item.id)
+        mesh = this.upload(vertices)
+        this.meshes.set(key, mesh)
+      }
+      pass.setVertexBuffer(0, mesh)
+      pass.draw(mesh.size / 32, count)
+    }
+  }
+  destroy() {
+    for (const mesh of this.meshes.values()) mesh.destroy()
+    this.meshes.clear()
+  }
+}

@@ -1,0 +1,162 @@
+import { LitElement, css, html, nothing } from 'lit'
+import { shared } from './shared'
+
+const storageKey = 'cascade:resume'
+const build = document.querySelector<HTMLMetaElement>('meta[name="cascade-version"]')?.content
+
+// Only a published build has the release marker. An offline document and
+// a development server never poll the network.
+export function resumeAfterReload() {
+  if (!build) return
+  const url = new URL(location.href)
+  if (!url.searchParams.has('cascade-update')) return
+  url.searchParams.delete('cascade-update')
+  history.replaceState(history.state, '', url)
+  const text = sessionStorage.getItem(storageKey)
+  if (!text) return
+  sessionStorage.removeItem(storageKey)
+  return text
+}
+
+export class ReleaseNotice extends LitElement {
+  static override properties = { next: { state: true }, seconds: { state: true }, blocked: { state: true } }
+  declare next: string
+  declare seconds: number
+  declare blocked: boolean
+  private timer = 0
+  private checking = false
+  private postponed = 0
+  private lastCheck = 0
+  snapshot?: () => string
+  busy?: () => boolean
+  static override styles = [
+    shared,
+    css`
+      :host {
+        position: fixed;
+        bottom: 92px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 20px);
+        z-index: 20;
+      }
+      section {
+        background: hsl(var(--tint) 7% / 0.97);
+        border: 1px solid #a6eade4a;
+        padding: 14px 18px;
+        box-shadow: 0 12px 42px #0007;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        max-width: 100%;
+        width: max-content;
+      }
+      p {
+        font-size: 13px;
+        margin: 0;
+      }
+      button {
+        color: var(--aqua);
+        min-height: 32px;
+        padding: 6px 8px;
+      }
+      button:first-of-type {
+        background: var(--aqua);
+        color: #092023;
+        font-weight: 600;
+      }
+    `,
+  ]
+  override connectedCallback() {
+    super.connectedCallback()
+    if (!build || !/^https?:$/.test(location.protocol)) return
+    this.timer = window.setInterval(this.tick, 1000)
+    document.addEventListener('visibilitychange', this.tick)
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    clearInterval(this.timer)
+    document.removeEventListener('visibilitychange', this.tick)
+  }
+  private tick = () => {
+    if (document.hidden || Date.now() < this.postponed) return
+    if (!this.next) {
+      if (Date.now() - this.lastCheck > 60000) void this.check()
+      return
+    }
+    if (this.blocked || this.busy?.()) return
+    if (--this.seconds <= 0) this.reload()
+  }
+  private async check() {
+    if (this.checking || !navigator.onLine) return
+    this.checking = true
+    this.lastCheck = Date.now()
+    try {
+      const res = await fetch('version.json?t=' + this.lastCheck, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!res.ok) return
+      const release: unknown = await res.json()
+      if (
+        typeof release !== 'string' ||
+        release === build ||
+        !/^[a-f0-9]{16}$/.test(release) ||
+        !this.isConnected
+      )
+        return
+      // Wait for the new HTML too. Pages may serve old and new files concurrently.
+      const page = await fetch('index.html?cascade-update=' + release, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!page.ok || !(await page.text()).includes('name="cascade-version" content="' + release + '"'))
+        return
+      this.next = release
+      this.seconds = 15
+    } catch {
+      /* Keep running through transient network errors. */
+    } finally {
+      this.checking = false
+    }
+  }
+  private reload() {
+    if (this.busy?.()) return
+    try {
+      if (!this.snapshot) return
+      sessionStorage.setItem(storageKey, this.snapshot())
+    } catch {
+      this.blocked = true
+      return
+    }
+    const url = new URL('index.html', location.href)
+    url.search = location.search
+    url.hash = location.hash
+    url.searchParams.set('cascade-update', this.next)
+    location.replace(url.href)
+  }
+  protected override render() {
+    if (!this.next) return nothing
+    return html`<section>
+      <p role="status">
+        ${this.blocked ? 'Update ready. Save your scene before reloading.' : this.busy?.() ? 'Update ready. Finish editing to resume the countdown.' : 'New version ready. Restoring your scene after reload in ' + this.seconds + ' s.'}
+      </p>
+      <button ?disabled=${!!this.busy?.()} @click=${() => this.reload()}>
+        ${this.blocked ? 'Retry' : 'Reload now'}
+      </button>
+      <button
+        title="Remind me in fifteen minutes"
+        @click=${() => {
+          this.postponed = Date.now() + 900000
+          this.next = ''
+          this.blocked = false
+        }}
+      >
+        Later
+      </button>
+    </section>`
+  }
+}
+customElements.define('release-notice', ReleaseNotice)

@@ -7,8 +7,10 @@
 <title>Cascade — Waterfall Simulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2355e8d7' d='M3 24Q15 26 15 4H21Q20 30 3 24M10 30Q22 27 23 4H29Q27 32 10 30'/%3E%3C/svg%3E">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#071417;color:#fff;font:14px Arial,sans-serif;overflow:hidden}cascade-lab{display:block;height:100dvh}
+*{box-sizing:border-box}body{margin:0;background:#071417 url('preview.webp') center/cover fixed;color:#fff;font:14px Arial,sans-serif;overflow:hidden}cascade-lab{display:block;height:100dvh}
+cascade-lab:not(:defined){display:grid;place-content:center}
+cascade-lab:not(:defined)::before{content:"Loading Cascade…";padding:12px 20px;background:#0a1519e8;border-radius:14px}
 </style>
 </head>
-<body><cascade-lab></cascade-lab><script src="app.js"></script></body>
+<body><cascade-lab></cascade-lab><script defer src="app.js"></script></body>
 </html>
