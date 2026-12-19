@@ -56,6 +56,22 @@ fn displace(v:Geometry)->vec3f {
   let normal=select(v.n,normalize(vec3f(p.x-v.n.x,0.4,p.z-v.n.z)),floor(v.kind.x)==10.);
   return Varyings(clip(p),p,normal,vec2f(floor(v.kind.x),v.kind.y));
 }
+// Weathering follows world coordinates so veins stay on the stone during camera motion.
+fn patina(c:vec3f,p:vec3f,n:vec3f,plant:bool)->vec3f{
+  let uv=(p.xy+p.z*vec2f(.58,.73))*g.style.z;
+  let mineral=fbm(uv*2.4);
+  let wear=fbm(uv*14.+mineral*5.);
+  let luminance=dot(c,vec3f(.24,.68,.08));
+  let gold=vec3f(1.,.53,.088);
+  if(plant){
+    let aged=smoothstep(.16,.82,mineral+.23*n.y);
+    return mix(c, (.016+1.7*luminance)*mix(vec3f(.31,.33,.18),gold,aged),sat(.85*g.game.z));
+  }
+  let seam=1.-smoothstep(.006,.033,abs(mineral+.13*wear-.58));
+  let edge=pow(sat(n.y+.14),4.)*smoothstep(.43,.72,wear);
+  let gilt=(seam*.48+edge*.72)*smoothstep(.25,.6,wear)*g.game.z;
+  return mix(c,vec3f(.67,.76,.8)*luminance,.67)+gold*gilt*(.18+luminance);
+}
 fn bedColor()->vec3f {
   if(g.scene.x==1.){return vec3f(0.53,0.82,0.98);}
   if(g.scene.x==2.){return vec3f(0.51,0.19,0.066);}
@@ -105,7 +121,8 @@ fn bedColor()->vec3f {
     n=normalize(n+(spots*0.56+vec3f(fine-0.5,layers-0.5,blotch-0.5))*(0.68+0.45*moss));
     if(g.style.x>=2.){
       let scale=g.style.z/3.;
-      let q=p*vec3f(scale,-scale,scale);
+      var q=p*vec3f(scale,-scale,scale);
+      if(g.style.x==CONSOLE){q=(floor(q*64.)+.5)/64.;}
       let lod=max(0.,log2(2048.*scale*distance(p,g.eye.xyz)/g.screen.y));
       var w=pow(abs(n),vec3f(5.));
       w/=max(0.001,w.x+w.y+w.z);
@@ -113,7 +130,7 @@ fn bedColor()->vec3f {
       let arm=triplanar(q,w,2,lod);
       var bump=triplanar(q,w,1,lod)*2.-1.;
       let axes=vec3f(w.z+w.y,w.x+w.z,w.y+w.x);
-      if(g.style.x==4.){
+      if(g.style.x==4.||g.style.x==FANTASY){
         let detailQ=q*3.63+0.52;
         bump+=0.4*(triplanar(detailQ,w,1,lod+1.8)*2.-1.);
         color*=0.7+triplanar(detailQ,w,0,lod+1.8);
@@ -147,6 +164,8 @@ fn bedColor()->vec3f {
     let heath=mix(vec3f(.013,.032,.006),vec3f(.11,.16,.034),scrub*scrub*1.9);
     color=mix(color,heath*(.38+fine*1.21),distant*.94);
   }
+  if(g.style.x==FANTASY){color=patina(color,p,n,plant);}
+  if(g.style.x==CONSOLE){n=normalize(mix(n,v.normal,.62));}
   let snow=smoothstep(0.59,0.91,n.y*0.47+blotch*0.65+g.ice.z*0.54-0.18)*g.ice.z*smoothstep(-0.01,0.34,p.y);
   color=mix(color,vec3f(0.79,0.89,1.),snow);
   let l=shadow(p+n*0.022);
@@ -226,7 +245,10 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
 @fragment fn scanFS(v:Scan)->@location(0) vec4f {
   let p=v.p;
   let id=i32(round(v.data.x));
-  let tex=textureSample(rockMaps,linear,v.uv,id);
+  var tex=textureSample(rockMaps,linear,v.uv,id);
+  if(g.style.x==CONSOLE){
+    tex=textureSampleLevel(rockMaps,linear,(floor(v.uv*128.)+.5)/128.,id,4.);
+  }
   let bump=textureSample(rockMaps,linear,v.uv,min(id+1,6)).rgb*2.-1.;
   var n=surfaceNormal(p,v.uv,normalize(v.n),bump);
   if(tex.a<.41||cutaway(p)||(g.detail.z>0. && p.y<0.)){discard;}
@@ -252,11 +274,13 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     if(g.scene.x>0.){albedo=mix(albedo,bedColor(),.78);}
     if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
     albedo*=1.-wet*.36;
-    if(g.style.x==4.){
+    if(g.style.x==4.||g.style.x==FANTASY){
       let grit=textureSampleLevel(rockMaps,linear,uv*g.style.z,1,max(0.,log2(length(g.eye.xyz-p)*1800./g.screen.y))).xy-.5;
       n=normalize(n+vec3f(grit.x,grit.y,0.)*.38);
     }
   }
+  if(g.style.x==FANTASY){albedo=patina(albedo,p,n,plant);}
+  if(g.style.x==CONSOLE&&!plant){n=normalize(v.n);}
   let shade=shadow(p+n*.012);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;

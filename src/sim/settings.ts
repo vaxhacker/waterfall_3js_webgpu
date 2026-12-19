@@ -77,7 +77,15 @@ export const sizes = ['Auto', '1080p', '4K', '8K', '16K'] as const
 export const detail = ['Low', 'High', 'Ultra'] as const
 export const models = ['Physical', 'Normals', 'Wave height', 'Depth'] as const
 
-export const looks = ['Retro', 'Medieval', 'Film', 'Photorealistic', 'Ultra photorealistic'] as const
+export const looks = [
+  'Retro',
+  'Medieval',
+  'Film',
+  'Photorealistic',
+  'Ultra photorealistic',
+  'PlayStation',
+  'Elden Ring',
+] as const
 export const regions = [
   'Cedar ravine',
   'Open highlands',
@@ -135,7 +143,14 @@ export const stocks = [
 ] as const
 export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold'] as const
 export const themes = ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite'] as const
+export const lettering = ['Match texture', 'Standard', 'PlayStation', 'Elden Ring'] as const
 export const motionDefaults = {
+  lettering: 'Match texture' as const,
+  rasterLines: 240,
+  vertexSnap: 0.65,
+  dither: 1,
+  gilding: 1,
+  veil: 1,
   theme: 'Lagoon' as const,
   glassOpacity: 76,
   glassBlur: 21,
@@ -366,6 +381,11 @@ export const controls = {
   split: ['Channel split', 0, 100, 1, 'px'],
   blockLoss: ['Block loss', 0, 1, 0.01, ''],
   scramble: ['Glitch speed', 0, 30, 0.1, 'Hz'],
+  rasterLines: ['Raster height', 120, 540, 1, 'px'],
+  vertexSnap: ['Vertex snap', 0, 1, 0.01, ''],
+  dither: ['Ordered dithering', 0, 2, 0.01, '×'],
+  gilding: ['Weathered gold', 0, 2, 0.01, '×'],
+  veil: ['Ground haze', 0, 2, 0.01, '×'],
   glitchSeed: ['Bash seed', 0, 999, 1, ''],
 
   detailGain: ['Fractal strength', 0, 1, 0.01, ''],
@@ -532,6 +552,7 @@ export type Settings = Record<Parameter, number> & {
   filter: (typeof filters)[number]
   hdr: boolean
   pattern: (typeof distortions)[number]
+  lettering: (typeof lettering)[number]
   look: (typeof looks)[number]
   region: (typeof regions)[number]
   weather: (typeof weatherTypes)[number]

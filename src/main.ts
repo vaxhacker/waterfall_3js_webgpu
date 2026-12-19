@@ -1,3 +1,5 @@
+import { defaultSlides, SlideTrack, type SlideOptions } from './sim/slides'
+import { present } from './ui/slides'
 import { LitElement, html, nothing } from 'lit'
 import { Lab } from './lab'
 import {
@@ -46,7 +48,7 @@ const help = [
   ['Keyboard shortcuts', '?'],
 ]
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
-type Popup = 'presets' | 'rates' | 'help' | null
+type Popup = 'slides' | 'presets' | 'rates' | 'help' | null
 
 export class CascadeLab extends LitElement {
   static override styles = [shared, style]
@@ -61,12 +63,14 @@ export class CascadeLab extends LitElement {
     this.popup = null
     this.lab.keys.clear()
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
+      this.resetTrack()
       this.lab.applyScene(text)
       this.requestUpdate()
     })
     this.requestUpdate()
   }
   private shuffle(e: CustomEvent<Shuffle>) {
+    this.resetTrack()
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
     this.lab.settings = settings
@@ -74,6 +78,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private flip() {
+    this.resetTrack()
     this.lab.settings = { ...this.lab.settings, inverted: !this.lab.settings.inverted }
     this.popup = null
     this.updateLayout()
@@ -94,45 +99,41 @@ export class CascadeLab extends LitElement {
   private error = ''
   private message = ''
   private timer = 0
-  private slideshow = 0
-  private transition?: Animation
+  private slideshow = false
+  private options: SlideOptions = matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? { ...defaultSlides, mode: 'Cut' }
+    : defaultSlides
+  private readonly track = new SlideTrack()
+  private resetTrack() {
+    if (this.track.active) present(this.canvas)
+    this.track.reset()
+  }
   private toggleSlides() {
-    if (this.slideshow) {
-      clearInterval(this.slideshow)
-      this.slideshow = 0
-      this.transition?.cancel()
-    } else {
-      this.lab.sim.paused = false
-      this.slideshow = window.setInterval(async () => {
-        if (
-          this.popup ||
-          this.transition?.playState === 'running' ||
-          this.lab.sim.paused ||
-          this.studio.shadowRoot?.querySelector('dialog[open]') ||
-          document.hidden
-        )
-          return
-        const duration = this.lab.camera.reducedMotion ? 0 : 580
-        const outgoing = this.canvas.animate([{ opacity: 1 }, { opacity: 0.04 }], {
-          duration,
-          fill: 'forwards',
-          easing: 'ease-in-out',
-        })
-        this.transition = outgoing
-        try {
-          await outgoing.finished
-        } catch {
-          return
-        }
-        outgoing.cancel()
-        if (!this.slideshow || this.popup || this.lab.sim.paused) return
-        this.load(this.index + 1)
-        this.transition = this.canvas.animate([{ opacity: 0.04 }, { opacity: 1 }], {
-          duration: duration * 1.6,
-          easing: 'ease-out',
-        })
-      }, 14000)
-    }
+    this.resetTrack()
+    this.slideshow = !this.slideshow
+    if (this.slideshow) this.lab.sim.paused = false
+    this.menu(null)
+  }
+  private advanceSlides = (dt: number) => {
+    if (
+      !this.slideshow ||
+      this.popup ||
+      this.lab.sim.paused ||
+      document.hidden ||
+      this.studio.shadowRoot?.querySelector('dialog[open]')
+    )
+      return
+    const frame = this.track.advance(dt, this.index, this.lab.settings, this.options)
+    if (!frame) return
+    this.lab.index = frame.index
+    this.lab.settings = frame.settings
+    if (frame.swap) this.lab.clear(frame.target)
+    present(this.canvas, frame)
+    this.requestUpdate()
+  }
+  private configure = (e: CustomEvent<SlideOptions>) => {
+    this.options = e.detail
+    this.resetTrack()
     this.requestUpdate()
   }
   private canvas!: HTMLCanvasElement
@@ -143,6 +144,7 @@ export class CascadeLab extends LitElement {
   }
   protected override firstUpdated() {
     this.canvas = this.renderRoot.querySelector('canvas')!
+    this.lab.beforeRender = this.advanceSlides
     this.lab.onStats = () => this.requestUpdate()
     this.lab.needsLiveReadout = () =>
       this.math ||
@@ -163,8 +165,7 @@ export class CascadeLab extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    clearInterval(this.slideshow)
-    this.transition?.cancel()
+    this.resetTrack()
     this.lab.dispose()
     clearTimeout(this.timer)
     window.removeEventListener('keydown', this.key)
@@ -182,9 +183,23 @@ export class CascadeLab extends LitElement {
     }, 3200)
     this.requestUpdate()
   }
-  private menu(name: Popup) {
+  private menu(name: Popup, e?: MouseEvent) {
+    if (this.popup === 'slides')
+      this.renderRoot.querySelector<HTMLButtonElement>('.slide-options')?.focus({ preventScroll: true })
+    if (this.popup === 'presets')
+      this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
     this.popup = this.popup === name ? null : name
+    if (this.popup === 'presets' || this.popup === 'slides') this.lab.keys.clear()
     this.requestUpdate()
+    if (e?.detail === 0 && this.popup && (name === 'presets' || name === 'slides')) {
+      const host = name === 'presets' ? 'preset-browser' : 'slide-settings'
+      void this.updateComplete.then(() => {
+        this.renderRoot
+          .querySelector(host)
+          ?.shadowRoot?.querySelector<HTMLInputElement>('input')
+          ?.focus({ preventScroll: true })
+      })
+    }
   }
   private hide() {
     this.hiddenUI = !this.hiddenUI
@@ -196,12 +211,21 @@ export class CascadeLab extends LitElement {
     if (this.panel && small()) this.math = false
     this.updateLayout()
   }
-  private showMath() {
+  private async showMath(e?: MouseEvent) {
     this.math = !this.math
     if (this.math && small()) this.panel = false
     this.updateLayout()
+    if (e?.detail) return
+    await this.updateComplete
+    const button = this.math
+      ? this.renderRoot
+          .querySelector('live-math')
+          ?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')
+      : this.renderRoot.querySelector<HTMLButtonElement>('.math-button')
+    button?.focus({ preventScroll: true })
   }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
+    this.resetTrack()
     const { key, bit } = event.detail
     const routes = { ...this.lab.settings.routes }
     const mask = (routes[key] ?? 0) ^ bit
@@ -212,6 +236,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
+    this.resetTrack()
     const patch = e.detail
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint('HDR needs an HDR display and a browser with extended WebGPU output. Using SDR.')
@@ -236,10 +261,11 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private load(index: number) {
+    this.resetTrack()
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
     this.lab.clear()
-    this.popup = null
+    this.menu(null)
     this.requestUpdate()
   }
   private tool(tool: Tool) {
@@ -261,6 +287,7 @@ export class CascadeLab extends LitElement {
     )
   }
   private home() {
+    this.resetTrack()
     this.lab.settings = { ...this.lab.settings, path: 'Manual', roll: 0, inverted: false }
     this.lab.camera.frame(this.lab.settings)
     this.updateLayout()
@@ -284,6 +311,12 @@ export class CascadeLab extends LitElement {
   private key = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const target = e.composedPath()[0]
+    if ((this.popup === 'presets' || this.popup === 'slides') && e.key === 'Escape') {
+      e.preventDefault()
+      this.menu(null)
+      return
+    }
+    if (this.popup === 'presets' || this.popup === 'slides') return
     if (
       e.composedPath().includes(this.studio) ||
       target instanceof HTMLTextAreaElement ||
@@ -293,6 +326,7 @@ export class CascadeLab extends LitElement {
       return
     if (e.key === 'Escape') {
       if (this.hiddenUI) this.hide()
+      else if (!this.popup && this.math) void this.showMath()
       else this.menu(null)
       return
     }
@@ -375,30 +409,32 @@ export class CascadeLab extends LitElement {
           <button
             class="scene"
             aria-expanded=${this.popup === 'presets'}
-            @click=${() => this.menu('presets')}
+            @click=${(e: MouseEvent) => this.menu('presets', e)}
           >
-            ${icon('scene', 18)} ${presets[this.index]!.name} ${icon('down', 15)}
+            ${icon('gallery', 16)} <span>${presets[this.index]!.name}</span
+            ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
+            >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
           </button>
           ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}
           <button
             class="square slides"
-            title="Slideshow · 14 seconds per scene"
+            title=${`Slideshow · ${this.options.hold} seconds per scene`}
             aria-label="Slideshow"
             aria-pressed=${!!this.slideshow}
             @click=${this.toggleSlides}
           >
             ${icon('slideshow', 17)}
           </button>
+          <button
+            class="square slide-options"
+            aria-label="Slideshow settings"
+            title="Slideshow settings"
+            aria-expanded=${this.popup === 'slides'}
+            @click=${(e: MouseEvent) => this.menu('slides', e)}
+          >
+            ${icon(this.popup === 'slides' ? 'up' : 'down', 15)}
+          </button>
         </div>
-        ${
-          this.popup === 'presets'
-            ? html`<preset-browser
-                .preview=${this.lab.preview}
-                .index=${this.index}
-                @choose=${(e: CustomEvent<number>) => this.load(e.detail)}
-              ></preset-browser>`
-            : nothing
-        }
       </div>
       <div class="glass utilities">
         <div class="studio-actions">${this.sceneButtons()}<span class="line"></span></div>
@@ -527,7 +563,21 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
+    const face = live.lettering === 'Match texture' ? live.look : live.lettering
     const vars = {
+      display:
+        face === 'PlayStation'
+          ? '"Courier New",monospace'
+          : face === 'Elden Ring'
+            ? 'Georgia,"Times New Roman",serif'
+            : 'inherit',
+      caps: face === 'Elden Ring' ? 'small-caps' : 'normal',
+      'title-shadow':
+        face === 'PlayStation'
+          ? '1px 2px 0 #12116d'
+          : face === 'Elden Ring'
+            ? '0 1px 3px #170d01,0 0 10px #ffca6c66'
+            : 'inherit',
       aqua: `hsl(${live.accentHue} 83% 68%)`,
       tint: `${live.glassTint} ${live.glassSaturation}%`,
       opacity: live.glassOpacity / 100,
@@ -562,6 +612,17 @@ export class CascadeLab extends LitElement {
           : html`
               <div class="veil"></div>
               ${this.top()}
+              ${this.popup === 'slides' ? html`<slide-settings .index=${this.index} .options=${this.options} .preview=${lab.ready ? lab.preview : undefined} @configure=${this.configure} @dismiss=${() => this.menu(null)}></slide-settings>` : nothing}
+              ${
+                this.popup === 'presets'
+                  ? html`<preset-browser
+                      .preview=${this.lab.preview}
+                      @dismiss=${() => this.menu(null)}
+                      .index=${this.index}
+                      @choose=${(e: CustomEvent<number>) => this.load(e.detail)}
+                    ></preset-browser>`
+                  : nothing
+              }
               ${
                 this.panel
                   ? html`<flow-inspector
@@ -581,7 +642,7 @@ export class CascadeLab extends LitElement {
                     </button>`
               }
               <aside class="info">
-                ${this.math ? html`<live-math @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                ${this.math ? html`<live-math .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                 <button class="glass math-button" aria-expanded=${this.math} @click=${this.showMath}>
                   ${icon('math')} Live math ${icon(this.math ? 'down' : 'up', 14)}
                 </button>

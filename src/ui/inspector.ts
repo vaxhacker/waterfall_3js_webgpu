@@ -11,6 +11,7 @@ import {
   distortions,
   balls,
   looks,
+  lettering,
   paths,
   regions,
   weatherTypes,
@@ -333,9 +334,12 @@ export class FlowInspector extends LitElement {
         ${this.group('Sky & sunlight', html`${this.select('Lighting', 'sky', skies)}${this.sliders('sun', 'elevation', 'sunlight', 'mist', 'wetness')}`)}
       `
     return html`
-      ${this.select('Texture mode', 'look', looks)} ${this.select('Filter', 'filter', filters)}
+      ${this.select('Texture mode', 'look', looks)}
+      ${this.settings.look === 'PlayStation' ? html`<small>Low-resolution textures, 15-bit color and snapped geometry.</small>${this.sliders('rasterLines', 'vertexSnap', 'dither')}` : ''}
+      ${this.settings.look === 'Elden Ring' ? html`<small>Tarnished stone, amber foliage and low-lying mist.</small>${this.sliders('gilding', 'veil')}` : ''}
+      ${this.select('Filter', 'filter', filters)}
       ${this.settings.filter !== 'None' ? html`<small>${formatAdvice[this.settings.filter]} PNG capture keeps the look.</small>${this.sliders('filterMix', 'pixel')}` : ''}
-      ${this.group('Interface glass', html`${this.select('Window theme', 'theme', themes)}${this.sliders('glassOpacity', 'glassBlur', 'glassTint', 'accentHue', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}`)}
+      ${this.group('Interface glass', html`${this.select('Window theme', 'theme', themes)}${this.select('Text mode', 'lettering', lettering)}${this.sliders('glassOpacity', 'glassBlur', 'glassTint', 'accentHue', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}`)}
       ${this.group('Film stock & grain', html`${this.select('Stock emulation', 'stock', stocks)}${this.sliders('filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate')}<small>ISO changes gain and noise. Stock names describe creative approximations. Film runs before format effects.</small>`)}
       ${this.group('Glitch & bash', html`<button class="replay" @click=${() => emit(this, 'tune', { glitch: Math.max(0.7, this.settings.glitch), glitchSeed: Math.floor(Math.random() * 1000) })}>Bash image</button>${this.sliders('glitch', 'tear', 'split', 'blockLoss', 'scramble', 'glitchSeed')}<small>Only changes displayed pixels. Set corruption to zero for a clean signal.</small>`)}
       ${this.toggle('HDR output', 'hdr')}${this.settings.hdr ? this.sliders('highlights') : ''}

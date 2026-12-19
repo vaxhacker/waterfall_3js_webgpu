@@ -104,6 +104,10 @@ export const style = css`
   .chooser .square {
     color: #d5e7e7;
   }
+  .chooser .slide-options {
+    width: 24px;
+    color: var(--aqua);
+  }
   .scene {
     white-space: nowrap;
     font-size: 14px;
@@ -111,7 +115,26 @@ export const style = css`
     letter-spacing: 0.005em;
     padding: 0 12px;
     height: 34px;
-    min-width: 180px;
+    width: clamp(255px, 30vw, 540px);
+  }
+  .scene span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    text-align: left;
+  }
+  .scene small {
+    color: #b0c9c9;
+    letter-spacing: 0.04em;
+    font:
+      11px ui-monospace,
+      monospace;
+  }
+  .chooser .square[aria-pressed='true'],
+  .scene[aria-expanded='true'] {
+    color: var(--aqua);
+    background: #63edce15;
   }
   .scene svg:first-child {
     color: var(--aqua);
@@ -237,8 +260,8 @@ export const style = css`
     align-items: start;
   }
   live-math {
-    max-height: calc(100dvh - 210px);
-    width: 304px;
+    height: min(640px, calc(100dvh - 210px));
+    width: min(354px, calc(100vw - 2 * var(--edge)));
   }
   .stats {
     display: flex;
@@ -386,7 +409,16 @@ export const style = css`
       padding-left: 7px;
     }
   }
-  @media (max-width: 950px) {
+  @media (max-width: 1010px) {
+    .scene small {
+      display: none;
+    }
+    .scene {
+      width: clamp(152px, 19vw, 190px);
+    }
+    .preset {
+      left: 44%;
+    }
     .stats span:last-child {
       display: none;
     }
@@ -424,7 +456,11 @@ export const style = css`
     .chooser {
       padding: 3px;
     }
+    .scene small {
+      display: none;
+    }
     .scene {
+      width: clamp(148px, 30vw, 240px);
       min-width: 0;
       padding: 0 6px;
       gap: 6px;
@@ -500,7 +536,7 @@ export const style = css`
       gap: 0;
     }
     .scene {
-      max-width: 136px;
+      width: min(250px, calc(100vw - 224px));
       overflow: hidden;
       font-size: 12px;
     }
@@ -548,9 +584,6 @@ export const style = css`
     }
     .wood button {
       padding: 7px 5px;
-    }
-    .scene {
-      max-width: 115px;
     }
     .tool {
       min-width: max(31px, calc((100vw - 126px) / 6));

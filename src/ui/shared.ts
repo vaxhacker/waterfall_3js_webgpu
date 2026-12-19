@@ -90,6 +90,15 @@ export const shared = css`
     align-items: center;
     flex: 1;
   }
+  h2,
+  .brand,
+  .scene span,
+  .caption strong,
+  h4 {
+    font-family: var(--display, inherit);
+    font-variant-caps: var(--caps, normal);
+    text-shadow: var(--title-shadow, inherit);
+  }
   h2 svg {
     color: var(--aqua);
   }

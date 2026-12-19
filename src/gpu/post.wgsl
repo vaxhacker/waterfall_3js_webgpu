@@ -116,6 +116,7 @@ fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
     uv.x=fract(uv.x+g.damage.x*((hash(band)-.5)*tear+loss*(block-.5)*.5));
     uv.y=fract(uv.y+loss*(band-.5)*.38);
   }
+  if(g.style.x==CONSOLE){uv=(floor(uv*raster())+.5)/raster();}
   var c=sampleHDR(uv);
   if(g.post.x>0.){c=antialias(uv,c);}
   if(g.lens.y>0. && g.style.x>=2.){
@@ -172,12 +173,25 @@ fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
     c=mix(c,vec3f(1.,0.79,0.51)*luma(c),0.7)*(0.79+paper*0.39)-sat(ink*2.)*0.38-hatch*sat(0.48-luma(c))*0.24;
   }else if(g.style.x==2.){
     c=mix(vec3f(0.042,0.066,0.083),vec3f(1.,0.937,0.822),c);
+  }else if(g.style.x==FANTASY){
+    let y=luma(c);
+    let amber=smoothstep(.34,.88,y);
+    let sepia=mix(vec3f(.59,.76,.83),vec3f(1.15,.98,.72),amber);
+    c=mix(c,sepia*y,.54);
+    c=(c-.37)*1.14+.35+vec3f(.017,.028,.034);
+    c*=1.-.28*dot(uv-.5,uv-.5);
   }else if(g.style.x>=3.){
     let graded=c*(1.06-0.025*c)-0.017;
     c=mix(c,graded,0.75);
   }
   if(g.lens.z>0. && abs(uv.y-0.5)>0.394){return vec4f(0.,0.,0.,1.);}
   c=printFilm(c,q.pos.xy);
+  if(g.style.x==CONSOLE){
+    let p=vec2u(floor(uv*raster()))%4u;
+    let pattern=array<f32,16>(-4.,0.,-3.,1., 2.,-2.,3.,-1., -3.,1.,-4.,0., 3.,-1.,2.,-2.);
+    let offset=(pattern[p.y*4u+p.x]+.5)*g.signal.z/8.;
+    c=round(c*31.+offset)/31.;
+  }
   if(g.filterFx.x>0.){c=displayFormat(c,q.pos.xy);}
   return vec4f(satColor(c)+extended,1.);
 }

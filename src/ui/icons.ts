@@ -1,6 +1,8 @@
 import { svg } from 'lit'
 
 const symbols = {
+  gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   slideshow: 'M3 4h18v14H3zM9 8l6 3-6 3zM12 19v3M8 22h8',
   Stick: 'M3 20l8-9 1-7 2 1v4l6-6 2 2L5 22zM10 13l-5-1',
   shuffle: 'M3 5h2q3 0 7 7t7 7h2m-4-4 4 4-4 4M3 19h2q2 0 5-4m4-6q2-4 5-4h2m-4-4 4 4-4 4',

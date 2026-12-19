@@ -4,10 +4,11 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Gallery and controls
 
-- [x] **64 scenes across 11 categories** with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 59 scenes start in the highest material mode.
-- [x] **Slideshow** beside the selector, off by default. Fades between presets every 14 seconds, with a reduced-motion path.
+- [x] **72 scenes across 12 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 59 scenes start in the highest material mode.
+- [x] **Slideshow** beside the selector, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
+- [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Two LFOs** with scopes, multiple mappings per oscillator, two oscillators per target, moving sliders, five waveforms, depth, phase, Hz and tempo sync. A and B controls appear on the live sliders. Terrain dimensions and LFO configuration stay manual.
-- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 74 readings in 11 topics, an all-topics option, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
+- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 74 readings in 11 topics, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
 - [x] **Translucent UI** with Lagoon, Aero glass, Amber, Orchid, Polar and Graphite. Tint and accent hue, opacity, saturation, blur, highlight, rim and corners travel with the scene.
 - [x] **Motion direction** with entry and continuous sway, replay, settle time, pan, tilt, roll, zoom lift, crane and dolly controls. Device reduced-motion preference disables automatic sway.
 - [x] **Math presets** with helix, breathing, Lissajous, kaleidoscope, ripple and origami deformation. Experimental π changes the phase of swells, wind, sway and distortion while the underlying geometry constants stay fixed.
@@ -56,7 +57,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Rendering
 
-- [x] **Five texture modes** — Retro preserves the procedural look. Medieval adds ink edges, hatching and parchment tones. Film uses grain and a color grade. Photorealistic uses triplanar color, roughness, occlusion and normal maps. Ultra photorealistic adds a finer layer of material detail. See [material credits](public/THIRD-PARTY-NOTICES.txt).
+- [x] **Game worlds** has eight original scenes and two selectable heading styles. Text can follow the texture or be set independently. Scene JSON and PNG metadata retain the settings.
+- [x] **Seven texture modes** — Retro preserves the procedural look. Medieval adds ink edges, hatching and parchment tones. Film uses grain and a color grade. Photorealistic uses triplanar color, roughness, occlusion and normal maps. Ultra photorealistic adds a finer layer of material detail. PlayStation uses a virtual raster, pixelated materials, snapped vertices and 15-bit dithering. Elden Ring uses a world-space patina, ground haze and split toning. See [material credits](public/THIRD-PARTY-NOTICES.txt).
 - [x] **PBR lighting** — GGX highlights, geometric masking, Schlick Fresnel, roughness, metal response, wet rock shading and directional shadows.
 - [x] **Reflections** — a planar mirrored camera pass, perturbed by surface normals, plus procedural sky reflections.
 - [x] **Ray tracing and refraction** — Snell refraction, depth-buffer ray marching with four refinement steps, and entry and exit refraction for interactive droplets. Offscreen information is limited. The entire scene is not path traced.
@@ -72,7 +74,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](src/sim/settings.ts).
 - [x] **Randomize** — coherent variations around a preset or independent changes to all settings. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
 - [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a Cascade PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
-- [x] **Live parameters** — 218 sliders, 21 selectors and 11 toggles, plus LFO routing. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
+- [x] **Live parameters** — 223 sliders, 21 selectors and 11 toggles, plus LFO routing. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
 - [x] **Visible math** — editable wave number, phase offset, harmonic amplitude, spatial modulation, damping and travel. Live swell plot, envelope discharge, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
 - [x] **Browser features** — pointer and touch controls, pinch zoom, keyboard shortcuts, fullscreen, optional synthesized stereo waterfall audio, clean PNG capture and interface hiding.
 - [x] **TypeScript, Three.js, WebGPU and Lit** — strict compiler settings, reusable custom elements, Three.js math and geometry, custom render and compute passes. Lit and Three.js are the only runtime packages.
@@ -81,10 +83,10 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Verified in this workspace
 
 - [x] Strict TypeScript check and production build
-- [x] All 32 automated tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
-- [x] Lit component checks for 218 labeled sliders, 205 mapping pairs, conditional controls and filter and theme changes
+- [x] All 35 automated tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
+- [x] Lit component checks for 223 labeled sliders, 210 mapping pairs, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including the automatic slideshow, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [All 64 presets](renders/Gallery.webp) rendered with Dawn on software Vulkan
+- [x] [All 72 presets](renders/Gallery.webp) rendered with Dawn on software Vulkan
 - [x] Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using the same render pipelines with an offscreen output texture. See the new [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

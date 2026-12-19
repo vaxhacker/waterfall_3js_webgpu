@@ -37,6 +37,16 @@ export async function smokeTest(url) {
     page.on('crash', () => console.error('Browser renderer crashed'))
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
     await page.goto(url, { timeout: 10000 })
+    const library = process.argv.includes('--library')
+    const compact = library || tour || process.argv.includes('--compact')
+    if (compact) {
+      // Keep the full desktop UI while limiting raster cost on the software adapter.
+      await page.locator('cascade-lab').evaluate((root) => {
+        const surface = root.shadowRoot.querySelector('canvas')
+        surface.style.cssText = 'width:25vw;height:25vh;transform:scale(4);transform-origin:top left'
+        root.shadowRoot.querySelector('[aria-label="Pause"]').click()
+      })
+    }
     await mkdir('.cache', { recursive: true })
     const button = (name) => page.getByRole('button', { name, exact: true })
     await page
@@ -48,6 +58,10 @@ export async function smokeTest(url) {
     if (tour) {
       const toggle = button('Slideshow')
       assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+      await button('Slideshow settings').click()
+      await page.getByLabel('Time per scene', { exact: true }).press('Home')
+      await button('Cascade morph').click()
+      await button('Close slideshow settings').click()
       await toggle.press('Enter')
       assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
       console.log('Slideshow enabled')
@@ -57,9 +71,31 @@ export async function smokeTest(url) {
       assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
       assert.deepEqual(errors, [])
       console.log('Live slideshow advanced and stopped')
+      await button('Pause').click()
+      await button('Render').click()
+      for (const [title, look] of [
+        ['Kiln Run', 'PlayStation'],
+        ['Tithe of Gold', 'Elden Ring'],
+      ]) {
+        await page.locator('.scene').press('Enter')
+        const search = page.getByLabel('Search presets')
+        await search.fill(title)
+        await search.press('Enter')
+        await page.locator('preset-browser').waitFor({ state: 'detached', timeout: 5000 })
+        await page.locator('.scene').getByText(title, { exact: true }).waitFor()
+        assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), look)
+      }
+      for (const width of [320, 375, 390, 570, 571, 811, 900, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 800 })
+        const chooser = await page.locator('.chooser').boundingBox()
+        const utilities = await page.locator('.utilities').boundingBox()
+        assert.ok(chooser.x + chooser.width <= utilities.x, 'Chooser overlaps utilities at ' + width)
+      }
+      assert.deepEqual(errors, [])
+      console.log('Game worlds, keyboard search and compact header spacing passed')
       return
     }
-    await button('Pause').click()
+    if (!compact) await button('Pause').click()
     const studio = page.locator('scene-studio')
     if (!controlsOnly) {
       await page.screenshot({ path: '.cache/start.png' })
@@ -67,10 +103,11 @@ export async function smokeTest(url) {
       await page.getByText('Live equations').waitFor()
       const time = page.locator('live-math header b')
       const frozen = await time.textContent()
-      assert.ok((await page.locator('live-math dt').count()) > 60)
-      await page.getByLabel('Equation topic').selectOption('Heat & ice')
+      assert.equal(await page.locator('live-math dt').count(), 6)
+      await page.getByRole('tab', { name: 'Heat & ice', exact: true }).click()
       await page.getByText('Base vent rate').waitFor()
-      await page.getByLabel('Equation topic').selectOption('All equations')
+      await page.getByRole('tab', { name: 'Waves', exact: true }).click()
+      await page.locator('live-math summary').click()
       await button('LFO A · Flow rate').click()
       await button('LFO B · Flow rate').click()
       await button('LFO').click()
@@ -81,16 +118,31 @@ export async function smokeTest(url) {
       await page.locator('.scene').click()
       await page.getByLabel('Preset category').selectOption('Space')
       const preview = page.locator('preset-browser canvas')
-      await page.locator('preset-browser').getByText('Lunar Falls', { exact: false }).first().hover()
+      await page.locator('preset-browser .card').filter({ hasText: 'Lunar Falls' }).hover()
       await page.locator('preset-browser canvas[data-time]').waitFor()
       const start = await preview.getAttribute('data-time')
       await page.locator(`preset-browser canvas[data-time="${start}"]`).waitFor({ state: 'detached' })
       assert.equal(await time.textContent(), frozen)
-      await page.locator('.scene').click()
+      await page.screenshot({ path: '.cache/gallery-live.png' })
+      await page.keyboard.press('Escape')
+      await button('Slideshow settings').click()
+      const settings = page.locator('slide-settings')
+      await settings.getByText('Cascade morph', { exact: true }).hover()
+      await settings.locator('canvas[data-time]').waitFor()
+      const startPreview = await settings.locator('canvas').getAttribute('data-time')
+      await settings.locator(`canvas[data-time="${startPreview}"]`).waitFor({ state: 'detached' })
+      await page.screenshot({ path: '.cache/slide-live.png' })
+      assert.equal(await time.textContent(), frozen)
+      await button('Close slideshow settings').click()
       console.log('Math, dual LFO and animated hover preview passed')
       await button('Advance one step (.)').click()
       await page.getByText(frozen, { exact: true }).waitFor({ state: 'hidden' })
       assert.ok(Math.abs(parseFloat(await time.textContent()) - parseFloat(frozen) - 1 / 120) < 0.001)
+      if (library) {
+        assert.deepEqual(errors, [])
+        console.log('Library, transition preview, paused simulation and single step passed')
+        return
+      }
       const shot = page.waitForEvent('download')
       await button('Save PNG (C)').click()
       const capture = await shot

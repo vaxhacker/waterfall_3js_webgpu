@@ -11,6 +11,7 @@ const { outputFiles } = await build({
     export * from './src/sim/gallery'
     export * from './src/sim/thermal'
     export * from './src/sim/equations'
+    export * from './src/sim/slides'
     export * from './src/gpu/landscape'
     export * from './src/gpu/field'
     export * from './src/gpu/macaw'
@@ -31,6 +32,10 @@ const { outputFiles } = await build({
 })
 const {
   Simulation,
+  morph,
+  transitions,
+  SlideTrack,
+  defaultSlides,
   modulate,
   oscillator,
   frequency,
@@ -548,4 +553,84 @@ test('skip produces a narrow wake and fine spray, with serializable sub-millimet
   const camera = new CameraRig()
   restoreScene(sceneJSON(profile, camera, sim, 0), camera, sim)
   assert.equal(sim.bodies.length, spray.length + 1)
+})
+
+test('each transition waits for the selected dwell time, crosses once, and ends exactly on the next preset', () => {
+  for (const mode of Object.keys(transitions)) {
+    for (const [out, fadeIn] of [
+      [0, 0],
+      [0.5, 1],
+      [0, 1],
+      [1, 0],
+      [2.5, 3.5],
+    ]) {
+      const track = new SlideTrack()
+      const options = { mode, hold: 2, out, in: fadeIn }
+      let index = presets.length - 1,
+        settings = preset(index, { ...s, size: '4K', quality: 'Ultra', hdr: true })
+      assert.equal(track.advance(1.99, index, settings, options), undefined)
+      let swaps = 0
+      let frame
+      for (let i = 0; i < 130; i++) {
+        frame = track.advance(0.05, index, settings, options)
+        assert.ok(frame.visibility >= 0 && frame.visibility <= 1)
+        if (frame.swap) swaps++
+        settings = frame.settings
+        index = frame.index
+        if (frame.complete) break
+      }
+      assert.equal(swaps, 1, mode)
+      assert.ok(frame.complete)
+      assert.equal(index, 0)
+      assert.equal(track.active, false)
+      assert.deepEqual(settings, preset(0, { ...s, size: '4K', quality: 'Ultra', hdr: true }))
+    }
+  }
+})
+
+test('cascade morph staggers the water, light and lens without rebuilding terrain each frame', () => {
+  const from = { ...s, flow: 0, viscosity: 1, fov: 41, depth: 4, exposure: 0 }
+  const to = { ...s, flow: 20, viscosity: 100, fov: 82, depth: 6, exposure: 1 }
+  const early = morph(from, to, 0.15, true)
+  assert.ok(early.flow > 0)
+  assert.equal(early.exposure, 0)
+  assert.equal(early.fov, 41)
+  const mid = morph(from, to, 0.5, false)
+  close(mid.flow, 10)
+  assert.equal(mid.fov, 62)
+  close(mid.viscosity, 10)
+  assert.equal(mid.depth, 6)
+  assert.equal(morph(from, to, 0.499, true).depth, 4)
+  for (let i = 0; i < presets.length; i++) {
+    const a = preset(i),
+      b = preset((i + 1) % presets.length)
+    for (const t of [0.01, 0.25, 0.499, 0.5, 0.67, 0.87, 0.995]) {
+      validateSettings(morph(a, b, t, true))
+      validateSettings(morph(a, b, t, false))
+    }
+  }
+  const track = new SlideTrack()
+  assert.equal(track.advance(defaultSlides.hold, 0, s, defaultSlides).complete, false)
+  track.reset()
+  assert.equal(track.advance(0.5, 0, s, defaultSlides), undefined)
+})
+
+test('game looks, text styles and their slider values survive scene export and legacy snapshots', () => {
+  for (const look of ['PlayStation', 'Elden Ring']) {
+    const indices = presets.flatMap((_, i) => (preset(i).look === look ? [i] : []))
+    assert.equal(indices.length, 4)
+    for (const index of indices) {
+      const camera = new CameraRig(),
+        sim = new Simulation()
+      const settings = { ...preset(index), lettering: look }
+      const json = sceneJSON(settings, camera, sim, index)
+      assert.deepEqual(restoreScene(json, camera, sim).settings, settings)
+    }
+  }
+  const camera = new CameraRig(),
+    sim = new Simulation()
+  const legacy = JSON.parse(sceneJSON(s, camera, sim, 0))
+  for (const key of ['lettering', 'rasterLines', 'vertexSnap', 'dither', 'gilding', 'veil'])
+    delete legacy.settings[key]
+  assert.deepEqual(restoreScene(JSON.stringify(legacy), camera, sim).settings, s)
 })

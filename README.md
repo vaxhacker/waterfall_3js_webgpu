@@ -2,9 +2,9 @@
 
 **[Launch Cascade on GitHub Pages](https://vaxhacker.github.io/waterfall_3js_webgpu/)** · [Source on GitHub](https://github.com/vaxhacker/waterfall_3js_webgpu)
 
-A real-time waterfall playground built with strict TypeScript, Three.js, WebGPU and Lit. Start in **Hidden Sanctuary** with the Ultra photorealistic texture mode. The scene chooser has 64 scenes in 11 categories, including a firelit cave, a frozen arch and a pool with a mirrored seam.
+A real-time waterfall playground built with strict TypeScript, Three.js, WebGPU and Lit. Start in **Hidden Sanctuary** with the Ultra photorealistic texture mode. The scene chooser has 72 scenes in 12 categories, including a firelit cave, a frozen arch and a pool with a mirrored seam.
 
-[All 64 scenes](renders/Gallery.webp) · [Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md)
+[All 72 scenes](renders/Gallery.webp) · [Hidden Sanctuary at 4K](renders/Hidden-Sanctuary-4K.webp) · [Ember Grotto](renders/Ember-Grotto.webp) · [Hidden Sanctuary at 16K](renders/Hidden-Sanctuary-16K.webp) · [Feature checklist](FEATURES.md)
 
 ![Hidden Sanctuary in Cascade, with silver grass and autumn leaves around a turquoise plunge pool](public/preview.webp)
 
@@ -21,9 +21,13 @@ Open [Cascade on localhost](http://127.0.0.1:5173/). For an offline build, run `
 
 ## Give someone a tour
 
-Open the scene name above the waterfall. Choose a category, then hover or keyboard-focus a title on a wide screen. Each moving preview runs the scene in a second 384 × 216 WebGPU canvas. Leave the item to release the preview. The main simulation keeps its own camera, time, lighting and wave grid.
+Open the scene name above the waterfall to browse the wide **Scene library**. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 512 × 288 WebGPU preview on larger screens. Smaller screens use the same gallery with stills rendered from the simulation. Click a card to load it. Escape returns to the waterfall.
 
-The small screen icon next to the selector starts a **slideshow**. It is off on startup. It advances every 14 seconds with a fade and waits while paused or browsing. Press **H** for an unobstructed view. Some presets contain lightning flashes. These are labeled in the menu. Use World → Lightning to lower their intensity or set it to zero.
+The screen icon beside the scene name starts the **slideshow**, which is off on startup. The adjacent arrow opens **Slideshow settings**. Choose a hold time of 1–180 seconds per scene (14 by default). Fade-out and fade-in each add 0–10 seconds. The timer waits while paused or browsing. Settings apply to the current session.
+
+Hover or focus a transition to watch the current and next presets in a separate WebGPU preview. It shortens the hold and compresses long transitions to three seconds. Click to select **Cut**, **Fade**, **Iris**, **Wipe**, **Soft morph** or **Cascade morph**. Soft morph eases the numeric controls together. Cascade morph changes water first, then light and finally the lens. Watch the sliders during a morph. Viscosity, density and ISO interpolate logarithmically. Terrain dimensions and discrete choices switch once between the two phases. Reduced motion starts with Cut.
+
+Press **H** for an unobstructed view. Some presets contain lightning flashes. These are labeled in the menu. Use World → Lightning to lower their intensity or set it to zero.
 
 | Scene | What to watch |
 | --- | --- |
@@ -35,15 +39,22 @@ The small screen icon next to the selector starts a **slideshow**. It is off on 
 | Lunar Falls | Throw a ball under lunar gravity and watch how long it stays aloft. |
 | Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
 | Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
+| Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
+| Memory Card Sea | Find a ringed planet above the violet water. |
+| Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
 | Beat Frequency | Watch two slightly different flow cycles reinforce and cancel every 20 seconds. |
 
 ## Move a slider automatically
 
 Use the **A** and **B** dots next to a live control. A low-frequency oscillator (LFO) slowly moves the slider around its saved position. One oscillator can drive several controls, and both can drive the same one. Try A on flow and B on lip width. In **Simulation → LFO**, choose a waveform and change the rate, phase and depth. Sync uses beats per cycle at the shared tempo. Depth sets a percentage of the slider range. Viscosity uses its logarithmic range. Outputs are summed and limited to each slider's bounds.
 
-The scopes show two cycles centered on the current sample. Pause freezes both signals. Tap a mapping in the LFO panel to detach it and restore the base value. Pool dimensions and bank placement rebuild the terrain, so they and the oscillator controls are manual. **Live math** has an All equations view and a topic picker for 74 readings. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+The scopes show two cycles centered on the current sample. Pause freezes both signals. Tap a mapping in the LFO panel to detach it and restore the base value. Pool dimensions and bank placement rebuild the terrain, so they and the oscillator controls are manual.
+
+**Live math** opens on a six-reading overview. Its 11 topic tabs hold all 74 readings. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Compose the image
+
+In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
 
 Use **Render** to stack these stages. Color and display effects stay out of the physics solver.
 
@@ -75,7 +86,7 @@ Use **Render** to stack these stages. Color and display effects stay out of the 
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Render → Camera & motion | Choose Drift, Crane, Dolly or Orbit, then adjust easing, speed, lens blur, focus, field of view, roll and cinematic bars. Use Manual to stop the path. |
-| Live math | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
+| Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
 | Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. |
 | Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
@@ -138,6 +149,6 @@ npm run build
 npm run test:browser
 ```
 
-For a focused browser run, append `-- --interface` for the Lit controls alone, `-- --controls` for the interaction tools and responsive layouts, or `-- --tour` for the slideshow. The component suite visits every inspector section, checks the labels and values on 218 sliders, and checks the 205 eligible modulation targets.
+For a focused browser run, append `-- --interface` for the Lit controls alone, `-- --library` for the animated previews and live math, `-- --compact` for the full interaction run with smaller software-rendered frames, `-- --controls` for the interaction tools and responsive layouts, or `-- --tour` for the slideshow. The component suite visits every inspector section, checks the labels and values on 223 sliders, and checks the 210 eligible modulation targets.
 
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.

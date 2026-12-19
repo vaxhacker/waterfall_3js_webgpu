@@ -49,6 +49,7 @@ struct Globals {
   planet:vec4f,moon:vec4f,orbit:vec4f,celestial:vec4f,air:vec4f,
   bolt:vec4f,arcs:vec4f,flash:vec4f,
   film:vec4f,emulsion:vec4f,damage:vec4f,signal:vec4f,
+  game:vec4f, // raster lines, vertex snap, worn gold, low haze
   canopy:vec4f,leaf:vec4f,
   thermal:vec4f,vents:array<vec4f,48>,
 }
@@ -58,6 +59,12 @@ struct Globals {
 @group(0) @binding(3) var shadowDepth: texture_depth_2d;
 @group(0) @binding(4) var shadowFilter: sampler_comparison;
 const PI = 3.14159265;
+const CONSOLE = 5.;
+const FANTASY = 6.;
+fn raster()->vec2f {
+  let height=min(g.screen.y,g.game.x);
+  return round(g.screen.xy*(height/g.screen.y));
+}
 fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
 fn hash(x:f32)->f32 {
   var p=fract(vec3f(x)*vec3f(0.1031,0.1030,0.0973));
@@ -120,6 +127,12 @@ fn atmospheric(p:vec3f,c:vec3f)->vec3f {
   let haze=skyTint()*0.46+lightColor()*(forward*0.092+0.004);
   let density=(0.002+0.010*g.optics.w+select(0.,g.storm.y*0.021,g.storm.x==6.))*(1.+0.95*forward);
   let fog=1.-exp(-max(0.,d-7.)*density*g.air.w);
+  if(g.style.x==FANTASY){
+    let bank=exp(-max(0.,p.y-.25)*.46);
+    let mist=1.-exp(-g.game.w*(bank*.024+.009)*max(0.,d-3.));
+    let scatter=mix(vec3f(.105,.149,.158),vec3f(.82,.48,.12),forward*.9);
+    return mix(mix(c,haze,fog*.53),scatter,mist);
+  }
   return mix(c,haze,fog);
 }
 @group(0) @binding(7) var rockMaps:texture_2d_array<f32>;
@@ -295,7 +308,13 @@ fn cutaway(p:vec3f)->bool{
   return close||obstruction;
 }
 fn clip(p:vec3f)->vec4f {
-  return g.vp*vec4f(p.x,p.y*(1.-2.*g.detail.z),p.z,1.);
+  let q=g.vp*vec4f(p.x,p.y*(1.-2.*g.detail.z),p.z,1.);
+  if(g.style.x==CONSOLE && q.w>.001){
+    let grid=raster()*.5;
+    let ndc=q.xy/q.w;
+    return vec4f(mix(ndc,round(ndc*grid)/grid,g.game.y)*q.w,q.zw);
+  }
+  return q;
 }
 fn ray(uv:vec2f)->vec3f {
   let t=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.98,1.);

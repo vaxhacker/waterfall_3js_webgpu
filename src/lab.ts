@@ -1,3 +1,5 @@
+import { SlideTrack, type SlideOptions } from './sim/slides'
+import { present } from './ui/slides'
 import { modulate } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { tagPNG } from './sim/png'
@@ -34,6 +36,7 @@ export class Lab {
   offset = true
   ready = false
   onStats = () => {}
+  beforeRender = (_elapsed: number) => {}
   needsLiveReadout = () => false
   onNotice = (_message: string) => {}
   hdrActive = false
@@ -124,11 +127,14 @@ export class Lab {
   }
   // Only the material atlas and compiled pipelines are shared. Time, camera,
   // wave buffers and render targets belong to this single hovered scene.
-  readonly preview = (canvas: HTMLCanvasElement, index: number) => {
+  readonly preview = (canvas: HTMLCanvasElement, index: number, slides?: () => SlideOptions) => {
     const device = this.device,
       context = canvas.getContext('webgpu')
     if (!context || !device || !this.renderer) return () => {}
-    const base = { ...preset(index), quality: 'Low' as const }
+    const track = new SlideTrack()
+    let options = slides?.()
+    let current = index
+    let base: Settings = { ...preset(index), quality: 'Low' }
     context.configure({ device, format: this.format, alphaMode: 'opaque' })
     const camera = new CameraRig(),
       sim = new Simulation()
@@ -148,6 +154,33 @@ export class Lab {
         return
       }
       before = now
+      if (slides) {
+        // Reuse the running renderer and its wave grid as the pointer moves between effects.
+        const selected = slides()
+        if (options !== selected) {
+          options = selected
+          track.reset()
+          present(canvas)
+          base = { ...preset(current), quality: 'Low' }
+        }
+        const frame = track.advance(
+          Math.min(0.2, elapsed),
+          current,
+          base,
+          selected,
+          current === index ? index + 1 : index,
+        )
+        if (frame) {
+          base = frame.settings
+          current = frame.index
+          if (frame.swap) {
+            sim.clear()
+            renderer.clear()
+            camera.frame(frame.target)
+          }
+          present(canvas, frame)
+        }
+      }
       const s = modulate(base, sim.time)
       const steps = sim.advance(elapsed, s)
       camera.advance(Math.min(elapsed, 0.1), s, new Set())
@@ -162,6 +195,7 @@ export class Lab {
     return () => {
       stopped = true
       cancelAnimationFrame(frame)
+      if (slides) present(canvas)
       context.unconfigure()
       renderer.destroy()
     }
@@ -177,10 +211,10 @@ export class Lab {
     this.device?.destroy()
     this.audio.close()
   }
-  clear() {
+  clear(framing = this.settings) {
     this.sim.clear()
     this.renderer?.clear()
-    this.camera.frame(this.settings)
+    this.camera.frame(framing)
     this.invalidate()
   }
   invalidate() {
@@ -215,6 +249,7 @@ export class Lab {
     this.frame = requestAnimationFrame(this.animate)
     if (this.pending >= 2) return
     try {
+      this.beforeRender(Math.max(0, (now - this.before) / 1000))
       const canvas = this.canvas!,
         device = this.device!,
         settings = this.live
