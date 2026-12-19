@@ -140,3 +140,32 @@ Black Marble 2016, NASA Earth Observatory, using Suomi NPP VIIRS data.
 https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
 The cloud and city-light masks were resampled and packed together in atmosphere.webp.
 The lighting, rotation and cloud movement are simulated. NASA does not endorse this project.
+
+Environmental audio
+
+water.wav is Flowing-water-100019.ogg by Fg2, a public domain field recording
+from August 2008. Converted to 32 kHz 16-bit PCM.
+https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg
+
+The four room responses below come from the University of York OpenAIR library.
+Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
+Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses
+Converted to stereo 32 kHz PCM and renamed. The Central Hall ambisonic
+recording was decoded to a stereo pair using the W and Y components.
+
+forest.wav • Abies Grandis Forest, Wheldrake Wood • S1R1_MS • www.openairlib.net
+https://www.openair.hosted.york.ac.uk/?page_id=1293
+church.wav • 1st Baptist Church Nashville, balcony • Adam Townsell
+https://www.openair.hosted.york.ac.uk/?page_id=406
+reactor.wav • R1 Nuclear Reactor Hall, ORTF • Audiolab, University of York and Dr Damian T. Murphy
+https://www.openair.hosted.york.ac.uk/?page_id=626
+hall.wav • Central Hall, University of York, centre stalls
+Alexander Vilkaitis, Ilias Antonopoulos, Joska De Langen, Xuan Liu
+https://www.openair.hosted.york.ac.uk/?page_id=435
+
+Galactic panorama
+-----------------
+Deep Star Maps 2020, NASA's Scientific Visualization Studio, Ernie Wright
+https://svs.gsfc.nasa.gov/4851/
+The Milky Way panorama was resampled to 8192 by 4096, adjusted for exposure
+and color, and converted to WebP for the galaxy and eclipse skies.
