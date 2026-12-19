@@ -1003,6 +1003,48 @@ if (process.env.CASCADE_AUDIO_BROWSER)
             return ((edges.length - 1) * sr) / (edges.at(-1) - edges[0])
           }
           const tones = [0, 1].map((ear) => [frequency(ear, 0.125, 0.5), frequency(ear, 4, 4.875)])
+          // A saturating master can hide an unstable room return. Exercise
+          // the unbounded wet bus in isolation at normal and extended decay.
+          async function wetImpulse(rate, tail) {
+            const room = new OfflineAudioContext(2, 4 * rate, rate)
+            const nodes = audioNodes(room)
+            const input = nodes.gain(1)
+            const impulse = room.createBuffer(2, 128, rate)
+            const configure = createReverb(
+              nodes,
+              input,
+              room.destination,
+              impulse,
+              async () => impulse,
+              new AbortController().signal,
+            )
+            configure({
+              ...audioPresets.Falls,
+              audioReverb: 100,
+              audioDamping: 16000,
+              audioLowCut: 0,
+              audioRoom: 0,
+              audioTail: tail,
+              audioEarly: 100,
+              audioDiffusion: 85,
+            })
+            const source = room.createBufferSource()
+            source.buffer = room.createBuffer(2, 128, rate)
+            for (const ch of [0, 1]) source.buffer.getChannelData(ch)[0] = 0.25
+            source.connect(input)
+            source.start(1)
+            const signal = await room.startRendering()
+            let peak = 0
+            for (const ch of [0, 1]) {
+              for (const sample of signal.getChannelData(ch)) peak = Math.max(peak, Math.abs(sample))
+            }
+            if (!(peak > 0 && peak < 1)) throw Error(`Unstable wet return ${peak} at ${rate} Hz, ${tail} s`)
+            return peak
+          }
+          const wetPeaks = []
+          for (const rate of [44100, 48000]) {
+            for (const tail of [1.2, 4.2, 12]) wetPeaks.push(await wetImpulse(rate, tail))
+          }
           // Feed a short low-frequency burst to the left channel only.
           // The late field must reach the other ear and decay for a full
           // minute without storing a minute-long convolution impulse.
@@ -1044,6 +1086,7 @@ if (process.env.CASCADE_AUDIO_BROWSER)
             levels,
             tones,
             decay,
+            wetPeaks,
             voices,
             decoded,
             track,

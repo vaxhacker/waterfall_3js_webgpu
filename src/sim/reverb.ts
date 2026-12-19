@@ -200,12 +200,12 @@ function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
   const { ctx, gain } = nodes
   const line = ctx.createDelay(0.1)
   line.delayTime.value = seconds
-  const sum = gain(1),
-    out = gain(1)
-  source.connect(sum)
-  sum.connect(line).connect(out)
-  line.connect(gain(g)).connect(sum)
-  sum.connect(gain(-g)).connect(out)
+  // All-pass H(z) = -g + (1-g²)z⁻ᴺ / (1-gz⁻ᴺ). The bypass reads the
+  // original source, leaving only a delay and one gain inside the cycle.
+  const out = gain(1)
+  source.connect(gain(-g)).connect(out)
+  source.connect(line).connect(gain(g)).connect(line)
+  line.connect(gain(1 - g * g)).connect(out)
   return out
 }
 
@@ -266,7 +266,11 @@ export function createReverb(
   const absorb = filter('lowpass', 5500)
   absorb.Q.value = -3.02
   loop.delayTime.value = 0.183
-  sum.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
+  // Keep the feedback delay in its own cycle. Nesting the three all-pass
+  // cycles in this one can amplify the tail in some Web Audio graph orders.
+  // Diffuse each return once on its way out instead.
+  room.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
+  returnLevel.connect(loop)
 
   const decoded = ctx.createChannelSplitter(2),
     stereo = ctx.createChannelMerger(2)
