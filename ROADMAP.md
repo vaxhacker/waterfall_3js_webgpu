@@ -9,7 +9,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | 1.1.3 | Device caps, macros, smoother A/B and scene changes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7af589a) |
 | 1.1.4 | Music sensitivity, main toolbar and interaction fixes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) |
 | 1.2 | Water, optics, studio mixer, art and performance | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) |
-| 1.2.1 | Motion quality and high-resolution Photo mode | Sampling, tile boundaries, cancellation and PNG recovery |
+| 1.2.1 | Motion quality, macro banks, mixer and Photo | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
 | 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
 | Later | Twitch | [Feasibility and product plan](docs/TWITCH.md) only |

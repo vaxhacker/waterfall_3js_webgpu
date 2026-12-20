@@ -101,7 +101,7 @@ The [control study](docs/PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numer
 - [x] Compare moving fine detail at two resolutions in seven matched scenes.
 - [x] Run TypeScript, error-level lint, 498 simulation and integration checks, 42 audio checks including Chrome, 9 water-light tests and 13 Photo tests with Dawn. Refresh the gallery, guide and catalog.
 - [x] In Chrome, check keyboard actions, scene and tour URLs, PNG metadata and clipboard output, fake audio input, instrument playback, Photo, floating windows, saved laptop caps and the update notice with recovery.
-- [ ] Push source to main, publish the site and compare the hosted files, version and direct links.
+- [x] Push [1.2.1 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) and publish [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50600495767). Verified all 43 served files of build `2da67e37e2d28538` against the local package and checked both the plain and `?lite=1` entry links.
 
 ## 1.2 • Water and studio
 
