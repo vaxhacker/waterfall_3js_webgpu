@@ -1,6 +1,6 @@
 # The Drowned Forge
 
-[Play the scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ku2hd4) · [Scene catalog](../CATALOG.md)
+[Play the scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ku2hd4) · [Scene catalog](CATALOG.md)
 
 Watch the short end of the hammer. Four rollers on the wheel shaft take turns pressing it down. As each roller clears the timber, the heavy head drops onto the hot billet. At five revolutions per minute, the anvil rings every three seconds. Each blow sends hot scale flying over the pool.
 

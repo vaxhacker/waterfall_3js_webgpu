@@ -11,7 +11,7 @@
 
 Open [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43). Under **Tone**, choose **Cloud bank** and look at the tiny breaks in the white water. Try **Silver print** on the same shot. Watch the rocks beside the water while you compare the two.
 
-![The Color window with Silver print, the three movable points and the eight tone controls](docs/media/print-curve.png)
+![The Color window with Silver print, the three movable points and the eight tone controls](media/print-curve.png)
 
 1. Drag the center point to set **Middle gray**. Adjust **Slope at gray** for contrast in the moss. The horizontal axis shows exposure in stops. One stop to the right doubles the input light.
 2. Move the left point at −2 EV to separate dark shapes under the trees. Move the right point at +3 EV to hold detail in the mist. Tab to a point and use arrow keys for small changes, or add Shift for larger steps.
@@ -23,7 +23,7 @@ This choice applies across the image after the individual materials have been gr
 <details>
 <summary>How a stop maps to a pixel</summary>
 
-The [shader](src/gpu/post.wgsl) takes the largest linear RGB component `p` and finds the stop `e = log₂(p / 0.18)`. A zero input goes to the chosen black floor. For gray level `m`, the available space `b` is the distance from gray to black on the low side or gray to white on the high side. Each side has its own bend `a` and shares slope `s` with the other.
+The [shader](../src/gpu/post.wgsl) takes the largest linear RGB component `p` and finds the stop `e = log₂(p / 0.18)`. A zero input goes to the chosen black floor. For gray level `m`, the available space `b` is the distance from gray to black on the low side or gray to white on the high side. Each side has its own bend `a` and shares slope `s` with the other.
 
 ```text
 x = e × s / b
@@ -31,7 +31,7 @@ light = m + b × x / (1 + |x|ᵃ)^(1/a)
 chroma retained = 2^(−bleach × max(0, e − start)²)
 ```
 
-The two halves meet with a common tangent. Scaling by one peak preserves RGB ratios above the black floor until bleaching fades the highlights toward white. The [graph](src/sim/print-curve.ts) shows the response of a neutral sample. A subsequent film effect, palette or display transform can still change the final pixel. The [ramp test](tests/print-curve.test.mjs) checks the WebGPU calculation against the numerical curve.
+The two halves meet with a common tangent. Scaling by one peak preserves RGB ratios above the black floor until bleaching fades the highlights toward white. The [graph](../src/sim/print-curve.ts) shows the response of a neutral sample. A subsequent film effect, palette or display transform can still change the final pixel. The [ramp test](../tests/print-curve.test.mjs) checks the WebGPU calculation against the numerical curve.
 
 This is an original curve. The [Khronos PBR Neutral design](https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/README.md) discusses keeping hue under highlight compression. The [Blender display guide](https://docs.blender.org/manual/en/5.0/render/color_management/displays_views.html) explains the relationship between light in the scene and the view on a display.
 
@@ -75,7 +75,7 @@ The **Palette** meter shows scene light from dark to bright, or the hue distribu
 
 ## Cycle the inks
 
-![Four color treatments on the same waterfall, with blue bands, copper highlights, three moving ranges and a two-color screen](docs/media/paint-cycle.webp)
+![Four color treatments on the same waterfall, with blue bands, copper highlights, three moving ranges and a two-color screen](media/paint-cycle.webp)
 
 Open **Color → Palette → Color cycling**. Start with **Delta**. The light and dark ends of the palette stay in place while the blue middle range moves across the pool. The strip shows the active inks even when another window covers the fall.
 
@@ -85,7 +85,7 @@ Open **Color → Palette → Color cycling**. Start with **Delta**. The light an
 4. Turn **Step fade** down for a hard register change. Raise **Dither** for a smoother transition. Try **Bayer**, **Checker**, **Hatch** and **Stipple** at two or three pixels per dot.
 5. In **Zones**, choose **Palette** and press **Water**. The sky, rock and vegetation keep their original colors. Use **Mask** to confine the print to fast water. **Smooth** takes out the indexed screen.
 
-The [Deluxe Paint IV manual](https://amigaland.de/wp-content/uploads/2024/09/Deluxe-Paint-4-AGA-Manual-ENG.pdf#page=100) was a reference for range cycling. Here the indices come from the rendered surface. Scrolling the palette does not move geometry or retime the simulation. [Reverse Label](docs/REVERSE-LABEL.md) uses that separation to follow the drums.
+The [Deluxe Paint IV manual](https://amigaland.de/wp-content/uploads/2024/09/Deluxe-Paint-4-AGA-Manual-ENG.pdf#page=100) was a reference for range cycling. Here the indices come from the rendered surface. Scrolling the palette does not move geometry or retime the simulation. [Reverse Label](REVERSE-LABEL.md) uses that separation to follow the drums.
 
 ## Choose where color lands
 
@@ -103,7 +103,7 @@ The little ring beside a compatible master control shows seven material levels. 
 
 ## Put an effect on a material
 
-![The same waterfall untreated, with a Julia pattern on water, with a different sky and with a second world through the pool](docs/media/zones.webp)
+![The same waterfall untreated, with a Julia pattern on water, with a different sky and with a second world through the pool](media/zones.webp)
 
 Read the examples left to right. The stone banks keep their original color in each treatment. The pool reflects the surrounding light even with a second picture visible below its surface.
 
@@ -116,7 +116,7 @@ A small stack beside compatible controls leads to their material levels. Set the
 
 ## Shape an effect by motion
 
-![Same camera, clockwise from upper left. Unedited waterfall, a Julia lens across the whole frame, a band along the shoreline, and fast moving water](docs/media/speed-masks.webp)
+![Same camera, clockwise from upper left. Unedited waterfall, a Julia lens across the whole frame, a band along the shoreline, and fast moving water](media/speed-masks.webp)
 
 1. Open **Color → Effects**. Choose **Julia mix** and raise it to about 0.5. Leave the material sliders at 100%.
 2. Choose **Mask → Fast water**, then return to **Effects** and bring **Follow Color mask** up to 100%. Rock and the still pool drop out. Raise **Minimum** under **Speed** to move the lower edge of the selection down the waterfall.

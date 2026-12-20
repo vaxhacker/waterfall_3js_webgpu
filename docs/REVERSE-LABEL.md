@@ -1,6 +1,6 @@
 # Reverse Label
 
-[Play the eight-scene tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=wegsdj) · [Open its first scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yix38a) · [Build a palette](../COLOR.md#cycle-the-inks)
+[Play the eight-scene tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=wegsdj) · [Open its first scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yix38a) · [Build a palette](COLOR.md#cycle-the-inks)
 
 The beat doubles from 84 to 168 BPM and the waterfall breaks up into strips of liquid silver. Turn on sound to hear the drums, or follow the same rhythm in the light.
 

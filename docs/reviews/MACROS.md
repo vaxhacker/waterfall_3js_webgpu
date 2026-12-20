@@ -1,6 +1,6 @@
 # Cascɐdè • Macro performance guide
 
-[Catalog](../../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](../../JURY.md)
+[Catalog](../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](JURY.md)
 
 Open a scene and press **K**. Its eight macros start at 50%. Push one towards 75%, pull it back through centre, then try the second against it. **Center all** returns the eight positions to 50%. On an unedited bank this restores the original picture and sound settings.
 

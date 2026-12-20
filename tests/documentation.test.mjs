@@ -21,7 +21,7 @@ const headings = (text) =>
   )
 
 test('documentation images, internal anchors and short links point to the current catalog', async () => {
-  const catalog = await read('CATALOG.md')
+  const catalog = await read('docs/CATALOG.md')
   const direct = new Set(links(catalog))
   const missing = []
   const files = (await readdir('.')).filter((name) => name.endsWith('.md') && /^[A-Z]/.test(name))

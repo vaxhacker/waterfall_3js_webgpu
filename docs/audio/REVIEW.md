@@ -1,8 +1,8 @@
 # Cascɐdè 1.2 · Scene levels
 
-[Sound review](QA.md) · [36 mixes](MIXES.md) · [55 tours](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[Sound review](QA.md) · [36 mixes](MIXES.md) · [55 tours](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
-Select a scene to open it with sound muted. Some scenes flash or move quickly. Use **Sound → Make sound** to enable playback. These are 1.2 measurements, indexed by the retained titles. The numbers match the [catalog](../../CATALOG.md). The [spreadsheet](review.csv) also includes the zero-based preset ID used by the test runner, earlier loudness, enabled mixer strips and room choice.
+Select a scene to open it with sound muted. Some scenes flash or move quickly. Use **Sound → Make sound** to enable playback. These are 1.2 measurements, indexed by the retained titles. The numbers match the [catalog](../CATALOG.md). The [spreadsheet](review.csv) also includes the zero-based preset ID used by the test runner, earlier loudness, enabled mixer strips and room choice.
 
 Each row covers a 12-second stereo render at 32 kHz with the master at 55%. **RMS** is average signal level in dBFS. **LUFS** is integrated loudness. **dBTP** is true peak. **R−L** is the right channel level minus the left in dB. **Range** is the gap between the 10th and 90th percentiles of 100 ms RMS blocks. RMS, balance and range exclude the first second. Loudness and true peak include it.
 

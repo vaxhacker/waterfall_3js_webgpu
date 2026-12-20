@@ -1,6 +1,6 @@
 # Reviewing a scene library
 
-[Open the gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene numbers](../CATALOG.md#scenes) · [Review history](../JURY.md)
+[Open the gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene numbers](CATALOG.md#scenes) · [Review history](reviews/JURY.md)
 
 There are two ways to review the pictures. The [browser test](../tests/quality.mjs) runs the app in Chrome, including screen size, display configuration and real image decoding. The [offscreen test](../tests/gallery-native.mjs) runs WebGPU locally to compare frames at a known simulation time. Neither writes pictures into the app. The library, tour previews and hover view render in the browser from current settings.
 
@@ -14,7 +14,7 @@ For a repeatable capture, the existing Playwright suite can use a local Chrome i
 npm run play -- --test --background --quality --small --scenes=0,363,369
 ```
 
-The test arguments use **zero-based** indices. Subtract one from the number in [the catalog](../CATALOG.md). Scripts also write the scene title. Use that title to identify scenes across releases.
+The test arguments use **zero-based** indices. Subtract one from the number in [the catalog](CATALOG.md). Scripts also write the scene title. Use that title to identify scenes across releases.
 
 ## A complete pass
 
@@ -34,7 +34,7 @@ node tests/gallery-native.mjs --indices=0-4 --width=384 --variations=base,macro1
 
 Each tag selects a separate folder under `.cache/review-`. A PNG and a small JSON record identify the camera, elapsed water time, variation, brightness and the difference from the first selected variation. The first frame advances one 30 Hz display interval. Use `--frames=30` for one second of playback, `--panel=0.2` to shift the composition for an open panel, or `--width=1280` to examine materials. Use a width divisible by 64 so each row satisfies the WebGPU copy alignment.
 
-A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](../PERFORMANCE.md) cover those separately.
+A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](PERFORMANCE.md) cover those separately.
 
 ## Read the evidence
 

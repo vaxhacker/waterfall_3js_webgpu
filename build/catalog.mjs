@@ -52,7 +52,7 @@ function link(title, url) {
 const lines = [
   '# Cascɐdè · Scene and tour index',
   '',
-  `[Open the simulator](${playSite}) · [See the whole gallery](renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](README.md)`,
+  `[Open the simulator](${playSite}) · [See the whole gallery](../renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](../README.md)`,
   '',
   'Open a tour for timed playback, or choose a scene below to explore it at your own pace. Audio starts muted. Some scenes contain flashes, lightning, camera motion or rapidly changing patterns.',
   '',
@@ -96,9 +96,9 @@ for (const group of groups) {
 assert.equal(links.size, tours.length + sceneCatalog.length)
 const text = `${lines.join('\n')}\n`
 if (process.argv.includes('--check')) {
-  if ((await readFile('CATALOG.md', 'utf8')) !== text)
+  if ((await readFile('docs/CATALOG.md', 'utf8')) !== text)
     throw new Error('The catalog changed. Run npm run catalog.')
-} else await writeFile('CATALOG.md', text)
+} else await writeFile('docs/CATALOG.md', text)
 await macroGuide(
   { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
   process.argv.includes('--check'),

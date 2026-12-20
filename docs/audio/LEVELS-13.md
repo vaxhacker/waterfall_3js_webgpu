@@ -1,6 +1,6 @@
 # Cascɐdè 1.3 · Sound check
 
-[Mixer guide](../../GUIDE.md#mix-the-channels) · [1.2 archive](QA.md)
+[Mixer guide](../GUIDE.md#mix-the-channels) · [1.2 archive](QA.md)
 
 All 430 scenes and 60 tours in this selection produced stereo sound at 55% master. No measured 100 ms block fell silent after the opening fade. Only **Signal Check** had level changes over 6 dB when comparing adjacent 12-second scenes by RMS or steady passages in tours. Keep your volume steady through that quiet calibration cue.
 

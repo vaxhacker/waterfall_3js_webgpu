@@ -1,8 +1,8 @@
 # Cascɐdè release plan
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](docs/reviews/SCENES.md) · [Shipped features](FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](../reviews/SCENES.md) · [Shipped features](../FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
 
-Check **Help → Version** to identify the running build. A checked feature has passed its named check. See the [review of 400 scenes](JURY.md) for the original measurements. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
+Check **Help → Version** to identify the running build. A checked feature has passed its named check. See the [review of 400 scenes](../reviews/JURY.md) for the original measurements. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
 
 | Release | Focus | Ship gate |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | 1.2.1 | Motion quality, macro banks, mixer and Photo | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
 | 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
-| Later | Twitch | [Feasibility and product plan](docs/TWITCH.md) only |
+| Later | Twitch | [Feasibility and product plan](../TWITCH.md) only |
 
 ## 1.1.4 • Immediate fixes
 
@@ -27,7 +27,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
-[Technical audit](docs/TEST-AUDIT.md) · [Audio measurements](docs/audio/QA.md) · [Tour playback](docs/audio/TOURS.md) · [Architecture](docs/architecture/README.md)
+[Technical audit](../TEST-AUDIT.md) · [Audio measurements](../audio/QA.md) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
 
 ### Verified in 1.2.0
 
@@ -77,7 +77,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Remove redundant camera, plant, material, lighting, ice and motion controls. Keep Quick shortcuts and contextual actions. Test the resulting paths and rendered controls.
 - [x] Add browsable tag groups with live result counts, combinations, Find similar, keyboard support and clear actions to the library.
 
-- [x] Add an editable, 13-cue [Macro Sessions](GUIDE.md#scene-macros) tour with a direct button, automatic fader display and manual takeover.
+- [x] Add an editable, 13-cue [Macro Sessions](../GUIDE.md#scene-macros) tour with a direct button, automatic fader display and manual takeover.
 - [x] Reconcile the catalog, public links, acoustic and art reviews and surviving macro banks after removing ten scenes.
 - [x] Review all 407 scenes and their eight macro controls, including extremes and simultaneous moves. Rework repeated banks and weak compositions.
 - [x] Reduce spray flicker, glitter at grazing angles on wet stone, leaf shimmer and shadow artifacts at the waterline. Compare the same camera paths at multiple resolutions.
@@ -101,10 +101,10 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Bring old graphics tools to moving water. Build indexed gradients, palette range cycling, dithering and stencils with editable colors, limits and speed.
 - [x] Create original scenes and an editable tour drawing on 1990s drum and bass sleeves, the early computer landscapes on Software records and the desert observatory on Air’s *10 000 Hz Legend*. Pair them with breaks, ambient voices, palette motion and macros.
 
-- [x] [Trace dye](docs/DYE.md) from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
+- [x] [Trace dye](../DYE.md) from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
 - [x] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
 - [x] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
-- [x] [Refine any active zone](COLOR.md#shape-an-effect-by-motion) by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
+- [x] [Refine any active zone](../COLOR.md#shape-an-effect-by-motion) by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
 - [x] Split the existing environmental pickup into independently routable crest flow, impact energy and airborne spray. Use the sidechain controls and keep the combined pickup. Check muted operation, pausing, replay, impacts and gallery handoffs.
 - [x] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
 - [x] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.
@@ -127,5 +127,5 @@ Check **Help → Version** to identify the running build. A checked feature has 
 ## Separate research and hardware checks
 
 - [x] Document the Twitch plan. The goal is an in-app Go Live button with a clean canvas and optional stereo simulator sound. No live stream, token or account setup during research.
-- [x] Keep the [tour timeline](docs/TOUR-TIMELINE.md) in research. Slit scan and time-stop remain deferred.
+- [x] Keep the [tour timeline](../TOUR-TIMELINE.md) in research. Slit scan and time-stop remain deferred.
 - [ ] Verify physical MacBook performance, RTX 4090 timing, Firefox pacing, HDR display response, a full 16K render and Discord attachment playback. Software rendering alone cannot settle those questions.

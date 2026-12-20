@@ -2,7 +2,7 @@
 
 ## Picking a live resolution
 
-Start at **Native** to inspect spray, leaves, hatching and lettering. For slow draws try **Performance → Render scale → 85%**, then **75%**. These settings shade about 72% and 56% of the scene pixels at the same output size. The [spatial reconstruction pass](../src/gpu/reconstruction.wgsl) estimates edges from the current image. A droplet between input samples can still disappear. The [scale study](../PERFORMANCE.md) covers sharpness and motion.
+Start at **Native** to inspect spray, leaves, hatching and lettering. For slow draws try **Performance → Render scale → 85%**, then **75%**. These settings shade about 72% and 56% of the scene pixels at the same output size. The [spatial reconstruction pass](../src/gpu/reconstruction.wgsl) estimates edges from the current image. A droplet between input samples can still disappear. The [scale study](PERFORMANCE.md) covers sharpness and motion.
 
 The [WebGPU feature list](https://www.w3.org/TR/webgpu/) exposes no DLSS switch. [NVIDIA Streamline](https://developer.nvidia.com/blog/how-to-integrate-nvidia-dlss-4-into-your-game-with-nvidia-streamline/) uses native graphics APIs. [DLSS Super Resolution](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md) takes depth, motion vectors and jitter. A browser temporal upscaler would have to handle moving water, refraction, spray and history resets on cuts. Camera motion alone misses those changes. [AMD’s temporal upscaling guide](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/) describes reactive masks for particles.
 
@@ -39,4 +39,4 @@ All 90 warm and timed pairs matched byte for byte in display color, depth, opaqu
 
 A separate 512 × 288 test varied quality, scale, wind, fans, growth, warps and art styles. Each of ten setups had a warm frame and six steps of 1/60 s with 0.08 radians of extra camera yaw per step. All 70 pairs matched the same six readbacks. The median elapsed ratio across sequences was 84%, with individual medians from 66% to 96%.
 
-Run `node tests/webgpu-audit.test.mjs` for command checks. Set `CASCADE_DAWN` to an existing Dawn Node binary to add pixel checks with synthetic materials. On Linux this fixture uses Vulkan. On hardware, use the [frame monitor](../PERFORMANCE.md#reading-the-monitor) with matching cameras, dimensions, profiles and refresh rates. Compare p95 gaps, queue pressure and GPU samples during warm holds, pans and blends.
+Run `node tests/webgpu-audit.test.mjs` for command checks. Set `CASCADE_DAWN` to an existing Dawn Node binary to add pixel checks with synthetic materials. On Linux this fixture uses Vulkan. On hardware, use the [frame monitor](PERFORMANCE.md#reading-the-monitor) with matching cameras, dimensions, profiles and refresh rates. Compare p95 gaps, queue pressure and GPU samples during warm holds, pans and blends.

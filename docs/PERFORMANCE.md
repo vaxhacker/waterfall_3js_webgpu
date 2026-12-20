@@ -4,16 +4,16 @@ For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3j
 
 ## Tour levels in 1.3
 
-[The full library audit](docs/audio/LEVELS-13.md) covers 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
+[The full library audit](audio/LEVELS-13.md) covers 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
 
 The browser rendered an earlier 1.3 draft of each tour in stereo through its stored mix at level 55. Durations include the return to the first scene and the output tail. The last column compares stable passages on the two sides of each transition. The first three tours kept all 22 transitions under 2 dB. The last two rows compare the same nine scenes played with base controls and with growing branches, flowing dye and wet rock driving the sound.
 
 | Tour | Seconds | RMS in dBFS | Peak in dBFS | Largest step |
 | --- | ---: | ---: | ---: | ---: |
-| [The Rain Camera](docs/rain-camera.md) | 241 | −22.39 | −10.08 | 1.85 dB |
-| [In One Breath](docs/MATCH-CUTS.md) | 53 | −22.92 | −11.05 | 1.35 dB |
-| [Reverse Label](docs/REVERSE-LABEL.md) | 131 | −22.77 | −10.77 | 1.36 dB |
-| [Living Score](docs/LIVING-SCORE.md), base | 172 | −28.06 | −11.87 | 2.16 dB |
+| [The Rain Camera](rain-camera.md) | 241 | −22.39 | −10.08 | 1.85 dB |
+| [In One Breath](MATCH-CUTS.md) | 53 | −22.92 | −11.05 | 1.35 dB |
+| [Reverse Label](REVERSE-LABEL.md) | 131 | −22.77 | −10.77 | 1.36 dB |
+| [Living Score](LIVING-SCORE.md), base | 172 | −28.06 | −11.87 | 2.16 dB |
 | Living Score, sensors active | 172 | −27.71 | −11.69 | 1.72 dB |
 
 The original offline test page could omit processors that need a secure context. These results use the corrected browser setup and check for the requested processors before rendering. The comparison covers signal levels. Audio devices, room acoustics and listening volume vary.
@@ -38,11 +38,11 @@ For each pixel we measured the second difference `Yₜ₊₁ − 2Yₜ + Yₜ₋
 
 Spray and leaf edges made the largest difference in the two forest views and **The Sun at Your Back**. **The White Cut** exposed a problem in the first revision. Adding horizontal and vertical frequencies suppressed diagonal hatching that still fit on the screen, costing 20.5% of local contrast at 512. Using the larger component to test resolution brought the loss down to 0.4%. The small RMS changes in that view and **First Snow** are inconclusive.
 
-[Per-scene results](docs/reviews/pan-study.json) include absolute values, mean luma and the 95th percentile of gradient magnitude. For a browser comparison run `npm run play -- --test --background --quality --pan --gallery` at 512 or replace `--gallery` with `--small` for 768. Append `--scenes=0,329` to sample just two shots in this version. The [browser study](tests/pan-study.mjs) saves five PNGs and measurements per scene under `.cache/after-pan-WIDTH`. It keeps the app’s normal paused opening and compositor. Use the same machine and scene data for comparisons. These figures measure image stability. Frame rate, interactive latency and real-time cost on a discrete GPU need separate measurements.
+[Per-scene results](reviews/pan-study.json) include absolute values, mean luma and the 95th percentile of gradient magnitude. For a browser comparison run `npm run play -- --test --background --quality --pan --gallery` at 512 or replace `--gallery` with `--small` for 768. Append `--scenes=0,329` to sample just two shots in this version. The [browser study](../tests/pan-study.mjs) saves five PNGs and measurements per scene under `.cache/after-pan-WIDTH`. It keeps the app’s normal paused opening and compositor. Use the same machine and scene data for comparisons. These figures measure image stability. Frame rate, interactive latency and real-time cost on a discrete GPU need separate measurements.
 
 ### Full-size photo checks
 
-[Photo](GUIDE.md#print-a-frozen-frame) keeps the live water in place. It interleaves full views at subpixel offsets, accumulates in linear display light and feeds rows into a PNG compression stream. **Slow shutter** follows a private simulation trajectory for each layer. For each time step, the image includes current wave, particle and optical state. Eight samples across ¼ s show distinct water motion at 704 × 396 in [three exposures](renders/Shutter.webp).
+[Photo](GUIDE.md#print-a-frozen-frame) keeps the live water in place. It interleaves full views at subpixel offsets, accumulates in linear display light and feeds rows into a PNG compression stream. **Slow shutter** follows a private simulation trajectory for each layer. For each time step, the image includes current wave, particle and optical state. Eight samples across ¼ s show distinct water motion at 704 × 396 in [three exposures](../renders/Shutter.webp).
 
 | Hidden Sanctuary | Samples per pixel | Passes | PNG bytes | Elapsed |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,15 +52,15 @@ Spray and leaf edges made the largest difference in the two forest views and **T
 
 These are completed software Vulkan renders, including PNG encoding. The 16K file was checked for chunk integrity, decoded byte count and recovery of the saved scene. The proof viewer reads native pixel regions from the rendered layers. A complete 16K RGBA frame would use about 531 MB before work buffers, so the app streams a smaller overview and decodes individual regions for inspection. Clipboard size and memory limits vary by browser.
 
-![Matching 16K crops. On the left, repeated dots interrupt the reflected ripples. On the right the same wave crosses a shared mirror view.](renders/Reflection-16K.webp)
+![Matching 16K crops. On the left, repeated dots interrupt the reflected ripples. On the right the same wave crosses a shared mirror view.](../renders/Reflection-16K.webp)
 
 An early print shifted the reflected view with each interleaved sample. That produced the periodic dots at left, especially at the center of the pool. The revision at right shares one mirror projection for each fixed pose and addresses it from each sample’s actual ray. Open the image at native size to compare. Fine residual grid patterns can still appear near high-contrast edges at 8K. Try more samples and a larger per-pass budget where memory allows.
 
 ## Spatial reconstruction in 1.2
 
-For a steady screen size try [Performance → Render scale](GUIDE.md#device-limits). At 75% the renderer shades about 56% of the pixels, then reconstructs the image with one [WebGPU pass](src/gpu/reconstruction.wgsl). It runs after a two-scene composition. Native skips it entirely. The world, UI and final picture each keep independent resolution controls. This is single-frame spatial filtering. It works without motion vectors.
+For a steady screen size try [Performance → Render scale](GUIDE.md#device-limits). At 75% the renderer shades about 56% of the pixels, then reconstructs the image with one [WebGPU pass](../src/gpu/reconstruction.wgsl). It runs after a two-scene composition. Native skips it entirely. The world, UI and final picture each keep independent resolution controls. This is single-frame spatial filtering. It works without motion vectors.
 
-![Native, simple resize at 67%, reconstructed 67% and reconstructed 50%, with the same detail regions in four scenes](renders/Reconstruction.webp)
+![Native, simple resize at 67%, reconstructed 67% and reconstructed 50%, with the same detail regions in four scenes](../renders/Reconstruction.webp)
 
 The columns show **native**, **67% with bilinear resizing**, **67% with reconstruction**, and **50% with reconstruction**. Open the image at actual size to inspect the spray, threads at the lip, buildings and lens. The shader uses a bounded cubic correction and follows the most continuous diagonal in a twelve-texel neighbourhood. The comparison used 40% sharpness. Higher values can exaggerate speckling.
 
@@ -86,7 +86,7 @@ At 67%, the median PSNR for bilinear resizing of the same source buffers was 29.
 
 Eight samples of One Step from the Edge span 117 ms. We compared adjacent-frame luma differences with the same native sequence. The RMS difference from native was 4.60 code values at 67%, compared with 4.75 for bilinear resizing. This narrow check cannot predict shimmer on every surface. At 50% fast droplets can disappear between samples. The pass reads only the current frame, so it does not carry a trail across a cut.
 
-[Reconstruction tests](tests/reconstruction.test.mjs) cover profile validation, size rounding, single-pass composition, native bypass, wave state, diagonal edges and extended color. For a browser check run `npm run play -- --test --limits --smoke-only`.
+[Reconstruction tests](../tests/reconstruction.test.mjs) cover profile validation, size rounding, single-pass composition, native bypass, wave state, diagonal edges and extended color. For a browser check run `npm run play -- --test --limits --smoke-only`.
 
 ## Scene changes in 1.1.3
 
@@ -116,13 +116,13 @@ The graph runs left to right over eight seconds. Each column keeps the longest i
 | Regular callbacks and **Paced** skips while the queue has room | The renderer waited for its next submission deadline. Compare the GPU samples and the frame budget. A display running faster than the scene can render will have some paced skips. |
 | Long GPU samples, especially at high resolution or during a blend | Repeat at 1080p with the same quality and camera. Compare the same scene without a morph. A blend renders two scenes, and the timer covers only the active renderer. |
 
-Version 1.0.1 lets the [frame pacer](src/sim/frame-pacing.ts) submit between batched queue notifications. Its adaptive limit is at most 18 outstanding submissions, or two during startup and on software adapters. The [pacing tests](tests/pacing.test.mjs) model delayed and missing notifications with and without timestamps. The [trace tests](tests/frame-log.test.mjs) replay 100 FPS, 10 FPS, a full queue with zero submissions, then recovery. These are synthetic checks. They do not measure a graphics card.
+Version 1.0.1 lets the [frame pacer](../src/sim/frame-pacing.ts) submit between batched queue notifications. Its adaptive limit is at most 18 outstanding submissions, or two during startup and on software adapters. The [pacing tests](../tests/pacing.test.mjs) model delayed and missing notifications with and without timestamps. The [trace tests](../tests/frame-log.test.mjs) replay 100 FPS, 10 FPS, a full queue with zero submissions, then recovery. These are synthetic checks. They do not measure a graphics card.
 
 ## Getting High to run smoothly
 
 1. Check the adapter label. **Software adapter** means rasterization is using a CPU path. **GPU unavailable** in the timing row means the browser did not provide timestamp queries. These are independent.
-2. Compare **High** at fixed **1080p** and **4K** in the same scene at the same aspect ratio. The latter has four times as many pixels. With reflections enabled, [High](src/gpu/renderer.ts) uses a half-width, half-height reflection and a 256² wave grid. At 4K, Ultra uses a full-resolution reflection and a 512² grid.
-3. For interactive viewing, try Auto with a target the display supports. The [resolution governor](src/sim/performance.ts) can scale Auto dimensions and budget a smaller incoming image for the next blend. Fixed output dimensions stay fixed. Actual FPS depends on the scene, browser and hardware.
+2. Compare **High** at fixed **1080p** and **4K** in the same scene at the same aspect ratio. The latter has four times as many pixels. With reflections enabled, [High](../src/gpu/renderer.ts) uses a half-width, half-height reflection and a 256² wave grid. At 4K, Ultra uses a full-resolution reflection and a 512² grid.
+3. For interactive viewing, try Auto with a target the display supports. The [resolution governor](../src/sim/performance.ts) can scale Auto dimensions and budget a smaller incoming image for the next blend. Fixed output dimensions stay fixed. Actual FPS depends on the scene, browser and hardware.
 4. If only transitions stutter, compare a longer hold and a cut against a morph. A longer hold gives the worker and staged vertex uploads more time. A cut avoids rendering both worlds together.
 5. For a browser comparison, keep the monitor enabled in both runs. Use the same scene, quality, camera, dimensions, output range and refresh rate. Capture several repeats after assets finish loading. Compare p95 and maximum gaps alongside averages.
 
@@ -163,13 +163,13 @@ The largest gain during interaction was on the upstream river. The contact test 
 
 These are paired medians from the development builds before and after the CPU changes, measured with Node 20.20.0. Both versions ran on the same machine in alternating order. Each row measures a separate task. The landscape work runs on scene changes, while the final six rows cover work repeated during motion.
 
-- **Landscape.** Five fresh builds per version and detail level include [mesh generation](src/gpu/landscape.ts), terrain, the scanned surface field and grounding plants. Reuse coordinates and leaf profiles, then traverse triangle indices directly. The resulting buffers matched byte for byte in 16 scene and detail combinations. Browser scheduling, uploads, compilation and drawing are outside this measurement.
-- **River.** Load Niagara's terrain and pin a pour at x = −0.72, z = −4. Each sample advances the [simulation](src/sim/dynamics.ts) by two 1/120-second ticks. Each version ran three rounds of 45 warm-up frames and 60 measured frames, giving 180 samples per profile. The median body count was 340 and the paired runs finished in identical states.
-- **Live controls.** Reuse the [settings](src/sim/modulation.ts) that remain unchanged during a frame. Compare animated and blended settings at three positions for each of the 376 scenes in the test build, then time 1,497 samples per version for each example.
+- **Landscape.** Five fresh builds per version and detail level include [mesh generation](../src/gpu/landscape.ts), terrain, the scanned surface field and grounding plants. Reuse coordinates and leaf profiles, then traverse triangle indices directly. The resulting buffers matched byte for byte in 16 scene and detail combinations. Browser scheduling, uploads, compilation and drawing are outside this measurement.
+- **River.** Load Niagara's terrain and pin a pour at x = −0.72, z = −4. Each sample advances the [simulation](../src/sim/dynamics.ts) by two 1/120-second ticks. Each version ran three rounds of 45 warm-up frames and 60 measured frames, giving 180 samples per profile. The median body count was 340 and the paired runs finished in identical states.
+- **Live controls.** Reuse the [settings](../src/sim/modulation.ts) that remain unchanged during a frame. Compare animated and blended settings at three positions for each of the 376 scenes in the test build, then time 1,497 samples per version for each example.
 
 ## Showcase study
 
-Two saved [Chrome Showcase profiles](tests/showcase.mjs) used SwiftShader, a reduced canvas, shortened holds and two laps each. Each file contains 106 draws including 12 morph starts. The table adds the measured tour-advance and stage-draw sections. The partner constructor is nested in those sections. Adding it again would double count. These elapsed CPU times exclude much of the rest of the frame, asynchronous GPU work and presentation.
+Two saved [Chrome Showcase profiles](../tests/showcase.mjs) used SwiftShader, a reduced canvas, shortened holds and two laps each. Each file contains 106 draws including 12 morph starts. The table adds the measured tour-advance and stage-draw sections. The partner constructor is nested in those sections. Adding it again would double count. These elapsed CPU times exclude much of the rest of the frame, asynchronous GPU work and presentation.
 
 | CPU measurement | Before staging | With staging |
 | --- | ---: | ---: |
@@ -182,13 +182,13 @@ Two saved [Chrome Showcase profiles](tests/showcase.mjs) used SwiftShader, a red
 | All draws, p95 | 558.2 ms | 17.1 ms |
 | Draws over 16.67 ms | 16 of 106 | 6 of 106 |
 
-[Preparing the next stage](src/gpu/stage.ts) during the hold moved work away from the transition. The two initial draws still took 567.6 and 650.1 ms, accounting for 82% of the summed measured sections in the staged profile. That is why opening **Tours** from a free stage now asks the existing landscape worker to prepare the first Showcase cue. Playback starts immediately when requested. Pressing **F** directly or choosing Showcase before preparation finishes can still take the cold path.
+[Preparing the next stage](../src/gpu/stage.ts) during the hold moved work away from the transition. The two initial draws still took 567.6 and 650.1 ms, accounting for 82% of the summed measured sections in the staged profile. That is why opening **Tours** from a free stage now asks the existing landscape worker to prepare the first Showcase cue. Playback starts immediately when requested. Pressing **F** directly or choosing Showcase before preparation finishes can still take the cold path.
 
 Before the 1.1 landscape changes, an isolated Node 20.20.0 run measured **Grand Canyon · The Lost Spillway** after one warmup. In five fresh-cache pairs, the median synchronous geometry build took **539.259 ms** and a cache hit took **0.055 ms**. The vertex array alone occupied 76,157,376 bytes. A cache hit still needs GPU uploads and drawing. The lookup measurement cannot predict the end-to-end gain from opening Tours.
 
 ### Returning to the first scene
 
-The next scene in a tour is often far away in the library. [While the final shot holds](src/main.ts), the worker can prepare the first scene for another run. This also keeps a speculative neighboring preset out of the queue. The normal player still ends a non-looping tour.
+The next scene in a tour is often far away in the library. [While the final shot holds](../src/main.ts), the worker can prepare the first scene for another run. This also keeps a speculative neighboring preset out of the queue. The normal player still ends a non-looping tour.
 
 The two compressed runs below each covered 106 draws and 12 morph starts. The first lap followed preparation in the Tours menu. The second began directly after the first. The script advances the tour by 0.2 s at each draw so the software adapter can exercise the transitions.
 
@@ -211,11 +211,11 @@ A cold 1.1 run in Chrome 154.0.8037.57 used SwiftShader at 384 × 216. The first
 
 The launch clip is visible while the software device works. The delay between submission and completion includes outstanding work and notification delivery. This run cannot estimate launch latency on a 4090.
 
-The [desktop test](tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
+The [desktop test](../tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
 
 ### Scene library in 1.2
 
-The [library](src/ui/browser.ts) shares its event handlers across cards. Lit keeps the full grid while a search is active, so clearing the query can restore the same buttons. [Chrome 154.0.8037.57 at 1200 × 800](tests/ui-performance.mjs) timed 25 samples after two warmups, including Lit updates and synchronous layout. Opening includes removing the component. Hover samples average ten card changes. The two development builds had different catalog sizes as scenes were added.
+The [library](../src/ui/browser.ts) shares its event handlers across cards. Lit keeps the full grid while a search is active, so clearing the query can restore the same buttons. [Chrome 154.0.8037.57 at 1200 × 800](../tests/ui-performance.mjs) timed 25 samples after two warmups, including Lit updates and synchronous layout. Opening includes removing the component. Hover samples average ten card changes. The two development builds had different catalog sizes as scenes were added.
 
 | Browser CPU work | 409 presets, median | 417 presets, median | 409 presets, p95 | 417 presets, p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -225,7 +225,7 @@ The [library](src/ui/browser.ts) shares its event handlers across cards. Lit kee
 
 A second run with 417 presets measured 17.6 ms median and 26.6 ms p95 for opening, 7.5 and 7.8 ms for search and clear, and 0.24 and 0.30 ms for hover. Both open medians still exceed a 60 Hz frame budget before painting or drawing the preview.
 
-[A separate WebGPU test](tests/preview-study.mjs) enables library autoplay, opens Hidden Sanctuary twice and takes a screenshot before each close. Each column is one run with a fresh Chrome profile, SwiftShader, a 1440 × 900 window and a paused 360 × 225 main canvas. Times start at the click for each visit.
+[A separate WebGPU test](../tests/preview-study.mjs) enables library autoplay, opens Hidden Sanctuary twice and takes a screenshot before each close. Each column is one run with a fresh Chrome profile, SwiftShader, a 1440 × 900 window and a paused 360 × 225 main canvas. Times start at the click for each visit.
 
 | Milestone | Before | 1.2, run 1 | 1.2, run 2 |
 | --- | ---: | ---: | ---: |
@@ -238,11 +238,11 @@ A second run with 417 presets measured 17.6 ms median and 26.6 ms p95 for openin
 | Reopen, first queue notification | 10,327 ms | 13,232 ms | 12,662 ms |
 | Reopen, second queue notification | 18,455 ms | 19,753 ms | 19,143 ms |
 
-On first entry the [thumbnail renderer](src/gpu/scene-stills.ts) copied a 384 × 216 live opening and scaled it to 256 × 144, saving a second rendering of the same scene. On return the image decoded by 29 and 31 ms. Both 1.2 runs still had one older live draw outstanding. The software renderer waited for that draw before requesting another texture. **Live motion took longer to return** in both runs. An intermediate version submitted a second live draw immediately. It requested the texture at 29 ms but still waited until 12,892 ms for the first notification. These timings include browser scheduling and work left in the software queue. They do not measure presentation on a graphics card.
+On first entry the [thumbnail renderer](../src/gpu/scene-stills.ts) copied a 384 × 216 live opening and scaled it to 256 × 144, saving a second rendering of the same scene. On return the image decoded by 29 and 31 ms. Both 1.2 runs still had one older live draw outstanding. The software renderer waited for that draw before requesting another texture. **Live motion took longer to return** in both runs. An intermediate version submitted a second live draw immediately. It requested the texture at 29 ms but still waited until 12,892 ms for the first notification. These timings include browser scheduling and work left in the software queue. They do not measure presentation on a graphics card.
 
-Only public preset openings can supply a thumbnail. With reduced motion, the library starts with stills. The [browser check](tests/pictures.mjs) follows the same generated image from a preset card to the detail panel, tour list, selected tour and cue editor. It checks that the main scene and camera stay unchanged. The [interface test](tests/interface.mjs) uses an isolated HTTPS origin to verify that the next library can use a saved cover without drawing it again and that changing the release version invalidates that cover.
+Only public preset openings can supply a thumbnail. With reduced motion, the library starts with stills. The [browser check](../tests/pictures.mjs) follows the same generated image from a preset card to the detail panel, tour list, selected tour and cue editor. It checks that the main scene and camera stay unchanged. The [interface test](../tests/interface.mjs) uses an isolated HTTPS origin to verify that the next library can use a saved cover without drawing it again and that changing the release version invalidates that cover.
 
-The [preview pacer](src/ui/preview-pacer.ts) remembers outstanding work across selections. On a software adapter it admits one live draw and wakes the latest selection when that draw finishes. Hardware retains the adaptive queue for browsers that batch completion notifications. In a [deterministic test](tests/pictures.test.mjs), 100 rapid software selections started just the first and last, while five hardware submissions could proceed before the first notification.
+The [preview pacer](../src/ui/preview-pacer.ts) remembers outstanding work across selections. On a software adapter it admits one live draw and wakes the latest selection when that draw finishes. Hardware retains the adaptive queue for browsers that batch completion notifications. In a [deterministic test](../tests/pictures.test.mjs), 100 rapid software selections started just the first and last, while five hardware submissions could proceed before the first notification.
 
 ## Reproducing the study
 

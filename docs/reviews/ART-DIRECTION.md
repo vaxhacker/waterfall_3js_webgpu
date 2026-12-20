@@ -1,12 +1,12 @@
 # Cascɐdè · Illustrated worlds
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release checklist](RELEASE-CHECKLIST.md) · [All features](FEATURES.md)
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release checklist](../release/RELEASE-CHECKLIST.md) · [All features](../FEATURES.md)
 
 Click the scene name to open **Scene library** and search by artist or title. To play a sequence, open **Tours** and search by artist or tour name. The artist links lead to visual references. The scenes are original studies of technique, unaffiliated with the artists and publishers.
 
 A tick records a visual review of a rendered frame and a check that the preset can be rebuilt from editable settings.
 
-[![Oils, cels, adventure graphics, print and ink examples](renders/Print.webp)](CATALOG.md#tours)
+[![Oils, cels, adventure graphics, print and ink examples](../../renders/Print.webp)](../CATALOG.md#tours)
 
 For 1.1 the contact review included all 41 shots from The Singing Spine through After the Test Card. Each pair used the opening camera and the camera 7.25 seconds later, with 448 × 252 software WebGPU frames. These samples check framing and silhouettes at two instants. They do not rate likeness or guarantee an artifact-free path between the frames.
 

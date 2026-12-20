@@ -1,12 +1,12 @@
 # Cascɐdè studio checklist
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release schedule](ROADMAP.md) · [Reviews](JURY.md) · [Before and after](docs/reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](GUIDE.md) · [All scenes](CATALOG.md)
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
 ## Maintenance
 
-- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](docs/TEST-AUDIT.md) and [sound review](docs/audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](../TEST-AUDIT.md) and [sound review](../audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
 
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 
@@ -45,14 +45,14 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Review of 1.3
 
-[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](docs/UI-QA-13.md) · [Run a picture comparison](docs/GALLERY-REVIEW.md)
+[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](../UI-QA-13.md) · [Run a picture comparison](../GALLERY-REVIEW.md)
 
-- [x] Match the [ribbon gaps and spray](docs/RIBBONS.md) to the landing solver. Compare the new profiles in First Snow, Red Maple Pass and 16 other scenes.
-- [x] Connect [Living Score](docs/LIVING-SCORE.md) to real falling dye, new shoots, wet rock and the live granular instrument. Sweep the connected sliders after a scene round trip.
+- [x] Match the [ribbon gaps and spray](../RIBBONS.md) to the landing solver. Compare the new profiles in First Snow, Red Maple Pass and 16 other scenes.
+- [x] Connect [Living Score](../LIVING-SCORE.md) to real falling dye, new shoots, wet rock and the live granular instrument. Sweep the connected sliders after a scene round trip.
 - [x] Audition all 575 numeric audio controls at minimum, maximum and restored values on one running mixer.
 - [x] Check all 2,701 numeric controls and 2,566 modulation destinations through Lit. Verify the first matching path is reachable on a short screen.
 - [x] Test the first tour, Match and movement through the usual editor. Keep the six scenes’ own macro controls. Try **Sun break** in the first shot and **Two hands** in the fifth.
-- [x] Check shadow, middle and highlight edits in the [Tone window](COLOR.md#keep-texture-in-bright-spray). Compare the live shader with the graph.
+- [x] Check shadow, middle and highlight edits in the [Tone window](../COLOR.md#keep-texture-in-bright-spray). Compare the live shader with the graph.
 
 ## Current release checks
 
@@ -77,7 +77,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Make scene and tour thumbnails in the running app. Bound GPU work and reuse previews across Lit components. Check first open, rapid scrolling and stale results.
 - [x] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
 - [x] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
-- [x] Compose original electronic and noise studies, experimental sleeve art and groups of floating liquid lenses. See [Reverse Label](docs/REVERSE-LABEL.md) and [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [x] Compose original electronic and noise studies, experimental sleeve art and groups of floating liquid lenses. See [Reverse Label](../REVERSE-LABEL.md) and [liquid lenses](../GUIDE.md#suspend-a-liquid-lens).
 - [ ] Build a wizard’s palace and a flooded archaeological adventure.
 - [ ] Review all visual assets in the app. Independently score readability of the water, composition, materials, integration, animation and cost. Record disagreements and retest the weakest results.
 - [x] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
@@ -91,12 +91,12 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 ## Photo
 
 - [x] Expose a separate still render with fixed simulation time, selectable resolution, 1–128 samples, progress and cancellation.
-- [x] [Measure print budgets](PERFORMANCE.md#motion-detail-and-printing-in-121), output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
+- [x] [Measure print budgets](../PERFORMANCE.md#motion-detail-and-printing-in-121), output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
 - [x] Improve temporal stability on spray, wet stone highlights, leaves and contact shadows.
 
 ## Studio instruments and living weather
 
-- [x] [Track dye](docs/DYE.md) from a picked source through the waterfall to the basin. Include both pulse and continuous release modes.
+- [x] [Track dye](../DYE.md) from a picked source through the waterfall to the basin. Include both pulse and continuous release modes.
 
 - [x] Route the three waterfall signals independently. Use flow at the lip, impact strength and spray to animate light, space and the second world.
 - [x] Limit zone edits by height, speed and wetness with soft thresholds.
@@ -104,7 +104,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
 - [x] Play an editable opening tour once. Respect reduced motion, direct links and user input. Use the normal scene macros.
 - [ ] Move the camera through the waterline, with underwater light, bubbles, lens wetting and a smooth sound change.
-- [x] Document and validate the [architecture diagrams](docs/architecture/README.md).
+- [x] Document and validate the [architecture diagrams](../architecture/README.md).
 
 - [x] Add a smooth manual A/B throw with adjustable glide, a wider blend, and consistent motion through reversals.
 - [x] Give crickets and birdcalls independent voices, spatial controls and mixer sends.
@@ -114,6 +114,6 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Held for later
 
-- [x] [Optional timeline inside Edit tour](docs/TOUR-TIMELINE.md). Research and mockups only.
+- [x] [Optional timeline inside Edit tour](../TOUR-TIMELINE.md). Research and mockups only.
 - [ ] Slit scan and time-stop experiments remain deferred.
-- [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](PERFORMANCE.md#full-size-photo-checks) passed.
+- [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](../PERFORMANCE.md#full-size-photo-checks) passed.

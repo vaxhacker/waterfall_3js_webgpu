@@ -1,6 +1,6 @@
 # Cascɐdè · Scene and tour index
 
-[Open the simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [See the whole gallery](renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](README.md)
+[Open the simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [See the whole gallery](../renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](../README.md)
 
 Open a tour for timed playback, or choose a scene below to explore it at your own pace. Audio starts muted. Some scenes contain flashes, lightning, camera motion or rapidly changing patterns.
 

@@ -30,7 +30,7 @@ The first shot uses the splash of the waterfall to wake up a colony of cells on 
 
 A scene follower runs from the simulation even when sound is off. Only playback needs **Enable audio**. No microphone or shared tab is required. Pausing stops the physical sources. Slow motion stretches their timing while the audio engine keeps playing.
 
-[Branches](BRANCHES.md) · [Dye and prints](DYE.md) · [Wet patterns](WET-PATTERNS.md) · [Live grains](audio/GRAINS.md) · [All scenes](../CATALOG.md)
+[Branches](BRANCHES.md) · [Dye and prints](DYE.md) · [Wet patterns](WET-PATTERNS.md) · [Live grains](audio/GRAINS.md) · [All scenes](CATALOG.md)
 
 ## How to check it
 

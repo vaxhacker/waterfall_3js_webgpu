@@ -32,4 +32,4 @@ Prototype two new controls. **Open span** sets the width in metres that bridges,
 
 ## Conclusion
 
-Make the first review a silent, grayscale navigation test. At **448 × 252**, pause on entry, at **7.25 seconds** and when the lift arrives. A viewer should be able to point to the destination of the cargo and trace each fall into its pool. Repeat on a narrow screen with neon off and at both ends of camera travel. These are proposed checks extending [Cascɐdè’s review method](../ART-DIRECTION.md), pending validation in rendered frames.
+Make the first review a silent, grayscale navigation test. At **448 × 252**, pause on entry, at **7.25 seconds** and when the lift arrives. A viewer should be able to point to the destination of the cargo and trace each fall into its pool. Repeat on a narrow screen with neon off and at both ends of camera travel. These are proposed checks extending [Cascɐdè’s review method](../docs/reviews/ART-DIRECTION.md), pending validation in rendered frames.

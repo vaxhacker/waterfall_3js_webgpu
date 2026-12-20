@@ -2,7 +2,7 @@
 
 Press **P** and move across the water. A small loupe follows the pointer. Click to pin a color, or drag from deep shade to bright spray to capture a five-stop ramp. The five marks come from one frame at release, even if the camera or water moved during the drag.
 
-Try dragging from the dark pool to the lip. On the pin, choose **Scene** and **5 × 5** to soften individual glints. Choose **Waterfall** as the destination and press **Use ramp**. In [Color](../COLOR.md), switch the palette source to **Height**. The first color goes to the bottom of the selected height range and the last goes to the top. Reverse the palette to swap them.
+Try dragging from the dark pool to the lip. On the pin, choose **Scene** and **5 × 5** to soften individual glints. Choose **Waterfall** as the destination and press **Use ramp**. In [Color](COLOR.md), switch the palette source to **Height**. The first color goes to the bottom of the selected height range and the last goes to the top. Reverse the palette to swap them.
 
 ## Take a reading
 

@@ -1,6 +1,6 @@
 # Cascɐdè 1.2 · Sound and music
 
-[1.3 levels and listening notes](LEVELS-13.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[1.3 levels and listening notes](LEVELS-13.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
@@ -24,7 +24,7 @@ All 25 scenes with a visible fire use the Fire strip. Thirteen more use a flame 
 
 ## What changed
 
-The [original jury](../../JURY.md) used three model reviewers. Their scores still describe the earlier evidence. This review measures the revised audio and carries the same scenes forward. Of the first 400, 377 have revised sound controls and 23 keep their previous values. The studio has [36 complete mixes](MIXES.md), including 14 revisions and five additions.
+The [original jury](../reviews/JURY.md) used three model reviewers. Their scores still describe the earlier evidence. This review measures the revised audio and carries the same scenes forward. Of the first 400, 377 have revised sound controls and 23 keep their previous values. The studio has [36 complete mixes](MIXES.md), including 14 revisions and five additions.
 
 | Measurement | Earlier 400 | Same scenes now | All 417 now |
 | --- | ---: | ---: | ---: |

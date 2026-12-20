@@ -1,6 +1,6 @@
 # Cascɐdè 1.2 test audit
 
-**19 December 2026 · Node 20.20.0** · [Release checklist](../RELEASE-CHECKLIST.md) · [Studio checklist](../STUDIO-CHECKLIST.md)
+**19 December 2026 · Node 20.20.0** · [Release checklist](release/RELEASE-CHECKLIST.md) · [Studio checklist](release/STUDIO-CHECKLIST.md)
 
 The [1.1.0 release](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0926931) passed 266 Node tests. A separate review of that snapshot exposed **17 failures in behavior across 18 checks**. It tested speed modulation twice, through physics and through the application callback. It grouped two distinct phase losses under a single heading, split into 4a and 4b below.
 
@@ -40,7 +40,7 @@ Each row describes a failing 1.1 case and the observed 1.2 outcome. The right co
 
 These were one-time Node sweeps of the runtime registries. Several cover the same cases as the automated tests.
 
-- [x] Compare the [catalog](../CATALOG.md) against generated URLs for 417 scenes and 55 tours. All 472 unique links match. All 944 direct and edited round trips passed. Compact links omit transient throws.
+- [x] Compare the [catalog](CATALOG.md) against generated URLs for 417 scenes and 55 tours. All 472 unique links match. All 944 direct and edited round trips passed. Compact links omit transient throws.
 - [x] Load [1.1.4](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) scene files, short links, compressed links and adjacent A/B pairs for all 400 original presets. Load all 52 tours as files, short links and renamed compressed links. After migration, all opened. Four desktop scenarios across six formats also passed. Removed effects no longer render.
 - [x] Check 2,095 save and restore attempts across 417 presets and two extreme settings combinations. Each case exercised floating objects, skips, splashes, a pour and the hearth. Camera matrices and impacts stayed finite. This checks loadability, with no claim of identical future trajectories.
 - [x] Evaluate all numeric control minima and maxima at 0, 0.001, 1 and 225.7 seconds. Every [equation](../src/sim/equations.ts) returned a finite value. The 13 topics had 190 readings at defaults, 184 at minima and 202 at maxima.
@@ -56,7 +56,7 @@ node tests/release-audit.test.mjs
 node --test --test-concurrency=1 tests/animated.test.mjs tests/cataract.test.mjs tests/rendering.test.mjs tests/river.test.mjs tests/skipping.test.mjs tests/tours.test.mjs
 ```
 
-The controller tests exercise real application methods with an inert canvas and controlled callback times. The [command recorder](../tests/gpu-commands.mjs) checks submissions and uploads. It executes no shader. The timing sweep excludes browser loading, the compositor and device latency. See [performance measurements](../PERFORMANCE.md) for measured workloads.
+The controller tests exercise real application methods with an inert canvas and controlled callback times. The [command recorder](../tests/gpu-commands.mjs) checks submissions and uploads. It executes no shader. The timing sweep excludes browser loading, the compositor and device latency. See [performance measurements](PERFORMANCE.md) for measured workloads.
 
 ## Separate browser and hardware checks
 

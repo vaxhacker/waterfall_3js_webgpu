@@ -1,0 +1,26 @@
+# Cascɐdè field guide
+
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Browse scenes and tours](CATALOG.md) · [Run locally](GUIDE.md#run-locally) · [Project home](../README.md)
+
+## Make something
+
+| I want to… | Start here |
+| --- | --- |
+| Shape a waterfall | [First changes](GUIDE.md#shaping-the-water) · [Waterfall designer](GUIDE.md#design-your-own-fall) · [Foam](WHITEWATER.md) |
+| Change the picture | [Color](COLOR.md) · [Eyedropper](PROBE.md) · [Light and motion](LIGHTS-AND-MOTION.md) |
+| Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
+| Make music | [Sound](GUIDE.md#score-a-scene) · [Mixer](GUIDE.md#mix-the-channels) · [Audio input](GUIDE.md#pick-a-response) |
+| Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
+| Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
+
+## Look under the hood
+
+- [Architecture diagrams](architecture/README.md) follow a frame, a tour handoff and an audio signal through the code.
+- [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
+- [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
+- [Finding controls](PARAMETERS.md) explains where settings belong.
+- [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
+
+## Follow the release
+
+[Roadmap](release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Test audit](TEST-AUDIT.md) · [Release checks](release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)

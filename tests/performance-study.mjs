@@ -107,7 +107,7 @@ function scene(name) {
   return preset(index)
 }
 
-// Reproduce the interactive workloads in PERFORMANCE.md on the checked-out version.
+// Reproduce the interactive workloads in docs/PERFORMANCE.md on the checked-out version.
 // Each row measures a separate task. Never include terrain construction in a pour sample.
 function measureCpu() {
   const geometry = {}

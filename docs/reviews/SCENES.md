@@ -1,6 +1,6 @@
 # Cascɐdè • Scene comparisons
 
-[Release checklist](../../ROADMAP.md) · [Review scores](../../JURY.md) · [Catalog](../../CATALOG.md)
+[Release checklist](../release/ROADMAP.md) · [Review scores](JURY.md) · [Catalog](../CATALOG.md)
 
 **Left** shows the original 1.1.2 browser review. **Right** shows the 1.2 development build. Each row links to the scene on the public site. Check **Help → Version** to see which build is running.
 

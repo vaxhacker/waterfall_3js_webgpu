@@ -1,16 +1,16 @@
 # Cascɐdè release checklist
 
-[Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](FEATURES.md) · [Controls and walkthrough](GUIDE.md)
+[Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](../FEATURES.md) · [Controls and walkthrough](../GUIDE.md)
 
-This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](FEATURES.md) keeps the original simulator requirements and the limits of each model.
+This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](../FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
 [Release plan](ROADMAP.md) · [Current studio checklist](STUDIO-CHECKLIST.md)
 
 ## 1.2.1 • Performance controls and prints
 
-[Prints and camera movement](PERFORMANCE.md#motion-detail-and-printing-in-121) · [Play a macro bank](docs/reviews/MACROS.md) · [Scene browser](docs/SCENE-DISCOVERY.md) · [Parameter panel](docs/PARAMETERS.md) · [Timeline design](docs/TOUR-TIMELINE.md)
+[Prints and camera movement](../PERFORMANCE.md#motion-detail-and-printing-in-121) · [Play a macro bank](../reviews/MACROS.md) · [Scene browser](../SCENE-DISCOVERY.md) · [Parameter panel](../PARAMETERS.md) · [Timeline design](../TOUR-TIMELINE.md)
 
-The [control study](docs/PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric controls and 1,879 modulation destinations. [Photo measurements](PERFORMANCE.md#motion-detail-and-printing-in-121) include the full 16K print. [Sound handoffs](docs/audio/TOURS.md) include Macro Sessions and After Rain.
+The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric controls and 1,879 modulation destinations. [Photo measurements](../PERFORMANCE.md#motion-detail-and-printing-in-121) include the full 16K print. [Sound handoffs](../audio/TOURS.md) include Macro Sessions and After Rain.
 
 ### Photo and acoustics
 
@@ -55,22 +55,22 @@ The [control study](docs/PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numer
 
 ## 1.3 • Studio checks
 
-The [catalog](CATALOG.md) contains 430 scenes, 61 collections and 60 tours. Each of the 430 scenes has eight macros and eight variations. The [renderer study](docs/RENDER-13.md) reports software GPU results and the limits of those measurements.
+The [catalog](../CATALOG.md) contains 430 scenes, 61 collections and 60 tours. Each of the 430 scenes has eight macros and eight variations. The [renderer study](../RENDER-13.md) reports software GPU results and the limits of those measurements.
 
 The release checks cover 690 simulation and unit tests, 59 browser audio checks and a sweep of 558 sound controls. The Lit inventory covers 2,701 numeric controls, 2,566 modulation destinations and 28,021 tooltip cases. Passing those checks verifies that the controls exist and respond to the exercised inputs. It does not establish whether a first-time visitor can use them unaided.
 
-The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands. The [color guide](COLOR.md) includes material masks and a second scene seen through the first. [Camera moves and match cuts](docs/MATCH-CUTS.md) use the same editor as every tour.
+The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. The [color guide](../COLOR.md) includes material masks and a second scene seen through the first. [Camera moves and match cuts](../MATCH-CUTS.md) use the same editor as every tour.
 
 - [x] Exercise seven editable camera moves, five Match recipes, fader reversals, keyboard controls and pause behavior. Check fixed deadlines during silence and lost audio.
 - [x] Render both sides of an optical cut. Compare the two projected landmarks, check the inverse used for picking and return both lenses to their original projection.
-- [x] Correct the introductory tour’s 5.04 dB dip. Measure four full-length stereo tours, including the loop, from a secure browser origin with required audio processors active. See [tour measurements](PERFORMANCE.md#tour-levels-in-13).
+- [x] Correct the introductory tour’s 5.04 dB dip. Measure four full-length stereo tours, including the loop, from a secure browser origin with required audio processors active. See [tour measurements](../PERFORMANCE.md#tour-levels-in-13).
 - [x] Repeat the welcome tour on a clean browser profile. Check input, updates and a returning visit in the production build.
 
 ### Water and camera in 1.3
 
-- [x] Track foam coverage and liquid fraction through advection, breaking crests and impacts. Check drainage and both phase resets, microbubble filtering and depth through the submerged stream on real WGSL. [Model and tests](docs/WHITEWATER.md)
+- [x] Track foam coverage and liquid fraction through advection, breaking crests and impacts. Check drainage and both phase resets, microbubble filtering and depth through the submerged stream on real WGSL. [Model and tests](../WHITEWATER.md)
 - [x] Compare the pool with and without foam from both banks, the front and overhead. Fix the submerged interface and projected white strip on transparent jets.
-- [x] Compare the opening view under 29 lighting, camera and sheet settings. Check entrance frames and control the orbit using the collision map. Test 3,601 headings, lens distance, late terrain updates, macro bypass and panel offset in [camera tests](tests/bank-camera.test.mjs).
+- [x] Compare the opening view under 29 lighting, camera and sheet settings. Check entrance frames and control the orbit using the collision map. Test 3,601 headings, lens distance, late terrain updates, macro bypass and panel offset in [camera tests](../../tests/bank-camera.test.mjs).
 
 ### Color studio and zones in 1.3
 
@@ -81,22 +81,22 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 
 ### Generative sound and picture in 1.3
 
-- [x] Model [reaction–diffusion](docs/WET-PATTERNS.md) on wet surfaces. Expose growth, diffusion, feeding, reset, masking and audio-reactive feedback controls.
-- [x] Grow [branching vines](docs/BRANCHES.md) and roots toward damp surfaces with a bounded space colonization model. Let events change branching and play growth accents.
+- [x] Model [reaction–diffusion](../WET-PATTERNS.md) on wet surfaces. Expose growth, diffusion, feeding, reset, masking and audio-reactive feedback controls.
+- [x] Grow [branching vines](../BRANCHES.md) and roots toward damp surfaces with a bounded space colonization model. Let events change branching and play growth accents.
 - [x] Capture live waterfall sound into the granular engine for pitched grains, reverse bursts, freeze, editable windows and modulation. Keep external input opt-in.
-- [x] Advect [pigments](docs/DYE.md) through the river, lip and pool. Hold a marbled print, export it and use its colors or coverage in Color and zones.
-- [x] Connect nine [Living Score](docs/LIVING-SCORE.md) scenes using the same available routing controls. Test changing signals, note counts, fader pairings and JSON recovery.
+- [x] Advect [pigments](../DYE.md) through the river, lip and pool. Hold a marbled print, export it and use its colors or coverage in Color and zones.
+- [x] Connect nine [Living Score](../LIVING-SCORE.md) scenes using the same available routing controls. Test changing signals, note counts, fader pairings and JSON recovery.
 - [ ] Audition and test linked presets and tours, shared clock behavior, clean bypass, stable GPU costs, low-power limits and restore behavior for all four.
 
 ### Tape and landscape studies in 1.3
 
-[The Rain Camera](docs/rain-camera.md) · [The Drowned Forge](docs/FORGE.md)
+[The Rain Camera](../rain-camera.md) · [The Drowned Forge](../FORGE.md)
 
 - [x] Build a slow ambient set with drifting pitch, field textures and carefully voiced chords. Use the contrast between [The Seven Fields of Aphelion](https://www.allmusic.com/artist/the-seven-fields-of-aphelion-mn0002329819), Black Moth Super Rainbow and Biosphere. Check mono, stereo and the tour loop.
 
 ### Studio sound expansion in 1.3
 
-[Output and input EQ](docs/audio/EQ.md) · [Tape machines and returns](docs/audio/TAPE.md) · [Music and scene signals](docs/audio/MULTIBAND.md)
+[Output and input EQ](../audio/EQ.md) · [Tape machines and returns](../audio/TAPE.md) · [Music and scene signals](../audio/MULTIBAND.md)
 
 - [x] Expand the interactive equalizer with band monitoring, audible bypass, live waveform and spectrum behind the curve. Retain keyboard control, frequency, gain, Q, cutoffs and output trim.
 - [x] Add mid and side processing. Verify unity reconstruction, mono cancellation in Side, stereo separation and a clean return to ordinary stereo.
@@ -134,13 +134,13 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 
 ## 1.2 • Water and studio
 
-- [x] [Independent audit](docs/TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
-- [x] Check the [407 scenes and 55 tours](CATALOG.md). Inspect 105 [paired views](docs/reviews/SCENES.md) and 29 Chrome renders from the [original review](JURY.md), including every new shot. The gallery contains renders taken in different phases of development.
+- [x] [Independent audit](../TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
+- [x] Check the [407 scenes and 55 tours](../CATALOG.md). Inspect 105 [paired views](../reviews/SCENES.md) and 29 Chrome renders from the [original review](../reviews/JURY.md), including every new shot. The gallery contains renders taken in different phases of development.
 - [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
-- [x] [Measure the audio](docs/audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](docs/audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
-- [x] [Compare native rendering](PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
-- [x] [Document scene state, rendering and audio](docs/architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
-- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](docs/audio/QA.md) explains the measurement method.
+- [x] [Measure the audio](../audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](../audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
+- [x] [Compare native rendering](../PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
+- [x] [Document scene state, rendering and audio](../architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
+- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](../audio/QA.md) explains the measurement method.
 - [x] Publish [1.2.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) and [Pages build](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949). Cold start, update deferral and reload recovery passed in Chrome. The release matched all 43 files and both entry URLs, including the lightweight start.
 
 ## Maintenance updates
@@ -160,7 +160,7 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 
 - [x] Keep Boiling Mud Flats audible at zero flow using existing bubble, grain and response controls. Require an open output path in every factory scene.
 - [x] Connect tab audio to the existing sidechain. Check quiet audio, cancellation, no-audio selections, disconnect, device changes and a stale grant in Chrome using synthetic streams.
-- [x] Render all six [audio visualizers](renders/Audio-visualizers.webp) at rest and under modulation. Verify a −72 dBFS test signal moves Signal Check and silence closes the detector.
+- [x] Render all six [audio visualizers](../../renders/Audio-visualizers.webp) at rest and under modulation. Verify a −72 dBFS test signal moves Signal Check and silence closes the detector.
 - [x] Align Saturn’s pole and ring plane across 1,500 consecutive frames. Separate the solar elevations in Double Exposure and refocus Silver Meadow.
 - [x] Check 400 scene links and 52 tour links for uniqueness. Keep the six new presets at the end of the library.
 - [x] **1.1.1** Reproduce an unstable reverb return before the master limiter. Isolate the delay loop and test wet impulses at 44.1 and 48 kHz over three decay settings. Verify [the published patch](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/6d09463) against all 44 hosted files.
@@ -170,16 +170,16 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 
 ## Release 1.1 at a glance
 
-- [x] Rebuild the [catalog](CATALOG.md) with 394 scenes, 51 tours and 351 cues. Generate 445 distinct short links and check each ID against the app.
-- [x] Capture a new [waterfall loop](renders/Hidden-Sanctuary-motion.webp), startup clip and [contact sheet](renders/Gallery.webp). Review each scene as a still. Sample 41 illustrated and retro shots at entry and after 7.25 seconds.
-- [x] Add the [GNU AGPL v3 text](LICENSE) to the source repository, package metadata and hosted manifest. Preserve [third-party terms](public/THIRD-PARTY-NOTICES.txt). Link source, license and release number from Help.
+- [x] Rebuild the [catalog](../CATALOG.md) with 394 scenes, 51 tours and 351 cues. Generate 445 distinct short links and check each ID against the app.
+- [x] Capture a new [waterfall loop](../../renders/Hidden-Sanctuary-motion.webp), startup clip and [contact sheet](../../renders/Gallery.webp). Review each scene as a still. Sample 41 illustrated and retro shots at entry and after 7.25 seconds.
+- [x] Add the [GNU AGPL v3 text](../../LICENSE) to the source repository, package metadata and hosted manifest. Preserve [third-party terms](../../public/THIRD-PARTY-NOTICES.txt). Link source, license and release number from Help.
 - [x] Add eight industrial beds, controlled sheets of honey, maple syrup and molasses, an editable fog jet and wind machine, a fire and snowfall interaction, and a Whitewater panel.
 - [x] Add the Last Starwood, Headwaters, Sugar House, Worlds on a Wire, Idle Time, Julia After Rain and Second Shift tours. Expose their changes as settings. Check 19 texture modes, 44 themes and the animated loading marker.
 - [x] Test feedback modulation past 30 seconds while moving the crossfader. Preserve phase across a save and restore. Recover valid entries in a damaged local tour library.
 
 ## Illustrated worlds
 
-- [x] Review the [artist-by-artist checklist](ART-DIRECTION.md) with 15 references, named shots, technique notes, visual checks and the three illustrated tours.
+- [x] Review the [artist-by-artist checklist](../reviews/ART-DIRECTION.md) with 15 references, named shots, technique notes, visual checks and the three illustrated tours.
 - [x] Check monochrome, single-ink, split tone, scratchboard, the cel and DOS adventure looks, plus the checkerball and floor in isolation and with other themes.
 
 ## Live fix 1.0.1
@@ -200,7 +200,7 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 - [x] Add flowing sand and a liquid mixer. Keep both fluids editable. Exercise all 289 pairings, endpoints, physical properties and serialization.
 - [x] Add shaped, colored skipping stones, spin and English, drop-down controls, scheduled skips, scatter, glowing trails, detailed spray and impact rings.
 - [x] Deepen the fire, steam and quench controls, with separate behavior for the stick and fire. Keep the shared acceleration and collision model for drops, stones, balls and buoyant objects.
-- [x] Review the [crest, sheet and pool](renders/River-to-pool.webp) in the photo materials. Inspect streaks, highlight roll-off, foam, caustics, wet rocks, ice and reversed flow. Use the [fidelity notes](FEATURES.md#fidelity-and-validation-limits) for physical limits.
+- [x] Review the [crest, sheet and pool](../../renders/River-to-pool.webp) in the photo materials. Inspect streaks, highlight roll-off, foam, caustics, wet rocks, ice and reversed flow. Use the [fidelity notes](../FEATURES.md#fidelity-and-validation-limits) for physical limits.
 
 ## Living worlds, lights and lenses
 
@@ -260,17 +260,17 @@ The [WebGPU study](docs/WEBGPU-AUDIT.md) compares matched views and GPU commands
 
 - [x] Pass 266 Node tests with no failures or skips, strict TypeScript and the production build. Biome returned zero errors, 419 warnings and 228 informational diagnostics across 385 files. Non-null assertions account for 379 warnings.
 - [x] Run the automatic update test in Chrome. Defer the notice, resume its countdown, load a new marker and recover the prior flow and paused state.
-- [x] Measure two laps of Showcase after preparing the opening. The measured CPU portion of the second opening fell from 366.5 to 10.3 ms. The [study](PERFORMANCE.md#returning-to-the-first-scene) includes slower frames on the first lap.
+- [x] Measure two laps of Showcase after preparing the opening. The measured CPU portion of the second opening fell from 366.5 to 10.3 ms. The [study](../PERFORMANCE.md#returning-to-the-first-scene) includes slower frames on the first lap.
 - [x] Compare the second clean build with the release folder. All 44 hosted files, the generated manifest and the single-file edition matched byte for byte.
 - [x] Check 11 fixed views in Chrome 154 at High and 768 × 432, including Hidden Sanctuary, A Fire in the Snow, Victoria Falls, The Last Bend, In the White Room, Maple After Rain and Flood Control Room.
-- [x] Run the [CPU workloads](PERFORMANCE.md#where-version-11-spends-cpu-time) using the real terrain. Test the selected-tab colors after applying each classic theme.
+- [x] Run the [CPU workloads](../PERFORMANCE.md#where-version-11-spends-cpu-time) using the real terrain. Test the selected-tab colors after applying each classic theme.
 
 ## After the 1.1 deployment
 
-- [x] [Audit the test suite](docs/TEST-AUDIT.md), rerun 18 edge cases and record remaining gaps and test environments.
+- [x] [Audit the test suite](../TEST-AUDIT.md), rerun 18 edge cases and record remaining gaps and test environments.
 - [x] Improve waterfall physics at the lip, in flight and at impact. Test continuity for alternate profiles, ice and reverse flow.
 - [ ] Explore surveyed terrain where reliable elevation data and reuse terms are available.
-- [x] Compare the [spatial reconstruction pass](PERFORMANCE.md#spatial-reconstruction-in-12) with native rendering in software WebGPU. Check frame differences in motion, hatching, contrast and native bypass.
+- [x] Compare the [spatial reconstruction pass](../PERFORMANCE.md#spatial-reconstruction-in-12) with native rendering in software WebGPU. Check frame differences in motion, hatching, contrast and native bypass.
 - [ ] Record hardware timings for reconstruction at 1080p and 4K.
 - [x] Add eight customizable macro controls per scene with editable target ranges and shareable mappings.
 - [ ] Add A Wizard’s Palace with a floating hat, plus an original flooded-tomb adventure with early polygon and photorealistic treatments.

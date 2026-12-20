@@ -63,13 +63,13 @@ Start with flooding off. Enable it only on a wet Floodplain and keep the mouth a
 
 For each cell, precompute the smallest rise that connects it to the channel. Compare possible paths by the highest barrier on each. This keeps isolated hollows dry until a bank overtops, following the connectivity check in the [USGS Saint Paul inundation study](https://pubs.usgs.gov/sir/2014/5079/pdf/sir2014-5079.pdf). Show the actual rise and flooded area while scrubbing. No rise can exceed the local drop below the pool.
 
-Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/sim/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](../ROADMAP.md#14--living-environments), which also needs new collision and shoreline rules.
+Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/sim/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](release/ROADMAP.md#14--living-environments), which also needs new collision and shoreline rules.
 
 ## Landscape and zone behavior
 
 - In Cedar ravine, bend through shaded ferns toward one gravel bar. In Redwall canyon, follow the rock strata past dry benches. In Cavern, lead the water through a low tunnel. On Frozen moon, split the ice around bare ridges.
 - Preserve excavated rooms, power works and suspended hulls with [foundation exclusions](../src/gpu/landscape.ts#L774-L783). Explain unavailable controls and retain their values. Keep a closed outlet for wrapped Klein and Möbius surfaces. Follow the chosen liquid and reserve seasonal runoff for water.
-- Let [planned zones](../ROADMAP.md#13--zoned-images-live-music-and-tours) combine location with surface type. A user could warm only Floodplain stone or darken wet Plateau plants. Feather across joins and omit speed where no velocity exists.
+- Let [planned zones](release/ROADMAP.md#13--zoned-images-live-music-and-tours) combine location with surface type. A user could warm only Floodplain stone or darken wet Plateau plants. Feather across joins and omit speed where no velocity exists.
 
 ## Engineering choices and release order
 

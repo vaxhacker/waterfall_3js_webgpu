@@ -1,6 +1,6 @@
 # Cascɐdè · A second look at all 413 scenes
 
-[Catalog](../../CATALOG.md) · [Gallery](../../renders/Gallery.webp) · [Controls](../../GUIDE.md#controls) · [Earlier review](../../JURY.md) · [Earlier comparisons](SCENES.md)
+[Catalog](../CATALOG.md) · [Gallery](../../renders/Gallery.webp) · [Controls](../GUIDE.md#controls) · [Earlier review](JURY.md) · [Earlier comparisons](SCENES.md)
 
 A stand of trees, an arch and three straight jets kept reappearing in different light. Side by side it was hard to tell the rain, the fog and the morning sun apart. At water level, the rain showed up against a long reflection. Moving it up the bank showed where the river turned over the lip.
 

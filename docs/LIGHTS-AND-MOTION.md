@@ -36,4 +36,4 @@ Open **Three Windows Past Midnight** and go to **World → Classic screensavers*
 - **Picture tubes** controls the image. Try a slight loss of **Vertical hold** before adding **Horizontal drift**. **Raster lines** and **Scanline depth** set the texture.
 - **Oscilloscope** supplies a second signal. Change **Scope ratio** near a small whole number. Assign a slow LFO with a small range to make a nearly closed trace drift in and out of register.
 
-The screens, settings and timing are available in other scenes. [Keep a URL, a still or an animation](../GUIDE.md#catch-the-splash) after changing them.
+The screens, settings and timing are available in other scenes. [Keep a URL, a still or an animation](GUIDE.md#catch-the-splash) after changing them.
