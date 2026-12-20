@@ -313,3 +313,215 @@ The pavilion, mill, tower and spacecraft share the geometry controls. The globe 
 ![Space Two, 1.1.2 on the left and 1.2 on the right](comparisons/376.webp)
 
 </details>
+
+<details>
+<summary><strong>Planets and twin suns</strong> · 10 scenes</summary>
+
+The globe, cloud layer and ring plane follow their orbital settings. The two suns have independent elevations. These are imagined locations.
+
+**293 · [Mercury · Quicksilver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mn0xgl)**
+
+![Mercury · Quicksilver, 1.1.2 on the left and 1.2 on the right](comparisons/293.webp)
+
+**294 · [Venus · Sulfur Sky](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=73ib9t)**
+
+![Venus · Sulfur Sky, 1.1.2 on the left and 1.2 on the right](comparisons/294.webp)
+
+**295 · [Earth · The Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=speku7)**
+
+![Earth · The Blue Hour, 1.1.2 on the left and 1.2 on the right](comparisons/295.webp)
+
+**296 · [Mars · Rust Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ylqohz)**
+
+![Mars · Rust Tide, 1.1.2 on the left and 1.2 on the right](comparisons/296.webp)
+
+**297 · [Jupiter · The Turning Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1vo43va)**
+
+![Jupiter · The Turning Sea, 1.1.2 on the left and 1.2 on the right](comparisons/297.webp)
+
+**298 · [Saturn · Between the Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4ochk7)**
+
+![Saturn · Between the Rings, 1.1.2 on the left and 1.2 on the right](comparisons/298.webp)
+
+**299 · [Uranus · Sideways Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10rqjwj)**
+
+![Uranus · Sideways Light, 1.1.2 on the left and 1.2 on the right](comparisons/299.webp)
+
+**300 · [Neptune · Eye of the Wind](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bcocxi)**
+
+![Neptune · Eye of the Wind, 1.1.2 on the left and 1.2 on the right](comparisons/300.webp)
+
+**325 · [Double Exposure](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12q66fh)**
+
+![Double Exposure, 1.1.2 on the left and 1.2 on the right](comparisons/325.webp)
+
+**326 · [Evensong on Salt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3dnorf)**
+
+![Evensong on Salt, 1.1.2 on the left and 1.2 on the right](comparisons/326.webp)
+
+</details>
+
+<details>
+<summary><strong>Valleys and close views</strong> · 20 scenes</summary>
+
+Look for a connected crest, a clear plunge and a readable pool. The last shots put the lens at the water surface.
+
+**009 · [Silver Meadow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dmft3d)**
+
+![Silver Meadow, 1.1.2 on the left and 1.2 on the right](comparisons/009.webp)
+
+**025 · [Obsidian Forge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ygo8hj)**
+
+![Obsidian Forge, 1.1.2 on the left and 1.2 on the right](comparisons/025.webp)
+
+**003 · [Ember Grotto](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r2mwif)**
+
+![Ember Grotto, 1.1.2 on the left and 1.2 on the right](comparisons/003.webp)
+
+**004 · [First Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ckwrso)**
+
+![First Snow, 1.1.2 on the left and 1.2 on the right](comparisons/004.webp)
+
+**074 · [A Fire in the Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz)**
+
+![A Fire in the Snow, 1.1.2 on the left and 1.2 on the right](comparisons/074.webp)
+
+**098 · [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88)**
+
+![Before the Plunge, 1.1.2 on the left and 1.2 on the right](comparisons/098.webp)
+
+**104 · [The Dreaming Reef](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=8utm2p)**
+
+![The Dreaming Reef, 1.1.2 on the left and 1.2 on the right](comparisons/104.webp)
+
+**107 · [Copper Mine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ir5n67)**
+
+![Copper Mine, 1.1.2 on the left and 1.2 on the right](comparisons/107.webp)
+
+**123 · [Moth Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3f4vp9)**
+
+![Moth Light, 1.1.2 on the left and 1.2 on the right](comparisons/123.webp)
+
+**127 · [Altar of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eanznb)**
+
+![Altar of Ice, 1.1.2 on the left and 1.2 on the right](comparisons/127.webp)
+
+**130 · [The Melt Line](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14vsnvw)**
+
+![The Melt Line, 1.1.2 on the left and 1.2 on the right](comparisons/130.webp)
+
+**157 · [Sunset in Misprint](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=54ko14)**
+
+![Sunset in Misprint, 1.1.2 on the left and 1.2 on the right](comparisons/157.webp)
+
+**199 · [Giza · Nile Above the Stars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rld9p2)**
+
+![Giza · Nile Above the Stars, 1.1.2 on the left and 1.2 on the right](comparisons/199.webp)
+
+**206 · [The All-Night Substation](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rnb4me)**
+
+![The All-Night Substation, 1.1.2 on the left and 1.2 on the right](comparisons/206.webp)
+
+**356 · [The Last Bend](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dx9o7b)**
+
+![The Last Bend, 1.1.2 on the left and 1.2 on the right](comparisons/356.webp)
+
+**357 · [Clear Over the Lip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=p4ul1e)**
+
+![Clear Over the Lip, 1.1.2 on the left and 1.2 on the right](comparisons/357.webp)
+
+**358 · [In the White Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ca8sav)**
+
+![In the White Room, 1.1.2 on the left and 1.2 on the right](comparisons/358.webp)
+
+**359 · [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj)**
+
+![The Downstream Side, 1.1.2 on the left and 1.2 on the right](comparisons/359.webp)
+
+**362 · [First Draw](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jayj0h)**
+
+![First Draw, 1.1.2 on the left and 1.2 on the right](comparisons/362.webp)
+
+**363 · [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy)**
+
+![Maple After Rain, 1.1.2 on the left and 1.2 on the right](comparisons/363.webp)
+
+</details>
+
+<details>
+<summary><strong>Mercury and treacle</strong> · 6 scenes</summary>
+
+Compare the silver highlights across both liquid surfaces and the way the highlights stretch along a viscous pour.
+
+**019 · [Mercury Loop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r7tqns)**
+
+![Mercury Loop, 1.1.2 on the left and 1.2 on the right](comparisons/019.webp)
+
+**071 · [The Mercurial Well](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=hd2m4c)**
+
+![The Mercurial Well, 1.1.2 on the left and 1.2 on the right](comparisons/071.webp)
+
+**108 · [Motor Oil Mirage](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1cgfn4d)**
+
+![Motor Oil Mirage, 1.1.2 on the left and 1.2 on the right](comparisons/108.webp)
+
+**242 · [Unbroken Silver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19h7dw4)**
+
+![Unbroken Silver, 1.1.2 on the left and 1.2 on the right](comparisons/242.webp)
+
+**364 · [Heather Honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9)**
+
+![Heather Honey, 1.1.2 on the left and 1.2 on the right](comparisons/364.webp)
+
+**365 · [Blackstrap Nocturne](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64)**
+
+![Blackstrap Nocturne, 1.1.2 on the left and 1.2 on the right](comparisons/365.webp)
+
+</details>
+
+<details>
+<summary><strong>Cold and clear</strong> · 10 scenes</summary>
+
+The frozen edges vary in taper and roughness. Nothing but Rings is a deliberate pool study. The stones start moving before the first impact.
+
+**007 · [Ice Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16stvdc)**
+
+![Ice Cathedral, 1.1.2 on the left and 1.2 on the right](comparisons/007.webp)
+
+**011 · [Sunken Keep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u6papi)**
+
+![Sunken Keep, 1.1.2 on the left and 1.2 on the right](comparisons/011.webp)
+
+**016 · [Saddle of Stars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bk0n8i)**
+
+![Saddle of Stars, 1.1.2 on the left and 1.2 on the right](comparisons/016.webp)
+
+**055 · [Thundersnow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4y5cau)**
+
+![Thundersnow, 1.1.2 on the left and 1.2 on the right](comparisons/055.webp)
+
+**059 · [Terminal Velocity](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1aexw38)**
+
+![Terminal Velocity, 1.1.2 on the left and 1.2 on the right](comparisons/059.webp)
+
+**119 · [C Drive](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s0ziy2)**
+
+![C Drive, 1.1.2 on the left and 1.2 on the right](comparisons/119.webp)
+
+**241 · [Nothing but Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=321m52)**
+
+![Nothing but Rings, 1.1.2 on the left and 1.2 on the right](comparisons/241.webp)
+
+**243 · [Blue by Degrees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c20sz3)**
+
+![Blue by Degrees, 1.1.2 on the left and 1.2 on the right](comparisons/243.webp)
+
+**353 · [Wireframe Island](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a8uxa6)**
+
+![Wireframe Island, 1.1.2 on the left and 1.2 on the right](comparisons/353.webp)
+
+**361 · [Ice in the Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ouck1i)**
+
+![Ice in the Blue Hour, 1.1.2 on the left and 1.2 on the right](comparisons/361.webp)
+
+</details>

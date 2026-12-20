@@ -32,7 +32,6 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Compare the new conductor reflectance in the shader to the CPU across 20,480 cases. Maximum power difference was 0.00000028 with software WebGPU. Verify the public mercury controls and both bow angles in Live Equations.
 - [x] Cast three refracted solar bands into the pool. Verify the single-ray fallback on Low, the disabled path and the color peaks on the GPU.
 - [x] Check the GPU layout at the boundaries between the planet, jet, Skycity and water optics. Revisit the five classic 3D scenes on widescreen and 4∶3 screens after a partial rebuild briefly clipped the pool.
-
 - [x] Check mesh limits, mixed liquids and pure syrup and metal. One skin replaces three for the pure pours, saving two thirds of the sheet geometry.
 - [x] Test nine scenes in **Inside the Drop** at two points in time. Check the active lens, manual focus, motion and zoomed Copy URL framing.
 - [x] Check the public controls and saved links for all 43 suspended-sphere settings. Compare 16,384 GPU measurements of ray chords, refraction and touching surfaces to analytical references.
@@ -47,12 +46,12 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [ ] Check universal object contact, stick, checkerball, rain and upstream impacts. Verify picking, fire, buoyancy, wakes, replay and save.
 - [x] Add close-focus optics with working distance, magnification, lens extension and controllable focus travel. Photograph water, honey, maple syrup and molasses at macro scale.
 - [x] Refine mercury as reflective liquid metal. Check that highlights, beads, density and flow remain distinct from stone, chrome and water.
-- [ ] Add a family of suspended liquid lenses. Expose number, size distribution, movement, tension, coalescence, appearance, light and refraction. Build an original electronic sleeve-art tour.
+- [x] Add a family of suspended liquid lenses. Expose number, size distribution, movement, tension, coalescence, appearance, light and refraction. Build an original electronic sleeve-art tour.
 
 ### Sound and controls
 
 - [x] Give songbirds and crickets separate controls and mixer paths. Check the synthesized voices in browser audio renders.
-- [x] Test a floating 14-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
+- [x] Test a floating 15-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
 - [x] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
 - [ ] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, mic and tab permissions.
 - [ ] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
@@ -62,9 +61,10 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 - [x] Collect 400 browser frames and 400 stereo renders. Have three independent reviewers score each. Sound scores use PCM measurements and patch settings. Human listening remains separate.
 - [ ] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
-- [ ] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
+- [x] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
 - [ ] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
 - [x] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
+- [x] Confirm native bypass and one spatial pass across A/B reversals with preserved simulation buffers. Test 50% reconstruction on an HDR ramp, fine impulse, diagonal edge and constant fields.
 - [ ] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
 - [ ] Publish source-linked architecture diagrams, test audit, frame studies, updated controls, gallery, license and release evidence. Verify Pages.
 

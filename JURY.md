@@ -4,6 +4,24 @@
 
 The same problem showed up in two very different places. The oil in *Motor Oil Mirage* is easy to spot on the pool and hard to follow down the rock. In *Heather Honey*, the sound nearly disappears at the bottom of each swell. Both need a cue that lasts through the whole movement, a grazing highlight on the oil and a quiet bed of bubbles under the honey.
 
+## After the review
+
+The [105 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
+
+### Why Saturn still jumped
+
+The ring tilt passed a 1,500-sample movement test. The shadow on the planet was a different problem. It crossed the ring divisions at a grazing angle, sometimes squeezing several divisions into one pixel. Filtering now uses the angular pixel size and local slope. The [Saturn scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4ochk7) also puts the sun farther from the ring plane.
+
+For a repeatable comparison, we rendered three variants at 896 × 504. Each used nine frames 1/60 second apart at the start of each quarter of a 25-second turn. The counts cover the same region from x 373 to 845 and y 38 to 209. They include genuine movement, especially stars. A large second difference means the change in grayscale between frames changed by more than 16 code values on the next frame.
+
+| Version | Changes over 16 | Over 48 |
+| --- | ---: | ---: |
+| Original | 6,703 | 450 |
+| Filtered at matched original settings | 1,900 | 95 |
+| Filtered and reframed | 1,307 | 40 |
+
+In the slowest interval the original count was 73. The matched frame had 72, the reframed one 97. Real display pacing is a separate [hardware check](PERFORMANCE.md).
+
 ## What we measured
 
 Three independent model reviewers scored the original 1.1.2 opening frames in Chrome. They used contact sheets and selected larger views. Each also assessed the sound settings and measurements from a 12-second stereo render at 32 kHz per scene. Sound ratings are estimates based on those signals and patches. Listening on speakers and headphones, mixing longer tours, and checking other camera angles are separate tests.
