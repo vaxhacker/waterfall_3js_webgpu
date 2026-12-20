@@ -149,7 +149,7 @@ export function populate(s: Settings, terrain: Terrain) {
     solid = true,
     density = 0,
   ) {
-    if ((excavated(s) || machineExcavated(s)) && id < 5) return
+    if ((s.cityBasin > 0 || s.citySluice > 0 || excavated(s) || machineExcavated(s)) && id < 5) return
     if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
       roll += Math.sign(pos[0]) * s.rockTilt * 0.5

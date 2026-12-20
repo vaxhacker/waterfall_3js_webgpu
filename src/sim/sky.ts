@@ -1,3 +1,4 @@
+import { habitat, hearth } from './scene-sounds'
 import type { Settings } from './settings'
 import { audioPresets } from './audio-design'
 
@@ -150,6 +151,9 @@ export const constellations = [
       moonY: 20,
       planet: 0,
       gravity: 2.36,
+      audioOrbit: 31,
+      audioPlayhead: 31,
+      audioDrift: 55,
     },
   },
   {
@@ -206,6 +210,11 @@ export const constellations = [
       trace: false,
       clearWater: 3.4,
       swimDepth: 0.29,
+      audioPad: 53,
+      audioGrains: 17,
+      audioPitch: -17,
+      audioGrainSize: 470,
+      audioReverse: 78,
     },
   },
   {
@@ -253,6 +262,15 @@ export const constellations = [
       galaxyTilt: -8,
       gravity: 1.8,
       theme: 'Amber',
+      audioResponse: 53,
+      audioGrains: 21,
+      audioPitch: -20,
+      audioGrainSize: 482,
+      audioSwell: 39,
+      audioRoar: 33,
+      audioField: 17,
+      audioPad: 45,
+      audioLowCut: 172,
     },
   },
   {
@@ -297,6 +315,9 @@ export const constellations = [
       tintWaterSaturation: 90,
       tintWaterAmount: 87,
       eclipse: 0.62,
+      audioChoir: 19,
+      audioVowel: 11,
+      audioRoot: 87,
     },
   },
   {
@@ -340,6 +361,11 @@ export const constellations = [
       fillHue: 344,
       fillColor: 0.78,
       fillPower: 18,
+      ...hearth('Banked coals', -17),
+      audioFlame: 33,
+      audioTimber: 26,
+      audioEmbers: 38,
+      audioBellWidth: 23,
     },
   },
   {
@@ -376,6 +402,13 @@ export const constellations = [
       flow: 5.1,
       skyRise: -0.11,
       autoSkip: true,
+      audioBellWidth: 21,
+      audioBeat: 63,
+      audioNoise: 5,
+      audioGrains: 23,
+      audioGrainSize: 33,
+      audioDensity: 4,
+      audioPitch: -9,
     },
   },
   {
@@ -417,6 +450,12 @@ export const constellations = [
       flareStreak: 0.41,
       freeze: 32,
       exposure: -1.1,
+      audioResponse: 62,
+      audioSwell: 49,
+      audioSpray: 34,
+      audioRoar: 79,
+      audioField: 58,
+      audioDamping: 2450,
     },
   },
   {
@@ -465,6 +504,11 @@ export const constellations = [
       halo: 0.16,
       path: 'Drift',
       drift: 0.13,
+      ...habitat('Reeds at dawn', 716, 53),
+      audioBirdsong: 15,
+      audioCrickets: 9,
+      audioRoar: 22,
+      audioBells: 54,
     },
   },
 ] satisfies {

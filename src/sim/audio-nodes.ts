@@ -18,6 +18,18 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
 }
 
 export function audioNodes(ctx: BaseAudioContext) {
+  // One context can serve both tour cues. Retire perpetual sources with
+  // their cue, while short scheduled notes still use their own stop times.
+  const running = new Set<AudioScheduledSourceNode>()
+  function track<T extends AudioScheduledSourceNode>(source: T) {
+    running.add(source)
+    source.addEventListener('ended', () => running.delete(source), { once: true })
+    return source
+  }
+  function stop() {
+    for (const source of running) source.stop()
+    running.clear()
+  }
   const targets = new WeakMap<AudioParam, number>()
   function set(param: AudioParam, value: number, transition = 0.035) {
     if (targets.get(param) === value) return
@@ -41,12 +53,12 @@ export function audioNodes(ctx: BaseAudioContext) {
     o.type = type
     o.frequency.value = frequency
     o.start()
-    return o
+    return track(o)
   }
   function pan(value: number) {
     const p = ctx.createStereoPanner()
     p.pan.value = value
     return p
   }
-  return { ctx, set, gain, filter, oscillator, pan }
+  return { ctx, set, gain, filter, oscillator, pan, track, stop }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -85,6 +85,18 @@ test('the river adds terrain once and reshapes it without rebuilding the pool on
   )
 })
 
+test('the moving river bed keeps ten centimetres of draft at the waterfall lip', () => {
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    const s = { ...scene, waterfallShape, fallStrength: 100 }
+    for (const u of [-0.31, 0, 0.31]) {
+      const { x, y, z } = riverPoint(s, 0, u)
+      const hit = riverAt(s, x, z)
+      assert.ok(hit)
+      assert.ok(Math.abs(y - hit.bed - 0.1) < 1e-6)
+    }
+  }
+})
+
 test('upstream tracking respects reduced motion', () => {
   const rig = new CameraRig()
   rig.reducedMotion = true
@@ -156,7 +168,14 @@ test('the mean upstream surface inverts bends, shoals and shaped crests', () => 
 
 test('airborne drops clear the crest, stay over the upper river and still hit exposed ledges', () => {
   for (const waterfallShape of ['Natural', 'Victoria', 'Horseshoe']) {
-    const s = { ...openRiver, waterfallShape, riverGrade: 0.14, riverRiffles: 1, rapids: 1, basin: 24 }
+    const s = {
+      ...openRiver,
+      waterfallShape,
+      riverGrade: 0.14,
+      riverRiffles: 1,
+      rapids: 1,
+      basin: 24,
+    }
     const sim = new Simulation()
     const crest = riverPoint(s, 0.9)
     const upstream = riverPoint(s, 15)
@@ -164,7 +183,15 @@ test('airborne drops clear the crest, stay over the upper river and still hit ex
     for (const p of [crest, upstream, ledge]) {
       assert.ok(p.y <= riverCeiling(s, p.z))
       p.y += 2
-      sim.bodies.push({ p, v: new Vector3(), kind: 'drop', age: 0, radius: 0.01, skips: 0, angle: 0 })
+      sim.bodies.push({
+        p,
+        v: new Vector3(),
+        kind: 'drop',
+        age: 0,
+        radius: 0.01,
+        skips: 0,
+        angle: 0,
+      })
     }
     sim.tick(s)
     assert.equal(sim.bodies.length, 3)
@@ -191,10 +218,43 @@ test('the upstream camera picks the projected channel and leaves the pool reacha
   }
 })
 
+test('tool rays pick the first water above the pool and follow moving swells and the whirlpool floor', () => {
+  const sim = new Simulation()
+  const s = {
+    ...openRiver,
+    whirlX: 1,
+    whirlZ: 4,
+    whirlRadius: 1.7,
+    whirlSpeed: 4,
+    ripple: 155,
+    swell: 1.3,
+  }
+  const down = new Vector3(0, -1, 0)
+  const funnel = new Ray(new Vector3(1, 3, 4), down)
+  const first = sim.pickWater(funnel, s)
+  assert.ok(first.y < -0.5)
+  assert.ok(Math.abs(first.y - sim.poolLevel(s, 1, 4)) < 0.0001)
+  sim.splash(new Vector3(1, first.y, 4.5), s)
+  run(sim, s, 19)
+  const next = sim.pickWater(funnel, s)
+  assert.ok(Math.abs(next.y - first.y) > 0.001)
+  assert.ok(Math.abs(next.y - sim.poolLevel(s, 1, 4)) < 0.0001)
+  const p = riverPoint(s, 1.2)
+  const above = new Ray(new Vector3(p.x, 12, p.z), down)
+  assert.ok(sim.pickWater(above, s).distanceTo(p) < 0.001)
+  const below = new Ray(new Vector3(p.x, 2, p.z), down)
+  assert.ok(Math.abs(sim.pickWater(below, s).y - sim.poolLevel(s, p.x, p.z)) < 0.0001)
+  assert.equal(sim.pickWater(new Ray(new Vector3(0, 2, 1), new Vector3(0, 1, 0)), s), null)
+  assert.equal(sim.pickWater(new Ray(new Vector3(100, 2, 1), down), s), null)
+})
+
 test('cork travels over the brink, clears the dry cliff and lands in the lower pool', () => {
   const sim = new Simulation(),
     s = { ...openRiver, riverGrade: 0.023 }
-  sim.terrain = { at: (_, z) => (z < -2.61 ? 6.33 : -2), normal: () => new Vector3(0, 1, 0) }
+  sim.terrain = {
+    at: (_, z) => (z < -2.61 ? 6.33 : -2),
+    normal: () => new Vector3(0, 1, 0),
+  }
   const origin = riverPoint(s, 3)
   sim.float(origin, s)
   const b = sim.bodies[0]
@@ -224,6 +284,22 @@ test('a solid ignores the undeformed cliff on the exact tick it leaves the brink
   assert.ok(cork.overBrink)
   assert.ok(cork.v.y < 0)
   assert.ok(cork.p.y < p.y + s.dropHeight)
+})
+
+test('the stick lands upstream and makes a second real contact after falling from the brink', () => {
+  const sim = new Simulation()
+  const s = { ...openRiver, riverRiffles: 0, waterfallShape: 'Natural' }
+  const point = riverPoint(s, 3)
+  sim.hearth.release(s, point)
+  for (let i = 0; i < 260 && sim.hearth.state === 'Airborne'; i++) sim.tick(s)
+  assert.equal(sim.hearth.state, 'Floating')
+  assert.ok(sim.hearth.tip.y > 6)
+  assert.ok(sim.riverWakes.data[3] > 0)
+  assert.equal(sim.impacts.length, 0)
+  for (let i = 0; i < 650 && !sim.impacts.length; i++) sim.tick(s)
+  assert.equal(sim.hearth.state, 'Floating')
+  assert.ok(sim.hearth.tip.y < 1)
+  assert.equal(sim.impacts.length, 1)
 })
 
 test('tossed objects, rock skips, splashes and a pinned pour work beyond the lower grid', () => {
@@ -285,7 +361,12 @@ test('whirlpool speed, free-surface depression and body motion share the same si
 })
 
 test('sand grains lose rebound with moisture and come to rest after a few impacts', () => {
-  const dry = { ...openRiver, ...withLiquid('Sand'), sandWet: 0, sandRelease: 1 }
+  const dry = {
+    ...openRiver,
+    ...withLiquid('Sand'),
+    sandWet: 0,
+    sandRelease: 1,
+  }
   const damp = { ...dry, sandWet: 1 }
   assert.ok(grainRestitution(dry) > grainRestitution(damp))
   const sim = new Simulation()
@@ -310,4 +391,70 @@ test('sand grains lose rebound with moisture and come to rest after a few impact
   assert.equal(sim.bodies.length, 0)
   sample(openRiver)
   assert.equal(sim.bodies.length, 0)
+})
+
+test('large objects cannot touch a phantom extension of a Horseshoe bank', () => {
+  const s = preset(presets.findIndex((p) => p.name === 'The Last Chord'))
+  for (const x of [-10, 10])
+    for (const z of [-0.5, -2, -4, -6]) {
+      assert.equal(riverAt(s, x, z), undefined)
+      assert.equal(riverAt(s, x, z, 0.58), undefined)
+    }
+})
+
+test('bank, lip and head stay invertible at extreme widths, lengths and deflections', () => {
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria'])
+    for (const riverLength of [4, 20])
+      for (const riverWidth of [1, 8])
+        for (const meander of [-3, 3])
+          for (const lip of [0.2, 1, 1.7]) {
+            const s = {
+              ...openRiver,
+              waterfallShape,
+              riverWidth,
+              riverLength,
+              lip,
+              meander,
+              fallStrength: 100,
+            }
+            for (const d of [
+              0,
+              0.02,
+              0.5,
+              1.02,
+              1.37,
+              1.9,
+              2.6,
+              3.77,
+              3.99,
+              riverLength * 0.91,
+              riverLength,
+            ]) {
+              let prev = -Infinity
+              for (let j = -10; j <= 10; j++) {
+                const u = j / 20
+                const p = riverPoint(s, d, u)
+                assert.ok(p.x > prev)
+                prev = p.x
+                const hit = riverAt(s, p.x, p.z)
+                if (
+                  !hit ||
+                  Math.max(Math.abs(hit.d - d), Math.abs(hit.u - u), Math.abs(hit.height - p.y)) > 1e-6
+                )
+                  assert.fail(
+                    JSON.stringify({
+                      waterfallShape,
+                      riverWidth,
+                      riverLength,
+                      lip,
+                      meander,
+                      d,
+                      u,
+                      p,
+                      hit,
+                    }),
+                  )
+              }
+            }
+          }
 })

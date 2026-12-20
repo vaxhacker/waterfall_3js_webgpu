@@ -4,6 +4,7 @@ import './color'
 import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
 import type { Settings } from '../sim/settings'
+import { focusPatch } from '../sim/close-focus'
 import { emit } from './fields'
 import { icon } from './icons'
 
@@ -58,10 +59,20 @@ export class SceneProbe extends LitElement {
                     class="focus"
                     type="button"
                     aria-description="Set focus to the probed surface and stop the focus pull. Transparent layers use an estimate."
-                    @click=${() => emit(this, 'tune', { focus: p.focalPlane, focusPull: 0 })}
+                    @click=${() => emit(this, 'tune', focusPatch(this.settings, p.focalPlane!))}
                   >
                     Focus here · ${p.focalPlane.toFixed(2)} m
                   </button>`
+            }
+            ${
+              p.closeup
+                ? html`<button class="focus" type="button"
+              aria-description="Place a 100 mm lens at one eighth life size on the selected surface. Adjust Lens & bokeh to refine. Transparent surfaces use estimated depth."
+              @click=${() => {
+                emit(this, 'tune', p.closeup)
+                emit(this, 'unpin', null)
+              }}>Macro here · 1∶8</button>`
+                : nothing
             }
             <color-studio .settings=${this.settings} .sample=${p}></color-studio>
           </article>

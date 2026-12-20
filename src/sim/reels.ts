@@ -1,3 +1,5 @@
+import { sleeves } from './sleeves'
+import { insideTheDrop } from './macro-tour'
 import { soundIntoLight } from './visualizer-tour'
 import { terracedFalls } from './terrace-tour'
 import { orbitTour } from './orbit-tour'
@@ -74,4 +76,6 @@ export const reels = [
   { name: 'Julia After Rain', scenes: juliaStudy },
   { name: 'Second Shift', scenes: secondShift },
   { name: 'Sound into Light', scenes: soundIntoLight },
+  { name: 'Inside the Drop', scenes: insideTheDrop },
+  { name: 'Weightless Records', scenes: sleeves },
 ]

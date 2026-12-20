@@ -81,6 +81,38 @@ function accent(s: Settings): MacroRecipe {
 }
 
 export function macroRecipes(s: Settings): readonly MacroRecipe[] {
+  if (s.orbCount > 0)
+    return [
+      ['Size and spread', ['orbRadius', 0.18], ['orbWidth', 0.17], ['orbHeight', 0.14]],
+      ['Join the drops', ['orbMerge', 0.6], ['orbGap', -0.24], ['orbBead', 0.19], ['orbTension', -0.07]],
+      ['Take flight', ['orbY', 0.17], ['orbDrift', 0.24], ['orbRate', 0.082], ['orbOrbit', 0.06]],
+      ['Ring into cloud', ['orbRing', -0.68], ['orbDepth', 0.28], ['orbLead', 0.42]],
+      ['Silver', ['orbMirror', 0.68], ['orbFilm', 0.32], ['orbLight', 0.15], ['orbRough', -0.12]],
+      ['Prism', ['orbDispersion', 0.34], ['orbHue', 0.21], ['orbTint', 0.31], ['orbShift', 0.29]],
+      ['Pressure', ['orbElastic', 0.39], ['orbPulse', 0.25], ['flow', 0.26], ['lip', 0.14]],
+      ['Soft light', ['orbGlow', 0.16], ['orbCaustic', 0.31], ['bloom', 0.13], ['mist', 0.11]],
+    ]
+  if (s.macroRatio > 0)
+    return [
+      ['Fine focus', ['macroFocus', 0.12], ['macroStack', 0.28]],
+      ['Magnify', ['macroRatio', 0.019], ['macroRail', -0.068]],
+      ['Focus travel', ['macroSweep', 0.37], ['pullRate', 0.1]],
+      ['Glass', ['fStop', -0.16], ['macroVignette', 0.3], ['aperture', 0.27]],
+      surface(s),
+      s.liquid === 'Liquid metal'
+        ? ['Silver', ['metalReflect', 0.22], ['metalRough', -0.15], ['metalNeck', 0.22]]
+        : s.liquid === 'Water'
+          ? ['Strands', ['veilThreads', 0.32], ['thinRim', 0.27], ['cellScale', -0.11]]
+          : [
+              'Air pockets',
+              ['syrupBubble', 0.15],
+              ['syrupPearls', 0.35],
+              ['syrupAir', 0.24],
+              ['syrupLens', 0.27],
+            ],
+      ['Pour speed', ['timeScale', 0.2], ['flow', 0.12], ['lip', 0.11]],
+      ['Backlight', ['keyPower', 0.09], ['keyRadius', 0.07], ['exposure', 0.07], ['bloom', 0.14]],
+    ]
   return [
     ['Discharge', ['flow', 0.38, 1.17], ['lip', 0.19], ['reach', 0.12], ['fallThickness', 0.18]],
     ['Shred', ['breakup', 0.34], ['fallChunks', 0.32], ['fallFlutter', 0.28], ['fallLace', 0.36]],

@@ -1,13 +1,83 @@
 // Pool shading and the pressure solver use the same curved landing band.
+// Outside a channel the secondary streams have their own outlets. Keep
+// their origins in one place for the fall, spray and impact calculation.
+fn freeOutlet(i:u32)->vec4f {
+  switch i {
+    case 1u: {return vec4f(-3.86,0.78,6.39,-3.25);}
+    case 2u: {return vec4f(1.63,0.69,6.32,-3.28);}
+    case 3u: {return vec4f(-2.42,0.52,6.43,-3.17);}
+    case 4u: {return vec4f(-3.86,1.05,2.64,-2.58);}
+    default: {return vec4f(-0.72,3.63,6.48,-3.26);}
+  }
+}
+
+fn landingRadius(velocity:f32,frozen:f32,span:vec4f)->f32{
+  return max(.19,span.x*mix(.13+.87*velocity,1.,frozen)+.48*span.z+.41*span.y+.11);
+}
 // Returns normalized coordinates along the crest and across the current.
-fn landing(p:vec2f,wind:f32,velocity:f32,span:vec4f,axis:vec4f)->vec2f {
+fn landing(p:vec2f,wind:f32,velocity:f32,frozen:f32,span:vec4f,axis:vec4f)->vec2f {
   let reach=mix(axis.w*(1.48+.75*velocity),3.02,span.w);
   let q=p-vec2f(-.53+.38*wind,-3.26+reach+.12);
-  let halfWidth=max(.19,span.x*(.13+.87*velocity)+.48*span.z+.41*span.y+.11);
+  let halfWidth=landingRadius(velocity,frozen,span);
   let axial=dot(q,axis.xy);
   let along=axial/halfWidth;
   let arc=.62*span.y*(1.-cos(1.365*clamp(along,-1.,1.)));
   let broad=.13*span.z*sin(6.*along);
   let across=dot(q,vec2f(-axis.y,axis.x))-arc-broad;
   return vec2f(along,across/axis.z);
+}
+
+// Longitudinal offset and relative pressure of a folded or split curtain.
+// Project the edges cut by ribbonCoverage through the lateral sine fold in
+// sculptFall. Diffuse over a physical distance, so nearby streams coalesce.
+fn impactLane(q:vec2f,radius:f32,axis:vec4f,ribbons:vec4f,shape:f32)->vec2f{
+  let gap=shape*ribbons.y;
+  let pleat=shape*ribbons.w;
+  if(gap+pleat<=0.){return vec2f(q.y,1.);}
+  let k=.5*ribbons.x/(radius-.11);
+  let lane=.5*ribbons.x+clamp(q.x*radius,.11-radius,radius-.11)*k;
+  let phase=6.2831853;
+  let d=q.y-axis.x*pleat*cos(phase*lane)/axis.z;
+  let lip=max(0.,.39*gap-.025);
+  let split=lip+gap*sin(phase*lip)/phase;
+  let spread=min(.49,k*(.116+.072*axis.z));
+  let edge=abs(fract(lane+.5)-.5);
+  let open=smoothstep(split-spread,split+spread,edge);
+  let loss=smoothstep(.0,.19,gap)*(1.-smoothstep(.32,1.26,k*.15));
+  return vec2f(d,mix(1.,open,loss));
+}
+
+// Long transverse surges and short, opposing pressure waves. Sample these
+// at the surface as well as in the solver so the roller breaks on the same
+// pulses that send waves and entrained air out across the basin.
+fn landingPulse(x:f32,across:f32,t:f32)->vec2f{
+  let surge=.61*sin(3.53*x-4.88*t+.83*sin(t*1.34))+.39*cos(2.66*across+2.78*x+5.71*t);
+  let pulse=sin(x*8.+t*10.)*cos(across*8.-t*14.)+.5*sin(x*21.+across*14.+t*22.);
+  return vec2f(surge,pulse);
+}
+
+// Small independent jets have no fixed place on the main pressure band.
+// Translate their outlets into the same local frame, accounting for the
+// designer's gather and flare. Return pressure and its world-space slope.
+fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32)->vec3f {
+  let strength=jets.x*(1.-smoothstep(.32,.87,jets.y*jets.w));
+  let p=q*vec2f(radius,axis.z);
+  if(strength<=0.||abs(p.y)>3.2||abs(p.x)>10.+radius){return vec3f(0.);}
+  let source=freeOutlet(0u);
+  let position=mix(1.,min(2.5,jets.z)*(1.-jets.w),jets.y);
+  let axes=mat2x2f(axis.xy,vec2f(-axis.y,axis.x));
+  var sum=vec3f(0.);
+  for(var i=1u;i<5u;i++){
+    let jet=freeOutlet(i);
+    let dz=jet.w-source.w;
+    let local=p-vec2f((jet.x-source.x)*position,0.)-axis.yx*dz;
+    let size=vec2f(.12+jet.y*(radius-.11)/source.y,.19+.16*axis.z);
+    if(abs(local.x)>3.*size.x){continue;}
+    let phase=t*(3.74+.36*f32(i))+2.83*f32(i);
+    let d=(local-vec2f(.057*sin(phase),.09+.083*cos(phase)))/size;
+    let gain=.58*strength*sqrt(jet.z/source.z)*(.86+.27*sin(1.62*phase));
+    let weight=gain*exp(-dot(d,d));
+    sum+=weight*vec3f(1.,axes*(-2.*d/size));
+  }
+  return sum;
 }

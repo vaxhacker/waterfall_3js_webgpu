@@ -48,6 +48,7 @@ export async function smokeTest(url) {
     const captureMode = process.argv.includes('--capture')
     const optics = process.argv.includes('--optics')
     const bench = process.argv.includes('--benchmark')
+    const pictures = process.argv.includes('--pictures')
     const desktop = process.argv.includes('--desktop')
     const crossfader = process.argv.includes('--crossfader')
     const studioTest = process.argv.includes('--studio')
@@ -60,6 +61,7 @@ export async function smokeTest(url) {
       windows ||
       paste ||
       links ||
+      pictures ||
       skins ||
       crossfader ||
       desktop ||
@@ -86,6 +88,11 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (pictures) {
+      await (await import('./pictures.mjs')).checkPictures(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if(limits) {
       await (await import('./device-limits.mjs')).checkDeviceLimits(page)
       assert.deepEqual(errors, [])

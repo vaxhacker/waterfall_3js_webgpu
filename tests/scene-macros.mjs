@@ -74,8 +74,14 @@ export async function exerciseMacros(inspector) {
   await search.fill('Time scale')
   await rack.locator('button.result').first().click()
   assert.equal(await assignments.count(), 5)
+  // The optical controls belong to the macro lens. These are legitimate
+  // destinations, while assigning one master to another would recurse.
   await search.fill('Macro')
-  assert.equal(await rack.locator('button.result').count(), 0)
+  const results = rack.locator('button.result')
+  assert.equal(await results.filter({ hasText: /Macro magnification/ }).count(), 1)
+  assert.equal(await results.filter({ hasText: /Macro [1-8]\b/ }).count(), 0)
+  await search.fill('Macro 1')
+  assert.equal(await results.filter({ hasText: /Macro 1\b/ }).count(), 0)
   await search.fill('')
   assert.ok(await rack.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await rack.screenshot({ path: '.cache/mapping.png' })

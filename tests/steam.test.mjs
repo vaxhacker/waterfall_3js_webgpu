@@ -118,6 +118,42 @@ test('a soaked stick cools the fire on returning, relighting restores heat, and 
   assert.equal(sim.quench.burn, 1)
 })
 
+test('a mid-flight gravity change delays the stick landing, then current carries the quenched wood', () => {
+  const sim = new Simulation()
+  const h = sim.hearth
+  h.heat = 1
+  h.toss(lit, 'Pool')
+  const low = { ...lit, gravity: 1.62, current: 1.3, wind: 0, ripple: 0 }
+  run(sim, 84, low)
+  assert.equal(h.state, 'Airborne')
+  assert.ok(h.tip.y > 0 && h.heat > 0 && !h.wet && !sim.impacts.length)
+  for (let i = 0; i < 300 && h.state === 'Airborne'; i++) sim.tick(low)
+  assert.equal(h.state, 'Floating')
+  assert.equal(h.heat, 0)
+  assert.equal(sim.impacts.length, 1)
+  const z = h.tip.z
+  const copy = new Simulation()
+  restoreScene(sceneJSON(low, new CameraRig(), sim, 0), new CameraRig(), copy)
+  for (const state of [sim, copy]) run(state, 420, low)
+  assert.ok(h.tip.z > z + 1)
+  assert.deepEqual(copy.hearth.tip, h.tip)
+  assert.deepEqual(copy.hearth.velocity, h.velocity)
+  assert.equal(sim.impacts.length, 1)
+})
+
+test('a thrown stick can land on a dry shelf without being quenched on a timer', () => {
+  const sim = new Simulation()
+  sim.terrain = { at: () => 0.52, normal: () => new Vector3(0, 1, 0) }
+  sim.hearth.heat = 1
+  sim.hearth.toss(lit, 'Pool')
+  run(sim, 220)
+  assert.equal(sim.hearth.state, 'Resting')
+  assert.ok(sim.hearth.tip.y >= 0.52 && sim.hearth.heat > 0.2)
+  assert.equal(sim.hearth.wet, 0)
+  assert.equal(sim.hearth.steam, 0)
+  assert.equal(sim.impacts.length, 0)
+})
+
 test('pause, scene files, malformed data and legacy snapshots preserve quench semantics', () => {
   const sim = new Simulation()
   const rig = new CameraRig()

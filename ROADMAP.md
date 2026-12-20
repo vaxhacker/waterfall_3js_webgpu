@@ -27,6 +27,8 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
+[Technical audit](docs/TEST-AUDIT.md) · [Audio measurements](docs/audio/QA.md) · [Tour playback](docs/audio/TOURS.md) · [Architecture](docs/architecture/README.md)
+
 ### Verified in development
 
 - [x] Compare the new conductor reflectance in the shader to the CPU across 20,480 cases. Maximum power difference was 0.00000028 with software WebGPU. Verify the public mercury controls and both bow angles in Live Equations.
@@ -42,8 +44,8 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Resolve the bank foam tab, separate contact pressure for split streams, roll the pool at impact and vary it with liquid properties. Inspect the remaining thin film edge on extreme pleats.
 - [x] Launch droplets from the actual tongues of water. Check wind, drag, sunlight and gravity over 262,144 GPU trajectories.
 - [x] Give the sheet volume through the middle, increase backlit edge transmission, preserve darkness in deep water and protect the existing pool.
-- [ ] Check solar caustics and moonbows with camera, light angle, spray density, rain and quality controls. Compare close passes and silhouette edges under motion.
-- [ ] Check universal object contact, stick, checkerball, rain and upstream impacts. Verify picking, fire, buoyancy, wakes, replay and save.
+- [x] Check solar caustics and moonbows with camera, light angle, spray density, rain and quality controls. Compare close passes and silhouette edges under motion.
+- [x] Check universal object contact, stick, checkerball, rain and upstream impacts. Verify picking, fire, buoyancy, wakes, replay and save.
 - [x] Add close-focus optics with working distance, magnification, lens extension and controllable focus travel. Photograph water, honey, maple syrup and molasses at macro scale.
 - [x] Refine mercury as reflective liquid metal. Check that highlights, beads, density and flow remain distinct from stone, chrome and water.
 - [x] Add a family of suspended liquid lenses. Expose number, size distribution, movement, tension, coalescence, appearance, light and refraction. Build an original electronic sleeve-art tour.
@@ -53,26 +55,27 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Give songbirds and crickets separate controls and mixer paths. Check the synthesized voices in browser audio renders.
 - [x] Test a floating 15-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
 - [x] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
-- [ ] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, mic and tab permissions.
-- [ ] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
+- [x] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, simulated mic and tab permission outcomes. Physical devices still need checks.
+- [x] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
 - [x] Verify animated GIF and APNG handoff. Test whether an actual file survives a drag to another origin. Keep a reliable download fallback and describe Discord limitations.
 
 ### Scene and engineering review
 
 - [x] Collect 400 browser frames and 400 stereo renders. Have three independent reviewers score each. Sound scores use PCM measurements and patch settings. Human listening remains separate.
-- [ ] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
+- [x] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
 - [x] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
-- [ ] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
+- [x] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
 - [x] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
 - [x] Confirm native bypass and one spatial pass across A/B reversals with preserved simulation buffers. Test 50% reconstruction on an HDR ramp, fine impulse, diagonal edge and constant fields.
-- [ ] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
+- [x] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
 - [ ] Publish source-linked architecture diagrams, test audit, frame studies, updated controls, gallery, license and release evidence. Verify Pages.
 
 ## 1.2.1 • Image quality and Photo
 
+- [ ] Review all 417 scenes and their eight macro controls, including extremes and simultaneous moves. Rework repeated banks and weak compositions.
 - [ ] Reduce spray flicker, glitter at grazing angles on wet stone, leaf shimmer and shadow artifacts at the waterline. Compare the same camera paths at multiple resolutions.
 - [ ] Add a separate Photo action. Freeze the shot, accumulate 8–32 subpixel exposures, show progress and allow cancellation.
-- [ ] Render very large pictures in tiles with overlap. Test seams against a full view, include scene settings in the PNG and restore playback and device limits.
+- [ ] Use overlapping full-view samples for large images so reflections and filters can see the whole scene. Compare with a single full view, include scene settings in the PNG and restore playback and device limits.
 
 ## 1.3 • Zoned images, live music and tours
 
@@ -93,6 +96,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.4 • Living environments
 
+- [ ] Add Flood Memory. Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
 - [ ] Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.
 - [ ] Cross the waterline with a continuous camera, refracted view of the sky, underwater bubbles, lens wetness and an audio filter. Expose controls to macros.
 - [ ] Finish the floating wizard’s palace and flooded archaeological adventure. Use original architecture and controllable props.

@@ -1,3 +1,4 @@
+import { habitat, soundBeds } from './scene-sounds'
 import type { Settings } from './settings'
 
 type NatureScene = {
@@ -51,6 +52,11 @@ export const nature: NatureScene[] = [
     description: 'Cedar forest · Morning spray',
     note: 'The morning sun catches the spray above the pool and the wet ferns along the bank.',
     options: {
+      ...habitat('Fern canopy', 93, 31),
+      audioGrains: 14,
+      audioGrainSize: 57,
+      audioPitch: -3,
+      audioSongGap: 7.6,
       ...field,
       terrainSeed: 249,
       frameRadius: 13.2,
@@ -134,6 +140,12 @@ export const nature: NatureScene[] = [
     description: 'Glacial pool · Spring thaw',
     note: 'Snow drifts past the dark basalt. Look through the meltwater for stones on the bottom.',
     options: {
+      ...soundBeds.snow,
+      audioResponse: 72,
+      audioRoar: 71,
+      audioField: 43,
+      audioEarly: 19,
+      audioDrops: 23,
       ...field,
       terrainSeed: 84,
       frameRadius: 13.4,
@@ -213,6 +225,10 @@ export const nature: NatureScene[] = [
     description: 'Sandstone oasis · Low sun',
     note: 'Palm fronds sway in the evening breeze as the sun glints on the pool below.',
     options: {
+      ...habitat('Reeds at dawn', 745, 34),
+      audioRoom: 8,
+      audioReverb: 22,
+      audioEarly: 17,
       ...field,
       terrainSeed: 992,
       frameRadius: 13,
@@ -300,6 +316,11 @@ export const nature: NatureScene[] = [
     description: 'Summer rain · Floodwater',
     note: 'A crosswind drives the rain through the bamboo as the pool fills with white water.',
     options: {
+      ...soundBeds.storm,
+      ...habitat('Fern canopy', 837, 47),
+      audioSongGap: 8.9,
+      audioGrains: 19,
+      audioField: 49,
       ...field,
       terrainSeed: 352,
       frameRadius: 13.5,
@@ -376,6 +397,11 @@ export const nature: NatureScene[] = [
     description: 'Alpine river · Late summer',
     note: 'Follow the bend in the river to the lip, where the current draws the foam into pale streaks.',
     options: {
+      ...habitat('High meadow', 343, 46),
+      audioCrickets: 17,
+      audioSongPitch: -3.8,
+      audioField: 46,
+      audioSpray: 34,
       ...field,
       terrainSeed: 448,
       frameRadius: 17.5,
@@ -443,6 +469,11 @@ export const nature: NatureScene[] = [
     description: 'Basalt alcove · Reflected light',
     note: 'Watch the sheltered water catch the light from the opening above the falls.',
     options: {
+      ...soundBeds.stone,
+      audioEarly: 38,
+      audioPredelay: 31,
+      audioRoom: 6,
+      audioReverb: 29,
       ...field,
       terrainSeed: 641,
       frameRadius: 12.5,
@@ -522,6 +553,12 @@ export const nature: NatureScene[] = [
     description: 'Autumn gorge · Falling leaves',
     note: 'Watch the copper leaves turn against the dark stone beneath the arch.',
     options: {
+      ...habitat('High meadow', 344, 33),
+      audioCrickets: 13,
+      audioSongType: 3,
+      audioRoom: 1,
+      audioEarly: 23,
+      audioReverb: 26,
       ...field,
       terrainSeed: 570,
       frameRadius: 14.1,
@@ -591,6 +628,12 @@ export const nature: NatureScene[] = [
     description: 'Moonlit rock · Fine droplets',
     note: 'Tiny droplets break away from the main curtain and catch the moonlight.',
     options: {
+      ...habitat('After sunset', 513, 41),
+      audioCrickets: 27,
+      audioBirdsong: 12,
+      audioSpray: 42,
+      audioField: 43,
+      audioRoom: 1,
       ...field,
       terrainSeed: 730,
       frameRadius: 10.9,

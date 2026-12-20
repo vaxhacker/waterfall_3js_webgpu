@@ -122,7 +122,7 @@ struct Globals {
   steamJets:array<vec4f,16>,
   sludge:vec4f,fluorescence:vec4f,
   hall:vec4f,ceramic:vec4f,glaze:vec4f,tubes:vec4f,ballast:vec4f,
-  machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,
+  machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,machineDrive:vec4f,
   transitRide:vec4f,transitLight:vec4f,
   stars:array<vec4f,6>,
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
@@ -138,8 +138,19 @@ struct Globals {
   millStock:vec4f,patinaWear:vec4f,millCoat:vec4f,millRelief:vec4f,
   webShrine:vec4f,webMotion:vec4f,webMill:vec4f,webCity:vec4f,webOrbit:vec4f,webStudy:vec4f,webInk:vec4f,
   stormTravel:vec4f,gasPhase:vec4f,sparkPhase:array<vec4f,2>,
-  mystify:vec4f, ricochet:vec4f, hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f, maze:vec4f, mazeStock:vec4f, mazeCamera:vec4f, mazeWalls:array<vec4f,3>,
+  hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f,
   worldLight:vec4f,worldAir:vec4f,worldCloud:vec4f,worldStorm:vec4f,worldRings:vec4f,worldHaze:vec4f,
+  worldShape:vec4f, // polar flattening, Sun latitude, Earth lights, moon clearance
+  jetSection:vec4f,jetEdge:vec4f,jetAir:vec4f,jetSpray:vec4f,
+  skyPort:vec4f, // front wall z, lift progress, train offset, train visible
+  scatterBody:vec4f, // multiple scatter, cell width, threads, transmitted edge
+  bowOne:vec4f,bowTwo:vec4f, // cos(radius) per band, intensity
+  bowTrim:vec4f, // angular width, moon gain, metal strands, roll
+  quicksilver:vec4f, // extinction, roughness, reflection, contraction
+  closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
+  sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
+  sphereCenters:array<vec4f,4>, // center and resting radius
+  syrupCells:vec4f, // peak air radius, size bias, microbubbles, reflections
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -506,8 +517,6 @@ fn magma(p:vec2f)->vec3f{
   let crust=vec3f(.028,.019,.017)*(.26+fine*1.27);
   return crust+g.river.z*vec3f(6.2*pow(heat,2.7),1.48*pow(heat,5.6),.096*pow(heat,12.));
 }
-// Angular sphere intersections in a view-independent sky. The local disc
-// normal drives day/night terminators and the ring plane occlusion.
 // A stable angular grid with a pixel-sized Gaussian footprint. Quiet at
 // grazing latitudes and energy limited when the viewport gets very small.
 fn starField(uv:vec2f)->f32{
@@ -524,98 +533,6 @@ fn starField(uv:vec2f)->f32{
 }
 fn angles(dir:vec3f)->vec2f{
  return vec2f(.5+atan2(dir.x,-dir.z)/(2.*PI),.5-asin(clamp(dir.y,-1.,1.))/PI);
-}
-fn planetLight(dir:vec3f,body:vec4f,phase:f32,rings:f32,bg:vec3f)->vec3f{
- if(body.x<=0.){return bg;}
- let ca=cos(body.y);
- let sa=sin(body.y);
- let axis=vec3f(sa*cos(body.z),sin(body.z),-ca*cos(body.z));
- let right=vec3f(ca,0.,sa);
- let up=cross(right,axis);
- let z=dot(axis,dir);
- if(z<=0.){return bg;}
- let projected=vec2f(dot(dir,right),dot(dir,up))/sin(body.x);
- let co=cos(g.orbit.z);
- let si=sin(g.orbit.z);
- let q=vec2f(co*projected.x+si*projected.y,co*projected.y-si*projected.x);
- let r=length(q);
- let band=length(q*vec2f(1.,3.7));
- var color=bg;
- let pxRadius=max(1.,g.screen.y*sin(body.x));
- let aa=min(.08,.8/pxRadius);
- let atmosphere=select(select(vec3f(.08,.21,.43),vec3f(.25,.099,.041),body.w>=6.),vec3f(.19,.58,1.),body.w==5.);
- let haze=atmosphere*exp(-abs(1.-r)*76.)*select(.38,.025,body.w==4.);
- if(r<1.+aa){
-   let n=normalize(vec3f(q,sqrt(max(0.,1.-r*r))));
-   let solar=vec3f(sin(phase),.27,cos(phase));
-   let angle=dot(n,normalize(solar));
-   let day=smoothstep(-.085,.1,angle)*sqrt(max(0.,angle*.91+.09));
-   let footprint=max(1.,pxRadius*max(.09,n.z));
-   let map=vec2f(atan2(n.x,n.z)+g.orbit.x,asin(n.y));
-   let cloud=fbm(map*vec2f(8.,13.)+fbm(map*5.)*2.8);
-   let eddy=fbm(map*vec2f(3.,34.)+cloud*3.);
-   let ice=smoothstep(.52,.85,eddy);
-   var c=mix(vec3f(.24,.058,.023),vec3f(1.24,.88,.48),smoothstep(.21,.76,eddy));
-   var emission=vec3f(0.);
-   var rim=vec3f(.46,.72,1.);
-   if(body.w>=6.){
-     let tilt=g.globe.w;
-     let yz=vec2f(n.y*cos(tilt)+n.z*sin(tilt),n.z*cos(tilt)-n.y*sin(tilt));
-     let u=fract(.5+(atan2(n.x,yz.y)+g.orbit.x+g.globe.z)/(2.*PI));
-     let lat=.5-asin(clamp(yz.x,-1.,1.))/PI;
-     let coord=vec2f(clamp(fract(2.*u),.00025,.99975),clamp(lat,select(.001,.062,body.w==6.),select(.999,.94,body.w==6.)));
-     let layer=select(21,19,body.w==6.)+i32(u*2.);
-     let lod=clamp(log2(655./footprint),0.,5.);
-     c=pow(material(coord,layer,lod).rgb,vec3f(2.2));
-     rim=select(vec3f(.5,.19,.11),vec3f(.34,.19,.09),body.w==6.);
-   }else if(body.w==5.){
-     let tilt=g.globe.w;
-     let geo=vec3f(n.x,n.y*cos(tilt)+n.z*sin(tilt),n.z*cos(tilt)-n.y*sin(tilt));
-     let ll=vec2f(atan2(geo.x,geo.z)+g.orbit.x+g.globe.z,asin(clamp(geo.y,-1.,1.)));
-     let coord=vec2f(fract(.5+ll.x/(2.*PI)),clamp(.5-ll.y/PI,.001,.999));
-     // Blue Marble land and ocean, MODIS clouds at a separate angular
-     // velocity and VIIRS night illumination. Both masks share one tile.
-     let lod=clamp(log2(386./footprint),0.,4.6);
-     let ground=material(coord,12,lod).rgb;
-     let sea=smoothstep(.022,.108,ground.b-ground.r);
-     let water=vec3f(.004,.023,.072)+ground.b*vec3f(.009,.053,.24);
-     let albedo=mix(pow(ground,vec3f(1.86)),water,sea);
-     let weather=vec2f(fract(coord.x+g.eye.w*.00061),clamp(coord.y*.5,.007,.493));
-     let mask=material(weather,23,lod).r;
-     let cover=1.-exp(-pow(mask,1.13)*g.globe.y*4.1);
-     let projectedSun=solar.xy-n.xy*angle;
-     let shadowUV=weather+.0028*projectedSun*vec2f(1.,-1.);
-     let shadowCloud=material(shadowUV,23,lod+.38).r;
-     let glint=pow(sat(dot(n,normalize(solar+vec3f(0.,0.,1.)))),104.)*sea;
-     let surface=albedo*exp(-shadowCloud*g.globe.y*1.6)+vec3f(.64,.64,.58)*glint;
-     let scatter=vec3f(.038,.126,.28)*(.17+pow(1.-n.z,1.65));
-     let clouds=vec3f(.89,.94,1.)*(.53+.61*mask);
-     c=mix(surface,clouds,cover)+scatter;
-     let lights=material(vec2f(coord.x,.5+clamp(coord.y,.02,.98)*.5),23,lod).r;
-     let night=(1.-smoothstep(-.16,.04,angle))*(1.-.89*cover);
-     let cities=pow(lights,1.52)*vec3f(1.67,.83,.28)*night;
-     let dusk=exp(-abs(angle+.033)*23.)*vec3f(.24,.082,.012)*cover;
-     emission=cities+dusk;
-     rim=vec3f(.17,.45,1.07);
-   }else if(body.w==1.){
-     c=mix(vec3f(.009,.077,.22),vec3f(.13,.22,.088),smoothstep(.44,.47,fbm(map*4.+eddy)));
-     c=mix(c,vec3f(.88),smoothstep(.5,.76,cloud+abs(n.y)*.095));
-   }else if(body.w==2.){
-     c=vec3f(.072,.027,.014)+magma(map*2.)*.41;
-     rim=vec3f(1.,.14,.036);
-   }else if(body.w==3.){c=mix(vec3f(.096,.32,.46),vec3f(.71,.96,1.),cloud*.95+ice*.49);}
-   else if(body.w==4.){c=vec3f(.8,.76,.67)*(.27+cloud*.88+g.celestial.z*(fbm(map*33.)-.46));rim=vec3f(.08);}
-   let limb=.67+.33*sqrt(n.z);
-   let air=rim*pow(1.-n.z,3.6)*(.024+.61*day);
-   color=mix(bg,c*limb*(.012+1.26*day)+air+emission,1.-smoothstep(1.-aa,1.+aa,r));
- }
- color+=haze*(.12+.88*sat(.55+q.x*sin(phase)+q.y*.25));
- if(rings>0.&&band>1.16&&band<2.14&&(r>1.||q.y<0.)){
-   let lines=noise(vec2f(band*125.,17.));
-   let detail=(.37+lines*.61)*smoothstep(.003,.035,abs(band-1.76));
-   color=mix(color,vec3f(.98,.84,.63)*detail,rings*smoothstep(1.16,1.24,band)*(1.-smoothstep(1.84,2.14,band)));
- }
- return color;
 }
 // Approximate thin two-sided leaf transmission with a broad back-facing
 // lobe and a narrower forward lobe. Absorbed blue light warms the edge.
@@ -726,7 +643,6 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   }
   color+=companionSky(dir);
   color=planetariumLight(dir,rough,color);
-  color=planetLight(dir,g.moon,g.celestial.x,0.,color);
   color=planetariumSky(dir,rough,color);
   if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
   color=foundryClouds(dir,rough,color);

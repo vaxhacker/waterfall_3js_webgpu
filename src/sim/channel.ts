@@ -48,18 +48,58 @@ function relief(s: Settings, d: number, u: number) {
   return s.riverRiffles * peak * peak * lerp(0.08, 1, shoal) * smooth((d - 0.66) / 1.58)
 }
 
-function lipX(s: Settings, d: number, u: number) {
-  const amount = s.fallStrength * 0.01 * (1 - smooth(d / 5))
+// At the narrowest section a disappearing shoulder could double back and
+// give one (x,z) two water heights. A 30% shoulder keeps dx/du positive
+// even where the crest fades into a one-metre channel. Match channel.wgsl.
+function shift(s: Settings, d: number, u: number) {
+  const amount = s.fallStrength * 0.01 * (1 - smooth(d / Math.min(5, s.riverLength)))
   if (s.waterfallShape === 'Victoria') return 3.1 * u * amount
   if (s.waterfallShape !== 'Horseshoe') return 0
-  return 3.7 * amount * (Math.sin(2.73 * u) - 1.75 * u + 17.6 * u ** 5 * (1 - smooth(d / 3)))
+  return 3.7 * amount * (Math.sin(2.73 * u) - 1.75 * u + 17.6 * u ** 5 * (1 - 0.7 * smooth(d / 3)))
 }
 
-function lipZ(s: Settings, d: number, u: number) {
-  const amount = s.fallStrength * 0.01 * (1 - smooth(d / 5))
-  if (s.waterfallShape === 'Victoria') return (0.23 * Math.sin(12 * u) + 0.17 * Math.sin(27 * u)) * amount
-  if (s.waterfallShape !== 'Horseshoe') return 0
-  return 3.7 * amount * (1 - Math.cos(2.73 * u))
+// Solve the strictly increasing transverse map with a bounded Newton step.
+// Outside the bed, clamp only the parameter used to sample the edge.
+// All acceptance and collision distances use the actual bank in metres.
+function acrossAt(s: Settings, d: number, offset: number, width: number) {
+  const amount = s.fallStrength * 0.01 * (1 - smooth(d / Math.min(5, s.riverLength)))
+  if (s.waterfallShape === 'Victoria') return offset / (width + 3.1 * amount)
+  if (s.waterfallShape !== 'Horseshoe' || !amount) return offset / width
+  const reach = 3.7 * amount
+  const shoulder = 17.6 * (1 - 0.7 * smooth(d / 3))
+  let u = Math.max(-0.5, Math.min(0.5, offset / (width + 0.98 * reach)))
+  for (let i = 0; i < 5; i++) {
+    const side = shoulder * u ** 4
+    const error = width * u + reach * (Math.sin(2.73 * u) + u * (side - 1.75)) - offset
+    if (Math.abs(error) < 1e-10) break
+    const derivative = width + reach * (2.73 * Math.cos(2.73 * u) - 1.75 + 5 * side)
+    u = Math.max(-0.5, Math.min(0.5, u - error / derivative))
+  }
+  return u
+}
+
+// Fix the lip's longitudinal displacement to world x instead of carrying it
+// sideways with the meander. At a fixed x the bed now runs strictly upstream
+// as d increases, even under a fully curved lip on the shortest river.
+function brink(s: Settings, x: number) {
+  const width = 3.9 * s.lip
+  const u = Math.min(0.5, Math.max(-0.5, acrossAt(s, 0, x - x0, width)))
+  const lateral = x - shift(s, 0, u)
+  const reach = s.waterfallShape === 'Victoria'
+    ? 0.23 * Math.sin(12 * u) + 0.17 * Math.sin(27 * u)
+    : 3.7 * (1 - Math.cos(2.73 * u))
+  return { offset: sill(lateral, 0) - z0, reach: reach * s.fallStrength * 0.01 }
+}
+
+function shaped(s: Settings) {
+  return s.fallStrength > 0 && (s.waterfallShape === 'Horseshoe' || s.waterfallShape === 'Victoria')
+}
+
+function channelZ(s: Settings, x: number, d: number) {
+  const length = Math.min(5, s.riverLength)
+  if (d >= length || !shaped(s)) return sill(x, d)
+  const rim = brink(s, x)
+  return z0 - d + rim.offset * (1 - smooth(d / 1.45)) + rim.reach * (1 - smooth(d / length))
 }
 
 function level(s: Settings, d: number, base: number, shoal: number) {
@@ -77,27 +117,22 @@ export function riverCeiling(s: Settings, z: number) {
 /** A station in metres upstream, across in [-0.5, 0.5] from bank to bank. */
 export function riverPoint(s: Settings, d: number, across = 0) {
   const { x, y, half } = section(s, d)
-  const lateral = x + 2 * half * across
-  return new Vector3(
-    lateral + lipX(s, d, across),
-    level(s, d, y, relief(s, d, 2 * across)),
-    sill(lateral, d) + lipZ(s, d, across),
-  )
+  const worldX = x + 2 * half * across + shift(s, d, across)
+  return new Vector3(worldX, level(s, d, y, relief(s, d, 2 * across)), channelZ(s, worldX, d))
 }
 
-function acrossAt(s: Settings, d: number, x: number, half: number) {
-  if (d >= 5 || (s.waterfallShape !== 'Horseshoe' && s.waterfallShape !== 'Victoria')) return x / (2 * half)
-  if (s.waterfallShape === 'Victoria')
-    return x / (2 * half + 3.1 * s.fallStrength * 0.01 * (1 - smooth(d / 5)))
-  // Invert the stretched sides of a horseshoe crest.
-  let left = -0.6,
-    right = 0.6
-  for (let i = 0; i < 12; i++) {
-    const u = (left + right) * 0.5
-    if (u * 2 * half + lipX(s, d, u) < x) left = u
-    else right = u
+function upstreamDistance(station: number, length: number, offset: number, reach: number) {
+  if (station + offset + reach < -1e-8) return -1
+  let d = Math.max(0, station)
+  for (let step = 0; step < 6; step++) {
+    const a = saturate(d / 1.45)
+    const b = d / length
+    const error = station - d + offset * (1 - smooth(a)) + reach * (1 - smooth(b))
+    if (Math.abs(error) < 1e-10) break
+    const slope = 1 + (6 * offset * a * (1 - a)) / 1.45 + (6 * reach * b * (1 - b)) / length
+    d = Math.max(0, Math.min(length, d + error / slope))
   }
-  return (left + right) * 0.5
+  return d
 }
 
 /** Inverse coordinates for the moving channel. The fast path for most of
@@ -112,31 +147,22 @@ export function riverAt(s: Settings, x: number, z: number, padding = 0) {
     return
   const station = z0 - z
   let d = station
-  if (d < 5 && (s.waterfallShape === 'Horseshoe' || s.waterfallShape === 'Victoria')) {
-    let near = 0,
-      far = Math.min(5, s.riverLength)
-    for (let i = 0; i < 12; i++) {
-      const mid = i === 0 ? 0 : (near + far) * 0.5
-      const sec = section(s, mid)
-      const u = acrossAt(s, mid, x - sec.x, sec.half)
-      const delta = sill(sec.x + u * 2 * sec.half, mid) + lipZ(s, mid, u) - z
-      if (i === 0 && delta < -0.002) return
-      if (delta > 0) near = mid
-      else far = mid
-    }
-    d = (near + far) * 0.5
+  const length = Math.min(5, s.riverLength)
+  const curved = d < length && shaped(s)
+  if (curved) {
+    const rim = brink(s, x)
+    d = upstreamDistance(station, length, rim.offset, rim.reach)
   } else if (d < 1.45) {
-    if (z > sill(x, 0)) return
-    for (let i = 0; i < 4; i++) d = Math.max(0, d + sill(x, d) - z)
+    d = upstreamDistance(station, length, sill(x, 0) - z0, 0)
   }
-  if (d < 0 || d > s.riverLength) return
+  if (d < 0 || d > s.riverLength + 1e-8) return
   const { x: middle, y, half } = section(s, d)
-  const u = acrossAt(s, d, x - middle, half)
-  if (Math.abs(u) > 0.5 + padding / (2 * half)) return
+  const margin = half + (curved ? shift(s, d, 0.5) : 0) - Math.abs(x - middle)
+  if (margin < -padding - 1e-8) return
+  const u = Math.min(0.5, Math.max(-0.5, acrossAt(s, d, x - middle, 2 * half)))
   const shoal = relief(s, d, 2 * u)
   const height = level(s, d, y, shoal)
-  const bed = lerp(0.18, s.riverDepth, smooth(d / 2.9)) * (1 - 0.68 * shoal)
-  const margin = (0.5 - Math.abs(u)) * 2 * half
+  const bed = lerp(0.1, s.riverDepth, smooth(d / 2.9)) * (1 - 0.68 * shoal)
   const slope = (center(s, d - 0.05) - center(s, d + 0.05)) / 0.1
   const speed = riverVelocity(s) * (1 - s.riverShear * 0.79 * smooth((Math.abs(u) - 0.13) / 0.36))
   const vz = speed / Math.hypot(1, slope)

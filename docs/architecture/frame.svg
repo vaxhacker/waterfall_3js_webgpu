@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="258" viewBox="0 0 900 258" role="img" aria-labelledby="title desc">
+  <title id="title">From a stone skip to a rendered pool</title>
+  <desc id="desc">CPU physics produces a step count and a list of impacts. WaveGrid runs the integrate compute kernel. Pool shading uses the current grid and the scene's color and depth. Spray and drops draw before the final grade.</desc>
+  <defs>
+    <linearGradient id="deep" x2=".7" y2="1">
+      <stop stop-color="#163237"/>
+      <stop offset="1" stop-color="#071619"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0 10 5 0 10 2 5Z" fill="#68ead9"/>
+    </marker>
+    <style>
+      text { font: 17px Inter, 'Segoe UI', Arial, sans-serif; fill: #c1d5d6 }
+      .name { font-weight: 600; font-size: 20px; fill: #f3fbfc }
+      .label { font-weight: 600; font-size: 15px; letter-spacing: 1px; fill: #ffc581 }
+      .node { fill: #183b3e; stroke: #467074; stroke-width: 1.4 }
+      .link { fill: none; stroke: #68ead9; stroke-width: 2.2; marker-end: url(#arrow) }
+    </style>
+  </defs>
+  <rect width="900" height="258" rx="15" fill="url(#deep)"/>
+
+  <!-- A skip creates a short train of impulses -->
+  <rect class="node" x="25" y="22" width="225" height="86" rx="11"/>
+  <text class="label" x="45" y="52">CPU · 120 Hz</text>
+  <path d="M166 51Q183 26 199 51Q209 37 222 51" stroke="#68ead9" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+  <ellipse cx="199" cy="52" rx="9" ry="2.5" stroke="#68ead9" stroke-width="1.6" fill="none"/>
+  <ellipse cx="222" cy="51" rx="5" ry="3" fill="#ffc581"/>
+  <text class="name" x="45" y="84">Simulation.tick</text>
+  <text x="329" y="62" text-anchor="middle">steps + impacts</text>
+  <path class="link" d="M250 77H404"/>
+
+  <!-- GPU compute advances the pool field -->
+  <rect class="node" x="408" y="22" width="467" height="86" rx="11"/>
+  <text class="label" x="428" y="52">WEBGPU · COMPUTE</text>
+  <text class="name" x="428" y="84">WaveGrid.advance</text>
+  <path class="link" d="M625 77H671"/>
+  <text class="name" x="688" y="84">integrate</text>
+  <g transform="translate(796 42)" fill="none" stroke="#68ead9" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M0 29 29 14 58 29 29 44Z" opacity=".48"/>
+    <path d="M0 15 29 0 58 15 29 30Z" fill="#183b3e"/>
+    <path d="M10 10l29 15M20 5l29 15M10 20 39 5M20 25 49 10"/>
+  </g>
+  <path class="link" d="M467 108V154"/>
+  <text x="484" y="138">grid.current</text>
+
+  <!-- The pool consumes both the grid and the scene -->
+  <text class="label" x="26" y="140">WEBGPU · RENDER</text>
+  <rect class="node" x="25" y="158" width="225" height="78" rx="11"/>
+  <rect x="386" y="158" width="162" height="78" rx="11" fill="#10282c" stroke="#68ead9" stroke-width="1.6"/>
+  <rect class="node" x="586" y="158" width="137" height="78" rx="11"/>
+  <rect class="node" x="761" y="158" width="114" height="78" rx="11"/>
+  <g text-anchor="middle">
+    <text class="name" x="137" y="191">Scene</text>
+    <text x="137" y="218">Sky · terrain · falls</text>
+    <text x="318" y="190">color + depth</text>
+    <text class="name" x="467" y="191">Pool</text>
+    <text x="467" y="218">Refraction</text>
+    <text class="name" x="654" y="191">Overlays</text>
+    <text x="654" y="218">Spray · drops</text>
+    <text class="name" x="818" y="191">finish</text>
+    <text x="818" y="218">Grade</text>
+  </g>
+  <path class="link" d="M250 205H382"/>
+  <path class="link" d="M548 197H582"/>
+  <path class="link" d="M723 197H757"/>
+</svg>

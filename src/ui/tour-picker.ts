@@ -28,7 +28,7 @@ export class TourPreview extends LitElement {
         ${frames.map(
           ({ scene, i }) =>
             html`<figure>
-              <scene-thumb .index=${sceneIndex(scene)}></scene-thumb>
+              <scene-thumb priority .index=${sceneIndex(scene)}></scene-thumb>
               <figcaption><span>${String(i + 1).padStart(2, '0')}</span>${scene}</figcaption>
             </figure>`,
         )}

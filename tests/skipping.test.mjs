@@ -8,8 +8,10 @@ const { outputFiles } = await build({
     contents: `
       export { CameraRig } from './src/sim/camera'
       export { restoreScene, sceneJSON, validateSettings } from './src/sim/config'
-      export { Simulation, STEP } from './src/sim/dynamics'
-      export { defaults } from './src/sim/settings'
+      export { prepare } from './src/gpu/preparation'
+      export { warmSkipPreview } from './src/gpu/scene-stills'
+      export { Simulation, STEP, collide } from './src/sim/dynamics'
+      export { defaults, preset, presets } from './src/sim/settings'
       export { SkipSchedule, skipRecipes } from './src/sim/skipping'
       export { stoneProfiles, stoneTints, stoneDefaults } from './src/sim/stone'
       export { searchSettings } from './src/ui/catalog'
@@ -31,6 +33,11 @@ const {
   sceneJSON,
   validateSettings,
   Simulation,
+  prepare,
+  warmSkipPreview,
+  collide,
+  preset,
+  presets,
   STEP,
   defaults,
   SkipSchedule,
@@ -121,6 +128,52 @@ test('all five recipes launch real, skipping stones in the default landscape', (
       sim.bodies.some((b) => b.kind === 'drop'),
       name,
     )
+  }
+})
+
+test('the preview lands the first automatic skip without moving the shot clock or replaying impacts', () => {
+  const s = { ...preset(presets.findIndex((p) => p.name === 'Nothing but Rings')), quality: 'Low' }
+  const sim = new Simulation()
+  sim.terrain = prepare(s, true).terrain
+  sim.time = sim.signalTime = 3.17
+  warmSkipPreview(sim, { ...s, autoSkip: false })
+  assert.equal(sim.bodies.length, 0)
+  assert.equal(sim.rings[3], 0)
+  warmSkipPreview(sim, s)
+  assert.equal(sim.time, 3.17)
+  assert.equal(sim.signalTime, 3.17)
+  assert.equal(sim.impacts.length, 0)
+  assert.ok(sim.rings[3] > 0 && sim.rings[2] < sim.time && sim.rings[2] > sim.time - 1 / 3)
+})
+
+test('Nothing but Rings lands each first skip in view on the water tap', () => {
+  const s = preset(presets.findIndex((p) => p.name === 'Nothing but Rings'))
+  const sim = new Simulation()
+  sim.terrain = prepare(s).terrain
+  const camera = new CameraRig()
+  camera.frame(s)
+  const bar = 240 / s.audioTempo
+  const offset = (bar * s.audioRing1Rotation) / s.audioRing1Steps
+  const contacts = []
+  sim.waterInput = {
+    sampleWater() {},
+    impact(_, sensor, energy, x, z) {
+      if (sensor !== 'senseStone' || !energy) return
+      const time = sim.time / s.timeScale
+      const index = Math.floor(time / bar)
+      contacts[index] ??= { time, x, z }
+    },
+  }
+  while (sim.time < 12 * bar * s.timeScale - STEP / 2) sim.tick(s)
+  const keys = new Set()
+  for (let i = 0; i < 12; i++) {
+    assert.ok(contacts[i], `missing impact in bar ${i + 1}`)
+    const { time, x, z } = contacts[i]
+    assert.ok(Math.abs(time - i * bar - offset) <= STEP / s.timeScale + 1e-6)
+    camera.advance(time - (contacts[i - 1]?.time ?? 0), s, keys)
+    camera.update(16 / 9, s.fov, 0, s)
+    const p = new Vector3(x, 0, z).applyMatrix4(camera.vp)
+    assert.ok(Math.abs(p.x) < 0.8 && Math.abs(p.y) < 0.8 && p.z > 0 && p.z < 1)
   }
 })
 
@@ -220,4 +273,70 @@ test('restoring a mid-group scene continues its sequence and rejects invalid tim
   delete bad.physics.skipSchedule
   restoreScene(JSON.stringify(bad), camera, restored)
   assert.deepEqual(restored.skipSchedule.snapshot(), new SkipSchedule().snapshot())
+})
+
+test('crossfire stones exchange momentum between ticks without passing through each other', () => {
+  const s = validateSettings({
+    ...preset(0),
+    force: 24,
+    skipSpeed: 24,
+    skipRadius: 0.05,
+    skipHeight: 0.65,
+    skipReach: 5,
+    skipGap: 0.04,
+    skipBurst: 2,
+    skipInterval: 2,
+    skipJitter: 0,
+    skipVariation: 0,
+    skipPattern: 'Crossfire',
+    autoSkip: true,
+    skipSpread: 65,
+    skipAim: 6,
+    skipWidth: 2,
+  })
+  const sim = new Simulation()
+  sim.terrain = prepare(s).terrain
+  for (let i = 0; i < 13; i++) sim.tick(s)
+  const [left, right] = sim.bodies
+  assert.ok(left.v.x > 20 && right.v.x < -20)
+  sim.tick(s)
+  assert.ok(left.v.x < 0 && right.v.x > 0)
+  assert.ok(left.p.distanceTo(right.p) >= left.radius + right.radius)
+})
+
+test('a fast pair resolves the first time of impact and leaves a grazing miss alone', () => {
+  const shot = (x, v, y) => ({
+    kind: 'stone',
+    radius: 0.05,
+    p: new Vector3(x, y, 0),
+    v: new Vector3(v, 0, 0),
+  })
+  const a = shot(1.53, 200, 0),
+    b = shot(-1.53, -200, 0)
+  collide([a, b], 1, STEP)
+  assert.equal(a.v.x, -200)
+  assert.equal(b.v.x, 200)
+  assert.ok(Math.abs(a.p.x + 1.63) < 1e-8 && Math.abs(b.p.x - 1.63) < 1e-8)
+  const c = shot(1.53, 200, 0.10001),
+    d = shot(-1.53, -200, 0)
+  collide([c, d], 0.8, STEP)
+  assert.equal(c.v.x, 200)
+  assert.equal(d.v.x, -200)
+})
+
+test('Möbius end seams mirror the trajectory but keep every diagonal corner open', () => {
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const run = (px, pz, space = 'Möbius strip') => {
+        const s = { ...preset(0), space, wind: 0, force: 24, skipRadius: 0.05, basin: 24 }
+        const sim = new Simulation()
+        sim.skip(new Vector3(x * px, 0, z * pz), new Vector3(x, 0, z), s)
+        sim.tick(s)
+        return sim.bodies
+      }
+      assert.equal(run(11.9, 11).length, 0)
+      assert.equal(run(11, 11.9).length, 1)
+      assert.equal(run(11.9, 11.9).length, 0)
+      assert.equal(run(11.9, 11.9, 'Klein bottle').length, 1)
+    }
 })

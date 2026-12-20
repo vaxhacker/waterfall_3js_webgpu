@@ -9,6 +9,10 @@ export const planetariumBank: ParameterBankSpec = {
   fields: ['worldPower', 'limbPower', 'cloudCover', 'aerialHaze'],
   groups: [
     {
+      title: 'Globe & transit',
+      fields: ['worldFlattening', 'worldSunHeight', 'earthLights', 'moonClearance'],
+    },
+    {
       title: 'Surface & atmosphere',
       open: true,
       fields: ['worldHue', 'worldTint', 'worldNight', 'limbHue', 'limbWidth', 'limbSunset'],

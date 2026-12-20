@@ -15,6 +15,7 @@ const { outputFiles } = await build({
   export {primaryOnly,sprayUniforms,landingShape} from './src/sim/whitewater'
   export {identify} from './src/gpu/probe'
   export {poolHall} from './src/gpu/liminal'
+  export {landscape} from './src/gpu/landscape'
   export {Terrain} from './src/sim/terrain'
   export {fieldKey} from './src/gpu/field'
   export {liminal,hallTerrain} from './src/sim/liminal'
@@ -43,6 +44,7 @@ const {
   landingShape,
   identify,
   poolHall,
+  landscape,
   Terrain,
   fieldKey,
   hallTerrain,
@@ -160,5 +162,49 @@ test('walkway contacts leave the swimming lane open beneath a ceiling and extend
     const scene = preset(presets.findIndex((p) => p.name === name))
     assert.ok(scene.hallBays > 0)
     assert.ok(scene.hallHeight > 6.48)
+  }
+})
+
+test('Platform Zero tiles clear the rock floor while the collision bed stays at basin depth', () => {
+  const scene = preset(presets.findIndex((p) => p.name === 'Platform Zero'))
+  for (const depth of [0.8, scene.depth, 7]) {
+    const floor = []
+    const contact = []
+    poolHall({ ...scene, depth }, (a, b, c, kind, finish) => {
+      if (a[1] !== b[1] || a[1] !== c[1] || a[1] > 0 || a[1] < -depth - 0.1) return
+      if (kind === 4) contact.push(a[1])
+      if (finish === 100) floor.push(a[1])
+    })
+    assert.equal(floor.length, 2)
+    assert.equal(contact.length, 2)
+    assert.ok(floor.every((y) => y > -depth + 0.01))
+    assert.ok(contact.every((y) => Math.abs(y + depth) < 1e-6))
+  }
+})
+
+test('excavation clears the rear passage floor and preserves the distant bank', () => {
+  const s = preset(presets.findIndex((p) => p.name === 'Nine Steps Under'))
+  const width = s.hallWidth + 2.5 + s.hallAisles * s.hallLength
+  const depth = s.hallLength * s.hallPassages
+  assert.ok(depth > 0)
+  for (const preview of [true, false]) {
+    const original = landscape({ ...s, hallPassages: 0 }, preview)
+    const hall = landscape(s, preview)
+    let cleared = 0,
+      distant = 0
+    for (let i = 0; i < hall.architecture.start * 8; i += 8) {
+      const x = Math.abs(hall.vertices[i] + 0.72)
+      const z = hall.vertices[i + 2] + 3.26
+      const y = hall.vertices[i + 1]
+      if (x < width && z < 0 && z > -depth) {
+        assert.ok(y <= -s.depth + 0.0001)
+        if (original.vertices[i + 1] > s.hallDeck) cleared++
+      }
+      if (x > width + 6) {
+        assert.equal(y, original.vertices[i + 1])
+        if (y > 0) distant++
+      }
+    }
+    assert.ok(cleared > 0 && distant > 0)
   }
 })

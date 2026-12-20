@@ -1,3 +1,5 @@
+import { focusPlane } from './close-focus'
+import { focalLength } from './lens'
 import { riverFlow } from './discharge'
 import { mixtureProperties } from './liquid-mix'
 import { copySettings, type Settings } from './settings'
@@ -73,9 +75,9 @@ export function iceThickness(s: Settings, t: number) {
   )
 }
 export function focusDistance(s: Settings, t: number) {
-  return Math.max(0.5, s.focus + s.focusPull * Math.sin(t * s.pullRate * 2 * Math.PI))
+  return focusPlane(s, focalLength(s), t)
 }
-export { focalLength } from './lens'
+export { focalLength }
 export function airState(s: Settings, t: number) {
   return s.iceHours || s.iceGrowth || s.liquidMix ? applyAir(copySettings(s), t) : s
 }

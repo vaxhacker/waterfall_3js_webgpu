@@ -29,7 +29,7 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f
  return mix(fallback,bg*absorption+g.tint.rgb*(1.-absorption),inside);
 }
 struct Cataract {color:vec3f,coverage:f32}
-fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,clump:f32,air:f32,entrained:f32)->Cataract{
+fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
@@ -45,11 +45,21 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let profile=(.43-filament)*g.breakup.w+.36*flume;
  // A rippling, cylindrical face follows the bend of the ballistic arc.
  let side=(filament-.5)*.67+(clump-.5)*.51+twist*.47;
- let n=normalize(vec3f(side,.16+upper*upper+.28*turbulence, .39+down+.24*upper*bulge));
- let fres=schlick(pow((g.fluid.w-1.)/(g.fluid.w+1.),2.),sat(abs(dot(n,view))));
- let glint=ggx(n,view,.105+.21*entrained,.027)*lightColor()*visibility;
+ let normal=normalize(vec3f(side,.16+upper*upper+.28*turbulence, .39+down+.24*upper*bulge));
+ // A low-frequency normal from the projected geometry rotates around a
+ // curved or twisted brink. Fade tiny unresolved lobes into roughness.
+ let geom=faceNormal*inverseSqrt(max(1e-16,dot(faceNormal,faceNormal)));
+ let facet=select(-geom,geom,dot(geom,normal)>0.);
+ let mip=smoothstep(.045,.54,footprint);
+ let n=normalize(normal+facet*g.jetEdge.w*(.36+.63*upper)+
+   vec3f(granules-.5,.23*(filament-.5),0.)*.43*(1.-mip));
+ let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
+ let fres=schlick(f0,sat(abs(dot(n,view))));
+ let glint=ggx(n,view,.089+.21*entrained+.12*mip,f0)*lightColor()*visibility;
  let reflected=environment(reflect(-view,n),.092+.27*entrained);
- let d=g.breakup.x*max(.17,1.26+1.18*flume-down*.96);
+ let film=max(.17,1.26+1.18*flume-down*.96);
+ let core=min(.68,section.x)*(.39+.67*bulge);
+ let d=mix(g.breakup.x*film,core*g.breakup.x/.118,g.jetSection.w);
  let base=mix(g.tint.rgb*skyTint()*.28,old,.49);
  var color=old;
  if(upper>.001){
@@ -65,8 +75,150 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let fold=clamp(1.+(1.68*flume-.72*profile+.41*g.breakup.w*(granules-.5))*(.51+falling),.28,1.61);
  let hollow=g.breakupFlow.y*(1.-smoothstep(.19,.51,pocket))*.63;
  color*=max(.18,fold*(1.-hollow));
+ // Transport the pale air cells in the same material coordinates as
+ // the underlying strands. Their optical coverage is a volume estimate.
+ let cells=thread(face*vec2f(18.5,9.7)+vec2f(3.4*twist,4.6*pocket),footprint*7.);
+ let silver=smoothstep(.32,.78,cells+.24*(filament-.5));
+ let cloud=section.y*g.jetAir.y*(.24+.72*falling)*(1.-.6*mip);
+ color*=max(.31,1.+(silver-.46)*.91*cloud);
  let fringe=smoothstep(.27,.49,abs(v.coords.x));
+ let escape=sat((.29+fringe)*section.y*1.89);
+ let sheen=.55*escape+.39*smoothstep(.35,.8,filament);
+ color+=g.jetAir.x*sheen*visibility*(.12+.88*entrained)*
+   (airLight*.119+skyTint()*.125)*(.5+silver);
+ // Multiscattering in an aerated film. The optical path shortens at the
+ // tips and near the edges. Keep the thin paths bright in transmission
+ // and let diffuse skylight fill thick troughs without erasing the crest.
+ let density=g.scatterBody.x*sat(.16+entrained*.58+section.y*1.24);
+ let shear=vec2f(twist,pocket+.43*turbulence);
+ let packetUV=(face+shear)*vec2f(2.9,2.13)/g.scatterBody.y;
+ let eddy=thread(packetUV+vec2f(.48*filament,.3*clump),footprint*1.9/g.scatterBody.y);
+ let billow=smoothstep(.18,.81,.59*eddy+.21*filament+.20*bulge);
+ let cosine=max(.36,abs(dot(n,view)));
+ let depth=clamp(d*(.65+.73*pocket)*(1.-.64*fringe)/cosine,.001,.92);
+ let start=smoothstep(.025,.48,down+.1*(bulge-.5));
+ let tau=depth*density*(1.36+6.82*section.y+4.1*entrained)*(.56+.8*billow)*start*g.whitewater.y;
+ let opaque=1.-exp(-tau);
+ let absorption=exp(-depth*g.tint.w*max(vec3f(.04),1.14-g.tint.rgb));
+ let albedo=mix(g.tint.rgb,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained)*g.whitewater.z));
+ let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz));
+ let diffuse=albedo*(skyTint()*(.72+.12*silver)+visibility*lightColor()*(.021+.073*billow));
+ let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);
+ let fill=(1.-.48*mip)*.72;
+ color=mix(color,radiant,opaque*fill);
+ // A longer, thinner cell wall follows the advected material coordinate.
+ // The footprint suppresses subpixel streaks under animated zoom.
+ let needleUV=vec2f(face.x+twist*.43+.11*eddy,face.y+.18*pocket)*vec2f(28.6,1.38);
+ let micro=thread(needleUV,footprint*9.23);
+ let boundary=smoothstep(.55,.93,micro)*(.23+.77*silver);
+ let threadsLight=g.scatterBody.z*start*(.32+.68*billow)*(1.-mip)*boundary;
+ let diffuseEdge=.044*lightColor()*visibility+.46*skyTint();
+ color+=threadsLight*diffuseEdge*(.47+entrained)*g.whitewater.x;
+ let through=sat(dot(-view,g.sun.xyz));
+ let direct=visibility*(.041*pow(through,2.)+.59*pow(through,11.));
+ let thin=(.19+.72*fringe+.26*escape+.26*(1.-billow))*exp(-2.74*depth);
+ color+=g.scatterBody.w*direct*thin*(.4+.6*silver)*absorption*lightColor()*g.whitewater.x;
+ let tear=g.jetEdge.z*(.15+.85*escape)*(.36+.64*falling)*(1.-.56*mip);
+ let holes=smoothstep(.17,.6,.48*pocket+.34*filament+.18*cells+.02);
+ let threads=mix(1.,holes,sat(tear*(.3+fringe+v.layer*.18)));
  let rip=smoothstep(.18,.52,bulge+.35*(granules-.5));
  let coverage=mix(1.,rip,sat((.24+fringe)*falling*g.breakup.z*spray));
- return Cataract(color,coverage);
+ return Cataract(color,coverage*threads);
+}
+
+// Round ribbons contract into separate ligaments. A travelling capillary
+// perturbation modulates both the projected radius and the surface slope.
+// Filter the silhouette where less than a strand fits inside each pixel.
+fn silverSection(across:f32,t:f32,phase:f32)->vec4f{
+ let pull=g.quicksilver.w*sqrt(sat(g.fluid.z/485.))*smoothstep(.012,.8,t*g.physics.z);
+ let position=(across+.5)*g.bowTrim.z;
+ let sway=.098*sin(phase*9.4+position*.86)+.047*sin(position*2.43-phase*6.3);
+ let lane=position+sway*g.bowTrim.w;
+ let seed=hash(floor(lane)+.37);
+ let pulse=6.283185*(phase*(4.7+3.74*seed)+seed);
+ let wave=.24*sin(pulse)+.17*(seed-.5)+.11*sin(15.24*phase+seed*9.);
+ let radius=max(.035,1.12-pull*(.71+wave));
+ return vec4f(2.*fract(lane)-1.,radius,pull,pulse);
+}
+fn silverCord(r:Ribbon,phase:f32,pixel:f32)->vec3f{
+ let section=silverSection(r.coords.x,r.coords.z,phase);
+ let x=section.x;
+ let radius=section.y;
+ let pull=section.z;
+ let pulse=section.w;
+ let extent=1.-smoothstep(radius-.027-pixel,radius+.027+pixel,abs(x));
+ let exposed=mix(extent,sat(radius),smoothstep(.26,.74,pixel));
+ let side=clamp(x/radius,-.995,.995);
+ let shoulder=mix(.31*sin(3.14159*x),side,sat(1.17*pull));
+ let coarse=1.-smoothstep(.2,.76,pixel);
+ return vec3f(shoulder*coarse,.38*pull*cos(pulse)*coarse,exposed);
+}
+fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,clump:f32,swirl:f32)->vec3f{
+ let t=r.coords.z;
+ let base=normalize(vec3f(0.,1.3,7.*t));
+ let facet=geom*inverseSqrt(max(1e-16,dot(geom,geom)));
+ let strength=mix(.19,.48,smoothstep(.0,.34,pixel));
+ let axis=normalize(base+strength*select(-facet,facet,dot(facet,base)>0.));
+ let right=normalize(vec3f(.0001,0.,0.)+cross(vec3f(0.,axis.z,-axis.y),axis));
+ let roll=g.bowTrim.w*(1.-.65*pixel);
+ let direction=axis*sqrt(max(.034,1.-cord.x*cord.x))+right*(cord.x+roll*(clump-.5));
+ let forward=cross(right,axis);
+ let n=normalize(direction+forward*(cord.y+.86*roll*(swirl-.5)));
+ let ray=reflect(-v,n);
+ let rough=min(.8,g.quicksilver.y+.18*pixel);
+ let radiance=environment(ray,rough);
+ var incident=radiance*(.48+.65*smoothstep(-.44,.02,ray.y));
+ if(g.detail.z<=0.&&g.brinkLight.z>0.){
+   // The camera image supplies local stone and bank reflections only
+   // for rays which actually turn back into the visible landscape.
+   let screen=project(r.world+ray*min(2.38,.62*distance(r.world,g.eye.xyz)));
+   let edge=min(screen,1.-screen);
+   let surface=textureSampleLevel(backdrop,linear,clamp(screen,vec2f(.003),vec2f(.997)),0.).rgb;
+   let visible=smoothstep(-.26,.35,dot(ray,-v))*smoothstep(.0,.076,min(edge.x,edge.y));
+   incident=mix(incident,surface,visible*(1.-rough)*.91);
+ }
+ return silverLight(n,v,rough,incident+fixtureReflection(r.world,ray,rough),visibility);
+}
+
+// Gas inside a denser liquid acts as a diverging lens. The critical
+// angle separates the central window from a band of total reflection.
+// Evaluate its projected shape in the carried, stretching fluid frame.
+// The environment is a filtered probe at infinity, not a second scene pass.
+fn trappedGas(base:vec3f,v:vec3f,face:vec3f,through:vec3f,uv:vec2f,pixel:f32,amount:f32)->vec3f{
+ let cell=vec2i(floor(uv))&vec2i(511);
+ let seed=textureLoad(grain,cell,0);
+ let density=hash(f32(cell.x)+521.*f32(cell.y)+251.);
+ let chance=min(1.,g.sugar.y*.86+.04);
+ let gate=smoothstep(1.-chance-.06,1.-chance+.06,density);
+ if(gate<.001){return base;}
+ let radius=.268*mix(.22,1.,pow(seed.z,g.syrupCells.y));
+ let offset=fract(uv)-.5-(seed.xy-.5)*(.88-2.*radius);
+ let r=length(offset);
+ let aa=max(.002,pixel*.47);
+ if(r>radius+aa){return base;}
+ let mask=1.-smoothstep(radius-aa,radius+aa,r);
+ let weight=sat(amount*gate*mask*min(1.,g.sugar.y*5.5)*(1.-smoothstep(.47,2.3,pixel/radius)));
+ let coord=offset/radius;
+ let r2=dot(coord,coord);
+ let mu=sqrt(max(.0001,1.-r2));
+ let tilt=normalize(vec3f(1.,.01,0.)-v*v.x);
+ let vertical=cross(v,tilt);
+ let n=normalize(mu*v+coord.x*tilt+coord.y*vertical);
+ let ray=reflect(-v,n);
+ let wander=ray+.39*face;
+ let lod=sat(.059+.33*pixel/radius);
+ let sky=environment(normalize(wander),lod);
+ let crit=radius/g.fluid.w;
+ let fir=smoothstep(crit-aa,crit+aa,r);
+ let neck=1.-smoothstep(.0,.034*radius+aa,abs(r-crit));
+ let rim=1.-smoothstep(.0,.085*radius+aa,abs(r-.93*radius));
+ let tint=mix(vec3f(1.,.71,.22),sqrt(max(vec3f(0.),through)),.64);
+ let bounce=sat(dot(g.sun.xyz,ray));
+ let glint=pow(bounce,mix(286.,37.,lod));
+ let band=exp(-29.*pow(abs(dot(ray,vec3f(0.,.96,.28))-.71),2.));
+ let inner=mix(base*(.64+.27*mu),through,.31*sat(.46+coord.y));
+ let side=base*(.15+.35*sat(ray.y))+.047*tint;
+ let luster=sky*(.14+.87*fir)+lightColor()*(.9*glint+.14*band);
+ let lit=g.syrupCells.w*(luster*tint+(.19*neck+.59*rim)*tint*(.54+.46*sat(.5-coord.y)));
+ return mix(base,mix(inner,side,fir)+lit,weight);
 }

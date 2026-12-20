@@ -7,7 +7,9 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/meridian-controls'
       export { meridian } from './src/sim/meridian'
+      export { retroTour } from './src/sim/retro-tour'
       export { islandMachinery } from './src/gpu/meridian'
+      export { landscape } from './src/gpu/landscape'
       export { fieldKey } from './src/gpu/field'
       export { meridianBank } from './src/ui/meridian'
       export { defaults } from './src/sim/settings'
@@ -27,6 +29,7 @@ const { outputFiles } = await build({
 })
 const {
   meridian,
+  retroTour,
   meridianBank,
   meridianAdvice,
   meridianControls,
@@ -40,6 +43,7 @@ const {
   modulate,
   fieldKey,
   islandMachinery,
+  landscape,
   indexBearing,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -124,7 +128,52 @@ test('only grounded feet enter the wave raster, with moving parts tied to separa
     )
     assert.ok(bed < -s.depth && top < 3)
     assert.ok(triangles < 40000)
-    assert.deepEqual(groups, new Set([4, 5.125, 5.25, 5.375, 5.5, 5.625, 5.75, 5.875, 5.9375]))
+    assert.deepEqual(groups, new Set([4, 5.125, 5.25, 5.28125, 5.375, 5.5, 5.625, 5.75, 5.875, 5.9375]))
+  }
+})
+
+test('the astronomical clock shares the orrery pivot, lock and grounded pedestal', () => {
+  const { patch } = meridianBank.recipes.find(({ patch }) => patch.orreryClock)
+  const { options } = meridian.find(({ options }) => options.orreryClock)
+  for (const [key, value] of Object.entries(patch)) assert.equal(options[key], value, key)
+  assert.ok(patch.meridianDial !== indexBearing)
+  assert.ok(patch.jetty && patch.orrery && patch.tideDrive)
+  const base = { ...defaults, jettyX: 0, jettyZ: 0, orreryClock: 1 }
+  islandMachinery(base, () => assert.fail('Orrery size zero must remove the whole clock'))
+  const s = { ...base, orrery: 1, orreryLift: 0.84, meridianDial: indexBearing }
+  const hub = meridianUniforms(s).slice(4, 8)
+  assert.deepEqual(hub, [0, 0.41 + 0.84 + 2.26, 0, 1])
+  assert.equal(meridianUniforms(s).at(-1), 1)
+  assert.equal(meridianUniforms({ ...s, orreryClock: 0 })[5], hub[1])
+  for (const preview of [false, true]) {
+    const groups = new Set()
+    const teeth = new Map()
+    let bed = Infinity,
+      triangles = 0
+    islandMachinery(
+      s,
+      (a, b, c, kind, finish) => {
+        groups.add(kind)
+        triangles++
+        assert.ok([...a, ...b, ...c].every(Number.isFinite))
+        if (kind === 4) {
+          bed = Math.min(bed, a[1], b[1], c[1])
+          assert.ok(finish < 1)
+        }
+        // Each tooth has two triangles on the common front plane.
+        if ([a, b, c].every(([, , z]) => z === 0.048))
+          teeth.set(kind, (teeth.get(kind) ?? 0) + 0.5)
+      },
+      preview,
+    )
+    assert.ok(bed < -s.depth && triangles < (preview ? 11000 : 14000))
+    assert.deepEqual(
+      groups,
+      new Set([4, 5.125, 5.3125, 5.4375, 5.5625, 5.578125, 5.59375, 5.625, 5.75, 5.875]),
+    )
+    assert.equal(teeth.get(5.125), 48)
+    assert.equal(teeth.get(5.3125), 24)
+    for (let i = 0; i < 3; i++) assert.equal(teeth.get(5.5625 + i / 64), 12)
   }
 })
 
@@ -149,4 +198,97 @@ test('the skiff straddles the waterline and keeps clear of the jetty when it tur
   assert.ok(x - free.jettyX - beam > 1)
   assert.ok(Math.abs(rx - free.jettyX - (z - free.jettyZ)) < 1e-9)
   assert.ok(Math.abs(rz - free.jettyZ + (x - free.jettyX)) < 1e-9)
+})
+
+test('the tide mill keeps all 24 scoops aligned with the wake and the selected draft', () => {
+  for (const preview of [false, true]) {
+    for (const tideDraft of [0.04, 0.4]) {
+      const s = { ...defaults, tideWheel: 1.3, tideX: -3.1, tideZ: 3.8, tideYaw: 90, tideDraft, tideSpray: 100 }
+      const u = meridianUniforms(s)
+      assert.deepEqual([u[0], u[2], u[3]], [s.tideX, s.tideZ, s.tideWheel])
+      assert.equal(u[12], Math.PI / 2)
+      const blades = new Set()
+      const drops = new Set()
+      let radius = 0
+      let supports = 0
+      islandMachinery(s, (a, b, c, kind, finish) => {
+        if (kind === 5.265625) {
+          assert.equal(finish, 30)
+          const ids = [a, b, c].map(([x]) => Math.round(x))
+          assert.equal(new Set(ids).size, 1)
+          drops.add(ids[0])
+        }
+        for (const [x, y] of [a, b, c]) {
+          if (kind === 4) {
+            // With the axle along X the submerged piers flank the tips.
+            assert.ok(Math.abs(x - s.tideX) > 0.51 * s.tideWheel)
+            supports++
+          }
+          if (kind !== 5.25) continue
+          radius = Math.max(radius, Math.hypot(x, y))
+          if (finish === 26) blades.add(Math.round(12 * Math.atan2(x, y) / Math.PI + 24) % 24)
+        }
+      }, preview)
+      assert.equal(blades.size, 24)
+      assert.ok(drops.size > 0 && supports > 0)
+      assert.ok(Math.abs(radius - 1.79) < 0.002)
+      assert.ok(Math.abs(radius - u[1] / u[3] - tideDraft) < 0.002)
+      const reverse = { ...s, tideDrive: -s.tideDrive }
+      assert.equal(fieldKey(reverse), fieldKey(s))
+      assert.equal(meridianUniforms(reverse)[14], -u[14])
+    }
+  }
+})
+
+test('the island mills leave clear water for a full revolution of the paddles', () => {
+  const mill = meridianBank.recipes.find(({ patch }) => patch.tideWheel)
+  const stops = [...meridian, ...retroTour].filter(({ options }) => options.tideWheel)
+  for (const { name, options } of [...stops, { name: mill.name, options: mill.patch }]) {
+    const s = { ...defaults, ...options }
+    const { vertices, architecture } = landscape(s)
+    const uniforms = meridianUniforms(s)
+    const [x, y, z, size] = uniforms
+    const c = Math.cos(uniforms[12]), d = Math.sin(uniforms[12])
+    // Transform bank triangles into the wheel's frame. Even their boxes
+    // must miss the cylinder swept by the paddle tips and rim bolts.
+    const point = (i) => {
+      const u = vertices[i] - x, v = vertices[i + 2] - z
+      return [u * c - v * d, vertices[i + 1] - y, u * d + v * c]
+    }
+    const gap = (a, b, c) => Math.max(0, Math.min(a, b, c), -Math.max(a, b, c))
+    let clearance = Infinity
+    for (let i = 0; i < architecture.start * 8; i += 24) {
+      const a = point(i), b = point(i + 8), c = point(i + 16)
+      const dz = gap(a[2], b[2], c[2]) - 0.56 * size
+      if (dz > clearance) continue
+      const r = Math.hypot(gap(a[0], b[0], c[0]), gap(a[1], b[1], c[1]))
+      clearance = Math.min(clearance, Math.max(dz, r - 1.79 * size))
+    }
+    assert.ok(clearance > 0.05, `${name} has ${clearance.toFixed(3)} m clearance`)
+  }
+})
+
+test('the skiff lantern sits on its deck and the mooring runs to the port cleat', () => {
+  for (const skiffLamp of [0, 0.7, 1.2]) {
+    const s = { ...defaults, skiff: 1.2, jetty: 5, skiffLamp }
+    let glass = 0
+    let nearest = Infinity
+    let highest = 0
+    let deck = false
+    islandMachinery(s, (a, b, c, kind, finish) => {
+      for (const [x, y, z] of [a, b, c]) {
+        if (kind === 5.28125) {
+          nearest = Math.min(nearest, Math.hypot(x + 0.28, y - 0.555, z + 1.34))
+        }
+        if (kind !== 5.9375) continue
+        if (finish === 16) glass++
+        if (finish === 14 && y === 0.518) deck = true
+        highest = Math.max(highest, y)
+      }
+    })
+    assert.ok(deck)
+    assert.ok(nearest < 0.02)
+    assert.equal(glass > 0, skiffLamp > 0)
+    assert.ok(highest <= Math.max(0.69, 0.518 + 0.568 * skiffLamp))
+  }
 })

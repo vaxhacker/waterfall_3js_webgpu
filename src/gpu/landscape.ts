@@ -13,6 +13,7 @@ import { excavated } from '../sim/liminal'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import { transitArchitecture } from './transit-station'
+import type { Finish } from './architecture'
 import { gargoyle } from './mask'
 import { islandMachinery } from './meridian'
 import { PIT } from '../sim/hearth'
@@ -125,11 +126,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   // for densely planted or highly tessellated scenes.
   // Keep two typical full meshes in the 160 MiB cache even on a browser
   // without workers. Packed worker replies only retain the used vertices.
-  const capacity = preview ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  const channel = s.cityBasin > 0 || s.citySluice > 0
+  const capacity = channel && !s.foliage ? 1 : preview ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
-  const cutBank = excavated(s) || machineExcavated(s)
+  const cutBank = channel || excavated(s) || machineExcavated(s)
   const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
   const a = new Vector3(),
@@ -141,7 +143,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     w: Vertex,
     u: Vertex,
     mat: number,
-    shade: number,
+    shade: Finish,
     normal?: Vertex,
     nw?: Vertex,
     nu?: Vertex,
@@ -163,7 +165,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     // reference mesh out of the pool raster, and mark it for riverBank().
     if (onRiver) {
       if (mat === 0) mat = 0.01
-      shade = -shade
+      if (typeof shade === 'number') shade = -shade
     }
     // Optional smooth normals allow curved ornaments to share the static
     // batch without changing the original flat shading of cut stone.
@@ -178,7 +180,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       data[cursor++] = norm.y
       data[cursor++] = norm.z
       data[cursor++] = mat
-      data[cursor++] = shade
+      data[cursor++] = typeof shade === 'number' ? shade : shade[index]!
     }
   }
   function rock(
@@ -191,16 +193,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     k = 0.55,
     mat = 0,
     tilt = (rand() - 0.5) * 0.6,
-    foundation = false,
+    support?: 'foundation' | 'sill' | 'abutment',
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
     if (mat === 4) return
     if (mat === 5 && ordinary) return
-    if (!foundation && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
+    if (!support && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
       return
     if (mat === 0 && z > 2 && Math.abs(x) < 4.15 && y < 0.32 && y >= -0.12) return
     const s = rand() * 9
-    const shade = 0.56 + 0.72 * rand()
+    // As on the upstream strip, a negative shade registers these rocks
+    // with riverBank() for a curved crest. Their bases still block the pool.
+    const shade = (0.56 + 0.72 * rand()) * (support === 'sill' || support === 'abutment' ? -1 : 1)
     // Still consume the random stream for any upstream rocks that follow.
     if (cutBank && !onRiver) return
     const avg = Math.cbrt(rx * ry * rz)
@@ -233,6 +237,28 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       p[0] = x + ca * X + sa * Y
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
+      if (support === 'sill') {
+        // Wear a continuous channel into the overlapping cap stones.
+        // Leave the underside fractured and the leading edge irregular.
+        // The water at 6.48 m overlaps the rock by a few centimetres.
+        const f = Math.max(0, Math.min(1, (dy + 0.14) / 0.55))
+        const t = f * f * (3 - 2 * f)
+        const wear = 0.017 * Math.sin(8 * x + 6 * p[2]) + 0.011 * Math.sin(5 * p[0] - 2.1 * p[2])
+        const flank = Math.max(0, Math.min(1, Math.abs(p[0] + 0.72) - 2.18))
+        const shoulder = flank * Math.max(0, 0.063 + 0.087 * Math.sin(2.2 * p[0] + s) + noise)
+        const edge = z + 1.82 * shape[i]![2] + 0.03 * X + 0.046 * Math.sin(5 * p[0] + s) + 0.67 * shoulder
+        // The short feed in falls.wgsl starts inside this low ridge.
+        // Round the approach and stagger the spring line across the bed.
+        const retreat =
+          -edge - 3.91 + 0.287 * Math.sin(2.86 * p[0]) +
+          0.172 * Math.cos(4.8 * p[0] + s) + 0.173 * Math.min(1, Math.abs(p[0] + 0.72))
+        const bank = Math.max(0, Math.min(1, retreat / 0.97))
+        const rise = 0.283 + 0.09 * Math.sin(3 * x + p[2]) + 0.164 * Math.cos(1.97 * p[0] + s) + 0.63 * noise
+        const ridge = bank * bank * (3 - 2 * bank) * Math.max(0.103, rise)
+        const top = LIP + wear + 0.025 * (dy - 1) + shoulder + ridge
+        p[1] += (top - p[1]) * t
+        p[2] += (edge - p[2]) * t
+      }
     }
     for (let i = 0; i < indices.length; i += 3)
       tri(deformed[indices[i]!]!, deformed[indices[i + 1]!]!, deformed[indices[i + 2]!]!, mat, shade)
@@ -241,10 +267,21 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   // Close the simulation perimeter with sloping ground and a distant ridge.
   const phase = variant * Math.PI * (3 - Math.sqrt(5))
+  // The rear arcades can extend past the natural bank. Leave a shoulder
+  // beyond the outer walls so coarse preview triangles clear the floor too.
+  const rearCut = excavated(s) && s.hallPassages > 0
+  const galleryWidth = s.hallWidth + 2.5 + s.hallLength * s.hallAisles
   function ridge(angle: number, j: number): Vertex {
     const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
     const x = Math.sin(angle) * rx,
       z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
+    if (
+      rearCut &&
+      Math.abs(x + 0.72) < galleryWidth + 4 &&
+      z > -3.26 - Math.max(15, s.hallLength * s.hallPassages) - 4 &&
+      z < -3.26 + s.hallLength * s.hallBays + 4
+    )
+      return [x, -s.depth - 0.02, z]
     const fold =
       Math.sin(0.43 * x + 0.19 * z + phase) +
       Math.cos(0.52 * z - 0.17 * x) +
@@ -269,24 +306,50 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   const sectors = preview ? 156 : 336
   const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
-  let left = ridgeColumn(0)
-  for (let i = 1; i <= sectors; i++) {
-    const right = ridgeColumn(i)
-    for (let j = 1; j < right.length; j++) {
-      tri(left[j - 1]!, left[j]!, right[j]!, 0, 0.8)
-      tri(right[j]!, right[j - 1]!, left[j - 1]!, 0, 0.8)
+  // Both city basins supply their own perimeter beyond the channel.
+  if (!channel) {
+    let left = ridgeColumn(0)
+    for (let i = 1; i <= sectors; i++) {
+      const right = ridgeColumn(i)
+      for (let j = 1; j < right.length; j++) {
+        tri(left[j - 1]!, left[j]!, right[j]!, 0, 0.8)
+        tri(right[j]!, right[j - 1]!, left[j - 1]!, 0, 0.8)
+      }
+      left = right
     }
-    left = right
   }
-  const bankStart = cursor
+  const bankStart = s.cityBasin > 0 ? 0 : cursor
   // Fractured ledges and the river shelf.
   for (let i = 0; i < 10; i++) {
     const x = -6.4 + i * 1.17
     const bed = s.riverEnabled ? 0.96 : 0
     // Recess the natural lip behind the concrete gate faces.
     const recess = s.region === 'Power station' ? 2 : 0
-    rock(x, 2.45 - bed, -5.7 - recess, 1.35, 3.26 + rand() * 0.38, 2.25, 0.31, 0, 0.04)
-    rock(x, LIP - 0.75 - bed - rand() * 0.23, -4.86 - recess, 1.05, 0.75, 1.62, 0.44, 0, 0.07)
+    const support = !s.riverEnabled && !recess
+    rock(
+      x,
+      2.45 - bed,
+      -5.7 - recess,
+      1.35,
+      3.26 + rand() * 0.38,
+      2.25,
+      0.31,
+      0,
+      0.04,
+      support ? 'abutment' : undefined,
+    )
+    rock(
+      x,
+      LIP - 0.75 - bed - rand() * 0.23,
+      -4.86 - recess,
+      1.05,
+      0.75,
+      1.62,
+      0.44,
+      0,
+      0.07,
+      support ? 'sill' : undefined,
+    )
   }
   for (let i = 0; i < 28; i++) {
     const x = rand() * 12 - 6.8
@@ -363,8 +426,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   // The engineered sill replaces their exposed faces at the station.
   const bedOffset = variant && s.riverEnabled ? 0.95 : 0
   const inset = s.region === 'Power station' ? 1.24 : 0
-  rock(1.08, 4.86 - bedOffset - inset, -3.08 - inset, 0.65, 1.54, 0.54, 0.47)
-  rock(-1.64, 6.22 - bedOffset - inset, -3.31 - inset, 0.37, 0.32, 0.54, 0.58)
+  // Bury the two projecting teeth in the shelf. Give the smaller stone a
+  // continuous root below the sheet so its dry peak cannot look suspended
+  // through clear water. Match the high ribs of sillGroove in channel.wgsl.
+  const tooth = !s.riverEnabled && !inset ? 'abutment' : undefined
+  rock(1.08, 4.86 - bedOffset - inset, -3.34 - inset, 0.65, 1.55, 0.54, 0.47, 0, undefined, tooth)
+  rock(-1.64, 5.99 - bedOffset - inset, -3.46 - inset, 0.42, 0.53, 0.49, 0.58, 0, undefined, tooth)
   // Tie the left buttress into the bank and the bed. An isolated cap here
   // appears suspended when the thaw opens the neighboring ribbon.
   rock(-3.84, 0.96, -3.03, 0.74, 1.93, 0.81, 0.48)
@@ -391,7 +458,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
             0.42,
             0,
             0.037 * sign,
-            true,
+            'foundation',
           )
         }
       }
@@ -707,13 +774,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   // Cut back natural banks for a freestanding pool hall. Keep the
   // distant ridgeline, main channel and all independently placed objects.
-  if (cutBank) cursor = bankStart
+  // The suspended hull closes its own floor. Leave sky beneath the rim.
+  if (cutBank) cursor = s.cityBasin > 0 ? 0 : bankStart
   // Build one continuous valley with a closed cliff face and sloping
   // foothills. riverBank() fits its cross sections to the live channel.
   const brink = LIP + 0.08
   const riverX = -0.72
   const riverZ = -3.26
-  if (s.riverEnabled) {
+  if (s.riverEnabled && !s.cityBasin) {
     onRiver = true
     const steps = preview ? 66 : 126
     const half = preview ? 36 : 72
@@ -849,7 +917,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       right = nextRight
     }
   }
-  if (s.riverEnabled) {
+  if (s.riverEnabled && !s.cityBasin) {
     onRiver = true
     for (const side of [-1, 1]) {
       for (let i = 0; i < (preview ? 58 : 142); i++) {

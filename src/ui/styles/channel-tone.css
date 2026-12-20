@@ -1,0 +1,20 @@
+:host, .field, .bands, .bands > div {
+  display:grid;
+  gap:9px;
+  min-width:0;
+}
+.tools {display:flex; gap:6px; align-items:center;}
+strong {margin-right:auto;font-size:var(--ui-label);}
+button {border:var(--ui-stroke);padding:5px 8px;font-size:var(--ui-detail);min-height:27px;}
+button:is(:hover,[aria-pressed=true]) {
+  color:var(--desk-pick-text,var(--aqua));
+  border-color:var(--aqua);
+  background:var(--desk-pick,color-mix(in srgb,var(--aqua) 10%,transparent));
+}
+.bands > div {align-content:start;}
+.bands > div:last-of-type {align-content:end;}
+@container(min-width:560px){
+  .field {grid-template-columns:minmax(185px,1fr) 1.7fr;align-items:start;}
+  .bands {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+  eq-plot {--eq-height:252px;}
+}

@@ -1,12 +1,14 @@
 /** Small, axis-aligned construction kit for batched scenery. Footings
  * enter the shared depth raster, suspended ceilings and catwalks do not. */
 export type Point = [number, number, number]
-export type Triangle = (
+/** An interpolated finish can mark the depth of a recess in a carving. */
+export type Finish = number | readonly [number, number, number]
+export type Triangle<T extends Finish = number> = (
   a: Point,
   b: Point,
   c: Point,
   material: number,
-  shade: number,
+  shade: T,
   normal?: Point,
   nw?: Point,
   nu?: Point,

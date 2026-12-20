@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { setImmediate as turn } from 'node:timers/promises'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export * from './src/ui/scene-pictures'
+      export * from './src/ui/preview-pacer'
+      export * from './src/gpu/scene-stills'
+    `,
+  },
+  loader: { '.bin': 'empty' },
+  bundle: true,
+  write: false,
+  format: 'esm',
+  target: 'es2022',
+  banner: {
+    js: `
+    export const tab = { hidden:false, baseURI:'https://cascade.test/player/', protocol:'https:',store:new Map() }
+    const document=tab, location=tab, window={setTimeout: (cb) => setTimeout(cb,0)}
+    const caches={ open: async()=>({
+      match: async key=>tab.store.get(key)?.clone(),
+      put: async (key,value)=>tab.store.set(key,value)
+    }) }
+  `,
+  },
+})
+const { PictureCache, ScenePictures, SceneStills, PreviewPacer, tab } = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+)
+const image = new Blob([Uint8Array.of(41, 4, 92)], { type: 'image/webp' })
+function request(queue, index, priority = false, memoryOnly = false) {
+  const controller = new AbortController()
+  const result = { urls: [], stop: () => controller.abort() }
+  result.arrival = new Promise((resolve) =>
+    queue.request({
+      index,
+      priority,
+      memoryOnly,
+      signal: controller.signal,
+      display(url) {
+        result.urls.push(url)
+        resolve(url)
+      },
+    }),
+  )
+  return result
+}
+
+test('one drawing serves visible duplicates and a later visit, even if one subscriber goes away', async () => {
+  let draws = 0
+  const queue = new ScenePictures(new PictureCache('g1'))
+  const first = request(queue, 8)
+  const second = request(queue, 8)
+  const third = request(queue, 8)
+  first.stop()
+  queue.start(
+    async () => {
+      draws++
+      return image
+    },
+    () => true,
+  )
+  try {
+    const url = await second.arrival
+    assert.deepEqual(first.urls, [])
+    assert.deepEqual(third.urls, [url])
+    assert.deepEqual(request(queue, 8).urls, [url])
+    assert.equal(draws, 1)
+    assert.equal((await fetch(url)).headers.get('Content-Type'), 'image/webp')
+  } finally {
+    queue.dispose()
+  }
+  await assert.rejects(fetch(second.urls[0]))
+  await turn()
+  assert.equal((await new PictureCache('g1').load(8)).size, 3)
+  assert.equal(await new PictureCache('g2').load(8), undefined)
+})
+
+test('an obsolete GPU frame never overwrites a recycled tile or a later request', async () => {
+  let resume, begin
+  const started = new Promise((resolve) => {
+    begin = resolve
+  })
+  const draws = []
+  const saved = []
+  const queue = new ScenePictures({ load: async () => undefined, save: async (index) => saved.push(index) })
+  queue.start(
+    async (index, signal) => {
+      draws.push(index)
+      if (draws.length === 1) {
+        begin()
+        await new Promise((resolve) => {
+          resume = resolve
+        })
+        assert.ok(signal.aborted)
+      }
+      return image
+    },
+    () => true,
+  )
+  try {
+    const old = request(queue, 0)
+    await started
+    old.stop()
+    const again = request(queue, 0)
+    const different = request(queue, 6)
+    await turn()
+    assert.equal(draws.length, 1)
+    resume()
+    await Promise.all([again.arrival, different.arrival])
+    assert.deepEqual(old.urls, [])
+    assert.deepEqual(saved, [0, 6])
+    assert.deepEqual(draws, [0, 0, 6])
+    assert.notEqual(again.urls[0], different.urls[0])
+  } finally {
+    queue.dispose()
+  }
+})
+
+test('offline mode avoids persistent storage and cache failures cannot block a preview', async () => {
+  tab.protocol = 'file:'
+  try {
+    const store = new PictureCache('g1')
+    assert.equal(await store.load(8), undefined)
+    await store.save(42, image)
+  } finally {
+    tab.protocol = 'https:'
+  }
+  assert.equal(await new PictureCache('g1').load(42), undefined)
+  const unavailable = async () => {
+    throw new Error('blocked storage')
+  }
+  const q = new ScenePictures({ load: unavailable, save: unavailable })
+  q.start(
+    async () => image,
+    () => true,
+  )
+  try {
+    assert.match(await request(q, 42).arrival, /^blob:/)
+  } finally {
+    q.dispose()
+  }
+})
+
+test('cached stills can display before first frame and uncached invisible cards do no work', async () => {
+  const reads = []
+  const queue = new ScenePictures({
+    load: async (i) => {
+      reads.push(i)
+      return i === 38 ? image : undefined
+    },
+    save: async () => {},
+  })
+  const waiting = request(queue, 3)
+  const ready = request(queue, 38)
+  await ready.arrival
+  assert.deepEqual(request(queue, 38, true, true).urls, ready.urls)
+  assert.deepEqual(request(queue, 4, true, true).urls, [])
+  assert.deepEqual(reads, [3, 38])
+  waiting.stop()
+  let count = 0
+  queue.start(
+    async () => {
+      count++
+      return image
+    },
+    () => true,
+  )
+  queue.dispose()
+  await turn()
+  assert.equal(count, 0)
+})
+
+test('the current detail and tour outrank earlier list requests until the detail changes', async () => {
+  const draws = []
+  const queue = new ScenePictures({ load: async () => undefined, save: async () => {} })
+  const cards = [1, 2, 3, 4].map((index) => request(queue, index))
+  const oldDetail = request(queue, 2, true)
+  const detail = request(queue, 3, true)
+  const bookend = request(queue, 4, true)
+  oldDetail.stop()
+  queue.start(
+    async (index) => {
+      draws.push(index)
+      return image
+    },
+    () => true,
+  )
+  try {
+    await Promise.all(cards.map((card) => card.arrival))
+    assert.deepEqual(draws, [3, 4, 1, 2])
+    assert.deepEqual(oldDetail.urls, [])
+    assert.deepEqual(detail.urls, cards[2].urls)
+    assert.deepEqual(bookend.urls, cards[3].urls)
+  } finally {
+    queue.dispose()
+  }
+})
+
+test('a matching live opening supplies one copy before presentation and a cache hit needs none', async () => {
+  const stills = new SceneStills()
+  const copies = []
+  const texture = { width: 384, height: 216 }
+  stills.read = async (source) => {
+    copies.push(source)
+    return image
+  }
+  try {
+    const signal = new AbortController().signal
+    const unused = stills.watch(0)
+    unused(texture)
+    assert.deepEqual(copies, [])
+    const submit = stills.watch(1)
+    const result = stills.draw(1, signal)
+    unused(texture)
+    assert.deepEqual(copies, [])
+    submit(texture)
+    submit(texture)
+    assert.deepEqual(copies, [texture])
+    assert.equal(await result, image)
+  } finally {
+    stills.dispose()
+  }
+})
+
+test('leaving a hover falls back for a visible card and closing the browser cancels the copy', async () => {
+  const controller = new AbortController()
+  let builds = 0
+  const stills = new SceneStills(null, 'rgba8unorm', {
+    async build() {
+      builds++
+      controller.abort()
+    },
+  })
+  let copies = 0
+  stills.read = async () => {
+    copies++
+    return image
+  }
+  try {
+    const release = stills.watch(0)
+    const visible = stills.draw(0, controller.signal, { prefetch() {} })
+    assert.equal(builds, 0)
+    release()
+    await visible
+    assert.equal(builds, 1)
+    const submit = stills.watch(1)
+    const card = new AbortController()
+    const cancelled = stills.draw(1, card.signal)
+    card.abort()
+    submit({})
+    assert.equal(await cancelled, undefined)
+    assert.equal(builds, 1)
+    assert.equal(copies, 0)
+  } finally {
+    stills.dispose()
+  }
+})
+
+test('a different card cannot start building ahead of a live opening or receive its pixels', async () => {
+  const controller = new AbortController()
+  const events = []
+  const stills = new SceneStills(null, 'rgba8unorm', {
+    async build() {
+      events.push('build')
+      controller.abort()
+    },
+  })
+  stills.read = async () => {
+    events.push('copy')
+    return image
+  }
+  try {
+    const submit = stills.watch(0)
+    const neighbor = stills.draw(1, controller.signal, { prefetch() {} })
+    await turn()
+    events.push('preview')
+    submit({})
+    assert.equal(await neighbor, undefined)
+    assert.deepEqual(events, ['preview', 'build'])
+  } finally {
+    stills.dispose()
+  }
+})
+
+test('software reopens on completion, drops superseded selections and stops on close', () => {
+  const pace = new PreviewPacer()
+  pace.software = true
+  const frames = []
+  function select(index) {
+    const choice = new AbortController()
+    pace.open(choice.signal, () => {
+      assert.equal(pace.pending, 0)
+      assert.ok(pace.allow(index * 20))
+      frames.push([index, pace.submit(index * 20)])
+    })
+    return choice
+  }
+  const first = select(1)
+  first.abort()
+  assert.equal(pace.pending, 1)
+  assert.equal(pace.allow(1000), false)
+  const stale = select(2)
+  for (let i = 3; i <= 100; i++) select(i)
+  stale.abort()
+  assert.deepEqual(frames, [[1, 1]])
+  pace.complete(1, 2000)
+  assert.deepEqual(frames, [[1, 1], [100, 2]])
+  const closed = select(101)
+  closed.abort()
+  pace.complete(2, 2200)
+  assert.equal(frames.length, 2)
+  assert.equal(pace.pending, 0)
+})
+
+test('hardware keeps submitting between delayed completion batches', () => {
+  const pace = new PreviewPacer()
+  const signal = new AbortController().signal
+  for (let i = 1; i <= 5; i++) {
+    pace.open(signal, () => {
+      assert.ok(pace.allow(i * 17))
+      pace.submit(i * 17)
+    })
+    assert.equal(pace.pending, i)
+  }
+  pace.complete(5, 110)
+  assert.equal(pace.pending, 0)
+})

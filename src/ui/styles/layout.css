@@ -193,7 +193,7 @@
     width: 34px;
   }
   .utilities > button:first-of-type,
-  .utilities button:last-child,
+  .utilities > button:last-child,
   .scene svg:first-child {
     display: none;
   }
@@ -243,6 +243,9 @@
   }
 }
 @media (max-width: 460px) {
+  .save-image {display:none;}
+  .help .mobile-options {flex-wrap:wrap;}
+  .utilities {gap:0;}
   .scene {
     padding-inline: 3px;
     gap: 2px;

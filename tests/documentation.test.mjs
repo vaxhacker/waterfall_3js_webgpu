@@ -25,6 +25,12 @@ test('documentation images, internal anchors and short links point to the curren
   const direct = new Set(links(catalog))
   const missing = []
   const files = (await readdir('.')).filter((name) => name.endsWith('.md') && /^[A-Z]/.test(name))
+  for (const directory of ['docs', 'reports']) {
+    for (const name of await readdir(directory, { recursive: true })) {
+      if (name.endsWith('.md')) files.push(join(directory, name))
+    }
+  }
+  const checked = new Set()
   for (const doc of files) {
     for (const link of links(await read(doc))) {
       if (/^https?:/.test(link)) {
@@ -37,6 +43,9 @@ test('documentation images, internal anchors and short links point to the curren
       }
       const [path, anchor] = link.split('#')
       const file = path ? join(dirname(doc), decodeURIComponent(path)) : doc
+      const target = file + '#' + (anchor ?? '')
+      if (checked.has(target)) continue
+      checked.add(target)
       try {
         const item = await stat(file)
         if (item.isFile() && item.size === 0) missing.push(`${doc} → ${file}`)

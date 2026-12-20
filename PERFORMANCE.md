@@ -2,6 +2,38 @@
 
 For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and choose **Performance → Laptop**. Click **Battery** for a tighter ceiling. [Device limits](GUIDE.md#device-limits) explains the profiles. Choose Unrestricted before a scored comparison.
 
+## Spatial reconstruction in 1.2
+
+For a steady screen size try [Performance → Render scale](GUIDE.md#device-limits). At 75% the renderer shades about 56% of the pixels, then reconstructs the image with one [WebGPU pass](src/gpu/reconstruction.wgsl). It runs after a two-scene composition. Native skips it entirely. The world, UI and final picture each keep independent resolution controls. This is single-frame spatial filtering. It works without motion vectors.
+
+![Native, simple resize at 67%, reconstructed 67% and reconstructed 50%, with the same detail regions in four scenes](renders/Reconstruction.webp)
+
+The columns show **native**, **67% with bilinear resizing**, **67% with reconstruction**, and **50% with reconstruction**. Open the image at actual size to inspect the spray, threads at the lip, buildings and lens. The shader uses a bounded cubic correction and follows the most continuous diagonal in a twelve-texel neighbourhood. The comparison used 40% sharpness. Higher values can exaggerate speckling.
+
+### Matched software study
+
+Each cell gives **elapsed time relative to native · luma PSNR in dB**. Lower time and higher PSNR are better. The target was 768 × 432, High detail, on Dawn with a software Vulkan adapter. We reset the camera and simulation, loaded the texture atlas, advanced seven groups of eight water ticks, rendered a warm frame, then timed one complete draw to queue completion per setting. This small sample includes CPU scheduling noise. It estimates the cost of drawing these views on this machine. Hardware frame rates, browser compositing and 4K timings need separate tests.
+
+| View | 75% | 67% | 50% |
+| --- | ---: | ---: | ---: |
+| Hidden Sanctuary | 79% · 31.01 | 70% · 30.21 | 61% · 28.16 |
+| One Step from the Edge | 85% · 37.50 | 68% · 36.16 | 63% · 32.81 |
+| Rain on the Desktop | 86% · 26.80 | 97% · 26.05 | 69% · 24.65 |
+| Reservoir of Air | 77% · 31.02 | 88% · 30.43 | 53% · 28.21 |
+| A Fire in the Snow | 78% · 31.00 | 79% · 30.12 | 61% · 27.72 |
+| Liquid Negative | 84% · 37.51 | 77% · 36.88 | 55% · 27.99 |
+| Catchment | 78% · 30.19 | 73% · 29.41 | 60% · 27.53 |
+| Blackwater Exchange | 75% · 27.92 | 65% · 27.30 | 61% · 25.19 |
+| The White Cut | 62% · 19.03 | 73% · 13.68 | 51% · 13.55 |
+| Nobody at the Terminal | 77% · 26.41 | 73% · 25.29 | 60% · 22.44 |
+| **Median** | **78% · 30.59** | **73% · 29.77** | **60% · 27.63** |
+
+At 67%, the median PSNR for bilinear resizing of the same source buffers was 29.66 dB. The most visible difference was contrast. The median ratio of high-frequency detail to native was 0.58 with reconstruction and 0.45 with bilinear resizing, measured as the RMS difference from each pixel to its four direct neighbours. Texture phase matters. Fine hatching in The White Cut changes spacing at smaller sizes. For print looks and very fine lettering, stay at Native.
+
+Eight samples of One Step from the Edge span 117 ms. We compared adjacent-frame luma differences with the same native sequence. The RMS difference from native was 4.60 code values at 67%, compared with 4.75 for bilinear resizing. This narrow check cannot predict shimmer on every surface. At 50% fast droplets can disappear between samples. The pass reads only the current frame, so it does not carry a trail across a cut.
+
+[Reconstruction tests](tests/reconstruction.test.mjs) cover profile validation, size rounding, single-pass composition, native bypass, wave state, diagonal edges and extended color. For a browser check run `npm run play -- --test --limits --smoke-only`.
+
 ## Scene changes in 1.1.3
 
 - At 4K High SDR, the end of a live transition reused display targets that previously required another 187.22 MiB of allocations. The command audit checks the original wave grid stays with its own scene. Blending still draws two scenes every frame.
@@ -127,6 +159,37 @@ The launch clip is visible while the software device works. The delay between su
 
 The [desktop test](tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
 
+### Scene library in 1.2
+
+The [library](src/ui/browser.ts) shares its event handlers across cards. Lit keeps the full grid while a search is active, so clearing the query can restore the same buttons. [Chrome 154.0.8037.57 at 1200 × 800](tests/ui-performance.mjs) timed 25 samples after two warmups, including Lit updates and synchronous layout. Opening includes removing the component. Hover samples average ten card changes. The two development builds had different catalog sizes as scenes were added.
+
+| Browser CPU work | 409 presets, median | 417 presets, median | 409 presets, p95 | 417 presets, p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Open the library | 22.8 ms | 17.0 ms | 39.2 ms | 19.2 ms |
+| Search for Lunar Falls and clear | 20.0 ms | 10.0 ms | 30.1 ms | 12.0 ms |
+| Change the inspected card | 0.25 ms | 0.24 ms | 0.31 ms | 0.27 ms |
+
+A second run with 417 presets measured 17.6 ms median and 26.6 ms p95 for opening, 7.5 and 7.8 ms for search and clear, and 0.24 and 0.30 ms for hover. Both open medians still exceed a 60 Hz frame budget before painting or drawing the preview.
+
+[A separate WebGPU test](tests/preview-study.mjs) enables library autoplay, opens Hidden Sanctuary twice and takes a screenshot before each close. Each column is one run with a fresh Chrome profile, SwiftShader, a 1440 × 900 window and a paused 360 × 225 main canvas. Times start at the click for each visit.
+
+| Milestone | Before | 1.2, run 1 | 1.2, run 2 |
+| --- | ---: | ---: | ---: |
+| First visit, request a live canvas texture | 771 ms | 279 ms | 355 ms |
+| First visit, first queue notification | 9,064 ms | 5,867 ms | 6,232 ms |
+| First visit, insert the detail image | 9,078 ms | 5,885 ms | 6,250 ms |
+| First visit, second queue notification | 14,041 ms | 10,950 ms | 11,408 ms |
+| Reopen, insert the cached detail image | 189 ms | 28 ms | 31 ms |
+| Reopen, request a live canvas texture | 177 ms | 7,443 ms | 6,966 ms |
+| Reopen, first queue notification | 10,327 ms | 13,232 ms | 12,662 ms |
+| Reopen, second queue notification | 18,455 ms | 19,753 ms | 19,143 ms |
+
+On first entry the [thumbnail renderer](src/gpu/scene-stills.ts) copied a 384 × 216 live opening and scaled it to 256 × 144, saving a second rendering of the same scene. On return the image decoded by 29 and 31 ms. Both 1.2 runs still had one older live draw outstanding. The software renderer waited for that draw before requesting another texture. **Live motion took longer to return** in both runs. An intermediate version submitted a second live draw immediately. It requested the texture at 29 ms but still waited until 12,892 ms for the first notification. These timings include browser scheduling and work left in the software queue. They do not measure presentation on a graphics card.
+
+Only public preset openings can supply a thumbnail. With reduced motion, the library starts with stills. The [browser check](tests/pictures.mjs) follows the same generated image from a preset card to the detail panel, tour list, selected tour and cue editor. It checks that the main scene and camera stay unchanged. The [interface test](tests/interface.mjs) uses an isolated HTTPS origin to verify that the next library can use a saved cover without drawing it again and that changing the release version invalidates that cover.
+
+The [preview pacer](src/ui/preview-pacer.ts) remembers outstanding work across selections. On a software adapter it admits one live draw and wakes the latest selection when that draw finishes. Hardware retains the adaptive queue for browsers that batch completion notifications. In a [deterministic test](tests/pictures.test.mjs), 100 rapid software selections started just the first and last, while five hardware submissions could proceed before the first notification.
+
 ## Reproducing the study
 
 | Command | Scope |
@@ -135,10 +198,14 @@ The [desktop test](tests/performance-trace.mjs) measures from clicking **Live ti
 | `node tests/performance-study.mjs --cpu` | Measure landscape, preview, pinned pour, live settings and morph costs for this checkout. Run it on each version of interest with the same Node version and no other load. |
 | `npm run play -- --test --startup` | Cold startup, material readiness, mesh requests and queue notifications |
 | `npm run play -- --test --desktop` | Live tile response and rotation |
+| `npm run play -- --test --background --interface --ui-performance` | Lit and layout timings, responsive controls and preview cancellation |
+| `npm run play -- --test --background --smoke-only --pictures --preview-study` | First and repeat library opens, live texture requests, queue notifications and image decode |
+| `npm run play -- --test --background --smoke-only --pictures` | Reduced motion, rapid search and real preset images reused across tour views |
+| `node tests/pictures.test.mjs` | Cache versions, aborted jobs, request priority and shared live openings |
 | `npm run play -- --test --quality --small --scenes=355,357,362,389` | Render the river, impact, maple and power station in Chrome at High and 768 × 432. Scene numbers here start at zero. |
 | `npm run play -- --test --benchmark` | Unscored course, score download, scene restoration and trace download |
 | `npm run play -- --test --showcase` | Two compressed laps with direct entry |
 | `npm run play -- --test --showcase --prewarm` | First lap after waiting for Tours preparation, second lap with direct entry |
 | `node tests/performance-study.mjs .cache/showcase-profile.json .cache/showcase-prewarm.json` | Summarize the two generated files and measure opening geometry. Omit both paths to run the geometry check alone. |
 
-These browser tests explicitly request SwiftShader. For sustained hardware results, use the in-app monitor and scored courses in the actual browsers and report the adapter, browser version and display refresh rate.
+The WebGPU browser tests explicitly request SwiftShader. For sustained hardware results, use the in-app monitor and scored courses in the actual browsers and report the adapter, browser version and display refresh rate.

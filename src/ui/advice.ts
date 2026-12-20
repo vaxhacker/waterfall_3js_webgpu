@@ -1,3 +1,4 @@
+import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
 import { mixtureAdvice } from '../sim/liquid-mix'
 import { cascadeAdvice } from '../sim/cascade'
@@ -25,6 +26,8 @@ import { webWorld } from '../sim/vr-world'
 import { idle } from '../sim/idle'
 import { sceneMasters } from '../sim/macro-dials'
 import { growth } from '../sim/growth'
+import { waterLight } from '../sim/water-light'
+import { nappe } from '../sim/nappe'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
@@ -41,7 +44,7 @@ import { steamAdvice } from '../sim/steam'
 import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
 import { rippleAdvice } from '../sim/ripples'
-import { chainAdvice } from '../sim/sidechain'
+import { chainAdvice } from '../sim/sidechain-design'
 import { audioAdvice } from '../sim/audio-design'
 import { colorAdvice } from '../sim/color'
 import { opticsAdvice } from '../sim/optics'
@@ -110,6 +113,9 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...growth.advice,
   ...sceneMasters.advice,
   ...whitewater.advice,
+  ...nappe.advice,
+  ...waterLight.advice,
+  ...suspension.advice,
   ...veil.advice,
   ...sandAdvice,
   ...splashAdvice,

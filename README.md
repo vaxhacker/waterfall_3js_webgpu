@@ -1,6 +1,6 @@
 # <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> Cascɐdè
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 400 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 417 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -17,7 +17,7 @@ Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. S
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [52 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [55 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a full-resolution PNG with the scene inside it. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -28,11 +28,23 @@ Play music in another tab. Choose **Quick → Open audio visualizer → Tab audi
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
 
+## Get close to the water
+
+[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b)
+
+[Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) and [mercury](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](GUIDE.md#photograph-a-drop)
+
 ## Play eight controls at once
 
 Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
 [![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
+
+## Mix the soundtrack
+
+[![Fifteen channels with the crickets’ EQ selected](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+
+Press **L** for the **Mixer**. Bring up the fire, solo the birds or put a narrow band of crickets in the distance. Drag a point on the EQ or switch the whole desk to room sends. Play [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) with sound on to hear the changes across five scenes. [Mixer guide](GUIDE.md#mix-the-channels) · [Sound study](docs/audio/QA.md) · [All scene measurements](docs/audio/REVIEW.md) · [Tour transitions](docs/audio/TOURS.md)
 
 ## Follow a drop
 
@@ -75,13 +87,19 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 - **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
+## Suspend the water
+
+[![Eight views of liquid lenses from clear water to two red drops dividing over sandstone](renders/Weightless.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q)
+
+[Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) is a sequence of imaginary record covers. In [Two Bodies, One Shadow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ul9tef), watch the neck between the two lenses stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](GUIDE.md#suspend-a-liquid-lens)
+
 ## After dark
 
 [![Julia spirals, Mandelbrot filaments and the Burning Ship distort five views of the falls](renders/Julia.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe)
 
 [Julia After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe) uses the fractal controls directly. Start in [A Vein of Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gibyr), open **Render → Julia set**, and move the trap width, rotation and light. The demoscene selector can stay off.
 
-[![Mystify lines, Qix, a brick maze, tesseract, soap bubbles, interference patterns and a star field](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
+[![Mystify lines, Qix, a city of lit windows, tesseracts, soap bubbles and interference patterns](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
 
 [Idle Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4) runs eight screensaver studies. [Worlds on a Wire](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3) visits the early 3D web. [Disk Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=140cx1i) goes back to adventure games, checkerboards and early CGI. Finish with the slow sound design of [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) or the [Committees of Manitoba](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1q35x5v).
 
@@ -110,6 +128,9 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 | [All scenes and tours](CATALOG.md) | Direct links, tour lengths and a viewing note for each shot |
 | [Performance study](PERFORMANCE.md) | Frame timing, browser diagnostics, GPU timestamps and the Waterfall Sim score |
 | [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md) | What shipped, what was tested and remaining hardware checks |
+| [Test audit](docs/TEST-AUDIT.md) | Original edge cases, regression checks and remaining test gaps |
+| [Architecture diagrams](docs/architecture/README.md) | Trace a stone skip, a control change, a tour handoff or an audio signal through the code |
+| [Before and after](docs/reviews/SCENES.md) · [Scene scores](JURY.md) · [Skycity study](reports/Building%20a%20living%20sky%20city.md) | Compare water, light, props and composition for the revision pass |
 | [Art direction](ART-DIRECTION.md) · [Attribution](public/THIRD-PARTY-NOTICES.txt) | Rendering techniques, measurements and asset credits |
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours. [Verification instructions](GUIDE.md#verification) list focused tests.

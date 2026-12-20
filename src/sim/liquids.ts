@@ -1,3 +1,5 @@
+import { mercuryIndex } from './water-light'
+
 export const liquids = {
   Water: {
     tint: [0.025, 0.34, 0.31],
@@ -19,7 +21,7 @@ export const liquids = {
     tint: [0.64, 0.72, 0.83],
     viscosity: 1.5,
     tension: 485,
-    ior: 1.65,
+    ior: mercuryIndex,
     density: 13540,
     absorption: 4,
   },

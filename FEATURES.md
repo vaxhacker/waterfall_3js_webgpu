@@ -4,6 +4,17 @@ Checked features are implemented. The notes identify the model used and the rema
 
 [Follow the release checklist](RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
+## Release 1.2
+
+- [x] Reshape the source, crest and plunge using shared coordinates and an arrival profile. Maintain contact on steep banks and under ice. Simulate free droplets with gravity, wind and drag. Measure the launch direction at the moving edge.
+- [x] [Light in water](GUIDE.md#photograph-a-drop) adds foam cells, depth, edge transmission, spray rainbows and a dim secondary arc. The solar footprint uses separate red, green and blue rays on High and Ultra. Low uses one ray.
+- [x] Mercury uses a complex refractive index that controls reflectivity from normal to grazing incidence. The old Liquid metal name and links continue to work.
+- [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
+- [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and seven operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
+- [x] [105 paired views](docs/reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
+- [x] [Architecture diagrams](docs/architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
+
 ## Release 1.1.4
 
 - [x] A live eight-fader **Macros** button beside **Tours** opens the independent bank. It retains shortcut K and restores keyboard focus on close.
@@ -83,7 +94,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Slideshow** under Tours, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Bitshift, Ring mod, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Four LFOs** have independently routable targets, six waveforms including Hold and Smooth random, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.
-- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 174 readings in 13 topics, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
+- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 13 topics and 190 readings at the default settings, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
 - [x] **Translucent UI** with 44 complete themes including Aero glass, Canopy, Volcanic glass, Lunar dust, Arcade phosphor and Liquid neon. Tint and accent hue, opacity, saturation, blur, highlight, rim and corners travel with the scene.
 - [x] **Motion direction** with entry and continuous sway, replay, settle time, pan, tilt, roll, zoom lift, crane and dolly controls. Device reduced-motion preference disables automatic sway.
 - [x] **Math presets** with helix, breathing, Lissajous, kaleidoscope, ripple and origami deformation. Experimental π changes the phase of swells, wind, sway and distortion while the underlying geometry constants stay fixed.
@@ -180,6 +191,12 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits
+
+- The [mercury measurement](https://opg.optica.org/josa/abstract.cfm?uri=josa-56-11-1539) anchors a single optical index. The real index depends on wavelength and temperature. Distant reflections use the environment and available scene buffers.
+- [Liquid lenses](src/sim/suspended.ts) use ellipsoids, a smooth bridge to a neighbour, a capillary vibration model and bounded internal reflection. Their bright floor marks approximate a [ball lens](https://www.edmundoptics.com/knowledge-center/tech-tools/ball-lens/). The lenses hover along programmed paths. Physical objects and splashes run in the particle simulation.
+- Close focus uses thin-lens geometry and a screen-space depth filter. Hidden surfaces and a real optical stack would contribute detail outside the current view. The post filter has no access to those samples.
+- The [display shader](src/gpu/reconstruction.wgsl) uses twelve neighbouring texels in one frame. Subpixel details can disappear when using low render scales. There is no temporal training data or vendor-specific accelerator.
+
 
 The checklist above tracks delivered controls and tested behavior. The gallery was rendered for the 1.1 build. The guide also includes labeled comparisons and high-resolution examples from earlier builds. These boundaries still apply to the simulation and measurements.
 

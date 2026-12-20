@@ -1,4 +1,5 @@
 import { syrupDrag } from '../sim/syrup'
+import { shareOf } from '../sim/liquid-mix'
 import { jetImpacts } from '../sim/drains'
 import { designerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
@@ -11,7 +12,7 @@ import { landingShape } from '../sim/whitewater'
 const code = landingShader + waveShader
 
 const STRIDE = 256
-const STEP_FLOATS = 28 // Seven vec4s in waves.wgsl
+const STEP_FLOATS = 36 // Nine vec4s in waves.wgsl
 const MAX_STEPS = 128
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
@@ -107,13 +108,11 @@ export class WaveGrid {
       sim.impacts.length = 0
     }
     const shape = designerUniforms(s)
-    const [mix, flare] = shape
-    const width = s.lip * (1 + (flare - 1) * mix)
     const feed = riverFlow(s)
     const flow = (feed + (sim.transit.profile[15]! - feed) * s.fallDelay) / 10.5
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
-    // Only time, discharge and the first-step impact count vary per dispatch.
+    const motion = thaw * Math.min(1.5, Math.abs(s.fallDirection))
     this.values.set([
       this.n,
       dt,
@@ -125,8 +124,8 @@ export class WaveGrid {
       spaces.indexOf(s.space),
       nHits,
       s.wind,
-      width,
-      s.reach,
+      0,
+      s.freeze / 100,
       s.basin,
       (s.basin - 24) * 0.5,
       s.current,
@@ -136,6 +135,14 @@ export class WaveGrid {
       s.foamCurl,
       s.impactSurge,
       ...landingShape(s, shape),
+      s.riverEnabled || s.region === 'Power station' ? 0 : s.sideJets * shareOf(s, 'Water'),
+      shape[0],
+      shape[1],
+      shape[11],
+      shape[4],
+      shape[5],
+      shape[6],
+      shape[7],
     ])
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
@@ -147,11 +154,11 @@ export class WaveGrid {
         this.values[offset + 8] = 0
       }
       this.values[offset + 4] = time
-      this.values[offset + 5] =
-        flow *
-        envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s) *
-        thaw *
-        Math.min(1.5, Math.abs(s.fallDirection))
+      // Partial freezing and slow motion weaken the impulse. Keep the
+      // projected width and throw on the falling sheet's arrival profile.
+      const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s)
+      this.values[offset + 5] = arrival * motion
+      this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
       pass.dispatchWorkgroups(this.n / 8, this.n / 8)
       this.active = 1 - this.active

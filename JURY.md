@@ -8,6 +8,19 @@ The same problem showed up in two very different places. The oil in *Motor Oil M
 
 The [105 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
 
+### Check the camera in Chrome
+
+![Twelve shots from the 1.2 browser check](renders/Views-120.webp)
+
+Each row goes from left to right. The headless Chrome run uses WebGPU on SwiftShader, 512 × 288, High, SDR, a stationary camera at the end of the entrance, and a paused simulation. Thundersnow uses the first flash. The [quality test](tests/quality.mjs) checks scene identity, requested detail, reported browser errors and image range. A visible image still needs a composition review.
+
+| Left | Centre | Right |
+| --- | --- | --- |
+| Hidden Sanctuary | Thundersnow | Before the Plunge |
+| The Clockmaker’s Well | Blackwater Exchange | Cloud Customs |
+| All Change | The Big Drip | The Bronze Giant |
+| The Windmill Demo | Rain on the Desktop | Flood Control Room |
+
 ### Why Saturn still jumped
 
 The ring tilt passed a 1,500-sample movement test. The shadow on the planet was a different problem. It crossed the ring divisions at a grazing angle, sometimes squeezing several divisions into one pixel. Filtering now uses the angular pixel size and local slope. The [Saturn scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4ochk7) also puts the sun farther from the ring plane.

@@ -44,8 +44,11 @@ export class CascadeTransit {
     this.seconds = this.cycles = 0
     this.profile.fill(0)
   }
-  advance(s: Settings, dt: number, flow: number, flight: number) {
+  advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0) {
     if (!this.initialized) {
+      // Older scene links include simulation age but no separate transit clock.
+      this.seconds = elapsed * s.fallDirection
+      this.cycles = this.seconds / flight
       this.profile.fill(flow)
       this.initialized = true
     }
@@ -53,15 +56,43 @@ export class CascadeTransit {
     this.seconds += dt * speed
     this.cycles += (dt * speed) / flight
     const q = this.profile
-    const travel = Math.min(1, (Math.abs(speed) * dt * (q.length - 1)) / flight)
+    const distance = (Math.abs(speed) * dt * (q.length - 1)) / flight
+    if (!distance) return
+    const substeps = Math.max(1, Math.ceil(distance))
+    const c = distance / substeps
+    const gain = .5 * (1 - c) * s.jetTransport
     const delta = speed < 0 ? -1 : 1
     const entry = speed < 0 ? q.length - 1 : 0
-    for (let i = q.length - 1; i > 0; i--) {
-      const j = entry + i * delta
-      q[j] = q[j]! + (q[j - delta]! - q[j]!) * travel
+    const amount = s.fallSmoothing <= 0 ? 1 : -Math.expm1(-dt / (substeps*s.fallSmoothing))
+    // Monotonized central slopes. Each face's outgoing flux is the next
+    // cell's incoming flux. A local extremum reverts to first-order upwind.
+    // Walk in flow order so the old stencil fits in three scalar registers.
+    for (let n=0; n<substeps; n++) {
+      let previous = q[entry]!
+      let incoming = previous
+      for (let i=1; i<q.length; i++) {
+        const j = entry + i * delta
+        const here = q[j]!
+        const left = here - previous
+        const right = i+1 < q.length ? q[j+delta]! - here : 0
+        const slope = left*right <= 0 ? 0 :
+          Math.sign(left)*Math.min(2*Math.abs(left),2*Math.abs(right),.5*Math.abs(left+right))
+        const outgoing = here + gain * slope
+        const value = here + c * (incoming - outgoing)
+        q[j] = Math.max(Math.min(previous,here),Math.min(Math.max(previous,here),value))
+        previous = here
+        incoming = outgoing
+      }
+      q[entry] = q[entry]! + (flow - q[entry]!) * amount
     }
-    const amount = s.fallSmoothing <= 0 ? 1 : -Math.expm1(-dt / s.fallSmoothing)
-    q[entry] = q[entry]! + (flow - q[entry]!) * amount
+  }
+  /** The tap may be closed while the last parcel is still in flight. Match
+   * arrivalFlow() at all stations, ignoring less than a millilitre per second. */
+  flowing(s: Settings, feed: number) {
+    return (
+      feed * (1 - s.fallDelay) > 0 ||
+      (s.fallDelay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * s.fallDelay > 1e-6)))
+    )
   }
   snapshot(): TransitSnapshot | null {
     return this.initialized

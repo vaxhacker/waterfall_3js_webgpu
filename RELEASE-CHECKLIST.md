@@ -6,6 +6,17 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 [Release plan](ROADMAP.md) · [Current studio checklist](STUDIO-CHECKLIST.md)
 
+## 1.2 • Water and studio
+
+- [x] [Independent audit](docs/TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
+- [x] Check the [417 scenes and 55 tours](CATALOG.md). Inspect 105 [paired views](docs/reviews/SCENES.md) and [29 Chrome renders](JURY.md#check-the-camera-in-chrome), including every new shot. The gallery contains renders taken in different phases of development.
+- [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
+- [x] [Measure the audio](docs/audio/REVIEW.md) from 417 scenes. Check [55 tours and 379 exits](docs/audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
+- [x] [Compare native rendering](PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
+- [x] [Document scene state, rendering and audio](docs/architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
+- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](docs/audio/QA.md) explains the measurement method.
+- [ ] Run the final build and check the deployed site against its file list.
+
 ## Maintenance updates
 
 - [x] **1.1.4** Pass 309 tests, lint at error level and TypeScript. Test the dedicated macro button, keyboard, drag, mobile layout and 15 toolbar widths. Verify contrast and zero redraw requests from theme changes across 33 desktop styles and Lagoon on a paused shot. Check 1,707 controls and 1,594 modulation destinations.
@@ -18,6 +29,8 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] Check hosted and local-file scene preparation. Confirm inactive hemp geometry stays out of a Rain on the Desktop draw and switching themes leaves open windows in place.
 - [x] Check stereo sidechain detection at five input sample rates. Test missing audio and disconnects with simulated devices.
 - [x] Check animated export handoff and decoding. In isolated Linux Chromium 154 a three-frame animation copied as ordinary PNG pasted as one frame. The original file retained all three.
+
+- [x] [Version 1.1.2](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bc2bd18) published on [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50559335286). The default address and 44 published files matched the local build byte for byte.
 
 - [x] Keep Boiling Mud Flats audible at zero flow using existing bubble, grain and response controls. Require an open output path in every factory scene.
 - [x] Connect tab audio to the existing sidechain. Check quiet audio, cancellation, no-audio selections, disconnect, device changes and a stale grant in Chrome using synthetic streams.
@@ -130,13 +143,15 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 ## After the 1.1 deployment
 
-- [ ] Audit the test suite, edge cases and coverage. Record remaining failures and the environments each test requires.
-- [ ] Improve waterfall physics and realism at the lip, in flight and at impact. Explore surveyed terrain where reliable elevation data and reuse terms are available.
-- [ ] Evaluate a WebGPU upscaler against native rendering and report motion artifacts and GPU cost. Keep a native option.
-- [ ] Add eight customizable macro controls per scene with editable target ranges and shareable mappings.
+- [x] [Audit the test suite](docs/TEST-AUDIT.md), rerun 18 edge cases and record remaining gaps and test environments.
+- [x] Improve waterfall physics at the lip, in flight and at impact. Test continuity for alternate profiles, ice and reverse flow.
+- [ ] Explore surveyed terrain where reliable elevation data and reuse terms are available.
+- [x] Compare the [spatial reconstruction pass](PERFORMANCE.md#spatial-reconstruction-in-12) with native rendering in software WebGPU. Check frame differences in motion, hatching, contrast and native bypass.
+- [ ] Record hardware timings for reconstruction at 1080p and 4K.
+- [x] Add eight customizable macro controls per scene with editable target ranges and shareable mappings.
 - [ ] Add A Wizard’s Palace with a floating hat, plus an original flooded-tomb adventure with early polygon and photorealistic treatments.
-- [ ] Build original algorithmic rhythm and noise studies with Autechre and Merzbow as reference points. Keep signal levels bounded and start muted.
-- [ ] Expand environmental sidechaining through the existing water input. Tie the reverb response to the surroundings.
+- [x] Build original algorithmic rhythm and noise studies with Autechre and Merzbow as reference points. Keep signal levels bounded and start muted.
+- [x] Expand environmental sidechaining through the existing water input. Tie the reverb response to the surroundings.
 
 ## Design research
 

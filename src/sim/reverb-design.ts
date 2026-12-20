@@ -1,3 +1,5 @@
+import { areaReverb } from './environmental-design'
+
 // Indices are stored in scene files. Keep the original gorge and measured
 // responses in their original order, then append synthetic designs.
 export interface Space {
@@ -175,6 +177,7 @@ export const rooms: Space[] = [
   ),
 ]
 export const reverbDefaults = {
+  ...areaReverb.defaults,
   audioRoom: 0,
   audioReverb: 16,
   audioPredelay: 18,
@@ -191,7 +194,11 @@ export const reverbDefaults = {
   audioWanderRate: 0.31,
 }
 export type ReverbSettings = typeof reverbDefaults
+export function reverbDelay(s: ReverbSettings & { audioTempo: number }) {
+  return (s.audioPredelay + s.audioWander) / 1000 + (7.5 * s.audioDelayBeats) / s.audioTempo
+}
 export const reverbControls = {
+  ...areaReverb.controls,
   audioRoom: ['Impulse response', 0, rooms.length - 1, 1, ''],
   audioReverb: ['Reverb mix', 0, 100, 1, '%'],
   audioPredelay: ['Pre-delay', 0, 1000, 1, 'ms'],
@@ -208,6 +215,7 @@ export const reverbControls = {
   audioWanderRate: ['Modulation rate', 0.05, 2, 0.01, 'Hz'],
 } as const
 export const reverbAdvice: Record<keyof ReverbSettings, string> = {
+  ...areaReverb.advice,
   audioRoom:
     'Choose a measured or synthetic stereo response. Missing files fall back to the synthesized gorge.',
   audioReverb: 'Crossfade from direct sound to reflections. At 100% only the wet signal remains.',
@@ -215,7 +223,7 @@ export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   audioDelayBeats:
     'Add this many thirty-second notes at the audio tempo. Four gives an eighth note, six a dotted eighth.',
   audioStereoOffset: 'Delay the right reflections by this many milliseconds. Negative values delay the left.',
-  audioEarly: 'Blend in a pair of near-wall reflections ahead of the long tail.',
+  audioEarly: 'Add two near-wall echoes to the impulse. With scene reflections, raise the level of the modeled returns.',
   audioSize:
     'Stretch or compress the response, including gates and early reflections. Large measured spaces have a memory limit.',
   audioDiffusion:

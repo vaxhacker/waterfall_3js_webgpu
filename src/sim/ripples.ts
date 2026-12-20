@@ -53,3 +53,64 @@ export const rippleUniforms = (s: Settings) => [
   s.rippleGlint,
   0,
 ]
+
+function smooth(a: number, b: number, x: number) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+// Bound the search band for ray tests and airborne spray. Beyond it no
+// crest can reach the body, so large pours need few trigonometric samples.
+export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
+  if (!s.ripple) return 0
+  let wakes = 0
+  for (let j = 0; j < rings.length; j += 4) {
+    const size = rings[j + 3]!
+    const age = Math.max(0, t - rings[j + 2]!) / s.rippleDecay
+    if (size && age < 2.6) wakes += Math.sqrt(size) * Math.exp(-age * 1.8)
+  }
+  const swell = (s.swell * (0.077 + 0.018 * s.harmonic)) / (1 + 0.61 * Math.log10(1 + s.viscosity))
+  return (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
+}
+
+// The four long waves in common.wgsl and eight travelling rings in
+// pool.wgsl are available at each physics tick, even without a GPU.
+// The finer capillary grid remains on the device.
+export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array) {
+  if (!s.ripple) return 0
+  function swell(dx: number, dz: number, k: number, rate: number) {
+    const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
+    const angle = k * (x * dx + z * dz) - t * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k)
+    return Math.sin(((angle + s.phase + s.chaos * Math.sin(modulation)) * s.pi) / Math.PI)
+  }
+  const long =
+    0.043 * swell(0.48, 0.88, s.waveK, 0.74) +
+    0.022 * swell(-0.87, 0.49, 3.65, 0.95) +
+    0.018 * s.harmonic * swell(0.48, 0.88, 2 * s.waveK, 1.04) +
+    0.012 * swell(-0.36, 0.93, 7.8, 0.78)
+  let height = (s.swell * long) / (1 + 0.61 * Math.log10(1 + s.viscosity))
+  const ice = s.freeze / 100
+  for (let j = 0; j < rings.length; j += 4) {
+    const size = rings[j + 3]!
+    const age = t - rings[j + 2]!
+    const tail = age / s.rippleDecay
+    if (!size || age < 0 || tail >= 2.6) continue
+    const dx = (x - rings[j]!) / s.rippleSkew
+    const dz = z - rings[j + 1]! - s.rippleDrift * age
+    const radius = Math.max(0.001, Math.sqrt(dx * dx + dz * dz))
+    let path = radius - age * Math.sqrt(s.gravity * 0.64) * s.rippleRate
+    if (s.rippleTwist)
+      path +=
+        s.rippleTwist * 0.24 * Math.sin(3 * Math.atan2(dz, dx + 0.00001) - age * 4) * Math.min(1, radius)
+    const phase = (19 * path) / s.rippleBands
+    const magnitude =
+      0.068 *
+      s.rippleSize *
+      Math.sqrt(size) *
+      Math.exp(-path * path * 3.4 * s.rippleSharp - tail * 1.8) *
+      (1 - smooth(2.25, 2.6, tail)) *
+      (1 - ice)
+    height += (Math.sin(phase) + 0.46 * s.rippleEcho * Math.sin(phase * 0.53 - 2 * age)) * magnitude
+  }
+  return height * (s.ripple / 100) * (1 - s.iceGlaze * smooth(0.35, 0.96, ice))
+}

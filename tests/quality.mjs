@@ -6,7 +6,8 @@ import { chromium } from 'playwright-core'
 // Use the actual application bundle and browser compositor for every plate.
 export async function qualityTest() {
   const baseline = process.argv.includes('--baseline')
-  const dir = '.cache/' + (baseline ? 'before' : 'after') + '-quality'
+  const gallery = process.argv.includes('--gallery')
+  const dir = gallery ? '.cache/gallery-review' : '.cache/' + (baseline ? 'before' : 'after') + '-quality'
   await mkdir(dir, { recursive: true })
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -19,9 +20,11 @@ export async function qualityTest() {
     ],
   })
   try {
-    const viewport = process.argv.includes('--small')
-      ? { width: 768, height: 432 }
-      : { width: 1280, height: 720 }
+    const viewport = gallery
+      ? { width: 512, height: 288 }
+      : process.argv.includes('--small')
+        ? { width: 768, height: 432 }
+        : { width: 1280, height: 720 }
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' })
     page.setDefaultTimeout(300000)
     const errors = []
@@ -43,26 +46,48 @@ export async function qualityTest() {
       return (el.lab.ready && performance.getEntriesByName('cascade:materials').length) || el.error
     })
     assert.deepEqual(errors, [])
-    const indices = process.argv
-      .find((s) => s.startsWith('--scenes='))
-      ?.split('=')[1]
-      .split(',')
-      .map(Number) ?? [
-      0,
-      8,
-      10,
-      35,
-      2,
-      6,
-      103,
-      128,
-      136,
-      137,
-      138,
-      139,
-      ...Array.from({ length: 24 }, (_, i) => 180 + i),
-    ]
+    await app.evaluate((el) => {
+      if (el.error || !el.lab.ready) throw Error(el.error || 'The simulation did not reach the first frame')
+      // Auto fit can select Low on a software adapter. This benchmark
+      // requests a specific detail level in an isolated browser context.
+      el.lab.setLimits?.({
+        edge: 0,
+        fps: 0,
+        target: 0,
+        renderScale: 100,
+        quality: 'Ultra',
+        sharpness: 40,
+        hdr: false,
+        trace: true,
+        ao: true,
+        shadows: true,
+      })
+    })
+    const indices =
+      process.argv
+        .find((s) => s.startsWith('--scenes='))
+        ?.split('=')[1]
+        .split(',')
+        .map(Number) ??
+      (gallery
+        ? await galleryIndices()
+        : [
+            0,
+            8,
+            10,
+            35,
+            2,
+            6,
+            103,
+            128,
+            136,
+            137,
+            138,
+            139,
+            ...Array.from({ length: 24 }, (_, i) => 180 + i),
+          ])
     for (const index of indices) {
+      assert.ok(Number.isSafeInteger(index) && index >= 0)
       await app.evaluate(
         (el, { index, viewport }) => {
           const button = el.shadowRoot.querySelector('.show-ui')
@@ -88,13 +113,34 @@ export async function qualityTest() {
         const { lab, error } = document.querySelector('cascade-lab')
         return error || !lab.dirty
       })
-      await app.evaluate(async (el) => {
+      await app.evaluate(async (el, index) => {
+        if (el.error || el.lab.index !== index) throw Error(el.error || 'Failed to load scene ' + index)
+        if (el.lab.budget && el.lab.budget.render(el.lab.settings).quality !== 'High')
+          throw Error('The selected quality was capped')
         await el.lab.device.queue.onSubmittedWorkDone()
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-      })
+      }, index)
       assert.deepEqual(errors, [])
-      await page.screenshot({ path: `${dir}/${index}.png` })
-      console.log('Captured', index)
+      const png = await page.screenshot({ path: `${dir}/${index}.png` })
+      const span = await page.evaluate(async (data) => {
+        const r = await fetch('data:image/png;base64,' + data)
+        const image = await createImageBitmap(await r.blob())
+        const canvas = new OffscreenCanvas(96, 54)
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(image, 0, 0, 96, 54)
+        image.close()
+        const rgba = ctx.getImageData(0, 0, 96, 54).data
+        let low = 765,
+          high = 0
+        for (let i = 0; i < rgba.length; i += 4) {
+          const value = rgba[i] + rgba[i + 1] + rgba[i + 2]
+          low = Math.min(low, value)
+          high = Math.max(high, value)
+        }
+        return high - low
+      }, png.toString('base64'))
+      assert.ok(span > 3, 'Empty output for scene ' + index)
+      console.log('Captured', index, 'range', span)
     }
     console.log(
       indices.length,
@@ -108,4 +154,9 @@ export async function qualityTest() {
   } finally {
     await browser.close()
   }
+}
+
+async function galleryIndices() {
+  const { m } = await import('./gpu-commands.mjs')
+  return m.presets.map((_, index) => index)
 }

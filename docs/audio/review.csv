@@ -1,0 +1,418 @@
+Scene number,Preset ID,Scene,Status,Earlier RMS dBFS,Current RMS dBFS,Earlier LUFS,Current LUFS,True peak dBTP,Right minus left dB,P90 minus P10 dB,Enabled strips,Room,Tempo and voices
+1,0,Hidden Sanctuary,revised,-24.18,-24.17,-22.1,-22.1,-14.1,-0.09,3.04,"Falls, Recording, Birds",Cascɐdè gorge (synth),birdsong
+2,1,Golden Hour,revised,-26.38,-28.28,-24.3,-26.1,-16.9,-0.06,3.25,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+3,2,Ember Grotto,revised,-26.79,-28.76,-24.8,-26.6,-17.6,-0.27,2.97,"Falls, Recording, Fire","Central Hall, York",fire
+4,3,First Snow,revised,-29.55,-24.57,-27.6,-23.0,-14.7,-0.09,3.04,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+5,4,Jade Monsoon,revised,-23.18,-23.48,-21.1,-21.4,-13.1,-0.02,4.67,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+6,5,Red Maple Pass,revised,-25.73,-25.72,-23.7,-23.6,-15.9,0.21,3.0,"Falls, Recording, Birds, Crickets, Grains",Wheldrake Wood,"birdsong, crickets"
+7,6,Ice Cathedral,restored,—,-28.13,—,-25.0,-14.6,-0.09,3.62,"Falls, Recording, Grains, Drone, Choir, Bells",Ice tunnel,—
+8,7,Lantern Hollow,revised,-26.71,-27.83,-24.7,-25.9,-16.7,-0.09,3.13,"Falls, Recording, Fire","Central Hall, York",fire
+9,8,Silver Meadow,revised,-24.5,-27.14,-22.4,-24.7,-15.7,-0.03,3.11,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+10,9,Hailstone,revised,-22.99,-22.92,-20.9,-21.3,-13.5,-0.08,2.86,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+11,10,Sunken Keep,revised,-24.52,-26,-22.4,-24.0,-15.5,0.1,2.81,"Falls, Recording, Fire","Central Hall, York",fire
+12,11,Emerald Falls,retained,-24.52,-24.52,-22.4,-22.4,-14.6,-0.09,3.0,"Falls, Recording",Cascɐdè gorge (synth),—
+13,12,Last Light,revised,-25.65,-26.21,-23.6,-24.1,-16.0,-0.1,5.09,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+14,13,White Ribbon,revised,-26.55,-29.19,-24.5,-25.9,-13.4,0.14,2.73,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+15,14,Infinite Fold,revised,-25.47,-26.71,-23.4,-24.1,-13.9,1.09,3.41,"Falls, Recording, Grains, Drone",Endless stair,—
+16,15,Saddle of Stars,revised,-26.47,-27.06,-24.4,-24.8,-15.2,-0.36,3.75,"Falls, Recording, Grains, Drone",Orbiting mirrors,—
+17,16,Amber Thread,revised,-25.9,-28.28,-23.8,-25.3,-14.9,0.31,2.4,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+18,17,Lunar Tide,revised,-27.67,-27.11,-25.7,-24.8,-14.6,0.46,3.2,"Falls, Recording, Grains, Drone",Endless stair,—
+19,18,Mercury Loop,revised,-25.12,-27.41,-23.0,-25.0,-15.1,-0.29,2.59,"Falls, Recording, Grains, Drone, Metal",Damped plate,—
+20,19,Event Horizon,revised,-25.88,-26.52,-23.8,-24.5,-14.7,1.17,3.62,"Falls, Recording, Grains, Drone, Drums",Endless stair,51 BPM
+21,20,Caldera,revised,-23.57,-23.29,-21.5,-21.5,-12.7,-0.22,3.97,"Falls, Recording, Grains, Drone, Metal, Fire",Cascɐdè gorge (synth),fire
+22,21,Alien Spring,revised,-25.53,-28.19,-23.5,-25.5,-13.9,0.44,4.63,"Falls, Recording, Grains, Drone",Cascɐdè gorge (synth),—
+23,22,Macaw Crossing,revised,-25.69,-25.89,-23.6,-24.1,-15.8,-0.11,3.02,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, macaws, crickets"
+24,23,Cherry Rush,revised,-23.76,-25.7,-21.6,-23.1,-14.2,-0.06,3.61,"Falls, Recording, Birds",Cascɐdè gorge (synth),macaws
+25,24,Obsidian Forge,revised,-25.56,-22.18,-23.5,-20.0,-12.2,-0.04,1.92,"Falls, Recording, Grains, Drone, Metal, Drums, Fire",R1 Reactor Hall,"55 BPM, fire"
+26,25,Through the Ferns,revised,-25.54,-25.66,-23.5,-23.7,-15.8,0.22,3.01,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+27,26,Quiet Current,revised,-27.09,-28.79,-25.1,-26.9,-17.9,-0.09,3.27,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+28,27,Wind Through Reeds,revised,-25.29,-26.84,-23.2,-24.8,-16.0,-0.09,3.12,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+29,28,Hemp Garden,revised,-23.54,-26.52,-21.4,-24.3,-14.8,-0.06,3.24,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+30,29,Rain in Stillness,revised,-26.63,-26.61,-24.6,-24.5,-16.5,-0.09,3.07,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+31,30,Helical Spring,revised,-25.06,-25.27,-23.0,-23.3,-15.4,-0.01,2.87,"Falls, Recording","Central Hall, York",—
+32,31,The Gorge Breathes,revised,-25.43,-26.1,-23.4,-24.1,-15.3,-0.16,5.2,"Falls, Recording",Cascɐdè gorge (synth),—
+33,32,Lissajous Falls,revised,-24.57,-25.11,-22.5,-23.1,-14.7,0.09,2.76,"Falls, Recording, Drums, Fire","Central Hall, York","74 BPM, fire"
+34,33,Liquid Mandala,revised,-25.25,-27.13,-23.2,-25.0,-15.0,0.5,2.84,"Falls, Recording, Grains, Drone, Metal, Drums",Damped plate,82 BPM
+35,34,π = 4,revised,-25.43,-29.25,-23.4,-27.6,-17.0,0.02,3.49,"Falls, Recording, Rings",Cascɐdè gorge (synth),96 BPM
+36,35,Paper Canyon,revised,-25.25,-28.65,-23.2,-26.3,-17.0,0.0,3.18,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+37,36,Negative Time,revised,-25.27,-25.25,-23.2,-22.5,-12.5,1.18,2.87,"Falls, Recording, Grains, Drone",Endless stair,—
+38,37,Strange Attractor,revised,-25.33,-27.26,-23.2,-24.8,-14.1,0.53,4.34,"Falls, Recording, Grains, Drone",Endless stair,—
+39,38,The Sunken Forum,revised,-25.94,-26.51,-23.9,-24.5,-15.9,0.12,2.93,"Falls, Recording, Birds","Central Hall, York",macaws
+40,39,Temple of Tides,revised,-26.07,-26.84,-24.0,-24.8,-15.8,0.03,4.99,"Falls, Recording, Fire","Central Hall, York",fire
+41,40,Periapsis,revised,-25.9,-26.56,-23.8,-24.5,-15.3,0.12,3.48,"Falls, Recording, Grains, Drone",Endless stair,—
+42,41,Lunar Falls,revised,-26.62,-27.83,-24.6,-25.2,-14.5,1.05,3.35,"Falls, Recording, Grains, Drone",Endless stair,—
+43,42,Nix • Methane Sea,revised,-26.09,-27.36,-24.0,-24.3,-15.3,0.79,2.95,"Falls, Recording, Grains, Drone, Bells",Ice tunnel,—
+44,43,Boiling Mud Flats,retained,-28.93,-28.93,-26.4,-26.4,-14.5,0.08,3.46,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+45,44,Hot Springs,revised,-29.16,-25.93,-27.2,-23.5,-15.3,-0.07,3.17,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+46,45,Florida Electric,revised,-25.69,-25.9,-23.6,-23.9,-15.6,-0.05,4.68,"Falls, Recording, Grains, Drone",Cascɐdè gorge (synth),—
+47,46,Chain Reaction,revised,-26.13,-26.61,-24.1,-24.4,-16.1,0.03,4.65,"Falls, Recording, Grains, Drums","Central Hall, York",53 BPM
+48,47,Thunderhead,revised,-25.65,-24.99,-23.6,-23.1,-15.5,-0.08,3.26,"Falls, Recording, Grains, Drone",Cascɐdè gorge (synth),—
+49,48,Neon Negative,revised,-24.52,-27.24,-22.4,-25.0,-16.1,-0.04,3.01,"Falls, Recording, Grains, Metal, Fire","Central Hall, York",fire
+50,49,Scarlet Flyway,revised,-27.25,-28.57,-25.2,-26.8,-17.9,-0.12,3.1,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, macaws, crickets"
+51,50,River Glass,revised,-27.49,-27.62,-25.5,-25.4,-15.9,-0.04,3.24,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+52,51,Night Watch,revised,-36.01,-26.42,-34.2,-24.5,-15.4,-0.32,3.11,"Falls, Recording, Grains, Fire",Cascɐdè gorge (synth),fire
+53,52,Silver Nitrate,revised,-23.46,-23.73,-21.3,-21.5,-13.2,-0.01,4.81,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+54,53,The Ninth Bath,revised,-29.31,-28.81,-27.3,-26.2,-16.4,0.15,3.16,"Falls, Recording","Central Hall, York",—
+55,54,Thundersnow,revised,-27.54,-24.07,-25.5,-22.4,-14.2,-0.06,5.36,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+56,55,Saffron Moon,revised,-26.52,-27.45,-24.5,-24.4,-15.2,0.47,3.36,"Falls, Recording, Grains, Drone",Endless stair,—
+57,56,Black Transit,revised,-27.63,-25.23,-25.6,-23.5,-14.3,0.01,3.27,"Falls, Recording, Grains, Drone, Metal, Drums, Fire",Cascɐdè gorge (synth),"46 BPM, fire"
+58,57,Gravity Rose,revised,-25.05,-25.49,-23.0,-22.5,-13.4,1.22,2.44,"Falls, Recording, Grains, Drone",Endless stair,—
+59,58,Terminal Velocity,revised,-22.84,-28.9,-20.7,-26.8,-13.4,0.15,5.6,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"132 BPM, Glass splice"
+60,59,Mirror Test,revised,-28.37,-29.26,-26.4,-26.9,-16.3,-0.02,2.89,"Falls, Recording, Grains, Drone, Metal",Damped plate,—
+61,60,Three Against Two,revised,-24.73,-27.43,-22.6,-25.3,-14.4,0.51,3.5,"Falls, Recording, Grains, Drone, Metal, Rings",Damped plate,92 BPM
+62,61,Fault Line,revised,-24.04,-23.21,-22.0,-21.5,-13.0,-0.1,3.38,"Falls, Recording, Grains, Drone, Metal, Fire",Cascɐdè gorge (synth),fire
+63,62,Near and Far,revised,-26.71,-26.95,-24.7,-25.3,-16.8,-0.1,3.05,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, macaws, crickets"
+64,63,Beat Frequency,revised,-25.39,-26.71,-23.2,-24.7,-13.8,0.42,5.37,"Falls, Recording, Grains, Drone",Endless stair,—
+65,64,Bonus Lagoon,revised,-25.02,-26.25,-22.9,-23.8,-15.7,-0.07,3.19,"Falls, Recording, Birds, Bells",Cascɐdè gorge (synth),macaws
+66,65,Kiln Run,revised,-25.38,-25.55,-23.3,-23.8,-13.6,-0.18,4.15,"Falls, Recording, Grains, Drone, Metal, Drums, Fire",Cascɐdè gorge (synth),"93 BPM, fire"
+67,66,Memory Card Sea,revised,-26.66,-25.15,-24.6,-24.3,-14.3,-0.12,5.18,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"78 BPM, Tape chords"
+68,67,The Drowned Arcade,revised,-23.31,-23.7,-21.2,-21.7,-13.2,-0.05,4.89,"Falls, Recording, Grains, Drums, Fire",Cascɐdè gorge (synth),"107 BPM, fire"
+69,68,Tithe of Gold,revised,-27.6,-28.06,-25.6,-26.1,-17.3,0.17,2.72,"Falls, Recording, Choir, Bells","Central Hall, York",—
+70,69,The Pale Choir,revised,-29.6,-27.98,-27.6,-26.0,-15.9,0.05,2.84,"Falls, Recording, Grains, Choir","First Baptist, Nashville",—
+71,70,The Mercurial Well,revised,-27.7,-28.44,-25.7,-26.2,-16.4,0.64,2.85,"Falls, Recording, Grains, Drone, Metal, Fire","Central Hall, York",fire
+72,71,Harvest of Cinders,revised,-24.25,-24.59,-22.2,-22.4,-14.3,0.1,2.53,"Falls, Recording, Grains, Metal, Fire","Central Hall, York",fire
+73,72,Jade Cathedral,revised,-24.25,-24.29,-22.1,-22.1,-14.1,0.16,3.88,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+74,73,A Fire in the Snow,revised,-26.84,-23.05,-24.8,-21.4,-13.6,-0.12,2.73,"Falls, Recording, Grains, Fire",Wheldrake Wood,fire
+75,74,Last Flight Out,revised,-27.63,-25.91,-25.6,-24.0,-15.6,0.15,3.13,"Falls, Recording, Birds",Wheldrake Wood,macaws
+76,75,Storm Organ,revised,-23.88,-23.04,-21.8,-20.6,-12.7,0.23,4.11,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+77,76,Ruby Narrows,revised,-24.91,-27.16,-22.8,-24.1,-15.6,-0.0,3.16,"Falls, Recording, Grains",Ice tunnel,—
+78,77,Furnace of Stars,revised,-24.52,-23.5,-22.4,-21.5,-12.8,-0.31,3.89,"Falls, Recording, Grains, Drone, Metal, Fire",Endless stair,fire
+79,78,Two Oceans,revised,-27.83,-27.84,-25.8,-25.6,-15.3,-0.07,2.66,"Falls, Recording, Grains, Drone, Metal",Damped plate,—
+80,79,Lotus Engine,revised,-25.12,-29.23,-23.0,-27.6,-15.4,0.08,5.77,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"104 BPM, Rubber step"
+81,80,Rainforest A.M.,revised,-26.33,-26.33,-24.3,-24.2,-16.6,0.2,3.04,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+82,81,Flood Stage,revised,-23.6,-23.8,-21.5,-21.7,-13.8,-0.04,5.51,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+83,82,At Grass Height,revised,-25.61,-28.04,-23.5,-25.8,-16.7,-0.05,3.06,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+84,83,Under the Ice Shelf,revised,-30.48,-25.01,-28.5,-23.3,-15.0,-0.1,3.1,"Falls, Recording, Grains",Ice tunnel,—
+85,84,Inside the Plume,revised,-24.26,-24.92,-22.2,-22.4,-14.4,-0.05,3.39,"Falls, Recording",Cascɐdè gorge (synth),—
+86,85,Sandstone Oasis,revised,-29.04,-26.93,-27.1,-24.3,-15.9,-0.02,3.35,"Falls, Recording, Birds, Crickets",Pine clearing,"birdsong, crickets"
+87,86,Steam in the Cedars,revised,-29.88,-27.68,-27.9,-24.9,-15.7,0.23,3.47,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+88,87,Camp at Blue Hour,revised,-28.01,-27.42,-26.0,-25.5,-16.8,-0.22,2.82,"Falls, Recording, Birds, Crickets, Fire",Cascɐdè gorge (synth),"birdsong, crickets, fire"
+89,88,Wish You Were Here,revised,-26.4,-27.23,-24.3,-25.4,-17.5,0.08,3.06,"Falls, Recording, Birds, Crickets, Grains",Far shore,"birdsong, crickets"
+90,89,Missing Macaws,revised,-23.97,-24.16,-21.9,-22.3,-14.0,-0.09,2.95,"Falls, Recording, Birds, Grains",Cascɐdè gorge (synth),macaws
+91,90,Palette Thief,revised,-25.42,-25.19,-23.3,-23.3,-13.8,0.96,5.31,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"86 BPM, Firefly keys"
+92,91,Bad Registration,revised,-23.34,-26.34,-21.2,-24.2,-14.9,0.01,2.99,"Falls, Recording, Grains, Drums",Cascɐdè gorge (synth),115 BPM
+93,92,Four Shades of Moss,revised,-25.31,-28.37,-23.2,-27.0,-14.8,0.03,6.69,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"113 BPM, Stutter acid"
+94,93,Hotline 2400,revised,-23.78,-28.55,-21.7,-27.3,-14.3,0.17,6.65,"Falls, Recording, Grains, Drums, Synth, Fire",Bright steel plate,"96 BPM, Glass splice, fire"
+95,94,Tunnel Vision,revised,-24.88,-27.38,-22.8,-26.0,-13.7,0.41,6.46,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"135 BPM, Contrary motion"
+96,95,The Mirror Gives Way,revised,-25.42,-27.6,-23.3,-25.0,-14.3,-0.04,2.68,"Falls, Recording, Grains, Drone, Metal",Damped plate,—
+97,96,The Emerald Window,revised,-24.46,-24.69,-22.4,-22.7,-15.1,0.09,3.0,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+98,97,Before the Plunge,revised,-25.75,-26.7,-23.7,-24.2,-16.3,-0.05,3.76,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+99,98,Scarlet in Profile,revised,-26.13,-28.25,-24.1,-26.2,-17.6,0.14,3.15,"Falls, Recording, Birds, Grains",Wheldrake Wood,macaws
+100,99,Keeper of the Coals,revised,-26.38,-25.35,-24.3,-23.4,-13.7,-0.36,4.02,"Falls, Recording, Fire",Cascɐdè gorge (synth),fire
+101,100,The Sunken Sun,revised,-27.82,-27.72,-25.8,-25.5,-16.4,0.18,3.12,"Falls, Recording, Grains",Far shore,—
+102,101,The River Stops,revised,-28.93,-28.35,-26.8,-26.0,-15.9,-0.04,3.62,"Falls, Recording, Grains",Ice tunnel,—
+103,102,Porcelain Thread,revised,-26.34,-29.37,-24.3,-26.1,-14.5,0.16,2.89,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+104,103,The Dreaming Reef,revised,-25.33,-26.56,-23.2,-24.0,-14.3,0.83,2.5,"Falls, Recording, Grains, Drone, Choir",Far shore,—
+105,104,Glass Harmonica,revised,-24.52,-27.29,-22.4,-25.0,-14.7,-0.07,2.79,"Falls, Recording, Grains, Drone, Metal, Rings",Damped plate,76 BPM
+106,105,Exit Through Europa,revised,-27.29,-26.85,-25.2,-24.0,-15.0,0.79,3.23,"Falls, Recording, Grains, Drone, Drums",Ice tunnel,97 BPM
+107,106,Copper Mine,revised,-26.29,-28.61,-24.2,-25.7,-16.2,0.18,2.95,"Falls, Recording, Metal, Fire",R1 Reactor Hall,fire
+108,107,Motor Oil Mirage,revised,-25.04,-27.37,-23.0,-24.7,-13.7,0.28,2.51,"Falls, Recording, Grains, Drone",Cascɐdè gorge (synth),—
+109,108,Mycelium Engine,revised,-24.16,-24.89,-22.1,-23.0,-13.6,-0.42,5.57,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"81 BPM, Firefly keys"
+110,109,Time Is a River,revised,-25.2,-27.37,-23.1,-24.5,-15.9,0.04,6.09,"Falls, Recording",Pine clearing,—
+111,110,Solar Disc,revised,-22.64,-25.92,-20.5,-24.1,-14.3,-0.1,3.69,"Falls, Recording, Rings",Cascɐdè gorge (synth),101 BPM
+112,111,Last Raster,revised,-24.52,-27.42,-22.4,-26.0,-13.6,0.16,7.3,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"121 BPM, Glass splice"
+113,112,The Great Red Spot,revised,-25.03,-24.74,-22.9,-22.8,-13.4,1.14,3.68,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+114,113,Valles Marineris,revised,-25.88,-28.08,-23.8,-26.0,-16.7,-0.08,2.93,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+115,114,Four Stacks,revised,-24.85,-26.8,-22.8,-24.1,-14.8,0.16,3.09,"Falls, Recording, Metal, Drums",R1 Reactor Hall,79 BPM
+116,115,Shift Change,revised,-24.53,-28.18,-22.4,-26.8,-14.3,0.02,8.02,"Falls, Recording, Grains, Metal, Drums, Synth",Gated snare,"108 BPM, Quay steps"
+117,116,Dune Builder,revised,-24.29,-27.3,-22.2,-24.8,-15.9,0.01,2.83,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+118,117,Trouble in Paradise,revised,-23.24,-25.04,-21.1,-23.1,-14.4,-0.05,3.01,"Falls, Recording, Birds",Cascɐdè gorge (synth),macaws
+119,118,C Drive,revised,-24.52,-27.37,-22.4,-25.9,-14.1,-0.03,7.15,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"119 BPM, Stutter acid"
+120,119,Mode 13h,revised,-26.6,-29.09,-24.6,-27.7,-14.5,0.05,6.43,"Falls, Recording, Grains, Drums, Synth",Bright steel plate,"92 BPM, Glass splice"
+121,120,Black Mass,revised,-24.43,-29.32,-22.3,-26.3,-16.4,0.03,2.78,"Falls, Recording, Drone, Choir, Fire","First Baptist, Nashville",fire
+122,121,The Belfry,revised,-25.79,-28.36,-23.7,-25.8,-16.0,-0.09,3.88,"Falls, Recording, Bells","First Baptist, Nashville",—
+123,122,Moth Light,revised,-26.49,-27.96,-24.4,-25.6,-16.0,-0.49,2.66,"Falls, Recording, Fire","Central Hall, York",fire
+124,123,Blood Moon,revised,-24.88,-26.77,-22.8,-24.8,-14.9,-0.06,2.87,"Falls, Recording, Grains, Drone, Choir","First Baptist, Nashville",—
+125,124,Three Lanterns,revised,-24.15,-25.04,-22.0,-23.1,-15.4,0.0,3.04,"Falls, Recording, Crickets",Sea cliffs,crickets
+126,125,Firefly Garden,revised,-25.21,-25.46,-23.1,-23.8,-15.4,-0.1,3.03,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+127,126,Altar of Ice,revised,-28.29,-28.76,-26.3,-26.6,-15.5,-0.17,3.21,"Falls, Recording, Grains, Chant","First Baptist, Nashville",59 BPM
+128,127,After Midnight,revised,-24.37,-25.4,-22.3,-22.7,-13.7,0.16,4.24,"Falls, Recording, Grains, Metal, Drums",R1 Reactor Hall,78 BPM
+129,128,Fernwater Falls,revised,-24.5,-24.48,-22.4,-22.4,-14.5,-0.08,2.98,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+130,129,The Melt Line,revised,-25.27,-24.51,-23.2,-22.7,-14.3,-0.06,3.0,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+131,130,Palm Spring,revised,-26.01,-26.48,-23.9,-24.2,-16.9,0.05,3.12,"Falls, Recording, Birds, Crickets",Far shore,"birdsong, crickets"
+132,131,Bamboo Downpour,revised,-23.15,-23.51,-21.0,-21.4,-13.1,-0.02,4.82,"Falls, Recording, Birds, Crickets, Grains",Cascɐdè gorge (synth),"birdsong, crickets"
+133,132,Upland Switchback,revised,-26.85,-26.95,-24.8,-25.1,-16.9,-0.09,3.06,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+134,133,Under the Overhang,revised,-24.36,-25.43,-22.3,-23.4,-15.6,-0.02,3.11,"Falls, Recording",Sea cliffs,—
+135,134,October Narrows,revised,-25.79,-25.75,-23.7,-23.7,-15.9,0.27,3.05,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+136,135,Blue Hour at the Spill,revised,-25.17,-25.32,-23.1,-23.2,-15.8,0.1,2.99,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+137,136,Niagara · Horseshoe Falls,revised,-22.67,-22.69,-20.1,-20.3,-12.5,-0.11,3.95,"Falls, Recording",Cascɐdè gorge (synth),—
+138,137,Victoria Falls,revised,-22.43,-23.44,-19.8,-21.0,-12.6,0.03,4.06,"Falls, Recording",Sea cliffs,—
+139,138,Multnomah Falls,revised,-28.44,-28.44,-25.4,-25.4,-16.8,0.26,3.23,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+140,139,Latourell Falls,revised,-29.94,-26.82,-26.9,-23.7,-15.2,0.28,3.5,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+141,140,The Silent Bell,retained,-24.59,-24.59,-22.1,-22.1,-13.0,0.31,3.83,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+142,141,Foxglove Reach,revised,-25.25,-25.25,-23.1,-23.1,-15.3,-0.09,3.57,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+143,142,The Ferryman’s Toll,revised,-26.71,-25.54,-22.7,-23.4,-14.9,-0.0,5.96,"Falls, Recording, Bells","Central Hall, York",—
+144,143,Seven Bats at Dusk,revised,-15.61,-24.11,-14.1,-22.6,-14.2,0.34,2.96,"Falls, Grains, Drone",R1 Reactor Hall,—
+145,144,The Smith’s Hollow,revised,-19.87,-23.96,-18.3,-22.1,-13.2,0.12,6.69,"Falls, Recording, Drone, Fire",R1 Reactor Hall,fire
+146,145,Mooncap Grotto,revised,-32.75,-27.5,-29.4,-24.2,-12.4,0.65,9.75,"Falls, Recording, Birds, Crickets, Bells","Central Hall, York","birdsong, crickets"
+147,146,The Frost Seal,revised,-24.99,-24.01,-22.5,-21.6,-12.6,1.62,5.74,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+148,147,The Bell Foundry,revised,-17.73,-22.13,-15.8,-20.2,-11.2,0.95,4.34,"Falls, Recording, Drone, Bells, Drums, Fire","Central Hall, York","79 BPM, fire"
+149,148,The Crimson Oath,revised,-15.57,-23.09,-14.1,-21.6,-13.4,0.3,2.87,"Falls, Drone, Fire",R1 Reactor Hall,fire
+150,149,Storm at the Abbey,revised,-18.44,-23.45,-16.9,-21.6,-12.2,0.33,6.34,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+151,150,The First Peal,revised,-33,-26.41,-29.7,-23.5,-12.9,0.61,8.45,"Falls, Recording, Bells","Central Hall, York",—
+152,151,100% Electronica,revised,-24.85,-24.66,-22.8,-23.6,-11.8,0.03,10.4,"Falls, Recording, Grains, Rings, Synth",Digital concert hall,"100 BPM, Quay steps"
+153,152,Dial-Up Paradise,revised,-24.54,-26.9,-22.4,-24.9,-11.5,-0.0,6.97,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"96 BPM, Glass splice"
+154,153,Turbine House,revised,-24.43,-23.45,-22.3,-22.7,-11.4,0.1,8.54,"Falls, Recording, Grains, Drone, Rings, Synth",Digital concert hall,"128 BPM, Negative space"
+155,154,Mint Condition,revised,-23.66,-22.8,-21.5,-22.0,-10.9,0.06,5.34,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"120 BPM, Rubber step"
+156,155,Static Bloom,revised,-23.99,-23.39,-21.9,-22.1,-12.6,0.07,6.78,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"112 BPM, Firefly keys"
+157,156,Sunset in Misprint,revised,-24.31,-26.6,-22.2,-25.1,-12.5,0.23,9.75,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"105 BPM, Contrary motion"
+158,157,Bass Fissure,revised,-24.59,-24.1,-22.5,-23.1,-12.4,0.17,7.1,"Falls, Grains, Drums, Rings, Synth, Fire",Reverse gate,"144 BPM, Stutter acid, fire"
+159,158,Lunar Dub,revised,-26.29,-23.17,-24.2,-22.6,-11.6,-0.01,7.49,"Falls, Recording, Grains, Drone, Drums, Rings, Synth",Far shore,"80 BPM, Orchard dub"
+160,159,The Last Chord,revised,-24.3,-23.55,-22.2,-22.9,-12.6,0.17,8.19,"Falls, Recording, Grains, Rings, Synth",Cloud chamber,"108 BPM, Opal resolution"
+161,160,The Manta Garden,revised,-26.75,-27.3,-24.7,-25.3,-15.1,0.26,3.63,"Falls, Recording, Grains, Drone",Endless stair,—
+162,161,A Choir of Bells,revised,-26.73,-27.82,-24.7,-25.3,-15.1,0.86,2.63,"Falls, Recording, Grains, Drone, Choir, Bells",Endless stair,—
+163,162,The Gilded Shoal,revised,-26.82,-28.02,-24.8,-25.8,-15.2,0.68,3.74,"Falls, Recording, Grains, Drone, Drums",Endless stair,74 BPM
+164,163,Liberty After Rain,revised,-27.2,-28.69,-25.2,-26.2,-17.8,0.2,3.22,"Falls, Recording, Birds, Crickets, Grains",Wheldrake Wood,"birdsong, crickets"
+165,164,Cubensis Cathedral,revised,-27.33,-27.44,-25.3,-24.3,-16.1,-0.02,2.89,"Falls, Recording, Birds, Crickets, Grains, Choir","First Baptist, Nashville","birdsong, crickets"
+166,165,Symbiotic Sea,revised,-26.96,-27.35,-24.9,-24.8,-15.6,-0.02,2.89,"Falls, Recording, Birds, Crickets, Grains, Drone",Cascɐdè gorge (synth),"birdsong, crickets"
+167,166,Velvet Meridian,revised,-24.69,-23.48,-22.2,-21.3,-13.0,0.21,2.25,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+168,167,The Glass Observatory,revised,-15.9,-24.26,-14.4,-22.6,-14.3,0.33,2.7,"Falls, Grains, Drone",R1 Reactor Hall,—
+169,168,In the Shadow of Io,revised,-20.02,-26.58,-18.5,-24.9,-14.1,0.75,5.91,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+170,169,The Red Sacrament,revised,-15.7,-22.89,-14.2,-21.1,-13.1,0.28,2.97,"Falls, Drone, Choir",R1 Reactor Hall,—
+171,170,Cathedral of Ash,revised,-34.02,-25.6,-30.7,-22.8,-12.0,-0.25,7.08,"Falls, Recording, Bells, Fire","Central Hall, York",fire
+172,171,Soft Reset,revised,-18.26,-23.71,-16.3,-21.7,-12.4,1.37,5.63,"Falls, Recording, Grains, Drone, Bells, Metal, Drums","Central Hall, York",79 BPM
+173,172,Three Winters,revised,-29.36,-25.06,-25.4,-22.9,-13.6,-0.01,5.58,"Falls, Recording","Central Hall, York",—
+174,173,The Late Train,revised,-36.76,-28.34,-33.5,-25.2,-13.9,0.47,6.86,"Falls, Recording, Birds, Crickets, Bells","Central Hall, York","birdsong, crickets"
+175,174,Breakfast at 3 AM,revised,-17.96,-23.53,-16.0,-21.4,-11.6,0.61,5.35,"Falls, Recording, Drone, Bells, Drums","Central Hall, York",89 BPM
+176,175,Last Window Awake,revised,-24.65,-25.21,-22.2,-22.9,-13.0,0.24,5.16,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+177,176,Fish in the Monitor,revised,-20.04,-26.61,-18.5,-24.9,-14.1,0.38,6.98,"Falls, Recording, Drone",R1 Reactor Hall,—
+178,177,Rose Plotter,revised,-21.16,-23.06,-18.5,-20.5,-11.1,0.92,5.53,"Falls, Grains, Drone, Bells, Drums",Wheldrake Wood,154 BPM
+179,178,The Night Watchman,revised,-31.96,-25.79,-28.6,-22.7,-11.7,-0.46,10.46,"Falls, Recording, Bells","Central Hall, York",—
+180,179,Butter Beyond Orion,revised,-15.66,-22.71,-14.1,-21.1,-12.4,0.24,2.56,"Falls, Grains, Drone",R1 Reactor Hall,—
+181,180,Iguazú Falls,revised,-22.47,-23.33,-19.9,-20.8,-12.5,-0.08,4.27,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, macaws, crickets"
+182,181,Angel Falls,revised,-26.96,-26.95,-25.3,-25.2,-17.1,-0.2,3.05,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+183,182,Yosemite Falls,revised,-24.55,-24.55,-22.8,-22.8,-14.7,-0.2,3.05,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+184,183,Kaieteur Falls,revised,-25.94,-25.93,-22.8,-22.8,-14.4,0.27,3.45,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, macaws, crickets"
+185,184,Skógafoss,revised,-22.06,-22.76,-19.4,-20.4,-12.0,-0.08,4.29,"Falls, Recording",Cascɐdè gorge (synth),—
+186,185,Dettifoss,revised,-22.63,-22.56,-20.0,-20.1,-12.3,-0.07,3.49,"Falls, Recording",Cascɐdè gorge (synth),—
+187,186,Seljalandsfoss,revised,-24.63,-25.05,-22.2,-22.5,-15.6,0.01,3.07,"Falls, Recording",Sea cliffs,—
+188,187,Gullfoss,revised,-22.97,-23.45,-20.4,-21.0,-13.0,-0.08,4.18,"Falls, Recording",Cascɐdè gorge (synth),—
+189,188,Plitvice Lakes,revised,-31.12,-28.6,-27.1,-24.5,-15.7,0.35,3.44,"Falls, Recording, Birds, Crickets, Grains",Wheldrake Wood,"birdsong, crickets"
+190,189,Havasu Falls,revised,-23.69,-23.69,-21.9,-21.9,-13.8,-0.19,3.1,"Falls, Recording, Birds, Crickets",Cascɐdè gorge (synth),"birdsong, crickets"
+191,190,Bản Giốc–Detian Falls,revised,-26.04,-26.04,-22.9,-22.9,-14.1,0.28,3.3,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+192,191,Jog Falls,revised,-25.22,-25.22,-22.1,-22.1,-14.9,0.2,3.31,"Falls, Recording, Birds, Crickets",Wheldrake Wood,"birdsong, crickets"
+193,192,Tugela Falls,revised,-33.46,-28.81,-31.2,-26.3,-16.4,-0.07,3.48,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+194,193,Sutherland Falls,revised,-27.56,-26.65,-24.5,-23.5,-15.1,0.28,3.29,"Falls, Recording, Birds",Wheldrake Wood,birdsong
+195,194,Rhine Falls,revised,-22.41,-23.28,-19.8,-20.9,-12.5,-0.08,4.28,"Falls, Recording",Cascɐdè gorge (synth),—
+196,195,Shoshone Falls,retained,-23.07,-23.07,-21.3,-21.3,-13.3,-0.19,2.91,"Falls, Recording",Cascɐdè gorge (synth),—
+197,196,Grand Canyon · The Lost Spillway,revised,-22.81,-23.59,-21.3,-22.1,-13.1,-0.4,2.75,"Falls, Recording",Cascɐdè gorge (synth),—
+198,197,Sahara · The Green Return,revised,-25.45,-25.46,-22.8,-22.9,-12.3,0.1,5.5,"Falls, Recording, Birds, Crickets, Grains, Drone, Choir","Central Hall, York","birdsong, crickets"
+199,198,Giza · Nile Above the Stars,retained,-27.53,-27.53,-25.2,-25.2,-14.3,0.52,5.01,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+200,199,Death Valley · Badwater Break,revised,-23.8,-25.06,-21.8,-22.9,-14.1,-0.11,3.0,"Falls, Recording",Cascɐdè gorge (synth),—
+201,200,Everest · The White Stair,revised,-28.56,-27.38,-25.3,-24.1,-13.4,0.41,3.71,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+202,201,Valles Marineris · First Rain,retained,-27.47,-27.46,-24.7,-24.7,-14.1,-0.4,3.85,"Falls, Recording, Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+203,202,Yellowstone · Sky Vent,revised,-30.75,-26.28,-28.8,-24.2,-14.0,-0.1,3.18,"Falls, Recording, Grains",Cascɐdè gorge (synth),—
+204,203,Antarctica · The Black Lead,revised,-18.39,-23.68,-16.7,-21.8,-12.1,0.62,2.66,"Falls, Recording, Grains, Drone, Choir, Bells",R1 Reactor Hall,—
+205,204,"Parhelion Survey, 1973",revised,-20.19,-26.77,-18.6,-24.9,-14.4,-0.82,6.82,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),75 BPM
+206,205,The All-Night Substation,revised,-18.77,-23.86,-17.4,-22.2,-12.4,-1.36,8.67,"Falls, Drone, Metal, Drums",Cascɐdè gorge (synth),75 BPM
+207,206,The Lake Keeps Minutes,revised,-19.28,-24.02,-17.7,-22.2,-12.4,1.37,8.79,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),75 BPM
+208,207,Warm Earth at Station Four,revised,-22.41,-25.4,-20.8,-23.8,-13.5,-0.91,8.4,"Falls, Drone, Drums",Cascɐdè gorge (synth),75 BPM
+209,208,The Vacant Chair,revised,-16.95,-23.8,-16.0,-22.5,-12.9,1.28,8.05,"Falls, Drone, Metal",Cascɐdè gorge (synth),—
+210,209,Seven Names Under Water,revised,-19.84,-28.76,-18.3,-26.7,-15.5,0.92,7.64,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),75 BPM
+211,210,A Vote by Firelight,revised,-18.07,-25.24,-16.7,-23.6,-13.5,-1.13,6.54,"Falls, Drone, Bells, Drums, Fire",Cascɐdè gorge (synth),"75 BPM, fire"
+212,211,The Field Without Us,revised,-19.96,-27.2,-18.4,-24.8,-14.9,0.47,5.26,"Falls, Recording, Grains, Drone, Bells",Cascɐdè gorge (synth),—
+213,212,Windfall on Apricot Hill,revised,-25.9,-25.92,-23.9,-23.9,-14.1,-1.62,5.85,"Falls, Birds, Crickets, Drone, Bells, Drums",Cascɐdè gorge (synth),"90 BPM, birdsong, crickets"
+214,213,The Kingfisher Road,revised,-23.82,-23.77,-22.1,-22.0,-12.1,-1.55,5.46,"Falls, Birds, Crickets, Drone, Bells, Drums",Cascɐdè gorge (synth),"90 BPM, birdsong, macaws, crickets"
+215,214,The Chanterelle Post,revised,-25.05,-25.04,-23.1,-23.1,-13.1,-1.3,6.8,"Falls, Birds, Crickets, Drone, Bells",Cascɐdè gorge (synth),"birdsong, crickets"
+216,215,The Carp That Swallowed Summer,revised,-25.25,-26.4,-23.2,-24.2,-14.5,-0.62,5.83,"Falls, Recording, Drone, Bells, Drums",Cascɐdè gorge (synth),90 BPM
+217,216,The Hailstone Stair,revised,-24.89,-25.76,-23.1,-23.9,-13.8,-1.08,6.27,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),90 BPM
+218,217,Fire in the Seed Vault,revised,-24.59,-25.36,-22.9,-23.4,-14.1,-0.01,4.79,"Falls, Drone, Bells, Drums, Fire",Cascɐdè gorge (synth),"90 BPM, fire"
+219,218,Islands of the Updraft,revised,-23.35,-23.35,-21.5,-21.5,-12.3,-1.38,7.21,"Falls, Birds, Drone, Bells, Drums",Cascɐdè gorge (synth),"90 BPM, birdsong"
+220,219,A Thousand Green Tomorrows,revised,-25.59,-26.04,-23.6,-24.0,-13.6,-1.43,5.78,"Falls, Birds, Crickets, Drone, Bells, Drums",Cascɐdè gorge (synth),"90 BPM, birdsong, macaws, crickets"
+221,220,Vacancy in Flamingo Pink,revised,-21.81,-23.07,-20.1,-21.5,-12.3,0.87,5.39,"Falls, Crickets, Drone, Bells, Drums",Cascɐdè gorge (synth),"120 BPM, crickets"
+222,221,Westbound on the Canal,revised,-20.91,-22.2,-18.9,-20.2,-10.9,0.43,6.39,"Falls, Crickets, Drone, Bells, Drums",Cascɐdè gorge (synth),"120 BPM, crickets"
+223,222,Sawgrass Wiretap,revised,-21.99,-23.28,-20.1,-21.1,-11.9,0.17,5.23,"Falls, Crickets, Drone, Bells, Metal, Drums",Cascɐdè gorge (synth),"120 BPM, crickets"
+224,223,Operator at Lock Nine,revised,-21.33,-22.76,-19.4,-21.1,-11.3,-0.02,6.88,"Falls, Drone, Bells, Metal, Drums",Cascɐdè gorge (synth),120 BPM
+225,224,The Bottomless Deep End,revised,-21.79,-22.95,-19.6,-20.9,-11.5,1.28,5.95,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),120 BPM
+226,225,Last Call at the Spillway,revised,-20.52,-23.39,-18.9,-21.5,-11.3,0.35,7.32,"Falls, Drone, Bells, Drums",Cascɐdè gorge (synth),120 BPM
+227,226,The Levee Burns,revised,-18.11,-24.58,-17.0,-22.9,-12.9,-0.85,4.35,"Falls, Drone, Metal, Drums, Fire",Cascɐdè gorge (synth),"120 BPM, fire"
+228,227,Dial Tone at Sunrise,revised,-21.54,-24.06,-19.9,-22.4,-12.3,0.91,5.74,"Falls, Birds, Drone, Bells, Drums",Cascɐdè gorge (synth),"120 BPM, macaws"
+229,228,Vesper Quay,retained,-27.55,-27.53,-25.0,-25.0,-14.4,-0.63,5.17,"Falls, Recording, Birds, Grains, Drone, Choir, Bells",Sea cliffs,—
+230,229,The Saltfern Mill,revised,-24.52,-24.52,-22.0,-22.0,-12.3,0.04,4.74,"Falls, Recording, Birds, Grains, Drone, Choir, Bells, Drums",Pine clearing,"69 BPM, birdsong"
+231,230,Bellglass Sound,revised,-25.47,-25.01,-23.0,-22.5,-13.4,1.04,6.89,"Falls, Recording, Grains, Drone, Choir, Bells",Far shore,—
+232,231,The Two Moons of Rimewatch,retained,-27.5,-27.5,-24.5,-24.5,-14.7,0.51,3.02,"Falls, Recording, Grains, Drone, Choir, Bells",Ice tunnel,—
+233,232,The Clockmaker’s Well,revised,-15.98,-25.94,-14.8,-23.8,-13.2,1.1,5.35,"Falls, Recording, Grains, Drone, Choir, Bells, Drums",Gravity well,69 BPM
+234,233,The Tide That Climbs,retained,-23.86,-23.86,-21.5,-21.5,-12.1,-0.4,5.21,"Falls, Recording, Grains, Drone, Choir, Bells",Alpine cirque,—
+235,234,A Star Between the Shells,revised,-23.81,-23.94,-21.5,-21.6,-11.8,0.68,5.09,"Falls, Recording, Grains, Drone, Choir, Bells",Orbiting mirrors,—
+236,235,First Boat at Daybreak,retained,-27,-26.97,-24.5,-24.4,-13.9,-0.69,4.54,"Falls, Recording, Birds, Grains, Drone, Choir, Bells",Sea cliffs,—
+237,236,Single Thread,revised,-15.79,-24.32,-14.3,-22.6,-13.6,0.35,2.65,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+238,237,Three Measures of Chalk,revised,-33.63,-27.64,-30.3,-24.3,-12.5,0.65,9.75,"Falls, Recording, Bells","Central Hall, York",—
+239,238,Red at a Distance,retained,-27.22,-27.21,-25.2,-25.2,-14.0,-0.68,3.9,"Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+240,239,The Sand Clock,revised,-22.66,-23.7,-21.8,-22.8,-11.5,0.17,7.33,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"92 BPM, Rubber step"
+241,240,Nothing but Rings,revised,-26.27,-28.03,-24.8,-25.9,-15.5,0.5,6.12,"Falls, Recording, Grains, Drone, Rings",R1 Reactor Hall,72 BPM
+242,241,Unbroken Silver,retained,-25.71,-25.71,-23.5,-23.5,-12.6,0.35,4.08,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+243,242,Blue by Degrees,revised,-29.82,-28.35,-26.9,-25.4,-14.3,0.63,3.63,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+244,243,A Green Interval,revised,-26.66,-27.23,-24.1,-24.6,-13.7,0.35,3.79,"Falls, Recording, Birds, Crickets, Grains, Drone, Chant",Far shore,"56 BPM, birdsong, crickets"
+245,244,The Two Operators,revised,-22.41,-24.62,-20.5,-22.6,-12.4,1.44,5.98,"Falls, Grains, Drone, Metal, Drums, Rings",R1 Reactor Hall,64 BPM
+246,245,Sundog Passage,revised,-29.48,-28.29,-26.6,-25.4,-14.6,0.54,3.42,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+247,246,Amber in the Bell Jar,retained,-27.24,-27.24,-23.9,-23.9,-12.5,0.02,4.81,"Falls, Recording, Birds, Grains, Drone, Choir",Wheldrake Wood,—
+248,247,Burning through the Glass,revised,-25.82,-25.3,-23.6,-23.1,-12.3,0.53,3.81,"Falls, Recording, Grains, Drone, Choir, Bells, Drums, Fire","Central Hall, York","64 BPM, fire"
+249,248,Ultraviolet Orchard,revised,-27.93,-28.27,-25.7,-26.3,-14.2,-0.09,6.14,"Falls, Recording, Birds, Grains, Drone, Drums",Wheldrake Wood,"64 BPM, birdsong"
+250,249,Parallax at Dam Seven,revised,-23.99,-23.97,-22.0,-22.2,-11.8,-1.34,4.2,"Falls, Recording, Birds, Grains, Drone, Choir, Drums, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+251,250,The Aperture Opens,revised,-24.03,-24.03,-22.3,-22.3,-13.0,0.4,4.32,"Falls, Recording, Birds, Grains, Drone, Synth",Digital concert hall,"58 BPM, Tape chords, macaws"
+252,251,Runway beneath the Tide,revised,-20.57,-26.5,-19.0,-24.7,-14.5,0.47,5.72,"Falls, Recording, Drone",R1 Reactor Hall,—
+253,252,Green Screen at the End of the World,revised,-25.93,-26.91,-23.7,-24.9,-13.8,0.36,5.08,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+254,253,The Plumbing Department,revised,-26.75,-26.27,-24.8,-24.2,-12.8,-0.04,5.91,"Falls, Recording, Grains, Metal, Drums, Rings, Synth",Reverse gate,"151 BPM, Stutter acid"
+255,254,Executive Aquarium,revised,-19.62,-28.21,-18.1,-26.4,-15.9,0.47,6.15,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+256,255,Nothing on Channel Three,revised,-17.62,-23.45,-15.6,-21.4,-12.0,1.34,5.17,"Falls, Recording, Grains, Drone, Bells, Metal, Drums","Central Hall, York",79 BPM
+257,256,The Diner at Light Speed,revised,-26.63,-26.42,-25.0,-24.8,-13.7,0.24,6.81,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+258,257,Escape Key Observatory,revised,-24.16,-23.74,-22.2,-21.9,-11.4,-1.2,3.99,"Falls, Recording, Birds, Grains, Drone, Choir, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+259,258,Ninety-Nine Open Windows,revised,-21.16,-23.57,-18.5,-21.2,-10.7,0.89,6.97,"Falls, Grains, Drone, Bells, Drums",Wheldrake Wood,154 BPM
+260,259,Last Screen before Sleep,revised,-24.69,-24.87,-22.2,-22.2,-13.3,0.66,3.64,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+261,260,Under the Mango Trees,revised,-23.14,-24.04,-21.9,-22.8,-12.7,-0.25,7.01,"Falls, Recording, Birds, Grains, Drone, Drums, Rings, Synth",Far shore,"74 BPM, Orchard dub, macaws"
+262,261,Bees in the Amp,retained,-22.7,-22.7,-21.9,-21.9,-11.1,0.16,7.66,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"92 BPM, Rubber step"
+263,262,Through the Other Side,retained,-26.49,-26.49,-24.9,-24.9,-13.8,0.2,7.3,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+264,263,The Spores Have Clocks,retained,-26.58,-26.58,-24.6,-24.6,-13.1,0.09,6.27,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"151 BPM, Stutter acid"
+265,264,"Shallow End, 3:17 AM",retained,-23.9,-23.9,-22.2,-22.2,-12.7,0.33,4.33,"Falls, Recording, Grains, Drone, Synth",Digital concert hall,"58 BPM, Tape chords"
+266,265,Garden on the Switchboard,revised,-23.97,-23.93,-22.0,-22.1,-11.7,-1.24,4.22,"Falls, Recording, Birds, Grains, Drone, Choir, Drums, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+267,266,Canticle for an Empty Roof,revised,-28.7,-27.66,-25.8,-24.7,-13.8,-0.89,3.84,"Falls, Recording, Chant","First Baptist, Nashville",62 BPM
+268,267,The Choir below the Dam,revised,-20.29,-24.93,-17.4,-21.9,-10.8,-0.87,5.28,"Falls, Recording, Drone, Chant",R1 Reactor Hall,54 BPM
+269,268,Lanterns after Rain,revised,-27.34,-27.96,-23.8,-24.4,-13.7,-0.88,6.74,"Falls, Recording, Birds, Grains, Bells, Drums, Chant",Wheldrake Wood,76 BPM
+270,269,The Birds Answer First,revised,-26.4,-27.1,-23.9,-24.5,-13.9,0.59,3.59,"Falls, Recording, Birds, Crickets, Grains, Drone, Chant",Far shore,"56 BPM, birdsong, macaws, crickets"
+271,270,Divine Moment of Truth,retained,-27.13,-27.13,-24.4,-24.4,-13.3,-0.58,3.35,"Falls, Recording, Grains, Drone, Bells, Chant, Carrier",Cloud chamber,60 BPM
+272,271,Prism Tide,retained,-27.4,-27.4,-24.8,-24.8,-14.0,-0.52,4.06,"Falls, Recording, Grains, Drums, Rings, Synth, Carrier",Orbiting mirrors,"78 BPM, Firefly keys"
+273,272,Folded Halo,retained,-26.21,-26.21,-24.5,-24.5,-13.2,0.18,7.76,"Falls, Recording, Grains, Choir, Metal, Rings, Synth, Carrier",Endless stair,"106 BPM, Rubber step"
+274,273,Clear Return,revised,-28.12,-29.29,-25.2,-26.3,-14.8,-0.94,3.69,"Falls, Recording, Birds, Grains, Drone, Chant, Carrier",Pine clearing,"53 BPM, macaws"
+275,274,Into K-Space,revised,-17.24,-23.97,-16.4,-23.0,-11.7,-0.43,5.95,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"128 BPM, Rubber step"
+276,275,Broken Orbit Club,revised,-19.59,-24.89,-17.7,-23.3,-12.7,0.31,6.2,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"128 BPM, Contrary motion"
+277,276,The Floor Drops Out,revised,-20.11,-24.96,-17.9,-23.2,-13.1,-0.03,6.59,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"128 BPM, Stutter acid"
+278,277,Pale Blue Exit Sign,revised,-19.31,-22.77,-17.6,-21.1,-11.6,0.19,4.35,"Falls, Recording, Drone, Bells, Rings, Synth","Central Hall, York","128 BPM, Rubber step"
+279,278,The Blue Inheritance,revised,-23.06,-24.34,-21.1,-21.8,-12.9,-0.88,4.14,"Falls, Recording, Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+280,279,The Threadbare Sky,revised,-19.36,-24.35,-17.0,-21.7,-11.4,1.21,4.66,"Falls, Recording, Grains, Drone, Choir, Bells, Drums, Chant",R1 Reactor Hall,54 BPM
+281,280,The Drowned Choir,revised,-17.49,-23.64,-15.4,-21.3,-11.7,1.24,3.72,"Falls, Recording, Grains, Drone, Choir, Chant",R1 Reactor Hall,54 BPM
+282,281,The Bell of Rime,revised,-26.92,-25.78,-24.1,-22.9,-11.8,0.77,4.65,"Falls, Recording, Grains, Drone, Bells, Drums, Chant","First Baptist, Nashville",54 BPM
+283,282,The Mourning Mantle,revised,-21.86,-26.78,-20.9,-25.1,-14.7,-0.7,7.49,"Falls, Recording, Drone, Chant, Fire","First Baptist, Nashville","54 BPM, fire"
+284,283,A Crown for the Deep,revised,-23.92,-23.97,-21.6,-21.7,-11.6,1.19,5.36,"Falls, Recording, Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+285,284,The Last Ferryman,revised,-32.71,-25.28,-30.1,-22.6,-13.3,1.67,5.59,"Falls, Recording, Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+286,285,The Pale Flood,revised,-24.79,-28.09,-23.7,-26.4,-15.3,-0.52,7.75,"Falls, Recording, Drone, Choir, Bells, Chant","First Baptist, Nashville",54 BPM
+287,286,The White Causeway,revised,-27.26,-27.34,-23.9,-24.0,-13.2,0.2,4.36,"Falls, Recording, Birds, Crickets, Grains, Drone, Choir",Wheldrake Wood,"macaws, crickets"
+288,287,The Twin Stairways,revised,-25.74,-25.86,-23.5,-23.7,-12.8,0.35,4.07,"Falls, Recording, Crickets, Grains, Drone, Choir, Bells, Drums","Central Hall, York","64 BPM, crickets"
+289,288,Orchid Gate,revised,-26.92,-26.81,-23.9,-23.8,-13.6,0.24,2.61,"Falls, Recording, Birds, Crickets, Grains, Drone, Choir","Central Hall, York","macaws, crickets"
+290,289,The Flooded Ballcourt,revised,-24.64,-23.84,-20.6,-21.6,-13.4,-0.02,5.38,"Falls, Recording","Central Hall, York",—
+291,290,The Wind Gallery,revised,-18.58,-22.73,-16.9,-20.8,-11.9,0.57,2.44,"Falls, Recording, Crickets, Grains, Drone, Choir",R1 Reactor Hall,crickets
+292,291,Splayed Upon the Chac Mool,revised,-22.46,-24.59,-20.5,-22.6,-12.5,1.44,5.89,"Falls, Crickets, Grains, Drone, Metal, Drums",R1 Reactor Hall,"64 BPM, crickets"
+293,292,Mercury · Quicksilver,revised,-26.6,-26.36,-24.6,-24.3,-14.3,-0.47,3.63,"Grains, Drone, Choir, Bells, Metal","First Baptist, Nashville",—
+294,293,Venus · Sulfur Sky,revised,-15.4,-23.66,-13.9,-22.1,-12.9,0.3,2.38,"Falls, Drone, Fire",R1 Reactor Hall,fire
+295,294,Earth · The Blue Hour,revised,-26.7,-27.41,-23.7,-24.4,-14.5,0.3,3.31,"Falls, Recording, Grains, Drone, Choir","Central Hall, York",—
+296,295,Mars · Rust Tide,revised,-25.82,-25.96,-23.6,-23.7,-13.8,0.32,3.75,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+297,296,Jupiter · The Turning Sea,revised,-18.33,-22.71,-16.8,-20.9,-11.5,0.31,8.08,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+298,297,Saturn · Between the Rings,revised,-24.84,-24.28,-22.4,-21.8,-13.0,0.19,3.74,"Falls, Recording, Grains, Drone, Bells, Metal","First Baptist, Nashville",—
+299,298,Uranus · Sideways Light,revised,-29.58,-28.39,-26.7,-25.5,-14.7,0.52,3.41,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+300,299,Neptune · Eye of the Wind,revised,-18.48,-24.19,-16.8,-22.2,-12.6,0.66,2.15,"Falls, Recording, Grains, Drone, Choir",R1 Reactor Hall,—
+301,300,Blackwater Exchange,revised,-18.6,-25.97,-17.1,-23.9,-13.3,0.61,3.86,"Falls, Recording, Grains, Drone, Metal, Drums, Rings",R1 Reactor Hall,82 BPM
+302,301,Caustic Violet,revised,-14.91,-24.95,-12.9,-22.6,-12.9,1.41,3.6,"Falls, Recording, Grains, Drone, Bells, Drums",R1 Reactor Hall,82 BPM
+303,302,Last Watch,revised,-19.2,-25.77,-17.6,-23.6,-12.9,0.82,3.15,"Falls, Recording, Grains, Drone, Choir, Bells, Metal, Drums, Fire",R1 Reactor Hall,"82 BPM, fire"
+304,303,Rain Debt,revised,-25.7,-23.81,-23.5,-21.3,-11.8,1.1,3.55,"Falls, Recording, Grains, Drone, Bells",R1 Reactor Hall,—
+305,304,Red Line South,revised,-20.72,-27.64,-19.1,-25.8,-15.1,0.9,5.23,"Falls, Recording, Drone, Metal, Drums, Rings, Fire",R1 Reactor Hall,"82 BPM, fire"
+306,305,The Cobalt Works,revised,-19.18,-25.45,-17.2,-23.1,-12.8,0.92,4.71,"Falls, Recording, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+307,306,Cloud Customs,revised,-20.1,-24,-18.0,-21.5,-12.2,1.05,3.09,"Falls, Recording, Grains, Drone, Choir, Bells",R1 Reactor Hall,—
+308,307,Reservoir of Air,revised,-20.14,-25.47,-17.7,-22.4,-13.4,1.26,2.83,"Falls, Recording, Grains, Drone, Bells",R1 Reactor Hall,—
+309,308,After Closing,revised,-16.61,-25.52,-15.6,-23.8,-13.3,0.01,2.68,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+310,309,Last Exit,revised,-22.48,-28.01,-21.1,-26.3,-15.2,1.33,5.07,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+311,310,Nine Steps Under,revised,-21.65,-27.01,-19.5,-24.7,-13.2,0.19,3.5,"Falls, Recording, Drone, Chant",R1 Reactor Hall,54 BPM
+312,311,A Room for Noon,revised,-16.37,-23.67,-14.4,-21.7,-11.9,-0.05,3.15,"Falls, Recording, Grains, Drone, Synth",R1 Reactor Hall,"58 BPM, Tape chords"
+313,312,The Wrong Floor,revised,-20.38,-24.2,-18.8,-22.3,-11.8,0.73,3.13,"Falls, Recording, Grains, Drone, Choir, Bells, Drums",R1 Reactor Hall,64 BPM
+314,313,The Other End,revised,-23,-26.74,-20.8,-24.4,-13.8,1.27,4.75,"Grains, Drone, Choir, Bells",R1 Reactor Hall,—
+315,314,The Singing Spine,revised,-20.61,-25.09,-20.0,-22.9,-12.7,0.17,1.8,"Falls, Recording, Grains, Drone, Metal",R1 Reactor Hall,—
+316,315,Amber Lens,revised,-18.76,-24.7,-17.2,-22.8,-12.3,-0.45,5.94,"Grains, Drone, Choir, Bells",R1 Reactor Hall,—
+317,316,The Brine Organ,revised,-17.53,-23.06,-15.9,-21.2,-11.8,0.13,8.77,"Falls, Recording, Drone, Drums",R1 Reactor Hall,60 BPM
+318,317,Salvage Weather,retained,-27.03,-26.91,-24.9,-24.7,-12.8,0.22,2.27,"Falls, Recording, Grains, Drone, Choir, Bells, Metal, Drums","Central Hall, York",64 BPM
+319,318,Weld Light,revised,-26.05,-27.73,-24.0,-25.5,-14.3,-0.4,4.84,"Falls, Recording, Drone, Bells, Drums","Central Hall, York",79 BPM
+320,319,The Last Dry Dock,revised,-27.46,-28.3,-25.6,-26.4,-14.6,1.33,6.35,"Falls, Grains, Drone, Metal, Drums","Central Hall, York",64 BPM
+321,320,Platform Zero,revised,-14.71,-25.73,-13.6,-23.3,-13.2,0.28,3.8,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+322,321,All Change,revised,-17.05,-24.38,-15.0,-22.3,-11.8,-1.03,3.53,"Falls, Recording, Grains, Drone, Synth",R1 Reactor Hall,"58 BPM, Tape chords"
+323,322,Up Service,revised,-21.4,-26.1,-19.9,-24.3,-14.1,-0.18,6.55,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+324,323,The Return Ticket,revised,-22.21,-27.1,-19.6,-24.4,-13.3,-0.16,3.79,"Falls, Recording, Drone, Chant",R1 Reactor Hall,54 BPM
+325,324,Double Exposure,revised,-26.58,-26.67,-24.0,-24.0,-13.2,0.85,3.31,"Falls, Recording, Grains, Drone, Chant",Far shore,56 BPM
+326,325,Evensong on Salt,revised,-22.86,-24.91,-22.0,-23.9,-13.1,0.16,7.02,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"92 BPM, Rubber step"
+327,326,Two Days on Cinder,revised,-22.65,-25.26,-20.7,-23.3,-13.0,1.28,4.42,"Falls, Grains, Drone, Metal, Drums, Fire",R1 Reactor Hall,"64 BPM, fire"
+328,327,Three Colors of Noon,revised,-26.23,-25.99,-24.5,-24.3,-13.2,0.19,7.13,"Falls, Recording, Grains, Choir, Metal, Rings, Synth, Carrier",Endless stair,"106 BPM, Rubber step"
+329,328,The Big Drip,revised,-26.7,-26.79,-24.7,-24.7,-13.4,0.07,6.28,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"151 BPM, Stutter acid"
+330,329,The Apricot Sea,revised,-26.65,-27.51,-25.1,-25.9,-13.7,0.27,7.75,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+331,330,A Quiet Appetite,revised,-28.02,-28.29,-25.7,-26.2,-14.1,-0.08,6.27,"Falls, Recording, Birds, Crickets, Grains, Drone, Drums",Wheldrake Wood,"64 BPM, birdsong, crickets"
+332,331,The Night Crew,revised,-21.17,-23.66,-18.5,-20.9,-11.1,0.46,6.13,"Falls, Grains, Drone, Bells, Metal, Drums",Damped plate,154 BPM
+333,332,Inside the Petal,revised,-27.58,-27.44,-25.0,-24.9,-15.1,-0.69,3.83,"Falls, Recording, Grains, Drums, Rings, Synth, Carrier",Orbiting mirrors,"78 BPM, Firefly keys"
+334,333,Soft Circuit,revised,-24.25,-24.16,-22.3,-22.4,-11.9,-1.4,4.29,"Falls, Recording, Birds, Grains, Drone, Choir, Drums, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+335,334,Water for Bones,revised,-18.1,-24.13,-16.1,-22.2,-12.2,1.52,5.72,"Falls, Recording, Drone, Bells, Drums","Central Hall, York",79 BPM
+336,335,A Measure of Rain,revised,-28.82,-28.24,-25.9,-25.4,-14.5,-0.97,3.77,"Falls, Recording, Grains, Chant","First Baptist, Nashville",62 BPM
+337,336,The Lacquer Garden,revised,-27.68,-28.54,-24.1,-24.9,-14.5,-0.77,6.67,"Falls, Recording, Birds, Grains, Bells, Drums, Chant",Wheldrake Wood,76 BPM
+338,337,The White Cut,revised,-22.58,-24.3,-20.7,-22.2,-12.0,1.15,5.22,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+339,338,Neon Mycelium,revised,-28.13,-28.27,-25.9,-25.9,-14.4,-0.14,5.83,"Falls, Recording, Birds, Grains, Drone, Drums",Wheldrake Wood,64 BPM
+340,339,Snow Above Stillwater,revised,-29.6,-28.96,-26.7,-25.9,-13.7,0.6,4.41,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+341,340,Two Little Pines,revised,-27.26,-27.29,-23.9,-24.0,-12.6,0.03,4.78,"Falls, Recording, Birds, Grains, Drone, Choir",Wheldrake Wood,birdsong
+342,341,The Last Warm Light,revised,-27.03,-27.05,-24.0,-24.0,-13.8,0.43,2.18,"Falls, Recording, Birds, Crickets, Grains, Drone, Choir","Central Hall, York",crickets
+343,342,A Place for the Mist,revised,-25.11,-25.85,-22.6,-23.5,-13.9,0.35,4.16,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+344,343,Parrot Patrol,revised,-24.13,-24.12,-22.4,-22.4,-12.9,0.4,4.27,"Falls, Recording, Birds, Grains, Drone, Synth",Digital concert hall,"58 BPM, Tape chords, macaws"
+345,344,The Bronze Giant,revised,-22.75,-22.8,-21.9,-22.0,-11.4,0.08,8.12,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"92 BPM, Rubber step"
+346,345,Redline at Perihelion,revised,-26.76,-27.34,-25.2,-25.5,-14.1,0.11,6.55,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+347,346,A Lantern in the Rain,revised,-27.62,-28.45,-24.1,-24.8,-14.4,-0.8,6.69,"Falls, Recording, Birds, Grains, Bells, Drums, Chant",Wheldrake Wood,76 BPM
+348,347,The Ghost Line,revised,-22.54,-24.39,-20.6,-22.3,-13.0,1.28,5.27,"Falls, Grains, Drone, Metal, Drums, Rings",R1 Reactor Hall,64 BPM
+349,348,Tide at Daybreak,revised,-26.52,-27.28,-24.0,-24.7,-14.0,0.7,3.6,"Falls, Recording, Birds, Crickets, Grains, Drone, Chant",Far shore,"56 BPM, birdsong, crickets"
+350,349,The Mill Without a Key,revised,-28.79,-28.49,-25.9,-25.6,-14.6,-1.04,3.79,"Falls, Recording, Grains, Drums, Chant","First Baptist, Nashville",62 BPM
+351,350,Customs on Europa,revised,-26.17,-25.94,-24.0,-23.7,-13.1,0.44,3.91,"Falls, Recording, Grains, Drone, Choir, Bells, Drums, Rings","Central Hall, York",64 BPM
+352,351,First World.wrl,revised,-24.19,-24.1,-22.2,-22.3,-11.9,-1.26,4.24,"Falls, Recording, Birds, Grains, Drone, Choir, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+353,352,Wireframe Island,revised,-17.82,-24.05,-15.8,-22.1,-12.1,1.49,5.7,"Falls, Recording, Drone, Bells, Drums","Central Hall, York",79 BPM
+354,353,Channel 85,revised,-26.71,-26.67,-25.1,-25.0,-14.2,0.26,6.93,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+355,354,After the Test Card,revised,-21.3,-23.66,-18.7,-21.0,-11.4,0.89,6.0,"Falls, Grains, Drone, Bells, Drums",Wheldrake Wood,154 BPM
+356,355,The Last Bend,revised,-26.99,-27.02,-23.6,-23.7,-12.3,0.04,4.7,"Falls, Recording, Birds, Grains, Drone, Choir",Wheldrake Wood,birdsong
+357,356,Clear Over the Lip,revised,-24.73,-23.08,-20.7,-20.8,-12.9,-0.0,4.77,"Falls, Recording","Central Hall, York",—
+358,357,In the White Room,revised,-22.37,-22.71,-20.2,-20.3,-12.5,-0.05,2.97,"Falls, Recording",Cascɐdè gorge (synth),—
+359,358,The Downstream Side,revised,-18.47,-23.45,-16.9,-21.6,-12.1,0.3,5.54,"Falls, Recording, Drone",R1 Reactor Hall,—
+360,359,Rain at the Narrows,revised,-32.58,-27.48,-29.2,-24.2,-12.3,0.65,9.75,"Falls, Recording, Crickets, Bells","Central Hall, York",crickets
+361,360,Ice in the Blue Hour,revised,-29.21,-27.25,-26.3,-24.0,-12.3,0.36,4.2,"Falls, Recording, Grains, Drone, Bells, Drums","First Baptist, Nashville",64 BPM
+362,361,First Draw,revised,-28.16,-27.8,-25.9,-25.5,-13.4,-0.03,3.83,"Falls, Recording, Birds, Grains, Drone, Choir",Wheldrake Wood,—
+363,362,Maple After Rain,revised,-31.5,-27.63,-28.3,-24.6,-14.2,0.08,3.79,"Falls, Recording, Grains, Bells","Central Hall, York",—
+364,363,Heather Honey,revised,-43.38,-28.94,-39.7,-25.9,-14.1,0.36,2.24,"Falls, Recording, Grains","Central Hall, York",—
+365,364,Blackstrap Nocturne,revised,-23.43,-28.71,-22.2,-27.0,-15.9,0.75,7.03,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+366,365,Before the First Road,revised,-26.24,-26.26,-23.2,-23.3,-12.2,0.17,5.25,"Falls, Recording, Birds, Crickets, Grains, Drone, Choir",Wheldrake Wood,"birdsong, crickets"
+367,366,The Court of White Leaves,retained,-27.36,-27.36,-24.8,-24.8,-14.3,-0.88,3.66,"Falls, Recording, Chant","First Baptist, Nashville",62 BPM
+368,367,The Drowned Forge,revised,-19.91,-24.34,-17.1,-21.4,-10.8,-0.71,4.81,"Falls, Recording, Drone, Chant",R1 Reactor Hall,54 BPM
+369,368,The Oath Stones,retained,-24.11,-24.11,-21.5,-21.5,-12.7,0.13,3.35,"Falls, Recording, Grains, Drone, Choir, Bells","First Baptist, Nashville",—
+370,369,The Red Mountain,revised,-23.3,-27.97,-22.0,-26.3,-15.3,0.36,6.31,"Falls, Recording, Drone, Fire",R1 Reactor Hall,fire
+371,370,Beyond the Western Rain,revised,-26.06,-26.55,-23.6,-24.0,-13.7,0.37,4.08,"Falls, Recording, Grains, Drone, Chant",Far shore,56 BPM
+372,371,Annex D,revised,-25.94,-26.63,-23.7,-24.4,-13.8,0.54,4.64,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+373,372,Temple of the Glowing Orb,revised,-28.74,-27.14,-25.8,-24.2,-14.0,-0.62,3.56,"Falls, Recording, Chant","First Baptist, Nashville",62 BPM
+374,373,The Windmill Demo,revised,-24.17,-24.94,-22.2,-23.1,-12.5,-1.63,3.98,"Falls, Recording, Birds, Grains, Drone, Choir, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+375,374,Towers on 28.8,revised,-22.56,-25.34,-20.6,-23.3,-13.1,1.52,6.25,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+376,375,Space Two,revised,-18.04,-23.84,-16.1,-21.8,-11.9,0.81,5.83,"Falls, Recording, Grains, Drone, Bells, Drums","Central Hall, York",79 BPM
+377,376,Please Move the Mouse,revised,-21.02,-22.52,-18.4,-19.7,-10.9,0.62,6.41,"Falls, Grains, Drone, Bells, Drums",Wheldrake Wood,154 BPM
+378,377,The Last Two Points,revised,-25.91,-27.09,-23.7,-24.9,-13.5,0.11,4.64,"Falls, Recording, Grains, Drone, Choir, Bells, Drums","Central Hall, York",64 BPM
+379,378,Somebody Left the Lights On,revised,-26.71,-27.74,-24.7,-25.6,-13.6,-0.06,6.56,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"151 BPM, Stutter acid"
+380,379,Three Windows Past Midnight,revised,-15.57,-23.2,-14.1,-21.7,-13.6,0.32,2.9,"Falls, Drone",R1 Reactor Hall,—
+381,380,Rain on the Desktop,revised,-24,-24.18,-22.1,-22.4,-11.8,-1.21,4.11,"Falls, Recording, Birds, Grains, Drone, Choir, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+382,381,Phosphor Burn,revised,-17.82,-23.41,-15.8,-21.4,-11.9,1.35,5.49,"Falls, Recording, Grains, Drone, Bells, Drums","Central Hall, York",79 BPM
+383,382,Palette at the End of the Disk,revised,-24.02,-24.09,-22.3,-22.4,-13.1,0.38,4.3,"Falls, Recording, Grains, Drone, Bells, Synth",Digital concert hall,"58 BPM, Tape chords"
+384,383,Nobody at the Terminal,revised,-22.41,-25.04,-20.5,-23.1,-13.1,1.56,6.67,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+385,384,A Vein of Glass,revised,-24.08,-24.27,-22.1,-22.5,-12.1,-1.31,4.29,"Falls, Recording, Birds, Grains, Drone, Choir, Chant, Synth",Cloud chamber,"66 BPM, Firefly keys"
+386,385,Peacock Boundary,revised,-22.44,-23.9,-20.5,-21.8,-11.7,1.2,6.15,"Falls, Grains, Drone, Bells, Metal, Drums",R1 Reactor Hall,64 BPM
+387,386,The Copper Seahorse,revised,-25.86,-25.75,-23.7,-23.5,-13.0,0.24,4.18,"Falls, Recording, Grains, Drone, Choir, Bells, Metal, Drums, Rings","Central Hall, York",64 BPM
+388,387,Keel of the Burning Ship,revised,-15.59,-22.76,-14.1,-21.0,-12.6,0.33,2.48,"Falls, Grains, Drone",R1 Reactor Hall,—
+389,388,Three Mouths of the River,revised,-17.86,-23.66,-15.9,-21.8,-11.7,1.59,6.0,"Falls, Recording, Drone, Bells, Drums, Rings","Central Hall, York",79 BPM
+390,389,Flood Control Room,revised,-20.32,-28.31,-18.9,-26.5,-14.9,-0.34,4.66,"Falls, Recording, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+391,390,Weathering Yard,revised,-20.69,-24.76,-18.9,-22.7,-11.6,-0.57,2.53,"Falls, Recording, Grains, Drone, Choir, Bells, Drums",R1 Reactor Hall,64 BPM
+392,391,Acid Test No. 5,revised,-15.76,-22.68,-13.7,-20.1,-10.7,0.92,4.97,"Falls, Grains, Drone, Bells, Drums",R1 Reactor Hall,154 BPM
+393,392,Chromium Test Chamber,revised,-25.85,-25.75,-24.0,-24.3,-13.1,0.47,4.92,"Falls, Recording, Grains, Drums, Rings, Synth",R1 Reactor Hall,"151 BPM, Stutter acid"
+394,393,Tile Works at Dawn,revised,-24.43,-24.84,-22.0,-22.0,-11.4,0.32,2.88,"Falls, Recording, Grains, Chant",R1 Reactor Hall,62 BPM
+395,394,Signal Check,revised,-37.36,-37.54,-34.1,-34.3,-21.7,0.48,9.98,"Falls, Recording, Bells","Central Hall, York",—
+396,395,A Voice in the Ferns,revised,-26.65,-28.69,-24.1,-25.8,-14.4,1.2,2.63,"Falls, Recording, Grains, Drone, Chant",Far shore,56 BPM
+397,396,Below the Kick,revised,-21.59,-28.04,-20.0,-26.3,-15.9,0.32,8.0,"Falls, Recording, Drone",R1 Reactor Hall,—
+398,397,Pinprick Rain,revised,-26.8,-27.74,-24.8,-25.8,-13.0,-0.04,6.92,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"151 BPM, Stutter acid"
+399,398,The Colour of a Chord,revised,-24.65,-25.27,-22.2,-22.7,-13.1,0.16,3.62,"Falls, Recording, Grains, Drone, Bells","First Baptist, Nashville",—
+400,399,Hot Master,revised,-26.69,-26.1,-25.1,-24.6,-13.9,0.22,6.61,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"137 BPM, Contrary motion"
+401,400,One Step from the Edge,new,—,-22.57,—,-20.6,-12.1,-0.07,3.01,"Falls, Recording, Birds, Grains",Cascɐdè gorge (synth),birdsong
+402,401,Cold Flow,new,—,-25.67,—,-22.7,-13.7,0.06,2.46,"Falls, Recording, Birds, Grains",Cascɐdè gorge (synth),birdsong
+403,402,First Light in Amber,new,—,-27.83,—,-25.3,-13.6,-0.12,4.46,"Falls, Recording, Birds, Grains, Drone, Choir",Wheldrake Wood,birdsong
+404,403,A Pocket of Air,new,—,-28.67,—,-25.7,-13.6,0.37,4.19,"Falls, Recording, Grains, Bells","Central Hall, York",—
+405,404,Heather Under Glass,new,—,-28.04,—,-25.3,-15.1,0.36,2.29,"Falls, Recording, Grains","Central Hall, York",—
+406,405,The Last Molasses,new,—,-28.62,—,-26.9,-15.6,0.58,6.22,"Falls, Recording, Grains, Drone",R1 Reactor Hall,—
+407,406,Liquid Negative,new,—,-26.7,—,-24.3,-14.2,-0.29,2.6,"Falls, Recording, Grains, Drone, Metal",Damped plate,—
+408,407,The Sun at Your Back,new,—,-25.72,—,-23.3,-14.6,-0.05,3.18,"Falls, Recording, Birds, Grains",Cascɐdè gorge (synth),birdsong
+409,408,A Bow by Moonlight,new,—,-27.26,—,-24.2,-15.2,-0.02,3.44,"Falls, Recording, Crickets",Cascɐdè gorge (synth),crickets
+410,409,Catchment,new,—,-22.42,—,-20.7,-11.1,0.05,6.47,"Falls, Recording, Birds, Grains, Drone, Drums, Rings, Synth",Far shore,"74 BPM, Orchard dub, birdsong"
+411,410,"Two Bodies, One Shadow",new,—,-22.79,—,-21.7,-10.8,-0.07,7.35,"Falls, Recording, Grains, Bells, Metal, Drums, Rings, Synth",Damped plate,"92 BPM, Rubber step"
+412,411,Nickel Orchard,new,—,-24.41,—,-23.1,-12.6,0.28,4.96,"Falls, Recording, Grains, Drone, Metal, Rings, Synth",Damped plate,"108 BPM, Negative space"
+413,412,Twelve Places at Midnight,new,—,-23.54,—,-23.4,-11.5,-0.07,7.9,"Falls, Recording, Grains, Rings, Synth",Digital concert hall,"108 BPM, Quay steps"
+414,413,Quadratic Bloom,new,—,-26.76,—,-24.7,-14.3,0.79,4.26,"Falls, Grains, Drone, Metal, Drums",R1 Reactor Hall,64 BPM
+415,414,Spare Parts for the Sun,new,—,-26.59,—,-24.5,-13.7,0.52,7.55,"Falls, Recording, Grains, Choir, Bells, Metal, Drums, Rings, Synth",Gated snare,"141 BPM, Contrary motion"
+416,415,Static in the Fruit Bowl,new,—,-25.84,—,-24.2,-11.1,-0.04,8.17,"Falls, Recording, Grains, Drums, Rings, Synth",Reverse gate,"108 BPM, Glass splice"
+417,416,The Orchard Is Weightless,new,—,-22.87,—,-22.4,-11.1,0.09,7.98,"Falls, Recording, Birds, Grains, Rings, Synth",Cloud chamber,"108 BPM, Opal resolution, birdsong"

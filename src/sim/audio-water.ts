@@ -1,0 +1,66 @@
+import type { AudioDesign } from './audio-design'
+import type { audioNodes } from './audio-nodes'
+
+// Leave space between short spray bursts. The three phases never reset at
+// a scene boundary. A larger discharge brings more of the turbulent layer
+// up to the surface without changing the mixer's channel or send trims.
+export function whitewater(
+  nodes: ReturnType<typeof audioNodes>,
+  deep: AudioNode,
+  wind: AudioNode,
+  water: AudioNode,
+) {
+  const { ctx, gain, filter, oscillator, set } = nodes
+  function rounded(type: 'lowpass' | 'highpass', frequency: number) {
+    const f = filter(type, frequency)
+    f.Q.value = -3.02
+    return f
+  }
+
+  const slow = oscillator(0.073)
+  const swell = oscillator(0.239)
+  const ripples = oscillator(0.817)
+  slow.connect(gain(0.091)).connect(swell.frequency)
+  swell.connect(gain(0.38)).connect(ripples.frequency)
+  const crest = ctx.createWaveShaper()
+  crest.curve = Float32Array.from({ length: 129 }, (_, i) => Math.max(0, (i - 48) / 80) ** 2)
+  slow.connect(gain(0.16)).connect(crest)
+  swell.connect(gain(0.41)).connect(crest)
+  ripples.connect(gain(0.57)).connect(crest)
+
+  const roar = gain(0)
+  const bottom = rounded('lowpass', 510)
+  const weight = gain(0.91)
+  deep.connect(rounded('highpass', 48)).connect(bottom).connect(weight).connect(roar).connect(water)
+  slow.connect(gain(0.09)).connect(weight.gain)
+  swell.connect(gain(0.13)).connect(weight.gain)
+  swell.connect(gain(112)).connect(bottom.frequency)
+
+  const spray = gain(0)
+  const hiss = rounded('lowpass', 3400)
+  const flurry = gain(0.53)
+  wind.connect(rounded('highpass', 920)).connect(hiss).connect(flurry).connect(spray).connect(water)
+  crest.connect(gain(0.94)).connect(flurry.gain)
+  crest.connect(gain(2300)).connect(hiss.frequency)
+
+  // Preserve some of the mid-range wash of the field recording while
+  // decoding or offline. Raw noise ran about 10 dB hotter than the loop.
+  const substitute = gain(0.3)
+  deep.connect(rounded('highpass', 145)).connect(rounded('lowpass', 3400)).connect(substitute)
+
+  function update(s: AudioDesign, intensity: number) {
+    const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)
+    set(bottom.frequency, 370 + 290 * energy, 0.21)
+    set(hiss.frequency, 2450 + 1620 * energy, 0.21)
+    set(ripples.frequency, 0.67 + 0.87 * energy, 0.28)
+    set(roar.gain, 0.0075 * s.audioRoar * (0.53 + 0.47 * Math.sqrt(s.audioRoar / 100)))
+    set(spray.gain, 0.0118 * s.audioSpray * (0.64 + 0.36 * Math.sqrt(s.audioSpray / 100)))
+  }
+  return { update, substitute }
+}
+
+// Broad high-frequency bands collect more noise at the same Q. Reduce
+// their make-up gain as the played harmonic rises to avoid piercing notes.
+export function grainTrim(hz: number) {
+  return 4.35 * Math.min(1, Math.sqrt(620 / hz))
+}

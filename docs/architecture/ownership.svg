@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="226" viewBox="0 0 900 226" role="img" aria-labelledby="title desc">
+  <title id="title">Cascɐdè runtime ownership</title>
+  <desc id="desc">CascadeLab owns Lab. Lab manages the frame loop, audio, detector and a Stage. Each Stage owns a CameraRig, a Simulation and a Renderer.</desc>
+  <defs>
+    <linearGradient id="deep" x2=".7" y2="1">
+      <stop stop-color="#163237"/>
+      <stop offset="1" stop-color="#071619"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0 10 5 0 10 2 5Z" fill="#68ead9"/>
+    </marker>
+    <style>
+      text { font: 17px Inter, 'Segoe UI', Arial, sans-serif; fill: #c1d5d6 }
+      .name { font-weight: 600; font-size: 21px; fill: #f3fbfc }
+      .label { font-weight: 600; font-size: 15px; letter-spacing: 1px; fill: #ffc581 }
+      .node { fill: #183b3e; stroke: #467074; stroke-width: 1.4 }
+      .link { fill: none; stroke: #68ead9; stroke-width: 2.2; marker-end: url(#arrow) }
+    </style>
+  </defs>
+  <rect width="900" height="226" rx="15" fill="url(#deep)"/>
+
+  <!-- The Lit shell -->
+  <g transform="translate(35 34)">
+    <circle cx="43" cy="10" r="9" fill="#ffc581"/>
+    <path d="M1 23 14 4 27 18 33 10 48 26 55 18 65 41 48 37 19 39Z" fill="#6d938b"/>
+    <path d="M0 19H25L45 27 35 46H17L22 33 13 24 0 24Z" fill="#091d22"/>
+    <path d="M0 16Q8 19 23 16C45 13 32 41 59 48L24 49C34 35 32 20 19 21H0Z" fill="#68ead9"/>
+    <path d="M8 16Q17 16 26 15C42 14 34 38 52 45 36 44 40 20 26 18Q15 19 8 16Z" fill="#fffdf4"/>
+    <path d="M4 49Q18 46 32 48T65 47M14 53H52M24 57H41" fill="none" stroke="#f3fbfc" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <text class="name" x="113" y="60">CascadeLab</text>
+  <text x="113" y="86">Lit controls</text>
+  <path class="link" d="M251 66H297"/>
+
+  <!-- Lab owns both the active stage and the sound system -->
+  <rect class="node" x="301" y="23" width="189" height="87" rx="11"/>
+  <text class="name" x="395" y="58" text-anchor="middle">Lab</text>
+  <text x="395" y="86" text-anchor="middle">Settings · frames</text>
+  <path class="link" d="M490 66H542"/>
+  <path class="link" d="M395 110V141"/>
+  <rect class="node" x="25" y="145" width="465" height="58" rx="11"/>
+  <g stroke="#68ead9" stroke-width="3" stroke-linecap="round">
+    <path d="M51 171V177M57 166V182M63 159V189M69 169V179M75 165V183M81 171V177"/>
+  </g>
+  <text class="name" x="101" y="181">FallsAudio</text>
+  <path d="M251 158V190" stroke="#467074"/>
+  <path d="M281 182h6l7-19 7 24 6-13h8" fill="none" stroke="#68ead9" stroke-width="2.4" stroke-linejoin="round"/>
+  <text class="name" x="331" y="181">Sidechain</text>
+
+  <!-- Each scene has private state -->
+  <rect x="546" y="23" width="329" height="180" rx="11" fill="#10282c" stroke="#68ead9" stroke-width="1.6"/>
+  <text class="name" x="567" y="58">Stage</text>
+  <text class="label" x="852" y="57" text-anchor="end">PER SCENE</text>
+  <path d="M567 76H854" stroke="#3f6669"/>
+  <g class="name">
+    <text class="name" x="567" y="108">CameraRig</text>
+    <text class="name" x="567" y="144">Simulation</text>
+    <text class="name" x="567" y="180">Renderer</text>
+  </g>
+  <g text-anchor="end">
+    <text x="852" y="108">View · picking</text>
+    <text x="852" y="144">Physics</text>
+    <text x="852" y="180">WebGPU</text>
+  </g>
+</svg>

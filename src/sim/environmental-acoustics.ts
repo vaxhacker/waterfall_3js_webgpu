@@ -1,0 +1,184 @@
+import { riverFlow } from './discharge'
+import { reverbDelay } from './reverb-design'
+import type { Settings } from './settings'
+import type { Terrain } from './terrain'
+import { landingShape } from './whitewater'
+
+type Ground = Pick<Terrain, 'at'>
+export type AreaListener = {
+  position: { x: number; y: number; z: number }
+  matrixWorld: { elements: readonly number[] }
+}
+const unit = (v: number) => Math.max(0, Math.min(1, v))
+const mix = (a: number, b: number, t: number) => a + t * (b - a)
+const limit = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
+// Sample the same heightfield as collisions. Average three slices so a
+// single stone at the landing cannot masquerade as the entire left wall.
+function bank(ground: Ground, side: number) {
+  let count = 0,
+    distance = 0,
+    height = 0
+  for (const slice of [-1, 0.8, 3.6]) {
+    let near = 0,
+      peak = 0
+    for (let r = 1; r <= 12; r += 0.25) {
+      const h = side ? ground.at(-0.53 + side * r, slice) : ground.at(slice * 0.5, -r)
+      if (!near && h > 1.5) near = r
+      peak = Math.max(peak, h)
+    }
+    if (near) {
+      count++
+      distance += near
+      height += peak
+    }
+  }
+  return { distance: distance / Math.max(1, count), height: height / 3, weight: count / 3 }
+}
+
+function survey(ground: Ground) {
+  return { left: bank(ground, -1), right: bank(ground, 1), back: bank(ground, 0) }
+}
+
+// A landscape owns its raster. A camera move or a sound edit needs no
+// rescan, and dropping the scene also releases the survey.
+const banks = new WeakMap<Ground, ReturnType<typeof survey>>()
+function geometry(s: Settings, ground?: Ground) {
+  let scan = ground && banks.get(ground)
+  if (ground && !scan) {
+    scan = survey(ground)
+    banks.set(ground, scan)
+  }
+  const hall = s.hallBays > 0
+  const cave = s.region === 'Cavern'
+  const open = s.region === 'Open highlands'
+  const ledge = s.shelter === 'Deep cave' ? 0.38 : s.shelter === 'Rock shelter' ? 0.19 : 0
+  const cover = hall ? s.hallCeiling : cave ? 0.96 : s.region === 'Sea arch' ? 0.33 : ledge
+  const height = hall ? s.hallHeight : cave ? 9.25 * s.caveHeight - 0.31 : 8.3 * s.rockHeight
+  const span = 4.3 + s.opening * (open ? 2.2 : 1.2) - s.rockWidth * 0.64
+  const wall = (edge?: ReturnType<typeof bank>) => {
+    const r = edge ? mix(span, edge.distance, edge.weight) : span
+    if (hall) return s.hallWidth + 0.5 * s.hallBeam
+    if (s.cityWorks > 0) return s.cityChannel
+    return cave ? Math.min(6.74, r) : r
+  }
+  // The raster holds the bed but excludes vaulted roofs. Read those from
+  // the dimensions used to construct the cavern and interior meshes.
+  const back = hall ? 3.55 : scan ? mix(4.4, scan.back.distance, scan.back.weight) : 4.4
+  const sideCoverage = (edge?: ReturnType<typeof bank>) =>
+    hall || cave ? 0.94 : edge ? 0.14 + 0.78 * unit(edge.height / height) : open ? 0.37 : 0.72
+  return {
+    left: -0.53 - wall(scan?.left),
+    right: -0.53 + wall(scan?.right),
+    back: -back,
+    front: hall ? Math.max(4, s.hallBays * s.hallLength - 3.26) : cave ? 9.7 : s.basin - 12,
+    height,
+    cover,
+    coverage: [
+      sideCoverage(scan?.left),
+      sideCoverage(scan?.right),
+      hall && !s.hallBack ? 0.24 : 0.84,
+      hall ? 0.48 : 0.17,
+    ],
+  }
+}
+
+// Approximate broadband energy loss per encounter. These are voicing
+// choices for the rendered materials, not measured acoustic coefficients.
+function materialLoss(s: Settings) {
+  if (s.hallBays || s.cityWorks) return 0.074
+  switch (s.bed) {
+    case 'Sand':
+    case 'Clay':
+      return 0.38
+    case 'Lava rock':
+    case 'Mossy basalt':
+    case 'Sandstone':
+      return 0.21
+    default:
+      return 0.08
+  }
+}
+
+export const surfaces = ['Left bank', 'Right bank', 'Spillway', 'Far bank', 'Roof', 'Pool'] as const
+export type AreaResponse = ReturnType<typeof areaResponse>
+
+/** One finite image-source reflection per face plus a diffuse decay estimate.
+ * Sound and the silent detector share these lengths, losses and travel times. */
+export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener) {
+  const g = geometry(s, ground)
+  const wet = s.audioImmersion / 100
+  const listen = s.audioListen / 100
+  const size = s.audioSize / 100
+  const surface = (1 - materialLoss(s)) * (1 - (0.82 * s.audioAbsorb) / 100)
+  const air = 343 * Math.sqrt((273.15 + s.airTemp) / 293.15)
+  const slowness = mix(1 / air, 1 / 1480, wet)
+  const [, , , stepped, , , , reach] = landingShape(s)
+  const landing = mix(reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)), 3.02, stepped)
+  const x = limit(-0.53 + 0.38 * s.wind, g.left + 0.1, g.right - 0.1)
+  const z = limit(landing - 3.14, g.back + 0.1, g.front - 0.1)
+  const y = mix(1.46, -0.25 * s.depth, wet)
+  const view = camera?.position
+  const lx = mix(x, view?.x ?? 0, listen)
+  const ly = mix(mix(2.65, view?.y ?? 3.2, listen), -0.92 * s.depth, wet)
+  const lz = mix(z - 0.44, view?.z ?? 12.6, listen)
+  const right = camera?.matrixWorld.elements
+  const distance = Math.hypot(x - lx, y - ly, z - lz)
+  const floor = -wet * s.depth
+  const ceiling = mix(g.height, 0, wet)
+  const a = [g.left, floor, g.back] as const
+  const b = [g.right, ceiling, g.front] as const
+  const width = g.right - g.left,
+    length = g.front - g.back,
+    height = ceiling - floor
+  const footprint = length * width
+  const areas = [length * height, length * height, width * height, width * height, footprint, footprint]
+  const total = 2 * (footprint + (length + width) * height)
+  const returns = [
+    ...g.coverage.map((fraction) => surface * mix(fraction, 0.91, wet)),
+    mix(g.cover * surface, 0.86, wet),
+    mix(0.86, surface, wet),
+  ]
+  const retention = areas.reduce((sum, area, i) => sum + area * (returns[i] ?? 0), 0) / total
+  // 4V/S gives the mean free path. After N bounces the diffuse energy
+  // is retention^N. A loss of 60 dB corresponds to 10⁻⁶ in energy.
+  const interval = ((4 * footprint * height) / total) * slowness * size
+  const decay = limit((interval * Math.log(1e-6)) / Math.log(retention), 0.075, 9)
+  const cutoff = mix(1150 + 11400 * surface, 390 + 1030 * surface, wet)
+  const scatter = s.audioScatter / 100
+  const listener = [lx, ly, lz] as const
+  const source = [x, y, z] as const
+  const taps = returns.map((power, i) => {
+    const axis = i < 2 ? 0 : i < 4 ? 2 : 1
+    const high = i === 1 || i === 3 || i === 4
+    const plane = (high ? b : a)[axis]
+    const from = Math.abs(plane - source[axis])
+    const to = (plane - listener[axis]) * (high ? 1 : -1)
+    const t = from / Math.max(0.001, from + Math.abs(to))
+    const point = (j: 0 | 1 | 2) => (j === axis ? plane : limit(mix(source[j], listener[j], t), a[j], b[j]))
+    const dx = point(0) - lx,
+      dy = point(1) - ly,
+      dz = point(2) - lz
+    const last = Math.hypot(dx, dy, dz)
+    const path = Math.hypot(point(0) - x, point(1) - y, point(2) - z) + last
+    const facing = dx * (right?.[0] ?? 1) + dy * (right?.[1] ?? 0) + dz * (right?.[2] ?? 0)
+    const pan = limit(facing / Math.max(0.25, last), -1, 1)
+    const delay = limit((path - distance) * slowness * size, 0.0005, 0.48)
+    const gain = (0.62 * Math.sqrt(power)) / (1 + 0.073 * path + Math.max(0, -to) * 0.46)
+    return { delay, gain, pan, path }
+  })
+  const predelay = reverbDelay(s) + Math.abs(s.audioStereoOffset) / 2000
+  return {
+    taps,
+    cutoff,
+    decay,
+    scatter,
+    predelay,
+    distance,
+    width,
+    height,
+    length,
+    retention,
+    submerged: wet >= 0.5,
+  }
+}

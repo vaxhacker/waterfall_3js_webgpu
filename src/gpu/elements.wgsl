@@ -409,6 +409,10 @@ struct FlameSample {
     alpha=1.-smoothstep(.0,.07,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
     c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*cos(v.uv.y*25.-abs(d)*14.);
   }
+  if(mode<3.5&&g.bowOne.w>0.){
+    let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.world);
+    c+=spraySpectrum(view,sprayLight(v.world));
+  }
   if(abs(mode-4.)<0.5){c*=0.55+pow(sat(1.-r),5.);}
   return vec4f(c,alpha*v.attrs.y);
 }

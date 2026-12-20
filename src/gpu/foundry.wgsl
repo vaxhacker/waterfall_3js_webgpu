@@ -27,10 +27,40 @@ fn drainSpeed()->f32{
   let dt=sqrt(2.*(g.cityDrain.z+.28)/g.physics.x);
   return min((g.cityPlan.w-.93)/dt,.42+1.37*g.cityDrain.w);
 }
+fn drainLanding()->f32{
+  return g.cityPlan.w-.53-drainSpeed()*sqrt(2.*g.cityDrain.z/g.physics.x);
+}
+fn drainCore()->f32{
+  let u=drainSpeed();
+  let impact=length(vec2f(u,sqrt(2.*g.cityDrain.z*g.physics.x)));
+  return .435*g.cityDrain.y*sqrt(u/impact)*min(1.,sqrt(g.cityDrain.w));
+}
+// xy = slope, z = aeration, w = dark trough. The solver supplies the
+// longer waves. Resolve the short, broken capillary front at pixel scale.
+fn drainRing(p:vec2f,px:f32)->vec4f{
+  let row=max(0.,round((p.y+.27)/2.18));
+  let side=step(-.72,p.x);
+  let delta=p-vec2f(-.72+(2.*side-1.)*drainLanding(),2.18*row-.27);
+  let d=length(delta);
+  if(row*2.+side>=g.cityDrain.x||d>1.09){return vec4f(0.);}
+  let r=d-drainCore();
+  let flow=delta/max(.001,d);
+  let drift=g.eye.w*(1.-g.ice.x);
+  let fizz=fbm(delta*18.-drift*flow*2.8);
+  let radial=r+.069*(fizz-.5);
+  let phase=radial*29.-drift*9.3+1.36*side;
+  let mask=(1.-smoothstep(.46,1.086,d))*sat(g.cityDrain.w*1.74)*(1.-g.ice.x);
+  let wave=cos(phase)*mask*(1.-smoothstep(.042,.13,px));
+  let crown=1.-smoothstep(.0,.34,abs(radial-.057));
+  let bubbles=smoothstep(.32,.76,fizz+.15*wave);
+  let air=crown*mask*(.13+.87*bubbles);
+  let trough=(1.-smoothstep(.044,.57,abs(radial-.27)))*(.62-.37*wave);
+  return vec4f(flow*wave*(.081+.14*crown),air,mask*trough);
+}
 fn drainFroth(p:vec3f,n:vec3f)->vec3f{
   let t=sqrt(2.*g.cityDrain.z/g.physics.x);
   let u=drainSpeed();
-  let extent=g.cityPlan.w-.53-u*t;
+  let extent=drainLanding();
   let row=max(0.,round((p.z+.27)/2.18));
   let side=step(-.72,p.x);
   let offset=vec2f(abs(p.x+.72)-extent,p.z+.27-row*2.18);
@@ -71,21 +101,31 @@ fn foundrySpill(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f {
     }
   }
   if(g.cityDrain.x*g.cityDrain.w>0.){
-    if(abs(p.y)<.41&&n.y>0.){result+=drainFroth(p,n)*(1.-g.ice.x);}
+    if(g.cityBuild.w==0.&&abs(p.y)<.41&&n.y>0.){result+=drainFroth(p,n)*(1.-g.ice.x);}
     // A glowing liquid is a line source along the spillway. At each
     // elevation integrate the nearest point on the moving stream.
     let dye=ingredientShare(14.);
-    if(dye>0.&&p.y>0.&&p.y<g.cityDrain.z+2.){
+    let gate=g.cityBuild.w>0.;
+    if(dye>0.&&p.y>select(0.,-.36,gate)&&p.y<g.cityDrain.z+2.){
       let i=clamp(round((p.z+.27)/2.18),0.,floor((g.cityDrain.x-1.)*.5));
       let side=select(-1.,1.,p.x>-.72&&i*2.+1.<g.cityDrain.x);
-      let y=min(p.y,g.cityDrain.z);
+      let y=clamp(p.y,0.,g.cityDrain.z);
       let travel=drainSpeed()*sqrt(2.*(g.cityDrain.z-y)/g.physics.x);
       let origin=vec3f(-.72+side*(g.cityPlan.w-.53-travel),y,i*2.18-.27);
       let dyeLight=vec3f(.24,1.,.034)*g.cityDrain.y*dye*sat(g.cityDrain.w);
-      result+=dyeLight*g.cityLight.z*1.93*yardLight(origin-p,n,v,c,rough,.97);
+      let attenuation=select(1.,smoothstep(-.36,.42,p.y)*(.18+.38*g.fluorescence.x),gate);
+      result+=dyeLight*g.cityLight.z*1.93*attenuation*yardLight(origin-p,n,v,c,rough,.97);
     }
   }
   let signs=g.cityBuild.z;
+  if(g.cityBuild.w>0.&&p.z<.6&&p.y>2.&&p.y<10.){
+    // Recessed work lamps skim the wet face of the crest. Keep the
+    // centre neutral and let the side lights tint its outside shoulders.
+    let source=vec3f(clamp(p.x,-2.84,1.4),6.58+g.cityBuild.w,-3.04);
+    let tint=cityColor(select(g.cityGlow.x,g.cityGlow.y,p.x>-.72));
+    let lamp=mix(vec3f(.48,.76,1.),tint,sat(abs(p.x+.72)*.26));
+    result+=lamp*g.cityGlow.z*g.cityLight.z*yardLight(source-p,n,v,c,rough,.88);
+  }
   if(g.cityGlow.z*g.cityLight.z>0.&&(g.cityPlan.z>0.||signs>0.)){
     // Integrate each strip at the nearest point on its length. Long
     // reflections then slide along the quay rather than following the eye.
@@ -98,12 +138,13 @@ fn foundrySpill(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f {
       var flux=vec3f(0.);
       if(g.cityPlan.z>0.){
         let low=vec3f(wall-side*.11,.42,clamp(p.z,-2.,7.));
-        let high=vec3f(-.72+side*3.23,clamp(p.y,1.5,5.7),-2.);
+        let high=vec3f(-.72+side*select(3.23,2.56,g.cityBuild.w>0.),clamp(p.y,1.5,5.7),-2.);
         flux=1.9*yardLight(low-p,n,v,c,rough,.86)+3.4*yardLight(high-p,n,v,c,rough,1.13);
       }
       if(signs>f32(j)){
-        let y=4.85+sin(f32(j)*2.73)*1.4;
-        let delta=vec3f(wall,clamp(p.y,y-1.4,y+1.4),-.82)-p;
+        let y=select(4.85+sin(f32(j)*2.73)*1.4,5.17+sin(f32(j)*2.73)*.95,g.cityBuild.w>0.);
+        let x=select(wall,wall-side*.504,g.cityBuild.w>0.);
+        let delta=vec3f(x,clamp(p.y,y-1.4,y+1.4),select(-.82,.94,g.cityBuild.w>0.))-p;
         flux+=4.2*yardLight(delta,n,v,c,rough,1.07);
       }
       result+=flux*neon*g.cityLight.z*g.cityGlow.z*wave;
@@ -135,6 +176,12 @@ fn foundryClouds(dir:vec3f,rough:f32,color:vec3f)->vec3f {
   }
   if(g.cityCloud.x<=0.||rough>.42){return result;}
   let cloud=cityCloudBank(dir);
+  if(g.skyPort.x>0.){
+    let far=skyTint()*.43+lightColor()*.163;
+    let veil=mix(result,far*cloud.y,.76*cloud.x);
+    let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+    return mix(skyClouds(eye,dir,150.,veil),result,smoothstep(.19,.42,rough));
+  }
   let sun=pow(sat(dot(dir,g.sun.xyz)),4.);
   let tint=mix(skyTint(),cityColor(g.cityAir.y),.16);
   let scatter=tint*.51+lightColor()*(.075+.19*sun);
@@ -226,13 +273,43 @@ fn cityWindow(q:vec2f,view:vec2f,glass:i32,px:f32)->vec4f {
   let glow=lum*opening*intensity*slats*(.16+.84*reveal)*(.38+.62*curtain);
   return vec4f(glow,opening);
 }
+// Real floors with narrow mullions and groups of adjoining rooms. A
+// shadowed spandrel and occasional lowered blinds separate the storeys.
+fn districtGlass(q:vec2f,view:vec2f,finish:i32,px:f32)->vec4f{
+  let st=q/select(vec2f(.637,2.82),vec2f(.831,2.59),finish==41||finish==42);
+  let id=floor(st);
+  let storey=floor(st.y);
+  let cell=fract(st)-.5;
+  let block=hash(dot(vec2f(floor(id.x*.214),storey),vec2f(31.4,92.1))+f32(finish));
+  let pane=hash(dot(id,vec2f(77.,24.3))+f32(finish));
+  let aa=clamp(px*.53,.021,.2);
+  let vertical=1.-smoothstep(.413-aa,.414+aa,abs(cell.x));
+  let mullion=mix(vertical,.81,smoothstep(.19,.47,px));
+  let drop=mix(.28,.091,step(.77,block));
+  let sill=1.-smoothstep(drop-aa*.43,drop+aa*.43,abs(cell.y-.05));
+  let window=sill*mullion;
+  let rear=abs(fract(st.x*.272+view.x*.324)-.5);
+  let parallax=.36+.64*(1.-smoothstep(.31,.48,rear));
+  let desk=smoothstep(.066,.17,cell.y+view.y*.21)*(.33+pane);
+  let hue=cityColor(select(g.cityGlow.x,g.cityGlow.y,hash(storey+1.71)>.5));
+  let temperature=mix(vec3f(1.,.496,.214),vec3f(.279,.628,1.),step(.48,hash(block*42.)));
+  let bulb=mix(temperature,hue,.72*step(.72,hash(114.*block)));
+  let room=step(.017+.58*block+.4*pane,g.cityLight.x);
+  let glow=bulb*room*window*(.14+.98*pane)*parallax*(.47+desk)*g.cityLight.y;
+  return vec4f(glow,window);
+}
 fn cityPanel(p:vec3f,px:f32)->vec3f{
   let side=select(-1.,1.,p.x>-.72);
-  let row=clamp(round((p.z+.86)/2.24),0.,3.);
+  let locks=g.cityBuild.w>0.;
+  let row=clamp(round(select((p.z+.86)/2.24,(p.z-.944)/2.18,locks)),0.,3.);
   let index=2.*row+step(0.,side);
   let y=4.85+sin(index*2.73)*1.4+row*.51;
   let center=vec2f(-.72+side*(g.cityPlan.w+.23+.2*(row%2.)),y);
-  let q=(p.xy-center)/vec2f(.41+.14*(index%3.),1.34+.45*(index%2.));
+  var q=(p.xy-center)/vec2f(.41+.14*(index%3.),1.34+.45*(index%2.));
+  if(locks){
+    let at=vec2f(-.72+side*(g.cityPlan.w-.504-.089*(row%2.)),5.17+sin(index*2.73)*.95+.58*row);
+    q=(p.xy-at)/vec2f(.378+.083*(index%3.),1.196+.183*(index%2.));
+  }
   let clock=g.eye.w*g.cityGlow.w;
   let border=1.-smoothstep(.89,.94,max(abs(q.x),abs(q.y)));
   let a=cityColor(select(g.cityGlow.x,g.cityGlow.y,side<0.));
@@ -264,6 +341,35 @@ fn cityPanel(p:vec3f,px:f32)->vec3f{
   return g.cityGlow.z*border*scan*(.083*b+a*ink*(.78+.52*screen));
 }
 fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)->FoundrySurface{
+  // The ground district and the sky port are mutually exclusive. Keep
+  // the port's guide lights and pool tiles on their own finish path.
+  if(g.cityBuild.w>0.&&(finish==96||finish==97)){
+    let yellow=finish==96;
+    let coat=select(vec3f(.71,.82,.84),vec3f(.95,.36,.014),yellow);
+    let shine=select(.51+.62*abs(dot(n,v)),.21,yellow);
+    return FoundrySurface(coat,n,.52-.17*wet,.03,coat*shine);
+  }
+  if(g.cityBuild.w>0.&&finish>=88&&finish<=91){
+    let hue=cityColor(select(g.cityGlow.x,g.cityGlow.y,local.z> -10.));
+    var body=select(vec3f(.024,.034,.042),.09+.15*hue,finish==88);
+    var lit=vec3f(0.);
+    if(finish==89){
+      let u=fract(local.x*.86);
+      let rib=smoothstep(.405,.49,abs(u-.5));
+      let cell=floor(local.x*.86);
+      let lampOn=hash(cell+.61);
+      let passenger=.56+.55*lampOn;
+      let seat=vec2f(u-fract(.14+lampOn),local.y-g.cityBuild.x-1.54);
+      let shoulder=1.-smoothstep(.12,.21,length(seat*vec2f(1.,.76)));
+      let shadow=1.-smoothstep(.16,.24,abs(seat.x));
+      let cabin=1.-.87*max(shoulder,shadow*(1.-smoothstep(-.18,-.02,seat.y)));
+      let lamp=mix(hue,vec3f(1.,.69,.4),.12*passenger);
+      lit=lamp*g.cityGlow.z*(1.-rib)*passenger*cabin;
+    }
+    if(finish==91){lit=vec3f(4.8,3.26,1.47);}
+    return FoundrySurface(body,n,.24,.62,lit);
+  }
+  if(finish>=88||(finish>=56&&finish<64)){return portSurface(local,p,n,v,finish,wet,px);}
   if(finish>=64){
     let i=(finish-64)/4;
     let drum=g.barrels[i];
@@ -308,7 +414,13 @@ fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
     glow+=A*g.cityGlow.z*.051*(1.-grid.y)*select(.22,1.,f==53);
   }else if(f>=40&&f<=43){
     let parallax=vec2f(select(v.x,v.z,side),v.y);
-    let room=cityWindow(q,parallax,f,px);
+    var room=vec4f(0.);
+    if(g.cityBuild.w>0.&&local.z< -15.){
+      room=districtGlass(q,parallax,f,px);
+    }else{
+      let pitch=select(1.,1.74,g.cityBuild.w>0.);
+      room=cityWindow(q/pitch,parallax,f,px/pitch);
+    }
     base=mix(vec3f(.057,.064,.083),vec3f(.009,.024,.043),room.w);
     rough=.37-.23*room.w;
     metallic=.23;
@@ -363,10 +475,13 @@ fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
   base*=1.-.28*oily;
   rough=max(.1,rough-.22*oily);
   let dist=distance(p,g.eye.xyz);
-  let fog=1.-exp(-max(0.,dist-12.)*g.cityAir.x*.028);
+  let fog=1.-exp(-max(0.,dist-12.)*g.cityAir.x*select(.028,.014,g.cityBuild.w>0.));
   let air=.015+.19*cityColor(g.cityAir.y);
   glow=mix(glow,air*.83,fog);
-  if(g.cityCloud.x>0.&&p.z< -8.){
+  if(g.skyPort.x>0.&&p.z< -12.){
+    let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+    glow=skyClouds(eye,-v,distance(eye,p),glow);
+  }else if(g.cityCloud.x>0.&&p.z< -8.){
     let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
     let cloud=cityCloudBank(normalize(p-eye));
     let alpha=cloud.x*smoothstep(8.,27.,-p.z);
@@ -464,13 +579,31 @@ struct Jet {
   @location(1) normal:vec3f,
   @location(2) st:vec2f,
 }
+// Redistribute the last four rows of the outlet mesh into short ballistic
+// sheets of spray. The base follows the jet contraction at the waterline.
+fn drainSplash(s:f32,t:f32,side:f32,z:f32)->Jet{
+  let a=2.*PI*s;
+  let spoke=vec3f(cos(a),0.,sin(a));
+  let churn=fbm(spoke.xz*2.31+vec2f(z,g.eye.w*6.7+side));
+  let energy=sat(g.cityDrain.w)*sat(g.fx.z*1.97)*(1.-g.ice.x);
+  let rise=clamp(.09+.048*g.cityDrain.z,.1,.45)*energy*(.4+churn);
+  let radius=.76*drainCore()+t*(.17+.53*rise+.23*churn);
+  let center=vec3f(-.72+side*(drainLanding()-.24*t*rise),4.*rise*t*(1.-t)-.047,z);
+  let p=warp(center+spoke*radius);
+  return Jet(clip(p),p,spoke,vec2f(s+2.,t));
+}
 @vertex fn outfallVS(@builtin(vertex_index) id:u32,@builtin(instance_index) index:u32)->Jet {
   let q=array<vec2f,6>(vec2f(0.,0.),vec2f(1.,0.),vec2f(1.,1.),
     vec2f(0.,0.),vec2f(1.,1.),vec2f(0.,1.))[id%6u];
   let step=id/6u;
-  let st=(vec2f(f32(step%12u),f32(step/12u))+q)/vec2f(12.,24.);
+  var st=(vec2f(f32(step%12u),f32(step/12u))+q)/vec2f(12.,24.);
+  if(g.skyPort.x>0.&&index<2u){return portJet(st,index);}
   let side=select(-1.,1.,index%2u==1u);
   let outlet=vec3f(-.72+side*(g.cityPlan.w-.53),g.cityDrain.z,-.27+f32(index/2u)*2.18);
+  if(g.cityBuild.w>0.){
+    if(step/12u>=20u){return drainSplash(st.x,(f32(step/12u-20u)+q.y)*.25,side,outlet.z);}
+    st.y*=1.2;
+  }
   let dt=sqrt(2.*(outlet.y+.28)/g.physics.x);
   let time=st.y*dt;
   let speed=drainSpeed();
@@ -487,8 +620,48 @@ struct Jet {
 }
 @fragment fn outfallFS(v:Jet)->@location(0) vec4f{
   if(g.cityDrain.w<=0.||(g.detail.z>0.&&v.p.y<0.)){discard;}
+  if(g.skyPort.x>0.&&v.st.x>1.){return portJetColor(v);}
   let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
   let view=normalize(eye-v.p);
+  if(g.cityBuild.w>0.){
+    let pigment=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+    let poison=ingredientShare(14.);
+    if(v.st.x>1.){
+      let t=v.st.y;
+      let air=sat(g.cityDrain.w*1.6)*sat(1.87*g.fx.z)*(1.-g.ice.x);
+      let phase=t-g.eye.w*2.42;
+      let froth=fbm(v.normal.xz*13.4+vec2f(phase*2.73,phase*3.11));
+      let holes=fbm(v.p.xz*26.+vec2f(phase*5.18,froth*1.72));
+      let lace=(froth*.62+holes*.38)*air-.18*t;
+      if(lace<.41){discard;}
+      let tint=pigment*(.68+poison*g.fluorescence.x*.41);
+      let white=(skyTint()*.68+.43)*(.55+.93*holes);
+      let color=mix(tint,white,sat(g.fx.y*1.53+froth-.48));
+      return vec4f(atmospheric(v.p,waterPaint(color)),.78+.19*lace);
+    }
+    let drop=sat(1.-v.p.y/g.cityDrain.z);
+    // A periodic cross section removes the texture seam at the back
+    // of the cylinder. Fine strands stretch with the ballistic path.
+    let angle=2.*PI*v.st.x;
+    let clock=v.st.y;
+    let strands=vec2f(cos(angle),sin(angle))*8.2;
+    let spine=fbm(strands+vec2f(0.,clock*1.13));
+    let chip=fbm(strands*2.47+vec2f(clock*3.17,clock*6.32)+spine*2.78);
+    let churn=fbm(strands*1.18+vec2f(spine,clock)*3.22);
+    let n=normalize(v.normal+vec3f(spine-.5,chip-.5,churn-.5)*(.24+.59*drop));
+    let fresnel=schlick(.026,abs(dot(n,view)));
+    let accent=cityColor(select(g.cityGlow.x,g.cityGlow.y,v.p.x>-.72));
+    let back=mix(skyTint(),accent*g.cityGlow.z,.26);
+    let bubbles=smoothstep(.51,.75,.38*churn+.49*chip+.13*spine)*(.35+.65*drop);
+    let glow=poison*g.fluorescence.x*(.19+.92*spine+.27*chip);
+    let body=pigment*(.126+.43*spine+glow);
+    let spec=pow(sat(dot(n,normalize(view+g.sun.xyz))),42.);
+    let rim=back*(.063+.69*fresnel)+lightColor()*(.037+.73*spec);
+    let froth=(.51*skyTint()+.23)*bubbles;
+    let clear=mix(body+rim+froth,skyTint()*.64+rim,g.ice.x);
+    let color=clear+rig(v.p,n,view,pigment,.148)+fireLight(v.p,n,view,pigment,.148);
+    return vec4f(atmospheric(v.p,waterPaint(color)),.66+.22*churn+.11*fresnel);
+  }
   let st=v.st*vec2f(23.,2.83);
   let thread=fbm(st*vec2f(2.73,.38));
   let spray=fbm(st*vec2f(1.59,.94)+thread*1.8);

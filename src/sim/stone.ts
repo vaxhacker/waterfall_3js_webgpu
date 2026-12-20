@@ -3,12 +3,12 @@ import type { Settings } from './settings'
 // The mesh numbers select profiles in solidVS. Keep names in saved scenes so
 // reordering the picker will never change stones that are already in flight.
 export const stoneProfiles = {
-  Pebble: { mesh: 0, lift: 1, hint: 'A smooth river stone with a balanced bounce.' },
-  Disc: { mesh: 1, lift: 1.24, hint: 'A thin, broad face skips at lower speeds.' },
-  Oval: { mesh: 2, lift: 1.08, hint: 'A long, flat stone with a little extra lift.' },
-  Wedge: { mesh: 3, lift: 0.87, hint: 'A tapered point needs a faster throw.' },
-  Tile: { mesh: 4, lift: 1.15, hint: 'Wide, square shoulders help it skim.' },
-  Cobble: { mesh: 5, lift: 0.63, hint: 'A round, heavy stone needs speed and a low release.' },
+  Pebble: { mesh: 0, half: 0.37, lift: 1, hint: 'A smooth river stone with a balanced bounce.' },
+  Disc: { mesh: 1, half: 0.16, lift: 1.24, hint: 'A thin, broad face skips at lower speeds.' },
+  Oval: { mesh: 2, half: 0.32, lift: 1.08, hint: 'A long, flat stone with a little extra lift.' },
+  Wedge: { mesh: 3, half: 0.41, lift: 0.87, hint: 'A tapered point needs a faster throw.' },
+  Tile: { mesh: 4, half: 0.24, lift: 1.15, hint: 'Wide, square shoulders help it skim.' },
+  Cobble: { mesh: 5, half: 0.78, lift: 0.63, hint: 'A round, heavy stone needs speed and a low release.' },
 } as const
 
 // Packed sRGB travels losslessly in a single f32. Zero keeps the original

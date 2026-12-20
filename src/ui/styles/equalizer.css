@@ -1,0 +1,31 @@
+:host, section, .controls, .plot {
+  display:grid;
+  gap:10px;
+  min-width:0;
+  align-content:start;
+}
+[hidden] { display:none; }
+.bands {
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:3px;
+}
+button {
+  min-height:30px;
+  font-size:var(--ui-detail);
+  border:var(--ui-stroke);
+}
+button:hover, [aria-pressed='true'] {
+  border-color:var(--aqua);
+  color:var(--desk-pick-text,var(--aqua));
+  background:var(--desk-pick,color-mix(in srgb,var(--aqua) 12%,transparent));
+}
+summary {cursor:pointer; color:var(--aqua);font-size:var(--ui-label);}
+details[open] summary {margin-bottom:10px;}
+@container (min-width: 680px) {
+  :host([floating]) section {
+    grid-template-columns: minmax(200px,1.2fr) 1fr 1fr;
+    gap:16px;
+  }
+  .filters, .controls { min-width:0; }
+}

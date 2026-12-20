@@ -28,7 +28,7 @@ const brick = 1,
 
 export function station(s: Settings, tri: Triangle) {
   const bed = -s.depth - 0.4
-  const crest = LIP - 0.15
+  const crest = LIP - (s.riverEnabled ? 0.15 : 0.01)
   const cx = stationX
   const [gallery, monitor, works] = stationHalls(s.riverEnabled)
   function face(a: Point, b: Point, c: Point, d: Point, finish: number, kind = 6) {
@@ -157,7 +157,7 @@ export function station(s: Settings, tri: Triangle) {
 
   // The sluice sill is just below the live sheet. Set the piers back from
   // the brink so secondary jets leave the gates unobstructed.
-  block(cx, 4.08, -11, -3.38, bed, crest, concrete)
+  block(cx, 4.08, -11, s.riverEnabled ? -3.38 : -3.26, bed, crest, concrete)
   for (const side of [-1, 1]) {
     const pier = cx + side * 4.09
     block(pier, 0.51, -9, -2.86, bed, 7.78, concrete, -1.71)

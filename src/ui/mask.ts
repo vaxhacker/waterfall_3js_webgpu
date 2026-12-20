@@ -4,7 +4,7 @@ export const maskBank: ParameterBankSpec = {
   title: 'spillway mask',
   base: mask.defaults,
   recipes: maskRecipes,
-  fields: ['maskScale', 'maskX', 'maskY', 'maskZ', 'maskWidth'],
+  fields: ['maskScale', 'maskX', 'maskY', 'maskZ', 'maskWidth', 'maskRegalia'],
   groups: [
     { title: 'Carving', fields: ['maskCrane', 'maskJaw', 'maskCheeks', 'maskFangs', 'maskBite', 'maskOdd'] },
     { title: 'Gaze', fields: ['maskEyes', 'maskPop', 'maskLook', 'maskIris', 'maskGlow'] },

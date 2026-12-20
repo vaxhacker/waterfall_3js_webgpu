@@ -6,7 +6,7 @@ export const sprayBank: ParameterBankSpec = {
   help: 'Choose a starting point for the fall and plunge pool. Foam and mist controls stay where you set them.',
   recipes: waterRecipes,
   base: whitewater.defaults,
-  fields: ['airPath', 'airPockets', 'frothSize', 'sideJets'],
+  fields: ['airPath', 'airPockets', 'frothSize', 'sideJets', 'sheetTessellation'],
   groups: [
     {
       title: 'Crest & light',

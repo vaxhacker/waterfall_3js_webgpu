@@ -1,40 +1,35 @@
 import { AirMotion } from './air-motion'
-import { checkerState } from './checker'
+import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
-import { syrupDrag } from './syrup'
+import { jetReach, fallTime } from './nappe'
+export { LIP, fallTime } from './nappe'
 import { DrumFires } from './drum-fires'
 import { CascadeTransit } from './cascade'
 import { whirlAt, whirlField } from './whirlpool'
+import { displacementLimit, poolDisplacement } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
-import { riverAt, riverCeiling, RiverWakes } from './channel'
+import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
 import { pourDrop, pourRate } from './pour'
 import { riverFlow, riverVelocity } from './environment'
-import { Vector3 } from 'three'
+import { type Ray, Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
-import { skipLift, skipSpin, skipTurn, stoneAtRelease, type Stone } from './stone'
+import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone } from './stone'
 
 export const STEP = 1 / 120
 export const MAX_BODIES = 4096
 export const MAX_IMPACTS = 32
 export const POOL = 24
-export const LIP = 6.4
 
 // Inverse-CDF sampling. Source factors keep skip mist finer than a poured jet.
 export function dropletRadius(s: Settings, quantile: number) {
   return 0.001 * (s.dropMin + (s.dropMax - s.dropMin) * quantile ** s.dropBias)
 }
-export function fallTime(s: Settings) {
-  return (
-    (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * 0.12) * syrupDrag(s)) / s.fluidity
-  )
-}
-
 export function fresnel(ior: number) {
   return ((ior - 1) / (ior + 1)) ** 2
 }
@@ -90,6 +85,7 @@ export const solidDensity = {
   Crate: 345,
   'Tennis ball': 380,
   Basketball: 92,
+  Checkerball: 92,
   Ball: 750,
   'Oil drum': 425,
 }
@@ -105,6 +101,19 @@ export interface Body {
   heat?: number
   overBrink?: boolean
   stone?: Stone
+  drive?: CheckerDrive
+}
+
+// The bottom of the rendered shape contacts both the solid bed and the
+// water. In particular the top of a disc is much closer than its rim.
+export function halfHeight(b: Body, s: Settings) {
+  if (b.kind === 'drop') return 0
+  if (b.kind === 'stone') return b.radius * stoneProfiles[(b.stone ?? s).skipShape].half
+  if (b.kind === 'Door') return b.radius * 0.093
+  if (b.kind === 'Crate') return b.radius * 0.8
+  if (b.kind === 'Oil drum') return b.radius * 1.4375
+  if (b.drive) return b.radius * checkerScale(s, b)
+  return b.radius
 }
 export interface Impact {
   x: number
@@ -113,7 +122,7 @@ export interface Impact {
   radius: number
 }
 
-export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
+function wrapEnd(p: Vector3, v: Vector3, span: number) {
   const center = (span - POOL) / 2
   const half = span / 2
   if (Math.abs(p.z - center) > half) {
@@ -121,7 +130,10 @@ export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
     p.x = -p.x
     v.x = -v.x
   }
-  if (Math.abs(p.x) > half) p.x -= Math.sign(p.x) * span
+}
+export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
+  wrapEnd(p, v, span)
+  if (Math.abs(p.x) > span / 2) p.x -= Math.sign(p.x) * span
 }
 
 function outsidePool(p: Vector3, span: number) {
@@ -129,13 +141,25 @@ function outsidePool(p: Vector3, span: number) {
 }
 
 // Resolve only solids, in a uniform spatial hash. Spray never enters the contact pairs.
-export function collide(bodies: Body[], bounce: number) {
+export function collide(bodies: Body[], bounce: number, dt = 0) {
+  if (bodies.length < 2) return
+  // Bound each swept sphere by its end position plus one tick of travel.
+  // A fast throw can cross a cell before the next rendered frame.
+  let width = 1.2
+  let solids = 0
+  for (const b of bodies) {
+    if (b.kind === 'drop') continue
+    solids++
+    width = Math.max(width, 2 * (b.radius + dt * b.v.length()))
+  }
+  if (solids < 2) return
   const bins = new Map<number, Body[]>()
   const axis = new Vector3(),
     relative = new Vector3()
   for (const a of bodies) {
     if (a.kind === 'drop') continue
-    const bucket = Math.floor(a.p.x / 1.2) + 64 * Math.floor(a.p.z / 1.2) + 4096 * Math.floor(a.p.y / 1.2)
+    const bucket =
+      Math.floor(a.p.x / width) + 64 * Math.floor(a.p.z / width) + 4096 * Math.floor(a.p.y / width)
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++)
         for (let k = -1; k <= 1; k++) {
@@ -144,9 +168,26 @@ export function collide(bodies: Body[], bounce: number) {
           for (const b of neighbors) {
             if (b.kind === 'drop') continue
             axis.subVectors(a.p, b.p)
-            const d = axis.length(),
-              overlap = a.radius + b.radius - d
-            if (overlap <= 0) continue
+            const radii = a.radius + b.radius
+            const d2 = axis.lengthSq()
+            relative.subVectors(a.v, b.v)
+            // Solve |r − v·t|² = (ra + rb)² backwards from the end of the
+            // step. The larger root is the first contact moving forwards.
+            // Advance the post-impact velocities for the leftover fraction.
+            let remaining = 0
+            if (dt > 0) {
+              const speed2 = relative.lengthSq()
+              const projection = axis.dot(relative)
+              const disc = projection * projection - speed2 * (d2 - radii * radii)
+              if (disc > 0 && speed2 > 1e-12) {
+                const time = (projection + Math.sqrt(disc)) / speed2
+                if (time > 0 && time <= dt) remaining = time
+              }
+            }
+            if (!remaining && d2 >= radii * radii) continue
+            if (remaining) axis.addScaledVector(relative, -remaining)
+            const d = axis.length()
+            const overlap = Math.max(0, radii - d)
             if (d < 1e-7) axis.set(1, 0, 0)
             else axis.divideScalar(d)
             const ma = solidDensity[a.kind] * a.radius ** 3,
@@ -154,9 +195,13 @@ export function collide(bodies: Body[], bounce: number) {
             const weight = mb / (ma + mb)
             a.p.addScaledVector(axis, overlap * weight)
             b.p.addScaledVector(axis, -overlap * (1 - weight))
-            const closing = relative.subVectors(a.v, b.v).dot(axis)
+            const closing = relative.dot(axis)
             if (closing >= 0) continue
             const impulse = -(1 + bounce) * closing
+            if (remaining) {
+              a.p.addScaledVector(axis, remaining * impulse * weight)
+              b.p.addScaledVector(axis, -remaining * impulse * (1 - weight))
+            }
             a.v.addScaledVector(axis, impulse * weight)
             b.v.addScaledVector(axis, -impulse * (1 - weight))
           }
@@ -174,10 +219,19 @@ export class Simulation {
   waterInput?: WaterInput
   private rainBudget = 0
   readonly bodies: Body[] = []
+  private checker: Body | undefined
   readonly impacts: Impact[] = []
   readonly rings = new Float32Array(8 * 4)
   readonly riverWakes = new RiverWakes()
   private nextRing = 0
+  wakeSnapshot() {
+    if (!this.rings.some((x) => x !== 0)) return
+    return { cursor: this.nextRing, rings: Array.from(this.rings) }
+  }
+  restoreWakes(cursor: number, rings: number[]) {
+    this.nextRing = cursor
+    this.rings.set(rings)
+  }
   private ring(p: Vector3, size: number) {
     if (p.y > 5) {
       this.riverWakes.hit(p, this.time, size)
@@ -244,6 +298,7 @@ export class Simulation {
 
   clear() {
     this.bodies.length = this.impacts.length = 0
+    this.checker = undefined
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
     this.outlet = 0
     this.pourAt = null
@@ -258,6 +313,99 @@ export class Simulation {
     this.quench.restore()
     this.skipSchedule.restore()
     this.rainBudget = 0
+  }
+
+  restoreBodies(bodies: Body[]) {
+    this.bodies.push(...bodies)
+    this.checker = bodies.find((b) => b.kind === 'Checkerball')
+  }
+
+  poolLevel(s: Settings, x: number, z: number) {
+    const funnel = s.whirlSpeed && whirlAt(s, whirlField(s), x, z)?.height
+    return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings)
+  }
+
+  // A shallow ray can meet more than one crest. Search from the eye and
+  // refine the first crossing, keeping the upper channel a separate target.
+  pickPool(ray: Ray, s: Settings) {
+    if (ray.direction.y >= 0) return null
+    const { origin, direction } = ray
+    const top = displacementLimit(s, this.time, this.rings) + 0.0001
+    const funnel = s.whirlSpeed ? whirlField(s).depth : 0
+    const start = Math.max(0, (top - origin.y) / direction.y)
+    const end = Math.min(160, (-top - funnel - origin.y) / direction.y)
+    const point = new Vector3()
+    const gap = (distance: number) => {
+      ray.at(distance, point)
+      return point.y - this.poolLevel(s, point.x, point.z)
+    }
+    const stride = Math.max(0.04, (end - start) / 512)
+    let near = start
+    for (let t = start; t <= end; t = Math.min(t + stride, end)) {
+      if (gap(t) <= 0) {
+        let far = t
+        for (let i = 0; i < 12; i++) {
+          const middle = 0.5 * (near + far)
+          if (gap(middle) > 0) near = middle
+          else far = middle
+        }
+        ray.at(far, point)
+        if (outsidePool(point, s.basin)) return null
+        if (
+          s.space !== 'Klein bottle' &&
+          s.space !== 'Möbius strip' &&
+          (this.terrain?.at(point.x, point.z) ?? 0) > 0
+        )
+          return null
+        return point
+      }
+      if (t === end) break
+      near = t
+    }
+    return null
+  }
+
+  pickWater(ray: Ray, s: Settings) {
+    const river = pickRiver(ray, s)
+    const pool = this.pickPool(ray, s)
+    if (!river || !pool) return river ?? pool
+    return ray.origin.distanceToSquared(river) < ray.origin.distanceToSquared(pool) ? river : pool
+  }
+
+  // Also called on a paused edit or the first frame of a preview. Keep
+  // exactly one physical ball, with no dependency on the renderer's clock.
+  syncChecker(s: Settings) {
+    if (!s.checkerBall) {
+      if (this.checker) {
+        const i = this.bodies.indexOf(this.checker)
+        if (i >= 0) this.bodies.splice(i, 1)
+        this.checker = undefined
+      }
+      return
+    }
+    if (!this.checker) {
+      if (this.bodies.length >= MAX_BODIES) {
+        const spray = this.bodies.findIndex((b) => b.kind === 'drop')
+        if (spray < 0) return
+        this.bodies.splice(spray, 1)
+      }
+      const x = s.checkerX,
+        z = s.checkerZ
+      const wrapped = s.space === 'Klein bottle' || s.space === 'Möbius strip'
+      const floor = wrapped ? undefined : this.terrain?.at(x, z)
+      const level = riverAt(s, x, z)?.height ?? Math.max(floor ?? -s.depth, this.poolLevel(s, x, z))
+      this.checker = launchChecker(s, level)
+      this.bodies.push(this.checker)
+    }
+    const b = this.checker
+    const drive = b.drive!
+    // X/Z edits translate the existing flight, preserving all momentum.
+    b.p.x += s.checkerX - drive.x
+    b.p.z += s.checkerZ - drive.z
+    drive.x = s.checkerX
+    drive.z = s.checkerZ
+    b.radius = s.checkerBall
+    return b
   }
 
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
@@ -277,7 +425,7 @@ export class Simulation {
       this.hearth.quench(scale)
     // For a drag ending on a fire, aim the spray at the raised target.
     // Integrate the same linear crosswind drag as the individual drops.
-    const y = Math.max(p.y, pit ? PIT.y : 0) + 0.04
+    const y = (pit ? Math.max(p.y, PIT.y) : p.y) + 0.04
     const flight =
       target && Math.sqrt((2 * (Math.max(0, target.y - y) + 0.75)) / s.gravity) + Math.sqrt(1.5 / s.gravity)
     const travel = flight && -Math.expm1(-0.19 * flight) / 0.19
@@ -329,12 +477,16 @@ export class Simulation {
     this.jet(s, 16)
   }
   private jet(s: Settings, count: number) {
-    const source = this.pourAt?.clone() ?? new Vector3(s.pourX, 0, s.pourZ)
+    const source = this.pourAt?.clone() ?? new Vector3(s.pourX, -s.depth, s.pourZ)
     const pit = s.fire && Math.hypot(source.x - PIT.x, source.z - PIT.z) < 0.75
     const river = riverAt(s, source.x, source.z)
     source.y =
-      (river?.height ?? Math.max(source.y, pit ? PIT.y : 0, this.terrain?.at(source.x, source.z) ?? 0)) +
-      s.pourHeight
+      (river?.height ??
+        Math.max(
+          source.y,
+          pit ? PIT.y : this.poolLevel(s, source.x, source.z),
+          this.terrain?.at(source.x, source.z) ?? -s.depth,
+        )) + s.pourHeight
     const sample = () => this.random()
     for (let i = 0; i < count && this.bodies.length < MAX_BODIES; i++) {
       this.outlet %= s.pourJets
@@ -386,33 +538,22 @@ export class Simulation {
   }
 
   tick(s: Settings) {
+    this.syncChecker(s)
     this.airMotion.advance(s, STEP, this.quench.burn, this.hearth.heat, this.time)
+    // Integrate both water clocks from the same start so editing speed or
+    // opening an old link cannot send the curtain back to time zero.
+    this.riverTravel += STEP * riverVelocity(s)
+    this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
     this.time += STEP
-    if (s.checkerBall > 0 && s.checkerHeight > 0 && s.checkerRipple > 0) {
-      const bounce = checkerState(s, this.time)
-      const age = bounce.phase * bounce.period
-      if (this.time >= bounce.period && age < STEP) {
-        const contact = checkerState(s, this.time - age)
-        const speed = Math.sqrt(2 * s.gravity * s.checkerHeight)
-        this.hit(
-          new Vector3(contact.x, 0, contact.z),
-          speed * s.checkerBall * s.checkerRipple * 0.57,
-          0.12 + 0.46 * s.checkerBall,
-        )
-      }
-    }
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
       this.skip(new Vector3(x, 0, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
     }
-    // Integrate the current so changing speed never rewinds the water.
-    this.riverTravel += STEP * riverVelocity(s)
-    this.transit.advance(s, STEP, riverFlow(s), fallTime(s))
     const drag = Math.log10(1 + s.viscosity) / s.fluidity
     this.quench.tick(STEP, s)
     this.drumFires.tick(STEP, s)
-    if (this.hearth.tick(STEP, s, this.time, this.quench.burn)) this.hit(this.hearth.tip, 2.4, 0.25)
+    this.hearth.tick(STEP, s, this.quench.burn)
     this.quench.transfer(s)
     if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
       const hail = s.weather === 'Hail'
@@ -450,12 +591,23 @@ export class Simulation {
     const rebound = grainRestitution(s)
     const wrapped = s.space === 'Klein bottle' || s.space === 'Möbius strip'
     const fires = (s.barrelCount > 0 && s.barrelFlame > 0) || s.fire || this.hearth.state !== 'Ready'
-    for (let i = this.bodies.length - 1; i >= 0; i--) {
-      const b = this.bodies[i]!
+    // A released stick shares the solver but keeps its own saved state,
+    // heat, shader and draw slot. It consumes no spray-buffer capacity.
+    const stick = this.hearth.wood
+    const first = this.hearth.moving ? -1 : 0
+    const band =
+      this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
+    for (let i = this.bodies.length - 1; i >= first; i--) {
+      const b = i < 0 ? stick : this.bodies[i]!
       const { p, v, radius, kind } = b
-      const oldY = p.y
-      const vortex = field && oldY < 1 ? whirlAt(s, field, p.x, p.z) : undefined
+      const oldX = p.x,
+        oldY = p.y,
+        oldZ = p.z,
+        incoming = v.y
+      const oldHalf = halfHeight(b, s)
+      const vortex = field && oldY <= band + oldHalf ? whirlAt(s, field, p.x, p.z) : undefined
       b.age += STEP
+      if (b.drive) steerChecker(s, b, STEP)
       v.y -= s.gravity * STEP
       v.x += (s.wind - v.x) * STEP * (kind === 'drop' ? 0.19 : 0.012)
       if (fan && p.y > 0) {
@@ -471,20 +623,15 @@ export class Simulation {
       // The CPU terrain raster contains the undeformed mesh. Within the
       // channel, buoyancy and bed contact must use the local water level.
       const before = kind !== 'drop' && oldY > 4 && !b.overBrink ? riverAt(s, p.x, p.z, radius) : undefined
+      const previous =
+        before?.height ??
+        (vortex?.height ?? 0) +
+          (oldY <= oldHalf + band ? poolDisplacement(s, this.time - STEP, p.x, p.z, this.rings) : 0)
       if (kind !== 'drop') {
         const density = solidDensity[kind]
-        const half =
-          kind === 'Oil drum'
-            ? radius * 1.4375
-            : kind === 'Door'
-              ? radius * 0.093
-              : kind === 'Crate'
-                ? radius * 0.8
-                : radius
-        const fraction = Math.max(
-          0,
-          Math.min(1, (half + (before?.height ?? vortex?.height ?? 0) - p.y) / (2 * half)),
-        )
+        const depth = oldHalf + previous - p.y
+        const dry = depth > 0 && !before && !wrapped && !b.overBrink && (this.terrain?.at(p.x, p.z) ?? 0) > 0
+        const fraction = dry ? 0 : Math.max(0, Math.min(1, depth / (2 * oldHalf)))
         v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
         if (fraction > 0) {
           const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : 0))
@@ -496,21 +643,18 @@ export class Simulation {
             if (before.margin < radius) {
               v.x -= Math.sign(before.u) * (radius - before.margin) * STEP * 94
             }
-          } else if (vortex) {
-            const response = 1 - Math.exp(-resistance)
-            v.x += response * vortex.vx
-            v.z += response * (vortex.vz + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
           } else {
-            v.z +=
-              resistance *
-              (0.12 * Math.sin(this.time * 3 + p.x) +
-                (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
+            const response = 1 - Math.exp(-resistance)
+            v.x += response * (vortex?.vx ?? 0)
+            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
           }
-          v.y += ((resistance * 0.32 * s.ripple) / 100) * Math.sin(this.time * 5 + p.z)
+          if (b.drive) reboundChecker(s, b, depth, incoming, STEP)
         }
-        b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
+        if (!b.drive && b !== stick) b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
       }
+      const half = b.drive ? halfHeight(b, s) : oldHalf
       p.addScaledVector(v, STEP)
+      if (b === stick && this.hearth.catchFire(s, oldY)) continue
       const terrain = !b.overBrink && !wrapped ? this.terrain : undefined
       const height = terrain?.at(p.x, p.z) ?? 0
       // Airborne spray needs no inverse crest solve until it can touch
@@ -523,23 +667,27 @@ export class Simulation {
       const river = checkRiver ? riverAt(s, p.x, p.z, kind === 'drop' ? 0 : radius) : undefined
       if (!river && before && before.d < 0.24 && v.z > 0) {
         b.overBrink = true
+        if (b === stick) this.hearth.state = 'Airborne'
         // A body entrained in the surface leaves along the same flight
         // tangent as the falling sheet, then follows universal gravity.
-        if (oldY < before.height + radius)
-          v.z = Math.max(v.z, ((1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)) * s.reach) / fallTime(s))
+        if (oldY < before.height + oldHalf)
+          v.z = Math.max(
+            v.z,
+            ((1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)) *
+              jetReach(s) *
+              (1 - 0.48 * Math.sqrt(s.freeze / 100))) /
+              fallTime(s),
+          )
       }
       if (!river && s.space === 'Klein bottle') wrapKlein(p, v, s.basin)
-      if (!river && s.space === 'Möbius strip' && Math.abs(p.z - (s.basin - POOL) * 0.5) > s.basin / 2)
-        wrapKlein(p, v, s.basin)
+      if (!river && s.space === 'Möbius strip') wrapEnd(p, v, s.basin)
       if (s.space === 'Saddle') {
         v.x -= STEP * s.warp * p.x * 0.5
         v.z += STEP * s.warp * p.z * 0.5
       }
       if (river) {
         if (kind !== 'drop') {
-          const floor =
-            river.bed +
-            (kind === 'Oil drum' ? 1.4375 : kind === 'Door' ? 0.093 : kind === 'stone' ? 0.37 : 1) * radius
+          const floor = river.bed + half
           if (p.y < floor && v.y < 0) {
             const [rebound] = surfaceResponse[s.bed]
             p.y = floor
@@ -554,7 +702,7 @@ export class Simulation {
       ) {
         this.hit(p, 0.22, Math.max(0.18, radius * 2))
         p.y = -s.depth - 1
-      } else if (!b.overBrink && terrain && height > 0 && p.y < height && oldY > 0) {
+      } else if (!b.overBrink && terrain && height > 0 && p.y - half < height) {
         // Project onto the local bed and split the impulse into normal rebound
         // and tangential slip. A drop that wets a ledge leaves a decaying mark.
         if (kind === 'drop') {
@@ -562,22 +710,43 @@ export class Simulation {
           p.y = -s.depth - 1
         } else {
           const normal = terrain.normal(p.x, p.z)
+          // A rising bank can block the side of a body. Roll back that
+          // horizontal step instead of snapping it onto a tall cliff.
+          const rise = height - terrain.at(oldX, oldZ)
+          const wall = oldY < height && rise > Math.max(half, Math.hypot(p.x - oldX, p.z - oldZ))
+          if (wall) {
+            normal.set(oldX - p.x, 0, oldZ - p.z).normalize()
+            p.x = oldX
+            p.z = oldZ
+          }
           const speed = v.dot(normal)
+          if (b === stick && !wall && speed > -0.3) this.hearth.state = 'Resting'
           if (speed < 0) {
             const [rebound, slip] = surfaceResponse[s.bed]
             v.addScaledVector(normal, -speed * (1 + rebound * s.bounce))
             v.multiplyScalar(slip)
-            p.y = Math.min(oldY + radius, height + radius)
+            if (b.drive && !wall) b.drive.compression = Math.min(1, -speed / 5)
           }
+          if (!wall) p.y = height + halfHeight(b, s)
         }
       }
-      const surface = river?.height ?? vortex?.height ?? 0
+      const funnel = field && p.y <= half + band ? whirlAt(s, field, p.x, p.z)?.height : undefined
+      const surface =
+        river?.height ??
+        (funnel ?? 0) + (p.y <= half + band ? poolDisplacement(s, this.time, p.x, p.z, this.rings) : 0)
       if (kind === 'Oil drum' && b.heat && p.y <= surface) {
         if (s.barrelFlame > 0) this.drumFires.steam(new Vector3(p.x, surface + radius, p.z), b.heat)
         b.heat = 0
       }
-      if (p.y > -s.depth - 0.2 && p.y <= surface && oldY > (before?.height ?? surface)) {
+      if (
+        p.y > -s.depth - 0.2 &&
+        p.y - half <= surface &&
+        (river || b.overBrink || height <= 0) &&
+        (oldY - oldHalf >= previous || b.age === STEP) &&
+        (b !== stick || (this.hearth.state !== 'Floating' && v.y <= 0))
+      ) {
         b.overBrink = false
+        if (b === stick) this.hearth.immerse()
         const horizontal = Math.hypot(v.x, v.z)
         if (this.waterInput && v.y < 0) {
           const sensor = kind === 'stone' ? 'senseStone' : kind === 'drop' ? 'senseDrops' : 'senseObjects'
@@ -589,7 +758,7 @@ export class Simulation {
         }
         const rock = b.stone ?? s
         const lift = kind === 'stone' ? skipLift(rock, horizontal, s.density) : 0
-        if (kind === 'stone' && horizontal > 2 && -v.y < lift && b.skips < 16) {
+        if (kind === 'stone' && v.y < 0 && horizontal > 2 && -v.y < lift && b.skips < 16) {
           const turn = (skipTurn(rock, radius, horizontal) * Math.PI) / 180
           if (turn) {
             const x = v.x,
@@ -600,9 +769,9 @@ export class Simulation {
           }
           v.y = Math.min(lift, -v.y * 0.66 + s.tension * 0.002)
           v.multiplyScalar(Math.max(0.45, 0.92 - drag * 0.075))
-          p.y = surface + 0.012
+          p.y = surface + half + 0.012
           this.skips = ++b.skips
-          this.skipSpray(p, v, s)
+          this.skipSpray(new Vector3(p.x, surface, p.z), v, s)
         } else {
           if (kind === 'drop' && rebound > 0 && -v.y * rebound > 0.18 && b.skips < 3) {
             // A dry grain loses normal energy at each impact and scatters
@@ -616,23 +785,33 @@ export class Simulation {
             p.y = surface + 0.002
             b.skips++
           }
-          if (kind !== 'drop' && v.y < -0.5) this.ring(p, Math.min(1.2, -v.y * radius * 0.55))
+          const response = b.drive ? s.checkerRipple : 1
+          if (kind !== 'drop' && v.y < -0.5 && response)
+            this.ring(p, Math.min(1.2, -v.y * radius * 0.55) * response)
           if (river) {
             if (kind === 'drop') this.riverWakes.hit(p, this.time, Math.max(0.026, -v.y * radius))
-          } else if (v.y < 0) this.hit(p, Math.min(4, -v.y * radius * 1.4), Math.max(0.12, radius * 1.4))
+          } else if (v.y < 0 && response)
+            this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4))
         }
       }
       if (
         (kind === 'drop' && p.y <= surface) ||
         p.y < -s.depth - 0.2 ||
-        b.age > 30 ||
+        (!b.drive && b !== stick && b.age > 30) ||
         (!river && outsidePool(p, s.basin))
       ) {
+        if (b === stick) {
+          this.hearth.reset()
+          continue
+        }
         const last = this.bodies.pop()!
         if (i < this.bodies.length) this.bodies[i] = last
+        if (b === this.checker) this.checker = undefined
       }
     }
-    collide(this.bodies, s.bounce)
-    this.waterInput?.sampleWater(s, STEP)
+    if (this.hearth.moving) this.bodies.push(stick)
+    collide(this.bodies, s.bounce, STEP)
+    if (this.hearth.moving) this.bodies.pop()
+    this.waterInput?.sampleWater(s, STEP, this)
   }
 }

@@ -68,3 +68,11 @@ small {
   scrollbar-color: var(--ui-muted) transparent;
   container-type: inline-size;
 }
+:host(#mixer) {
+  --window-width: 992px;
+  top: clamp(10px, 20vh, 152px);
+  left: clamp(8px, 8vw, 120px);
+}
+:host([front]) {
+  z-index: 6;
+}

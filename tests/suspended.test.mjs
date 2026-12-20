@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
+
+const keys = Object.keys(m.suspension.defaults)
+const values = (s) => Object.fromEntries(keys.map((key) => [key, s[key]]))
+const approx = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} expected ${b} ±${e}`)
+const offset = (i) => m.headerLength + i * m.sphereStride
+
+test('all suspended optics have a single public slider and every recipe can be rebuilt by hand', async () => {
+  const bank = m.sphereBank
+  assert.deepEqual([...bank.fields, ...bank.groups.flatMap((g) => g.fields)].sort(), keys.sort())
+  for (const key of keys) {
+    assert.equal(m.assignable(key), true, key)
+    assert.equal(m.controls[key], m.suspension.controls[key])
+    assert.ok(m.suspension.advice[key].length > 32)
+  }
+  for (const [name, patch] of Object.entries(bank.recipes)) {
+    const s = m.applyPatch(m.defaults, { ...bank.base, ...patch })
+    assert.equal(s.orbCount > 0, name !== 'Off')
+    assert.deepEqual(values(m.validateSettings(s)), values(s), name)
+    const decoded = m
+      .sceneRecipe(s)
+      .reduce((state, key) => m.applyPatch(state, { [key]: s[key] }), m.defaults)
+    assert.deepEqual(values(decoded), values(s))
+    const rig = new m.CameraRig()
+    rig.frame(s)
+    const json = m.sceneJSON(s, rig, new m.Simulation(), 0)
+    const url = await m.shareURL(json, 'https://example.org/')
+    const restored = m.restoreScene(await m.readShare(new URL(url).hash), rig, new m.Simulation())
+    assert.deepEqual(values(restored.settings), values(s))
+  }
+})
+
+test('Rayleigh frequency uses SI units, the radius cubed, and the same liquid as the waterfall', () => {
+  const s = { ...m.defaults, orbRadius: 0.1, orbCount: 1 }
+  const hz = m.capillaryHz(s)
+  approx(hz, Math.sqrt((8 * 0.072) / (997 * 0.1 ** 3)) / (2 * Math.PI), 1e-12)
+  approx(m.capillaryHz(s, 0.4), hz / 8)
+  approx(m.capillaryHz({ ...s, orbTension: 4 }), 2 * hz)
+  approx(m.capillaryHz({ ...s, density: s.density * 4 }), 0.5 * hz)
+  const rows = m.equations(s, 0).Optics
+  approx(rows.find((r) => r.label === 'Capillary frequency').value, hz)
+  const metal = { ...s, ...m.withLiquid('Liquid metal'), orbMaterial: 100 }
+  const state = m.sphereOptics(metal)
+  assert.equal(state.mirror, 1)
+  approx(state.ior, metal.ior)
+  approx(state.absorption, metal.absorption)
+  approx(m.sphereOptics({ ...metal, orbMaterial: 50 }).mirror, 0.5)
+  assert.equal(m.identify(103, metal).target, 'Water')
+  assert.match(m.identify(103, metal).detail, /100% silver/)
+})
+
+test('one group in world space keeps ellipsoid volume, clears the surface and replays without frame history', () => {
+  const field = new m.SuspendedField()
+  const brute = { ...m.defaults, orbCount: 32, orbSatellites: 64, orbY: 0, orbPulse: 0.49, orbMerge: 1 }
+  for (let i = 0; i < 180; i++) {
+    const s = {
+      ...brute,
+      orbSeed: 3 + i,
+      orbStretch: 0.38 + 2.42 * (i / 179),
+      orbElastic: 1,
+      orbRate: 0.12,
+      orbTension: 0.01 + i / 15,
+      density: [1, 997, 13540][i % 3],
+    }
+    const t = i * 0.13
+    field.update(s, t)
+    const { data, shades, count } = field
+    assert.equal(count, 96)
+    assert.ok(data.every(Number.isFinite))
+    assert.ok(shades.every(Number.isFinite))
+    const hidden = new Set()
+    for (let j = 0; j < count; j++) {
+      const k = offset(j)
+      const [x, y, z, r, h, , , rest, pair, blend] = data.slice(k, k + 10)
+      assert.ok(r > 0 && h > 0 && y - h > 0.016)
+      approx(r * r * h, rest ** 3, 1e-4)
+      if (pair > 0) {
+        assert.ok(pair - 1 > j && pair <= count && blend > 0)
+        assert.ok(!hidden.has(pair - 1))
+        hidden.add(pair - 1)
+      } else if (pair < 0) assert.ok(hidden.has(j))
+    }
+    const snapshot = data.slice()
+    const shade = shades.slice()
+    field.update(s, t + 0.5)
+    assert.notDeepEqual(data, snapshot)
+    field.update(s, t)
+    assert.deepEqual(data, snapshot)
+    assert.deepEqual(shades, shade)
+  }
+  field.update(m.defaults, 5)
+  assert.equal(field.count, 0)
+  assert.ok(field.shades.every((x) => x === 0))
+})
+
+test('coalescence joins a touching pair only once and turns off for separation, preview or zero strength', () => {
+  const f = new m.SuspendedField()
+  const s = {
+    ...m.defaults,
+    ...m.sphereRecipes.Division,
+    orbOrbit: 0,
+    orbDepth: 0,
+    orbPhase: 0,
+    orbPulse: 0,
+    orbY: 4,
+    orbStretch: 1,
+    orbElastic: 0,
+    orbWidth: 2.4,
+  }
+  for (const [width, strength, preview, joined] of [
+    [2.4, 1, false, true],
+    [3.8, 0.17, false, false],
+    [2.4, 0, false, false],
+    [2.4, 1, true, false],
+  ]) {
+    f.update({ ...s, orbMerge: strength, orbWidth: width }, 0, preview)
+    assert.equal(f.data[offset(0) + 8], joined ? 2 : 0)
+    assert.equal(f.data[offset(1) + 8], joined ? -1 : 0)
+  }
+})
+
+test('active groups reuse one buffer, reflect once, render over the pool and release their bindings', () => {
+  const { device, renderer, sim, output, rig, s, maps } = setup({
+    reflection: 80,
+    quality: 'High',
+    orbCount: 0,
+    orbSatellites: 64,
+  })
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    const before = device.log.live
+    for (const n of [0, 1, 32, 17, 0, 32, 0]) {
+      device.log.uniforms.length = device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, orbCount: n }, 0)
+      const list = device.log.draws
+      const passes = list.filter(([vs]) => vs === 'sphereVS')
+      assert.equal(passes.length, n ? 2 : 0)
+      if (n) {
+        for (const row of passes) assert.deepEqual(row.slice(2), [6, n + 64])
+        const pool = list.findIndex(([name]) => name === 'poolVS')
+        assert.ok(pool > list.indexOf(passes[0]) && pool < list.indexOf(passes[1]))
+        assert.ok(device.log.uniforms.some((u) => u.length === offset(n + 64)))
+      }
+      const globals = device.log.uniforms.filter((u) => u.length === globalsLength)
+      assert.equal(globals.length, 2)
+      for (const data of globals) {
+        approx(readGlobal(data, 'sphereCast')[0], n ? s.orbCaustic : 0)
+        assert.equal(readGlobal(data, 'sphereCast')[2], Math.min(n, m.shadeCount))
+        approx(readGlobal(data, 'syrupCells')[0], s.syrupBubble * 0.001)
+      }
+      assert.ok(device.log.live <= before + 1)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+if (process.env.CASCADE_DAWN)
+  test('GPU intersections match spherical and eccentric chords, including a merged neck', async () => {
+    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
+    const gpu = create([])
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const { renderer, output, maps } = setup()
+    const field = new m.SuspendedField()
+    field.update({ ...m.defaults, quality: 'Ultra', orbCount: 2 }, 0)
+    const count = 4096
+    const size = count * 16
+    const settings = device.createBuffer({ size: field.data.byteLength, usage: B.UNIFORM | B.COPY_DST })
+    const pixels = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+    try {
+      const module = device.createShaderModule({
+        code:
+          renderer.p.sphere.vertex.module.code +
+          `
+     @group(0) @binding(10) var<storage,read_write> sampleChord:array<vec4f>;
+     @compute @workgroup_size(64) fn inspectLens(@builtin(global_invocation_id) id:vec3u){
+       let x=f32(id.x)/4096.;
+       let axes=vec3f(.23,1.1,.23);
+       let v=vec3f(0.,0.,-1.);
+       let e=sphereChord(vec3f(0.,1.1*x,7.),v,vec3f(0.),axes);
+       let o=vec3f(x,0.,3.);
+       let span=sphereChord(o,v,vec3f(0.),vec3f(1.));
+       let n=normalize(o+v*span.x);
+       let internalRay=refract(v,n,1./1.333);
+       let rear=sphereChord(n,internalRay,vec3f(0.),vec3f(1.));
+       let a=Globule(vec4f(-1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(2.,.8,0.,0.));
+       let b=Globule(vec4f(1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(-1.,0.,0.,0.));
+       let neck=pairFirst(vec3f(0.,.54*x,3.),v,a,b,.07);
+       sampleChord[id.x]=vec4f(span.y-span.x,e.y-e.x,rear.y,neck);
+     }`,
+      })
+      const compute = await device.createComputePipelineAsync({
+        layout: 'auto',
+        compute: { module, entryPoint: 'inspectLens' },
+      })
+      device.queue.writeBuffer(settings, 0, field.data)
+      const commands = device.createCommandEncoder()
+      const pass = commands.beginComputePass()
+      pass.setPipeline(compute)
+      for (const [i, binding, buffer] of [
+        [0, 10, pixels],
+        [1, 1, settings],
+      ]) {
+        const group = device.createBindGroup({
+          layout: compute.getBindGroupLayout(i),
+          entries: [{ binding, resource: { buffer } }],
+        })
+        pass.setBindGroup(i, group)
+      }
+      pass.dispatchWorkgroups(count / 64)
+      pass.end()
+      commands.copyBufferToBuffer(pixels, 0, read, 0, size)
+      device.queue.submit([commands.finish()])
+      await read.mapAsync(Mode.READ)
+      const data = new Float32Array(read.getMappedRange())
+      const worst = [0, 0, 0, 0]
+      for (let i = 0; i < count; i++) {
+        const x = i / count
+        const expected = [
+          2 * Math.sqrt(1 - x * x),
+          0.46 * Math.sqrt(1 - x * x),
+          2 * Math.sqrt(1 - (x / 1.333) ** 2),
+          3 - Math.sqrt(1.2 ** 2 - 1 - (0.54 * x) ** 2),
+        ]
+        for (let j = 0; j < 4; j++) worst[j] = Math.max(worst[j], Math.abs(data[4 * i + j] - expected[j]))
+      }
+      console.log('Max errors for sphere, ellipsoid, refraction, pair (m)', worst)
+      for (const error of worst.slice(0, 3)) assert.ok(error < 2e-5)
+      assert.ok(worst[3] < 0.0011)
+      read.unmap()
+    } finally {
+      for (const resource of [renderer, output, maps, read, pixels, settings, device]) resource.destroy()
+    }
+  })

@@ -3,7 +3,7 @@ import type { ParameterBankSpec } from './parameter-bank'
 
 export const foundryBank: ParameterBankSpec = {
   title: 'foundry',
-  help: 'Arrange the quays independently of the skyline. Drain outlets use the current scene liquid. Raise the floating foundations above a moving cloud sea.',
+  help: 'Raise Sluice clearance to cut a flood channel through the rock. Adjust the quays and drain outlets along each bank, or build a suspended basin above a cloud sea.',
   recipes: foundryRecipes,
   base: foundry.defaults,
   fields: ['cityTowers', 'cityWorks', 'citySigns', 'outfallCount', 'barrelCount', 'cityLift', 'cityClouds'],
@@ -17,6 +17,8 @@ export const foundryBank: ParameterBankSpec = {
         'citySpread',
         'citySetback',
         'cityChannel',
+        'citySluice',
+        'cityExhaust',
         'cityPipes',
         'outfallWidth',
         'outfallHeight',
@@ -59,6 +61,9 @@ export const foundryBank: ParameterBankSpec = {
     {
       title: 'Sky city & weathering',
       fields: [
+        'cityBasin',
+        'cityOpenSpan',
+        'cityStop',
         'cityCloudHeight',
         'cityCloudSize',
         'cityCloudSpeed',

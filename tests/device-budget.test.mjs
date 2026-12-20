@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export * from './src/sim/device-budget'
+    export * from './src/sim/auto-fit'
     export {resolution, sizes, preset, presets} from './src/sim/settings'
     export {ResolutionGovernor} from './src/sim/performance'
     export {Crossfader} from './src/sim/crossfader'
@@ -19,6 +20,12 @@ const { outputFiles } = await build({
 })
 const {
   DeviceBudget,
+  AutoFit,
+  fitSteps,
+  readFitHint,
+  saveFitHint,
+  loadLimits,
+  deviceLimitsKey,
   frameCaps,
   deviceProfiles,
   maxEdges,
@@ -118,4 +125,147 @@ test('light startup only tightens limits, invalid device data and storage denial
   d.limits = deviceProfiles.Balanced
   const lower = { ...preset(0), quality: 'Low', trace: false, ao: false, shadows: false, hdr: false }
   assert.equal(d.render(lower), lower)
+})
+
+// Drive the real timing state machine deterministically. Neither the test
+// runner's load nor its display refresh rate enter these traces.
+function exerciseFit(software = false, initial) {
+  const fit = new AutoFit(software, initial)
+  const events = []
+  let now = 0
+  return {
+    fit,
+    events,
+    draw(seconds, rate, gpu = 0, scale = 1) {
+      for (let frame = 0; frame < Math.round(seconds * rate); frame++) {
+        now += 1000 / rate
+        const result = fit.sample(now, gpu, scale)
+        if (result) events.push({ result, at: now, level: fit.level })
+      }
+    },
+    stop(duration) {
+      fit.suspend()
+      now += duration * 1e3
+    },
+    delay(duration) {
+      now += duration * 1e3
+    },
+  }
+}
+
+test('Auto fit promotes a sustained fast scene, with or without GPU timestamps', () => {
+  for (const rate of [60, 90, 120, 144, 240]) {
+    for (const ms of [3.2, 0]) {
+      const { fit, events, draw } = exerciseFit()
+      assert.equal(fit.limits.edge, 1600)
+      draw(18, rate, ms)
+      assert.equal(fit.limits.edge, 3840)
+      assert.equal(fit.limits.quality, 'Ultra')
+      assert.deepEqual(
+        events.map((e) => e.result),
+        ['resize', 'resize', 'resize', 'remember'],
+      )
+      assert.equal(fit.fps, rate)
+      assert.equal(fit.phase, 'Following')
+      assert.equal(fit.useGovernor, true)
+    }
+  }
+  const { fit, draw } = exerciseFit()
+  draw(16, 60, 15)
+  assert.equal(fit.limits.edge, 1600, 'do not spend a near-full GPU frame twice')
+  draw(12, 60, 4, 0.7)
+  assert.equal(fit.limits.edge, 1600, 'do not fight an active resolution cut')
+})
+
+test('Auto fit recovers from sustained 10 FPS pressure and holds the lower tier instead of pumping', () => {
+  for (const rate of [2, 10, 14]) {
+    const { fit, draw, events } = exerciseFit()
+    draw(12, rate, 99)
+    assert.equal(fit.level, 0)
+    assert.ok(events[0].at < 4000)
+    draw(25, 60, 4)
+    assert.equal(fit.level, 0)
+    draw(46, 60, 4)
+    assert.ok(fit.level > 0)
+  }
+  for (const rate of [24, 30, 40, 45]) {
+    const { fit, draw, events } = exerciseFit()
+    draw(250, rate)
+    assert.ok(fit.limits.target <= rate * 1.25)
+    assert.equal(
+      events.filter((e) => e.result === 'resize' && e.at > 10_000).length,
+      0,
+      'stable at ' + rate + ' Hz',
+    )
+  }
+})
+
+test('Auto fit ignores compiler hitches, previews, recording, pauses and interrupted scene entries', () => {
+  const { fit, draw, stop, delay, events } = exerciseFit()
+  for (let i = 0; i < 125; i++) {
+    draw(0.5, 10)
+    stop(i % 2 ? 1 : 600)
+  }
+  assert.equal(events.length, 0)
+  draw(1, 60)
+  delay(2.5)
+  draw(0.5, 60)
+  assert.equal(fit.level, 3)
+  fit.sample(-100)
+  fit.sample(NaN)
+  fit.sample(Infinity)
+  draw(7, 60, 14)
+  assert.equal(fit.level, 3)
+  assert.equal(fit.phase, 'Following')
+  stop(1500)
+  draw(0.5, 5, 15)
+  assert.equal(fit.level, 3)
+})
+
+test('Auto fit keeps tuning local and explicit Unrestricted overrides automatic selection', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const data = new Map()
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k) => data.get(k) ?? null,
+        setItem: (k, v) => data.set(k, v),
+      },
+    })
+    assert.equal(readFitHint(), undefined)
+    assert.equal(loadLimits(), undefined)
+    const now = 1780000000000
+    for (let i = 0; i < fitSteps.length; i++) {
+      assert.ok(saveFitHint(i, now))
+      assert.equal(readFitHint(now + 10), i)
+      assert.equal(readFitHint(now - 10), undefined)
+      assert.equal(readFitHint(now + 8 * 86400_000), undefined)
+      assert.ok(new AutoFit(false, i).limits.edge <= 1920)
+      const { fit, draw } = exerciseFit(true, i)
+      draw(25, 120)
+      assert.ok(fit.limits.edge <= 960)
+      assert.equal(fit.limits.trace, false)
+    }
+    assert.equal(data.size, 1)
+    assert.deepEqual(Object.keys(JSON.parse([...data.values()][0])).sort(), ['at', 'step'])
+    data.set(deviceLimitsKey, JSON.stringify(unrestricted))
+    assert.deepEqual(loadLimits(), unrestricted)
+    for (const source of ['', '{}', 'null', '"invalid"', '[]', '{"edge":17}', 'undefined']) {
+      data.set(deviceLimitsKey, source)
+      assert.equal(loadLimits(), undefined)
+    }
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage blocked')
+      },
+    })
+    assert.equal(loadLimits(), undefined)
+    assert.equal(readFitHint(), undefined)
+    assert.equal(saveFitHint(1), false)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
 })

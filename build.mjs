@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
+if (test && process.argv.includes('--smoke-only') && process.argv.includes('--interface'))
+  throw Error('Choose either --interface or --smoke-only. Omit both to run both suites.')
 if (test && process.argv.includes('--background')) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
@@ -12,7 +14,8 @@ const pageHTML = (await readFile('public/index.html', 'utf8')).replace(
   '<head>',
   `<head><meta name="app-version" content="${version}">`,
 )
-const destination = develop ? '.cache/dev' : 'dist'
+const balanceTest = test && process.argv.includes('--balance')
+const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
@@ -29,7 +32,9 @@ const options = {
   logLevel: 'warning',
   logLimit: 4,
 }
-if (develop) {
+if (balanceTest) {
+  await (await import('./tests/environmental-balance.mjs')).checkBalance()
+} else if (develop) {
   const html = pageHTML
   await writeFile(
     destination + '/index.html',
@@ -139,9 +144,10 @@ if (develop) {
       ...outputs,
     ]),
   )
-  if (test && process.argv.includes('--audio')) {
+  if (test && (process.argv.includes('--audio') || process.argv.includes('--environmental'))) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
-    await import('./tests/audio.test.mjs')
+    if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')
+    await import('./tests/environmental.test.mjs')
   } else if (test && process.argv.includes('--switch'))
     await import('./tests/scene-switch-browser.mjs')
   else if (test && process.argv.includes('--loop-transfer'))
@@ -157,7 +163,6 @@ if (develop) {
   else if (test && process.argv.includes('--showcase'))
     await (await import('./tests/showcase.mjs')).showcaseTest()
   else if (test) {
-    // Allow a focused rendering test while the atlas is being regenerated.
     // The default browser suite always checks the complete interface.
     if (!process.argv.includes('--smoke-only')) await import('./tests/interface.mjs')
     if (!process.argv.includes('--interface')) {

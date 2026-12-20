@@ -6,6 +6,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Maintenance
 
+- [x] **1.2 candidate**. Run the [independent regression audit](docs/TEST-AUDIT.md) and [sound review](docs/audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 
 - [x] **1.1.3** TypeScript and the error-level lint check passed. All 305 automated tests passed. Browser checks cover device caps, macro editing, A/B, theme switching, image and file handling, detector stereo and worker preparation.
@@ -41,7 +43,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] **Ink, print and animation**. Rebuild the skulls in The Big Drip and related shots. Revisit The Bronze Giant. Preserve The Night Crew’s direction, increase whitewater separation in The White Cut and keep the painterly studies quiet.
 - [x] **Worlds on a Wire**. Give Temple of the Glowing Orb and The Windmill Demo a geometry and motion pass in the original low-poly style. Check all five shots.
 - [ ] **Julia After Rain**. Expand the translucent fractal effect. Keep the water and landscape visible. Test each control independently.
-- [ ] **Keepers**. Protect the extreme close-ups, First Draw, Maple After Rain, the painting studies and The Other End when changing shared assets.
+- [x] **Keepers**. Protect the extreme close-ups, First Draw, Maple After Rain, the painting studies and The Other End when changing shared assets.
 
 ## Current release checks
 
@@ -50,28 +52,41 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 - [x] **Theme handoffs**. Reproduce open windows clipping away during theme changes. Verify persistent panels stay visible while newly opened windows still honour the reveal setting. Check 64 rapid switches separately from WebGPU.
 - [x] **Macro access**. Make Macros visible next to Simulation, open with K, fold or drag with keyboard and pointer, share live settings with Quick. Verify desktop and phone in Chrome.
-- [ ] **Macro reliability**. Exercise eight slots, endpoints, inverted ranges, interacting routes, Store and Recall, imported banks, search, tour and A/B playback, superseded edits, old links and the complete preset collection.
+- [x] **Macro reliability**. Exercise eight slots, endpoints, inverted ranges, interacting routes, Store and Recall, imported banks, search, tour and A/B playback, superseded edits, old links and the complete preset collection.
 - [ ] **Scene performance**. Compare running and swapping scenes. Start with Rain on the Desktop, test every screensaver and check GPU timing outliers, real frame pacing and loading. Give software measurements their own column.
 - [x] **Animated transfer**. Exercise true multiframe files in a second browser page. Offer only supported copy formats and show the file workflow for chat apps. Check cold starts, denied and cancelled operations.
-- [ ] **Audio and sidechain reliability**. Test feedback, peak levels, thresholds, ducking, meters and detector timing through every input, across interrupted playback and crossfades.
+- [x] **Audio and sidechain reliability**. Test feedback, peak levels, thresholds, ducking, meters and detector timing through every input, across interrupted playback and crossfades.
 
 ## Simulation, sound and presentation
 
 - [x] **Macro photography**. Dedicated close-focus optics, magnification, working distance, focus travel and a tour through honey, syrup, molasses and fresh water.
-- [ ] **Suspended liquids**. A controllable family of merging liquid lenses. Independent shape, spacing, motion, tint, refraction, highlights and material presets. A dedicated tour and reusable controls.
+- [x] **Suspended liquids**. A controllable family of merging liquid lenses. Independent shape, spacing, motion, tint, refraction, highlights and material presets. A dedicated tour and reusable controls.
 
 - [x] Give the sheet depth from lip to plunge, anchor the upstream section, break up rectangular edges and model impact, drag, mist, caustics and sunlit spray. Validate a close camera pass. Protect the pool appearance.
-- [ ] Verify full water and solid contacts for Checkerball and stick, including shared gravity, wetting, wakes, picking, save and replay.
-- [ ] Compare full resolution with optional WebGPU reconstruction and sharpening on the same frames. Separate browser measurements from physical GPU evidence.
-- [ ] Make scene and tour thumbnails in the running app. Bound GPU work and reuse previews across Lit components. Check first open, rapid scrolling and stale results.
+- [x] Verify full water and solid contacts for Checkerball and stick, including shared gravity, wetting, wakes, picking, save and replay.
+- [x] Compare full resolution with optional WebGPU reconstruction and sharpening on the same frames. Separate browser measurements from physical GPU evidence.
+- [x] Make scene and tour thumbnails in the running app. Bound GPU work and reuse previews across Lit components. Check first open, rapid scrolling and stale results.
 - [x] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
-- [ ] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
+- [x] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
 - [ ] Author original electronic and noise studies, experimental sleeve art drawing on Warp Records design, groups of floating liquid lenses with material and motion controls, a wizard’s palace and a flooded archaeological adventure.
 - [ ] Review all visual assets in the app. Independently score readability of the water, composition, materials, integration, animation and cost. Record disagreements and retest the weakest results.
-- [ ] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
-- [ ] Run the edge-case test audit, browser checks, formatting and release review. Update the main documentation and pictures.
+- [x] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
+- [x] Run the edge-case test audit, browser checks, formatting and release review. Update the main documentation and pictures.
+
+## Second preset pass
+
+- [ ] Audit every shot for weak openings, recycled compositions, misplaced props, poor water contact and redundant effects.
+- [ ] Play all eight macros on every preset separately and in combinations. Replace generic mappings with deliberate gestures.
+
+## Photo
+
+- [ ] Expose a separate still render with fixed simulation time, selectable resolution, 1–32 samples, progress and cancellation.
+- [ ] Check GPU memory, output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
+- [ ] Improve temporal stability on spray, wet stone highlights, leaves and contact shadows.
 
 ## Studio instruments and living weather
+
+- [ ] Track dye from a picked source through the waterfall to the basin. Include both pulse and continuous release modes.
 
 - [ ] Route the three waterfall signals independently. Use flow at the lip, impact strength and spray to animate light, space and the second world.
 - [ ] Limit zone edits by height, speed and wetness with soft thresholds.
@@ -79,12 +94,12 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [ ] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
 - [ ] Play a normal editable opening tour once. Respect reduced motion, direct links and user input. Use existing macros for show intensity.
 - [ ] Move the camera through the waterline, with underwater light, bubbles, lens wetting and a smooth sound change.
-- [ ] Document and validate the 1.2 architecture diagrams.
-
+- [x] Document and validate the [architecture diagrams](docs/architecture/README.md).
 
 - [x] Add a smooth manual A/B throw with adjustable glide, a wider blend, and consistent motion through reversals.
 - [x] Give crickets and birdcalls independent voices, spatial controls and mixer sends.
-- [ ] Create original dub-techno patches and a tour with syncopated sub, chord stabs, dusty edits and filtered tape returns.
+- [x] Create original dub-techno patches and a tour with syncopated sub, chord stabs, dusty edits and filtered tape returns.
+- [ ] Model wet banks, moss retention, puddle drainage and tide markings after a flood.
 - [ ] After 1.1.3, add autonomous, reproducible weather fronts with adjustable buildup, storm crossings, clearings, runoff, changing light, wind and responsive sound.
 
 ## Held for later

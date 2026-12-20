@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { globalsLength, m, setup } from './gpu-commands.mjs'
+
+test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
+  const settings = { ...m.preset(0), foliage: false, riverEnabled: false }
+  for (const preview of [true, false]) {
+    const { vertices: v, solidCount } = m.landscapes.read(settings, preview)
+    const stones = new Map()
+    // Each cap stone has its own shade. Its negative sign registers the
+    // whole mesh with the channel deformation in both sunlight and color.
+    for (let i = 0; i < solidCount * 8; i += 8) {
+      const shade = v[i + 7]
+      if (v[i + 6] !== 0 || shade >= 0) continue
+      const b = stones.get(shade) ?? { bottom: Infinity, top: -Infinity, front: -Infinity, back: Infinity }
+      b.bottom = Math.min(b.bottom, v[i + 1])
+      b.top = Math.max(b.top, v[i + 1])
+      b.front = Math.max(b.front, v[i + 2])
+      b.back = Math.min(b.back, v[i + 2])
+      stones.set(shade, b)
+    }
+    const teeth = [...stones.values()].filter((b) => b.back > -4.6 && b.top > 6.3)
+    assert.equal(teeth.length, 2)
+    for (const stone of teeth) {
+      assert.ok(stone.bottom < 5.8 && stone.back < -3.65, 'root overlaps the shelf')
+      assert.ok(stone.front > -3.26 && stone.top < 6.75, 'the head can wash over the nose')
+    }
+  }
+})
+
+// Run against an existing native WebGPU module without adding a runtime
+// dependency. CASCADE_DAWN=.cache/dawn.node node tests/crest.test.mjs
+if (process.env.CASCADE_DAWN) {
+  test('the rendered crest joins the bank and the inner skin without a dropped first row', async () => {
+    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
+    const gpu = create([])
+    const adapter = await gpu.requestAdapter()
+    const device = await adapter.requestDevice()
+    const { renderer, output, rig, device: audit, maps, s, sim } = setup({ foliage: false })
+    try {
+      // Invoke the actual vertex entry as a regular function. Use the
+      // renderer's assembled shader and packed globals, including all
+      // shape, discharge, timing and layer-compaction decisions.
+      const shader = renderer.p.curtain.vertex.module.code
+        .replace(/@vertex fn fallsVS[^{]+\{/, 'fn sampleCrest(id:u32,sourceIndex:u32)->Ribbon{')
+        .replace(/@vertex fn iceVS[^{]+\{/, 'fn sampleIce(id:u32,i:u32)->Flora{')
+      const code = `${shader}
+        @group(0) @binding(10) var<storage,read_write> points:array<vec4f>;
+        @compute @workgroup_size(32) fn checkCrest(@builtin(global_invocation_id) id:vec3u){
+          let n=u32(g.detail.y);
+          if(id.x>n){return;}
+          let short=max(1u,n/7u);
+          let river=g.channel.x>0.;
+          let top=select(short,n/2u,river)*(n+1u)+id.x;
+          let underside=select(short,0u,river)*(n+1u)+id.x;
+          let outer=sampleCrest(top,0u);
+          let back=sampleCrest(underside,select(5u,1u,g.plunging.z>0.));
+          let free=sampleCrest(top+n+1u,0u);
+          let x=outer.coords.x;
+          points[id.x*4u]=vec4f(outer.world,outer.coords.z);
+          points[id.x*4u+1u]=vec4f(back.world,length(depthOffset(0.,x,10.5,false,2.)));
+          points[id.x*4u+2u]=vec4f(free.world,free.coords.z);
+          if(g.ice.x>0. && river && id.x<108u){
+            let seed=hash(f32(id.x)*4.863+13.);
+            let water=channelSurface((f32(id.x)+seed)/108.-.5,0.);
+            // Sample the front of the buried ring and opposite vertices
+            // on the equator of the detached drop.
+            let drip=17u*12u*6u;
+            let diameter=distance(sampleIce(drip,id.x).p,sampleIce(drip+36u,id.x).p);
+            points[id.x*4u+3u]=vec4f(sampleIce(18u,id.x).p-water,diameter);
+          }else if(id.x==0u && river){
+            let atLip=riverTravel(0.,0.);
+            let spacing=(riverTravel(.001,0.)-atLip)*1000.;
+            let crossing=(atLip-riverTravel(0.,.001))*1000.;
+            points[3]=vec4f(spacing,crossing,g.inlet.z*g.physics.z,1.);
+          }
+        }`
+      const pipeline = await device.createComputePipelineAsync({
+        layout: 'auto',
+        compute: { module: device.createShaderModule({ code }), entryPoint: 'checkCrest' },
+      })
+      const bytes = 16 * 4 * 153
+      const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+      const outputBuffer = device.createBuffer({ size: bytes, usage: B.STORAGE | B.COPY_SRC })
+      const readback = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
+      const grain = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+      device.queue.writeTexture({ texture: grain }, new Uint8Array([128, 128, 128, 255]), {}, [1, 1])
+      const group = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: globalsBuffer } },
+          { binding: 1, resource: grain.createView() },
+          { binding: 2, resource: device.createSampler() },
+          { binding: 10, resource: { buffer: outputBuffer } },
+        ],
+      })
+      for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1] of [
+        [true, 'Natural', 'Low', 44, 1],
+        [true, 'Horseshoe', 'Ultra', 152, -1],
+        [true, 'Horseshoe', 'Ultra', 152, 0, 100],
+        [true, 'Curtain', 'High', 88, 1, 62, 0],
+        [true, 'Curtain', 'High', 88, 1, 62, 1],
+        [true, 'Victoria', 'High', 88, 0],
+        [false, 'Natural', 'Ultra', 152, 1],
+        [false, 'Corkscrew', 'High', 88, -1],
+      ]) {
+        const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, jetBulk: 2.4 }
+        if (riverEnabled && fallDirection === 1) Object.assign(state, { riverLinked: false, riverVelocity: 5 })
+        audit.log.uniforms.length = 0
+        renderer.render(output, rig, sim, state, 0)
+        device.queue.writeBuffer(globalsBuffer, 0, audit.log.uniforms.find((u) => u.length === globalsLength))
+        const cmd = device.createCommandEncoder()
+        const pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(Math.ceil((n + 1) / 32))
+        pass.end()
+        cmd.copyBufferToBuffer(outputBuffer, 0, readback, 0, bytes)
+        device.queue.submit([cmd.finish()])
+        await readback.mapAsync(MapMode.READ)
+        const out = new Float32Array(readback.getMappedRange())
+        if (riverEnabled && !freeze) {
+          const [spacing, crossing, travel] = out.subarray(12, 15)
+          assert.ok(spacing >= 1 && spacing <= 3)
+          if (fallDirection === 1) {
+            assert.ok(spacing > 1.5, 'fast inlet ripples bunch up as the current slows')
+            assert.ok(Math.abs(crossing / travel - 1) < 0.02, 'match speeds through the turn')
+          }
+        }
+        let widestDrop = 0
+        for (let i = 0; i <= n; i++) {
+          const [x, y, z, t, bx, by, bz, shift, , fy, , ft, ix, iy, iz, drip] = out.subarray(16 * i, 16 * i + 16)
+          const where = JSON.stringify({ riverEnabled, waterfallShape, quality, i, x, y, z, bx, by, bz, shift, fy })
+          assert.ok(t === 0 && ft > 0 && ft < 0.1, where)
+          assert.ok(shift < 1e-6 && Math.abs(y - fy) < 0.15, where)
+          assert.ok(Math.hypot(x - bx, z - bz) < 1e-4 && by <= y + 1e-5, where)
+          if (i === 0 || i === n) assert.ok(Math.abs(y - by) < 1e-5, where)
+          if (freeze && i < 108) {
+            assert.ok(Math.abs(ix) < 1e-4 && iy < 0 && iz < 0, where)
+            widestDrop = Math.max(widestDrop, drip)
+          }
+        }
+        if (freeze === 100 || !iceDrip) assert.equal(widestDrop, 0, 'dry tips shed no geometry')
+        else if (freeze) assert.ok(widestDrop > 0, 'partially frozen tips can still drip')
+        readback.unmap()
+      }
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+      device.destroy()
+    }
+  })
+}

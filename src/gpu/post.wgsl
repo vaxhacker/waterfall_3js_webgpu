@@ -326,11 +326,15 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     let depth=0.07/(1.-z*0.9995625);
     // Thin lens circle of confusion in sensor heights. The blur trim
     // magnifies small circles for miniature and macro shots.
-    let focus=max(.5,g.lens.x+(uv.y-.5)*g.iris.z);
-    let coc=abs(depth-focus)/max(.07,depth);
+    let close=g.closeFocus.x;
     let f=g.iris.w;
-    let diameter=f*f*coc/(g.lensKit.x*(1000.*focus-f)*g.frost.w);
-    let radius=min(.064,g.lens.y*diameter*15.);
+    let minFocus=mix(.5,max(.071,(f+1.)*.001),close);
+    let focus=max(minFocus,g.lens.x+(uv.y-.5)*g.iris.z);
+    let coc=max(0.,abs(depth-focus)-g.closeFocus.y*close)/max(.07,depth);
+    let diameter=f*f*coc/(g.lensKit.x*max(1.,1000.*focus-f)*g.frost.w);
+    // Close focus uses the real radius in sensor heights at full blur.
+    // The optional wider band approximates stacking several focus planes.
+    let radius=min(.064,g.lens.y*diameter*mix(15.,.5,close));
     if(radius*g.screen.y>.24){
       var blur=vec3f(0.);
       var weights=0.;
@@ -345,11 +349,14 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
         let offset=vec2f(cos(a)*g.screen.y/g.screen.x*g.iris.y,sin(a)/sqrt(g.iris.y));
         let loc=uv+radius*polygon*sqrt(f32(i)/count)*offset;
         let b=sampleHDR(loc);
-        let weight=sat(count-f32(i))*(1.+min(luma(b),5.)*g.filterFx.w)*(.03+.97*smoothstep(-.005,.0001,sampleZ(loc)-z));
+        let aperture=polygon*sqrt(f32(i)/count)*vec2f(cos(a),sin(a));
+        let clipPupil=aperture+(uv-.5)*close*g.closeFocus.z*1.36;
+        let visible=1.-smoothstep(1.,1.14,dot(clipPupil,clipPupil));
+        let weight=visible*sat(count-f32(i))*(1.+min(luma(b),5.)*g.filterFx.w)*(.03+.97*smoothstep(-.005,.0001,sampleZ(loc)-z));
         weights+=weight;
         blur+=weight*b;
       }
-      c=mix(c,blur/weights,smoothstep(0.24,1.65,radius*g.screen.y));
+      c=mix(c,blur/max(.000001,weights),smoothstep(0.24,1.65,radius*g.screen.y));
     }
   }
   if(g.transition.x==4. && g.transition.w>.05){
@@ -376,7 +383,11 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
     }
-    c*=1.-ao*0.055;
+    // Ignore occlusion behind opaque plunge foam. Depth here belongs to
+    // the sheet or the bed, while poolFS lights the roller's own surface.
+    let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
+    let cover=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
+    c*=1.-ao*.055*(1.-cover);
   }
   var b=vec4f(0.);
   for(var j=-1;j<=1;j++){
@@ -392,58 +403,15 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
   }
-  if(g.soap.y+g.plasma.y+g.maze.x>0.||any(g.desktop>vec4f(0.))||g.saver.y>0.||g.pipes.x+g.tunnel.x+g.ribbons.x+g.tank.x>0.){
+  if(g.soap.y+g.plasma.y+g.desktop.x+g.saver.y>0.){
     let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
-    let actor=tag==61.||tag==62.||(tag>=44.&&tag<=46.);
+    let actor=tag==61.||tag==62.||tag==101.||(tag>=44.&&tag<=47.);
     let p=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.);
     let t=g.eye.w*g.enamel.w;
-    let r=length(p);
-    let theta=atan2(p.y,p.x+.000001);
-    var desktop=c*select(1.-g.desktop.x,1.,g.ricochet.w>0.);
-    if(g.maze.x>0.){desktop=mazeView(desktop,uv);}
+    var desktop=c*(1.-.91*g.desktop.x);
     if(g.plasma.y>0.){desktop=plasmaField(desktop,p,uv,t);}
     if(g.soap.y>0.){desktop=soapFilm(desktop,p,uv,t);}
-    if(g.desktop.y>0.){
-      let grid=vec2f(theta*51.,log(max(.002,r))*4.4-t*3.5);
-      let lane=floor(grid.x);
-      let cell=vec2f(grid.x,grid.y+hash(lane)*23.);
-      let id=lane+floor(cell.y)*311.;
-      let sparkle=hash(id);
-      let spot=fract(cell)-vec2f(.19+.62*hash(id+7.),.5);
-      let d=length(spot*vec2f(1.,4.6));
-      let lum=(1.-smoothstep(.028,.135,d))*smoothstep(.45,.92,sparkle)*smoothstep(.05,.51,r);
-      desktop+=g.desktop.y*vec3f(.64,.84,1.45)*lum*2.;
-    }
-    if(g.desktop.z>0.){
-      let lake=p.y-.228;
-      let x=p.x+select(0.,.015*sin(p.y*276.+t*3.2)*smoothstep(0.,.21,lake),lake>0.);
-      let column=floor(x*14.);
-      let height=.047+pow(hash(column+9.),1.31)*.322;
-      if(abs(lake)<height&&fract(x*14.)>.041){
-        let pixel=vec2f(x*144.,abs(lake)*81.);
-        let seed=floor(pixel.x)+floor(pixel.y)*239.;
-        let power=step(.59,hash(seed+floor(t*.57+hash(seed+9.))));
-        let lit=power*step(.32,fract(pixel.x))*step(.39,fract(pixel.y));
-        let pane=mix(vec3f(1.37,.54,.14),vec3f(.17,.72,1.25),hash(seed+41.));
-        let strength=select(1.,.36*exp(-lake*5.),lake>0.);
-        desktop=mix(desktop,vec3f(.008,.013,.032)+pane*lit*strength*g.desktop.z,.86);
-      }
-    }
-    if(g.desktop.w>0.){
-      let a=g.saver.x*theta+t*.74;
-      let b=t*1.71+theta;
-      for(var j=0;j<7;j++){
-        let f=f32(j);
-        let path=.237+.135*cos(a+.16*f)+.047*sin(3.*b-f*.32);
-        let d=abs(r-path);
-        let line=1.-smoothstep(.00046,.00137+1./g.screen.y,d);
-        let ink=.5+.5*cos(f*.5+b+vec3f(0.,2.1,4.2));
-        desktop+=g.desktop.w*ink*(line+.11*exp(-d*140.));
-      }
-    }
-    desktop=nightScreen(p,t,desktop);
-    let beam=length(p-vec2f(.48*cos(t*1.37),.31*sin(t*1.85)));
-    desktop*=1.-g.saver.y*smoothstep(.115,.153,beam);
+    if(g.saver.y>0.){desktop=patrolLight(desktop,uv,t);}
     c=select(desktop,c,actor);
   }
   c*=g.film.y/100.*exp2(g.sun.w);

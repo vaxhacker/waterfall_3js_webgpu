@@ -1,7 +1,7 @@
 @vertex fn checkerVS(@builtin(vertex_index) id:u32)->Breakfast{
  let ij=vec2f(f32(id/6u%64u),f32(id/384u));
  let uv=(ij+array<vec2f,6>(vec2f(0.),vec2f(0.,1.),vec2f(1.),vec2f(0.),vec2f(1.),vec2f(1.,0.))[id%6u])/vec2f(64.,32.);
- let a=2.*PI*(uv.x+g.eye.w*g.checkInk.w);
+ let a=2.*PI*uv.x+g.checkInk.w;
  let b=PI*(uv.y-.5);
  let point=vec3f(cos(a)*cos(b),sin(b),sin(a)*cos(b));
  let axis=vec3f(turnDish(g.checkInk.z)*point.xy,point.z);
@@ -10,6 +10,7 @@
  return Breakfast(clip(world),world,axis/stretch,vec3f(uv,63.),point);
 }
 @fragment fn checkerFS(v:Breakfast)->@location(0)vec4f{
+ if(g.detail.z>0.&&v.p.y<0.){discard;}
  let n=normalize(v.n);
  let eye=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
  let cell=v.kind.xy*g.checkInk.y*vec2f(1.,.5);

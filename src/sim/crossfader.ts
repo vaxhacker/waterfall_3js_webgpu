@@ -1,5 +1,5 @@
 import { snapshotLfo } from './modulation'
-import { presetPatch, validateSettings } from './config'
+import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
 import { preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
@@ -33,12 +33,8 @@ function saveSlot({ index, settings }: SceneSlot): SavedSlot {
 }
 
 function readSlot(slot: SavedSlot): SceneSlot {
-  const index = presets.findIndex((p) => p.name === slot?.preset)
-  const patch = slot?.patch
-  if (index < 0 || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
-  const original = preset(index)
-  if (Object.keys(patch).some((k) => !Object.hasOwn(original, k))) throw invalid()
-  return { index, settings: validateSettings({ ...original, ...patch }) }
+  const index = presetIndex(slot?.preset)
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid)) }
 }
 
 // The two slots have fixed identities in the renderer. Swap only mirrors the

@@ -10,8 +10,12 @@ import {
   studioPresets,
   type AudioDesign,
 } from '../sim/audio-design'
+import { naturePresets, songNames } from '../sim/wildlife'
+import { fireTakes } from '../sim/fire-sound'
 import { mixerKeys, type MeterReader } from '../sim/mixer'
 import { delayTimes } from '../sim/reverb'
+import type { Sidechain } from '../sim/sidechain'
+import { areaBank } from './environmental'
 import { SettingsPanel, emit } from './fields'
 import { icon } from './icons'
 import './recipes'
@@ -19,6 +23,7 @@ import './equalizer'
 import './rhythm'
 import './mixer'
 import './instruments'
+import './parameter-bank'
 
 const preserveMix = ['audioLevel', ...mixerKeys] as const
 const instruments = ['Chant', 'Synth', 'Carrier'] as const
@@ -59,6 +64,26 @@ class SoundStudio extends SettingsPanel {
   declare beatClock?: () => number
   declare meterLevels?: MeterReader
   declare private panel: (typeof panels)[number]
+  private previousArea = 100
+  private chain?: Sidechain
+
+  override connectedCallback() {
+    super.connectedCallback()
+    emit(this, 'get-chain', (chain: Sidechain) => {
+      this.chain = chain
+    })
+  }
+
+  // An LFO crossing zero should not close the controls or change the
+  // value restored by the switch.
+  private get area() {
+    return this.chain?.base?.().audioArea ?? this.settings.audioArea
+  }
+  private toggleArea() {
+    const value = this.area
+    if (value) this.previousArea = value
+    this.tune({ audioArea: value ? 0 : this.previousArea })
+  }
 
   constructor() {
     super()
@@ -159,8 +184,8 @@ class SoundStudio extends SettingsPanel {
       <section data-panel="Mixes" ?hidden=${this.panel !== 'Mixes'}>
         <strong>Sessions</strong>
         <small
-          >Dub, leftfield synths, tape chords and wordless chant. All mixes keep your channel strips and
-          master volume.</small
+          >The Dub at Low Water tour plays the five sessions from Quay at dusk to Last ferry home at
+          108 BPM. All mixes keep your channel strips and master volume.</small
         >
         <recipe-buttons
           grid
@@ -210,6 +235,21 @@ class SoundStudio extends SettingsPanel {
       <section data-panel="Voices" ?hidden=${this.panel !== 'Voices'}>
         <strong>Environments</strong>
         ${this.sliders('audioChoir', 'audioVowel', 'audioCalls', 'audioCallGap', 'audioPulse', 'audioOrbit')}
+        <strong>Wildlife</strong>
+        <recipe-buttons
+          grid subject="Wildlife"
+          hint="Change the bird and cricket voices while keeping the rest of the mix."
+          .recipes=${naturePresets}
+          .settings=${s}
+        ></recipe-buttons>
+        ${this.sliders('audioBirdsong','audioCrickets','audioNatureDistance','audioNatureSeed')}
+        <settings-details heading="Birdcalls">
+          <small>${songNames[Math.round(s.audioSongType)-1]} · choose a phrase or change its tuning, pace and perches.</small>
+          ${this.sliders('audioSongType','audioSongPitch','audioSongGap','audioSongPace','audioSongReply','audioSongPan','audioSongWidth')}
+        </settings-details>
+        <settings-details heading="Cricket chorus">
+          ${this.sliders('audioCricketCount','audioCricketHz','audioCricketRate','audioCricketPulses','audioCricketSpan','audioCricketSwing','audioCricketWidth')}
+        </settings-details>
         <strong>Macaw flybys</strong>
         ${
           s.birds
@@ -219,14 +259,40 @@ class SoundStudio extends SettingsPanel {
               </button>`
         }
         ${this.sliders('audioMacaw', 'audioMacawChance')}
+        <strong>Fire</strong>
+        <recipe-buttons
+          grid
+          subject="Fire sounds"
+          hint="Set the flame and crackle levels independently of the visible fire."
+          .recipes=${fireTakes}
+          .settings=${s}
+        ></recipe-buttons>
+        ${this.sliders('audioFlame', 'audioTimber', 'audioEmbers', 'audioFireRate', 'audioFireWidth')}
         <strong>Harmony</strong>
-        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells')}
+        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells', 'audioBellWidth')}
         <strong>Effects</strong>
         ${this.sliders('audioNoise', 'audioDrive', 'audioCutoff', 'audioEcho')}
       </section>
       <section data-panel="Reverb" ?hidden=${this.panel !== 'Reverb'}>
+        <button
+          class="toggle with-switch"
+          aria-pressed=${this.area > 0}
+          aria-description="Use the scene geometry for the room return. Toggle off to hear only the selected impulse."
+          @click=${this.toggleArea}
+        >
+          Use scene reflections <span class="switch"></span>
+        </button>
+        <settings-details heading="Area acoustics" .open=${this.area > 0}>
+          ${this.area && this.panel === 'Reverb'
+            ? html`<environmental-meter room></environmental-meter>`
+            : nothing}
+          ${!s.audioReverb ? html`<small>Reverb mix is dry. Raise it below to hear the room.</small>` : nothing}
+          <parameter-bank .bank=${areaBank} .settings=${s} .pins=${this.pins}></parameter-bank>
+        </settings-details>
         <strong>Convolution reverb</strong>
-        <small>Change just the reverb, or choose a space and adjust the reflections.</small>
+        <small>${this.area
+          ? 'Lower Area blend to hear this impulse. A reverb preset switches back to convolution.'
+          : 'Change just the reverb, or choose a space and adjust the reflections.'}</small>
         <recipe-buttons
           grid
           subject="Reverb presets"

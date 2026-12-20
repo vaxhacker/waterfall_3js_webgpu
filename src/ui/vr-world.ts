@@ -2,7 +2,7 @@ import { webRecipes, webWorld } from '../sim/vr-world'
 import type { ParameterBankSpec } from './parameter-bank'
 export const webBank: ParameterBankSpec = {
   title: 'VRML worlds',
-  help: 'Place one model or combine them. The SGI VRML texture adds a headlight, wireframe and workstation sky.',
+  help: 'Combine models with the SGI VRML look or keep your own lighting. Model rotation under Flight & primitives also turns the orb and rings.',
   base: webWorld.defaults,
   recipes: webRecipes,
   fields: ['vrTemple', 'vrMill', 'vrTowers', 'vrShips', 'vrShapes'],

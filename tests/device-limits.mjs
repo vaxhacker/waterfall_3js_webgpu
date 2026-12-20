@@ -33,7 +33,10 @@ export async function checkDeviceLimits(page) {
   }
   const close = async () => meter.getByRole('button', { name: 'Close performance' }).click()
   await open()
-  assert.equal(await profile('Unrestricted').getAttribute('aria-pressed'), 'true')
+  assert.equal(await profile('Recheck').getAttribute('aria-pressed'), 'true')
+  assert.equal(await profile('Unrestricted').getAttribute('aria-pressed'), 'false')
+  assert.equal(await app.evaluate(({ lab }) => lab.fit.software), true)
+  assert.equal(await option('Resolution cap').inputValue(), '960')
   await profile('Laptop').click()
   await check([1280, 'Low'], 'Laptop')
   assert.equal(await option('Frame cap').inputValue(), '30')
@@ -42,6 +45,13 @@ export async function checkDeviceLimits(page) {
   await option('Resolution cap').selectOption('640')
   await option('Frame cap').selectOption('24')
   assert.equal(await option('Quality lock').inputValue(), '24')
+  assert.equal(await option('Render scale').inputValue(), '100')
+  const sharpness = option('Reconstruction sharpness')
+  assert.equal(await sharpness.isEnabled(), false)
+  await option('Render scale').selectOption('67')
+  assert.equal(await sharpness.isEnabled(), true)
+  await sharpness.press('End')
+  assert.equal(await sharpness.inputValue(), '100')
   await limits.locator('details summary').click()
   await limits.getByLabel('Shadows').uncheck()
   await meter.locator('dialog').screenshot({ path: '.cache/device-budget.png' })
@@ -68,6 +78,11 @@ export async function checkDeviceLimits(page) {
     { timeout: 60000 },
   )
   await check([640, 'Low'], '16K request')
+  await page.waitForFunction(() => {
+    const { lab } = document.querySelector('cascade-lab')
+    return lab.spatial?.size?.width === 429 && lab.spatial.size.height === 268 && lab.renderer.width===429
+  },undefined,{timeout:30000})
+  assert.equal(await app.evaluate(({lab})=>lab.budget.limits.sharpness),100)
   assert.deepEqual(
     await app.evaluate(({ lab }) => [
       lab.canvas.height,
@@ -107,12 +122,20 @@ export async function checkDeviceLimits(page) {
   await loaded(page.url())
   await open()
   assert.equal(await option('Frame cap').inputValue(), '24')
+  assert.equal(await option('Render scale').inputValue(), '67')
+  assert.equal(await sharpness.inputValue(), '100')
   await loaded(page.url().split('?')[0] + '?lite=1')
   await open()
   assert.equal(await option('Frame cap').inputValue(), '24')
   await profile('Unrestricted').click()
   assert.ok(!page.url().includes('lite'))
+  assert.equal(await option('Render scale').inputValue(), '100')
   assert.equal(await meter.getByLabel('Test resolution').locator('option:disabled').count(), 0)
+  await profile('Auto fit').click()
+  assert.equal(await profile('Recheck').getAttribute('aria-pressed'), 'true')
+  assert.equal(await app.evaluate(() => localStorage.getItem('cascade.device.v1')), null)
+  await profile('Recheck').click()
+  await check([960, 'Low'], 'Auto fit')
   await profile('Balanced').click()
   assert.equal(await option('Resolution cap').inputValue(), '1920')
   await profile('Unrestricted').click()

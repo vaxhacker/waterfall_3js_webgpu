@@ -123,9 +123,10 @@ export function settingTags(s: Settings) {
   if (s.fungi && s.spores) add('spores')
   if (s.birds) add('birds', 'macaws', 'parrots')
   if (s.bats) add('bats')
-  if (s.birds || s.bats || s.fish || s.jellies || s.rays) add('wildlife', 'animals')
-  if (s.fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
-  if (s.fish) add('fish', 'school')
+  const fish = s.fish || s.aquarium
+  if (s.birds || s.bats || fish || s.jellies || s.rays) add('wildlife', 'animals')
+  if (fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
+  if (fish) add('fish', 'school')
   if (s.jellies) add('jellyfish', 'jellies')
   if (s.rays) add('manta rays', 'rays')
   if ((s.fungi && s.bioGlow > 0.5) || (s.jellies && s.seaGlow)) add('bioluminescence', 'glow')
@@ -176,21 +177,17 @@ export function settingTags(s: Settings) {
   if (s.saverCity) add('city lights', 'skyline')
   if (s.saverStars) add('starfield')
   if (s.saverSpot) add('spotlight')
-  if (s.pipes) add('pipes', 'chrome', 'plumbing')
+  if (s.pipes) add('pipes', 'chrome', 'plumbing', 'manifold', 'pump', 'valves')
   if (s.lattice) add('vector tunnel', 'tunnel')
   if (s.ribbons) add('ribbons', 'trails')
-  if (s.aquarium) add('desktop aquarium', 'fish', 'aquarium')
-  if (s.mystify) add('mystify', 'bouncing lines', 'Qix')
+  if (s.aquarium) add('desktop aquarium', 'shoals')
   if (s.hypercube) add('hypercube', 'tesseract', '4d', 'four dimensions')
   if (s.soap) add('bubbles', 'soap', 'thin film')
   if (s.interference) add('plasma', 'moiré', 'interference')
-  if (s.brickMaze) add('3d maze', 'maze', 'labyrinth', 'raycasting')
   const desktop =
-    s.mystify ||
     s.hypercube ||
     s.soap ||
     s.interference ||
-    s.brickMaze ||
     s.toasters ||
     s.toastSlices ||
     s.saverRose ||
@@ -222,7 +219,10 @@ export function settingTags(s: Settings) {
   if (s.audioPad || s.audioGrains || s.audioCarrier) add('ambient', 'soundscape')
   if (s.audioPad) add('drone')
   if (s.audioGrains) add('granular')
-  if (s.audioCalls) add('bird calls', 'macaw calls')
+  if (s.audioCalls || s.audioBirdsong || s.audioMacaw) add('bird calls', 'birdsong')
+  if (s.audioMacaw) add('macaw calls')
+  if (s.audioCrickets) add('crickets', 'wildlife', 'insect chorus')
+  if (s.audioFlame || s.audioTimber || s.audioEmbers) add('fire sounds', 'crackle')
   if (s.audioCarrier) add('DMT', 'carrier', 'carrier tone', 'DMT carrier')
   if (s.audioSynth) add('synth', 'sequencer')
   if (s.audioChant || s.audioChoir) add('voices', 'choir')

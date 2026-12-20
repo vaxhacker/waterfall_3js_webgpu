@@ -169,6 +169,13 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
 // Preview the biquads without constructing an AudioContext or opening the
 // microphone. Use unit-slope shelves and the Web Audio dB convention for Q
 // on the two cut filters. Include phase when mixing filtered and dry sound.
+export type TonePoint = {
+  type: Band['type']
+  hz: number
+  gain: number
+  q: number
+  label: string
+}
 type Filter = Band['type'] | 'highpass' | 'lowpass'
 function coefficients(type: Filter, omega: number, gain: number, q: number) {
   const c = Math.cos(omega),
@@ -212,6 +219,27 @@ export function eqCurve<B extends EQBus>(bus: B, s: Tuning<B>, frequencies: read
   }
   const mix = value('Mix') / 100
   const trim = mix * 10 ** (value('Trim') / 20)
+  return plotSections(sections, frequencies, angle, trim, 1 - mix)
+}
+
+export function toneCurve(
+  points: readonly TonePoint[],
+  frequencies: readonly number[],
+  rate = 48000,
+  bypass = false,
+) {
+  const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
+  const sections = bypass ? [] : points.map(({ hz, gain, type, q }) => coefficients(type, angle(hz), gain, q))
+  return plotSections(sections, frequencies, angle, 1, 0)
+}
+
+function plotSections(
+  sections: ReturnType<typeof coefficients>[],
+  frequencies: readonly number[],
+  angle: (hz: number) => number,
+  trim: number,
+  dry: number,
+) {
   return frequencies.map((hz) => {
     const w = angle(hz)
     const c = Math.cos(w),
@@ -232,6 +260,6 @@ export function eqCurve<B extends EQBus>(bus: B, s: Tuning<B>, frequencies: read
       im = re * y + im * x
       re = next
     }
-    return 20 * Math.log10(Math.max(1e-6, Math.hypot(1 - mix + re, im)))
+    return 20 * Math.log10(Math.max(1e-6, Math.hypot(dry + re, im)))
   })
 }

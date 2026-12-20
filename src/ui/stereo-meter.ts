@@ -1,4 +1,5 @@
-import { css, html, LitElement } from 'lit'
+import meterStyles from './styles/stereo-meter.css'
+import { html, LitElement } from 'lit'
 import type { MeterId, MeterReader } from '../sim/mixer'
 
 const floor = -60
@@ -19,63 +20,7 @@ export class StereoMeter extends LitElement {
   private rails: HTMLElement[] = []
   private readout?: HTMLElement
 
-  static override styles = css`
-    :host {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 43px;
-      align-items: center;
-      gap: 6px;
-    }
-    .rows {
-      display: grid;
-      gap: 2px;
-    }
-    .rail {
-      position: relative;
-      height: 6px;
-      background: #081519;
-      border-radius: 2px;
-      overflow: hidden;
-    }
-    .rail::before,
-    .rail::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-    }
-    .rail::before {
-      background: linear-gradient(
-        to right,
-        #268a85,
-        var(--aqua, #80f9e4) 72%,
-        #eed06e 81.8%,
-        #ffab5c 90.8%,
-        #ff697c 91%
-      );
-      clip-path: inset(0 var(--empty, 100%) 0 0);
-    }
-    .rail::after {
-      background: repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px);
-    }
-    .hold {
-      position: absolute;
-      inset-block: 0;
-      right: var(--hold, 100%);
-      width: 2px;
-      background: #f7ffff;
-      z-index: 1;
-    }
-    .db {
-      text-align: right;
-      font:
-        11px/1.3 ui-monospace,
-        monospace;
-      color: var(--ui-muted);
-    }
-    .db.hot {
-      color: #ff8590;
-    }
-  `
+  static override styles = meterStyles
   override connectedCallback() {
     super.connectedCallback()
     this.requestUpdate()

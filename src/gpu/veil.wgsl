@@ -28,7 +28,7 @@ fn lunarBowl(p:vec2f,side:vec2f)->f32 {
   let floorShade=1.-smoothstep(.42,.96,r);
   return (.29+.76*seed.w)*(.38*rim-.19*floorShade+.87*slope*(wall-.81*rim));
 }
-fn lunarSoil(n:vec3f,sun:vec3f,footprint:f32)->f32 {
+fn lunarSoil(n:vec3f,sun:vec3f,footprint:f32,contrast:f32)->f32 {
   // Stereographic coordinates keep the impact rims circular and let the
   // plains recede into the horizon without a seam along the meridian.
   let q=2.*n.xy/(1.+n.z);
@@ -53,7 +53,7 @@ fn lunarSoil(n:vec3f,sun:vec3f,footprint:f32)->f32 {
     let relief=.73*boulders+.54*(high-.5)+.21*(grainFine-.5)+ejecta;
     soil+=detail*relief*(.52+sea*.48);
   }
-  return max(.09,.71+(soil-.71)*g.lunarFace.y);
+  return max(.09,.71+(soil-.71)*contrast);
 }
 fn moonDisc(dir:vec3f,rough:f32,background:vec3f)->vec3f {
   let axis=lunarAxis();
@@ -82,7 +82,7 @@ fn moonDisc(dir:vec3f,rough:f32,background:vec3f)->vec3f {
     let normal=normalize(vec3f(q,sqrt(max(0.,1.-r*r))));
     let angle=dot(normal,sun);
     let day=smoothstep(-.035,.17,angle)*(.33+.67*sqrt(sat(angle)));
-    let soil=lunarSoil(normal,sun,(px+rough*.37)/max(.19,normal.z));
+    let soil=lunarSoil(normal,sun,(px+rough*.37)/max(.19,normal.z),g.lunarFace.y);
     let limb=.68+.32*sqrt(normal.z);
     let night=g.lunarFace.z*.27*(1.-day);
     let face=soil*power*limb*(day*(.26+.74*tint)+night*tint);

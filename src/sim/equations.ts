@@ -1,3 +1,7 @@
+import { capillaryHz, sphereOptics } from './suspended'
+import { sheetGrid } from './whitewater'
+import { extensionLoss, reproduction, workingDistance } from './close-focus'
+import { bowAngle, conductorFresnel, dispersion } from './water-light'
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
 import { fraction, shareOf } from './liquid-mix'
@@ -7,6 +11,7 @@ import { grainRestitution } from './sand'
 import { pourRate } from './pour'
 import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
+import { jetReach, jetSection } from './nappe'
 import { riverVelocity, riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
 import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from './fire'
 import { detail, liquids, type Settings } from './settings'
@@ -117,7 +122,19 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   const falls = section('Waterfall')
   falls('Signed transport', 'v = d H / t', (s.fallDirection * LIP) / fallTime(s), 'm/s')
   falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
+  falls('Triangles per sheet', 'N = 2 M²', 2 * sheetGrid(s) ** 2)
   falls('Reference lip', 'H', LIP, 'm')
+  const issued = jetSection(s,0)
+  const foot = jetSection(s,1)
+  falls('Flow per metre', 'q = Q / B', issued.unitFlow, 'm²/s')
+  falls('Critical speed', 'vᶜ = ∛(gq)', Math.cbrt(s.gravity*issued.unitFlow),'m/s')
+  falls('Throw', 'L = v₀ τ', issued.distance, 'm')
+  falls('Lip core', 'b₀ = q / v₀', 1000 * issued.depth, 'mm')
+  falls('Impact speed', 'v = √(L² + 4H²) / τ', foot.speed, 'm/s')
+  falls('Impact core', 'b = q / v', 1000 * foot.depth, 'mm')
+  falls('Estimated air', 'α = 2ξ / (b + 2ξ)', 100 * foot.voidFraction, '%')
+  falls('Sheet Reynolds', 'Re = ρq / μ', foot.reynolds)
+  falls('Sheet Weber', 'We = ρvq / σ', foot.weber)
   if (s.liquidMix > 0) {
     falls('B fraction', 'w = 2ᵇ x / (1 − x + 2ᵇ x)', 100 * fraction(s), '%')
     falls('Mix density', 'ρ = (1−w)ρA + wρB', s.density, 'kg/m³')
@@ -131,7 +148,7 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   const drag = syrupDrag(s)
   if (syrupShare(s)) {
     const reach =
-      s.reach * (1 - 0.48 * Math.sqrt(s.freeze / 100)) * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5))
+      jetReach(s) * (1 - 0.48 * Math.sqrt(s.freeze / 100)) * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5))
     falls('Syrup drag', 'D = 1 + c √(μ / 8500) eᵏ', drag, '×')
     falls('Thread radius at landing', 'R / R₀ = 1 + p (√(v₀ / v) − 1)', 100 * syrupDraw(s, reach), '%')
     falls('Landing turns', 'f = d N / τ', (s.syrupCoils * s.fallDirection) / fallTime(s), 'Hz')
@@ -185,13 +202,13 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   const lights = section('Lighting')
   lights(
     'Lunar contribution',
-    'P · sin²(r) · (1+cos φ)/2',
-    orbitalIrradiance(s.moon, s.moonPhase, s.moonLight),
+    'P · sin²(r) · (1+cos φ cos δ)/2',
+    orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight),
   )
   lights(
     'Planet contribution',
-    'P · sin²(r) · (1+cos φ)/2',
-    orbitalIrradiance(s.planet, s.planetPhase, s.planetLight),
+    'P · sin²(r) · (1+cos φ cos δ)/2',
+    orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
   )
   lights('Forward phase gain', '(1 + g) / (1 − g)²', (1 + s.lampScatter) / (1 - s.lampScatter) ** 2)
   lights('Beam reach', 'dₘₐₓ', s.lampReach, 'm')
@@ -204,28 +221,46 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     lights(`${id} gain before cone`, 'P / (d²+r²)', s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2))
   }
   const optics = section('Optics')
-  const path = s.fallThickness / Math.cos(Math.asin(Math.SQRT1_2 / s.ior))
-  optics('Sheet path at 45°', 'd = h / cos(asin(sin θ / n))', path * 1000, 'mm')
-  const f0 = fresnel(s.ior)
-  optics('Normal reflectance', 'F₀ = ((n−1)/(n+1))²', 100 * f0, '%')
-  optics('Schlick at 60°', 'F₀ + (1−F₀) (1−cos θ)⁵', 100 * (f0 + (1 - f0) * 0.5 ** 5), '%')
-  optics(
-    'Air to liquid at 45°',
-    'θ₂ = asin(sin θ₁ / n)',
-    (180 / Math.PI) * Math.asin(Math.SQRT1_2 / s.ior),
-    '°',
-  )
-  for (const [i, tint] of liquids[s.liquid].tint.entries()) {
-    const factor =
-      s.liquid === 'Kool-Aid'
-        ? [0.36, 3.4, 2.38][i]! * (0.75 + s.sugar)
-        : [2.05, 0.85, 0.88][i]! - 0.83 * Math.min(0.66, tint)
+  const metal = shareOf(s, 'Liquid metal')
+  if (metal > 0) {
+    const reflectance = (cos: number) => 100 * conductorFresnel(cos, s.ior, s.metalK)
+    optics('Silver at normal incidence', '((n−1)² + κ²) / ((n+1)² + κ²)', reflectance(1), '%')
+    optics('Silver at 60°', '(Rₛ + Rₚ) / 2', reflectance(0.5), '%')
+  }
+  if (shareOf(s, 'Water') && s.bowGain) {
+    for (const [index, shift] of dispersion.entries()) {
+      const n = s.ior + shift * s.bowChroma
+      const primary = bowAngle(n, 1)
+      const secondary = bowAngle(n, 2)
+      const band = 'RGB'[index]
+      if (primary) optics(`${band} bow`, 'θ₁ = 4r − 2i', (primary * 180) / Math.PI, '°')
+      if (secondary && s.bowEcho) optics(`${band} second bow`, 'θ₂ = π + 2i − 6r', (secondary * 180) / Math.PI, '°')
+    }
+  }
+  if (metal < 1) {
+    const path = s.fallThickness / Math.cos(Math.asin(Math.SQRT1_2 / s.ior))
+    optics('Sheet path at 45°', 'd = h / cos(asin(sin θ / n))', path * 1000, 'mm')
+    const f0 = fresnel(s.ior)
+    optics('Normal reflectance', 'F₀ = ((n−1)/(n+1))²', 100 * f0, '%')
+    optics('Schlick at 60°', 'F₀ + (1−F₀) (1−cos θ)⁵', 100 * (f0 + (1 - f0) * 0.5 ** 5), '%')
     optics(
-      'RGB'[i] + ' transmission at 1 m',
-      'T = exp(−σ d / clarity)',
-      Math.exp((-s.absorption * factor) / s.clearWater) * 100,
-      '%',
+      'Air to liquid at 45°',
+      'θ₂ = asin(sin θ₁ / n)',
+      (180 / Math.PI) * Math.asin(Math.SQRT1_2 / s.ior),
+      '°',
     )
+    for (const [i, tint] of liquids[s.liquid].tint.entries()) {
+      const factor =
+        s.liquid === 'Kool-Aid'
+          ? [0.36, 3.4, 2.38][i]! * (0.75 + s.sugar)
+          : [2.05, 0.85, 0.88][i]! - 0.83 * Math.min(0.66, tint)
+      optics(
+        'RGB'[i] + ' transmission at 1 m',
+        'T = exp(−σ d / clarity)',
+        Math.exp((-s.absorption * factor) / s.clearWater) * 100,
+        '%',
+      )
+    }
   }
   const body = section('Objects'),
     rho = solidDensity[s.ball === 'Stick' ? 'Wood' : s.ball],
@@ -318,9 +353,30 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     focalLength(s),
     'mm',
   )
+  if (s.orbCount > 0) {
+    const lens = sphereOptics(s)
+    optics('Resting sphere volume', 'V = 4πR³ / 3', 4 * Math.PI * s.orbRadius ** 3 / 3, 'm³')
+    optics('Capillary frequency', 'ν₂ = √(8σ / ρR³) / 2π', capillaryHz(s), 'Hz')
+    optics('Sphere rotation', 'φ = φ₀ + 360νt', ((s.orbPhase + 360*s.orbOrbit*t)%360+360)%360, '°')
+    if (lens.mirror < 1) {
+      optics('Clear surface return', 'F₀ = ((n−1)/(n+1))²', lens.normal * 100, '%')
+      optics('Path across diameter', 'T = exp(−2αR)', Math.exp(-2*lens.absorption*s.orbRadius)*100, '%')
+    }
+  }
   optics('Vertical view', '2 atan(h / 2f)', angleOfView(s), '°')
   optics('Entrance pupil', 'f / N', focalLength(s) / s.fStop, 'mm')
-  optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
+  if (s.macroRatio) {
+    const mm = focalLength(s)
+    const ratio = reproduction(s, mm)
+    optics('Magnification', 'm = f / (u − f)', ratio, '×')
+    optics('Working distance', 'u = f(1 + 1/m)', workingDistance(s, mm) * 1000, 'mm')
+    optics('Lens extension', 'e = f m', mm * ratio, 'mm')
+    optics('Effective aperture', 'N′ = N(1 + m)', s.fStop * (1 + ratio))
+    optics('Extension loss', 'ΔEV = 2 log₂(1 + m)', extensionLoss(s, mm), 'EV')
+    optics('Focus rail', 'u + Δ + A sin(2πνt)', focusDistance(s, t) * 1000, 'mm')
+  } else {
+    optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
+  }
   heat('Ice thickness', '√(h₀² − 2κ Tₐ t / ρL)', 0.2 * s.freeze, 'cm')
   heat('Thaw factor', '1 − ice / 100', thaw)
   heat('Excess temperature', 'T − Tᵦ', s.temperature - s.boilingPoint, '°C')

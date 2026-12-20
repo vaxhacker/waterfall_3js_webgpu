@@ -1,3 +1,4 @@
+import { suspension } from './suspended'
 import { framingKeys } from './framing'
 import { night, terminal } from './night-effects'
 import { saverDefaults } from './saver'
@@ -28,6 +29,8 @@ import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
 import { drawing } from './drawing'
+import { waterLight } from './water-light'
+import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { airjet } from './airjet'
@@ -37,13 +40,14 @@ import { industrial } from './industrial'
 import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { growth } from './growth'
+import { nappe } from './nappe'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
 import { rippleDefaults } from './ripples'
 import { isMacro, macroKeys } from './macro-dials'
-import { chainDefaults } from './sidechain'
+import { chainDefaults } from './sidechain-design'
 import { skipDefaults } from './skipping'
 import { steamDefaults } from './steam'
 import { fireDefaults } from './fire'
@@ -140,6 +144,7 @@ export const lockGroups = {
     'rapids',
     'riverLength',
     ...keys(whitewater.defaults),
+    ...keys(nappe.defaults),
     ...keys(cascadeDefaults),
     'flow',
     'lip',
@@ -163,6 +168,8 @@ export const lockGroups = {
   ],
   Liquid: [
     ...keys(syrup.defaults),
+    ...keys(suspension.defaults),
+    ...keys(waterLight.defaults).filter((key) => key.startsWith('metal')),
     ...keys(oilDefaults),
     ...keys(effluent.defaults),
     ...keys(sandDefaults),
@@ -300,6 +307,7 @@ export const lockGroups = {
     ...keys(steamDefaults),
     ...keys(fireDefaults),
     ...keys(lampDefaults),
+    ...keys(waterLight.defaults).filter((key) => !key.startsWith('metal')),
     ...keys(illuminationDefaults),
     'moonLight',
     'planetLight',
@@ -413,6 +421,7 @@ export const lockGroups = {
     'inverted',
     'bars',
     'fov',
+    ...keys(closeFocus.defaults),
     'lensMm',
     'exposureLink',
     'exposureTime',
@@ -812,6 +821,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
   ...framingKeys,
+  ...keys(closeFocus.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,
@@ -888,6 +898,16 @@ function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => nu
   s.breath = snap('breath', between(0, 0.46))
   s.inverted = random() < 0.09
   s.shutter = random() < 0.23 ? snap('shutter', between(0.05, 0.7)) : 0
+  // In a random composition leave room for the fall behind the lenses.
+  if (random() < .84) s.orbCount = 0
+  else {
+    s.orbCount = Math.round(between(1, 11))
+    s.orbRadius = snap('orbRadius', between(.21, 1.35))
+    s.orbSatellites = Math.round(between(0, 16))
+    s.orbX = snap('orbX', between(-2, 2))
+    s.orbY = snap('orbY', between(1.4, 4.2))
+    s.orbZ = snap('orbZ', between(.8, 4))
+  }
   s.bubbleRadius = random() < 0.12 ? Math.round(between(9, 29)) : 0
   s.glitch = random() < 0.2 ? snap('glitch', between(0.03, 0.32)) : 0
   if (random() < 0.88) Object.assign(s, saverDefaults, night.defaults, checker.defaults, idle.defaults)

@@ -1,164 +1,49 @@
 import { irisMount, machineExcavated, machinePresent, wristOffset } from '../sim/machines'
 import type { Settings } from '../sim/settings'
-import { masonry, type Point, type Triangle } from './architecture'
-
-const axis = -0.72,
-  tau = Math.PI * 2,
-  banks = [-1, 1] as const
-const bone = 120,
-  tendon = 121,
-  onyx = 122,
-  ivory = 123,
-  vein = 124,
-  pupil = 125,
-  cartilage = 126
-const iron = 140,
-  enamel = 141,
-  chrome = 142,
-  hose = 143,
-  caution = 144,
-  lamp = 145,
-  beacon = 146
-const cream = 147,
-  louver = 148,
-  windowPane = 149,
-  sign = 150,
-  grate = 151,
-  suit = 152,
-  visor = 153
-const front: Point = [0, 0, 1],
-  up: Point = [0, 1, 0]
+import type { Point, Triangle } from './architecture'
+import {
+  add,
+  axis,
+  tau,
+  banks,
+  bone,
+  tendon,
+  onyx,
+  ivory,
+  vein,
+  pupil,
+  cartilage,
+  iron,
+  enamel,
+  chrome,
+  hose,
+  caution,
+  lamp,
+  beacon,
+  cream,
+  louver,
+  windowPane,
+  sign,
+  grate,
+  suit,
+  visor,
+  front,
+  up,
+  mix,
+  cross,
+  unit,
+  curve,
+  shop,
+  type Shop,
+  nerve,
+  steel,
+  concrete,
+  armor,
+} from './machine-kit'
+import { cableRuns, pumpLab, pylons, shutters } from './machine-station'
+import { salvageRobot, welding } from './machine-crew'
+import { portalCranes, wreck } from './machine-dock'
 const { sin, cos, hypot } = Math
-type Curve = (t: number) => Point
-function add(a: Point, b: Point, k = 1): Point {
-  return [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
-}
-function mix(a: Point, b: Point, t: number) {
-  return add(a, add(b, a, -1), t)
-}
-function cross(a: Point, b: Point): Point {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-function unit(v: Point): Point {
-  const d = hypot(...v) || 1
-  return [v[0] / d, v[1] / d, v[2] / d]
-}
-function curve(a: Point, b: Point, c: Point, d: Point): Curve {
-  return (t) => {
-    const u = 1 - t,
-      i = u * u * u,
-      j = 3 * u * u * t,
-      k = 3 * u * t * t,
-      l = t * t * t
-    return [
-      i * a[0] + j * b[0] + k * c[0] + l * d[0],
-      i * a[1] + j * b[1] + k * c[1] + l * d[1],
-      i * a[2] + j * b[2] + k * c[2] + l * d[2],
-    ]
-  }
-}
-
-function shop(tri: Triangle, preview: boolean) {
-  const { block, face } = masonry(tri)
-
-  // Sweep a smooth, tapered section down a centre line. Transport its
-  // transverse frame from ring to ring so loose cables never flip over.
-  function tube(
-    path: Curve,
-    r: number | ((t: number) => number),
-    f: number,
-    rings: number,
-    sides = 8,
-    depth = 1,
-    cap = true,
-    guide = front,
-  ) {
-    const steps = preview ? Math.ceil(rings * 0.58) : rings
-    const count = preview ? Math.max(4, Math.ceil(sides * 0.6)) : sides
-    const radius = (t: number) => (typeof r === 'number' ? r : r(t))
-    let previous: Point[] = [],
-      previousNormals: Point[] = []
-    let v = guide
-    for (let j = 0; j <= steps; j++) {
-      const t = j / steps,
-        p = path(t),
-        a = Math.max(0, t - 0.001),
-        b = Math.min(1, t + 0.001)
-      const delta = add(path(b), path(a), -1),
-        dir = unit(delta)
-      const side = cross(v, dir)
-      const u = unit(hypot(...side) < 0.01 ? cross(Math.abs(dir[2]) > 0.94 ? up : front, dir) : side)
-      v = cross(dir, u)
-      // A right-handed (u,v,dir) basis gives outward-facing triangles.
-      const q = radius(t),
-        slope = (radius(b) - radius(a)) / Math.max(0.000001, hypot(...delta))
-      const points: Point[] = [],
-        normals: Point[] = []
-      for (let i = 0; i < count; i++) {
-        const angle = (tau * i) / count,
-          c = cos(angle),
-          s = sin(angle)
-        points.push(add(add(p, u, c * q), v, s * q * depth))
-        normals.push(unit(add(add(add([0, 0, 0], u, c), v, s / depth), dir, -slope)))
-      }
-      for (let i = 0; i < count; i++) {
-        const k = (i + 1) % count
-        const left = points[i],
-          right = points[k],
-          lastLeft = previous[i],
-          lastRight = previous[k]
-        if (!left || !right) continue
-        if (lastLeft && lastRight) {
-          tri(lastLeft, lastRight, right, 5.125, f, previousNormals[i], previousNormals[k], normals[k])
-          tri(lastLeft, right, left, 5.125, f, previousNormals[i], normals[k], normals[i])
-        }
-        if (cap && j === 0) tri(p, right, left, 5.125, f)
-        if (cap && j === steps) tri(p, left, right, 5.125, f)
-      }
-      previous = points
-      previousNormals = normals
-    }
-  }
-  function rod(a: Point, b: Point, r: number, f: number, sides = 9) {
-    tube((t) => mix(a, b, t), r, f, 1, sides)
-  }
-  function disc(p: Point, r: number, d: number, f: number, sides = 20) {
-    rod(add(p, front, -d / 2), add(p, front, d / 2), r, f, sides)
-  }
-  function torus(p: Point, r: number, bore: number, f: number) {
-    tube((t) => add(p, [cos(tau * t) * r, sin(tau * t) * r, 0]), bore, f, 44, 8, 1, false)
-  }
-  // A tapered girder in the articulated arm's plane of rotation.
-  function beam(a: Point, b: Point, w: number, d: number, f: number, end = w) {
-    const h = unit(cross(add(b, a, -1), front))
-    function corner(p: Point, width: number, x: number, z: number) {
-      return add(add(p, h, x * width * 0.5), front, z * d * 0.5)
-    }
-    const q = [corner(a, w, -1, -1), corner(a, w, 1, -1), corner(a, w, 1, 1), corner(a, w, -1, 1)] as const
-    const r = [
-      corner(b, end, -1, -1),
-      corner(b, end, 1, -1),
-      corner(b, end, 1, 1),
-      corner(b, end, -1, 1),
-    ] as const
-    for (const i of [0, 1, 2, 3] as const) {
-      const j = ([1, 2, 3, 0] as const)[i]
-      face(q[i], r[i], r[j], q[j], f)
-    }
-    face(q[0], q[1], q[2], q[3], f)
-    face(r[3], r[2], r[1], r[0], f)
-  }
-  // Only submerged supports enter the solver. The cap stays inside the
-  // visible foot, so the surface can run under the overhead assemblies.
-  function foot(p: Point, r: number, f: number) {
-    rod(add(p, up, -4), p, r, f, 16)
-    const at = (i: number): Point =>
-      add(p, [r * 0.94 * cos((i * tau) / 10), -0.034, r * 0.94 * sin((i * tau) / 10)])
-    for (let i = 0; i < 10; i++) tri(add(p, up, -0.034), at(i + 1), at(i), 4, 0.74)
-  }
-  return { tube, rod, disc, torus, beam, block, foot, preview }
-}
-type Shop = ReturnType<typeof shop>
 
 // Successive vertebrae follow a single tendon. The fins point back along
 // the curve, while a second chain of fine polished rails ties each pair.
@@ -166,7 +51,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
   const w = s.machineWidth,
     h = s.machineHeight,
     rows = Math.round(s.machineRibs)
-  const stride = 2.58,
+  const stride = s.machineRibStep,
     joints = Math.round(s.machineJoints)
   for (let row = 0; row < rows; row++) {
     const z = s.machineZ + row * stride
@@ -187,11 +72,39 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
         const step = (q: number) => arch(t + ((q - 0.5) * 0.87) / joints)
         tube(step, (q) => radius * (0.94 + 0.15 * sin(q * Math.PI) - 0.17 * q), bone, 4, 10, 1.08)
         const tip = add(p, front, radius * 0.97)
-        disc(tip, radius * 0.39, radius * 0.42, onyx, 10)
-        if (!preview || k % 2 === 0)
-          disc(add(tip, front, radius * 0.231), radius * 0.19, radius * 0.075, k % 4 === 0 ? vein : ivory, 8)
+        if (s.machineNerves >= 0.5 && (k + row) % 3) {
+          // Alternate the exposed pivots with slips of overlapping bone.
+          // Each slips under the adjacent shell at its narrow end.
+          for (const sign of banks) {
+            const fin = curve(
+              add(step(0.09), front, 0.69 * radius),
+              add(tip, [0.79 * sign, 0.38, 0.29], radius),
+              add(tip, [0.44 * sign, 0.67, 0.72], radius),
+              add(step(1), [0.17 * sign, 0.04, 1.21], radius),
+            )
+            tube(
+              fin,
+              (q) => radius * (0.041 + 0.234 * sin(Math.PI * q)),
+              sign < 0 ? cartilage : ivory,
+              6,
+              6,
+              0.71,
+            )
+          }
+        } else {
+          disc(tip, radius * 0.39, radius * 0.42, onyx, 10)
+          if (!preview || k % 2 === 0)
+            disc(
+              add(tip, front, radius * 0.231),
+              radius * 0.19,
+              radius * 0.075,
+              k % 4 === 0 ? vein : ivory,
+              8,
+            )
+        }
         if (s.machineSweep > 0) {
-          const length = (0.52 + 0.77 * u) * s.machineSweep
+          const stagger = s.machineNerves >= 0.5 ? 1 + 0.21 * sin(t * tau + row * 1.19) : 1
+          const length = (0.52 + 0.77 * u) * s.machineSweep * stagger
           const swept = curve(
             p,
             add(p, [side * 0.74, 0.17, 0.31], length),
@@ -205,6 +118,68 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
         const rail = (t: number) =>
           add(arch(t), [sign * 0.26 * side, 0.04 * t, 0.37 + 0.24 * (1 - t) ** 4 + 0.15 * t ** 7])
         tube(rail, 0.066, sign > 0 ? cartilage : ivory, 25, 6)
+      }
+      // A branching fibre follows the inner edge, passes through the
+      // knuckle and trails back to the corresponding joint on the next arch.
+      for (let i = 0; i < Math.round(s.machineNerves); i++) {
+        const t = 0.22 + 0.138 * i
+        const filament = (q: number) =>
+          add(arch(q), [
+            -side * (0.439 + 0.043 * i - 0.17 * (1 - q) ** 14),
+            -0.11 * q,
+            0.22 + 0.073 * i + 0.063 * sin(14 * q + i),
+          ])
+        tube((q) => filament(t * q), 0.021 + i * 0.003, nerve, 16, 6)
+        const junction = filament(t)
+        disc(junction, 0.104, 0.11, onyx, 9)
+        disc(add(junction, front, 0.061), 0.061, 0.043, vein, 8)
+        if (row + 1 < rows) {
+          const b = add(junction, front, stride)
+          const bow = curve(
+            junction,
+            add(junction, [-side * 0.28, -0.41, 0.34 * stride]),
+            add(b, [-side * 0.17, -0.84, -0.33 * stride]),
+            b,
+          )
+          tube(bow, 0.038, i % 2 ? nerve : cartilage, 13, 6)
+        }
+      }
+      if (s.machineNerves >= 0.5) {
+        // Nested collarbones turn inward to the crown. Their arcs stop
+        // short of the channel so the whole sheet of water remains visible.
+        for (let j = 0; j < 4; j++) {
+          const t = 0.625 + j * 0.072
+          const socket = arch(t)
+          const collar = curve(
+            socket,
+            add(socket, [-0.37 * side, 0.74, 0.49]),
+            [axis + side * (0.41 + j * 0.16), h - 0.16, z - 0.61 + j * 0.17],
+            [axis + side * (0.37 + 0.15 * j), h - 0.91 - 0.13 * j, z + 0.41],
+          )
+          tube(
+            collar,
+            (q) => 0.024 + 0.152 * (1 - q) + 0.049 * sin(q * Math.PI),
+            j % 2 ? cartilage : ivory,
+            12,
+            8,
+            0.87,
+          )
+          if (!preview && j === 1)
+            tube((q) => add(collar(q), front, 0.12 * (1 - q) + 0.034), 0.024, nerve, 12, 6)
+        }
+        const base = arch(0.05)
+        tube(
+          curve(
+            base,
+            add(base, [side * 0.19, 0.47, 0.81]),
+            add(base, [-side * 0.71, 0.97, 0.72]),
+            add(base, [-side * 0.72, 1.41, 0.19]),
+          ),
+          (q) => 0.019 + 0.174 * (1 - q),
+          ivory,
+          9,
+          8,
+        )
       }
       const root = add(base, [-0.46 * side, 1.16, 0.42])
       disc(root, 0.144, 0.19, cartilage, 14)
@@ -221,6 +196,18 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
       }
     }
     const skull: Point = [axis, h - 0.23, z]
+    if (s.machineNerves >= 0.5) {
+      for (const side of banks) {
+        const claw = curve(
+          add(skull, [side * 0.23, 0.05, 0.22]),
+          add(skull, [side * 1.46, 0.25, 0.34]),
+          add(skull, [side * 1.13, -0.71, 1.21]),
+          add(skull, [side * 0.22, -1.03, 0.87]),
+        )
+        tube(claw, (q) => 0.03 + 0.19 * (1 - q) + 0.071 * sin(q * Math.PI), ivory, 11, 8, 0.76)
+        tube((q) => add(claw(q), front, 0.161 - 0.12 * q), 0.038, nerve, 11, 6)
+      }
+    }
     tube(
       (t) => add(skull, [0, -0.67 * cos(t * Math.PI), 0.74 * sin(t * Math.PI)]),
       (t) => 0.02 + 0.65 * sin(t * Math.PI),
@@ -242,7 +229,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
 
 // Each horn runs from a rooted stalk to a bell facing the viewer. The
 // mouth is open, with rings receding into it and a lamp set at the throat.
-function organ({ tube, foot, disc, torus, preview }: Shop, s: Settings, i: number) {
+function organ({ tube, foot, disc, torus, rod, beam, preview }: Shop, s: Settings, i: number) {
   const side = i % 2 ? 1 : -1,
     k = Math.floor(i / 2),
     z = s.machineZ + 3.08 * k
@@ -284,6 +271,28 @@ function organ({ tube, foot, disc, torus, preview }: Shop, s: Settings, i: numbe
   disc(add(mouth, front, 0.051 * scale), 0.23 * scale, 0.047 * scale, vein)
   disc(add(mouth, front, 0.085 * scale), 0.17 * scale, 0.048 * scale, onyx)
   torus(point(-0.61, 3.29, 0.81), 0.66 * scale, 0.069 * scale, ivory)
+  if (s.machineLab >= 0.5) {
+    const hub = point(-0.61, 3.29, 0.79)
+    const rim = (angle: number, offset: number, d: number) =>
+      add(hub, [cos(angle) * offset, sin(angle) * offset, d], scale)
+    torus(hub, 0.731 * scale, 0.071 * scale, steel)
+    for (let j = 0; j < 10; j++) {
+      const a = (tau * j) / 10
+      disc(rim(a, 0.731, 0.062), 0.045 * scale, 0.057 * scale, j % 5 ? chrome : caution, 6)
+      if (!(j % 5))
+        beam(rim(a, 0.7, 0.052), rim(a, 0.92, 0.045), 0.19 * scale, 0.14 * scale, armor, 0.137 * scale)
+    }
+    const a = point(0.71, 2.96, -0.24),
+      b = point(0.89, 4.47, -0.32)
+    rod(a, b, 0.127 * scale, steel)
+    rod(b, add(b, up, 0.15), 0.143 * scale, beacon)
+    tube(curve(point(-0.61, 3.35, -0.48), point(0.43, 3.61, -0.72), a, b), 0.071 * scale, hose, 11, 7)
+    for (const j of banks) {
+      const clamp = point(0.06, 1.4 + j * 0.31, 0.18)
+      rod(add(clamp, up, -0.069), add(clamp, up, 0.069), 0.47 * scale, steel, 12)
+      rod(clamp, add(clamp, [1.78 * side, 0, 0]), 0.084 * scale, chrome)
+    }
+  }
   for (let j = 0; j < 8; j++) {
     const a = j / 7
     const back = curve(
@@ -315,7 +324,8 @@ function organ({ tube, foot, disc, torus, preview }: Shop, s: Settings, i: numbe
 
 // A spiral diaphragm. Foils emerge from behind the bowl and curl up
 // around the inner lens, casting real shadows and reflected silhouettes.
-function iris({ disc, torus, tube, foot, preview }: Shop, s: Settings) {
+function iris(kit: Shop, s: Settings) {
+  const { disc, torus, tube, foot, preview } = kit
   const r = s.machineIris,
     { y, z } = irisMount(s)
   const p: Point = [axis, y, z]
@@ -343,9 +353,11 @@ function iris({ disc, torus, tube, foot, preview }: Shop, s: Settings) {
       at(1.25, a + 0.22, -0.02),
       at(1.29 + 0.17 * cos(4 * a), a + 0.37, -0.03),
     )
-    tube(spur, (t) => r * (0.004 + 0.073 * (1 - t)), i % 2 ? cartilage : bone, 6, 7, 0.74)
+    if (s.machineArmor < 0.5)
+      tube(spur, (t) => r * (0.004 + 0.073 * (1 - t)), i % 2 ? cartilage : bone, 6, 7, 0.74)
     if (!preview || i % 2 === 0) disc(at(0.72, a + 0.06, 0.241), 0.022 * r, 0.043 * r, i % 3 ? onyx : vein, 7)
   }
+  if (s.machineArmor >= 0.5) shutters(kit, s, p)
   disc(add(p, front, 0.189 * r), 0.28 * r, 0.12 * r, vein, 40)
   tube(
     (t) => add(p, front, r * (0.246 + 0.138 * t)),
@@ -370,21 +382,49 @@ function iris({ disc, torus, tube, foot, preview }: Shop, s: Settings) {
       )
       tube(arc, 0.086 + j * 0.013, j % 2 ? cartilage : bone, 17, 7)
     }
+    if (s.machineArmor >= 0.5) {
+      const pin = add(p, [side * 0.84, -0.37, 0.098], r)
+      const elbow = add(base, [side * 0.4, 2.62, 0.96])
+      kit.beam(base, elbow, 0.93, 0.81, steel, 0.69)
+      kit.beam(elbow, pin, 0.74, 0.76, armor, 0.57)
+      kit.rod(add(pin, front, 0.47), add(elbow, front, 0.47), 0.123, chrome)
+      bearing(kit, pin, 0.51, 0.97)
+      bearing(kit, elbow, 0.61, 1.07)
+    }
   }
 }
 
-function weir({ block, tube, rod }: Shop, s: Settings) {
+function weir({ block, tube, rod, panel }: Shop, s: Settings) {
   if (!machineExcavated(s) || s.riverEnabled) return
-  const industrial = s.machineBays + s.machineArms + s.machineHoist + s.machineCrew > 0,
+  const industrial =
+      s.machineBays +
+        s.machineArms +
+        s.machineHoist +
+        s.machineCrew +
+        s.machineLab +
+        s.machinePylons +
+        s.machineHull +
+        s.machineRobot +
+        s.machineWeld +
+        s.machineCranes >
+      0,
     w = Math.max(5.23, s.machineWidth + 1.2)
   block(axis, 1.17, -4.71, 2 * w, 10.31, 2.66, industrial ? iron : tendon, true)
   block(axis, 6.34, -3.42, 2 * w, 0.135, 0.32, industrial ? chrome : ivory)
   for (const side of banks) {
+    if (industrial) {
+      block(axis + side * (w + 0.17), 2.83, -4.25, 0.87, 7.15, 2.86, concrete, true)
+      for (let j = 0; j < 3; j++) {
+        const x = axis + side * (1.43 + ((w - 1.44) * (j + 0.5)) / 3)
+        panel([x, 5.66, -3.02], (w - 1.51) * 0.311, 0.94, 0.28, j === 1 ? armor : steel)
+        panel([x, 1.07, -3.02], (w - 1.51) * 0.311, 1.82, 0.25, steel)
+      }
+    }
     for (let i = 0; i < 11; i++) {
       const x = axis + side * (((i + 1) * w) / 11 - 0.21)
       if (industrial) {
         block(x, 2.69, -3.26, w * 0.079, 7.14, 0.25, i % 4 ? louver : enamel)
-        rod([x, 4.42, -3.14], [x, 6.22, -3.14], 0.057, chrome, 6)
+        if (i >= 2) rod([x, 4.42 + (i % 3) * 0.22, -3.14], [x, 6.22, -3.14], 0.057, chrome, 6)
       } else {
         const stem = curve(
           [x, -0.67, -3.3],
@@ -392,7 +432,8 @@ function weir({ block, tube, rod }: Shop, s: Settings) {
           [x + side * 0.91, 4.12, -3.51],
           [x, 6.24, -3.29],
         )
-        tube(stem, (t) => w * (0.035 + 0.014 * cos(tau * 3 * t)), i % 3 ? bone : cartilage, 18)
+        const f = s.machineNerves >= 0.5 && i < 3 ? onyx : i % 3 ? bone : cartilage
+        tube(stem, (t) => w * (0.035 + 0.014 * cos(tau * 3 * t)), f, 18)
       }
     }
   }
@@ -632,6 +673,18 @@ function overhead(kit: Shop, s: Settings) {
       b = h + ((i + 1) % 2) * 1.04
     beam([x, a, z], [x + w / 8, b, z], 0.117, 0.24, iron)
   }
+  if (s.machineHull || s.machineWeld >= 0.5) {
+    kit.railing([axis - w, h + 1.15, z + 0.39], [axis + w, h + 1.15, z + 0.39], 0.91, steel)
+    for (const side of banks) {
+      const x = axis + side * (w - 0.39)
+      for (let j = 0; j < Math.floor(h / 0.37); j++)
+        block(x, 0.32 + 0.37 * j, z + 0.58, 0.52, 0.047, 0.08, chrome)
+      block(x - 0.27, h * 0.5, z + 0.58, 0.055, h, 0.08, steel)
+      block(x + 0.27, h * 0.5, z + 0.58, 0.055, h, 0.08, steel)
+      block(x - 0.68 * side, h - 0.15, z + 0.33, 0.85, 0.12, 0.52, iron)
+      block(x - 0.68 * side, h - 0.24, z + 0.38, 0.71, 0.087, 0.18, lamp)
+    }
+  }
   plate(kit, axis, h + 0.51, z + 0.46)
   block(axis, h - 0.32, z, 1.47, 0.36, 0.69, iron)
   block(axis, h - 0.55, z, 1.15, 0.14, 0.49, lamp)
@@ -654,7 +707,7 @@ function overhead(kit: Shop, s: Settings) {
 
 // Two optional repair stations. Each technician faces the inspection
 // panel, with an air hose running from the backpack to a helmet coupling.
-function station({ block, foot, rod, tube, disc }: Shop, s: Settings, side: number) {
+function station({ block, foot, rod, tube, disc, railing }: Shop, s: Settings, side: number) {
   const x = axis + side * (s.machineWidth * 0.61 + 0.27),
     z = s.machineZ + 2.08
   const p = (dx: number, y: number, dz: number): Point => [x - side * dx, y + 0.33, z + dz]
@@ -663,6 +716,15 @@ function station({ block, foot, rod, tube, disc }: Shop, s: Settings, side: numb
     block(x, 0.216, z + 0.49 * k, 2.1, 0.19, 0.096, caution)
   }
   block(x, 0.22, z, 2.13, 0.22, 0.96, grate)
+  if (s.machineHull && s.machineHoist) {
+    const end = axis + side * (s.machineWidth + 1.5)
+    const start = x + side * 1.04
+    block((start + end) / 2, 0.24, z, Math.abs(end - start), 0.18, 0.92, grate)
+    block(end, 0.24, z - 1.02, 0.96, 0.18, 2.98, steel)
+    railing([start, 0.33, z - 0.41], [end, 0.33, z - 0.41], 0.84, armor)
+    railing([end + 0.41 * side, 0.33, z + 0.41], [end + 0.41 * side, 0.33, s.machineZ], 0.84, armor)
+    rod([end, 0.19, z], [end, -3.3, z], 0.23, iron)
+  }
   block(x - side * 0.56, 0.78, z, 0.22, 0.93, 0.42, iron)
   block(x - side * 0.55, 1.26, z, 0.39, 0.25, 0.56, enamel)
   block(x - side * 0.56, 1.39, z, 0.32, 0.022, 0.42, hose)
@@ -724,8 +786,18 @@ export function machineSculpture(s: Settings, tri: Triangle, preview = false) {
   if (s.machineRibs >= 0.5) vaults(kit, s)
   for (let i = 0; i < Math.round(s.machinePods); i++) organ(kit, s, i)
   if (s.machineIris) iris(kit, s)
+  if (s.machinePylons) pylons(kit, s)
+  if (s.machineLab >= 0.5) pumpLab(kit, s)
+  if (s.machineCables >= 0.5) cableRuns(kit, s)
   if (s.machineBays >= 0.5) pumpHouse(kit, s)
   for (let i = 0; i < Math.round(s.machineArms); i++) arm(kit, s, i ? 1 : -1)
+  if (s.machineRobot) salvageRobot(kit, s)
+  if (s.machineWeld >= 0.5) {
+    welding(kit, s, -1)
+    if (s.machineArms >= 1.5) welding(kit, s, 1)
+  }
   if (s.machineHoist) overhead(kit, s)
+  if (s.machineHull) wreck(kit, s)
+  if (s.machineCranes >= 0.5) portalCranes(kit, s)
   for (let i = 0; i < Math.round(s.machineCrew); i++) station(kit, s, i ? 1 : -1)
 }

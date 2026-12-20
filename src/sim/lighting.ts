@@ -114,7 +114,8 @@ export function lampUniforms(s: Settings) {
     ]
   })
 }
-export function orbitalIrradiance(size: number, phase: number, power: number) {
+export function orbitalIrradiance(size: number, phase: number, power: number, latitude = 0) {
   const rad = Math.PI / 180
-  return power * Math.sin(size * rad) ** 2 * (0.5 + 0.5 * Math.cos(phase * rad))
+  const litFraction = 0.5 + 0.5 * Math.cos(phase * rad) * Math.cos(latitude * rad)
+  return power * Math.sin(size * rad) ** 2 * litFraction
 }

@@ -1,0 +1,272 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { Vector3 } from 'three'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { CameraRig } from './src/sim/camera'
+      export { presets, preset, defaults, controls } from './src/sim/settings'
+      export { validateSettings } from './src/sim/config'
+      export { assignable } from './src/sim/modulation'
+      export { sceneRecipe, exactValue, applyPatch } from './src/sim/recipe'
+      export { webTour } from './src/sim/web-tour'
+      export { webWorldUniforms, webWorld } from './src/sim/vr-world'
+      export { webBank } from './src/ui/vr-world'
+      export { mill, pavilion, tower, study } from './src/gpu/web-worlds'
+    `,
+  },
+  bundle: true,
+  platform: 'node',
+  target: 'es2022',
+  format: 'esm',
+  loader: { '.bin': 'binary' },
+  write: false,
+})
+const {
+  presets,
+  preset,
+  defaults,
+  controls,
+  CameraRig,
+  validateSettings,
+  assignable,
+  sceneRecipe,
+  exactValue,
+  applyPatch,
+  webTour,
+  webWorld,
+  webWorldUniforms,
+  webBank,
+  mill,
+  pavilion,
+  tower,
+  study,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const settings = (name) => preset(presets.findIndex((scene) => scene.name === name))
+
+test('Worlds on a Wire uses live model controls and reproducible scene recipes', () => {
+  const dials = [...webBank.fields, ...webBank.groups.flatMap((group) => group.fields)]
+  assert.deepEqual(dials.sort(), Object.keys(webWorld.controls).sort())
+  const channels = new Set()
+  for (const key of dials) {
+    assert.ok(assignable(key), key)
+    const [, min, max] = controls[key]
+    const a = webWorldUniforms({ ...defaults, [key]: min })
+    const b = webWorldUniforms({ ...defaults, [key]: max })
+    const changed = a.findIndex((value, i) => value !== b[i])
+    assert.ok(changed >= 0 && !channels.has(changed), key)
+    assert.deepEqual(a.with(changed, b[changed]), b, key)
+    channels.add(changed)
+  }
+  for (const [name, recipe] of Object.entries(webBank.recipes)) {
+    for (const [key, value] of Object.entries(recipe)) {
+      assert.ok(dials.includes(key), name)
+      assert.equal(exactValue(key, String(value)), value, `${name} ${key}`)
+    }
+    const s = { ...webBank.base, ...recipe }
+    const models = webBank.fields.filter((key) => s[key] > 0)
+    assert.equal(models.length, name === 'Clear' ? 0 : 1, name)
+  }
+  assert.equal(webTour.length, 5)
+  for (const { name } of webTour) {
+    const s = settings(name)
+    assert.equal(s.look, 'SGI VRML', name)
+    assert.deepEqual(validateSettings(JSON.parse(JSON.stringify(s))), s, name)
+    let built = { ...defaults, routes: s.routes }
+    for (const key of sceneRecipe(s)) {
+      if (typeof s[key] === 'number') assert.equal(exactValue(key, String(s[key])), s[key], `${name} ${key}`)
+      built = applyPatch(built, { [key]: s[key] })
+    }
+    assert.deepEqual(built, s, name)
+  }
+})
+
+function vertices(mesh, group) {
+  const points = []
+  for (let i = 0; i < mesh.length; i += 8)
+    if (mesh[i + 7] === group) points.push(new Vector3().fromArray(mesh, i))
+  assert.ok(points.length, `missing assembly ${group}`)
+  return points
+}
+const span = (p) => Math.hypot(p.x, p.z)
+
+test('all four sails clear the quay, gallery and cap for a full revolution', () => {
+  const mesh = mill()
+  const fixed = vertices(mesh, 10)
+  const rotor = vertices(mesh, 11)
+  const dock = vertices(mesh, 12)
+  const dockTop = Math.max(...dock.map((p) => p.y))
+  assert.ok(dock.some((p) => p.y < 0) && dockTop > 0.275)
+  const landing = dock.filter((p) => p.y > 0.1 && p.y < 0.27)
+  assert.ok(Math.min(...landing.map(span)) < 1.36 && Math.max(...landing.map(span)) > 3.4)
+  const rail = Math.max(...fixed.filter((p) => p.y > 0.3 && p.y <= 1.46).map(span))
+  const drum = Math.max(...fixed.filter((p) => p.y > 1.46).map(span))
+  const roof = Math.max(...fixed.map((p) => p.y))
+  assert.ok(fixed.some((p) => p.y < 0) && rail > drum)
+  for (const axis of ['x', 'y'])
+    for (const sign of [-1, 1]) assert.ok(rotor.some((p) => sign * p[axis] > 2.9))
+  // In the shaft frame, sweeping a point preserves its Z and radial distance.
+  // Bound the full sweep analytically, including between sampled frames.
+  const inclination = 0.13,
+    hubY = 3.58,
+    hubZ = 1.1
+  const cosine = Math.cos(inclination)
+  for (const p of rotor) {
+    const radius = Math.hypot(p.x, p.y)
+    if (radius < 0.23) continue // The axle enters the bearing.
+    const bottom = hubY - radius * cosine + p.z * Math.sin(inclination)
+    assert.ok(bottom > dockTop)
+    const depthAt = (y) => hubZ + (hubY - y) * Math.tan(inclination) + p.z / cosine
+    if (bottom <= 1.46) assert.ok(depthAt(1.46) > rail)
+    assert.ok(depthAt(roof) > drum)
+  }
+})
+
+test('counter-rotating rings clear one another and the orb clears the pedestal at full size', () => {
+  const mesh = pavilion()
+  const stone = vertices(mesh, 0)
+  const inner = vertices(mesh, 1)
+  const outer = vertices(mesh, 2)
+  assert.ok(Math.max(...inner.map((p) => p.length())) < Math.min(...outer.map((p) => p.length())))
+  const columns = stone.filter((p) => p.y >= 1.1 && p.y <= 2.4)
+  assert.ok(Math.max(...outer.map(span)) < Math.min(...columns.map(span)))
+  const center = 1.94 + 0.46 * (controls.vrOrb[2] - 0.47)
+  const pedestal = Math.max(...stone.filter((p) => span(p) < 1 && p.y < 2).map((p) => p.y))
+  const canopy = Math.min(...stone.filter((p) => span(p) < 1 && p.y > 2).map((p) => p.y))
+  for (const p of [...inner, ...outer]) {
+    assert.ok(center + p.y - 0.062 > pedestal)
+    assert.ok(center + p.y + 0.062 < canopy)
+  }
+})
+
+test('stacked levels meet at every tower height and the two colored solids stay separate', () => {
+  const mesh = tower()
+  let previous = vertices(mesh, 30)
+  for (let i = 1; i <= controls.vrFloors[2]; i++) {
+    const next = vertices(mesh, 30 + i)
+    assert.ok(Math.min(...next.map((p) => p.y)) <= Math.max(...previous.map((p) => p.y)))
+    assert.ok(Math.max(...next.map(span)) < Math.max(...previous.map(span)))
+    previous = next
+  }
+  const solids = vertices(study(), 50)
+  assert.ok(solids.some((p) => p.x < 0) && solids.some((p) => p.x > 0))
+  assert.ok(solids.every((p) => Math.abs(p.x) > 0.02))
+})
+
+test('the crest, falling water and plunge stay in frame as each camera drifts', () => {
+  for (const { name, exit } of webTour) {
+    const s = settings(name)
+    const rig = new CameraRig()
+    rig.frame(s)
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+      rig.arrival = fraction * exit.hold
+      rig.clock = rig.arrival * s.drift
+      for (const aspect of [16 / 9, 4 / 3, 9 / 16]) {
+        rig.update(aspect, s.fov, 0, s)
+        const project = (x, y, z) => new Vector3(x, y, z).applyMatrix4(rig.vp)
+        const lip = project(-0.72, 6.48, -3.26)
+        const fall = project(-0.72, 3.2, -1.88)
+        const plunge = project(-0.72, 0.06, -1.08)
+        for (const p of [lip, fall, plunge])
+          assert.ok(
+            p.z > 0 && p.z < 1 && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.93,
+            `${name} ${aspect} ${fraction} ${p.toArray()}`,
+          )
+        assert.ok(lip.y > fall.y && fall.y > plunge.y && lip.y - plunge.y > 0.48, name)
+      }
+    }
+  }
+})
+
+test('moving models stay to the sides or above the waterfall for each opening shot', () => {
+  const turns = Math.PI * 2
+  const up = new Vector3(0, 1, 0)
+  for (const { name, exit } of webTour) {
+    const s = settings(name)
+    const rig = new CameraRig()
+    rig.frame(s)
+    const yaw = (s.vrMachYaw * turns) / 360
+    for (let step = 0; step <= 24; step++) {
+      rig.arrival = (step * exit.hold) / 24
+      rig.clock = rig.arrival * s.drift
+      rig.update(16 / 9, s.fov, 0, s)
+      const xz = (x, z, y = 2) => new Vector3(x, y, z).applyMatrix4(rig.vp).x
+      const left = xz(-1.44, -1.2),
+        right = xz(0, -1.2)
+      // Enclose the solids' entire turn, independent of the entry phase.
+      for (let i = 0; i < 36; i++) {
+        const a = (i * turns) / 36,
+          x = Math.cos(a),
+          z = Math.sin(a)
+        if (s.vrShapes) {
+          const radius = s.vrShapes * 1.81
+          assert.ok(xz(-0.72 + radius * x, s.vrShapesZ + radius * z, s.vrShapesY) < left, name)
+        }
+        if (s.vrTemple) {
+          const radius = s.vrTemple * 2.1
+          assert.ok(xz(s.vrShrineX + radius * x, s.vrShrineZ + radius * z) < left, name)
+        }
+        if (s.vrMill) {
+          const tip = new Vector3(3 * x, 3 * z, 0)
+            .applyAxisAngle(new Vector3(1, 0, 0), -0.13)
+            .add(new Vector3(0, 3.58, 1.1))
+            .applyAxisAngle(up, -yaw)
+            .multiplyScalar(s.vrMill)
+            .add(new Vector3(s.vrMillX, 0, s.vrMillZ))
+            .applyMatrix4(rig.vp)
+          assert.ok(tip.x > right && tip.y < 1 && tip.y > -1, name)
+        }
+      }
+      for (let i = 0; i < s.vrTowers; i++) {
+        const inside = s.vrSetback - 1.2 * s.vrDeck
+        const z = s.vrRowZ + i * s.vrRepeat
+        assert.ok(xz(-0.52 - inside, z) < left && xz(-0.52 + inside, z) > right, name)
+      }
+      if (s.vrShips) {
+        const lip = new Vector3(-0.72, 6.48, -3.26).applyMatrix4(rig.vp)
+        for (let i = 0; i < s.vrShips; i++) {
+          const phase = (turns * (i + 0.09)) / s.vrShips
+          const a = phase + turns * s.vrSpeed * rig.arrival
+          const low = s.vrAltitude + 0.73 * Math.sin(2 * phase + a) - 0.5 * s.vrShipSize
+          const bottom = new Vector3(
+            s.vrOrbit * Math.cos(a) - 0.72,
+            low,
+            -1 + 0.74 * s.vrOrbit * Math.sin(a),
+          ).applyMatrix4(rig.vp)
+          assert.ok(bottom.y > lip.y, name)
+        }
+      }
+    }
+  }
+})
+
+test('Jupiter stays inside a 4:3 view throughout a complete camera drift', () => {
+  const s = settings('Space Two')
+  const rig = new CameraRig()
+  rig.frame(s)
+  const deg = Math.PI / 180
+  for (let step = 0; step < 48; step++) {
+    rig.clock = (step * Math.PI) / 24
+    rig.arrival = rig.clock / s.drift
+    rig.update(4 / 3, s.fov, 0, s)
+    const az = (s.longitude + rig.arrival * s.orbitSpeed) * deg
+    const el = s.latitude * deg
+    const center = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
+    const right = new Vector3(Math.cos(az), 0, Math.sin(az))
+    const up = new Vector3().crossVectors(right, center)
+    const radius = Math.tan(s.planet * deg)
+    for (let edge = 0; edge < 360; edge += 15) {
+      const p = center
+        .clone()
+        .addScaledVector(right, radius * Math.cos(edge * deg))
+        .addScaledVector(up, radius * Math.sin(edge * deg))
+        .multiplyScalar(100)
+        .add(rig.camera.position)
+        .applyMatrix4(rig.vp)
+      assert.ok(Math.abs(p.x) < 0.98 && Math.abs(p.y) < 0.98)
+    }
+  }
+})

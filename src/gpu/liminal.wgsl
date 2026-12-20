@@ -46,6 +46,19 @@ fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
  if(finish==102||finish==103){
     return FoundrySurface(select(vec3f(.18,.214,.208),vec3f(.041,.047,.04),finish==103),n,.195,.82,vec3f(0.));
  }
+ if(finish==110||finish==111){
+    let level=select(.84,1.86,finish==110)*ballastLevel(p);
+    return FoundrySurface(vec3f(.29),n,.21,.13,bulb*level);
+ }
+ if(finish==112){
+    let veins=noise(vec2f(dot(p.xy,vec2f(19.,31.)),p.z*.92));
+    return FoundrySurface(tint*vec3f(.37,.162,.052)*(.67+.42*veins),n,.33,.06,vec3f(0.));
+ }
+ if(finish==113){
+    let brush=.76+.25*noise(p.xy*vec2f(2.,73.));
+    let glow=bulb*ballastLevel(p)*.024*pow(1.-sat(dot(n,v)),2.);
+    return FoundrySurface(tint*brush*.029,n,.34,.46,glow);
+ }
  let side=abs(n.x)>abs(n.z);
  let floorFace=abs(n.y)>.84;
  let u=select(select(vec3f(1.,0.,0.),vec3f(0.,0.,1.),side),vec3f(1.,0.,0.),floorFace);
@@ -73,11 +86,28 @@ fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
  if(finish==101){color=vec3f(.32,.34,.31)*(.5+.32*wear+.17*face+.15*tileSeed);}
  if(finish==107){color=tint*.26;}
  if(finish==106){color=vec3f(.76,.49,.094);}
+ // A fluted dark ceramic backing reads through the transparent upper
+ // sheet. Reduce the grooves to their mean as they become subpixel.
+ if(finish==108){
+    let streak=noise(uv*vec2f(12.,.57));
+    let groove=cos(uv.x*53.)*(1.-smoothstep(.015,.084,px));
+    color*=.107+.065*groove+.084*streak;
+ }
+ if(finish==109){color*=.38;}
  color*=1.-dirt*vec3f(.61,.54,.74);
  let norm=normalize(n+u*bevel.x+b*bevel.y);
  let gloss=g.glaze.y*face*(1.-.41*dirt);
  let rough=select(mix(.61,.132,gloss),.68,finish==101);
  let graz=schlick(.04,sat(dot(v,norm)));
- let sheen=bulb*g.tubes.x*gloss*(.068+.13*graz);
+ var sheen=bulb*g.tubes.x*gloss*(.068+.13*graz);
+ if(finish==108){
+   let wash=exp(-abs(p.y-6.128)*3.32);
+   sheen=bulb*g.tubes.x*gloss*(.008+.11*wash+.015*graz);
+ }
+ if(finish==109){
+   let bay=fract((-p.z-3.26)/g.hall.z);
+   let wash=exp(-abs(bay-.36)*g.hall.z*1.64)*smoothstep(.17,3.,p.y-g.glaze.w);
+   sheen=bulb*ballastLevel(p)*color*(.064+1.87*wash);
+ }
  return FoundrySurface(color,norm,rough,.085*gloss,sheen);
 }

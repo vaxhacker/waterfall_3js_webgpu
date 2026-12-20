@@ -1,0 +1,160 @@
+import type { AudioDesign } from './audio-design'
+import { fireTakes } from './fire-sound'
+import { synthPresets } from './sequencer'
+import { naturePresets } from './wildlife'
+
+// Small arrangements for the gallery. A layer sets only the controls it
+// names, so a place can combine a particular river, habitat and instrument.
+export function habitat(name: keyof typeof naturePresets, seed: number, distance: number) {
+  return {
+    ...naturePresets[name],
+    audioNatureSeed: seed,
+    audioNatureDistance: distance,
+    audioMixBirdsDry: 2.5,
+    audioMixCricketsDry: 4,
+  }
+}
+export function flyby(level: number, chance: number) {
+  return { audioMacaw: level, audioMacawChance: chance }
+}
+export function hearth(take: keyof typeof fireTakes, pan: number) {
+  return { ...fireTakes[take], audioMixFirePan: pan, audioMixFireRoom: -6 }
+}
+export function keys(pattern: keyof typeof synthPresets, root: number, bpm: number, level: number) {
+  return { ...synthPresets[pattern], audioSynth: level, audioRoot: root, audioTempo: bpm }
+}
+
+export const soundBeds = {
+  stone: {
+    audioRoom: 2,
+    audioReverb: 31,
+    audioPredelay: 48,
+    audioEarly: 23,
+    audioLowCut: 145,
+    audioDamping: 4080,
+    audioSpray: 31,
+  },
+  snow: {
+    audioField: 29,
+    audioSpray: 17,
+    audioDrops: 12,
+    audioGrains: 11,
+    audioPitch: 5,
+    audioDensity: 4,
+    audioGrainSize: 67,
+    audioReverb: 12,
+    audioDamping: 2450,
+    audioCutoff: 5110,
+  },
+  storm: {
+    audioRoar: 81,
+    audioField: 45,
+    audioSpray: 36,
+    audioSwell: 36,
+    audioCycle: 6.3,
+    audioGrains: 29,
+    audioGrainSize: 520,
+    audioDensity: 7,
+    audioPitch: -22,
+    audioSpread: 83,
+    audioDrops: 39,
+    audioDamping: 3170,
+  },
+  orbit: {
+    audioResponse: 39,
+    audioRoar: 26,
+    audioField: 8,
+    audioSpray: 4,
+    audioDrops: 3,
+    audioSwell: 54,
+    audioCycle: 18.8,
+    audioPad: 36,
+    audioDrift: 49,
+    audioDetune: 11,
+    audioGrains: 36,
+    audioGrainSize: 428,
+    audioPitch: -17,
+    audioReverse: 67,
+    audioOrbit: 52,
+    audioRoom: 17,
+    audioLowCut: 147,
+    audioReverb: 34,
+    audioWidth: 73,
+    audioDamping: 3750,
+  },
+  metal: {
+    audioResponse: 46,
+    audioRoar: 37,
+    audioSpray: 5,
+    audioDrops: 6,
+    audioField: 13,
+    audioNoise: 8,
+    audioGrains: 34,
+    audioGrainSize: 147,
+    audioReverse: 47,
+    audioResonance: 71,
+    audioPad: 22,
+    audioDetune: 17,
+    audioRoom: 10,
+    audioReverb: 33,
+    audioLowCut: 134,
+    audioDamping: 3190,
+    audioCutoff: 4640,
+  },
+  molten: {
+    ...fireTakes['Open furnace'],
+    audioResponse: 53,
+    audioRoar: 44,
+    audioField: 4,
+    audioSpray: 0,
+    audioDrops: 4,
+    audioSwell: 49,
+    audioCycle: 10.6,
+    audioGrains: 31,
+    audioPitch: -22,
+    audioGrainSize: 394,
+    audioDensity: 8,
+    audioNoise: 7,
+    audioPad: 21,
+    audioRoot: 65,
+    audioDamping: 2090,
+    audioCutoff: 3030,
+  },
+  viscous: {
+    audioResponse: 31,
+    audioRoar: 24,
+    audioSpray: 1,
+    audioField: 11,
+    audioDrops: 34,
+    audioSwell: 22,
+    audioCycle: 12.6,
+    audioGrains: 43,
+    audioGrainSize: 252,
+    audioDensity: 12,
+    audioPitch: -19,
+    audioSpread: 23,
+    audioReverb: 13,
+    audioCutoff: 3270,
+  },
+  digital: {
+    audioResponse: 23,
+    audioRoar: 19,
+    audioSpray: 6,
+    audioDrops: 0,
+    audioField: 6,
+    audioGrains: 30,
+    audioGrainSize: 51,
+    audioDensity: 18,
+    audioReverse: 61,
+    audioResonance: 53,
+    audioBeat: 28,
+    audioBreaks: 41,
+    audioEcho: 37,
+    audioOrbit: 23,
+    audioRoom: 9,
+    audioLowCut: 156,
+    audioReverb: 28,
+    audioDamping: 3680,
+    audioCutoff: 4790,
+  },
+} satisfies Record<string, Partial<AudioDesign>>

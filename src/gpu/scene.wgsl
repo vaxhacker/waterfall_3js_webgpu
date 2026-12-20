@@ -67,12 +67,35 @@ fn displace(v:Geometry)->vec3f {
   if(v.kind.x==6.4375 && hash(v.kind.y*1137.21)<.32*g.masonry.y*g.masonry.y){
     return vec3f(0.,-80.,0.);
   }
+  if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<171.){p=machineMotion(p,v.kind.y,false);}
+  if(v.kind.x==5.125 && v.kind.y>=88. && v.kind.y<=95.){
+    let id=i32(v.kind.y);
+    if(id==95){
+      // A normalised station on the quay. Bend it with the live river.
+      let u=p.z;
+      let d=u*select(2.49,g.channel.x,g.channel.x>0.);
+      var bed=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+      if(g.channel.x>0.){bed=channelSection(d);}
+      let x=bed.x+sign(p.x)*(bed.y+abs(p.x)-1.-.061);
+      p=vec3f(x,bed.z+p.y,channelZ(x,d));
+    } else if (id>=92){
+      p.y+=g.skyPort.y*5.98*select(1.,0.,id==94&&p.y>8.);
+    } else {
+      if(g.skyPort.w<=0.){return vec3f(0.,-80.,0.);}
+      // The same vehicle IDs serve the suspended station and the pair
+      // of opposing lines at the flood gates. Both tracks move rigidly.
+      if(g.cityBuild.w>0.){
+        p.x=clamp(p.x+select(g.skyPort.z,g.skyPort.y,p.z< -10.),BRINK.x-21.,BRINK.x+21.);
+      }else{p.x+=g.skyPort.z;}
+    }
+  }
   if(v.kind.x==5.125&&v.kind.y>=180.&&v.kind.y<220.){p=transitMotion(p,i32(v.kind.y));}
   if(v.kind.x==5.){
     if(g.scene.z==0.){return vec3f(0.,-100.,0.);}
     p.y+=sin(g.eye.w*0.53+p.x)*0.6;
   }
   if(v.kind.x>=5.25&&v.kind.x<6.){p=clockMotion(p,v.kind.x,true);}
+  if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){p=forgeMotion(p,v.kind.x,true);}
   return warp(p);
 }
 @vertex fn shadowVS(v:Geometry)->@builtin(position) vec4f {return g.light*vec4f(displace(v),1.);}
@@ -80,7 +103,9 @@ fn displace(v:Geometry)->vec3f {
   let p=displace(v);
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
   var normal=v.n;
+  if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
   if(v.kind.x>=5.25&&v.kind.x<6.){normal=clockMotion(normal,v.kind.x,false);}
+  if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
   var shade=abs(v.kind.y);
   if(id>=13.&&id<=15.){
     normal=normalize(vec3f(.24+.58*sin(v.kind.x*61.),.54+.33*cos(v.kind.x*821.),.81));
@@ -210,6 +235,53 @@ fn shoreFilm(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->f32 {
   let film=(1.-smoothstep(wick-fade,wick+fade,height))*smoothstep(-.42,-.035,height);
   return amount*film*smoothstep(0.,.26,edge)*(1.-smoothstep(.62,1.1,p.y));
 }
+// Wetting and short-range occlusion at the upper waterline. The pool
+// moisture grid does not reach this far up. Locate the actual shaped rim
+// first so a narrow pour does not lacquer the entire face of the cliff.
+fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
+  let liquid=openWater();
+  if(liquid<=0. || p.y<5.38 || p.y>7.26 || p.z< -5.84 || p.z>.76 ||
+     abs(p.x-BRINK.x)>6.74 || g.scene.z>=2. || g.pattern.x!=0.){return vec2f(0.);}
+  let rim=crestAt(p.x);
+  let river=g.channel.x>0.;
+  let z=select(BRINK.z,sillZ(p.x-rim.x,0.),river)+rim.z;
+  let advance=p.z-z;
+  if(advance< -2.51 || advance>.84){return vec2f(0.);}
+  let d=max(0.,-advance);
+  var section=vec3f(BRINK.x,1.95*g.cascade.y,BRINK.y);
+  if(river){section=channelSection(d);}
+  let width=section.y+siteCrest(.5,d).x;
+  let margin=width-abs(p.x-section.x);
+  let high=sillGroove(p.x);
+  let edge=.19*(broad-.5)+.12*(fine-.5);
+  let head=section.z+.054*g.jetEdge.x*high;
+  let feed=arrivalFlow(0.)*flowPulse(g.cascadePhase.x);
+  let flow=smoothstep(.01,1.4,feed);
+  let reach=g.cascade.z*(1.48+.75*sqrt(feed/10.5));
+  let t=max(0.,advance-.093*high)/max(.2,reach);
+  let h=p.y-head+g.jetSection.y*t*t;
+  let fade=.042+.52*min(.13,pixel);
+  let height=1.-smoothstep(.065+edge-fade,.17+edge+fade,h);
+  let drain=smoothstep(-1.03,-.19,p.y-head+.39*(broad-.5)+.16*(fine-.5));
+  var shoulder=smoothstep(-.22,.1,margin+edge);
+  // The short feeder can also spill through the three upper notches.
+  // Match stream() and gather. The fourth notch is on the lower shelf.
+  if(!river && g.style.w!=12. && g.plunging.z==0. && margin<.26){
+    let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));
+    for(var i=1u;i<=3u;i++){
+      let slot=freeOutlet(i);
+      let gap=.5*slot.y*g.cascade.y-abs(p.x-slot.x);
+      shoulder=max(shoulder,side*smoothstep(-.15,.09,gap+edge));
+    }
+  }
+  let spring=1.-smoothstep(1.57,2.47,d);
+  let strip=liquid*flow*shoulder*spring*(1.-smoothstep(.48,.83,advance));
+  let film=g.fx.x*strip*drain*height;
+  // Absorb skylight under a wet overhang, keeping a broken bright rim
+  // on the cap stone where the meniscus reaches its exposed face.
+  let contact=strip*(1.-smoothstep(.02,.23,abs(h-edge*.47)))*smoothstep(-.07,.09,advance+.1);
+  return vec2f(film,contact);
+}
 // A broad pool emitter plus the vertical cascade. Preserve the scanned
 // surface occlusion and roughness instead of adding orange to every rock.
 fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
@@ -240,7 +312,10 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   let fine=fbm(uv*12.);
   let blotch=fbm(uv*1.6+fine*0.42);
   let splatter=waterField(p.xz).w;
-  let wet=g.fx.x*max(max(select(0.,g.storm.y*0.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(0.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*0.8+0.3));
+  var cap=vec2f(0.);
+  if(!plant){cap=sillFilm(p,blotch,fine,footprint);}
+  let damp=g.fx.x*max(max(select(0.,g.storm.y*0.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(0.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*0.8+0.3));
+  let wet=max(damp,cap.x*.81);
   var color=bedColor();
   var rough=mix(0.8,0.17,wet);
   var metallic=0.;
@@ -383,11 +458,14 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     metallic=gold;
     n=normalize(mix(face,n,select(.13,.04,desert)+.17*erosion*pits));
   }
+  var terraceGlow=vec3f(0.);
   if(terrace){
-    color=terraceFinish(p,normalize(v.normal),v.kind.x,fine,blotch,wet,footprint);
-    n=normalize(mix(v.normal,n,.32));
-    metallic=0.;
-    rough=.78-.38*wet;
+    let skin=terraceFinish(p,normalize(v.normal),n,v.kind,fine,blotch,wet,footprint);
+    color=skin.base;
+    n=skin.normal;
+    metallic=skin.metalness;
+    rough=skin.rough;
+    terraceGlow=skin.glow;
   }
   if(g.style.x==GUILD){
     n=normalize(mix(n,normalize(v.normal),g.guild.x));
@@ -406,7 +484,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   var film=0.;
   if(!plant){
     let face=normalize(v.normal);
-    film=shoreFilm(p,face,blotch,fine,footprint)*(1.-metallic)*(1.-snow);
+    film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);
     color*=1.-.31*film;
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14,rough*.56),film);
@@ -434,7 +512,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     livingGlow=garden.glow;
   }
   if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
-  let l=shadow(p+normalize(v.normal)*0.019);
+  let l=shadow(p+normalize(v.normal)*0.019)*(1.-.41*cap.y*g.detail.w);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
@@ -451,6 +529,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
   var lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
   if(!plant&&(!atStation||finish!=4)){
     let reflectedDir=reflect(-view,n);
+    lit*=1.-.17*cap.y*g.post.y;
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
     if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
   }
@@ -494,7 +573,7 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     lit=lit*(.47+.34*snow)+g.nocturne.z*vec3f(1.65,.034,.004)*(.19*trim+symbol+spill)*(.88+.12*sin(g.eye.w*2.4));
   }
   if(g.style.w==2.){lit*=0.34;}
-  lit+=livingGlow;
+  lit+=livingGlow+terraceGlow;
   if(g.scene.w==5.&&!plant){lit+=lavaBounce(p,n,view,color,rough);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
@@ -516,7 +595,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   if(finish<120){return hallMaterial(p,n,view,finish,px);}
   if(finish<180){return machineFinish(v.local,p,n,view,finish,wet,px);}
   if(finish<220){return transitFinish(v.local,p,n,view,finish,wet,px);}
-  return maskFinish(p,n,finish,wet,px);
+  return maskFinish(p,n,v.kind.y,wet,px);
 }
 @fragment fn builtFS(v:Varyings)->@location(0) vec4f {
   let p=v.world;
@@ -562,7 +641,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   var tag=select(85.,86.,finish>=32);
-  if(finish>=64){tag=87.;}
+  if(finish>=64&&finish<88){tag=87.;}
   if(finish>=100){tag=select(88.,89.,finish==104||finish==105);}
   if(finish>=120){tag=select(91.,92.,finish>=140);}
   if(finish>=180){tag=93.;}

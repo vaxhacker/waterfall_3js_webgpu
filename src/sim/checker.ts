@@ -1,5 +1,7 @@
 import { defineDials } from './dials'
+import type { Body } from './dynamics'
 import type { Settings } from './settings'
+import { Vector3 } from 'three'
 
 export const checker = defineDials({
   checkerBall: [
@@ -28,9 +30,17 @@ export const checker = defineDials({
     7,
     0.01,
     'm',
-    'Choose the rise above the water. Gravity sets the time of flight.',
+    'Set the launch height. Restitution and drag reduce the next bounce. Set zero to let the ball float.',
   ],
-  checkerReach: [2.12, 'Bounce travel', 0, 6, 0.01, 'm', 'Stretch the path to either side of the center.'],
+  checkerReach: [
+    2.12,
+    'Bounce travel',
+    0,
+    6,
+    0.01,
+    'm',
+    'Set the reach of the sideways push. Zero lets the ball drift freely.',
+  ],
   checkerRate: [
     0.11,
     'Sideways rate',
@@ -38,7 +48,7 @@ export const checker = defineDials({
     1.5,
     0.005,
     'Hz',
-    'Set horizontal cycles per second separately from the bounce.',
+    'Set the rhythm of the sideways push. Zero lets wind, currents and collisions steer the ball.',
   ],
   checkerSpin: [
     0.34,
@@ -140,30 +150,80 @@ export const checkerRecipes = {
   Off: { checkerBall: 0, checkerFloor: 0 },
 } satisfies Record<string, Partial<Settings>>
 
-// Continuous parabola with a new vertical impulse at each water contact.
-// Keep the vertex, shadow and water impact on one simulation clock.
-export function checkerState(s: Settings, t: number) {
-  const period = 2 * Math.sqrt((2 * s.checkerHeight) / s.gravity)
-  const cycles = period ? t / period : 0
-  const phase = cycles - Math.floor(cycles)
-  const lift = 4 * phase * (1 - phase) * s.checkerHeight
-  const squash = 1 - s.checkerSquash * Math.exp(-32 * lift) * Math.min(1, s.checkerHeight * 10)
-  const x = s.checkerX + s.checkerReach * Math.sin(t * 2 * Math.PI * s.checkerRate)
-  return { x, y: lift + s.checkerBall * squash, z: s.checkerZ, period, phase, squash, lift }
+const turn = 2 * Math.PI
+export interface CheckerDrive {
+  x: number
+  z: number
+  phase: number
+  compression: number
 }
-export function checkerUniforms(s: Settings, t: number) {
-  const { x, y, z, squash, lift } = checkerState(s, t)
+
+export function launchChecker(s: Settings, level: number): Body {
+  return {
+    kind: 'Checkerball',
+    p: new Vector3(s.checkerX, level + s.checkerBall, s.checkerZ),
+    v: new Vector3(turn * s.checkerRate * s.checkerReach, Math.sqrt(2 * s.gravity * s.checkerHeight), 0),
+    radius: s.checkerBall,
+    age: 0,
+    skips: 0,
+    angle: 0,
+    drive: { x: s.checkerX, z: s.checkerZ, phase: 0, compression: 0 },
+  }
+}
+
+// A driven spring supplies the demo's side-to-side motion. Integrate only
+// forces here so a shove, gust or stone can knock the ball off course.
+export function steerChecker(s: Settings, b: Body, dt: number) {
+  const { p, v, drive } = b
+  if (!drive) return
+  b.angle = (b.angle + dt * turn * s.checkerSpin) % turn
+  drive.compression *= Math.exp(-dt * 14)
+  const omega = turn * s.checkerRate
+  if (!omega || !s.checkerReach) return
+  const offset = p.x - drive.x
+  const reach = s.checkerReach * Math.sin(drive.phase)
+  const speed = omega * s.checkerReach * Math.cos(drive.phase)
+  v.x += dt * (-omega * omega * offset + 4 * (reach - offset) + 3 * (speed - v.x))
+  v.z += dt * (drive.z - p.z - 1.5 * v.z)
+  drive.phase = (drive.phase + dt * omega) % turn
+}
+
+// Compress while immersed, then give the ball a kick at the actual
+// turnaround. With the drive off this is an ordinary buoyant ball.
+export function reboundChecker(s: Settings, b: Body, depth: number, incoming: number, dt: number) {
+  const { drive, radius, v } = b
+  if (!drive || !s.checkerHeight || !s.bounce || incoming > 0) return
+  const speed = Math.sqrt(2 * s.gravity * s.checkerHeight * s.bounce)
+  // Resolve even the smallest ball over at least two ticks, and bound
+  // the force when switching on a ball that is already deep underwater.
+  const stroke = Math.max(2 * dt * speed, 0.22 * radius)
+  const compression = Math.min(1, depth / stroke)
+  v.y += (speed * speed * compression * dt) / stroke
+  if (v.y >= 0) v.y = Math.max(v.y, speed)
+  drive.compression = Math.max(drive.compression, compression * Math.min(1, s.checkerHeight / radius))
+}
+
+export function checkerScale(s: Settings, b: Body) {
+  return 1 - s.checkerSquash * (b.drive?.compression ?? 0)
+}
+
+export function checkerUniforms(s: Settings, b?: Body, dt = 0, surface = 0) {
+  const x = b ? b.p.x + dt * b.v.x : 0
+  const y = b ? b.p.y + dt * b.v.y : 0
+  const z = b ? b.p.z + dt * b.v.z : 0
+  const radius = b?.radius ?? 0
+  const squash = b ? checkerScale(s, b) : 1
   return [
     x,
     y,
     z,
-    s.checkerBall,
+    radius,
     s.checkerHue / 360,
     Math.round(s.checkerTiles / 2) * 2,
     (s.checkerTilt * Math.PI) / 180,
-    s.checkerSpin,
+    (b?.angle ?? 0) + dt * turn * s.checkerSpin,
     squash,
-    lift,
+    Math.max(0, y - radius * squash - surface),
     s.checkerGloss,
     s.checkerFloor,
     s.floorSize,

@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export { assignable, modulate } from './src/sim/modulation'
       export { exactValue, sceneRecipe, applyPatch } from './src/sim/recipe'
       export { CameraRig } from './src/sim/camera'
+      export { orbitalIrradiance } from './src/sim/lighting'
       export { Vector3 } from 'three'
     `,
     resolveDir: process.cwd(),
@@ -41,6 +42,7 @@ const {
   sceneRecipe,
   applyPatch,
   CameraRig,
+  orbitalIrradiance,
   Vector3,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -49,7 +51,7 @@ test('planetarium dials are live, restore old scenes and occupy distinct GPU com
   assert.deepEqual(fields.sort(), Object.keys(planetarium.controls).sort())
   const legacy = { ...defaults }
   const layout = Object.entries(planetarium.controls)
-  assert.equal(layout.length, 6 * 4)
+  assert.equal(layout.length, 7 * 4)
   for (const [i, [key, [label, lo, hi, step, unit]]] of layout.entries()) {
     delete legacy[key]
     assert.ok(label && planetarium.advice[key], key)
@@ -109,27 +111,81 @@ test('eight worlds in solar order can be rebuilt from the exposed controls', () 
   }
 })
 
-test('camera drift keeps each planet in view throughout its shot', () => {
+test('the Grand Tour keeps the whole disc and outer rings in 4:3 and widescreen throughout the drift', () => {
+  const deg = Math.PI / 180
   for (const { name, options, exit } of orbitTour) {
     const rig = new CameraRig()
-    for (const phase of [0, 0.25, 0.5, 0.75, 1]) {
-      const seconds = phase * exit.hold
+    for (let step = 0; step <= 24; step++) {
+      const seconds = (step * exit.hold) / 24
       const s = modulate({ ...defaults, ...options }, seconds)
       assert.ok(planetariumUniforms(s).every(Number.isFinite), name)
       rig.frame(s)
       rig.arrival = seconds
       rig.clock = seconds * s.drift
-      rig.update(16 / 9, s.fov, 0, s)
-      const az = ((s.longitude + seconds * s.orbitSpeed) * Math.PI) / 180
-      const el = (s.latitude * Math.PI) / 180
-      const direction = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
-      const center = direction.multiplyScalar(100).add(rig.camera.position).project(rig.camera)
-      assert.ok(
-        s.planet > 0 && center.z > 0 && center.z < 1 && Math.abs(center.x) < 1 && Math.abs(center.y) < 1,
-        name,
-      )
+      const az = (s.longitude + seconds * s.orbitSpeed) * deg
+      const el = s.latitude * deg
+      const axis = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
+      const right = new Vector3(Math.cos(az), 0, Math.sin(az))
+      const up = right.clone().cross(axis)
+      const radius = Math.sin(s.planet * deg)
+      const roll = s.ringTilt * deg
+      assert.ok(radius > 0, name)
+      for (const aspect of [4 / 3, 16 / 9]) {
+        rig.update(aspect, s.fov, 0, s)
+        const check = (x, y) => {
+          const point = axis
+            .clone()
+            .multiplyScalar(Math.sqrt(1 - x * x - y * y))
+            .addScaledVector(right, x * Math.cos(roll) - y * Math.sin(roll))
+            .addScaledVector(up, x * Math.sin(roll) + y * Math.cos(roll))
+            .multiplyScalar(100)
+            .add(rig.camera.position)
+            .project(rig.camera)
+          assert.ok(
+            point.z > 0 && point.z < 1 && Math.abs(point.x) < 0.99 && Math.abs(point.y) < 0.99,
+            `${name} at ${seconds}s, aspect ${aspect}`,
+          )
+        }
+        check(0, 0)
+        // A circle bounds even the flattened globes. Also project the
+        // outermost material of each inclined ring beyond the disc.
+        for (let i = 0; i < 64; i++) {
+          const x = radius * Math.cos((i * Math.PI) / 32)
+          const y = radius * Math.sin((i * Math.PI) / 32)
+          check(x, y)
+          if (s.rings) {
+            const outer = 1.14 + 1.05 * s.ringSpan
+            check(outer * x, outer * y * Math.sin(s.ringPitch * deg))
+          }
+        }
+      }
     }
   }
+})
+
+test('Sun latitude changes bounce with the illuminated fraction of the disc', () => {
+  const light = (phase, latitude) => orbitalIrradiance(30, phase, 4, latitude)
+  for (const [phase, latitude, expected] of [
+    [0, 0, 1],
+    [180, 0, 0],
+    [0, 90, 0.5],
+    [60, -60, 0.625],
+  ]) {
+    assert.ok(Math.abs(light(phase, latitude) - expected) < 1e-10)
+    assert.equal(light(phase, latitude), light(-phase, -latitude))
+  }
+})
+
+test('Jupiter and the transiting moon share one sun and the moon crosses the visible face', () => {
+  const { options, exit } = orbitTour.find(({ options }) => options.planetType === 'Jupiter')
+  const s = { ...defaults, ...options }
+  const deg = Math.PI / 180
+  assert.equal(s.moonPhase, s.planetPhase)
+  assert.ok(s.moonClearance > 0 && s.moon > 0)
+  const offset = (time) => (s.moonX - s.longitude + time * (s.moonSpeed - s.orbitSpeed)) * deg
+  const x = (time) => Math.cos(s.moonY * deg) * Math.sin(offset(time)) / Math.sin(s.planet * deg)
+  assert.ok(x(0) < -0.75 && x(exit.hold) > 0.75)
+  assert.ok(Math.abs(s.moonY - s.latitude) + s.moon < s.planet * (1 - s.worldFlattening))
 })
 
 test('Saturn and its rings precess together continuously for an entire 25-second cycle', () => {
@@ -141,8 +197,11 @@ test('Saturn and its rings precess together continuously for an entire 25-second
   const frames = 60 / s.rateA
   assert.equal(frames, 1500)
   for (let i = 1; i <= frames; i++) {
-    const { ringPitch, earthTilt } = modulate(s, i / 60)
+    const { ringPitch, earthTilt, worldSunHeight, planetPhase } = modulate(s, i / 60)
     assert.ok(Math.abs(ringPitch - earthTilt) < 0.001, 'equator and rings follow the same axis')
+    const [pitch, height, phase] = [ringPitch, worldSunHeight, planetPhase].map((v) => (v * Math.PI) / 180)
+    const incidence = Math.cos(pitch) * Math.sin(height) + Math.sin(pitch) * Math.cos(height) * Math.cos(phase)
+    assert.ok(incidence > 0.1, 'sunlight clears the ring plane throughout the shot')
     assert.ok(Math.abs(earthTilt - previous) < 0.03, 'no one-degree stalls or jumps')
     if (earthTilt !== previous) changes++
     extent = Math.max(extent, Math.abs(earthTilt - initial))

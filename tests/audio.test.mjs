@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { wildlifeTests, renderWildlife } from './wildlife.mjs'
+import { checkChannelTone } from './channel-tone.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
@@ -11,6 +13,8 @@ const { outputFiles } = await build({
       export * from './src/sim/audio-design'
       export * from './src/sim/audio-nodes'
       export * from './src/sim/soundscape'
+      export * from './src/sim/wildlife'
+      export * from './src/sim/fire-sound'
       export * from './src/sim/equalizer'
       export * from './src/sim/reverb'
       export * from './src/sim/reverb-impulses'
@@ -30,6 +34,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const source = outputFiles[0].text
+wildlifeTests(await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64')))
 const {
   audioAdvice,
   audioControls,
@@ -117,7 +122,7 @@ test('all audio presets carry complete, valid patches without enabling playback'
 
 test('session mixes and carrier studies are complete, distinct, named and never enable playback', () => {
   const audio = new FallsAudio()
-  assert.equal(Object.keys(sessionPresets).length, 10)
+  assert.equal(Object.keys(sessionPresets).length, 15)
   assert.equal(Object.keys(divinePresets).length, 4)
   const unique = new Set()
   for (const [bank, notes] of [
@@ -135,7 +140,7 @@ test('session mixes and carrier studies are complete, distinct, named and never 
       assert.equal(audio.enabled, false)
     }
   }
-  assert.equal(unique.size, 14)
+  assert.equal(unique.size, 19)
   for (const bank of [chantPresets, synthPresets, carrierPresets]) {
     for (const patch of Object.values(bank)) {
       assert.ok(!('audioLevel' in patch) && !('audioRoom' in patch) && !('audioTempo' in patch))
@@ -194,11 +199,12 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   const sources = mixerBuses.flatMap(({ sources }) => sources)
   assert.equal(sources.length, new Set(sources).size)
   for (const key of sources) assert.ok(key in audioControls)
-  assert.equal(mixerBuses.length, 13)
-  assert.equal(mixerKeys.length, mixerBuses.length * 5)
+  assert.equal(mixerBuses.length, 15)
+  assert.equal(mixerKeys.length, mixerBuses.length * 13)
   for (const key of mixerKeys) {
-    assert.equal(audioDefaults[key], 0)
-    for (const patch of Object.values(audioPresets)) assert.equal(patch[key], 0)
+    assert.equal(audioDefaults[key], mixerDefaults[key])
+    if (!/(?:Hz|Q)$/.test(key)) assert.equal(audioDefaults[key], 0)
+    for (const patch of Object.values(audioPresets)) assert.equal(patch[key],mixerDefaults[key])
   }
   assert.equal(busGain(0), 1)
   assert.equal(busGain(-60), 0)
@@ -553,6 +559,14 @@ async function testMixer(page) {
   const rack = mixer.locator('sound-mixer')
   assert.equal(await rack.getByRole('meter').count(), (mixerBuses.length + 1) * 2)
   const strip = rack.getByRole('group', { name: 'Falls channel', exact: true })
+  await strip.getByText('Falls EQ',{exact:true}).click()
+  const tone=strip.locator('channel-tone')
+  await tone.getByRole('slider',{name:'Mid gain',exact:true}).press('ArrowUp')
+  assert.equal(await read('audioMixFallsMid'),.1)
+  await click('Bypass Falls EQ')
+  assert.equal(await read('audioMixFallsBypass'),1)
+  await click('Reset Falls EQ')
+  assert.equal(await read('audioMixFallsMid'),0)
   await strip.getByRole('slider', { name: /Dry gain/ }).press('ArrowLeft')
   assert.equal(await read('audioMixFallsDry'), -0.1)
   await strip.getByRole('slider', { name: /Pan/ }).press('Home')
@@ -582,7 +596,15 @@ async function testMixer(page) {
   await rack.getByRole('slider', { name: /Breath choir/ }).press('Home')
   assert.equal(await read('audioChoir'), 0)
   await click('Reset mixer and switches')
-  for (const key of mixerKeys) assert.equal(await read(key), 0)
+  for (const key of mixerKeys) assert.equal(await read(key), mixerDefaults[key], key)
+  await click('Edit Fire channel')
+  await click('Fire source levels')
+  await rack.getByRole('slider', { name: /Timber pops/ }).press('ArrowRight')
+  assert.equal(await read('audioTimber'), 1)
+  await click('Solo Fire')
+  assert.equal(await read('audioMixFireSolo'), 1)
+  await click('Clear solos')
+  assert.equal(await read('audioMixFireSolo'), 0)
   await mixer.evaluate((el) => {
     el.meterLevels = () => [0.5, 0.125]
     el.enabled = true
@@ -601,6 +623,10 @@ async function testMixer(page) {
       .evaluateAll((strips) => strips.every((strip) => strip.scrollWidth <= strip.clientWidth)),
   )
   await click('Voices')
+  await click('Pine logs')
+  for (const key of ['audioFlame', 'audioTimber', 'audioEmbers']) assert.ok((await read(key)) > 0)
+  await click('Cold hearth')
+  for (const key of ['audioFlame', 'audioTimber', 'audioEmbers']) assert.equal(await read(key), 0)
   await click('Add three calling macaws')
   assert.equal(await read('birds'), 3)
   assert.ok((await read('audioMacaw')) > 0)
@@ -641,6 +667,12 @@ async function testMixer(page) {
   assert.ok(Math.abs((await read('audioEqCHz')) - 632) < 30)
   assert.ok((await read('audioEqCGain')) > 10)
   await click('Mixes')
+  for (const name of ['Quay at dusk', 'Offshore current', 'Magnetic splice', 'Oxide dust', 'Last ferry home']) {
+    await click(name)
+    assert.equal(await read('audioSynthPattern'), sessionPresets[name].audioSynthPattern)
+    assert.equal(await read('audioTempo'), 108)
+    assert.equal(await read('audioLevel'), 23)
+  }
   await click('Cloister at dusk')
   assert.equal(await read('audioChantGroup'), 1)
   assert.ok((await read('audioChant')) > 0)
@@ -702,12 +734,17 @@ if (process.env.CASCADE_AUDIO_BROWSER)
             '<script type="application/json" id="cascade-audio">' + JSON.stringify(embedded) + '</script>',
           )
         } else await page.goto('https://cascade.test/')
+        if (!offline) {
+          await checkChannelTone(page,source)
+          await renderWildlife(page,source)
+        }
         const report = await page.evaluate(async (source) => {
           const {
             FallsAudio,
             audioPresets,
             audioNodes,
             createSoundscape,
+            createFire,
             createTrails,
             createMixer,
             createChant,
@@ -804,6 +841,25 @@ if (process.env.CASCADE_AUDIO_BROWSER)
           // from an earlier preset cannot hide a broken voice. A left-only
           // impulse should return on the right, left and right in turn.
           const trails = []
+          for (const key of ['audioFlame', 'audioTimber', 'audioEmbers', 'cold']) {
+            const rate = 32000
+            const render = new OfflineAudioContext(2, rate * 2, rate)
+            const nodes = audioNodes(render)
+            const noise = render.createBuffer(1, rate * 2, rate)
+            const channel = noise.getChannelData(0)
+            for (let i = 0; i < channel.length; i++) channel[i] = (Math.random() - 0.5) * 0.8
+            const wind = render.createBufferSource()
+            wind.buffer = noise
+            wind.start()
+            const fire = createFire(nodes, noise, wind, render.destination)
+            const settings = { ...audioPresets.Falls, [key]: 100, audioFireRate: 3, audioFireWidth: 0 }
+            fire.update(settings)
+            for (let t = 0; t < 2; t += 0.04) fire.schedule(settings, t, t + 0.14)
+            const pcm = await render.startRendering()
+            const peak = (ear) => pcm.getChannelData(ear).reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+            if (peak(0) !== peak(1)) throw Error('Centred fire channels differ')
+            levels[key] = peak(0)
+          }
           for (const key of ['audioChoir', 'audioCalls', 'audioPulse', 'audioOrbit', 'audioMacaw']) {
             const rate = 24000
             const render = new OfflineAudioContext(2, rate * 4, rate)
@@ -889,7 +945,7 @@ if (process.env.CASCADE_AUDIO_BROWSER)
           // Give every strip its own stereo impulse. Split the two buses onto
           // four independent tracks to detect crosstalk between dry and room.
           async function route(patch) {
-            const ctx = new OfflineAudioContext(4, 4096, 48000)
+            const ctx = new OfflineAudioContext(4, (mixerBuses.length + 2) * 256, 48000)
             const nodes = audioNodes(ctx)
             const recorder = ctx.createChannelMerger(4)
             recorder.connect(ctx.destination)
@@ -1129,9 +1185,10 @@ if (process.env.CASCADE_AUDIO_BROWSER)
           )
         for (const frame of report.unity) within(frame, [0.25, 0.125, 0.25, 0.125])
         for (const [i, frame] of report.isolate.entries()) {
-          if (i === 0) within(frame, [0.375, 0, 0, 0])
-          else if (i === 1) within(frame, [0, 0, 0, 0.375])
-          else if (i === 3)
+          const { id } = mixerBuses[i]
+          if (id === 'Falls') within(frame, [0.375, 0, 0, 0])
+          else if (id === 'Field') within(frame, [0, 0, 0, 0.375])
+          else if (id === 'Grains')
             within(frame, [0.25 * busGain(-6), 0.125 * busGain(-6), 0.25 * busGain(3), 0.125 * busGain(3)])
           else within(frame, [0, 0, 0, 0])
         }
@@ -1139,7 +1196,7 @@ if (process.env.CASCADE_AUDIO_BROWSER)
         const [first, second, third, leak] = report.trails
         assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
         for (const [key, peak] of Object.entries(report.levels)) {
-          if (['muted', 'muted solo', 'paused', 'ring · rest'].includes(key)) assert.ok(peak < 1e-5, key)
+          if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
           else assert.ok(peak > 0.001 && peak < 0.8, key)
         }
         await page.close()

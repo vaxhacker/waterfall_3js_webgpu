@@ -4,140 +4,39 @@ import {
   jettyStart,
   orreryHub,
   skiffOffset,
-  wheelHub,
-  wheelYaw,
 } from '../sim/meridian-controls'
 
-type Point = [number, number, number]
-type Triangle = (a: Point, b: Point, c: Point, kind: number, finish: number) => void
-type Surface = (a: Point, b: Point, c: Point, finish: number) => void
-type Profile = readonly (readonly [height: number, radius: number, finish: number])[]
-
-const tau = 2 * Math.PI
-const origin: Point = [0, 0, 0]
-
-// The second attribute identifies the finish. Only buried supports use
-// the ordinary solid material, so waves can pass below the timber deck.
-const footing = 0.82,
-  stone = 10,
-  brass = 11,
-  copper = 12,
-  enamel = 13,
-  oak = 14,
-  iron = 15,
-  glass = 16,
-  crystal = 17,
-  rope = 18,
-  ivory = 19,
-  sapphire = 20
-
-// Fixed pieces are in world space. Moving pieces keep their local positions
-// around the axle, including in the shadow and reflected camera passes.
-function fixed(tri: Triangle, [x, y, z]: Readonly<Point>, yaw: number, size: number): Surface {
-  const c = Math.cos(yaw) * size,
-    s = Math.sin(yaw) * size
-  const point = ([u, v, w]: Point): Point => [x + c * u + s * w, y + size * v, z - s * u + c * w]
-  return (a, b, c, finish) => tri(point(a), point(b), point(c), finish === footing ? 4 : 5.125, finish)
-}
-function rotor(tri: Triangle, kind: number): Surface {
-  return (a, b, c, finish) => tri(a, b, c, kind, finish)
-}
-function face(draw: Surface, a: Point, b: Point, c: Point, d: Point, finish: number) {
-  draw(a, b, c, finish)
-  draw(a, c, d, finish)
-}
-const polar = (angle: number, radius: number, y: number): Point => [
-  Math.sin(angle) * radius,
-  y,
-  Math.cos(angle) * radius,
-]
-const radial = (angle: number, radius: number, z: number): Point => [
-  Math.sin(angle) * radius,
-  Math.cos(angle) * radius,
-  z,
-]
-
-// Turn an open or closed profile about an axis tilted from vertical
-// toward the viewer. Zero-radius knots finish a cap without sliver faces.
-function turn(draw: Surface, [x, y, z]: Point, knots: Profile, steps: number, tilt = 0) {
-  const ct = Math.cos(tilt),
-    st = Math.sin(tilt)
-  function point(i: number, [h, r]: Profile[number]): Point {
-    const a = (i * tau) / steps,
-      d = r * Math.cos(a)
-    return [x + r * Math.sin(a), y + h * ct - d * st, z + h * st + d * ct]
-  }
-  for (const [j, low] of knots.entries()) {
-    const high = knots[j + 1]
-    if (!high) break
-    let a = point(0, low),
-      b = point(0, high)
-    for (let i = 1; i <= steps; i++) {
-      const c = point(i, high),
-        d = point(i, low)
-      if (low[1]) draw(a, d, c, low[2])
-      if (high[1]) draw(a, c, b, low[2])
-      a = d
-      b = c
-    }
-  }
-}
-function globe(draw: Surface, center: Point, r: number, finish: number, n = 12) {
-  const knots: Profile = Array.from({ length: n / 2 + 1 }, (_, i) => [
-    -r * Math.cos((tau * i) / n),
-    i === 0 || i === n / 2 ? 0 : r * Math.sin((tau * i) / n),
-    finish,
-  ])
-  turn(draw, center, knots, n)
-}
-
-// The first angle is measured clockwise from noon on the instrument face.
-function box(
-  draw: Surface,
-  [x, y, z]: Point,
-  w: number,
-  h: number,
-  d: number,
-  finish: number,
-  phase = 0,
-  yaw = 0,
-) {
-  const c = Math.cos(phase),
-    s = Math.sin(phase),
-    cy = Math.cos(yaw),
-    sy = Math.sin(yaw)
-  function corner(i: number, v: number): Point {
-    const u = i === 0 || i === 3 ? -w : w,
-      k = i < 2 ? d : -d
-    const r = c * u + s * v
-    return [x + cy * r + sy * k, y + c * v - s * u, z - sy * r + cy * k]
-  }
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4
-    face(draw, corner(i, -h), corner(j, -h), corner(j, h), corner(i, h), finish)
-  }
-  face(draw, corner(0, h), corner(1, h), corner(2, h), corner(3, h), finish)
-  face(draw, corner(3, -h), corner(2, -h), corner(1, -h), corner(0, -h), finish)
-}
-function cross(a: Point, b: Point): Point {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-}
-function unit([x, y, z]: Point): Point {
-  const k = 1 / Math.hypot(x, y, z)
-  return [x * k, y * k, z * k]
-}
-function rod(draw: Surface, a: Point, b: Point, r: number, finish: number, sides = 6) {
-  const axis = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
-  const u = unit(cross(axis, Math.abs(axis[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1]))
-  const v = cross(u, axis)
-  function point(p: Point, i: number): Point {
-    const c = r * Math.cos((tau * i) / sides),
-      s = r * Math.sin((tau * i) / sides)
-    return [p[0] + c * u[0] + s * v[0], p[1] + c * u[1] + s * v[1], p[2] + c * u[2] + s * v[2]]
-  }
-  for (let i = 0; i < sides; i++)
-    face(draw, point(a, i), point(b, i), point(b, i + 1), point(a, i + 1), finish)
-}
+import {
+  type Point,
+  type Triangle,
+  type Surface,
+  type Profile,
+  tau,
+  origin,
+  footing,
+  stone,
+  brass,
+  copper,
+  enamel,
+  oak,
+  iron,
+  glass,
+  crystal,
+  rope,
+  ivory,
+  sapphire,
+  fixed,
+  rotor,
+  face,
+  polar,
+  radial,
+  turn,
+  globe,
+  box,
+  rod,
+} from './meridian-parts'
+import { mill } from './tide-mill'
+import { astronomicalClock, stoneDrum } from './orrery'
 
 // A gallery wraps a stone drum. Follow one rising handrail from the rock
 // shelf up to the leaded lantern room and the ribs of its copper dome.
@@ -157,6 +56,11 @@ function lighthouse(draw: Surface, bed: number, preview: boolean) {
     draw,
     origin,
     [
+      [-0.15, 2.06, stone],
+      [0.45, 2.02, stone],
+      [0.5, 2.08, stone],
+      [0.63, 2.08, copper],
+      [0.68, 1.98, stone],
       [1.36, 1.88, stone],
       [2.48, 1.74, stone],
       [2.6, 1.51, copper],
@@ -195,6 +99,24 @@ function lighthouse(draw: Surface, bed: number, preview: boolean) {
     ],
     steps,
   )
+  // The keeper can land under the lower gallery. The landing and its
+  // braces bear against the stonework above the high water mark.
+  box(draw, [0, 1.709, 1.88], 0.51, 0.73, 0.12, enamel)
+  for (const side of [-1, 1]) {
+    box(draw, [0.218 * side, 1.72, 2.006], 0.21, 0.643, 0.029, oak)
+    box(draw, [0.45 * side, 1.72, 2.013], 0.018, 0.67, 0.021, brass)
+    box(draw, [0.23 * side, 1.822, 2.041], 0.19, 0.026, 0.009, copper)
+    rod(draw, [side * 0.608, 0.48, 1.86], [side * 0.608, 0.986, 2.506], 0.061, copper)
+  }
+  turn(
+    draw,
+    [0, 2.094, 2.034],
+    [[0, 0.218, brass], [0.039, 0.216, brass], [0.047, 0.163, glass], [0.053, 0, glass]],
+    16,
+    tau / 4,
+  )
+  box(draw, [0, 1.013, 2.219], 0.723, 0.055, 0.418, oak)
+  box(draw, [0, 1.01, 2.642], 0.73, 0.058, 0.027, copper)
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12,
       next = (tau * (i + 1)) / 12
@@ -220,7 +142,17 @@ function lighthouse(draw: Surface, bed: number, preview: boolean) {
         box(draw, polar(a, r, y), 0.197, 0.51, 0.081, enamel, 0, a)
         box(draw, polar(a, r + 0.081, y), 0.134, 0.43, 0.008, glass, 0, a)
         box(draw, polar(a, r + 0.1, y), 0.143, 0.023, 0.017, brass, 0, a)
+        box(draw, polar(a, r + 0.053, y - 0.5), 0.237, 0.05, 0.11, copper, 0, a)
+        box(draw, polar(a, r + 0.045, y + 0.501), 0.219, 0.04, 0.095, stone, 0, a)
       }
+    }
+  }
+  for (let i = 0; i < 22; i++) {
+    const a = 1.99 + (i * tau) / 24
+    rod(draw, polar(a, 1.683, 6), polar(a, 1.683, 6.73), 0.022, iron, 4)
+    if (i < 21) {
+      for (const y of [6.41, 6.725])
+        rod(draw, polar(a, 1.683, y), polar(a + tau / 24, 1.683, y), 0.023, brass, 4)
     }
   }
   for (let i = 0; i < 28; i++) {
@@ -234,117 +166,14 @@ function lighthouse(draw: Surface, bed: number, preview: boolean) {
   globe(draw, [0, 15.37, 0], 0.15, brass)
 }
 
-function mill(tri: Triangle, s: Settings, preview: boolean) {
-  const k = s.tideWheel,
-    hub = wheelHub(s)
-  const stand = fixed(tri, hub, wheelYaw, k),
-    wheel = rotor(tri, 5.25)
-  const bed = (-s.depth - 0.28 - hub[1]) / k
-  const n = preview ? 28 : 56
-  for (const side of [-1, 1]) {
-    const z = side * 0.43
-    turn(
-      wheel,
-      [0, 0, z],
-      [
-        [-0.06, 1.36, oak],
-        [-0.08, 1.38, oak],
-        [-0.08, 1.55, brass],
-        [-0.06, 1.59, oak],
-        [0.06, 1.59, brass],
-        [0.08, 1.55, oak],
-        [0.08, 1.38, brass],
-        [0.06, 1.36, oak],
-        [-0.06, 1.36, oak],
-      ],
-      n,
-      tau / 4,
-    )
-    turn(
-      wheel,
-      [0, 0, z],
-      [
-        [-0.035, 0.81, brass],
-        [-0.035, 0.92, copper],
-        [0.035, 0.92, brass],
-        [0.035, 0.81, copper],
-        [-0.035, 0.81, copper],
-      ],
-      n,
-      tau / 4,
-    )
-    for (let i = 0; i < 12; i++) {
-      const a = (tau * i) / 12
-      box(wheel, radial(a, 0.81, z), 0.058, 0.588, 0.056, oak, a)
-      box(wheel, radial(a, 0.87, z * 1.13), 0.086, 0.084, 0.021, copper, a)
-      rod(wheel, radial(a, 0.86, z), radial(a + tau / 12, 1.39, z), 0.021, brass)
-      if (!preview) globe(wheel, radial(a, 1.47, side * 0.515), 0.047, brass, 8)
-    }
-    const outside = 0.81 * side
-    for (const leg of [-1, 1]) {
-      const x = leg * 0.73
-      box(stand, [x, (bed - 1.09) / 2, outside], 0.224, (-1.09 - bed) / 2, 0.204, footing)
-      box(stand, [x, -1.075, outside], 0.24, 0.083, 0.21, stone)
-      box(stand, [x / 2, -0.52, outside], 0.103, 0.68, 0.101, oak, -0.602 * leg)
-    }
-    box(stand, [0, -0.74, outside], 0.67, 0.086, 0.117, copper)
-    turn(
-      stand,
-      [0, 0, outside],
-      [
-        [-0.14, 0, iron],
-        [-0.14, 0.283, copper],
-        [0.14, 0.283, brass],
-        [0.14, 0.218, enamel],
-        [0.14, 0, iron],
-      ],
-      16,
-      tau / 4,
-    )
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = (tau * i) / 24
-    box(wheel, radial(a, 1.589, 0), 0.048, 0.188, 0.41, oak, a + 0.21)
-    box(wheel, radial(a + 0.022, 1.766, 0), 0.052, 0.028, 0.425, copper, a + 0.21)
-    for (const side of [-1, 1]) box(wheel, radial(a, 1.47, side * 0.524), 0.045, 0.097, 0.02, brass, a)
-  }
-  turn(
-    wheel,
-    origin,
-    [
-      [-1.08, 0, brass],
-      [-1.08, 0.165, iron],
-      [-0.59, 0.165, brass],
-      [-0.57, 0.36, copper],
-      [-0.38, 0.36, oak],
-      [-0.31, 0.22, oak],
-      [0.31, 0.22, oak],
-      [0.38, 0.36, copper],
-      [0.57, 0.36, brass],
-      [0.59, 0.165, iron],
-      [1.02, 0.165, copper],
-      [1.04, 0.35, brass],
-      [1.09, 0.36, enamel],
-      [1.1, 0.27, copper],
-      [1.16, 0.21, brass],
-      [1.16, 0.12, glass],
-      [1.195, 0, glass],
-    ],
-    24,
-    tau / 4,
-  )
-  for (let i = 0; i < 16; i++) {
-    const a = (tau * i) / 16
-    box(wheel, radial(a, 0.382, 1.064), 0.042, 0.059, 0.036, brass, a)
-  }
-}
-
 function armillary(tri: Triangle, s: Settings, preview: boolean) {
+  if (s.orreryClock) return astronomicalClock(tri, s, preview)
   const k = s.orrery,
     hub = orreryHub(s)
   const draw = fixed(tri, hub, (s.jettyYaw * tau) / 360, k)
   const n = preview ? 36 : 72,
     upright = tau / 4
+  if (s.orreryLift) stoneDrum(draw, -hub[1] / k, -2.28, 1.05)
   turn(
     draw,
     origin,
@@ -570,6 +399,9 @@ function walkway(draw: Surface, bed: number, start: number, length: number, prev
         draw,
         [x, 0, z],
         [
+          [-0.14, 0.114, oak],
+          [0.075, 0.114, iron],
+          [0.118, 0.114, oak],
           [0.31, 0.113, copper],
           [0.49, 0.113, oak],
           [1.01, 0.098, rope],
@@ -592,7 +424,7 @@ function walkway(draw: Surface, bed: number, start: number, length: number, prev
 
 // A rowing boat built from transverse sections. The planks sweep up at
 // the bow and flatten out at the stern. The waterline crosses the blue band.
-function skiff(tri: Triangle, preview: boolean) {
+function skiff(tri: Triangle, preview: boolean, lamp: number) {
   const draw = rotor(tri, 5.9375)
   const n = preview ? 10 : 18
   const hull: Profile = [
@@ -641,8 +473,8 @@ function skiff(tri: Triangle, preview: boolean) {
         right = section(end, 1, a)
       const upperLeft = section(end, -1, b),
         upperRight = section(end, 1, b)
-      if (a[1]) draw(left, right, upperRight, a[2])
-      if (b[1]) draw(left, upperRight, upperLeft, a[2])
+      if (a[1]) draw(left, end ? right : upperRight, end ? upperRight : right, a[2])
+      if (b[1]) draw(left, end ? upperRight : upperLeft, end ? upperLeft : upperRight, a[2])
     }
     for (let i = 2; i < n; i += 2) {
       const t = i / n
@@ -674,40 +506,50 @@ function skiff(tri: Triangle, preview: boolean) {
     box(draw, [0, 0.312, z], w, 0.037, 0.153, oak)
     for (const side of [-1, 1]) box(draw, [side * w * 0.82, 0.35, z], 0.023, 0.006, 0.023, brass)
   }
-  turn(
-    draw,
-    [0, 0, -1.36],
-    [
-      [0.15, 0.086, copper],
-      [0.47, 0.064, rope],
-      [0.69, 0.064, brass],
-      [0.73, 0.098, enamel],
-      [0.746, 0.098, brass],
-    ],
-    10,
-  )
-  lantern(draw, 0, 0.736, -1.36)
+  // A short foredeck follows the inside of the bow. Both the lamp
+  // socket and the mooring cleat are fastened to this level surface.
+  const deck = (t: number, side: number): Point => {
+    const [x, , z] = section(t, side, [0, 0.935, oak])
+    return [x, 0.518, z]
+  }
+  for (let i = 0; i < 6; i++) {
+    const t = 0.032 * i,
+      u = t + 0.032
+    face(draw, deck(t, -1), deck(u, -1), deck(u, 1), deck(t, 1), oak)
+  }
+  box(draw, [0, 0.49, -1.166], 0.406, 0.029, 0.023, copper)
+  for (const x of [-0.28, 0.28]) {
+    box(draw, [x, 0.548, -1.34], 0.025, 0.031, 0.035, copper)
+    box(draw, [x, 0.586, -1.34], 0.023, 0.014, 0.085, brass)
+  }
+  if (lamp > 0) {
+    const at = ([x, y, z]: Point): Point => [x * lamp, 0.518 + y * lamp, z * lamp - 1.34]
+    const light: Surface = (a, b, c, finish) => draw(at(a), at(b), at(c), finish)
+    turn(light, origin, [[0, 0.16, copper], [0.038, 0.16, brass], [0.045, 0, brass]], 12)
+    lantern(light, 0, 0.037, 0)
+  }
 }
 
 export function islandMachinery(s: Settings, tri: Triangle, preview = false) {
   const bed = -s.depth - 0.28
   if (s.signalTower > 0)
-    lighthouse(fixed(tri, [-5.21, 0, -4.33], 0, s.signalTower), bed / s.signalTower, preview)
+    lighthouse(fixed(tri, [s.towerX, 0, s.towerZ], 0, s.signalTower), bed / s.signalTower, preview)
   if (s.tideWheel > 0) mill(tri, s, preview)
   if (s.orrery > 0) armillary(tri, s, preview)
-  if (s.skiff > 0) skiff(tri, preview)
+  if (s.skiff > 0) skiff(tri, preview, s.skiffLamp)
   if (s.jetty > 0) {
     const draw = fixed(tri, [s.jettyX, 0, s.jettyZ], (s.jettyYaw * tau) / 360, 1)
     const start = jettyStart(s)
     walkway(draw, bed, start, s.jetty, preview)
     if (s.skiff > 0) {
       const [u, v] = skiffOffset(s)
+      const line = rotor(tri, 5.28125)
       const at = (t: number): Point => [
-        0.79 + t * (u - 0.79),
-        1.07 + t * (0.59 * s.skiff - 1.07) - 0.85 * s.skiff * t * (1 - t),
-        start + t * (v - 1.36 * s.skiff - start),
+        (1 - t) * (0.79 - u) / s.skiff - 0.28 * t,
+        (1 - t) * 1.07 / s.skiff + 0.555 * t - 0.69 * t * (1 - t),
+        (1 - t) * (start - v) / s.skiff - 1.34 * t,
       ]
-      for (let i = 0; i < 8; i++) rod(draw, at(i / 8), at((i + 1) / 8), 0.021, rope)
+      for (let i = 0; i < 8; i++) rod(line, at(i / 8), at((i + 1) / 8), 0.021 / s.skiff, rope)
     }
   }
 }

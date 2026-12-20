@@ -1,0 +1,217 @@
+import { setup, m } from './gpu-commands.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+
+test('the checker has one mesh per view without displacing packed solids or drops on paused edits', () => {
+  const { s, rig, sim, renderer, device, maps, output } = setup({
+    checkerBall: 0.75,
+    checkerFloor: 0.6,
+    reflection: 100,
+    model: 'Physical',
+    ball: 'Cork',
+  })
+  try {
+    sim.paused = true
+    sim.float(new Vector3(0, 0, 1), s)
+    sim.beginPour(new Vector3(1, 0, 1), s)
+    sim.skip(new Vector3(2, 0, 3), new Vector3(0, 0, -1), s)
+    for (const checkerBall of [0.75, 1.35, 0, 0.38]) {
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, checkerBall }, 0)
+      const calls = (vertex) => device.log.draws.filter(([name]) => name === vertex)
+      assert.equal(calls('checkerVS').length, checkerBall ? 2 : 0)
+      assert.deepEqual(
+        calls('solidVS').map((args) => args[3]),
+        [2, 2],
+      )
+      assert.deepEqual(
+        calls('bodiesVS').map((args) => args.slice(3)),
+        [[16, 0, 2]],
+      )
+      const checkers = sim.bodies.filter((b) => b.kind === 'Checkerball')
+      assert.deepEqual(
+        checkers.map((b) => b.radius),
+        checkerBall ? [checkerBall] : [],
+      )
+      assert.equal(sim.time, 0)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('shutting off the feed drains the curtain instead of erasing it', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({
+    riverEnabled: false,
+    freeze: 0,
+    fallDelay: 1,
+    fallSmoothing: 0,
+    flow: 10.5,
+    spray: 100,
+  })
+  try {
+    const render = (flow, steps = 1) => {
+      const state = { ...s, flow }
+      const log = device.log
+      log.draws.length = log.uniforms.length = 0
+      for (let n = 0; n < steps; n++) sim.tick(state)
+      renderer.render(output, rig, sim, state, steps)
+      return { calls: log.draws.map(([name]) => name), force: log.uniforms[0][5] }
+    }
+    const live = render(s.flow)
+    assert.ok(live.calls.includes('fallsVS') && live.calls.includes('sprayVS'))
+    const off = render(0)
+    assert.equal(sim.transit.profile[0], 0)
+    assert.equal(sim.transit.profile[15], 10.5)
+    assert.equal(off.force, live.force)
+    assert.ok(off.calls.includes('fallsVS') && off.calls.includes('sprayVS'), JSON.stringify(off))
+    let dry
+    for (let n = 0; n < 80; n++) dry = render(0, 10)
+    assert.ok(dry.force < 0.00001)
+    assert.ok(!dry.calls.includes('fallsVS') && !dry.calls.includes('sprayVS'))
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('only the fall pass writing depth replaces the coverage used at the waterline', () => {
+  const { renderer, device, maps, output } = setup()
+  try {
+    const { curtain, glisten } = renderer.p
+    for (const [pass, write] of [[curtain, true], [glisten, false]]) {
+      assert.equal(pass.depthStencil.depthWriteEnabled, write)
+      // A transparent veil crossing a bank must preserve the rock's tag
+      // or the pool can draw a false patch of foam in front of the rock.
+      assert.deepEqual(pass.fragment.targets[0].blend.alpha, {
+        operation: 'add',
+        srcFactor: write ? 'one' : 'zero',
+        dstFactor: write ? 'zero' : 'one',
+      })
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('a slow or partly frozen plunge weakens in place and follows the arriving pulse', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({
+    riverEnabled: false,
+    flow: 13.5,
+    fallDelay: 1,
+    fallSmoothing: 0,
+    pulse: 77,
+    jetLaunch: 0,
+    quality: 'Ultra',
+  })
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, `${a} ≉ ${b}`)
+  try {
+    sim.tick(s)
+    for (const [fallDirection, freeze] of [[1, 0], [0.2, 40], [-0.6, 70], [0, 0], [1, 100]]) {
+      const state = { ...s, flow: 4, fallDirection, freeze }
+      const steps = 4
+      for (let i = 0; i < steps; i++) sim.tick(state)
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, state, steps)
+      const params = device.log.uniforms[0]
+      const count = m.solverSteps(state, params[0]) * steps
+      for (let i = 0; i < count; i++) {
+        const offset = 64 * i
+        const elapsed = (count - 1 - i) * params[1]
+        const phase = sim.transit.seconds - elapsed * fallDirection - m.fallTime(state)
+        const arrived = sim.transit.profile[15] * m.envelope(phase, state) / 10.5
+        assert.ok(arrived > 0)
+        close(params[offset + 5], arrived * Math.abs(fallDirection) * (1 - freeze / 100))
+        close(params[offset + 10], Math.sqrt(arrived))
+        close(params[offset + 11], freeze / 100)
+        close(params[offset + 27], state.reach * (1 - 0.48 * Math.sqrt(freeze / 100)))
+      }
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('the solver receives the split ribbon profile and the water fraction of independent jets', () => {
+  const { s, sim, rig, device, maps, output, renderer } = setup({
+    riverEnabled: false,
+    liquid: 'Water',
+    liquidB: 'Honey',
+    sideJets: 0.75,
+    fallGather: 20,
+    fallStrength: 80,
+    fallFlare: 1.25,
+    fallBands: 3,
+    fallGap: 29,
+    fallTwist: 90,
+    fallPleat: 0.41,
+    waterfallShape: 'Natural',
+  })
+  try {
+    for (const [options, expected] of [
+      [{}, 0.75],
+      [{ sideJets: 0 }, 0],
+      [{ riverEnabled: true }, 0],
+      [{ region: 'Power station' }, 0],
+      [{ liquidMix: 50 }, 0.375],
+      [{ liquidMix: 100 }, 0],
+    ]) {
+      const state = { ...s, ...options }
+      sim.tick(state)
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, state, 1)
+      const jets = device.log.uniforms[0].slice(28, 36)
+      assert.deepEqual(jets, new Float32Array([expected, 0.8, 1.25, 0.2, 3, 0.71, 0.25, 0.41]))
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('inspect at 4K uses color pixels at 4K and tag pixels at the active stage resolution', async () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup()
+  const stage = new m.Stage()
+  stage.sim = sim
+  stage.camera = rig
+  stage.attach(renderer)
+  try {
+    const mix = new m.Crossfader({ index: 0, settings: s }, 1)
+    for (const position of [0.25, 0.75, 0.3, 0.95]) {
+      mix.seek(position)
+      const frame = mix.frame()
+      stage.scrub(frame)
+      const dt = 1 / 30
+      stage.camera.update(output.width / output.height, frame.settings.fov, 0, frame.settings)
+      stage.draw(output, frame.settings, stage.sim.advance(dt, frame.settings), dt, 0, 1)
+      const probe = { x: 0.75, y: 0.75 }
+      await stage.renderer.inspect(probe, output, stage.camera, frame.settings, stage.sim)
+      assert.deepEqual(device.log.copies.at(-1), [2880, 1620])
+      const depth = stage.renderer.images.depth
+      const picked = device.log.samples.at(-1).slice(0, 2)
+      const expected = [Math.floor(depth.width * probe.x), Math.floor(depth.height * probe.y)]
+      assert.deepEqual(
+        picked,
+        expected,
+        'stage ' + mix.side + ' depth is ' + depth.width + 'x' + depth.height,
+      )
+    }
+  } finally {
+    stage.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})

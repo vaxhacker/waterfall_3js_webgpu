@@ -1,6 +1,9 @@
 import './documentation.test.mjs'
+import './release-audit.test.mjs'
 import './sharing.test.mjs'
+import './pictures.test.mjs'
 import './cataract.test.mjs'
+import './web-worlds.test.mjs'
 import './syrup.test.mjs'
 import './machines.test.mjs'
 import './ticket.test.mjs'
@@ -13,23 +16,31 @@ import './scene-search.test.mjs'
 import './meridian.test.mjs'
 import './pacing.test.mjs'
 import './device-budget.test.mjs'
+import './reconstruction.test.mjs'
+import './suspended.test.mjs'
+import './water-light.test.mjs'
+import './close-focus.test.mjs'
 import './replay.test.mjs'
 import './animated.test.mjs'
 import './tours.test.mjs'
 import './crossfader.test.mjs'
-import './scene-handoff.test.mjs'
 import './motes.test.mjs'
 import './steam.test.mjs'
 import './fire.test.mjs'
 import './sidechain.test.mjs'
 import './audio.test.mjs'
+import './environmental.test.mjs'
 import './random.test.mjs'
 import './skipping.test.mjs'
 import './landmarks.test.mjs'
 import './station.test.mjs'
 import './river.test.mjs'
-import './macros.test.mjs'
+import './crest.test.mjs'
+import './rendering.test.mjs'
 import './scene-preparation.test.mjs'
+import './scene-switch.test.mjs'
+import './scene-handoff.test.mjs'
+import './macros.test.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -53,6 +64,7 @@ const { outputFiles } = await build({
     export * from './src/sim/splash'
     export * from './src/sim/life'
     export * from './src/sim/ripples'
+    export { laneSettings } from './src/sim/rhythm'
     export * from './src/sim/sidechain'
     export * from './src/sim/color'
     export * from './src/sim/environment'
@@ -164,6 +176,7 @@ const {
   riverSurface,
   riverVelocity,
   riverFlow,
+  laneSettings,
   focalLength,
   angleOfView,
   lensExposure,
@@ -235,11 +248,42 @@ const close = (a, b, epsilon = 1e-6) => assert.ok(Math.abs(a - b) < epsilon, `${
 test('factory scenes keep an audible master when the river is still', () => {
   for (const [i, scene] of presets.entries()) {
     const s = preset(i)
-    assert.ok(s.audioLevel > 0 && (s.flow > 0 || s.audioResponse < 100), scene.name)
+    const flow = riverFlow(s) * (1 - s.freeze / 100)
+    assert.ok(s.audioLevel > 0 && (flow > 0 || s.audioResponse < 100), scene.name)
+    if (s.birds) assert.ok(s.audioMacaw && s.audioMacawChance, scene.name + ' flock')
+    if (s.fire) assert.ok(s.audioFlame || s.audioTimber || s.audioEmbers, scene.name + ' fire')
   }
   const mud = preset(presets.findIndex(p => p.name === 'Boiling Mud Flats'))
   assert.equal(mud.flow, 0)
   assert.ok(mud.audioDrops > 0 && mud.audioGrains > 0)
+})
+
+test('Nothing but Rings places a single water tap on the first skip of each group', () => {
+  const scene = preset(sceneIndex('Nothing but Rings'))
+  const lane = laneSettings(scene, 1)
+  const step = 15 / scene.audioTempo
+  assert.ok(scene.autoSkip && scene.audioEuclid)
+  assert.equal(scene.skipJitter, 0)
+  assert.equal(lane.instrument, 'Water tap')
+  assert.equal(lane.pulses, 1)
+  close(lane.steps * step, scene.skipInterval / scene.timeScale)
+  close(lane.rotation * step, 0.20833, 0.001)
+})
+
+test('Fire, wildlife and bell controls accept LFO and detector edits and survive scene validation', () => {
+  for (const key of [
+    'audioFlame', 'audioTimber', 'audioEmbers', 'audioFireRate', 'audioFireWidth',
+    'audioMixFireDry', 'audioMixFireRoom', 'audioMixFirePan', 'audioBirdsong', 'audioCrickets', 'audioBellWidth',
+  ]) {
+    assert.ok(assignable(key), key)
+    const [, lo, hi] = controls[key]
+    const base = { ...s, [key]: (lo + hi) / 2 }
+    for (const bit of [1, 16]) {
+      const edited = validateSettings({ ...base, ...editMapping(base, { key, bit, amount: -0.5 }) })
+      const level = modulate(edited, 0.5, 0.8)[key]
+      assert.ok(level >= lo && level <= hi && level !== base[key], key + ' ' + bit)
+    }
+  }
 })
 
 test('all preset values fit the slider domains and reset does not mutate defaults', () => {
@@ -558,19 +602,20 @@ test('inverted rolled camera still picks its target and motion eases to rest', (
 })
 
 test('the stick only targets a lit campfire and never switches it on', () => {
-  const { hearth } = new Simulation()
+  const sim = new Simulation()
+  const { hearth } = sim
   const pit = new Vector3(-2.52, 0, 4.32)
   hearth.toss(s, 'Fire')
   assert.equal(hearth.state, 'Ready')
   hearth.release(s, pit)
   assert.equal(hearth.destination, 'Pool')
-  for (let i = 0; i < 120; i++) hearth.tick(STEP, s, i * STEP)
+  for (let i = 0; i < 120; i++) sim.tick(s)
   assert.equal(hearth.state, 'Floating')
   assert.equal(hearth.heat, 0)
   const lit = { ...s, fire: true }
   hearth.release(lit, pit)
   assert.equal(hearth.destination, 'Fire')
-  hearth.tick(STEP, s, 0)
+  sim.tick(s)
   assert.equal(hearth.state, 'Held')
   assert.equal(s.fire, false)
 })
@@ -925,7 +970,7 @@ test('random order exhausts the other scenes and never immediately repeats', () 
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 21 + reels.length)
+  assert.equal(tours.length, 22 + reels.length)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -939,9 +984,12 @@ test('each shipped tour resolves every scene and respects its loop setting', () 
 
 test('Electronica pulses on the beat without widening the plunge or pumping the flow', () => {
   const { cues } = tours.find((t) => t.name === '100% Electronica')
+  assert.equal(new Set(cues.map((c) => cueSettings(c, s).audioSynthPattern)).size, cues.length)
   for (const c of cues) {
     const scene = cueSettings(c, s)
     const beat = 60 / scene.tempo
+    assert.equal(scene.audioTempo, scene.tempo, c.scene)
+    assert.ok(scene.audioSynth && scene.audioEuclid, c.scene)
     close(c.hold + c.out + c.in, 16 * beat)
     assert.ok(c.mode.endsWith('morph'))
     const [, width] = designerUniforms(scene)
@@ -1483,14 +1531,14 @@ test('oil finishes restore all eight film uniforms and validate through scene se
 
 test('screensavers share geometry batches and ship silent in ordinary worlds', () => {
   const savers = sceneProps.filter((item) => item.module === 'saver')
-  const breakfast = savers.filter((item) => 'generate' in item.geometry)
+  const meshes = savers.filter((item) => 'generate' in item.geometry)
   const checker = savers.find((item) => item.id === 'checkerball')
   assert.equal(checker.instances(preset(0)), 0)
   assert.equal(checker.instances({ ...s, checkerBall: 0.5 }), 1)
   assert.equal(checker.geometry.vertices, 64 * 32 * 6)
   assert.equal(identify(63, s).label, 'Checkerball')
-  assert.equal(breakfast.length, 2)
-  for (const item of breakfast) {
+  assert.deepEqual(meshes.map((item) => item.id), ['manifold', 'toaster', 'toast'])
+  for (const item of meshes) {
     assert.equal(item.instances(preset(0)), 0)
     const geometry = item.geometry.generate(0)
     assert.ok(geometry.length > 240 && geometry.length % 24 === 0)
@@ -1504,6 +1552,9 @@ test('screensavers share geometry batches and ship silent in ordinary worlds', (
   for (const scene of saverScenes) assert.equal(category(scene.name), 'Screensavers')
   assert.equal(identify(61, s).label, 'Flying toaster')
   assert.equal(identify(62, s).label, 'Buttered toast')
+  assert.equal(identify(101, s).label, 'Pump manifold')
+  assert.equal(identify(102, s).label, 'Office tower')
+  assert.equal(identify(47, s).label, 'Aquarium fish')
 })
 
 test('documentary and imagined waterfalls stay separate in the library and on tour', () => {

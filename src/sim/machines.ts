@@ -65,6 +65,24 @@ export const machines = defineDials({
     '×',
     'Lengthen the curved spurs that grow from the joints. Zero leaves bare vertebrae.',
   ],
+  machineRibStep: [
+    2.58,
+    'Arch spacing',
+    1.6,
+    4,
+    0.01,
+    'm',
+    'Move successive rib vaults apart along the pool. The first pair stays at First footing Z.',
+  ],
+  machineNerves: [
+    0,
+    'Nerve strands',
+    0,
+    5,
+    1,
+    '',
+    'Thread luminous filaments through overlapping bone plates on the rib vaults. Inspection hue tints the strands.',
+  ],
   machinePods: [
     0,
     'Organ pipes',
@@ -91,6 +109,42 @@ export const machines = defineDials({
     0.01,
     'm',
     'Set a luminous iris in a spiral of curved vanes above the weir. Zero removes the entire assembly.',
+  ],
+  machineArmor: [
+    0,
+    'Iris armor',
+    0,
+    24,
+    1,
+    '',
+    'Fit overlapping shutter plates to the luminous iris. Zero exposes the tips of the vanes.',
+  ],
+  machinePylons: [
+    0,
+    'Pylon height',
+    0,
+    24,
+    0.1,
+    'm',
+    'Raise two armored power towers with stepped buttresses and service decks beside the weir.',
+  ],
+  machineLab: [
+    0,
+    'Pump lab floors',
+    0,
+    3,
+    1,
+    '',
+    'Enclose the spillway in a disused pumping station with pipe headers, valve wheels and observation windows.',
+  ],
+  machineCables: [
+    0,
+    'Cable bundles',
+    0,
+    6,
+    1,
+    '',
+    'Suspend looms of insulated power cables between stanchions over the spillway.',
   ],
   machineArms: [
     0,
@@ -154,6 +208,69 @@ export const machines = defineDials({
     1,
     '',
     'Place a suited technician at a control console on a small service platform. The second station faces the first across the pool.',
+  ],
+  machineRobot: [
+    0,
+    'Salvage robot',
+    0,
+    4.5,
+    0.05,
+    'm',
+    'Set the height of a salvage robot on its own loading pier. Zero removes both the robot and pier.',
+  ],
+  machineRobotZ: [
+    3.62,
+    'Pier offset',
+    -4,
+    9,
+    0.01,
+    'm',
+    'Slide the robot and its pier along the left bank relative to First footing Z.',
+  ],
+  machineWeld: [
+    0,
+    'Weld sparks',
+    0,
+    96,
+    1,
+    '',
+    'Set the number of sparks at each welding torch. A torch hangs under each gripper or stands alone on the left.',
+  ],
+  machineCycle: [
+    0.23,
+    'Work cycle',
+    0,
+    1.5,
+    0.01,
+    'Hz',
+    'Set the rate of the salvage robot’s tool stroke and welding passes. Zero holds the machinery and sparks still.',
+  ],
+  machineHull: [
+    0,
+    'Hull freeboard',
+    0,
+    11,
+    0.05,
+    'm',
+    'Raise a stranded ship on the right bank. This measures the exposed hull from water to deck.',
+  ],
+  machineBreach: [
+    0.53,
+    'Hull damage',
+    0,
+    1,
+    0.01,
+    '',
+    'Tear away hull plates to reveal the ship’s frames and inner bulkhead.',
+  ],
+  machineCranes: [
+    0,
+    'Portal cranes',
+    0,
+    6,
+    1,
+    '',
+    'Place lattice cranes with counterweights and hanging hooks on the far quay.',
   ],
   machinePaintHue: [
     28,
@@ -236,9 +353,15 @@ export const machineTerrain = [
   'machineHeight',
   'machineJoints',
   'machineSweep',
+  'machineRibStep',
+  'machineNerves',
   'machinePods',
   'machineScale',
   'machineIris',
+  'machineArmor',
+  'machinePylons',
+  'machineLab',
+  'machineCables',
   'machineArms',
   'machineReach',
   'machineLift',
@@ -246,13 +369,32 @@ export const machineTerrain = [
   'machineBays',
   'machineHoist',
   'machineCrew',
+  'machineRobot',
+  'machineRobotZ',
+  'machineWeld',
+  'machineHull',
+  'machineBreach',
+  'machineCranes',
 ] as const satisfies readonly (keyof typeof machines.defaults)[]
 
 export function machinePresent(s: Settings) {
   return (
     s.machineIris > 0 ||
     s.machineHoist > 0 ||
-    Math.max(s.machineRibs, s.machinePods, s.machineArms, s.machineBays, s.machineCrew) >= 0.5
+    s.machinePylons > 0 ||
+    s.machineRobot > 0 ||
+    s.machineHull > 0 ||
+    Math.max(
+      s.machineRibs,
+      s.machinePods,
+      s.machineArms,
+      s.machineBays,
+      s.machineCrew,
+      s.machineLab,
+      s.machineCables,
+      s.machineWeld,
+      s.machineCranes,
+    ) >= 0.5
   )
 }
 export function machineExcavated(s: Settings) {
@@ -271,14 +413,41 @@ export function irisMount(s: Settings) {
   return { y: 6.5 + 0.63 * r, z: -3.4 + 0.19 * r }
 }
 
+// The elbow pin is also the origin of the moving forearm in all three GPU passes.
+export function robotMount(s: Settings) {
+  const reach = s.machineRobot / 3.2
+  // Even a tall robot in a narrow channel needs a clear strip of water
+  // between its pier and the centre of the waterfall.
+  const x = -0.72 - Math.max(0.56 * s.machineWidth, 1.28 * reach + 0.6)
+  const z = s.machineZ + s.machineRobotZ
+  return {
+    x,
+    z,
+    reach,
+    elbow: [x + 0.69 * reach, 0.48 + 1.94 * reach, z + 0.26 * reach] as [number, number, number],
+  }
+}
+
+export function weldMount(s: Settings) {
+  return { y: Math.max(0.34, s.machineLift - 1.72), z: s.machineZ + 0.19 }
+}
+
 // The nearest strong sources are represented by at most one mirrored
-// pair. The fourth component enables the second light on the right bank.
+// pair. Bit zero adds the right bank, bit one switches the pair to arc light.
 function sources(s: Settings) {
+  if (s.machineWeld >= 0.5) {
+    const { y, z } = weldMount(s)
+    return [wristOffset(s), y, z, s.machineArms >= 1.5 ? 3 : 2]
+  }
   if (s.machineArms >= 0.5)
     return [wristOffset(s), s.machineLift - 0.74, s.machineZ, s.machineArms >= 1.5 ? 1 : 0]
   if (s.machineIris) {
     const { y, z } = irisMount(s)
     return [0, y, z + 0.27 * s.machineIris, 0]
+  }
+  if (s.machineRobot) {
+    const { x, z, reach } = robotMount(s)
+    return [-0.72 - x - 0.21 * reach, 0.48 + 2.86 * reach, z + 0.42 * reach, 0]
   }
   if (s.machinePods >= 0.5)
     return [
@@ -291,7 +460,10 @@ function sources(s: Settings) {
   if (s.machineCrew >= 0.5)
     return [s.machineWidth * 0.61 - 0.2, 1.41, s.machineZ + 2.08, s.machineCrew >= 1.5 ? 1 : 0]
   if (s.machineBays >= 0.5) return [s.machineWidth + 0.46, 2.72, s.machineZ + 0.57, 1]
-  return [0, s.machineHoist - 0.55, s.machineZ, 0]
+  if (s.machineHoist) return [0, s.machineHoist - 0.55, s.machineZ, 0]
+  if (s.machineLab >= 0.5) return [2.64, 5.59, -2.62, 1]
+  if (s.machinePylons) return [s.machineWidth + 0.36, s.machinePylons * 0.44, -0.83, 1]
+  return [0, 0, 0, -1]
 }
 export function machinesUniforms(s: Settings) {
   const rad = Math.PI / 180
@@ -305,6 +477,8 @@ export function machinesUniforms(s: Settings) {
     machinePresent(s) ? s.machineGlow : 0,
     s.machineSpill,
     s.machinePulse,
+    ...robotMount(s).elbow,
+    s.machineCycle,
   ]
 }
 
@@ -334,6 +508,43 @@ export const machineRecipes = {
     machineCut: 1,
     machineLightHue: 42,
     machinePaintHue: 192,
+  },
+  'Shutter vault': {
+    machineIris: 3.81,
+    machineArmor: 16,
+    machinePylons: 13.9,
+    machineWidth: 5.72,
+    machineCut: 1,
+    machinePaintHue: 26,
+    machineLightHue: 32,
+    machineGlow: 2.36,
+  },
+  'Pump lab': {
+    machineLab: 2,
+    machineCables: 4,
+    machineCut: 1,
+    machineWidth: 4.6,
+    machinePaintHue: 178,
+    machineLightHue: 17,
+  },
+  'Dock robot': { machineRobot: 3.2, machineRobotZ: 3.68, machinePaintHue: 29, machineLightHue: 183 },
+  'Welding line': {
+    machineArms: 2,
+    machineWeld: 52,
+    machineWidth: 5.32,
+    machineReach: 0.81,
+    machineLift: 2.55,
+    machineBays: 2,
+    machineCut: 1,
+    machinePaintHue: 191,
+    machineLightHue: 31,
+  },
+  'Ship repair': {
+    machineHull: 5.2,
+    machineBreach: 0.8,
+    machineCranes: 3,
+    machineWidth: 4.85,
+    machineCut: 1,
   },
   'Remove machinery': {},
 } satisfies Record<string, Partial<Settings>>

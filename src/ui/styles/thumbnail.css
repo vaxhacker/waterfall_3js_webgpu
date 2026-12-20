@@ -3,10 +3,23 @@
   position: relative;
   overflow: hidden;
   aspect-ratio: 16/9;
-  background: #0b2226;
+  background: linear-gradient(162deg, #193431, #0b2027 60%, #152c32);
 }
-span {
+img {
   position: absolute;
   inset: 0;
-  background-repeat: no-repeat;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  img:not([data-cached]) {
+    animation: appear 160ms ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
 }

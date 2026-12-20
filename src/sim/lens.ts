@@ -1,13 +1,22 @@
+import { closeFocus, extensionLoss, reproduction } from './close-focus'
 import type { Settings } from './settings'
 
-export const lensDefaults = { lensMm: 0, exposureLink: 0, exposureTime: 125, neutralDensity: 0 }
+export const lensDefaults = {
+  ...closeFocus.defaults,
+  lensMm: 0,
+  exposureLink: 0,
+  exposureTime: 125,
+  neutralDensity: 0,
+}
 export const lensControls = {
+  ...closeFocus.controls,
   lensMm: ['Focal length', 0, 400, 0.1, 'mm'],
   exposureLink: ['Link aperture & shutter', 0, 100, 1, '%'],
   exposureTime: ['Shutter speed · 1 /', 1, 8000, 1, 's'],
   neutralDensity: ['ND filter', 0, 12, 0.1, 'EV'],
 } as const
 export const lensAdvice = {
+  ...closeFocus.advice,
   lensMm:
     'Pick a physical focal length or set zero to return to the field of view dial. Longer lenses magnify the center of the shot.',
   exposureLink:
@@ -21,12 +30,16 @@ type Lens = Pick<Settings, 'sensor' | 'lensMm' | 'fov'>
 export function focalLength(s: Lens) {
   return s.lensMm > 0 ? s.lensMm : s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
 }
-export function angleOfView(s: Lens) {
-  return s.lensMm > 0 ? (360 / Math.PI) * Math.atan(s.sensor / (2 * s.lensMm)) : s.fov
+export function angleOfView(s: Lens & Partial<Pick<Settings, 'macroRatio'>>) {
+  if (!s.lensMm && !s.macroRatio) return s.fov
+  const mm = focalLength(s)
+  const mag = s.macroRatio ? reproduction({ macroRatio: s.macroRatio }, mm) : 0
+  return (360 / Math.PI) * Math.atan(s.sensor / (2 * mm * (1 + mag)))
 }
 export function lensExposure(s: Settings) {
   const stops = Math.log2(125 / s.exposureTime) + 2 * Math.log2(2.8 / s.fStop)
-  return s.exposure - s.neutralDensity + (stops * s.exposureLink) / 100
+  const loss = s.macroRatio ? extensionLoss(s, focalLength(s)) * (1 - s.macroComp / 100) : 0
+  return s.exposure - s.neutralDensity - loss + (stops * s.exposureLink) / 100
 }
 export const primeKit = [14, 20, 24, 28, 35, 50, 58, 85, 100, 135, 150, 200, 300, 400].map((lensMm) => ({
   name: lensMm + ' mm',

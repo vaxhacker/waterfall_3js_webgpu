@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export * from './src/sim/music-motion'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
-      export { Simulation } from './src/sim/dynamics'
+      export { Simulation, halfHeight } from './src/sim/dynamics'
       export { defaults, presets, preset, controls } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
@@ -55,6 +55,7 @@ const {
   detectorDefaults,
   devices,
   follow,
+  halfHeight,
   liveSettings,
   modulate,
   restoreScene,
@@ -671,15 +672,18 @@ test('contact source sees real drops, skip stones, props, splash and rain once a
   const point = new CameraRig().target.set(0, 0, 2)
   sim.splash(point, s)
   for (const kind of ['drop', 'stone', 'Cork']) {
-    sim.bodies.push({
-      p: point.clone().set(hits.length, 0.005, 2),
+    const body = {
+      p: point.clone().set(hits.length, 0, 2),
       v: point.clone().set(0, -2, kind === 'stone' ? 8 : 0),
       radius: 0.04,
       kind,
       angle: 0,
       age: 0,
       skips: 0,
-    })
+    }
+    // Drop each shape from 5 mm above the moving water after the splash.
+    body.p.y = sim.poolLevel(s, body.p.x, body.p.z) + halfHeight(body, s) + 0.005
+    sim.bodies.push(body)
     sim.tick(s)
     sim.bodies.length = 0
   }

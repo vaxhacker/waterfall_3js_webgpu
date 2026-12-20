@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   write: false,
 })
-const { animationPlan, encodeAnimation } = await import(
+const { animationPlan, encodeAnimation, latestLoopStart } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -263,4 +263,17 @@ test('aborting prevents further frame reads and bad buffers fail before encoding
     ),
     /whole video frame/,
   )
+})
+
+test('the final offered start leaves at least 40 ms at every decisecond boundary', () => {
+  for (let n = 1; n < 100; n++) {
+    const start = n / 10
+    const clip = { width: 320, height: 180, seconds: start + 0.04 }
+    const options = { format: 'gif', width: 320, seconds: 1, fps: 15, start }
+    assert.equal(latestLoopStart(clip.seconds), start)
+    assert.equal(animationPlan(clip, options).seconds, 0.04)
+    clip.seconds -= 0.001
+    assert.equal(latestLoopStart(clip.seconds), (n - 1) / 10)
+    assert.throws(() => animationPlan(clip, options))
+  }
 })

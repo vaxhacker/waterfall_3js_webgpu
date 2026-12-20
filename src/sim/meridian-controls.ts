@@ -13,7 +13,25 @@ export const {
     1.8,
     0.01,
     '×',
-    'Raise a copper-domed lighthouse on the left bank. Zero removes it.',
+    'Raise a copper-domed lighthouse on a stone pier. Zero removes it.',
+  ],
+  towerX: [
+    -5.21,
+    'Lighthouse X',
+    -9,
+    9,
+    0.01,
+    'm',
+    'Slide the signal tower and its pier between banks. Keep the gallery clear of the waterfall.',
+  ],
+  towerZ: [
+    -4.33,
+    'Lighthouse Z',
+    -8,
+    8,
+    0.01,
+    'm',
+    'Bring the signal tower forward from the cliff to stand in the water, or move it back onto the ridge.',
   ],
   tideWheel: [
     0,
@@ -22,7 +40,52 @@ export const {
     1.65,
     0.01,
     '×',
-    'Scale the paddle wheel and its bearings on the right of the falls. Zero removes them.',
+    'Scale the paddle wheel, bearings and stone piers together. Zero removes them.',
+  ],
+  tideX: [
+    2,
+    'Wheel axle X',
+    -7,
+    7,
+    0.01,
+    'm',
+    'Slide the tide wheel across the pool. Leave room for the paddles on both sides of the axle.',
+  ],
+  tideZ: [
+    2.4,
+    'Wheel axle Z',
+    -2,
+    10,
+    0.01,
+    'm',
+    'Move the mill downstream. Its stone piers follow the wheel and break the surrounding waves.',
+  ],
+  tideYaw: [
+    -31,
+    'Wheel heading',
+    -180,
+    180,
+    0.1,
+    '°',
+    'Turn the whole mill and its wake. Zero points the axle toward the viewing bank.',
+  ],
+  tideDraft: [
+    0.16,
+    'Paddle draft',
+    0.04,
+    0.4,
+    0.01,
+    'm',
+    'Lower the axle to dip the paddles deeper. The depth shown is for a full-size wheel at 1×.',
+  ],
+  tideSpray: [
+    0,
+    'Paddle spray',
+    0,
+    100,
+    1,
+    '%',
+    'Set how many drops the rising paddles shed. Clockwork speed sets their direction and launch speed.',
   ],
   orrery: [
     0,
@@ -32,6 +95,24 @@ export const {
     0.01,
     '×',
     'Set the size of the mechanical sky model at the jetty head. It can stand alone. Zero removes it.',
+  ],
+  orreryClock: [
+    0,
+    'Astronomical clock',
+    0,
+    1,
+    1,
+    '',
+    'Add a Roman dial, exposed gears and a stone pedestal to the orrery. Set Orrery size above zero to see it.',
+  ],
+  orreryLift: [
+    0,
+    'Orrery pedestal',
+    0,
+    2,
+    0.01,
+    'm',
+    'Extend the stone drum under the orrery or clock. Raise the dial above the jetty lanterns.',
   ],
   jetty: [
     0,
@@ -50,6 +131,15 @@ export const {
     0.01,
     '×',
     'Float a rowing boat alongside the jetty. Without a jetty the boat holds its position in open water. Zero removes it.',
+  ],
+  skiffLamp: [
+    0.7,
+    'Bow lantern',
+    0,
+    1.2,
+    0.01,
+    '×',
+    'Scale the lantern bolted to the skiff’s forward deck. Zero removes it and leaves the jetty lights on.',
   ],
   jettyX: [
     -0.62,
@@ -94,7 +184,7 @@ export const {
     8,
     0.05,
     ' rpm',
-    'Turn the paddle wheel and the orbit rings. Negative speeds reverse them. Zero holds them still.',
+    'Turn the paddle wheel, orrery rings and clock gears. Negative speeds reverse them. Zero holds them still.',
   ],
   signalHue: [
     35,
@@ -127,14 +217,41 @@ export const {
 
 type Key = keyof typeof meridianDefaults
 
+// The World panel and the island scene use the same assembly, including
+// the landing, so it can be transplanted without changing the landscape.
+export const clockLanding = {
+  orrery: 0.9,
+  orreryClock: 1,
+  orreryLift: 0.91,
+  jetty: 7.5,
+  jettyX: 2.59,
+  jettyZ: 3.78,
+  jettyYaw: -6.8,
+  meridianDial: 49,
+  tideDrive: 2.4,
+  signalHue: 31,
+  signalPower: 0.96,
+  verdigris: 0.62,
+} as const satisfies Partial<typeof meridianDefaults>
+
 // Only these dimensions change the shoreline raster or the baked geometry.
 // Use the same set for the terrain cache, the morph and modulation.
 export const meridianTerrain = [
   'signalTower',
+  'towerX',
+  'towerZ',
   'tideWheel',
+  'tideX',
+  'tideZ',
+  'tideYaw',
+  'tideDraft',
+  'tideSpray',
   'orrery',
+  'orreryClock',
+  'orreryLift',
   'jetty',
   'skiff',
+  'skiffLamp',
   'jettyX',
   'jettyZ',
   'jettyYaw',
@@ -142,14 +259,18 @@ export const meridianTerrain = [
 
 const rad = Math.PI / 180
 export const indexBearing = 315
-export const wheelYaw = -31 * rad
-export const wheelHub = (s: Settings) => [2.35, 1.63 * s.tideWheel, 0.41] as const
-export const orreryHub = (s: Settings) => [s.jettyX, 0.41 + 2.26 * s.orrery, s.jettyZ] as const
-export const jettyStart = (s: Settings) => 0.79 * s.orrery
+export const wheelYaw = (s: Settings) => s.tideYaw * rad
+export const wheelHub = (s: Settings) => [s.tideX, (1.79 - s.tideDraft) * s.tideWheel, s.tideZ] as const
+export const orreryHub = (s: Settings) => [s.jettyX, 0.41 + s.orreryLift + 2.26 * s.orrery, s.jettyZ] as const
+// Start on the lip of the drum so the first two lantern posts land
+// outside its curved wall. The original bare plinth has a narrower foot.
+export const jettyStart = (s: Settings) =>
+  (s.orreryClock ? 1.2 : s.orreryLift ? 1.07 : 0.79) * s.orrery
 export function skiffOffset(s: Settings) {
   const u = s.jetty > 0 ? 1.1 + 0.72 * s.skiff : 0
+  const drum = s.orreryClock ? 1.37 : s.orreryLift ? 1.24 : 1.18
   const v =
-    s.jetty > 0 ? jettyStart(s) + 0.34 + 1.78 * s.skiff : s.orrery > 0 ? 1.18 * s.orrery + 1.9 * s.skiff : 0
+    s.jetty > 0 ? jettyStart(s) + 0.34 + 1.78 * s.skiff : s.orrery > 0 ? drum * s.orrery + 1.9 * s.skiff : 0
   return [u, v] as const
 }
 
@@ -171,7 +292,7 @@ export function meridianUniforms(s: Settings) {
     s.jettyZ - u * sin + v * cos,
     s.skiff,
     heading,
-    wheelYaw,
+    wheelYaw(s),
     heading,
     (s.tideDrive * Math.PI) / 30,
     s.meridianDial * rad,

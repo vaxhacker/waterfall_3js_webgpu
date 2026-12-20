@@ -3,6 +3,7 @@ import { frameTargets, type FrameTarget } from './performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const
 export const frameCaps = frameTargets
+export const renderScales = [100, 85, 75, 67, 58, 50] as const
 export const optionalPasses = ['hdr', 'trace', 'ao', 'shadows'] as const
 
 export type DeviceLimits = {
@@ -10,6 +11,8 @@ export type DeviceLimits = {
   quality: Settings['quality']
   fps: (typeof frameCaps)[number]
   target: FrameTarget
+  renderScale: (typeof renderScales)[number]
+  sharpness: number
 } & Record<(typeof optionalPasses)[number], boolean>
 
 export const unrestricted: DeviceLimits = Object.freeze({
@@ -17,6 +20,8 @@ export const unrestricted: DeviceLimits = Object.freeze({
   quality: 'Ultra',
   fps: 0,
   target: 0,
+  renderScale: 100,
+  sharpness: 40,
   hdr: true,
   trace: true,
   ao: true,
@@ -63,6 +68,8 @@ export function validateLimits(x: unknown): DeviceLimits {
     quality: detail.includes(s.quality) ? s.quality : 'Ultra',
     fps,
     target: fps && fps < target ? fps : target,
+    renderScale: renderScales.includes(s.renderScale) ? s.renderScale : 100,
+    sharpness: Number.isFinite(s.sharpness) ? Math.min(100, Math.max(0, Math.round(s.sharpness))) : 40,
     hdr: s.hdr !== false,
     trace: s.trace !== false,
     ao: s.ao !== false,
@@ -71,11 +78,20 @@ export function validateLimits(x: unknown): DeviceLimits {
 }
 
 export const deviceLimitsKey = 'cascade.device.v1'
-export function loadLimits() {
+// The absence of a choice differs from explicitly selecting Unrestricted.
+export function loadLimits(): DeviceLimits | undefined {
   try {
-    return validateLimits(JSON.parse(localStorage.getItem(deviceLimitsKey) ?? 'null'))
+    const value = JSON.parse(localStorage.getItem(deviceLimitsKey) ?? 'null')
+    if (
+      value &&
+      typeof value === 'object' &&
+      maxEdges.includes(value.edge) &&
+      detail.includes(value.quality) &&
+      frameCaps.includes(value.fps)
+    )
+      return validateLimits(value)
   } catch {
-    return unrestricted
+    /* Automatic tuning still works with storage disabled. */
   }
 }
 
@@ -85,11 +101,20 @@ export function laptopStart(s: DeviceLimits): DeviceLimits {
   const laptop = deviceProfiles.Laptop
   return validateLimits({
     ...laptop,
+    renderScale: s.renderScale,
+    sharpness: s.sharpness,
     target: s.target && s.target < laptop.target ? s.target : laptop.target,
     shadows: s.shadows,
     edge: s.edge && s.edge < laptop.edge ? s.edge : laptop.edge,
     fps: s.fps && s.fps < laptop.fps ? s.fps : laptop.fps,
   })
+}
+
+export function sceneSize(width: number, height: number, percent: DeviceLimits['renderScale']) {
+  return {
+    width: Math.max(1, Math.round((width * percent) / 100)),
+    height: Math.max(1, Math.round((height * percent) / 100)),
+  }
 }
 
 export function frameSize(
@@ -124,7 +149,8 @@ export class DeviceBudget {
     return !sameLimits(this.profile, unrestricted)
   }
   set limits(value: DeviceLimits) {
-    this.profile = Object.freeze(validateLimits(value))
+    const checked = validateLimits(value)
+    this.profile = sameLimits(checked, unrestricted) ? unrestricted : Object.freeze(checked)
     this.cache = new WeakMap()
     this.resetClock()
   }

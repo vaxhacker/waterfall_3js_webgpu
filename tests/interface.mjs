@@ -22,7 +22,8 @@ const { outputFiles } = await build({
    import {modulate,editMapping} from './src/sim/modulation'
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
-   window.model={equations,topics,editMapping,modulate,presets,defaults,category}
+   import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
+   window.model={equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import './src/ui/browser'
    import {controls,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -291,7 +292,7 @@ try {
     await inspector.updateComplete
     const bank = document.createElement('scene-macros')
     bank.settings = bank.base = inspector.settings
-    bank.compactSliders=true
+    bank.compactSliders = true
     document.body.append(bank)
     await bank.updateComplete
     await collect(bank.shadowRoot)
@@ -302,6 +303,21 @@ try {
       for (const button of root.querySelectorAll('.advanced, .sound-modes button')) {
         button.click()
         await collect()
+        if (inspector.tab === 'Sound') {
+          const sound = root.querySelector('sound-studio')
+          if (sound) {
+            const rack = sound.shadowRoot.querySelector('sound-mixer')
+            const strips = [...(rack?.shadowRoot.querySelectorAll('mix-strip') ?? [])]
+            if (strips.length) {
+              for (const strip of strips) {
+                strip.expanded = true
+                strip.shadowRoot.querySelector('details.tone').open = true
+              }
+              await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+              await collect()
+            }
+          }
+        }
         if (inspector.expanded === 'Color studio') {
           const studio = root.querySelector('color-studio')
           for (const button of studio.shadowRoot.querySelectorAll('.targets button')) {
@@ -505,7 +521,40 @@ try {
     assert.ok(await math.getByRole('tabpanel').evaluate((p) => p.scrollWidth <= p.clientWidth), name)
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.evaluate(() => document.body.replaceChildren(document.createElement('preset-browser')))
+  // This isolated HTTPS origin has real CacheStorage. Seed the opening in
+  // one cache instance and ask the gallery to restore it with another.
+  // tests/pictures.mjs checks the actual WebGPU pixels separately.
+  await page.evaluate(async () => {
+    const { PictureCache, ScenePictures } = window.model
+    const canvas = document.createElement('canvas')
+    canvas.width = 260
+    canvas.height = 148
+    const context = canvas.getContext('2d')
+    const draw = (index) => {
+      context.fillStyle = `hsl(${index * 173}deg 30% 24%)`
+      context.fillRect(0, 0, 260, 148)
+      context.fillStyle = 'white'
+      context.fillText(String(index), 8, 15)
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp'))
+    }
+    await new PictureCache('current').save(0, await draw(0))
+    if (await new PictureCache('other').load(0)) throw Error('Stale picture after an update')
+    const queue = new ScenePictures(new PictureCache('current'))
+    window.pictureRequests = []
+    window.pictureDraws = []
+    queue.start(
+      (index) => {
+        window.pictureDraws.push(index)
+        return draw(index)
+      },
+      () => true,
+    )
+    document.addEventListener('scene-picture', ({ detail }) => {
+      if (!detail.memoryOnly) window.pictureRequests.push(detail.index)
+      queue.request(detail)
+    })
+    document.body.replaceChildren(document.createElement('preset-browser'))
+  })
   const library = page.locator('preset-browser')
   const cards = library.locator('.card')
   assert.equal(await cards.count(), await page.evaluate(() => window.model.presets.length))
@@ -515,20 +564,17 @@ try {
   assert.equal(await library.locator('h3').count(), totalGroups)
   assert.equal(await library.locator('h3').filter({ hasText: 'Living water' }).count(), 1)
   assert.ok((await library.locator('section').boundingBox()).width >= 1300)
-  // Use the real bundled data URI here. A live tile can mask a missing still.
+  const requested = library.locator('.card[aria-pressed=true] scene-thumb img')
+  await requested.waitFor()
   assert.ok(
-    await library
-      .locator('.picture span')
-      .first()
-      .evaluate(async (el) => {
-        const url = getComputedStyle(el).backgroundImage
-        if (!url.startsWith('url(')) return false
-        const sheet = new Image()
-        sheet.src = url.slice(5, -2)
-        await sheet.decode()
-        return sheet.width === 15 * 260 && sheet.height === Math.ceil(window.model.presets.length / 15) * 148
-      }),
+    await requested.evaluate(async (img) => {
+      await img.decode()
+      return img.naturalWidth === 260
+    }),
   )
+  await cards.nth(2).locator('scene-thumb img').waitFor()
+  assert.ok(await page.evaluate(() => !window.pictureDraws.includes(0)))
+  assert.ok(await page.evaluate(() => window.pictureRequests.length < window.model.presets.length / 2))
   await page.screenshot({ path: '.cache/library.png' })
   await library.evaluate(async (el) => {
     const replacement = document.createElement('preset-browser')
@@ -631,6 +677,24 @@ try {
   await quick.waitFor({ state: 'hidden' })
   await cards.first().click()
   assert.equal(await page.evaluate(() => window.model.presets[window.chosen].name), 'Lunar Falls')
+  await library.evaluate((el) => {
+    window.mixes = []
+    el.addEventListener('mix-with', ({ detail }) => window.mixes.push(detail))
+  })
+  await library.locator('.actions .mix span').click()
+  await library.locator('footer .mix').click()
+  assert.ok(
+    await page.evaluate(() => window.mixes.length === 2 && window.mixes.every((i) => i === window.chosen)),
+  )
+  await library.evaluate((el) => {
+    window.chosen = -1
+    el.endpoint = 'B'
+  })
+  await library.locator('footer').getByRole('button', { name: 'Use Lunar Falls as scene B' }).click()
+  assert.equal(await page.evaluate(() => window.model.presets[window.chosen].name), 'Lunar Falls')
+  await library.evaluate((el) => {
+    el.endpoint = undefined
+  })
   await search.fill('')
   for (const [width, height] of [
     [1024, 700],
@@ -652,6 +716,30 @@ try {
     if (width === 390) await page.screenshot({ path: '.cache/library-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
+  // Switching between detail, live tile and hover must release the previous
+  // preview. Use the same public callback as the app.
+  await library.evaluate((el) => {
+    const count = { current: 0, peak: 0, starts: 0 }
+    window.livePreviews = count
+    el.preview = (canvas) => {
+      count.starts++
+      count.peak = Math.max(count.peak, ++count.current)
+      canvas.dataset.time = '1.0'
+      return () => --count.current
+    }
+  })
+  const live = library.locator('.frame canvas[data-time]')
+  await live.waitFor()
+  await library.getByRole('button', { name: 'Live tiles' }).click()
+  await library.locator('article canvas[data-time]').waitFor()
+  await search.fill('lunar falls')
+  await cards.first().hover()
+  await live.waitFor()
+  await library.evaluate((el) => el.remove())
+  const previews = await page.evaluate(() => window.livePreviews)
+  assert.equal(previews.peak, 1)
+  assert.equal(previews.current, 0)
+  assert.ok(previews.starts >= 3)
   await page.evaluate(() => {
     const slides = document.createElement('slide-settings')
     window.starts = window.stops = 0

@@ -1,5 +1,7 @@
 import type { Settings } from '../sim/settings'
 import { masonry, type Point, type Triangle } from './architecture'
+import { citadel } from './transit-citadel'
+import { rod, rotor } from './meridian-parts'
 
 // The units digit selects a finish. The tens distinguish the stationary
 // pieces, the outward train and its upside-down return in transitMotion.
@@ -170,9 +172,10 @@ function coach({ face, block }: Kit, preview: boolean) {
 }
 
 export function transitArchitecture(s: Settings, tri: Triangle, preview = false) {
+  if (s.transitCitadel) citadel(tri, axis, s.transitCitadel, preview)
   if (!s.transitGates && !s.trolleyCars) return
   for (let i = 0; i < s.transitGates; i++) {
-    const z = start + s.hallLength * (i + 0.5)
+    const z = start + s.hallLength * (i + (s.hallPassages ? 0.32 : 0.5))
     for (const side of sides) {
       const x = axis + side * (s.hallWidth + s.transitInset)
       gate(mount(tri, 180, x, s.hallDeck, z, 1), preview)
@@ -195,6 +198,43 @@ export function transitArchitecture(s: Settings, tri: Triangle, preview = false)
     }
     for (let z = 0.3; z < d; z += 1.14) block(0, -0.176, z - d / 2, 1.98, 0.102, 0.158, iron)
     block(0, 3.814, 0, 0.017, 0.017, d, iron)
+    if (s.hallBays) {
+      // The cantilevers follow the station columns. In the inverted
+      // line the wheel flanges face up and the live wire runs below.
+      const arm = up * Math.sign(x - axis || line) * (s.hallWidth + 0.24 - Math.abs(s.trolleyX))
+      const reach = Math.abs(arm)
+      for (const side of sides) block(side * 0.723, -0.289, 0, 0.195, 0.137, d, iron)
+      for (let i = 0; i <= s.hallBays; i++) {
+        const z = start + i * s.hallLength - (lo + hi) / 2
+        block(0, -0.394, z, 2.04, 0.166, 0.33, iron)
+        if (up > 0) {
+          const h = y + s.depth - 0.43
+          block(0, -0.43 - h * 0.5, z, 1.14, h, 0.37, iron)
+          block(0, -0.52, z, 1.58, 0.14, 0.42, brass)
+        } else {
+          const drop = Math.max(0.71, s.hallHeight - y)
+          block(arm * 0.5, -drop + 0.071, z, reach + 0.34, 0.2, 0.26, iron)
+          const lift = drop - (s.hallHeight - y)
+          if (lift > 0) block(arm, -drop + lift * 0.5, z, 0.237, lift + 0.32, 0.27, iron)
+          for (const side of sides) block(0.72 * side, -(drop + 0.35) * 0.5, z, 0.14, drop - 0.35, 0.21, iron)
+          block(0, -drop + 0.074, z, 1.76, 0.18, 0.24, brass)
+        }
+        block(arm * 0.5, 3.949, z, reach + 0.28, 0.072, 0.104, iron)
+        block(arm, 3.958, z, 0.24, 0.37, 0.26, brass)
+        block(0, 3.876, z, 0.089, 0.111, 0.116, brass)
+        if (reach > 0.42) {
+          const worldZ = start + i * s.hallLength
+          rod(
+            rotor(tri, 5.125),
+            [x + up * arm, y + up * 4.46, worldZ],
+            [x + up * arm * 0.29, y + up * 3.97, worldZ],
+            0.039,
+            180 + brass,
+          )
+          block(arm, 4.46, z, 0.27, 0.146, 0.21, iron)
+        }
+      }
+    }
     for (let j = 0; j < s.trolleyCars; j++) {
       const kit = mount(tri, line > 0 ? 190 : 200, x, y, s.trolleyZ + j * pitch, up)
       coach(kit, preview)

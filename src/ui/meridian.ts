@@ -1,4 +1,4 @@
-import { meridianDefaults } from '../sim/meridian-controls'
+import { clockLanding, meridianDefaults } from '../sim/meridian-controls'
 import type { ParameterBankSpec } from './parameter-bank'
 
 export const meridianBank = {
@@ -13,8 +13,8 @@ export const meridianBank = {
     },
     {
       name: 'Mill',
-      description: 'Set a wooden paddle wheel turning beside the falls.',
-      patch: { tideWheel: 1.24, tideDrive: 3.8, verdigris: 0.71 },
+      description: 'Turn the wheel beside the falls and watch the paddles lift water from the pool.',
+      patch: { tideWheel: 1, tideDrive: 3.8, tideSpray: 65, verdigris: 0.71 },
     },
     {
       name: 'Star lock',
@@ -22,14 +22,31 @@ export const meridianBank = {
       patch: { orrery: 1.32, signalHue: 186, signalPower: 1.85, meridianDial: 275, tideDrive: 1.7 },
     },
     {
+      name: 'Clock',
+      description: 'Build the astronomical clock and lantern jetty from The Clockmaker’s Well.',
+      patch: clockLanding,
+    },
+    {
       name: 'Clear',
       description: 'Remove the island landmarks and reset their controls.',
       patch: {},
     },
   ],
-  fields: ['signalTower', 'tideWheel', 'orrery', 'meridianDial', 'tideDrive', 'jetty', 'skiff'],
+  fields: [
+    'signalTower',
+    'tideWheel',
+    'orrery',
+    'orreryClock',
+    'meridianDial',
+    'tideDrive',
+    'jetty',
+    'skiff',
+    'skiffLamp',
+  ],
   groups: [
-    { title: 'Jetty & orrery position', fields: ['jettyX', 'jettyZ', 'jettyYaw'] },
+    { title: 'Tide mill', fields: ['tideX', 'tideZ', 'tideYaw', 'tideDraft', 'tideSpray'] },
+    { title: 'Lighthouse position', fields: ['towerX', 'towerZ'] },
+    { title: 'Jetty & orrery position', fields: ['jettyX', 'jettyZ', 'jettyYaw', 'orreryLift'] },
     { title: 'Signal & metal', fields: ['signalHue', 'signalPower', 'verdigris'] },
   ],
 } as const satisfies ParameterBankSpec

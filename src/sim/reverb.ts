@@ -1,5 +1,6 @@
 import type { audioNodes } from './audio-nodes'
-import { rooms, type ReverbSettings } from './reverb-design'
+import type { AreaResponse } from './environmental-acoustics'
+import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
 
 type Rack = ReturnType<typeof audioNodes>
@@ -8,7 +9,7 @@ type Mix = ReverbSettings & { audioTempo: number }
 // Free milliseconds and thirty-second notes are additive. Leave room for
 // the modulation to swing in either direction without crossing zero.
 export function delayTimes(s: Mix) {
-  const base = (s.audioPredelay + s.audioWander) / 1000 + (7.5 * s.audioDelayBeats) / s.audioTempo
+  const base = reverbDelay(s)
   const offset = s.audioStereoOffset / 1000
   return [base + Math.max(0, -offset), base + Math.max(0, offset)] as const
 }
@@ -112,9 +113,9 @@ function spaces(
   gorge: AudioBuffer,
   read: (file: string) => Promise<AudioBuffer>,
   signal: AbortSignal,
+  cache = new Map<number, Promise<AudioBuffer>>(),
 ) {
   const { ctx, gain, set } = nodes
-  const cache = new Map<number, Promise<AudioBuffer>>()
   async function build(index: number) {
     const room = rooms[index]
     if (room?.file) return read(room.file)
@@ -209,6 +210,47 @@ function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
   return out
 }
 
+// Geometry never becomes an impulse buffer. Reuse the six delay heads
+// while walking the camera or modulating the listener and wall materials.
+function createReflections(nodes: Rack, source: AudioNode, response: AreaResponse) {
+  const { ctx, gain, filter, pan, set } = nodes
+  const inlet = gain(0), out = gain(0)
+  const tone = filter('lowpass', Math.min(response.cutoff, ctx.sampleRate * 0.47))
+  tone.Q.value = -3.02
+  source.connect(inlet).connect(tone)
+  const heads = response.taps.map(({ delay, pan: direction, gain: amount }) => {
+    const tap = ctx.createDelay(0.5)
+    // Drive the read position at audio rate. Repeated changes directly
+    // on delayTime can land a block apart during fast listener motion.
+    const position = nodes.track(ctx.createConstantSource())
+    position.offset.value = Math.round(delay * ctx.sampleRate) / ctx.sampleRate
+    position.connect(tap.delayTime)
+    position.start()
+    const level = gain(amount)
+    const stereo = pan(direction)
+    tone.connect(tap).connect(level).connect(stereo).connect(out)
+    return { position, level, stereo }
+  })
+  function update(area: AreaResponse | undefined, blend: number) {
+    set(inlet.gain, blend > 0 ? 1 : 0)
+    set(out.gain, blend)
+    if (!area || !blend) return
+    set(tone.frequency, Math.min(area.cutoff, ctx.sampleRate * 0.47))
+    for (let i = 0; i < heads.length; i++) {
+      const head = heads[i], reflection = area.taps[i]
+      if (!head || !reflection) continue
+      const { position, level, stereo } = head
+      const { delay, pan, gain } = reflection
+      // Snap sub-sample camera motion and inaudible changes before
+      // scheduling smooth ramps on the shared audio clock.
+      set(position.offset, Math.round(delay * ctx.sampleRate) / ctx.sampleRate, 0.08)
+      set(stereo.pan, Math.round(pan * 1000) / 1000, 0.048)
+      set(level.gain, Math.round(gain * 10000) / 10000, 0.048)
+    }
+  }
+  return { out, update }
+}
+
 export function createReverb(
   nodes: Rack,
   send: AudioNode,
@@ -216,6 +258,7 @@ export function createReverb(
   gorge: AudioBuffer,
   read: (file: string) => Promise<AudioBuffer>,
   signal: AbortSignal,
+  cache?: Map<number, Promise<AudioBuffer>>,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
   const split = ctx.createChannelSplitter(2)
@@ -236,7 +279,8 @@ export function createReverb(
   })
 
   const room = gain(1)
-  const chooseRoom = spaces(nodes, damping, room, gorge, read, signal)
+  let local: ReturnType<typeof createReflections> | undefined
+  const chooseRoom = spaces(nodes, damping, room, gorge, read, signal, cache)
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)
@@ -287,25 +331,39 @@ export function createReverb(
     return { same, other }
   })
   stereo.connect(wet)
-  return (s: Mix) => {
-    if (s.audioReverb > 0) chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize))
+  return (s: Mix, area?: AreaResponse) => {
+    const blend = area && s.audioReverb > 0 ? s.audioArea / 100 : 0
+    if (s.audioReverb > 0 && blend < 1) chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize))
+    if (area && blend && !local) {
+      local = createReflections(nodes, damping, area)
+      local.out.connect(loop)
+      local.out.connect(original)
+      local.out.connect(spread)
+    }
+    if (local) {
+      set(room.gain, blend === 1 ? 0 : Math.cos(blend * Math.PI / 2))
+      local.update(area, Math.sin(blend * Math.PI / 2) * (0.83 + 0.0048 * s.audioEarly))
+    }
     const times = delayTimes(s)
+    const seconds = Math.max(s.audioTail, blend * (area?.decay ?? 0))
+    const diffusion = 1 - (1 - s.audioDiffusion / 100) * (1 - blend * (area?.scatter ?? 0))
     // Keep the original early return unchanged up to 12 s. Crossfade to
     // the denser network over the following 6 s, including during automation.
-    const extended = Math.min(1, Math.max(0, (s.audioTail - 12) / 6))
-    const tail = tailFeedback(s.audioTail, loop.delayTime.value) * (1 - extended)
+    const extended = Math.min(1, Math.max(0, (seconds - 12) / 6))
+    const tail = tailFeedback(seconds, loop.delayTime.value) * (1 - extended)
     const balance = s.audioWidth / 100
     const energy = Math.sqrt(1 - tail ** 2) / Math.max(1, balance)
     const cutoff = Math.min(s.audioDamping, ctx.sampleRate * 0.47)
+    const absorption = cutoff + blend * (Math.min(cutoff, area?.cutoff ?? cutoff) - cutoff)
     if (extended) hall ??= createLongTail(nodes, sum, decoded)
-    hall?.(s.audioTail, cutoff, extended)
+    hall?.(seconds, absorption, extended)
     set(earlySum.gain, 1 - 0.66 * extended)
     set(cut.frequency, s.audioLowCut)
     set(damping.frequency, cutoff)
-    set(absorb.frequency, cutoff)
+    set(absorb.frequency, absorption)
     set(returnLevel.gain, tail)
-    set(spread.gain, s.audioDiffusion / 100)
-    set(original.gain, 1 - s.audioDiffusion / 100)
+    set(spread.gain, diffusion)
+    set(original.gain, 1 - diffusion)
     set(reflected.gain, s.audioEarly * 0.0048)
     predelay.forEach(({ delay, wave, depth }, i) => {
       set(delay.delayTime, times[i]!, 0.055)

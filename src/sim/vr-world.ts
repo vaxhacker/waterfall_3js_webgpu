@@ -11,7 +11,7 @@ export const webWorld = defineDials({
     3,
     0.01,
     '×',
-    'Open a circular pavilion of repeated arches around a hovering orb. The stone plinth continues below the water.',
+    'Surround the orb with six pointed arches. The stone steps continue below the water.',
   ],
   vrShrineX: [-2.2, 'Pavilion X', -12, 12, 0.05, 'm', 'Position the temple across the water.'],
   vrShrineZ: [2.1, 'Pavilion Z', -8, 15, 0.05, 'm', 'Move the temple between the pool and the viewer.'],
@@ -22,9 +22,17 @@ export const webWorld = defineDials({
     1,
     0.01,
     'm',
-    'Float a faceted, lit orb over the pedestal. Zero leaves the pedestal bare.',
+    'Scale the orb and its two brass rings. Zero leaves the pedestal bare.',
   ],
-  vrOrbLight: [1.33, 'Orb emission', 0, 6, 0.01, '×', 'Light the columns from inside the small temple.'],
+  vrOrbLight: [
+    1.33,
+    'Orb emission',
+    0,
+    6,
+    0.01,
+    '×',
+    'Cast light from the orb onto the arches, columns and water.',
+  ],
   vrSpin: [
     0.15,
     'Model rotation',
@@ -32,7 +40,7 @@ export const webWorld = defineDials({
     2,
     0.005,
     'Hz',
-    'Spin the orb cage and the primitive study. Negative rates reverse time.',
+    'Turn the orb, its rings and the sphere and box. Stop at zero or use a negative rate to reverse.',
   ],
   vrMill: [
     0,
@@ -41,11 +49,19 @@ export const webWorld = defineDials({
     3,
     0.01,
     '×',
-    'Build a tapered mill and a lattice of turning sails on a stone footing.',
+    'Build a tapered tower with a stone quay, timber jetty and four cloth sails.',
   ],
   vrMillX: [3, 'Mill X', -12, 12, 0.05, 'm', 'Place the windmill on either side of the cascade.'],
   vrMillZ: [0.4, 'Mill Z', -10, 14, 0.05, 'm', 'Move the mill along the depth axis.'],
-  vrSails: [0.12, 'Sail speed', -2, 2, 0.005, 'Hz', 'Turn the wooden spars, crossbars and cloth together.'],
+  vrSails: [
+    0.12,
+    'Sail speed',
+    -2,
+    2,
+    0.005,
+    'Hz',
+    'Turn the inclined shaft, wooden lattice and cloth together. Use a negative rate to reverse the sails.',
+  ],
   vrTowers: [
     0,
     'Tower pairs',
@@ -111,7 +127,7 @@ export const webWorld = defineDials({
     4,
     0.01,
     '×',
-    'Set the diameter of the grazing ellipsoids and cockpit domes.',
+    'Scale the hulls, cockpit domes and pools of light beneath the saucers.',
   ],
   vrShapes: [
     0,
@@ -131,7 +147,7 @@ export const webWorld = defineDials({
     360,
     1,
     '°',
-    'Choose the emissive color shared by the orb, tower windows and running lights.',
+    'Color the orb, mill and tower windows, and saucer lights.',
   ],
   vrMachLamp: [
     0.77,
@@ -149,7 +165,7 @@ export const webWorld = defineDials({
     180,
     1,
     '°',
-    'Rotate the pavilion and the mill about their foundations.',
+    'Turn the temple steps, mill, tower faces and sphere and box around their own centers.',
   ],
   vrMachGloss: [
     0.55,
@@ -161,12 +177,22 @@ export const webWorld = defineDials({
     'Reflect the sky in the painted metal and the colored primitives.',
   ],
 })
+// These placements fit the opening pool. The tour has its own camera and
+// terrain for each shot. Neither choosing nor clearing a model moves the camera.
 export const webRecipes = {
-  'Glowing orb': { vrTemple: 1.09, vrOrbLight: 2.17, vrMachHue: 183 },
-  'Mill pond': { vrMill: 1.38, vrSails: 0.09, vrMachHue: 35 },
-  Towers: { vrTowers: 4, vrDeck: 1.36, vrSetback: 3.65, vrFloors: 7 },
-  Spacecraft: { vrShips: 5, vrAltitude: 6.5, vrMachHue: 325, vrOrbit: 5.25 },
-  'Annex D': { vrShapes: 1.25, vrShapesY: 3.1, vrSpin: 0.05 },
+  'Glowing orb': {
+    vrTemple: 0.77,
+    vrShrineX: -3.1,
+    vrShrineZ: 2.75,
+    vrMachYaw: -20,
+    vrSpin: 0.065,
+    vrOrbLight: 2.64,
+    vrMachHue: 183,
+  },
+  'Mill pond': { vrMill: 0.64, vrMillX: 2.3, vrMillZ: 2.6, vrMachYaw: 14, vrSails: 0.085, vrMachHue: 35 },
+  Towers: { vrTowers: 4, vrDeck: 0.59, vrSetback: 2.85, vrFloors: 7, vrRowZ: 0.7, vrRepeat: 1.45 },
+  Spacecraft: { vrShips: 5, vrAltitude: 5.3, vrMachHue: 325, vrOrbit: 2.4, vrShipSize: 0.78 },
+  'Annex D': { vrShapes: 0.74, vrShapesY: 0.99, vrShapesZ: 4.65, vrSpin: 0.01 },
   Clear: { vrShapes: 0, vrShips: 0, vrMill: 0, vrTowers: 0, vrTemple: 0 },
 } satisfies Record<string, Partial<Settings>>
 export function webWorldUniforms(s: Settings) {

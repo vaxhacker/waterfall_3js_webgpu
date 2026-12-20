@@ -1,10 +1,12 @@
 struct Step {
   mesh:vec4f,   // grid side, dt, Courant number squared, damping
   forcing:vec4f,// time, discharge, capillarity, topology
-  input:vec4f,
-  extent:vec4f,  // impulses, wind, lip width, projection
+  input:vec4f,  // impulses, wind, square root of normalized arrival flow, ice
+  extent:vec4f, // basin side, origin, current, impact strength
   hydraulics:vec4f,
   span:vec4f,axis:vec4f,
+  jets:vec4f, // independent side jets, shape mix, flare, gather
+  ribbons:vec4f, // same ribbon count, gap, twist and pleat as the sheet
 }
 @group(0) @binding(0) var<uniform> u:Step;
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
@@ -79,12 +81,18 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let coord=(vec2f(p)/u.mesh.x-0.5)*u.extent.x+vec2f(0.,u.extent.y);
   let t=u.forcing.x;
   let flow=u.forcing.y;
-  let q=landing(coord,u.input.y,sqrt(flow),u.span,u.axis);
-  let surge=sin(3.53*coord.x-4.88*t+.83*sin(t*1.34))*.61+.39*cos(2.66*q.y+2.78*coord.x+5.71*t);
-  let across=q.y-.17*u.hydraulics.w*surge;
-  let impact=exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*surge);
+  let q=landing(coord,u.input.y,u.input.z,u.input.w,u.span,u.axis);
+  let radius=landingRadius(u.input.z,u.input.w,u.span);
+  let lane=impactLane(q,radius,u.axis,u.ribbons,u.jets.y);
+  let pulse=landingPulse(coord.x,lane.x,t);
+  let across=lane.x-.17*u.hydraulics.w*pulse.x;
+  let main=lane.y*exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*pulse.x);
+  var impact=main;
+  if(flow>0.&&u.jets.x>0.){
+    impact=max(main,sidePressure(q,radius,u.axis,u.jets,t).x);
+  }
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
-  v+=flow*u.extent.w*impact*(sin(coord.x*8.+t*10.)*cos(q.y*8.-t*14.)+0.5*sin(coord.x*21.+q.y*14.+t*22.))*dt*18.;
+  v+=flow*u.extent.w*impact*pulse.y*dt*18.;
   var carried=max(0.,prev.z);
   if(flow>0.||carried>0.){carried=drift(p,carried,q,t,flow);}
   var foam=max(carried*exp(-dt/u.hydraulics.x),impact*min(1.,flow));

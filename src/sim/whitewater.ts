@@ -3,9 +3,19 @@ import type { Settings } from './settings'
 import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
 import { riverFlow } from './discharge'
+import { jetReach } from './nappe'
 import { syrupDraw } from './syrup'
 
 export const whitewater = defineDials({
+  sheetTessellation: [
+    1,
+    'Sheet tessellation',
+    0.5,
+    2,
+    0.25,
+    '×',
+    'Subdivide the falling sheet for smoother curves. Double spacing at the low end saves work. The device quality ceiling limits the densest grids.',
+  ],
   crestRoll: [
     0.54,
     'Crest roll',
@@ -341,7 +351,7 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   const dz = mix * Math.sin(turn)
   const length = Math.hypot(dx, dz)
   const scale = 1 + (Math.min(2.5, shape[1]) - 1) * mix
-  const reach = s.reach * (1 - 0.48 * Math.sqrt(s.freeze / 100))
+  const reach = jetReach(s) * (1 - 0.48 * Math.sqrt(s.freeze / 100))
   const draw = syrupDraw(s, reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)))
   const half = (s.riverEnabled ? 1.95 : 1.815) * s.lip * (0.94 + s.fallSpread) * scale * draw
   return [
@@ -389,6 +399,7 @@ export function traceCurtain(s: Settings, miniature = false) {
     (s.look === 'Photorealistic' || s.look === 'Ultra photorealistic') &&
     shareOf(s, 'Water') +
       shareOf(s, 'Methane') +
+      shareOf(s, 'Liquid metal') +
       shareOf(s, 'Honey') +
       shareOf(s, 'Molasses') +
       shareOf(s, 'Maple syrup') >
@@ -418,4 +429,14 @@ export function sheetUniforms(s: Settings, miniature = false) {
     s.sprayGrain,
     s.plumeDensity,
   ]
+}
+
+/** Quantize even continuously modulated inputs. At most seven index
+ * buffers per quality tier are cached for the active renderer. */
+export function sheetGrid(s: Settings, miniature = false) {
+  if (miniature) return 32
+  const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : 152
+  const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : 304
+  const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * 4)))
+  return Math.min(cap, Math.round((base * rate) / 8) * 2)
 }

@@ -6,6 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'gpu/stage',
+      'gpu/reconstruction',
+      'sim/device-budget',
       'gpu/cache',
       'gpu/field',
       'gpu/props',
@@ -20,6 +22,17 @@ const { outputFiles } = await build({
       'sim/config',
       'sim/environment',
       'sim/performance',
+      'sim/water-light',
+      'sim/suspended',
+      'ui/suspended',
+      'sim/whitewater',
+      'sim/lens',
+      'sim/close-focus',
+      'sim/share',
+      'sim/equations',
+      'sim/recipe',
+      'sim/modulation',
+      'ui/water-light',
     ]
       .map((k) => 'export * from "./src/' + k + '"')
       .join('\n'),
@@ -49,6 +62,16 @@ export const globalsLength = fields.reduce(
   (a, [, name, type, n]) => a + (n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4),
   0,
 )
+export function readGlobal(data, field) {
+  assert.equal(data.length, globalsLength, 'wrong GPU structure')
+  let offset = 0
+  for (const [, name, type, n] of fields) {
+    const width = n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4
+    if (name === field) return Array.from(data.subarray(offset, offset + width))
+    offset += width
+  }
+  assert.fail('Missing global ' + field)
+}
 const noop = () => {}
 function resource(spec) {
   const object = {

@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { extensionLoss, macroKit, reproduction, workingDistance } from '../sim/close-focus'
 import { angleOfView, focalLength, irisKit, lensExposure, primeKit } from '../sim/lens'
 import { SettingsPanel } from './fields'
 import './settings-details'
@@ -18,14 +19,31 @@ export class LensControls extends SettingsPanel {
   protected override render() {
     const s = this.settings
     const mm = focalLength(s)
+    const m = reproduction(s, mm)
     return html` <output aria-live="off"
         >${mm.toFixed(1)} mm · ${angleOfView(s).toFixed(1)}° vertical ·
         ƒ/${s.fStop.toFixed(2).replace(/0$/, '')}</output
       >
       <recipe-buttons .recipes=${lenses} .settings=${s} subject="focal length"></recipe-buttons>
       ${this.slider('lensMm')}
-      ${s.lensMm === 0 ? this.slider('fov') : html`<small>Choose Auto for angle of view. Focus stays at ${s.focus.toFixed(1)} m.</small>`}
-      ${this.sliders('sensor', 'focus', 'fStop', 'aperture')}
+      ${s.lensMm === 0 ? this.slider('fov') : html`<small>Choose Auto to set the field of view directly.</small>`}
+      ${this.sliders('sensor', 'fStop', 'aperture')}
+      ${m ? html`<small>Adjust Fine focus in the macro lens.</small>` : this.slider('focus')}
+      <settings-details heading="Macro lens" ?open=${m > 0}>
+        <small>Pin a surface with Probe and choose Macro here. These ratios move toward the current camera target.</small>
+        <recipe-buttons .recipes=${macroKit} .settings=${s} subject="macro lens"></recipe-buttons>
+        ${this.slider('macroRatio')}
+        ${
+          m > 0
+            ? html`<output aria-live="off">
+          ${(1000 * workingDistance(s, mm)).toFixed(1)} mm working distance ·
+          ${(mm * m).toFixed(1)} mm extension · ƒ/${(s.fStop * (1 + m)).toFixed(1)} effective ·
+          ${(s.sensor / m).toFixed(1)} mm frame height at focus · ${extensionLoss(s, mm).toFixed(2)} EV loss
+        </output>`
+            : ''
+        }
+        ${this.sliders('macroRail', 'macroFocus', 'macroStack', 'macroSweep', 'pullRate', 'macroVignette', 'macroComp')}
+      </settings-details>
       <settings-details heading="Aperture & exposure">
         <recipe-buttons .recipes=${irisKit} .settings=${s} subject="aperture"></recipe-buttons>
         <small
@@ -38,7 +56,8 @@ export class LensControls extends SettingsPanel {
         ${this.sliders('bokeh', 'blades', 'roundIris', 'irisAngle', 'stretchLens')}
       </settings-details>
       <settings-details heading="Focus pull">
-        ${this.sliders('tiltFocus', 'focusPull', 'pullRate')}
+        ${this.slider('tiltFocus')}
+        ${m ? html`<small>Use Focus travel in the macro lens for millimetre adjustments.</small>` : this.sliders('focusPull', 'pullRate')}
       </settings-details>`
   }
 }

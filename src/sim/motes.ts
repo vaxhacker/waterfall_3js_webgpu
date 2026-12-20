@@ -1,4 +1,5 @@
 import type { Simulation } from './dynamics'
+import { sluice } from './foundry'
 import type { Settings } from './settings'
 
 // Keep each default, control and hint together. The inspector, scene files,
@@ -503,7 +504,8 @@ function sinceDousing(sim: State) {
 // position stable when another slider or oscillator changes the population.
 export function moteBatches(s: Settings, sim: State) {
   const hot = s.fire && sinceDousing(sim) < 1.35 * s.emberLife
-  const mist = s.flow > 0 && s.freeze < 100 && s.mistOpacity > 0
+  const chutes = (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0
+  const mist = (s.flow > 0 || chutes) && s.freeze < 100 && s.mistOpacity > 0
   const counts = [
     s.fogOpacity > 0 ? s.groundFog : 0,
     mist ? s.impactMist : 0,
@@ -514,6 +516,7 @@ export function moteBatches(s: Settings, sim: State) {
     s.fireflies,
     s.glitter,
     s.fogJetOpacity > 0 ? s.fogClouds : 0,
+    sluice(s) ? s.cityExhaust : 0,
   ]
   return counts.flatMap((value, i) => {
     const count = Math.round(value)

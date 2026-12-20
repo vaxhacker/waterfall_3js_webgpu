@@ -21,6 +21,13 @@ export class ResolutionGovernor {
     // shaded pixels. Only the arriving world gets this initial discount.
     this.secondary = value ? Math.SQRT1_2 : 1
   }
+  configure(target: FrameTarget, cap: number) {
+    this.target = target
+    this.cap = cap
+    this.scale = 1
+    this.streak = this.recovery = 0
+    this.secondary = target ? Math.SQRT1_2 : 1
+  }
   get incomingScale() {
     return this.secondary
   }

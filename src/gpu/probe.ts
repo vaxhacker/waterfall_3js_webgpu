@@ -1,9 +1,12 @@
-import { DataUtils, Vector3 } from 'three'
+import { sphereOptics } from '../sim/suspended'
+import { DataUtils, Ray, Vector3 } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { balls, type Settings } from '../sim/settings'
 import type { Simulation } from '../sim/dynamics'
 import type { WaveGrid } from './solver'
 import { riverFlow, riverVelocity } from '../sim/environment'
+import { macroPatch } from '../sim/close-focus'
+import { sluice } from '../sim/foundry'
 
 export interface ProbePoint {
   x: number
@@ -16,6 +19,7 @@ export interface Reading extends ProbePoint {
   detail: string
   position: string
   focalPlane?: number
+  closeup?: Partial<Settings> | undefined
 }
 
 // Depth textures cannot be partially copied to a CPU buffer. Read one opaque
@@ -23,15 +27,33 @@ export interface Reading extends ProbePoint {
 // The linear color texture stores the material identifier in the unused
 // alpha channel. Read it before the display pass makes pixels opaque.
 export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target'> | undefined {
+  if (id === 103) {
+    const { ior, mirror } = sphereOptics(s)
+    return {
+      label: 'Suspended sphere',
+      detail: `IOR ${ior.toFixed(3)} · ${Math.round(mirror * 100)}% silver`,
+      target: 'Water',
+    }
+  }
   if (id >= 96 && id <= 100)
     return {
       label: ['Orb pavilion', 'Windmill', 'Spacecraft', 'Tower', 'Sphere & box'][id - 96]!,
       detail: 'VRML worlds',
     }
+  if (id === 102) return { label: 'Office tower', detail: `Window lights · ${s.saverCity}×` }
+  if (id === 101) return { label: 'Pump manifold', detail: `${2 * s.pipeCells} lamps · ${s.flow} m³/s` }
+  if (id === 47) return { label: 'Aquarium fish', detail: `${s.tankShoals} shoals · ${s.tankSize}×` }
   if (id === 63) return { label: 'Checkerball', detail: `${s.checkerBall} m · ${s.checkerSpin} Hz` }
   if (id === 85) return { label: 'Island machinery', detail: 'Meridian Isles', target: 'Stone' }
-  if (id === 86)
-    return { label: 'City works', detail: `${s.cityTowers} towers · ${s.cityLift} m lift`, target: 'Stone' }
+  if (id === 86) {
+    const towers = `${s.cityTowers} ${s.cityTowers === 1 ? 'tower' : 'towers'}`
+    const open = s.outfallFlow > 0 && s.freeze < 100 ? Math.round(s.outfallCount) : 0
+    const drains = `${open} flowing ${open === 1 ? 'drain' : 'drains'}`
+    const detail = sluice(s)
+      ? `${s.citySluice} m gate clearance · ${drains}`
+      : `${towers} · ${s.cityLift ? `${s.cityLift} m lift` : drains}`
+    return { label: 'City works', detail, target: 'Stone' }
+  }
   if (id === 87)
     return { label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
   if (id === 88)
@@ -176,21 +198,28 @@ export class PixelProbe {
     this.busy = true
     try {
       const { width, height, format } = output
-      const x = Math.min(width - 1, Math.max(0, Math.floor(width * point.x)))
-      const y = Math.min(height - 1, Math.max(0, Math.floor(height * point.y)))
+      // The composited colour is full size. A/B previews and spatial
+      // upscaling can put the active depth and object tags on a smaller grid.
+      const pixel = (u: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(u * n)))
+      const x = pixel(point.x, width)
+      const y = pixel(point.y, height)
+      const dx = pixel(point.x, depth.width)
+      const dy = pixel(point.y, depth.height)
       const inv = rig.inverse.clone()
       const view = rig.camera.matrixWorldInverse.clone()
       const world = (z: number) =>
-        new Vector3((2 * (x + 0.5)) / width - 1, 1 - (2 * (y + 0.5)) / height, z).applyMatrix4(inv)
+        new Vector3((2 * (dx + 0.5)) / depth.width - 1, 1 - (2 * (dy + 0.5)) / depth.height, z).applyMatrix4(
+          inv,
+        )
       const eye = rig.camera.position.clone()
       const ray = world(1).sub(eye).normalize()
-      const distance = -eye.y / ray.y
-      const surface = eye.clone().addScaledVector(ray, distance)
+      const surface = sim.pickPool(new Ray(eye, ray), s) ?? eye
+      const distance = eye.distanceTo(surface)
       const ix = Math.round((surface.x / s.basin + 0.5) * grid.n)
       const iz = Math.round(((surface.z + 12) / s.basin) * grid.n)
       const valid = distance > 0 && ix >= 0 && ix < grid.n && iz >= 0 && iz < grid.n
       const { device, pipeline } = this
-      device.queue.writeBuffer(this.sample, 0, new Uint32Array([x, y, valid ? iz * grid.n + ix : 0, 0]))
+      device.queue.writeBuffer(this.sample, 0, new Uint32Array([dx, dy, valid ? iz * grid.n + ix : 0, 0]))
       const cmd = device.createCommandEncoder()
       const pass = cmd.beginComputePass()
       pass.setPipeline(pipeline)
@@ -223,9 +252,15 @@ export class PixelProbe {
       const p = world(z)
       // The pool composites over the opaque pass without writing depth.
       const pool = valid && foam >= 0 && distance < eye.distanceTo(p)
-      if (pool) surface.y = wave
+      if (pool) surface.y += (wave * s.ripple) / 100
       const pos = pool ? surface : p
-      const body = sim.bodies.find((b) => b.p.distanceToSquared(pos) < (b.radius + 0.025) ** 2)
+      const tag = new Uint32Array(buf, 24, 1)[0]!
+      const body =
+        tag === 63
+          ? sim.bodies.find((b) => b.kind === 'Checkerball')
+          : sim.bodies.find(
+              (b) => b.kind !== 'Checkerball' && b.p.distanceToSquared(pos) < (b.radius + 0.025) ** 2,
+            )
       let label = '≈ ' + s.bed,
         detail: string = s.look
       if (body) {
@@ -251,7 +286,7 @@ export class PixelProbe {
               .toArray()
               .map((v) => v.toFixed(2))
               .join('  ') + ' m'
-      const found = identify(new Uint32Array(buf, 24, 1)[0]!, s)
+      const found = identify(tag, s)
       return {
         ...point,
         label,
@@ -259,7 +294,10 @@ export class PixelProbe {
         hex,
         position,
         ...(z < 0.999999 || pool
-          ? { focalPlane: Math.min(35, Math.max(0.5, -pos.clone().applyMatrix4(view).z)) }
+          ? {
+              focalPlane: Math.min(35, Math.max(s.macroRatio ? .071 : .5, -pos.clone().applyMatrix4(view).z)),
+              closeup: macroPatch(pos.toArray(), eye.toArray()),
+            }
           : {}),
         ...found,
         ...(found && body && !found.target

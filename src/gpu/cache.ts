@@ -1,21 +1,19 @@
 import type { Settings } from '../sim/settings'
-import { Terrain } from '../sim/terrain'
+import { LandscapeWorker } from './landscape-worker'
 import { prepare, type LandscapeData } from './preparation'
-import { fieldKey, fieldScans } from './field'
+import { fieldKey } from './field'
 
-type Request = { settings: Settings; key: string }
-type Reply = Omit<LandscapeData, 'terrain'> & { heights: Float32Array; key: string }
+type Request = { settings: Settings; key: string; selected: boolean }
 
 // Cache CPU geometry only. Render targets, wave buffers and animation clocks
 // are always private to the active, arriving and miniature stages.
 export class LandscapeCache {
   private cache = new Map<string, LandscapeData>()
-  private worker: Worker | undefined
+  private readonly worker = new LandscapeWorker()
   private next: Request | undefined
   private current: Request | undefined
   private disabled = false
   private bytes = 0
-  private url = ''
   constructor(private readonly limit = 160 * 1024 * 1024) {}
   has(s: Settings) {
     return this.cache.has(fieldKey(s))
@@ -50,62 +48,36 @@ export class LandscapeCache {
   request(settings: Settings) {
     const key = fieldKey(settings)
     this.next = undefined
-    this.prefetch(settings)
+    this.prefetch(settings, true)
     if (!this.current || this.cache.has(key)) return
-    const deadline = performance.now() + 3000
-    return () =>
-      (this.current?.key === key || this.next?.key === key) && performance.now() < deadline
+    return () => this.current?.key === key || this.next?.key === key
   }
-  prefetch(settings: Settings) {
+  prefetch(settings: Settings, selected = false) {
     if (this.disabled || typeof Worker === 'undefined') return
     const key = fieldKey(settings)
     if (this.cache.has(key) || this.current?.key === key) return
     if (this.current) {
-      this.next = { key, settings }
+      if (!this.next?.selected || selected) this.next = { key, settings, selected }
       return
     }
-    try {
-      if (!this.worker) {
-        const text = document.getElementById('terrain-code')?.textContent
-        this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
-        const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
-        if (!url) return
-        this.worker = new Worker(url)
-        this.worker.postMessage({ scans: fieldScans() })
-        this.worker.onerror = this.worker.onmessageerror = () => this.dispose()
-        this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-          const request = this.current
-          if (!request || request.key !== data.key) return
-          const { basin, depth } = request.settings
-          const terrain = new Terrain(new Float32Array(), 0, basin, depth)
-          terrain.heights.set(data.heights)
-          this.store(data.key, {
-            vertices: data.vertices,
-            solidCount: data.solidCount,
-            withoutHemp: data.withoutHemp,
-            architecture: data.architecture,
-            terrain,
-            field: data.field,
-          })
-          performance.clearMarks('landscape-ready')
-          performance.mark('landscape-ready')
-          this.current = undefined
-          const next = this.next
-          this.next = undefined
-          if (next) this.prefetch(next.settings)
-        }
+    this.current = { key, settings, selected }
+    void this.worker.build(settings, false).then((data) => {
+      if (this.disabled) return
+      if (data) {
+        this.store(key, data)
+        performance.clearMarks('landscape-ready')
+        performance.mark('landscape-ready')
       }
-      this.current = { key, settings }
-      this.worker.postMessage(this.current)
-    } catch {
-      this.dispose()
-    }
+      this.current = undefined
+      const next = this.next
+      this.next = undefined
+      if (next) this.prefetch(next.settings, next.selected)
+    })
   }
   dispose() {
-    this.worker?.terminate()
-    if (this.url) URL.revokeObjectURL(this.url)
-    this.worker = undefined
-    this.current = this.next = undefined
+    this.worker.release()
+    this.current = undefined
+    this.next = undefined
     this.disabled = true
     this.cache.clear()
     this.bytes = 0

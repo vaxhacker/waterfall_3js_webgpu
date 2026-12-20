@@ -1,4 +1,7 @@
-import { css, html, nothing } from 'lit'
+import mixerSkin from './styles/mixer.css'
+import mixStripStyles from './styles/mix-strip.css'
+import stripStyles from './styles/mixer-common.css'
+import { html, nothing } from 'lit'
 import {
   anySolo,
   busAudible,
@@ -9,125 +12,40 @@ import {
   mixerPresets,
   resetStrip,
   type MeterReader,
+  type SpectrumReader,
   type Strip,
 } from '../sim/mixer'
-import { SettingsPanel } from './fields'
+import { emit, SettingsPanel } from './fields'
+import { faderModes, type FaderMode } from './audio-fader'
+import type { FallsAudio } from '../sim/sound'
 import './recipes'
 import './stereo-meter'
-
-const stripStyles = css`
-  :host {
-    display: grid;
-    gap: 9px;
-    min-width: 0;
-  }
-  [hidden] {
-    display: none;
-  }
-  button {
-    font-size: var(--ui-detail);
-    min-height: 32px;
-    padding: 4px;
-    border: var(--ui-stroke);
-  }
-  button:hover {
-    border-color: var(--aqua);
-  }
-  button:disabled {
-    opacity: 0.55;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-  }
-`
+import './channel-tone'
+import './equalizer'
 
 // A strip can be embedded on its own. Every edit, including each compact
 // switch, emits the same settings patch a pin or automation slider would.
 export class MixStrip extends SettingsPanel {
   static override properties = {
     strip: { attribute: false },
+    mode: {},
+    selected: { type: Boolean, reflect: true },
+    detailView: { type: Boolean },
     reader: { attribute: false },
     expanded: { type: Boolean },
     editingSources: { state: true },
+    showTone: { state: true },
   }
   declare strip: Strip
+  declare selected?: boolean
+  declare detailView?: boolean
+  declare mode?: FaderMode
   declare reader?: MeterReader
   declare expanded?: boolean
   declare private editingSources?: boolean
+  declare private showTone?: boolean
 
-  static override styles = [
-    ...super.styles,
-    stripStyles,
-    css`
-      :host {
-        background: #0002;
-        border: var(--ui-stroke);
-        border-radius: 12px;
-        padding: 9px;
-      }
-      .head {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 34px 34px;
-        align-items: center;
-        gap: 5px;
-      }
-      .head button {
-        font-weight: 650;
-      }
-      .head button:first-child {
-        text-align: left;
-        border: 0;
-        justify-content: flex-start;
-        font-size: 13px;
-      }
-      .head button:first-child::after {
-        content: '+';
-        margin-left: auto;
-        color: var(--ui-muted);
-      }
-      .head button[aria-expanded='true']::after {
-        content: '−';
-      }
-      .head .muted {
-        color: #b2c4c8;
-      }
-      .head .mute[aria-pressed='true'] {
-        color: #350809;
-        background: #ff9299;
-      }
-      .head .solo[aria-pressed='true'] {
-        color: #2c1c07;
-        background: #ffca77;
-      }
-      .more,
-      .sources {
-        display: grid;
-        gap: 9px;
-        min-width: 0;
-      }
-      .more[hidden] {
-        display: none;
-      }
-      details {
-        font-size: var(--ui-detail);
-        color: var(--ui-muted);
-      }
-      summary {
-        padding-block: 5px;
-        cursor: pointer;
-      }
-      details flow-slider {
-        color: white;
-        margin-top: 8px;
-      }
-      .readout {
-        font-variant-numeric: tabular-nums;
-        line-height: 1.4;
-      }
-    `,
-  ]
+  static override styles = [...super.styles, stripStyles, mixStripStyles]
 
   private gate(field: 'Mute' | 'Solo') {
     const { id, name } = this.strip
@@ -158,6 +76,26 @@ export class MixStrip extends SettingsPanel {
       : off
         ? 'Sources off'
         : ''
+    if (this.mode) {
+      const primary = sources[0]
+      const level = s[mixKey(id, this.mode)]
+      return html`
+        <button class="name" aria-pressed=${!!this.selected} title=${'Edit ' + name + ' sources and automation'}
+          aria-label=${'Select ' + name + ' channel'}
+          @click=${() => emit(this, 'select-strip', this.strip)}>${name}</button>
+        <stereo-meter compact .reader=${this.reader} .bus=${id} .label=${name + ' dry'}></stereo-meter>
+        <audio-fader .strip=${this.strip} .mode=${this.mode} .value=${level}
+          ?muted=${!open || off}></audio-fader>
+        <div class="head">${this.gate('Mute')}${this.gate('Solo')}</div>
+        ${
+          off
+            ? html`<button class="wake" title=${'Bring in ' + name + ' at 20%'}
+            aria-label=${'Activate ' + name + ' source'}
+            @click=${() => this.tune({ [primary]: 20 })}>+ In</button>`
+            : html`<small class="active" title=${status}>${!open ? 'Muted' : 'On'}</small>`
+        }
+      `
+    }
     return html`
       <div class="head">
         <button
@@ -169,10 +107,10 @@ export class MixStrip extends SettingsPanel {
         >
           ${name}
         </button>
-        ${this.gate('Mute')}${this.gate('Solo')}
+        ${this.detailView ? nothing : html`${this.gate('Mute')}${this.gate('Solo')}`}
       </div>
       <stereo-meter .reader=${this.reader} .bus=${id} .label=${name + ' dry'}></stereo-meter>
-      ${this.slider(mixKey(id, 'Dry'), 'Dry gain')}
+      ${this.slider(mixKey(id, 'Dry'), this.detailView ? name + ' automation' : 'Dry gain')}
       <small class="readout">
         ${status ? status + ' · ' : ''}${pan ? (pan < 0 ? 'L ' : 'R ') + Math.abs(pan) : 'Centre'} · Send
         ${room <= -60 ? 'off' : room.toFixed(1) + ' dB'}
@@ -199,6 +137,16 @@ export class MixStrip extends SettingsPanel {
               </div>`
             : nothing
         }
+        ${
+          this.detailView
+            ? nothing
+            : html`<details class="tone" @toggle=${(e: Event) => {
+                this.showTone = (e.currentTarget as HTMLDetailsElement).open
+              }}>
+          <summary>${name} EQ</summary>
+          ${this.showTone ? html`<channel-tone .settings=${s} .strip=${this.strip} .pins=${this.pins}></channel-tone>` : nothing}
+        </details>`
+        }
         <details>
           <summary>Automate mute and solo</summary>
           <small>Map the switches like any other slider. At 1 the switch is on.</small>
@@ -211,43 +159,108 @@ export class MixStrip extends SettingsPanel {
 customElements.define('mix-strip', MixStrip)
 
 class SoundMixer extends SettingsPanel {
-  static override properties = { reader: { attribute: false } }
+  static override properties = {
+    reader: { attribute: false },
+    floating: { type: Boolean },
+    audioState: {},
+    paused: { type: Boolean },
+    selection: { state: true },
+    spectrum: { attribute: false },
+    sampleRate: { type: Number },
+    eqOpen: { state: true },
+    mode: { state: true },
+  }
+  declare floating?: boolean
+  declare audioState?: FallsAudio['state']
+  declare paused?: boolean
+  declare private selection: Strip | undefined
+  declare private mode: FaderMode
+  declare spectrum?: SpectrumReader
+  declare sampleRate?: number
+  declare private eqOpen: boolean
+
+  constructor() {
+    super()
+    this.mode = 'Dry'
+    this.eqOpen = true
+  }
   declare reader?: MeterReader
-  static override styles = [
-    ...super.styles,
-    stripStyles,
-    css`
-      .title {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 5px;
+  static override styles = [...super.styles, stripStyles, mixerSkin]
+  private desk() {
+    const s = this.settings
+    const state = this.audioState
+    const action =
+      state === 'off'
+        ? 'Enable audio'
+        : state === 'starting'
+          ? 'Cancel audio'
+          : state === 'running'
+            ? 'Mute audio'
+            : 'Resume audio'
+    const selected = this.selection
+    return html`
+      <div class="output">
+        <button @click=${() => emit(this, 'toggle-audio', null)}>${action}</button>
+        ${this.slider('audioLevel', 'Master')}
+        <stereo-meter bus="Master" label="Master" .reader=${this.reader}></stereo-meter>
+      </div>
+      ${
+        this.paused
+          ? html`<small>Playback paused. Press Space to resume the scene and its sound.</small>`
+          : state !== 'running' && state !== 'off'
+            ? html`<small>Audio ${state}. ${state === 'starting' ? '' : 'Resume to reconnect this browser.'}</small>`
+            : s.audioLevel === 0
+              ? html`<small>Master volume is at zero.</small>`
+              : nothing
       }
-      .title strong {
-        font-size: 13px;
+      <div class="modes">
+        ${(Object.keys(faderModes) as FaderMode[]).map(
+          (k) => html`<button
+            aria-pressed=${this.mode === k} @click=${() => {
+              this.mode = k
+            }}>${faderModes[k]}</button>`,
+        )}
+        <button aria-expanded=${this.eqOpen} aria-controls="graph" @click=${() => {
+          this.eqOpen = !this.eqOpen
+        }}>EQ</button>
+        <button ?disabled=${!mixerBuses.some(({ id }) => s[mixKey(id, 'Mute')] >= 0.5)} @click=${() => this.tune(clearSwitches('Mute'))}>Clear mutes</button>
+        <button ?disabled=${!anySolo(s)} @click=${() => this.tune(clearSwitches('Solo'))}>Clear solos</button>
+      </div>
+      <div class="console" @select-strip=${(e: CustomEvent<Strip>) => {
+        this.selection = this.selection === e.detail ? undefined : e.detail
+        this.eqOpen = true
+      }}>
+        ${mixerBuses.map(
+          (strip) => html`<mix-strip
+          console role="group" aria-label=${strip.name + ' channel'} .strip=${strip}
+          .selected=${strip === selected} .mode=${this.mode} .reader=${this.reader} .settings=${s}
+        ></mix-strip>`,
+        )}
+      </div>
+      <div id="graph" ?hidden=${!this.eqOpen}>
+        ${
+          this.eqOpen
+            ? selected
+              ? html`<channel-tone .settings=${s} .strip=${selected} .compactSliders=${true}
+              .spectrum=${this.spectrum} .sampleRate=${this.sampleRate}></channel-tone>`
+              : html`<eq-studio bus="audio" floating .settings=${s} .compactSliders=${true}
+              .spectrum=${this.spectrum} .sampleRate=${this.sampleRate}></eq-studio>`
+            : nothing
+        }
+      </div>
+      ${
+        selected
+          ? html`<mix-strip class="selected-strip" detailView role="group" aria-label=${selected.name + ' details'}
+        .strip=${selected} .settings=${s} .expanded=${true} .compactSliders=${true}
+        .reader=${this.reader}></mix-strip>`
+          : nothing
       }
-      details > summary {
-        cursor: pointer;
-        color: var(--aqua);
-        padding-block: 6px;
-      }
-      details > small {
-        display: block;
-        margin-bottom: 8px;
-      }
-      .legend {
-        display: flex;
-        justify-content: space-between;
-        margin-right: 49px;
-        font:
-          10px/1 ui-monospace,
-          monospace;
-        color: var(--ui-muted);
-      }
-    `,
-  ]
+      <small>${selected ? 'Select ' + selected.name + ' again for master EQ.' : 'Select a channel to shape its EQ and sources.'} Double-click a fader to reset it.</small>
+    `
+  }
   protected override render() {
     const s = this.settings
+    if (this.floating) return this.desk()
     return html`
       <div class="title"><strong>Master output</strong><small>Peak · dBFS</small></div>
       <stereo-meter bus="Master" label="Master" .reader=${this.reader}></stereo-meter>

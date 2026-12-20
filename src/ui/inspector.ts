@@ -27,6 +27,9 @@ import { millBank } from './industrial'
 import { webBank } from './vr-world'
 import { idleBank } from './idle'
 import { growthBank } from './growth'
+import { sphereBank } from './suspended'
+import { lightBank, mercuryBank } from './water-light'
+import { nappeBank } from './nappe'
 import { sprayBank } from './whitewater'
 import { veilBank } from './veil'
 import { stationBank } from './station'
@@ -37,8 +40,6 @@ import { steamKeys } from '../sim/steam'
 import './motes'
 import './fire'
 import { skyTerminalBank, nightBank } from './night'
-import { night } from '../sim/night-effects'
-import { saverRecipes } from '../sim/saver'
 import './recipes'
 import { oilRecipes } from '../sim/oil'
 import './splash'
@@ -291,6 +292,8 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Effluent', () => html`<parameter-bank .bank=${effluentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
         ${this.group('Honey, maple & molasses', () => html`<parameter-bank .bank=${syrupBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('Suspended spheres', () => html`<parameter-bank .bank=${sphereBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('Mercury', () => html`<parameter-bank .bank=${mercuryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Oil & glue', () => html`<small>Choose a finish to switch to oil. Stretch narrows both oil and glue as they fall.</small><recipe-buttons .recipes=${oilRecipes} .base=${oilBase} .settings=${this.settings} subject="liquid and oil finish"></recipe-buttons>${this.sliders('filmNm', 'oilShine', 'slickScale', 'slickRate', 'slickCurl', 'slickBreak', 'slickEdge', 'slickBands', 'slickRough', 'slickMirror', 'necking', 'resinBubbles')}`)}
         ${this.group('Pool & shoreline', () => this.sliders('basin', 'opening', 'bankStart', 'depth', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection'))}
         ${this.group(
@@ -302,6 +305,8 @@ export class FlowInspector extends SettingsPanel {
                 flow.</small
               >`,
         )}
+        ${this.group('Falling water', () => html`<parameter-bank .bank=${nappeBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('Water light & rainbows', () => html`<parameter-bank .bank=${lightBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Whitewater', () => html`<parameter-bank .bank=${sprayBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Spray & droplets', () => this.sliders('dropMin', 'dropMax', 'dropBias', 'splashSize', 'crown', 'foam', 'spray', 'beads', 'stretch', 'variance', 'discharge'))}
         ${this.group('Stones & balls', () => html`${this.control('ball')}${this.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy', 'gravity')}`)}
@@ -312,25 +317,7 @@ export class FlowInspector extends SettingsPanel {
         ${this.control('region')} ${this.control('backdrop')}
         ${this.group('Moonfall', () => html`<parameter-bank .bank=${veilBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Digital sky', () => html`<parameter-bank .bank=${skyTerminalBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group(
-          'Screensavers',
-          () =>
-            html`<recipe-buttons
-                .base=${night.defaults}
-                .recipes=${saverRecipes}
-                .settings=${this.settings}
-                subject="desktop effects"
-              ></recipe-buttons>
-              <strong>Flying toasters</strong
-              >${this.sliders('toasters', 'toastSlices', 'toastScale', 'toastSpeed', 'toastFlap', 'toastSpan', 'toastGlide', 'toastSpread', 'toastPop', 'toastHeat', 'toastHue', 'toastChrome', 'toastSeed')}
-              <strong>Desktop layers</strong
-              >${this.sliders('saverDim', 'saverStars', 'saverCity', 'saverRose', 'saverPetals', 'saverSpot', 'saverRate')}
-              <parameter-bank
-                .bank=${nightBank}
-                .settings=${this.settings}
-                .pins=${this.pins}
-              ></parameter-bank>`,
-        )}
+        ${this.group('Screensavers', () => html`<parameter-bank .bank=${nightBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Classic screensavers', () => html`<parameter-bank .bank=${idleBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Checkerball & floor', () => html`<parameter-bank .bank=${checkerBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Particles & fog', () => html`<mote-controls .settings=${this.settings} .pins=${this.pins}></mote-controls>`)}

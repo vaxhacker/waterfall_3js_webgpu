@@ -175,7 +175,7 @@ export function createSoundscape(
   })
   const spectrum = Float32Array.from({ length: 33 }, (_, n) => (n ? 1 / n ** 0.92 : 0))
   const voice = ctx.createPeriodicWave(new Float32Array(spectrum.length), spectrum)
-  const root = ctx.createConstantSource()
+  const root = nodes.track(ctx.createConstantSource())
   root.offset.value = 110
   root.start()
   let entrance = 0

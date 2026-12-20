@@ -53,7 +53,7 @@ function kitchen(loose: boolean) {
   }
   if (loose) slice(0, 0, 3)
   else {
-    part(0, 0, 0, 0, 0.93, 0.614, 0.543, 0.135)
+    part(0, 0, 0, 0, 0.93, 0.614, 0.543, 0.109)
     part(1, 0, -0.259, 0, 0.95, 0.096, 0.56, 0.044)
     part(2, 0, -0.327, 0, 0.812, 0.069, 0.465, 0.033)
     part(1, 0, 0.282, 0, 0.76, 0.07, 0.421, 0.034)
@@ -66,20 +66,23 @@ function kitchen(loose: boolean) {
       part(1, 0, 0.002, 0.27 * side, 0.217, 0.144, 0.04, 0.019)
       part(2, 0, 0.002, 0.29 * side, 0.182, 0.11, 0.03, 0.014)
       for (let k = -1; k <= 1; k++) part(3, k * 0.046, 0, 0.31 * side, 0.022, 0.069, 0.02, 0)
+      // Intake slots and a pair of black feet sit below the pilot lights.
+      for (let k = -1; k <= 1; k++) part(2, 0, -0.115 + k * 0.028, 0.272 * side, 0.31, 0.011, 0.01, 0)
+      part(2, side * 0.322, -0.381, 0, 0.095, 0.064, 0.37, 0.02)
       // Overlapping enamel flight feathers pivot about the case.
       for (let k = 0; k < 7; k++) {
-        const long = 0.86 - 0.063 * k
+        const long = 0.967 - 0.088 * k
         part(
           4 + (k % 2),
-          side * (0.37 + long * 0.46),
-          0.284 - 0.052 * k,
+          side * (0.381 + long * 0.46),
+          0.274 - 0.051 * k,
           0.012 - 0.052 * k,
           long,
           0.124,
           0.129,
           0.061,
           side,
-          side * (0.71 - 0.168 * k),
+          side * (0.513 - 0.127 * k),
         )
       }
     }

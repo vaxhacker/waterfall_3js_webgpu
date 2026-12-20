@@ -1,11 +1,12 @@
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
+import { dubTour } from './dub-tour'
 import { reels } from './reels'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { showcase, highlights } from './show'
-import { validateSettings } from './config'
+import { presetIndex, validateSettings } from './config'
 import { initialClock, presets, preset, type Settings } from './settings'
 import { SceneOrder, minHold, transitions, type SlideOptions, type Transition } from './slides'
 
@@ -33,20 +34,27 @@ export function tourDuration({ cues, loop }: Tour) {
   return `${Math.floor(total / 60)} min${total % 60 ? ` ${total % 60} s` : ''}`
 }
 
-export const sceneIndex = (name: string) => presets.findIndex((p) => p.name === name)
+export const sceneIndex = presetIndex
+
+/** Both initial assembly and live timing edits keep the listening level
+ * intact, including while the audio context is stopped. */
+export function galleryCue(scene: string, options: SlideOptions): Cue {
+  const { shuffle: _, ...exit } = options
+  return { ...exit, scene, keepVolume: true }
+}
 
 // A slideshow is an ordinary tour over the library. Hold, jump, prepare
 // and playback then share one clock and one transition implementation.
 export function galleryTour(first: number, options: SlideOptions, random = Math.random): Tour {
   const order = new SceneOrder(random)
-  const { shuffle, ...exit } = options
+  const { shuffle } = options
   const indices = presets.map((_, i) =>
     !i || !shuffle ? (first + i) % presets.length : order.next(first, presets.length),
   )
   return {
     name: shuffle ? 'Shuffled gallery' : 'Gallery slideshow',
     loop: true,
-    cues: indices.map((index) => ({ ...exit, scene: presets[index]!.name })),
+    cues: indices.map((index) => galleryCue(presets[index]!.name, options)),
   }
 }
 
@@ -121,7 +129,7 @@ function spiral(
     },
   }
 }
-export const tours: Tour[] = [
+const programs: Tour[] = [
   {
     name: 'Opening night',
     loop: true,
@@ -603,7 +611,15 @@ export const tours: Tour[] = [
     })),
   })),
   environments,
+  dubTour,
 ]
+// Master level is the listener's choice across the entire factory library.
+// An imported or user-authored cue can still specify its own volume.
+export const tours: Tour[] = programs.map((tour) => ({
+  ...tour,
+  cues: tour.cues.map((c) => ({ ...c, keepVolume: true })),
+}))
+
 export function parseTour(source: string): Tour {
   const data: unknown = JSON.parse(source)
   if (
@@ -636,7 +652,7 @@ export function parseTour(source: string): Tour {
     )
       throw Error(`Check the scene, transition and timing on cue ${i + 1}.`)
     return {
-      ...cue(c.scene, c.hold, c.mode, c.out, c.in),
+      ...cue(presets[sceneIndex(c.scene)]!.name, c.hold, c.mode, c.out, c.in),
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
@@ -733,10 +749,14 @@ export class TourPlayer {
     this.manual = !this.held
     this.waiting = false
   }
-  seek(index: number) {
+  get elapsedHold() {
+    return Math.min(this.elapsed, this.current.hold)
+  }
+  seek(index: number, elapsed = 0) {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
     this.index = index
-    this.elapsed = 0
+    // Only settled cues can be restored. Old snapshots start at zero.
+    this.elapsed = Number.isFinite(elapsed) ? Math.min(this.current.hold, Math.max(0, elapsed)) : 0
     this.wrapping = this.leaving = this.forced = false
     this.waiting = !!this.current.wait
     return true

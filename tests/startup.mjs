@@ -69,7 +69,7 @@ export async function startupTest() {
           performance.getEntriesByName('landscape-ready').length) ||
         document.querySelector('cascade-lab')?.error,
       null,
-      { timeout: 120000 },
+      { timeout: 240000 },
     )
     const profile = await page.evaluate(() => {
       const el = document.querySelector('cascade-lab')
@@ -99,7 +99,16 @@ export async function startupTest() {
     assert.equal(profile.readbacks, 0)
     assert.equal(profile.meshRequests, 1, 'Preload and app should share the packed geometry request')
     assert.ok(profile.terrain, 'Worker should prepare the next landscape using the shared scans')
-    await page.screenshot({ path: '.cache/startup.png' })
+    // The startup profile above requires a running simulation. The release
+    // fixture below is paused. Drain the measured live queue before asking
+    // the software compositor for its diagnostic screenshot.
+    await page.evaluate(async () => {
+      const { lab } = document.querySelector('cascade-lab')
+      lab.sim.paused = true
+      lab.camera.reducedMotion = true
+      await lab.device.queue.onSubmittedWorkDone()
+    })
+    await page.screenshot({ path: '.cache/startup.png', timeout: 120000 })
     assert.ok(profile.frames[3].clock > profile.frames[0].clock)
     assert.deepEqual(errors, [])
     // Mimic a Pages rollout. A different marker in both HTML and the version

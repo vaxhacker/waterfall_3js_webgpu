@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -15,6 +16,10 @@ const { outputFiles } = await build({
    export * from './src/sim/airjet'
    export * from './src/sim/air-motion'
    export * from './src/sim/idle'
+   export {idleTour} from './src/sim/idle-tour'
+   export {afterHours} from './src/sim/after-hours'
+   export {saverScenes,saverUniforms,saver} from './src/sim/saver'
+   export {night,terminal,nightUniforms} from './src/sim/night-effects'
    export * from './src/sim/vr-world'
    export * from './src/sim/checker'
    export * from './src/sim/orbits'
@@ -22,13 +27,17 @@ const { outputFiles } = await build({
    export {sprayBank} from './src/ui/whitewater'
    export {millBank} from './src/ui/industrial'
    export {idleBank} from './src/ui/idle'
+   export {nightBank,skyTerminalBank} from './src/ui/night'
    export {webBank} from './src/ui/vr-world'
    export {airBank} from './src/ui/airjet'
    export {checkerBank} from './src/ui/checker'
    export {orbitBank} from './src/ui/orbits'
-   export {sceneProps} from './src/gpu/props'
-   export {Simulation,STEP} from './src/sim/dynamics'
-   export {modulate} from './src/sim/modulation'
+   export {sceneProps,PropPass} from './src/gpu/props'
+   export {riverFlow} from './src/sim/environment'
+   export {Simulation,STEP,fallTime,halfHeight} from './src/sim/dynamics'
+   export {riverAt} from './src/sim/channel'
+   export {prepare} from './src/gpu/preparation'
+   export {advanceLive,liveSettings,modulate} from './src/sim/modulation'
    export {CameraRig} from './src/sim/camera'
    export {defaults,controls,preset,presets,withLiquid} from './src/sim/settings'
    export {sceneJSON,restoreScene,validateSettings} from './src/sim/config'
@@ -57,9 +66,16 @@ for (const [bank, dials, pack, size] of [
   [m.airBank, m.airjet, (s) => m.airjetUniforms(s, 1.3), 28],
   [m.millBank, m.industrial, m.industrialUniforms, 16],
   [m.orbitBank, m.orbits, m.orbitUniforms, 16],
-  [m.checkerBank, m.checker, (s) => m.checkerUniforms(s, 3), 20],
+  [m.checkerBank, m.checker, (s) => m.checkerUniforms(s, new Simulation().syncChecker(s)), 20],
   [m.webBank, m.webWorld, m.webWorldUniforms, 28],
-  [m.idleBank, m.idle, (s) => m.idleUniforms(s, -1.14), 56],
+  [m.idleBank, m.idle, m.idleUniforms, 24],
+  [
+    m.nightBank,
+    { controls: { ...m.saver.controls, ...m.night.controls }, advice: { ...m.saver.advice, ...m.night.advice } },
+    (s) => [...m.saverUniforms(s), ...m.nightUniforms(s)],
+    52,
+  ],
+  [m.skyTerminalBank, m.terminal, m.nightUniforms, 32],
 ]) {
   test(
     bank.title + ' exposes every dial, packs both extremes, restores older scenes and validates each recipe',
@@ -192,21 +208,249 @@ test('a saved fire in snowfall resumes its motion on the next tick, including co
   assert.equal(copy.airMotion.snapshot(), undefined)
 })
 
-test('checker ball and pool use the same return time under different gravities', () => {
-  const s = { ...defaults, checkerBall: 0.64, checkerHeight: 1.2, checkerRipple: 1 }
+const checkerShot = {
+  ...defaults,
+  checkerBall: 0.64,
+  checkerHeight: 1.2,
+  checkerRipple: 1,
+  ripple: 0,
+  wind: 0,
+  current: 0,
+}
+
+test('gravity drives the checker flight and immersion triggers its first ring and object sensor', () => {
   for (const gravity of [1.62, 9.81, 21]) {
-    const shot = { ...s, gravity }
-    const { period } = m.checkerState(shot, 0)
-    close(period, 2 * Math.sqrt((2 * shot.checkerHeight) / gravity))
-    close(m.checkerState(shot, period / 2).lift, 1.2)
+    const shot = { ...checkerShot, gravity }
+    const period = 2 * Math.sqrt((2 * shot.checkerHeight) / gravity)
     const sim = new Simulation()
-    while (sim.time < period - STEP) sim.tick(shot)
-    assert.equal(sim.impacts.length, 0)
-    sim.tick(shot)
+    const sensors = []
+    sim.waterInput = { impact: (_, kind) => sensors.push(kind), sampleWater() {} }
+    let apex = 0
+    while (!sim.impacts.length && sim.time < period + STEP) {
+      sim.tick(shot)
+      apex = Math.max(apex, sim.bodies[0].p.y - shot.checkerBall)
+    }
+    close(apex, shot.checkerHeight, STEP * Math.sqrt(2 * gravity * shot.checkerHeight))
+    close(sim.time, period, STEP + 1e-6)
+    const [b] = sim.bodies
+    assert.equal(b.kind, 'Checkerball')
+    assert.ok(b.p.y < b.radius && b.v.y < 0)
     assert.equal(sim.impacts.length, 1)
-    close(sim.impacts[0].z, shot.checkerZ)
+    close(sim.impacts[0].x, b.p.x)
+    close(sim.impacts[0].z, b.p.z)
     assert.ok(sim.impacts[0].strength > 0)
+    assert.deepEqual(sensors, ['senseObjects'])
+    close(sim.rings[0], b.p.x)
+    close(sim.rings[1], b.p.z)
+    assert.ok(sim.rings[3] > 0)
+    for (let i = 0; i < 70 && b.v.y <= 0; i++) sim.tick(shot)
+    assert.ok(b.v.y > 0 && m.checkerUniforms(shot, b)[8] < 1)
+    assert.equal(sim.impacts.length, 1)
   }
+})
+
+test('zero checker travel releases a real basketball to the same current, funnel, gusts and buoyancy', () => {
+  const s = {
+    ...checkerShot,
+    checkerBall: 0.3,
+    checkerHeight: 0,
+    checkerReach: 0,
+    current: 0.9,
+    wind: 1.5,
+    fanPower: 8,
+    whirlSpeed: 2,
+    whirlX: -1.4,
+    ripple: 45,
+  }
+  const sim = new Simulation(),
+    ref = new Simulation()
+  const b = sim.syncChecker(s)
+  ref.float(b.p, { ...s, ball: 'Basketball', dropHeight: 0, radius: b.radius })
+  const [ball] = ref.bodies
+  const other = { ...s, checkerBall: 0 }
+  for (let i = 0; i < 300; i++) {
+    sim.tick(s)
+    ref.tick(other)
+    assert.deepEqual(b.p, ball.p)
+    assert.deepEqual(b.v, ball.v)
+  }
+  assert.ok(Math.abs(b.p.z - s.checkerZ) > 0.15)
+  assert.deepEqual(sim.rings, ref.rings)
+  assert.deepEqual(sim.impacts, ref.impacts)
+})
+
+test('crossing zero above a moving trough produces no phantom contact for spray, skips or balls', () => {
+  for (const kind of ['drop', 'stone', 'Basketball', 'Checkerball']) {
+    const s = {
+      ...checkerShot,
+      checkerX: 0,
+      checkerZ: 0,
+      checkerReach: 0,
+      checkerBall: kind === 'Checkerball' ? 0.45 : 0,
+      ripple: 140,
+      swell: 2.8,
+      phase: -Math.PI / 2,
+    }
+    const sim = new Simulation()
+    const sensors = []
+    sim.waterInput = { impact: (_, id) => sensors.push(id), sampleWater() {} }
+    if (!s.checkerBall)
+      sim.bodies.push({ kind, p: new Vector3(), v: new Vector3(), radius: 0.15, age: 0, skips: 0, angle: 0 })
+    else sim.syncChecker(s)
+    const b = sim.bodies[0]
+    const half = m.halfHeight(b, s)
+    b.p.y = half + 0.005
+    b.v.set(0, -2, 0)
+    sim.tick(s)
+    assert.ok(b.p.y - half < 0 && b.p.y - half > sim.poolLevel(s, 0, 0), kind)
+    assert.equal(sim.impacts.length + sensors.length, 0, kind)
+    for (let i = 0; i < 20 && !sim.impacts.length; i++) sim.tick(s)
+    assert.equal(sim.impacts.length, 1, kind)
+    assert.equal(sensors.length, 1, kind)
+    assert.ok(b.p.y - half <= sim.poolLevel(s, 0, 0) + 0.001, kind)
+  }
+})
+
+test('skipping stones and floating objects exchange impulses with the checker and alter the next landing', () => {
+  for (const stone of [true, false]) {
+    const s = { ...checkerShot, checkerReach: 0, skipRadius: 0.22, radius: 0.38, ball: 'Steel' }
+    const sim = new Simulation()
+    const b = sim.syncChecker(s)
+    const x = b.p.x
+    if (stone) sim.skip(b.p, new Vector3(1, 0, 0), s)
+    else sim.float(b.p, s)
+    const other = sim.bodies[1]
+    other.p.copy(b.p)
+    other.p.x -= b.radius + other.radius + 0.03
+    other.v.copy(b.v)
+    other.v.x = 10
+    sim.tick(s)
+    assert.ok(other.v.x < 10 && b.v.x > 1)
+    assert.ok(other.p.distanceTo(b.p) >= b.radius + other.radius - 1e-6)
+    for (let i = 0; i < 180 && !sim.impacts.length; i++) sim.tick(s)
+    assert.ok(sim.impacts.some((hit) => hit.x > x + 1))
+    assert.ok(b.p.x > x + 1)
+  }
+})
+
+test('a ledge supports each shape at its bottom and makes no ghost rings under dry ground', () => {
+  const s = { ...checkerShot, checkerReach: 0, radius: 0.4 }
+  for (const [kind, half] of [
+    ['Checkerball', 0.64],
+    ['Ball', 0.4],
+    ['Crate', 0.32],
+    ['Door', 0.0372],
+    ['Oil drum', 0.575],
+  ]) {
+    const sim = new Simulation()
+    sim.terrain = { at: () => 1.8, normal: () => new Vector3(0, 1, 0) }
+    const settings = kind === 'Checkerball' ? s : { ...s, checkerBall: 0, ball: kind }
+    if (!settings.checkerBall) sim.float(new Vector3(0, 1.8, 1), settings)
+    let rose = false
+    for (let i = 0; i < 200; i++) {
+      sim.tick(settings)
+      const [b] = sim.bodies
+      const support = kind === 'Checkerball' ? half * m.checkerUniforms(s, b)[8] : half
+      assert.ok(b.p.y >= 1.8 + support - 1e-6)
+      if (b.v.y > 0 && Math.abs(b.p.y - 1.8 - support) < 1e-6) rose = true
+    }
+    assert.ok(rose)
+    assert.equal(sim.impacts.length, 0)
+    assert.ok(sim.rings.every((v) => !v))
+  }
+})
+
+test('a bank stops lateral movement without teleporting the ball to the cliff top', () => {
+  const s = { ...checkerShot, checkerX: -0.01, checkerReach: 0 }
+  const sim = new Simulation()
+  sim.terrain = { at: (x) => (x < 0 ? -2 : 6), normal: () => new Vector3(-1, 0, 0) }
+  const b = sim.syncChecker(s)
+  b.v.set(5, 2, 0)
+  sim.tick(s)
+  assert.ok(b.p.x < 0 && b.v.x < 0 && b.p.y < 1)
+  assert.equal(sim.impacts.length, 0)
+})
+
+test('the upper channel receives checker impacts locally, and ripple zero mutes waves only', () => {
+  for (const checkerRipple of [0, 1]) {
+    const s = {
+      ...checkerShot,
+      riverEnabled: true,
+      checkerX: -0.72,
+      checkerZ: -4.8,
+      checkerBall: 0.33,
+      checkerReach: 0,
+      checkerRipple,
+    }
+    const sim = new Simulation()
+    const b = sim.syncChecker(s)
+    close(b.p.y - b.radius, m.riverAt(s, b.p.x, b.p.z).height)
+    for (let i = 0; i < 140; i++) sim.tick(s)
+    assert.equal(sim.impacts.length, 0)
+    assert.ok(sim.rings.every((v) => !v))
+    assert.equal(sim.riverWakes.data[3] > 0, !!checkerRipple)
+    assert.ok(b.p.y > 6 && b.v.y > 0)
+  }
+})
+
+test('the Amiga shot keeps one body across thirty seconds, pause, edits and a mid-contact file or link', async () => {
+  const index = m.sceneIndex('After the Test Card')
+  const s = preset(index),
+    sim = new Simulation(),
+    rig = new CameraRig()
+  sim.terrain = m.prepare(s).terrain
+  const b = sim.syncChecker(s)
+  for (let i = 0; i < 3800; i++) sim.tick(s)
+  assert.equal(sim.bodies.length, 1)
+  assert.equal(sim.bodies[0], b)
+  assert.ok(sim.impacts.length > 18)
+  for (let i = 0; i < 200 && b.drive.compression < 0.25; i++) sim.tick(s)
+  assert.ok(b.drive.compression >= 0.25)
+  sim.paused = true
+  const saved = m.sceneJSON(s, rig, sim, index)
+  const url = await m.shareURL(saved, m.playSite)
+  sim.advance(0.1, s)
+  assert.equal(m.sceneJSON(s, rig, sim, index), saved)
+  const loaded = []
+  for (const data of [saved, await m.readShare(new URL(url).hash)]) {
+    const next = new Simulation()
+    next.terrain = sim.terrain
+    m.restoreScene(data, new CameraRig(), next)
+    assert.deepEqual(next.bodies, sim.bodies)
+    assert.deepEqual(next.rings, sim.rings)
+    loaded.push(next)
+  }
+  for (const mutate of [
+    (p) => p.bodies.push(p.bodies[0]),
+    (p) => {
+      p.bodies[0].drive.compression = 2
+    },
+    (p) => {
+      p.bodies[0].radius = 4
+    },
+    (p) => {
+      p.wakes.cursor = 10
+    },
+  ]) {
+    const invalid = JSON.parse(saved)
+    mutate(invalid.physics)
+    assert.throws(() => m.restoreScene(JSON.stringify(invalid), rig, sim))
+    assert.equal(m.sceneJSON(s, rig, sim, index), saved)
+  }
+  for (const state of [sim, ...loaded]) for (let i = 0; i < 210; i++) state.tick(s)
+  for (const state of loaded) assert.deepEqual(state.bodies, sim.bodies)
+  const xyz = b.p.clone()
+  const retuned = { ...s, checkerRate: 1.2, checkerSpin: -1.4, gravity: 19, checkerHeight: 4.9 }
+  const data = m.checkerUniforms(retuned, sim.syncChecker(retuned), sim.fractionalTime)
+  assert.deepEqual(data.slice(0, 3), xyz.toArray())
+  close(data[7], b.angle)
+  sim.tick(retuned)
+  assert.ok(b.p.distanceTo(xyz) < 0.1)
+  sim.syncChecker({ ...s, checkerBall: 0 })
+  assert.equal(sim.bodies.length, 0)
+  assert.notEqual(sim.syncChecker(s), b)
+  sim.clear()
+  assert.equal(sim.bodies.length, 0)
 })
 
 test('wire models are finite, identified triangle batches with normalized transformed normals', () => {
@@ -221,22 +465,73 @@ test('wire models are finite, identified triangle batches with normalized transf
   }
 })
 
-test('closed maze stays on empty cells and vector instances include all 32 tesseract edges', () => {
-  const p = m.idleUniforms({ ...defaults, brickMaze: 1 }, 0)
-  const rows = p.slice(-12)
+test('the projected tesseract draws exactly 32 edges when enabled', () => {
   assert.equal(m.vectorCount(defaults), 0)
   assert.equal(m.vectorCount({ ...defaults, hypercube: 1 }), 32)
-  assert.equal(m.vectorCount({ ...defaults, mystify: 1, mystCorners: 2, mystCopies: 7 }), 7)
-  assert.equal(m.vectorCount({ ...defaults, mystify: 1, mystCorners: 8, mystCopies: 7, hypercube: 1 }), 88)
-  for (let i = -650; i <= 650; i++) {
-    const d = i * 0.082
-    const [x, y, u, v] = m.mazePose(d)
-    assert.equal(rows[Math.floor(y)] & (1 << Math.floor(x)), 0)
-    close(Math.hypot(u, v), 1)
-    m.mazePose(d + m.mazeLength).forEach((n, j) => {
-      close(n, [x, y, u, v][j])
-    })
+})
+
+test('desktop camera paths leave the lip, plunge and pool inside the frame', () => {
+  for (const { name } of [...m.saverScenes, ...m.afterHours, ...m.idleTour]) {
+    const s = preset(m.sceneIndex(name))
+    const camera = new CameraRig()
+    camera.frame(s)
+    assert.ok(s.flow > 0 && s.saverDim < 0.5, name)
+    for (const aspect of [16 / 9, 9 / 16])
+      for (const elapsed of [0, 7.25, 18, 34.4]) {
+        camera.arrival = s.settle + elapsed
+        camera.clock = elapsed * s.drift
+        camera.update(aspect, s.fov, 0, s)
+        const lip = new Vector3(-0.72, 6.48, -3.26).applyMatrix4(camera.vp)
+        const plunge = new Vector3(-0.53, 0, -1).applyMatrix4(camera.vp)
+        const pool = new Vector3(-0.53, 0, 2.5).applyMatrix4(camera.vp)
+        const where = `${name} · ${elapsed}s · ${aspect}`
+        for (const point of [lip, plunge, pool])
+          assert.ok(Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.94 && point.z < 1, where)
+        assert.ok(lip.y - plunge.y > 0.48 && plunge.y > pool.y && plunge.y > -0.64, where)
+      }
   }
+})
+
+test('desktop props use the shared scene pass and only submerged props skip the mirror', () => {
+  const draws = []
+  const pass = {
+    setPipeline: (id) => draws.push(id),
+    setVertexBuffer() {},
+    draw: (n, instances) => assert.ok(n % 3 === 0 && instances > 0),
+  }
+  const catalog = m.sceneProps.filter((prop) => prop.module === 'saver')
+  const props = new m.PropPass(
+    (prop) => prop.id,
+    (mesh) => ({ size: mesh.byteLength, destroy() {} }),
+    catalog,
+  )
+  props.draw(pass, defaults, 0)
+  assert.deepEqual(draws, [])
+  const s = {
+    ...defaults, pipes: 1, aquarium: 1, tankShoals: 4, tankBubbles: 1, saverCity: 1,
+    hypercube: 1, saverStars: 1, lattice: 1, ribbons: 1, saverRose: 1, toasters: 1, toastSlices: 1,
+    toastOrbit: 0.57, saverSpan: 1.26,
+  }
+  assert.deepEqual(m.saverUniforms(s).slice(-2), [s.saverSpan, s.toastOrbit])
+  assert.equal(catalog.find((prop) => prop.id === 'shoal').instances(s), 12)
+  props.draw(pass, s, 0)
+  const live = draws.splice(0)
+  for (const id of ['shoal', 'aerator', 'manifold', 'skyline', 'toaster', 'ring', 'spoke', 'rose', 'ribbon', 'star', 'hyper'])
+    assert.ok(live.includes(id), id)
+  props.draw(pass, s, 0, true)
+  assert.deepEqual(draws, live.filter((id) => id !== 'shoal' && id !== 'aerator'))
+  props.destroy()
+})
+
+test('retitled desktop scene restores old links, saved scenes and tour cues', async () => {
+  const scene = 'Somebody Left the Maze On'
+  const name = 'Somebody Left the Lights On'
+  const index = m.sceneIndex(name)
+  assert.equal(decoded(await m.readShare('#p=1teijq9')).index, index)
+  const saved = JSON.parse(m.sceneJSON(preset(index), new CameraRig(), new Simulation(), index))
+  assert.equal(decoded(JSON.stringify({ ...saved, preset: scene })).index, index)
+  const cue = { ...m.tours[0].cues[0], scene }
+  assert.equal(m.parseTour(JSON.stringify({ ...m.tours[0], cues: [cue] })).cues[0].scene, name)
 })
 test('Julia After Rain can be rebuilt with the demo selector off', () => {
   const tour = m.tours.find((t) => t.name === 'Julia After Rain')
@@ -335,7 +630,12 @@ test('old links without climate clocks still load, and newly shared A/B preserve
   assert.equal(m.restoreScene(restored, camera, sim).settings.slant, -2.5)
   assert.equal(sim.paused, true)
   assert.equal(sim.time, 81)
+  const flight = m.fallTime(a)
+  const at = () => sim.transit.uniforms(a, sim.time, m.riverFlow(a), flight)
+  const [seconds, cycles] = at()
   sim.tick(a)
+  close(at()[0], seconds + a.fallDirection * STEP)
+  close(at()[1], cycles + (a.fallDirection * STEP) / flight)
   const mix = new m.Crossfader({ index: 0, settings: a }, 1)
   mix.seek(0.37)
   const state = m.sceneJSON(mix.frame().settings, camera, sim, 0, mix.serialize())
@@ -429,4 +729,101 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
   assert.deepEqual(grow(4, 4, 3), [0, 0, 0])
   assert.deepEqual(grow(4, 1, -1.5), [0, 0, 0])
   assert.deepEqual(grow(6.4375, 1, 3), [0, 0, 0])
+})
+
+test('sidechain feedback exports the completed phase even before the first 30-second checkpoint', async () => {
+  const base = m.validateSettings({
+    ...m.preset(0),
+    chainDepth: 100,
+    routes: { rateA: 16, flow: 1 },
+    routeAmounts: { rateA: { 16: 0.8 } },
+    depthA: 20,
+    rateA: 0.25,
+    shapeA: 'Sine',
+    phaseA: 0,
+  })
+  const sim = new m.Simulation()
+  for (let n = 0; n < 57; n++) sim.advance(1 / 60, m.liveSettings(base, sim, 0.5))
+  const before = m.liveSettings(base, sim, 0)
+  const json = m.sceneJSON(base, new m.CameraRig(), sim, 0)
+  const hash = new URL(await m.shareURL(json, m.playSite)).hash
+  for (const file of [json, await m.readShare(hash)]) {
+    const next = new m.Simulation()
+    const { settings } = m.restoreScene(file, new m.CameraRig(), next)
+    const after = m.liveSettings(settings, next, 0)
+    close(after.lfoClock.cycles[0], before.lfoClock.cycles[0])
+    close(after.flow, before.flow)
+  }
+})
+
+test('time scale controlled by a square wave integrates to equal time at different render rates', () => {
+  const s = m.validateSettings({
+    ...m.defaults,
+    timeScale: 1,
+    routes: { timeScale: 1 },
+    rateA: 10,
+    shapeA: 'Square',
+    depthA: 40,
+    phaseA: 30,
+  })
+  const clocks = [24, 30, 50, 59, 60, 75, 90, 120, 144, 240].map((fps) => {
+    const sim = new m.Simulation()
+    for (let i = 0; i < 2 * fps; i++) m.advanceLive(sim, 1 / fps, s)
+    close(sim.signalTime, 2)
+    return sim.time
+  })
+  for (const t of clocks) close(t, 2, m.STEP)
+})
+
+test('file and share preserve substep time on pause and restore, even below 120 Hz', async () => {
+  const sim = new Simulation(),
+    rig = new CameraRig()
+  const base = { ...preset(0), timeScale: 0.63 }
+  m.advanceLive(sim, 1 / 59, base)
+  assert.ok(sim.remainder > 0)
+  sim.paused = true
+  assert.equal(sim.fractionalTime, 0)
+  const file = m.sceneJSON(base, rig, sim, 0)
+  const link = await m.shareURL(file, m.playSite)
+  for (const data of [file, await m.readShare(new URL(link).hash)]) {
+    const next = new Simulation()
+    const { settings } = m.restoreScene(data, rig, next)
+    close(next.remainder, sim.remainder)
+    next.paused = false
+    m.advanceLive(next, 1 / 90, settings)
+    close(next.time, 2 * STEP)
+    close(next.remainder, (1 / 59 + 1 / 90) * base.timeScale - 2 * STEP)
+  }
+  const bad = JSON.parse(file)
+  bad.physics.remainder = 1
+  assert.throws(() => m.restoreScene(JSON.stringify(bad), rig, sim))
+})
+
+test('returning to an A/B endpoint retains feedback driven from inside a short morph', () => {
+  const scene = (rateA) =>
+    m.validateSettings({
+      ...preset(0),
+      routes: { rateA: 2, flow: 1 },
+      rateA,
+      rateB: 0.01,
+      shapeB: 'Square',
+      depthA: 30,
+      depthB: 10,
+    })
+  const mix = new m.Crossfader({ index: 0, settings: scene(0.11) }, 0)
+  mix.seek(1)
+  mix.edit(scene(9))
+  const sim = new Simulation()
+  for (let i = 0; i < 60; i++) {
+    mix.seek(0.48 * Math.sin((Math.PI * i) / 60))
+    m.advanceLive(sim, 1 / 60, mix.frame().settings)
+  }
+  for (const p of [0.001, 0]) {
+    mix.seek(p)
+    const before = m.liveSettings(mix.frame().settings, sim)
+    const restored = m.Crossfader.restore(mix.serialize(sim.signalTime))
+    const after = m.liveSettings(restored.frame().settings, sim)
+    close(after.flow, before.flow)
+    close(after.lfoClock.cycles[0], before.lfoClock.cycles[0])
+  }
 })

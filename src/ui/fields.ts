@@ -241,7 +241,7 @@ export class FlowSelect extends LitElement {
   declare options: readonly string[]
   static override styles = [focusStyles, selectStyles]
   private readonly option = (o: string) =>
-    html`<option value=${o} ?selected=${o === this.value}>${o}</option>`
+    html`<option value=${o} ?selected=${o === this.value}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
   private choices() {
     if (this.field !== 'theme') return this.options.map(this.option)
     const groups = new Map<string, string[]>()

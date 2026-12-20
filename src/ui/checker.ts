@@ -2,7 +2,7 @@ import { checker, checkerRecipes } from '../sim/checker'
 import type { ParameterBankSpec } from './parameter-bank'
 export const checkerBank: ParameterBankSpec = {
   title: 'checkerball',
-  help: 'The red and white ball follows the scene gravity. Try a low angle to see its soft shadow, reflection and wake.',
+  help: 'Try skipping a stone into the ball. Set Bounce height and Bounce travel to zero to let it float with the current.',
   recipes: checkerRecipes,
   base: checker.defaults,
   fields: ['checkerBall', 'checkerFloor', 'checkerHeight', 'checkerSpin', 'checkerHue'],

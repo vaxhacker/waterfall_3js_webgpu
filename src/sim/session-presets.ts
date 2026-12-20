@@ -4,6 +4,7 @@ import { eqRecipes } from './equalizer'
 import { reverbPresets } from './reverb-design'
 import { beatPresets } from './rhythm'
 import { synthPresets } from './sequencer'
+import { dubNotes, dubSessions } from './dub-sessions'
 
 const eq = eqRecipes('audio')
 
@@ -178,20 +179,23 @@ export function makeSessions(patch: (settings: Partial<AudioDesign>) => AudioDes
       audioChantPace: 0.8,
       audioPad: 26,
       audioChoir: 18,
-      audioVowel: 78,
+      audioVowel: 61,
       audioField: 19,
       audioCalls: 46,
       audioCallGap: 9.7,
-      audioGrains: 49,
+      audioGrains: 34,
       audioDensity: 17,
-      audioPitch: 5,
+      audioPitch: 0,
       audioReverse: 97,
-      audioResonance: 91,
+      audioResonance: 79,
       audioOrbit: 41,
       audioEcho: 16,
       audioReverb: 53,
       audioWander: 2.8,
-      audioTail: 4.2,
+      audioTail: 3.3,
+      audioDamping: 3400,
+      audioCutoff: 4910,
+      audioEqDGain: -2.2,
     }),
     'Cloister at dusk': take({
       ...chantPresets['Gregorian line'],
@@ -218,22 +222,23 @@ export function makeSessions(patch: (settings: Partial<AudioDesign>) => AudioDes
       ...chantPresets['Open fifth'],
       audioTempo: 54,
       audioRoot: 98,
-      audioChant: 79,
+      audioChant: 65,
       audioChantLegato: 88,
       audioChantPace: 0.9,
       audioChantVibrato: 9,
-      audioChantWidth: 43,
+      audioChantWidth: 24,
       audioField: 4,
       audioSpray: 0,
       audioPad: 16,
       audioDetune: 4,
       audioDrift: 59,
       audioRoom: 3,
-      audioReverb: 49,
+      audioReverb: 40,
       audioPredelay: 112,
       audioDamping: 3780,
-      audioLowCut: 93,
-      audioWidth: 128,
+      audioLowCut: 171,
+      audioWidth: 91,
+      audioEqTrim: -2.6,
       audioEarly: 17,
       audioCutoff: 5140,
       audioOrbit: 14,
@@ -243,6 +248,7 @@ export function makeSessions(patch: (settings: Partial<AudioDesign>) => AudioDes
       audioTempo: 76,
       audioRoot: 147,
       audioChant: 76,
+      audioChantWidth: 38,
       audioField: 34,
       audioSpray: 4,
       audioPulse: 22,
@@ -270,6 +276,7 @@ export function makeSessions(patch: (settings: Partial<AudioDesign>) => AudioDes
       audioTempo: 56,
       audioRoot: 110,
       audioChant: 68,
+      audioChantWidth: 29,
       audioChantMouth: 49,
       audioChantBreath: 48,
       audioField: 28,
@@ -290,6 +297,7 @@ export function makeSessions(patch: (settings: Partial<AudioDesign>) => AudioDes
       audioDamping: 3700,
       audioWander: 1.8,
     }),
+    ...dubSessions(take),
   }
 }
 
@@ -307,4 +315,5 @@ export const sessionNotes: Record<keyof ReturnType<typeof makeSessions>, string>
   'The long aisle': 'Parallel fifths bloom in a vast reactor hall above a low, slowly beating drone.',
   'River lanterns': 'Two groups exchange Thai-inspired wordless phrases over wood taps and running water.',
   'Returning light': 'A low call gives way to a high answer across a lake as the tide rolls back in.',
+  ...dubNotes,
 }

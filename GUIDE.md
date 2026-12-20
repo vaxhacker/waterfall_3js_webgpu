@@ -2,9 +2,9 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to find 400 scenes in 57 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to find 417 scenes in 59 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
 
-[Gallery of all 400 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
+[Gallery of all 417 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
 
 **Press F** or open **Tours → Showcase** for a minute of continuous playback. Use **← →** to navigate and **T** to hold. Click, scroll or press **Esc** to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
 
@@ -233,7 +233,7 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
 - Of the 1,696 numeric sliders, 1,583 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. Its 13 topic tabs hold all 174 readings. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+**Live math** opens on a six-reading overview. The 13 topic tabs show 190 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Score a scene
 
@@ -289,6 +289,17 @@ The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=
 3. Tap the pink dot on a slider such as Flow rate or Spray. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
+### Mix the channels
+
+Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
+
+[![The Mixer with all 15 channels in one row and the crickets’ EQ open](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+
+1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Use **S** on a strip to listen to one voice at a time. Solo a second one to hear the pair. **Clear solos** brings back the ensemble. **M** silences both a strip and its room send.
+2. Switch the row of faders between **Levels**, **Pan** and **Reverb sends**. Double-click a fader to reset it. **+ In** brings an idle voice into the mix. Check the master peak as you add voices.
+3. Click the name above a fader. Drag a point in that channel’s EQ to change frequency and gain. **Mid Q** narrows or widens the middle band. Try cutting air on the falls and leaving the birds bright. **Bypass** preserves the curve, while **Flat** resets the tone controls.
+4. Click the channel name again to release it. **EQ** opens the six-band output response for the entire generated mix. For reactive visuals, use the input EQ under **Audio visualizer**. A shared tab feeds the detector without sending a duplicate track to the speakers.
+
 ### Build the soundtrack
 
 Under **Make sound**, shape voices and percussion, pan individual channels, mute or solo them and control how much each sends to the room. The Rhythm panel arranges hits on three Euclidean rings. Compare two different cycle lengths over the same audio clock. Output EQ affects the generated sound.
@@ -313,6 +324,37 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 ![Ember Grotto with four color treatments](renders/Color.webp)
 
 ![Pinned color probe over the live scene](renders/Probe.webp)
+
+## Photograph a drop
+
+[![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](renders/Inside-the-drop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b)
+
+Start with [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897). Pause with **Space** to inspect the bubbles. For your own shot, press **P** and pin a solid surface or a sheet of water. Select **Macro here** to aim at that point at 1∶8. Under **Render → Lens & bokeh → Macro lens**, increase magnification gradually. At 1∶1 a 24 mm sensor sees about 24 mm vertically at focus. Orbit gently before approaching a concave face.
+
+- **Camera rail** moves the camera. **Fine focus** moves the plane of best focus in millimetres. **Focus travel** sweeps across the subject. Raise **Sharp depth** to keep a thicker slice clear using the depth filter.
+- At magnification *m*, effective aperture is approximately *N* × (1 + *m*). **Extension compensation** can restore the resulting loss of light. The displayed working distance uses a thin lens with a near limit. Set magnification to zero to leave macro mode.
+- Try [Liquid Negative](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo). **Fluid → Mercury** selects the reflective liquid. Start with **Spun silver**, then increase roughness for a satin highlight. Share links keep the original Liquid metal identifier.
+
+**Fluid → Water light & rainbows** controls the brightness of the body, foam cells, bright edges and filaments. In [The Sun at Your Back](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t80a4h), choose **Double bow**. Turn away from the spray or change the light angle to move out of the arc. Compare [A Bow by Moonlight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wdon6q). The primary arc follows the direction opposite the light. Only droplets in that direction contribute.
+
+## Suspend a liquid lens
+
+[![The eight compositions in Weightless Records](renders/Weightless.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q)
+
+Open **Fluid → Suspended spheres**. Each recipe sets ordinary sliders. Save a link before switching if you want to keep an arrangement.
+
+| Recipe | Experiment |
+| --- | --- |
+| Clear | Place one lens over the lip. Move it sideways to see the image turn over inside. |
+| Archipelago | Change the seed and spacing to break up the cluster. Add satellite beads. |
+| Necklace | Tilt the group and adjust the ring. A small orbit keeps the gaps moving. |
+| Chrome | Raise the roughness to soften the reflected sky. |
+| Soap | Change film depth to move the colours while keeping refraction low. |
+| Division | Adjust the gap and merging strength, then slow the pulse to see the neck open. |
+| As poured | Change the liquid in the fall and watch the lenses inherit its finish. |
+| Off | Remove the group and skip the sphere draw. |
+
+Up to 32 primary lenses and 64 satellites follow reproducible paths in simulation time. Their surface model preserves ellipsoid volume during stretching and approximates a neck between neighbours. The group stays suspended when gravity changes. For an object that falls under gravity and hits the pool, choose **Drop** instead. [See all eight shots](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q)
 
 ## Compose the image
 
@@ -360,9 +402,9 @@ Use **Render** to stack these stages. Color and display effects stay out of the 
 4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
 5. **Interface glass** adjusts the windows independently of the image. Try Aero glass or choose the tint, accent, saturation, opacity, blur, sheen, rim light and corners. The JSON and embedded scene include the interface theme, custom values and LFO routes. Captures omit the interface.
 
-[![Eight moving desktop experiments ranging from a maze to a tesseract](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
+[![Eight desktop experiments with colour cycles and tesseracts](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
 
-Try **World → Classic screensavers** to combine lines, thin-film bubbles, interference, a raycast brick maze and a projected four-dimensional cube. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
+Try **World → Classic screensavers** to combine lines, thin-film bubbles, interference, flying toasters and a projected four-dimensional cube. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
 
 | Windows 3.11 | Amiga Workbench | Mac OS X Aqua |
 | --- | --- | --- |
@@ -514,6 +556,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | [ / ] | Previous / next preset |
 | P | Toggle the pixel and surface probe |
 | K | Open or close Scene macros |
+| L | Open or close the channel mixer |
 | / | Open the A/B scene crossfader |
 | Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
 | F / U / V | Showcase / instant replay / video recorder |
@@ -537,6 +580,10 @@ Hover or keyboard-focus an inspector control for a short explanation. On narrow 
 ![Performance panel with a custom 640-pixel ceiling and 24 FPS frame cap](renders/Device-limits.png)
 
 The effects column lists the four optional passes in this panel. A check allows the scene to use an effect. Clearing it skips that effect everywhere. The frame cap controls how often the simulator submits a new frame. Quality lock lets Auto reduce the resolution when the frame rate falls short. Fixed sizes still respect the maximum edge. Auto on Low may use just 1100 pixels on the long side and reduce that further during motion.
+
+**Auto fit** starts conservatively, then uses sustained frame timing to choose a resolution and effects budget. It can move down quickly under a heavy load and waits for stable headroom before moving back up. A coarse starting level expires after a week. **Recheck** runs the measurement again. A manual profile takes priority until you return to Auto fit.
+
+For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
 The panel shows the actual size next to the effective quality. **Render** keeps the requested scene settings, so you can edit and share a 4K scene from a smaller screen. A local cap also applies to stills and recording. Finish recording before changing it. Only benchmarks that fit within the limits are offered. **Quick check** stays available for an unscored run.
 
@@ -618,6 +665,8 @@ Run `npm run play -- --test --tab-audio` to exercise the browser picker with sim
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
 
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
+
+The [test audit](docs/TEST-AUDIT.md) lists the edge cases that escaped earlier runs and the newly added checks. Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
 

@@ -5,6 +5,7 @@ import {
   frameCaps,
   maxEdges,
   optionalPasses,
+  renderScales,
   sameLimits,
   unrestricted,
 } from '../sim/device-budget'
@@ -38,6 +39,10 @@ const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
+    automatic: { type: Boolean },
+    assessment: {},
+    measured: { type: Number },
+    software: { type: Boolean },
     actual: {},
     saved: { type: Boolean },
     temporary: { type: Boolean },
@@ -46,6 +51,10 @@ export class DeviceLimitsPanel extends LitElement {
   static override styles = [...foundation, style]
   declare limits: DeviceLimits
   declare actual?: string
+  declare automatic: boolean
+  declare assessment: string
+  declare measured: number
+  declare software: boolean
   declare saved: boolean
   declare temporary: boolean
   declare locked: boolean
@@ -59,7 +68,7 @@ export class DeviceLimitsPanel extends LitElement {
   private apply(patch: Partial<DeviceLimits>) {
     if (!this.locked) emit(this, 'limits-change', { ...this.limits, ...patch })
   }
-  private choice<K extends 'edge' | 'quality' | 'fps' | 'target'>(
+  private choice<K extends 'edge' | 'quality' | 'fps' | 'target' | 'renderScale'>(
     key: K,
     label: string,
     hint: string,
@@ -80,11 +89,28 @@ export class DeviceLimitsPanel extends LitElement {
     return html`<fieldset ?disabled=${this.locked}>
       <legend>Device limits</legend>
       <span class="actual">${this.actual}</span>
+      <div class="automatic">
+        <button type="button" aria-pressed=${this.automatic}
+          title="Use measured frame times to fit the picture to this device. Respects the scene’s lower settings. Choose a profile or edit any limit for manual control."
+          @click=${() => {
+            if (!this.locked) emit(this, 'limits-change', null)
+          }}>
+          ${this.automatic ? 'Recheck' : 'Auto fit'}
+        </button>
+        <span>
+          ${
+            this.automatic
+              ? html`<b>Auto fit</b> · ${this.assessment}${this.measured ? ' · ' + this.measured + ' FPS' : ''}
+            <small>${this.software ? 'Software rendering detected. Try enabling hardware acceleration.' : 'Adapts to frame time during playback. Change any limit to switch to manual.'}</small>`
+              : html`<small>Choose Auto fit to adjust picture quality and resolution during playback.</small>`
+          }
+        </span>
+      </div>
       <div class="profiles">
         ${(Object.keys(deviceProfiles) as (keyof typeof deviceProfiles)[]).map(
           (name) => html`<button
           type="button" title=${hints[name]} aria-description=${hints[name]}
-          aria-pressed=${sameLimits(limits, deviceProfiles[name])}
+          aria-pressed=${!this.automatic && sameLimits(limits, deviceProfiles[name])}
           @click=${() => this.apply(deviceProfiles[name])}
         >${name}</button>`,
         )}
@@ -100,6 +126,19 @@ export class DeviceLimitsPanel extends LitElement {
           frameTargets.filter((hz) => !limits.fps || hz <= limits.fps),
           formatRate,
         )}
+        ${this.choice(
+          'renderScale',
+          'Render scale',
+          'Draw the world at a lower resolution and rebuild edges at the output size. Native skips this pass. Screenshots keep their full detail.',
+          renderScales,
+          (value) => (value === 100 ? 'Native' : `${value}% · ${Math.round(value ** 2 / 100)}% pixels`),
+        )}
+        <label title="Add local contrast after reconstruction. Reduce it if the spray looks grainy.">
+          <span>Sharpness ${limits.renderScale === 100 ? '' : limits.sharpness + '%'}</span>
+          <input aria-label="Reconstruction sharpness" type="range" min="0" max="100" step="1"
+            .value=${String(limits.sharpness)} ?disabled=${limits.renderScale === 100}
+            @input=${(e: Event) => this.apply({ sharpness: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        </label>
       </div>
       <details>
         <summary>Allowed effects</summary>
@@ -107,8 +146,8 @@ export class DeviceLimitsPanel extends LitElement {
           ${optionalPasses.map((key) => html`<label><input type="checkbox" .checked=${limits[key]} @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}/>${effects[key]}</label>`)}
         </div>
       </details>
-      <small>${this.locked ? 'Finish recording to change limits.' : this.temporary ? 'Temporary light start. Choose a profile to save it.' : !this.saved ? 'Storage unavailable. Changes apply to this tab.' : 'Saved in this browser across all scenes and tours. Exports use these limits.'}</small>
-      ${this.temporary && !this.locked ? html`<button class="save" @click=${() => this.apply(limits)}>Keep these limits</button>` : nothing}
+      <small>${this.locked ? 'Finish recording to change limits.' : this.temporary ? 'Temporary light start. Choose a profile to save it.' : !this.saved ? 'Storage unavailable. Changes apply to this tab.' : this.automatic ? 'Only the starting quality is remembered here. Exports use the current limits.' : 'Saved in this browser across all scenes and tours. Exports use these limits.'}</small>
+      ${(this.temporary || this.automatic) && !this.locked ? html`<button class="save" @click=${() => this.apply(limits)}>Keep these limits</button>` : nothing}
     </fieldset>`
   }
 }

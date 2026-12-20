@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { measureHandoffs } from './studio-tours.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/tours'
+      export { sessionPresets } from './src/sim/audio-design'
+      export { dubNotes } from './src/sim/dub-sessions'
       export { highlights } from './src/sim/show'
       export * from './src/sim/transition'
       export { present } from './src/ui/present'
@@ -24,7 +27,10 @@ const { outputFiles } = await build({
 })
 const {
   highlights,
+  sessionPresets,
+  dubNotes,
   galleryTour,
+  galleryCue,
   cue,
   cueSettings,
   parseTour,
@@ -141,6 +147,58 @@ test('cue jumps reset the clock, rearm waits and honor the last non-looping scen
   assert.equal(player.held, true)
 })
 
+test('all factory tours, both showcases and the gallery keep the listening level, including zero', () => {
+  const gallery = galleryTour(0, cue('Hidden Sanctuary'))
+  for (const tour of [...tours, highlights(false), highlights(true), gallery]) {
+    const master = { ...preset(0), audioLevel: 0 }
+    for (const c of tour.cues) {
+      assert.equal(c.keepVolume, true, `${tour.name} / ${c.scene}`)
+      assert.equal(cueSettings(c, master).audioLevel, 0)
+    }
+  }
+  const authored = { ...cue('Hidden Sanctuary'), settings: { ...preset(0), audioLevel: 28 } }
+  assert.equal(cueSettings(authored, preset(0)).audioLevel, 28)
+})
+
+test('Dub at Low Water uses five editable session mixes in whole two-bar phrases', () => {
+  const dub = tours.find((t) => t.name === 'Dub at Low Water')
+  const names = Object.keys(dubNotes)
+  assert.deepEqual(parseTour(JSON.stringify(dub)), dub)
+  assert.equal(dub.cues.length, 5)
+  for (const [i, c] of dub.cues.entries()) {
+    const mix = sessionPresets[names[i]]
+    const live = cueSettings(c, preset(0))
+    for (const [key, value] of Object.entries(mix)) assert.equal(live[key], value, `${c.scene} ${key}`)
+    assert.equal(live.audioTempo, 108)
+    assert.equal(live.tempo, live.audioTempo)
+    const bar = 240 / live.tempo
+    assert.equal(transitionDuration(c), 2 * bar)
+    assert.equal(c.hold, 14 * bar)
+  }
+})
+
+test('tour meters compare the holds across a loop and skip passages without a hold', () => {
+  const blocks = (count, db) => Array(count).fill(db)
+  const levels = [
+    ...blocks(5, -100),
+    ...blocks(34, -20),
+    ...blocks(5, -7),
+    ...blocks(34, -24),
+    ...blocks(5, -7),
+    ...blocks(10, -20),
+  ]
+  const edges = [
+    { from: 'A', to: 'B', start: 3.9, end: 4.4 },
+    { from: 'B', to: 'A', start: 7.8, end: 8.3 },
+  ]
+  assert.deepEqual(measureHandoffs({ edges, levels }), [
+    { from: 'A', to: 'B', db: -4 },
+    { from: 'B', to: 'A', db: 4 },
+  ])
+  edges[1].start = edges[0].end
+  assert.deepEqual(measureHandoffs({ edges, levels }), [])
+})
+
 test('showcase tours include directed cameras, and Midnight desktop visits every saver once', () => {
   for (const name of ['The Orrery', 'From ice to ocean']) {
     const tour = tours.find((t) => t.name === name)
@@ -254,6 +312,14 @@ test('generated slideshows use the tour player, starting here and visiting each 
   const base = { ...cue('Victoria Falls', 1, 'Soft morph', 0.2, 0.3), swirl: 37 }
   for (const shuffle of [true, false]) {
     const raw = galleryTour(6, { ...base, shuffle }, () => 0.25)
+    const edited = raw.cues.map(({scene})=>galleryCue(scene, { ...base, shuffle, hold: 6.5 }))
+    const muted = { ...preset(1), audioLevel: 0 }
+    for(const [i, item] of edited.entries()){
+      assert.equal(item.scene, raw.cues[i].scene)
+      assert.equal(item.hold, 6.5)
+      assert.ok(!('shuffle' in item))
+      assert.equal(cueSettings(item, muted).audioLevel, 0)
+    }
     const tour = parseTour(JSON.stringify(raw))
     assert.equal(new Set(tour.cues.map((c) => c.scene)).size, tour.cues.length)
     const p = new TourPlayer(tour)

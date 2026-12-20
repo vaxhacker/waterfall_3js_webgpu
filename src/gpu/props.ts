@@ -1,6 +1,8 @@
+import { vectorCount } from '../sim/idle'
 import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
 import { mill, pavilion, saucer, tower, study } from './web-worlds'
+import { manifold } from './plumbing'
 import { macaw } from './macaw'
 
 type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
@@ -11,6 +13,7 @@ export type SceneProp = {
   vertex: string
   fragment: string
   transparent?: boolean
+  submerged?: boolean
   instances: (s: Settings) => number
   geometry: Geometry
 }
@@ -23,6 +26,18 @@ function archive(id: string, generate: () => Float32Array, instances: SceneProp[
     fragment: 'archiveFS',
     instances,
     geometry: { generate },
+  }
+}
+
+function line(id: string, segments: number, instances: SceneProp['instances']): SceneProp {
+  return {
+    id,
+    module: 'saver',
+    vertex: id + 'VS',
+    fragment: 'traceFS',
+    transparent: true,
+    instances,
+    geometry: { vertices: 6 * segments },
   }
 }
 
@@ -62,6 +77,7 @@ export const sceneProps: readonly SceneProp[] = [
   },
   {
     id: 'reef',
+    submerged: true,
     module: 'cascade',
     vertex: 'marineVS',
     fragment: 'marineFS',
@@ -82,6 +98,22 @@ export const sceneProps: readonly SceneProp[] = [
     geometry: { vertices: 64 * 32 * 6 },
   },
   {
+    id: 'skyline',
+    module: 'saver',
+    vertex: 'skylineVS',
+    fragment: 'skylineFS',
+    instances: (s) => (s.saverCity > 0 ? 3 * 22 : 0),
+    geometry: { vertices: 36 * 4 },
+  },
+  {
+    id: 'manifold',
+    module: 'saver',
+    vertex: 'manifoldVS',
+    fragment: 'manifoldFS',
+    instances: (s) => (s.pipes > 0 ? 2 : 0),
+    geometry: { generate: manifold },
+  },
+  {
     id: 'toaster',
     module: 'saver',
     vertex: 'breakfastVS',
@@ -97,6 +129,31 @@ export const sceneProps: readonly SceneProp[] = [
     instances: (s) => s.toastSlices,
     geometry: { generate: bread },
   },
+  {
+    id: 'shoal',
+    module: 'saver',
+    vertex: 'shoalVS',
+    fragment: 'shoalFS',
+    submerged: true,
+    instances: (s) => (s.aquarium > 0 ? 3 * Math.round(s.tankShoals) : 0),
+    geometry: { vertices: 6 * 20 * (20 + 5 * 3) },
+  },
+  {
+    id: 'aerator',
+    module: 'saver',
+    vertex: 'aeratorVS',
+    fragment: 'aeratorFS',
+    transparent: true,
+    submerged: true,
+    instances: (s) => (s.aquarium > 0 && s.tankBubbles > 0 ? 18 * Math.round(s.tankShoals) : 0),
+    geometry: { vertices: 6 },
+  },
+  line('hyper', 1, vectorCount),
+  line('star', 1, (s) => (s.saverStars > 0 ? 960 : 0)),
+  line('ring', 112, (s) => (s.lattice > 0 ? Math.round(s.tunnelDepth) : 0)),
+  line('spoke', 48, (s) => (s.lattice > 0 ? Math.round(s.tunnelSides) : 0)),
+  line('ribbon', 192, (s) => (s.ribbons > 0 ? Math.round(s.ribbonBands) : 0)),
+  line('rose', 384, (s) => (s.saverRose > 0 ? 7 : 0)),
   {
     id: 'spore',
     module: 'cascade',
@@ -115,28 +172,39 @@ export class PropPass {
     private readonly upload: (vertices: Float32Array) => GPUBuffer,
     private readonly catalog = sceneProps,
   ) {}
+  private mesh(item: SceneProp, level: number) {
+    const geometry = item.geometry
+    if ('vertices' in geometry) return geometry.vertices
+    const key = `${item.id}:${item.id === 'macaw' ? level : 0}`
+    let mesh = this.meshes.get(key)
+    if (!mesh) {
+      const vertices = geometry.generate(level)
+      if (!vertices.length || vertices.length % 24 !== 0)
+        throw Error('Invalid triangle data for ' + item.id)
+      mesh = this.upload(vertices)
+      this.meshes.set(key, mesh)
+    }
+    return mesh
+  }
+  warm(settings: Settings, level: number, compile: (item: SceneProp) => void) {
+    for (const item of this.catalog) {
+      if (item.instances(settings) <= 0) continue
+      compile(item)
+      this.mesh(item, level)
+    }
+  }
   draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false) {
     for (const item of this.catalog) {
-      if (mirror && item.id === 'reef') continue
+      if (mirror && item.submerged) continue
       const count = item.instances(settings)
       if (count <= 0) continue
       pass.setPipeline(this.pipeline(item))
-      const geometry = item.geometry
-      if ('vertices' in geometry) {
-        pass.draw(geometry.vertices, count)
-        continue
+      const mesh = this.mesh(item, level)
+      if (typeof mesh === 'number') pass.draw(mesh, count)
+      else {
+        pass.setVertexBuffer(0, mesh)
+        pass.draw(mesh.size / 32, count)
       }
-      const key = `${item.id}:${item.id === 'macaw' ? level : 0}`
-      let mesh = this.meshes.get(key)
-      if (!mesh) {
-        const vertices = geometry.generate(level)
-        if (!vertices.length || vertices.length % 24 !== 0)
-          throw Error('Invalid triangle data for ' + item.id)
-        mesh = this.upload(vertices)
-        this.meshes.set(key, mesh)
-      }
-      pass.setVertexBuffer(0, mesh)
-      pass.draw(mesh.size / 32, count)
     }
   }
   destroy() {

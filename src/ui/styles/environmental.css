@@ -1,0 +1,41 @@
+:host {
+  display: block;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+}
+div {
+  display: grid;
+  grid-template-columns: auto minmax(16px, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  color: var(--ui-muted);
+}
+b {
+  grid-column: 1 / -1;
+  font-weight: 550;
+  color: var(--aqua);
+}
+span:nth-of-type(even) {
+  text-align: right;
+}
+meter {
+  width: 100%;
+  height: 12px;
+  accent-color: #fa91bc;
+}
+meter::-webkit-meter-bar {
+  background: #ffffff22;
+  border: none;
+}
+meter::-webkit-meter-optimum-value {
+  background: #fa91bc;
+}
+meter::-moz-meter-bar {
+  background: #fa91bc;
+}
+i {
+  height: 4px;
+  width: max(2px, var(--length));
+  background: var(--aqua);
+  border-radius: var(--ui-radius);
+}

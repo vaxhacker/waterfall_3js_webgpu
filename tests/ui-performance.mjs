@@ -81,6 +81,8 @@ export async function profileInterface(page) {
       25,
       10,
     )
+    if (library.inspected !== cards[i % 6].querySelector('scene-thumb').index)
+      throw Error('Hover benchmark did not inspect the requested card')
     const search = root.querySelector('input')
     await measure('Filter and clear', async () => {
       for (const query of ['lunar falls', '']) {

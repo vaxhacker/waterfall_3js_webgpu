@@ -1,0 +1,111 @@
+import type { Settings } from '../sim/settings'
+import { Terrain } from '../sim/terrain'
+import { fieldKey, fieldScans } from './field'
+import type { LandscapeData } from './preparation'
+
+interface Result extends Omit<LandscapeData, 'terrain'> {
+  heights: Float32Array
+  id: number
+}
+
+/** A sequential worker keeps the vertex scratch buffer hot. Requests from
+ * a thumbnail sweep never replace the next destination of a playing tour. */
+export class LandscapeWorker {
+  private worker: Worker | undefined
+  private url = ''
+  private failed = false
+  private sequence = 0
+  private pending: ((result?: LandscapeData) => void) | undefined
+  async build(settings: Settings, miniature: boolean): Promise<LandscapeData | undefined> {
+    if (this.pending || this.failed || typeof Worker === 'undefined') return
+    try {
+      if (!this.worker) {
+        const text = document.getElementById('terrain-code')?.textContent
+        this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
+        const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
+        if (!url) return
+        this.worker = new Worker(url)
+        this.worker.onerror = this.worker.onmessageerror = () => this.fail()
+        this.worker.postMessage({ scans: fieldScans() })
+      }
+      const worker = this.worker
+      const id = ++this.sequence
+      const reply = new Promise<LandscapeData | undefined>((resolve) => {
+        this.pending = resolve
+        worker.onmessage = ({ data }: MessageEvent<Result>) => {
+          if (id !== data.id || worker !== this.worker) return
+          const terrain = new Terrain(new Float32Array(), 0, settings.basin, settings.depth)
+          terrain.heights.set(data.heights)
+          this.pending = undefined
+          resolve({
+            terrain,
+            vertices: data.vertices,
+            architecture: data.architecture,
+            solidCount: data.solidCount,
+            withoutHemp: data.withoutHemp,
+            field: data.field,
+          })
+        }
+      })
+      worker.postMessage({ id, settings, miniature })
+      // Failed workers report an error. A hung job must also yield to the
+      // normal CPU fallback, including in the single-file edition.
+      const timeout = setTimeout(() => this.fail(), 3000)
+      return reply.finally(() => clearTimeout(timeout))
+    } catch {
+      this.fail()
+      return
+    }
+  }
+  private fail() {
+    this.failed = true
+    this.release()
+  }
+  release() {
+    this.worker?.terminate()
+    this.worker = undefined
+    if (this.url) URL.revokeObjectURL(this.url)
+    this.url = ''
+    this.pending?.()
+    this.pending = undefined
+  }
+}
+
+// A still and a hover may ask for geometry at the same time. Serialize them
+// on one worker, skip canceled jobs, and retain only its last packed result.
+export class Miniatures {
+  private readonly worker = new LandscapeWorker()
+  private active: Promise<LandscapeData | undefined> | undefined
+  private last: { key: string; data: LandscapeData } | undefined
+  private idle = 0
+  private stopped = false
+
+  async build(settings: Settings, signal: AbortSignal) {
+    while (this.active) await this.active
+    if (this.stopped || signal.aborted) return
+    clearTimeout(this.idle)
+    try {
+      const key = fieldKey(settings)
+      if (this.last?.key === key) return this.last.data
+      this.active = this.worker.build(settings, true)
+      const data = await this.active
+      if (this.stopped || !data) return
+      this.last = { key, data }
+      if (!signal.aborted) return data
+    } finally {
+      this.active = undefined
+      if (!this.stopped) this.idle = window.setTimeout(() => this.release(), 3500)
+    }
+  }
+
+  private release() {
+    clearTimeout(this.idle)
+    this.worker.release()
+    this.last = undefined
+  }
+
+  dispose() {
+    this.stopped = true
+    this.release()
+  }
+}

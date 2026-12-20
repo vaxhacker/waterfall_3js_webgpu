@@ -164,7 +164,11 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   const calls = []
   const destroyed = []
   let allocations = 0
+  const synced = []
   const mock = (id) => ({
+    syncTerrain(settings, sim) {
+      synced.push([id, settings.region, sim])
+    },
     prefetch() {},
     clear() {},
     stageUpload() {},
@@ -201,6 +205,11 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   draw(0.25)
   const regionA = mix.slot('A').settings.region
   const regionB = mix.slot('B').settings.region
+  assert.deepEqual(
+    synced.map(([id, region]) => [id, region]),
+    [['B', regionB]],
+  )
+  assert.notEqual(synced[0][2], a)
   assert.deepEqual(calls, [
     ['B', 'texture', undefined, regionB],
     ['A', 'screen', 0.25, regionA],

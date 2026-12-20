@@ -169,6 +169,9 @@ test('preset tags follow active controls and omit dormant planet, weather and li
   assert.ok(settingTags({ ...basic, fallDirection: 0 }).includes('suspended'))
   assert.ok(settingTags({ ...basic, backdrop: 'Matrix rain' }).includes('terminal'))
   assert.ok(settingTags({ ...basic, pipes: 1 }).includes('screensaver'))
+  assert.ok(settingTags({ ...basic, pipes: 1 }).includes('manifold'))
+  const aquarium = settingTags({ ...basic, aquarium: 1 })
+  for (const key of ['aquarium', 'underwater', 'fish', 'shoals']) assert.ok(aquarium.includes(key), key)
   for (const key of ['planet', basic.planetType, 'lightning', basic.liquidB, 'campfire', 'mushrooms'])
     assert.ok(!base.includes(key), key)
   const edited = settingTags({

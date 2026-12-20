@@ -6,7 +6,7 @@ export const transitBank: ParameterBankSpec = {
   recipes: transitRecipes,
   base: stationArt.defaults,
   help: 'Place fare gates along the gallery or run a trolley over the water. The stops follow the gallery width, bay length and platform height.',
-  fields: ['transitGates', 'transitInset', 'transitInverted', 'trolleyCars'],
+  fields: ['transitCitadel', 'transitGates', 'transitInset', 'transitInverted', 'trolleyCars'],
   groups: [
     { title: 'Tracks', fields: ['trolleyX', 'trolleyY', 'trolleyZ', 'trolleyOverhead', 'trolleyTwin'] },
     { title: 'Timetable', fields: ['trolleyTravel', 'trolleyRate', 'transitRate'] },

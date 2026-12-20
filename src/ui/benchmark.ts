@@ -76,11 +76,12 @@ export class ScorePanel extends LitElement {
   }
   private permitted(mode: Course) {
     if (mode === 'Quick check') return true
-    const { edge, fps, quality, trace, shadows, ao } = this.lab.budget.limits
-    return !fps && quality === 'Ultra' && ao && trace && shadows && (!edge || edge >= courses[mode].width)
+    const { edge, fps, quality, trace, shadows, ao, renderScale } = this.lab.budget.limits
+    return renderScale === 100 && !fps && quality === 'Ultra' && ao && trace && shadows && (!edge || edge >= courses[mode].width)
   }
-  private applyLimits(event: CustomEvent<DeviceLimits>) {
-    this.lab.setLimits(event.detail)
+  private applyLimits(event: CustomEvent<DeviceLimits | null>) {
+    if(event.detail) this.lab.setLimits(event.detail)
+    else this.lab.recheck()
     if (!this.permitted(this.mode)) this.mode = 'Quick check'
     this.status = ''
     this.requestUpdate()
@@ -387,6 +388,10 @@ export class ScorePanel extends LitElement {
                   }
                   <device-limits
                     .limits=${this.lab.budget.limits}
+                    .automatic=${!!this.lab.fit}
+                    .assessment=${this.lab.fit ? (this.lab.sim.paused ? 'Resume to measure' : this.lab.fit.phase) : ''}
+                    .measured=${this.lab.fit?.fps ?? 0}
+                    .software=${this.lab.pacer.software}
                     .actual=${this.lab.dimensions + ' · ' + this.lab.budget.render(this.lab.settings).quality}
                     .locked=${!!this.lab.recordSize}
                     .saved=${this.lab.limitsSaved}
@@ -394,7 +399,7 @@ export class ScorePanel extends LitElement {
                     @limits-change=${this.applyLimits}
                   ></device-limits>
                   <strong class="course">Waterfall Sim score</strong>
-                  ${!this.permitted('4K Ultra') ? html`<small>Only tests that fit your device limits are available. Choose Unrestricted for all scores.</small>` : nothing}
+                  ${!this.permitted('4K Ultra') ? html`<small>Only tests that fit your device limits are available. Choose Unrestricted for native-resolution scores.</small>` : nothing}
                   <label
                     >Test resolution<select
                       @change=${(e: Event) => (this.mode = (e.target as HTMLSelectElement).value as Course)}

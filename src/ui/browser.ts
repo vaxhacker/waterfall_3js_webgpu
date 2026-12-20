@@ -11,6 +11,7 @@ import type { SlideOptions } from '../sim/slides'
 import type { Side } from '../sim/crossfader'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { cache } from 'lit/directives/cache.js'
 import { note } from '../sim/gallery'
 import {
   sceneCatalog as scenes,
@@ -143,26 +144,34 @@ export class PresetBrowser extends LitElement {
       (this.inspected >= 0 || (this.group === all && !this.query)) &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     )
-      this.cue(this.inspected < 0 ? this.index : this.inspected)
+      this.cue(this.inspected < 0 ? this.index : this.inspected, true)
   }
   private release = () => {
     clearTimeout(this.pending)
+    this.pending = 0
     this.stop?.()
     this.stop = undefined
     this.tiles?.resume()
     const canvas = this.renderRoot?.querySelector<HTMLCanvasElement>('.frame canvas')
     if (canvas) delete canvas.dataset.time
   }
-  private cue(i: number) {
-    if (!this.wide.matches || (i === this.inspected && this.stop)) return
+  private cue(i: number, initial = false) {
+    if (!this.wide.matches || (i === this.inspected && (this.stop || this.pending))) return
     this.release()
     this.tiles?.pause()
     this.inspected = i
-    this.pending = window.setTimeout(() => {
-      this.stop = this.preview?.(this.renderRoot.querySelector<HTMLCanvasElement>('.frame canvas')!, i)
-    }, 105)
+    // Start the selected scene ahead of the grid's stills. Keep the dwell
+    // on pointer movement so sweeping across a row doesn't start every scene.
+    const play = () => {
+      this.pending = 0
+      const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.frame canvas')
+      if (canvas && this.isConnected) this.stop = this.preview?.(canvas, i)
+    }
+    if (initial) play()
+    else this.pending = window.setTimeout(play, 105)
   }
   private filter(group: string, query: string) {
+    this.cancelHold()
     this.release()
     this.group = group
     this.query = query
@@ -201,96 +210,112 @@ export class PresetBrowser extends LitElement {
         ?.addEventListener('close', () => this.tiles?.resume(), { once: true })
     })
   }
-  private morphButton(i: number, detail = false) {
-    return html`<button
-      class=${detail ? 'morph load' : 'morph'}
-      aria-label=${detail ? 'Morph to' : `Morph to ${scenes[i]!.name}`}
-      aria-haspopup="dialog"
-      aria-keyshortcuts="ArrowDown"
-      title="Click to morph · Hold or press ↓ for timing and shape"
-      @pointerdown=${(e: PointerEvent) => {
-        this.cancelHold()
-        if (!e.isPrimary || e.button !== 0) return
-        this.origin = [e.clientX, e.clientY]
-        this.hold = window.setTimeout(() => this.openMorph(i), 440)
-      }}
-      @pointermove=${(e: PointerEvent) => {
-        if (this.origin && Math.hypot(this.origin[0] - e.clientX, this.origin[1] - e.clientY) > 9)
-          this.cancelHold()
-      }}
-      @pointercancel=${this.cancelHold}
-      @pointerleave=${this.cancelHold}
-      @pointerup=${this.cancelHold}
-      @contextmenu=${(e: Event) => {
-        e.preventDefault()
-        this.openMorph(i)
-      }}
-      @keydown=${(e: KeyboardEvent) => {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          this.openMorph(i)
-        }
-      }}
-      @click=${() => {
-        this.cancelHold()
-        if (!this.picker().shadowRoot?.querySelector('dialog[open]')) emit(this, 'morph', i)
-      }}
-    >
-      Morph to
-    </button>`
+  // Capture the non-bubbling entry and focus events once for the whole
+  // article. Moving between children of one card leaves its preview alone.
+  private readonly inspectCard = {
+    capture: true,
+    handleEvent: ({ target, type }: Event) => {
+      if (!(target instanceof HTMLButtonElement) || !target.classList.contains('card')) return
+      if (type === 'pointerleave' || type === 'blur') this.release()
+      else this.cue(Number(target.parentElement?.dataset.scene))
+    },
+  }
+  private activate(e: MouseEvent) {
+    const button = (e.target as Element).closest('button')
+    const item = button?.closest<HTMLElement>('[data-scene]')
+    if (!button || !item) return
+    const i = Number(item.dataset.scene)
+    if (button.classList.contains('morph')) {
+      this.cancelHold()
+      if (!this.picker().shadowRoot?.querySelector('dialog[open]')) emit(this, 'morph', i)
+    } else emit(this, button.classList.contains('mix') ? 'mix-with' : 'choose', i)
+  }
+  private morphTarget(e: Event) {
+    const item = (e.target as Element).closest('button.morph')?.closest<HTMLElement>('[data-scene]')
+    if (item) return Number(item.dataset.scene)
+  }
+  private startHold(e: PointerEvent) {
+    this.cancelHold()
+    if (!e.isPrimary || e.button !== 0) return
+    const i = this.morphTarget(e)
+    if (i === undefined) return
+    this.origin = [e.clientX, e.clientY]
+    this.hold = window.setTimeout(() => this.openMorph(i), 440)
+  }
+  private moveHold(e: PointerEvent) {
+    if (this.origin && Math.hypot(this.origin[0] - e.clientX, this.origin[1] - e.clientY) > 9)
+      this.cancelHold()
+  }
+  private showTiming(e: KeyboardEvent | MouseEvent) {
+    if (e instanceof KeyboardEvent && e.key !== 'ArrowDown') return
+    const i = this.morphTarget(e)
+    if (i === undefined) return
+    e.preventDefault()
+    this.openMorph(i)
+  }
+  private actions(scene: Scene, detail = false) {
+    if (this.endpoint)
+      return html`<button class="load" aria-label=${`Use ${scene.name} as scene ${this.endpoint}`}>
+        Use as ${this.endpoint}
+      </button>`
+    return html`
+      ${detail
+        ? nothing
+        : html`<button aria-label=${`Load ${scene.name}`} title="Switch to this scene immediately">
+            Load
+          </button>`}
+      <button
+        class=${detail ? 'morph load' : 'morph'}
+        aria-label=${detail ? 'Morph to' : `Morph to ${scene.name}`}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="ArrowDown"
+        title="Click to morph · Hold or press ↓ for timing and shape"
+      >
+        Morph to
+      </button>
+      <button
+        class="mix"
+        aria-label=${`A/B mix with ${scene.name}`}
+        title="Open the scene crossfader with your current settings on A and this preset on B."
+      >
+        A/B<span> mix</span>
+      </button>`
   }
   private card(scene: Scene) {
     const i = scene.index
-    return html`<div class="tile">
+    return html`<div class="tile" data-scene=${i}>
       <button
         class="card"
         data-tip=${this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
         aria-pressed=${i === this.index}
-        @pointerenter=${() => this.cue(i)}
-        @pointerleave=${this.release}
-        @focus=${() => this.cue(i)}
-        @blur=${this.release}
-        @click=${() => emit(this, 'choose', i)}
       >
         <scene-thumb class="picture" .index=${i} data-preview=${scene.lightning ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
         ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
         <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
       </button>
-      <div class="actions">
-        ${
-          this.endpoint
-            ? this.assign(i)
-            : html` <button
-                  aria-label=${`Load ${scene.name}`}
-                  title="Switch to this scene immediately"
-                  @click=${() => emit(this, 'choose', i)}
-                >
-                  Load
-                </button>
-                ${this.morphButton(i)} ${this.mix(i)}`
-        }
-      </div>
+      <div class="actions">${this.actions(scene)}</div>
     </div>`
   }
-  private assign(i: number) {
-    return html`<button
-      class="load"
-      aria-label=${`Use ${scenes[i]!.name} as scene ${this.endpoint}`}
-      @click=${() => emit(this, 'choose', i)}
-    >
-      Use as ${this.endpoint}
-    </button>`
+  private collections(sections: typeof groups) {
+    return sections.map(
+      ({ name, items }) =>
+        html`<div class="collection">
+          <h3>${name}<small>${String(items.length).padStart(2, '0')}</small></h3>
+          <div class="grid" style="--count:${items.length}">
+            ${items.map((item) => this.card(item))}
+          </div>
+        </div>`,
+    )
   }
-  private mix(i: number) {
-    return html`<button
-      class="mix"
-      aria-label=${`A/B mix with ${scenes[i]!.name}`}
-      title="Open the scene crossfader with your current settings on A and this preset on B."
-      @click=${() => emit(this, 'mix-with', i)}
-    >
-      A/B<span> mix</span>
-    </button>`
+  private grid(sections: typeof groups) {
+    // Keep one unfiltered template while the other handles every search.
+    // Detached thumbnails unsubscribe from the GPU queue during filtering.
+    return cache(
+      this.query || this.group !== all
+        ? html`${guard([this.index, this.query, this.group, this.endpoint], () => this.collections(sections))}`
+        : html`${guard([this.index, this.endpoint], () => this.collections(sections))}`,
+    )
   }
   protected override render() {
     const matches = sceneFilter(this.query)
@@ -356,19 +381,24 @@ export class PresetBrowser extends LitElement {
         <div class="tags quick-tags" role="group" aria-label="Quick tags">
           ${quickTags.map((label) => this.tagButton(label, active))}
         </div>
-        <div class="body">
-          <article>
-            ${guard([this.index, this.query, this.group, this.endpoint], () =>
-              sections.map(
-                ({ name, items }) =>
-                  html`<div class="collection">
-                    <h3>${name}<small>${String(items.length).padStart(2, '0')}</small></h3>
-                    <div class="grid" style="--count:${items.length}">
-                      ${items.map((item) => this.card(item))}
-                    </div>
-                  </div>`,
-              ),
-            )}
+        <div
+          class="body"
+          @click=${this.activate}
+          @pointerdown=${this.startHold}
+          @pointermove=${this.moveHold}
+          @pointercancel=${this.cancelHold}
+          @pointerout=${this.cancelHold}
+          @pointerup=${this.cancelHold}
+          @contextmenu=${this.showTiming}
+          @keydown=${this.showTiming}
+        >
+          <article
+            @pointerenter=${this.inspectCard}
+            @pointerleave=${this.inspectCard}
+            @focus=${this.inspectCard}
+            @blur=${this.inspectCard}
+          >
+            ${this.grid(sections)}
             ${
               !count
                 ? html`<div class="empty">
@@ -387,7 +417,7 @@ export class PresetBrowser extends LitElement {
                     <span>${String(scene.index + 1).padStart(2, '0')} / ${scenes.length}</span>
                   </div>
                   <div class="frame">
-                    <scene-thumb class="picture" .index=${scene.index}></scene-thumb>
+                    <scene-thumb priority class="picture" .index=${scene.index}></scene-thumb>
                     <canvas width="384" height="216" aria-label="Live preset preview"></canvas
                     ><span class="live">LIVE</span>
                   </div>
@@ -413,16 +443,14 @@ export class PresetBrowser extends LitElement {
                       <dd>${scene.gravity} m/s²</dd>
                     </div>
                   </dl>
-                  <footer>
-                    ${this.endpoint ? this.assign(scene.index) : html`${this.morphButton(scene.index, true)}${this.mix(scene.index)}`}
+                  <footer data-scene=${scene.index}>
+                    ${this.actions(scene, true)}
                     ${
                       this.endpoint
                         ? nothing
                         : scene.index === this.index
                           ? html`<span class="active">${icon('check', 16)}Current scene</span>`
-                          : html`<button class="load" @click=${() => emit(this, 'choose', scene.index)}>
-                              Load scene ${icon('right', 16)}
-                            </button>`
+                          : html`<button class="load">Load scene ${icon('right', 16)}</button>`
                     }
                   </footer>
                 </aside>`

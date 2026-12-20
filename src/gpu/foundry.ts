@@ -1,5 +1,7 @@
-import { barrelPositions } from '../sim/foundry'
+import { barrelPositions, sluice } from '../sim/foundry'
+import { floodworks } from './sluice'
 import type { Settings } from '../sim/settings'
+import { skycity } from './skycity'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) => void
@@ -101,13 +103,17 @@ function yard(tri: Triangle, preview: boolean) {
     box(x, y, z, w + 0.048, h + 0.048, 0.061, iron)
     box(x, y, z + 0.069, w, h, 0.014, f)
   }
-  return { box, face, rod, light, preview }
+  function cap(a: Point, b: Point, c: Point, finish: number) {
+    tri(a, b, c, 5.125, finish)
+  }
+  return { box, face, rod, light, cap, preview }
 }
-type Yard = ReturnType<typeof yard>
+export type Yard = ReturnType<typeof yard>
 
 // Spread rows from the head of the channel outward. A stable index keeps
 // each building's footprint and facade fixed as more blocks are added.
 function skyline({ box, rod, light, preview }: Yard, s: Settings) {
+  const industrial = sluice(s)
   let seed = s.citySeed | 0
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -118,13 +124,16 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
       slot = i % 10
     const order = [1, 2, 0, 3, 4][Math.floor(slot / 2)] ?? 0
     const side = slot % 2 ? 1 : -1
-    const x = axis + ((order + 0.5) * side + rand() * 0.23 - 0.115 + 0.48 * (row % 2)) * 5.27 * s.citySpread
-    const z = -12.8 - s.citySetback - row * 6.3 + rand() * 1.19
-    const w = (1.46 + rand() * 0.82) * s.citySpread,
-      d = 1.55 + 0.85 * rand()
+    // Taller blocks behind the rail line leave space for the works and
+    // read as a separate district instead of miniature office cubicles.
+    const scale = industrial ? 2.16 : 1
+    const x = axis + ((order + 0.5) * side + rand() * 0.23 - 0.115 + 0.48 * (row % 2)) * 5.27 * s.citySpread * scale
+    const z = (-12.8 - row * 6.3 + rand() * 1.19) * scale - s.citySetback
+    const w = (1.46 + rand() * 0.82) * s.citySpread * scale,
+      d = (1.55 + 0.85 * rand()) * scale
     const elevation = s.cityLift
     const floor = -0.4 + elevation * (0.84 + 0.51 * rand())
-    const tall = (order === 0 && row === 0 ? 0.54 : 1) * s.cityHeight
+    const tall = (order === 0 && row === 0 ? 0.54 : 1) * s.cityHeight * (industrial ? 1.71 : 1)
     const top = floor + (8.7 + row * 3.2 + rand() * (11 + row * 3)) * tall
     const band = i % 3 === 1 ? pink : tube
     const facade = [office, loft, glass, hotel][Math.floor(rand() * 4)] ?? office
@@ -150,7 +159,7 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
     box(x - w * 0.76, (cap + floor) / 2, facing, 0.13, (cap - floor) / 2, 0.14, iron)
     if (i % 3 !== 2) light(x - w * 0.76, (cap + floor) / 2, facing + 0.13, 0.038, (cap - floor) * 0.43, band)
     if (i % 4 === 0 || row < 2) {
-      const vents = Math.max(1, Math.floor((cap - floor) / 4.8))
+      const vents = Math.max(1, Math.floor((cap - floor) / (industrial ? 8.2 : 4.8)))
       for (let j = 1; j < vents; j++) {
         const y = floor + ((cap - floor) * j) / vents
         box(x, y, z, w + 0.12, 0.079, d + 0.14, iron)
@@ -198,7 +207,7 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
       }
     }
   }
-  if (!s.cityBridge) return
+  if (!s.cityBridge || industrial) return
   const y = s.cityBridge,
     z = -7.25 - s.citySetback * 0.35
   // Two active tracks cross the gap, with separate underground-style
@@ -333,10 +342,10 @@ function quay({ box, rod, light, preview }: Yard, s: Settings, side: number) {
 
 // Outlet origins match outfallVS. Independent pylons support short pipes,
 // while the high setting suspends the aqueduct on tension rods.
-function outlets({ box, rod, preview }: Yard, s: Settings) {
+function outlets({ box, rod, preview }: Yard, s: Settings, first = 0) {
   const r = s.outfallWidth * 0.5,
     y = s.outfallHeight
-  for (let i = 0; i < Math.round(s.outfallCount); i++) {
+  for (let i = first; i < Math.round(s.outfallCount); i++) {
     const side = i % 2 ? 1 : -1
     const x = axis + side * (s.cityChannel - 0.53)
     const z = -0.27 + Math.floor(i / 2) * 2.18
@@ -354,6 +363,7 @@ function outlets({ box, rod, preview }: Yard, s: Settings) {
         box(x - 0.032 * side, y + dy, z + dz, 0.028, 0.024, 0.023, iron)
       }
     }
+    if (sluice(s)) continue
     box(x + side * 2.01, y - r - 0.15, z, 1.42, 0.098, r + 0.25, panel)
     if (y < 5.7) {
       box(x + side * 2.19, y * 0.5 - 0.25, z, 0.36, y * 0.5 + 0.25, 0.41, crete)
@@ -454,6 +464,8 @@ function landings({ box, face, rod, preview }: Yard, s: Settings) {
 
 export function foundryArchitecture(s: Settings, tri: Triangle, preview = false) {
   if (
+    !s.cityBasin &&
+    !s.citySluice &&
     !s.cityTowers &&
     !s.cityWorks &&
     !s.cityBridge &&
@@ -464,8 +476,10 @@ export function foundryArchitecture(s: Settings, tri: Triangle, preview = false)
   )
     return
   const mesh = yard(tri, preview)
-  skyline(mesh, s)
-  for (const side of banks) quay(mesh, s, side)
-  outlets(mesh, s)
+  if (s.cityBasin > 0) skycity(mesh, s)
+  else skyline(mesh, s)
+  if (sluice(s)) floodworks(mesh, s)
+  else for (const side of banks) quay(mesh, s, side)
+  outlets(mesh, s, s.cityBasin > 0 ? 2 : 0)
   landings(mesh, s)
 }

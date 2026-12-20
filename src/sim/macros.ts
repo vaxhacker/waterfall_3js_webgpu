@@ -1,3 +1,4 @@
+import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget, type SceneMacro } from './macro-dials'
 import { macroRecipes } from './macro-recipes'
@@ -69,9 +70,10 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
       throw invalid()
     return {
       label: label.trim(),
-      targets: targets.map((item: unknown) => {
+      targets: targets.flatMap((item: unknown) => {
         if (!item || typeof item !== 'object') throw invalid()
         const { key, low, high, at, home, curve } = item as Record<string, unknown>
+        if (retiredSetting(key)) return []
         if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
         used.add(key)
         const [, min, max] = controls[key]

@@ -242,7 +242,7 @@ canvas.probing {
     padding: 0 6px;
   }
 }
-@media (max-width: 364px) {
+@media (max-width: 420px) {
   .chooser:has(.mix-launch) > .square {
     display: none;
   }

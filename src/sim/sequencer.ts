@@ -5,6 +5,7 @@ import type { audioNodes } from './audio-nodes'
 type Hit = readonly [at: number, pitch: number, steps: number, accent: number, ...stack: number[]]
 type Sequence = {
   name: string
+  soft?: boolean
   bass: readonly Hit[]
   upper: readonly Hit[]
 }
@@ -119,6 +120,7 @@ export const synthPatterns: readonly Sequence[] = [
   },
   {
     name: 'Tape chords',
+    soft: true,
     bass: [
       [0, 0, 14, 0.92],
       [16, -5, 12, 0.76],
@@ -133,6 +135,7 @@ export const synthPatterns: readonly Sequence[] = [
   },
   {
     name: 'Firefly keys',
+    soft: true,
     bass: [
       [0, 0, 7, 0.85],
       [9, 5, 4, 0.76],
@@ -149,6 +152,85 @@ export const synthPatterns: readonly Sequence[] = [
       [20, 26, 3, 0.65],
       [24, 31, 4, 0.9],
       [29, 19, 3, 0.72],
+    ],
+  },
+  // Each bass phrase leaves the first kick alone. The reply changes the
+  // top note of the chord while the two common tones ring through the delay.
+  {
+    name: 'Quay steps',
+    bass: [
+      [2, 0, 3.8, 1],
+      [7, 7, 1.2, 0.62],
+      [10, 0, 2.7, 0.85],
+      [15, -2, 0.92, 0.53],
+      [18, 0, 4.3, 1],
+      [24, 3, 1.5, 0.65],
+      [26, 5, 2.7, 0.82],
+      [30, -2, 1.2, 0.55],
+    ],
+    upper: [
+      [3, 15, 1.05, 1, 22, 26],
+      [11, 19, 0.72, 0.63, 22, 27],
+      [19, 15, 1, 0.96, 22, 26],
+      [22, 15, 0.48, 0.39, 22],
+      [27, 17, 0.91, 0.88, 22, 24],
+    ],
+  },
+  {
+    name: 'Negative space',
+    bass: [
+      [0, 0, 4.5, 1],
+      [6, -5, 2.4, 0.73],
+      [14, 7, 1.5, 0.67],
+      [17, 0, 5, 0.95],
+      [26, 5, 1.7, 0.8],
+      [29, -5, 2.2, 0.75],
+    ],
+    upper: [
+      [2, 19, 1.16, 0.85, 22, 29],
+      [10, 19, 0.65, 0.6, 22, 27],
+      [18, 17, 1.21, 1, 24, 26],
+      [30, 15, 0.58, 0.58, 22, 26],
+    ],
+  },
+  // Asymmetric pairs of sixteenths fall between two uneven bass cells.
+  {
+    name: 'Glass splice',
+    bass: [
+      [0, 0, 1.2, 1],
+      [3, 7, 2, 0.69],
+      [8, -2, 1.5, 0.76],
+      [10, 0, 3.5, 0.85],
+      [17, 0, 2.6, 1],
+      [21, 3, 0.83, 0.73],
+      [24, 7, 2.6, 0.8],
+      [28, -2, 1.8, 0.6],
+    ],
+    upper: [
+      [1, 31, 0.57, 0.72],
+      [2, 26, 0.48, 0.42],
+      [6, 15, 0.77, 0.82, 22],
+      [12, 29, 1.5, 0.86],
+      [14, 26, 0.52, 0.41],
+      [19, 22, 0.76, 1],
+      [22, 19, 1.45, 0.79, 26],
+      [27, 27, 0.58, 0.86],
+      [28, 26, 0.55, 0.57],
+      [31, 19, 0.78, 0.49],
+    ],
+  },
+  {
+    name: 'Opal resolution',
+    soft: true,
+    bass: [
+      [0, -5, 8, 0.8],
+      [9, -2, 5, 0.67],
+      [16, 0, 15, 0.97],
+    ],
+    upper: [
+      [0, 14, 7.5, 0.81, 19, 24, 26],
+      [8, 14, 7, 0.73, 17, 22, 29],
+      [16, 12, 15, 1, 15, 19, 26],
     ],
   },
 ]
@@ -241,6 +323,46 @@ export const synthPresets = {
     audioSynthWow: 11,
     audioSynthFM: 29,
   }),
+  'Quay steps': sound(6, {
+    audioSynthTone: 1280,
+    audioSynthKeys: 88,
+    audioSynthSweep: 76,
+    audioSynthPeak: 6.6,
+    audioSynthGlide: 42,
+    audioSynthWidth: 43,
+    audioSynthWow: 8,
+  }),
+  'Negative space': sound(7, {
+    audioSynthTone: 1070,
+    audioSynthKeys: 91,
+    audioSynthSweep: 57,
+    audioSynthPeak: 5.2,
+    audioSynthGlide: 32,
+    audioSynthWidth: 39,
+    audioSynthLength: 1.15,
+    audioSynthWow: 13,
+  }),
+  'Glass splice': sound(8, {
+    audioSynthTone: 2260,
+    audioSynthKeys: 83,
+    audioSynthSweep: 81,
+    audioSynthPeak: 6.8,
+    audioSynthGlide: 16,
+    audioSynthWidth: 64,
+    audioSynthFM: 53,
+    audioSynthLength: 0.85,
+  }),
+  'Opal resolution': sound(9, {
+    audioSynthTone: 1420,
+    audioSynthKeys: 98,
+    audioSynthSweep: 31,
+    audioSynthPeak: 2.5,
+    audioSynthGlide: 81,
+    audioSynthWidth: 68,
+    audioSynthFM: 5,
+    audioSynthLength: 1.1,
+    audioSynthWow: 9,
+  }),
 }
 
 export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode) {
@@ -250,10 +372,9 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
   master.connect(sink)
   keys.connect(master)
   let previous = 0
-  function note(s: Tone, hit: Hit, high: boolean, time: number, tick: number) {
+  function note(s: Tone, hit: Hit, high: boolean, time: number, tick: number, soft = false) {
     const [, root, steps, accent, ...extra] = hit
     const duration = Math.min(8, steps * tick * s.audioSynthLength)
-    const soft = s.audioSynthPattern >= 4
     const attack = Math.min(soft ? 0.22 : 0.012, duration * (soft ? 0.21 : 0.095))
     const end = time + duration
     const voices = [root, ...extra]
@@ -310,9 +431,9 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
   }
   function pulse(s: Tone, step: number, time: number, tick: number) {
     const pattern = synthPatterns[Math.round(s.audioSynthPattern)]!
-    for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick)
+    for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick, pattern.soft)
     if (s.audioSynthKeys)
-      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick)
+      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft)
   }
   function update(s: Tone) {
     set(master.gain, s.audioSynth * 0.0076)

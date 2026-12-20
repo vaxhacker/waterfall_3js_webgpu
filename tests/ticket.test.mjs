@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { Ray, Vector3 } from 'three'
 
 const { outputFiles } = await build({
   stdin: {
@@ -8,7 +9,11 @@ const { outputFiles } = await build({
     contents: `
     export * from './src/sim/transit-station'
     export {ticketTour} from './src/sim/ticket-tour'
+    export {lastExit} from './src/sim/liminal-tour'
+    export {CameraRig} from './src/sim/camera'
+    export {poolHall} from './src/gpu/liminal'
     export {transitArchitecture} from './src/gpu/transit-station'
+    export {hallBank} from './src/ui/liminal'
     export {transitBank} from './src/ui/transit-station'
     export {defaults,preset} from './src/sim/settings'
     export {sceneCatalog,sceneFilter} from './src/sim/scene-search'
@@ -31,8 +36,12 @@ const {
   stationArt,
   stationArtUniforms,
   ticketTour,
+  lastExit,
+  CameraRig,
+  poolHall,
   transitTerrain,
   transitArchitecture,
+  hallBank,
   transitBank,
   defaults,
   preset,
@@ -111,6 +120,50 @@ test('the return line mirrors each solid car across the hall and keeps the stati
   }
 })
 
+test('the skylight, rear passages and stationary citadel can each stand alone', () => {
+  const legacy = { ...defaults }
+  const fields = hallBank.groups.flatMap((group) => group.fields)
+  const hall = { ...defaults, hallBays: 4, hallCeiling: 0.5 }
+  for (const key of ['hallSlats', 'hallPassages']) {
+    delete legacy[key]
+    assert.ok(fields.includes(key))
+    const s = validateSettings({ ...hall, [key]: 3 })
+    assert.notEqual(fieldKey(hall), fieldKey(s))
+    const points = []
+    poolHall(s, (a) => points.push(a))
+    assert.equal(
+      points.some(([, y]) => y > hall.hallHeight + 0.5),
+      key === 'hallSlats',
+    )
+    assert.equal(
+      points.some(([, , z]) => z < -10),
+      key === 'hallPassages',
+    )
+  }
+  delete legacy.transitCitadel
+  assert.deepEqual(validateSettings(legacy), defaults)
+  for (const preview of [true, false]) {
+    let previous = 10
+    for (const transitCitadel of [1, 6, 14]) {
+      let height = 0
+      const finishes = new Set()
+      transitArchitecture(
+        { ...defaults, transitCitadel },
+        (a, b, c, kind, finish) => {
+          assert.equal(kind, 5.125)
+          assert.ok([a, b, c].every((p) => p.every(Number.isFinite) && p[2] < -3.26))
+          height = Math.max(height, a[1], b[1], c[1])
+          finishes.add(finish)
+        },
+        preview,
+      )
+      assert.deepEqual(finishes, new Set([210, 211, 212, 213, 214, 215]))
+      assert.ok(height > previous)
+      previous = height
+    }
+  }
+})
+
 test('The Return Ticket uses ordinary editable gallery settings and artist aliases', () => {
   const tour = tours.find((t) => t.name === 'The Return Ticket')
   assert.deepEqual(parseTour(JSON.stringify(tour)), tour)
@@ -138,4 +191,60 @@ test('The Return Ticket uses ordinary editable gallery settings and artist alias
   assert.equal(ink.look, 'Comic ink')
   assert.deepEqual([ink.monoMix, ink.monoTint], [1, 0])
   assert.ok(ink.fallDirection < 0 && ink.lineWeight < 1 && ink.printChroma === 0)
+})
+
+test('the flooded arcades keep an unobstructed view of the lip, fall and plunge as the camera drifts', () => {
+  for (const { name } of [...lastExit, ...ticketTour]) {
+    const s = preset(sceneIndex(name))
+    const rig = new CameraRig()
+    rig.frame(s)
+    if (name === 'The Other End') {
+      // This reverse view looks down the length of the reflection.
+      rig.update(16 / 9, s.fov, 0, s)
+      assert.ok(rig.camera.getWorldDirection(new Vector3()).z > 0.99)
+      continue
+    }
+    const views = []
+    for (const t of [0, 7.25, 16, 24]) {
+      rig.advance(t - rig.arrival, s, new Set())
+      rig.update(16 / 9, s.fov, 0, s)
+      const eye = rig.camera.position.clone()
+      // Sample near both edges of the 3.9 m lip as well as its center.
+      // A train clipping one side can leave the center ray unobstructed.
+      const targets = [-1.8 * s.lip, 0, 1.8 * s.lip].flatMap((x) => [
+        new Vector3(-0.72 + x, 6.48, -3.26),
+        new Vector3(-0.64 + x, 3.1, -1.76),
+        new Vector3(-0.51 + x, 0.07, -1.08),
+      ])
+      for (const target of targets) {
+        const clip = target.clone().applyMatrix4(rig.vp)
+        assert.ok(clip.z > 0 && clip.z < 1 && Math.abs(clip.y) < 0.92 && Math.abs(clip.x) < 0.64, name)
+        views.push({
+          ray: new Ray(eye, target.clone().sub(eye).normalize()),
+          distance: eye.distanceTo(target),
+          t,
+        })
+      }
+    }
+    const a = new Vector3(),
+      b = new Vector3(),
+      c = new Vector3(),
+      hit = new Vector3()
+    const parked = [0]
+    const moving = [-s.trolleyTravel, 0, s.trolleyTravel]
+    function check(u, v, w, kind, finish) {
+      if (kind !== 5.125) return
+      for (const dz of finish < 190 || finish >= 210 ? parked : moving) {
+        a.fromArray(u).z += dz
+        b.fromArray(v).z += dz
+        c.fromArray(w).z += dz
+        for (const { ray, t, distance } of views) {
+          if (ray.intersectTriangle(a, b, c, false, hit) && ray.origin.distanceTo(hit) < distance - 0.03)
+            assert.fail(`${name} blocked by finish ${finish} at ${t}s, rail displacement ${dz}`)
+        }
+      }
+    }
+    poolHall(s, check, true)
+    transitArchitecture(s, check, true)
+  }
 })

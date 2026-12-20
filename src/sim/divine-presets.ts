@@ -99,6 +99,7 @@ export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesig
       audioCarrierOffset: 0.4,
       audioCarrierGlide: 7,
       audioChant: 48,
+      audioChantWidth: 26,
       audioChantGroup: 2,
       audioChantHarmony: 39,
       audioField: 31,

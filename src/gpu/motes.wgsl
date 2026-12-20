@@ -66,7 +66,20 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
     let flow=sqrt(g.fluid.x*flowPulse(t-age-g.physics.z)/10.5);
     let x=r.y-.5;
-    let origin=mistLanding(lane,x,flow);
+    let chute=g.skyPort.x>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(g.fluid.x<=0.||index%3u!=2u);
+    let drain=g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(g.fluid.x<=0.||index%2u==0u);
+    var origin=mistLanding(lane,x,flow);
+    if(chute){
+      let side=select(-1.,1.,index%2u==1u&&g.cityDrain.x>1.);
+      origin=vec3f(-.72+side*drainLanding()+1.48*g.cityDrain.y*x,.07,-.27);
+    }
+    if(drain){
+      // Share the existing impact budget among active discharges. Pick
+      // the same numbered row as outfallVS, including an unpaired pipe.
+      let jet=select(index/2u,index,g.fluid.x<=0.)%max(1u,u32(g.cityDrain.x));
+      let side=select(-1.,1.,jet%2u==1u);
+      origin=vec3f(-.72+side*drainLanding()+.58*g.cityDrain.y*x,.04,-.27+2.18*f32(jet/2u));
+    }
     let travel=log(1.+1.2*age)/1.2;
     let fan=g.mistFlow.y*travel;
     let heading=(r.z-.5)*3.5+g.mistFlow.w*travel;
@@ -78,6 +91,13 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     detail=t;
     alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.);
     if(lane>0u){alpha*=1.-g.fallShape.x*g.fallPath.w;}
+    if(chute){alpha=g.mistShape.w*.64*sin(PI*u)*sat(g.cityDrain.w)*(1.-g.ice.x);}
+    if(drain){
+      let energy=sat(.26*g.cityDrain.w*sqrt(g.cityDrain.z)+.13);
+      p=mix(origin,p,.24+.36*energy);
+      size*=.32+.49*energy;
+      alpha=g.mistShape.w*.74*sin(PI*u)*sat(g.cityDrain.w)*energy*(1.-g.ice.x);
+    }
   } else if(family==2u||family==3u){
     let ash=family==2u;
     let settle=select(g.pollenFlow.y,g.ashFlow.y,ash)*sqrt(g.physics.x/9.81);
@@ -120,6 +140,22 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       size=vec2f(2.25*radius,2.25*radius+tail);
       detail=(1.-u)*(.72+.28*r.x);
     }
+  } else if(family==9u){
+    // Stack mouths move with the gatehouse, never with the camera.
+    let side=select(-1.,1.,index%2u==1u);
+    let lifetime=3.1+1.45*r.w;
+    let u=fract(r.x+t/lifetime);
+    let age=u*lifetime;
+    let start=vec3f(-.72+side*(g.cityPlan.w+.37),8.68+g.cityBuild.w+.48*side,-4.41);
+    let rise=log(1.+age*1.6)*2.38;
+    let jet=vec3f(wind*(age-.42*rise),rise,.16*age);
+    let spread=.12+.44*u;
+    p=start+jet+vec3f(sin(phase),0.,cos(phase))*spread;
+    p+=moteEddy(p,t)*(.046+.46*u);
+    spin=.52*age+phase;
+    size=vec2f(1.42,.92)*(.36+1.72*u)*(.81+.45*r.z);
+    alpha=.29*smoothstep(0.,.1,u)*(1.-smoothstep(.19,1.,u));
+    detail=t*.65+age;
   } else if(family==8u){
     // Birth is evaluated once along each trajectory. Closing the valve
     // leaves all puffs already in flight to disperse instead of blinking.
@@ -189,7 +225,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   let detail=v.attrs.z;
   var alpha=v.attrs.y;
   var color=vec3f(0.);
-  if(family<=1u||family==8u){
+  if(family<=1u||family==8u||family==9u){
     let fog=family==0u;
     let q=uv*2.7+v.world.xz*1.32;
     let clock=detail*select(.72,.22,fog);
@@ -201,6 +237,11 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let phase=pow(sat(dot(normalize(v.world-g.eye.xyz),g.sun.xyz)),7.);
     let rim=g.fire.x*glowColor(g.fire.z)*exp(-.97*distance(v.world,g.pit.xyz));
     color=skyTint()*.51+vec3f(.29,.34,.38)+lightColor()*(.032+.125*phase)+rim;
+    if(family==9u){
+      let hue=select(g.cityGlow.x,g.cityGlow.y,v.world.x>-.72);
+      let light=exp(-max(.0,v.world.y-8.64-g.cityBuild.w)*.85);
+      color=.31*color+.16*cityColor(hue)*g.cityGlow.z*light+.023*lightColor();
+    }
     if(family==8u){
       let tint=pigment(g.jetTint.x*2.*PI);
       color=(color+g.jetTint.z*(.27+.66*field))*mix(vec3f(1.),tint,g.jetTint.y);

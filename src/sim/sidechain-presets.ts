@@ -313,14 +313,17 @@ export const chainPresets: readonly ChainPreset[] = [
 ]
 
 type Routing = Pick<Settings, 'routes' | 'routeAmounts'>
+export type Suggestions = Pick<ChainPreset, 'suggestions'>
+export const waterfallMotion: Suggestions = { suggestions: { mist: 0.55, spray: 0.72 } }
+export const waterfallSound: Suggestions = { suggestions: { audioReverb: 0.84, audioDamping: -0.32 } }
 
-export function suggestedRoutes(s: Routing, { suggestions }: ChainPreset) {
+export function suggestedRoutes(s: Routing, { suggestions }: Suggestions) {
   return (Object.entries(suggestions) as [Parameter, number][])
     .filter(([key]) => !((s.routes[key] ?? 0) & 16))
     .map(([key, amount]) => ({ key, amount }))
 }
 
-export function addChainRoutes(s: Routing, preset: ChainPreset): Routing {
+export function addChainRoutes(s: Routing, preset: Suggestions): Routing {
   const routes = { ...s.routes }
   const routeAmounts = { ...s.routeAmounts }
   for (const { key, amount } of suggestedRoutes(s, preset)) {

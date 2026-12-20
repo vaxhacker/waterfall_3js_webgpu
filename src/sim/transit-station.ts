@@ -2,6 +2,15 @@ import { defineDials } from './dials'
 import type { Settings } from './settings'
 
 export const stationArt = defineDials({
+  transitCitadel: [
+    0,
+    'Citadel floors',
+    0,
+    14,
+    1,
+    '',
+    'Raise a stepped concrete tower behind the spillway. Reduce Roof coverage in Liminal spaces to see the crown from inside the station.',
+  ],
   transitGates: [
     0,
     'Fare gates',
@@ -88,7 +97,7 @@ export const stationArt = defineDials({
   trolleyHue: [5, 'Enamel hue', 0, 360, 1, '°', 'Choose the paint on the trolley and the fare gates.'],
   trolleyTint: [0.87, 'Enamel saturation', 0, 1, 0.01, '', 'Fade the colored paint to grey.'],
   trolleyLight: [1, 'Headlamps', 0, 6, 0.01, '×', 'Light the cabs and destination boards.'],
-  transitLight: [1, 'Signal lamps', 0, 6, 0.01, '×', 'Light the signals and signs at the fare gates.'],
+  transitLight: [1, 'Signal lamps', 0, 6, 0.01, '×', 'Light the fare gates, citadel windows and beacons.'],
   transitRate: [
     0.068,
     'Signal frequency',
@@ -105,10 +114,11 @@ export const stationArt = defineDials({
     360,
     1,
     '°',
-    'Tint the headlamps, doors and destination signs. The signals stay red and green.',
+    'Tint the headlamps, doors, destination signs and citadel windows. The signals stay red and green.',
   ],
 })
 export const transitTerrain = [
+  'transitCitadel',
   'transitGates',
   'transitInset',
   'transitInverted',
@@ -134,6 +144,7 @@ export function stationArtUniforms(s: Settings) {
 }
 export const transitRecipes = {
   Local: { transitGates: 5, trolleyCars: 1 },
+  Citadel: { transitCitadel: 9 },
   'Night express': {
     transitGates: 8,
     trolleyCars: 3,

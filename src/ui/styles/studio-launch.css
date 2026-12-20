@@ -43,3 +43,11 @@ kbd {
   svg { display: block; width: 21px; }
   span { display: none; }
 }
+@media (max-width: 1350px) {
+  :host([kind='mixer']) kbd {display:none;}
+}
+@media (max-width: 1190px) {
+  :host([kind='mixer']) button { width: 34px; padding: 0; }
+  :host([kind='mixer']) svg {display:block;width:19px;}
+  :host([kind='mixer']) span {display:none;}
+}

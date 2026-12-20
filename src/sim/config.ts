@@ -1,3 +1,4 @@
+import { activeFields } from './legacy'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readDrums } from './drum-fires'
@@ -92,6 +93,14 @@ const choices = {
 }
 type Choice = keyof typeof choices
 
+// Old scene files, tour cues and short links share the same title migration.
+export const previousTitles = new Map([['Somebody Left the Maze On', 'Somebody Left the Lights On']])
+export function presetIndex(title: unknown) {
+  if (typeof title !== 'string') return -1
+  const name = previousTitles.get(title) ?? title
+  return presets.findIndex((p) => p.name === name)
+}
+
 function number(x: unknown, min = -1e6, max = 1e6) {
   if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
     throw Error('Scene contains an invalid number')
@@ -126,6 +135,16 @@ function readStone(value: unknown, settings: Settings): Stone {
     spin: number(rock.spin, controls.spin[1], controls.spin[2]),
   }
 }
+// Files, share links and both sides of A/B use the same migration and
+// validation. This path must reject unknown keys before merging a patch.
+export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
+  if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
+  const base = preset(index)
+  const values = activeFields(record(patch))
+  if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
+  return { ...base, ...values }
+}
+
 export function validateSettings(input: unknown): Settings {
   const o: Record<string, unknown> = { ...motionDefaults, ...stoneDefaults, ...record(input) }
   // Both historical looks map to opposite ends of the same continuous finish.
@@ -151,7 +170,7 @@ export function validateSettings(input: unknown): Settings {
         triggers: vector('triggers', 0, 1e6),
       }
     } else if (key === 'routeAmounts' || key === 'routeRanges') {
-      const amounts = record(value ?? {})
+      const amounts = activeFields(record(value ?? {}))
       for (const [name, bits] of Object.entries(amounts)) {
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter))
           throw Error('Invalid route destination')
@@ -171,7 +190,7 @@ export function validateSettings(input: unknown): Settings {
       }
       result[key] = structuredClone(amounts)
     } else if (key === 'routes') {
-      const routes = record(value)
+      const routes = activeFields(record(value))
       for (const [target, mask] of Object.entries(routes))
         if (
           !Object.hasOwn(controls, target) ||
@@ -235,9 +254,9 @@ export function sceneJSON(
     },
     physics: {
       time: sim.time,
-      remainder: sim.remainder,
       speed: settings.timeScale,
       signalTime: sim.signalTime,
+      remainder: sim.remainder,
       riverTravel: sim.riverTravel,
       transit: sim.transit.snapshot(),
       airMotion: sim.airMotion.snapshot(),
@@ -246,11 +265,14 @@ export function sceneJSON(
       skipSchedule: sim.skipSchedule.snapshot(),
       quench: sim.quench.snapshot(),
       drumFires: sim.drumFires.snapshot(),
+      wakes: sim.wakeSnapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
       hearth: {
         state: h.state,
         tip: h.tip.toArray(),
         velocity: h.velocity.toArray(),
+        age: h.wood.age || undefined,
+        overBrink: h.wood.overBrink,
         remaining: h.remaining,
         destination: h.destination,
         steamAt: h.steamAt.toArray(),
@@ -275,18 +297,34 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     ...record(data.settings),
   })
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
+  let hasChecker = false
   const bodies: Body[] = physics.bodies.map((item) => {
     const b = record(item)
     if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
       throw Error('Unknown body')
+    const drive = b.kind === 'Checkerball' ? record(b.drive) : undefined
+    if (drive && hasChecker) throw Error('Duplicate checkerball')
+    if (drive) hasChecker = true
     return {
       kind: b.kind as Body['kind'],
       p: vec(b.p),
       v: vec(b.v),
-      age: number(b.age, 0, 30),
-      radius: number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
+      age: number(b.age, 0, drive ? 1e6 : 30),
+      radius: drive
+        ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
+        : number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
       angle: number(b.angle),
       skips: count(b.skips),
+      ...(drive
+        ? {
+            drive: {
+              x: number(drive.x, controls.checkerX[1], controls.checkerX[2]),
+              z: number(drive.z, controls.checkerZ[1], controls.checkerZ[2]),
+              phase: number(drive.phase, 0, Math.PI * 2),
+              compression: number(drive.compression, 0, 1),
+            },
+          }
+        : {}),
       ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
       ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
@@ -311,16 +349,18 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   if (
     typeof h.state !== 'string' ||
     typeof h.destination !== 'string' ||
-    !['Ready', 'Heating', 'Held', 'Airborne', 'Floating'].includes(h.state) ||
+    !['Ready', 'Heating', 'Held', 'Airborne', 'Floating', 'Resting'].includes(h.state) ||
     !['Fire', 'Pool'].includes(h.destination)
   )
     throw Error('Invalid stick state')
+  const tip = vec(h.tip)
+  const velocity = vec(h.velocity)
+  const age = number(h.age ?? 0, 0)
+  const overBrink = h.overBrink !== undefined ? flag(h.overBrink) : undefined
   const hearth = {
     state: h.state,
     destination: h.destination,
-    velocity: vec(h.velocity),
-    remaining: number(h.remaining, 0, 1.4),
-    tip: vec(h.tip),
+    remaining: number(h.remaining, 0, 12),
     steamAt: vec(h.steamAt),
     heat: number(h.heat, 0, 1),
     steam: number(h.steam, 0, 1),
@@ -342,8 +382,16 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const schedule = readSkipSchedule(physics.skipSchedule)
   const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
+  const wakes = physics.wakes == null ? null : record(physics.wakes)
+  const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
+  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
+    throw Error('Invalid wake history')
+  const rings =
+    wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
   // Validate the entire snapshot before mutating the live simulation.
-  camera.reset()
+  // Restore the initial orbit distance before the current zoom. A macro
+  // lens uses their ratio to reproduce the same physical working distance.
+  camera.frame(settings)
   const { target, ...motion } = view
   camera.target.copy(target)
   Object.assign(camera, motion)
@@ -355,13 +403,15 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.quench.restore(quench)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
-  sim.bodies.push(...bodies)
+  sim.restoreBodies(bodies)
+  if (rings) sim.restoreWakes(cursor, rings)
   Object.assign(sim.hearth, hearth)
+  sim.hearth.tip.copy(tip)
+  sim.hearth.velocity.copy(velocity)
+  sim.hearth.wood.age = age
+  if (overBrink !== undefined) sim.hearth.wood.overBrink = overBrink
   return {
-    index: Math.max(
-      0,
-      presets.findIndex((p) => p.name === data.preset),
-    ),
+    index: Math.max(0, presetIndex(data.preset)),
     settings,
   }
 }

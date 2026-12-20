@@ -1,0 +1,380 @@
+Tour,From,To,Start seconds,End seconds,Earlier step dB,Current step dB,Departure RMS dBFS,Arrival RMS dBFS,Crest above louder hold dB,Dip below quieter hold dB
+Opening night,The Emerald Window,Scarlet in Profile,9,11.72,2.02,3.16,-24.85,-28.01,0.62,0.29
+Opening night,Scarlet in Profile,Keeper of the Coals,22.72,22.72,0.01,4.17,-29.37,-25.2,0.93,-2.25
+Opening night,Keeper of the Coals,The Great Red Spot,32.72,36.6,0.6,1.47,-25.23,-23.76,0.25,2.03
+Opening night,The Great Red Spot,The Sunken Sun,47.6,51.6,4.38,0.13,-28.28,-28.15,2.0,0.93
+Opening night,The Sunken Sun,The Dreaming Reef,60.6,63.32,1.19,2.85,-28.83,-25.98,-0.8,-0.42
+Opening night,The Dreaming Reef,The Emerald Window,75.32,78,0.95,5.09,-28.66,-23.57,-0.58,-0.19
+Signal orbit,Periapsis,Memory Card Sea,7,8,0.99,0.42,-25.63,-25.2,1.49,-0.13
+Signal orbit,Memory Card Sea,Tunnel Vision,14,15,3.57,2.28,-25.07,-27.36,2.09,0.4
+Signal orbit,Tunnel Vision,Exit Through Europa,20,22,4.32,1.46,-27.43,-25.97,-0.17,1.57
+Signal orbit,Exit Through Europa,Gravity Rose,27,29,2.4,1.02,-25.97,-24.95,-0.49,1.33
+Signal orbit,Gravity Rose,Two Oceans,35,38,3.87,2.27,-25.11,-27.38,-0.44,-0.28
+Signal orbit,Two Oceans,Periapsis,46,48,2.54,1.42,-28.43,-27.02,0.72,1.21
+Chasing daylight,Upland Switchback,Fernwater Falls,5,7,0.93,1.59,-25.48,-23.89,0.54,1.46
+Chasing daylight,Fernwater Falls,Trouble in Paradise,12,12,1.49,0.44,-24.61,-24.17,0.26,0.23
+Chasing daylight,Trouble in Paradise,Palm Spring,16,18,2.29,1.87,-24.02,-25.9,0.48,0.55
+Chasing daylight,Palm Spring,The Sunken Sun,24,26,0.51,0.03,-27.08,-27.12,1.62,0.38
+Chasing daylight,The Sunken Sun,Solar Disc,31,33,5.38,2.73,-27.88,-25.14,0.1,0.52
+Chasing daylight,Solar Disc,Valles Marineris,36,38,3.42,2.31,-25.14,-27.45,-1.48,0.7
+Chasing daylight,Valles Marineris,The Dreaming Reef,43,45,0.34,1.99,-28.15,-26.16,-0.64,0.6
+Chasing daylight,The Dreaming Reef,Firefly Garden,49,51,1.79,1.13,-26.0,-24.86,0.6,0.04
+Chasing daylight,Firefly Garden,Upland Switchback,58,60,1.45,0.17,-25.68,-25.51,0.59,0.62
+Showcase,Grand Canyon · The Lost Spillway,The Kingfisher Road,7,9,0.69,1.52,-23.73,-22.21,0.79,0.52
+Showcase,The Kingfisher Road,Ice Cathedral,16,18,Dropout,2.46,-24.66,-27.12,-1.02,1.63
+Showcase,Ice Cathedral,A Vote by Firelight,25,27,Dropout,4.97,-28.56,-23.58,1.21,1.96
+Showcase,A Vote by Firelight,The Manta Garden,34,36,4.41,2.04,-28.43,-26.39,0.15,0.34
+Showcase,The Manta Garden,The Vacant Chair,43,45,11.33,5.05,-27.2,-22.15,0.16,0.69
+Showcase,The Vacant Chair,The Field Without Us,52,54,0.66,1.81,-23.86,-25.67,-0.73,1.41
+Showcase,The Field Without Us,Grand Canyon · The Lost Spillway,60,60,1.7,5.49,-28.38,-22.88,-0.37,-1.83
+100% Electronica,100% Electronica,Dial-Up Paradise,7.2,9.6,0.59,1.96,-24.8,-26.76,2.7,3.02
+100% Electronica,Dial-Up Paradise,Turbine House,17.12,19.6,0.94,3.48,-26.74,-23.26,1.78,0.79
+100% Electronica,Turbine House,Mint Condition,25.24,27.12,1.73,0.5,-23.19,-22.69,1.33,2.29
+100% Electronica,Mint Condition,Static Bloom,33.12,35.12,2.1,0.24,-22.87,-23.11,1.49,3.53
+100% Electronica,Static Bloom,Sunset in Misprint,41.56,43.68,0.07,2.66,-23.99,-26.65,3.06,1.26
+100% Electronica,Sunset in Misprint,Bass Fissure,50.56,52.84,0.68,2.57,-26.6,-24.03,0.62,0.67
+100% Electronica,Bass Fissure,Lunar Dub,57.84,59.52,2.81,1.0,-24.18,-23.18,1.65,1.58
+100% Electronica,Lunar Dub,The Last Chord,68.52,71.52,3.63,0.84,-23.19,-24.03,2.59,3.55
+100% Electronica,The Last Chord,100% Electronica,78.16,80.4,1.66,1.53,-23.09,-24.61,-0.02,2.89
+The Bell of Briarfall,The Silent Bell,Foxglove Reach,6,8,0.79,0.78,-23.62,-24.4,-0.26,1.02
+The Bell of Briarfall,Foxglove Reach,The Ferryman’s Toll,13,15,1.75,1.74,-25.21,-23.48,-0.04,0.52
+The Bell of Briarfall,The Ferryman’s Toll,Seven Bats at Dusk,21,22,13.63,1.7,-26.11,-24.41,-0.89,2.28
+The Bell of Briarfall,Seven Bats at Dusk,The Smith’s Hollow,27,28,3.09,1.15,-23.56,-22.42,-0.39,0.3
+The Bell of Briarfall,The Smith’s Hollow,Mooncap Grotto,33,35,13.38,4.01,-22.32,-26.33,-1.32,3.8
+The Bell of Briarfall,Mooncap Grotto,The Frost Seal,40,42,8.96,5.48,-27.64,-22.16,0.49,-1.0
+The Bell of Briarfall,The Frost Seal,The Bell Foundry,48,49,9.77,3.58,-24.27,-20.7,-0.77,2.14
+The Bell of Briarfall,The Bell Foundry,The Crimson Oath,54,55,0.52,2.66,-20.72,-23.38,-1.06,2.9
+The Bell of Briarfall,The Crimson Oath,Storm at the Abbey,60,62,1.43,0.94,-22.58,-21.64,-0.14,-0.03
+The Bell of Briarfall,Storm at the Abbey,The First Peal,68,70,14.35,2.59,-23.16,-25.75,-0.68,2.49
+The Bell of Briarfall,The First Peal,The Silent Bell,78,80,8.3,1.84,-24.87,-23.03,0.15,2.83
+Fractal Fever,Glass Harmonica,Mycelium Engine,0.04,7,,,,,,
+Fractal Fever,Mycelium Engine,Infinite Fold,7.04,15,,,,,,
+Fractal Fever,Infinite Fold,Exit Through Europa,15.04,21,,,,,,
+Fractal Fever,Exit Through Europa,Motor Oil Mirage,21.04,29,,,,,,
+Fractal Fever,Motor Oil Mirage,Solar Disc,29.04,35,,,,,,
+Fractal Fever,Solar Disc,Glass Harmonica,35.04,42,,,,,,
+Water study,Rainforest A.M.,Before the Plunge,14,18.6,1.28,0.15,-27.21,-27.36,2.55,-0.24
+Water study,Before the Plunge,Flood Stage,32.6,37.2,1.44,2.04,-25.63,-23.59,2.34,0.96
+Water study,Flood Stage,Inside the Plume,51.2,55.8,0.14,3.5,-22.32,-25.82,-0.33,-0.21
+Water study,Inside the Plume,At Grass Height,69.8,74.4,1.77,4.82,-23.86,-28.68,-0.9,-0.12
+Water study,At Grass Height,Steam in the Cedars,88.4,93,5.53,1.24,-27.09,-28.33,1.43,0.3
+Water study,Steam in the Cedars,Rainforest A.M.,107,111.6,4.73,0.73,-26.68,-25.95,1.13,1.45
+Orbital drift,Lunar Falls,Valles Marineris,13,17.52,2.25,1.4,-30.01,-28.61,1.85,1.11
+Orbital drift,Valles Marineris,The Great Red Spot,30.52,35,0.04,3.75,-27.49,-23.73,0.93,0.24
+Orbital drift,The Great Red Spot,Two Oceans,48,52.52,3.35,0.27,-28.54,-28.27,2.07,-0.25
+Orbital drift,Two Oceans,The River Stops,65.52,70,0.01,1.78,-27.27,-29.05,0.82,-0.41
+Orbital drift,The River Stops,Lunar Falls,83,87.52,5.79,0.48,-28.2,-27.72,1.36,1.19
+Night shift,Four Stacks,Shift Change,10,10,0.94,1.3,-26.63,-27.92,0.63,0.98
+Night shift,Shift Change,Trouble in Paradise,18,20.72,0.97,3.34,-28.12,-24.78,0.67,0.54
+Night shift,Trouble in Paradise,Dune Builder,27.72,30.4,0.74,2.09,-24.94,-27.02,-0.47,0.34
+Night shift,Dune Builder,Mode 13h,37.4,40.12,0.71,1.74,-27.21,-28.95,0.35,2.42
+Night shift,Mode 13h,C Drive,48.12,48.12,2.29,1.76,-29.06,-27.31,0.27,1.48
+Night shift,C Drive,Four Stacks,54.12,56.8,2.15,1.39,-27.3,-25.91,0.22,1.38
+After dark,The Belfry,Moth Light,11,13.72,0.26,0.64,-28.34,-27.69,0.78,1.98
+After dark,Moth Light,Black Mass,24.72,27.4,3.33,0.52,-28.48,-29.0,0.71,0.46
+After dark,Black Mass,Altar of Ice,38.4,41.12,2.43,1.49,-29.97,-28.48,1.0,-1.1
+After dark,Altar of Ice,Blood Moon,52.12,54.8,4.21,4.07,-30.04,-25.97,-0.21,-0.47
+After dark,Blood Moon,Firefly Garden,65.8,68.52,0.53,3.15,-28.35,-25.2,0.47,0.53
+After dark,Firefly Garden,The Belfry,79.52,82.2,0.97,0.7,-26.51,-27.21,1.24,1.2
+Signal damage,Wish You Were Here,Missing Macaws,6,7.6,1.99,3.5,-26.93,-23.43,0.48,1.91
+Signal damage,Missing Macaws,Hotline 2400,13.6,13.6,1.46,3.58,-24.62,-28.2,-0.95,1.09
+Signal damage,Hotline 2400,Tunnel Vision,19.6,21.2,3.54,1.11,-28.44,-27.33,0.72,1.97
+Signal damage,Tunnel Vision,The Mirror Gives Way,27.2,27.2,1.28,0.93,-27.78,-26.85,-0.46,0.52
+Signal damage,The Mirror Gives Way,Motor Oil Mirage,33.2,34.8,1.47,0.47,-27.02,-26.55,0.38,1.3
+Signal damage,Motor Oil Mirage,Last Raster,40.8,40.8,1.26,0.34,-27.23,-27.57,-1.6,2.45
+Signal damage,Last Raster,Wish You Were Here,46.8,48.4,0.81,1.19,-27.6,-26.41,0.47,0.7
+Infinite mirrors,Glass Harmonica,Mycelium Engine,9,12.8,0.23,3.38,-27.75,-24.38,1.97,0.23
+Infinite mirrors,Mycelium Engine,Exit Through Europa,21.8,25.6,3.39,1.73,-24.38,-26.11,0.68,1.52
+Infinite mirrors,Exit Through Europa,Solar Disc,34.6,38.4,3.99,2.69,-28.84,-26.15,1.79,0.58
+Infinite mirrors,Solar Disc,Gravity Rose,47.4,51.2,4.11,2.17,-26.95,-24.78,0.37,-0.22
+Infinite mirrors,Gravity Rose,Glass Harmonica,60.2,64,0.5,0.65,-26.94,-26.29,0.79,1.29
+Beyond the glass,The Late Train,Three Winters,10,15,1.86,1.29,-27.63,-26.34,4.19,2.36
+Beyond the glass,Three Winters,Velvet Meridian,25,30,0.87,0.43,-23.42,-22.99,0.54,0.96
+Beyond the glass,Velvet Meridian,In the Shadow of Io,40,45,4.88,1.89,-25.73,-27.62,1.83,-0.88
+Beyond the glass,In the Shadow of Io,The Red Sacrament,55,60,7.78,4.11,-26.09,-21.97,0.16,0.7
+Beyond the glass,The Red Sacrament,Cathedral of Ash,70,75,13.47,1.13,-27.6,-26.47,3.23,4.09
+Beyond the glass,Cathedral of Ash,The Glass Observatory,85,90,19.38,3.0,-26.4,-23.4,0.35,2.22
+Beyond the glass,The Glass Observatory,Soft Reset,100,105,0.49,3.67,-28.41,-24.73,3.35,2.46
+Beyond the glass,Soft Reset,The Late Train,115,120,19.77,5.55,-23.08,-28.63,1.79,3.94
+Life below the falls,The Manta Garden,The Gilded Shoal,11,15,0.93,0.95,-28.1,-27.15,0.78,2.27
+Life below the falls,The Gilded Shoal,Liberty After Rain,26,30,0.75,1.64,-30.79,-29.16,2.29,-0.07
+Life below the falls,Liberty After Rain,Cubensis Cathedral,41,45,0.27,1.38,-29.26,-27.88,2.33,0.44
+Life below the falls,Cubensis Cathedral,Symbiotic Sea,56,60,0.49,0.22,-27.92,-27.71,2.28,0.75
+Life below the falls,Symbiotic Sea,A Choir of Bells,71,75,0.99,0.72,-27.92,-27.21,0.94,0.12
+Life below the falls,A Choir of Bells,The Manta Garden,86,90,0.63,2.97,-29.84,-26.87,1.78,-0.64
+The Orrery,Velvet Meridian,Lunar Falls,8,12,1.89,4.2,-22.89,-27.09,0.17,-0.3
+The Orrery,Lunar Falls,Valles Marineris,19,22,1.39,0.82,-28.72,-27.89,0.88,1.39
+The Orrery,Valles Marineris,Solar Disc,28,30.52,1.79,2.69,-28.3,-25.6,0.29,-0.21
+The Orrery,Solar Disc,Exit Through Europa,34,36,4.67,0.37,-25.65,-26.02,-0.55,1.93
+The Orrery,Exit Through Europa,In the Shadow of Io,40,42,9.51,1.36,-25.9,-24.54,0.3,1.18
+The Orrery,In the Shadow of Io,The Glass Observatory,49,52,4.81,4.63,-28.22,-23.6,-0.57,2.47
+The Orrery,The Glass Observatory,A Choir of Bells,61,65,10.47,2.13,-25.17,-27.3,-1.66,1.61
+The Orrery,A Choir of Bells,Velvet Meridian,73,77.52,3.87,5.67,-28.91,-23.24,0.87,1.04
+From ice to ocean,The Melt Line,Upland Switchback,10,15,6.02,1.44,-26.96,-25.52,1.69,1.24
+From ice to ocean,Upland Switchback,Niagara · Horseshoe Falls,23,26.52,3.78,4.25,-26.17,-21.93,1.44,-0.45
+From ice to ocean,Niagara · Horseshoe Falls,Victoria Falls,35.52,35.52,3.02,2.09,-24.16,-22.07,-0.2,-1.64
+From ice to ocean,Victoria Falls,Multnomah Falls,42.52,46,5.86,5.62,-22.88,-28.49,-1.49,-0.53
+From ice to ocean,Multnomah Falls,Latourell Falls,54,58,0.12,1.46,-28.82,-27.36,2.64,1.44
+From ice to ocean,Latourell Falls,The Manta Garden,66,70,3.97,1.1,-27.59,-26.5,1.34,0.54
+From ice to ocean,The Manta Garden,The Melt Line,82,87,2.74,3.89,-30.64,-26.76,1.09,-0.8
+Midnight desktop,Breakfast at 3 AM,Last Window Awake,12,13.72,3.6,1.28,-24.86,-23.58,0.53,1.67
+Midnight desktop,Last Window Awake,Fish in the Monitor,23.72,26.2,8.88,2.71,-27.43,-24.72,0.25,-1.91
+Midnight desktop,Fish in the Monitor,Rose Plotter,39.2,40.92,0.23,4.45,-27.07,-22.63,1.0,0.07
+Midnight desktop,Rose Plotter,The Night Watchman,49.92,52.4,11.26,2.05,-23.59,-25.64,2.09,2.7
+Midnight desktop,The Night Watchman,Butter Beyond Orion,62.4,64.12,17.45,3.46,-26.05,-22.59,-0.26,2.27
+Midnight desktop,Butter Beyond Orion,Breakfast at 3 AM,76.12,78.6,1.39,2.99,-25.23,-22.23,1.08,2.87
+Twenty falls,Niagara · Horseshoe Falls,Victoria Falls,12,12,3.32,2.37,-24.49,-22.12,-0.15,-1.45
+Twenty falls,Victoria Falls,Multnomah Falls,24,26,4.57,2.81,-25.04,-27.85,2.27,0.65
+Twenty falls,Multnomah Falls,Latourell Falls,36.6,39,0.5,3.09,-29.53,-26.43,0.31,-0.27
+Twenty falls,Latourell Falls,Iguazú Falls,49,49,10.02,5.75,-27.86,-22.11,-0.15,-2.39
+Twenty falls,Iguazú Falls,Angel Falls,58.6,61,2.81,1.86,-24.69,-26.55,-0.67,0.62
+Twenty falls,Angel Falls,Yosemite Falls,71.2,74,4.34,3.68,-27.98,-24.3,0.59,-0.41
+Twenty falls,Yosemite Falls,Kaieteur Falls,83.12,85,0.75,0.15,-25.17,-25.31,0.58,0.81
+Twenty falls,Kaieteur Falls,Skógafoss,96,96,6.21,5.55,-27.08,-21.53,-0.17,-2.35
+Twenty falls,Skógafoss,Dettifoss,105.2,108,1.91,1.55,-24.01,-22.45,1.06,0.84
+Twenty falls,Dettifoss,Seljalandsfoss,118,118,0.02,1.28,-22.88,-24.16,-0.49,-0.13
+Twenty falls,Seljalandsfoss,Gullfoss,128.2,131,2.71,2.66,-24.86,-22.21,0.5,1.75
+Twenty falls,Gullfoss,Plitvice Lakes,140.4,143,6.18,3.14,-25.2,-28.35,2.68,0.28
+Twenty falls,Plitvice Lakes,Havasu Falls,152.6,156,8.24,5.75,-29.47,-23.73,1.35,0.83
+Twenty falls,Havasu Falls,Bản Giốc–Detian Falls,167.2,169,0.97,0.97,-24.41,-25.38,0.45,0.4
+Twenty falls,Bản Giốc–Detian Falls,Jog Falls,178.2,181,1.13,1.12,-26.15,-25.02,0.23,1.41
+Twenty falls,Jog Falls,Tugela Falls,193,193,6.33,2.1,-25.8,-27.9,-1.22,0.27
+Twenty falls,Tugela Falls,Sutherland Falls,201.4,204,6.81,3.03,-29.41,-26.38,-0.01,-0.99
+Twenty falls,Sutherland Falls,Rhine Falls,213.2,216,6.96,5.25,-27.26,-22.0,0.56,1.04
+Twenty falls,Rhine Falls,Shoshone Falls,228,228,0.94,0.14,-22.17,-22.31,-0.2,0.58
+Twenty falls,Shoshone Falls,Niagara · Horseshoe Falls,238,240,1.51,1.49,-22.96,-21.47,0.08,1.21
+Impossible atlas,Grand Canyon · The Lost Spillway,Sahara · The Green Return,12,15,0.4,0.41,-24.28,-23.86,0.32,0.91
+Impossible atlas,Sahara · The Green Return,Giza · Nile Above the Stars,28.6,31,2.37,2.37,-24.27,-26.64,1.28,0.3
+Impossible atlas,Giza · Nile Above the Stars,Death Valley · Badwater Break,45.4,48,2.94,1.68,-26.43,-24.75,0.46,1.24
+Impossible atlas,Death Valley · Badwater Break,Everest · The White Stair,58,61,2.21,0.24,-26.03,-25.79,0.36,1.74
+Impossible atlas,Everest · The White Stair,Valles Marineris · First Rain,77,77,0.32,0.81,-27.7,-28.51,-0.33,2.7
+Impossible atlas,Valles Marineris · First Rain,Yellowstone · Sky Vent,88.2,91,1.97,2.49,-28.48,-25.99,0.61,2.46
+Impossible atlas,Yellowstone · Sky Vent,Antarctica · The Black Lead,100.8,104,13.82,4.18,-27.33,-23.15,-0.51,-0.19
+Impossible atlas,Antarctica · The Black Lead,Grand Canyon · The Lost Spillway,117,120,1.75,2.38,-25.03,-22.65,0.29,0.51
+Committees of Manitoba,"Parhelion Survey, 1973",The All-Night Substation,12.8,16,3.05,3.4,-27.23,-23.83,2.93,-0.48
+Committees of Manitoba,The All-Night Substation,The Lake Keeps Minutes,28.8,32,1.29,0.94,-23.15,-24.09,2.18,2.82
+Committees of Manitoba,The Lake Keeps Minutes,Warm Earth at Station Four,44.8,48,4.64,1.75,-23.51,-25.26,1.14,1.99
+Committees of Manitoba,Warm Earth at Station Four,The Vacant Chair,57.6,60.8,5.65,2.5,-24.77,-22.27,0.52,-0.28
+Committees of Manitoba,The Vacant Chair,Seven Names Under Water,76.8,80,0.35,3.5,-24.94,-28.43,1.2,-0.96
+Committees of Manitoba,Seven Names Under Water,A Vote by Firelight,92.8,96,2.24,2.91,-28.23,-25.32,2.92,1.1
+Committees of Manitoba,A Vote by Firelight,The Field Without Us,105.6,108.8,0.49,2.24,-24.4,-26.64,0.83,-0.55
+Committees of Manitoba,The Field Without Us,"Parhelion Survey, 1973",124.8,128,0.33,1.8,-26.96,-25.16,1.9,0.23
+The Orchard Above the Storm,Windfall on Apricot Hill,The Kingfisher Road,10,12,4.7,4.76,-26.81,-22.05,0.64,2.85
+The Orchard Above the Storm,The Kingfisher Road,The Chanterelle Post,22,24,2.2,1.8,-25.28,-23.47,0.88,-0.51
+The Orchard Above the Storm,The Chanterelle Post,The Carp That Swallowed Summer,34,36,3.76,2.27,-27.03,-24.76,0.36,-0.5
+The Orchard Above the Storm,The Carp That Swallowed Summer,The Hailstone Stair,46,48,4.33,5.17,-29.08,-23.9,0.66,-1.13
+The Orchard Above the Storm,The Hailstone Stair,Fire in the Seed Vault,58,60,5.25,4.99,-28.91,-23.92,0.77,-1.17
+The Orchard Above the Storm,Fire in the Seed Vault,Islands of the Updraft,70,72,4.67,4.51,-26.07,-21.56,0.47,-1.38
+The Orchard Above the Storm,Islands of the Updraft,A Thousand Green Tomorrows,82,84,1.93,2.01,-26.36,-24.35,0.72,-0.36
+The Orchard Above the Storm,A Thousand Green Tomorrows,Windfall on Apricot Hill,94,96,1.19,2.37,-27.75,-25.37,1.37,0.35
+Hotline Broward County,Vacancy in Flamingo Pink,Westbound on the Canal,8,10,0.92,0.98,-24.07,-23.09,3.96,-0.59
+Hotline Broward County,Westbound on the Canal,Sawgrass Wiretap,18,20,2.15,2.71,-22.05,-24.76,1.07,-0.68
+Hotline Broward County,Sawgrass Wiretap,Operator at Lock Nine,28,30,0.23,0.55,-22.92,-23.47,2.63,1.21
+Hotline Broward County,Operator at Lock Nine,The Bottomless Deep End,38,40,0.57,0.69,-22.81,-23.5,2.35,0.9
+Hotline Broward County,The Bottomless Deep End,Last Call at the Spillway,48,50,1.55,0.93,-23.23,-24.16,2.59,0.1
+Hotline Broward County,Last Call at the Spillway,The Levee Burns,58,60,1.33,2.15,-23.73,-25.89,2.25,-1.55
+Hotline Broward County,The Levee Burns,Dial Tone at Sunrise,68,70,4.53,0.53,-24.6,-25.13,3.62,0.82
+Hotline Broward County,Dial Tone at Sunrise,Vacancy in Flamingo Pink,78,80,1.28,2.67,-24.19,-21.52,1.03,-0.14
+The Meridian Isles,Vesper Quay,The Saltfern Mill,13,15.2,4.14,4.13,-27.18,-23.04,0.01,0.55
+The Meridian Isles,The Saltfern Mill,Bellglass Sound,27.2,29.72,0.4,0.89,-24.76,-23.87,1.49,0.75
+The Meridian Isles,Bellglass Sound,The Two Moons of Rimewatch,41.72,44.4,1.44,2.1,-24.64,-26.73,0.49,0.39
+The Meridian Isles,The Two Moons of Rimewatch,The Clockmaker’s Well,58.4,61.16,13.45,2.74,-27.41,-24.67,2.01,0.52
+The Meridian Isles,The Clockmaker’s Well,The Tide That Climbs,78.16,80.68,8.41,2.51,-26.04,-23.53,1.25,0.46
+The Meridian Isles,The Tide That Climbs,A Star Between the Shells,91.68,94.28,2.17,1.85,-24.9,-23.05,1.48,1.12
+The Meridian Isles,A Star Between the Shells,First Boat at Daybreak,108.28,111.56,2.48,2.37,-24.55,-26.92,-0.63,-0.49
+The Meridian Isles,First Boat at Daybreak,Vesper Quay,125.56,128.56,0.66,0.59,-27.07,-26.48,0.78,1.32
+Minimalist,Single Thread,Three Measures of Chalk,18,23,10.52,2.83,-31.06,-28.23,5.21,2.26
+Minimalist,Three Measures of Chalk,Red at a Distance,39,43,7.84,2.55,-28.74,-26.19,2.95,4.82
+Minimalist,Red at a Distance,The Sand Clock,64,70,3.46,2.51,-26.18,-23.67,1.13,2.52
+Minimalist,The Sand Clock,Nothing but Rings,86,89.92,2.09,3.33,-23.9,-27.23,1.67,-1.13
+Minimalist,Nothing but Rings,Unbroken Silver,113.92,119.92,1.35,1.79,-28.99,-27.21,3.31,2.65
+Minimalist,Unbroken Silver,Blue by Degrees,136.92,141.92,3.52,1.84,-25.62,-27.46,2.22,-0.06
+Minimalist,Blue by Degrees,A Green Interval,157.92,162.92,3.79,1.45,-28.36,-26.91,1.71,0.65
+Minimalist,A Green Interval,Single Thread,182.92,188.92,11.42,3.32,-28.06,-24.74,1.38,0.32
+In the Light,The Two Operators,Sundog Passage,13,16,3.01,0.08,-27.75,-27.67,0.95,1.68
+In the Light,Sundog Passage,Amber in the Bell Jar,30,33.8,3.42,3.53,-29.56,-26.04,1.23,-0.54
+In the Light,Amber in the Bell Jar,Burning through the Glass,49.8,52.16,2.65,2.09,-27.37,-25.28,0.38,-0.42
+In the Light,Burning through the Glass,Ultraviolet Orchard,67.16,70.88,1.41,2.04,-24.97,-27.01,1.08,0.7
+In the Light,Ultraviolet Orchard,Parallax at Dam Seven,88.88,92.88,4.22,4.72,-28.1,-23.39,0.97,2.37
+In the Light,Parallax at Dam Seven,The Aperture Opens,107.88,109.76,0.25,0.09,-23.93,-23.84,2.19,0.53
+In the Light,The Aperture Opens,Runway beneath the Tide,123.76,127.76,5.19,1.26,-24.47,-25.73,2.54,0.5
+In the Light,Runway beneath the Tide,The Two Operators,146.76,150.76,2.5,1.58,-25.83,-24.24,2.26,2.1
+After Hours,Green Screen at the End of the World,The Plumbing Department,11,12.08,0.62,1.82,-28.5,-26.69,1.71,-0.86
+After Hours,The Plumbing Department,Executive Aquarium,22.08,23.72,9.12,0.55,-26.61,-26.06,0.14,0.86
+After Hours,Executive Aquarium,Nothing on Channel Three,37.72,40.72,4.92,5.64,-27.58,-21.93,0.87,0.8
+After Hours,Nothing on Channel Three,The Diner at Light Speed,52.72,54.48,9.8,3.84,-22.69,-26.53,1.24,1.64
+After Hours,The Diner at Light Speed,Escape Key Observatory,67.48,70.28,3.1,3.29,-26.46,-23.17,-0.1,0.46
+After Hours,Escape Key Observatory,Ninety-Nine Open Windows,84.28,86.56,3.62,1.39,-24.52,-23.13,1.61,1.28
+After Hours,Ninety-Nine Open Windows,Last Screen before Sleep,97.56,98.8,2.39,0.79,-24.12,-23.33,0.29,0.87
+After Hours,Last Screen before Sleep,Green Screen at the End of the World,119.8,125.8,1.97,2.9,-24.97,-27.88,0.66,1.45
+Other Frequencies,Under the Mango Trees,Bees in the Amp,33,38.6,0.58,1.35,-24.2,-22.85,1.29,2.23
+Other Frequencies,Bees in the Amp,Through the Other Side,65.6,69.92,3.71,3.71,-22.72,-26.44,1.07,1.02
+Other Frequencies,Through the Other Side,The Spores Have Clocks,91.92,94,0.19,0.61,-26.68,-26.07,0.7,1.72
+Other Frequencies,The Spores Have Clocks,"Shallow End, 3:17 AM",117,120.6,2.48,2.24,-26.47,-24.24,0.12,0.2
+Other Frequencies,"Shallow End, 3:17 AM",Garden on the Switchboard,159.6,166.24,0.15,0.13,-23.98,-24.12,2.09,2.19
+Other Frequencies,Garden on the Switchboard,Canticle for an Empty Roof,200.24,206.24,6.18,4.84,-23.52,-28.36,2.66,3.63
+Other Frequencies,Canticle for an Empty Roof,The Choir below the Dam,241.24,247.72,7.42,1.39,-28.46,-27.07,3.02,6.46
+Other Frequencies,The Choir below the Dam,Lanterns after Rain,286.72,293.72,7.37,3.2,-25.15,-28.35,-0.66,3.28
+Other Frequencies,Lanterns after Rain,The Birds Answer First,326.72,331.72,1.4,1.26,-27.94,-26.69,0.73,2.52
+Other Frequencies,The Birds Answer First,Under the Mango Trees,368.72,374.72,5.1,5.18,-29.56,-24.38,1.86,2.8
+Divine Moment of Truth,Divine Moment of Truth,Prism Tide,24,32,0.67,0.67,-27.76,-27.09,1.09,1.69
+Divine Moment of Truth,Prism Tide,Folded Halo,58,63,0.75,0.75,-27.06,-26.31,0.74,1.74
+Divine Moment of Truth,Folded Halo,Clear Return,86,90,1.84,2.92,-25.86,-28.77,1.04,0.46
+Divine Moment of Truth,Clear Return,Divine Moment of Truth,122,130,1.59,2.73,-30.58,-27.85,2.33,0.35
+Into K-Space,Into K-Space,Broken Orbit Club,28.52,30,2.82,1.55,-23.63,-25.18,0.2,1.03
+Into K-Space,Broken Orbit Club,The Floor Drops Out,56.28,60,0.49,0.05,-24.72,-24.77,1.04,2.03
+Into K-Space,The Floor Drops Out,Pale Blue Exit Sign,88.16,90,2.83,5.09,-26.91,-21.82,0.92,0.82
+Into K-Space,Pale Blue Exit Sign,Into K-Space,114.4,120,2.2,1.07,-22.84,-23.91,0.69,0.97
+Moonfall,The Blue Inheritance,The Threadbare Sky,22,27,4.23,0.64,-24.92,-24.28,2.15,0.67
+Moonfall,The Threadbare Sky,The Drowned Choir,50,54.72,3.55,3.18,-26.06,-22.88,1.51,-1.79
+Moonfall,The Drowned Choir,The Bell of Rime,73.72,77.92,8.46,1.17,-23.96,-25.13,0.71,0.26
+Moonfall,The Bell of Rime,The Mourning Mantle,97.92,102.92,6.16,0.63,-26.41,-27.04,2.58,1.54
+Moonfall,The Mourning Mantle,A Crown for the Deep,122.92,126.88,1.45,4.87,-27.94,-23.07,2.07,-1.04
+Moonfall,A Crown for the Deep,The Last Ferryman,148.88,153.88,7.37,0.72,-24.76,-25.47,2.11,-0.88
+Moonfall,The Last Ferryman,The Pale Flood,173.88,179.36,9.19,2.13,-26.19,-28.32,1.73,-0.96
+Moonfall,The Pale Flood,The Blue Inheritance,204.36,210.36,4.59,4.55,-28.68,-24.13,1.48,0.31
+Cloud Terraces,The White Causeway,The Twin Stairways,29,34,2.33,2.32,-29.11,-26.79,3.34,-0.77
+Cloud Terraces,The Twin Stairways,Orchid Gate,63,68,0.64,0.68,-25.78,-26.46,0.79,0.35
+Cloud Terraces,Orchid Gate,The Flooded Ballcourt,95,99,0.76,0.83,-26.13,-25.3,3.61,-0.15
+Cloud Terraces,The Flooded Ballcourt,The Wind Gallery,127,132,17.28,0.18,-22.66,-22.48,0.4,3.43
+Cloud Terraces,The Wind Gallery,Splayed Upon the Chac Mool,162,168,2.14,0.48,-24.12,-24.6,1.9,0.32
+Cloud Terraces,Splayed Upon the Chac Mool,The White Causeway,200,206,3.77,1.09,-25.8,-26.88,0.75,0.76
+The Grand Tour,Mercury · Quicksilver,Venus · Sulfur Sky,21,25,11.77,3.5,-26.35,-22.85,-0.13,-0.76
+The Grand Tour,Venus · Sulfur Sky,Earth · The Blue Hour,49,54,11.29,2.75,-24.24,-26.99,0.34,0.17
+The Grand Tour,Earth · The Blue Hour,Mars · Rust Tide,79,84,0.66,0.62,-26.24,-26.86,1.07,0.3
+The Grand Tour,Mars · Rust Tide,Jupiter · The Turning Sea,106,111,6.36,1.77,-24.32,-22.55,2.74,2.09
+The Grand Tour,Jupiter · The Turning Sea,Saturn · Between the Rings,136,141,3.68,2.62,-27.46,-24.83,2.45,-1.78
+The Grand Tour,Saturn · Between the Rings,Uranus · Sideways Light,168,173,3.06,2.44,-25.66,-28.1,2.18,0.2
+The Grand Tour,Uranus · Sideways Light,Neptune · Eye of the Wind,196,201,13.0,5.04,-28.86,-23.82,0.18,0.41
+The Grand Tour,Neptune · Eye of the Wind,Mercury · Quicksilver,228,234,9.91,3.58,-24.39,-27.97,0.3,-1.03
+Neon Runoff,Blackwater Exchange,Caustic Violet,19,23,2.86,0.32,-25.81,-26.13,2.31,-1.0
+Neon Runoff,Caustic Violet,Last Watch,41,45,6.38,0.06,-25.55,-25.48,1.9,1.39
+Neon Runoff,Last Watch,Rain Debt,66,71,4.92,1.06,-26.07,-25.01,2.82,-0.06
+Neon Runoff,Rain Debt,Red Line South,89,93,3.13,2.97,-24.43,-27.39,0.39,-0.53
+Neon Runoff,Red Line South,The Cobalt Works,111,115,0.16,0.54,-26.63,-26.09,3.06,1.76
+Neon Runoff,The Cobalt Works,Cloud Customs,135,140,1.24,1.59,-26.36,-24.77,2.54,0.91
+Neon Runoff,Cloud Customs,Reservoir of Air,162,167,0.92,2.17,-24.72,-26.9,1.45,0.5
+Neon Runoff,Reservoir of Air,Blackwater Exchange,190,196,2.08,0.61,-25.11,-25.72,0.8,1.74
+Last Exit,After Closing,Last Exit,21,25,7.64,2.11,-29.07,-26.96,1.07,0.61
+Last Exit,Last Exit,Nine Steps Under,49,54,2.45,3.47,-29.92,-26.45,1.08,-0.24
+Last Exit,Nine Steps Under,A Room for Noon,76,80,6.75,4.06,-26.77,-22.71,0.48,0.72
+Last Exit,A Room for Noon,The Wrong Floor,102,107,4.8,0.5,-23.67,-24.16,0.95,1.72
+Last Exit,The Wrong Floor,The Other End,130,135,1.93,1.47,-24.22,-25.68,0.43,1.11
+Last Exit,The Other End,After Closing,160,165,0.1,2.95,-23.75,-26.7,2.46,-0.21
+Machine Garden,The Singing Spine,Amber Lens,22,27,10.28,4.07,-27.46,-23.38,1.83,-0.26
+Machine Garden,Amber Lens,The Brine Organ,47,52,0.74,0.87,-23.65,-22.78,2.62,2.78
+Machine Garden,The Brine Organ,Salvage Weather,72,76,9.3,2.85,-24.12,-26.97,-0.89,0.88
+Machine Garden,Salvage Weather,Weld Light,97,102,0.74,1.69,-26.0,-27.69,0.62,0.46
+Machine Garden,Weld Light,The Last Dry Dock,122,126,2.58,0.9,-26.09,-27.0,1.68,1.22
+Machine Garden,The Last Dry Dock,The Singing Spine,150,155,8.94,5.13,-30.52,-25.39,0.88,-1.95
+The Return Ticket,Platform Zero,All Change,24,28,1.83,2.07,-26.36,-24.29,0.05,0.62
+The Return Ticket,All Change,Up Service,48,51,3.08,0.78,-24.93,-24.15,0.62,0.21
+The Return Ticket,Up Service,The Return Ticket,74,78,2.83,2.71,-29.15,-26.44,0.03,0.19
+The Return Ticket,The Return Ticket,Platform Zero,101,105,6.32,1.62,-26.75,-25.12,0.86,3.15
+Binary Light,Double Exposure,Evensong on Salt,22,27,8.27,5.15,-30.15,-25.0,1.52,-0.77
+Binary Light,Evensong on Salt,Two Days on Cinder,51,57,0.03,0.62,-24.72,-25.34,1.45,0.95
+Binary Light,Two Days on Cinder,Three Colors of Noon,81,86,2.48,0.42,-26.5,-26.08,1.61,1.81
+Binary Light,Three Colors of Noon,Double Exposure,109,115,0.75,1.2,-25.53,-26.73,1.24,1.32
+Paper Current,The Big Drip,The Apricot Sea,21,25,0.2,0.58,-26.87,-27.45,0.67,1.84
+Paper Current,The Apricot Sea,A Quiet Appetite,50,55,0.92,0.64,-27.4,-28.04,1.74,1.4
+Paper Current,A Quiet Appetite,The Night Crew,78,84,6.67,4.31,-28.33,-24.02,1.54,1.56
+Paper Current,The Night Crew,Inside the Petal,104,104,5.73,3.7,-23.7,-27.39,-0.93,-1.42
+Paper Current,Inside the Petal,Soft Circuit,126,131,2.94,2.85,-26.86,-24.01,0.14,1.39
+Paper Current,Soft Circuit,Platform Zero,153,157,9.96,1.0,-24.07,-25.07,0.0,1.63
+Paper Current,Platform Zero,The Big Drip,181,185,11.34,0.14,-26.69,-26.55,1.33,0.86
+The Black Index,Water for Bones,A Measure of Rain,23,28,9.68,3.24,-25.45,-28.69,1.81,0.28
+The Black Index,A Measure of Rain,The Lacquer Garden,53,58,1.03,0.27,-29.05,-29.32,2.07,1.29
+The Black Index,The Lacquer Garden,The White Cut,79,84,6.81,5.84,-29.3,-23.46,1.65,-0.62
+The Black Index,The White Cut,Neon Mycelium,108,112,3.38,1.61,-25.63,-27.23,1.71,0.35
+The Black Index,Neon Mycelium,Water for Bones,135,141,10.56,4.48,-28.22,-23.74,1.28,-0.15
+The Quiet Brush,Snow Above Stillwater,Two Little Pines,28,33,3.85,3.15,-30.28,-27.13,1.6,0.01
+The Quiet Brush,Two Little Pines,The Last Warm Light,59,64,2.1,2.11,-28.79,-26.69,1.15,-0.55
+The Quiet Brush,The Last Warm Light,A Place for the Mist,91,97,0.09,0.89,-26.45,-27.34,2.53,-0.63
+The Quiet Brush,A Place for the Mist,Snow Above Stillwater,128,134,4.48,4.02,-25.12,-29.15,-1.18,0.76
+Light in Transit,Parrot Patrol,The Bronze Giant,19,22,0.16,0.01,-23.31,-23.31,1.64,2.36
+Light in Transit,The Bronze Giant,Redline at Perihelion,40,40,3.8,4.41,-22.73,-27.14,-0.67,-0.01
+Light in Transit,Redline at Perihelion,A Lantern in the Rain,63,67,0.77,0.91,-27.26,-28.17,1.16,3.68
+Light in Transit,A Lantern in the Rain,The Ghost Line,90,94,7.16,5.82,-29.03,-23.21,1.18,0.12
+Light in Transit,The Ghost Line,Tide at Daybreak,118,122,2.16,1.35,-25.6,-26.95,0.6,0.98
+Light in Transit,Tide at Daybreak,Parrot Patrol,148,153,3.62,4.69,-28.34,-23.65,1.21,0.12
+Disk Two,The Mill Without a Key,Customs on Europa,22,22,3.24,2.31,-29.1,-26.79,-0.52,1.39
+Disk Two,Customs on Europa,First World.wrl,43,46,2.43,2.64,-26.45,-23.81,0.81,0.73
+Disk Two,First World.wrl,Wireframe Island,68,72,5.57,0.63,-23.32,-23.95,1.85,-0.57
+Disk Two,Wireframe Island,Channel 85,93,97,7.76,2.21,-24.61,-26.82,1.53,1.23
+Disk Two,Channel 85,After the Test Card,114,114,5.65,3.36,-26.76,-23.4,-1.55,-0.81
+Disk Two,After the Test Card,The Mill Without a Key,136,140,6.51,4.15,-23.45,-27.6,-0.3,1.26
+Headwaters,The Last Bend,Clear Over the Lip,18,22,3.11,3.55,-27.89,-24.34,3.27,0.21
+Headwaters,Clear Over the Lip,In the White Room,37,41,3.08,0.41,-23.53,-23.12,2.49,-0.41
+Headwaters,In the White Room,The Downstream Side,59,63,5.45,0.28,-22.95,-22.67,1.82,2.11
+Headwaters,The Downstream Side,Rain at the Narrows,79,83,14.12,3.65,-22.88,-26.53,1.1,2.48
+Headwaters,Rain at the Narrows,Ice in the Blue Hour,102,107,6.06,1.2,-29.15,-27.96,5.05,-0.35
+Headwaters,Ice in the Blue Hour,The Last Bend,127,133,3.12,1.01,-27.57,-26.56,1.56,2.57
+Sugar House,First Draw,Maple After Rain,19,23,0.09,1.32,-28.33,-27.0,0.71,-0.13
+Sugar House,Maple After Rain,Heather Honey,40,44,9.75,1.2,-27.47,-28.66,1.47,1.28
+Sugar House,Heather Honey,Blackstrap Nocturne,66,71,16.34,0.67,-29.57,-30.24,3.42,-1.5
+Sugar House,Blackstrap Nocturne,First Draw,94,99,5.71,0.42,-28.42,-28.0,2.41,2.85
+The Last Starwood,Before the First Road,The Court of White Leaves,27,32,0.36,0.47,-28.1,-27.63,1.64,0.63
+The Last Starwood,The Court of White Leaves,The Drowned Forge,60,65,7.1,2.51,-27.18,-24.66,1.81,0.87
+The Last Starwood,The Drowned Forge,The Oath Stones,91,96,2.8,1.62,-26.45,-24.82,2.12,0.67
+The Last Starwood,The Oath Stones,The Red Mountain,124,129,0.34,4.22,-24.77,-29.0,1.94,-1.22
+The Last Starwood,The Red Mountain,Beyond the Western Rain,152,157,2.88,2.28,-28.48,-26.2,1.03,2.83
+The Last Starwood,Beyond the Western Rain,Before the First Road,190,196,0.33,1.27,-27.01,-25.73,1.72,0.77
+Worlds on a Wire,Annex D,Temple of the Glowing Orb,14,16.8,2.7,0.48,-26.27,-26.75,0.99,0.92
+Worlds on a Wire,Temple of the Glowing Orb,The Windmill Demo,36.8,40.6,5.83,3.56,-27.56,-24.0,0.32,0.9
+Worlds on a Wire,The Windmill Demo,Towers on 28.8,58.6,61.72,2.99,1.02,-24.87,-23.85,1.49,0.73
+Worlds on a Wire,Towers on 28.8,Space Two,79.72,83.2,5.18,1.97,-24.98,-23.01,2.6,0.73
+Worlds on a Wire,Space Two,Annex D,107.2,111.72,9.08,3.89,-22.94,-26.82,0.92,-0.39
+Idle Time,Please Move the Mouse,The Last Two Points,17,19.8,3.88,3.83,-22.81,-26.63,1.13,0.95
+Idle Time,The Last Two Points,Somebody Left the Lights On,38.8,40.08,0.51,0.42,-27.96,-27.54,1.79,0.16
+Idle Time,Somebody Left the Lights On,Three Windows Past Midnight,71.08,74.48,11.75,5.38,-27.78,-22.39,-0.34,0.87
+Idle Time,Three Windows Past Midnight,Rain on the Desktop,97.48,101.08,7.52,0.85,-24.86,-24.01,0.48,1.48
+Idle Time,Rain on the Desktop,Phosphor Burn,120.08,122.88,6.6,1.31,-23.23,-21.92,0.92,1.44
+Idle Time,Phosphor Burn,Palette at the End of the Disk,138.88,142.88,7.69,1.47,-22.62,-24.09,0.04,3.08
+Idle Time,Palette at the End of the Disk,Nobody at the Terminal,160.88,164.88,3.07,0.41,-24.14,-23.73,1.26,1.94
+Idle Time,Nobody at the Terminal,Please Move the Mouse,188.88,193.88,3.1,4.36,-26.56,-22.2,1.67,1.93
+Julia After Rain,A Vein of Glass,Peacock Boundary,11,17,2.13,0.46,-24.68,-24.22,2.53,1.01
+Julia After Rain,Peacock Boundary,The Copper Seahorse,29,35,4.46,3.27,-23.76,-27.03,1.05,0.66
+Julia After Rain,The Copper Seahorse,Keel of the Burning Ship,49,55.6,11.04,3.35,-25.72,-22.37,0.57,1.43
+Julia After Rain,Keel of the Burning Ship,Three Mouths of the River,68.6,74.6,4.77,4.35,-30.03,-25.68,3.99,-0.61
+Julia After Rain,Three Mouths of the River,A Vein of Glass,86.6,94.6,8.86,2.98,-22.31,-25.29,-0.79,1.48
+Second Shift,Flood Control Room,Weathering Yard,22,26,0.44,4.28,-27.75,-23.47,-0.32,2.17
+Second Shift,Weathering Yard,Acid Test No. 5,47,51.72,4.38,0.59,-23.66,-23.07,2.78,2.21
+Second Shift,Acid Test No. 5,Chromium Test Chamber,67.72,71.4,10.0,2.52,-23.04,-25.56,0.77,0.5
+Second Shift,Chromium Test Chamber,Tile Works at Dawn,90.4,94.2,0.36,0.09,-25.58,-25.68,1.38,-0.05
+Second Shift,Tile Works at Dawn,Flood Control Room,118.2,123.2,6.0,2.27,-25.94,-28.22,3.68,2.16
+Sound into Light,Signal Check,A Voice in the Ferns,19,22,9.74,8.28,-36.65,-28.36,-0.04,2.61
+Sound into Light,A Voice in the Ferns,Below the Kick,37,40.52,8.68,5.28,-31.71,-26.44,1.19,0.87
+Sound into Light,Below the Kick,Pinprick Rain,54.52,57.32,4.89,0.63,-28.52,-27.89,1.16,1.27
+Sound into Light,Pinprick Rain,The Colour of a Chord,70.32,73.32,3.2,3.73,-28.33,-24.6,0.93,0.36
+Sound into Light,The Colour of a Chord,Hot Master,95.32,100.12,2.76,1.24,-24.83,-26.07,-0.33,1.39
+Sound into Light,Hot Master,Signal Check,117.12,120.32,10.97,11.04,-25.96,-37.0,0.36,3.14
+Inside the Drop,One Step from the Edge,Cold Flow,8,10.72,,2.23,-23.19,-25.42,1.64,0.33
+Inside the Drop,Cold Flow,First Light in Amber,20.72,22.92,,0.38,-26.35,-26.73,0.12,0.85
+Inside the Drop,First Light in Amber,A Pocket of Air,33.92,37,,2.07,-31.23,-29.16,1.45,0.23
+Inside the Drop,A Pocket of Air,Heather Under Glass,48,50.4,,2.58,-29.89,-27.31,-0.2,-0.1
+Inside the Drop,Heather Under Glass,The Last Molasses,63.4,66,,0.68,-27.73,-27.04,0.82,0.57
+Inside the Drop,The Last Molasses,Liquid Negative,77,79.6,,3.28,-29.24,-25.96,0.33,-1.55
+Inside the Drop,Liquid Negative,The Sun at Your Back,91.6,93.72,,1.81,-26.98,-25.17,0.66,-0.72
+Inside the Drop,The Sun at Your Back,A Bow by Moonlight,105.72,109.72,,1.07,-26.61,-27.68,1.29,-0.92
+Inside the Drop,A Bow by Moonlight,One Step from the Edge,122.72,126.32,,5.45,-27.0,-21.55,0.46,-1.71
+Weightless Records,Catchment,"Two Bodies, One Shadow",13,16.2,,0.09,-22.74,-22.64,1.89,3.19
+Weightless Records,"Two Bodies, One Shadow",Nickel Orchard,29.2,31.72,,1.19,-22.27,-23.46,0.51,1.82
+Weightless Records,Nickel Orchard,Twelve Places at Midnight,45.72,49.12,,1.58,-25.13,-23.55,1.73,0.78
+Weightless Records,Twelve Places at Midnight,Quadratic Bloom,64.12,67.72,,2.11,-23.28,-25.39,0.35,1.03
+Weightless Records,Quadratic Bloom,Spare Parts for the Sun,82.72,85.8,,0.46,-25.95,-26.41,0.62,1.9
+Weightless Records,Spare Parts for the Sun,Static in the Fruit Bowl,96.8,99.2,,0.84,-26.71,-25.88,1.88,1.68
+Weightless Records,Static in the Fruit Bowl,The Orchard Is Weightless,111.2,113.72,,3.71,-26.18,-22.47,2.64,2.62
+Weightless Records,The Orchard Is Weightless,Catchment,129.72,133.72,,0.57,-22.49,-23.05,2.79,3.11
+Environments,Rainforest A.M.,Liberty After Rain,36,45,4.2,4.2,-27.61,-31.82,2.12,1.29
+Environments,Liberty After Rain,The Sunken Forum,80,90,3.08,3.08,-28.94,-25.86,1.9,0.63
+Environments,The Sunken Forum,After Midnight,127,135,0.63,1.87,-24.93,-26.79,3.26,-0.56
+Environments,After Midnight,A Choir of Bells,170,180,4.52,3.63,-27.33,-23.7,1.82,-1.0
+Environments,A Choir of Bells,The Glass Observatory,213,225,7.92,4.57,-23.44,-28.01,2.36,-0.05
+Environments,The Glass Observatory,The River Stops,258,270,4.86,3.71,-24.81,-28.52,1.75,2.82
+Environments,The River Stops,The Late Train,301,315,4.49,3.31,-28.48,-25.17,0.47,0.93
+Environments,The Late Train,Rainforest A.M.,350,360,0.92,0.92,-26.98,-27.9,1.8,2.45
+Dub at Low Water,Parallax at Dam Seven,Blackwater Exchange,31.12,35.56,,1.22,-24.1,-22.88,2.24,2.07
+Dub at Low Water,Blackwater Exchange,Nothing on Channel Three,66.68,71.12,,2.76,-23.4,-26.16,1.74,1.65
+Dub at Low Water,Nothing on Channel Three,After Midnight,102.24,106.68,,1.72,-26.27,-24.55,3.45,3.18
+Dub at Low Water,After Midnight,Blue Hour at the Spill,137.8,142.24,,1.97,-25.46,-23.49,1.19,3.13
+Dub at Low Water,Blue Hour at the Spill,Parallax at Dam Seven,173.36,177.8,,0.51,-23.53,-23.03,2.77,3.39

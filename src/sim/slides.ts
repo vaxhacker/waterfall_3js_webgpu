@@ -67,6 +67,13 @@ const water = new Set<Parameter>([
 ])
 const lens = new Set<Parameter>([
   'lensMm',
+  'macroRatio',
+  'macroRail',
+  'macroFocus',
+  'macroSweep',
+  'macroStack',
+  'macroComp',
+  'macroVignette',
   'sensor',
   'fStop',
   'exposureTime',
@@ -252,7 +259,7 @@ export class SlideTrack {
     const pass = this.passage
     const time = this.elapsed - options.hold
     const duration = transitionDuration(options)
-    const complete = time >= duration
+    const complete = time + 1e-10 >= duration
     const blending = mode === 'Soft morph' || mode === 'Cascade morph'
     const incoming = mode === 'Cut' || complete || time >= options.out
     const swap = (blending ? complete : incoming) && !pass.swapped

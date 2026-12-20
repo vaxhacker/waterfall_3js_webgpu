@@ -11,6 +11,8 @@ struct Pool {
   @location(3) bank:vec2f,
   @location(4) glint:f32,
   @location(5) surge:vec2f, // upward wave speed and lingering spray
+  @location(6) roller:vec2f, // entrained air and signed distance from jet
+  @location(7) beacons:f32,
 }
 fn cell(p:vec2i)->vec4f {
   let n=i32(g.detail.x);
@@ -32,6 +34,90 @@ fn bankAt(p:vec2i,r:f32)->vec2f {
   let other=sat(-cell(p+c).z)-sat(-cell(p-c).z);
   return (axis+.707*vec2f(diag-other,diag+other))*.414;
 }
+// Each of the wheel's 24 blades strikes the upstream edge of the pool,
+// then draws water away as it clears the downstream edge. The two roots
+// of the rim/waterline intersection set both the sites and the phase.
+fn paddleWake(coord:vec2f)->vec4f {
+  let hub=g.wheelHub;
+  let drive=g.isleTurn.z;
+  let span=1.79*hub.w;
+  let offset=coord-hub.xz;
+  if(dot(offset,offset)>9.*span*span){return vec4f(0.);}
+  let mouth=sqrt(max(0.,span*span-hub.y*hub.y));
+  let angle=acos(sat(hub.y/span));
+  let axis=sign(drive)*vec2f(cos(g.isleTurn.x),-sin(g.isleTurn.x));
+  let axle=vec2f(-axis.y,axis.x);
+  let strip=dot(offset,axle);
+  let fromEdge=offset-axle*clamp(strip,-.35*hub.w,.35*hub.w);
+  let omega=24.*abs(drive);
+  // A scooped blade's copper lip leads its centreline by 0.034 rad.
+  let stroke=omega*g.eye.w-24.*sign(drive)*.034;
+  let c=sqrt(g.physics.x*min(g.timing.w,.27*span))*g.waves.y;
+  let k=min(omega/max(.12,c),1.8*g.detail.x/g.pool.x);
+  let strength=sat(mouth*abs(drive)*2.5)*(1.-g.ice.x);
+  var response=vec4f(0.);
+  for(var side=-1.;side<2.;side+=2.){
+    let d=fromEdge-side*mouth*axis;
+    let r=sqrt(dot(d,d)+.0025);
+    let phase=stroke-24.*side*angle-k*r;
+    let attenuation=2.1/span;
+    let envelope=exp(-attenuation*r)*strength;
+    let crest=cos(phase);
+    let height=-side*.045*envelope*hub.w;
+    let slope=(k*sin(phase)-attenuation*crest)*d/r;
+    let churn=envelope*(.76+.87*envelope+.33*crest);
+    response+=vec4f(height*crest,height*slope,churn);
+  }
+  return response;
+}
+// Both intake pipes share one radial solution by reflection in the
+// spillway centre. Match the inner foot and bore of manifold() at the
+// waterline. Fade the drawdown and incoming ripples before the bank.
+fn intakeWake(coord:vec2f,flow:f32)->vec4f{
+  let side=sign(coord.x+.72);
+  let fit=clamp(g.saver.z,.25,1.15);
+  let offset=coord-vec2f(-.72+side*(.5*g.jetSection.x+.53*fit),.59);
+  if(dot(offset,offset)>4.){return vec4f(0.);}
+  let r=max(.001,length(offset));
+  let distance=max(0.,r-fit*(.347+.72*(g.pipes.z-.19)));
+  let rate=sat(flow/11.)*g.pipes.x*(1.-g.ice.x);
+  let damping=exp(-2.47*distance);
+  let k=min(14.7/g.wakeSize.w,1.72*g.detail.x/g.pool.x);
+  let phase=k*distance+g.eye.w*g.waves.y*g.wakeSize.y*sqrt(k*g.physics.x);
+  let amplitude=g.wakeSize.x*rate*damping;
+  let head=.049*cos(phase)-.018;
+  let slope=amplitude*(-.049*k*sin(phase)-2.47*head);
+  let foam=rate*damping*(.92+.24*cos(phase));
+  return vec4f(amplitude*head,slope*offset/r,foam);
+}
+// A narrow hollow under each entering tongue feeds the raised, aerated
+// roller just downstream. Spread its footprint on coarse meshes so narrow
+// pressure peaks cannot skip from one vertex to the next.
+fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
+  let along=q.x*radius;
+  let tongue=plungeTongue(along,1.-g.cascadePhase.y);
+  let lane=impactLane(q,radius,g.impactAxis,g.fallRibbons,g.fallShape.x);
+  let pulse=landingPulse(p.x,lane.x,g.eye.w);
+  let surge=pulse.x*g.raft.w;
+  let thrust=plungeThrow(tongue,power)*ingredientShare(0.)*(1.-g.ice.x);
+  let width=(.4+.6*g.impactAxis.z)*(.71+.29*power);
+  let d=(lane.x*g.impactAxis.z-.78*thrust)/width-.116*surge;
+  let spread=1.+cellSize*cellSize*17.;
+  let fringe=1.-smoothstep(.79,1.09+.14/radius,abs(q.x));
+  let wet=fringe*lane.y;
+  let fine=1.-smoothstep(.064,.17,cellSize);
+  let roll=smoothCell(vec2f(3.6*along+.57*tongue.y,d*2.36-4.71*g.cascadePhase.y));
+  let turn=.226+.074*tongue.x+.14*(roll-.5);
+  let shoulder=exp(-11.4*(d-turn)*(d-turn)/spread);
+  let hollow=exp(-37.*d*d/spread);
+  let backwash=exp(-7.8*(d+.34)*(d+.34)/spread);
+  let curl=exp(-5.4*(d-.58)*(d-.58))*sin(d*13.4-g.cascadePhase.x*8.+roll*5.7);
+  let burst=fine*.104*g.raft.w*pulse.y+.235*(roll-.5)+.147*surge;
+  let head=(.135+.141*tongue.x+burst)*shoulder-.068*hollow+.117*backwash+.055*curl;
+  let foam=wet*sat(.63*backwash+1.07*shoulder+.53*hollow+.32*curl);
+  return vec3f(wet*head/sqrt(spread),foam,d);
+}
+
 @vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {return waveVertex(id);}
 fn waveVertex(id:u32)->Pool {
   let n=u32(g.detail.x);
@@ -47,7 +133,8 @@ fn waveVertex(id:u32)->Pool {
   let t=g.eye.w;
   let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
   let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
-  let delta=landing(coord,g.physics.y,sqrt(feed/10.5),g.impactSpan,g.impactAxis);
+  let stream=sqrt(feed/10.5);
+  let delta=landing(coord,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let impact=length(delta*vec2f(1.17,g.impactAxis.z));
   let ring=g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
@@ -70,26 +157,68 @@ fn waveVertex(id:u32)->Pool {
       wake+=vec3f(height,slopeAt*d*vec2f(1./g.wakeWave.z,1.)/radius)*magnitude;
     }
   }
+  var foam=data.z;
+  if(g.wheelHub.w>0.&&g.isleTurn.z!=0.){
+    let mill=paddleWake(coord);
+    wake+=mill.xyz;
+    if(foam>=0.){foam=max(foam,mill.w);}
+  }
+  if(g.pipes.x>0.&&feed>0.){
+    let pump=intakeWake(coord,feed);
+    wake+=pump.xyz;
+    if(foam>=0.){foam=max(foam,pump.w);}
+  }
   // Project the analytic swells onto the bank tangent, leaving the
   // reflected finite-difference wave and its pressure at the wall intact.
   let wave=poolSwell(coord+bank*.16)+wake;
   let funnel=whirlSurface(coord);
   var h=(wave.x+data.x+ring)*scale;
   var grad=(slope+wave.yz-bank*dot(wave.yz,bank))*scale;
+  var roller=vec2f(0.);
+  let power=plungePower(stream);
+  let strike=openWater()*power*sqrt(g.hydraulic.y)*min(1.35,scale);
+  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.);
+  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  if(strength>0.&&abs(delta.x)*radius<1.09*radius+.14&&abs(delta.y)*g.impactAxis.z<5.){
+    let step=1./cells;
+    let jump=plungeSurface(coord,delta,power,radius,step);
+    // Use the same centred stencil as the simulated free surface. This
+    // also includes curvature of the brink and the changing local throw.
+    var tilt=vec2f(0.);
+    for(var side=0;side<2;side++){
+      let axis=select(vec2f(step,0.),vec2f(0.,step),side>0);
+      let a=landing(coord-axis,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+      let b=landing(coord+axis,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+      let lo=plungeSurface(coord-axis,a,power,radius,step);
+      let hi=plungeSurface(coord+axis,b,power,radius,step);
+      tilt[side]=.5*cells*(hi.x-lo.x);
+    }
+    h+=strength*jump.x;
+    grad+=strength*(tilt-.71*bank*dot(tilt,bank));
+    roller=vec2f(sat(strength*jump.y),jump.z);
+  }
+  if(strength>0.&&g.channel.x<=0.&&g.style.w!=12.&&g.plunging.z==0.){
+    let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
+    let branch=sidePressure(delta,radius,g.impactAxis,jets,t);
+    let loose=strength*(1.-roller.x);
+    h+=.29*loose*branch.x;
+    grad+=.29*loose*branch.yz;
+    roller.x=sat(roller.x+2.7*loose*branch.x);
+    if(foam>=0.){foam=max(foam,loose*branch.x);}
+  }
   if(g.sugar.w>0.){
     // The buckling tip pushes up a short elliptical mound. Its derivative
     // bends the reflected strand with the moving contact line.
-    let speed=sqrt(feed/10.5);
-    let halfWidth=g.impactSpan.x*(.13+.87*speed)+.48*g.impactSpan.z+.41*g.impactSpan.y;
-    let span=max(.19,halfWidth+.11);
+    let span=radius;
+    let halfWidth=span-.11;
     let pitch=max(.16,2.*halfWidth/g.syrup.z);
     let bend=syrupBend(1.,-.72+.63*delta.x*span/pitch);
-    let offset=landing(coord-bend-vec2f(0.,.12),g.physics.y,speed,g.impactSpan,g.impactAxis);
+    let offset=landing(coord-bend-vec2f(0.,.12),g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
     let radii=vec2f(span*1.24+.14,.32+.24*g.impactAxis.z);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let local=offset*vec2f(span,g.impactAxis.z)/radii;
     let r2=dot(local,local);
-    let rise=g.fallMotion.w*min(1.22,speed)*(1.-.81*g.syrup.x)*(1.-g.ice.x);
+    let rise=g.fallMotion.w*min(1.22,stream)*(1.-.81*g.syrup.x)*(1.-g.ice.x);
     let mound=rise*.41*exp(-r2);
     let shoulder=rise*.33*exp(-1.9*(r2-1.18)*(r2-1.18));
     let slopeAt=(-2.*mound-7.6*(r2-1.18)*shoulder)*local/radii;
@@ -112,8 +241,8 @@ fn waveVertex(id:u32)->Pool {
   h+=funnel.x;
   grad+=funnel.yz;
   let world=warp(vec3f(coord.x,h,coord.y));
-  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(max(0.,data.z),h),bank,
-              sat(20.*scale*(wake.x+ring)),vec2f(sat(data.y*scale),data.w));
+  return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank,
+              sat(20.*scale*(wake.x+ring)),vec2f(sat(data.y*scale),data.w),roller,webBeacons(world));
 }
 fn readDepth(uv:vec2f)->f32 {
   let size=vec2i(textureDimensions(depth));
@@ -194,15 +323,30 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let pixel=max(length(dpdx(p)),length(dpdy(p)));
   let dx=dpdx(ground);
   let dy=dpdy(ground);
+  if(g.skyPort.x>0.){
+    // A rounded cap on the last row of wave cells meets the inner face
+    // of the suspended basin. Leave the outer air visible below the rim.
+    let d=vec2f(abs(p.x+.72)-g.cityPlan.w-.63,max(-3.9-p.z,p.z-g.skyPort.x));
+    if(length(max(vec2f(0.),d+2.35))>2.48){discard;}
+  }
   // Falling sheets write fractional coverage, unlike stones and props.
   // At their contact with the moving grid, let foam ride a short distance
   // up the sheet instead of cutting a sharp depth-test edge at every fold.
   var join=0.;
+  var throughEdge=0.;
   let overlap=ground.y-p.y;
   if(z<v.pos.z){
-    if(overlap>.21||overlap<0.||distance(ground,p)>1.28){discard;}
+    if(v.foam.x<0.||overlap>1.23||overlap<0.){discard;}
     let hit=textureLoad(opaque,vec2i(v.pos.xy),0).a;
     if(hit<=0.||hit>=.999||openWater()+g.sugar.w<=0.){discard;}
+    // The sheet was blended over the dry bed before drawing the pool.
+    // At translucent edges restore the missing pool behind the film.
+    // Bound the correction along the camera ray as well as in height.
+    let open=1.-smoothstep(.075,.48,length(v.bank));
+    let thin=open*openWater()*(1.-smoothstep(.06,.85,hit));
+    let path=distance(ground,p);
+    throughEdge=thin*(1.-smoothstep(.17,1.23,overlap))*(1.-smoothstep(1.22,4.3,path));
+    if(throughEdge<=.001&&(overlap>.21||path>1.28)){discard;}
     join=1.;
   }
   let thickness=length(ground-p);
@@ -252,7 +396,12 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
       orbit=flow*.7;
     }
   }
-  let turning=bank*dot(current+orbit,bank)-orbit;
+  // Let the incoming flow separate across both shoulders and peel off
+  // downstream. The local advection resets with the same pair of phases
+  // as the bank current, without dragging distant rafts along with it.
+  let wake=vec2f(-g.impactAxis.y,g.impactAxis.x)*clamp(v.roller.y*4.,-1.,1.);
+  let runoff=orbit+.77*v.roller.x*g.raft.x*wake;
+  let turning=bank*dot(current+runoff,bank)-runoff;
   let q=p.xz*4.-t*current;
   let phase=fract(t*.5);
   let q0=q+turning*(phase*2.-1.);
@@ -268,7 +417,9 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
   let smoothSkin=mix(1.,.38+.44*g.syrup.x,g.sugar.w);
   let slope=local*scale*(1.-.73*contact)*smoothSkin-.29*meniscus*wall*sqrt(g.fluid.z/72.);
-  let n=normalize(v.normal+vec3f(slope.x,0.,slope.y));
+  var ring=vec4f(0.);
+  if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
+  let n=normalize(v.normal+vec3f(slope.x+ring.x,0.,slope.y+ring.y));
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
   if(g.fx.w>0.){through=trace(p,dir,thickness);}
@@ -292,8 +443,7 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   if(g.focusRays.x>0.&&end.y<0.){
     let uvBed=(end.xz-vec2f(0.,g.pool.y))/g.pool.x+.5;
     let unit=1./f32(textureDimensions(sunMap).x);
-    let delta=g.focusRays.w*unit*vec2f(.82,.57);
-    let focus=vec3f(sampleBeam(uvBed+delta,unit),sampleBeam(uvBed,unit),sampleBeam(uvBed-delta,unit));
+    let focus=sampleBeam(uvBed,unit);
     let flux=pow(max(focus-.74,vec3f(0.)),vec3f(.68));
     let fadeDepth=exp(-dist*.19)*smoothstep(.0,.16,dist);
     color+=(bed+.061)*trans*min(flux,vec3f(4.))*fadeDepth*l*g.focusRays.x*(1.-g.ice.x)*max(.0,g.sun.y);
@@ -303,7 +453,7 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
   let fresnel=schlick(f0,mu);
   var offset=vec2f(n.x,-n.z)*.19;
-  if((ingredientShare(0.)+ingredientShare(3.)+g.sugar.w>0.)&&(g.style.x==3.||g.style.x==4.)){
+  if((ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)+g.sugar.w>0.)&&(g.style.x==3.||g.style.x==4.)){
     // Project the ray into the Y-mirrored scene so waves still bend the
     // reflection in the right direction when the camera orbits or rolls.
     let travel=min(2.,.16/v.pos.w);
@@ -320,17 +470,27 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint);
   let spec=ggx(n,view,rough,f0)*l;
-  color=mix(color,reflected,sat(mix(fresnel+0.075,0.96,metal)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w;
+  color=mix(color,reflected,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w;
   color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact);
+  if(metal>0.){
+    let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
+    let sky=environment(reflectedDir,sheen);
+    let incident=mix(sky,reflected,sat(g.waves.w*g.surface.w)*(1.-.71*sheen));
+    color=mix(color,silverLight(n,view,sheen,incident+fixtureReflection(p,reflectedDir,sheen),l),metal);
+  }
   color*=1.-.17*contact;
   let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
-  let delta=landing(p.xz,g.physics.y,sqrt(discharge/10.5),g.impactSpan,g.impactAxis);
+  let stream=sqrt(discharge/10.5);
+  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  let raw=landing(p.xz,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x);
+  let delta=vec2f(raw.x,lane.x);
   let turbulence=fbm(q*1.3+micro*2.);
   let grainFoam=fbm(q*5.3+turbulence*3.)+g.fractal.x*(ridges(q*3.6)-.5);
   let cells=mix(.5,grainFoam,1.-water*smoothstep(.009,.064,pixel));
   let ridge=g.plunging.w*((turbulence-.5)*.89+(grainFoam-.5)*.56);
   let entry=delta.y+ridge;
-  let air=(1.-g.ice.x)*exp(-pow(abs(delta.x),4.)-entry*entry*.92)*min(1.,discharge/8.)*sat(abs(g.cascadePhase.z)*5.);
+  let air=lane.y*(1.-g.ice.x)*exp(-pow(abs(delta.x),4.)-entry*entry*.92)*min(1.,discharge/8.)*sat(abs(g.cascadePhase.z)*5.);
   // More aeration where water meets the upstream face, a broken seam
   // along the flanks and sheltered water in the lee.
   let pressure=max(0.,dot(bank,current/max(.0001,length(current))));
@@ -374,7 +534,7 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     // Filter small bubbles over a pixel and a short shutter interval.
     // Both patterns follow bank-tangent advection, fading out at reset.
     let speed=length(current-turning)*g.waves.y*g.pattern.w/(1.+g.fluid.y*.57);
-    let span=max(pixel*26.,speed*.094);
+    let span=max(pixel*26.,speed*.094)+.36*smoothstep(.0,.52,v.roller.x);
     let resolved=1.-smoothstep(.13,.41,span);
     var pocket=vec2f(0.);
     if(resolved>0.&&foam>.001){
@@ -391,10 +551,24 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     let shade=1.-.27*contact-.12*(1.-coverage);
     white=mix(white,froth*shade*(1.+.45*pocket.y),water);
     foam*=1.-water*pocket.x*(.67-.31*coverage);
+    if(v.roller.x>.001){
+      let air=plungeFroth(p,pixel);
+      let lift=sat(v.roller.x*1.5);
+      let opacity=sat(g.fx.y*1.52)*lift;
+      let billow=plungeLight(air,n,l);
+      let lace=sat(.51+.72*air.x+.16*air.z+.23*(air.y-.5));
+      white=mix(white,billow*(1.+.19*pocket.y),lift);
+      foam=max(foam,opacity*lace);
+    }
   }
   foam=sat((foam+spirals*(.51+.71*turbulence))*(1.-.86*throat));
+  if(g.skyPort.x>0.){
+    let drift=portCurrent(p.xz,raw,discharge);
+    foam=max(foam,drift*openWater()*sat(g.fx.y*2.));
+    white+=drift*(.56*skyTint()+.081*lightColor());
+  }
   color*=1.-throat*vec3f(.84,.67,.58);
-  color=mix(color,white,foam);
+  color=mix(color,white,foam*(1.-.92*metal));
   color+=strike(p,n,view,volume)+fireLight(p,n,view,volume,0.12);
   let baseColor=color;
   var sum=vec3f(0.);
@@ -435,10 +609,11 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
       let slick=slickFilm(g.resin.x*film,mu);
       let baseOil=mix(vec3f(.014,.006,.002),vec3f(.21,.062,.004),exp(-dist*g.tint.w));
       let illumination=.24+.34*skyTint()+.2*l+.19*min(reflected,vec3f(1.5));
-      let rainbow=slick*g.resin.y*mask*(.075+.13*fresnel+.16*edge*g.oilSkin.x)*illumination;
-      let mirror=sat((.085+fresnel)*g.waves.w*g.oilSkin.w);
+      let rainbow=slick*g.resin.y*mask*(.048+.13*fresnel+.135*edge*g.oilSkin.x)*illumination;
+      let mirror=sat((.12+fresnel)*g.waves.w*g.oilSkin.w);
       let highlight=ggx(n,view,g.oilSkin.z,f0)*l;
-      color=mix(baseOil*(.52+.65*l)+rainbow,reflected,mirror)+lightColor()*highlight*.72+foam*.024;
+      let lamps=fixtureReflection(p,reflectedDir,g.oilSkin.z);
+      color=mix(baseOil*(.52+.65*l)+rainbow,reflected+lamps,mirror)+lightColor()*highlight*.72+foam*.024;
       color+=fireLight(p,n,view,baseOil+rainbow,g.oilSkin.z)+strike(p,n,view,baseOil+rainbow);
     }
     if(materialID==6.){
@@ -475,7 +650,16 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
       let broken=noise(lane*26.8+raft*3.88);
       let slick=smoothstep(.57,.73,raft+.16*broken+.29*foam);
       let mud=contaminated(materialID,pigment,color,raft,broken,slick*(.32+.68*broken));
-      color=mix(mud,reflected,fresnel*.80)+lightColor()*spec*.27;
+      if(g.cityBuild.w>0.){
+        // A steep concrete bank shades the suspended sediment. Keep the
+        // specular skin independent of the light emitted by the waste.
+        let wallShade=smoothstep(.17,2.63,g.cityPlan.w-abs(p.x+.72));
+        let light=(.47+.42*wallShade)*(1.-.46*ring.w);
+        let surface=sat((.134+.74*fresnel)*g.waves.w*g.surface.w);
+        color=mix(mud*light,reflected,surface)+lightColor()*spec*.27;
+      }else{
+        color=mix(mud,reflected,fresnel*.80)+lightColor()*spec*.27;
+      }
     }
     if(materialID==11.){
       let solids=fbm(p.xz*8.+micro+g.eye.w*.05);
@@ -487,6 +671,10 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     sum+=color*select(1.-fraction,fraction,layer>0);
   }
   color=sum+mixtureFoam(fraction,cells);
+  if(ring.z>0.){
+    let bubbles=.29*skyTint()+.29*tint+.091*lightColor()+.163;
+    color+=bubbles*ring.z*sat(2.*g.fx.y);
+  }
   if(g.skipping.x>0.){
     for(var j=0;j<8;j++){
       let hit=g.rings[j];
@@ -513,6 +701,43 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     let board=mix(ink,vec3f(.81,.87,.96),mix(.5,tile,g.checkTone.x));
     let gloss=mix(board*(.62+.34*skyTint()),reflected,.12+.28*fresnel);
     color=mix(color,gloss,g.checkArc.w*(1.-.84*foam));
+  }
+  if(g.webShrine.z+g.webMill.z+g.webMill.w+g.webStudy.y+g.webOrbit.x>0.){
+    color=webPool(p,n,view,v.beacons,color);
+  }
+  // Project the four dominant suspended lenses along the incident ray.
+  // The paraxial focus of a ball lens is nR / (2(n-1)) from its center.
+  // Sample the footprint on the displaced surface. Defocus conserves the
+  // integrated spot energy and a finite source caps the peak.
+  if(g.sphereCast.x>0.){
+    let elevation=max(.045,g.sun.y);
+    let sky=max(0.,g.droplet.w)*smoothstep(.025,.16,g.sun.y);
+    for(var i=0u;i<u32(g.sphereCast.z);i++){
+      let ball=g.sphereCenters[i];
+      let vToSphere=ball.xyz-p;
+      let gap=max(0.,vToSphere.y-ball.w);
+      let radius=max(.001,ball.w);
+      let dark=g.sphereCast.y;
+      let index=g.sphereCast.w;
+      let depth=max(0.,dot(vToSphere,g.sun.xyz));
+      let radial=vToSphere-g.sun.xyz*depth;
+      let x2=dot(radial,radial)/(radius*radius);
+      let btm=dot(vToSphere.xz,vToSphere.xz);
+      let softRadius=radius+.32*gap;
+      let ambience=exp(-btm/(softRadius*softRadius)-1.06*gap/radius);
+      let shadowing=mix(.17,.65,dark)*ambience;
+      let loss=sky*.48*l*exp(-1.4*x2)*mix(sat((index-1.)*2.),1.,dark);
+      color*=1.-min(.75,(shadowing+loss)*g.sphereCast.x);
+      if(x2<4. && sky>0. && dark<1. && index>1.){
+        let focal=radius*index/(2.*(index-1.));
+        let defocus=1.-depth/focal;
+        let width=.032+defocus*defocus+.009*gap*gap;
+        let beam=exp(-x2/width)/width;
+        let flux=beam*sky*l*elevation*(.67+.33*sat(dot(n,g.sun.xyz)));
+        let energy=.36*g.sphereCast.x*(1.-dark)*sat((index-1.)*3.8)*flux;
+        color+=energy*(.12+color*.65)*solarColor();
+      }
+    }
   }
   if(g.checkBall.w>0.){
     let center=g.checkBall.xz-g.checkBall.y*g.sun.xz/max(.48,g.sun.y);
@@ -556,14 +781,19 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   // Keep the visible submerged object ID through refraction.
   let seen=textureLoad(opaque,clamp(vec2i(through*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
   var result=atmospheric(p,waterPaint(color));
+  // The post stage sees the depth of the submerged curtain. Carry foam
+  // opacity in the fractional part of water tag 1 so it cannot cast
+  // vertical occlusion streaks on the roller. The probe rounds to 1.
+  let waterTag=1.+.25*sat(2.32*v.roller.x)*foam;
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
-    let fade=smoothstep(.0,.061+.098*foam+.019*micro.x,overlap);
-    let weight=max(fade,smoothstep(.61,1.28,thickness));
+    let rise=v.roller.x*(.04+.21*turbulence)*foam;
+    let fade=smoothstep(.0,min(.21,.061+.098*foam+.019*micro.x+rise),overlap);
+    let weight=max(fade,smoothstep(.61,1.28,thickness))*(1.-throughEdge);
     result=mix(result,curtain.rgb,weight);
-    return vec4f(result,mix(1.,curtain.a,weight));
+    return vec4f(result,mix(waterTag,curtain.a,weight));
   }
-  return vec4f(result,select(1.,seen,seen>=44.&&seen<64.));
+  return vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.));
 }
 
 // Trace a refracted sun ray from each moving grid vertex down to terrain.
@@ -575,38 +805,43 @@ struct Beam{
  @builtin(position) position:vec4f,
  @location(0) source:vec2f,
  @location(1) strength:f32,
+ @location(2) @interpolate(flat) spectrum:vec3f,
 }
 fn receiver(p:vec2f)->f32{
  let uv=(p-vec2f(0.,g.pool.y))/g.pool.x+.5;
  let cellId=vec2u(clamp(uv*256.,vec2f(0.),vec2f(255.)));
  return min(-.04,terrainHeight[cellId.y*256u+cellId.x]);
 }
-@vertex fn rayVS(@builtin(vertex_index) id:u32)->Beam {
+@vertex fn rayVS(@builtin(vertex_index) id:u32,@builtin(instance_index) band:u32)->Beam {
  let v=waveVertex(id);
  let p=v.world;
- let dir=refract(-normalize(g.sun.xyz),normalize(v.normal),1./g.fluid.w);
+ // Spectral bands refract separately. A flat receiver and a vertical sun
+ // produce a white focus. The colors separate as the ray path lengthens.
+ let spectrum=select(vec3f(1.),select(vec3f(0.),vec3f(1.),vec3u(band)==vec3u(0,1,2)),g.focusRays.w>0.);
+ let index=max(1.,g.fluid.w+vec3f(-.0033,0.,.006)[band]*g.focusRays.w);
+ let dir=refract(-normalize(g.sun.xyz),normalize(v.normal),1./index);
  let slope=dir.xz/max(.13,-dir.y);
  let first=p.xz+slope*max(.02,p.y-receiver(p.xz));
  let landing=p.xz+g.focusRays.y*slope*max(.02,p.y-receiver(first));
  let offset=vec2f(0.,g.pool.y);
  let uv=(landing-offset)/g.pool.x;
  let incident=(p.xz-offset)/g.pool.x;
- return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.foam.x));
+ return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.foam.x),spectrum);
 }
 @fragment fn rayFS(v:Beam)->@location(0) vec4f{
  let x=dpdx(v.source)*g.lensTrim.z;
  let y=dpdy(v.source)*g.lensTrim.z;
  let flux=abs(x.x*y.y-x.y*y.x);
- return vec4f(min(6.,pow(min(8.,flux),g.expose.x))*v.strength,0.,0.,1.);
+ return vec4f(min(6.,pow(min(8.,flux),g.expose.x))*v.spectrum*v.strength,1.);
 }
-fn sampleBeam(p:vec2f,unit:f32)->f32{
+fn sampleBeam(p:vec2f,unit:f32)->vec3f{
  let r=unit*g.focusRays.z*vec2f(1.,0.);
  let uv=clamp(p,vec2f(r.x+unit),vec2f(1.-r.x-unit));
- let a=textureSampleLevel(sunMap,linear,uv,0.).r;
+ let a=textureSampleLevel(sunMap,linear,uv,0.).rgb;
  if(g.focusRays.z<.01){return a;}
  return .4*a+.15*(
- textureSampleLevel(sunMap,linear,uv+r,0.).r+
- textureSampleLevel(sunMap,linear,uv-r,0.).r+
- textureSampleLevel(sunMap,linear,uv+r.yx,0.).r+
- textureSampleLevel(sunMap,linear,uv-r.yx,0.).r);
+ textureSampleLevel(sunMap,linear,uv+r,0.).rgb+
+ textureSampleLevel(sunMap,linear,uv-r,0.).rgb+
+ textureSampleLevel(sunMap,linear,uv+r.yx,0.).rgb+
+ textureSampleLevel(sunMap,linear,uv-r.yx,0.).rgb);
 }

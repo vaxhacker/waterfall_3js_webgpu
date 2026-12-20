@@ -1,6 +1,17 @@
 // Shared by the landscape, its shadow and the falling sheet. Distance d is
 // measured upstream in metres, starting at the row that rolls over the sill.
 const BRINK = vec3f(-.72,6.48,-3.26);
+// Relief and its derivative along the rock. Evaluate in metres, independent
+// of mesh resolution or animated lip width. The slope divides the current.
+fn sillProfile(x:f32)->vec2f {
+  let k=vec3f(2.32,5.71,10.37);
+  let a=vec3f(.61,.26,.13);
+  let phase=k*x+vec3f(-1.04,.67,.5*PI);
+  return vec2f(dot(a,sin(phase)),dot(k*a,cos(phase)));
+}
+fn sillGroove(x:f32)->f32 {
+  return sillProfile(x).x;
+}
 // Offset neighbouring shoals across the bed. The same relief controls the
 // gravel, the standing waves and the white water just downstream of them.
 fn riffle(d:f32,u:f32)->f32{
@@ -25,24 +36,91 @@ fn sillZ(x:f32,d:f32)->f32 {
   return BRINK.z-d+(.115*sin(x*2.11)+.053*sin(x*5.18))*(1.-smoothstep(0.,1.45,d));
 }
 
-// The reference channel has a 3 m half-width. Move each bank, its boulders
-// and vegetation together so a live bend or width edit never opens a seam.
+// Shared with the falling sheet. Keep the derivative positive throughout
+// the approach, including the narrowest and most strongly meandering bed.
+fn siteCrest(u:f32,d:f32)->vec3f {
+  if(g.fallSite.x==0. && g.fallSite.y==0.){return vec3f(0.);}
+  let theta=2.73*u;
+  let bank=4.*u*u;
+  let shoulder=1.1*u*bank*bank*(1.-.7*smoothstep(0.,3.,d));
+  let rim=g.fallSite.x*vec3f(sin(theta)-1.75*u+shoulder,0.,1.-cos(theta));
+  let wide=g.fallSite.y*vec3f(3.1*u,0.,.23*sin(u*12.)+.17*sin(u*27.));
+  let span=select(5.,min(5.,g.channel.x),g.channel.x>0.);
+  return (rim+wide)*g.fallShape.x*(1.-smoothstep(0.,span,d));
+}
+
+// Invert only the transverse map at d = 0. Sample the longitudinal reach
+// in world space so a bend or width change cannot fold a station backward.
+// See brink() and upstreamDistance() in sim/channel.ts.
+fn crestAt(x:f32)->vec3f {
+  let offset=x-BRINK.x;
+  let amount=g.fallSite.x*g.fallShape.x;
+  let width=3.9*g.cascade.y+3.1*g.fallSite.y*g.fallShape.x;
+  var u=clamp(offset/(width+.98*amount),-.5,.5);
+  if(amount>0.){
+    for(var i=0;i<4;i++){
+      let side=17.6*u*u*u*u;
+      let delta=width*u+amount*(sin(2.73*u)+u*(side-1.75))-offset;
+      let slope=width+amount*(2.73*cos(2.73*u)-1.75+5.*side);
+      u=clamp(u-delta/slope,-.5,.5);
+    }
+  }
+  return siteCrest(u,0.);
+}
+fn channelZ(x:f32,d:f32)->f32 {
+  let span=min(5.,g.channel.x);
+  if(d>=span || g.fallShape.x==0. || (g.fallSite.x==0. && g.fallSite.y==0.)){return sillZ(x,d);}
+  let rim=crestAt(x);
+  return sillZ(x-rim.x,d)+rim.z*(1.-smoothstep(0.,span,d));
+}
+
+// At d=0 the transverse coordinate is already known. Form the crest
+// directly instead of inverting it again at every free-flight vertex.
+fn channelHead(u:f32)->vec3f {
+  let x=BRINK.x+3.9*u*g.cascade.y;
+  let dry=1.-smoothstep(0.,.35,g.fluid.x);
+  return vec3f(x,BRINK.y-.22*dry,sillZ(x,0.))+siteCrest(u,0.);
+}
+fn bankRift(x:f32,z:f32)->f32 {
+  return sin(z*2.13+x)*.06+.065*sin(x*1.74-z*.7);
+}
+
+// The reference channel has a 3 m half-width. Move both banks, their
+// boulders and vegetation with the same deformed water coordinates.
 fn riverBank(p:vec3f)->vec3f {
+  // Without an upstream reach, bend the existing cap and abutment
+  // together. Pin the foundations at the pool and the outside banks.
+  if(g.channel.x==0.){
+    let edge=smoothstep(5.53,6.35,p.y)*smoothstep(-4.67,-3.49,p.z);
+    let rock=p+edge*vec3f(0.,.041,.115)*sillGroove(p.x);
+    if(g.fallShape.x==0. || (g.fallSite.x==0. && g.fallSite.y==0.)){return rock;}
+    let halfWidth=1.95*g.cascade.y+siteCrest(.5,0.).x;
+    let shoulder=1.-smoothstep(.0,1.38,abs(p.x-BRINK.x)-halfWidth);
+    let bend=smoothstep(.7,5.2,p.y)*smoothstep(-6.9,-3.54,p.z);
+    return rock+vec3f(0.,0.,crestAt(p.x).z*shoulder*bend);
+  }
   let d=max(0.,BRINK.z-p.z);
   let section=channelSection(d);
   let r=abs(p.x-BRINK.x);
   let edge=r-3.;
   let margin=smoothstep(5.,15.,edge);
-  let x=mix(section.x+sign(p.x-BRINK.x)*(section.y*min(1.,r/3.)+max(edge,0.)),p.x,margin);
-  let bed=mix(.18,g.inlet.y,smoothstep(0.,2.9,d));
-  let rift=sin(p.z*2.13+x)*.06+.065*sin(x*1.74-p.z*.7);
+  let u=clamp((p.x-BRINK.x)/6.,-.5,.5);
+  let x=mix(section.x+2.*u*section.y+sign(p.x-BRINK.x)*max(edge,0.)+siteCrest(u,d).x,p.x,margin);
+  let bed=mix(.1,g.inlet.y,smoothstep(0.,2.9,d));
+  let rift=bankRift(x,p.z);
   let toe=smoothstep(-.82,-.055,edge+rift);
+  let rim=1.-smoothstep(.0,1.35,d);
   let bottom=mix(-bed*(1.-.68*riffle(d,(p.x-BRINK.x)/3.)),.22+rift,toe);
   let shelf=mix(bottom,.8+rift,smoothstep(-.08,1.6,edge));
   let spring=d+min(1.,g.channel.x*.07)*(.55+.33*sin(2.2*x)+.19*sin(4.1*x));
   let source=smoothstep(g.channel.x-1.19,g.channel.x-.16,spring);
   let hill=1.06+.29*sin(x*1.74)+.44*cos(p.z+x*.91);
   let height=mix(shelf,max(shelf,hill),source);
-  let y=section.z+height+p.y-BRINK.y;
-  return vec3f(x,y,sillZ(x,d)+max(0.,p.z-BRINK.z));
+  let y=section.z+height+p.y-BRINK.y+.047*rim*sillGroove(x);
+  let z=mix(channelZ(x,d),sillZ(x,d),smoothstep(1.2,5.,edge));
+  // Bring the top course forward over the sloping face. Otherwise the
+  // hidden channel row can peek through under the two rising banks, or
+  // through the centre of the sill when a shut feed drops below the bed.
+  let coping=rim*(.048+.113*toe);
+  return vec3f(x,y,z+coping+max(0.,p.z-BRINK.z));
 }

@@ -1,4 +1,5 @@
-import { angleOfView } from './lens'
+import { angleOfView, focalLength } from './lens'
+import { railDistance } from './close-focus'
 import type { Settings } from './settings'
 import {
   Matrix4,
@@ -20,6 +21,8 @@ export class CameraRig {
   readonly inverse = new Matrix4()
   readonly reflected = new Matrix4()
   private basin = 24
+  private framedDistance = 14.4
+  private viewDistance = 14.4
   private readonly picker = new Raycaster()
   yaw = 0
   pitch = 0
@@ -109,6 +112,7 @@ export class CameraRig {
       this.pitch = 0.27
       this.radius = 15
     }
+    this.framedDistance = this.viewDistance = this.radius
   }
 
   orbitBy(x: number, y: number) {
@@ -140,7 +144,7 @@ export class CameraRig {
       this.panMotion.multiplyScalar(1 - k)
     }
     if (keys.size) {
-      const speed = dt * (keys.has('shift') ? 9 : 3)
+      const speed = dt * (keys.has('shift') ? 9 : 3) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
       const input = (a: string, b: string) => speed * (Number(keys.has(a)) - Number(keys.has(b)))
       this.target
         .add(
@@ -167,7 +171,7 @@ export class CameraRig {
     this.target.set(-0.9, 2.18, -1.7)
     this.yaw = 0.115
     this.pitch = 0.074
-    this.radius = 14.4
+    this.framedDistance = this.viewDistance = this.radius = 14.4
     this.auto = false
   }
 
@@ -181,7 +185,7 @@ export class CameraRig {
   }
 
   pan(dx: number, dy: number) {
-    const k = this.radius * 0.0012
+    const k = this.viewDistance * 0.0012
     this.target.x = clamp(this.target.x - Math.cos(this.yaw) * dx * k, -10, 10)
     this.target.y = clamp(this.target.y + dy * k, 0, 12)
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
@@ -191,7 +195,8 @@ export class CameraRig {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     camera.aspect = aspect
-    camera.fov = s?.lensMm ? angleOfView(s) : fov
+    camera.fov = s && (s.lensMm || s.macroRatio) ? angleOfView(s) : fov
+    this.viewDistance = s?.macroRatio ? railDistance(s, focalLength(s), r, r / this.framedDistance) : r
     const path = this.auto ? 'Manual' : s?.path
     const t = this.clock
     const deg = Math.PI / 180
@@ -205,7 +210,7 @@ export class CameraRig {
       (path === 'Upstream' && s?.riverEnabled && !this.reducedMotion ? 0.075 * Math.sin(t) : 0) +
       deg * (entry * 3.6 * Math.cos(4 * u) + sway * 1.12 * Math.sin(angle))
     const distance =
-      r *
+      this.viewDistance *
       (path === 'Dolly' ? 1 - (s?.push ?? 0.24) * (1 - Math.cos(t)) : 1) *
       (1 + 0.053 * entry + 0.006 * sway * Math.sin(angle * 0.61))
     const wide = clamp((distance - 14.5) / 17, 0, 1)
@@ -248,7 +253,7 @@ export class CameraRig {
     if (target) return target
     const point = this.picker.ray.intersectPlane(plane, new Vector3())
     if (!point || point.z < -3 || point.z > this.basin - 12 || Math.abs(point.x) > this.basin / 2) {
-      const along = this.picker.ray.at(this.radius * 0.78, new Vector3())
+      const along = this.picker.ray.at(this.viewDistance * 0.78, new Vector3())
       return along.set(clamp(along.x, -5, 5), 0, clamp(along.z, -1, 8))
     }
     return point

@@ -1,7 +1,7 @@
 import { parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
 import { preset, presets } from './settings'
-import { presetPatch, restoreScene, sceneJSON } from './config'
+import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
 import { CameraRig } from './camera'
 
@@ -115,14 +115,12 @@ export async function readTour(hash: string): Promise<Tour> {
   return parseTour(JSON.stringify({ ...data, cues }))
 }
 function patched(index: number, patch: unknown) {
-  if (index < 0 || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
-  const settings = preset(index)
-  if (Object.keys(patch).some((key) => !Object.hasOwn(settings, key))) throw invalid()
-  return { ...settings, ...patch }
+  return restorePatch(index, patch, invalid)
 }
 
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
-// those between slider steps after morphs. Bodies and grid data stay in files.
+// those between slider steps after morphs. Transient throws and the GPU grid
+// stay in files. The persistent checker needs its flight and recent wakes.
 export async function shareURL(json: string, base: string) {
   const camera = new CameraRig(),
     simulation = new Simulation()
@@ -132,7 +130,9 @@ export async function shareURL(json: string, base: string) {
   const { time, signalTime, riverTravel, paused, transit, airMotion, remainder } = physics
   const mix: unknown = JSON.parse(json)?.crossfader
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
-  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined]
+  const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
+  const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -142,7 +142,9 @@ export async function shareURL(json: string, base: string) {
 
 export async function readShare(hash: string) {
   if (hash.startsWith('#p=')) {
-    const index = presets.findIndex((item) => entryCode(item.name) === hash.slice(3))
+    const code = hash.slice(3)
+    const oldName = [...previousTitles.keys()].find((name) => entryCode(name) === code)
+    const index = oldName ? sceneIndex(oldName) : presets.findIndex((item) => entryCode(item.name) === code)
     if (index < 0) throw invalid()
     const camera = new CameraRig()
     const settings = preset(index)
@@ -150,18 +152,49 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 11) throw invalid()
-  const [name, patch, camera, time, signalTime, riverTravel, paused, mix, transit, airMotion, remainder] = raw
-  const index = presets.findIndex((p) => p.name === name)
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 12) throw invalid()
+  const [
+    name,
+    patch,
+    camera,
+    time,
+    signalTime,
+    riverTravel,
+    paused,
+    mix,
+    transit,
+    airMotion,
+    remainder,
+    checker,
+  ] = raw
+  if (
+    checker != null &&
+    (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
+  )
+    throw invalid()
+  const index = sceneIndex(name)
   const rig = new CameraRig(),
     sim = new Simulation()
+  // Build a default physics shell without checkpointing the decoded
+  // settings against the new simulation's zero clock.
   const settings = patched(index, patch)
-  const scene = JSON.parse(sceneJSON(settings, rig, sim, index))
+  const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const json = JSON.stringify({
     ...scene,
+    settings,
     crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
     camera,
-    physics: { ...scene.physics, time, signalTime, riverTravel, paused, transit: transit ?? null, airMotion, remainder:remainder??0 },
+    physics: {
+      ...scene.physics,
+      time,
+      signalTime,
+      riverTravel,
+      paused,
+      transit: transit ?? null,
+      airMotion,
+      remainder: remainder ?? 0,
+      ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
+    },
   })
   const restored = restoreScene(json, rig, sim)
   if (settings.look !== restored.settings.look) {
