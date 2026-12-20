@@ -3,6 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { Settings } from '../sim/settings'
 import { emit } from './fields'
 import { foundation } from './foundation'
+import { presetHint } from './parameter-help'
 import recipeStyles from './styles/recipe-grid.css'
 
 export type Recipe<T extends object = Settings> = {
@@ -38,7 +39,8 @@ export class RecipeButtons<T extends object = Settings> extends LitElement {
   private items: Recipe<T>[] = []
 
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (!changes.has('recipes') && !changes.has('base') && !changes.has('preserve')) return
+    if (!changes.has('recipes') && !changes.has('base') && !changes.has('preserve') && !changes.has('hint'))
+      return
     const entries: readonly Recipe<T>[] = Array.isArray(this.recipes)
       ? this.recipes
       : Object.entries(this.recipes).map(([name, patch]) => ({ name, patch }))
@@ -47,7 +49,8 @@ export class RecipeButtons<T extends object = Settings> extends LitElement {
     this.items = entries.map((entry) => {
       const patch = { ...this.base, ...entry.patch }
       for (const key of this.preserve ?? []) delete patch[key]
-      return { ...entry, patch }
+      const description = entry.description ?? this.hint ?? presetHint(patch)
+      return description ? { ...entry, patch, description } : { ...entry, patch }
     })
   }
 
@@ -66,7 +69,7 @@ export class RecipeButtons<T extends object = Settings> extends LitElement {
         this.items,
         (item) => item.name,
         (item) => {
-          const hint = item.description ?? this.hint ?? `Set ${this.subject} to ${item.name}.`
+          const hint = item.description ?? `Set ${this.subject} to ${item.name}.`
           return html`<button
             type="button"
             aria-pressed=${this.settings ? matchesRecipe(this.settings, item.patch) : nothing}

@@ -157,6 +157,7 @@ export class ColorStudio extends SettingsPanel {
         <input
           type="color"
           aria-label=${id + ' color picker'}
+          aria-description="Choose a tint with the system color picker. This turns the tint on if it was off."
           .value=${active}
           @input=${(e: Event) => this.apply((e.currentTarget as HTMLInputElement).value)}
         />
@@ -166,6 +167,7 @@ export class ColorStudio extends SettingsPanel {
           spellcheck="false"
           maxlength="7"
           aria-label=${id + ' HEX'}
+          aria-description="Enter a color such as #62EED8. Press Enter to apply or Escape to cancel."
           .value=${this.draft ?? active}
           @input=${(e: Event) => (this.draft = (e.currentTarget as HTMLInputElement).value)}
           @change=${this.inputHex}
@@ -179,8 +181,9 @@ export class ColorStudio extends SettingsPanel {
             if (e.key === 'Enter' || e.key === 'Escape') field.blur()
           }}
         />
-        <button aria-label=${'Copy ' + id + ' HEX'} @click=${() => this.copy(active)}>Copy HEX</button>
-        <button aria-label=${'Reset ' + id + ' color'} title=${'Reset ' + id + ' color'} @click=${this.reset}>
+        <button aria-label=${'Copy ' + id + ' HEX'} aria-description="Copy this six-digit color to the clipboard."
+          @click=${() => this.copy(active)}>Copy HEX</button>
+        <button aria-label=${'Reset ' + id + ' color'} aria-description="Restore the original hue, saturation, lightness and amount for this tint only." @click=${this.reset}>
           ${icon('reset', 15)}
         </button>
       </div>

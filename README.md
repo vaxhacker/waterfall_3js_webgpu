@@ -1,6 +1,6 @@
 # <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> Cascɐdè
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 417 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 413 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -17,14 +17,20 @@ Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. S
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [55 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [56 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
-4. **Press J → Copy URL** to share your camera and settings. **C** saves a full-resolution PNG with the scene inside it. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
+4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
+
+## Chase a double rainbow
+
+[![A sunlit spray bow, narrow interference colors and a pale fogbow above an icy pool](renders/After-rain.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd)
+
+Start [After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd). The red edges of the two arcs face each other. In the second shot, change **Mist drop diameter** to spread the fine bands along the waterfall. Press **Shift+P** to try a [quarter-second exposure](GUIDE.md#print-a-frozen-frame) or inspect a 16K print.
 
 ## Play a song through the falls
 
-Play music in another tab. Choose **Quick → Open audio visualizer → Tab audio**, select the playing tab and enable **Share tab audio**. Press **Whole track**. Listen for an accent and watch the spray, flow, bloom and colour respond together. **Bass hits** sends the kick into the pool. **Cymbals** catches bright percussion. **Long swells** turns chords into mist and colour.
+Play music in another tab. Choose **Quick → Open audio input & sidechain → Tab audio**, select the playing tab and enable **Share tab audio**. Press **Whole track**. Listen for an accent and watch the spray, flow, bloom and colour respond together. **Bass hits** sends the kick into the pool. **Cymbals** catches bright percussion. **Long swells** turns chords into mist and colour.
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
 
@@ -36,7 +42,9 @@ Use **Depth** for more or less motion. Auto sensitivity follows changes in volum
 
 ## Play eight controls at once
 
-Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
+[**Play Macro Sessions**](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet.
+
+Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. Hold a variation pad to try it, release to go back or tap to keep it. [See the fader pairings for every scene](docs/reviews/MACROS.md). [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
 [![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
 
@@ -44,7 +52,7 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Dis
 
 [![Fifteen channels with the crickets’ EQ selected](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
-Press **L** for the **Mixer**. Bring up the fire, solo the birds or put a narrow band of crickets in the distance. Drag a point on the EQ or switch the whole desk to room sends. Play [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) with sound on to hear the changes across five scenes. [Mixer guide](GUIDE.md#mix-the-channels) · [Sound study](docs/audio/QA.md) · [All scene measurements](docs/audio/REVIEW.md) · [Tour transitions](docs/audio/TOURS.md)
+Press **L** for the **Mixer**. Bring up the fire, solo the birds or put a narrow band of crickets in the distance. Turn a room send above a fader, then [pick a reflecting surface](GUIDE.md#listen-to-the-banks) to hear its echo. Play [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) with sound on to hear the changes across five scenes. [Mixer guide](GUIDE.md#mix-the-channels) · [Sound study](docs/audio/QA.md) · [Scene measurements](docs/audio/REVIEW.md) · [Tour transitions](docs/audio/TOURS.md)
 
 ## Follow a drop
 
@@ -83,7 +91,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
-- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Audio visualizer** for a playing tab, a microphone, a local track or water impacts.
+- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Audio input & sidechain** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 

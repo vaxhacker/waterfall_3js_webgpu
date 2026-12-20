@@ -1,3 +1,4 @@
+import type { Exposure } from '../sim/photo'
 import type { DisplayPass } from './reconstruction'
 import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
@@ -174,6 +175,33 @@ export class Stage {
       this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
     this.incoming?.renderer?.stageUpload(16)
   }
+  private shutter?: Simulation
+  /** Each interleaved tile replays the same trajectory, including both
+   * endpoints of a mix. Only physical time advances. The camera, score,
+   * modulation and captured parameter values stay at shutter release. */
+  private expose(s: Settings, motion: NonNullable<Exposure['offset']['motion']>) {
+    if (motion.first || !this.shutter) this.shutter = this.sim.forkForPhoto()
+    const steps = this.shutter.advance(motion.elapsed, {...s, timeScale:1})
+    return { sim:this.shutter, steps }
+  }
+  releasePhoto() {
+    delete this.shutter
+    if (this.incoming) delete this.incoming.shutter
+    this.renderer?.releaseTargets()
+    this.incoming?.renderer?.releaseTargets()
+    this.image?.destroy()
+    this.image = null
+  }
+  private exposureSettings(s: Settings, film?: Exposure) {
+    const active = this.budget.render(s)
+    if (!film) return active
+    return {
+      ...active,
+      quality: film.detail === 'Ultra' ? 'Ultra' as const : active.quality,
+      // Multiple rays per pixel supply their own anti-aliasing.
+      aa: film.plan.samples === 1 && active.aa,
+    }
+  }
   draw(
     destination: GPUTexture,
     settings: Settings,
@@ -182,29 +210,46 @@ export class Stage {
     offset: number,
     budgetScale = 1,
     display?: DisplayPass,
+    film?: Exposure,
   ) {
     const output = display?.image ?? destination
     const renderer = this.renderer!
-    settings = this.budget.render(settings)
+    const format = film ? 'rgba8unorm' : output.format
+    const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
+    settings = this.exposureSettings(settings, film)
+    const motion = film?.offset.motion
+    const current = motion && this.expose(settings,motion)
+    const sim = current?.sim ?? this.sim
+    steps = current?.steps ?? steps
     const frame = this.blend
     const next = this.incoming
     if (frame && next && this.blending) {
       // Lock the governor's budget for each automatic transition. Long
       // A/B sessions, display resizes and captures can change resolution.
-      if (!this.image || this.scrubbing || budgetScale === 1) this.blendBudget = budgetScale
-      const [width, height] = incomingDimensions(output.width, output.height, this.blendBudget)
+      if (!film && (!this.image || this.scrubbing || budgetScale === 1)) this.blendBudget = budgetScale
+      const scale = film ? 1 : this.blendBudget
+      const [width, height] = film
+        ? [output.width, output.height] as const
+        : incomingDimensions(output.width, output.height, scale)
       if (this.image && (this.image.width !== width || this.image.height !== height)) {
         this.image.destroy()
         this.image = null
       }
-      this.image ??= renderer.compositeTarget(output.width, output.height, this.blendBudget)
-      const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
-      if (this.scrubbing) next.sim.paused = this.sim.paused
-      const state = this.budget.render(liveSettings(frame.target, next.sim))
-      next.renderer!.syncTerrain(state, next.sim)
-      const budget = advanceLive(next.sim, elapsed, frame.target, state)
-      next.camera.advance(elapsed, state, stationary)
-      next.camera.update(destination.width / destination.height, state.fov, offset, state)
+      this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
+      let budget = 0
+      if (!film && this.scrubbing) next.sim.paused = this.sim.paused
+      const state = this.exposureSettings(liveSettings(frame.target, next.sim),film)
+      const other = motion && next.expose(state,motion)
+      const partner = other?.sim ?? next.sim
+      if (other) budget = other.steps
+      next.renderer!.syncTerrain(state, partner)
+      if (!film) {
+        const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
+        budget = advanceLive(next.sim, elapsed, frame.target, state)
+        next.camera.advance(elapsed, state, stationary)
+        next.camera.update(destination.width / destination.height, state.fov, offset, state)
+      }
+      const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
       const mix = {
         image: this.image,
         shape: frame.shape,
@@ -212,28 +257,28 @@ export class Stage {
       }
       // A floating point intermediate must still use the final display range.
       if (this.reversed) {
-        renderer.render(this.image, this.camera, this.sim, settings, steps, undefined, output.format)
+        renderer.render(this.image, camera, sim, settings, steps, undefined, format)
         next.renderer!.render(
           output,
-          next.camera,
-          next.sim,
+          secondCamera,
+          partner,
           state,
           budget,
           mix,
-          output.format,
+          format,
           undefined,
           display,
         )
       } else {
-        next.renderer!.render(this.image, next.camera, next.sim, state, budget, undefined, output.format)
+        next.renderer!.render(this.image, secondCamera, partner, state, budget, undefined, format)
         renderer.render(
           output,
-          this.camera,
-          this.sim,
+          camera,
+          sim,
           settings,
           steps,
           mix,
-          output.format,
+          format,
           undefined,
           display,
         )
@@ -241,12 +286,12 @@ export class Stage {
     } else
       renderer.render(
         output,
-        this.camera,
-        this.sim,
+        camera,
+        sim,
         settings,
         steps,
         undefined,
-        output.format,
+        format,
         this.effect,
         display,
       )

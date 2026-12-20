@@ -37,6 +37,12 @@ export class StudioWindow extends LitElement {
     super.disconnectedCallback()
   }
 
+  async expand() {
+    this.folded = false
+    await this.updateComplete
+    this.focusHandle()
+  }
+
   focusHandle() {
     this.renderRoot.querySelector<HTMLElement>('.handle')?.focus({ preventScroll: true })
   }
@@ -48,7 +54,11 @@ export class StudioWindow extends LitElement {
   }
 
   private readonly fit = () => {
-    if (this.offsetWidth && this.offsetHeight) this.place(this.offsetLeft, this.offsetTop)
+    if (!this.offsetWidth || !this.offsetHeight) return
+    const automatic = !this.style.left
+    this.place(this.offsetLeft, this.offsetTop)
+    // Keep the original CSS anchor responsive until the user moves this window.
+    if (automatic) this.style.removeProperty('left')
   }
   private begin(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return

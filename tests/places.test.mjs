@@ -7,10 +7,12 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { CameraRig } from './src/sim/camera'
-      export { riverFlow } from './src/sim/environment'
+      export { airState, riverFlow } from './src/sim/environment'
+      export { PIT } from './src/sim/hearth'
+      export { jetSection } from './src/sim/nappe'
       export { framingKeys } from './src/sim/framing'
       export { preset } from './src/sim/settings'
-      export { assignable } from './src/sim/modulation'
+      export { assignable, modulate } from './src/sim/modulation'
       export { sceneIndex, tours, cueSettings } from './src/sim/tours'
       export { transitionDuration } from './src/sim/transition'
       export { morph } from './src/sim/slides'
@@ -28,6 +30,10 @@ const { outputFiles } = await build({
 })
 const {
   CameraRig,
+  PIT,
+  airState,
+  jetSection,
+  modulate,
   riverFlow,
   framingKeys,
   preset,
@@ -102,6 +108,103 @@ test('location shots keep the crest and plunge in view throughout the path', () 
           }
         }
       }
+    }
+  }
+})
+
+test('directed presets and their tour cuts keep the lip, landing and hearth in frame', () => {
+  const names = [
+    'Lantern Hollow',
+    'Sunken Keep',
+    'Through the Ferns',
+    'Rain in Stillness',
+    'Temple of Tides',
+    'Scarlet Flyway',
+    'Night Watch',
+    'Near and Far',
+    'Bonus Lagoon',
+    'Memory Card Sea',
+    'Tithe of Gold',
+    'A Fire in the Snow',
+    'Furnace of Stars',
+    'Lotus Engine',
+    'Rainforest A.M.',
+    'At Grass Height',
+    'Sandstone Oasis',
+    'Camp at Blue Hour',
+    'Copper Mine',
+    'Motor Oil Mirage',
+    'Last Raster',
+    'Valles Marineris',
+    'Moth Light',
+    'Fernwater Falls',
+    'The Crimson Oath',
+    'Turbine House',
+    'The Gilded Shoal',
+    'Liberty After Rain',
+    'Cathedral of Ash',
+    'The Night Watchman',
+    'Plitvice Lakes',
+    'The Lake Keeps Minutes',
+    'The Levee Burns',
+    'Red at a Distance',
+    'Burning through the Glass',
+    'Parallax at Dam Seven',
+    'Bees in the Amp',
+    'Clear Return',
+    'Hot Master',
+  ]
+  // The inspector can offset a wide view by up to 0.24.
+  const layouts = [
+    [16 / 9, 0],
+    [16 / 9, 0.24],
+    [4 / 3, 0],
+    [4 / 3, 0.24],
+    [1, 0],
+    [9 / 16, 0],
+  ]
+  const rig = new CameraRig()
+  const keys = new Set()
+  const crest = new Vector3(-0.72, 6.48, -3.26)
+  function check(name, s, duration) {
+    rig.frame(s)
+    // Tilt runs at 0.6 times the drift rate. Five pans complete three tilts.
+    const drift = s.path === 'Drift'
+    const span = duration ?? Math.max(30, (drift ? 10 : 2) * Math.PI / s.drift + s.settle)
+    const samples = drift ? 80 : 24
+    const times = [s.settle / 2, s.settle]
+    for (let i = 0; i <= samples; i++) times.push((i * span) / samples)
+    for (const time of times.sort((a, b) => a - b)) {
+      if (time > span) break
+      const live = airState(modulate(s, time), time)
+      rig.advance(time - rig.arrival, live, keys)
+      // Nominal center line in falls.wgsl. Still review covers occlusion and spray.
+      const landing = new Vector3(
+        crest.x + 0.19 + 0.38 * live.wind,
+        0,
+        crest.z + jetSection(live, 1).distance,
+      )
+      for (const [aspect, offset] of layouts) {
+        rig.update(aspect, live.fov, offset, live)
+        for (const point of live.fire ? [crest, landing, PIT] : [crest, landing]) {
+          const p = point.clone().applyMatrix4(rig.vp)
+          assert.ok(
+            Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z > 0 && p.z < 1,
+            `${name}, ${time}s, aspect ${aspect}, offset ${offset}, ${point.toArray()} → ${p.toArray()}`,
+          )
+        }
+      }
+    }
+  }
+  for (const name of names) {
+    const index = sceneIndex(name)
+    assert.ok(index >= 0, name)
+    check(name, preset(index))
+  }
+  for (const tour of tours) {
+    for (const cue of tour.cues) {
+      if (cue.settings && names.includes(cue.scene))
+        check(`${tour.name} · ${cue.scene}`, cue.settings, cue.hold + transitionDuration(cue))
     }
   }
 })

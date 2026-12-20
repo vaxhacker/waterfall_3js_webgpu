@@ -1,4 +1,4 @@
-# Cascɐdè • The first 400 scenes
+# Cascɐdè • Original opening shots
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Current catalog](CATALOG.md) · [Side by side](docs/reviews/SCENES.md) · [Changes since the review](STUDIO-CHECKLIST.md)
 
@@ -6,19 +6,19 @@ The same problem showed up in two very different places. The oil in *Motor Oil M
 
 ## After the review
 
-The [105 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
+The [98 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
 
 ### Check the camera in Chrome
 
-![Twelve shots from the 1.2 browser check](renders/Views-120.webp)
+![Twelve shots from the 1.2 review](renders/Views-120.webp)
 
-Each row goes from left to right. The headless Chrome run uses WebGPU on SwiftShader, 512 × 288, High, SDR, a stationary camera at the end of the entrance, and a paused simulation. Thundersnow uses the first flash. The [quality test](tests/quality.mjs) checks scene identity, requested detail, reported browser errors and image range. A visible image still needs a composition review.
+Each row goes from left to right. The Other End uses the same Dawn render as the comparison page. For the other eleven shots the headless Chrome run uses WebGPU on SwiftShader, 512 × 288, High, SDR, a stationary camera at the end of the entrance, and a paused simulation. Thundersnow uses the first flash. The [quality test](tests/quality.mjs) checks scene identity, requested detail, reported browser errors and image range. A visible image still needs a composition review.
 
 | Left | Centre | Right |
 | --- | --- | --- |
 | Hidden Sanctuary | Thundersnow | Before the Plunge |
 | The Clockmaker’s Well | Blackwater Exchange | Cloud Customs |
-| All Change | The Big Drip | The Bronze Giant |
+| The Other End | The Big Drip | The Bronze Giant |
 | The Windmill Demo | Rain on the Desktop | Flood Control Room |
 
 ### Why Saturn still jumped
@@ -37,7 +37,7 @@ In the slowest interval the original count was 73. The matched frame had 72, the
 
 ## What we measured
 
-Three independent model reviewers scored the original 1.1.2 opening frames in Chrome. They used contact sheets and selected larger views. Each also assessed the sound settings and measurements from a 12-second stereo render at 32 kHz per scene. Sound ratings are estimates based on those signals and patches. Listening on speakers and headphones, mixing longer tours, and checking other camera angles are separate tests.
+Aggregate results cover the original 400 shots. Individual notes cover scenes still available. Three independent model reviewers scored the original 1.1.2 opening frames in Chrome. They used contact sheets and selected larger views. Each also assessed the sound settings and measurements from a 12-second stereo render at 32 kHz per scene. Sound ratings are estimates based on those signals and patches. Listening on speakers and headphones, mixing longer tours, and checking other camera angles are separate tests.
 
 A high score means the scene works in its intended style. The averages weight all three reviews equally. Use the individual notes to decide what to change. A stylized shot can rate highly alongside a realistic one. The linked scenes open the current build. ⚡ marks scenes with lightning. Scores stay tied to the original evidence.
 
@@ -49,7 +49,7 @@ A high score means the scene works in its intended style. The averages weight al
 
 Across 80 minutes of original renders, the highest sample peak was -9.10 dBFS. The median scene level was -24.87 dBFS RMS. These are sample and energy measurements. They do not predict perceived loudness or intersample peaks.
 
-## Scores and notes for every scene
+## Scores and notes by original review number
 
 | Review | From | Through |
 | --- | --- | --- |
@@ -122,7 +122,6 @@ Scores run in order from art direction to scene identity to physics and audio.
 
 | Open scene | Three scores | Mean | Review |
 | --- | --- | ---: | --- |
-| [The Plumbing Department](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=144y2le) | 6.2 · 9.3 · 8.0 | 7.83 | [No. 254](docs/reviews/251–300.md#scene-254) |
 | [Scarlet Flyway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wae6pb) | 8.1 · 9.0 · 6.9 | 8.00 | [No. 50](docs/reviews/001–050.md#scene-50) |
 | [Ruby Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16hotll) | 7.0 · 9.1 · 7.0 | 7.70 | [No. 77](docs/reviews/051–100.md#scene-77) |
 | [Executive Aquarium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t0q56s) | 6.6 · 8.6 · 7.1 | 7.43 | [No. 255](docs/reviews/251–300.md#scene-255) |

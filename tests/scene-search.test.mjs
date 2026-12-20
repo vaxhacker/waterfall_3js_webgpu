@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/scene-search'
+      export * from './src/sim/scene-finder'
       export { searchTours } from './src/sim/tour-search'
       export { tours } from './src/sim/tours'
       export { preset, presets } from './src/sim/settings'
@@ -24,6 +25,11 @@ const {
   presets,
   sceneCatalog,
   sceneFilter,
+  sceneFacets,
+  sceneSections,
+  similarScenes,
+  savedSceneNames,
+  toggleChoice,
   sceneTags,
   settingTags,
   tagKey,
@@ -168,8 +174,8 @@ test('preset tags follow active controls and omit dormant planet, weather and li
   assert.ok(base.includes('Water'))
   assert.ok(settingTags({ ...basic, fallDirection: 0 }).includes('suspended'))
   assert.ok(settingTags({ ...basic, backdrop: 'Matrix rain' }).includes('terminal'))
-  assert.ok(settingTags({ ...basic, pipes: 1 }).includes('screensaver'))
-  assert.ok(settingTags({ ...basic, pipes: 1 }).includes('manifold'))
+  assert.ok(settingTags({ ...basic, lattice: 1 }).includes('screensaver'))
+  assert.ok(settingTags({ ...basic, lattice: 1 }).includes('vector tunnel'))
   const aquarium = settingTags({ ...basic, aquarium: 1 })
   for (const key of ['aquarium', 'underwater', 'fish', 'shoals']) assert.ok(aquarium.includes(key), key)
   for (const key of ['planet', basic.planetType, 'lightning', basic.liquidB, 'campfire', 'mushrooms'])
@@ -201,4 +207,85 @@ test('preset tags follow active controls and omit dormant planet, weather and li
     'long exposure',
   ])
     assert.ok(edited.includes(key), key)
+})
+
+test('filter rows allow alternatives, intersect each other and keep all other rows in the counts', () => {
+  const material = sceneSections.find((g) => g.title === 'Material')
+  const keys = new Set(sceneSections.flatMap((g) => g.options.map((o) => o.key)))
+  assert.equal(
+    keys.size,
+    sceneSections.reduce((n, g) => n + g.options.length, 0),
+  )
+  assert.ok(keys.size >= 90)
+  assert.ok(material.options.some((o) => o.key === '#spheres'))
+  for (const key of keys)
+    assert.ok(
+      sceneCatalog.some((s) => s.hashtags.has(key)),
+      key,
+    )
+  const selected = new Set(['#spheres', '#mercury', '#night', '#sunset', '#drone'])
+  const dry = sceneFacets(selected)
+  const match = (s, except) =>
+    [['#spheres', '#mercury'], ['#night', '#sunset'], ['#drone']].every(
+      (row, i) => except === i || row.some((k) => s.hashtags.has(k)),
+    )
+  const candidates = sceneCatalog.filter(sceneFilter('a'))
+  assert.deepEqual(
+    candidates.filter(dry.matches).map((s) => s.name),
+    candidates.filter((s) => match(s, -1)).map((s) => s.name),
+  )
+  const count = dry.counts(candidates)
+  for (const [i, title] of ['Material', 'Light', 'Sound'].entries()) {
+    for (const { key } of sceneSections.find((g) => g.title === title).options)
+      assert.equal(count.get(key), candidates.filter((s) => match(s, i) && s.hashtags.has(key)).length, key)
+  }
+  const empty = sceneFacets(new Set()).counts([])
+  assert.ok([...empty.values()].every((x) => x === 0))
+  assert.ok(toggleChoice(selected, '#night').size < selected.size)
+  assert.ok(selected.has('#night'))
+})
+
+test('all scene suggestions have real shared reasons, finite scores and stable ties without the seed', () => {
+  assert.deepEqual(similarScenes(-1), [])
+  const highlights = new Map([
+    ['Lunar Falls', '#space'],
+    ['Ember Grotto', '#cave'],
+    ['First Draw', '#maple-syrup'],
+    ['Rain on the Desktop', '#screensaver'],
+  ])
+  for (const scene of sceneCatalog) {
+    const result = similarScenes(scene.index)
+    assert.equal(result.length, 24)
+    assert.equal(new Set(result.map((r) => r.scene.index)).size, result.length)
+    assert.equal(result, similarScenes(scene.index))
+    if (highlights.has(scene.name))
+      assert.ok(result[0].scene.hashtags.has(highlights.get(scene.name)), scene.name)
+    for (const [i, item] of result.entries()) {
+      assert.notEqual(item.scene.index, scene.index)
+      assert.ok(Number.isFinite(item.score) && item.score > 0)
+      if (i) assert.ok(result[i - 1].score >= item.score)
+      assert.ok(item.reasons.length > 0 && item.reasons.length <= 3)
+      for (const name of item.reasons) {
+        assert.ok(scene.hashtags.has(tagKey(name)), name)
+        assert.ok(item.scene.hashtags.has(tagKey(name)), name)
+      }
+    }
+  }
+})
+
+test('local favorites use titles, discard unknown scenes and tolerate broken storage', () => {
+  for (const invalid of ['[invalid', null, '{}', 'false', '["deleted",{},false]'])
+    assert.equal(savedSceneNames(invalid).size, 0)
+  assert.deepEqual(
+    [...savedSceneNames('["Lunar Falls","removed","Lunar Falls","Ember Grotto"]')],
+    ['Lunar Falls', 'Ember Grotto'],
+  )
+})
+test('sphere search finds real active drops and the short tour', () => {
+  assert.ok(names('#spheres').length >= 8)
+  assert.deepEqual(
+    names('#spheres'),
+    sceneCatalog.filter((s) => preset(s.index).orbCount >= 0.5).map((s) => s.name),
+  )
+  assert.ok(shows('#spheres').includes('Weightless Records'))
 })

@@ -12,7 +12,6 @@ import { machineExcavated } from '../sim/machines'
 import { excavated } from '../sim/liminal'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
-import { transitArchitecture } from './transit-station'
 import type { Finish } from './architecture'
 import { gargoyle } from './mask'
 import { islandMachinery } from './meridian'
@@ -843,7 +842,6 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   foundryArchitecture(s, tri, preview)
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
-  transitArchitecture(s, tri, preview)
   gargoyle(s, tri, preview)
   islandMachinery(s, tri, preview)
   const terraceStart = cursor

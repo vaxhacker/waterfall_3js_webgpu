@@ -15,6 +15,9 @@ import { present } from './ui/slides'
 import { PreviewPacer } from './ui/preview-pacer'
 import { advanceLive, liveSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
+import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
+import type { PhotoProof } from './sim/photo-proof'
+import { renderPhoto } from './gpu/photo'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
 import { loadRock, streamedMaps } from './gpu/materials'
@@ -127,8 +130,28 @@ export class Lab {
     if (this.chain.mode === 'Water') this.sim.waterInput = this.chain
     else delete this.sim.waterInput
   }
+  // Audition is temporary even if a new cue arrives before pointer-up.
+  // Leave the stored bank, URL, A/B endpoints and automation routes alone.
+  private previewBank: { source: Settings; preview: Settings; sim: Stage['sim']; side: Crossfader['side'] | undefined } | undefined
+  audition(preview: Settings) {
+    const overlay = { source: this.settings, preview, sim: this.sim, side: this.crossfader?.side }
+    this.previewBank = overlay
+    this.invalidate()
+    this.onStats()
+    return () => {
+      if (this.previewBank !== overlay) return
+      this.previewBank = undefined
+      this.invalidate()
+      this.onStats()
+    }
+  }
+  get effective() {
+    const bank = this.previewBank
+    return bank && bank.source === this.settings && bank.sim === this.sim && bank.side === this.crossfader?.side
+      ? bank.preview : this.settings
+  }
   get live() {
-    return liveSettings(this.settings, this.sim, this.chain.value)
+    return liveSettings(this.effective, this.sim, this.chain.value)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -168,6 +191,8 @@ export class Lab {
   onNotice = (_message: string) => {}
   onCopyBlocked = (_file: File) => {}
   private exporting = false
+  private photoOpen = false
+  private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
   private canExtend = false
@@ -234,11 +259,11 @@ export class Lab {
   private stills: SceneStills | undefined
   private readonly miniatures = new Miniatures()
   readonly canDrawPicture = () =>
-    this.ready && !this.disposed && !this.capture && !this.recordSize &&
+    this.ready && !this.disposed && !this.photoOpen && !this.capture && !this.recordSize &&
     (this.obscured() || this.pacer.pending < this.pacer.limit)
 
   readonly drawPicture = (index: number, signal: AbortSignal) => {
-    if (!this.device || !this.renderer || this.disposed || !presets[index]) return Promise.resolve(undefined)
+    if (!this.device || !this.renderer || this.disposed || this.photoOpen || !presets[index]) return Promise.resolve(undefined)
     this.stills ??= new SceneStills(this.device, this.format, this.miniatures, this.budget)
     return this.stills.draw(index, signal, this.renderer)
   }
@@ -271,7 +296,7 @@ export class Lab {
   private get pointerTool() {
     return this.tool === 'Drop' && this.live.ball === 'Stick' ? 'Stick' : this.tool
   }
-  private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3 }
+  private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3; lens:boolean }
   private pointers = new Map<number, Vector3>()
   private pinch = 0
 
@@ -495,12 +520,14 @@ export class Lab {
     }
   }
   private fail(reason: string) {
+    this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
     this.capture = undefined
     cancelAnimationFrame(this.frame)
     this.onError(reason)
   }
   dispose() {
+    this.cancelPhoto()
     this.capture?.cancel()
     this.capture = undefined
     this.disposed = true
@@ -518,6 +545,7 @@ export class Lab {
     this.audio.close()
   }
   prepareSwitch(settings: Settings) {
+    this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
     this.waitingForScene = undefined
@@ -537,8 +565,60 @@ export class Lab {
   invalidate() {
     this.dirty = true
   }
+  // Hold the display clock as well as the simulation. The frozen frame may
+  // be in mid-transition, at a live sidechain peak or during an orbit.
+  beginPhoto() {
+    if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.stage.waitingForPartner)
+      return 'Wait for the scene to finish loading.'
+    if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
+    this.photoOpen = true
+    this.keys.clear()
+    this.fit?.suspend()
+    this.audio.holdFrame()
+    return undefined
+  }
+  endPhoto() {
+    this.cancelPhoto()
+    this.photoOpen = false
+    this.before = this.report = performance.now()
+    this.frames = 0
+    this.invalidate()
+  }
+  photoPlan(options: PhotoOptions) {
+    if (!this.canvas || !this.device) throw Error('No picture available.')
+    return photoPlan(this.canvas.width, this.canvas.height, options, this.device.limits)
+  }
+  cancelPhoto() {
+    this.exposure?.abort()
+  }
+  async expose(options: PhotoOptions, detail: Exposure['detail'], report: ProgressListener, review?: (proof: PhotoProof) => void) {
+    if (!this.photoOpen || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
+    const plan = this.photoPlan(options)
+    const live = this.live
+    const json = this.json()
+    this.exposure = new AbortController()
+    const { signal } = this.exposure
+    const device = this.device
+    try {
+      report({ phase: 'Preparing', done: 0, total: plan.exposures })
+      const maps = this.maps && streamedMaps(this.maps)
+      maps?.request(live)
+      await maps?.settle(signal)
+      signal.throwIfAborted()
+      await device.queue.onSubmittedWorkDone()
+      return await renderPhoto(
+        device, plan,
+        (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
+        json, signal, report, review,
+      )
+    } finally {
+      if (!this.disposed) this.stage.releasePhoto()
+      this.exposure = undefined
+      this.invalidate()
+    }
+  }
   async snapshot(clipboard = false) {
-    if (this.exporting || this.disposed) return 'A capture is already in progress.'
+    if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
     const request = new FrameCapture(clipboard)
     this.capture = request
@@ -580,7 +660,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.animate)
-    if (this.ready && this.obscured() && !this.capture) {
+    if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
@@ -655,7 +735,7 @@ export class Lab {
         // the same 24-step budget used by real-time playback at 2× speed.
         const steps = this.pendingSteps
           ? Math.min(24, this.pendingSteps)
-          : advanceLive(this.sim, dt, this.settings, settings, this.chain)
+          : advanceLive(this.sim, dt, this.effective, settings, this.chain)
         if (this.pendingSteps) {
           this.pendingSteps -= steps
           for (let i = 0; i < steps; i++) {
@@ -787,20 +867,23 @@ export class Lab {
     const rect = this.canvas!.getBoundingClientRect()
     const tool = this.drag?.action ?? this.pointerTool
     const s = this.live
-    return this.camera.pick(
+    let lens=false
+    const point=this.camera.pick(
       (e.clientX - rect.left) / rect.width,
       (e.clientY - rect.top) / rect.height,
       (ray) => {
-        if (tool === 'Stick') return pickHearth(ray, s, this.sim, false) ?? this.sim.pickWater(ray, s)
-        if (tool === 'Pour' || tool === 'Splash') {
-          const drum = this.sim.drumFires.pick(ray, s)
-          if (drum) return drum
-          const hearth = pickHearth(ray, s, this.sim, true)
-          if (hearth) return hearth
-        }
-        return this.sim.pickWater(ray, s)
+        const hot = tool === 'Stick' ? pickHearth(ray,s,this.sim,false)
+          : tool === 'Pour' || tool === 'Splash' ? this.sim.drumFires.pick(ray,s) ?? pickHearth(ray,s,this.sim,true) : null
+        const candidate = hot ?? this.sim.pickWater(ray,s)
+        if(tool==='Orbit'||tool==='pan')return candidate
+        const hit=this.sim.spheres.pick(ray,s,this.sim.time,this.sim.riverTravel)
+        if(!hit || (candidate && ray.origin.distanceToSquared(hit)>=ray.origin.distanceToSquared(candidate)))return candidate
+        lens=true
+        if(tool==='Drop'||tool==='Pour')hit.y=Math.max(hit.y,this.sim.spheres.top(s,this.sim.time,this.sim.riverTravel,hit.x,hit.z))
+        return hit
       },
     )
+    return {point,lens}
   }
   private distance() {
     const [a, b] = this.pointers.values()
@@ -816,8 +899,8 @@ export class Lab {
       return
     }
     const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.pointerTool
-    const point = this.position(e)
-    this.drag = { x: e.clientX, y: e.clientY, action, point }
+    const {point,lens} = this.position(e)
+    this.drag = { x: e.clientX, y: e.clientY, action, point, lens }
     if (action === 'Orbit' || action === 'pan') {
       this.camera.auto = false
     }
@@ -835,8 +918,8 @@ export class Lab {
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
-      if (drag.action === 'Stick') this.sim.hearth.drag(this.position(e))
-      if (drag.action === 'Pour') this.sim.pourAt = this.position(e)
+      if (drag.action === 'Stick') this.sim.hearth.drag(this.position(e).point)
+      if (drag.action === 'Pour') this.sim.pourAt = this.position(e).point
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
@@ -872,11 +955,11 @@ export class Lab {
     }
     this.sim.pourAt = null
     if (!this.drag) return
-    const { action, point, x, y } = this.drag
+    const { action, point, x, y, lens } = this.drag
     delete this.drag
     if (e.type === 'pointercancel') return
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
-    const target = this.position(e)
+    const target = this.position(e).point
     const dir = target.clone().sub(point).normalize()
     if (action === 'Drop') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
     if (action === 'Stick') this.sim.hearth.release(this.live, target)
@@ -890,7 +973,8 @@ export class Lab {
           ? target : undefined,
       )
     if (action === 'Skip') {
-      if (clicked && point.y > 5) {
+      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
+      else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
         this.sim.skip(point, new Vector3(0, 0, 1), this.live)
       } else if (clicked) {

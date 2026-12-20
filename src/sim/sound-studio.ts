@@ -3,6 +3,7 @@ import { grainTrim, whitewater } from './audio-water'
 import { createChant } from './chant'
 import { createCarrier } from './carrier'
 import { createSequencer } from './sequencer'
+import { echoPlayer } from './echo'
 import { createEqualizer } from './equalizer'
 import { createMixer, type MeterReader, noSignal } from './mixer'
 import { createPercussion } from './percussion'
@@ -171,6 +172,7 @@ export function createStudio(
   const { inputs } = mixer
   dryBus.output.connect(direct).connect(sum)
   wet.connect(sum)
+  const ping = echoPlayer(nodes, sum, dryBus.input, roomBus.input)
   const equalizer = createEqualizer(ctx, 'audio')
   sum.connect(equalizer.input)
   // Bound listening and capture peaks after EQ, including sudden boosts.
@@ -413,6 +415,7 @@ export function createStudio(
   }
 
   function silence() {
+    ping.stop()
     if (timer !== undefined) chant?.reset()
     clearInterval(timer)
     timer = undefined
@@ -503,5 +506,7 @@ export function createStudio(
     readStep,
     meterLevels,
     spectrum: mixer.spectrum,
+    monitor: mixer.monitor,
+    ping: ping.play,
   }
 }

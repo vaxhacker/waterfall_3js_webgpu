@@ -1,0 +1,50 @@
+{
+  "map": [
+    { "label": "Discharge", "targets": [
+      {"key":"flow","low":1.379999999999999,"high":19.62,"home":12.75,"at":68.5,"curve":1.17},
+      {"key":"lip","low":0.765,"high":1.335,"home":1.05,"at":50,"curve":1},
+      {"key":"reach","low":0.796,"high":1.204,"home":1,"at":50,"curve":1},
+      {"key":"fallThickness","low":0.0165,"high":0.15150000000000002,"home":0.084,"at":50,"curve":1}
+    ] },
+    { "label": "Shred", "targets": [
+      {"key":"breakup","low":0.41000000000000003,"high":1.77,"home":1.09,"at":50,"curve":1},
+      {"key":"fallChunks","low":0.22399999999999998,"high":1.3760000000000001,"home":0.8,"at":50,"curve":1},
+      {"key":"fallFlutter","low":0.05999999999999994,"high":1.1800000000000002,"home":0.62,"at":50,"curve":1},
+      {"key":"fallLace","low":0.15400000000000003,"high":1.306,"home":0.73,"at":50,"curve":1}
+    ] },
+    { "label": "Petrol blue", "targets": [
+      {"key":"filmNm","low":140,"high":940,"home":540,"at":50,"curve":1},
+      {"key":"oilShine","low":0.17999999999999994,"high":2.7,"home":1.44,"at":50,"curve":1},
+      {"key":"slickBands","low":0.1,"high":1.5659999999999998,"home":0.58,"at":50,"curve":1},
+      {"key":"slickCurl","low":0.19999999999999996,"high":1.46,"home":1.18,"at":22.5,"curve":1}
+    ] },
+    { "label": "Whitewater", "targets": [
+      {"key":"spray","low":0,"high":81,"home":9,"at":50,"curve":1},
+      {"key":"foam","low":0,"high":89,"home":11,"at":50,"curve":1},
+      {"key":"mist","low":0,"high":105,"home":49,"at":50,"curve":1.4},
+      {"key":"plumeHeight","low":0.4600000000000001,"high":1.7200000000000002,"home":1.09,"at":50,"curve":1}
+    ] },
+    { "label": "Undertow", "targets": [
+      {"key":"whirlSpeed","low":-3.1399999999999997,"high":6.46,"home":1.66,"at":50,"curve":1},
+      {"key":"whirlDraw","low":0,"high":1.72,"home":0.72,"at":50,"curve":1},
+      {"key":"whirlFoam","low":0.16000000000000003,"high":1.12,"home":0.64,"at":50,"curve":1}
+    ] },
+    { "label": "Mist bank", "targets": [
+      {"key":"mistDrift","low":0,"high":2.1,"home":0.9,"at":50,"curve":1},
+      {"key":"haze","low":0.52,"high":1.48,"home":1,"at":50,"curve":1},
+      {"key":"mistRise","low":0.09999999999999987,"high":2.9000000000000004,"home":1.5,"at":50,"curve":1}
+    ] },
+    { "label": "Phase shift", "targets": [
+      {"key":"demoMix","low":0,"high":0.445,"home":0.045,"at":50,"curve":1},
+      {"key":"demoRate","low":-0.9299999999999999,"high":1.59,"home":0.33,"at":50,"curve":1},
+      {"key":"demoScale","low":2.5420000000000003,"high":0.618,"home":1.58,"at":50,"curve":1}
+    ] },
+    { "label": "Afterglow", "targets": [
+      {"key":"bloom","low":0,"high":77,"home":33,"at":50,"curve":1.4},
+      {"key":"exposure","low":-0.974,"high":0.19399999999999995,"home":-0.39,"at":50,"curve":1},
+      {"key":"bokeh","low":0,"high":0.66,"home":0.32,"at":50,"curve":1},
+      {"key":"aperture","low":0,"high":24,"home":11,"at":50,"curve":1}
+    ] }
+  ],
+  "positions": [68.5,36,22.5,66,74,0,100,50]
+}

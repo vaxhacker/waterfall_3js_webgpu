@@ -83,15 +83,6 @@ export const foundry = defineDials({
     'm',
     'Move the quay walls away from the center of the spillway. Attached drains and pipe racks move with the walls.',
   ],
-  cityBridge: [
-    0,
-    'Skyway height',
-    0,
-    22,
-    0.1,
-    'm',
-    'Suspend a rail viaduct between the outer towers. Zero removes the viaduct.',
-  ],
   cityPipes: [
     0,
     'Pipe racks',
@@ -209,23 +200,14 @@ export const foundry = defineDials({
     '°',
     'Tint the air between the buildings and the far cloud banks.',
   ],
-  cityTraffic: [
-    0.48,
-    'Skyway traffic',
-    0,
-    1,
-    0.01,
-    '',
-    'Fill the suspended rail line with passing windows and marker lights.',
-  ],
   cityMotion: [
     0.71,
-    'Traffic speed',
+    'Freight lift speed',
     -3,
     3,
     0.01,
     '×',
-    'Move the two trains in opposite directions. Negative speeds reverse their travel.',
+    'Move the freight cage in the suspended basin. Zero holds it at the lower landing.',
   ],
   cityClouds: [
     0,
@@ -460,16 +442,16 @@ export const foundry = defineDials({
     19,
     0.1,
     'm',
-    'Leave this much space between the piers of a suspended basin. The station, loading house and first row of towers move with the piers.',
+    'Leave this much space between the piers of a suspended basin. The loading house and first row of towers move with the piers.',
   ],
   cityStop: [
     3,
-    'Station stop',
+    'Freight lift dwell',
     0,
     15,
     0.1,
     's',
-    'Hold the freight lift or train at the platform of a suspended basin before it departs. Traffic speed controls travel between stops.',
+    'Hold the freight lift at the upper landing for this many seconds before it descends.',
   ],
 })
 
@@ -482,7 +464,6 @@ export const foundryTerrain = [
   'cityWorks',
   'citySluice',
   'cityChannel',
-  'cityBridge',
   'cityPipes',
   'citySigns',
   'citySetback',
@@ -501,7 +482,7 @@ export const foundryTerrain = [
 ] as const satisfies readonly (keyof typeof foundry.defaults)[]
 
 export const foundryRecipes = {
-  'Night shift': { cityTowers: 38, cityWorks: 1, cityPipes: 3, citySigns: 4, cityBridge: 10, barrelCount: 2 },
+  'Night shift': { cityTowers: 38, cityWorks: 1, cityPipes: 3, citySigns: 4, barrelCount: 2 },
   'Drain field': {
     cityWorks: 0.7,
     citySluice: 1.2,
@@ -519,12 +500,10 @@ export const foundryRecipes = {
     barrelFlame: 1.53,
     barrelSpread: 2.84,
   },
-  'High transit': {
+  'Cloud towers': {
     cityTowers: 59,
     cityLift: 10,
     cityHeight: 0.61,
-    cityBridge: 13,
-    cityTraffic: 0.8,
     cityClouds: 1.56,
     cityCloudHeight: 17,
     neonHue: 39,
@@ -579,27 +558,17 @@ export function outfallContacts(s: Settings) {
   }))
 }
 
-// The suspended terminal and ground sluice share the vehicle transforms.
 export function sluice(s: Settings) {
   return !s.cityBasin && s.citySluice > 0
 }
 
-// Send one translation for the entire vehicle. The cab, windows, lights,
-// reflection and shadow all come to rest on the same frame. Keep the dwell
-// in real simulation seconds, independent of the speed during the run.
+// Drive the freight lift, its shadow and reflection with a single transform.
+// The dwell is in simulation seconds independent of travel speed.
 const noService = [0, 0, 0, 0] as const
 export function skyService(s: Settings, time: number) {
-  if (!s.cityBasin) {
-    if (!sluice(s) || !s.cityBridge || !s.cityTraffic) return noService
-    // Space trains according to traffic. Reset beyond the tunnel portals.
-    const period = 86 + 124 * (1 - s.cityTraffic)
-    const offset = (x: number) => Math.max(-42, Math.min(42, x - period * Math.floor(x / period + 0.5)))
-    const travel = s.cityMotion * (time - 1.72)
-    return [0, offset(period * 0.38 - 4.6 * travel), offset(0.9 + 3.7 * travel), 1] as const
-  }
-  const rail = s.cityBridge > 0
+  if (!s.cityBasin) return noService
   const speed = Math.abs(s.cityMotion)
-  const run = rail ? 8 : 6
+  const run = 6
   const cycle = run * 2 + speed * s.cityStop
   const clock = (time * s.cityMotion) % cycle
   const t = (clock + cycle) % cycle
@@ -607,11 +576,9 @@ export function skyService(s: Settings, time: number) {
   const departure = Math.max(0, (t - run - speed * s.cityStop) / run)
   const u = arrival - departure
   const lift = u * u * (3 - 2 * u)
-  const train = -39 * (1 - arrival) ** 2 + 39 * departure ** 2
   // Keep every additional outlet inside the return wall.
   const front = Math.max(2.4 + s.cityBasin, Math.floor((s.outfallCount - 1) / 2) * 2.18 + 1.15)
-  const running = rail && s.cityTraffic > 0
-  return [front, rail ? 0 : lift, running ? train : 0, Number(running)] as const
+  return [front, lift, 0, 0] as const
 }
 
 export function foundryUniforms(s: Settings, fires?: ArrayLike<number>) {
@@ -621,7 +588,7 @@ export function foundryUniforms(s: Settings, fires?: ArrayLike<number>) {
     s.cityLift,
     s.cityWorks,
     s.cityChannel,
-    s.cityBridge,
+    0,
     s.cityPipes,
     s.citySigns,
     // Setback is baked into the skyline. Only the active gate clearance
@@ -637,8 +604,8 @@ export function foundryUniforms(s: Settings, fires?: ArrayLike<number>) {
     s.cityBeacon,
     s.cityFog,
     s.cityFogHue * rad,
-    s.cityTraffic,
-    s.cityMotion,
+    0,
+    0,
     s.cityClouds,
     s.cityCloudHeight * rad,
     s.cityCloudSpeed,

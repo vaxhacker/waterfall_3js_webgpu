@@ -1,0 +1,137 @@
+// Evaluate the two light cones in a finite, depth-limited volume. A ray
+// through a scaled Gaussian is another Gaussian. A logistic CDF closely
+// approximates its integral between the lens and the first visible surface.
+fn prismColumn(dir:vec3f,stop:f32)->vec2f {
+  let v=dir*g.prismExtent.xyz;
+  let q=(g.eye.xyz-g.prismCenter.xyz)*g.prismExtent.xyz;
+  let rate=max(.001,length(v));
+  let t=-dot(q,v)/(rate*rate);
+  let d=q+t*v;
+  let end=1./(1.+exp(-1.7*rate*(stop-t)));
+  let start=1./(1.+exp(1.7*rate*t));
+  let path=max(0.,end-start)*exp(-.5*dot(d,d));
+  let spray=g.optics.w*.74+g.fx.z*.55*sqrt(max(.0,g.fluid.x)/10.5);
+  let rain=g.prismAir.w*(1.-exp(-.16*stop));
+  if(path*spray+rain<.001){return vec2f(0.);}
+  let p=g.eye.xyz+dir*clamp(t,.04,stop*.9);
+  let wind=g.eye.w*g.prismExtent.w;
+  let samplePoint=p.xy+.38*p.zy+wind*vec2f(-1.,.15);
+  var density=1.;
+  if(g.prismCenter.w>.001){
+    let billow=fbm(samplePoint*.46+.08*vec2f(wind,0.));
+    let flecks=noise(samplePoint*3.2-vec2f(0.,wind*.83));
+    density=mix(1.,smoothstep(.25,.73,billow+.19*(flecks-.5))*1.48,g.prismCenter.w);
+  }
+  let occlusion=.27+.73*shadow(p);
+  let water=openWater();
+  let mist=path*spray*water*density;
+  let coverage=mist*occlusion+rain*(.58+.42*density);
+  // Near the front pool the opaque depth is the bed. Prevent an arc from
+  // shining up through the water in grazing views.
+  let air=smoothstep(-.18,.22,p.y);
+  return vec2f(1.-exp(-coverage*g.prismSource.w),air);
+}
+
+// Seven samples interpolate between the red, green and violet caustics.
+// The waves are a filtered approximation to interference, not a Mie solve.
+fn prismSpectrum(theta:f32,centers:vec3f,order:f32,width:f32,pixel:f32)->vec3f {
+  const dyes=array<vec3f,7>(
+    vec3f(.96,.006,.001),vec3f(.92,.26,.002),vec3f(.79,.78,.006),
+    vec3f(.065,.94,.048),vec3f(.008,.57,.87),vec3f(.048,.086,.95),vec3f(.36,.015,.79));
+  var bands=vec3f(0.);
+  let pitch=max(.0003,g.prismWave.y);
+  let scatter=g.prismWave.z;
+  let rings=g.prismWave.x*select(.23,1.,order>0.);
+  for(var i=0;i<7;i++){
+    let a=f32(i)/3.;
+    let curve=mix(centers.x,centers.y,min(1.,a));
+    let center=mix(curve,centers.z,max(0.,a-1.));
+    let d=(center-theta)*order;
+    var intensity=exp(-.5*d*d/(width*width));
+    if(rings>0. && d>0.){
+      let period=pitch*(1.11-.113*a);
+      let u=d/period;
+      let root=sqrt(u);
+      let taper=exp(-u*(.38+1.52*scatter));
+      // Filter both harmonics of ((1 + cos phase)/2)^2 towards
+      // their mean as each crosses the pixel Nyquist frequency.
+      let cycles=1.5*root*pixel/period;
+      let cosine=cos(2.*PI*u*root);
+      let crest=.375+.5*cosine*(1.-smoothstep(.23,.52,cycles))+
+          .125*(2.*cosine*cosine-1.)*(1.-smoothstep(.23,.52,2.*cycles));
+      intensity+=rings*crest*taper*smoothstep(.28,.87,u)*(1.-smoothstep(4.,7.,u));
+    }
+    bands+=dyes[i]*intensity;
+  }
+  // Equal-energy white when dispersion is zero.
+  let color=bands/vec3f(3.151,2.657,2.667);
+  return select(color,vec3f(luma(color)),abs(centers.x-centers.z)<.000001);
+}
+
+fn prismPair(view:vec3f,axis:vec3f,tint:vec3f,strength:f32,pixel:f32)->vec4f {
+  let mu=clamp(dot(view,axis),-1.,1.);
+  let primary=g.bowOne.xyz;
+  let secondary=g.bowTwo.xyz;
+  let hasOne=all(abs(primary)<=vec3f(1.));
+  let hasTwo=g.bowTwo.w>0.&&all(abs(secondary)<=vec3f(1.));
+  if((!hasOne&&!hasTwo)||strength<=.0001){return vec4f(0.);}
+  let theta=acos(mu);
+  let one=acos(clamp(primary,vec3f(-1.),vec3f(1.)));
+  let two=acos(clamp(secondary,vec3f(-1.),vec3f(1.)));
+  let fog=g.prismWave.w;
+  let w=g.bowTrim.x+.023*fog*fog;
+  let gap=two.x-one.x;
+  // Limit work away from the two angular caustics.
+  let support=max(g.prismWave.y*7.,4.*w);
+  var bands=vec3f(0.);
+  if(hasOne && abs(theta-one.y)<support+abs(one.x-one.z)){
+    bands+=prismSpectrum(theta,one,1.,w,pixel);
+  }
+  let broad=w*g.prismAir.z;
+  if(hasTwo && abs(theta-two.y)<max(support,4.*broad)+abs(two.x-two.z)){
+    bands+=g.bowTwo.w*prismSpectrum(theta,two,-1.,broad,pixel);
+  }
+  let hue=g.prismColor.y;
+  let n=vec3f(.57735027);
+  let shifted=bands*cos(hue)+cross(n,bands)*sin(hue)+n*dot(n,bands)*(1.-cos(hue));
+  let output=max(vec3f(0.),mix(vec3f(luma(bands)),shifted,g.prismColor.x*(1.-fog)));
+  var polar=1.;
+  if(g.prismColor.z>0.){
+    let right=normalize(vec3f(axis.z+.00001,.00001,-axis.x));
+    let filtered=cos(g.prismColor.w)*right+sin(g.prismColor.w)*cross(axis,right);
+    let tangent=cross(axis,view);
+    let component=dot(filtered,tangent);
+    polar=mix(1.,component*component/max(.0001,dot(tangent,tangent)),g.prismColor.z);
+  }
+  var dark=0.;
+  if(hasOne&&hasTwo&&gap>.0001){
+    let edge=min(gap*.49,max(w*2.,.004));
+    let band=smoothstep(one.x,one.x+edge,theta)*(1.-smoothstep(two.x-edge,two.x,theta));
+    dark=g.prismAir.x*band*smoothstep(0.,.33,g.bowTwo.w);
+  }
+  let inside=select(0.,(1.-smoothstep(one.y-w,one.y+w,theta))*.045*g.prismAir.y,hasOne);
+  return vec4f((output*polar+vec3f(inside))*strength*tint,dark*smoothstep(0.,.62,strength));
+}
+
+fn mistPrism(c:vec3f,uv:vec2f)->vec3f{
+  if(g.prismSource.w<=0.||g.bowOne.w<=0.){return c;}
+  let power=g.droplet.w*smoothstep(0.,.115,g.sun.y);
+  let lunar=select(0.,g.bounce.x*g.bowTrim.y*.72,g.moon.z>0.);
+  if(max(power,lunar)<=.0001){return c;}
+  let screenUV=passUV(uv);
+  let dir=ray(screenUV);
+  let surface=g.inv*vec4f(screenUV*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
+  let stop=distance(surface.xyz/surface.w,g.eye.xyz);
+  let column=prismColumn(dir,stop);
+  let weight=column.x*column.y;
+  if(weight<.0001){return c;}
+  let pixel=length(ray(passUV(uv+vec2f(0.,1./g.screen.y)))-dir);
+  let tint=mix(vec3f(1.),solarColor()/5.4,.39);
+  var colors=prismPair(-dir,g.prismSource.xyz,tint,power,pixel);
+  if(lunar>.0001){
+    let moon=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
+    colors+=prismPair(-dir,moon,vec3f(.58,.79,1.),lunar,pixel);
+  }
+  let shade=1.-min(.64,weight*colors.w*sat(g.bowOne.w)*.64);
+  return c*shade+colors.rgb*(weight*g.bowOne.w*.54);
+}

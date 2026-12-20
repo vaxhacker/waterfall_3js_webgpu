@@ -100,7 +100,7 @@ export const wildlife = defineDials({
     6,
     0.01,
     'Hz',
-    'Set how frequently each cricket starts a new pulse train.',
+    'Set how frequently each cricket starts a new sequence of pulses.',
   ],
   audioCricketPulses: [
     4,

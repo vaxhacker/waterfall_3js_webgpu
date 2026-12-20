@@ -1,6 +1,7 @@
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
+import { macroTour } from './macro-sessions'
 import { dubTour } from './dub-tour'
 import { reels } from './reels'
 import { questScenes } from './quest'
@@ -20,6 +21,7 @@ export interface Tour {
   name: string
   loop: boolean
   cues: Cue[]
+  openMacros?: boolean
 }
 export function tourDuration({ cues, loop }: Tour) {
   if (cues.some((c) => c.wait)) return 'Manual stops'
@@ -142,6 +144,7 @@ const programs: Tour[] = [
       cue('The Dreaming Reef', 12),
     ],
   },
+  macroTour,
   {
     name: 'Signal orbit',
     loop: true,
@@ -250,7 +253,7 @@ const programs: Tour[] = [
     name: 'Beyond the glass',
     loop: true,
     cues: [
-      'The Late Train',
+      'Hidden Sanctuary',
       'Three Winters',
       'Velvet Meridian',
       'In the Shadow of Io',
@@ -601,10 +604,10 @@ const programs: Tour[] = [
       }),
     ],
   },
-  ...reels.map(({ name, scenes, guests }) => ({
+  ...reels.map(({ name, scenes }) => ({
     name,
     loop: true,
-    cues: [...scenes, ...(guests ?? [])].map(({ name, exit }) => ({
+    cues: scenes.map(({ name, exit }) => ({
       scene: name,
       keepVolume: true,
       ...exit,
@@ -630,6 +633,7 @@ export function parseTour(source: string): Tour {
     !data.name.trim() ||
     !('loop' in data) ||
     typeof data.loop !== 'boolean' ||
+    ('openMacros' in data && typeof data.openMacros !== 'boolean') ||
     !('cues' in data) ||
     !Array.isArray(data.cues) ||
     !data.cues.length
@@ -659,7 +663,7 @@ export function parseTour(source: string): Tour {
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
   })
-  return { name: data.name.trim(), loop: data.loop, cues }
+  return { name: data.name.trim(), loop: data.loop, cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.

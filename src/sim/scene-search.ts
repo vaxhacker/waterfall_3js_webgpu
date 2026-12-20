@@ -149,6 +149,14 @@ export function settingTags(s: Settings) {
   if (s.rayFocus) add('caustics', 'refraction')
   if (s.shutter) add('long exposure', 'trails')
   if (s.bubbleRadius) add('time lens')
+  if (s.orbCount) {
+    add('sphere', 'spheres', 'liquid sphere', 'liquid spheres', 'orb', 'orbs', 'liquid lenses', 'floating spheres')
+    if (s.orbAnchor >= 1) add(s.orbAnchor > 1 && s.riverEnabled ? 'river spheres' : 'lip spheres')
+    if (s.orbSatellites) add('satellite beads')
+  }
+  if (s.cityTowers || s.cityBasin) add('city', 'urban')
+  if (s.cityBasin) add('skycity')
+  if (s.hallBays) add('liminal','interior')
   if (s.stock !== 'Neutral') add(s.stock, 'film')
   if (s.bars) add('widescreen', 'cinematic')
   if (s.inverted) add('inverted', 'upside down')
@@ -177,7 +185,6 @@ export function settingTags(s: Settings) {
   if (s.saverCity) add('city lights', 'skyline')
   if (s.saverStars) add('starfield')
   if (s.saverSpot) add('spotlight')
-  if (s.pipes) add('pipes', 'chrome', 'plumbing', 'manifold', 'pump', 'valves')
   if (s.lattice) add('vector tunnel', 'tunnel')
   if (s.ribbons) add('ribbons', 'trails')
   if (s.aquarium) add('desktop aquarium', 'shoals')
@@ -194,7 +201,6 @@ export function settingTags(s: Settings) {
     s.saverCity ||
     s.saverStars ||
     s.saverSpot ||
-    s.pipes ||
     s.lattice ||
     s.ribbons ||
     s.aquarium

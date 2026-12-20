@@ -13,7 +13,7 @@ export interface ParameterBankSpec {
   recipes?: RecipeButtons['recipes']
   base?: Partial<Settings>
   fields?: readonly Field[]
-  groups?: readonly { title: string; fields: readonly Field[]; open?: boolean }[]
+  groups?: readonly { title: string; fields: readonly Field[]; open?: boolean; recipes?: RecipeButtons['recipes'] }[]
 }
 
 /** A reusable group of named settings, optional recipes and subgroups.
@@ -36,7 +36,9 @@ export class ParameterBank extends SettingsPanel {
       ${help ? html`<small>${help}</small>` : nothing}
       ${recipes ? html`<recipe-buttons .recipes=${recipes} .base=${base} .settings=${this.settings} .subject=${title}></recipe-buttons>` : nothing}
       ${fields ? this.controls(fields) : nothing}
-      ${groups?.map((group) => html`<settings-details .heading=${group.title} ?open=${group.open}>${this.controls(group.fields)}</settings-details>`)}
+      ${groups?.map((group) => html`<settings-details .heading=${group.title} ?open=${group.open}>
+        ${group.recipes ? html`<recipe-buttons .subject=${group.title} .settings=${this.settings} .recipes=${group.recipes}></recipe-buttons>` : nothing}
+        ${this.controls(group.fields)}</settings-details>`)}
       <slot></slot>
     `
   }

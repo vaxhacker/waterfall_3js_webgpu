@@ -124,25 +124,6 @@ article {
 article > * {
   flex: none;
 }
-.sound-modes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  padding: 3px;
-  background: #05131942;
-}
-.sound-modes button {
-  min-height: 35px;
-  padding: 4px;
-  font-size: var(--ui-detail);
-  font-weight: 600;
-}
-.sound-modes [aria-pressed='true'] {
-  background: var(--aqua);
-  color: var(--ui-on-accent);
-}
 .advanced {
   margin: 0 calc(-1 * var(--panel-inset)) calc(-1 * var(--panel-gap));
   padding: 0 var(--panel-inset);

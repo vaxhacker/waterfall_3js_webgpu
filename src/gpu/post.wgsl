@@ -4,11 +4,24 @@
 @group(1) @binding(3) var destination:texture_2d<f32>;
 @group(1) @binding(2) var glow:texture_2d<f32>;
 
+// Screen effects use true film coordinates. Only the texture lookups
+// convert back to the current exposure's interleaved camera lattice.
+fn passUV(uv:vec2f)->vec2f{return uv*g.photoUV.xy+g.photoUV.zw;}
+fn filmUV(uv:vec2f)->vec2f{return (uv-g.photoUV.zw)/g.photoUV.xy;}
+fn filmPixel(q:Quad)->Quad{
+  let uv=filmUV(q.uv);
+  return Quad(vec4f(uv*g.screen.xy,q.pos.zw),uv);
+}
+fn passPixel(uv:vec2f)->vec2i {
+  let dims=textureDimensions(sceneDepth);
+  return clamp(vec2i(passUV(uv)*vec2f(dims)),vec2i(0),vec2i(dims)-1);
+}
 fn sampleHDR(uv:vec2f)->vec3f {
-  return textureSampleLevel(hdr,linear,clamp(uv,vec2f(0.001),vec2f(0.999)),0.).rgb;
+  let halfTexel=.5/vec2f(textureDimensions(hdr));
+  return textureSampleLevel(hdr,linear,clamp(passUV(uv),halfTexel,1.-halfTexel),0.).rgb;
 }
 fn sampleZ(uv:vec2f)->f32 {
-  return textureLoad(sceneDepth,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0);
+  return textureLoad(sceneDepth,passPixel(uv),0);
 }
 fn luma(c:vec3f)->f32 {return dot(c,vec3f(0.2126,0.7152,0.0722));}
 fn antialias(uv:vec2f,c:vec3f)->vec3f {
@@ -28,7 +41,7 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   return select(soft,sharp,luma(soft)<lo || luma(soft)>hi);
 }
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
-  let uv=q.uv;
+  let uv=filmUV(q.uv);
   var light=vec3f(0.);
   for(var i=0;i<16;i++){
     let a=f32(i)*2.4;
@@ -37,7 +50,7 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   }
   let toSun=g.screen.zw-uv;
   var rays=0.;
-  let jitter=noise(q.pos.xy);
+  let jitter=noise(uv*g.screen.xy*.25);
   if(g.optics.z>0. && length(toSun)<1.45){
     for(var i=0;i<32;i++){
       let k=(f32(i)+jitter)/32.;
@@ -184,10 +197,11 @@ fn composite(unprinted:vec3f,blend:Composite)->vec4f{
     return vec4f(clamp(mix(g.passage.xyz,toned,v),vec3f(0.),outputSRGB(vec3f(ceiling))),1.);
   }
   if(blend.weight<=0.){return vec4f(color,1.);}
-  let other=textureSampleLevel(destination,linear,blend.enter,0.).rgb;
+  let other=textureSampleLevel(destination,linear,passUV(blend.enter),0.).rgb;
   return vec4f(sqrt(mix(color*color,other*other,blend.weight)),1.);
 }
-@fragment fn display(q:Quad)->@location(0) vec4f{
+@fragment fn display(pixel:Quad)->@location(0) vec4f{
+  let q=filmPixel(pixel);
   let c=sampleHDR(q.uv);
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
   return composite(formatted,transitionUV(q.uv));
@@ -224,7 +238,8 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   return vec3f(delta.x,.86*delta.y,delta.y)*.63;
 }
 
-@fragment fn finish(q:Quad)->@location(0) vec4f {
+@fragment fn finish(pixel:Quad)->@location(0) vec4f {
+  let q=filmPixel(pixel);
   var uv=q.uv;
   let blend=transitionUV(uv);
   uv=blend.exit;
@@ -288,7 +303,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     let trap=exp(-g.orbitTrap.z*distanceToAxis);
     // Integrate contours that become narrower than a pixel. Filtering
     // also limits the change in refraction near the escape boundary.
-    let resolution=1.-smoothstep(.9,4.8,fwidth(curl));
+    let resolution=1.-smoothstep(.9,4.8,fwidth(curl)*g.sampling.x);
     let palette=.5+.5*resolution*cos(curl+g.orbitGrade.x+vec3f(.2,2.23,4.27));
     orbitColor=palette*(.34+.66*trap)*g.orbitGrade.y;
     uv=clamp(uv+g.julia.x*g.orbitGrade.w*vec2f(cos(curl),sin(curl))*(.016+.084*trap)*resolution,vec2f(.001),vec2f(.999));
@@ -385,14 +400,15 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     }
     // Ignore occlusion behind opaque plunge foam. Depth here belongs to
     // the sheet or the bed, while poolFS lights the roller's own surface.
-    let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
+    let tag=textureLoad(hdr,passPixel(uv),0).a;
     let cover=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
     c*=1.-ao*.055*(1.-cover);
   }
+  if(g.prismSource.w>0.){c=mistPrism(c,uv);}
   var b=vec4f(0.);
   for(var j=-1;j<=1;j++){
     for(var i=-1;i<=1;i++){
-      b+=textureSampleLevel(glow,linear,clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992)),0.)/9.;
+      b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
     }
   }
   if(g.optics.y+g.emulsion.z+g.beams.x>0.){c+=b.rgb;}
@@ -404,8 +420,8 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
   }
   if(g.soap.y+g.plasma.y+g.desktop.x+g.saver.y>0.){
-    let tag=textureLoad(hdr,clamp(vec2i(uv*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
-    let actor=tag==61.||tag==62.||tag==101.||(tag>=44.&&tag<=47.);
+    let tag=textureLoad(hdr,passPixel(uv),0).a;
+    let actor=tag==61.||tag==62.||(tag>=44.&&tag<=47.);
     let p=(uv-.5)*vec2f(g.screen.x/g.screen.y,1.);
     let t=g.eye.w*g.enamel.w;
     var desktop=c*(1.-.91*g.desktop.x);

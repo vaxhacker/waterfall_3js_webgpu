@@ -40,6 +40,7 @@ import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
+import { searchPaths } from './paths'
 import { stationControls } from '../sim/station'
 import { meridianControls } from '../sim/meridian-controls'
 
@@ -136,6 +137,22 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
+// Keep the old shortcut searchable alongside the names people see in Sound.
+// A source is an action, so finding one should also offer a way to connect it.
+const sourceNames = new Set([
+  'audio', 'sound', 'sidechain', 'side chain', 'audio input', 'audio input sidechain',
+  'audio visualizer', 'audio visualiser', 'visualizer', 'visualiser', 'open audio visualizer',
+  'open audio input sidechain', 'music', 'microphone', 'mic', 'connect mic', 'tab audio',
+  'share tab audio', 'audio file', 'loopback', 'water impacts',
+])
+export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
+
+export const isField = (key: string): key is Field =>
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key)
+
+export const settingLabel = (key: Field) =>
+  isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+
 const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
 const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(Object.keys(meridianControls).map((key) => [key, 'meridian isles island machinery'])),
@@ -158,20 +175,36 @@ const synonyms: Partial<Record<Field, string>> = {
   skipRadius: 'rock size',
   skipEnglish: 'rock stone spin curve',
   spin: 'rock skip',
+  chainDepth: 'audio visualizer visualiser side chain music motion strength',
+  chainGain: 'audio visualizer visualiser gain mic microphone tab audio loopback audio file',
+  chainAdapt: 'music volume sensitivity mic microphone tab audio',
+  chainHysteresis: 'gate closing margin',
+  chainAdsr: 'trigger blend envelope',
+  senseContacts: 'water impacts sensors',
+  audioLevel: 'sound master volume playback speakers',
 }
 const index = fields.map((key) => {
-  const label = normalize(isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key))
+  const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
-  const text = normalize([label, key, synonyms[key], key.replace(/[A-Z]/g, ' $&'), options].join(' '))
-  return { key, label, text }
+  const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
+  const text = normalize([...qualified, key, synonyms[key], key.replace(/[A-Z]/g, ' $&'), options].join(' '))
+  return { key, label, qualified, text }
 })
 
 export function searchSettings(query: string, scene?: Settings) {
   const value = normalize(query)
   if (!value) return []
   const words = value.split(' ')
-  const score = (label: string) =>
-    label === value ? 0 : label.startsWith(value) ? 1 : label.includes(value) ? 2 : 3
+  // “mic” should find the microphone before “Mica glints” and “Micro normals”.
+  const whole = ' ' + value + ' '
+  const score = ({ label, qualified, text }: (typeof index)[number]) => {
+    if (label === value || qualified.includes(value)) return 0
+    if (label.startsWith(value + ' ')) return 1
+    if ((' ' + label + ' ').includes(whole)) return 2
+    if ((' ' + text + ' ').includes(whole)) return 3
+    if (label.startsWith(value)) return 4
+    return label.includes(value) ? 5 : 6
+  }
   const matches = (text: string) => words.every((word) => text.includes(word))
   const results = index.filter(({ text }) => matches(text))
   // Keep both the fixed slot number and its scene-specific name searchable.
@@ -181,10 +214,11 @@ export function searchSettings(query: string, scene?: Settings) {
       const name = normalize(label)
       const text = name + ' macro ' + (i + 1)
       if (matches(text) && !results.some((entry) => entry.key === key))
-        results.push({ key, text, label: name })
+        results.push({ key, text, label: name, qualified: [text] })
     })
   return results
-    .sort((a, b) => score(a.label) - score(b.label) || a.label.localeCompare(b.label))
+    .map((entry) => ({ key: entry.key, label: entry.label, score: score(entry) }))
+    .sort((a, b) => a.score - b.score || a.label.localeCompare(b.label))
     .map(({ key }) => key)
 }
 
@@ -192,7 +226,7 @@ const storageKey = 'cascade.pins.v1'
 export function readPins(): Field[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => fields.includes(key)))]
+    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key)))]
   } catch {
     // Storage can be unavailable in private windows and local files.
   }

@@ -85,7 +85,8 @@ class RhythmStudio extends SettingsPanel {
         .settings=${s}
         hint="Load three rings, tempo, swing and drum level. Keep the other instruments and effects."
       ></recipe-buttons>
-      <button aria-pressed=${!!s.audioEuclid} @click=${this.toggleRings}>
+      <button aria-description="Toggle all three rings together. Classic drums keep their own level."
+        aria-pressed=${!!s.audioEuclid} @click=${this.toggleRings}>
         ${s.audioEuclid ? 'Mute rings' : 'Play rings'}
       </button>
       <pulse-rings
@@ -101,6 +102,8 @@ class RhythmStudio extends SettingsPanel {
           ({ id, pulses, steps }, i) => html`
             <button
               aria-pressed=${id === this.selected}
+              aria-label=${'Ring ' + id + ' · ' + pulses + ' strikes in ' + steps + ' steps'}
+              aria-description="Edit this ring’s instrument, number of steps, timing and level."
               @click=${() => (this.selected = id)}
               style=${'--ring:' + ringColors[i]}
             >
@@ -114,6 +117,7 @@ class RhythmStudio extends SettingsPanel {
           <div class="track" ?hidden=${this.selected !== id}>
             <select
               aria-label=${'Instrument on ring ' + id}
+              aria-description="Change this ring’s percussion sound while keeping the rhythm."
               @change=${(e: Event) => this.tune({ [laneKey(id, 'Voice')]: (e.target as HTMLSelectElement).selectedIndex })}
             >
               ${percussion.map((voice, i) => html`<option ?selected=${instrument === voice}>${i} · ${voice}</option>`)}

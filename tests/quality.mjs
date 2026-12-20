@@ -1,13 +1,22 @@
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
+import { inspectPan, panTitles } from './pan-study.mjs'
 
 // Fixed camera, clock, pixel count and material readiness for matched comparisons.
 // Use the actual application bundle and browser compositor for every plate.
 export async function qualityTest() {
   const baseline = process.argv.includes('--baseline')
   const gallery = process.argv.includes('--gallery')
-  const dir = gallery ? '.cache/gallery-review' : '.cache/' + (baseline ? 'before' : 'after') + '-quality'
+  const pan = process.argv.includes('--pan')
+  const dir = pan
+    ? '.cache/' +
+      (baseline ? 'before' : 'after') +
+      '-pan-' +
+      (gallery ? 512 : process.argv.includes('--small') ? 768 : 1280)
+    : gallery
+      ? '.cache/gallery-review'
+      : '.cache/' + (baseline ? 'before' : 'after') + '-quality'
   await mkdir(dir, { recursive: true })
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -69,32 +78,35 @@ export async function qualityTest() {
         ?.split('=')[1]
         .split(',')
         .map(Number) ??
-      (gallery
-        ? await galleryIndices()
-        : [
-            0,
-            8,
-            10,
-            35,
-            2,
-            6,
-            103,
-            128,
-            136,
-            137,
-            138,
-            139,
-            ...Array.from({ length: 24 }, (_, i) => 180 + i),
-          ])
+      (pan
+        ? await panIndices()
+        : gallery
+          ? await galleryIndices()
+          : [
+              0,
+              8,
+              10,
+              35,
+              2,
+              6,
+              103,
+              128,
+              136,
+              137,
+              138,
+              139,
+              ...Array.from({ length: 24 }, (_, i) => 180 + i),
+            ])
     for (const index of indices) {
       assert.ok(Number.isSafeInteger(index) && index >= 0)
       await app.evaluate(
-        (el, { index, viewport }) => {
+        (el, { index, viewport, pan }) => {
           const button = el.shadowRoot.querySelector('.show-ui')
           if (button) button.style.display = 'none'
           el.load(index)
           const { lab } = el
           lab.settings = { ...lab.settings, quality: 'High', size: 'Auto', hdr: false }
+          if (pan) lab.settings = { ...lab.settings, grain: 0 }
           lab.recordSize = viewport
           lab.sim.paused = true
           lab.sim.time = lab.sim.signalTime = lab.settings.lightning ? 0.032 : 3.17
@@ -107,7 +119,7 @@ export async function qualityTest() {
           lab.invalidate()
           window.drawTime = performance.now()
         },
-        { index, viewport },
+        { index, viewport, pan },
       )
       await page.waitForFunction(() => {
         const { lab, error } = document.querySelector('cascade-lab')
@@ -121,6 +133,11 @@ export async function qualityTest() {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       }, index)
       assert.deepEqual(errors, [])
+      if (pan) {
+        await inspectPan(page, app, dir, index, viewport)
+        assert.deepEqual(errors, [])
+        continue
+      }
       const png = await page.screenshot({ path: `${dir}/${index}.png` })
       const span = await page.evaluate(async (data) => {
         const r = await fetch('data:image/png;base64,' + data)
@@ -154,6 +171,11 @@ export async function qualityTest() {
   } finally {
     await browser.close()
   }
+}
+
+async function panIndices() {
+  const { m } = await import('./gpu-commands.mjs')
+  return panTitles.map((title) => m.presets.findIndex((p) => p.name === title))
 }
 
 async function galleryIndices() {

@@ -73,9 +73,9 @@ for (const [bank, dials, pack, size] of [
     m.nightBank,
     { controls: { ...m.saver.controls, ...m.night.controls }, advice: { ...m.saver.advice, ...m.night.advice } },
     (s) => [...m.saverUniforms(s), ...m.nightUniforms(s)],
-    52,
+    48,
   ],
-  [m.skyTerminalBank, m.terminal, m.nightUniforms, 32],
+  [m.skyTerminalBank, m.terminal, m.nightUniforms, 28],
 ]) {
   test(
     bank.title + ' exposes every dial, packs both extremes, restores older scenes and validates each recipe',
@@ -508,7 +508,7 @@ test('desktop props use the shared scene pass and only submerged props skip the 
   props.draw(pass, defaults, 0)
   assert.deepEqual(draws, [])
   const s = {
-    ...defaults, pipes: 1, aquarium: 1, tankShoals: 4, tankBubbles: 1, saverCity: 1,
+    ...defaults, aquarium: 1, tankShoals: 4, tankBubbles: 1, saverCity: 1,
     hypercube: 1, saverStars: 1, lattice: 1, ribbons: 1, saverRose: 1, toasters: 1, toastSlices: 1,
     toastOrbit: 0.57, saverSpan: 1.26,
   }
@@ -516,7 +516,7 @@ test('desktop props use the shared scene pass and only submerged props skip the 
   assert.equal(catalog.find((prop) => prop.id === 'shoal').instances(s), 12)
   props.draw(pass, s, 0)
   const live = draws.splice(0)
-  for (const id of ['shoal', 'aerator', 'manifold', 'skyline', 'toaster', 'ring', 'spoke', 'rose', 'ribbon', 'star', 'hyper'])
+  for (const id of ['shoal', 'aerator', 'skyline', 'toaster', 'ring', 'spoke', 'rose', 'ribbon', 'star', 'hyper'])
     assert.ok(live.includes(id), id)
   props.draw(pass, s, 0, true)
   assert.deepEqual(draws, live.filter((id) => id !== 'shoal' && id !== 'aerator'))

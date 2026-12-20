@@ -52,7 +52,7 @@
   let t=v.uv.y;
   let edge=abs(v.uv.x);
   let tassel=(t+.11*edge+.067*v.info.z)*19.;
-  let needles=1.-smoothstep(.16,.96,fwidth(tassel));
+  let needles=1.-smoothstep(.16,.96,fwidth(tassel)*g.sampling.x);
   let pattern=noise(v.uv*vec2f(12.,31.)+v.info.z*87.);
   let cut=sat(.62*pattern+.38*abs(sin(tassel*PI)));
   var base=vec3f(.081,.039,.016)*(.61+.67*noise(v.uv*vec2f(76.,23.)));

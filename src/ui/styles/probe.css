@@ -114,3 +114,22 @@ article {
     max-height: 72dvh;
   }
 }
+
+.listen {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:6px;
+  margin-bottom:10px;
+  font-size:var(--ui-detail);
+}
+.listen button {
+  min-height:32px;
+  border:var(--ui-stroke);
+  color:var(--aqua);
+  padding:4px 9px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  justify-content:center;
+}

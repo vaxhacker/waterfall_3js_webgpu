@@ -17,7 +17,7 @@
 }
 .rail::before,
 .rail::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
 }
@@ -46,7 +46,7 @@
 .db {
   text-align: right;
   font:
-    11px/1.3 ui-monospace,
+    11px / 1.3 ui-monospace,
     monospace;
   color: var(--ui-muted);
 }
@@ -54,11 +54,22 @@
   color: #ff8590;
 }
 :host([compact]) {
-  display:block;
+  display: block;
 }
 :host([compact]) .db {
-  display:none;
+  display: none;
 }
 :host([compact]) .rail {
   height: 4px;
+}
+
+:host([vertical]) {
+  height: var(--fader-length);
+  width: 10px;
+  position: relative;
+}
+:host([vertical]) .rows {
+  width: var(--fader-length);
+  transform-origin: left top;
+  transform: translateY(var(--fader-length)) rotate(-90deg);
 }

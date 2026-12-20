@@ -1,4 +1,8 @@
 import './macro-target'
+import './variation-editor'
+import { variationPatch } from '../sim/macro-library'
+import './performance-pad'
+import { macroVariations } from '../sim/macro-variations'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { macroKeys, sceneMasters, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
@@ -26,7 +30,9 @@ const banks = new EventTarget()
 export class SceneMacros extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
+    audition: { attribute: false },
     scene: {},
+    performing: { type: Boolean },
     editing: { state: true },
     query: { state: true },
     notice: { state: true },
@@ -34,7 +40,9 @@ export class SceneMacros extends SettingsPanel {
   }
   static override styles = [...super.styles, styles]
   declare base: Settings
+  declare audition?: (patch: Partial<Settings>) => () => void
   declare scene?: string
+  declare performing?: boolean
   declare private editing: number | undefined
   declare private query?: string
   declare private notice?: string
@@ -111,6 +119,34 @@ export class SceneMacros extends SettingsPanel {
     this.tune({ macroMap })
     this.query = ''
   }
+  private pads() {
+    const scene = this.scene
+    return html`<div class="performance">
+      <div class="pads" role="group" aria-label="Scene variations">
+        ${repeat(
+          macroVariations(this.base),
+          (_, i) => scene + ':' + i,
+          ({ name, description, positions }) => {
+            const patch = variationPatch(this.base,positions)
+            return html`<performance-pad
+              .label=${name}
+              .levels=${positions}
+              .hint=${description}
+              .active=${macroKeys.every((key, i) => Math.abs(this.settings[key] - positions[i]!) < 0.051)}
+              .preview=${this.audition && (() => this.audition!(patch))}
+              @activate=${() => {
+                if (this.scene === scene) {
+                  this.tune(patch)
+                  this.notice = ''
+                }
+              }}
+            ></performance-pad>`
+          },
+        )}
+      </div>
+      ${this.audition ? html`<small>Hold to audition · Tap to apply</small>` : nothing}
+    </div>`
+  }
   private editor(i: number, slot: SceneMacro) {
     const scene = this.scene
     const map = macros(this.base)
@@ -141,6 +177,18 @@ export class SceneMacros extends SettingsPanel {
             if (scene === this.scene && label !== slot.label) this.replace(i, { ...slot, label })
           }}
       /></label>
+      <label>Stop
+        <select aria-label=${'Set ' + slot.label + ' only'} @change=${(event: Event) => {
+          const select = event.target as HTMLSelectElement
+          if (scene === this.scene && select.value) this.tune({ [macroKeys[i]!]: Number(select.value) })
+          select.selectedIndex = 0
+        }}>
+          <option value="">Pick one position…</option>
+          ${macroVariations(this.base).map(
+            ({ name, positions }) => html`<option value=${positions[i]}>${name} · ${positions[i]}%</option>`,
+          )}
+        </select>
+      </label>
       ${repeat(
         slot.targets,
         (t) => t.key,
@@ -195,8 +243,13 @@ export class SceneMacros extends SettingsPanel {
     }
     return html`<div class="tools">
         <button
-          @click=${() => this.tune(sceneMasters.defaults)}
-          aria-description="Set all eight macros to 50%."
+          @click=${() => {
+            const held = this.base.macroLibrary.locks
+            const patch = {...sceneMasters.defaults} as Partial<Settings>
+            for (const [i,key] of macroKeys.entries()) if(held & (1<<i))delete patch[key]
+            this.tune(patch)
+          }}
+          aria-description="Set unlocked macros to 50%."
         >
           Center all
         </button>
@@ -213,8 +266,18 @@ export class SceneMacros extends SettingsPanel {
         >
           Recall
         </button>
+        <slot name="transport"></slot>
       </div>
-      ${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}
+      ${
+        this.notice
+          ? html`<small role="status">${this.notice}</small>`
+          : this.performing
+            ? html`<small>Move a fader to take control for this shot.</small>`
+            : nothing
+      }
+      ${this.pads()}
+      <variation-editor .scene=${this.scene} .base=${this.base} .settings=${this.settings}
+        .audition=${this.audition}></variation-editor>
       ${repeat(
         macroKeys,
         (key) => scene + ':' + key,

@@ -39,6 +39,7 @@ label {
   gap: 9px;
   margin-bottom: 4px;
 }
+select,
 input {
   width: 100%;
   min-width: 0;
@@ -71,7 +72,22 @@ input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 21px;
   }
-  :host([floating]) > :is(.tools, small, div:has(section)) {
+  :host([floating]) > :is(.tools, .performance, small, variation-editor, div:has(section)) {
     grid-column: 1 / -1;
   }
+}
+
+.performance {
+  container-type: inline-size;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.pads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+@container (min-width: 430px) {
+  .pads { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }

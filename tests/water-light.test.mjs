@@ -267,3 +267,164 @@ test('sheet tessellation is bounded, invisible layers are skipped and mixed wate
     maps.destroy()
   }
 })
+test('rainbow geometry and density are reproducible across rain, fog and moonlight', () => {
+  const s = {
+    ...m.defaults,
+    ior: 1.333,
+    bowGain: 1.5,
+    bowVeil: 1,
+    bowIridescence: 0.7,
+    bowDiameter: 0.5,
+    bowRadius: 0.82,
+    bowGap: 2,
+    bowTurn: 9,
+    bowTilt: -6,
+    bowRain: 1.2,
+    rain: 50,
+  }
+  close(m.fringeSpacing(s), 0.64)
+  close(m.fringeSpacing({ ...s, bowDiameter: 0.0625 }), 2.56)
+  const optics = m.equations(s, 1).Optics
+  close(optics.find((row) => row.label === 'Fringe spacing').value, 0.64)
+  const angle = Math.PI / 180
+  for (const sun of [-180, 0, 41, 170]) {
+    const vector = m.bowSource({ ...s, sun })
+    close(Math.hypot(...vector), 1)
+    close(vector[1], Math.sin((s.elevation + 6) * angle))
+    close(vector[0], Math.sin((sun + 9) * angle) * Math.cos((s.elevation + 6) * angle))
+  }
+  for (const n of [1, 2]) {
+    const a = m.bowAngle(s.ior, n)
+    close(m.sprayAngle(s, 0, n), 0.82 * a + (n === 2 ? 2 * angle : 0))
+  }
+  const { device, renderer, sim, output, maps, rig } = setup()
+  try {
+    for (const weather of ['Rain', 'Drizzle', 'Sideways rain', 'Hail', 'Snow', m.defaults.weather]) {
+      const state = { ...s, weather }
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, state, 0)
+      const data = device.log.uniforms.find((u) => u.length === globalsLength)
+      packed(data, 'prismSource', [...m.bowSource(state), 1])
+      packed(data, 'prismCenter', [s.bowX, s.bowLift, s.bowZ, s.bowPatch])
+      packed(data, 'prismExtent', [1 / s.bowSpan, 1 / s.bowHeight, 1 / s.bowDepth, s.bowTravel])
+      const rain = ['Rain', 'Drizzle', 'Sideways rain'].includes(weather)
+      packed(data, 'prismAir', [s.bowDark, s.bowFill, s.bowEchoWidth, rain ? 0.6 : 0])
+      packed(data, 'prismWave', [0.7, 0.64 * angle, s.bowScatter, 0])
+      packed(data, 'prismColor', [s.bowSaturation, s.bowHue * angle, s.bowPolar, s.bowAxis * angle])
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+if (process.env.CASCADE_DAWN)
+  test('GPU mist bows separate red and violet, preserve the dark gap, filter fringes and respect darkness', async () => {
+    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals
+    const gpu = create([])
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const { renderer, device: audit, sim, output, maps, rig, s } = setup()
+    try {
+      const module = device.createShaderModule({
+        code:
+          renderer.p.output.vertex.module.code +
+          `
+        @group(0) @binding(22) var<storage,read_write> ring:array<vec4f>;
+        @compute @workgroup_size(64) fn measureRainbow(@builtin(global_invocation_id) id:vec3u) {
+          let theta = (.01*f32(id.x)+24.)*PI/180.;
+          let v = vec3f(sin(theta),0.,cos(theta));
+          let power = select(1.,0.,id.y==2u);
+          let pixel = select(.00001,.03,id.y==1u);
+          ring[id.x+4096u*id.y]=prismPair(v,vec3f(0.,0.,1.),vec3f(1.),power,pixel);
+        }
+      `,
+      })
+      const pipe = await device.createComputePipelineAsync({
+        layout: 'auto',
+        compute: { module, entryPoint: 'measureRainbow' },
+      })
+      const size = 16 * 4096 * 3
+      const uniform = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+      const values = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+      const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+      const group = device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniform } },
+          { binding: 22, resource: { buffer: values } },
+        ],
+      })
+      const clear = {
+        ...s,
+        ior: 1.333,
+        bowRadius: 1,
+        bowChroma: 1,
+        bowGap: 0,
+        bowEcho: 0.6,
+        bowEchoWidth: 1,
+        bowWidth: 0.25,
+        bowDiameter: 0.29,
+        bowDark: 0.52,
+        bowPolar: 0,
+        bowFill: 0,
+        bowIridescence: 0,
+        bowHue: 0,
+        bowSaturation: 1,
+      }
+      async function sample(patch) {
+        audit.log.uniforms.length = 0
+        renderer.render(output, rig, sim, { ...clear, ...patch }, 0)
+        device.queue.writeBuffer(
+          uniform,
+          0,
+          audit.log.uniforms.find((u) => u.length === globalsLength),
+        )
+        const command = device.createCommandEncoder()
+        const pass = command.beginComputePass()
+        pass.setPipeline(pipe)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(64, 3)
+        pass.end()
+        command.copyBufferToBuffer(values, 0, read, 0, size)
+        device.queue.submit([command.finish()])
+        await read.mapAsync(MapMode.READ)
+        const result = new Float32Array(read.getMappedRange().slice(0))
+        read.unmap()
+        assert.ok(result.every(Number.isFinite))
+        assert.ok(result.subarray(4096 * 8).every((x) => x === 0))
+        return result
+      }
+      const colors = await sample({})
+      const peak = (c, a, b) => {
+        let best = a
+        for (let i = a; i < b; i++) if (colors[4 * i + c] > colors[4 * best + c]) best = i
+        assert.ok(colors[4 * best + c] > 0.09)
+        return best
+      }
+      assert.ok(peak(0, 1300, 2000) > peak(2, 1300, 2000))
+      assert.ok(peak(0, 2400, 3200) < peak(2, 2400, 3200))
+      close(colors[4 * 2200 + 3], 0.52)
+      const single = await sample({ bowEcho: 0 })
+      assert.ok(single.subarray(2200 * 4, 4096 * 4).every((x) => x === 0))
+      const white = await sample({ bowChroma: 0 })
+      for (let i = 0; i < 4096; i++) {
+        close(white[4 * i], white[4 * i + 1])
+        close(white[4 * i], white[4 * i + 2])
+      }
+      const fringes = await sample({ bowIridescence: 1.2, bowScatter: 0, bowChroma: 0 })
+      const roughness = (offset) => {
+        let total = 0
+        for (let i = 1300; i < 1670; i++)
+          total += Math.abs(fringes[(i + offset) * 4] - fringes[(i + offset + 1) * 4])
+        return total
+      }
+      assert.ok(roughness(0) > 0.1 && roughness(4096) < 0.3 * roughness(0))
+    } finally {
+      device.destroy()
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+  })

@@ -1,5 +1,5 @@
 import type { Field } from './fields'
-import { settingLocations } from './setting-locations'
+import { otherLocations, settingLocations } from './setting-locations'
 
 const index = new Map<string, string>()
 for (const [path, keys] of Object.entries(settingLocations)) {
@@ -8,9 +8,11 @@ for (const [path, keys] of Object.entries(settingLocations)) {
 // Give controls with several homes a single memorable route. Describe
 // prerequisites for controls available only with a particular material.
 const primary: Partial<Record<Field, string>> = {
-  audioTempo: 'Sound › Make sound › Rhythm › Shared clock',
-  audioRoot: 'Sound › Make sound › Voices › Harmony',
+  audioTempo: 'Mixer › Rhythm › Shared clock',
+  audioRoot: 'Mixer › Voices › Harmony',
   tempo: 'LFO › Sync to tempo',
+  sun: 'World › Sky & sunlight',
+  elevation: 'World › Sky & sunlight',
   magmaHeat: 'Fluid › Magma',
   crust: 'Fluid › Magma',
   sugar: 'Fluid › Kool-Aid',
@@ -18,4 +20,13 @@ const primary: Partial<Record<Field, string>> = {
 }
 export function pathFor(key: Field) {
   return primary[key] ?? index.get(key) ?? 'Simulation'
+}
+
+// Search all visible homes but keep one stable breadcrumb for pins and results.
+export function searchPaths(key: Field) {
+  const first = index.get(key)
+  const home = pathFor(key)
+  const others = otherLocations[key] ?? []
+  if (!others.length && first === home) return [home]
+  return [...new Set([home, first ?? home, ...others])]
 }

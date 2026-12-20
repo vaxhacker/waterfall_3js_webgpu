@@ -315,6 +315,11 @@ export class TourEditor extends LitElement {
           @input=${(e: Event) => this.updateDraft({ name: (e.target as HTMLInputElement).value })}
         />
       </div>
+      <label class="wait" data-tip="Show the faders on play. Adjust one to take control for this cue.">
+        <input type="checkbox" .checked=${!!this.draft.openMacros}
+          @change=${() => this.updateDraft({openMacros: !this.draft.openMacros})}/>
+        Open Macros on play
+      </label>
       ${this.message ? html`<div role="status">${this.message}</div>` : nothing}
       ${
         this.json === null

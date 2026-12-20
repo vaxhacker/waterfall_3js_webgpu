@@ -374,6 +374,13 @@ struct FlameSample {
       a*=1.-warm*g.smoke.w*(1.-smoothstep(zone*.36,zone*1.39,radius));
     }
   }
+  if(leaf||hail){
+    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+    let px=2.*max(.001,clip(world).w)/(g.screen.y*max(.01,proj));
+    let axes=sqrt(size*size+vec2f(1.08*px*px*select(g.stability.x,g.stability.y,leaf)));
+    a*=size.x*size.y/max(1e-12,axes.x*axes.y);
+    size=axes;
+  }
   if(!leaf&&!snow&&!hail){
     // Thin oblique streaks straddle several sample centers. Cover the
     // pixel footprint and preserve the integrated opacity of the drop.
@@ -387,6 +394,7 @@ struct FlameSample {
 }
 @fragment fn weatherFS(v:Particle)->@location(0) vec4f{
   let r=dot(v.uv,v.uv);
+  let pixel=max(length(dpdx(v.uv)),length(dpdy(v.uv)))*g.sampling.x;
   if(r>=1.||v.attrs.y<0.001){discard;}
   let mode=v.attrs.x;
   var alpha=1.-smoothstep(0.48,1.,r);
@@ -405,9 +413,11 @@ struct FlameSample {
     c=mix(vec3f(0.28,0.52,0.048),vec3f(0.94,0.18,0.016),g.grove.z);
     c=mix(c,vec3f(.91,.52,.04),smoothstep(.94-g.canopy.w,1.,hash(floor(v.attrs.z*3.))));
     let d=v.uv.x+g.canopy.y*.19*v.uv.y*v.uv.y;
-    let serration=.043*sin(v.uv.y*37.);
-    alpha=1.-smoothstep(.0,.07,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
-    c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*cos(v.uv.y*25.-abs(d)*14.);
+    let keep=1.-g.stability.y*smoothstep(.04,.12,pixel);
+    let serration=.043*sin(v.uv.y*37.)*keep;
+    let aa=g.stability.y*min(.32,.57*pixel);
+    alpha=1.-smoothstep(-aa,.07+aa,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
+    c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*keep*cos(v.uv.y*25.-abs(d)*14.);
   }
   if(mode<3.5&&g.bowOne.w>0.){
     let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.world);

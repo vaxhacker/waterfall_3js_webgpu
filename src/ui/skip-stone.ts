@@ -70,7 +70,7 @@ export class SkipStonePicker extends LitElement {
   protected override render() {
     return html`
       <div class="heading">Rock shape <slot name="shape"></slot></div>
-      <div class="shapes" role="group" aria-label="Rock shape" style="--mineral:${colorHex(this.color)}">
+      <div class="shapes" role="group" data-setting="skipShape" aria-label="Rock shape" style="--mineral:${colorHex(this.color)}">
         ${stoneShapes.map(
           (shape) => html`
             <button
@@ -87,7 +87,7 @@ export class SkipStonePicker extends LitElement {
       </div>
       <small>${stoneProfiles[this.shape].hint}</small>
       <div class="heading">Rock color <span>${this.color}</span><slot name="color"></slot></div>
-      <div class="colors" role="group" aria-label="Rock color">
+      <div class="colors" role="group" data-setting="skipColor" aria-label="Rock color">
         ${stoneColors.map(
           (color) => html`
             <button

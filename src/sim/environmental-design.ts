@@ -9,7 +9,7 @@ export const waterfallInput = defineDials({
     100,
     0.1,
     '%',
-    'Blend ongoing flow into the Water input. Zero restores the original impact detector. Playback stays independent.',
+    'Blend continuous flow into the Water input. Zero follows only impacts. This works with playback off.',
   ],
   senseContacts: [
     100,
@@ -18,7 +18,7 @@ export const waterfallInput = defineDials({
     100,
     0.1,
     '%',
-    'Keep some of the original drops, skips, splashes, objects and rain alongside the waterfall. Zero isolates the flow sensors.',
+    'Blend drops, stone skips, splashes and rain with flowing water. Zero follows only the flow sensors.',
   ],
   senseReflections: [
     24,
@@ -27,7 +27,7 @@ export const waterfallInput = defineDials({
     100,
     0.1,
     '%',
-    'Mix in the modeled room response before the detector. At 100% listen only to returning energy. Works even in silence.',
+    'Add echoes to the water signal. At 100%, only reflections drive the sliders. Works with playback off.',
   ],
   senseRiver: [
     42,
@@ -63,7 +63,7 @@ export const waterfallInput = defineDials({
     200,
     0.1,
     '%',
-    'Follow the arriving discharge and pressure pulses where the falling water lands. Crosswind, projection and twist move the footprint.',
+    'Follow the pressure where falling water lands. Wind, projection and twist can move the landing area.',
   ],
   sensePool: [
     38,
@@ -85,7 +85,66 @@ export const waterfallInput = defineDials({
   ],
 })
 
+export const echoKeys = [
+  'audioEchoLeft',
+  'audioEchoRight',
+  'audioEchoBack',
+  'audioEchoFront',
+  'audioEchoTop',
+  'audioEchoBottom',
+] as const
+
+const level = (name: string, hint: string) => [100, name, 0, 100, 0.1, '%', hint] as const
+
 export const areaReverb = defineDials({
+  audioSourceX: [
+    0,
+    'Source across',
+    -12,
+    12,
+    0.01,
+    'm',
+    'Move the acoustic source toward the left or right bank from the point where the falls land.',
+  ],
+  audioSourceY: [
+    0,
+    'Source height',
+    -8,
+    8,
+    0.01,
+    'm',
+    'Lift the acoustic source toward the roof or lower it to the surface. Underwater, the lower limit follows the pool bed.',
+  ],
+  audioSourceZ: [
+    0,
+    'Source reach',
+    -12,
+    12,
+    0.01,
+    'm',
+    'Move the acoustic source upstream toward the rock face or down the pool toward the far bank.',
+  ],
+  audioEchoLeft: level(
+    'Left bank return',
+    'Reduce the return from the left wall of the scene. Camera rotation changes where this echo lands in stereo.',
+  ),
+  audioEchoRight: level(
+    'Right bank return',
+    'Reduce the reflection from the right side of the basin. Pair with Left bank return to open one side of the room.',
+  ),
+  audioEchoBack: level(
+    'Spillway return',
+    'Reduce the reflection from the wall at the back of the waterfall.',
+  ),
+  audioEchoFront: level('Far bank return', 'Trim the long path from the far end of the pool.'),
+  audioEchoTop: level(
+    'Overhead return',
+    'Trim the ceiling reflection, or the water surface reflection when submerged. Open sky gives no return.',
+  ),
+  audioEchoBottom: level(
+    'Floor return',
+    'Trim the near reflection from the pool, or the bed when submerged.',
+  ),
   audioArea: [
     0,
     'Area blend',
@@ -93,7 +152,7 @@ export const areaReverb = defineDials({
     100,
     0.1,
     '%',
-    'Crossfade the room send from your chosen impulse to reflections modeled from this scene. Reverb mix sets the dry and wet balance.',
+    'Blend the chosen room with reflections from this scene. Raise Reverb mix to hear either.',
   ],
   audioListen: [
     55,
@@ -102,7 +161,7 @@ export const areaReverb = defineDials({
     100,
     0.1,
     '%',
-    'Move the virtual listener from inside the falling sheet to the camera. Distance and direction change the timing and stereo position of each return.',
+    'Move from the falls to the camera. Each echo shifts in time and stereo position as you move.',
   ],
   audioImmersion: [
     0,
@@ -177,6 +236,45 @@ const local = {
 export const areaPresets = {
   'At the falls': { ...local, audioListen: 0, audioScatter: 24 },
   'From camera': { ...local, audioListen: 100, audioReverb: 54 },
+  'Left canyon': {
+    ...local,
+    audioSourceX: -2.1,
+    audioSourceZ: -1.1,
+    audioSize: 162,
+    audioScatter: 11,
+    audioListen: 67,
+    audioEchoRight: 7,
+    audioEchoFront: 22,
+    audioEchoBottom: 34,
+    audioEchoTop: 48,
+  },
+  'Far wall': {
+    ...local,
+    audioSize: 200,
+    audioEarly: 95,
+    audioPredelay: 28,
+    audioListen: 3,
+    audioScatter: 5,
+    audioEchoLeft: 6,
+    audioEchoRight: 13,
+    audioEchoBack: 32,
+    audioEchoTop: 0,
+    audioEchoBottom: 6,
+  },
+  'Surface knock': {
+    ...local,
+    audioSize: 145,
+    audioImmersion: 100,
+    audioScatter: 14,
+    audioListen: 47,
+    audioSourceY: -1.2,
+    audioAbsorb: 43,
+    audioEchoLeft: 12,
+    audioEchoRight: 22,
+    audioEchoBack: 20,
+    audioEchoFront: 9,
+    audioEchoBottom: 12,
+  },
   'Stone chamber': {
     ...local,
     audioAbsorb: 4,

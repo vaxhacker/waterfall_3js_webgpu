@@ -26,10 +26,6 @@ const footing = 0,
   louvre = 53,
   rubber = 54,
   soffit = 55,
-  train = 88,
-  carriage = 89,
-  bogie = 90,
-  headlamp = 91,
   coping = 95,
   safety = 96,
   tape = 97
@@ -522,26 +518,23 @@ function banks(yard: Yard, s: Settings) {
         rod(p(top), p(top + 0.012), 0.45, rubber, preview ? 6 : 10, true)
       }
     }
-    // Fenced transformer yard behind the sheds. Keep it below the
-    // railway and leave a service lane clear beside the gatehouse.
-    if (!s.cityBridge || s.cityBridge > 4.2) {
-      const yardX = x(8.78)
-      box(yardX, 0.272, -10.66, 3.932, 0.134, 3.82, concrete)
-      for (let j = -1; j <= 1; j++) {
-        const tx = yardX + j * 2.47
-        const y = 2.24 + 0.19 * j
-        box(tx, (y + 0.39) / 2, -10.31, 0.875, (y - 0.39) / 2, 2.31, iron)
-        box(tx, 1.31, -7.972, 0.796, 0.628, 0.052, louvre)
-        box(tx, y, -10.31, 0.914, 0.074, 2.46, steel)
-        for (const k of sides) {
-          const u = tx + 0.51 * k
-          rod([u, y, -9.31], [u, y + 0.732, -9.31], 0.097, pipe, 6, true)
-          box(u, y + 0.77, -9.31, 0.101, 0.045, 0.102, j ? iron : lamp)
-        }
+    // Fenced transformer yard with a service lane to the gatehouse.
+    const yardX = x(8.78)
+    box(yardX, 0.272, -10.66, 3.932, 0.134, 3.82, concrete)
+    for (let j = -1; j <= 1; j++) {
+      const tx = yardX + j * 2.47
+      const y = 2.24 + 0.19 * j
+      box(tx, (y + 0.39) / 2, -10.31, 0.875, (y - 0.39) / 2, 2.31, iron)
+      box(tx, 1.31, -7.972, 0.796, 0.628, 0.052, louvre)
+      box(tx, y, -10.31, 0.914, 0.074, 2.46, steel)
+      for (const k of sides) {
+        const u = tx + 0.51 * k
+        rod([u, y, -9.31], [u, y + 0.732, -9.31], 0.097, pipe, 6, true)
+        box(u, y + 0.77, -9.31, 0.101, 0.045, 0.102, j ? iron : lamp)
       }
-      handrail(yard, yardX, 0.405, -6.91, 3.856, false)
-      handrail(yard, x(4.945), 0.405, -10.67, 3.764, true)
     }
+    handrail(yard, yardX, 0.405, -6.91, 3.856, false)
+    handrail(yard, x(4.945), 0.405, -10.67, 3.764, true)
   }
 }
 
@@ -580,69 +573,9 @@ function signs({ box, rod, preview }: Yard, s: Settings, side: number) {
   }
 }
 
-// Opposing trains run on physically separate decks. Use one transform
-// per vehicle so their lights, wheelsets, shadows and reflections agree.
-function rail(yard: Yard, s: Settings) {
-  if (!s.cityBridge) return
-  const { box, rod, light, preview } = yard
-  const h = s.cityBridge
-  for (const side of sides) {
-    const x = axis + side * (s.cityChannel + 0.74)
-    box(x, (h - 1.6) / 2, -10, 0.477, h * 0.5 + 0.8, 2.731, concrete)
-    box(x, h - 0.879, -10, 0.53, 0.619, 2.79, panel, 1.73, 3.112)
-    box(x, h - 0.195, -10, 1.873, 0.195, 3.133, iron)
-    light(x, h - 0.844, -6.971, 0.146, 0.233, warning)
-    const terminal = axis + side * 23.54
-    box(terminal, (h + 2.6) / 2, -10, 5.42, (h + 3.48) / 2, 4.42, panel)
-    box(terminal, h + 3.402, -10, 5.477, 0.112, 4.539, iron)
-    box(terminal, h + 2.383, -5.612, 4.914, 0.495, 0.112, loft)
-  }
-  for (const line of sides) {
-    const z = -10 + line * 1.53
-    const front = z + 1.434
-    box(axis, h - 0.168, z, 21, 0.159, 1.459, iron)
-    box(axis, h - 0.359, front, 20.99, 0.074, 0.06, steel)
-    box(axis, h - 0.121, front + 0.062, 20.99, 0.034, 0.039, line > 0 ? pink : tube)
-    for (const edge of sides) box(axis, h + 0.044, z + edge * 0.689, 20.99, 0.071, 0.062, steel)
-    if (line > 0) {
-      for (let i = -6; i <= 6; i++) {
-        const x = axis + i * 2.94
-        box(x, h + 1.437, front, 0.057, 1.552, 0.07, iron)
-        if (i % 2 === 0) box(x, h + 3.021, front, 0.064, 0.083, 0.076, beacon)
-        if (i < 6) rod([x, h + 2.871, front], [x + 2.94, h + 2.871, front], 0.031, cable, 4)
-      }
-    }
-    for (let j = -1; j <= 1; j++) {
-      const x = 7.43 * j
-      box(x, h + 1.301, z, 3.586, 0.926, 1.046, train, 3.456, 0.974)
-      box(x, h + 2.246, z, 3.38, 0.106, 0.937, bogie, 3.206, 0.781)
-      box(x, h + 1.524, z + 0.99, 3.26, 0.387, 0.058, carriage)
-      box(x, h + 1.524, z - 0.99, 3.26, 0.387, 0.058, carriage)
-      box(x, h + 0.473, z, 3.421, 0.13, 0.978, bogie)
-      for (const k of sides) {
-        box(x + k * 2.37, h + 0.279, z, 0.63, 0.176, 0.837, bogie)
-        box(x + k * 1.91, h + 1.29, z + 1.047, 0.023, 0.881, 0.028, bogie)
-        if (!preview) {
-          box(x + k * 1.376, h + 2.41, z, 0.741, 0.082, 0.692, bogie)
-          for (const wheel of sides) {
-            const u = x + k * 2.37 + 0.36 * wheel
-            rod([u, h + 0.349, z - 0.892], [u, h + 0.349, z + 0.892], 0.247, bogie, 8, true)
-          }
-        }
-      }
-      if (j < 1) box(x + 3.7, h + 1.26, z, 0.256, 0.74, 0.86, bogie)
-      if (j) {
-        box(x + j * 3.512, h + 1.541, z, 0.033, 0.369, 0.832, bogie)
-        for (const edge of sides) box(x + j * 3.59, h + 0.766, z + edge * 0.688, 0.06, 0.081, 0.134, headlamp)
-      }
-    }
-  }
-}
-
 export function floodworks(yard: Yard, s: Settings) {
   banks(yard, s)
   gatehouse(yard, s)
-  rail(yard, s)
   for (const side of sides) {
     gallery(yard, s, side)
     mains(yard, s, side)

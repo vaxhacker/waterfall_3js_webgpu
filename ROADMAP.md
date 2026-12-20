@@ -63,21 +63,44 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 - [x] Collect 400 browser frames and 400 stereo renders. Have three independent reviewers score each. Sound scores use PCM measurements and patch settings. Human listening remains separate.
 - [x] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
-- [x] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
+- [x] Complete the Skycity, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
 - [x] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
 - [x] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
 - [x] Confirm native bypass and one spatial pass across A/B reversals with preserved simulation buffers. Test 50% reconstruction on an HDR ramp, fine impulse, diagonal edge and constant fields.
 - [x] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
 - [x] Publish architecture diagrams, the test audit, frame studies, controls, gallery, license and release evidence. [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949) passed. All 43 hosted files, the root and the light start matched build `93e2d4a1fd45b23a`.
 
-## 1.2.1 • Image quality and Photo
+## 1.2.1 • Macro performance, mixer and Photo
 
-- [ ] Review all 417 scenes and their eight macro controls, including extremes and simultaneous moves. Rework repeated banks and weak compositions.
-- [ ] Reduce spray flicker, glitter at grazing angles on wet stone, leaf shimmer and shadow artifacts at the waterline. Compare the same camera paths at multiple resolutions.
-- [ ] Add a separate Photo action. Freeze the shot, accumulate 8–32 subpixel exposures, show progress and allow cancellation.
-- [ ] Use overlapping full-view samples for large images so reflections and filters can see the whole scene. Compare with a single full view, include scene settings in the PNG and restore playback and device limits.
+- [x] Add eight named variations to every macro bank and individual fader choices. Preserve manual assignments, automation, device storage, links and a neutral reset. Hold to audition, release to restore or tap to keep a setting.
+- [x] Move channel levels, master and output EQ into the floating Mixer. Jump straight to the correct strip and band from search. Keep input EQ with Audio input & sidechain. Check pins, saved mixes and all automation paths. Let Probe temporarily solo a source without changing its recipe.
+- [x] Remove redundant camera, plant, material, lighting, ice and motion controls. Keep Quick shortcuts and contextual actions. Test the resulting paths and rendered controls.
+- [x] Add browsable tag groups with live result counts, combinations, Find similar, keyboard support and clear actions to the library.
+
+- [x] Add an editable, 13-cue [Macro Sessions](GUIDE.md#scene-macros) tour with a direct button, automatic fader display and manual takeover.
+- [x] Reconcile the catalog, public links, acoustic and art reviews and surviving macro banks after removing ten scenes.
+- [x] Review all 407 scenes and their eight macro controls, including extremes and simultaneous moves. Rework repeated banks and weak compositions.
+- [x] Reduce spray flicker, glitter at grazing angles on wet stone, leaf shimmer and shadow artifacts at the waterline. Compare the same camera paths at multiple resolutions.
+- [x] Add a separate Photo action. Freeze the shot, accumulate 8–32 subpixel exposures, show progress and allow cancellation.
+- [x] Use overlapping full-view samples for large images so reflections and filters can see the whole scene. Compare with a single full view, include scene settings in the PNG and restore playback and device limits.
+
+- [x] Expand the physical bow controls, interference arcs, shadow-band contrast and mist coverage. Add editable rainbow studies including Double Rainbow All the Way.
 
 ## 1.3 • Zoned images, live music and tours
+
+- [ ] Improve aerated waterfall foam, moving seams, splash rafts and drainage. Add scale, age, density, shape, lighting and persistence controls. Compare moving close views and reflections.
+- [ ] Add an original phase music study. Let two tuned patterns slide through each other, align periodically, and move separate parts of the waterfall. Expose rate, drift and visual destinations.
+- [ ] Add an ambient tour drawing on Black Moth Super Rainbow, The Seven Fields of Aphelion and Biosphere. Contrast weathered keyboards, long decays and cold open space with a warm foreground.
+- [ ] Add ambient and lo-fi sound and picture studies with atmospheric audio modulation. Support continuous environmental followers plus one-shot triggers with thresholds, cooldown and envelopes.
+- [ ] Rebuild The Windmill Demo with directional sails and a working head assembly. Simplify Three Windows Past Midnight around a single visual idea and check the scene in motion.
+- [ ] Rebuild The Drowned Forge as a working water-powered forge. Research wheel, paddles, bearings and hammer, then verify water and moving machinery meet.
+- [ ] Rework bone architecture and skulls in close, wide and moving views. Validate lighting, contact, recognizable anatomy and useful adjustments.
+- [ ] Add fluorescent fixtures with Kelvin and tint, spatial falloff, independently phased flicker, failing starts and outages to liminal spaces. Support steady light and reduced motion.
+- [ ] Expand the eyedropper with a loupe, point and area sampling, a color ramp from a drag and transfer to a selected zone. Verify it against pixels from the live image.
+- [ ] Add bus glue with an external key, Mid/Side EQ with solo and live spectrum and waveform, tape simulation with selectable IPS, saturation, warble, wow, flutter and hiss and independent returns. See [audio checks](RELEASE-CHECKLIST.md#studio-sound-expansion-in-13).
+
+- [ ] Bring old graphics tools to moving water. Build indexed gradients, palette range cycling, dithering and stencils with editable colors, limits and speed.
+- [ ] Create original scenes and an editable tour drawing on 1990s drum and bass sleeves, the early computer landscapes on Software records and the desert observatory on Air’s *10 000 Hz Legend*. Pair them with breaks, ambient voices, palette motion and macros.
 
 - [ ] Trace dye from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
 - [ ] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
@@ -105,5 +128,5 @@ Check **Help → Version** to identify the running build. A checked feature has 
 ## Separate research and hardware checks
 
 - [x] Document the Twitch plan. The goal is an in-app Go Live button with a clean canvas and optional stereo simulator sound. No live stream, token or account setup during research.
-- [x] Keep the tour timeline in research. Slit scan and time-stop remain deferred.
+- [x] Keep the [tour timeline](docs/TOUR-TIMELINE.md) in research. Slit scan and time-stop remain deferred.
 - [ ] Verify physical MacBook performance, RTX 4090 timing, Firefox pacing, HDR display response, a full 16K render and Discord attachment playback. Software rendering alone cannot settle those questions.

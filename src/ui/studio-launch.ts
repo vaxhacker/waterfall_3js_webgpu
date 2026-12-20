@@ -8,7 +8,7 @@ import launchStyles from './styles/studio-launch.css'
 
 const channels: readonly Bus[] = ['Falls', 'Field', 'Grains', 'Drone', 'Bells', 'Drums', 'Synth']
 const labels = {
-  macros: ['Macros', 'K', 'Move several settings with one of eight editable faders.'],
+  macros: ['Macros', 'K', 'Move several settings with one of eight editable faders or play Macro Sessions.'],
   mixer: ['Mixer', 'L', `Balance ${mixerBuses.length} channels, shape their tone and adjust the room sends.`],
 } as const
 

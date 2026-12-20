@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { wildlifeTests, renderWildlife } from './wildlife.mjs'
+import { checkProbeAudio } from './probe-listen.mjs'
 import { checkChannelTone } from './channel-tone.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -232,6 +233,16 @@ test('mixer gates combine multiple solos, prioritize mute and reset independentl
   const band = { ...mixerDefaults, audioMixChoirSolo: 1, audioMixGrainsSolo: 1 }
   assert.deepEqual(playing(band), ['Grains', 'Choir'])
   assert.deepEqual(playing({ ...band, audioMixChoirMute: 1 }), ['Grains'])
+})
+
+test('probe listening overrides the solo group and honours mutes without editing the mix', () => {
+  const saved = Object.freeze({...mixerDefaults, audioMixBellsSolo:1, audioMixMetalSolo:1})
+  const playing=(s,id)=>mixerBuses.map(b=>b.id).filter(bus=>busAudible(s,bus,undefined,id))
+  for (const id of ['Falls','Birds','Fire']) {
+    assert.deepEqual(playing(saved,id), [id])
+    assert.deepEqual(playing({...saved,[mixKey(id,'Mute')]:1}, id), [])
+    assert.deepEqual(playing(saved), ['Bells','Metal'])
+  }
 })
 
 test('Euclidean rings distribute every pulse count evenly and wrap the requested phase', () => {
@@ -535,11 +546,11 @@ async function testMixer(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/audio'
+        import './src/ui/mixer'
         import { defaults } from './src/sim/settings'
-        const studio = document.createElement('sound-studio')
+        const studio = document.createElement('sound-mixer')
         studio.style.width = '278px'
-        studio.enabled = false
+        studio.audioState = 'off'
         studio.settings = { ...defaults, audioLevel: 23, birds: 0 }
         studio.addEventListener('tune', ({detail}) => studio.settings = { ...studio.settings, ...detail })
         document.body.append(studio)
@@ -552,15 +563,14 @@ async function testMixer(page) {
   })
   page.setDefaultTimeout(5000)
   await page.addScriptTag({ content: outputFiles[0].text })
-  const mixer = page.locator('sound-studio')
+  const mixer = page.locator('sound-mixer')
   const click = async (name) => mixer.getByRole('button', { name, exact: true }).click()
   const read = (key) => mixer.evaluate((el, k) => el.settings[k], key)
-  await click('Mixer')
-  const rack = mixer.locator('sound-mixer')
+  const rack = mixer
   assert.equal(await rack.getByRole('meter').count(), (mixerBuses.length + 1) * 2)
   const strip = rack.getByRole('group', { name: 'Falls channel', exact: true })
-  await strip.getByText('Falls EQ',{exact:true}).click()
-  const tone=strip.locator('channel-tone')
+  await click('Edit Falls EQ')
+  const tone=rack.locator('channel-tone')
   await tone.getByRole('slider',{name:'Mid gain',exact:true}).press('ArrowUp')
   assert.equal(await read('audioMixFallsMid'),.1)
   await click('Bypass Falls EQ')
@@ -574,6 +584,9 @@ async function testMixer(page) {
   await strip.getByRole('slider', { name: /Room send/ }).press('Home')
   assert.equal(await read('audioMixFallsRoom'), -60)
   await click('Solo Falls')
+  const recording = mixer.getByRole('button', { name: 'Edit Recording sources' })
+  assert.equal(await recording.innerText(), 'Silent')
+  assert.match(await recording.getAttribute('aria-description'), /Another channel is soloed/)
   await click('Solo Choir')
   await click('Mute Choir')
   await click('Mixes')
@@ -581,8 +594,7 @@ async function testMixer(page) {
   assert.equal(await read('audioMixFallsSolo'), 1)
   assert.equal(await read('audioMixFallsPan'), -100)
   assert.equal(await read('audioMixChoirMute'), 1)
-  await click('Mixer')
-  await rack.getByText('Balances and reset').click()
+  await click('Balances')
   await click('Wide valley')
   assert.equal(await read('audioMixFallsPan'), -42)
   assert.equal(await read('audioMixChoirMute'), 1)
@@ -591,13 +603,14 @@ async function testMixer(page) {
   assert.equal(await read('audioMixChoirSolo'), 1)
   await click('Clear solos')
   assert.equal(await read('audioMixChoirSolo'), 0)
-  await click('Edit Choir channel')
+  await click('Select Choir channel')
   await click('Choir source levels')
   await rack.getByRole('slider', { name: /Breath choir/ }).press('Home')
   assert.equal(await read('audioChoir'), 0)
+  await click('Balances')
   await click('Reset mixer and switches')
   for (const key of mixerKeys) assert.equal(await read(key), mixerDefaults[key], key)
-  await click('Edit Fire channel')
+  await click('Select Fire channel')
   await click('Fire source levels')
   await rack.getByRole('slider', { name: /Timber pops/ }).press('ArrowRight')
   assert.equal(await read('audioTimber'), 1)
@@ -606,15 +619,16 @@ async function testMixer(page) {
   await click('Clear solos')
   assert.equal(await read('audioMixFireSolo'), 0)
   await mixer.evaluate((el) => {
-    el.meterLevels = () => [0.5, 0.125]
-    el.enabled = true
+    el.reader = () => [0.5, 0.125]
+    el.audioState='running'
   })
   const peak = (ear) => rack.getByRole('meter', { name: 'Master ' + ear + ' peak' })
   await rack.locator('[aria-valuenow="-6.0"]').first().waitFor()
   assert.equal(await peak('left').getAttribute('aria-valuenow'), '-6.0')
   assert.equal(await peak('right').getAttribute('aria-valuenow'), '-18.1')
   await mixer.evaluate((el) => {
-    el.enabled = false
+    el.audioState='off'
+    el.reader=undefined
   })
   await rack.locator('[aria-valuenow="-60.0"]').first().waitFor()
   assert.ok(
@@ -655,6 +669,7 @@ async function testMixer(page) {
   await mixer.getByRole('slider', { name: /Tail extension/ }).press('ArrowLeft')
   assert.equal(await read('audioTail'), 59.9)
   await click('Output EQ')
+  await mixer.getByText('Output EQ presets',{exact:true}).first().click()
   await click('Warm tape')
   assert.equal(await read('audioEqTrim'), -2)
   await click('Output EQ · C · Body')
@@ -702,7 +717,7 @@ async function testMixer(page) {
   await click('Silence carrier')
   assert.equal(await read('audioCarrier'), 0)
   assert.equal(await read('audioLevel'), 23)
-  assert.equal(await mixer.evaluate((el) => el.enabled), false)
+  assert.equal(await mixer.evaluate((el) => el.audioState), 'off')
 }
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
@@ -736,6 +751,7 @@ if (process.env.CASCADE_AUDIO_BROWSER)
         } else await page.goto('https://cascade.test/')
         if (!offline) {
           await checkChannelTone(page,source)
+          await checkProbeAudio(page,source)
           await renderWildlife(page,source)
         }
         const report = await page.evaluate(async (source) => {

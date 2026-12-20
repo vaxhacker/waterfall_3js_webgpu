@@ -1,6 +1,6 @@
 import { LitElement, html } from 'lit'
 import { controls } from '../sim/settings'
-import type { MacroTarget } from '../sim/macro-dials'
+import { macroScales, type MacroScale, type MacroTarget } from '../sim/macro-dials'
 import { sliderLabel } from './catalog'
 import { icon } from './icons'
 import { numberField } from './number-field'
@@ -39,6 +39,15 @@ export class MacroAssignment extends LitElement {
         ${numberField('At 0%', low, min, max, 'Destination at the left end of this macro.', (n) => this.edit({ low: n }), step === 1)}
         ${numberField('At 100%', high, min, max, 'Destination at the right end. It can be lower than the left.', (n) => this.edit({ high: n }), step === 1)}
         ${numberField('Curve', curve, 0.1, 5, 'Below 1 responds sooner. Above 1 responds more strongly near the ends.', (n) => this.edit({ curve: n }))}
+      </div>
+      <div class="scale">
+        <label>Scale
+          <select aria-label="Scale" aria-description="Auto uses ratios for viscosity. Log also handles signed ranges. S curve eases in and out. Stairs quantizes each side of the saved center."
+            @change=${(e: Event) => this.edit({ scale: (e.target as HTMLSelectElement).value as MacroScale })}>
+            ${macroScales.map((scale) => html`<option ?selected=${scale === (this.target.scale ?? 'Auto')}>${scale}</option>`)}
+          </select>
+        </label>
+        ${this.target.scale === 'Stairs' ? numberField('Steps', this.target.steps ?? 8, 2, 64, 'Number of equal jumps on either side of the home position.', (steps) => this.edit({ steps }), true) : null}
       </div>
       <footer>
         <button

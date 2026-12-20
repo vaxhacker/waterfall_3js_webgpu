@@ -6,7 +6,7 @@ const actionHelp: Partial<Record<Icon, string>> = {
   json: 'Edit, restore or share this scene. Open saved JSON files and Cascɐdè PNGs here.',
   flip: 'Rotate the view and pointer controls together by half a turn.',
   camera:
-    'Save a full-resolution PNG with a scene snapshot you can reopen later. Press Shift+C to copy an image.',
+    'Freeze this shot and render up to 16K. Press C for a quick PNG or Shift+C to copy.',
   copyImage:
     'Copy the picture for chat. Wait for PNG copied, then paste. Press C for a full-resolution file.',
   focus: 'Return to the opening view of this landscape.',

@@ -478,14 +478,14 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let syrupTime=select(lane,r.coords.z,r.coords.z>0.)-g.cascadePhase.y;
   let phaseTime=mix(select(r.coords.y,integrated,materialFlow),1.61*syrupTime,g.sugar.w);
   let faceNormal=cross(dpdx(r.world),dpdy(r.world));
-  let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)));
+  let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)))*g.sampling.x;
   let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
-  let footprint=g.striae.z*length(fwidth(uv*vec2f(g.striae.x,.58)));
-  let cordPixel=min(.3,1.6*fwidth(r.coords.x)*g.syrup.z);
-  let silverPixel=min(.76,1.55*fwidth(r.coords.x)*g.bowTrim.z);
+  let footprint=g.sampling.x*g.striae.z*length(fwidth(uv*vec2f(g.striae.x,.58)));
+  let cordPixel=min(.3,1.6*g.sampling.x*fwidth(r.coords.x)*g.syrup.z);
+  let silverPixel=min(.76,1.55*g.sampling.x*fwidth(r.coords.x)*g.bowTrim.z);
   let bubblePitch=.27/max(.0003,g.syrupCells.x);
   let trapped=vec2f(r.coords.x*g.jetSection.x,phaseTime*4.04)*bubblePitch;
-  let airPixel=length(fwidth(trapped));
+  let airPixel=length(fwidth(trapped))*g.sampling.x;
   if(g.channel.x>0. && r.feed>=0.){
     let light=shadow(r.world);
     let river=turnLight(r,faceNormal,footprint,light,riverColor(r,light));
@@ -1032,9 +1032,13 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     let axes=radius*vec2f(inverseSqrt(1.+strain),1.+strain)+vec2f(0.,trail);
     // Widen a subpixel bead to the pixel filter and pay back the area
     // in opacity. This avoids white single-frame dots as the camera moves.
-    size=sqrt(axes*axes+vec2f(3.27*pixel*pixel));
-    let coverage=radius*radius/(size.x*size.y);
-    alpha*=min(.93,pow(coverage,.67)*(.7+.49*r.y)*sqrt(budget));
+    let baseSize=sqrt(axes*axes+vec2f(3.27*pixel*pixel));
+    let haze=g.stability.x*(1.-smoothstep(.42,2.6,radius/pixel));
+    size=sqrt(baseSize*baseSize+vec2f(2.61*haze*pixel*pixel));
+    let coverage=radius*radius/(baseSize.x*baseSize.y);
+    // Conserve projected area when a pinprick crosses the pixel grid.
+    let spread=(baseSize.x*baseSize.y)/(size.x*size.y);
+    alpha*=min(.93,pow(coverage,.67)*(.7+.49*r.y)*sqrt(budget))*spread;
     alpha*=smoothstep(.33,1.36,center.w);
   }else{alpha=(1.-exp(-alpha))*(1.-.94*silver);}
   // Empty banks can cover much of the viewport up close. Clip all six
@@ -1206,7 +1210,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
   return particleColor(v);
 }
 @fragment fn particleFS(v:SprayParticle)->@location(0) vec4f {
-  let footprint=length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)));
+  let footprint=length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x;
   if(v.attrs.x<SPRAY_BEAD){return particleColor(Particle(v.pos,v.world,v.uv,v.attrs));}
   let r2=dot(v.uv,v.uv);
   if(v.attrs.y<.0001 || r2>=1. || (g.detail.z>0. && v.world.y<0.)){discard;}
@@ -1226,8 +1230,9 @@ fn materialSpray(id:u32,i:u32)->Particle {
     let q=v.uv*2.54+vec2f(seed*93.+age,seed*137.-1.37*age);
     let eddy=textureSampleLevel(grain,linear,q/512.,0.).rg-.5;
     let swirl=q+vec2f(eddy.y,-eddy.x)*(.72*g.jetSpray.x);
-    let bank=noise(swirl*2.15);
-    let fleck=noise(swirl*5.61+.92*bank);
+    let span=footprint*2.54;
+    let bank=mix(noise(swirl*2.15),.5,g.stability.x*smoothstep(.38,1.36,span*2.15));
+    let fleck=mix(noise(swirl*5.61+.92*bank),.5,g.stability.x*smoothstep(.38,1.36,span*5.61));
     let depth=.51*eddy.x+.36*(bank-.5)+.23*(fleck-.5);
     let cotton=smoothstep(-.43,.41,depth);
     let shell=sat(1.-r2+.79*depth);
@@ -1244,7 +1249,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
   // Resolve a sky reflection and the two refractions through a round
   // bead. Below a few pixels integrate the highlights over the bead,
   // keeping luminance continuous instead of sampling a vanishing glint.
-  let resolved=1.-smoothstep(.17,.53,footprint);
+  let resolved=1.-smoothstep(.17,.53,footprint*(1.+.32*g.stability.x));
   let visibility=sprayLight(v.world);
   let sun=lightColor()*g.jetSpray.w*visibility;
   let sparkle=.037+1.94*pow(seed,11.)+.69*phase.x+.74*phase.y;
@@ -1264,9 +1269,12 @@ fn materialSpray(id:u32,i:u32)->Particle {
     let exitNormal=n-2.*dot(n,inside)*inside;
     let through=refract(inside,-exitNormal,g.fluid.w);
     let fresnel=schlick(.02,dot(view,n));
-    let reflection=pow(sat(dot(reflected,g.sun.xyz)),mix(13.,95.,resolved));
-    let transmitted=pow(sat(dot(through,g.sun.xyz)),mix(9.,61.,resolved));
-    let caustic=4.31*reflection+2.17*transmitted+.19*r2*r2;
+    // A bright lobe narrower than the sensor sample needs an area
+    // integral. Reduce the exponent and compensate for its wider cap.
+    let angular=1./(1.+g.stability.x*min(2.,19.*footprint*footprint));
+    let reflection=pow(sat(dot(reflected,g.sun.xyz)),mix(13.,95.,resolved)*angular);
+    let transmitted=pow(sat(dot(through,g.sun.xyz)),mix(9.,61.,resolved)*angular);
+    let caustic=angular*(4.31*reflection+2.17*transmitted)+.19*r2*r2;
     let rough=.105+.31*footprint;
     let mirrorSky=min(vec3f(2.6),environment(reflected,rough));
     let clearSky=min(vec3f(1.86),environment(through,rough+.087));
@@ -1496,7 +1504,7 @@ struct Solid {
   if(g.detail.z>0.&&v.p.y<0.){discard;}
   let view=normalize(g.eye.xyz-v.p);
   let q=v.local;
-  let drumPixel=length(fwidth(q));
+  let drumPixel=length(fwidth(q))*g.sampling.x;
   if(v.kind==12.){
     let wet=1.-smoothstep(.04,.34,v.p.y);
     let steel=drumMetal(q,normalize(v.n),wet,drumPixel,v.stoneTint.x,i32(v.stoneTint.y));
@@ -1666,15 +1674,15 @@ struct Solid {
 @fragment fn iceFS(v:Flora)->@location(0)vec4f{
  let geom=cross(dpdx(v.p),dpdy(v.p));
  let spatial=v.p/g.crystal.x;
- let pixel=length(fwidth(spatial));
- let arc=fwidth(v.uv.x);
+ let pixel=length(fwidth(spatial))*g.sampling.x;
+ let arc=fwidth(v.uv.x)*g.sampling.x;
  let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
  let axis=normalize(geom+1e-10);
  let face=axis*select(-1.,1.,dot(view,axis)>0.);
  let striae=fbm(vec2f((spatial.x+spatial.z*.65)*24.+v.info.x*3.,spatial.y*2.5));
  let cut=fbm(vec2f(18.*spatial.x-14.*spatial.z,8.3*spatial.y)+striae*.84+31.*v.info.x);
  // Broaden unresolved fractures while preserving their integrated light.
- let blur=min(.14,.27*fwidth(cut));
+ let blur=min(.14,.27*g.sampling.x*fwidth(cut));
  let cracks=g.crystal.y*exp(-abs(cut-.5)/(.01+blur))*(.01/(.01+blur));
  if(v.info.y<.0001||v.info.z<.001||v.p.y<0.){discard;}
  let phase=2.*PI*v.uv.x;

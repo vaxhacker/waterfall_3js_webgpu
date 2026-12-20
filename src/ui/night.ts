@@ -17,7 +17,7 @@ export const skyTerminalBank: ParameterBankSpec = {
 }
 export const nightBank: ParameterBankSpec = {
   title: 'desktop effects',
-  help: 'The pipes follow the spillway width. To see the shoals, tilt the camera toward the pool and raise Clarity. Pool position and Dive depth move the fish.',
+  help: 'To see the shoals, tilt the camera toward the pool and raise Clarity. Pool position and Dive depth move the fish.',
   base: { ...saverDefaults, ...night.defaults },
   recipes: { ...saverRecipes, ...nightRecipes },
   fields: ['saverDim', 'saverRate', 'saverHue', 'saverRainbow', 'saverSpin', 'saverOrigin', 'saverSpan'],
@@ -42,7 +42,6 @@ export const nightBank: ParameterBankSpec = {
       ],
     },
     { title: 'Desktop layers', fields: ['saverStars', 'saverCity', 'saverRose', 'saverPetals', 'saverSpot'] },
-    { title: 'Pipes', fields: ['pipes', 'pipeCells', 'pipeGauge', 'pipeChrome'] },
     { title: 'Vector tunnel', fields: ['lattice', 'tunnelDepth', 'tunnelSides', 'tunnelTwist'] },
     { title: 'Echoes', fields: ['ribbons', 'ribbonBands', 'ribbonSpread', 'ribbonWidth'] },
     { title: 'Aquarium', fields: ['aquarium', 'tankSize', 'tankShoals', 'tankBubbles'] },

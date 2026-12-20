@@ -158,15 +158,15 @@ test('walkway contacts leave the swimming lane open beneath a ceiling and extend
     assert.equal(assignable(key), !hallTerrain.includes(key))
     if (!hallTerrain.includes(key)) assert.deepEqual(fieldKey(s), fieldKey({ ...s, [key]: s[key] + 0.02 }))
   }
-  for (const name of ['After Closing', 'Last Exit', 'Nine Steps Under', 'The Other End']) {
+  for (const name of ['After Closing', 'Nine Steps Under', 'The Other End']) {
     const scene = preset(presets.findIndex((p) => p.name === name))
     assert.ok(scene.hallBays > 0)
     assert.ok(scene.hallHeight > 6.48)
   }
 })
 
-test('Platform Zero tiles clear the rock floor while the collision bed stays at basin depth', () => {
-  const scene = preset(presets.findIndex((p) => p.name === 'Platform Zero'))
+test('After Closing tiles clear the rock floor while the collision bed stays at basin depth', () => {
+  const scene = preset(presets.findIndex((p) => p.name === 'After Closing'))
   for (const depth of [0.8, scene.depth, 7]) {
     const floor = []
     const contact = []

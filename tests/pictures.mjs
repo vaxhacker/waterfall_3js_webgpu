@@ -63,7 +63,7 @@ export async function checkPictures(page) {
   assert.equal(await image.getAttribute('src'), stats.src)
   assert.deepEqual(await snapshot(), before)
   await button('Load Signal Check').click()
-  await button('Open audio visualizer').click()
+  await button('Open audio input & sidechain').click()
   await button('Tab audio').waitFor()
   assert.equal(await app.evaluate((el) => el.lab.chain.mode), undefined)
   assert.equal(await button('Signal check').getAttribute('aria-pressed'), 'true')

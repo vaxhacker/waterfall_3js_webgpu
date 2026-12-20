@@ -123,7 +123,7 @@ export class WaterfallDesigner extends SettingsPanel {
     return html`
       <recipe-buttons .recipes=${directionRecipes} .settings=${s} subject="flow direction"></recipe-buttons>
       ${this.sliders('fallDirection', 'fallSpread', 'fallSmoothing', 'fallDelay', 'fallFlutter')}
-      <div class="shapes" role="group" aria-label="Waterfall shape">
+      <div class="shapes" role="group" data-setting="waterfallShape" aria-label="Waterfall shape">
         ${tiles.map(
           ({ shape, sketch }) =>
             html`<button

@@ -1,3 +1,4 @@
+import { SphereContacts } from './sphere-contacts'
 import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
@@ -281,6 +282,8 @@ export class Simulation {
   time = 0
   paused = false
   signalTime = 0
+  readonly spheres = new SphereContacts()
+  private readonly shed = (p:Vector3,v:Vector3,r:number) => this.emit('drop',p,v,r)
   readonly airMotion = new AirMotion()
   readonly transit = new CascadeTransit()
   riverTravel = 0
@@ -296,6 +299,43 @@ export class Simulation {
     return this.seed / 4294967296
   }
 
+  /** A private exposure starts at the exact live pose. Never clone the
+   * sidechain connection, and share only the read-only collision terrain. */
+  forkForPhoto() {
+    const out = new Simulation()
+    if (this.terrain) out.terrain = this.terrain
+    out.budget = this.fractionalTime
+    out.seed = this.seed
+    out.time = this.time
+    out.signalTime = this.signalTime
+    out.riverTravel = this.riverTravel
+    out.skips = this.skips
+    out.pourAt = this.pourAt?.clone() ?? null
+    out.outlet = this.outlet
+    out.rainBudget = this.rainBudget
+    out.pourBudget = this.pourBudget
+    out.ventData.set(this.ventData)
+    out.rings.set(this.rings)
+    out.nextRing = this.nextRing
+    out.riverWakes.copy(this.riverWakes)
+    out.skipSchedule.restore(this.skipSchedule.snapshot())
+    out.transit.restore(this.transit.snapshot())
+    out.airMotion.restore(this.airMotion.snapshot())
+    out.hearth.copy(this.hearth)
+    out.quench.restore(this.quench.snapshot())
+    out.drumFires.restore(this.drumFires.snapshot())
+    out.spheres.restore(this.spheres.responses.map(r => r && ({
+      ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone(),
+    })))
+    for (const impact of this.impacts) out.impacts.push({ ...impact })
+    out.restoreBodies(this.bodies.map(b => ({
+      ...b, p:b.p.clone(), v:b.v.clone(),
+      ...(b.drive && { drive:{...b.drive} }),
+      ...(b.stone && { stone:{...b.stone} }),
+    })))
+    return out
+  }
+
   clear() {
     this.bodies.length = this.impacts.length = 0
     this.checker = undefined
@@ -306,6 +346,7 @@ export class Simulation {
     this.riverWakes.clear()
     this.transit.clear()
     this.airMotion.clear()
+    this.spheres.restore()
     this.rings.fill(0)
     this.nextRing = 0
     this.drumFires.restore()
@@ -418,8 +459,9 @@ export class Simulation {
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
-    this.drumFires.splash(p, s, scale)
-    const pit = s.fire && Math.hypot(p.x - PIT.x, p.z - PIT.z) <= Math.max(0.66, s.flameRadius)
+    const lens = this.spheres.splash(p,s,this.time,this.riverTravel,scale*s.burstPower)
+    if (!lens) this.drumFires.splash(p, s, scale)
+    const pit = !lens && s.fire && Math.hypot(p.x - PIT.x, p.z - PIT.z) <= Math.max(0.66, s.flameRadius)
     if (pit) this.quench.water(s, scale)
     else if (this.hearth.state === 'Held' && this.hearth.tip.distanceToSquared(p) < 0.2 ** 2)
       this.hearth.quench(scale)
@@ -431,7 +473,7 @@ export class Simulation {
     const travel = flight && -Math.expm1(-0.19 * flight) / 0.19
     scale *= s.burstPower
     this.waterInput?.impact(s, 'senseSplash', scale * 0.92, p.x, p.z)
-    if (s.burstWake > 0) {
+    if (!lens && s.burstWake > 0) {
       this.ring(p, scale * s.burstWake)
       if (p.y < 5) this.hit(p, 4 * scale * s.burstWake, 0.35 * scale * s.burstRadius)
     }
@@ -480,13 +522,12 @@ export class Simulation {
     const source = this.pourAt?.clone() ?? new Vector3(s.pourX, -s.depth, s.pourZ)
     const pit = s.fire && Math.hypot(source.x - PIT.x, source.z - PIT.z) < 0.75
     const river = riverAt(s, source.x, source.z)
-    source.y =
-      (river?.height ??
-        Math.max(
-          source.y,
-          pit ? PIT.y : this.poolLevel(s, source.x, source.z),
-          this.terrain?.at(source.x, source.z) ?? -s.depth,
-        )) + s.pourHeight
+    const base = river?.height ?? Math.max(
+      pit ? PIT.y : this.poolLevel(s, source.x, source.z),
+      this.terrain?.at(source.x, source.z) ?? -s.depth,
+    )
+    const surface = this.spheres.top(s,this.time,this.riverTravel,source.x,source.z)
+    source.y = Math.max(base,source.y,surface) + s.pourHeight
     const sample = () => this.random()
     for (let i = 0; i < count && this.bodies.length < MAX_BODIES; i++) {
       this.outlet %= s.pourJets
@@ -510,12 +551,29 @@ export class Simulation {
     this.bodies.at(-1)!.stone = stoneAtRelease(s)
   }
 
+  /** Aim a tap along the view ray, compensating gravity over a short
+   * approach. A drag still uses the ordinary stone release. */
+  skipToLens(eye:Vector3,point:Vector3,s:Settings) {
+    const path=point.clone().sub(eye)
+    const distance=Math.min(path.length()*.85,s.force*.24,2.5)
+    if (distance<.01 || this.bodies.length>=MAX_BODIES) return
+    const t=distance/s.force
+    const v=path.normalize().multiplyScalar(s.force)
+    const release=point.clone().addScaledVector(v,-t)
+    v.y+=.5*s.gravity*(t+STEP)
+    this.skips=0
+    this.emit('stone',release,v,s.skipRadius)
+    this.bodies.at(-1)!.stone=stoneAtRelease(s)
+  }
+
   float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
     if (s.ball === 'Stick') return this.hearth.release(s, p)
     if (this.bodies.length >= MAX_BODIES) return
+    const lens=this.spheres.top(s,this.time,this.riverTravel,p.x,p.z)
+    const height = Math.max(p.y+s.dropHeight,lens+1.45*s.radius+.01)
     this.emit(
       s.ball,
-      new Vector3(p.x, p.y + s.dropHeight, p.z),
+      new Vector3(p.x, height, p.z),
       direction.clone().multiplyScalar(s.force * 0.55),
       s.radius,
     )
@@ -542,6 +600,7 @@ export class Simulation {
     this.airMotion.advance(s, STEP, this.quench.burn, this.hearth.heat, this.time)
     // Integrate both water clocks from the same start so editing speed or
     // opening an old link cannot send the curtain back to time zero.
+    const previousTravel = this.riverTravel
     this.riverTravel += STEP * riverVelocity(s)
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
     this.time += STEP
@@ -595,6 +654,8 @@ export class Simulation {
     // heat, shader and draw slot. It consumes no spray-buffer capacity.
     const stick = this.hearth.wood
     const first = this.hearth.moving ? -1 : 0
+    const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
+      this.bodies.length>0||this.hearth.moving,this.shed)
     const band =
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
     for (let i = this.bodies.length - 1; i >= first; i--) {
@@ -654,6 +715,20 @@ export class Simulation {
       }
       const half = b.drive ? halfHeight(b, s) : oldHalf
       p.addScaledVector(v, STEP)
+      if (lenses) {
+        const strength=this.spheres.collide(b,s,kind==='drop'?s.density:solidDensity[kind],oldX,oldY,oldZ,half,STEP,this.shed)
+        if (strength) {
+          const sensor=kind==='stone'?'senseStone':kind==='drop'?'senseDrops':'senseObjects'
+          this.waterInput?.impact(s,sensor,strength,p.x,p.z)
+          if (b===stick)this.hearth.quench(s.orbContact)
+          if (kind==='Oil drum') b.heat=0
+          if (kind==='drop') {
+            const last=this.bodies.pop()!
+            if(i<this.bodies.length) this.bodies[i]=last
+            continue
+          }
+        }
+      }
       if (b === stick && this.hearth.catchFire(s, oldY)) continue
       const terrain = !b.overBrink && !wrapped ? this.terrain : undefined
       const height = terrain?.at(p.x, p.z) ?? 0
@@ -798,7 +873,7 @@ export class Simulation {
         (kind === 'drop' && p.y <= surface) ||
         p.y < -s.depth - 0.2 ||
         (!b.drive && b !== stick && b.age > 30) ||
-        (!river && outsidePool(p, s.basin))
+        (!river && outsidePool(p, s.basin) && !(lenses && this.spheres.inReach(p)))
       ) {
         if (b === stick) {
           this.hearth.reset()

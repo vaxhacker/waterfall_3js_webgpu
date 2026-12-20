@@ -108,12 +108,13 @@ export class CascadeTransit {
       this.initialized = true
     }
   }
-  uniforms(s: Settings, time: number, flow: number, flight: number) {
-    const seconds = this.initialized ? this.seconds : time * s.fallDirection
+  uniforms(s: Settings, time: number, flow: number, flight: number, fraction = 0) {
+    const shift = fraction * s.fallDirection
+    const seconds = (this.initialized ? this.seconds : time * s.fallDirection) + shift
     if (!this.initialized) this.profile.fill(flow)
     return [
       seconds,
-      this.initialized ? this.cycles : seconds / flight,
+      this.initialized ? this.cycles + shift / flight : seconds / flight,
       s.fallDirection,
       s.fallSpread,
       s.fallDelay,

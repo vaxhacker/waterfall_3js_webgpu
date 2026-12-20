@@ -1,5 +1,5 @@
 import { Vector3, type Ray } from 'three'
-import { riverFlow, riverVelocity } from './environment'
+import { riverFlow, riverVelocity } from './discharge'
 import type { Settings } from './settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
@@ -207,6 +207,10 @@ export type RiverContact = NonNullable<ReturnType<typeof riverAt>>
 export class RiverWakes {
   readonly data = new Float32Array(8 * 4)
   private cursor = 0
+  copy(other: RiverWakes) {
+    this.cursor = other.cursor
+    this.data.set(other.data)
+  }
   clear() {
     this.cursor = 0
     this.data.fill(0)

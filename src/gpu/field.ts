@@ -7,7 +7,6 @@ import { PIT } from '../sim/hearth'
 import { foundryTerrain } from '../sim/foundry'
 import { hallTerrain, excavated } from '../sim/liminal'
 import { machineTerrain, machineExcavated } from '../sim/machines'
-import { transitTerrain } from '../sim/transit-station'
 import { maskTerrain } from '../sim/mask'
 import { terraceTerrain } from '../sim/terraces'
 import { meridianTerrain } from '../sim/meridian-controls'
@@ -37,7 +36,6 @@ export const fieldKey = (s: Settings) =>
     ...foundryTerrain.map((key) => s[key]),
     ...hallTerrain.map((key) => s[key]),
     ...machineTerrain.map((key) => s[key]),
-    ...transitTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
     ...terraceTerrain.map((key) => s[key]),
     ...meridianTerrain.map((key) => s[key]),
@@ -363,14 +361,14 @@ export class Field {
     this.draws = draws
     if (values.length) this.device.queue.writeBuffer(this.instances, 0, values)
   }
-  draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, foliage: boolean) {
+  draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, foliage: boolean, leavesOnly = false) {
     if (!this.draws.length) return
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.meshes.vertices)
     pass.setVertexBuffer(1, this.instances)
     pass.setIndexBuffer(this.meshes.indices, 'uint32')
     for (const d of this.draws)
-      if (!d.plant || foliage) pass.drawIndexed(d.length, d.instances, d.start, 0, d.first)
+      if (d.plant ? foliage : !leavesOnly) pass.drawIndexed(d.length, d.instances, d.start, 0, d.first)
   }
   destroy() {
     this.instances.destroy()

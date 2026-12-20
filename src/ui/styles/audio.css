@@ -1,0 +1,44 @@
+:host,
+section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+button {
+  font-size: var(--ui-detail);
+  min-height: 33px;
+  padding: 6px;
+  border: var(--ui-stroke);
+}
+button:hover,
+[aria-pressed="true"] {
+  border-color: var(--aqua);
+}
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  font-size: 13px;
+  background: var(--desk-select, #ffffff0d);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+}
+optgroup,
+option {
+  background: hsl(var(--tint) 11%);
+}
+@container (min-width: 620px) {
+  section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+  section > :not(flow-slider) {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 860px) {
+  section {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

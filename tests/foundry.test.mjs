@@ -70,7 +70,7 @@ test('Neon Runoff exposes every dial once and reserves only geometry changes for
     assert.equal(assignable(key), !foundryTerrain.includes(key), key)
   }
   for (const patch of Object.values(foundryRecipes)) validateSettings({ ...defaults, ...patch })
-  assert.equal(foundryTour.length, 8)
+  assert.equal(foundryTour.length, 7)
   const shots = foundryTour.map(({ name }) => preset(presets.findIndex((p) => p.name === name)))
   for (const shot of shots) {
     validateSettings(shot)
@@ -84,8 +84,8 @@ test('Neon Runoff exposes every dial once and reserves only geometry changes for
 })
 
 test('both levels of detail leave open water under every working sluice and outlet', () => {
-  const counts = [2, 2, 2, 6, 4, 2]
-  for (const [i, { name }] of foundryTour.slice(0, 6).entries()) {
+  const counts = [2, 2, 2, 6, 2]
+  for (const [i, { name }] of foundryTour.slice(0, 5).entries()) {
     const s = preset(presets.findIndex((p) => p.name === name))
     assert.ok(sluice(s) && s.flow > 0, name)
     assert.equal(s.sideJets, 0)
@@ -110,14 +110,14 @@ test('both levels of detail leave open water under every working sluice and outl
   }
 })
 
-test('gate clearance rebuilds the yard while steam, discharge and trains use live controls', () => {
+test('gate clearance rebuilds the yard while steam and discharge use live controls', () => {
   const index = presets.findIndex((p) => p.name === 'Blackwater Exchange')
-  const s = { ...preset(index), flow: 0, cityTraffic: 1 }
+  const s = { ...preset(index), flow: 0 }
   const sim = new Simulation()
   const count = (settings, family) =>
     moteBatches(settings, sim).find(({ first }) => first === family * 4096)?.count ?? 0
   assert.notEqual(fieldKey(s), fieldKey({ ...s, citySluice: 0 }))
-  const still = { ...s, cityExhaust: 0, cityTraffic: 0, outfallFlow: 0 }
+  const still = { ...s, cityExhaust: 0, outfallFlow: 0 }
   assert.equal(fieldKey(s), fieldKey(still))
   assert.equal(count(s, 1), s.impactMist)
   assert.equal(count(s, 9), s.cityExhaust)
@@ -134,13 +134,6 @@ test('gate clearance rebuilds the yard while steam, discharge and trains use liv
     identify(86, { ...s, citySluice: 0, cityTowers: 1, outfallCount: 1 }).detail,
     '1 tower · 1 flowing drain',
   )
-  for (const cityMotion of [-1, 1]) {
-    const moving = { ...s, cityMotion }
-    const start = skyService(moving, 1.72)
-    const end = skyService(moving, 2.72)
-    assert.ok((end[1] - start[1]) * cityMotion < 0)
-    assert.ok((end[2] - start[2]) * cityMotion > 0)
-  }
   assert.deepEqual(skyService(still, 3), [0, 0, 0, 0])
   assert.deepEqual(skyService({ ...s, cityMotion: 0 }, 3), skyService({ ...s, cityMotion: 0 }, 13))
 })
@@ -152,7 +145,6 @@ test('an odd bank of elevated tanks keeps each landing clear as the mesh grows',
     cityChannel: 8,
     citySluice: 3,
     cityTowers: 72,
-    cityBridge: 22,
     cityWorks: 1.5,
     cityPipes: 4,
     citySigns: 8,
@@ -172,7 +164,7 @@ test('an odd bank of elevated tanks keeps each landing clear as the mesh grows',
   for (const { x, z } of hits) assert.ok(bed.at(x, z) < 0)
 })
 
-test('the gate, stack emission and both train phases round-trip without changing legacy banks', () => {
+test('the gate and stack emission round-trip without changing legacy banks', () => {
   const index = presets.findIndex((p) => p.name === 'Blackwater Exchange')
   const s = { ...preset(index), citySluice: 1.85, cityExhaust: 234 }
   const sim = new Simulation()
@@ -194,10 +186,10 @@ test('the gate, stack emission and both train phases round-trip without changing
   assert.equal(sluice(old), false)
 })
 
-test('the freight lift and first train stop for the chosen dwell time in both directions', () => {
+test('the freight lift stops for the chosen dwell time in both directions', () => {
   for (const [title, run, index, stop] of [
     ['Cloud Customs', 6, 1, 1],
-    ['Reservoir of Air', 8, 2, 0],
+    ['Reservoir of Air', 6, 1, 1],
   ]) {
     const s = preset(presets.findIndex((p) => p.name === title))
     for (const speed of [-1.2, 0.7, 1.89]) {
@@ -229,7 +221,7 @@ test('sky port settings and service phase survive a save, and old snapshots reta
     delete old.settings[key]
   }
   assert.equal(restoreScene(JSON.stringify(old), camera, copy).settings.cityBasin, 0)
-  assert.deepEqual(skyService({ ...s, cityTraffic: 0 }, sim.time), skyService({ ...s, cityTraffic: 0 }, 0))
+  assert.deepEqual(skyService({ ...s, cityMotion: 0 }, sim.time), skyService({ ...s, cityMotion: 0 }, 0))
 })
 
 test('drum mesh, footing height and GPU heat slots agree on both banks', () => {
@@ -277,7 +269,6 @@ test('a fully occupied sky district keeps the channel open under its suspended o
     cityLift: 18,
     cityClouds: 1.5,
     cityWorks: 1,
-    cityBridge: 12,
     cityPipes: 4,
     citySigns: 8,
     outfallCount: 8,

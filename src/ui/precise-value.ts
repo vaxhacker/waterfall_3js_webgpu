@@ -1,5 +1,6 @@
 import { LitElement, html } from 'lit'
 import { exactValue } from '../sim/recipe'
+import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
@@ -53,20 +54,21 @@ export class PreciseValue extends LitElement {
     }
   }
   protected override render() {
+    const [, min, max] = controls[this.param]
+    const range = `${min} to ${displayValue(this.param, max)}`
     if (!this.editing) {
       return html`<button
         type="button"
         aria-label=${'Edit value · ' + this.label}
-        data-tip=${'Type an exact value for ' + this.label + '. Current value ' + this.value}
+        aria-description=${`Current value ${displayValue(this.param, this.value)}. Enter a value from ${range}.`}
         @click=${this.edit}
       >
         <output aria-live="off">${this.text}</output>
       </button>`
     }
-    const [, min, max] = controls[this.param]
     return html`<input
       aria-label=${'Exact value · ' + this.label}
-      aria-description=${`From ${min} to ${max}. Enter applies and Escape cancels.`}
+      aria-description=${`From ${range}. Enter applies and Escape cancels.`}
       type="text"
       inputmode="decimal"
       autocomplete="off"

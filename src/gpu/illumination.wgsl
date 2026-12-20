@@ -1,8 +1,8 @@
 // Evaluate the lit air at the bloom target's resolution. Stop at the first
 // visible surface, and restrict each integral to the lamp's useful distance.
 fn lampHaze(uv:vec2f,jitter:f32)->vec3f {
-  let dir=ray(uv);
-  let at=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
+  let dir=ray(passUV(uv));
+  let at=g.inv*vec4f(passUV(uv)*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
   let stop=distance(at.xyz/at.w,g.eye.xyz);
   let reach=g.beams.y;
   let anisotropy=g.beams.z;
@@ -110,7 +110,7 @@ fn cameraFlare(uv:vec2f)->vec3f{
       if(source.w<=0.){continue;}
       let q=g.vp*vec4f(source.xyz,1.);
       if(q.w<.15){continue;}
-      let origin=q.xy/q.w*vec2f(.5,-.5)+.5;
+      let origin=filmUV(q.xy/q.w*vec2f(.5,-.5)+.5);
       let aim=g.lamps[3u*i+1u];
       let style=g.lamps[3u*i+2u];
       let diff=g.eye.xyz-source.xyz;

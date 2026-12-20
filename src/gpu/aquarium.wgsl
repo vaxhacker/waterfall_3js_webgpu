@@ -82,7 +82,7 @@ struct Swimmer {
   let chroma=.008+pigment*1.12;
   var albedo=chroma;
   let eyes=length(vec2f(x-.815,.235*y-.061));
-  let footprint=clamp(fwidth(eyes),.001,.025);
+  let footprint=clamp(fwidth(eyes)*g.sampling.x,.001,.025);
   if(fin){
     let ray=.8+.2*cos(x*45.);
     let edge=smoothstep(.71,.86,y);

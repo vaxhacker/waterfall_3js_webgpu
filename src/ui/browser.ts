@@ -1,4 +1,14 @@
 import './link-button'
+import './tag-filters'
+import discovery from './styles/discovery.css'
+import {
+  sceneFacets,
+  sceneSections,
+  similarScenes,
+  toggleChoice,
+  savedSceneNames,
+  type FilterPicks,
+} from '../sim/scene-finder'
 import library from './styles/library.css'
 import cards from './styles/cards.css'
 import previewStyles from './styles/preview.css'
@@ -26,6 +36,25 @@ import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
+const storageKey = 'cascade.scene-stars.v1'
+function readStars() {
+  try {
+    return savedSceneNames(localStorage.getItem(storageKey))
+  } catch {
+    return new Set<string>()
+  }
+}
+
+interface BrowserPlace {
+  group: string
+  query: string
+  tags: FilterPicks
+  filters: boolean
+  starred: boolean
+  top: number
+  seed: number
+  focus: number
+}
 const quickTags = [
   'realistic',
   'night',
@@ -82,6 +111,11 @@ export class PresetBrowser extends LitElement {
     query: { state: true },
     inspected: { state: true },
     rolling: { state: true },
+    filters: { state: true },
+    tags: { state: true },
+    stars: { state: true },
+    starred: { state: true },
+    seed: { state: true },
   }
   declare index: number
   declare endpoint?: Side
@@ -89,6 +123,24 @@ export class PresetBrowser extends LitElement {
   declare query: string
   declare inspected: number
   declare rolling: boolean
+  declare filters: boolean
+  declare tags: FilterPicks
+  declare stars: FilterPicks
+  declare starred: boolean
+  declare seed: number
+  private places: BrowserPlace[] = []
+  private results?: ReturnType<typeof sceneFacets>
+  private previousTags?: FilterPicks
+  private counts?: {
+    query: string
+    group: string
+    tags: FilterPicks
+    stars: FilterPicks
+    starred: boolean
+    seed: number
+    map: ReadonlyMap<string, number>
+  }
+
   private tiles: LiveTiles | undefined
   declare preview?: Preview
   declare options?: SlideOptions
@@ -102,8 +154,13 @@ export class PresetBrowser extends LitElement {
     this.inspected = -1
     this.group = all
     this.query = ''
+    this.filters = false
+    this.tags = new Set()
+    this.stars = readStars()
+    this.starred = false
+    this.seed = -1
   }
-  static override styles = [...foundation, library, cards, previewStyles, libraryLayout]
+  static override styles = [...foundation, library, cards, previewStyles, libraryLayout, discovery]
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
@@ -136,7 +193,10 @@ export class PresetBrowser extends LitElement {
         this.tiles = new LiveTiles(this.renderRoot.querySelector('article')!, this.preview)
         this.tiles.start()
       }
-    } else if (changes.has('query') || changes.has('group')) this.tiles?.start()
+    } else if (
+      ['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters'].some((key) => changes.has(key))
+    )
+      this.tiles?.start()
     if (
       !this.rolling &&
       changes.has('preview') &&
@@ -177,6 +237,57 @@ export class PresetBrowser extends LitElement {
     this.query = query
     this.inspected = -1
     this.renderRoot.querySelector('article')?.scrollTo(0, 0)
+  }
+  private chooseTag(key: string) {
+    this.tags = toggleChoice(this.tags, key)
+    this.filter(this.group, this.query)
+  }
+  private toggleStar(i: number) {
+    const name = scenes[i]!.name
+    this.stars = toggleChoice(this.stars, name)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...this.stars]))
+    } catch {
+      /* Private windows can still use a temporary collection. */
+    }
+    if (this.starred) {
+      this.release()
+      this.inspected = -1
+    }
+  }
+  private reset() {
+    this.places.length = 0
+    this.tags = new Set()
+    this.starred = false
+    this.seed = -1
+    this.filter(all, '')
+  }
+  private async nearby(index: number) {
+    const { query, group, tags, filters, starred, seed } = this
+    const top = this.renderRoot.querySelector('article')?.scrollTop ?? 0
+    this.places.push({ query, group, top, starred, tags, filters, seed, focus: index })
+    if (this.places.length > 24) this.places.shift()
+    this.tags = new Set()
+    this.seed = index
+    this.filters = this.starred = false
+    this.filter(all, '')
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLButtonElement>('.back')?.focus({ preventScroll: true })
+  }
+  private async back() {
+    const place = this.places.pop()
+    if (!place) return
+    this.seed = place.seed
+    this.tags = place.tags
+    this.starred = place.starred
+    this.filters = place.filters
+    this.filter(place.group, place.query)
+    await this.updateComplete
+    const list = this.renderRoot.querySelector('article')!
+    list.scrollTop = place.top
+    list
+      .querySelector<HTMLButtonElement>(`[data-scene="${place.focus}"] .similar`)
+      ?.focus({ preventScroll: true })
   }
   private tagButton(label: string, active: Set<string>) {
     const key = tagKey(label)
@@ -225,6 +336,8 @@ export class PresetBrowser extends LitElement {
     const item = button?.closest<HTMLElement>('[data-scene]')
     if (!button || !item) return
     const i = Number(item.dataset.scene)
+    if (button.classList.contains('favorite')) return this.toggleStar(i)
+    if (button.classList.contains('similar')) return void this.nearby(i)
     if (button.classList.contains('morph')) {
       this.cancelHold()
       if (!this.picker().shadowRoot?.querySelector('dialog[open]')) emit(this, 'morph', i)
@@ -259,11 +372,13 @@ export class PresetBrowser extends LitElement {
         Use as ${this.endpoint}
       </button>`
     return html`
-      ${detail
-        ? nothing
-        : html`<button aria-label=${`Load ${scene.name}`} title="Switch to this scene immediately">
+      ${
+        detail
+          ? nothing
+          : html`<button aria-label=${`Load ${scene.name}`} title="Switch to this scene immediately">
             Load
-          </button>`}
+          </button>`
+      }
       <button
         class=${detail ? 'morph load' : 'morph'}
         aria-label=${detail ? 'Morph to' : `Morph to ${scene.name}`}
@@ -283,6 +398,8 @@ export class PresetBrowser extends LitElement {
   }
   private card(scene: Scene) {
     const i = scene.index
+    const favorite = this.stars.has(scene.name)
+    const why = this.seed < 0 ? undefined : similarScenes(this.seed).find((r) => r.scene === scene)?.reasons
     return html`<div class="tile" data-scene=${i}>
       <button
         class="card"
@@ -292,8 +409,13 @@ export class PresetBrowser extends LitElement {
         <scene-thumb class="picture" .index=${i} data-preview=${scene.lightning ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
         ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
-        <span class="caption"><strong>${scene.name}</strong><small>${scene.description}</small></span>
+        <span class="caption"><strong>${scene.name}</strong><small>${why ? why.join(' · ') : scene.description}</small></span>
       </button>
+      <div class="picks">
+        <button class="similar" aria-label=${`Find scenes similar to ${scene.name}`} title="Find similar scenes across the library">${icon('similar', 16)}</button>
+        <button class="favorite" aria-label=${`Favorite ${scene.name}`} aria-pressed=${favorite}
+          title=${favorite ? 'Remove from favorites' : 'Save in favorites on this device'}>${icon('star', 15)}</button>
+      </div>
       <div class="actions">${this.actions(scene)}</div>
     </div>`
   }
@@ -312,21 +434,112 @@ export class PresetBrowser extends LitElement {
     // Keep one unfiltered template while the other handles every search.
     // Detached thumbnails unsubscribe from the GPU queue during filtering.
     return cache(
-      this.query || this.group !== all
-        ? html`${guard([this.index, this.query, this.group, this.endpoint], () => this.collections(sections))}`
-        : html`${guard([this.index, this.endpoint], () => this.collections(sections))}`,
+      this.query || this.group !== all || this.tags.size || this.starred || this.seed >= 0
+        ? html`${guard([this.index, this.query, this.group, this.endpoint, this.tags, this.starred, this.stars, this.seed], () => this.collections(sections))}`
+        : html`${guard([this.index, this.endpoint, this.stars], () => this.collections(sections))}`,
     )
   }
-  protected override render() {
-    const matches = sceneFilter(this.query)
-    const active = searchTags(this.query)
-    const sections = groups
-      .filter((group) => this.group === all || this.group === group.name)
+  private candidates() {
+    if (!this.results || this.previousTags !== this.tags) {
+      this.results = sceneFacets(this.tags)
+      this.previousTags = this.tags
+    }
+    const match = sceneFilter(this.query)
+    const seed = scenes[this.seed]
+    const buckets = seed
+      ? [{ name: `Similar to ${seed.name}`, items: similarScenes(this.seed).map((r) => r.scene) }]
+      : groups
+    const options = buckets
+      .filter((g) => seed || this.group === all || this.group === g.name)
       .map(({ name, items }) => ({
         name,
-        items: items.filter(matches),
+        items: items.filter(
+          (s) =>
+            (!seed || this.group === all || s.group === this.group) &&
+            (!this.starred || this.stars.has(s.name)) &&
+            match(s),
+        ),
       }))
-      .filter((group) => group.items.length)
+    if (this.filters) {
+      const { query, group, tags, stars, starred, seed } = this
+      const last = this.counts
+      if (
+        !last ||
+        last.query !== query ||
+        last.group !== group ||
+        last.tags !== tags ||
+        last.stars !== stars ||
+        last.starred !== starred ||
+        last.seed !== seed
+      ) {
+        this.counts = {
+          query,
+          group,
+          tags,
+          stars,
+          starred,
+          seed,
+          map: this.results.counts(options.flatMap((g) => g.items)),
+        }
+      }
+    }
+    const facets = this.results
+    const groupsWithMatches = options
+      .map((g) => (this.tags.size ? { name: g.name, items: g.items.filter(facets.matches) } : g))
+      .filter((g) => g.items.length)
+    // A choice such as Mercury often yields just one match per group.
+    // Keep these neighbors in one grid while browsing the extra filters.
+    if (!seed && (this.tags.size || this.starred) && groupsWithMatches.length > 1) {
+      const items = groupsWithMatches.flatMap(g => g.items)
+      return [{ name: this.starred ? 'Favorites' : 'Matching scenes', items }]
+    }
+    return groupsWithMatches
+  }
+  private discovery(active: Set<string>) {
+    return html`<div class="discovery">
+      <div class="tags quick-tags" role="group" aria-label="Quick tags">
+        ${this.seed >= 0 ? html`<button class="tag back" @click=${this.back} title="Restore your previous filters and scroll position">${icon('left', 14)}Back</button>` : nothing}
+        <button class="tag more" aria-expanded=${this.filters} aria-pressed=${this.filters || this.tags.size > 0}
+          @click=${() => {
+            this.filters = !this.filters
+          }} title="Choose any in each group. Combine groups to narrow the results.">
+          ${icon('sliders', 14)}Filters${this.tags.size ? ` · ${this.tags.size}` : nothing}
+        </button>
+        <button class="tag saved" aria-label="Favorites only" aria-pressed=${this.starred}
+          title="Show favorites saved on this device"
+          @click=${() => {
+            this.starred = !this.starred
+            this.filter(this.group, this.query)
+          }}>
+          ${icon('star', 14)}${this.stars.size || nothing}
+        </button>
+        ${
+          this.tags.size
+            ? sceneSections
+                .flatMap((r) => r.options.filter((o) => this.tags.has(o.key)))
+                .map(
+                  ({ name, key }) => html`
+          <button class="tag chip" aria-label=${`Remove ${name} filter`} @click=${() => this.chooseTag(key)}>${name}${icon('close', 11)}</button>`,
+                )
+            : nothing
+        }
+        ${quickTags.map((label) => this.tagButton(label, active))}
+      </div>
+      ${
+        this.filters
+          ? html`<tag-filters .sections=${sceneSections} .counts=${this.counts?.map} .selected=${this.tags}
+        @toggle-tag=${(e: CustomEvent<string>) => this.chooseTag(e.detail)}
+        @clear-tags=${() => {
+          this.tags = new Set()
+          this.filter(this.group, this.query)
+        }}></tag-filters>`
+          : nothing
+      }
+    </div>`
+  }
+  protected override render() {
+    const active = searchTags(this.query)
+    const sections = this.candidates()
     const count = sections.reduce((n, g) => n + g.items.length, 0)
     const scene =
       scenes[this.inspected] ??
@@ -378,9 +591,7 @@ export class PresetBrowser extends LitElement {
             ${icon('close', 18)}
           </button>
         </header>
-        <div class="tags quick-tags" role="group" aria-label="Quick tags">
-          ${quickTags.map((label) => this.tagButton(label, active))}
-        </div>
+        ${this.discovery(active)}
         <div
           class="body"
           @click=${this.activate}
@@ -402,9 +613,9 @@ export class PresetBrowser extends LitElement {
             ${
               !count
                 ? html`<div class="empty">
-                    <h4>No matching presets</h4>
-                    <p>Remove a tag or try a different category.</p>
-                    <button class="reset" @click=${() => this.filter(all, '')}>Show all scenes</button>
+                    <h4>${this.starred && !this.stars.size ? 'No favorites yet' : 'No matching presets'}</h4>
+                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : 'Remove a tag or try a different category.'}</p>
+                    <button class="reset" @click=${this.reset}>Show all scenes</button>
                   </div>`
                 : nothing
             }

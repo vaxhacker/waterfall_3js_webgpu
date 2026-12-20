@@ -1,15 +1,8 @@
 import { beginCopy } from './clipboard'
 import { tagPNG } from '../sim/png'
 
-// A paste target can re-encode the pixels. Keep even an uncompressed, noisy
-// RGBA frame near 8 MB and preserve the source aspect ratio in either direction.
-export function pasteSize(width: number, height: number) {
-  const scale = Math.min(1, Math.sqrt((1920 * 1080) / (width * height)), 4096 / Math.max(width, height))
-  return {
-    width: Math.max(1, Math.floor(width * scale)),
-    height: Math.max(1, Math.floor(height * scale)),
-  }
-}
+import { pasteSize } from '../sim/image-size'
+export { pasteSize } from '../sim/image-size'
 
 function pasteSurface(source: HTMLCanvasElement) {
   const { width, height } = pasteSize(source.width, source.height)

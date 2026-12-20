@@ -1,12 +1,15 @@
 import './documentation.test.mjs'
+import './parameters.test.mjs'
 import './release-audit.test.mjs'
 import './sharing.test.mjs'
 import './pictures.test.mjs'
+import './photo.test.mjs'
+import './stability.test.mjs'
+import './macro-sessions.test.mjs'
 import './cataract.test.mjs'
 import './web-worlds.test.mjs'
 import './syrup.test.mjs'
 import './machines.test.mjs'
-import './ticket.test.mjs'
 import './foundry.test.mjs'
 import './basin.test.mjs'
 import './planetarium.test.mjs'
@@ -18,6 +21,7 @@ import './pacing.test.mjs'
 import './device-budget.test.mjs'
 import './reconstruction.test.mjs'
 import './suspended.test.mjs'
+import './lens-contacts.test.mjs'
 import './water-light.test.mjs'
 import './close-focus.test.mjs'
 import './replay.test.mjs'
@@ -970,7 +974,7 @@ test('random order exhausts the other scenes and never immediately repeats', () 
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 22 + reels.length)
+  assert.equal(tours.length, 23 + reels.length)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -1145,7 +1149,7 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 204 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
+  assert.equal(presets.length, 203 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 
@@ -1473,6 +1477,11 @@ test('the probe decodes leaf, palm, mushroom, marine and throwable tags', () => 
     assert.equal(identify(id, s)?.label, name)
   }
   assert.equal(identify(20, s).target, 'Plants')
+  assert.equal(identify(20, s).audio, undefined)
+  assert.equal(identify(41, s).audio, 'Birds')
+  assert.equal(identify(43, s).audio, 'Fire')
+  assert.equal(identify(103, s).audio, 'Falls')
+  assert.equal(identify(42, s).audio, undefined)
   assert.equal(identify(1, s), undefined)
 })
 test('all shaped splashes stay finite, reach all azimuths and keep shared gravity', () => {
@@ -1537,7 +1546,7 @@ test('screensavers share geometry batches and ship silent in ordinary worlds', (
   assert.equal(checker.instances({ ...s, checkerBall: 0.5 }), 1)
   assert.equal(checker.geometry.vertices, 64 * 32 * 6)
   assert.equal(identify(63, s).label, 'Checkerball')
-  assert.deepEqual(meshes.map((item) => item.id), ['manifold', 'toaster', 'toast'])
+  assert.deepEqual(meshes.map((item) => item.id), ['toaster', 'toast'])
   for (const item of meshes) {
     assert.equal(item.instances(preset(0)), 0)
     const geometry = item.geometry.generate(0)
@@ -1552,7 +1561,6 @@ test('screensavers share geometry batches and ship silent in ordinary worlds', (
   for (const scene of saverScenes) assert.equal(category(scene.name), 'Screensavers')
   assert.equal(identify(61, s).label, 'Flying toaster')
   assert.equal(identify(62, s).label, 'Buttered toast')
-  assert.equal(identify(101, s).label, 'Pump manifold')
   assert.equal(identify(102, s).label, 'Office tower')
   assert.equal(identify(47, s).label, 'Aquarium fish')
 })

@@ -2,6 +2,44 @@
 
 For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and choose **Performance → Laptop**. Click **Battery** for a tighter ceiling. [Device limits](GUIDE.md#device-limits) explains the profiles. Choose Unrestricted before a scored comparison.
 
+## Motion detail and printing in 1.2.1
+
+### Can the camera move past a leaf without a flash?
+
+We held each shot at 3.17 seconds, disabled film grain and shifted the projection by 0, ¼, ½, ¾ and 1 pixel. Seven views at 512 × 288 and 768 × 432 ran in High detail on Dawn with software Vulkan. **Rainforest A.M.** uses the same settings on both revisions, since its new camera alone changed mean brightness by about 21%. All seven tests compare against 1.2.0.
+
+For each pixel we measured the second difference `Yₜ₊₁ − 2Yₜ + Yₜ₋₁` in 8-bit display luma, excluding the six-pixel border. **RMS** measures how far the result departs from a uniform change. **P99** measures the threshold for the largest one percent of changes. A steep edge crossing a pixel can raise either value even in a clean image. **Detail** tracks average spatial gradient because simply blurring the picture would also lower both scores.
+
+| View | 512 RMS | 512 P99 | 512 detail | 768 RMS | 768 P99 | 768 detail |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hidden Sanctuary | -7.7% | -10.7% | -3.0% | -4.7% | -5.9% | -2.0% |
+| First Snow | -0.4% | -0.7% | +0.2% | -0.3% | -0.4% | 0.0% |
+| Hemp Garden | -1.0% | -0.6% | -0.6% | -1.0% | -0.8% | -0.5% |
+| Rainforest A.M. | -7.0% | -12.2% | -2.9% | -5.9% | -10.5% | -2.5% |
+| The Dreaming Reef | -0.9% | -0.6% | -0.7% | -0.7% | -0.7% | -0.8% |
+| The White Cut | -0.2% | 0.0% | -0.4% | 0.0% | 0.0% | 0.0% |
+| The Sun at Your Back | -7.0% | -9.8% | -2.8% | -4.9% | -7.5% | -2.0% |
+
+Spray and leaf edges made the largest difference in the two forest views and **The Sun at Your Back**. **The White Cut** exposed a problem in the first revision. Adding horizontal and vertical frequencies suppressed diagonal hatching that still fit on the screen, costing 20.5% of local contrast at 512. Using the larger component to test resolution brought the loss down to 0.4%. The small RMS changes in that view and **First Snow** are inconclusive.
+
+[Per-scene results](docs/reviews/pan-study.json) include absolute values, mean luma and the 95th percentile of gradient magnitude. For a browser comparison run `npm run play -- --test --background --quality --pan --gallery` at 512 or replace `--gallery` with `--small` for 768. Append `--scenes=0,329` to sample just two shots in this version. The [browser study](tests/pan-study.mjs) saves five PNGs and measurements per scene under `.cache/after-pan-WIDTH`. It keeps the app’s normal paused opening and compositor. Use the same machine and scene data for comparisons. These figures measure image stability. Frame rate, interactive latency and real-time cost on a discrete GPU need separate measurements.
+
+### Full-size photo checks
+
+[Photo](GUIDE.md#print-a-frozen-frame) keeps the live water in place. It interleaves full views at subpixel offsets, accumulates in linear display light and feeds rows into a PNG compression stream. **Slow shutter** follows a private simulation trajectory for each layer. For each time step, the image includes current wave, particle and optical state. Eight samples across ¼ s show distinct water motion at 704 × 396 in [three exposures](renders/Shutter.webp).
+
+| Hidden Sanctuary | Samples per pixel | Passes | PNG bytes | Elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| 3840 × 2160, first run | 4 | 16 | 10,576,834 | 66.08 s |
+| 7680 × 4320, revised | 1 | 16 | 38,147,614 | 74.76 s |
+| 15360 × 8640, revised | 1 | 64 | 133,047,577 | 324.23 s |
+
+These are completed software Vulkan renders, including PNG encoding. The 16K file was checked for chunk integrity, decoded byte count and recovery of the saved scene. The proof viewer reads native pixel regions from the rendered layers. A complete 16K RGBA frame would use about 531 MB before work buffers, so the app streams a smaller overview and decodes individual regions for inspection. Clipboard size and memory limits vary by browser.
+
+![Matching 16K crops. On the left, repeated dots interrupt the reflected ripples. On the right the same wave crosses a shared mirror view.](renders/Reflection-16K.webp)
+
+An early print shifted the reflected view with each interleaved sample. That produced the periodic dots at left, especially at the center of the pool. The revision at right shares one mirror projection for each fixed pose and addresses it from each sample’s actual ray. Open the image at native size to compare. Fine residual grid patterns can still appear near high-contrast edges at 8K. Try more samples and a larger per-pass budget where memory allows.
+
 ## Spatial reconstruction in 1.2
 
 For a steady screen size try [Performance → Render scale](GUIDE.md#device-limits). At 75% the renderer shades about 56% of the pixels, then reconstructs the image with one [WebGPU pass](src/gpu/reconstruction.wgsl). It runs after a two-scene composition. Native skips it entirely. The world, UI and final picture each keep independent resolution controls. This is single-frame spatial filtering. It works without motion vectors.

@@ -2,7 +2,6 @@ import { vectorCount } from '../sim/idle'
 import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
 import { mill, pavilion, saucer, tower, study } from './web-worlds'
-import { manifold } from './plumbing'
 import { macaw } from './macaw'
 
 type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
@@ -104,14 +103,6 @@ export const sceneProps: readonly SceneProp[] = [
     fragment: 'skylineFS',
     instances: (s) => (s.saverCity > 0 ? 3 * 22 : 0),
     geometry: { vertices: 36 * 4 },
-  },
-  {
-    id: 'manifold',
-    module: 'saver',
-    vertex: 'manifoldVS',
-    fragment: 'manifoldFS',
-    instances: (s) => (s.pipes > 0 ? 2 : 0),
-    geometry: { generate: manifold },
   },
   {
     id: 'toaster',

@@ -277,7 +277,7 @@ fn shardAxis(i:f32)->vec3f {
   let rim=schlick(.052,cosine);
   let tip=abs(v.local.y);
   let edge=min(v.facet.x,v.facet.y);
-  let pixel=length(fwidth(v.facet.xy));
+  let pixel=length(fwidth(v.facet.xy))*g.sampling.x;
   let line=1.-smoothstep(.003,.038+.48*pixel,edge);
   let shoulder=min(abs(v.local.y-.18),abs(v.local.y+.33));
   let joint=exp(-shoulder*180.);

@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { m } from './gpu-commands.mjs'
+
+const tour = m.tours.find((t) => t.openMacros)
+test('Macro Sessions schedules thirteen public two-fader moves with audible and visual targets', () => {
+  assert.equal(tour.name, 'Macro Sessions')
+  assert.equal(tour.cues.length, 13)
+  const seen = new Set()
+  for (const cue of tour.cues) {
+    const s = m.cueSettings(cue, m.defaults)
+    const scene = m.preset(m.sceneIndex(cue.scene))
+    assert.deepEqual(
+      Object.keys(scene.routes).filter((k) => scene.routes[k] & 12),
+      [],
+      cue.scene,
+    )
+    for (const key of Object.keys(scene.routes)) assert.equal(s.routes[key], scene.routes[key])
+    const moves = m.macroKeys.filter((k) => s.routes[k])
+    assert.equal(moves.length, 2)
+    assert.equal(moves.filter((k) => s.routes[k] === 4).length, 1)
+    assert.equal(moves.filter((k) => s.routes[k] === 8).length, 1)
+    const faders = m.macros(s)
+    const states = Array.from({ length: 61 }, (_, tick) => m.modulate(s, (cue.hold * tick) / 60))
+    for (const key of moves) {
+      const fader = faders[m.macroKeys.indexOf(key)]
+      seen.add(fader.label)
+      const pos = states.map((x) => x[key])
+      assert.ok(Math.max(...pos) - Math.min(...pos) > 22, cue.scene + ' ' + key + ' moves')
+      assert.ok(Math.min(...pos) > 0 && Math.max(...pos) < 100)
+      assert.equal(pos[0], 50)
+      const affected = fader.targets.filter((t) => states.some((x) => x[t.key] !== s[t.key]))
+      assert.ok(
+        affected.some((t) => !t.key.startsWith('audio')),
+        cue.scene + ' ' + fader.label,
+      )
+      assert.ok(affected.every((t) => states.every((x) => Number.isFinite(x[t.key]))))
+    }
+    assert.ok(states.every((x) => x.audioLevel === m.defaults.audioLevel))
+    assert.deepEqual(m.validateSettings(s), s)
+  }
+  assert.ok(seen.size >= 24)
+})
+
+test('tour gesture handoff keeps the other fader and direct routes alive and the preset immutable', () => {
+  for (const cue of tour.cues) {
+    const base = cue.settings
+    const original = JSON.stringify(base)
+    const [lead, answer] = m.macroKeys.filter((k) => base.routes[k])
+    const now = 2.25
+    const clock = (t) => m.modulate(base, t)
+    const touch = m.performMacros(base, { [lead]: 74 }, now, 0)
+    assert.equal(touch.routes[lead], undefined)
+    assert.equal(touch.routes[answer], base.routes[answer])
+    assert.equal(touch.routeAmounts[lead], undefined)
+    assert.equal(touch.routeRanges[lead], undefined)
+    for (const t of [now, now + 0.25, now + 1.5]) {
+      assert.equal(m.modulate(touch, t)[lead], 74)
+      assert.ok(Math.abs(m.modulate(touch, t)[answer] - clock(t)[answer]) < 1e-6)
+    }
+    assert.equal(m.performMacros(base, { bloom: 1 }, now, 0), undefined)
+    assert.equal(m.performMacros(base, { macro4: 0, flow: 1 }, now, 0), undefined)
+    const end = m.settleTourMacros(touch, now + 1.5, 0)
+    assert.equal(end.routes[answer], undefined)
+    assert.equal(end[lead], 74)
+    assert.ok(Math.abs(end[answer] - clock(now + 1.5)[answer]) < 1e-6)
+    assert.deepEqual(m.validateSettings(end), end)
+    assert.equal(JSON.stringify(base), original)
+  }
+})
+
+test('macro assignment stays with its scene throughout the transition, including a takeover mid-blend', () => {
+  const src = tour.cues[0],
+    target = tour.cues[1]
+  const track = new m.SlideTrack()
+  const frame = (dt) => track.advance(dt, 0, src.settings, { ...src, hold: 0 }, 1, target.settings)
+  const first = frame(0.25)
+  const slots = m.macros(src.settings)
+  assert.deepEqual(m.macros(first.settings), slots)
+  track.editVisible((s) => m.performMacros(s, { macro1: 80 }, 2.5, 0))
+  const near = frame(0.18)
+  assert.equal(near.settings.routes.macro1, undefined)
+  assert.ok(near.settings.macro1 > 75)
+  assert.equal(m.macros(near.settings)[0].label, slots[0].label)
+  const last = frame(3)
+  assert.equal(last.complete, true)
+  assert.deepEqual(last.settings, target.settings)
+  assert.equal(target.settings.macro1, 50)
+})
+
+test('custom tour links keep the Macros option while old and presentation scripts still load', async () => {
+  const link = await m.tourURL(tour)
+  assert.match(link, /#t=[a-z0-9]+$/)
+  assert.equal(await m.readTour(new URL(link).hash), tour)
+  const copy = { ...tour, name: 'A shorter duet', loop: false, cues: tour.cues.slice(-2) }
+  const url = await m.tourURL(copy)
+  const restored = await m.readTour(new URL(url).hash)
+  assert.ok(m.sameTour(copy, restored))
+  assert.equal(restored.openMacros, true)
+  const off = m.parseTour(JSON.stringify({ ...copy, openMacros: false }))
+  assert.ok(!off.openMacros)
+  assert.ok(!m.sameTour(copy, off))
+  for (const bad of [null, 'yes', 0])
+    assert.throws(() => m.parseTour(JSON.stringify({ ...copy, openMacros: bad })))
+})

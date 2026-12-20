@@ -20,7 +20,7 @@ const { Crossfader, morph, preset, presets } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
-const targets = ['Lunar Falls', 'Rain on the Desktop', 'First Draw', 'Platform Zero']
+const targets = ['Lunar Falls', 'Rain on the Desktop', 'First Draw', 'Nine Steps Under']
 const pairs = targets.map((name, i) => {
   const id = presets.findIndex((p) => p.name === name)
   assert.notEqual(id, -1, name)

@@ -6,6 +6,7 @@ const byName = new Map(sceneCatalog.map((scene) => [scene.name, scene]))
 // Environments replaces the sound design of its source scenes. Searching
 // for that reference should lead to the mix that actually plays it.
 const inspirations = new Map([
+  ['Macro Sessions', ['macros', 'faders', 'automation', 'live', 'LFO', 'performance']],
   [
     'Other Frequencies',
     ['chant', 'Gregorian', 'Thai chant', 'Androcell', 'Infected Mushroom', 'Ambient Swim'],
@@ -14,7 +15,8 @@ const inspirations = new Map([
   ['Cloud Terraces', ['Aztec', 'Maya', 'Mayan', 'Mexica', 'Mesoamerican', 'Chac Mool']],
   ['The Grand Tour', ['planetary', 'solar system', 'planets', 'orrery']],
   ['Neon Runoff', ['cyberpunk', 'skycity', 'sewage', 'toxic waste', 'oil drum']],
-  ['Last Exit', ['liminal', 'pool rooms', 'empty', 'indoor', 'fluorescent', 'subway']],
+  ['Weightless Records', ['spheres', 'floating spheres', 'liquid lenses', 'album covers', 'orbs']],
+  ['The Empty Baths', ['liminal', 'pool rooms', 'empty', 'indoor', 'fluorescent']],
   [
     'Machine Garden',
     [
@@ -28,7 +30,6 @@ const inspirations = new Map([
       'industrial science fiction',
     ],
   ],
-  ['The Return Ticket', ['Paul Kirchner', 'Kirchener Paul', 'transit', 'trolley', 'railway']],
   ['Binary Light', ['dual suns', 'binary stars', 'multiple suns', 'twin suns', 'triple suns']],
   [
     'Paper Current',

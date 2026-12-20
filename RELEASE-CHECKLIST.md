@@ -6,12 +6,109 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 [Release plan](ROADMAP.md) · [Current studio checklist](STUDIO-CHECKLIST.md)
 
+## 1.2.1 • Performance controls and prints
+
+[Prints and camera movement](PERFORMANCE.md#motion-detail-and-printing-in-121) · [Play a macro bank](docs/reviews/MACROS.md) · [Scene browser](docs/SCENE-DISCOVERY.md) · [Parameter panel](docs/PARAMETERS.md) · [Timeline design](docs/TOUR-TIMELINE.md)
+
+The [control study](docs/PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric controls and 1,879 modulation destinations. [Photo measurements](PERFORMANCE.md#motion-detail-and-printing-in-121) include the full 16K print. [Sound handoffs](docs/audio/TOURS.md) include Macro Sessions and After Rain.
+
+### Photo and acoustics
+
+- [x] Inspect finished 16K prints at native detail, pan the full result and compare the whole shot. Save the original and offer full PNG and chat-sized clipboard copies with failure recovery.
+- [x] Add slow shutter for moving water. Integrate multiple instants while preserving the live simulation and the saved scene.
+- [x] Map acoustic reflections using the scene geometry, with visible paths and an optional audible impulse.
+- [x] Expose the spectrum, arc geometry, secondary reflection, mist and light controls for rainbows. Compose and check Double Rainbow All the Way and related scenes.
+
+### Spheres and the river
+
+- [x] Find all eight liquid sphere pieces using search or the Weightless Records tour.
+- [x] Anchor a cluster to pool coordinates, a curved lip or the current. Check the far source with a short river, a long river, a meander and an invisible channel.
+- [x] Put stones, solid drops, Pour, Splash and the hot stick through the same moving ellipsoid test. Check high speeds, residual volume, recoil, drain, contact waves, disabling and save recovery.
+
+### Terrain and renderer review
+
+- [x] Map the zoom-out gaps. Write up independent upstream plateau and downstream floodplain controls, the shoreline seam, seasonal water and the cost at each quality setting.
+- [ ] Review WebGPU costs and picture quality in a dedicated Max pass. Measure and document any improvements against matched scenes and inspect the resulting images.
+
+### Editing studies
+
+- [x] Compare parameter discovery, side-by-side edits and mapping in a wider panel, tree, grouped editors, floating windows, graph and spreadsheet views.
+- [x] Plan a wide bottom timeline in Edit tour, with clips, crossfades, optional automation, zoom and compact layouts. Retain one source of truth for cue and timeline editing.
+
+### Play a scene
+
+- [x] Build a 13-shot Macro Sessions arrangement with ordinary C and D fader routes, envelopes, editable cues and no required audio input.
+- [x] Measure all 13 sound handoffs, including the return. Trim the two jumps above 7 dB. Repeat on the final macro score before release.
+- [x] Check camera framing for the 36 revised shots and their affected cues at landscape, square, tablet and portrait sizes.
+- [x] Verify eight named variations per scene, including six or more values on each fader, assigned ranges, pinning and saved custom banks.
+- [x] Hold to audition without committing. Check pointer cancellation, keyboard release, lost focus, cue changes and a second audition. A tap applies the variation.
+- [x] Capture, name and recall personal variations. Add locks, randomization controls, mapping ranges, scale and response curves. Verify multi-target editing and stored banks.
+- [x] Play, stop, navigate, edit and restart Macro Sessions. Check ← and → in the regular scene view, tours, slideshow, Showcase, text, sliders, window handles and A/B.
+- [x] Browse collections, types and attributes together. Check live counts, resets and Find similar against the current scene, including keyboard and phone use.
+
+### Mix and listen
+
+- [x] Keep one mixer. Show pan, send, level, stereo meter, channel EQ, mute and solo per strip. Move the instruments, clocks, balances, room and master EQ out of Simulation. Keep signal input there.
+- [x] Confirm searches open the right channel or voice and band. Check pins, every LFO and sidechain destination, and device-limited layouts.
+- [x] Listen to a source from Probe. Resolve the waterfall, fire, birds and other supported sources. Keep existing solo and mute settings and end monitoring on exit.
+- [x] Review the remaining repeated settings and stale help paths. Check that physical lenses, focus and leaf controls have a consistent home.
+
+### Color studio and zones in 1.3
+
+- [ ] Add a Color window alongside Macros and Mixer with a live hue distribution, editable bands, spectrum selection, Q and falloff.
+- [ ] Solo, bypass, compare and reset without changing the saved grade. Make hue, chroma and brightness independent and support neutrals.
+- [ ] Edit palette stops, pick from Probe, map the grade across materials with soft boundaries and animate it using sliders, LFOs, sidechain and scene macros.
+- [ ] Check neutral identity, wrap at red, overlapping bands, HDR highlights, compact layouts and scene round trips.
+
+### Generative sound and picture in 1.3
+
+- [ ] Model reaction–diffusion on wet surfaces. Expose growth, diffusion, feeding, reset, masking and audio-reactive feedback controls.
+- [ ] Grow branching vines and roots toward damp surfaces with a bounded space colonization model. Let events change branching and play growth accents.
+- [ ] Capture live waterfall sound into the granular engine for pitched grains, reverse bursts, freeze, editable windows and modulation. Keep external input opt-in.
+- [ ] Advect pigments through the river, lip and pool. Hold a marbled print, export it and use its colors or coverage in Color and zones.
+- [ ] Audition and test linked presets and tours, shared clock behavior, clean bypass, stable GPU costs, low-power limits and restore behavior for all four.
+
+### Pulse, tape and landscape studies in 1.3
+
+- [ ] Pair two short tuned percussion figures, offset them a little at a time and let them align again. Show pulse position and duration to the next alignment. Send the two envelopes to independent visual controls.
+- [ ] Build a slow ambient set with drifting pitch, field textures and carefully voiced chords. Use the contrast between [The Seven Fields of Aphelion](https://www.allmusic.com/artist/the-seven-fields-of-aphelion-mn0002329819), Black Moth Super Rainbow and Biosphere. Check mono, stereo and the tour loop.
+- [ ] Check [phasing](https://stevereich.com/composition/piano-phase/) and [pulse-driven changes](https://stevereich.com/composition/music-for-18-musicians/) with original melodies, selectable timbres and conservative peaks.
+
+### Studio sound expansion in 1.3
+
+- [ ] Expand the interactive equalizer with band monitoring, audible bypass, live waveform and spectrum behind the curve. Retain keyboard control, frequency, gain, Q, cutoffs and output trim.
+- [ ] Add mid and side processing. Verify unity reconstruction, mono cancellation in Side, stereo separation and a clean return to ordinary stereo.
+- [ ] Add master bus glue with stereo linking, internal and external keys, high-pass detection, timing, gain reduction, range, mix and makeup. Confirm silent detector inputs stay silent. Keep the limiter last.
+- [ ] Add calibrated tape saturation, wow, flutter, warble, IPS speed, high frequency loss, stereo coupling, noise and a wet mix. Preserve a clean bypass.
+- [ ] Add separate tube stages before and after tape and an audible distortion stage. Give the tape insert its own hardware-style face with reels, level and saturation meters, signal-dependent movement and a reduced-motion treatment.
+- [ ] Add dedicated return channels with independent sends, level, pan, EQ and mute. Check for loops and silence with all sends closed.
+- [ ] Test input loss, sample rates, scene morphs, mute recovery, recording and LFO and sidechain automation.
+
+### Library and final checks
+
+- [x] Keep the familiar gallery, category selector, hover preview and Load and Morph actions. Compare preset browsers, retain the small useful ideas and check the optional filters with keyboard and touch.
+- [x] Audit every tooltip and name. Correct clear errors, test long labels and bring any broad reorganization to the user first.
+- [x] Verify removed scenes and effects are gone from search, tours, control lists, shaders, active galleries and docs.
+- [ ] After the systems are complete, run independent Max checks for bugs, rendering, interaction and weak content. Fix significant issues and rerun.
+- [ ] Then review the full library and macro banks against the new controls. Make deliberate revisions and fill gaps with new scenes.
+- [ ] Have independent judges inspect rendered results, controls and measured sound. Record the issues, verdicts and unresolved limits.
+
+### Capture and ship
+
+- [x] Decode a 15,360 × 8,640 synthetic PNG, including the full scene payload. Test small memory budgets and simulated cancellation and failure.
+- [x] Render a real frame at 3840 × 2160 with four samples and at 7680 × 4320 with one sample. Compare five full-view and interleaved image sets. Protect the film and transition field order.
+- [x] Check a full 16K print and the reflection grid visible at 8K. Verify frozen clocks, Escape, metadata import and normal limits on return.
+- [x] Compare moving fine detail at two resolutions in seven matched scenes.
+- [x] Run TypeScript, error-level lint, 498 simulation and integration checks, 42 audio checks including Chrome, 9 water-light tests and 13 Photo tests with Dawn. Refresh the gallery, guide and catalog.
+- [x] In Chrome, check keyboard actions, scene and tour URLs, PNG metadata and clipboard output, fake audio input, instrument playback, Photo, floating windows, saved laptop caps and the update notice with recovery.
+- [ ] Push source to main, publish the site and compare the hosted files, version and direct links.
+
 ## 1.2 • Water and studio
 
 - [x] [Independent audit](docs/TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
-- [x] Check the [417 scenes and 55 tours](CATALOG.md). Inspect 105 [paired views](docs/reviews/SCENES.md) and [29 Chrome renders](JURY.md#check-the-camera-in-chrome), including every new shot. The gallery contains renders taken in different phases of development.
+- [x] Check the [407 scenes and 55 tours](CATALOG.md). Inspect 105 [paired views](docs/reviews/SCENES.md) and [29 Chrome renders](JURY.md#check-the-camera-in-chrome), including every new shot. The gallery contains renders taken in different phases of development.
 - [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
-- [x] [Measure the audio](docs/audio/REVIEW.md) from 417 scenes. Check [55 tours and 379 exits](docs/audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
+- [x] [Measure the audio](docs/audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](docs/audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
 - [x] [Compare native rendering](PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
 - [x] [Document scene state, rendering and audio](docs/architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
 - [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](docs/audio/QA.md) explains the measurement method.
@@ -41,7 +138,6 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] **1.1.2** Copy an image after copying a URL. Verify a second Chrome tab receives one PNG and no text using the toolbar, Scene JSON, Shift+C and Ctrl+C. Keep the full-size restorable file on **C**. Exercise clipboard refusal, retry and ordinary text selection. Discord desktop and the operating system clipboard remain untested.
 - [x] Put Loop in the tour picker and player, keep it on for all built-in tours, and allow a single pass. Keep the dedicated one-minute Showcase separate.
 - [x] Retain 80s cartoon and merge the two Anime finishes into a single slider. Preserve the existing scene, A/B and tour links. Check 18 texture modes, 1,696 numeric controls and 1,583 modulation targets.
-- [x] Separate the flooded floor surfaces in Platform Zero and check the same moving camera with reflections turned on and off.
 
 ## Release 1.1 at a glance
 

@@ -94,6 +94,9 @@ export class OpticalClock {
   private local = 0
   private active = false
   private recording = false
+  fork() {
+    return Object.assign(new OpticalClock(), this)
+  }
   reset() {
     this.previous = -1
     this.recording = this.active = false

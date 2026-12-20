@@ -1,6 +1,8 @@
 import probeStyles from './styles/probe.css'
 import { foundation } from './foundation'
 import './color'
+import './performance-pad'
+import { mixKey, mixerBuses, type Bus } from '../sim/mixer'
 import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
 import type { Settings } from '../sim/settings'
@@ -13,10 +15,16 @@ export class SceneProbe extends LitElement {
     reading: { attribute: false },
     pinned: { type: Boolean },
     settings: { attribute: false },
+    listen: { attribute: false },
+    playing: { type: Boolean },
+    paused: { type: Boolean },
   }
   declare reading: Reading | undefined
   declare pinned: boolean
   declare settings: Settings
+  declare listen: (bus: Bus) => (() => void) | undefined
+  declare playing: boolean
+  declare paused: boolean
   static override styles = [...foundation, probeStyles]
   private point?: { x: number; y: number }
   move(p: { x: number; y: number }) {
@@ -30,6 +38,32 @@ export class SceneProbe extends LitElement {
   }
   protected override updated() {
     if (this.reading && !this.point) this.move(this.reading)
+  }
+  private monitor(id: NonNullable<Reading['audio']>) {
+    const s = this.settings
+    const channel = mixerBuses.find((strip) => strip.id === id)!
+    const muted = s[mixKey(id, 'Mute')] >= 0.5
+    const silent = !channel.sources.some((key) => s[key] > 0)
+    const closed = s[mixKey(id, 'Room')] <= -60 && s[mixKey(id, 'Dry')] <= -60
+    const hint =
+      'Hear the ' +
+      channel.name +
+      ' channel, including its effects. Other channels fade back in when you release. The mixer keeps your mutes and solos.'
+    const cause = muted ? 'muted' : silent ? 'sources at zero' : closed ? 'level and send closed' : ''
+    return html`<div class="listen">
+      ${
+        cause
+          ? html`<span>${channel.name} · ${cause}</span>`
+          : this.paused
+            ? html`<span>Resume to hear ${channel.name}</span>`
+            : !this.playing
+              ? html`<button type="button" aria-description="Enable the scene soundtrack so you can listen to ${channel.name} in isolation."
+          @click=${() => emit(this, 'start-sound', null)}>${icon('sound', 15)} Enable sound</button>`
+              : html`<performance-pad momentary .label=${'Hold to hear ' + channel.name} .hint=${hint} .preview=${() => this.listen(id)}></performance-pad>`
+      }
+      <button type="button" aria-label="Open ${channel.name} in Mixer" aria-description="Edit this channel in the Mixer."
+        @click=${() => emit(this, 'open-mixer', silent ? channel.sources[0] : mixKey(id, muted ? 'Mute' : 'Dry'))}>Mixer</button>
+    </div>`
   }
   protected override render() {
     const p = this.reading
@@ -74,6 +108,7 @@ export class SceneProbe extends LitElement {
               }}>Macro here · 1∶8</button>`
                 : nothing
             }
+            ${p.audio ? this.monitor(p.audio) : nothing}
             <color-studio .settings=${this.settings} .sample=${p}></color-studio>
           </article>
         </section>`

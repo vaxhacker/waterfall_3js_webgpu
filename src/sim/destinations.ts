@@ -2,7 +2,6 @@ import { framingKeys } from './framing'
 import { foundryTerrain } from './foundry'
 import { hallTerrain } from './liminal'
 import { machineTerrain } from './machines'
-import { transitTerrain } from './transit-station'
 import { maskTerrain } from './mask'
 import { terraceTerrain } from './terraces'
 import { meridianTerrain } from './meridian-controls'
@@ -13,7 +12,6 @@ const terrain = new Set<Parameter>([
   ...foundryTerrain,
   ...hallTerrain,
   ...machineTerrain,
-  ...transitTerrain,
   ...maskTerrain,
   ...terraceTerrain,
   ...meridianTerrain,

@@ -1,10 +1,10 @@
 import { focusPlane } from './close-focus'
 import { focalLength } from './lens'
-import { riverFlow } from './discharge'
+import { riverFlow, riverVelocity } from './discharge'
 import { mixtureProperties } from './liquid-mix'
 import { copySettings, type Settings } from './settings'
 
-export { riverFlow }
+export { riverFlow, riverVelocity }
 
 export const riverProfiles = {
   'Quiet bend': {
@@ -47,12 +47,6 @@ export const riverProfiles = {
     rapids: 0.54,
   },
 } satisfies Record<string, Partial<Settings>>
-
-export function riverVelocity(s: Settings) {
-  if (!s.riverEnabled) return 0
-  const speed = s.riverLinked ? riverFlow(s) / (s.riverWidth * s.riverDepth) : s.riverVelocity
-  return speed * (1 - s.freeze / 100) * (s.riverLinked ? s.fallDirection : 1)
-}
 
 export function riverSurface(s: Settings) {
   return s.riverLinked

@@ -1,3 +1,4 @@
+import type { OrbResponse } from '../sim/sphere-contacts'
 import type { Settings } from '../sim/settings'
 import { SuspendedField, sphereFloats, headerLength, sphereStride } from '../sim/suspended'
 
@@ -18,9 +19,16 @@ export class SpherePass {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
   }
-  prepare(s: Settings, time: number, preview: boolean, background: GPUTextureView) {
+  prepare(
+    s: Settings,
+    time: number,
+    preview: boolean,
+    background: GPUTextureView,
+    impacts?: readonly (OrbResponse | undefined)[],
+    travel = 0,
+  ) {
     const { device, field } = this
-    field.update(s, time, preview)
+    field.update(s, time, preview, impacts, travel)
     device.queue.writeBuffer(this.buffer, 0, field.data, 0, headerLength + field.count * sphereStride)
     this.group = this.bindings.get(background)
     if (!this.group) {

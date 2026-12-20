@@ -23,9 +23,6 @@ export const foundryBank: ParameterBankSpec = {
         'outfallWidth',
         'outfallHeight',
         'outfallFlow',
-        'cityBridge',
-        'cityTraffic',
-        'cityMotion',
       ],
     },
     {
@@ -63,6 +60,7 @@ export const foundryBank: ParameterBankSpec = {
       fields: [
         'cityBasin',
         'cityOpenSpan',
+        'cityMotion',
         'cityStop',
         'cityCloudHeight',
         'cityCloudSize',

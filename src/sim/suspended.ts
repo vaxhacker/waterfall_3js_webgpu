@@ -1,10 +1,11 @@
+import { riverAt, riverPoint } from './channel'
+import type { OrbResponse } from './sphere-contacts'
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
 
-// Large globules are suspended scenery. They move in simulation time and
-// stay on their rails when the camera orbits. Interactive drops and stones
-// remain in the solver. The limit also sizes the GPU instance table.
+// One geometry model feeds the fixed-step solver, the pointer tools and
+// the GPU instance table. Rendering can skip the optical merge in previews.
 export const primaries = 32
 export const satellites = 64
 export const sphereLimit = primaries + satellites
@@ -82,6 +83,150 @@ export const suspension = defineDials({
     '',
     'Bring the first sphere to the group center. Turn down for an unbroken ring.',
   ],
+  orbAnchor: [
+    0,
+    'Anchor blend',
+    0,
+    2,
+    0.01,
+    '',
+    'Zero uses pool coordinates. One follows the shaped lip. Two follows the river, or the lip when the river is off. Values in between travel smoothly.',
+  ],
+  orbAlong: [
+    4.5,
+    'Distance upstream',
+    0,
+    20,
+    0.01,
+    'm',
+    'Measure along the river from its lip. The group stops at the channel source if the river is shorter.',
+  ],
+  orbAcross: [
+    0,
+    'Across channel',
+    -100,
+    100,
+    0.1,
+    '%',
+    'Cross the real channel from left bank through its center to the opposite bank. Follows bends and changes in width.',
+  ],
+  orbClear: [
+    1.9,
+    'Height over water',
+    0,
+    12,
+    0.01,
+    'm',
+    'Height of the orbit center over the lip or river. Individual beads stay above the local surface.',
+  ],
+  orbBend: [
+    1,
+    'Follow bends',
+    0,
+    1,
+    0.01,
+    '',
+    'Turn the orbit with the river centerline. Reduce this to face a fixed camera as the channel bends.',
+  ],
+  orbRide: [
+    0,
+    'Ride the current',
+    -1,
+    1,
+    0.01,
+    '×',
+    'Use the river travel clock to shuttle between the source and the lip. Flip the sign to set off upstream.',
+  ],
+  orbContact: [
+    1,
+    'Sphere contact',
+    0,
+    1,
+    0.01,
+    '',
+    'Transfer pressure from poured water, splashes, thrown stones and objects. Zero lets them pass through without moving the lenses.',
+  ],
+  orbTether: [
+    1.14,
+    'Tether frequency',
+    0.18,
+    5,
+    0.01,
+    'Hz',
+    'Control how quickly a displaced sphere springs back to its orbit after a hit.',
+  ],
+  orbSettle: [
+    0.45,
+    'Tether damping',
+    0.08,
+    1.5,
+    0.01,
+    '',
+    'Damp the return spring. Low values ring after a hit. At one the sphere returns without overshoot.',
+  ],
+  orbPush: [
+    1.45,
+    'Impact recoil',
+    0,
+    5,
+    0.01,
+    '×',
+    'Scale motion of the whole sphere when mass strikes the surface. Small satellites yield more readily.',
+  ],
+  orbRebound: [
+    0.46,
+    'Sphere rebound',
+    0,
+    1,
+    0.01,
+    '',
+    'Return this fraction of incoming normal speed on a firm hit. Viscous liquids and the global bounce control modify the response.',
+  ],
+  orbPierce: [
+    14,
+    'Breakthrough speed',
+    0.5,
+    80,
+    0.1,
+    'm/s',
+    'Fast solids can punch through the film. Surface tension raises the threshold. Dense stones break through more easily than cork.',
+  ],
+  orbWaves: [
+    1,
+    'Contact ripples',
+    0,
+    3,
+    0.01,
+    '×',
+    'Spread a damped circular pulse away from the most recent impact. Light refracts and reflects across the moving wave.',
+  ],
+  orbCapture: [
+    0.67,
+    'Catch the pour',
+    0,
+    1,
+    0.01,
+    '',
+    'Volume of each striking drop captured by the liquid lens. The remaining water is shed as smaller droplets.',
+  ],
+  orbDrain: [
+    2.6,
+    'Drain half-life',
+    0.1,
+    28,
+    0.01,
+    's',
+    'Time for half of the additional liquid volume to drain away. The original sphere returns to its normal size.',
+  ],
+  orbSplash: [
+    1,
+    'Sphere spray',
+    0,
+    3,
+    0.01,
+    '×',
+    'Scale the number of droplets ejected by impacts and draining beads. Zero removes the secondary spray.',
+  ],
   orbX: [0, 'Sphere center X', -12, 12, 0.01, 'm', 'Move the whole arrangement from bank to bank.'],
   orbY: [
     2.7,
@@ -95,8 +240,8 @@ export const suspension = defineDials({
   orbZ: [
     2.4,
     'Sphere center Z',
-    -10,
-    16,
+    -27,
+    34,
     0.01,
     'm',
     'Positive values bring the group downstream, toward the usual camera. Negative values take it into the fall.',
@@ -439,7 +584,64 @@ export const sphereRecipes = {
     orbTint: 0.82,
     orbGlow: 0.13,
   },
-  'As poured': { orbCount: 6, orbSatellites: 14, orbMaterial: 100, orbRing: 0.8, orbRipple: 0.012, orbFilm: 0 },
+  'Crest pearls': {
+    orbAnchor: 1,
+    orbCount: 5,
+    orbRadius: 0.43,
+    orbWidth: 1.75,
+    orbClear: 1.08,
+    orbHeight: 0.52,
+    orbSatellites: 8,
+    orbFilm: 0.84,
+    orbGap: 0.48,
+    orbPush: 1.8,
+  },
+  'Follow a bend': {
+    orbAnchor: 2,
+    riverEnabled: true,
+    orbAlong: 5,
+    orbRide: 0.38,
+    orbCount: 1,
+    orbLead: 1,
+    orbRadius: 0.76,
+    orbSatellites: 10,
+    orbClear: 1.4,
+    orbDrift: 0.075,
+    orbMirror: 0.43,
+    orbFilm: 0.46,
+  },
+  'Punch through': {
+    orbCount: 1,
+    orbLead: 1,
+    orbRadius: 1.15,
+    orbY: 2.15,
+    orbPierce: 4.2,
+    orbPush: 2.8,
+    orbWaves: 1.42,
+    orbSplash: 1.72,
+    orbTether: 0.74,
+    orbSettle: 0.3,
+  },
+  'Feed a lens': {
+    orbCount: 1,
+    orbRadius: 0.71,
+    orbLead: 1,
+    orbDrift: 0,
+    orbElastic: 0.1,
+    orbPulse: 0,
+    orbCapture: 1,
+    orbDrain: 10,
+    orbMirror: 0.22,
+    orbRipple: 0.015,
+  },
+  'As poured': {
+    orbCount: 6,
+    orbSatellites: 14,
+    orbMaterial: 100,
+    orbRing: 0.8,
+    orbRipple: 0.012,
+    orbFilm: 0,
+  },
   Off: { orbCount: 0 },
 } satisfies Record<string, Partial<Settings>>
 
@@ -470,9 +672,33 @@ function random(seed: number, i: number, lane: number) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
 
+export function sphereAnchor(s: Settings, travel = 0) {
+  const amount = Math.min(1, s.orbAnchor)
+  if (!amount) return { x: s.orbX, y: s.orbY, z: s.orbZ, yaw: 0, distance: 0 }
+  const length = s.riverLength
+  const offset = Math.min(length, s.orbAlong) - travel * s.orbRide
+  // Reflect travel at both ends. Never wrap across a whole waterfall.
+  const loop = ((offset % (2 * length)) + 2 * length) % (2 * length)
+  const distance = s.riverEnabled ? Math.max(0, s.orbAnchor - 1) * Math.min(loop, 2 * length - loop) : 0
+  const point = riverPoint(s, distance, s.orbAcross * 0.005)
+  let yaw = 0
+  if (distance > 0 && s.orbBend) {
+    const front = riverPoint(s, Math.max(0, distance - 0.08))
+    const rear = riverPoint(s, Math.min(length, distance + 0.08))
+    yaw = Math.atan2(rear.x - front.x, front.z - rear.z) * s.orbBend * Math.min(1, distance)
+  }
+  return {
+    x: lerp(s.orbX, point.x, amount),
+    y: lerp(s.orbY, point.y + s.orbClear, amount),
+    z: lerp(s.orbZ, point.z, amount),
+    distance,
+    yaw,
+  }
+}
+
 // Each instance holds a center and equatorial radius, polar radius,
-// tint and phase, followed by a link to an optional touching neighbor.
-export const sphereStride = 12
+// tint and phase, a link to a touching neighbor, and a surface impulse.
+export const sphereStride = 16
 export const headerLength = 20
 export const sphereFloats = headerLength + sphereLimit * sphereStride
 export const shadeCount = 4
@@ -485,7 +711,13 @@ export class SuspendedField {
   private readonly casts = new Int16Array(shadeCount)
   count = 0
 
-  update(s: Settings, time: number, preview = false) {
+  update(
+    s: Settings,
+    time: number,
+    preview = false,
+    impacts?: readonly (OrbResponse | undefined)[],
+    travel = 0,
+  ) {
     const primary = Math.max(0, Math.min(primaries, Math.round(s.orbCount)))
     this.shades.fill(0)
     if (!primary) {
@@ -497,8 +729,9 @@ export class SuspendedField {
     this.count = n
     const { ior, mirror, absorption } = sphereOptics(s)
     const seed = Math.round(s.orbSeed)
+    const anchor = sphereAnchor(s, travel)
     const roll = s.orbRoll * radians,
-      yaw = s.orbYaw * radians
+      yaw = s.orbYaw * radians + anchor.yaw
     const cr = Math.cos(roll),
       sr = Math.sin(roll),
       cy = Math.cos(yaw),
@@ -545,9 +778,9 @@ export class SuspendedField {
         const v = extent * s.orbHeight * Math.sin(angle)
         const depth = extent * s.orbDepth * Math.cos(2 * angle + phase * (1 - s.orbRing))
         const tangent = u * cr - v * sr
-        x = s.orbX + tangent * cy - depth * sy + s.orbDrift * Math.cos(phase + 0.79 * clock)
-        y = s.orbY + v * cr + u * sr + s.orbDrift * Math.sin(phase + clock)
-        z = s.orbZ + tangent * sy + depth * cy + 0.54 * s.orbDrift * Math.cos(phase + 0.61 * clock)
+        x = anchor.x + tangent * cy - depth * sy + s.orbDrift * Math.cos(phase + 0.79 * clock)
+        y = anchor.y + v * cr + u * sr + s.orbDrift * Math.sin(phase + clock)
+        z = anchor.z + tangent * sy + depth * cy + 0.54 * s.orbDrift * Math.cos(phase + 0.61 * clock)
         r =
           s.orbRadius *
           (1 - s.orbSpread * (i === 0 ? 0 : Math.sqrt(random(seed, i, 0)))) *
@@ -565,8 +798,18 @@ export class SuspendedField {
         z = a[p + 2]! + Math.sin(turn) * separation * radial
       }
       r = Math.max(0.004, r)
+      const contact = s.orbContact && impacts?.[i]
+      let stretch = 1
+      if (contact) {
+        x += contact.offset.x
+        y += contact.offset.y
+        z += contact.offset.z
+        r = Math.cbrt(r * r * r + contact.volume)
+        stretch += 0.18 * contact.wave * Math.sin(contact.age * 22)
+      }
       const spring = Math.min(8, capillaryHz(s, r)) * tau * time
       const shape =
+        stretch *
         s.orbStretch *
         Math.exp(
           (0.42 * s.orbElastic * Math.sin(phase + spring + 0.47 * clock)) /
@@ -575,7 +818,10 @@ export class SuspendedField {
       const equator = r / Math.sqrt(shape),
         pole = r * shape
       a[k] = x
-      a[k + 1] = Math.max(y, pole + 0.018)
+      const base = s.orbAnchor
+        ? (riverAt(s, x, z)?.height ?? (s.orbAnchor <= 1 ? 6.48 : 0)) * Math.min(1, s.orbAnchor)
+        : 0
+      a[k + 1] = Math.max(y, base + pole + 0.018)
       a[k + 2] = z
       a[k + 3] = equator
       a[k + 4] = pole
@@ -583,6 +829,14 @@ export class SuspendedField {
       a[k + 6] = phase
       a[k + 7] = r
       a[k + 8] = a[k + 9] = a[k + 10] = a[k + 11] = 0
+      a[k + 12] = a[k + 13] = a[k + 14] = a[k + 15] = 0
+      if (contact) {
+        a[k + 10] = contact.age
+        a[k + 12] = contact.normal.x
+        a[k + 13] = contact.normal.y
+        a[k + 14] = contact.normal.z
+        a[k + 15] = contact.wave * s.orbWaves
+      }
       if (i < primary && s.orbCaustic > 0) {
         for (let j = 0; j < shadeCount; j++) {
           const id = this.casts[j]!

@@ -3,7 +3,9 @@
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { checkProbeHold } from './probe-listen.mjs'
 import { exerciseMacros } from './scene-macros.mjs'
+import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { chromium } from 'playwright-core'
 
@@ -12,9 +14,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-   import './src/ui/tip'
+   import {createHintReview} from './tests/parameter-review.mjs'
+   import {controlHint} from './src/ui/tip'
    import './src/ui/inspector'
+   import './src/ui/mixer'
    import './src/ui/scene-macros'
+   import './src/ui/probe'
    import './src/ui/math'
    import './src/ui/slides'
    import {equations, topics} from './src/sim/equations'
@@ -23,7 +28,7 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={createHintReview,controlHint,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import './src/ui/browser'
    import {controls,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -158,7 +163,7 @@ try {
     .evaluateAll((items) =>
       Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.textContent.trim()])),
     )
-  assert.match(paths.audioTempo, /Sound › Make sound › Rhythm › Shared clock/)
+  assert.match(paths.audioTempo, /Mixer › Rhythm › Shared clock/)
   assert.match(paths.tempo, /LFO › Sync to tempo/)
   await find.fill('mOoN styLe')
   await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
@@ -194,7 +199,9 @@ try {
       ),
     ),
   )
+  await checkParameterHints(page, inspector)
   await exerciseMacros(inspector)
+  await checkProbeHold(page)
   const result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),
@@ -203,12 +210,19 @@ try {
     const root = inspector.shadowRoot
     const issues = []
     const locations = {}
+    const hints = window.model.createHintReview()
+    const captured = new WeakMap()
+    function record(key, path) {
+      locations[key] ??= []
+      const paths = locations[key]
+      if (!paths.includes(path)) paths.push(path)
+    }
     function capture(control, key) {
-      if (!key || locations[key]) return
-      if (control.getRootNode().host.localName === 'scene-macros') {
-        locations[key] = 'Macros'
-        return
-      }
+      // A permanent control below a disclosure stays in place as it opens.
+      // Record each instance once, but follow editors that switch parameters.
+      if (!key || captured.get(control) === key) return
+      captured.set(control, key)
+      if (control.getRootNode().host.localName === 'scene-macros') return record(key, 'Macros')
       const path = []
       let top = control
       for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
@@ -216,8 +230,14 @@ try {
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
         if (node.localName === 'lfo-rack' && key !== 'tempo') path.unshift('LFO ' + node.channel)
-        if (node.localName === 'side-chain') path.unshift('Audio visualizer')
-        if (node.localName === 'sound-studio') path.unshift('Make sound')
+        if (node.localName === 'side-chain')
+          path.unshift(node.shadowRoot.querySelector('.source-heading').textContent.trim())
+        if(node.localName==='sound-mixer'){
+          const strip=node.selection
+          const group=key==='audioLevel'?'Master':strip?'Channels › '+strip.name:node.panel
+          const trail=path.filter(label=>label!==strip?.name&&label!==node.panel)
+          return record(key, ['Mixer', group, ...new Set(trail)].join(' › '))
+        }
         if (
           node.parentNode?.localName === 'section' ||
           node.parentNode?.host?.localName === 'rhythm-studio'
@@ -237,7 +257,7 @@ try {
       }
       // Recipes list changed controls from any tab, not their home panels.
       if (path.includes('Scene recipe')) return
-      locations[key] = [inspector.tab, ...new Set(path)].join(' › ')
+      record(key, [inspector.tab, ...new Set(path)].join(' › '))
     }
     async function collect(start = root) {
       await inspector.updateComplete
@@ -252,7 +272,12 @@ try {
         roots.push(...children.map((node) => node.shadowRoot))
       }
       const fields = (selector) => roots.flatMap((r) => [...r.querySelectorAll(selector)])
-      for (const toggle of fields('button[data-setting]')) capture(toggle, toggle.dataset.setting)
+      for (const r of roots) hints.inspect(r)
+      for (const picker of fields('[data-setting]')) {
+        capture(picker, picker.dataset.setting)
+        if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
+          issues.push(picker.dataset.setting)
+      }
       for (const slider of fields('flow-slider')) {
         capture(slider, slider.param)
         await slider.updateComplete
@@ -260,6 +285,7 @@ try {
         const input = shadow.querySelector('input')
         if (
           !input?.labels.length ||
+          window.model.controlHint(input)?.heading !== input.labels[0].textContent.trim() ||
           !input.getAttribute('aria-description') ||
           !Number.isFinite(input.valueAsNumber)
         )
@@ -274,6 +300,8 @@ try {
           shadow.querySelector('.channels button[aria-label^="Sidechain · "]')
         )
           mapped.add(slider.param)
+        hints.inspect(shadow, slider.param)
+        hints.inspect(shadow.querySelector('precise-value')?.shadowRoot, slider.param)
         seen.add(slider.param)
       }
       for (const field of fields('flow-select')) {
@@ -300,24 +328,9 @@ try {
     for (const nav of root.querySelectorAll('nav button')) {
       nav.click()
       await collect()
-      for (const button of root.querySelectorAll('.advanced, .sound-modes button')) {
+      for (const button of root.querySelectorAll('.advanced')) {
         button.click()
         await collect()
-        if (inspector.tab === 'Sound') {
-          const sound = root.querySelector('sound-studio')
-          if (sound) {
-            const rack = sound.shadowRoot.querySelector('sound-mixer')
-            const strips = [...(rack?.shadowRoot.querySelectorAll('mix-strip') ?? [])]
-            if (strips.length) {
-              for (const strip of strips) {
-                strip.expanded = true
-                strip.shadowRoot.querySelector('details.tone').open = true
-              }
-              await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-              await collect()
-            }
-          }
-        }
         if (inspector.expanded === 'Color studio') {
           const studio = root.querySelector('color-studio')
           for (const button of studio.shadowRoot.querySelectorAll('.targets button')) {
@@ -332,6 +345,32 @@ try {
         }
       }
     }
+    const mixer=document.createElement('sound-mixer')
+    mixer.settings=inspector.settings
+    document.body.append(mixer)
+    await mixer.updateComplete
+    const consoleRoot=mixer.shadowRoot
+    for (const strip of consoleRoot.querySelectorAll('mix-strip')) {
+      await strip.updateComplete
+      strip.shadowRoot.querySelector('.name').click()
+      await mixer.updateComplete
+      await collect(consoleRoot)
+    }
+    for (const page of consoleRoot.querySelectorAll('button[data-section]')) {
+      page.click()
+      await mixer.updateComplete
+      await collect(consoleRoot)
+      const eq=consoleRoot.querySelector('eq-studio')
+      if(eq)for(const band of eq.shadowRoot.querySelectorAll('.bands button')) {
+        band.click()
+        await collect(consoleRoot)
+      }
+    }
+    for(const key of ['audioLevel','audioEqEGain','audioMixFallsSolo','audioMixBellsAirHz','audioTempo']){
+      if(!await mixer.reveal(key))issues.push('Jump to '+key)
+    }
+    mixer.remove()
+    inspector.expanded = ''
     for (const patch of [
       { tab: 'LFO', envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true },
       { tab: 'LFO', syncA: true, syncB: true, syncC: true, syncD: true },
@@ -365,6 +404,7 @@ try {
     return {
       issues,
       locations,
+      hints: hints.report(),
       missing: window.schema.filter((key) => !seen.has(key)),
       missingRoutes: window.mappable.filter((key) => !mapped.has(key)),
       seen: seen.size,
@@ -376,9 +416,11 @@ try {
   delete result.locations
   if (process.argv.includes('--write-paths')) {
     const groups = {}
-    for (const [key, path] of Object.entries(locations)) {
+    const others = []
+    for (const [key, [path, ...more]] of Object.entries(locations)) {
       groups[path] ??= []
       groups[path].push(key)
+      if (more.length) others.push(`  ${JSON.stringify(key)}: ${JSON.stringify(more)},`)
     }
     const data = Object.entries(groups)
       .sort(([a], [b]) => a.localeCompare(b))
@@ -386,10 +428,11 @@ try {
       .join('\n')
     await writeFile(
       'src/ui/setting-locations.ts',
-      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\n`,
+      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
     )
   }
   assert.deepEqual(result.issues, [])
+  assert.deepEqual(result.hints.empty, [])
   assert.deepEqual(result.missing, [])
   assert.deepEqual(result.missingRoutes, [])
   const chooser = (label) => page.getByLabel(label, { exact: true })
@@ -407,8 +450,9 @@ try {
   await page.getByRole('button', { name: 'Interface glass' }).click()
   await chooser('Text mode').selectOption('PlayStation')
   await chooser('Window theme').selectOption('Aero glass')
-  await page.getByRole('button', { name: 'Camera & motion' }).click()
+  await button('Motion').click()
   await chooser('Camera path').selectOption('Drift')
+  await button('Render').click()
   await page.getByRole('button', { name: 'Glitch & bash' }).click()
   await page.getByRole('button', { name: 'Bash image' }).click()
   assert.ok(await page.evaluate(() => document.querySelector('flow-inspector').settings.glitch > 0))
@@ -588,6 +632,53 @@ try {
   assert.ok(rect.y >= list.y && rect.y + rect.height <= list.y + list.height)
   const search = chooser('Search presets')
   const tags = library.getByRole('group', { name: 'Quick tags' })
+  const extra=tags.locator('.more')
+  const facets=library.locator('tag-filters')
+  assert.equal(await facets.count(),0)
+  await library.evaluate(el=>{
+    window.browseActions=[]
+    for(const action of ['choose','mix-with','morph'])el.addEventListener(action,()=>window.browseActions.push(action))
+  })
+  const selected=library.locator('.tile[data-scene="122"]')
+  await selected.hover()
+  const position=await library.locator('article').evaluate(a=>a.scrollTop)
+  await selected.locator('.favorite').click()
+  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'),'true')
+  await selected.locator('.similar').click()
+  assert.ok((await library.locator('h3').textContent()).includes('Similar to'))
+  assert.equal(await cards.count(),24)
+  assert.equal(await selected.count(),0)
+  await library.locator('.back').click()
+  assert.ok(Math.abs(await library.locator('article').evaluate(a=>a.scrollTop)-position)<2)
+  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'),'true')
+  await tags.locator('.saved').click()
+  assert.equal(await cards.count(),1)
+  await selected.hover()
+  await selected.locator('.favorite').click()
+  assert.equal(await cards.count(),0)
+  await library.getByText('Show all scenes').click()
+  assert.equal(await tags.locator('.saved').getAttribute('aria-pressed'),'false')
+  await extra.click()
+  await facets.getByRole('tab',{name:'Character'}).press('ArrowRight')
+  assert.equal(await facets.getByRole('tab',{name:'Material'}).getAttribute('aria-selected'),'true')
+  await facets.locator('[data-key="#spheres"]').click()
+  const spheres=await cards.count()
+  assert.ok(spheres>=8)
+  await facets.locator('[data-key="#mercury"]').click()
+  assert.ok(await cards.count()>spheres)
+  await cards.first().locator('scene-thumb img').waitFor()
+  await cards.first().hover()
+  await page.screenshot({path:'.cache/library-facets.png'})
+  const narrowed=await cards.locator('strong').allTextContents()
+  await extra.click()
+  assert.equal(await facets.count(),0)
+  assert.deepEqual(await cards.locator('strong').allTextContents(),narrowed)
+  await tags.getByRole('button',{name:'Remove Mercury filter'}).click()
+  assert.equal(await cards.count(),spheres)
+  await extra.click()
+  await facets.locator('.clear').click()
+  await extra.click()
+  assert.deepEqual(await page.evaluate(()=>window.browseActions),[])
   const night = tags.getByRole('button', { name: 'Filter by night' })
   await search.fill('rain')
   const rainCount = await cards.count()
@@ -714,6 +805,12 @@ try {
     )
     assert.ok((await search.boundingBox()).width >= 90, 'Search input width at ' + width)
     if (width === 390) await page.screenshot({ path: '.cache/library-mobile.png' })
+    await extra.click()
+    await facets.getByRole('tab',{name:'Sound'}).click()
+    assert.ok((await library.locator('article').boundingBox()).height>96,`grid at ${width}×${height}`)
+    assert.ok(await library.evaluate(el=>el.shadowRoot.querySelector('section').scrollWidth<=el.shadowRoot.querySelector('section').clientWidth+1))
+    if(width===390)await page.screenshot({ path: '.cache/library-mobile-facets.png' })
+    await extra.click()
   }
   await page.setViewportSize({ width: 1200, height: 800 })
   // Switching between detail, live tile and hover must release the previous

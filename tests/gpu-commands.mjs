@@ -6,12 +6,20 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'gpu/stage',
+      'gpu/photo',
+      'sim/photo',
+      'sim/photo-png',
+      'sim/photo-proof',
+      'sim/png',
       'gpu/reconstruction',
       'sim/device-budget',
       'gpu/cache',
       'gpu/field',
       'gpu/props',
       'sim/tours',
+      'sim/macro-sessions',
+      'sim/macro-dials',
+      'sim/macros',
       'gpu/renderer',
       'gpu/probe',
       'sim/settings',
@@ -23,7 +31,11 @@ const { outputFiles } = await build({
       'sim/environment',
       'sim/performance',
       'sim/water-light',
+      'sim/stability',
+      'ui/stability',
       'sim/suspended',
+      'sim/sphere-contacts',
+      'sim/channel',
       'ui/suspended',
       'sim/whitewater',
       'sim/lens',
@@ -87,7 +99,7 @@ function resource(spec) {
   return object
 }
 export function deviceForAudit() {
-  const log = { draws: [], uniforms: [], samples: [], dispatches: [], copies: [], live: 0, peak: 0 }
+  const log = { draws: [], uniforms: [], samples: [], dispatches: [], waveCopies: [], copies: [], live: 0, peak: 0 }
   const pipeline = (spec) => ({
     ...spec,
     getBindGroupLayout: (i) => spec.layout?.bindGroupLayouts?.[i] ?? {},
@@ -161,7 +173,11 @@ export function deviceForAudit() {
         beginRenderPass: pass,
         beginComputePass: pass,
         copyTextureToTexture: noop,
-        copyBufferToBuffer: noop,
+        copyBufferToBuffer(from, start, to, offset, bytes) {
+          from.use()
+          to.use()
+          log.waveCopies.push({from, start, to, offset, bytes})
+        },
         clearBuffer: noop,
         copyTextureToBuffer: (source) => log.copies.push(source.origin),
         finish: noop,

@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit'
-import type { Field } from './fields'
+import { emit, type Field } from './fields'
 import { pathFor } from './paths'
 import styles from './styles/control-path.css'
 
@@ -11,7 +11,13 @@ export class ControlPath extends LitElement {
   declare path?: string
   protected override render() {
     const path = this.path ?? (this.field ? pathFor(this.field) : '')
-    return html`<span class="path" dir="auto">${path}</span><slot></slot>`
+    const mixer = path.startsWith('Mixer')
+    return html`${
+      mixer
+        ? html`<button class="path" dir="auto" data-tip="Open this control in the mixer"
+      @click=${() => emit(this, 'open-mixer', this.field)}>${path} ↗</button>`
+        : html`<span class="path" dir="auto">${path}</span>`
+    }<slot></slot>`
   }
 }
 customElements.define('control-path', ControlPath)

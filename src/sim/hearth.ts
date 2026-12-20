@@ -26,6 +26,16 @@ export class Hearth {
   destination: 'Fire' | 'Pool' = 'Pool'
   remaining = 0
 
+  copy(other: Hearth) {
+    const { tip, velocity, wood, steamAt, ...state } = other
+    this.tip.copy(tip)
+    this.velocity.copy(velocity)
+    this.steamAt.copy(steamAt)
+    Object.assign(this, state)
+    delete this.wood.overBrink
+    // Keep the shared contact point and velocity of this stick.
+    Object.assign(this.wood, wood, { p: this.tip, v: this.velocity })
+  }
   reset() {
     this.heat = this.wet = this.steam = this.steamAge = this.remaining = 0
     this.tip.set(-0.42, 1.32, 5.7)

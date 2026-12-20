@@ -8,7 +8,7 @@ import './recipes'
 
 const recipes = { audio: eqRecipes('audio'), chain: eqRecipes('chain') }
 
-class Equalizer extends SettingsPanel {
+export class Equalizer extends SettingsPanel {
   static override properties = {
     bus: {},
     selected: { state: true },
@@ -17,7 +17,7 @@ class Equalizer extends SettingsPanel {
     sampleRate: { type: Number },
   }
   declare bus: EQBus
-  declare private selected: number
+  declare selected: number
   declare floating?: boolean
   declare spectrum?: SpectrumReader
   declare sampleRate?: number
@@ -52,7 +52,7 @@ class Equalizer extends SettingsPanel {
         this.floating
           ? nothing
           : html`<strong>${name}</strong>
-        <small>${bus === 'chain' ? 'Filter the analysis signal. Mic, tab and file stay silent.' : 'Shape the mix before the final limiter and recording output.'}</small>
+        <small>${bus === 'chain' ? 'Filter what drives the sliders. Input EQ leaves the sound you hear unchanged.' : 'Shape the mix before the final limiter and recording output.'}</small>
         ${bank}`
       }
       <section>
@@ -69,7 +69,8 @@ class Equalizer extends SettingsPanel {
                 { name: label, id },
                 i,
               ) => html`<button type="button" aria-label=${name + ' · ' + id + ' · ' + label}
-              title=${label} aria-pressed=${this.selected === i}
+              aria-description="Select this frequency band to edit its gain and frequency."
+              aria-pressed=${this.selected === i}
               @click=${() => (this.selected = i)}>${id}</button>`,
             )}
           </div>
@@ -94,7 +95,7 @@ class Equalizer extends SettingsPanel {
       </section>
       ${
         this.floating
-          ? html`<details><summary>Output EQ presets</summary>${bank}</details>`
+          ? html`<details><summary aria-description="Replace the six output EQ bands, filters, trim and mix. Keep channel EQ.">Output EQ presets</summary>${bank}</details>`
           : html`<small>Drag a point or choose a band and use its sliders. Set mix to zero to bypass.</small>`
       }
     `

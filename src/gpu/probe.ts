@@ -15,6 +15,7 @@ export interface ProbePoint {
 export interface Reading extends ProbePoint {
   hex: string
   target?: 'Water' | 'Stone' | 'Plants' | 'Sky' | 'Fire'
+  audio?: 'Falls' | 'Birds' | 'Fire'
   label: string
   detail: string
   position: string
@@ -26,11 +27,12 @@ export interface Reading extends ProbePoint {
 // sample and one wave-grid cell with a single invocation, only while probing.
 // The linear color texture stores the material identifier in the unused
 // alpha channel. Read it before the display pass makes pixels opaque.
-export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target'> | undefined {
+export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
   if (id === 103) {
     const { ior, mirror } = sphereOptics(s)
     return {
       label: 'Suspended sphere',
+      audio: 'Falls',
       detail: `IOR ${ior.toFixed(3)} · ${Math.round(mirror * 100)}% silver`,
       target: 'Water',
     }
@@ -41,7 +43,6 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
       detail: 'VRML worlds',
     }
   if (id === 102) return { label: 'Office tower', detail: `Window lights · ${s.saverCity}×` }
-  if (id === 101) return { label: 'Pump manifold', detail: `${2 * s.pipeCells} lamps · ${s.flow} m³/s` }
   if (id === 47) return { label: 'Aquarium fish', detail: `${s.tankShoals} shoals · ${s.tankSize}×` }
   if (id === 63) return { label: 'Checkerball', detail: `${s.checkerBall} m · ${s.checkerSpin} Hz` }
   if (id === 85) return { label: 'Island machinery', detail: 'Meridian Isles', target: 'Stone' }
@@ -55,7 +56,7 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     return { label: 'City works', detail, target: 'Stone' }
   }
   if (id === 87)
-    return { label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
+    return { audio: 'Fire', label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
   if (id === 88)
     return { label: 'Gallery', detail: `${s.hallBays} bays · ${s.tileWidth} m tiles`, target: 'Stone' }
   if (id === 89) return { label: 'Gallery light', detail: `${s.tubeHue}° · ${s.tubePower}×` }
@@ -67,7 +68,6 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     }
   if (id === 94)
     return { label: 'Spillway mask', detail: `${s.maskFangs} teeth · ${s.maskScale}×`, target: 'Stone' }
-  if (id === 93) return { label: 'Transit station', detail: 'The Return Ticket', target: 'Stone' }
   if (id === 90)
     return { label: 'Carved stone', detail: `Cloud Terraces · ${s.terraceLevels} tiers`, target: 'Stone' }
   const plant: Record<number, string> = {
@@ -120,9 +120,10 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   if (!label) return
   if (id === 61 || id === 62)
     return { label, detail: `${s.toastFlap.toFixed(2)} Hz · ${Math.round(s.toastHeat * 100)}% brown` }
-  if (id === 43) return { label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
+  if (id === 43) return { audio: 'Fire', label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
   return {
     label,
+    ...(id === 41 ? { audio: 'Birds' as const } : {}),
     detail:
       id >= 44 && id <= 46
         ? 'Swimming · ' + s.swimSpeed.toFixed(2) + '×'
@@ -261,21 +262,26 @@ export class PixelProbe {
           : sim.bodies.find(
               (b) => b.kind !== 'Checkerball' && b.p.distanceToSquared(pos) < (b.radius + 0.025) ** 2,
             )
+      let water = false
       let label = '≈ ' + s.bed,
         detail: string = s.look
       if (body) {
+        water = body.kind === 'drop'
         label = '≈ ' + (body.kind === 'drop' ? s.liquid : body.kind)
         detail = `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s`
       } else if (pool) {
+        water = true
         label = '≈ ' + s.liquid + ' · pool'
         detail = `${velocity.toFixed(2)} m/s ↑ · ${Math.round(foam * 100)}% foam`
       } else if (z >= 0.999999) {
         label = 'Sky'
         detail = s.backdrop === 'Landscape' ? s.sky : s.backdrop
       } else if (s.riverEnabled && p.y > 6.25 && p.z < -3.2 && Math.abs(p.x) < s.riverWidth * 0.65 + 1) {
+        water = true
         label = '≈ River'
         detail = riverVelocity(s).toFixed(2) + ' m/s · ' + s.liquid
       } else if (p.y > 0 && p.y < 6.55 && p.z > -3.42 && p.z < 0.9 && Math.abs(p.x + 0.72) < 2.1 * s.lip) {
+        water = true
         label = '≈ ' + s.waterfallShape + ' falls'
         detail = riverFlow(s).toFixed(2) + ' m³/s · ' + s.liquid
       }
@@ -299,7 +305,7 @@ export class PixelProbe {
               closeup: macroPatch(pos.toArray(), eye.toArray()),
             }
           : {}),
-        ...found,
+        ...(found ?? (water ? { audio: 'Falls' as const, target:'Water' as const } : {})),
         ...(found && body && !found.target
           ? { detail: `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s` }
           : {}),

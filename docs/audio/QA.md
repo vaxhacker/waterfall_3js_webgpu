@@ -1,6 +1,8 @@
 # Cascɐdè 1.2 · Sound and music
 
-[417 scenes](REVIEW.md) · [36 mixes](MIXES.md) · [55 tours](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[407 scenes](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+
+Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
 Try [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) for five original dub techno arrangements, or [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=77307a) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
 

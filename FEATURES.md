@@ -12,7 +12,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and seven operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
-- [x] [105 paired views](docs/reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
+- [x] [98 paired views](docs/reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
 - [x] [Architecture diagrams](docs/architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
 
 ## Release 1.1.4
@@ -35,12 +35,12 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.1
 
-- [x] **[Scenes and tours](CATALOG.md)**. The index has 417 scenes and 55 tours with 379 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
+- [x] **[Scenes and tours](CATALOG.md)**. The index has 413 scenes and 56 tours with 388 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
 - [x] **[Whitewater](src/gpu/cataract.wgsl)**. Rolled crests, refracted background, grazing reflections, air pockets, shear, downstream breakup, spray at the toe and rafts of foam share the discharge and surface controls. A separate transparent pass preserves the waterline. [View the three angles](renders/River-to-pool.webp).
 - [x] **[17 materials](src/sim/liquids.ts)**. Check all 289 mixer combinations. [Sugar House](SYRUP.md) adds transmission, temperature, folding, gloss and coiling. Oil, magma, flowing sand and effluent use distinct shading and response models.
 - [x] **[Fire and snow](renders/Fire-in-snow.webp)**. A separate flame pass, snow melt and integrated motion clocks keep sparks and wind moving smoothly. A stronger gust changes velocity without restarting the weather. Fan, fog machine, barrel fires and steam all have inspector controls.
 - [x] **[Illustrated scenes](ART-DIRECTION.md)**. Includes 80s cartoon, a continuous Anime cel-to-digital control, DOS adventure, ink separation, scratchboard, monochrome, oils, studio CGI, [early-web 3D](renders/Wire.webp), old desktop themes and [classic screensavers](renders/Idle-time.webp). [Julia After Rain](renders/Julia.webp) uses the equation controls with the demo selector off.
-- [x] **[New landscapes](renders/New-worlds.webp)**. Cloud Terraces, Machine Garden, Moonfall, The Meridian Isles, Neon Runoff, Last Exit and The Return Ticket expose scenery and props through shared settings. Planetarium tools cover [eight worlds](renders/Planets.webp). Binary Light uses multiple suns.
+- [x] **[New landscapes](renders/New-worlds.webp)**. Cloud Terraces, Machine Garden, Moonfall, The Meridian Isles, Neon Runoff and The Empty Baths expose scenery and props through shared settings. Planetarium tools cover [eight worlds](renders/Planets.webp). Binary Light uses multiple suns.
 - [x] **[Two-scene crossfader](renders/Crossfader.webp)**. Scrub between two running simulations. Capture an endpoint, reverse or loop, keep the blend, return to the starting scene or copy the mix URL. Endpoint feedback clocks survive a moving fader.
 - [x] **[Audio visualizer](GUIDE.md#play-music-from-another-tab)** uses tab audio, a microphone, loopback, a file, generated audio or water impacts. Six responsive scenes and six matching detector patches use the same sidechain controls. Device selection and permissions stay out of links.
 - [x] **[Sound and modulation](GUIDE.md#score-a-scene)**. Synthesized audio, measured spaces, long tails, external compressor, input and output EQ, threshold ADSR and four assignable oscillators. The local microphone, file, internal mix and water pickups can drive the same destinations. Range, scale, amount and curvature are per connection.
@@ -66,7 +66,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 339 presets using the Ultra photorealistic material mode. See [all 417 renders](renders/Gallery.webp).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 339 presets using the Ultra photorealistic material mode. See [all 407 renders](renders/Gallery.webp).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 12 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve and gathering. Profile sketches and the shader share the same parameters. [Shape comparison](renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](renders/Headwaters.webp).
@@ -90,7 +90,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
 
-- [x] **417 scenes across 59 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 339 scenes start in the highest material mode.
+- [x] **413 scenes across 59 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 333 scenes start in the highest material mode.
 - [x] **Slideshow** under Tours, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Bitshift, Ring mod, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Four LFOs** have independently routable targets, six waveforms including Hold and Smooth random, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.
@@ -173,7 +173,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](src/sim/settings.ts).
 - [x] **Randomize** — seeded Coherent, Remix and All random modes, ten recipes, preview, reroll and fifteen groups of locks. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
 - [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a Cascɐdè PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
-- [x] **Live parameters** — The Lit audit covers 1,985 settings and 1,839 modulation targets. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
+- [x] **Live parameters** — The Lit audit covers 2,014 settings and 1,879 modulation targets. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
 - [x] **Visible math** — editable wave number, phase offset, harmonic amplitude, spatial modulation, damping and travel. Live swell plot, envelope discharge, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
 - [x] **Browser features** — pointer and touch controls, pinch zoom, keyboard shortcuts, fullscreen, optional sound design, clean PNG capture, WebM replay and video export and interface hiding.
 - [x] **TypeScript, Three.js, WebGPU and Lit** — strict compiler settings, reusable custom elements, Three.js math and geometry, custom render and compute passes. Lit and Three.js are the only runtime packages.
@@ -185,9 +185,9 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Cold Chrome startup with 3,129,802 initial request bytes in the 180-scene development build, no CPU image readbacks and an advancing simulation clock. The browser test also checks update notification, deferral, reload and recovery. See [measurement conditions](GUIDE.md#startup-and-frame-budget).
 - [x] All 446 Node tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
-- [x] Lit component checks for 1,985 settings, 1,839 modulation targets, conditional controls and filter and theme changes
+- [x] Lit component checks for 2,014 settings, 1,879 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including the automatic slideshow, tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [417 frames](renders/Gallery.webp) from the app and the offscreen WebGPU renderer. The [original 400-scene review](JURY.md) used Dawn on software Vulkan.
+- [x] [413 frames](renders/Gallery.webp) from the app and the offscreen WebGPU renderer. The [original 400-scene review](JURY.md) used Dawn on software Vulkan.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
-import { surfaces } from '../sim/environmental-acoustics'
-import { areaPresets, waterfallPresets } from '../sim/environmental-design'
+import './echo-map'
+import { areaPresets, echoKeys, waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './fields'
@@ -20,6 +20,10 @@ export const areaBank: ParameterBankSpec = {
   help: 'Blend the selected impulse with echoes from the scene. Reverb mix below sets the wet level. Area presets also set that mix and the timing.',
   recipes: areaPresets,
   fields: ['audioArea', 'audioListen', 'audioImmersion', 'audioAbsorb', 'audioScatter'],
+  groups: [
+    { title: 'Place source', fields: ['audioSourceX', 'audioSourceY', 'audioSourceZ'] },
+    { title: 'Reflection levels', fields: echoKeys },
+  ],
 }
 
 const names = {
@@ -33,9 +37,10 @@ const names = {
 
 // Keep the small live readout independent of slider and recipe updates.
 class EnvironmentalMeter extends LitElement {
-  static override properties = { room: { type: Boolean } }
+  static override properties = { room: { type: Boolean }, enabled: { type: Boolean } }
   static override styles = [...foundation, styles]
   declare room: boolean
+  declare enabled: boolean
   private chain?: Sidechain
   private timer = 0
 
@@ -72,19 +77,7 @@ class EnvironmentalMeter extends LitElement {
     }
     const area = this.chain.area
     if (!area) return nothing
-    const walls = area.submerged ? [...surfaces.slice(0, 4), 'Surface', 'Bed'] : surfaces
-    const longest = Math.max(...area.taps.map((tap) => (tap.gain ? tap.delay : 0)))
-    return html`<div role="group" aria-label="Estimated reflection times including average pre-delay">
-      <b>${area.width.toFixed(1)} m across · ${area.decay.toFixed(2)} s decay</b>
-      ${area.taps.map(({ delay, gain }, i) =>
-        gain
-          ? html`<span>${walls[i]}</span>
-          <i style=${`--length:${(100 * delay) / longest}%`}></i>
-          <span>${((area.predelay + delay) * 1000).toFixed(1)} ms</span>`
-          : nothing,
-      )}
-      <b>${area.distance.toFixed(1)} m to source · ${Math.round(area.cutoff)} Hz</b>
-    </div>`
+    return html`<echo-map .area=${area} .enabled=${this.enabled}></echo-map>`
   }
 }
 customElements.define('environmental-meter', EnvironmentalMeter)

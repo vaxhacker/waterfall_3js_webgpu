@@ -83,6 +83,214 @@ export const waterLight = defineDials({
     '×',
     'Use the orbiting moon as a second source. Raise moonlight and face away from the moon toward airborne water.',
   ],
+  bowVeil: [
+    0,
+    'Rainbow mist',
+    0,
+    3,
+    0.01,
+    '×',
+    'Reveal a volume of backlit droplets in front of the scenery. Zero leaves just the simulated spray.',
+  ],
+  bowX: [
+    -0.5,
+    'Cloud across',
+    -20,
+    20,
+    0.05,
+    'm',
+    'Slide the center of the droplet cloud between the banks.',
+  ],
+  bowLift: [
+    2.5,
+    'Cloud height',
+    0,
+    28,
+    0.05,
+    'm',
+    'Lift the mist off the water. A high cloud can carry both bows above the lip.',
+  ],
+  bowZ: [
+    1.5,
+    'Cloud reach',
+    -18,
+    22,
+    0.05,
+    'm',
+    'Move the mist downstream from the plunge, or back above the river.',
+  ],
+  bowSpan: [
+    7.5,
+    'Cloud width',
+    0.25,
+    60,
+    0.05,
+    'm',
+    'Spread the reflecting spray sideways across the basin.',
+  ],
+  bowHeight: [
+    4.5,
+    'Cloud thickness',
+    0.25,
+    35,
+    0.05,
+    'm',
+    'Spread the mist vertically about its center. Low values break the rainbow at the top.',
+  ],
+  bowDepth: [
+    3.6,
+    'Cloud depth',
+    0.25,
+    32,
+    0.05,
+    'm',
+    'Extend the spray along the valley. Nearby rocks still cut off the light.',
+  ],
+  bowPatch: [
+    0.44,
+    'Mist gaps',
+    0,
+    1,
+    0.01,
+    '',
+    'Break up the colors with billows of airborne water. Zero is an even veil.',
+  ],
+  bowTravel: [
+    0.24,
+    'Mist drift',
+    -3,
+    3,
+    0.01,
+    'm/s',
+    'Carry the gaps in the rainbow sideways with the wind. Negative values reverse the drift.',
+  ],
+  bowRain: [
+    0.52,
+    'Rain curtain',
+    0,
+    2,
+    0.01,
+    '×',
+    'Spread the bow beyond the waterfall when rain, drizzle or sideways rain is active.',
+  ],
+  bowRadius: [
+    1,
+    'Angular scale',
+    0.28,
+    1.7,
+    0.001,
+    '×',
+    'At 1, use the radius calculated from the optical index. Reduce this to fit a full circle in a wide shot.',
+  ],
+  bowGap: [
+    0,
+    'Second arc offset',
+    -12,
+    22,
+    0.05,
+    '°',
+    'Move only the second bow. Zero keeps the angle for two internal reflections.',
+  ],
+  bowEchoWidth: [
+    1.23,
+    'Second arc softness',
+    0.25,
+    4,
+    0.01,
+    '×',
+    'Spread the reversed spectrum of the outer arc independently of the first.',
+  ],
+  bowTurn: [
+    0,
+    'Arc pan',
+    -90,
+    90,
+    0.1,
+    '°',
+    'Offset the apparent source horizontally. Zero follows the real sun direction.',
+  ],
+  bowTilt: [
+    0,
+    'Arc tilt',
+    -55,
+    55,
+    0.1,
+    '°',
+    'Raise the center of the bow above its physical position. Zero keeps the antisolar point.',
+  ],
+  bowDark: [
+    0.41,
+    'Alexander band',
+    0,
+    1,
+    0.01,
+    '',
+    'Reduce light between the two arcs where fewer rays leave the drops.',
+  ],
+  bowFill: [0.25, 'Inner glow', 0, 1, 0.01, '', 'Add the pale scattered light inside the first bow.'],
+  bowIridescence: [
+    0.18,
+    'Interference',
+    0,
+    1.5,
+    0.01,
+    '',
+    'Add faint, repeating colors just inside the main bow. Use a narrow drop distribution to see more arcs.',
+  ],
+  bowDiameter: [
+    0.65,
+    'Mist drop diameter',
+    0.035,
+    2.6,
+    0.005,
+    'mm',
+    'Smaller mist drops space the interference bands farther apart and soften the spectrum.',
+  ],
+  bowScatter: [
+    0.42,
+    'Mist size variation',
+    0,
+    1,
+    0.01,
+    '',
+    'Mix unequal droplet sizes. A wider distribution washes out the fine interference arcs first.',
+  ],
+  bowSaturation: [
+    1,
+    'Spectrum saturation',
+    0,
+    2,
+    0.01,
+    '×',
+    'Move between a white fogbow and strongly separated spectral colors.',
+  ],
+  bowHue: [
+    0,
+    'Spectrum shift',
+    -180,
+    180,
+    1,
+    '°',
+    'Rotate the visible colors without moving the arcs. Zero preserves the normal band order.',
+  ],
+  bowPolar: [
+    0,
+    'Polarizer',
+    0,
+    1,
+    0.01,
+    '',
+    'Darken parts of the polarized arc. Rotate the filter to move the extinction points.',
+  ],
+  bowAxis: [
+    0,
+    'Polarizer angle',
+    0,
+    180,
+    0.5,
+    '°',
+    'Rotate the polarizer around the optical source. Raise Polarizer to see the effect.',
+  ],
   metalK: [
     3.061,
     'Metal extinction κ',
@@ -170,12 +378,30 @@ export function bowAngle(ior: number, order: 1 | 2) {
 // The optical approximation uses three bands. Match the prism in rayVS.
 export const dispersion = [-0.0033, 0, 0.006] as const
 
-function cone(ior: number, chroma: number, order: 1 | 2) {
+const radians = Math.PI / 180
+export function sprayAngle(s: Settings, shift: number, order: 1 | 2) {
+  const radius = bowAngle(s.ior + shift * s.bowChroma, order)
+  if (radius === undefined) return
+  const a = radius * s.bowRadius + (order === 2 ? s.bowGap * radians : 0)
+  return a > 0 && a < Math.PI ? a : undefined
+}
+
+function cone(s: Settings, order: 1 | 2) {
   return dispersion.map((shift) => {
-    const a = bowAngle(ior + chroma * shift, order)
+    const a = sprayAngle(s, shift, order)
     // A cosine outside the unit interval turns off an unavailable ray.
     return a === undefined ? 4 : Math.cos(a)
   })
+}
+
+/** Approximate angular fringe scale in degrees. The broadening follows
+ * the small-angle Airy scaling with diameter at a representative wavelength. */
+export const fringeSpacing = (s: Settings) => 0.64 * (0.5 / s.bowDiameter) ** (2 / 3)
+
+export function bowSource(s: Settings) {
+  const az = (180 - s.sun - s.bowTurn) * radians
+  const altitude = (s.elevation - s.bowTilt) * radians
+  return [Math.sin(az) * Math.cos(altitude), Math.sin(altitude), Math.cos(az) * Math.cos(altitude)] as const
 }
 
 export function waterLightUniforms(s: Settings) {
@@ -184,9 +410,9 @@ export function waterLightUniforms(s: Settings) {
     s.cellScale,
     s.veilThreads,
     s.thinRim,
-    ...cone(s.ior, s.bowChroma, 1),
+    ...cone(s, 1),
     s.bowGain,
-    ...cone(s.ior, s.bowChroma, 2),
+    ...cone(s, 2),
     s.bowEcho,
     (Math.PI * s.bowWidth) / 180,
     s.bowMoon,
@@ -196,5 +422,29 @@ export function waterLightUniforms(s: Settings) {
     s.metalRough,
     s.metalReflect,
     s.metalNeck,
+    ...bowSource(s),
+    s.bowVeil,
+    s.bowX,
+    s.bowLift,
+    s.bowZ,
+    s.bowPatch,
+    1 / s.bowSpan,
+    1 / s.bowHeight,
+    1 / s.bowDepth,
+    s.bowTravel,
+    s.bowDark,
+    s.bowFill,
+    s.bowEchoWidth,
+    s.weather === 'Drizzle' || s.weather === 'Rain' || s.weather === 'Sideways rain'
+      ? (s.bowRain * s.rain) / 100
+      : 0,
+    s.bowIridescence,
+    fringeSpacing(s) * radians,
+    s.bowScatter,
+    Math.max(0, 1 - s.bowDiameter / 0.2),
+    s.bowSaturation,
+    s.bowHue * radians,
+    s.bowPolar,
+    s.bowAxis * radians,
   ]
 }

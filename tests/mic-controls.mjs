@@ -17,10 +17,10 @@ export async function checkMicControls(page) {
     )
 
   await button('Sound').click()
-  await button('Make sound').click()
+  await button('Open mixer · L').click()
   await button('Enable audio').click()
   await button('Mute audio').waitFor()
-  await button('Audio visualizer').click()
+  await button('Close Channel mixer').click()
   assert.deepEqual(await source(), [null, true])
   const other = side.locator('settings-details[heading="Other inputs"] summary')
   await other.click()
@@ -64,9 +64,7 @@ export async function checkMicControls(page) {
     timeout: 10000,
   })
   const reduction = side.locator('#compression')
-  await page.waitForFunction((el) => parseFloat(el.textContent) > 0, await reduction.elementHandle(), {
-    timeout: 10000,
-  })
+  await reduction.filter({ hasText: /^(?:0[.][1-9]|[1-9])/ }).waitFor({timeout:10000})
   await bypass.click()
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.reduction === 0)
   assert.equal(await reduction.textContent(), 'Off')
@@ -105,7 +103,8 @@ export async function checkMicControls(page) {
   await bypass.click()
   assert.deepEqual(await source(), ['File', false])
   await button('Disconnect input').click()
-  await button('Make sound').click()
+  await button('Open mixer · L').click()
   await button('Enable audio').waitFor()
+  await button('Close Channel mixer').click()
   console.log('Mic exclusivity, visual routes, ADSR, detector reset, input EQ, Mix and WAV passed')
 }

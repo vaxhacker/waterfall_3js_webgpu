@@ -93,7 +93,7 @@ struct ArchiveVertex{
  var lit=pigment*(skyTint()*.43+light*sat(dot(n,g.sun.xyz))*.51);
  lit+=gloss*(light*ggx(n,view,rough,.16)+environment(reflect(-view,n),rough)*schlick(.11,sat(dot(n,view))));
  lit+=rig(v.p,n,view,pigment,rough)+fireLight(v.p,n,view,pigment,rough);
- let bary=v.tri/max(fwidth(v.tri),vec3f(1e-5));
+ let bary=v.tri/max(fwidth(v.tri)*g.sampling.x,vec3f(1e-5));
  let d=sat(dot(view,n));
  if(modelView()){
    lit=mix(lit,pigment*(.13+g.workstation.y*d*.81+.72*sat(dot(n,g.sun.xyz)))+

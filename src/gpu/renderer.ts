@@ -73,6 +73,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { sandUniforms } from '../sim/sand'
 import cataract from './cataract.wgsl'
+import rainbowShader from './rainbow.wgsl'
 import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
 import { sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
@@ -86,8 +87,6 @@ import { liminalUniforms } from '../sim/liminal'
 import liminalShader from './liminal.wgsl'
 import { machinesUniforms } from '../sim/machines'
 import machinesShader from './machines.wgsl'
-import { stationArtUniforms } from '../sim/transit-station'
-import stationArtShader from './transit-station.wgsl'
 import { sunsUniforms } from '../sim/suns'
 import sunsShader from './suns.wgsl'
 import drawingShader from './drawing.wgsl'
@@ -223,7 +222,6 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
         skycityShader +
         liminalShader +
         machinesShader +
-        stationArtShader +
         sunsShader +
         maskShader +
         airjetShader +
@@ -245,7 +243,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     return kitchen
   }
   const surface = shader('Refraction', landingShader + plungeShader + webLight + waterLightShader + pool),
-    grade = shader('Optics', illumination + idleShader + printShader + drawingShader + post)
+    grade = shader('Optics', rainbowShader + illumination + idleShader + printShader + drawingShader + post)
   function descriptor(
     module: GPUShaderModule,
     vs: string,
@@ -403,6 +401,11 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     },
     scanShadow,
     scanned: pipeline(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write' }),
+    get leafEdges() {
+      return optional('leafEdges', () =>
+        pipeline(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
+      )
+    },
     drawingOutput: (target: GPUTextureFormat) =>
       optional('art:' + target, () =>
         pipeline(grade, 'quad', 'finish', { extra: finish, output: target, drawing: true }),
@@ -625,7 +628,9 @@ export class Renderer {
   private images?: ReturnType<typeof targets>
   private indices?: GPUBuffer
   private grid?: WaveGrid
+  private darkroom?: {grid:WaveGrid; clock:OpticalClock}
   private spheres?: SpherePass
+  private photoMirror: {batch:symbol; target:GPUTexture; time:number} | undefined
   private shadowKey = ''
   private reset = false
   private previewVertices?: Float32Array
@@ -751,8 +756,8 @@ export class Renderer {
     if (s.rayFocus) void this.p.rayLight
     if (s.shutter) void this.p.shutter
   }
-  compositeTarget(w: number, h: number, budget: number) {
-    const [width, height] = incomingDimensions(w, h, budget)
+  compositeTarget(w: number, h: number, budget: number, exact = false) {
+    const [width, height] = exact ? [w, h] as const : incomingDimensions(w, h, budget)
     return this.device.createTexture({
       size: [width, height],
       format: FLOAT,
@@ -894,6 +899,8 @@ export class Renderer {
     this.assets.release()
     this.field.destroy()
     this.grid?.destroy()
+    this.darkroom?.grid.destroy()
+    delete this.darkroom
     for (const item of [
       this.stone,
       this.bodies,
@@ -904,6 +911,15 @@ export class Renderer {
       ...Object.values(this.images ?? {}),
     ])
       item.destroy()
+  }
+  releaseTargets() {
+    this.darkroom?.grid.destroy()
+    delete this.darkroom
+    this.photoMirror = undefined
+    for (const texture of Object.values(this.images ?? {})) texture.destroy()
+    delete this.images
+    delete this.bindings
+    this.width = this.height = 0
   }
   // The retiring partner drew at display size. Reuse those transient
   // attachments for the first full frame. History, waves and shadows stay
@@ -925,8 +941,9 @@ export class Renderer {
       this.indices = this.assets.grid(n)
     }
   }
-  private setup(w: number, h: number, q: number) {
-    this.waves(q)
+  private setup(w: number, h: number, q: number, frozen = false) {
+    // A print can use denser geometry but must keep the exact live wave buffers.
+    if (!frozen || !this.grid) this.waves(q)
     if (w !== this.width || h !== this.height || q !== this.quality) {
       for (const tex of Object.values(this.images ?? {})) tex.destroy()
       this.images = targets(this.device, w, h, q)
@@ -993,14 +1010,21 @@ export class Renderer {
       h = output.height
     this.syncTerrain(s, sim)
     this.stageUpload()
-    this.setup(w, h, q)
-    const rt = this.images!,
-      grid = this.grid!
-    if (this.history && (!s.shutter || this.history.width !== w || this.history.height !== h)) {
+    const film = camera.film
+    this.setup(w, h, q, !!film)
+    const rt = this.images!
+    const motion = film?.offset.motion
+    const live = this.grid!
+    if (motion && !this.darkroom) {
+      this.darkroom = { grid: new WaveGrid(this.device, live.n, this.bed), clock: this.optics.fork() }
+    }
+    const darkroom = motion ? this.darkroom : undefined
+    const grid = darkroom?.grid ?? live
+    if (!film && this.history && (!s.shutter || this.history.width !== w || this.history.height !== h)) {
       this.history.destroy()
       this.history = undefined
     }
-    if (s.shutter && !this.history) {
+    if (!film && s.shutter && !this.history) {
       this.history = device.createTexture({
         label: 'Exposure history',
         size: [w, h],
@@ -1022,12 +1046,21 @@ export class Renderer {
       })
     }
     const cmd = device.createCommandEncoder()
-    if (this.reset) this.optics.reset()
-    const optics = this.optics.tick(sim.time, s)
+    if (darkroom && motion?.first) {
+      darkroom.clock = this.optics.fork()
+      if (this.reset) {
+        grid.clear(cmd)
+        darkroom.clock.reset()
+      } else grid.rewind(cmd, live)
+    }
+    const clock = darkroom?.clock ?? this.optics
+    if (this.reset && !motion) clock.reset()
+    const exposureStep = motion ? sim.fractionalTime : 0
+    const optics = clock.tick(sim.time + exposureStep, s)
     if (!q) optics[3] = 0
     optics[18] = side
     optics[19] = +(s.shutter > 0)
-    if (this.reset) {
+    if (this.reset && !motion) {
       grid.clear(cmd)
       this.reset = false
     }
@@ -1059,6 +1092,9 @@ export class Renderer {
     lamp.updateMatrixWorld()
     light.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse)
     sunScreen.copy(sun).multiplyScalar(100).add(camera.camera.position).applyMatrix4(camera.vp)
+    const { width: fullWidth, height: fullHeight, stride } = film?.plan ?? { width: w, height: h, stride: 1 }
+    const scaleX = fullWidth / (w * stride), scaleY = fullHeight / (h * stride)
+    const dx = -(film?.offset.x ?? 0) / (w * stride), dy = -(film?.offset.y ?? 0) / (h * stride)
     const meshSize = sheetGrid(s, this.miniature)
     const mirrorGrid = Math.min(meshSize, this.miniature ? 32 : [44, 88, 152][q]!)
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
@@ -1066,16 +1102,25 @@ export class Renderer {
     const discharge = riverFlow(s)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
+    const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 &&
+      (s.look === 'Photorealistic' || s.look === 'Ultra photorealistic')
 
     // Magma, mud and blood retain an intrinsic reflection in poolFS.
     const reflect =
       shareOf(s, 'Blood') > 0 ||
       (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
+    // Reflections are a secondary screen texture. Re-rasterizing it at
+    // different subpixel phases repeats the pass grid inside highlights.
+    // Freeze it at the unshifted lens, separately for each side of a mix.
+    const batch = stride>1 ? film?.offset.batch : undefined
+    const previous = this.photoMirror
+    const mirrorPass = reflect && !(batch && previous?.batch===batch &&
+      previous.target===rt.mirror && previous.time===sim.time)
     const checker = sim.syncChecker(s)
     const cityService = skyService(s, sim.time)
     if (s.orbCount >= 0.5) this.spheres ??= new SpherePass(device, p.sphereInputs)
     const spheres = s.orbCount >= 0.5 ? this.spheres : undefined
-    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque)) ?? noSphereCasts
+    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel) ?? noSphereCasts
     const dt = sim.fractionalTime
     {
       const values = [
@@ -1083,7 +1128,7 @@ export class Renderer {
         ...camera.inverse.elements,
         ...light.elements,
         ...camera.camera.position.toArray(),
-        sim.time,
+        sim.time + exposureStep,
         ...sun.toArray(),
         lensExposure(s),
         discharge,
@@ -1120,10 +1165,10 @@ export class Renderer {
         +s.ao,
         models.indexOf(s.model),
         q,
-        w,
-        h,
-        sunScreen.z > 1 ? 9 : sunScreen.x * 0.5 + 0.5,
-        0.5 - sunScreen.y * 0.5,
+        fullWidth,
+        fullHeight,
+        sunScreen.z > 1 ? 9 : (sunScreen.x * 0.5 + 0.5 - dx) / scaleX,
+        (0.5 - sunScreen.y * 0.5 - dy) / scaleY,
         textureIds.indexOf(s.look),
         s.grain / 100,
         s.textureScale,
@@ -1466,7 +1511,7 @@ export class Renderer {
         ...whirlUniforms(s),
         ...sandUniforms(s),
         ...mixtureUniforms(s),
-        ...sim.transit.uniforms(s, sim.time, discharge, fallTime(s)),
+        ...sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep),
         ...sprayUniforms(s, shape),
         ...veilUniforms(s),
         ...growthUniforms(s, sim.time),
@@ -1479,7 +1524,6 @@ export class Renderer {
         ...effluentUniforms(s),
         ...liminalUniforms(s),
         ...machinesUniforms(s),
-        ...stationArtUniforms(s),
         ...sunsUniforms(s),
         ...printmakingUniforms(s),
         ...maskUniforms(s),
@@ -1507,12 +1551,30 @@ export class Renderer {
         s.syrupScatter,
         s.syrupPearls,
         s.syrupLens,
+        scaleX,
+        scaleY,
+        dx,
+        dy,
+        1 / stride,
+        film?.plan.samples ?? 1,
+        +leafEdges,
+        batch ? 1 : 0,
+        s.sprayFilter,
+        s.foliageFilter,
+        s.glintFilter,
+        s.contactFilter,
       ]
       const u = this.frameData
       u.set(values)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, values.length)
-      if (reflect) {
-        // writeBuffer snapshots its input. Only Globals.detail.yz change.
+      if (mirrorPass) {
+        // writeBuffer snapshots its input before we prepare the second camera.
+        if (batch && film) {
+          u.set(film.reference.vp.elements,0)
+          u.set(film.reference.inverse.elements,16)
+          // This reference view has one sample per texel and no film shift.
+          u.set([1,1,0,0,1,1,+leafEdges,0],values.length-12)
+        }
         const detailOffset = 3 * 16 + 8 * 4
         u[detailOffset + 1] = subdivisions[1]!
         u[detailOffset + 2] = 1
@@ -1562,8 +1624,8 @@ export class Renderer {
       s.shadows &&
       [
         stream?.detailed,
-        s.trolleyCars > 0 ? Math.floor(sim.time * 24) : 0,
-        s.cityBasin || cityService[3] ? cityService.join() : '',
+        s.cityBasin ? cityService.join() : '',
+        s.foliageFilter,
         s.plantAge,
         s.growSeconds,
         s.growFront,
@@ -1689,7 +1751,7 @@ export class Renderer {
         pass.draw(6, 8 * 32, 0, 384)
       }
     }
-    for (let i = reflect ? 1 : 0; i >= 0; i--) {
+    for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       let pass = cmd.beginRenderPass({
         colorAttachments: [color(i ? rt.mirror : rt.opaque)],
         depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
@@ -1764,6 +1826,9 @@ export class Renderer {
           pass.draw(6, Math.floor(0.4 * sprayCount))
         }
       }
+      // Composite fractional coverage over the actual cascade and sky.
+      // The opaque leaf interiors already own their depth and probe IDs.
+      if (!i && leafEdges) this.field.draw(pass, p.leafEdges, true, true)
       if (s.shardCount > 0 && s.shardGlow > 0) {
         pass.setPipeline(p.shardGlow)
         pass.draw(6, Math.round(s.shardCount))
@@ -1880,7 +1945,7 @@ export class Renderer {
       pass.draw(3)
       pass.end()
     }
-    if (this.history && bindings.shutter) {
+    if (!film && this.history && bindings.shutter) {
       postPass(rt.opaque, p.shutter, bindings.shutter)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
@@ -1896,6 +1961,8 @@ export class Renderer {
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])
+    if (!batch || !reflect) this.photoMirror=undefined
+    else if (mirrorPass) this.photoMirror={batch,target:rt.mirror,time:sim.time}
     if (timer && sampleTime) void timer.measure(sampleTime)
   }
 }

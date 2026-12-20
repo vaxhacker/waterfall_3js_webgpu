@@ -1,0 +1,31 @@
+import type { ReactiveController } from 'lit'
+import { readPins, writePins } from './catalog'
+import type { Field, SettingsPanel } from './fields'
+
+// Favorites belong to the session, regardless of which window edited them.
+const shared = new EventTarget()
+export class PinController implements ReactiveController {
+  constructor(private readonly host: SettingsPanel) {
+    host.addController(this)
+  }
+
+  private readonly receive = (event: Event) => {
+    this.host.pins = (event as CustomEvent<readonly Field[]>).detail
+  }
+  private readonly toggle = (event: Event) => {
+    const key = (event as CustomEvent<Field>).detail
+    const current = this.host.pins ?? []
+    const pins = current.includes(key) ? current.filter((k) => k !== key) : [...current, key]
+    writePins(pins)
+    shared.dispatchEvent(new CustomEvent('pins', { detail: pins }))
+  }
+  hostConnected() {
+    this.host.pins = readPins()
+    this.host.addEventListener('pin-setting', this.toggle)
+    shared.addEventListener('pins', this.receive)
+  }
+  hostDisconnected() {
+    this.host.removeEventListener('pin-setting', this.toggle)
+    shared.removeEventListener('pins', this.receive)
+  }
+}

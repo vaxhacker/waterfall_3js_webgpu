@@ -1,5 +1,6 @@
+import type { EchoTest } from './echo'
 import { audioDefaults } from './audio-design'
-import { noSignal, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, type MeterReader, type SpectrumReader } from './mixer'
 import type { SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
 import { SoundMixer, type Listen } from './sound-morph'
@@ -23,12 +24,19 @@ export class FallsAudio {
     this.state === 'running' && this.studio ? this.studio.meterLevels(id) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
+  readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
+  readonly monitor = (id: Bus) =>
+    this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output
+  }
+
+  holdFrame() {
+    if (this.enabled) this.studio?.silence()
   }
 
   async toggle() {

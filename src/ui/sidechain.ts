@@ -76,6 +76,9 @@ class SideChain extends SettingsPanel {
         gap: 5px;
         flex-wrap: wrap;
       }
+      .row .source-heading {
+        flex-basis: 100%;
+      }
       .row strong {
         align-self: center;
         flex: auto;
@@ -269,14 +272,14 @@ class SideChain extends SettingsPanel {
     const falls = c?.mode === 'Water' && this.base.senseFalls > 0
     return html`<section>
       <div class="row" role="group" aria-label="Sidechain input">
-        <strong>Sidechain</strong>
+        <strong class="source-heading">Audio input &amp; sidechain</strong>
         ${
           c?.mode === 'Mic'
             ? nothing
             : html`<button
                 class="connect"
                 @click=${() => c?.connect('Mic')}
-                aria-description="Mute generated audio and request microphone access. Choose Allow if prompted."
+                aria-description="Mute playback and ask to use your mic. Your voice can move sliders without playing through the speakers."
               >
                 Connect mic
               </button>`
@@ -284,7 +287,7 @@ class SideChain extends SettingsPanel {
         <button
           aria-pressed=${c?.mode === 'Tab'}
           aria-describedby="share-help"
-          aria-description="Choose a playing browser tab and enable Share tab audio. Only the audio drives the detector."
+          aria-description="Choose a playing tab and enable Share tab audio. The tab keeps playing while its sound moves sliders."
           @click=${() => c?.connect('Tab')}
         >
           Tab audio
@@ -292,27 +295,30 @@ class SideChain extends SettingsPanel {
         <button
           aria-pressed=${c?.mode === 'Water' && !falls}
           @click=${() => this.water(false)}
-          aria-description="Follow water contacts without a microphone. Works with or without audio playback."
+          aria-description="React to drops, splashes and stone skips. Works in silence without a microphone."
         >
           Water impacts
         </button>
         <button
           aria-pressed=${falls}
           @click=${() => this.water(true)}
-          aria-description="Use the Water input to follow the river, falling sheet, pool and their echoes. No microphone or playback needed."
+          aria-description="Follow the flowing river, falling water, pool and echoes, even with playback off."
         >
           Waterfall
         </button>
-        ${c?.mode ? html`<button @click=${() => c.disconnect()}>Disconnect input</button>` : nothing}
+        ${c?.mode ? html`<button
+          aria-description="Stop using this source. Keep your slider connections for the next one."
+          @click=${() => c.disconnect()}
+        >Disconnect input</button>` : nothing}
       </div>
       <small id="share-help">
-         For music or video, choose the playing tab and enable Share tab audio. Video stops immediately. Audio stays on this device.
-       </small>
-       ${
+        Choose a source to move sliders. For music, enable Share tab audio. Video capture stops immediately.
+      </small>
+      ${
         c?.message
           ? html`<output>${falls ? 'Waterfall pickup active' : c.message}</output>`
           : html`<small
-              >Water works in silence. Connect mic mutes playback and requests access. Your mic stays local.</small
+              >Mic mutes playback. Audio stays local. Water works in silence.</small
             >`
       }
       <div>
@@ -331,7 +337,9 @@ class SideChain extends SettingsPanel {
       ${
         falls
           ? html`${this.suggestions(waterfallMotion)}${this.suggestions(waterfallSound)}`
-          : html`<button class="suggestions" ?hidden=${music} aria-label="Animate the falls" @click=${() => this.routePreset(voicePreset)}>
+          : html`<button class="suggestions" ?hidden=${music} aria-label="Animate the falls"
+            aria-description="Apply the Voice preset and connect flow and spray to the input. Keep existing connections."
+            @click=${() => this.routePreset(voicePreset)}>
             Animate the falls
             <small>Voice preset · ${labels.join(' · ') || 'Keep current routes'}</small>
           </button>`
@@ -340,7 +348,7 @@ class SideChain extends SettingsPanel {
       <button
         class="suggestions"
         aria-label="Test quiet audio"
-        aria-description="Apply the Signal check detector with sensitive flow, spray, water hue and bloom routes. Keep existing connections."
+        aria-description="Apply high sensitivity and connect flow, spray, water color and bloom. Keep existing connections."
         aria-pressed=${testing && !this.routeLabels(signalCheck).length}
         @click=${() => this.routePreset(signalCheck)}
       >
@@ -380,21 +388,24 @@ class SideChain extends SettingsPanel {
         <button
           @click=${() => this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()}
           aria-pressed=${c?.mode === 'File'}
+          aria-description="Loop a local audio file to drive sliders. The file stays on this device and plays silently."
         >
           Audio file
         </button>
-        <button @click=${() => c?.connect('Mix')} aria-pressed=${c?.mode === 'Mix'}>Mix</button>
+        <button @click=${() => c?.connect('Mix')} aria-pressed=${c?.mode === 'Mix'}
+          aria-description="Follow Cascɐdè’s own sound. Enable audio in Mixer first.">Mix</button>
       </div>
       <small>Audio file runs silently. Mix follows Cascɐdè playback.</small>
       <small id="input-help">
         For desktop apps, choose a loopback device if your system provides one. Device names need microphone
-        access. Use input mutes Cascɐdè playback.
+        access. Choose Use input to mute playback and start listening.
       </small>
       ${
         c?.inputs.length
           ? html`<label class="device">
             Mic or loopback input
-            <select id="device" aria-describedby="input-help">
+            <select id="device" aria-describedby="input-help"
+              aria-description="Choose a microphone or loopback device, then press Use input to start listening.">
               ${c.inputs.map(
                 ({ id, label }) => html`<option .value=${id} ?selected=${c.device === id}>${label}</option>`,
               )}
@@ -440,20 +451,21 @@ class SideChain extends SettingsPanel {
     const attack = 30 + s.chainAttack * scale
     const decay = attack + 22 + s.chainDecay * scale
     const release = decay + 55
-    return html`<section>
+    return html`<section data-panel="Threshold &amp; ADSR">
       <div class="row">
         <strong>Threshold &amp; ADSR</strong>
         <button
           aria-pressed=${this.base.chainAdsr > 0}
           aria-label="Threshold ADSR"
+          aria-description="Turn on attack, decay, sustain and release when the input crosses the threshold. Turn off to follow loudness alone."
           @click=${this.toggleEnvelope}
         >
           ${this.base.chainAdsr ? 'On' : 'Off'}
         </button>
       </div>
       <small>
-        Cross the input marker to trigger a shape. Hysteresis keeps the gate open through small dips. Set ADSR
-        mix to zero to follow loudness alone.
+        A sound above the marker starts a rise (attack), a drop (decay), a steady level (sustain)
+        and a fade (release). Set ADSR mix to zero to follow loudness alone.
       </small>
       ${this.sliders('chainThreshold', 'chainHysteresis', 'chainHold', 'chainAdsr')}
       <svg
@@ -552,7 +564,8 @@ class SideChain extends SettingsPanel {
         </small>
         ${active ? this.suggestions(active) : nothing}
         <div class="row">
-          <button ?disabled=${original} @click=${this.reset}>Reset detector</button>
+          <button ?disabled=${original} @click=${this.reset}
+            aria-description="Restore sensitivity, filters, depth and envelope defaults. Keep the source, connections, EQ and compressor.">Reset detector</button>
           <button
             ?disabled=${!this.previous}
             @click=${this.restore}
@@ -564,7 +577,7 @@ class SideChain extends SettingsPanel {
       </section>
       <section>
         <strong>Input &amp; depth</strong>
-        <small>Use Auto sensitivity for music. Input trim changes detector sensitivity without changing speaker volume.</small>
+        <small>Input trim changes how strongly the meter reacts. Depth sets how far sliders move. Use Mixer for listening volume.</small>
         ${this.sliders('chainDepth', 'chainGain', 'chainGate')}
       </section>
       ${this.envelope()}

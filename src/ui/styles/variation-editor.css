@@ -1,0 +1,89 @@
+:host {
+  display: block;
+  min-width: 0;
+  font-size: var(--ui-detail);
+}
+details {
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  background: var(--desk-select, #0002);
+}
+summary {
+  padding: 7px 9px;
+  cursor: pointer;
+  color: var(--aqua);
+}
+summary small {
+  float: right;
+}
+.work {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  padding: 2px 9px 9px;
+}
+.personal, .locks {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 4px;
+}
+.personal:empty {
+  display: none;
+}
+.locks {
+  grid-template-columns: repeat(8,minmax(0,1fr));
+  gap: 2px;
+}
+button, select, input {
+  font: inherit;
+  border-radius: var(--desk-corner,5px);
+  min-width: 0;
+  color: inherit;
+}
+button,select,input.name {
+  border: var(--ui-stroke);
+  padding: 5px;
+  background: var(--desk-select,#0003);
+  min-height: 27px;
+}
+button:disabled {
+  opacity: .5;
+}
+button[aria-pressed='true'] {
+  background: var(--aqua);
+  color: var(--ui-on-accent);
+}
+.new, .edit, .note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.edit > button,
+.new input,
+.note small {
+  flex: 1;
+}
+.edit button[aria-label] {
+  flex: 0 0 28px;
+}
+.amount {
+  display: grid;
+  grid-template-columns: 32% 1fr 3.3em;
+  align-items: center;
+  line-height: 1.2;
+  gap: 4px;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--aqua);
+}
+output {
+  text-align: right;
+  color: var(--aqua);
+  font-variant-numeric: tabular-nums;
+}
+small {
+  font-size: 11px;
+  color: var(--ui-muted);
+  line-height: 1.5;
+}

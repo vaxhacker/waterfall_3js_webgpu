@@ -27,7 +27,11 @@ export type MacroKey = keyof typeof sceneMasters.controls
 export const macroKeys = Object.keys(sceneMasters.controls) as MacroKey[]
 export const isMacro = (key: string): key is MacroKey => Object.hasOwn(sceneMasters.controls, key)
 
+export const macroScales = ['Auto', 'Linear', 'Log', 'S curve', 'Stairs'] as const
+export type MacroScale = (typeof macroScales)[number]
 export interface MacroTarget {
+  readonly scale?: MacroScale
+  readonly steps?: number
   readonly key: Parameter
   readonly low: number
   readonly high: number

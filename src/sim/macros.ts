@@ -1,6 +1,15 @@
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
-import { isMacro, macroKeys, type MacroKey, type MacroTarget, type SceneMacro } from './macro-dials'
+import { emptyLibrary,readLibrary } from './macro-library'
+import {
+  isMacro,
+  macroKeys,
+  macroScales,
+  type MacroScale,
+  type MacroKey,
+  type MacroTarget,
+  type SceneMacro,
+} from './macro-dials'
 import { macroRecipes } from './macro-recipes'
 import { controls, type Parameter, type Settings } from './settings'
 
@@ -72,9 +81,11 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
       label: label.trim(),
       targets: targets.flatMap((item: unknown) => {
         if (!item || typeof item !== 'object') throw invalid()
-        const { key, low, high, at, home, curve } = item as Record<string, unknown>
+        const { key, low, high, at, home, curve, scale, steps } = item as Record<string, unknown>
         if (retiredSetting(key)) return []
         if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
+        if (scale !== undefined && !macroScales.includes(scale as MacroScale)) throw invalid()
+        if (steps !== undefined && !Number.isInteger(steps)) throw invalid()
         used.add(key)
         const [, min, max] = controls[key]
         return {
@@ -84,6 +95,8 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
           home: finite(home, min, max),
           at: finite(at, 0, 100),
           curve: finite(curve, 0.1, 5),
+          ...(scale !== undefined ? { scale: scale as MacroScale } : {}),
+          ...(steps !== undefined ? { steps: finite(steps, 2, 64) } : {}),
         }
       }),
     }
@@ -102,7 +115,25 @@ export function targetValue(target: MacroTarget, position: number) {
   const left = position < at
   const limit = left ? low : high
   const t = (left ? 1 - position / at : (position - at) / (100 - at)) ** curve
-  const value = key === 'viscosity' ? home * (limit / home) ** t : home + (limit - home) * t
+  const scale = target.scale ?? 'Auto'
+  let u = t
+  if (scale === 'S curve') u = t * t * (3 - 2 * t)
+  if (scale === 'Stairs') {
+    const n = target.steps ?? 8
+    u = Math.round(t * n) / n
+  }
+  const logarithmic = scale === 'Log' || (scale === 'Auto' && key === 'viscosity')
+  let value = home + (limit - home) * u
+  if (logarithmic) {
+    if (home * limit > 0) value = home * (limit / home) ** u
+    else {
+      // Signed ranges and zero need a finite, continuous extension.
+      const unit = controls[key][3]
+      const a = Math.asinh(home / unit),
+        b = Math.asinh(limit / unit)
+      value = unit * Math.sinh(a + (b - a) * u)
+    }
+  }
   return bounded(key, value)
 }
 
@@ -156,6 +187,9 @@ export function packMacros(s: Settings) {
       targets: slot.targets.map((t) => anchored(s, macroKeys[i]!, t)),
     })),
     positions: macroKeys.map((key) => s[key]),
+    library: (s.macroLibrary.takes.length||s.macroLibrary.locks||
+      s.macroLibrary.amount!==emptyLibrary.amount||s.macroLibrary.spread!==emptyLibrary.spread) ?
+      s.macroLibrary:undefined,
   })
 }
 
@@ -167,7 +201,10 @@ export function unpackMacros(text: string): Partial<Settings> {
   const positions = value.positions
   if (!macroMap.length || !Array.isArray(positions) || positions.length !== macroKeys.length)
     throw Error('Incomplete macro bank')
-  const patch: Partial<Settings> = { macroMap }
+  const patch: Partial<Settings> = {
+    macroMap,
+    macroLibrary:readLibrary('library' in value ? value.library : undefined),
+  }
   macroKeys.forEach((key, i) => {
     const position: unknown = positions[i]
     if (typeof position !== 'number' || !Number.isFinite(position) || position < 0 || position > 100)

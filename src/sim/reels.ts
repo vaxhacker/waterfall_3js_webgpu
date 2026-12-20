@@ -1,12 +1,12 @@
+import { afterRain } from './rainbow-tour'
 import { sleeves } from './sleeves'
 import { insideTheDrop } from './macro-tour'
 import { soundIntoLight } from './visualizer-tour'
 import { terracedFalls } from './terrace-tour'
 import { orbitTour } from './orbit-tour'
 import { foundryTour } from './foundry-tour'
-import { lastExit } from './liminal-tour'
+import { emptyBaths } from './liminal-tour'
 import { machineTour } from './machine-tour'
-import { ticketTour } from './ticket-tour'
 import { binaryLight } from './sun-tour'
 import { inkCurrent } from './ink-tours'
 import { blackIndex } from './ink-tours'
@@ -59,11 +59,10 @@ export const reels = [
   { name: 'Cloud Terraces', scenes: terracedFalls },
   { name: 'The Grand Tour', scenes: orbitTour },
   { name: 'Neon Runoff', scenes: foundryTour },
-  { name: 'Last Exit', scenes: lastExit },
+  { name: 'The Empty Baths', scenes: emptyBaths },
   { name: 'Machine Garden', scenes: machineTour },
-  { name: 'The Return Ticket', scenes: ticketTour },
   { name: 'Binary Light', scenes: binaryLight },
-  { name: 'Paper Current', scenes: inkCurrent, guests: [ticketTour[0]!] },
+  { name: 'Paper Current', scenes: inkCurrent },
   { name: 'The Black Index', scenes: blackIndex },
   { name: 'The Quiet Brush', scenes: quietBrush },
   { name: 'Light in Transit', scenes: lightTour },
@@ -78,4 +77,5 @@ export const reels = [
   { name: 'Sound into Light', scenes: soundIntoLight },
   { name: 'Inside the Drop', scenes: insideTheDrop },
   { name: 'Weightless Records', scenes: sleeves },
+  { name: 'After Rain', scenes: afterRain },
 ]

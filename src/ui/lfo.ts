@@ -40,7 +40,7 @@ export class LfoRack extends SettingsPanel {
     }
     return html`<header>
         <span>${duration.toFixed(2)} s · ${Math.round(lfoEnvelope(s, id, this.time) * 100)}%</span>
-        <button class="trigger" @click=${trigger}>Retrigger</button>
+        <button class="trigger" aria-description="Restart this oscillator’s envelope from the beginning." @click=${trigger}>Retrigger</button>
       </header>
       ${svg`<svg role="img" aria-label=${'LFO ' + id + ' amplitude envelope'} class="scope" viewBox="0 0 256 68">
         <polygon points=${points} fill="currentColor" opacity=".15"/>
@@ -55,7 +55,7 @@ export class LfoRack extends SettingsPanel {
     const id = this.channel,
       s = this.settings
     return html`<small
-        >Tap A–D beside a slider to map a signal. Try mapping a signal to its own rate or another LFO’s
+        >Open the wave button beside a slider, then choose A–D. An oscillator can move its own rate or another oscillator’s
         depth.</small
       >
       <div class="bank">
@@ -64,6 +64,7 @@ export class LfoRack extends SettingsPanel {
             html`<button
               style=${'--signal:' + lfoColors[letter]}
               aria-label=${'Edit LFO ' + letter}
+              aria-description="Choose this oscillator to edit its speed, waveform, strength and envelope."
               aria-pressed=${letter === id}
               @click=${() => (this.channel = letter)}
             >

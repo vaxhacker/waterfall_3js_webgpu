@@ -18,7 +18,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Reproduce the First World.wrl feedback failure and verify stable stereo at 32, 44.1 and 48 kHz. Publish 1.1.1.
 - [x] Check image-only copying after copying a URL, all four entry points, ordinary text selections and a denied copy. A second Chrome tab received a PNG. A physical Discord paste still needs confirmation.
 - [x] Ship-ready controls for tour looping, one Anime look with an era slider, 80s cartoon and compatible older scene links.
-- [x] Remove competing floor surfaces in Platform Zero and seat the Giza spillway. Both still get a separate composition review.
+- [x] Seat the Giza spillway against the riverbank and review the framing.
 - [x] Test synthetic tab sharing, local analysis, missing audio, cancel, stop sharing, switch input, stale grants and desktop loopback.
 - [x] Verify six audio visualizers including a very quiet signal and a mastered mix. Check the detector, routing, browser controls and actual pictures.
 - [x] Smooth Saturn’s globe and rings together. Verify more than one thousand consecutive samples.
@@ -31,14 +31,13 @@ This tracks the work in progress. A check marks the named result. Release and ha
 Every scene needs a visible source of water, a plausible path, an impact and a readable pool or a deliberate detail view. Review opening, motion and a second camera angle. Keep a style when it helps the picture. Make new options available through ordinary controls and scene links.
 
 - [x] **The Meridian Isles**. Review all eight island views. Give The Clockmaker’s Well a working astronomical clock, a real foundation and a clear view of the falls. Align the wheel, wake and spray in The Tide That Climbs and The Saltfern Mill. Recess the boat lamp into the bow and check Two Little Pines and the lantern shots.
-- [x] **After Hours and Idle Time**. Inspect all desktop and screensaver scenes. Replace the plumbing overlay with a collector. Integrate Executive Aquarium with water. Reveal the falls and pool at The Diner at Light Speed. Remove the maze and ricocheting lines, including code and controls. Keep old links usable.
+- [x] **After Hours and Idle Time**. Inspect all desktop and screensaver scenes. Integrate Executive Aquarium with water. Reveal the falls and pool at The Diner at Light Speed. Remove the maze and ricocheting lines, including code and controls. Keep old links usable.
 - [x] **Cloud Terraces**. Rebuild The Flooded Ballcourt and Splayed Upon the Chac Mool. Review the whole set for grounded masonry and water passing through the site. Remove borrowed court geometry from The Drowned Forge.
 - [x] **The Grand Tour**. Check all eight planets. Watch the alignment between Saturn’s tilted globe and rings in motion.
 - [x] **Neon Runoff**. Keep the mood of Blackwater Exchange. Make the other works, drainage channels, exhaust and lights believable at human and industrial scales.
 - [x] **Skycity**. Research underground illustration, animation, film and urban design. Give Cloud Customs and Reservoir of Air a city with a working aqueduct, layered clouds and readable human scale.
-- [x] **Last Exit**. Study liminal games and architectural photography. Keep The Other End as a reference. Review empty concourses, corridors, lighting, material scale, reflections and the visible source of flooding.
+- [x] **The Empty Baths**. Study liminal games and architectural photography. Keep The Other End as a reference. Review empty concourses, corridors, lighting, material scale, reflections and the visible source of flooding.
 - [x] **Machine Garden**. Rework The Singing Spine. Give Amber Lens heavy industrial structure, The Brine Organ a utilitarian research facility and Salvage Weather a weathered recovery machine. Review Weld Light and The Last Dry Dock with the same attention.
-- [x] **Transit scenes**. Revisit Platform Zero, All Change, Up Service and The Return Ticket as a connected flooded rail system. Give Up Service a tall original citadel and a spillway that feeds the station.
 - [x] **Binary Light**. Separate the two solar elevations in Double Exposure. Preserve its framing.
 - [x] **Ink, print and animation**. Rebuild the skulls in The Big Drip and related shots. Revisit The Bronze Giant. Preserve The Night Crew’s direction, increase whitewater separation in The White Cut and keep the painterly studies quiet.
 - [x] **Worlds on a Wire**. Give Temple of the Glowing Orb and The Windmill Demo a geometry and motion pass in the original low-poly style. Check all five shots.
@@ -80,9 +79,9 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Photo
 
-- [ ] Expose a separate still render with fixed simulation time, selectable resolution, 1–32 samples, progress and cancellation.
+- [x] Expose a separate still render with fixed simulation time, selectable resolution, 1–128 samples, progress and cancellation.
 - [ ] Check GPU memory, output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
-- [ ] Improve temporal stability on spray, wet stone highlights, leaves and contact shadows.
+- [x] Improve temporal stability on spray, wet stone highlights, leaves and contact shadows.
 
 ## Studio instruments and living weather
 
@@ -104,6 +103,6 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Held for later
 
-- [ ] Optional timeline inside Edit tour. Research and mockups only.
+- [x] [Optional timeline inside Edit tour](docs/TOUR-TIMELINE.md). Research and mockups only.
 - [ ] Slit scan and time-stop experiments remain deferred.
-- [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and full-size 16K output on appropriate hardware.
+- [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](PERFORMANCE.md#full-size-photo-checks) passed.

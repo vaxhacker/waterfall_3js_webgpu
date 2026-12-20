@@ -352,7 +352,6 @@ export const retroTour: ReelScene[] = [
       cityHeight: 1.24,
       citySpread: 0.89,
       cityChannel: 3.45,
-      cityBridge: 10.6,
       citySeed: 81,
       cityWeathering: 0.03,
       cityRust: 0.03,

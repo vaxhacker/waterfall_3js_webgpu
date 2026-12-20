@@ -147,7 +147,7 @@ export const rooms: Space[] = [
     'Strange spaces',
     'orbit',
     'Orbiting mirrors',
-    'An expanding train of reflections trades sides across the pool.',
+    'An expanding series of reflections trades sides across the pool.',
     3.8,
     0.2,
   ),
@@ -217,22 +217,22 @@ export const reverbControls = {
 export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   ...areaReverb.advice,
   audioRoom:
-    'Choose a measured or synthetic stereo response. Missing files fall back to the synthesized gorge.',
-  audioReverb: 'Crossfade from direct sound to reflections. At 100% only the wet signal remains.',
+    'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
+  audioReverb: 'Blend direct sound with room reflections. At 0% the room is silent. At 100% you hear only reflections.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
-    'Add this many thirty-second notes at the audio tempo. Four gives an eighth note, six a dotted eighth.',
+    'Delay reflections in 32nd notes at the audio tempo. Four gives an eighth note and six a dotted eighth.',
   audioStereoOffset: 'Delay the right reflections by this many milliseconds. Negative values delay the left.',
   audioEarly: 'Add two near-wall echoes to the impulse. With scene reflections, raise the level of the modeled returns.',
   audioSize:
     'Stretch or compress the response, including gates and early reflections. Large measured spaces have a memory limit.',
   audioDiffusion:
-    'Spread attacks through a chain of short all-pass delays. Low settings preserve distinct echoes.',
+    'Blend sharp echoes into a smoother wash. Lower values keep individual echoes distinct.',
   audioTail:
-    'Set the approximate low-frequency decay by 60 dB. Above 12 seconds four unequal delay lines spread the tail. High notes fade faster with damping.',
+    'Set how long low echoes take to fade by about 60 dB. Lower Reverb cutoff to make high notes fade faster.',
   audioWidth:
-    'Set the side component of the reflections. Zero gives mono and 100% keeps the original stereo image.',
-  audioLowCut: 'Keep bass out of the wet signal to leave room for the kick and deep roar.',
+    'Spread the reflections left and right. Zero gives mono and 100% keeps the original stereo width.',
+  audioLowCut: 'Remove bass from the reflections to leave room for the kick and deep water sounds.',
   audioDamping: 'Lower the cutoff to soften the reflections and absorb treble on successive repeats.',
   audioWander: 'Modulate the left and right delay times independently for a moving, chorused tail.',
   audioWanderRate: 'Set the speed of the reverb modulation. Raise Tail modulation to hear it.',

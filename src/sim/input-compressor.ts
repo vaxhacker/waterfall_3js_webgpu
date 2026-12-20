@@ -9,7 +9,7 @@ export const compressor = defineDials({
     0,
     0.1,
     'dB',
-    'Reduce the loudest parts of the mic or file above this level. The trigger threshold comes later.',
+    'Soften mic, tab or file peaks above this level. Trigger threshold applies later, after compression.',
   ],
   chainCompRatio: [
     3,
@@ -18,7 +18,7 @@ export const compressor = defineDials({
     20,
     0.1,
     ':1',
-    'At 4 to 1, every 4 dB over the knee adds about 1 dB at the detector.',
+    'Set how much to reduce loud peaks. A ratio of 4 to 1 turns each extra 4 dB into about 1 dB.',
   ],
   chainCompKnee: [
     12,
@@ -27,7 +27,7 @@ export const compressor = defineDials({
     40,
     0.1,
     'dB',
-    'Ease into compression around the threshold. Zero makes a hard turn.',
+    'Raise this to ease into compression near the threshold. Zero starts compression abruptly.',
   ],
   chainCompAttack: [
     8,
@@ -54,7 +54,7 @@ export const compressor = defineDials({
     24,
     0.1,
     'dB',
-    'Balance the compressed signal after the browser’s automatic makeup gain. Aim for similar detector levels when toggling.',
+    'Match the detector meter with compression on and off. This trim follows the browser’s automatic makeup gain.',
   ],
 })
 export const compressorDefaults = { chainCompress: false, ...compressor.defaults }

@@ -1,7 +1,6 @@
 import './control-path'
 import './lens-controls'
 import './liquid-mixer'
-import type { MeterReader } from '../sim/mixer'
 import './scene-recipe'
 import './parameter-bank'
 import { withLiquid } from '../sim/settings'
@@ -13,7 +12,6 @@ import { foundryBank } from './foundry'
 import { effluentBank } from './effluent'
 import { hallBank } from './liminal'
 import { machineBank } from './machines'
-import { transitBank } from './transit-station'
 import { solarBank } from './suns'
 import { printBank } from './printmaking'
 import { maskBank } from './mask'
@@ -29,6 +27,7 @@ import { idleBank } from './idle'
 import { growthBank } from './growth'
 import { sphereBank } from './suspended'
 import { lightBank, mercuryBank } from './water-light'
+import { stabilityBank } from './stability'
 import { nappeBank } from './nappe'
 import { sprayBank } from './whitewater'
 import { veilBank } from './veil'
@@ -50,14 +49,15 @@ import './designer'
 import './pour'
 import './river'
 import './skipping'
-import './audio'
 import './sidechain'
 import { fixtures, lampParts } from '../sim/lighting'
 import './lfo'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Settings } from '../sim/settings'
-import { readPins, searchSettings, writePins } from './catalog'
+import { findsAudioInput, searchSettings } from './catalog'
+import { PinController } from './pins'
+import { sectionHint } from './parameter-help'
 import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
 import { action } from './shared'
@@ -82,8 +82,8 @@ const tabHelp = {
   Fluid: 'Shape the falls, tune the current and ripples, or choose how to pour and skip stones.',
   World: 'Set the landscape, sky, weather, plants, animals and lights.',
   Motion: 'Choose a camera path and animate the wind, leaves and waves.',
-  LFO: 'Design four repeating signals. Use the wave button beside a slider to connect one.',
-  Sound: 'Make sound or use a tab, microphone, audio file or water impacts to animate the scene.',
+  LFO: 'Use a low-frequency oscillator to move a slider in a repeating pattern. Connect it with the wave button.',
+  Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
   Render: 'Adjust materials, color, lens, film effects, quality and the interface theme.',
 }
 const oilBase = { liquid: 'Oil' } as const
@@ -91,12 +91,8 @@ const pageSize = 20
 export class FlowInspector extends SettingsPanel {
   static override properties = {
     time: { type: Number },
-    audioEnabled: { type: Boolean },
-    beatClock: { attribute: false },
-    meterLevels: { attribute: false },
     base: { attribute: false },
     scene: {},
-    micPanel: { state: true },
     query: { state: true },
     limit: { state: true },
     favorites: { state: true },
@@ -104,12 +100,8 @@ export class FlowInspector extends SettingsPanel {
     expanded: { state: true },
   }
   declare time: number
-  declare audioEnabled: boolean
-  declare meterLevels?: MeterReader
   declare base?: Settings
   declare scene?: string
-  declare beatClock?: () => number
-  declare private micPanel: boolean
   declare query: string
   declare favorites: boolean
   declare limit: number
@@ -120,18 +112,13 @@ export class FlowInspector extends SettingsPanel {
   constructor() {
     super()
     this.tab = 'Quick'
-    this.micPanel = false
-    this.pins = readPins()
+    new PinController(this)
     this.query = ''
     this.favorites = false
     this.limit = pageSize
     this.expanded = ''
   }
   static override styles = [...super.styles, inspectorStyles]
-  private pinSetting({ detail: key }: CustomEvent<Field>) {
-    this.pins = this.pins.includes(key) ? this.pins.filter((item) => item !== key) : [...this.pins, key]
-    writePins(this.pins)
-  }
   private search(text = '') {
     this.query = text
     this.limit = pageSize
@@ -149,17 +136,36 @@ export class FlowInspector extends SettingsPanel {
     this.search()
     this.renderRoot.querySelector('input')?.focus()
   }
+  private audioInput() {
+    return html`<button
+      class="replay"
+      aria-description="Use sound or water to move sliders. Choose a tab, microphone, audio file, mix or water source."
+      @click=${async () => {
+        this.tab = 'Sound'
+        this.favorites = false
+        this.search()
+        // The shortcut disappears. Keep keyboard focus in the panel without
+        // activating a source or leaving Enter on a capture button.
+        await this.updateComplete
+        this.renderRoot.querySelector<HTMLButtonElement>('nav [aria-pressed="true"]')?.focus({ preventScroll: true })
+      }}
+    >Open audio input &amp; sidechain</button>`
+  }
   private renderResults() {
     const searching = !!this.query.trim()
     const fields = searching ? this.results : this.pins
     const count = fields.length
     const visible = searching ? fields.slice(0, this.limit) : fields
-    return html`<small role="status">
+    const input = searching && findsAudioInput(this.query)
+    return html`${input ? this.audioInput() : nothing}
+      <small role="status">
         ${
           searching
             ? count
               ? count + (count === 1 ? ' setting' : ' settings')
-              : 'No settings found. Try “flow” or “light”.'
+              : input
+                ? 'Choose a source in Sound.'
+                : 'No settings found. Try “flow” or “light”.'
             : count
               ? 'Favorites'
               : 'Pin a setting in any tab to keep it here.'
@@ -187,6 +193,7 @@ export class FlowInspector extends SettingsPanel {
     const open = this.expanded === label
     return html`<button
         data-group=${label}
+        aria-description=${sectionHint(label, 'group') ?? nothing}
         class="advanced ${open ? 'open' : ''}"
         aria-expanded=${open}
         @click=${(e: Event) => {
@@ -202,52 +209,16 @@ export class FlowInspector extends SettingsPanel {
     if (this.query.trim() || this.favorites) return this.renderResults()
     if (this.tab === 'Quick')
       return html`
-        <button
-                class="replay"
-                aria-description="Use music from a tab, a microphone, a local file or the simulation to move this scene."
-                @click=${() => {
-                  this.tab = 'Sound'
-                  this.micPanel = true
-                  this.search()
-                }}
-              >Open audio visualizer</button>
+        ${this.audioInput()}
         ${this.control('liquid')} ${this.sliders('flow', 'spray')} ${this.control('sky')}
         ${this.sliders('mist', 'timeScale')}
         ${this.group('Scene recipe', () => html`<scene-recipe .settings=${this.base ?? this.settings} .pins=${this.pins}></scene-recipe>`)}
       `
     if (this.tab === 'Sound')
       return html`
-        <div class="sound-modes" role="group" aria-label="Sound mode">
-          <button
-            aria-pressed=${!this.micPanel}
-            aria-description="Open the mixer. Enabling sound disconnects the microphone."
-            @click=${() => {
-              this.micPanel = false
-            }}
-          >
-            Make sound
-          </button>
-          <button
-            aria-pressed=${this.micPanel}
-            aria-description="Choose tab audio, a microphone, a file or a signal from the simulation."
-            @click=${() => {
-              this.micPanel = true
-            }}
-          >
-            Audio visualizer
-          </button>
-        </div>
-        ${
-          this.micPanel
-            ? html`<side-chain .settings=${this.settings} .pins=${this.pins}></side-chain>`
-            : html`<sound-studio
-                .settings=${this.settings}
-                .pins=${this.pins}
-                .enabled=${this.audioEnabled}
-                .beatClock=${this.beatClock}
-                .meterLevels=${this.meterLevels}
-              ></sound-studio>`
-        }
+        <button class="replay" aria-description="Open Mixer to enable playback, balance channels and adjust output EQ and reverb. Shortcut L."
+          @click=${()=>emit(this,'open-mixer',null)}>Open mixer · L</button>
+        <side-chain .settings=${this.settings} .pins=${this.pins}></side-chain>
       `
     if (this.tab === 'LFO')
       return html`<lfo-rack .settings=${this.settings} .pins=${this.pins} .time=${this.time}></lfo-rack>`
@@ -256,12 +227,16 @@ export class FlowInspector extends SettingsPanel {
         ${this.sliders('timeScale', 'intro', 'settle', 'breath', 'breathPeriod')}
         <button class="replay" @click=${() => emit(this, 'replay', null)}>Replay entrance</button>
         ${this.group('Starting view', () => html`<small>Set a view distance above zero to frame the opening shot.</small>${this.sliders(...framingKeys)}`)}
-        ${this.group('Camera travel', () => this.sliders('drift', 'panArc', 'tiltArc', 'rollArc', 'push', 'crane', 'smoothing', 'zoomRise'))}
+        ${this.group('Camera travel', () => html`
+          ${this.sliders('drift', 'panArc', 'tiltArc', 'rollArc', 'push', 'crane', 'smoothing', 'zoomRise', 'roll')}
+          ${this.control('bars')}${this.control('inverted')}
+          <small>Fly with WASD and Q / E. Shift boosts speed. R resets the camera.</small>
+        `)}
         ${this.group('Wind & fog machines', () => html`<parameter-bank .bank=${airBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Wind & gusts', () => this.sliders('wind', 'sway', 'breeze', 'bearing', 'gust', 'gustPeriod', 'windScale', 'flutter'))}
-        ${this.group('Plants & falling leaves', () => this.sliders('hempFlex', 'grassFlex', 'fernFlex', 'leafFall', 'leafSpeed', 'swirl', 'twirl'))}
+        ${this.group('Plant movement', () => this.sliders('hempFlex', 'grassFlex', 'fernFlex'))}
         ${this.group('Leaf shower', () => this.sliders('leafFall', 'leafSize', 'leafSpeed', 'leafLift', 'leafCurl', 'twirl', 'swirl', 'leafSpread', 'leafDepth', 'leafClusters', 'leafGold', 'autumn'))}
-        ${this.group('Water & mist', () => this.sliders('eddies', 'mistDrift', 'swell', 'current', 'travel', 'ripple'))}
+        ${this.group('Water & mist', () => this.sliders('eddies', 'mistDrift'))}
         ${this.group('Experimental math', () => html`${this.control('pattern')}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => this.tune({ pi: Math.PI })}>Restore π</button>`)}
         <small
           >Reduced motion on your device disables automatic sway. Drift arc and pitch affect the Drift
@@ -288,7 +263,7 @@ export class FlowInspector extends SettingsPanel {
         )}
         ${this.sliders('fluidity', 'viscosity', 'tension', 'vibrance')}
         ${this.group('Boiling & mud', () => html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => this.tune({ temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
-        ${this.group('Hydrodynamics', () => this.sliders('turbulence', 'plunge', 'chop', 'foamLife', 'fluidity', 'viscosity', 'tension', 'gravity', 'damping', 'current'))}
+        ${this.group('Hydrodynamics', () => this.sliders('turbulence', 'plunge', 'chop', 'gravity', 'damping'))}
         ${this.group('Effluent', () => html`<parameter-bank .bank=${effluentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
         ${this.group('Honey, maple & molasses', () => html`<parameter-bank .bank=${syrupBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
@@ -309,8 +284,8 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Water light & rainbows', () => html`<parameter-bank .bank=${lightBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Whitewater', () => html`<parameter-bank .bank=${sprayBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Spray & droplets', () => this.sliders('dropMin', 'dropMax', 'dropBias', 'splashSize', 'crown', 'foam', 'spray', 'beads', 'stretch', 'variance', 'discharge'))}
-        ${this.group('Stones & balls', () => html`${this.control('ball')}${this.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy', 'gravity')}`)}
-        ${this.group('Advanced physics', () => this.sliders('travel', 'waveK', 'phase', 'harmonic', 'chaos', 'damping', 'ior', 'density', 'absorption'))}
+        ${this.group('Stones & balls', () => html`${this.control('ball')}${this.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy')}`)}
+        ${this.group('Advanced physics', () => this.sliders('travel', 'waveK', 'phase', 'harmonic', 'ior', 'density', 'absorption'))}
       `
     if (this.tab === 'World')
       return html`
@@ -321,8 +296,8 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Classic screensavers', () => html`<parameter-bank .bank=${idleBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Checkerball & floor', () => html`<parameter-bank .bank=${checkerBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Particles & fog', () => html`<mote-controls .settings=${this.settings} .pins=${this.pins}></mote-controls>`)}
-        ${this.group('Stars & eclipses', () => this.sliders('galaxyGain', 'galaxyTilt', 'nebula', 'eclipse', 'skyYaw', 'skyRise', 'skyPower', 'stars'))}
-        ${this.group('Sundogs & halos', () => this.sliders('sun', 'elevation', 'sundogs', 'halo', 'haloRadius', 'haloWidth', 'dispersion', 'parhelion', 'pillar', 'outerArc'))}
+        ${this.group('Stars & eclipses', () => this.sliders('galaxyGain', 'galaxyTilt', 'nebula', 'eclipse', 'stars'))}
+        ${this.group('Sundogs & halos', () => this.sliders('sundogs', 'halo', 'haloRadius', 'haloWidth', 'dispersion', 'parhelion', 'pillar', 'outerArc'))}
         ${this.group('Distant terrain', () => html`${this.control('horizonStyle')}${this.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}`)}
         ${this.group('Horizon', () => this.sliders('skyYaw', 'skyRise', 'skyPower', 'skyDrift', 'skyContrast', 'skySaturation', 'skyBlur'))}
         ${this.control('bed')}${this.control('space')}
@@ -335,7 +310,6 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Neon Runoff', () => html`<parameter-bank .bank=${foundryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Liminal spaces', () => html`<parameter-bank .bank=${hallBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Machine garden', () => html`<parameter-bank .bank=${machineBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Transit station', () => html`<parameter-bank .bank=${transitBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Spillway mask', () => html`<parameter-bank .bank=${maskBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('VRML worlds', () => html`<parameter-bank .bank=${webBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Meridian Isles', () => html`<parameter-bank .bank=${meridianBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
@@ -360,19 +334,19 @@ export class FlowInspector extends SettingsPanel {
         )}
         ${this.group('Altar & bats', () => html`${this.control('altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
         ${this.group('Macaw flock', () => html`${this.control('birdDetail')}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
-        ${this.group('Planets & moons', () => html`<small>Set an angular radius above zero to show each body.</small>${this.control('planetType')}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'earthLongitude', 'earthTilt', 'earthClouds', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.control('moonType')}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'stars', 'craters', 'haze')}`)}
+        ${this.group('Planets & moons', () => html`<small>Set an angular radius above zero to show each body.</small>${this.control('planetType')}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'earthLongitude', 'earthTilt', 'earthClouds', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.control('moonType')}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'craters', 'haze')}`)}
         ${this.group('Lightning', () => html`<small>Includes bright flashes. Set intensity to zero to disable.</small>${this.control('boltType')}${this.sliders('lightning', 'boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
-        ${this.group('Weather & storms', () => html`${this.control('weather')}${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'lightning', 'mist', 'wetness')}`)}
+        ${this.group('Weather & storms', () => html`${this.control('weather')}${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'mist', 'wetness')}`)}
         ${this.group('Ice waterfall', () => this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency'))}
         ${this.group('Steam & cooling', () => html`${this.sliders('steam', ...steamKeys)}`)}
         ${this.group('Campfire & steam', () => html`<fire-controls .settings=${this.settings} .pins=${this.pins}></fire-controls>`)}
-        ${this.group('Vegetation & hemp', () => html`${this.control('foliage')}${this.control('plantLayout')}${this.sliders('plantVariation', 'rootShade', 'shrubs', 'grass', 'hemp', 'hempHeight', 'hempLeaf', 'hempFlex', 'foreground', 'sway', 'autumn', 'leafFall')}`)}
+        ${this.group('Vegetation & hemp', () => html`${this.control('foliage')}${this.control('plantLayout')}${this.sliders('plantVariation', 'rootShade', 'shrubs', 'grass', 'hemp', 'hempHeight', 'hempLeaf', 'foreground')}`)}
         ${this.group('Light in mist', () => html`<recipe-buttons .recipes=${beamRecipes} .settings=${this.settings} subject="lamp mist"></recipe-buttons>${this.sliders('lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare')}`)}
         ${fixtures.map((id) => this.group(`${id[0]!.toUpperCase() + id.slice(1)} light`, () => html`<small>Raise power to turn on this source. A 180° cone lights all directions.</small>${this.sliders(...lampParts.map((part) => `${id}${part}` as const))}`))}
         ${this.group('Stone and shadows', () => this.sliders('relief', 'microDetail', 'penumbra'))}
         ${this.group('Multiple suns', () => html`<parameter-bank .bank=${solarBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Celestial light', () => this.sliders('moonLight', 'planetLight', 'starlight', 'ambient', 'shadowFloor', 'sunRadius'))}
-        ${this.group('Sky & sunlight', () => html`${this.control('sky')}${this.sliders('sun', 'elevation', 'sunlight', 'mist', 'wetness')}`)}
+        ${this.group('Sky & sunlight', () => html`${this.control('sky')}${this.sliders('sun', 'elevation', 'sunlight')}`)}
       `
     return html`
       ${this.control('look')} ${this.settings.look === 'Voxel' ? this.sliders('blockSize') : ''}
@@ -421,16 +395,16 @@ export class FlowInspector extends SettingsPanel {
       ${this.control('quality')}
       <button class="replay" title="Set a maximum resolution, frame rate or detail for this browser"
         @click=${() => emit(this,'performance-settings',null)}>Device limits…</button>
-      ${this.group('Camera & motion', () => html`${this.control('path')}${this.sliders('drift', 'smoothing', 'fov', 'roll', 'focus', 'aperture', 'bokeh', 'foreground')}${this.control('bars')}${this.control('inverted')}<small>Fly with WASD and Q / E. Shift boosts speed. R resets the camera.</small>`)}
       ${this.group('Julia set', () => html`<parameter-bank .bank=${orbitBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Fractal detail', () => this.sliders('detailGain', 'detailScale', 'detailDrift', 'detailLayers'))}
-      ${this.group('Light & texture', () => this.sliders('exposure', 'reflection', 'normal', 'bloom', 'shafts', 'textureScale', 'grain'))}
+      ${this.group('Motion detail', () => html`<parameter-bank .bank=${stabilityBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+      ${this.group('Light & texture', () => this.sliders('bloom', 'shafts', 'textureScale', 'grain'))}
       ${this.control('model')} ${this.control('trace')}${this.control('aa')}
       ${this.control('ao')}${this.control('shadows')}
     `
   }
   protected override render() {
-    return html`<section class="glass" @pin-setting=${this.pinSetting}>
+    return html`<section class="glass">
       <header>
         <h2>${icon('sliders', 19)} <slot name="heading">Simulation</slot></h2>
         <span class="muted"
@@ -445,7 +419,7 @@ export class FlowInspector extends SettingsPanel {
             type="search"
             aria-label="Search settings"
             placeholder="Search settings"
-            aria-description="Find controls across all tabs by name or option. Press Escape to clear."
+            aria-description="Search by name, section or option across tabs and Mixer. Press Escape to clear."
             .value=${this.query}
             @input=${(e: Event) => this.search((e.target as HTMLInputElement).value)}
             @keydown=${(e: KeyboardEvent) => {

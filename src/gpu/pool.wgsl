@@ -70,26 +70,6 @@ fn paddleWake(coord:vec2f)->vec4f {
   }
   return response;
 }
-// Both intake pipes share one radial solution by reflection in the
-// spillway centre. Match the inner foot and bore of manifold() at the
-// waterline. Fade the drawdown and incoming ripples before the bank.
-fn intakeWake(coord:vec2f,flow:f32)->vec4f{
-  let side=sign(coord.x+.72);
-  let fit=clamp(g.saver.z,.25,1.15);
-  let offset=coord-vec2f(-.72+side*(.5*g.jetSection.x+.53*fit),.59);
-  if(dot(offset,offset)>4.){return vec4f(0.);}
-  let r=max(.001,length(offset));
-  let distance=max(0.,r-fit*(.347+.72*(g.pipes.z-.19)));
-  let rate=sat(flow/11.)*g.pipes.x*(1.-g.ice.x);
-  let damping=exp(-2.47*distance);
-  let k=min(14.7/g.wakeSize.w,1.72*g.detail.x/g.pool.x);
-  let phase=k*distance+g.eye.w*g.waves.y*g.wakeSize.y*sqrt(k*g.physics.x);
-  let amplitude=g.wakeSize.x*rate*damping;
-  let head=.049*cos(phase)-.018;
-  let slope=amplitude*(-.049*k*sin(phase)-2.47*head);
-  let foam=rate*damping*(.92+.24*cos(phase));
-  return vec4f(amplitude*head,slope*offset/r,foam);
-}
 // A narrow hollow under each entering tongue feeds the raised, aerated
 // roller just downstream. Spread its footprint on coarse meshes so narrow
 // pressure peaks cannot skip from one vertex to the next.
@@ -162,11 +142,6 @@ fn waveVertex(id:u32)->Pool {
     let mill=paddleWake(coord);
     wake+=mill.xyz;
     if(foam>=0.){foam=max(foam,mill.w);}
-  }
-  if(g.pipes.x>0.&&feed>0.){
-    let pump=intakeWake(coord,feed);
-    wake+=pump.xyz;
-    if(foam>=0.){foam=max(foam,pump.w);}
   }
   // Project the analytic swells onto the bank tangent, leaving the
   // reflected finite-difference wave and its pressure at the wall intact.
@@ -315,12 +290,12 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
 @fragment fn poolFS(v:Pool)->@location(0) vec4f {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
-  let uv=v.pos.xy/g.screen.xy;
+  let uv=v.pos.xy/vec2f(textureDimensions(opaque));
   let z=readDepth(uv);
   let ground=point(uv,z);
   // Reconstruct the local tangent plane before discarding occluded
   // fragments. Reject depth jumps so silhouettes cannot grow a halo.
-  let pixel=max(length(dpdx(p)),length(dpdy(p)));
+  let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let dx=dpdx(ground);
   let dy=dpdy(ground);
   if(g.skyPort.x>0.){
@@ -462,7 +437,9 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     let edge=min(uv,1.-uv);
     offset=clamp(deltaUV,vec2f(-.065),vec2f(.065))*mix(.4,.8,chop)*smoothstep(0.,.052,min(edge.x,edge.y));
   }
-  let sampleUV=clamp(uv+offset*(1.-contact),vec2f(0.002),vec2f(0.998));
+  var sampleUV=uv+offset*(1.-contact);
+  if(g.sampling.w>0.){sampleUV=(sampleUV-g.photoUV.zw)/g.photoUV.xy;}
+  sampleUV=clamp(sampleUV,vec2f(0.002),vec2f(0.998));
   let reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
   let metal=mix(select(0.,1.,g.scene.w==2.),select(0.,1.,g.ingredient.w==2.),fraction);
   // A distant pixel covers many capillary waves. Widen the lobe
@@ -779,7 +756,8 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     }
   }
   // Keep the visible submerged object ID through refraction.
-  let seen=textureLoad(opaque,clamp(vec2i(through*g.screen.xy),vec2i(0),vec2i(g.screen.xy)-1),0).a;
+  let opaqueSize=textureDimensions(opaque);
+  let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
   var result=atmospheric(p,waterPaint(color));
   // The post stage sees the depth of the submerged curtain. Carry foam
   // opacity in the fractional part of water tag 1 so it cannot cast

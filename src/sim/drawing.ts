@@ -430,7 +430,7 @@ export const drawingRecipes: Record<string, Partial<Settings>> = {
     celSoft: 0.081,
     celLightHue: 44,
   },
-  'Night train': {
+  'Midnight cel': {
     look: 'Anime',
     celEra: 100,
     celLightHue: 194,

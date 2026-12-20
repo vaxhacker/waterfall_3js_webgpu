@@ -146,7 +146,7 @@ export class DeviceLimitsPanel extends LitElement {
           ${optionalPasses.map((key) => html`<label><input type="checkbox" .checked=${limits[key]} @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}/>${effects[key]}</label>`)}
         </div>
       </details>
-      <small>${this.locked ? 'Finish recording to change limits.' : this.temporary ? 'Temporary light start. Choose a profile to save it.' : !this.saved ? 'Storage unavailable. Changes apply to this tab.' : this.automatic ? 'Only the starting quality is remembered here. Exports use the current limits.' : 'Saved in this browser across all scenes and tours. Exports use these limits.'}</small>
+      <small>${this.locked ? 'Finish recording to change limits.' : this.temporary ? 'Temporary light start. Choose a profile to save it.' : !this.saved ? 'Storage unavailable. Changes apply to this tab.' : this.automatic ? 'Only the starting quality is remembered here. Photo can use a separate size.' : 'Saved in this browser across all scenes and tours. Photo can use a separate size.'}</small>
       ${(this.temporary || this.automatic) && !this.locked ? html`<button class="save" @click=${() => this.apply(limits)}>Keep these limits</button>` : nothing}
     </fieldset>`
   }

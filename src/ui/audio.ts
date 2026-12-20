@@ -1,4 +1,4 @@
-import { css, html, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import {
   divineNotes,
   divinePresets,
@@ -12,22 +12,21 @@ import {
 } from '../sim/audio-design'
 import { naturePresets, songNames } from '../sim/wildlife'
 import { fireTakes } from '../sim/fire-sound'
-import { mixerKeys, type MeterReader } from '../sim/mixer'
+import { mixerKeys } from '../sim/mixer'
 import { delayTimes } from '../sim/reverb'
 import type { Sidechain } from '../sim/sidechain'
 import { areaBank } from './environmental'
 import { SettingsPanel, emit } from './fields'
-import { icon } from './icons'
+import styles from './styles/audio.css'
 import './recipes'
-import './equalizer'
 import './rhythm'
-import './mixer'
 import './instruments'
 import './parameter-bank'
 
 const preserveMix = ['audioLevel', ...mixerKeys] as const
 const instruments = ['Chant', 'Synth', 'Carrier'] as const
-const panels = ['Mixer', 'Mixes', 'Voices', 'Water', ...instruments, 'Rhythm', 'Reverb', 'Output EQ'] as const
+export const soundSections = ['Mixes', 'Water', 'Voices', ...instruments, 'Rhythm', 'Reverb'] as const
+export type SoundSection = (typeof soundSections)[number]
 const groups = Array.from(new Set(rooms.map((room) => room.group)), (group) => ({
   label: group === 'Measured' ? group : `${group} · synth`,
   rooms: rooms.map((room, index) => ({ ...room, index })).filter((room) => room.group === group),
@@ -57,13 +56,11 @@ class SoundStudio extends SettingsPanel {
   static override properties = {
     enabled: { type: Boolean },
     beatClock: { attribute: false },
-    meterLevels: { attribute: false },
-    panel: { state: true },
+    panel: {},
   }
   declare enabled?: boolean
   declare beatClock?: () => number
-  declare meterLevels?: MeterReader
-  declare private panel: (typeof panels)[number]
+  declare panel: SoundSection
   private previousArea = 100
   private chain?: Sidechain
 
@@ -90,63 +87,7 @@ class SoundStudio extends SettingsPanel {
     this.panel = 'Mixes'
   }
 
-  static override styles = [
-    ...super.styles,
-    css`
-      :host,
-      section {
-        display: grid;
-        gap: 12px;
-        min-width: 0;
-      }
-      section {
-        padding-top: 13px;
-        border-top: 1px solid #ffffff22;
-      }
-      [hidden] {
-        display: none;
-      }
-      .panels {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px;
-      }
-      .panels button {
-        padding: 3px;
-      }
-      .panels button:first-child {
-        grid-column: 1 / -1;
-        font-weight: 650;
-      }
-      .panels [aria-pressed='true'] {
-        color: var(--aqua);
-        background: #ffffff16;
-      }
-      button {
-        font-size: 12px;
-        min-height: 33px;
-        padding: 6px;
-        border: 1px solid #ffffff29;
-      }
-      button:hover,
-      [aria-pressed='true'] {
-        border-color: var(--aqua);
-      }
-      select {
-        width: 100%;
-        min-width: 0;
-        padding: 8px;
-        font-size: 13px;
-        background: #ffffff0d;
-        border: 1px solid #ffffff29;
-        border-radius: 9px;
-      }
-      optgroup,
-      option {
-        background: hsl(var(--tint) 11%);
-      }
-    `,
-  ]
+  static override styles = [...super.styles, styles]
 
   protected override render() {
     const s = this.settings
@@ -154,34 +95,9 @@ class SoundStudio extends SettingsPanel {
     const [left, right] = delayTimes(s)
     return html`
       ${
-        this.enabled === undefined
-          ? nothing
-          : html`
-              <button
-                class="toggle"
-                aria-pressed=${this.enabled}
-                @click=${() => emit(this, 'toggle-audio', null)}
-              >
-                ${icon(this.enabled ? 'sound' : 'mute', 18)} ${this.enabled ? 'Mute audio' : 'Enable audio'}
-              </button>
-            `
-      }
-      ${this.sliders('audioLevel', 'audioResponse')}
-      <div role="group" aria-label="Sound controls" class="panels">
-        ${panels.map(
-          (name) => html`
-            <button aria-pressed=${this.panel === name} @click=${() => (this.panel = name)}>${name}</button>
-          `,
-        )}
-      </div>
-      <section data-panel="Mixer" ?hidden=${this.panel !== 'Mixer'}>
-        <sound-mixer
-          .settings=${s}
-          .pins=${this.pins}
-          .reader=${this.panel === 'Mixer' && this.enabled ? this.meterLevels : undefined}
-        ></sound-mixer>
-      </section>
-      <section data-panel="Mixes" ?hidden=${this.panel !== 'Mixes'}>
+        this.panel === 'Mixes'
+          ? html`<section data-panel="Mixes">
+        ${this.slider('audioResponse')}
         <strong>Sessions</strong>
         <small
           >The Dub at Low Water tour plays the five sessions from Quay at dusk to Last ferry home at
@@ -221,18 +137,19 @@ class SoundStudio extends SettingsPanel {
           .settings=${s}
           .preserve=${preserveMix}
         ></recipe-buttons>
-      </section>
-      ${instruments.map(
-        (kind) => html`
-          <section data-panel=${kind} ?hidden=${this.panel !== kind}>
+      </section>`
+          : nothing
+      }
+      ${instruments.map((kind) =>
+        this.panel === kind
+          ? html`<section data-panel=${kind}>
             <instrument-studio .instrument=${kind} .settings=${s} .pins=${this.pins}></instrument-studio>
-          </section>
-        `,
+          </section>`
+          : nothing,
       )}
-      <section data-panel="Output EQ" ?hidden=${this.panel !== 'Output EQ'}>
-        <eq-studio bus="audio" .settings=${s} .pins=${this.pins}></eq-studio>
-      </section>
-      <section data-panel="Voices" ?hidden=${this.panel !== 'Voices'}>
+      ${
+        this.panel === 'Voices'
+          ? html`<section data-panel="Voices">
         <strong>Environments</strong>
         ${this.sliders('audioChoir', 'audioVowel', 'audioCalls', 'audioCallGap', 'audioPulse', 'audioOrbit')}
         <strong>Wildlife</strong>
@@ -242,19 +159,20 @@ class SoundStudio extends SettingsPanel {
           .recipes=${naturePresets}
           .settings=${s}
         ></recipe-buttons>
-        ${this.sliders('audioBirdsong','audioCrickets','audioNatureDistance','audioNatureSeed')}
+        ${this.sliders('audioBirdsong', 'audioCrickets', 'audioNatureDistance', 'audioNatureSeed')}
         <settings-details heading="Birdcalls">
-          <small>${songNames[Math.round(s.audioSongType)-1]} · choose a phrase or change its tuning, pace and perches.</small>
-          ${this.sliders('audioSongType','audioSongPitch','audioSongGap','audioSongPace','audioSongReply','audioSongPan','audioSongWidth')}
+          <small>${songNames[Math.round(s.audioSongType) - 1]} · choose a phrase or change its tuning, pace and perches.</small>
+          ${this.sliders('audioSongType', 'audioSongPitch', 'audioSongGap', 'audioSongPace', 'audioSongReply', 'audioSongPan', 'audioSongWidth')}
         </settings-details>
         <settings-details heading="Cricket chorus">
-          ${this.sliders('audioCricketCount','audioCricketHz','audioCricketRate','audioCricketPulses','audioCricketSpan','audioCricketSwing','audioCricketWidth')}
+          ${this.sliders('audioCricketCount', 'audioCricketHz', 'audioCricketRate', 'audioCricketPulses', 'audioCricketSpan', 'audioCricketSwing', 'audioCricketWidth')}
         </settings-details>
         <strong>Macaw flybys</strong>
         ${
           s.birds
             ? html`<small>Each call pans with a bird as it crosses the gorge.</small>`
-            : html`<button @click=${() => this.tune({ birds: 3, audioMacaw: 44, audioMacawChance: 65 })}>
+            : html`<button aria-description="Add three visible birds and turn on their calls."
+              @click=${() => this.tune({ birds: 3, audioMacaw: 44, audioMacawChance: 65 })}>
                 Add three calling macaws
               </button>`
         }
@@ -272,8 +190,12 @@ class SoundStudio extends SettingsPanel {
         ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells', 'audioBellWidth')}
         <strong>Effects</strong>
         ${this.sliders('audioNoise', 'audioDrive', 'audioCutoff', 'audioEcho')}
-      </section>
-      <section data-panel="Reverb" ?hidden=${this.panel !== 'Reverb'}>
+      </section>`
+          : nothing
+      }
+      ${
+        this.panel === 'Reverb'
+          ? html`<section data-panel="Reverb">
         <button
           class="toggle with-switch"
           aria-pressed=${this.area > 0}
@@ -283,16 +205,20 @@ class SoundStudio extends SettingsPanel {
           Use scene reflections <span class="switch"></span>
         </button>
         <settings-details heading="Area acoustics" .open=${this.area > 0}>
-          ${this.area && this.panel === 'Reverb'
-            ? html`<environmental-meter room></environmental-meter>`
-            : nothing}
+          ${
+            this.area && this.panel === 'Reverb'
+              ? html`<environmental-meter room .enabled=${this.enabled}></environmental-meter>`
+              : nothing
+          }
           ${!s.audioReverb ? html`<small>Reverb mix is dry. Raise it below to hear the room.</small>` : nothing}
           <parameter-bank .bank=${areaBank} .settings=${s} .pins=${this.pins}></parameter-bank>
         </settings-details>
         <strong>Convolution reverb</strong>
-        <small>${this.area
-          ? 'Lower Area blend to hear this impulse. A reverb preset switches back to convolution.'
-          : 'Change just the reverb, or choose a space and adjust the reflections.'}</small>
+        <small>${
+          this.area
+            ? 'Lower Area blend to hear this impulse. A reverb preset switches back to convolution.'
+            : 'Change just the reverb, or choose a space and adjust the reflections.'
+        }</small>
         <recipe-buttons
           grid
           subject="Reverb presets"
@@ -332,8 +258,12 @@ class SoundStudio extends SettingsPanel {
         ${this.sliders('audioEarly', 'audioDiffusion', 'audioTail', 'audioWidth')}
         <strong>Tone &amp; motion</strong>
         ${this.sliders('audioLowCut', 'audioDamping', 'audioWander', 'audioWanderRate')}
-      </section>
-      <section data-panel="Water" ?hidden=${this.panel !== 'Water'}>
+      </section>`
+          : nothing
+      }
+      ${
+        this.panel === 'Water'
+          ? html`<section data-panel="Water">
         <strong>Water &amp; tide</strong>
         ${this.sliders('audioField', 'audioRoar', 'audioSpray', 'audioDrops', 'audioSwell', 'audioCycle')}
         <strong>Granular synth</strong>
@@ -342,14 +272,20 @@ class SoundStudio extends SettingsPanel {
           the loop.</small
         >
         ${this.sliders('audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch', 'audioPlayhead', 'audioSpread', 'audioReverse', 'audioResonance')}
-      </section>
-      <section data-panel="Rhythm" ?hidden=${this.panel !== 'Rhythm'}>
+      </section>`
+          : nothing
+      }
+      ${
+        this.panel === 'Rhythm'
+          ? html`<section data-panel="Rhythm">
         <rhythm-studio
           .settings=${s}
           .pins=${this.pins}
           .clock=${this.panel === 'Rhythm' && this.enabled && s.audioEuclid ? this.beatClock : undefined}
         ></rhythm-studio>
-      </section>
+      </section>`
+          : nothing
+      }
     `
   }
 }

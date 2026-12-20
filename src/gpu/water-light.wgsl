@@ -34,14 +34,15 @@ fn bowLobe(mu:f32,axis:vec3f)->vec3f {
 }
 fn bowPair(mu:f32)->vec3f{
  let one=bowLobe(mu,g.bowOne.xyz);
- let two=bowLobe(mu,g.bowTwo.xyz);
+ let d=(mu-g.bowTwo.xyz)/(g.prismAir.z*g.bowTrim.x*sqrt(max(vec3f(.001),1.-g.bowTwo.xyz*g.bowTwo.xyz)));
+ let two=exp(-.5*d*d);
  return one+g.bowTwo.w*two;
 }
 fn spraySpectrum(view:vec3f,visibility:f32)->vec3f{
  let gain=g.bowOne.w*openWater();
  if(gain<=.0001){return vec3f(0.);}
  let sun=solarColor()*g.droplet.w*visibility*smoothstep(0.,.1,g.sun.y);
- var l=sun*bowPair(dot(view,g.sun.xyz))*.42;
+ var l=sun*bowPair(dot(view,g.prismSource.xyz))*.42;
  if(g.bowTrim.y>0.&&g.bounce.x>0.&&g.moon.z>0.){
    let moon=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
    let arc=bowPair(dot(view,moon));

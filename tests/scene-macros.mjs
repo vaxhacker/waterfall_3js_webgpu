@@ -22,6 +22,87 @@ export async function exerciseMacros(inspector) {
   const rack = inspector.page().locator('#editor')
   const button = name => rack.getByRole('button',{name,exact:true})
   assert.equal(await rack.locator('flow-slider').count(), 8)
+  const pads = rack.locator('performance-pad')
+  assert.equal(await pads.count(), 8)
+  const positions = (i) => pads.nth(i).evaluate((pad) => pad.levels)
+  const values = () => inspector.evaluate((panel) => Array.from({length: 8}, (_, i) => panel.settings['macro'+(i+1)]))
+  const levels = await positions(1)
+  await pads.nth(1).getByRole('button').click()
+  assert.deepEqual(await values(), levels)
+  await button('Edit macro 1 · Discharge').click()
+  const stops = rack.getByLabel('Set Discharge only')
+  assert.equal(await stops.locator('option').count(), 9)
+  await stops.selectOption({index: 5})
+  assert.deepEqual(await values(), [(await positions(4))[0], ...levels.slice(1)])
+  await button('Done').click()
+  await button('Center all').click()
+  const memory=rack.locator('variation-editor')
+  await memory.locator('summary').click()
+  const draft=memory.getByLabel('Variation name')
+  const choose=memory.getByLabel('Edit personal variation')
+  await draft.fill('Settle')
+  await button('Capture').click()
+  assert.equal(await pads.count(),9)
+  await button('Lock Discharge').click()
+  await pads.nth(1).getByRole('button').click()
+  assert.deepEqual(await values(),[50,...levels.slice(1)])
+  await memory.getByLabel('Pad amount').press('Home')
+  await pads.nth(3).getByRole('button').click()
+  assert.deepEqual(await values(),[50,...levels.slice(1)])
+  await memory.getByLabel('Pad amount').press('End')
+  await draft.fill('Open the channel')
+  await draft.press('Enter')
+  assert.equal(await pads.count(),10)
+  await choose.selectOption('1')
+  await button('Move variation earlier').click()
+  await draft.fill('Turn')
+  await button('Rename').click()
+  assert.equal((await setting('macroLibrary')).takes[0].name,'Turn')
+  await button('Randomize').click()
+  const loose=await values()
+  assert.equal(loose[0],50)
+  assert.notDeepEqual(loose.slice(1),levels.slice(1))
+  await button('Unlock all').click()
+  await button('Delete').click()
+  assert.equal(await pads.count(),9)
+  await button('Undo').click()
+  assert.equal(await pads.count(),10)
+  await choose.selectOption('1')
+  await button('Delete').click()
+  await choose.selectOption('0')
+  await button('Delete').click()
+  assert.equal(await pads.count(),8)
+  await memory.locator('summary').click()
+  await button('Center all').click()
+  const auditions = await rack.evaluate(async (el) => {
+    const heard = []
+    el.audition = (patch) => {
+      heard.push(patch.macro2)
+      return () => { heard.push('restored') }
+    }
+    const pad = el.shadowRoot.querySelector('performance-pad')
+    await el.updateComplete
+    await pad.updateComplete
+    const key = (k, type='keydown') =>
+      pad.shadowRoot.querySelector('button').dispatchEvent(new KeyboardEvent(type, {key:k, bubbles:true}))
+    for (const event of ['blur', 'escape', 'lostpointercapture', 'pointercancel', 'release', 'detach']) {
+      key(' ')
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      if (event==='escape') key('Escape')
+      else if (event==='release') key(' ', 'keyup')
+      else if (event==='detach') {
+        const parent = pad.parentNode
+        const before = pad.nextSibling
+        pad.remove()
+        parent.insertBefore(pad, before)
+      } else if(event==='blur') window.dispatchEvent(new Event('blur'))
+      else pad.shadowRoot.querySelector('button').dispatchEvent(new Event(event))
+      key(' ', 'keyup')
+    }
+    return { heard, expected:pad.levels[1] }
+  })
+  assert.deepEqual(auditions.heard,Array(6).fill([auditions.expected,'restored']).flat())
+  assert.deepEqual(await values(), Array(8).fill(50))
   // Multiple input events in a single render turn must compose rather
   // than resetting the other seven sliders to an old rendered value.
   await rack.locator('flow-slider').evaluateAll((sliders) => {
@@ -54,14 +135,21 @@ export async function exerciseMacros(inspector) {
   await name.press('Enter')
   assert.equal(await name.inputValue(), 'Flood tide')
   const assignments = rack.locator('macro-assignment')
+  const initialCount = await assignments.count()
   const flow = assignments.first()
   await flow.locator('summary').click()
   const low = flow.getByLabel('At 0%')
-  const curve = flow.getByLabel('Curve')
+  const curve = flow.getByLabel('Curve', { exact:true })
   const initial = await curve.inputValue()
   for (const value of ['0', '5.1', '']) {
     await curve.fill(value)
     await curve.press('Enter')
+  await flow.getByLabel('Scale', { exact:true }).selectOption('Stairs')
+  const steps=flow.getByLabel('Steps')
+  await steps.fill('9')
+  await steps.press('Enter')
+  assert.equal((await setting('macroMap'))[0].targets[0].steps,9)
+  await flow.getByLabel('Scale', { exact:true }).selectOption('Auto')
     assert.equal(await curve.inputValue(), initial)
   }
   await curve.fill('2.125')
@@ -73,7 +161,8 @@ export async function exerciseMacros(inspector) {
   const search = rack.getByLabel('Add slider')
   await search.fill('Time scale')
   await rack.locator('button.result').first().click()
-  assert.equal(await assignments.count(), 5)
+  assert.equal(await assignments.count(), initialCount + 1)
+  assert.ok((await setting('macroMap'))[0].targets.some(t=>t.key==='timeScale'))
   // The optical controls belong to the macro lens. These are legitimate
   // destinations, while assigning one master to another would recurse.
   await search.fill('Macro')
@@ -218,9 +307,8 @@ export async function exerciseMacros(inspector) {
   await sidebar('LFO').click()
   await sidebar('Unmap A from Macro 1 · Flood tide').waitFor()
   await sidebar('Sound').click()
-  await sidebar('Audio visualizer').click()
   await sidebar('Remove sidechain from Macro 1 · Flood tide').waitFor()
-  await sidebar('Make sound').click()
+  assert.equal(await inspector.locator('sound-mixer,sound-studio').count(),0)
   await sidebar('Quick').click()
   await inspector.evaluate((panel, s) => {
     panel.settings = s

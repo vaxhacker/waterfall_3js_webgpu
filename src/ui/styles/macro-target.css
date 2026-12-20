@@ -24,7 +24,18 @@ small {
   gap: 7px;
   margin-block: 7px;
 }
-input {
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.scale label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+input,select {
   box-sizing: border-box;
   width: 100%;
   padding: 4px;

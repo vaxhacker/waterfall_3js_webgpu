@@ -168,7 +168,7 @@ fn cityCloudBank(dir:vec3f)->vec2f {
 }
 fn foundryClouds(dir:vec3f,rough:f32,color:vec3f)->vec3f {
   var result=color;
-  let city=g.cityPlan.x+g.cityPlan.z+g.cityBuild.x+g.cityBuild.z;
+  let city=g.cityPlan.x+g.cityPlan.z+g.cityBuild.z;
   if(city>0.&&g.cityAir.x>0.){
     let fog=cityColor(g.cityAir.y)*.19+.009;
     let fogHeight=exp(-abs(.22-dir.y)*3.2);
@@ -349,27 +349,7 @@ fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
     let shine=select(.51+.62*abs(dot(n,v)),.21,yellow);
     return FoundrySurface(coat,n,.52-.17*wet,.03,coat*shine);
   }
-  if(g.cityBuild.w>0.&&finish>=88&&finish<=91){
-    let hue=cityColor(select(g.cityGlow.x,g.cityGlow.y,local.z> -10.));
-    var body=select(vec3f(.024,.034,.042),.09+.15*hue,finish==88);
-    var lit=vec3f(0.);
-    if(finish==89){
-      let u=fract(local.x*.86);
-      let rib=smoothstep(.405,.49,abs(u-.5));
-      let cell=floor(local.x*.86);
-      let lampOn=hash(cell+.61);
-      let passenger=.56+.55*lampOn;
-      let seat=vec2f(u-fract(.14+lampOn),local.y-g.cityBuild.x-1.54);
-      let shoulder=1.-smoothstep(.12,.21,length(seat*vec2f(1.,.76)));
-      let shadow=1.-smoothstep(.16,.24,abs(seat.x));
-      let cabin=1.-.87*max(shoulder,shadow*(1.-smoothstep(-.18,-.02,seat.y)));
-      let lamp=mix(hue,vec3f(1.,.69,.4),.12*passenger);
-      lit=lamp*g.cityGlow.z*(1.-rib)*passenger*cabin;
-    }
-    if(finish==91){lit=vec3f(4.8,3.26,1.47);}
-    return FoundrySurface(body,n,.24,.62,lit);
-  }
-  if(finish>=88||(finish>=56&&finish<64)){return portSurface(local,p,n,v,finish,wet,px);}
+  if(finish>=92||(finish>=56&&finish<64)){return portSurface(local,p,n,v,finish,wet,px);}
   if(finish>=64){
     let i=(finish-64)/4;
     let drum=g.barrels[i];
@@ -430,14 +410,6 @@ fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
     glow=cityPanel(local,px);
     base=vec3f(.026,.016,.04);
     rough=.16;
-  }else if(f==51){
-    let lane=step(g.cityBuild.x+.43,p.y);
-    let x=p.x+g.eye.w*g.cityAir.w*select(-4.1,7.3,lane>.5);
-    let u=fract(x*.72);
-    let win=smoothstep(.1,.16,u)*(1.-smoothstep(.82,.89,u));
-    let visible=step(fract(x*.041+.3*lane),g.cityAir.z);
-    let train=mix(A,B,lane)*visible*win;
-    glow=train*g.cityGlow.z*(.36+.64*hash(floor(.72*x)));
   }else if((f>=44&&f<=48)||f==52||f==55){
     var color=select(A,B,f==45);
     if(f==46||f==47||f==48){color=select(vec3f(1.,.42,.078),vec3f(1.,.024,.007),f==48);}

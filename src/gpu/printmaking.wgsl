@@ -25,16 +25,23 @@ fn pressDraw(sourceColor:vec3f,point:vec2f,uv:vec2f)->vec3f{
    let bend=g.engrave.w*(.74*sin(p*.42+.57*sin(p.yx*.23))+.21*sin(p.yx*1.6));
    let strokes=p+bend.yx+y*g.engraver.x*vec2f(1.,1.77);
    let lines=abs(fract(strokes)-.5);
-   // Approximate coverage when cuts get narrower than a display pixel.
-   let blur=clamp(.5*fwidth(strokes),vec2f(.052),vec2f(.5));
+   // A diagonal line can still be resolved when the sum of its x/y
+   // frequencies exceeds half a cycle. Use the larger axis to decide
+   // when to replace the cuts by their mean ink coverage. Use the full
+   // diamond footprint for the edge itself.
+   let dx=abs(dpdx(strokes))*g.sampling.x;
+   let dy=abs(dpdy(strokes))*g.sampling.x;
+   let blur=clamp(.5*(dx+dy),vec2f(.052),vec2f(.5));
+   let unresolved=smoothstep(vec2f(.5),vec2f(.94),max(dx,dy));
    let pressure=sat(.84-y+.89*(g.engraver.y-.35));
    let width=vec2f(.42,.29)*pressure;
-   let draw=1.-smoothstep(width-blur,width+blur,lines);
+   let draw=mix(1.-smoothstep(width-blur,width+blur,lines),2.*width,unresolved);
    let spot=p*1.67;
    let seed=hash(dot(floor(spot),vec2f(41.31,729.4)));
    let offset=vec2f(seed,hash(seed*3.5))-.5;
    let grain=length(fract(spot)-.5-offset*.47);
-   let speck=1.-smoothstep(.039,.389,grain);
+   let spotSpan=max(abs(axis.x),abs(axis.y))*1.67*g.sampling.x/pitch;
+   let speck=mix(1.-smoothstep(.039,.389,grain),.162,smoothstep(.5,.97,spotSpan));
    let dabs=g.engraver.w*speck*smoothstep(.03,.31,pressure-.43*seed);
    let wear=smoothstep(.05,.72,noise(p*vec2f(.37,1.3))+.43*seed);
    let lift=1.-g.cut.y*(1.-wear);
@@ -43,7 +50,7 @@ fn pressDraw(sourceColor:vec3f,point:vec2f,uv:vec2f)->vec3f{
    let outline=g.cut.z*sat(smoothstep(.018,.17,dz)+smoothstep(.08,.42,fwidth(y)));
    let shade=sat(hatch*lift+dabs+smoothstep(.73,1.,pressure)*.72);
    let cutWidth=sat((y-.32*g.engraver.y)*1.12);
-   let incision=1.-smoothstep(.49*cutWidth-blur.x,.49*cutWidth+blur.x,lines.x);
+   let incision=mix(1.-smoothstep(.49*cutWidth-blur.x,.49*cutWidth+blur.x,lines.x),.98*cutWidth,unresolved.x);
    let cut=sat(incision*lift*sqrt(y)+.38*speck*y+smoothstep(.78,1.,y));
    let density=sat(mix(shade,1.-cut,g.cut.x)+outline);
    let page=mix(vec3f(.97,.947,.874),satColor(color)*1.08,g.cut.w);

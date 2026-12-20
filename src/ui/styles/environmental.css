@@ -33,9 +33,3 @@ meter::-webkit-meter-optimum-value {
 meter::-moz-meter-bar {
   background: #fa91bc;
 }
-i {
-  height: 4px;
-  width: max(2px, var(--length));
-  background: var(--aqua);
-  border-radius: var(--ui-radius);
-}

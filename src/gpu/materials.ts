@@ -269,6 +269,15 @@ export class MaterialStream {
     // Submit the first preview frame before starting full-resolution traffic.
     if (!this.running && this.pending.size && !this.stopped) setTimeout(() => this.pump(), 0)
   }
+  // Avoid a material change halfway through a multi-exposure still.
+  async settle(signal: AbortSignal) {
+    this.pump()
+    while (!this.stopped && (this.loadingGalaxy || this.running || this.pending.size)) {
+      signal.throwIfAborted()
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    signal.throwIfAborted()
+  }
   // Let browser decodes overlap earlier GPU work. Keep at most three 16 MiB
   // layers in flight, including any uploads waiting for a busy GPU queue.
   private pump() {

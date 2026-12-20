@@ -27,19 +27,19 @@ function schema<B extends EQBus>(bus: B) {
     const key = eqKey(bus, field)
     defaults[key] = value
     controls[key] = [`${label} · ${name}`, min, max, step, unit]
-    advice[key] = hint
+    advice[key] = bus === 'chain' ? hint + ' Only the detector changes.' : hint + ' Affects playback and recording.'
   }
   add(
     'Mix',
     100,
     ['Mix', 0, 100, 1, '%'],
-    'Blend the filtered signal with the original. Zero bypasses the entire EQ.',
+    'Blend the filtered signal with the original. Zero bypasses EQ.',
   )
   add(
     'Trim',
     0,
     ['Trim', -24, 6, 0.1, 'dB'],
-    'Reduce the filtered level to leave headroom for boosted frequencies.',
+    'Set the filtered level. Lower it to leave room for boosted frequencies.',
   )
   add(
     'LowCut',
@@ -59,7 +59,7 @@ function schema<B extends EQBus>(bus: B) {
       `${id}Hz`,
       hz,
       [name + ' frequency', 20, 20000, 1, 'Hz'],
-      `Tune band ${id}. Its gain affects sound ${range} this frequency.`,
+      `Set where band ${id} acts. Gain affects sound ${range} this frequency.`,
     )
     add(
       `${id}Gain`,
@@ -72,7 +72,7 @@ function schema<B extends EQBus>(bus: B) {
         `${id}Q`,
         1,
         [name + ' Q', 0.15, 16, 0.05, ''],
-        'Narrow this band by raising Q. Lower Q for broad tone changes.',
+        'Raise Q to target a narrow range. Lower it for broader tone changes.',
       )
   }
   return { defaults, controls, advice }

@@ -14,17 +14,18 @@ export async function checkEnvironment() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/audio'
+        import './src/ui/mixer'
         import './src/ui/sidechain'
         import { defaults } from './src/sim/settings'
         import { Simulation } from './src/sim/dynamics'
         import { Sidechain } from './src/sim/sidechain'
         import { audioNodes } from './src/sim/audio-nodes'
+        import { echoPlayer } from './src/sim/echo'
         import { createMixer } from './src/sim/mixer'
         import { createReverb } from './src/sim/reverb'
         import { areaPresets } from './src/sim/environmental-design'
         import { areaResponse } from './src/sim/environmental-acoustics'
-        window.graph = { defaults, audioNodes, createReverb, createMixer, areaResponse, areaPresets }
+        window.graph = { defaults, audioNodes, echoPlayer, createReverb, createMixer, areaResponse, areaPresets }
         const sim = new Simulation()
         const state = window.input = {
           settings: { ...defaults, audioLevel: 23, riverEnabled: true, region: 'Cavern' },
@@ -44,7 +45,7 @@ export async function checkEnvironment() {
           sim.advance(0.1, state.settings)
         }
         chain.addEventListener('status', sample)
-        const panels = ['side-chain', 'sound-studio'].map(name => document.createElement(name))
+        const panels = ['side-chain', 'sound-mixer'].map(name => document.createElement(name))
         for (const panel of panels) {
           panel.style.width = '242px'
           panel.pins = []
@@ -78,6 +79,7 @@ export async function checkEnvironment() {
     </style>`)
     await page.addScriptTag({ content: outputFiles[0].text })
     await checkReturns(page)
+    await checkPing(page)
     await checkInputs(page)
     assert.deepEqual(errors, [])
   } finally {
@@ -87,7 +89,7 @@ export async function checkEnvironment() {
 
 async function checkInputs(page) {
   const side = page.locator('side-chain')
-  const sound = page.locator('sound-studio')
+  const sound = page.locator('sound-mixer')
   const button = (panel, name) => panel.getByRole('button', { name, exact: true })
   const read = (key) => page.evaluate((name) => window.input.settings[name], key)
   await button(side, 'Waterfall').press('Enter')
@@ -147,6 +149,15 @@ async function checkInputs(page) {
   await button(sound, 'LFO A · Listening depth').click()
   assert.deepEqual(await page.evaluate(() => window.input.map), { key: 'audioImmersion', bit: 1 })
   assert.equal(await sound.locator('environmental-meter i').count(), 6)
+  const map=sound.locator('echo-map')
+  await button(map,'Height').click()
+  assert.equal(await map.getByRole('img').getAttribute('aria-label'),'Side view of reflection paths')
+  await button(map,'Left bank').press('Enter')
+  assert.equal(await button(map,'Left bank').getAttribute('aria-pressed'),'true')
+  assert.equal(await map.locator('path.active').count(),1)
+  await button(map,'Plan').click()
+  await button(map,'Enable sound to ping').waitFor()
+  assert.ok(await map.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
   await sound
     .locator('settings-details[heading="Area acoustics"]')
     .screenshot({ path: '.cache/environmental-room.png' })
@@ -159,6 +170,34 @@ async function checkInputs(page) {
     return { requests, contexts, toggles, overflow: overflow.map((el) => el.localName) }
   })
   assert.deepEqual(stats, { requests: 0, contexts: 0, toggles: 0, overflow: [] })
+}
+
+async function checkPing(page){
+  const peaks=await page.evaluate(async()=>{
+    const {echoPlayer,areaPresets,areaResponse,audioNodes,defaults}=window.graph
+    const area=areaResponse({...defaults,...areaPresets['Stone chamber']})
+    const checks=[]
+    for(const mode of ['mix',0,'early']){
+      const ctx=new OfflineAudioContext(3,48000,48000)
+      const nodes=audioNodes(ctx)
+      const sum=ctx.createChannelMerger(3)
+      sum.connect(ctx.destination)
+      const paths=[0,1,2].map(i=>{
+        const node=nodes.gain(1)
+        node.connect(sum,0,i)
+        return node
+      })
+      const p=echoPlayer(nodes,...paths)
+      if(!p.play({mode,area})||p.play({mode,area}))throw Error('Ping guard')
+      const audio=await ctx.startRendering()
+      p.stop()
+      nodes.stop()
+      checks.push(paths.map((_,i)=>audio.getChannelData(i).reduce((v,s)=>Math.max(v,Math.abs(s)),0)))
+    }
+    return checks
+  })
+  assert.deepEqual(peaks.map(row=>row.map(n=>n>0)),[[false,true,true],[true,false,false],[true,false,false]])
+  assert.ok(Math.max(...peaks.flat())<.16)
 }
 
 async function checkReturns(page) {

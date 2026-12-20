@@ -1,3 +1,4 @@
+import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
@@ -43,7 +44,9 @@ export function sceneRecipe(s: Settings): EditableKey[] {
     baseline = applyPatch(baseline, { [key]: s[key] })
   }
   for (const key of editable) {
-    if (s[key] !== baseline[key] || (Object.hasOwn(controls, key) && s.routes[key as Parameter]))
+    // A route can move an untouched macro. Writing its factory center
+    // manually would bake a bank before the other dials are in place.
+    if (s[key] !== baseline[key] || (!isMacro(key) && Object.hasOwn(controls, key) && s.routes[key as Parameter]))
       fields.push(key)
   }
   return fields

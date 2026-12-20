@@ -4,7 +4,8 @@
 struct Globule {
   ball:vec4f,
   form:vec4f,
-  link:vec4f,
+  link:vec4f, // neighbour, blend length, impulse age, reserved
+  strike:vec4f, // outward normal at impact, strength
 }
 struct Suspension {
   liquid:vec4f, // index, mirror, absorption, inherited material
@@ -202,10 +203,13 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   if(point.w<=.07||point.z>point.w||point.z<0.||p.y<-.002){discard;}
   var n=ellipsoidNormal(p,a);
   var form=a.form;
+  var impact=a.strike;
+  var age=a.link.z;
   if(a.link.x>0.){
     let weight=fused(p,a,b).y;
     n=normalize(mix(pairGradient(p,a),pairGradient(p,b),weight));
     form=mix(form,b.form,weight);
+    if(weight>.5){impact=b.strike; age=b.link.z;}
   }
   if(interior || dot(n,dir)>0.){n=-n;}
   let ripple=groupLens.finish.y;
@@ -216,6 +220,17 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   let view=-dir;
   let incidence=sat(dot(n,view));
   n=normalize(n+(wave-n*dot(wave,n))*ripple*smoothstep(.04,.48,incidence));
+  if(impact.w>.0001){
+    // Geodesic distance to the strike on the unit ellipsoid. Propagate a
+    // short damped packet, then a much softer return from the far pole.
+    let arc=acos(clamp(dot(impact.xyz,n),-1.,1.));
+    let velocity=clamp(4.1*inverseSqrt(max(.08,form.w)),2.9,10.);
+    let d=arc-age*velocity;
+    let reflected=6.283185-arc-age*velocity;
+    let packet=sin(d*18.)*exp(-5.8*d*d)-.28*sin(reflected*15.)*exp(-3.6*reflected*reflected);
+    let slope=impact.xyz-n*dot(impact.xyz,n);
+    n=normalize(n+slope*clamp(impact.w,0.,2.)*.41*packet*smoothstep(.025,.24,incidence));
+  }
   let mu=sat(dot(n,view));
   let h=groupLens.hue.x+groupLens.hue.y*form.y;
   let pigment=.5+.5*cos(2.*PI*h+vec3f(0.,-2.0944,2.0944));

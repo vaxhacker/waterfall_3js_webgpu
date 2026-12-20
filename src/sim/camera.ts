@@ -1,3 +1,4 @@
+import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { angleOfView, focalLength } from './lens'
 import { railDistance } from './close-focus'
 import type { Settings } from './settings'
@@ -245,6 +246,27 @@ export class CameraRig {
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.inverse.copy(this.vp).invert()
     this.reflected.copy(this.vp).scale(new Vector3(1, -1, 1))
+  }
+
+  film?: { plan: PhotoPlan; offset: FilmOffset; reference: CameraRig }
+
+  /** Build a shifted projection of the last displayed pose. This never
+   * touches input damping, entrance time, the original lens or the picker. */
+  exposure(plan: PhotoPlan, offset: FilmOffset): CameraRig {
+    const next = new CameraRig()
+    next.film = { plan, offset, reference: this }
+    next.camera.copy(this.camera)
+    next.target.copy(this.target)
+    const { scaleX, scaleY, translateX, translateY } = photoProjection(plan, offset)
+    next.vp.set(
+      scaleX, 0, 0, translateX,
+      0, scaleY, 0, translateY,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ).multiply(this.vp)
+    next.inverse.copy(next.vp).invert()
+    next.reflected.copy(next.vp).scale(new Vector3(1, -1, 1))
+    return next
   }
 
   pick(x: number, y: number, aboveWater?: (ray: Ray) => Vector3 | null) {

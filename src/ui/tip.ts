@@ -1,6 +1,6 @@
 import tipStyles from './styles/tip.css'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
 
 // Keep the surface separate from the event delegate. A modal dialog makes the
 // rest of the document inert, so its hints must also belong to that dialog.
@@ -15,7 +15,7 @@ class TipSurface extends LitElement {
 }
 customElements.define('tip-surface', TipSurface)
 
-const selectors = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button]'
+export const hintTargets = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button]'
 const guidance: Record<string, string> = {
   'Live math': 'Inspect live equations and tune the waves while the scene runs. Press M to toggle.',
   Simulation: 'Open the controls for water, scenery, motion, sound and rendering.',
@@ -31,7 +31,19 @@ const guidance: Record<string, string> = {
   'Second half': 'Set how long it takes to settle into the new scene.',
   'Reverb space': 'Choose the acoustic space used for the reflections in the mix.',
   'Palette harmony': 'Choose how the suggested colors relate to the current tint.',
-  'Clear all mappings': 'Disconnect every modulation source and reset the amounts.',
+  'Clear all mappings': 'Remove all LFO and sidechain connections, including their amounts and custom ranges.',
+  'Use A only': 'Keep the main liquid and reset the blend, marbling and second ingredient.',
+  'Reset waterfall design': 'Return to the natural shape and reset the flow direction and ribbon settings.',
+  'River view': 'Move the camera upstream to see the river feeding the falls.',
+  'Reset nozzle': 'Stop continuous pouring and restore the original nozzle, position and flow.',
+  'Test burst': 'Make one splash with the current pattern.',
+  'Reset pattern': 'Restore the original splash size, spray and direction.',
+  'Bring to boil': 'Remove ice and heat the liquid to 15 degrees above its boiling point.',
+  'Switch to sand': 'Replace the main liquid with sand and load its material properties.',
+  'Replay entrance': 'Restart the opening camera move.',
+  'Restore π': 'Reset the experimental value of pi to about 3.14159.',
+  'Bash image': 'Randomize the glitch pattern and raise corruption to at least 0.7.',
+  'Reset all tints': 'Restore every material and scene tint, including shadows and highlights.',
   Coherent: 'Start from a curated preset and vary its physics, lighting and lens.',
   'All random': 'Vary the landscape, materials, switches and sliders independently.',
   Strength: 'Set how far the randomized values can move.',
@@ -45,10 +57,12 @@ const guidance: Record<string, string> = {
   'Video bit rate': 'Higher bit rates retain more detail and produce larger files.',
 }
 
-function description(node: HTMLElement) {
-  if (node.hasAttribute('aria-describedby')) return
+export function controlHint(node: HTMLElement) {
+  // Slides and tours already have live previews. A static note may still
+  // accompany an explicit hint, as it does for the tab audio picker.
+  if (node.hasAttribute('aria-describedby') && !node.hasAttribute('aria-description')) return
   const field = node instanceof HTMLLabelElement ? node.control : node
-  const label = node.closest('label')
+  const label = node.closest('label') ?? (field instanceof HTMLInputElement ? field.labels?.[0] : undefined)
   // Read the label's own text, excluding option lists, values and icons.
   const labelText =
     label &&
@@ -60,6 +74,7 @@ function description(node: HTMLElement) {
   const name =
     field?.getAttribute('aria-label') ||
     node.getAttribute('aria-label') ||
+    (node.matches('.input[data-tip]') && node.querySelector('select')?.ariaLabel) ||
     labelText ||
     node.querySelector('strong')?.textContent ||
     label?.querySelector('span')?.textContent ||
@@ -183,12 +198,12 @@ class ControlTip extends LitElement {
         this.listen(item)
       }
     }
-    const node = path.find((v): v is HTMLElement => v instanceof HTMLElement && v.matches(selectors))
+    const node = path.find((v): v is HTMLElement => v instanceof HTMLElement && v.matches(hintTargets))
     if (this.current && node === this.current) return
     this.hide()
     if (!node || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
-    const hint = description(node)
+    const hint = controlHint(node)
     if (!hint?.message) return
     this.current = node
     if (hint.titled?.title) {
@@ -241,8 +256,17 @@ class ControlTip extends LitElement {
     vars.setProperty('--tip-opacity', String((this.settings?.tipOpacity ?? 95) / 100))
     vars.setProperty('--tip-size', (this.settings?.tipSize ?? 13) + 'px')
     const box = node.getBoundingClientRect()
-    const width = tip.offsetWidth,
+    let width = tip.offsetWidth
+    let height = tip.offsetHeight
+    // The largest text at the narrowest width can be taller than a phone
+    // in landscape. Use more of the available width before covering focus.
+    const room = Math.max(box.top, innerHeight - box.bottom) - 17
+    const wider = Math.min(innerWidth - 20, controls.tipWidth[2])
+    if (height > room && width < wider) {
+      vars.setProperty('--tip-width', wider + 'px')
+      width = tip.offsetWidth
       height = tip.offsetHeight
+    }
     const left = box.left + (box.width - width) / 2
     const below = box.bottom + 9
     const top = below + height <= innerHeight - 8 ? below : box.top - height - 9

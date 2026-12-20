@@ -25,11 +25,7 @@ const porcelain = 56,
 const glass = 61,
   canal = 62,
   lantern = 63
-const train = 88,
-  carriage = 89,
-  roof = 90,
-  headlamp = 91,
-  crate = 92,
+const crate = 92,
   strap = 93,
   rope = 94
 const channel = 95,
@@ -442,106 +438,6 @@ function customs(yard: Yard, pier: number) {
   crown(yard, watch, deck + 4.31, -6.48, 1.27, patina)
 }
 
-function viaduct(yard: Yard, s: Settings, pier: number) {
-  const { box, rod, preview } = yard
-  const y = s.cityBridge,
-    z = -8.36,
-    station = axis + pier + 3.05
-  box(axis, y - 0.36, z, 45, 0.27, 0.83, porcelain)
-  box(axis, y - 0.26, z + 0.87, 45, 0.082, 0.055, copper)
-  for (const sign of sides) {
-    const x = axis + sign * (pier + 0.65)
-    const lower = Math.min(s.outfallHeight - 0.43, y - 1.01)
-    box(x, (y + lower) * 0.5, z, 0.51, (y - lower) * 0.5, 0.7, patina, 1.14, 0.92)
-    // The bridge shoe has a wet footing in the crescent, a sealing
-    // collar at the waterline and a corbel under each rail.
-    box(x, y - 0.79, z, 1.24, 0.12, 0.99, copper)
-    box(x, s.outfallHeight + 0.29, z, 0.98, 0.12, 0.91, porcelain)
-    const base = axis + sign * (pier + 8.43)
-    box(base, y + 0.92, z - 0.7, 0.056, 1.82, 0.05, patina)
-    box(base, y + 2.71, z - 0.19, 0.058, 0.053, 0.73, copper)
-    box(base, y + 2.77, z + 0.52, 0.091, 0.081, 0.08, beacon)
-    if (!preview) {
-      // Current collectors stand outside the clear span.
-      for (let i = 0; i < 8; i++) {
-        const c = (t: number): Point => [base + sign * t * 12.75, y + 2.64 - 0.72 * t * (1 - t), z + 0.42]
-        rod(c(i / 8), c((i + 1) / 8), 0.062, iron, 5)
-      }
-      box(base + sign * 12.75, y + 0.92, z + 0.42, 0.061, 1.82, 0.05, patina)
-    }
-    for (const edge of sides)
-      rod([x, y - 2, z + edge * 0.57], [x + sign * 3.26, y - 0.45, z + edge * 0.57], 0.144, porcelain, 6)
-    box(axis, y - 0.01, z + 0.46 * sign, 45, 0.061, 0.054, iron)
-  }
-  for (let j = -9; j <= 9; j++) {
-    const x = axis + j * 3.75
-    box(x, y - 0.38, z + 0.96, 0.19, 0.19, 0.059, enamel)
-    box(x, y - 0.33, z + 1.02, 0.084, 0.083, 0.027, lantern)
-  }
-  // A perforated girder terminates in a station vestibule. Its stairs
-  // bridge the change in height down to the maintenance gallery.
-  box(axis, y - 0.79, z, pier + 0.65, 0.056, 0.063, copper)
-  for (let i = -5; i <= 5; i++) {
-    const x = axis + i * pier * 0.18
-    rod([x, y - 0.47, z + 0.52], [x + pier * 0.09, y - 0.92, z + 0.52], 0.049, patina, 5)
-    rod([x + pier * 0.09, y - 0.92, z + 0.52], [x + pier * 0.18, y - 0.47, z + 0.52], 0.049, patina, 5)
-  }
-  box(axis, y - 0.93, z + 0.52, pier + 0.69, 0.061, 0.078, copper)
-  box(station, y - 0.12, z, 4.27, 0.16, 2.05, patina)
-  box(station, y + 0.03, z + 1.62, 4.26, 0.075, 0.57, porcelain)
-  canopy(yard, station, y + 2.67, z, 4.26, 2.48)
-  porter(yard, station - 1.56, y + 0.095, z + 1.58)
-  box(station + 2.38, y + 1.21, z + 1.68, 0.88, 1.14, 0.37, flat)
-  box(station + 2.38, y + 2.36, z + 1.68, 0.99, 0.12, 0.43, copper)
-  box(station + 2.38, y + 1.97, z + 2.07, 0.55, 0.094, 0.026, lantern)
-  box(station + 1.27, y - 1.12, z + 1.43, 0.63, 1.13, 0.55, enamel)
-  rod(
-    [station + 1.27, y - 2.18, z + 1.43],
-    [axis + pier + 1.83, s.outfallHeight - 0.34, z + 1.51],
-    0.22,
-    copper,
-    6,
-  )
-  for (let i = 0; i < 12; i++)
-    box(station - 0.29, y - 0.168 * i, z + 2.07 + i * 0.19, 0.61, 0.089, 0.11, porcelain)
-  const service = station - 0.29
-  box(service, y - 2.07, z + 4.27, 0.7, 0.16, 0.37, patina)
-  const landing = 0.49 * Math.max(1.64, s.outfallHeight - 0.79) + 1.28
-  const rise = Math.max(0.3, y - 2.21 - landing)
-  box(service, y - 2.21 - rise * 0.5, z + 4.27, 0.56, rise * 0.5, 0.34, enamel)
-  if (!preview) {
-    for (const sign of sides)
-      box(service + sign * 0.25, y - 2.21 - rise * 0.5, z + 4.63, 0.027, 0.5 * rise, 0.039, copper)
-    for (let k = 0; k < 9; k++) box(service, y - 2.3 - k * rise * 0.11, z + 4.63, 0.25, 0.019, 0.03, rail)
-  }
-  for (const sign of sides) {
-    const x = station - 0.29 + sign * 0.56
-    rod([x, y + 0.61, z + 2.07], [x, y - 1.24, z + 4.16], 0.037, patina, 5)
-    rod([x, y - 0.14, z + 2.07], [x, y - 1.99, z + 4.16], 0.083, iron, 6)
-    box(x, y - 1.62, z + 4.09, 0.039, 0.37, 0.039, iron)
-  }
-  // The local train is a short articulated electric set with a sloping
-  // cab and a roof vent on each car. One rigid transform in displace()
-  // moves both the shell and the luminous panes on the same timetable.
-  for (let j = -1; j <= 1; j++) {
-    const cx = station + j * 4.27
-    box(cx, y + 0.41, z, 2.04, 0.28, 0.68, roof)
-    box(cx, y + 0.86, z, 2.08, 0.35, 0.763, train, 2.04, 0.805)
-    box(cx, y + 1.54, z, 2.04, 0.35, 0.803, carriage, j === 1 ? 1.76 : 2, 0.76, j === 1 ? -0.27 : 0)
-    box(cx - (j === 1 ? 0.27 : 0), y + 1.95, z, j === 1 ? 1.78 : 2, 0.124, 0.788, roof)
-    box(cx, y + 2.13, z, 1.12, 0.088, 0.53, train)
-    for (const side of sides) {
-      box(cx + 1.31 * side, y + 0.25, z, 0.43, 0.16, 0.692, train)
-      box(cx + 0.69 * side, y + 1.51, z + 0.81, 0.056, 0.34, 0.04, train)
-      if (!preview) box(cx + side * 1.43, y + 1.21, z + 0.78, 0.063, 0.68, 0.055, roof)
-    }
-    if (j === 1) {
-      box(cx + 2.08, y + 0.84, z, 0.069, 0.14, 0.61, headlamp)
-      box(cx + 1.9, y + 0.84, z + 0.809, 0.141, 0.128, 0.054, headlamp)
-    } else box(cx + 2.13, y + 1.04, z, 0.118, 0.77, 0.57, train)
-  }
-}
-
 // Fit a solid copper lip and flanking walls to the live channel in
 // displace(), using the same station and width as the river mesh.
 function lock(yard: Yard, pier: number) {
@@ -677,17 +573,12 @@ function piers(yard: Yard, s: Settings, pier: number, level: number) {
     }
     box(x, h - 0.69, -3.2, 0.86, 0.63, 0.78, patina, 1.66, 1.08)
     box(x, h + 0.054, -3.22, 1.72, 0.105, 1.18, porcelain)
-    if (s.cityBridge) {
-      const p = axis + side * (pier + 0.65)
-      box(p, h - 0.45, -6.2, 0.53, 0.54, 2.68, enamel)
-      rod([x, h * 0.43, -4.92], [p, h - 0.42, -8.36], 0.24, porcelain, 7)
-    }
     // Cantilevered gallery and occupied bays. Each household draws its
     // shade, hanging wash and repair fittings from its own sequence.
-    const bays = side > 0 && !s.cityBridge ? 2 : 3
+    const bays = side > 0 ? 2 : 3
     const width = bays * 0.9
     const annex = x + side * (width + 0.77)
-    const gallery = h * (side > 0 && !s.cityBridge ? 0.31 : 0.49)
+    const gallery = h * (side > 0 ? 0.31 : 0.49)
     const base = 0.51
     // Continuous gallery floor, corbelled underbelly and landing rails.
     box(annex, base - 0.14, -4.14, width + 0.22, 0.18, 1.62, enamel)
@@ -778,6 +669,5 @@ export function skycity(yard: Yard, s: Settings) {
   piers(yard, s, pier, level)
   if (s.outfallCount) aqueduct(yard, s)
   if (!s.outfallCount || s.riverEnabled) lock(yard, pier)
-  if (s.cityBridge) viaduct(yard, s, pier)
-  else customs(yard, pier)
+  customs(yard, pier)
 }

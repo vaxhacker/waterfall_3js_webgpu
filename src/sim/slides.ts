@@ -1,3 +1,5 @@
+import { macroKeys } from './macro-dials'
+import { macros } from './macros'
 import { focalLength } from './lens'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionDuration, type TransitionShape } from './transition'
@@ -103,6 +105,9 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = copySettings(surface)
+  // Keep an automated fader connected to the initial targets as the
+  // numerical signature of the world changes under it.
+  if (!s.macroMap.length && macroKeys.some(k => s.routes[k])) s.macroMap = macros(surface)
   interpolate(from, to, t, stagger, lag, s, keys)
   return carryFeedback(surface, s)
 }
@@ -229,6 +234,13 @@ export class SlideTrack {
   reset() {
     this.order.clear()
     this.finish()
+  }
+  editVisible(edit: (settings: Settings) => Settings | undefined) {
+    const p = this.passage
+    if (!p) return
+    const key = p.swapped ? 'to' : 'from'
+    const next = edit(p[key])
+    if (next) p[key] = next
   }
   private finish() {
     this.elapsed = 0

@@ -200,7 +200,7 @@ export const environments: Tour = {
       },
     ),
     movement(
-      'The Late Train',
+      'Hidden Sanctuary',
       'Green return',
       { out: 4, in: 6, warp: 7 },
       {

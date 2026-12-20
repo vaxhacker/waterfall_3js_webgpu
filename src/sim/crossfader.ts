@@ -198,9 +198,9 @@ export class Crossfader {
     return true
   }
 
-  frame(): SlideFrame {
-    const { settings: a } = this.left
-    const { settings: b } = this.right
+  frame(audition?: Settings): SlideFrame {
+    const a = audition && !this.reverse ? audition : this.left.settings
+    const b = audition && this.reverse ? audition : this.right.settings
     const { mode, shape, phase, active } = this
     if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
     const [left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)

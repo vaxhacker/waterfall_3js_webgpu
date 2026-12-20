@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
@@ -8,14 +9,23 @@ export async function smokeTest(url) {
   const paste = process.argv.includes('--paste')
   if (paste && process.platform !== 'linux') throw Error('Cross-tab paste requires isolated headless Linux')
   const controlsOnly = process.argv.includes('--controls')
+  const studioTest = process.argv.includes('--studio')
+  const fakeMic = resolve('.cache/mic-tone.wav')
+  if (studioTest) {
+    // Chrome's built-in beeps can fall between two consecutive samples
+    // on a slow software renderer. Use a continuous loop for this meter.
+    const { toneFile } = await import('./sidechain-browser.mjs')
+    await mkdir('.cache', { recursive: true })
+    await writeFile(fakeMic, toneFile())
+  }
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: true,
     ...(paste ? { env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '' } } : {}),
     args: [
       ...(paste ? ['--ozone-platform=headless'] : []),
-      ...(process.argv.includes('--studio')
-        ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+      ...(studioTest
+        ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-audio-capture=' + fakeMic]
         : []),
       '--enable-unsafe-webgpu',
       '--use-angle=swiftshader',
@@ -51,12 +61,15 @@ export async function smokeTest(url) {
     const pictures = process.argv.includes('--pictures')
     const desktop = process.argv.includes('--desktop')
     const crossfader = process.argv.includes('--crossfader')
-    const studioTest = process.argv.includes('--studio')
     const skins = process.argv.includes('--skins')
     const links = process.argv.includes('--links')
     const limits = process.argv.includes('--limits')
     const windows = process.argv.includes('--windows')
+    const photo = process.argv.includes('--photo')
+    const sessions = process.argv.includes('--sessions')
     const compact =
+      sessions ||
+      photo ||
       limits ||
       windows ||
       paste ||
@@ -88,6 +101,12 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (photo || sessions) {
+      if (photo) await (await import('./photo-browser.mjs')).checkPhoto(page)
+      if (sessions) await (await import('./macro-sessions-browser.mjs')).checkSessions(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (pictures) {
       await (await import('./pictures.mjs')).checkPictures(page)
       assert.deepEqual(errors, [])
@@ -209,10 +228,15 @@ export async function smokeTest(url) {
       assert.ok(await app.evaluate((el) => el.lab.sim.bodies.length > 50))
       await button('Close splash settings').click()
       await (await import('./mic-controls.mjs')).checkMicControls(page)
-      await button('Drones').click()
+      await button('Open mixer · L').click()
+      await page.getByRole('group', { name: 'Drone channel' }).waitFor()
+      const drone = button('Activate Drone source')
+      if (await drone.isVisible()) await drone.click()
+      assert.ok(await app.evaluate((el) => el.lab.settings.audioPad > 0))
       await button('Enable audio').click()
       await button('Mute audio').click()
       await page.screenshot({ path: '.cache/sim-audio.png' })
+      await button('Close Channel mixer').click()
       console.log('Seeded studio, splash, fake mic, silent WAV input and drone playback passed')
       await button('World').click()
       await button('Particles & fog').click()
@@ -559,6 +583,7 @@ export async function smokeTest(url) {
         return
       }
       const shot = page.waitForEvent('download')
+      await button('Photo (Shift+P)').click()
       await button('Save PNG (C)').click()
       const capture = await shot
       assert.match(capture.suggestedFilename(), /^Cascɐdè-.*png$/)
@@ -604,7 +629,7 @@ export async function smokeTest(url) {
     await button('Interface glass').click()
     assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), 'Ultra photorealistic')
     console.log('Display filters and UI theme passed')
-    await button('Camera & motion').click()
+    await button('Motion').click()
     await page.getByLabel('Camera path', { exact: true }).selectOption('Drift')
     await button('Reset camera (R)').click()
     await button('World').click()

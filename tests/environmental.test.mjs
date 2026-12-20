@@ -14,6 +14,7 @@ const sources = [
   'sidechain',
   'sidechain-presets',
   'environmental-acoustics',
+  'echo',
   'environmental-design',
   'environmental-water',
   'audio-nodes',
@@ -43,6 +44,7 @@ const {
   STEP,
   riverPoint,
   areaResponse,
+  echoProjection, echoKeys, echoClick,
   sensors,
   waterfallInput,
   waterfallPresets,
@@ -91,7 +93,7 @@ test('environment controls are opt-in, validated, mappable and compatible with o
     ...settings,
     ...waterfallPresets['Deep pool'],
     ...areaPresets['Below the pool'],
-    audioListen: 37.125,
+    audioListen: 37.125, audioSourceX:-1.52, audioSourceY:.5, audioSourceZ:-.8, audioEchoRight:22.5,
     sensePool: 12.375,
     routes: { audioAbsorb: 17, senseRiver: 16 },
     routeAmounts: { audioAbsorb: { 1: 0.23, 16: -0.54 }, senseRiver: { 16: 0.38 } },
@@ -104,6 +106,57 @@ test('environment controls are opt-in, validated, mappable and compatible with o
   assert.deepEqual(saved.settings, s)
   assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())
   assert.equal(copy.waterInput, undefined)
+})
+
+test('echo map is the same bounded set of paths and delays that feed the audio heads',()=>{
+  const d=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
+  const camera=new CameraRig()
+  camera.update(1,42,0)
+  for(const patch of Object.values(areaPresets)){
+    for(const wet of [0,38,86,100])for(const sign of [-1,1]){
+      const s={...defaults,...patch,region:'Cavern',audioImmersion:wet,audioSourceX:12*sign,audioSourceY:sign*8,audioSourceZ:12*sign}
+      const a=areaResponse(s,undefined,camera.camera)
+      const [lo,hi]=a.bounds
+      close(a.distance,d(a.source,a.listener))
+      assert.ok(a.speed>250&&a.speed<1500)
+      for(const [i,t] of a.taps.entries()){
+        close(t.path,d(a.source,t.point)+d(t.point,a.listener))
+        close(t.delay,Math.max(.0005,Math.min(.48,(t.path-a.distance)/a.speed*s.audioSize/100)))
+        for(let j=0;j<3;j++)assert.ok(t.point[j]>=lo[j] && t.point[j]<=hi[j])
+        const trim=areaResponse({...s,[echoKeys[i]]:50},undefined,camera.camera)
+        const open=areaResponse({...s,[echoKeys[i]]:100},undefined,camera.camera)
+        close(trim.taps[i].gain,.5*open.taps[i].gain)
+        assert.ok(trim.decay<=open.decay && trim.taps[i].path===t.path)
+      }
+      for(const view of ['Plan','Height']){
+        const map=echoProjection(a,view)
+        assert.equal(map.hits.length,6)
+        for(const [x,y] of [map.source,map.listener,...map.hits]){
+          assert.ok(x>=13.999 && y>=13.999 && x<=294.001 && y<=138.001)
+        }
+      }
+    }
+  }
+})
+test('ping audio follows position, delay and gain, stays bounded and keeps the first sound dry',()=>{
+  const peak=a=>a.reduce((p,v)=>Math.max(p,Math.abs(v)),0)
+  const area=areaResponse({...defaults,...areaPresets['Stone chamber'],region:'Cavern',audioPredelay:96})
+  for(const rate of [32000,44100,48000,96000]){
+    for(const mode of [0,1,2,3,4,5,'early','mix']){
+      const [l,r]=echoClick({area,mode},rate)
+      assert.ok(l.length===r.length&&peak(l)>0&&Math.max(peak(l),peak(r))<.16)
+      assert.deepEqual(l.slice(0,.03*rate), r.slice(0,.03*rate))
+      if(typeof mode!=='number')continue
+      const t=area.taps[mode]
+      const start=Math.round((area.predelay+t.delay)*rate)
+      assert.equal(peak(l.slice(.045*rate,start)),0)
+      assert.ok(peak(l.slice(start))+peak(r.slice(start))>0)
+      close(peak(l.slice(start)) / Math.max(1e-15,peak(r.slice(start))),1/Math.tan((t.pan+1)*Math.PI/4),1e-4)
+    }
+  }
+  const dry=areaResponse({...defaults,...Object.fromEntries(echoKeys.map(k=>[k,0]))})
+  assert.ok(Number.isFinite(dry.decay) && dry.taps.every(t=>t.gain===0))
+  assert.equal(echoClick({area:dry,mode:'early'},48000)[0].length,Math.ceil(.042*48000))
 })
 
 test('zero waterfall blend exactly preserves contacts, signed depth and threshold response', async () => {

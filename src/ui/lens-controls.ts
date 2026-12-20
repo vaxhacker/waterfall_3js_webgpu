@@ -42,7 +42,8 @@ export class LensControls extends SettingsPanel {
         </output>`
             : ''
         }
-        ${this.sliders('macroRail', 'macroFocus', 'macroStack', 'macroSweep', 'pullRate', 'macroVignette', 'macroComp')}
+        ${this.sliders('macroRail', 'macroFocus', 'macroStack', 'macroSweep', 'macroVignette', 'macroComp')}
+        ${m ? this.slider('pullRate') : ''}
       </settings-details>
       <settings-details heading="Aperture & exposure">
         <recipe-buttons .recipes=${irisKit} .settings=${s} subject="aperture"></recipe-buttons>

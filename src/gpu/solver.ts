@@ -57,7 +57,7 @@ export class WaveGrid {
     bed: GPUBuffer,
   ) {
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-    this.buffers = [0, 1].map(() => device.createBuffer({ size: n * n * 16, usage }))
+    this.buffers = [0, 1].map(() => device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }))
     this.hits = device.createBuffer({ size: MAX_IMPACTS * 16, usage })
     this.params = device.createBuffer({
       size: MAX_STEPS * STRIDE,
@@ -80,6 +80,13 @@ export class WaveGrid {
   }
   get current() {
     return this.buffers[this.active]!
+  }
+  /** Initialize only the read side. Each integration pass overwrites the
+   * entire other side before swapping. Live wave data stays on the GPU. */
+  rewind(cmd: GPUCommandEncoder, from: WaveGrid) {
+    if (from.n !== this.n || from === this) throw Error('Invalid exposure grid')
+    this.active = 0
+    cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n*this.n*16)
   }
   advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number) {
     if (!steps) return

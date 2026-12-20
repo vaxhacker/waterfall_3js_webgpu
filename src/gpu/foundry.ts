@@ -31,7 +31,6 @@ const office = 40,
   beacon = 48
 const screen = 49,
   screenB = 50,
-  transit = 51,
   thrust = 52,
   louvre = 53,
   drain = 54,
@@ -124,8 +123,7 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
       slot = i % 10
     const order = [1, 2, 0, 3, 4][Math.floor(slot / 2)] ?? 0
     const side = slot % 2 ? 1 : -1
-    // Taller blocks behind the rail line leave space for the works and
-    // read as a separate district instead of miniature office cubicles.
+    // Set the taller blocks behind the works to leave room for the yard.
     const scale = industrial ? 2.16 : 1
     const x = axis + ((order + 0.5) * side + rand() * 0.23 - 0.115 + 0.48 * (row % 2)) * 5.27 * s.citySpread * scale
     const z = (-12.8 - row * 6.3 + rand() * 1.19) * scale - s.citySetback
@@ -207,30 +205,6 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
       }
     }
   }
-  if (!s.cityBridge || industrial) return
-  const y = s.cityBridge,
-    z = -7.25 - s.citySetback * 0.35
-  // Two active tracks cross the gap, with separate underground-style
-  // window strips and suspended power cables between support pylons.
-  for (const side of banks) {
-    const x = axis + side * (s.cityChannel + 1.7)
-    const ground = s.cityLift > 0 ? Math.max(-1, y - 2.36) : -1
-    box(x, (ground + y) / 2, z, 0.43, (y - ground) / 2, 0.79, panel)
-    box(x, y - 0.57, z, 0.45, 0.4, 0.86, iron, 1.57, 1.03)
-    box(x, y + 0.68, z, 0.21, 0.85, 0.78, iron)
-    light(x, y + 0.85, z + 0.84, 0.11, 0.46, warning)
-  }
-  box(axis, y, z, 24, 0.21, 1, iron)
-  box(axis, y - 0.11, z + 1.05, 24, 0.041, 0.049, pink)
-  box(axis, y + 0.41, z, 24, 0.31, 0.68, transit)
-  box(axis, y + 0.85, z, 24, 0.12, 0.76, panel)
-  box(axis, y + 0.96, z + 0.68, 24, 0.023, 0.04, tube)
-  for (let i = -9; i <= 9; i++) {
-    const at = i * 2.37
-    box(at, y + 0.82, z + 0.91, 0.046, 0.83, 0.047, steel)
-    rod([at, y + 1.66, z + 0.91], [at + 2.37, y + 1.66, z + 0.91], 0.024, cable, 4)
-    if (i % 3 === 0) box(at, y + 1.74, z + 0.91, 0.08, 0.076, 0.08, beacon)
-  }
 }
 
 function quay({ box, rod, light, preview }: Yard, s: Settings, side: number) {
@@ -298,7 +272,7 @@ function quay({ box, rod, light, preview }: Yard, s: Settings, side: number) {
     }
   }
   // Pipe racks have independent anchors so the user can keep just the
-  // plumbing on a natural rock bank.
+  // pipe racks on a natural rock bank.
   for (let i = 0; i < Math.round(s.cityPipes); i++) {
     const x = gate + side * (0.71 + 0.36 * i)
     const top = 6.8 + (0.77 + 0.36 * i) * s.cityWorks
@@ -468,7 +442,6 @@ export function foundryArchitecture(s: Settings, tri: Triangle, preview = false)
     !s.citySluice &&
     !s.cityTowers &&
     !s.cityWorks &&
-    !s.cityBridge &&
     !s.citySigns &&
     !s.cityPipes &&
     !s.outfallCount &&

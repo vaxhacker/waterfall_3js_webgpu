@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740" role="img" aria-labelledby="title desc">
+  <title id="title">Plateau and Floodplain concept in plan and longitudinal section</title>
+  <desc id="desc">Water travels from left to right. The Plateau continuation joins the river at its upstream end. The active river crosses a cliff within the pool grid. The Floodplain begins at the downstream grid edge. Rising outer water reaches a low side channel while a raised island stays dry.</desc>
+  <defs>
+    <linearGradient id="land" x1="0" y1="0" x2="1" y2=".3">
+      <stop stop-color="#395f50"/>
+      <stop offset=".43" stop-color="#344f44"/>
+      <stop offset=".81" stop-color="#516547"/>
+      <stop offset="1" stop-color="#746e48"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#157a87"/>
+      <stop offset=".58" stop-color="#16768b"/>
+      <stop offset="1" stop-color="#206a80"/>
+    </linearGradient>
+    <linearGradient id="fall" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#3ec5cb"/>
+      <stop offset=".48" stop-color="#c3fcf5"/>
+      <stop offset="1" stop-color="#4fbccc"/>
+    </linearGradient>
+    <clipPath id="map"><rect x="36" y="114" width="1128" height="280" rx="10"/></clipPath>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 6 3 0 6 1.7 3Z" fill="#deffff"/></marker>
+  </defs>
+  <rect width="1200" height="740" rx="16" fill="#102329"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#f2f4e7">
+    <g font-size="17" font-weight="bold" letter-spacing="1.6" fill="#a5bfb9">
+      <text x="36" y="38">PLAN</text>
+      <text x="1164" y="38" text-anchor="end" letter-spacing=".8">UPSTREAM  −Z     ➝     +Z  DOWNSTREAM</text>
+    </g>
+    <g font-size="26" font-weight="bold">
+      <text x="36" y="86">Plateau</text>
+      <text x="572" y="86" text-anchor="middle">River, falls and pool</text>
+      <text x="1164" y="86" text-anchor="end">Floodplain</text>
+    </g>
+    <g clip-path="url(#map)">
+      <rect x="36" y="114" width="1128" height="280" fill="url(#land)"/>
+      <!-- Three relief bands around the upstream and plunge reaches. -->
+      <path d="M10 84H926L803 163Q772 166 738 211C695 240 656 112 575 176L532 213 472 179C424 124 387 196 338 177S217 100 172 185C125 263 92 160 10 193Z" fill="#27483e"/>
+      <path d="M10 114H805C734 174 703 168 648 145S547 145 525 178C480 146 451 122 383 149S265 77 179 147Q111 191 10 150Z" fill="#213c35"/>
+      <path d="M25 290C143 269 110 428 267 334Q326 290 403 340C460 376 458 315 522 306Q552 392 634 355C722 321 714 266 758 319Q812 362 845 398H22Z" fill="#2c4c3e"/>
+      <path d="M17 344Q146 415 260 366Q330 331 400 370T534 351Q605 419 716 342T820 415H17Z" fill="#223f37"/>
+      <g fill="none" stroke="#a9c392" stroke-width="1.8" opacity=".55">
+        <path d="M34 176C141 178 107 234 178 167S289 127 337 163 437 117 488 169L534 191Q592 131 648 161T725 193Q771 142 791 136"/>
+        <path d="M34 134Q122 172 169 139T288 117"/>
+        <path d="M35 317Q112 316 124 363T267 350Q322 320 397 354T527 328C576 394 634 378 689 344S730 267 803 368"/>
+        <path d="M38 363L101 394M311 390Q349 350 381 392M712 396Q742 332 787 405"/>
+        <path d="M780 184Q827 173 872 157C950 128 953 95 1109 150L1177 163M788 154Q854 149 890 118M1054 116Q1135 145 1164 128"/>
+        <path d="M802 314Q895 452 1019 372C1081 346 1114 376 1172 339M841 394Q879 365 953 387T1088 377Q1113 383 1164 368"/>
+      </g>
+      <!-- Envelope of reachable high water with an isolated ridge left dry. -->
+      <path d="M791 246C877 212 888 128 1002 156Q1051 165 1114 203L1193 197V313Q1128 308 1092 330C1037 370 977 323 919 352Q861 360 824 302L791 273Z" fill="#ecb94f" fill-opacity=".23" stroke="#ffd780" stroke-width="3" stroke-dasharray="8 6"/>
+      <path d="M937 236Q971 199 999 218L1025 235C1000 254 966 262 937 236Z" fill="#556549" stroke="#ffd780" stroke-width="2.5" stroke-dasharray="7 5"/>
+      <path d="M904 292Q973 251 1027 287T1175 260" fill="none" stroke="#ffdf9f" stroke-width="11" stroke-linecap="round" opacity=".45"/>
+      <!-- Continuous low-water course. -->
+      <path d="M16 201Q70 175 118 233T218 244C301 155 318 243 362 241S439 207 506 221L546 221Q596 133 662 204T759 240L791 246C859 242 889 182 938 170C1037 155 1060 249 1174 212V244C1094 270 1057 238 1006 212C946 176 918 236 890 249Q941 337 1021 300T1176 263V293C1093 283 1072 298 1020 324Q911 385 856 268L791 272Q726 265 687 303C648 337 567 356 539 294L506 278Q433 250 362 267C280 269 313 202 228 278Q151 349 90 255Q71 221 19 239Z" fill="url(#water)" stroke="#60d4d2" stroke-width="3"/>
+      <path d="M502 219Q525 221 555 217L558 304Q523 279 502 278Z" fill="url(#fall)"/>
+      <g fill="none" stroke="#ebfffb" stroke-width="3" stroke-linecap="round">
+        <path d="M509 229L545 228M515 239L555 244M502 261L549 274M514 270L550 285"/>
+        <path d="M565 228Q547 260 572 285M580 248Q576 264 586 277" opacity=".68"/>
+        <path d="M133 271Q163 289 195 275" marker-end="url(#arrow)"/>
+        <path d="M393 247Q427 234 463 242" marker-end="url(#arrow)"/>
+        <path d="M605 256Q637 237 675 257" marker-end="url(#arrow)"/>
+        <path d="M752 256L827 253" marker-end="url(#arrow)"/>
+        <path d="M927 193Q956 172 985 186" marker-end="url(#arrow)"/>
+        <path d="M933 326Q953 337 978 329" marker-end="url(#arrow)"/>
+      </g>
+      <rect x="410" y="131" width="381" height="244" rx="1" fill="none" stroke="#e3ecde" stroke-width="2" stroke-dasharray="3 6" opacity=".85"/>
+      <g font-size="18" font-weight="bold">
+        <text x="57" y="145" fill="#e1efd7">Outer bends</text>
+        <text x="430" y="158">Pool grid</text>
+        <text x="447" y="330">Lip</text>
+        <path d="M480 322L506 295V274" stroke="#f6f8eb" stroke-width="1.8" fill="none"/>
+        <text x="1136" y="153" text-anchor="end">Dry island</text>
+        <path d="M1104 161L1104 177 991 234" stroke="#f6f8eb" stroke-width="1.8" fill="none"/>
+        <text x="1116" y="385" text-anchor="end">Low side channel</text>
+        <path d="M1099 361L1099 337 1019 280" stroke="#f6f8eb" stroke-width="1.8" fill="none"/>
+      </g>
+    </g>
+    <g stroke="#faf7e8" stroke-width="2.5" stroke-dasharray="8 6">
+      <path d="M362 105V399M791 105V399"/>
+    </g>
+    <g font-size="19" text-anchor="middle">
+      <text x="362" y="429">River head  ·  d = L</text>
+      <text x="791" y="429">Pool edge  ·  z = B − 12 m</text>
+    </g>
+    <path d="M36 456H1164" stroke="#446062"/>
+    <text x="36" y="491" font-size="17" font-weight="bold" letter-spacing="1.6" fill="#a5bfb9">LONGITUDINAL SECTION</text>
+    <g font-size="18">
+      <path d="M680 484H716" stroke="#60d4d2" stroke-width="4"/>
+      <text x="727" y="490">Low water</text>
+      <path d="M873 484H909" stroke="#ffd780" stroke-width="4" stroke-dasharray="8 5"/>
+      <text x="920" y="490">Seasonal high water</text>
+    </g>
+    <path d="M36 550L205 561 362 566 496 571 500 644Q536 683 607 666T791 655Q1006 683 1164 692L1164 706H36Z" fill="#63583e"/>
+    <path d="M36 580L236 586 467 594 478 657Q528 709 677 687T916 686L1164 702" stroke="#857d54" stroke-width="9" fill="none"/>
+    <path d="M36 535L205 545 362 550 503 555Q520 562 536 622H791L1164 667 1164 692Q1006 683 791 655Q682 648 607 666Q536 683 500 644L496 571 362 566 205 561 36 550Z" fill="url(#water)"/>
+    <path d="M792 622C924 622 1056 636 1164 651V667Z" fill="#e7bd5d" opacity=".58"/>
+    <path d="M36 535L205 545 362 550 503 555Q520 562 536 622H791L1164 667" stroke="#60d4d2" stroke-width="4" fill="none"/>
+    <path d="M791 622C924 622 1056 636 1164 651" stroke="#ffd780" stroke-width="4" stroke-dasharray="8 5" fill="none"/>
+    <path d="M503 555Q520 562 536 622L546 630 526 636Q503 584 496 570Z" fill="url(#fall)"/>
+    <path d="M362 514V706M791 514V706" stroke="#faf7e8" stroke-width="2" stroke-dasharray="8 6" opacity=".86"/>
+    <g font-size="18">
+      <text x="438" y="533">Lip  ·  6.48 m</text>
+      <text x="582" y="606">Pool  ·  0 m</text>
+      <text x="822" y="558" fill="#ffda8c">Water rises over low banks</text>
+      <text x="822" y="583" fill="#ffda8c">and stays level at the join.</text>
+      <text x="54" y="666">Upstream bed</text>
+    </g>
+  </g>
+</svg>

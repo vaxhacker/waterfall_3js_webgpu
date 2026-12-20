@@ -39,21 +39,21 @@ const toneFields = {
     18,
     0.1,
     'dB',
-    'Boost or cut the low shelf on this channel before its dry and room paths split.',
+    'Boost or cut the bass in both the direct sound and the room send.',
   ],
-  BassHz: ['Bass frequency', 20, 20000, 1, 'Hz', 'The low shelf reaches all the way down from here.'],
-  Mid: ['Mid gain', -18, 18, 0.1, 'dB', 'Shape a band of frequencies around the middle point.'],
-  MidHz: ['Mid frequency', 20, 20000, 1, 'Hz', 'Sweep the centre of the bell filter.'],
-  MidQ: ['Mid Q', 0.2, 12, 0.01, '', 'Raise Q to narrow the midrange band.'],
-  Air: ['Air gain', -18, 18, 0.1, 'dB', 'Control upper harmonics with a high shelf.'],
-  AirHz: ['Air frequency', 20, 20000, 1, 'Hz', 'The high shelf affects frequencies above this setting.'],
+  BassHz: ['Bass frequency', 20, 20000, 1, 'Hz', 'Bass gain affects frequencies below this point.'],
+  Mid: ['Mid gain', -18, 18, 0.1, 'dB', 'Boost or cut the range around Mid frequency.'],
+  MidHz: ['Mid frequency', 20, 20000, 1, 'Hz', 'Choose the center of the range affected by Mid gain.'],
+  MidQ: ['Mid Q', 0.2, 12, 0.01, '', 'Raise Q to focus on a narrow range. Lower it for a broader change.'],
+  Air: ['Air gain', -18, 18, 0.1, 'dB', 'Boost or cut the highest frequencies to brighten or soften this channel.'],
+  AirHz: ['Air frequency', 20, 20000, 1, 'Hz', 'Air gain affects frequencies above this point.'],
   Bypass: [
     'EQ bypass',
     0,
     1,
     1,
     '',
-    'At 1 the channel plays without tone shaping. The EQ settings are retained.',
+    'Set to 1 to hear this channel without EQ. Return to 0 to hear your EQ settings again.',
   ],
 } as const
 const toneInitial = { Bass: 0, BassHz: 110, Mid: 0, MidHz: 900, MidQ: 0.9, Air: 0, AirHz: 6200, Bypass: 0 }
@@ -65,7 +65,7 @@ const fields = {
     6,
     0.1,
     'dB',
-    'Set the direct level. Zero dB is unity and −60 dB turns the dry path off.',
+    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing the room send.',
   ],
   Pan: [
     'Pan',
@@ -73,7 +73,7 @@ const fields = {
     100,
     1,
     '%',
-    'Balance the stereo field on both paths. Negative values move the sound left.',
+    'Move both the direct sound and room send left or right. Negative values move left.',
   ],
   Room: [
     'Room send',
@@ -81,10 +81,10 @@ const fields = {
     6,
     0.1,
     'dB',
-    'Send this channel to the room independently of dry gain. −60 dB shuts off the send.',
+    'Send this channel to reverb independently of dry gain. −60 dB shuts off the send.',
   ],
-  Mute: ['Mute', 0, 1, 1, '', 'One mutes the dry signal and room send, even when this strip is soloed.'],
-  Solo: ['Solo', 0, 1, 1, '', 'One solos this channel. Multiple solos play together.'],
+  Mute: ['Mute', 0, 1, 1, '', 'Set to 1 to silence this channel and its room send, even during a solo.'],
+  Solo: ['Solo', 0, 1, 1, '', 'Set to 1 to hear this channel alongside other solos. Muted channels stay silent.'],
 } as const
 type Dial = keyof typeof fields
 type MixerKey = `audioMix${Bus}${Dial}`
@@ -232,8 +232,10 @@ export const mixerPresets = {
 }
 
 export const anySolo = (s: MixerSettings) => mixerBuses.some(({ id }) => s[mixKey(id, 'Solo')] >= 0.5)
-export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s)) =>
-  s[mixKey(id, 'Mute')] < 0.5 && (!solo || s[mixKey(id, 'Solo')] >= 0.5)
+// Monitoring is transient. It follows live level and mute automation without
+// changing the saved solo group or the placement of any source.
+export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s), monitor?: Bus) =>
+  s[mixKey(id, 'Mute')] < 0.5 && (monitor ? monitor === id : !solo || s[mixKey(id, 'Solo')] >= 0.5)
 
 export const busGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20))
 export const noSignal = [0, 0] as const
@@ -367,10 +369,19 @@ export function createMixer(
     if (first) param.value = value
     else set(param, value, 0.009)
   }
+  let only: Bus | undefined
+  let latest: MixerSettings | undefined
+  function monitor(id?: Bus) {
+    if (only === id) return
+    only = id
+    // Respond even if the next graphics frame is still being rendered.
+    if (latest) update(latest)
+  }
   function update(s: MixerSettings) {
+    latest = s
     const solo = anySolo(s)
     for (const strip of strips) {
-      const open = busAudible(s, strip.id, solo)
+      const open = busAudible(s, strip.id, solo, only)
       strip.updateTone(s, first)
       adjust(strip.dry, open ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.send, open ? busGain(s[strip.roomKey]) : 0)
@@ -378,5 +389,5 @@ export function createMixer(
     }
     first = false
   }
-  return { inputs, update, meterLevels, spectrum }
+  return { inputs, update, monitor, meterLevels, spectrum }
 }

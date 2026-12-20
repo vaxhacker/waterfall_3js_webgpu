@@ -24,11 +24,11 @@ import { foundry } from './foundry'
 import { effluent } from './effluent'
 import { liminal } from './liminal'
 import { machines } from './machines'
-import { stationArt } from './transit-station'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
 import { drawing } from './drawing'
+import { stability } from './stability'
 import { waterLight } from './water-light'
 import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
@@ -100,7 +100,6 @@ export const lockGroups = {
     ...keys(foundry.defaults),
     ...keys(liminal.defaults),
     ...keys(machines.defaults),
-    ...keys(stationArt.defaults),
     ...keys(mask.defaults),
     ...keys(meridianDefaults),
     'rockHeight',
@@ -441,6 +440,7 @@ export const lockGroups = {
     'aperture',
     'drift',
     'smoothing',
+    ...keys(stability.defaults),
     'foreground',
     'bokeh',
     'fStop',
@@ -524,7 +524,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lfo, ...macroKeys, 'macroMap', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
+  Modulation: [...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
   Tools: [
     ...keys(pourDefaults),
     ...keys(skipDefaults),

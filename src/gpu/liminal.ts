@@ -21,8 +21,6 @@ const tile = 100,
 const axis = -0.72,
   start = -3.26
 
-// Recess the spillway between two real passages. The water and the
-// underground train both need room to run behind the front plane.
 function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
   const { block, face } = masonry(tri)
   const { hallHeight: roof, hallDeck: deck, hallWidth: width, hallLength: span } = s
@@ -32,28 +30,26 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
   const lintel = deck + Math.min(roof - deck - 0.48, 3.35 + s.hallArch * 1.62)
   const rise = Math.min(s.hallArch * opening * 0.51, lintel - deck - 1.9)
   const feed = s.hallBack && !s.riverEnabled
-  const rails = s.trolleyCars && Math.abs(s.trolleyX) < width + 0.1 && Math.abs(s.trolleyX) > 3.2
-  const half = rails ? Math.abs(s.trolleyX) - 1.39 : width
-  const mouth = Math.min(2.85, half - 0.1)
+  const mouth = Math.min(2.85, width - 0.1)
 
   if (feed) {
     // The tray reaches under the turning sheet at y=6.48. Leave a
     // visible throat behind the lip, including under a low ceiling.
-    block(axis, -1.32, start - 1.78, half * 2, 15.32, 2.78, tile, true)
-    block(axis, 2.6, start - 0.335, half * 2 - 0.04, 7.12, 0.14, sluice)
+    block(axis, -1.32, start - 1.78, width * 2, 15.32, 2.78, tile, true)
+    block(axis, 2.6, start - 0.335, width * 2 - 0.04, 7.12, 0.14, sluice)
     block(axis, 6.356, start - 0.93, mouth * 2, 0.115, 2.06, metal)
     block(axis, 6.216, start + 0.001, mouth * 2 + 0.08, 0.179, 0.16, frame)
     block(axis, 6.128, start + 0.025, mouth * 2 - 0.04, 0.036, 0.127, sill)
-    block(axis, 6.84, start - 2.22, half * 2, 1.17, 0.26, tunnel)
+    block(axis, 6.84, start - 2.22, width * 2, 1.17, 0.26, tunnel)
     block(axis, 6.72, start - 2.06, mouth * 2 - 0.21, 0.056, 0.07, cove)
     const height = Math.min(roof, 7.26)
-    block(axis, height + 0.19, start - 1.31, half * 2, 0.38, 2.82, concrete)
-    block(axis, height + 0.02, start + 0.04, half * 2 + 0.03, 0.064, 0.16, glazed)
+    block(axis, height + 0.19, start - 1.31, width * 2, 0.38, 2.82, concrete)
+    block(axis, height + 0.02, start + 0.04, width * 2 + 0.03, 0.064, 0.16, glazed)
     if (s.hallCeiling === 1)
-      block(axis, (roof + height) / 2, start - 0.64, half * 2, roof - height, 1.31, tile)
+      block(axis, (roof + height) / 2, start - 0.64, width * 2, roof - height, 1.31, tile)
     for (const side of [-1, 1]) {
-      const p = axis + side * half
-      const w = half - mouth
+      const p = axis + side * width
+      const w = width - mouth
       block(p - side * w * 0.5, 6.49, start - 0.87, w, 0.31, 1.85, tile)
       block(p - side * 0.12, 2.9, start - 0.19, 0.24, 6.74, 0.38, glazed)
       block(p - side * 0.12, 2.9, start + 0.02, 0.05, 6.67, 0.056, metal)
@@ -117,28 +113,6 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
             span - 0.022,
             metal,
           )
-      }
-    }
-    if (feed && rails) {
-      // Black reveals and a strip of warning light mark the rail tunnel.
-      const w = width - half
-      const center = edge - side * w * 0.5
-      const depth = Math.max(length, 15)
-      block(center, (roof - 9) / 2, start - depth, w, roof + 9, 0.32, tunnel)
-      block(center, roof - 0.12, start - depth * 0.5, w, 0.24, depth, tunnel)
-      block(axis + side * (half - 0.07), midpoint, start - depth * 0.5, 0.14, roof - deck, depth, tunnel)
-      const track = side === Math.sign(s.trolleyX)
-      const inverted = track === !!s.trolleyOverhead
-      const h = track ? s.trolleyY : roof + deck - s.trolleyY
-      const above = inverted ? h + 0.29 : h + 4.04
-      const below = inverted ? h - 4.04 : h - 0.29
-      if (!track && !s.trolleyTwin) {
-        block(center, (roof - 9) / 2, start - 0.81, w, roof + 9, 0.56, tile, true)
-      } else {
-        block(center, (roof + above) * 0.5, start - 0.63, w, roof - above, 1.26, tile)
-        block(center, (below - 9) * 0.5, start - 0.59, w, below + 9, 1.18, tile, true)
-        block(center, above - 0.115, start - 0.03, w, 0.21, 0.19, glazed)
-        block(center, above - 0.118, start + 0.07, w * 0.47, 0.055, 0.047, sill)
       }
     }
   }
@@ -233,7 +207,7 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
         0.18,
         0.016,
         length - 0.08,
-        s.hallSigns || s.trolleyCars ? stripe : glazed,
+        s.hallSigns ? stripe : glazed,
       )
     }
     block(axis + side * extent, (roof - depth) / 2, middle, 0.26, roof + depth, length + 0.71, tile)

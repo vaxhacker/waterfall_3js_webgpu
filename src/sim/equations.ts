@@ -1,7 +1,7 @@
 import { capillaryHz, sphereOptics } from './suspended'
 import { sheetGrid } from './whitewater'
 import { extensionLoss, reproduction, workingDistance } from './close-focus'
-import { bowAngle, conductorFresnel, dispersion } from './water-light'
+import { sprayAngle, conductorFresnel, dispersion, fringeSpacing } from './water-light'
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
 import { fraction, shareOf } from './liquid-mix'
@@ -229,13 +229,13 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   }
   if (shareOf(s, 'Water') && s.bowGain) {
     for (const [index, shift] of dispersion.entries()) {
-      const n = s.ior + shift * s.bowChroma
-      const primary = bowAngle(n, 1)
-      const secondary = bowAngle(n, 2)
+      const primary = sprayAngle(s, shift, 1)
+      const secondary = sprayAngle(s, shift, 2)
       const band = 'RGB'[index]
-      if (primary) optics(`${band} bow`, 'θ₁ = 4r − 2i', (primary * 180) / Math.PI, '°')
-      if (secondary && s.bowEcho) optics(`${band} second bow`, 'θ₂ = π + 2i − 6r', (secondary * 180) / Math.PI, '°')
+      if (primary) optics(`${band} bow`, s.bowRadius===1 ? 'θ₁ = 4r − 2i' : 'θ₁ = scale (4r − 2i)', (primary * 180) / Math.PI, '°')
+      if (secondary && s.bowEcho) optics(`${band} second bow`, s.bowRadius===1 && s.bowGap===0 ? 'θ₂ = π + 2i − 6r' : 'θ₂ = scale (π + 2i − 6r) + offset', (secondary * 180) / Math.PI, '°')
     }
+    if(s.bowVeil && s.bowIridescence)optics('Fringe spacing','Δθ ≈ 0.64° (0.5 mm / D)²ᐟ³',fringeSpacing(s),'°')
   }
   if (metal < 1) {
     const path = s.fallThickness / Math.cos(Math.asin(Math.SQRT1_2 / s.ior))
@@ -355,6 +355,9 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   if (s.orbCount > 0) {
     const lens = sphereOptics(s)
+    optics('Tether stiffness per mass','k / m = (2πf)²',(2 * Math.PI * s.orbTether) ** 2,'s⁻²')
+    optics('Tether damping per mass','c / m = 4πfζ',4 * Math.PI * s.orbTether * s.orbSettle,'s⁻¹')
+    optics('Captured volume decay','λ = ln(2) / t½',Math.LN2/s.orbDrain,'s⁻¹')
     optics('Resting sphere volume', 'V = 4πR³ / 3', 4 * Math.PI * s.orbRadius ** 3 / 3, 'm³')
     optics('Capillary frequency', 'ν₂ = √(8σ / ρR³) / 2π', capillaryHz(s), 'Hz')
     optics('Sphere rotation', 'φ = φ₀ + 360νt', ((s.orbPhase + 360*s.orbOrbit*t)%360+360)%360, '°')

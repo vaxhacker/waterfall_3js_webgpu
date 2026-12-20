@@ -1,3 +1,4 @@
+import { echoKeys } from './environmental-design'
 import { riverFlow } from './discharge'
 import { reverbDelay } from './reverb-design'
 import type { Settings } from './settings'
@@ -115,17 +116,18 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
   const slowness = mix(1 / air, 1 / 1480, wet)
   const [, , , stepped, , , , reach] = landingShape(s)
   const landing = mix(reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)), 3.02, stepped)
-  const x = limit(-0.53 + 0.38 * s.wind, g.left + 0.1, g.right - 0.1)
-  const z = limit(landing - 3.14, g.back + 0.1, g.front - 0.1)
-  const y = mix(1.46, -0.25 * s.depth, wet)
+  const x = limit(-0.53 + 0.38 * s.wind + s.audioSourceX, g.left + 0.1, g.right - 0.1)
+  const z = limit(landing - 3.14 + s.audioSourceZ, g.back + 0.1, g.front - 0.1)
+  const floor = -wet * s.depth
+  const ceiling = mix(g.height, 0, wet)
+  const margin = Math.min(0.05, (ceiling - floor) * 0.1)
+  const y = limit(mix(1.46, -0.25 * s.depth, wet) + s.audioSourceY, floor + margin, ceiling - margin)
   const view = camera?.position
   const lx = mix(x, view?.x ?? 0, listen)
   const ly = mix(mix(2.65, view?.y ?? 3.2, listen), -0.92 * s.depth, wet)
   const lz = mix(z - 0.44, view?.z ?? 12.6, listen)
   const right = camera?.matrixWorld.elements
   const distance = Math.hypot(x - lx, y - ly, z - lz)
-  const floor = -wet * s.depth
-  const ceiling = mix(g.height, 0, wet)
   const a = [g.left, floor, g.back] as const
   const b = [g.right, ceiling, g.front] as const
   const width = g.right - g.left,
@@ -138,7 +140,7 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
     ...g.coverage.map((fraction) => surface * mix(fraction, 0.91, wet)),
     mix(g.cover * surface, 0.86, wet),
     mix(0.86, surface, wet),
-  ]
+  ].map((power, i) => power * (s[echoKeys[i]!] / 100) ** 2)
   const retention = areas.reduce((sum, area, i) => sum + area * (returns[i] ?? 0), 0) / total
   // 4V/S gives the mean free path. After N bounces the diffuse energy
   // is retention^N. A loss of 60 dB corresponds to 10⁻⁶ in energy.
@@ -165,11 +167,15 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
     const pan = limit(facing / Math.max(0.25, last), -1, 1)
     const delay = limit((path - distance) * slowness * size, 0.0005, 0.48)
     const gain = (0.62 * Math.sqrt(power)) / (1 + 0.073 * path + Math.max(0, -to) * 0.46)
-    return { delay, gain, pan, path }
+    return { delay, gain, pan, path, point: [point(0), point(1), point(2)] as const }
   })
   const predelay = reverbDelay(s) + Math.abs(s.audioStereoOffset) / 2000
   return {
     taps,
+    source,
+    listener,
+    bounds: [a, b] as const,
+    speed: 1 / slowness,
     cutoff,
     decay,
     scatter,

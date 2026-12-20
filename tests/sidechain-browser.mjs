@@ -100,7 +100,7 @@ export async function checkDetector(page) {
 
 // A 100 ms mono loop with a peak of 0.5 and RMS of sqrt(1/8). This goes
 // through the same File, decodeAudioData and looping source as a user WAV.
-function toneFile() {
+export function toneFile() {
   const rate = 48000
   const pcm = Buffer.alloc(rate / 5)
   for (let i = 0; i < pcm.length / 2; i++)

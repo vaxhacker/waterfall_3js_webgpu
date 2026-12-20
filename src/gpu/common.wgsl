@@ -83,7 +83,7 @@ struct Globals {
   foil:vec4f, sparkle:vec4f, glitter:vec4f,
   flight:vec4f,bread:vec4f,enamel:vec4f,desktop:vec4f,saver:vec4f,
   code:vec4f,terminal:vec4f,scanline:vec4f,
-  pipes:vec4f,tunnel:vec4f,ribbons:vec4f,tank:vec4f,oscillo:vec4f,
+  tunnel:vec4f,ribbons:vec4f,tank:vec4f,oscillo:vec4f,
   crystal:vec4f,
   passage:vec4f,
   ranges:vec4f, ridge:vec4f, whitewater:vec4f, minerals:vec4f, living:vec4f,
@@ -123,7 +123,6 @@ struct Globals {
   sludge:vec4f,fluorescence:vec4f,
   hall:vec4f,ceramic:vec4f,glaze:vec4f,tubes:vec4f,ballast:vec4f,
   machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,machineDrive:vec4f,
-  transitRide:vec4f,transitLight:vec4f,
   stars:array<vec4f,6>,
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
   carving:vec4f,patina:vec4f,
@@ -142,15 +141,24 @@ struct Globals {
   worldLight:vec4f,worldAir:vec4f,worldCloud:vec4f,worldStorm:vec4f,worldRings:vec4f,worldHaze:vec4f,
   worldShape:vec4f, // polar flattening, Sun latitude, Earth lights, moon clearance
   jetSection:vec4f,jetEdge:vec4f,jetAir:vec4f,jetSpray:vec4f,
-  skyPort:vec4f, // front wall z, lift progress, train offset, train visible
+  skyPort:vec4f, // front wall z, lift progress
   scatterBody:vec4f, // multiple scatter, cell width, threads, transmitted edge
   bowOne:vec4f,bowTwo:vec4f, // cos(radius) per band, intensity
   bowTrim:vec4f, // angular width, moon gain, metal strands, roll
   quicksilver:vec4f, // extinction, roughness, reflection, contraction
+  prismSource:vec4f, // direction to light, volumetric spray
+  prismCenter:vec4f, // plume center and billow contrast
+  prismExtent:vec4f, // reciprocal radii and drift
+  prismAir:vec4f, // Alexander band, inner light, secondary width, rainfall
+  prismWave:vec4f, // fringe amount, Airy scale, dispersion loss, fog
+  prismColor:vec4f, // saturation, hue, polarization and filter angle
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
   syrupCells:vec4f, // peak air radius, size bias, microbubbles, reflections
+  photoUV:vec4f, // film UV to pass UV, scale then bias
+  sampling:vec4f, // output pixel pitch, samples, foliage pass, fixed mirror
+  stability:vec4f, // spray, leaf edges, wet glints, contact shadows
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -671,15 +679,27 @@ fn shadow(p:vec3f) -> f32 {
   let q=g.light*vec4f(p,1.);
   let uv=q.xy*vec2f(0.5,-0.5)+0.5;
   if(q.z<=0.||q.z>=1.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return 1.;}
+  // A separable tent tracks the fractional light texel as the receiver
+  // moves. Four hardware comparison taps integrate sixteen texel weights.
+  // The 90 m light depth range means even 0.00065 can detach a shadow
+  // by almost six centimetres. The caster already includes slope bias.
   let px=1./f32(textureDimensions(shadowDepth).x);
-  var amount=0.;
-  for(var i=0;i<4;i++){
-    let o=vec2f(f32(i%2)-0.5,f32(i/2)-0.5)*px*1.7*g.finishDetail.z;
-    amount+=textureSampleCompareLevel(shadowDepth,shadowFilter,uv+o,q.z-0.00065);
-  }
+  let t=g.stability.w;
+  let f=fract(uv/px-.5);
+  let w=3.-2.*f;
+  let a=mix(vec2f(-.85),-(1.-f)/w-f,t);
+  let b=mix(vec2f(.85),1.+f/(4.-w)-f,t);
+  let weights=mix(vec2f(.5),w*.25,t);
+  let r=px*g.finishDetail.z;
+  let z=q.z-mix(.00065,.00015,t);
+  let l0=textureSampleCompareLevel(shadowDepth,shadowFilter,uv+r*a,z);
+  let r0=textureSampleCompareLevel(shadowDepth,shadowFilter,uv+r*vec2f(b.x,a.y),z);
+  let l1=textureSampleCompareLevel(shadowDepth,shadowFilter,uv+r*vec2f(a.x,b.y),z);
+  let r1=textureSampleCompareLevel(shadowDepth,shadowFilter,uv+r*b,z);
+  let amount=mix(mix(r1,l1,weights.x),mix(r0,l0,weights.x),weights.y);
   let border=min(uv,1.-uv);
   let coverage=smoothstep(.001,.054,min(border.x,border.y));
-  return mix(1.,amount*.25,(1.-g.ambient.y)*coverage);
+  return mix(1.,amount,(1.-g.ambient.y)*coverage);
 }
 fn warp(source:vec3f)->vec3f {
   var pos=source;
@@ -805,7 +825,7 @@ fn checkerIntegral(x:vec2f)->vec2f{
  return 1.-abs(2.*fract(x*.5)-1.);
 }
 fn checkerValue(q:vec2f)->f32{
- let size=max(fwidth(q),vec2f(.0001));
+ let size=max(fwidth(q)*g.sampling.x,vec2f(.0001));
  let a=(checkerIntegral(q+.5*size)-checkerIntegral(q-.5*size))/size;
  return .5+.5*a.x*a.y;
 }

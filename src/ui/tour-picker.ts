@@ -153,7 +153,7 @@ export class TourPicker extends LitElement {
                   <strong>${t.name}</strong
                   ><small
                     >${this.saved.includes(t) ? 'Saved · ' : ''}${t.cues.length}
-                    ${t.cues.length === 1 ? 'scene' : 'scenes'} · ${tourDuration(t)}</small
+                    ${t.cues.length === 1 ? 'scene' : 'scenes'} · ${tourDuration(t)}${t.openMacros ? ' · Macros' : ''}</small
                   >
                 </div>
                 ${this.source === t ? icon('check', 14) : nothing}

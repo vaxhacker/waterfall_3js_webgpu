@@ -68,7 +68,7 @@ fn displace(v:Geometry)->vec3f {
     return vec3f(0.,-80.,0.);
   }
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<171.){p=machineMotion(p,v.kind.y,false);}
-  if(v.kind.x==5.125 && v.kind.y>=88. && v.kind.y<=95.){
+  if(v.kind.x==5.125 && v.kind.y>=92. && v.kind.y<=95.){
     let id=i32(v.kind.y);
     if(id==95){
       // A normalised station on the quay. Bend it with the live river.
@@ -78,18 +78,10 @@ fn displace(v:Geometry)->vec3f {
       if(g.channel.x>0.){bed=channelSection(d);}
       let x=bed.x+sign(p.x)*(bed.y+abs(p.x)-1.-.061);
       p=vec3f(x,bed.z+p.y,channelZ(x,d));
-    } else if (id>=92){
-      p.y+=g.skyPort.y*5.98*select(1.,0.,id==94&&p.y>8.);
     } else {
-      if(g.skyPort.w<=0.){return vec3f(0.,-80.,0.);}
-      // The same vehicle IDs serve the suspended station and the pair
-      // of opposing lines at the flood gates. Both tracks move rigidly.
-      if(g.cityBuild.w>0.){
-        p.x=clamp(p.x+select(g.skyPort.z,g.skyPort.y,p.z< -10.),BRINK.x-21.,BRINK.x+21.);
-      }else{p.x+=g.skyPort.z;}
+      p.y+=g.skyPort.y*5.98*select(1.,0.,id==94&&p.y>8.);
     }
   }
-  if(v.kind.x==5.125&&v.kind.y>=180.&&v.kind.y<220.){p=transitMotion(p,i32(v.kind.y));}
   if(v.kind.x==5.){
     if(g.scene.z==0.){return vec3f(0.,-100.,0.);}
     p.y+=sin(g.eye.w*0.53+p.x)*0.6;
@@ -157,7 +149,7 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let mist=1.-exp(-.079*g.vrSky.x*d);
  let horizon=.43+.36*cos(g.vrSky.z+vec3f(0.,-2.0944,2.0944));
  result=mix(result,horizon,mist);
- let bary=tri/max(fwidth(tri),vec3f(.00001));
+ let bary=tri/max(fwidth(tri)*g.sampling.x,vec3f(.00001));
  let near=min(bary.x,min(bary.y,bary.z));
  let line=1.-smoothstep(g.wire.y*.45-.46,g.wire.y*.45+.46,near);
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
@@ -295,9 +287,17 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
  let sheen=pow(sat(dot(reflect(-view,n),normalize(w))),mix(30.,4.,rough));
  return vec3f(1.,.163,.018)*g.river.z*flick*((base+.022)*(hot*3.8+air*2.8+.37*exp(-abs(p.y)))+.31*sheen*(1.-rough));
 }
+// Broaden a narrow wet reflection where a grazing footprint crosses
+// many small normal variations. Preserve face-on detail and dry stone.
+fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
+  let grazing=1.-smoothstep(.04,.62,abs(dot(n,view)));
+  let unresolved=smoothstep(.002,.046,pixel);
+  let strength=sat(wet)*g.stability.z*unresolved*(.22+.78*grazing);
+  return min(1.,sqrt(rough*rough+strength*min(.088,.018+.093*variance)));
+}
 @fragment fn rockFS(v:Varyings)->@location(0) vec4f {
   let p=v.world;
-  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<0.){discard;}
   let kind=i32(v.kind.x+0.5);
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.10;
@@ -512,14 +512,17 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
     livingGlow=garden.glow;
   }
   if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
-  let l=shadow(p+normalize(v.normal)*0.019)*(1.-.41*cap.y*g.detail.w);
+  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
-  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
+  let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;
   if(g.style.x==3.||g.style.x==4.){
     rough=sqrt(rough*rough+min(.11,variance*.13)+.062*smoothstep(.003,.074,footprint));
+  }
+  if(!plant && (g.style.x==3.||g.style.x==4.)){
+    rough=wetLobe(rough,max(wet,film),n,view,footprint,variance);
   }
   let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
   if(!fixture){color*=v.kind.y*max(0.08,0.94+1.5*(blotch-0.5)+0.7*(fine-0.5));}
@@ -593,13 +596,12 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   }
   if(finish<100){return foundryFinish(v.local,p,n,view,finish,wet,px);}
   if(finish<120){return hallMaterial(p,n,view,finish,px);}
-  if(finish<180){return machineFinish(v.local,p,n,view,finish,wet,px);}
-  if(finish<220){return transitFinish(v.local,p,n,view,finish,wet,px);}
+  if(finish<220){return machineFinish(v.local,p,n,view,finish,wet,px);}
   return maskFinish(p,n,v.kind.y,wet,px);
 }
 @fragment fn builtFS(v:Varyings)->@location(0) vec4f {
   let p=v.world;
-  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<0.){discard;}
   let finish=i32(round(v.kind.y));
   let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
@@ -614,12 +616,12 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
   var rough=surface.rough;
   let metallic=surface.metalness;
-  let l=shadow(p+normalize(v.normal)*0.019);
+  let l=shadow(p+normalize(v.normal)*mix(.019,.005,g.stability.w));
   let light=sat(dot(n,g.sun.xyz));
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
-  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
+  let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;
   if(g.style.x==3.||g.style.x==4.){
     rough=sqrt(rough*rough+min(.11,variance*.13)+.062*smoothstep(.003,.074,footprint));
   }
@@ -641,10 +643,9 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   var tag=select(85.,86.,finish>=32);
-  if(finish>=64&&finish<88){tag=87.;}
+  if(finish>=64&&finish<92){tag=87.;}
   if(finish>=100){tag=select(88.,89.,finish==104||finish==105);}
   if(finish>=120){tag=select(91.,92.,finish>=140);}
-  if(finish>=180){tag=93.;}
   if(finish>=220){tag=94.;}
   return vec4f(atmospheric(p,gradeTarget(lit,g.stoneGrade)),tag);
 }
@@ -687,7 +688,36 @@ fn scanPoint(v:Geometry,i:Instance)->vec3f{
   return Scan(g.light*vec4f(p,1.),p,v.n,v.kind,i.data);
 }
 @fragment fn cutout(v:Scan){
-  if(v.data.x>=7.&&material(v.uv,i32(round(v.data.x)),1.).a<.44){discard;}
+  let span=2048.*max(length(dpdx(v.uv)),length(dpdy(v.uv)));
+  if(v.data.x>=7.){
+    // Anchor coverage to the light grid. Moving the camera never changes
+    // the gaps in the canopy. Filter at the actual shadow-map scale.
+    let stable=g.stability.y;
+    let lod=mix(1.,clamp(log2(max(.5,span)),0.,7.),stable);
+    let xy=floor(v.pos.xy);
+    let threshold=.44+stable*.78*(fract(52.982*fract(dot(xy,vec2f(.06711056,.00583715))))-.5);
+    if(material(v.uv,i32(round(v.data.x)),lod).a<threshold){discard;}
+  }
+}
+fn coreOpacity()->f32 {
+  return .41+.41*g.stability.y;
+}
+// A photographic fern or shrub has many strands thinner than a pixel.
+// Only the partially covered texels go through the second, depth-tested
+// draw, with no depth or material-tag writes. Solid geometry stays sharp.
+@fragment fn leafEdgesFS(v:Scan)->@location(0) vec4f {
+  let lod=log2(max(.0001,2048.*g.sampling.x*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
+  let tex=material(v.uv,i32(round(v.data.x)),lod);
+  let a=tex.a;
+  let low=mix(.41,.035,g.stability.y);
+  if(a<=low || a>=coreOpacity()){discard;}
+  let view=normalize(g.eye.xyz-v.p);
+  let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
+  let sky=g.ambient.x*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
+  let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
+  let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
+  let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
+  return vec4f(atmospheric(v.p,gradeTarget(c,g.plantGrade)),smoothstep(low,coreOpacity(),a));
 }
 fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let u=cross(dpdy(p),n);
@@ -701,8 +731,8 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
 @fragment fn scanFS(v:Scan)->@location(0) vec4f {
   let p=v.p;
   let id=i32(round(v.data.x));
-  let lod=log2(max(.0001,2048.*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
-  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  let lod=log2(max(.0001,2048.*g.sampling.x*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
+  let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let fieldLod=log2(max(.0001,2048.*g.style.z*footprint));
   var tex=material(v.uv,id,lod);
   if(g.style.x==CONSOLE){
@@ -711,7 +741,8 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
   let bump=vec3f(tangent.xy*g.finishDetail.x*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
   var n=surfaceNormal(p,v.uv,normalize(v.n),bump);
-  if(tex.a<.41||(g.detail.z>0. && p.y<0.)){discard;}
+  let threshold=select(.41,coreOpacity(),id>=7&&g.sampling.z>0.&&g.detail.z==0.);
+  if(tex.a<threshold||(g.detail.z>0. && p.y<0.)){discard;}
   let view=normalize(g.eye.xyz-p);
   let plant=id>=7;
   let uv=p.xz+p.y*vec2f(.41,.77);
@@ -809,15 +840,18 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
     rough=garden.rough;
     livingGlow=garden.glow;
   }
-  let shade=shadow(p+normalize(v.n)*.012);
+  let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w));
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
   let skyLight=g.ambient.x*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
   let snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);
   albedo=mix(albedo,vec3f(.76,.85,.92),snow);
-  let variance=dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n));
-  if(g.style.x==3.||g.style.x==4.){rough=sqrt(rough*rough+min(.14,variance*.14));}
+  let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;
+  if(g.style.x==3.||g.style.x==4.){
+    rough=sqrt(rough*rough+min(.14,variance*.14));
+    if(!plant){rough=wetLobe(rough,max(wet,film),n,view,footprint,variance);}
+  }
   let spec=ggx(n,view,rough,.043);
   var c=albedo*(skyLight+lightColor()*(nl*.32+leafLight)*shade)+lightColor()*spec*shade*.48;
   if(!plant){
@@ -936,9 +970,9 @@ fn birdTurn(angle:f32)->mat2x2f {
   let width=abs(2.*v.feather.y-1.);
   let lengthwise=v.feather.x;
   let barbPhase=lengthwise*54.-width*5.7;
-  let footprint=fwidth(barbPhase);
+  let footprint=fwidth(barbPhase)*g.sampling.x;
   let cell=vec2f(p.x*29.+.5*abs(sin(p.y*34.)),p.y*48.+abs(p.z)*32.);
-  let bodyFootprint=length(fwidth(cell));
+  let bodyFootprint=length(fwidth(cell))*g.sampling.x;
   let pigment=array<vec3f,6>(vec3f(1.04,.034,.018),vec3f(1.27,.63,.014),
     vec3f(.007,.127,.97),vec3f(.006,.38,.21),vec3f(.93,.82,.67),vec3f(.012,.01,.014));
   var albedo=pigment[id];

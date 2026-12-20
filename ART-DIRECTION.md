@@ -21,14 +21,6 @@ For 1.1 the contact review included all 41 shots from The Singing Spine through 
 | [Jesse Jacobs](https://www.jessejacobsart.com/comics-1/crawlspace) | Inside the Petal | Vary **Plate count** and **Julia zoom**. Follow a band of flat [screen print color](https://www.lospaziobianco.it/en/colors-shapes-and-the-spirit-interview-with-jesse-jacobs/) as it curls over the lip. | ✓ |
 | [Will Sweeney](https://www.itsnicethat.com/articles/will-sweeney-illustration-021017) | Soft Circuit | Raise **Wrist height** above the foliage. Keep **Plate offset** small enough to see each gripper against the vines. | ✓ |
 
-## The Return Ticket
-
-*Platform Zero* closes **Paper Current** and opens this four-scene tour.
-
-| Artist | Scenes in order | What to adjust and check | Reviewed |
-| --- | --- | --- | --- |
-| [Paul Kirchner](https://www.tanibis.net/en/livres/the-bus/) | Platform Zero · All Change · Up Service · The Return Ticket | Repeat the zero signs with **Fare gates**. Follow the route from rising water to a ceiling track. Save the view of both tracks for the last scene. | ✓ |
-
 ## The Black Index
 
 | Artist | Scene | What to adjust and check | Reviewed |
@@ -58,7 +50,7 @@ The search term `luaan tie` is a tentative match for Luan Tie. Gallery Nucleus c
 
 - [x] Check artist names and aliases in **Scene library** and **Tours**.
 - [x] Use **Render → Comic ink** for pen lines and paper texture. **Render → Monochrome & ink** adds stippling, scratchboard, color plates and diagrams to any look.
-- [x] Change silhouettes independently under **World → Spillway mask**, **Growth & vines**, **Machine garden** and **Transit station**.
+- [x] Change silhouettes independently under **World → Spillway mask**, **Growth & vines** and **Machine garden**.
 - [x] Compare neutral gray, one ink and split tones. Check **Print black point**, **Paper white point** and the red, green and blue sensitivities.
 - [x] Check the 1980s cel and DOS adventure looks, rotating checkerball and checkerboard floor.
 - [x] Inspect framing at entry and after 7.25 seconds. Rebuild each preset, then restore it from both a share link and a JSON file.

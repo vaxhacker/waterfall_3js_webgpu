@@ -1,4 +1,6 @@
+import { readOrbImpacts } from './sphere-contacts'
 import { activeFields } from './legacy'
+import { readLibrary } from './macro-library'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readDrums } from './drum-fires'
@@ -156,6 +158,7 @@ export function validateSettings(input: unknown): Settings {
   for (const key of Object.keys(defaults)) {
     const value = o[key]
     if (key === 'macroMap') result[key] = readMacros(value)
+    else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'lfoClock') {
       const clock = record(value)
       const vector = (field: string, lo: number, hi: number) => {
@@ -264,6 +267,7 @@ export function sceneJSON(
       skips: sim.skips,
       skipSchedule: sim.skipSchedule.snapshot(),
       quench: sim.quench.snapshot(),
+      sphereImpacts: sim.spheres.snapshot(),
       drumFires: sim.drumFires.snapshot(),
       wakes: sim.wakeSnapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
@@ -382,6 +386,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const schedule = readSkipSchedule(physics.skipSchedule)
   const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
+  const spheres=readOrbImpacts(physics.sphereImpacts)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
   if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
@@ -401,6 +406,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.airMotion.restore(airMotion)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
+  sim.spheres.restore(spheres)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
   sim.restoreBodies(bodies)

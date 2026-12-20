@@ -89,18 +89,14 @@ fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->Foundr
       albedo*=1.-.58*smoothstep(.47,.5,max(tile.x,tile.y));
     }
     rough=.38;
-  } else if(f==59||f==88||f==92){
+  } else if(f==59||f==92){
     albedo=red;
     if(f==92){
       albedo=vec3f(.62,.245,.045)*(.55+.46*smoothstep(.01,.18,fract(q.x*6.4)));
     }
-    if(f==88){
-      let stripe=smoothstep(.033,.057,abs(local.y-g.cityBuild.x-.82));
-      albedo=mix(pale,red,stripe);
-    }
     rough=.3;
-  } else if(f==61||f==99||f==89) {
-    let room=q*select(vec2f(1.42,1.08),vec2f(1.48,1.),f==89);
+  } else if(f==61||f==99) {
+    let room=q*vec2f(1.42,1.08);
     let cell=floor(room);
     let fade=1.-smoothstep(.097,.32,px);
     let uv=abs(fract(room)-.5);
@@ -118,11 +114,6 @@ fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->Foundr
     let slat=.73+.27*cos(39.*q.y);
     let shade=mix(1.,slat,fine)*(.34+.66*smoothstep(.11,.73,fract(room.x)+tenant*.38));
     emission=light*glass*occupied*g.cityLight.y*(.23+1.26*tenant)*shade;
-    if(f==89){
-      let frame=smoothstep(.39,.44,abs(fract(q.x*1.6)-.5));
-      albedo=blue*.41;
-      emission=warm*(1.-frame)*g.cityAir.z*(1.42+.22*tenant);
-    }
   } else if(f==62) {
     let clock=g.eye.w*(1.-g.ice.x);
     let speed=select(g.fluid.x*.13,g.cityDrain.w,g.cityDrain.x>0.);
@@ -144,10 +135,9 @@ fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->Foundr
     emission+=skyTint()*(.61+.52*release)*foam*sat(speed);
     rough=.14;
     metal=.39;
-  } else if(f==96||f==91||f==63){
+  } else if(f==96||f==63){
     emission=warm*g.cityLight.y*1.3;
     if(f==96){emission=cityColor(g.cityGlow.x)*g.cityGlow.z;}
-    if(f==91){emission=vec3f(3.54,2.91,1.54);}
   } else if(f==98) {
     let cells=fract(q*vec2f(17.,11.));
     albedo=oxidised*(.42+.91*max(cells.x,cells.y));

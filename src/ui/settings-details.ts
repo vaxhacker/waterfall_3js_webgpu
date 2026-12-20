@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
+import { sectionHint } from './parameter-help'
 import focusStyles from './styles/focus.css'
 import detailsStyles from './styles/settings-details.css'
 
@@ -14,7 +15,7 @@ export class SettingsDetails extends LitElement {
       ?open=${this.open}
       @toggle=${(event: Event) => (this.open = (event.currentTarget as HTMLDetailsElement).open)}
     >
-      <summary>${this.heading}</summary>
+      <summary aria-description=${sectionHint(this.heading, 'details') ?? nothing}>${this.heading}</summary>
       <div><slot></slot></div>
     </details>`
   }

@@ -6,7 +6,7 @@
 
 The left frames come from the original 512 × 288 gallery review. For the right frames I ran the app’s WebGPU shaders in Dawn at 704 × 396 on the High setting, after camera settlement with the material atlas loaded. The comparisons show composition, water placement and light. Timing, texture detail and random motion can differ. These images cannot establish hardware speed.
 
-Open any group for paired images.
+The numbers refer to the original review. Open any group for paired images.
 
 <details open>
 <summary><strong>Clockwork and open water</strong> · 8 scenes</summary>
@@ -48,13 +48,9 @@ Look for the clock base, jet clearance at the wheel, lamp height on the boats an
 </details>
 
 <details>
-<summary><strong>After hours</strong> · 6 scenes</summary>
+<summary><strong>After hours</strong> · 5 scenes</summary>
 
-A collector feeds the pipes. The tank and diner have open swimming water and a visible drop. A bank of city lights replaces the maze.
-
-**254 · [The Plumbing Department](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=144y2le)**
-
-![The Plumbing Department, 1.1.2 on the left and 1.2 on the right](comparisons/254.webp)
+The tank and diner have open swimming water and a visible drop. A bank of city lights marks the skyline.
 
 **255 · [Executive Aquarium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t0q56s)**
 
@@ -110,7 +106,7 @@ Check the proportions of the ballcourt, the foundation of the reclining figure a
 </details>
 
 <details>
-<summary><strong>Industrial spillways</strong> · 6 scenes</summary>
+<summary><strong>Industrial spillways</strong> · 5 scenes</summary>
 
 Gates, service access, people, steam and small lights set the scale. The two drains in each scene send water into the pool.
 
@@ -129,10 +125,6 @@ Gates, service access, people, steam and small lights set the scale. The two dra
 **304 · [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk)**
 
 ![Rain Debt, 1.1.2 on the left and 1.2 on the right](comparisons/304.webp)
-
-**305 · [Red Line South](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dt6h07)**
-
-![Red Line South, 1.1.2 on the left and 1.2 on the right](comparisons/305.webp)
 
 **306 · [The Cobalt Works](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r7bdgp)**
 
@@ -156,17 +148,13 @@ Follow the water to the rim of the suspended basin. In the second port the disch
 </details>
 
 <details>
-<summary><strong>Empty rooms</strong> · 6 scenes</summary>
+<summary><strong>Empty rooms</strong> · 5 scenes</summary>
 
 Check the level of the water against the ladders and tile courses. The Other End looks away from the falls on purpose.
 
 **309 · [After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm)**
 
 ![After Closing, 1.1.2 on the left and 1.2 on the right](comparisons/309.webp)
-
-**310 · [Last Exit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ikf497)**
-
-![Last Exit, 1.1.2 on the left and 1.2 on the right](comparisons/310.webp)
 
 **311 · [Nine Steps Under](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1iaixuw)**
 
@@ -214,29 +202,6 @@ Look for the radial ribs, lens supports, turbine openings and the repair platfor
 **320 · [The Last Dry Dock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nzcvrk)**
 
 ![The Last Dry Dock, 1.1.2 on the left and 1.2 on the right](comparisons/320.webp)
-
-</details>
-
-<details>
-<summary><strong>Flooded stations</strong> · 4 scenes</summary>
-
-Look between the tracks for the spillway. The floor reflection comes from the same pool as the landing. Up Service has an elevated train and a tower over the falls.
-
-**321 · [Platform Zero](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12rxzg4)**
-
-![Platform Zero, 1.1.2 on the left and 1.2 on the right](comparisons/321.webp)
-
-**322 · [All Change](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6iek0s)**
-
-![All Change, 1.1.2 on the left and 1.2 on the right](comparisons/322.webp)
-
-**323 · [Up Service](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1965dsj)**
-
-![Up Service, 1.1.2 on the left and 1.2 on the right](comparisons/323.webp)
-
-**324 · [The Return Ticket](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fr4ml6)**
-
-![The Return Ticket, 1.1.2 on the left and 1.2 on the right](comparisons/324.webp)
 
 </details>
 

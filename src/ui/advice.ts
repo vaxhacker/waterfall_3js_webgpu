@@ -11,7 +11,6 @@ import { foundry } from '../sim/foundry'
 import { effluent } from '../sim/effluent'
 import { liminal } from '../sim/liminal'
 import { machines } from '../sim/machines'
-import { stationArt } from '../sim/transit-station'
 import { suns } from '../sim/suns'
 import { printmaking } from '../sim/printmaking'
 import { mask } from '../sim/mask'
@@ -26,6 +25,7 @@ import { webWorld } from '../sim/vr-world'
 import { idle } from '../sim/idle'
 import { sceneMasters } from '../sim/macro-dials'
 import { growth } from '../sim/growth'
+import { stability } from '../sim/stability'
 import { waterLight } from '../sim/water-light'
 import { nappe } from '../sim/nappe'
 import { whitewater } from '../sim/whitewater'
@@ -55,13 +55,13 @@ import { skipAdvice } from '../sim/skipping'
 import { fixtures, lampParts, lampHelp, type LampKey } from '../sim/lighting'
 import { channels, type Settings, type Channel } from '../sim/settings'
 const lfoHelp = {
-  shape: 'Choose the waveform for the signal.',
-  sync: 'Lock the rate to the shared tempo.',
+  shape: 'Choose how sliders move each cycle. Sine is smooth. Hold picks a new random value.',
+  sync: 'Use beats per cycle at the shared LFO tempo. Turn off for cycles per second.',
   rate: 'Set how many cycles play each second.',
   depth: 'Set how far the signal moves each assigned slider.',
   phase: 'Offset the starting point in the waveform.',
-  division: 'Set the number of beats in each cycle.',
-  envelope: 'Shape the oscillator depth over time. Switch on to start the envelope.',
+  division: 'With Sync on, choose how many beats one cycle lasts. Higher values slow the movement.',
+  envelope: 'Shape the depth with attack, decay, sustain and release. Switch on to start.',
   loop: 'Repeat after release. Turn off for a single pass.',
   attack: 'Time to rise from zero to full depth.',
   decay: 'Time to fall from full depth to the sustain level.',
@@ -77,6 +77,7 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  macroLibrary: 'Capture and recall named combinations of the eight faders. The lock buttons protect selected positions.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
   ...lamps,
   ...moteAdvice,
@@ -97,7 +98,6 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...effluent.advice,
   ...liminal.advice,
   ...machines.advice,
-  ...stationArt.advice,
   ...suns.advice,
   ...printmaking.advice,
   ...mask.advice,
@@ -115,6 +115,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...whitewater.advice,
   ...nappe.advice,
   ...waterLight.advice,
+  ...stability.advice,
   ...suspension.advice,
   ...veil.advice,
   ...sandAdvice,
@@ -122,7 +123,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...steamAdvice,
   ...fireAdvice,
   tipDelay: 'Wait this long before showing a hint on hover or keyboard focus.',
-  tipWidth: 'Set the line length of hints within the available space.',
+  tipWidth: 'Choose a tooltip width. Long hints may widen to fit a short screen.',
   tipOpacity: 'Control how much of the scene shows behind a tooltip.',
   tipSize: 'Change the reading size of tooltip text.',
   ...lifeAdvice,
@@ -331,7 +332,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   tiers: 'Set the number of stepped stone courses in the pyramids.',
   caveHeight: 'Raise the rock ceiling in the cavern.',
   timeScale: 'Slow down or accelerate physics. The oscillators keep their own clock.',
-  tempo: 'Set beats per minute for all synchronized oscillators.',
+  tempo: 'Set beats per minute for synchronized LFOs. Use Audio tempo in Mixer to set the music speed.',
   planet: 'Set the apparent angular radius. Zero hides the planet.',
   longitude: 'Move the planet horizontally across the sky.',
   latitude: 'Set the angle of the planet above the horizon.',
@@ -435,7 +436,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   zoomRise: 'Lift the camera over obstacles as you zoom out.',
   breeze: 'Speed up the movement shared by windblown plants.',
   bearing: 'Turn the direction of vegetation movement.',
-  gust: 'Make individual gusts stronger.',
+  gust: 'Add brief surges to the steady wind. Set Gust period to space them farther apart.',
   gustPeriod: 'Increase the interval between gusts.',
   flutter: 'Add rapid motion at the tips of leaves.',
   windScale: 'Make distant plants respond to the same gust.',
@@ -490,10 +491,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   chaos: 'Bend wave phases away from regular patterns.',
   damping: 'Remove wave energy more quickly.',
   shrubs: 'Increase the number of shrubs along the banks.',
-  grass: 'Increase grass coverage.',
+  grass: 'Cover more of the banks with silver grass.',
   hemp: 'Reveal more fan-leaf plants on the near banks.',
   hempHeight: 'Stretch hemp stalks upward.',
-  hempLeaf: 'Widen the leaf fans.',
+  hempLeaf: 'Spread the leaf fans wider on the hemp plants.',
   sway: 'Increase the range of plant movement.',
   leafFall: 'Release more airborne leaves.',
   autumn: 'Shift foliage from green to warm autumn tones.',
@@ -506,7 +507,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   textureScale: 'Change the repetition of surface details.',
   flow: 'Set the base volume passing over the lip each second.',
   viscosity: 'Thicker liquid resists motion and damps ripples faster.',
-  tension: 'Increase cohesion and resistance to fine surface disturbances.',
+  tension: 'Hold the liquid together more strongly. Higher tension reduces how much a poured stream scatters.',
   ripple: 'Strengthen small surface undulations.',
   travel: 'Move wave fronts across the pool faster.',
   vibrance: 'Make muted colors more vivid.',
@@ -525,11 +526,11 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   bloom: 'Spread bright highlights into a glow.',
   shafts: 'Increase visible sunbeams around obstructions.',
   reflection: 'Blend more of the reflected world into the pool.',
-  normal: 'Amplify fine surface normals that distort reflections.',
+  normal: 'Make reflections ripple by increasing the tiny changes in surface angle.',
   force: 'Set the speed of thrown objects and splashes.',
   spin: 'Spin new stones faster to stabilize shallow skips and strengthen the turn from English.',
   buoyancy: 'Change the upward force on submerged objects.',
-  warp: 'Increase curvature in the selected space.',
+  warp: 'Bend the selected space more strongly. Choose Vortex to see the effect.',
   fov: 'Widen the lens to fit more of the scene. Set Focal length to zero for this dial to control the lens.',
   discharge: 'Change how many drops the Pour tool releases each second.',
 }

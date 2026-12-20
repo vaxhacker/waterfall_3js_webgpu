@@ -54,7 +54,7 @@ fn arcPosition(t:f32,j:f32)->vec3f{
 }
 @fragment fn boltFS(p:Particle)->@location(0) vec4f{
  let d=abs(p.uv.x);
- let aa=clamp(fwidth(p.uv.x),.012,1.);
+ let aa=clamp(fwidth(p.uv.x)*g.sampling.x,.012,1.);
  let core=1.-smoothstep(.042,.063+aa*.55,d);
  let corona=exp(-d*4.8);
  let energy=g.flash.x*sqrt(p.attrs.y);

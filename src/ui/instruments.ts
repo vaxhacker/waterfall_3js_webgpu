@@ -130,6 +130,7 @@ export class InstrumentStudio extends SettingsPanel {
     return html`
       <select
         aria-label=${label}
+        aria-description="Change the notes while keeping the current instrument sound."
         @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}
       >
         ${bank.map(({ name }, i) => html`<option ?selected=${i === index}>${i} · ${name}</option>`)}
@@ -264,7 +265,9 @@ export class InstrumentStudio extends SettingsPanel {
     const kind = this.instrument
     const key = modes[kind]
     return html`
-      <button @click=${this.toggleInstrument} aria-pressed=${!!this.settings[key]}>
+      <button @click=${this.toggleInstrument}
+        aria-description="Toggle this instrument’s level without changing its channel fader or other instruments."
+        aria-pressed=${!!this.settings[key]}>
         ${this.settings[key] ? 'Silence' : 'Bring in'} ${kind.toLowerCase()}
       </button>
       ${this.slider(key)}
@@ -273,7 +276,7 @@ export class InstrumentStudio extends SettingsPanel {
         kind === 'Carrier'
           ? null
           : html`<details>
-              <summary>Shared root and tempo</summary>
+              <summary aria-description="Change pitch and speed for the whole arrangement, including percussion and synced delays.">Shared root and tempo</summary>
               <small>These also change the other voices, percussion and clocked delays.</small>
               ${this.sliders('audioRoot', 'audioTempo')}
             </details>`

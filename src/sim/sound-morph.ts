@@ -1,9 +1,10 @@
+import type { EchoTest } from './echo'
 import { audioDefaults } from './audio-design'
 import type { Crossfader } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, type AreaResponse } from './environmental-acoustics'
 import { hasMacroRoute } from './macro-dials'
-import { noSignal, peakReader, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, peakReader, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
@@ -112,6 +113,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private passage: Passage | undefined
   private master: ReturnType<typeof peakReader> | undefined
   private quiet = true
+  private listening: { id: Bus } | undefined
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
@@ -130,7 +132,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.active === 0 ? 1 : 0
   }
   private open(index: 0 | 1) {
-    this.voices[index] ??= createStudio(this.ctx, this.fade.ports[index], this.library)
+    if (!this.voices[index]) {
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library)
+      this.voices[index].monitor(this.listening?.id)
+    }
     return this.voices[index]
   }
   private get lead() {
@@ -150,6 +155,23 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.master ??= peakReader(this.ctx, this.output)
     return this.master.spectrum(bins)
   }
+  ping(test:EchoTest) {
+    return !this.quiet && !!this.lead?.ping(test)
+  }
+  monitor(id: Bus) {
+    const request = { id }
+    this.listening = request
+    for (const deck of this.voices) deck?.monitor(id)
+    return () => {
+      // A stale pointer release cannot interrupt a newer audition.
+      if (this.listening === request) this.endMonitor()
+    }
+  }
+  private endMonitor() {
+    if (!this.listening) return
+    this.listening = undefined
+    for (const deck of this.voices) deck?.monitor()
+  }
   schedule(time: number) {
     if (!this.quiet) for (const voice of this.voices) voice?.schedule(time)
   }
@@ -165,6 +187,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.passage = undefined
   }
   private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
+    this.endMonitor()
     this.cancelTransition()
     if (!samePatch(from, to))
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false }
@@ -246,11 +269,13 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
   }
   silence() {
+    this.endMonitor()
     if (this.quiet) return
     this.quiet = true
     for (const voice of this.voices) voice?.silence()
   }
   retire() {
+    this.endMonitor()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
     this.passage = undefined

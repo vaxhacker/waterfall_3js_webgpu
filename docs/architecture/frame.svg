@@ -19,7 +19,7 @@
   </defs>
   <rect width="900" height="258" rx="15" fill="url(#deep)"/>
 
-  <!-- A skip creates a short train of impulses -->
+  <!-- A skip creates a short sequence of impulses -->
   <rect class="node" x="25" y="22" width="225" height="86" rx="11"/>
   <text class="label" x="45" y="52">CPU · 120 Hz</text>
   <path d="M166 51Q183 26 199 51Q209 37 222 51" stroke="#68ead9" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
