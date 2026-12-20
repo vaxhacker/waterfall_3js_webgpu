@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import './frame-log.test.mjs'
+import { checkRecovery } from './pacing-recovery.mjs'
 
 const bundle = await build({
   entryPoints: ['src/sim/frame-pacing.ts'],
@@ -12,6 +13,8 @@ const bundle = await build({
 const { FramePacer } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 )
+
+checkRecovery(FramePacer)
 
 // Deterministic rAF, queue and batched promise model. This tests scheduling,
 // not the rendering speed of a particular graphics card.

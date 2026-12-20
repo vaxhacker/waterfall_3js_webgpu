@@ -11,7 +11,7 @@ import { STEP } from './sim/dynamics'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
-import { liveSettings } from './sim/modulation'
+import { advanceLive, liveSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
@@ -20,14 +20,41 @@ import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
 import { FallsAudio } from './sim/sound'
-import { presets, preset, resolution, type Settings, type Tool } from './sim/settings'
+import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadLimits, type DeviceLimits } from './sim/device-budget'
+import { presets, preset, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
   get dimensions() {
     return this.canvas ? this.canvas.width + ' × ' + this.canvas.height : 'Starting'
   }
   readonly stats = new FrameLog()
-  readonly stage = new Stage()
+  readonly budget = new DeviceBudget()
+  readonly stage = new Stage(this.budget)
+  limitsSaved = true
+  liteStart = false
+  setLimits(value: DeviceLimits, persist = true) {
+    if (this.recordSize) return
+    this.budget.limits = value
+    const {target, fps} = this.budget.limits
+    this.governor.target = target
+    this.governor.cap = fps
+    this.governor.scale = 1
+    if (persist) {
+      this.limitsSaved = false
+      try {
+        localStorage.setItem(deviceLimitsKey, JSON.stringify(this.budget.limits))
+        this.limitsSaved = true
+      } catch { /* Private storage can be disabled. The current page still works. */ }
+      if(this.liteStart) {
+        this.liteStart=false
+        const url=new URL(location.href)
+        url.searchParams.delete('lite')
+        try { history.replaceState(history.state,'',url) } catch { /* offline file */ }
+      }
+    }
+    this.invalidate()
+    this.onStats()
+  }
   get camera() {
     return this.stage.camera
   }
@@ -76,6 +103,7 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     this.settings = settings
+    this.waitingForScene = this.ready ? this.renderer?.prepareSwitch(this.settings) : undefined
     this.renderer?.clear()
     this.invalidate()
   }
@@ -95,9 +123,10 @@ export class Lab {
   private canExtend = false
   private readonly highRange = matchMedia('(dynamic-range: high)')
   get hdrAvailable() {
-    return this.canExtend && this.highRange.matches
+    return this.budget.limits.hdr && this.canExtend && this.highRange.matches
   }
   get hdrMessage() {
+    if (!this.budget.limits.hdr) return 'HDR is disabled in Performance → Device limits.'
     if (!this.canExtend) return 'SDR output. This browser does not expose extended WebGPU tone mapping.'
     if (!this.highRange.matches) return 'SDR output. This window needs a display with HDR enabled.'
     return this.hdrActive ? 'Switch to SDR output' : 'Extend highlights on this HDR display'
@@ -171,6 +200,9 @@ export class Lab {
 
   async start(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    const saved = loadLimits()
+    this.liteStart = new URL(location.href).searchParams.has('lite')
+    this.setLimits(this.liteStart ? laptopStart(saved) : saved, false)
     this.camera.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
     if (!adapter)
@@ -233,7 +265,7 @@ export class Lab {
     this.maps = maps
     if (this.disposed) return
     this.onLoading(5, 'Building the landscape')
-    this.stage.attach(new Renderer(device, format, maps, this.settings))
+    this.stage.attach(new Renderer(device, format, maps, this.budget.render(this.settings)))
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -256,7 +288,7 @@ export class Lab {
     let base: Settings = { ...source, quality: 'Low' }
     context.configure({ device, format: this.format, alphaMode: 'opaque' })
     clearTimeout(this.previewExpiry)
-    this.previewStage ??= new Stage()
+    this.previewStage ??= new Stage(this.budget)
     const stage = this.previewStage
     if (!stage.renderer) stage.attach(this.renderer.preview(this.format, base))
     else {
@@ -279,7 +311,7 @@ export class Lab {
     const draw = (now: number) => {
       if (stopped) return
       const elapsed = (now - before) / 1000
-      if (!pace.allow(now) || (!warmup && elapsed < 1 / (thumbnail ? 20 : 65))) {
+      if (!pace.allow(now) || (!warmup && elapsed < 1 / Math.min(thumbnail ? 20 : 65, this.budget.limits.fps || Infinity))) {
         frame = requestAnimationFrame(draw)
         return
       }
@@ -312,7 +344,7 @@ export class Lab {
       const { camera, sim } = stage
       const s = liveSettings(base, sim)
       const dt = warmup ? 1 / 60 : Math.min(elapsed, 0.08)
-      const steps = sim.advance(dt, s)
+      const steps = advanceLive(sim, dt, base, s)
       camera.advance(dt, s, stationary)
       camera.update(16 / 9, s.fov, 0, s)
       stage.draw(context.getCurrentTexture(), s, steps, dt, 0)
@@ -361,6 +393,7 @@ export class Lab {
   clear(framing = this.settings) {
     this.stage.cancel()
     this.sim.clear()
+    this.waitingForScene = this.ready ? this.renderer?.prepareSwitch(this.settings) : undefined
     this.renderer?.clear()
     this.camera.frame(framing)
     this.invalidate()
@@ -406,6 +439,7 @@ export class Lab {
   // A tour can nominate its next landscape. Never let an adjacent but
   // unrelated catalog entry evict the next cue from the worker queue.
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
+  private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
   private animate = (now: number) => {
     if (this.disposed) return
@@ -417,6 +451,13 @@ export class Lab {
       if (this.stats.enabled) this.stats.suspend()
       return
     }
+    // Preserve the outgoing frame and defer both physics and the cue clock.
+    // The next submission still reports the full switch gap in the trace.
+    if (this.waitingForScene?.()) {
+      this.before = now
+      return
+    }
+    this.waitingForScene = undefined
     const logging = this.stats.enabled && !document.hidden
     const start = logging ? performance.now() : 0
     if (!this.pacer.allow(now, this.ready)) {
@@ -426,6 +467,7 @@ export class Lab {
       }
       return
     }
+    if (this.ready && !this.capture && !this.budget.allow(now)) return
     try {
       const previous = this.sim
       if (this.chain.mode && this.chain.mode !== 'Water')
@@ -439,25 +481,18 @@ export class Lab {
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
-      const autoScale =
-        settings.quality === 'Low'
-          ? Math.min(1, 1100 / Math.max(canvas.clientWidth, canvas.clientHeight))
-          : window.devicePixelRatio
-      const { width, height } =
-        this.recordSize ??
-        resolution(
-          settings.size,
-          canvas.clientWidth * autoScale * adaptive,
-          canvas.clientHeight * autoScale * adaptive,
-          device.limits.maxTextureDimension2D,
-        )
+      const requested = this.budget.render(settings)
+      const { width, height } = this.recordSize ?? frameSize(
+        requested,canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,
+        device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
+      )
       const resized = canvas.width !== width || canvas.height !== height
       if (resized) {
         canvas.width = width
         canvas.height = height
       }
       // PNG export uses the SDR output transform even on HDR displays.
-      const hdr = settings.hdr && !this.capture && !this.recordSize
+      const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       const moving = this.camera.advance(dt, settings, this.keys)
       if (
@@ -470,7 +505,7 @@ export class Lab {
         this.camera.auto ||
         this.capture
       ) {
-        const steps = this.single ? 1 : this.sim.advance(dt, settings)
+        const steps = this.single ? 1 : advanceLive(this.sim, dt, this.settings, settings, this.chain)
         if (this.single) {
           this.sim.signalTime += STEP
           this.sim.tick(settings)
@@ -515,7 +550,7 @@ export class Lab {
             scene: this.index,
             width,
             height,
-            quality: live.quality,
+            quality: requested.quality,
             phase: this.stage.blending ? 'blend' : this.stage.preparing ? 'prepare' : 'single',
           }
           this.stats.push(now, start, sample)

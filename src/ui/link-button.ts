@@ -6,16 +6,18 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import styles from './styles/link-button.css'
 
-/** Use short catalog links when possible. An edited tour travels in the
- * fragment, so a recipient never needs access to the author's local data. */
-export class LibraryLink extends LitElement {
+/** A single copy gesture for short text, catalog links and async tour links.
+ * If the clipboard refuses access, offer the original value for manual copy. */
+export class CopyValue extends LitElement {
   static override properties = {
     item: { attribute: false },
+    label: {},
     result: { state: true },
     fallback: { state: true },
   }
   static override styles = [...foundation, styles]
-  declare item: number | Tour
+  declare item: string | number | Tour
+  declare label?: string
   declare private result: string
   declare private fallback: string
   private timer?: number
@@ -35,18 +37,22 @@ export class LibraryLink extends LitElement {
     this.clear()
     const current = beginCopy()
     const item = this.item
-    const base = location.protocol === 'file:' ? playSite : location.href
-    let url = ''
+    const active = () => current() && this.isConnected && this.item === item
+    let text = ''
     try {
-      url = typeof item === 'number' ? presetURL(item, base) : await tourURL(item, base)
-      if (!current() || !this.isConnected || item !== this.item) return
-      await navigator.clipboard.writeText(url)
-      if (!this.isConnected || item !== this.item) return
-      this.result = 'Link copied'
+      if (typeof item === 'string') text = item
+      else {
+        const base = location.protocol === 'file:' ? playSite : location.href
+        text = typeof item === 'number' ? presetURL(item, base) : await tourURL(item, base)
+      }
+      if (!active() || !text) return
+      await navigator.clipboard.writeText(text)
+      if (!active()) return
+      this.result = typeof item === 'string' ? 'Copied' : 'Link copied'
     } catch {
-      if (!this.isConnected || item !== this.item) return
-      if (url) {
-        this.fallback = url
+      if (!active()) return
+      if (text) {
+        this.fallback = text
         await this.updateComplete
         this.renderRoot.querySelector('input')?.select()
         return
@@ -56,16 +62,20 @@ export class LibraryLink extends LitElement {
     this.timer = window.setTimeout(this.clear, 2400)
   }
   protected override render() {
+    const plain = typeof this.item === 'string'
     const name = typeof this.item === 'number' ? 'preset' : 'tour'
+    const label = plain ? (this.label ?? 'Copy text') : `Copy ${name} link`
     return html`<button
         type="button"
-        aria-label=${`Copy ${name} link`}
-        title=${`Copy a direct link to this ${name}`}
+        aria-label=${label}
+        title=${plain ? label : `Copy a direct link to this ${name}`}
         @click=${this.copy}
       >
-        ${icon(this.result === 'Link copied' ? 'check' : 'link', 16)}
+        ${icon(this.result === 'Link copied' || this.result === 'Copied' ? 'check' : plain ? 'copy' : 'link', plain ? 14 : 16)}
       </button>
-      ${this.result || this.fallback ? html`<output role="status">${this.fallback ? html`<input aria-label="Share link" readonly .value=${this.fallback} @blur=${this.clear} @click=${(e: Event) => (e.target as HTMLInputElement).select()} />` : this.result}</output>` : nothing}`
+      ${this.result || this.fallback ? html`<output role="status">${this.fallback ? html`<input aria-label=${plain ? 'Text to copy' : 'Share link'} readonly .value=${this.fallback} @blur=${this.clear} @click=${(e: Event) => (e.target as HTMLInputElement).select()} />` : this.result}</output>` : nothing}`
   }
 }
+customElements.define('copy-value', CopyValue)
+export class LibraryLink extends CopyValue {}
 customElements.define('library-link', LibraryLink)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
+import { checkDetector, checkFile } from './sidechain-browser.mjs'
 
 // Synthetic audio and a blank canvas exercise actual MediaStreamAudioSource,
 // EQ, compressor and follower nodes. Never call either browser capture API.
@@ -13,7 +14,10 @@ export async function checkTabInput() {
       contents: `
         import './src/ui/sidechain'
         import { Sidechain } from './src/sim/sidechain'
+        import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
+        import { liveSettings } from './src/sim/modulation'
         import { defaults } from './src/sim/settings'
+        window.detector = { Sidechain, defaults, chainPresets, addChainRoutes, liveSettings }
         let settings = {...defaults, chainCompress:true, chainCompThreshold:-38,chainCompRatio:12, chainCompAttack:5}
         const c = window.source = new Sidechain(()=>undefined,()=>settings)
         const panel = document.createElement('side-chain')
@@ -226,6 +230,8 @@ export async function checkTabInput() {
     await request('success')
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     await button('Disconnect input').click()
+    await checkDetector(page)
+    await checkFile(page, side)
     const final = await report()
     assert.equal(final.sinks, 0)
     assert.equal(final.mic.length, 1)

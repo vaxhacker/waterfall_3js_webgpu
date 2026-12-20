@@ -1,0 +1,180 @@
+import { build } from 'esbuild'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+// Exercise the renderer command path without a browser or a fake shading result.
+const { outputFiles } = await build({
+  stdin: {
+    contents: [
+      'gpu/stage',
+      'gpu/cache',
+      'gpu/field',
+      'gpu/props',
+      'sim/tours',
+      'gpu/renderer',
+      'gpu/probe',
+      'sim/settings',
+      'sim/dynamics',
+      'sim/camera',
+      'sim/crossfader',
+      'sim/slides',
+      'sim/config',
+      'sim/environment',
+      'sim/performance',
+    ]
+      .map((k) => 'export * from "./src/' + k + '"')
+      .join('\n'),
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
+  loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'empty' },
+  write: false,
+})
+export const m = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+)
+for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUMapMode']) {
+  const items = {}
+  globalThis[name] = new Proxy(items, { get: (target, k) => (target[k] ??= 1 << Object.keys(target).length) })
+}
+const wgsl = fs
+  .readFileSync('src/gpu/common.wgsl', 'utf-8')
+  .split('struct Globals {')[1]
+  .split('}')[0]
+  .replace(/\/\/[^\n]*/g, '')
+const fields = Array.from(wgsl.matchAll(/(\w+):\s*(mat4x4f|vec4f|array<vec4f,(\d+)>)/g))
+export const globalsLength = fields.reduce(
+  (a, [, name, type, n]) => a + (n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4),
+  0,
+)
+const noop = () => {}
+function resource(spec) {
+  const object = {
+    ...spec,
+    disposed: false,
+    destroy() {
+      this.disposed = true
+    },
+    use() {
+      assert.equal(this.disposed, false)
+    },
+  }
+  return object
+}
+export function deviceForAudit() {
+  const log = { draws: [], uniforms: [], samples: [], dispatches: [], copies: [], live: 0, peak: 0 }
+  const pipeline = (spec) => ({
+    ...spec,
+    getBindGroupLayout: (i) => spec.layout?.bindGroupLayouts?.[i] ?? {},
+  })
+  const pass = () => {
+    let current
+    const draw = (...args) =>
+      log.draws.push([current.vertex.entryPoint, current.fragment?.entryPoint, ...args])
+    return {
+      setPipeline(p) {
+        current = p
+      },
+      setBindGroup(id, group) {
+        for (const { resource: r } of group.entries) (r.texture ?? r.buffer)?.use()
+      },
+      setVertexBuffer: (id, buf) => buf.use(),
+      setIndexBuffer: (buf) => buf.use(),
+      draw,
+      drawIndexed: draw,
+      dispatchWorkgroups(...args) {
+        log.dispatches.push([current.compute.entryPoint, ...args])
+      },
+      end: noop,
+    }
+  }
+  const create = (r) => {
+    const p = resource(r)
+    log.peak = Math.max(log.peak, ++log.live)
+    const del = p.destroy
+    p.destroy = function () {
+      if (!this.disposed) log.live--
+      del.call(this)
+    }
+    return p
+  }
+  return {
+    log,
+    features: new Set(),
+    createBindGroupLayout: (p) => p,
+    createShaderModule: (p) => p,
+    createPipelineLayout: (p) => p,
+    createRenderPipeline: pipeline,
+    createRenderPipelineAsync: async (spec) => pipeline(spec),
+    createComputePipeline: pipeline,
+    createBindGroup: (p) => p,
+    createSampler: (p) => p,
+    createTexture(spec) {
+      return create({
+        ...spec,
+        width: spec.size[0],
+        height: spec.size[1],
+        createView(opts) {
+          this.use()
+          return { texture: this, opts }
+        },
+      })
+    },
+    createBuffer(spec) {
+      return create({
+        ...spec,
+        unmap: noop,
+        mapAsync: async () => {},
+        getMappedRange() {
+          this.use()
+          return new ArrayBuffer(spec.size)
+        },
+      })
+    },
+    createCommandEncoder() {
+      return {
+        beginRenderPass: pass,
+        beginComputePass: pass,
+        copyTextureToTexture: noop,
+        copyBufferToBuffer: noop,
+        clearBuffer: noop,
+        copyTextureToBuffer: (source) => log.copies.push(source.origin),
+        finish: noop,
+      }
+    },
+    queue: {
+      writeTexture: noop,
+      submit: noop,
+      writeBuffer(buf, start, data, off = 0, count = data.length - off) {
+        buf.use()
+        assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
+        if (buf.usage & GPUBufferUsage.UNIFORM) {
+          const u = data.slice(off, off + count)
+          assert.equal(
+            u.every(Number.isFinite),
+            true,
+            'invalid #' + u.findIndex((x) => !Number.isFinite(x)) + '/' + count,
+          )
+          if (buf.size === 16384) assert.equal(count, globalsLength)
+          log.uniforms.push(u)
+        }
+        if (buf.size === 20) log.samples.push(Array.from(data))
+      },
+    },
+  }
+}
+export function setup(base = {}) {
+  const s = m.validateSettings({ ...m.preset(0), ...base })
+  const device = deviceForAudit()
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const output = device.createTexture({ size: [3840, 2160], format: 'bgra8unorm' })
+  const rig = new m.CameraRig()
+  rig.frame(s)
+  rig.update(output.width / output.height, s.fov, 0, s)
+  const sim = new m.Simulation()
+  const renderer = new m.Renderer(device, output.format, maps, s)
+  sim.terrain = renderer.terrain
+  return { s, device, maps, output, rig, sim, renderer }
+}

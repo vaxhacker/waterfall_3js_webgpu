@@ -27,6 +27,7 @@ import {
   controls,
   shapes,
   type Parameter,
+  type Settings,
 } from '../sim/settings'
 
 import { waterfallShapes } from '../sim/designer'
@@ -35,6 +36,8 @@ import { skipPatterns } from '../sim/skipping'
 import { stoneColors, stoneShapes } from '../sim/stone'
 import { mushrooms } from '../sim/life'
 import { destination } from '../sim/modulation'
+import { macroKeys } from '../sim/macro-dials'
+import { macros } from '../sim/macros'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { stationControls } from '../sim/station'
@@ -150,6 +153,8 @@ const synonyms: Partial<Record<Field, string>> = {
   look: 'Guild classic Briarfall',
   skipShape: 'stone',
   skipColor: 'stone colour',
+  size: 'device limits laptop macbook cap battery frame rate fps performance',
+  quality: 'gpu laptop device limits quality cap rendering',
   skipRadius: 'rock size',
   skipEnglish: 'rock stone spin curve',
   spin: 'rock skip',
@@ -161,14 +166,24 @@ const index = fields.map((key) => {
   return { key, label, text }
 })
 
-export function searchSettings(query: string) {
+export function searchSettings(query: string, scene?: Settings) {
   const value = normalize(query)
   if (!value) return []
   const words = value.split(' ')
   const score = (label: string) =>
     label === value ? 0 : label.startsWith(value) ? 1 : label.includes(value) ? 2 : 3
-  return index
-    .filter(({ text }) => words.every((word) => text.includes(word)))
+  const matches = (text: string) => words.every((word) => text.includes(word))
+  const results = index.filter(({ text }) => matches(text))
+  // Keep both the fixed slot number and its scene-specific name searchable.
+  if (scene)
+    macros(scene).forEach(({ label }, i) => {
+      const key = macroKeys[i]!
+      const name = normalize(label)
+      const text = name + ' macro ' + (i + 1)
+      if (matches(text) && !results.some((entry) => entry.key === key))
+        results.push({ key, text, label: name })
+    })
+  return results
     .sort((a, b) => score(a.label) - score(b.label) || a.label.localeCompare(b.label))
     .map(({ key }) => key)
 }

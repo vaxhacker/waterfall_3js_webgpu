@@ -1,3 +1,4 @@
+import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
@@ -13,7 +14,7 @@ import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
-import { MAX_BODIES, solidDensity, type Body, type Simulation } from './dynamics'
+import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import {
   shapes,
   channels,
@@ -135,7 +136,8 @@ export function validateSettings(input: unknown): Settings {
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]
-    if (key === 'lfoClock') {
+    if (key === 'macroMap') result[key] = readMacros(value)
+    else if (key === 'lfoClock') {
       const clock = record(value)
       const vector = (field: string, lo: number, hi: number) => {
         const data = clock[field]
@@ -233,6 +235,7 @@ export function sceneJSON(
     },
     physics: {
       time: sim.time,
+      remainder: sim.remainder,
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       riverTravel: sim.riverTravel,
@@ -334,6 +337,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
       }
     : null
+  const remainder = number(physics.remainder ?? 0, 0, STEP)
   const airMotion = readAirMotion(physics.airMotion)
   const schedule = readSkipSchedule(physics.skipSchedule)
   const drums = readDrums(physics.drumFires)
@@ -344,6 +348,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   camera.target.copy(target)
   Object.assign(camera, motion)
   sim.clear()
+  sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
   sim.airMotion.restore(airMotion)
   sim.skipSchedule.restore(schedule)

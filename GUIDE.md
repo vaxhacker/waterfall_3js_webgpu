@@ -99,9 +99,24 @@ Hover or focus a transition to watch the current and next presets in a separate 
 
 Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, slideshow settings and tour editor share the same transition controls. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
 
+### Scene macros
+
+Press **K** or open **Scene macros** in **Quick**. Drag the title bar to move the panel and use the dash to fold it. Each preset starts with eight named sliders. At the center you hear and see the original settings.
+
+![The eight master sliders for Hidden Sanctuary](renders/Scene-macros.png)
+
+1. Move **Discharge** in Hidden Sanctuary. Several water controls move together. Use the sliders icon on the right to see which ones.
+2. Rename the macro, search for a parameter, and set the left and right values. Reverse those values for an inverse response. Changing a mapped control by hand sets a new reference point at the current macro position.
+3. Use the modulation control to animate a master with an LFO or the sidechain. Each macro can hold up to sixteen assignments.
+4. **Store** saves the positions and mappings for this preset in this browser. **Recall** restores that bank. **J → Copy URL** travels between browsers and includes the whole scene. A preset link from the library opens the factory version.
+
 ### Mix two scenes by hand
 
 Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. Open Settings to adjust the transition and sweep duration, loop or capture the current controls into a slot.
+
+In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a full A to B pass. **Loop** turns it around.
+
+Use **Soft morph** with high Feather for a wide dissolve. Lower Feather to reveal a moving edge. **Cascade morph** sends the water first and the camera last.
 
 **Keep** leaves both worlds active. Select A/B again to make changes. Cancel restores the original scene. **J → Copy URL** includes the endpoints and fader position. The active simulation supplies the saved camera and object state.
 
@@ -464,7 +479,11 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 - Clipboard images omit scene data and fit within 2,073,600 pixels, the area of a 1920 × 1080 frame. The original aspect ratio is preserved. Use **C** or the camera button to save the full resolution and the settings needed to reopen it.
 - For a restorable scene, keep the PNG or JSON. Video exports contain the rendered frames.
 
+For a short animation, check the moving preview before sharing. **Save GIF** and **Save animated PNG** keep all frames. Attach the saved file in Discord or drag it from Downloads. If your device supports file sharing, use **Share**. Some browsers only put a single still on the clipboard when they receive an animation as an ordinary PNG. Animated copy appears only for formats the browser advertises.
+
 ## Controls
+
+Press **?** for Help. The copy button next to the version puts the release number on the clipboard for a bug report.
 
 | Control | Action |
 | --- | --- |
@@ -480,6 +499,7 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |
 | P | Toggle the pixel and surface probe |
+| K | Open or close Scene macros |
 | / | Open the A/B scene crossfader |
 | Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
 | F / U / V | Showcase / instant replay / video recorder |
@@ -489,6 +509,23 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 
 Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the Cascɐdè symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.
 
+## Device limits
+
+[Launch light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a temporary low-cost start. Click the resolution readout or **Performance**. Choose **Keep these limits** to remember the light start. A profile or an individual edit is saved immediately in this browser, including when you open a shared scene. If storage is unavailable the panel tells you.
+
+| Profile | Longest edge | Maximum detail | Frame cap | Effects allowed |
+| --- | ---: | --- | ---: | --- |
+| Battery | 960 px | Low | 24 FPS | Shadows |
+| Laptop | 1280 px | Low | 30 FPS | Shadows |
+| Balanced | 1920 px | High | 60 FPS | Shadows, ray tracing, ambient occlusion |
+| Unrestricted | Adapter limit | Ultra | Display | All, including HDR on compatible displays |
+
+![Performance panel with a custom 640-pixel ceiling and 24 FPS frame cap](renders/Device-limits.png)
+
+The effects column lists the four optional passes in this panel. A check allows the scene to use an effect. Clearing it skips that effect everywhere. The frame cap controls how often the simulator submits a new frame. Quality lock lets Auto reduce the resolution when the frame rate falls short. Fixed sizes still respect the maximum edge. Auto on Low may use just 1100 pixels on the long side and reduce that further during motion.
+
+The panel shows the actual size next to the effective quality. **Render** keeps the requested scene settings, so you can edit and share a 4K scene from a smaller screen. A local cap also applies to stills and recording. Finish recording before changing it. Only benchmarks that fit within the limits are offered. **Quick check** stays available for an unscored run.
+
 ## Startup and frame budget
 
 The monitor identifies the adapter when the browser provides a name. **Software adapter** means frames are being rasterized on the CPU. An unavailable GPU timer only means that the browser withheld timestamps. The benchmark runs in SDR and its download records the adapter label, timing support and output type.
@@ -497,7 +534,7 @@ Version 1.0.1 decouples frame pacing from WebGPU completion callbacks. Some [Fir
 
 The corner indicator reads **SDR** when the browser or display cannot provide [extended WebGPU output](https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/configure). Hover or press it for the reason. On compatible systems, HDR headroom sets a linear brightness limit relative to reference white. Shadows and midtones stay on the same curve as SDR. The operating system and display can limit the final brightness.
 
-**Performance → Show monitor** displays frame time, FPS, 1% low, tempo and GPU timestamps when available. The timestamps measure graphics passes. The browser does not expose reliable whole-card utilization or temperature. **Quality lock** targets 30–144 FPS. It adjusts Auto resolution and reserves capacity for the incoming scene in a morph. Fixed output dimensions stay fixed. A target cannot guarantee a minimum FPS.
+**Performance → Show monitor** displays frame time, FPS, 1% low, tempo and GPU timestamps when available. The timestamps measure graphics passes. The browser does not expose reliable whole-card utilization or temperature. **Quality lock** targets 24–144 FPS. It adjusts Auto resolution and reserves capacity for the incoming scene in a morph. Fixed output dimensions stay within device limits. A target cannot guarantee a minimum FPS.
 
 **Waterfall Sim score** runs The Emerald Window, Copper Mine and Symbiotic Sea. At 1080p Ultra or 4K Ultra each shot warms up for 2.5 seconds and measures 8 seconds. A steady 60 FPS scores 1,000. Each scene contributes `0.8 × mean FPS + 0.2 × 1% low`. The result averages the three and multiplies by 1,000 / 60. Compare runs at the same resolution and refresh rate. Quick check is unscored. Download the results as JSON.
 

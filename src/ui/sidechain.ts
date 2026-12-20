@@ -1,6 +1,7 @@
 import { css, html, nothing } from 'lit'
 import { signalCheck } from '../sim/visualizer'
 import { compressorRecipes } from '../sim/input-compressor'
+import { hasMacroRoute } from '../sim/macro-dials'
 import { destination } from '../sim/modulation'
 import {
   impactPresets,
@@ -318,7 +319,7 @@ class SideChain extends SettingsPanel {
         Test quiet audio
         <small>Signal check · ${testing ? 'Lower Input trim if the meter stays full.' : 'See even a faint sound.'}</small>
       </button>
-      <route-list sidechain .routes=${this.base.routes} .amounts=${this.base.routeAmounts}></route-list>
+      <route-list sidechain .routes=${this.base.routes} .macroMap=${this.base.macroMap} .amounts=${this.base.routeAmounts}></route-list>
       <small>
         ${c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : c?.mode === 'Tab' ? 'Play the shared tab to move the water.' : c?.mode === 'Mic' ? 'Speak to move the water.' : 'Watch the Signal meter as sound plays.'} To add a route, open
         the waveform beside a slider and tap the pink dot. Hold the dot or press ↓ to set its amount. Tap a
@@ -472,7 +473,8 @@ class SideChain extends SettingsPanel {
     const base = this.base
     const active = chainPresets.find(({ patch }) => matchesRecipe(base, patch))
     const original = matchesRecipe(base, detectorDefaults)
-    const audio = Object.entries(base.routes).some(([key, mask]) => key.startsWith('audio') && mask & 16)
+    const audio = Object.entries(base.routes).some(([key, mask]) => key.startsWith('audio') && mask & 16) ||
+      hasMacroRoute(base, (key) => key.startsWith('audio'), 16)
     return html`${this.source()}
       <settings-details heading="Water pickup" .open=${this.chain?.mode === 'Water'}>
         <parameter-bank .bank=${contactBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>

@@ -23,6 +23,7 @@ import { checker } from '../sim/checker'
 import { industrial } from '../sim/industrial'
 import { webWorld } from '../sim/vr-world'
 import { idle } from '../sim/idle'
+import { sceneMasters } from '../sim/macro-dials'
 import { growth } from '../sim/growth'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
@@ -73,6 +74,7 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  macroMap: 'Rename a master slider, choose its targets and shape each range.',
   ...lamps,
   ...moteAdvice,
   ...saverAdvice,
@@ -106,6 +108,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...webWorld.advice,
   ...idle.advice,
   ...growth.advice,
+  ...sceneMasters.advice,
   ...whitewater.advice,
   ...veil.advice,
   ...sandAdvice,

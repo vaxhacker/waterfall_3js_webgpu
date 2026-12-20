@@ -1,0 +1,51 @@
+import { defineDials } from './dials'
+import type { Parameter, Settings } from './settings'
+
+const master = (index: number) =>
+  [
+    50,
+    `Macro ${index}`,
+    0,
+    100,
+    0.1,
+    '%',
+    'Move several sliders together. Open Scene macros in Quick to see or edit the assignments.',
+  ] as const
+
+export const sceneMasters = defineDials({
+  macro1: master(1),
+  macro2: master(2),
+  macro3: master(3),
+  macro4: master(4),
+  macro5: master(5),
+  macro6: master(6),
+  macro7: master(7),
+  macro8: master(8),
+})
+
+export type MacroKey = keyof typeof sceneMasters.controls
+export const macroKeys = Object.keys(sceneMasters.controls) as MacroKey[]
+export const isMacro = (key: string): key is MacroKey => Object.hasOwn(sceneMasters.controls, key)
+
+export interface MacroTarget {
+  readonly key: Parameter
+  readonly low: number
+  readonly high: number
+  readonly home: number
+  readonly at: number
+  readonly curve: number
+}
+
+export interface SceneMacro {
+  readonly label: string
+  readonly targets: readonly MacroTarget[]
+}
+
+// A routed master has a fixed map. Check its children when deciding which
+// resources must stay live, even at a momentary zero in the signal.
+export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
+  return s.macroMap.some(({ targets }, i) => {
+    const route = s.routes[macroKeys[i]!]
+    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key))
+  })
+}

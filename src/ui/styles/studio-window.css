@@ -1,0 +1,70 @@
+:host {
+  display: block;
+  position: fixed;
+  z-index: 5;
+  left: var(--edge, 18px);
+  top: clamp(10px, 15vh, 102px);
+  width: min(var(--window-width, 554px), 100vw - 16px);
+}
+:host([hidden]) {
+  display: none;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 4px 12px;
+}
+h2 {
+  min-width: 0;
+  font-size: 15px;
+  gap: 0;
+}
+.glass > header > h2::after {
+  display: none;
+}
+.handle {
+  display: flex;
+  flex: 1;
+  min-height: 34px;
+  min-width: 0;
+  gap: 9px;
+  align-items: center;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.grip {
+  flex: none;
+  height: 18px;
+  width: 9px;
+  opacity: .85;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) center / 5px 5px;
+}
+small {
+  font-size: var(--ui-detail);
+  font-weight: 450;
+  letter-spacing: .005em;
+  opacity: .85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#content {
+  border-top: var(--ui-stroke);
+  padding: 12px 15px 14px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+  container-type: inline-size;
+}

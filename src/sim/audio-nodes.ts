@@ -1,3 +1,22 @@
+// One analyser per ear avoids phase cancellation in Web Audio's mono
+// downmix. Keep the original 2048-frame window at 48 kHz (~43 ms) across
+// sample rates, so a transient between two 30 Hz frames is still present.
+export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode) {
+  const frames = Math.round((ctx.sampleRate * 2048) / 48000)
+  const size = 2 ** Math.ceil(Math.log2(frames))
+  const splitter = ctx.createChannelSplitter(2)
+  tap.connect(splitter)
+  const meters = [0, 1].map((ear) => {
+    const meter = ctx.createAnalyser()
+    meter.fftSize = size
+    splitter.connect(meter, ear)
+    return meter
+  })
+  // Analyser buffers are powers of two. Use just the most recent frames.
+  const samples = new Float32Array(size)
+  return { meters, samples, start: size - frames, disconnect: () => splitter.disconnect() }
+}
+
 export function audioNodes(ctx: BaseAudioContext) {
   const targets = new WeakMap<AudioParam, number>()
   function set(param: AudioParam, value: number, transition = 0.035) {

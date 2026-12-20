@@ -33,10 +33,20 @@ a.brand,
   margin-inline-start: 12px;
 }
 .help .release-id {
-  margin-inline-start: 12px;
+  display:inline-flex;
+  min-width: 0;
+  gap: 4px;
+  align-items:center;
+  white-space:nowrap;
+  margin-inline: auto 8px;
+  padding-inline-start: 6px;
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
   color: var(--silver-ink, #c9dcdc);
+}
+.help .release-id > span {
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 a.brand:is(:hover, :focus-visible),
 .help a.source:is(:hover, :focus-visible) {

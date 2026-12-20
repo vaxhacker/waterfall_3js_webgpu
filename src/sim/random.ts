@@ -42,6 +42,7 @@ import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
 import { rippleDefaults } from './ripples'
+import { isMacro, macroKeys } from './macro-dials'
 import { chainDefaults } from './sidechain'
 import { skipDefaults } from './skipping'
 import { steamDefaults } from './steam'
@@ -64,7 +65,7 @@ import {
 
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
 const settings = keys(defaults)
-const dials = keys(controls)
+const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
 const audio = keys(audioDefaults)
 const input = keys(chainDefaults)
@@ -514,7 +515,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lfo, 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
+  Modulation: [...lfo, ...macroKeys, 'macroMap', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
   Tools: [
     ...keys(pourDefaults),
     ...keys(skipDefaults),

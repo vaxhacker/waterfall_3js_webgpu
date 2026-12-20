@@ -12,10 +12,12 @@ import './places.test.mjs'
 import './scene-search.test.mjs'
 import './meridian.test.mjs'
 import './pacing.test.mjs'
+import './device-budget.test.mjs'
 import './replay.test.mjs'
 import './animated.test.mjs'
 import './tours.test.mjs'
 import './crossfader.test.mjs'
+import './scene-handoff.test.mjs'
 import './motes.test.mjs'
 import './steam.test.mjs'
 import './fire.test.mjs'
@@ -26,6 +28,8 @@ import './skipping.test.mjs'
 import './landmarks.test.mjs'
 import './station.test.mjs'
 import './river.test.mjs'
+import './macros.test.mjs'
+import './scene-preparation.test.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -840,7 +844,15 @@ test('cascade morph staggers the water, light and lens without rebuilding terrai
   assert.equal(early.fov, 41)
   const mid = morph(from, to, 0.5, false)
   close(mid.flow, 10)
-  assert.equal(mid.fov, 62)
+  // Continuous camera travel keeps half degrees between integer UI stops.
+  close(mid.fov, (from.fov + to.fov) / 2)
+  let previous = from.fov
+  for (let frame = 1; frame <= 240; frame++) {
+    const { fov } = morph(from, to, frame / 240, false)
+    assert.ok(fov > previous && fov - previous < .26)
+    previous = fov
+  }
+  close(previous, to.fov)
   close(mid.viscosity, 10)
   assert.equal(mid.depth, 4)
   assert.equal(morph(from, to, 0.499, true).depth, 4)

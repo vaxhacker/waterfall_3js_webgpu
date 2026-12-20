@@ -45,6 +45,17 @@ export class LandscapeCache {
     this.store(key, data)
     return data
   }
+  // Keep a cut on the existing worker, including a matching preview or
+  // adjacent-scene prefetch. Retain one active job and the latest request.
+  request(settings: Settings) {
+    const key = fieldKey(settings)
+    this.next = undefined
+    this.prefetch(settings)
+    if (!this.current || this.cache.has(key)) return
+    const deadline = performance.now() + 3000
+    return () =>
+      (this.current?.key === key || this.next?.key === key) && performance.now() < deadline
+  }
   prefetch(settings: Settings) {
     if (this.disabled || typeof Worker === 'undefined') return
     const key = fieldKey(settings)
@@ -61,7 +72,7 @@ export class LandscapeCache {
         if (!url) return
         this.worker = new Worker(url)
         this.worker.postMessage({ scans: fieldScans() })
-        this.worker.onerror = () => this.dispose()
+        this.worker.onerror = this.worker.onmessageerror = () => this.dispose()
         this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
           const request = this.current
           if (!request || request.key !== data.key) return
@@ -71,6 +82,7 @@ export class LandscapeCache {
           this.store(data.key, {
             vertices: data.vertices,
             solidCount: data.solidCount,
+            withoutHemp: data.withoutHemp,
             architecture: data.architecture,
             terrain,
             field: data.field,
@@ -93,6 +105,7 @@ export class LandscapeCache {
     this.worker?.terminate()
     if (this.url) URL.revokeObjectURL(this.url)
     this.worker = undefined
+    this.current = this.next = undefined
     this.disabled = true
     this.cache.clear()
     this.bytes = 0

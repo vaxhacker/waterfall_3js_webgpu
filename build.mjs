@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
+if (test && process.argv.includes('--background')) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -141,7 +142,13 @@ if (develop) {
   if (test && process.argv.includes('--audio')) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     await import('./tests/audio.test.mjs')
-  } else if (test && process.argv.includes('--startup'))
+  } else if (test && process.argv.includes('--switch'))
+    await import('./tests/scene-switch-browser.mjs')
+  else if (test && process.argv.includes('--loop-transfer'))
+    await (await import('./tests/loop-transfer.mjs')).loopTransfer()
+  else if (test && process.argv.includes('--theme-switch'))
+    await (await import('./tests/theme-switch.mjs')).themeTest()
+  else if (test && process.argv.includes('--startup'))
     await (await import('./tests/startup.mjs')).startupTest()
   else if (test && process.argv.includes('--tab-audio'))
     await (await import('./tests/environmental-input.mjs')).checkTabInput()

@@ -110,3 +110,8 @@ flow-progress {
     --lift: 8px;
   }
 }
+
+.course {
+  border-top: var(--ui-stroke);
+  padding-top: 12px;
+}

@@ -1,3 +1,4 @@
+import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
@@ -13,6 +14,7 @@ const stationary = new Set<string>()
 // ends. Each stage has private clocks and writable buffers. Immutable data
 // such as meshes, noise and pipelines is shared across the renderer family.
 export class Stage {
+  constructor(private readonly budget = new DeviceBudget()) {}
   camera = new CameraRig()
   sim = new Simulation()
   renderer?: Renderer
@@ -37,8 +39,8 @@ export class Stage {
     this.sim.terrain = renderer.terrain
   }
   private arrival(target: Settings, staged = false) {
-    const next = new Stage()
-    next.attach(this.renderer!.partner(target, staged))
+    const next = new Stage(this.budget)
+    next.attach(this.renderer!.partner(this.budget.render(target), staged))
     next.camera.frame(target)
     next.camera.reducedMotion = this.camera.reducedMotion
     this.incoming = next
@@ -56,13 +58,14 @@ export class Stage {
     }
     if (!this.incoming) {
       if (!landscapes.has(target)) return
-      this.arrival(target, true).renderer!.warm(target, morph)
+      this.arrival(target, true).renderer!.warm(this.budget.render(target), morph)
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
   }
   cancel() {
     this.planned = undefined
+    if (this.reversed && this.incoming?.renderer) this.renderer?.takeTargets(this.incoming.renderer)
     this.incoming?.destroy()
     this.incoming = null
     this.effect = undefined
@@ -124,6 +127,7 @@ export class Stage {
         : undefined
     if (frame.swap) {
       if (this.incoming?.renderer) {
+        this.incoming.renderer.takeTargets(this.renderer)
         this.renderer.destroy()
         this.camera = this.incoming.camera
         this.sim = this.incoming.sim
@@ -143,11 +147,12 @@ export class Stage {
   }
   draw(output: GPUTexture, settings: Settings, steps: number, dt: number, offset: number, budgetScale = 1) {
     const renderer = this.renderer!
+    settings = this.budget.render(settings)
     const frame = this.blend
     const next = this.incoming
     if (frame && !this.blending) {
       if (!next && landscapes.has(frame.target))
-        this.arrival(frame.target, true).renderer!.warm(frame.target, true)
+        this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
       this.incoming?.renderer?.stageUpload(4)
     }
     if (frame && next && this.blending) {
@@ -162,7 +167,7 @@ export class Stage {
       this.image ??= renderer.compositeTarget(output.width, output.height, this.blendBudget)
       const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
       if (this.scrubbing) next.sim.paused = this.sim.paused
-      const state = liveSettings(frame.target, next.sim)
+      const state = this.budget.render(liveSettings(frame.target, next.sim))
       const budget = next.sim.advance(elapsed, state)
       next.camera.advance(elapsed, state, stationary)
       next.camera.update(output.width / output.height, state.fov, offset, state)

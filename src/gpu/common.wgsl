@@ -638,34 +638,41 @@ fn environment(dir:vec3f,rough:f32)->vec3f{
 fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   let day=g.scene.y<2.;
   let sun=sat(dot(dir,g.sun.xyz));
-  let uv=dir.xz/(abs(dir.y)+0.17);
-  let cloud=smoothstep(0.39,0.81,fbm(uv*2.3+g.eye.w*0.016));
-  var color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
-  color+=cloud*skyTint()*0.74;
-  if(day&&g.scene.z==0. && g.grove.w>0.){
-    let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
-    color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
+  // A panorama completely replaces the procedural sky underneath it.
+  // Keep the cloud mask only for flashes that also light the panorama.
+  var cloud=0.;
+  if(g.horizon.x==0.||g.flash.x>.0001){
+    let uv=dir.xz/(abs(dir.y)+0.17);
+    cloud=smoothstep(0.39,0.81,fbm(uv*2.3+g.eye.w*0.016));
   }
-  if (!day&&g.horizon.x==0.){
-    let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
-    color=color*(0.05+0.65*pow(cloud,3.))+stars;
-  }
-  if(g.scene.z>0.){
-    let center=normalize(vec3f(-0.28,0.42,-1.));
-    let dist=length(dir-center);
-    let ring=vec3f(0.6,0.86,1.0)*exp(-abs(dist-0.19)*78.);
-    color+=ring*4.;
-    if(dist<0.183){
-      color=skyTint()*(0.02+pow(dist/0.183,8.)) * select(1.,0.07,g.scene.z==3.);
+  var color=vec3f(0.);
+  if(g.horizon.x==0.){
+    color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
+    color+=cloud*skyTint()*0.74;
+    if(day&&g.scene.z==0. && g.grove.w>0.){
+      let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
+      color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
     }
-  }
-  if(g.style.w>=7.&&g.style.w<=9.){
-    let coord=vec2f(atan2(dir.x,-dir.z),asin(clamp(dir.y,-1.,1.)));
-    let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
-    let nebula=fbm(coord*4.+fbm(coord*8.));
-    color=vec3f(.002,.004,.012)+stars+skyTint()*pow(nebula,5.)*g.air.w;
-  }
-  if(g.horizon.x>0.){
+    if (!day){
+      let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
+      color=color*(0.05+0.65*pow(cloud,3.))+stars;
+    }
+    if(g.scene.z>0.){
+      let center=normalize(vec3f(-0.28,0.42,-1.));
+      let dist=length(dir-center);
+      let ring=vec3f(0.6,0.86,1.0)*exp(-abs(dist-0.19)*78.);
+      color+=ring*4.;
+      if(dist<0.183){
+        color=skyTint()*(0.02+pow(dist/0.183,8.)) * select(1.,0.07,g.scene.z==3.);
+      }
+    }
+    if(g.style.w>=7.&&g.style.w<=9.){
+      let coord=vec2f(atan2(dir.x,-dir.z),asin(clamp(dir.y,-1.,1.)));
+      let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
+      let nebula=fbm(coord*4.+fbm(coord*8.));
+      color=vec3f(.002,.004,.012)+stars+skyTint()*pow(nebula,5.)*g.air.w;
+    }
+  }else{
     let coord=vec2f(fract(.5+(atan2(dir.x,-dir.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(dir.y,-1.,1.))/PI+g.horizon.z,.002,.998));
     if(g.horizon.x>=13.){color=digitalSky(coord,rough);}
     else if(g.horizon.x<=6.){

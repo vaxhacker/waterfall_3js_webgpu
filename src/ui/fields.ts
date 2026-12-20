@@ -1,3 +1,5 @@
+import { isMacro } from '../sim/macro-dials'
+import { macroLabel } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
 import './precise-value'
@@ -7,7 +9,7 @@ import sliderStyles from './styles/slider.css'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
-import { LitElement, html, nothing, type PropertyDeclarations } from 'lit'
+import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { assignable, channels, type Channel } from '../sim/modulation'
@@ -279,16 +281,18 @@ export abstract class SettingsPanel extends LitElement {
   static override properties: PropertyDeclarations = {
     settings: { attribute: false },
     pins: { attribute: false },
+    compactSliders: { type: Boolean },
   }
   declare settings: Settings
   declare pins: readonly Field[] | undefined
+  declare compactSliders?: boolean
 
   static override styles = [...foundation, settingsStyles]
 
   protected control(key: Field) {
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
-    return this.slider(key, sliderLabel(key))
+    return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))
   }
   protected tune(patch: Partial<Settings>) {
     emit(this, 'tune', patch)
@@ -309,17 +313,17 @@ export abstract class SettingsPanel extends LitElement {
     </button>`
   }
 
-  protected slider(key: Parameter, label: string = controls[key][0]) {
+  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult) {
     return html`<flow-slider
       .param=${key}
       .label=${label}
-      .compact=${!!this.pins}
+      .compact=${!!this.pins || !!this.compactSliders}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
       .value=${this.settings[key]}
-      >${this.pin(key, label)}</flow-slider
+      >${action}${this.pin(key, label)}</flow-slider
     >`
   }
 

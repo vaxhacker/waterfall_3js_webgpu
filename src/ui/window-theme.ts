@@ -133,7 +133,20 @@ export function windowTokens(s: Settings) {
   }
 }
 
+// A moving wave or meter can refresh the lab many times per second.
+// Avoid rebuilding dozens of inherited CSS values unless the window
+// controls changed. Cache values rather than a mutable Settings reference.
+const themeKeys = [
+  'theme', 'look', 'lettering', 'accentHue', 'desktopOpen', 'desktopRelief', 'desktopShade',
+  'desktopStripe', 'glassBlur', 'glassBorder', 'glassOpacity', 'glassSaturation',
+  'glassShine', 'glassTint', 'roundness',
+] as const satisfies readonly (keyof Settings)[]
+const applied = new WeakMap<CSSStyleDeclaration, (string|number)[]>()
+
 export function updateWindowStyle(style: CSSStyleDeclaration, settings: Settings) {
+  const previous = applied.get(style)
+  if (previous && themeKeys.every((key,i)=>settings[key] === previous[i])) return
+  applied.set(style, themeKeys.map((key) => settings[key]))
   for (const [key, value] of Object.entries(windowTokens(settings))) {
     const token = '--' + key
     if (style.getPropertyValue(token) !== String(value)) style.setProperty(token, String(value))

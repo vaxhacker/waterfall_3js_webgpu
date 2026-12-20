@@ -71,7 +71,7 @@ export class LfoRack extends SettingsPanel {
             </button>`,
         )}
       </div>
-      <route-list .routes=${s.routes}></route-list>
+      <route-list .routes=${s.routes} .macroMap=${s.macroMap}></route-list>
       ${this.sliders('tempo')}
       <header style=${'--signal:' + lfoColors[id]}>
         <strong>LFO ${id}</strong>${frequency(s, id).toFixed(2)} Hz

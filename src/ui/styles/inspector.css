@@ -196,3 +196,29 @@ nav button:hover {
   color: var(--desk-pick-text, white);
   background: var(--desk-pick, var(--ui-hover));
 }
+.window-shortcut {
+  font-size: var(--ui-detail);
+  font-weight: 600;
+  min-height: 28px;
+  gap: 5px;
+  padding: 0 8px;
+  margin-right: 5px;
+  border: var(--ui-stroke);
+  color: var(--desk-head-ink, var(--aqua));
+}
+.window-shortcut[aria-expanded='true'] {
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 18%, transparent));
+  color: var(--desk-pick-text, var(--aqua));
+}
+@container (max-width: 300px) {
+  header h2 {
+    font-size: 15px;
+  }
+  header h2 svg,
+  .window-shortcut svg {
+    display: none;
+  }
+  .window-shortcut {
+    margin-right: 0;
+  }
+}

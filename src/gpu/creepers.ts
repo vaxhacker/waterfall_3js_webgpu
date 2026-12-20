@@ -1,10 +1,17 @@
 import { Vector3 } from 'three'
+import { hasMacroRoute } from '../sim/macro-dials'
 import type { Settings } from '../sim/settings'
 type Point = [number, number, number]
 type Facet = (a: Point, b: Point, c: Point, kind: number, age: number, join: Point) => void
 
 export function hasVines(s: Settings) {
-  return s.vineDensity > 0 || s.vineDrop > 0 || !!s.routes.vineDensity || !!s.routes.vineDrop
+  return (
+    s.vineDensity > 0 ||
+    s.vineDrop > 0 ||
+    !!s.routes.vineDensity ||
+    !!s.routes.vineDrop ||
+    hasMacroRoute(s, (key) => key === 'vineDensity' || key === 'vineDrop')
+  )
 }
 
 /** Root filaments on the same triangles used for rendering. Each climbing

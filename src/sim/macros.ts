@@ -1,0 +1,177 @@
+import { assignable } from './destinations'
+import { isMacro, macroKeys, type MacroKey, type MacroTarget, type SceneMacro } from './macro-dials'
+import { macroRecipes } from './macro-recipes'
+import { controls, type Parameter, type Settings } from './settings'
+
+export const maxMacroTargets = 16
+export const macroLabelLimit = 28
+
+export function canMap(key: string): key is Parameter {
+  return Object.hasOwn(controls, key) && !isMacro(key) && assignable(key as Parameter)
+}
+
+function bounded(key: Parameter, value: number) {
+  const [, min, max, step] = controls[key]
+  return Math.min(max, Math.max(min, step === 1 ? Math.round(value) : value))
+}
+
+export function makeTarget(
+  base: Settings,
+  owner: MacroKey,
+  key: Parameter,
+  span = 0.32,
+  curve = 1,
+): MacroTarget {
+  const [, min, max] = controls[key]
+  const home = base[key]
+  const at = base[owner]
+  const edge = (offset: number) =>
+    bounded(key, key === 'viscosity' ? home * (max / min) ** offset : home + (max - min) * offset)
+  return { key, low: at === 0 ? home : edge(-span), high: at === 100 ? home : edge(span), home, at, curve }
+}
+
+const automatic = new WeakMap<Settings, readonly SceneMacro[]>()
+export function macros(s: Settings): readonly SceneMacro[] {
+  if (s.macroMap.length) return s.macroMap
+  let map = automatic.get(s)
+  if (!map) {
+    map = macroRecipes(s).map(([label, ...links], i) => ({
+      label,
+      targets: links.map(([key, span, curve]) => makeTarget(s, macroKeys[i]!, key, span, curve)),
+    }))
+    automatic.set(s, map)
+  }
+  return map
+}
+
+export function macroLabel(s: Settings, key: MacroKey) {
+  return macros(s)[macroKeys.indexOf(key)]!.label
+}
+
+export function readMacros(value: unknown): readonly SceneMacro[] {
+  const invalid = () => Error('Invalid scene macro')
+  if (!Array.isArray(value) || (value.length && value.length !== macroKeys.length)) throw invalid()
+  const used = new Set<string>()
+  function finite(v: unknown, min: number, max: number) {
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw invalid()
+    return v
+  }
+  return value.map((slot: unknown) => {
+    if (!slot || typeof slot !== 'object' || !('label' in slot) || !('targets' in slot)) throw invalid()
+    const { label, targets } = slot
+    if (
+      typeof label !== 'string' ||
+      !label.trim() ||
+      label.length > macroLabelLimit ||
+      !Array.isArray(targets) ||
+      targets.length > maxMacroTargets
+    )
+      throw invalid()
+    return {
+      label: label.trim(),
+      targets: targets.map((item: unknown) => {
+        if (!item || typeof item !== 'object') throw invalid()
+        const { key, low, high, at, home, curve } = item as Record<string, unknown>
+        if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
+        used.add(key)
+        const [, min, max] = controls[key]
+        return {
+          key,
+          low: finite(low, min, max),
+          high: finite(high, min, max),
+          home: finite(home, min, max),
+          at: finite(at, 0, 100),
+          curve: finite(curve, 0.1, 5),
+        }
+      }),
+    }
+  })
+}
+
+/** Interpolate either side of the captured value separately. This keeps
+ * the exact authored value at home, even on a reversed or clipped range. */
+export function targetValue(target: MacroTarget, position: number) {
+  const { key, low, high, at, home, curve } = target
+  if (position === at) return home
+  // Return the authored endpoints exactly. Subtracting and re-adding home
+  // can lose precision, especially on reversed or logarithmic controls.
+  if (position <= 0) return bounded(key, low)
+  if (position >= 100) return bounded(key, high)
+  const left = position < at
+  const limit = left ? low : high
+  const t = (left ? 1 - position / at : (position - at) / (100 - at)) ** curve
+  const value = key === 'viscosity' ? home * (limit / home) ** t : home + (limit - home) * t
+  return bounded(key, value)
+}
+
+// Changing a child slider should never cause a jump on the next master
+// movement. Keep both ends and make the hand edit the new pivot.
+function anchored(s: Settings, key: MacroKey, target: MacroTarget): MacroTarget {
+  const at = s[key],
+    home = s[target.key]
+  if (home === targetValue(target, at)) return target
+  return { ...target, home, at, low: at === 0 ? home : target.low, high: at === 100 ? home : target.high }
+}
+
+export function editMasters(base: Settings, next: Settings, patch: Partial<Settings>) {
+  if (patch.macroMap !== undefined) return next
+  const moving = macroKeys.some((key) => patch[key] !== undefined)
+  if (!moving && !base.macroMap.length) return next
+  const map = macros(base)
+  let changed = !base.macroMap.length
+  const updated = map.map((slot, i) => {
+    const key = macroKeys[i]!
+    const moved = next[key] !== base[key]
+    let edited = false
+    const targets = slot.targets.map((target) => {
+      const manual = base[target.key] !== next[target.key] || patch[target.key] !== undefined
+      const pivot = anchored(manual ? next : base, key, target)
+      if (moved && !manual) next[target.key] = targetValue(pivot, next[key])
+      if (pivot !== target) changed = edited = true
+      return pivot
+    })
+    return edited ? { ...slot, targets } : slot
+  })
+  if (changed) next.macroMap = updated
+  return next
+}
+
+/** Keep a modulated master relative to the active A/B scene. Ordinary
+ * routes on its children still add to (or replace) this moving base. */
+export function writeMaster(base: Settings, out: Settings, key: MacroKey, targets: readonly MacroTarget[]) {
+  for (const target of targets) {
+    const pivot = anchored(base, key, target)
+    out[target.key] = targetValue(pivot, out[key])
+  }
+}
+
+/** Store a small, per-preset rack without duplicating the whole scene.
+ * Remember positions and the exact current child values in the pivots. */
+export function packMacros(s: Settings) {
+  return JSON.stringify({
+    map: macros(s).map((slot, i) => ({
+      label: slot.label,
+      targets: slot.targets.map((t) => anchored(s, macroKeys[i]!, t)),
+    })),
+    positions: macroKeys.map((key) => s[key]),
+  })
+}
+
+export function unpackMacros(text: string): Partial<Settings> {
+  const value: unknown = JSON.parse(text)
+  if (!value || typeof value !== 'object' || !('map' in value) || !('positions' in value))
+    throw Error('Invalid macro bank')
+  const macroMap = readMacros(value.map)
+  const positions = value.positions
+  if (!macroMap.length || !Array.isArray(positions) || positions.length !== macroKeys.length)
+    throw Error('Incomplete macro bank')
+  const patch: Partial<Settings> = { macroMap }
+  macroKeys.forEach((key, i) => {
+    const position: unknown = positions[i]
+    if (typeof position !== 'number' || !Number.isFinite(position) || position < 0 || position > 100)
+      throw Error('Invalid macro position')
+    patch[key] = position
+    for (const target of macroMap[i]!.targets) patch[target.key] = targetValue(target, position)
+  })
+  return patch
+}

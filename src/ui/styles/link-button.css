@@ -38,3 +38,15 @@ input {
   width: 182px;
   font-size: inherit;
 }
+
+:host([compact]) button {
+  width: 25px;
+  height: 25px;
+  border: none;
+}
+:host([compact]) {
+  flex-shrink: 0;
+}
+:host([compact]) input {
+  width: 90px;
+}

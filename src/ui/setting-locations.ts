@@ -54,6 +54,7 @@ export const settingLocations:Record<string,string>={
   "Motion › Wind & fog machines › Pulse & color": "fogJetOpacity fogHz fogDuty fogTint fogColor fogLamp",
   "Motion › Wind & gusts": "breeze bearing gust gustPeriod windScale flutter",
   "Quick": "flow spray mist timeScale liquid sky",
+  "Quick › Scene macros": "macro1 macro2 macro3 macro4 macro5 macro6 macro7 macro8",
   "Render": "hdr trace aa ao shadows look filter size quality model rasterLines vertexSnap dither blockSize ink hatching inkLevels lineWeight lineThreshold lineDetail inkHue inkLift printChroma printAngle hatchScale crossHatch inkDots dotPitch misprint printPaper printLight inkShadow inkBias n64Size n64Filter n64Soft n64Rows n64Fog n64Dither n64Bits n64Wobble pulseRate pulseScale pulseWarp pulseLight pulseHue pulseSpread pulseAmount pulseSpin guildFacets guildBands guildMoss guildOre guildLight guildMist guildWater guildPixels folioInk folioWash folioHatch folioSpacing folioPaper folioGold folioBorder folioHue gilding veil filterMix pixel highlights",
   "Render › Animation, oils & VRML › Cartoon & anime": "celEra celSteps celShadow celSoft celSat celShadeHue celBack celAir celRim celPunch celLightHue",
   "Render › Animation, oils & VRML › DOS adventure": "egaLines egaAspect egaMix egaDither egaEdges egaSky egaHue egaPunch",

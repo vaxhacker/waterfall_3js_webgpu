@@ -3,6 +3,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { exerciseMacros } from './scene-macros.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { chromium } from 'playwright-core'
 
@@ -16,6 +17,7 @@ const { outputFiles } = await build({
    import './src/ui/math'
    import './src/ui/slides'
    import {equations, topics} from './src/sim/equations'
+   import {applyPatch} from './src/sim/recipe'
    import {modulate,editMapping} from './src/sim/modulation'
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
@@ -27,7 +29,7 @@ const { outputFiles } = await build({
    inspector.settings={...defaults}
    inspector.time=1
    inspector.addEventListener('tune',({detail})=>{
-     inspector.settings={...inspector.settings,...detail}
+     inspector.settings=applyPatch(inspector.settings,detail)
    })
    window.schema=Object.keys(controls)
    window.mappable=window.schema.filter(assignable)
@@ -190,6 +192,7 @@ try {
       ),
     ),
   )
+  await exerciseMacros(inspector)
   const result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),

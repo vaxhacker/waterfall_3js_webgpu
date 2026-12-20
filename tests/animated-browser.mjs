@@ -34,17 +34,26 @@ async function checkCopy(panel, types) {
           },
         },
       })
-      for (const button of root.querySelectorAll('a[download] + button')) {
+      for (const transfer of root.querySelectorAll('file-transfer')) {
+        mode = 'allowed'
+        transfer.requestUpdate()
+        await transfer.updateComplete
+        const button = transfer.shadowRoot.querySelector('button')
+        if (!button) throw Error('Native file copy should be available')
         for (mode of ['unsupported', 'denied', 'allowed']) {
           button.click()
           await Promise.resolve()
-          await element.updateComplete
-          messages.push(root.querySelector('output').textContent)
+          await transfer.updateComplete
+          messages.push(transfer.shadowRoot.querySelector('output').textContent)
         }
+        mode = 'allowed'
+        transfer.requestUpdate()
+        await transfer.updateComplete
       }
       return { writes, messages }
     } finally {
       restore(window, 'ClipboardItem', item)
+      for (const child of root.querySelectorAll('file-transfer')) child.requestUpdate()
       restore(navigator, 'clipboard', clipboard)
     }
   })
@@ -84,13 +93,13 @@ export async function checkAnimatedExport(page, host, format) {
     const progress = root.querySelector('flow-progress')
     progress.nextElementSibling.click()
     await root.host.updateComplete
-    return !progress.isConnected && !root.querySelector('details a')
+    return !progress.isConnected && !root.querySelector('details file-transfer')
   })
   assert.equal(cancelled, true)
   await create.click()
   await panel.locator('output:not(:empty)').waitFor({ timeout: 30000 })
   const link = panel.getByRole('link', { name: `Save ${label}`, exact: true })
-  assert.equal(await link.count(), 1, await panel.locator('output').innerText())
+  assert.equal(await link.count(), 1, await panel.locator('output:not(:empty)').first().innerText())
   const decoded = await link.evaluate(async (anchor) => {
     const file = await (await fetch(anchor.href)).blob()
     const decoder = new ImageDecoder({

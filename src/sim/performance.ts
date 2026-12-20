@@ -1,9 +1,10 @@
 // A target is local to the display and never travels with a shared scene.
-export const frameTargets = [0, 30, 45, 60, 90, 120, 144] as const
+export const frameTargets = [0, 24, 30, 40, 45, 60, 90, 120, 144] as const
 export type FrameTarget = (typeof frameTargets)[number]
 
 export class ResolutionGovernor {
   scale = 1
+  cap = 0
   private streak = 0
   private goal: FrameTarget = 0
   private secondary = 1
@@ -28,7 +29,7 @@ export class ResolutionGovernor {
   // budget the next secondary target without resizing the active textures.
   sample(fps: number, blending = false, auto = true) {
     if (!Number.isFinite(fps) || fps < 0) return this.scale
-    const target = this.goal || 60
+    const target = Math.min(this.goal || 60, this.cap || Infinity)
     const low = fps < target * (this.goal ? 0.91 : 0.8)
     const high = fps > target * 0.97
     if (blending && this.goal) {

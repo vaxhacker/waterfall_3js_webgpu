@@ -53,7 +53,11 @@ export async function smokeTest(url) {
     const studioTest = process.argv.includes('--studio')
     const skins = process.argv.includes('--skins')
     const links = process.argv.includes('--links')
+    const limits = process.argv.includes('--limits')
+    const windows = process.argv.includes('--windows')
     const compact =
+      limits ||
+      windows ||
       paste ||
       links ||
       skins ||
@@ -82,6 +86,16 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if(limits) {
+      await (await import('./device-limits.mjs')).checkDeviceLimits(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (windows) {
+      await (await import('./studio-windows.mjs')).checkStudioWindows(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (paste) {
       await (await import('./paste.mjs')).pasteTest(page)
       assert.deepEqual(errors, [])

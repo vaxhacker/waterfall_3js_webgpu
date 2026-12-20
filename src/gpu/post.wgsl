@@ -155,9 +155,15 @@ fn transitionUV(point:vec2f)->Composite{
     let seam=(uv.y-.5)*select(.17,.82,cascade)+water*select(.06,.17,cascade);
     let feather=.055+g.materials.y*select(.86,.53,cascade);
     let edge=.5*select(.23,.99,cascade)+feather;
-    let eased=t*t*(3.-2.*t);
+    // Full feather gives a soft dissolve over the whole stroke. At low
+    // feather retain the directional front, and always keep it for Cascade.
+    // A second smoothstep packed most of the old blend into the middle third.
+    let softness=select(smoothstep(.02,.64,g.materials.y),0.,cascade);
+    let eased=mix(t*t*(3.-2.*t),t,softness*.76);
     let k=eased+g.passage.z*eased*(1.-eased);
-    blendWeight=smoothstep(seam-feather,seam+feather,(2.*k-1.)*edge);
+    let front=smoothstep(seam-feather,seam+feather,(2.*k-1.)*edge);
+    let dissolve=k-(1.-g.materials.y)*seam*(4.*k*(1.-k));
+    blendWeight=mix(front,dissolve,softness);
     let p=uv-.5;
     let spin=g.materials.w*vec2f(-p.y,p.x)*exp(-dot(p,p)*5.);
     let wave=vec2f(water,.24*sin(ripple.x*19.+motion*6.)+water)*select(.085,.21,cascade);

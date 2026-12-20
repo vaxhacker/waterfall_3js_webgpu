@@ -3,6 +3,7 @@ import './lens-controls'
 import './liquid-mixer'
 import type { MeterReader } from '../sim/mixer'
 import './scene-recipe'
+import './scene-macros'
 import './parameter-bank'
 import { withLiquid } from '../sim/settings'
 import { beamRecipes, lensRecipes } from '../sim/illumination'
@@ -53,7 +54,7 @@ import './audio'
 import './sidechain'
 import { fixtures, lampParts } from '../sim/lighting'
 import './lfo'
-import { html, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Settings } from '../sim/settings'
 import { readPins, searchSettings, writePins } from './catalog'
@@ -94,6 +95,8 @@ export class FlowInspector extends SettingsPanel {
     beatClock: { attribute: false },
     meterLevels: { attribute: false },
     base: { attribute: false },
+    scene: {},
+    macrosOpen: { type: Boolean },
     micPanel: { state: true },
     query: { state: true },
     limit: { state: true },
@@ -105,6 +108,8 @@ export class FlowInspector extends SettingsPanel {
   declare audioEnabled: boolean
   declare meterLevels?: MeterReader
   declare base?: Settings
+  declare scene?: string
+  declare macrosOpen?: boolean
   declare beatClock?: () => number
   declare private micPanel: boolean
   declare query: string
@@ -131,9 +136,16 @@ export class FlowInspector extends SettingsPanel {
   }
   private search(text = '') {
     this.query = text
-    this.results = searchSettings(text)
     this.limit = pageSize
     this.renderRoot.querySelector('article')?.scrollTo(0, 0)
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    const previous = changed.get('base') ?? (this.base ? undefined : changed.get('settings'))
+    const scene = this.base ?? this.settings
+    // The floating rack can rename a slider while this panel is searching.
+    if (this.query && (changed.has('query') || changed.has('scene') ||
+      (previous && (previous.macroMap !== scene.macroMap || !scene.macroMap.length))))
+      this.results = searchSettings(this.query, scene)
   }
   private clearSearch() {
     this.search()
@@ -207,6 +219,7 @@ export class FlowInspector extends SettingsPanel {
         }
         ${this.control('liquid')} ${this.sliders('flow', 'spray')} ${this.control('sky')}
         ${this.sliders('mist', 'timeScale')}
+        ${this.group('Scene macros', () => html`<scene-macros .scene=${this.scene} .base=${this.base ?? this.settings} .settings=${this.settings} .pins=${this.pins}></scene-macros>`)}
         ${this.group('Scene recipe', () => html`<scene-recipe .settings=${this.base ?? this.settings} .pins=${this.pins}></scene-recipe>`)}
       `
     if (this.tab === 'Sound')
@@ -427,6 +440,8 @@ export class FlowInspector extends SettingsPanel {
       ${this.control('hdr')}${this.settings.hdr ? this.sliders('highlights') : ''} ${this.control('size')}
       ${['8K', '16K'].includes(this.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : ''}
       ${this.control('quality')}
+      <button class="replay" title="Set a maximum resolution, frame rate or detail for this browser"
+        @click=${() => emit(this,'performance-settings',null)}>Device limits…</button>
       ${this.group('Camera & motion', () => html`${this.control('path')}${this.sliders('drift', 'smoothing', 'fov', 'roll', 'focus', 'aperture', 'bokeh', 'foreground')}${this.control('bars')}${this.control('inverted')}<small>Fly with WASD and Q / E. Shift boosts speed. R resets the camera.</small>`)}
       ${this.group('Julia set', () => html`<parameter-bank .bank=${orbitBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Fractal detail', () => this.sliders('detailGain', 'detailScale', 'detailDrift', 'detailLayers'))}
@@ -439,6 +454,10 @@ export class FlowInspector extends SettingsPanel {
     return html`<section class="glass" @pin-setting=${this.pinSetting}>
       <header>
         <h2>${icon('sliders', 19)} <slot name="heading">Simulation</slot></h2>
+        <button class="window-shortcut" aria-expanded=${!!this.macrosOpen}
+          aria-description="Eight master sliders for this scene in a movable window. Press K."
+          aria-keyshortcuts="K"
+          @click=${() => emit(this, 'toggle-macros', null)}>Macros ${icon('expand',12)}</button>
         <span class="muted"
           >${action('reset', 'Reset preset', () => emit(this, 'reset-all', null), 17)}
           ${action('minus', 'Minimize controls', () => emit(this, 'minimize', null), 18)}</span

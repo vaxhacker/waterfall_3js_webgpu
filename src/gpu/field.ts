@@ -28,7 +28,7 @@ export const instanceLayout: GPUVertexBufferLayout = {
 export const fieldKey = (s: Settings) =>
   [
     s.region,
-    +hasVines(s),
+    s.foliage ? +hasVines(s) : -1,
     Math.round(s.terrainSeed),
     s.plantLayout,
     formation(s),

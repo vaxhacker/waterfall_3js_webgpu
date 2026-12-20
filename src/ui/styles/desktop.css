@@ -29,7 +29,9 @@ button.square:enabled:active,
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(section, dialog[open], aside).glass {
-    animation: var(--desk-open, none);
+    /* Keep one animation name for the lifetime of a window. Switching
+       from glass to a desktop must not launch the reveal a second time. */
+    animation: var(--desk-open, window-reveal 0ms steps(4, end));
   }
   @keyframes window-reveal {
     from {

@@ -12,11 +12,22 @@ export class ABSlider extends LitElement {
   declare a: string
   declare b: string
 
+  private dragging = false
+  private release() {
+    this.dragging = false
+  }
+  private move(e: Event) {
+    const position = (e.currentTarget as HTMLInputElement).valueAsNumber / 100
+    if (this.dragging) emit(this, 'scrub', position)
+    else this.seek(position)
+  }
+
   private seek(value: number) {
     emit(this, 'seek', Math.max(0, Math.min(1, value)))
   }
 
   private key(e: KeyboardEvent) {
+    this.release()
     if (e.ctrlKey || e.altKey || e.metaKey) return
     const step = e.shiftKey ? 10 : 1
     const moves: Record<string, number> = {
@@ -55,7 +66,13 @@ export class ABSlider extends LitElement {
           aria-description="Drag to blend. Use the arrow keys to nudge, hold Shift for 10% or double-click for center."
           .value=${String(this.position * 100)}
           @keydown=${this.key}
-          @input=${(e: Event) => this.seek((e.target as HTMLInputElement).valueAsNumber / 100)}
+          @pointerdown=${() => {
+            this.dragging = true
+          }}
+          @pointercancel=${this.release}
+          @change=${this.release}
+          @blur=${this.release}
+          @input=${this.move}
           @dblclick=${() => this.seek(0.5)}
         />
       </div>

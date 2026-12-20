@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import { type audioNodes, stereoAnalysers } from './audio-nodes'
 
 // Each source feeds exactly one strip. The source controls are the existing
 // instruments' own macros. Changing a balance never overwrites their levels.
@@ -179,25 +179,16 @@ export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s)) =>
 export const busGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20))
 export const noSignal = [0, 0] as const
 
-// AnalyserNode downmixes stereo. Split first, then read one peak per ear
-// from the same short window. No media capture, analyser-to-speaker route
-// or per-frame sample allocation. Install the taps only on first inspection.
+// Install the taps only on first inspection. Read one peak per ear without
+// per-frame sample allocation or a connection to the output.
 function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
-  const splitter = ctx.createChannelSplitter(2)
-  tap.connect(splitter)
-  const meters = [0, 1].map((i) => {
-    const meter = ctx.createAnalyser()
-    meter.fftSize = ctx.sampleRate > 60000 ? 4096 : 2048
-    splitter.connect(meter, i)
-    return meter
-  })
-  const samples = new Float32Array(meters[0]!.fftSize)
+  const { meters, samples, start } = stereoAnalysers(ctx, tap)
   const levels: [number, number] = [0, 0]
   return () => {
     for (let ear = 0; ear < 2; ear++) {
       meters[ear]!.getFloatTimeDomainData(samples)
       let peak = 0
-      for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
+      for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
       levels[ear] = peak
     }
     return levels

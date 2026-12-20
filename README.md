@@ -13,12 +13,20 @@
 
 Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+**On a laptop?** [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) to limit the first frame to Low detail and at most 1280 pixels on the long edge. Click the resolution in the lower left, then **Keep these limits**. [Adjust this device](GUIDE.md#device-limits) for a 24 FPS battery profile or a custom ceiling.
+
 ## A minute at the falls
 
 1. **Press F** for a seven-shot show. Click to return. The **Tours** menu also has [52 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a full-resolution PNG with the scene inside it. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
+
+## Play eight controls at once
+
+Press **K** to open **Scene macros**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
+
+[![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
 
 ## Follow a drop
 

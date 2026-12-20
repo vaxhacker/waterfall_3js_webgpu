@@ -595,10 +595,10 @@ export class Renderer {
 
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
-    const { vertices, solidCount, terrain, field, architecture } = landscapes.read(settings, this.miniature)
+    const { vertices, solidCount, withoutHemp, terrain, field, architecture } = landscapes.read(settings, this.miniature)
     if (this.miniature) this.previewVertices = new Float32Array(vertices.buffer)
     this.architecture = architecture
-    this.counts = [solidCount, vertices.length / 8]
+    this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
@@ -647,6 +647,9 @@ export class Renderer {
   }
   partner(s: Settings, staged = false) {
     return new Renderer(this.device, FLOAT, this.maps, s, this.assets, this.miniature, staged)
+  }
+  prepareSwitch(s: Settings) {
+    if (fieldKey(s) !== this.area) return landscapes.request(s)
   }
   prefetch(s: Settings) {
     streamedMaps(this.maps)?.request(s)
@@ -818,7 +821,7 @@ export class Renderer {
   gpuSample: ((ms: number) => void) | undefined
   private probe?: PixelProbe
   inspect(point: ProbePoint, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
-    if (!this.images || !this.grid || this.probe?.busy) return
+    if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
     this.probe ??= new PixelProbe(this.device)
     return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim)
   }
@@ -840,6 +843,18 @@ export class Renderer {
       ...Object.values(this.images ?? {}),
     ])
       item.destroy()
+  }
+  // The retiring partner drew at display size. Reuse those transient
+  // attachments for the first full frame. History, waves and shadows stay
+  // with their own scene. setup still checks size and quality on every draw.
+  takeTargets(previous: Renderer) {
+    if (!previous.images || previous.width * previous.height <= this.width * this.height) return
+    for (const texture of Object.values(this.images ?? {})) texture.destroy()
+    this.images = previous.images
+    delete previous.images
+    this.width = previous.width
+    this.height = previous.height
+    this.quality = previous.quality
   }
   private waves(q: number) {
     const n = [128, 256, 512][q]!
@@ -878,7 +893,7 @@ export class Renderer {
     if (area === this.area) this.stageUpload()
     else {
       this.uploadQueue = undefined
-      const { vertices, solidCount, terrain, field, architecture } = landscapes.read(
+      const { vertices, solidCount, withoutHemp, terrain, field, architecture } = landscapes.read(
         s,
         this.miniature,
         this.previewVertices,
@@ -887,7 +902,7 @@ export class Renderer {
       this.area = area
       this.stone.destroy()
       this.architecture = architecture
-      this.counts = [solidCount, vertices.length / 8]
+      this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.terrain = terrain
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
@@ -1430,7 +1445,7 @@ export class Renderer {
       }
     }
     if (sim.bodies.length) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, sim.bodies.length * 12)
-    const count = this.counts[+s.foliage]!
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
     const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
       view: this.view(image),
       depthClearValue: 1,

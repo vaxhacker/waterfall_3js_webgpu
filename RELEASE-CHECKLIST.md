@@ -8,6 +8,14 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 ## Maintenance updates
 
+- [x] **1.1.3** Test a 16K Ultra request under a 640-pixel ceiling, keep the original request intact, reload and check a light start. Test Auto resolution with Retina and portrait dimensions and frame caps at multiple refresh rates.
+
+- [x] **1.1.3** Exercise eight macros on all 400 presets. Check 1,704 exposed controls, including 1,591 modulation destinations. Check versioned links, recall, search and named route displays.
+- [x] Verify A/B motion at 10–240 Hz, fast direction changes, endpoints, saved glide and older links.
+- [x] Check hosted and local-file scene preparation. Confirm inactive hemp geometry stays out of a Rain on the Desktop draw and switching themes leaves open windows in place.
+- [x] Check stereo sidechain detection at five input sample rates. Test missing audio and disconnects with simulated devices.
+- [x] Check animated export handoff and decoding. In isolated Linux Chromium 154 a three-frame animation copied as ordinary PNG pasted as one frame. The original file retained all three.
+
 - [x] Keep Boiling Mud Flats audible at zero flow using existing bubble, grain and response controls. Require an open output path in every factory scene.
 - [x] Connect tab audio to the existing sidechain. Check quiet audio, cancellation, no-audio selections, disconnect, device changes and a stale grant in Chrome using synthetic streams.
 - [x] Render all six [audio visualizers](renders/Audio-visualizers.webp) at rest and under modulation. Verify a −72 dBFS test signal moves Signal Check and silence closes the detector.

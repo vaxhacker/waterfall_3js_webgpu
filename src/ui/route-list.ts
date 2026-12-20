@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { channels, destination } from '../sim/modulation'
+import { isMacro, macroKeys } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit, lfoColors } from './fields'
 import { foundation } from './foundation'
@@ -13,10 +14,12 @@ const sidechain = [{ name: 'Sidechain', bit: 16, color: '#fa91bc' }]
 export class RouteList extends LitElement {
   static override properties = {
     routes: { attribute: false },
+    macroMap: { attribute: false },
     amounts: { attribute: false },
     sidechain: { type: Boolean },
   }
   declare routes: Settings['routes']
+  declare macroMap?: Settings['macroMap']
   declare amounts?: Settings['routeAmounts']
   declare sidechain: boolean
   static override styles = [...foundation, routeStyles]
@@ -37,7 +40,8 @@ export class RouteList extends LitElement {
         connections,
         ({ key, bit }) => bit + ':' + key,
         ({ name, key, bit, color }) => {
-          const label = destination(key)
+          const slot = isMacro(key) && this.macroMap?.[macroKeys.indexOf(key)]
+          const label = slot ? destination(key) + ' · ' + slot.label : destination(key)
           const remove = (this.sidechain ? 'Remove sidechain from ' : 'Unmap ' + name + ' from ') + label
           const percent = Math.round((this.amounts?.[key]?.[bit] ?? 1) * 100)
           const amount = (percent > 0 ? '+' : '') + percent + '%'

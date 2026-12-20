@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import { presets } from '../sim/settings'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
+import { rangeField } from './range-field'
 import { emit } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
@@ -83,22 +84,36 @@ export class SceneCrossfader extends LitElement {
         </select>
       </label>
       <div class="row">
-        <label
-          >Sweep
-          <input
-            type="range"
-            aria-label="Sweep duration"
-            min=".25"
-            max="30"
-            step=".25"
-            .value=${String(mix.seconds)}
-            @input=${(e: Event) => {
-              mix.seconds = (e.target as HTMLInputElement).valueAsNumber
-              this.requestUpdate()
-            }}
-          />
-          <output>${mix.seconds} s</output></label
-        >
+        ${rangeField({
+          label: 'Glide',
+          name: 'Fader glide',
+          value: mix.glideMs,
+          min: 0,
+          max: 500,
+          step: 5,
+          unit: 'ms',
+          tip: 'Time for a drag to travel 95% of the way. Zero tracks your hand directly. Keys always land exactly.',
+          change: (ms) => {
+            mix.glideMs = ms
+            this.requestUpdate()
+          },
+        })}
+      </div>
+      <div class="row">
+        ${rangeField({
+          label: 'Sweep',
+          name: 'Sweep duration',
+          value: mix.seconds,
+          min: 0.25,
+          max: 30,
+          step: 0.25,
+          unit: 's',
+          tip: 'Time for one full sweep between both scenes.',
+          change: (seconds) => {
+            mix.seconds = seconds
+            this.requestUpdate()
+          },
+        })}
         <button
           aria-pressed=${mix.loop}
           title="Sweep back and forth until you grab the fader."
@@ -145,7 +160,8 @@ export class SceneCrossfader extends LitElement {
     return html`<section class="glass" aria-label="A/B mix">
       ${this.endpoint('A')}
       <ab-slider
-        .position=${mix.position}
+        .position=${mix.dial}
+        @scrub=${(e: CustomEvent<number>) => mix.follow(e.detail)}
         .a=${this.name('A')}
         .b=${this.name('B')}
         @seek=${(e: CustomEvent<number>) => {

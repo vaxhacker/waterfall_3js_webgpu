@@ -19,7 +19,10 @@ export async function crossfaderTest(page) {
       running: lab.crossfader?.running,
     }))
   async function frame() {
-    await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
+    await page.waitForFunction(() => {
+      const { dirty, crossfader } = document.querySelector('cascade-lab').lab
+      return !dirty && !crossfader?.moving
+    })
     await app.evaluate(({ lab }) => lab.device.queue.onSubmittedWorkDone())
   }
   async function position(percent) {
@@ -81,6 +84,12 @@ export async function crossfaderTest(page) {
   assert.equal((await state()).flow, before.flow)
   assert.equal((await state()).a, edited)
   await button('Settings').click()
+  const glide = fader.getByRole('slider', { name: 'Fader glide' })
+  assert.equal(await glide.inputValue(), '110')
+  await glide.press('End')
+  assert.equal(await app.evaluate(({ lab }) => lab.crossfader.glideMs), 500)
+  await glide.press('Home')
+  assert.equal(await app.evaluate(({ lab }) => lab.crossfader.glideMs), 0)
   await fader.getByLabel('Morph style').selectOption('Cascade morph')
   await fader.locator('morph-controls summary').click()
   await fader.getByLabel('Warp', { exact: true }).press('End')

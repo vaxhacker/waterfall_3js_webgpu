@@ -1,5 +1,17 @@
 # Frame timing and Showcase performance
 
+For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and choose **Performance → Laptop**. Click **Battery** for a tighter ceiling. [Device limits](GUIDE.md#device-limits) explains the profiles. Choose Unrestricted before a scored comparison.
+
+## Scene changes in 1.1.3
+
+- At 4K High SDR, the end of a live transition reused display targets that previously required another 187.22 MiB of allocations. The command audit checks the original wave grid stays with its own scene. Blending still draws two scenes every frame.
+- With Rain on the Desktop the preparation test skipped 502,200 invisible hemp vertices. Two bank passes now submit about 2.76 million vertices, down from 3.77 million. The amount saved depends on the scene.
+- In a 64-switch Chrome test, 53 samples previously caught a panel revealing itself again. With the same element kept open across theme changes, that count fell to zero.
+- Preparing both A/B settings in one loop took a median 0.186 ms over 1,024 measured steps here. Running the two independent interpolations took 0.242 ms. This measures JavaScript work alone.
+
+To reproduce, run `node tests/fader-study.mjs`, `node tests/scene-handoff.test.mjs` and `npm run play -- --test --switch`. Repeat the last command with `--theme-switch`, `--limits` or `--crossfader --smoke-only`. Add `--background` to limit CPU contention during browser checks. Compare hardware with the live monitor. The command counts and software-browser tests above cannot establish your laptop's frame rate.
+
+
 For a first test, use **High**, **Auto** resolution and **Performance → Quality lock → 60 FPS** on a 60 Hz or faster display. Open **Show monitor**, leave the tab visible and reproduce the slowdown. Choose **Download trace** immediately after the next stall. The download stays on your device.
 
 The reported Firefox pattern of smooth playback, roughly 10 FPS and then no visible frames still needs a run on the affected hardware. We can distinguish several ways it can happen. Browser submission timing alone cannot establish which frames appeared on screen.

@@ -1,7 +1,7 @@
 import { snapshotLfo } from './modulation'
 import { presetPatch, validateSettings } from './config'
 import { preset, presets, type Settings } from './settings'
-import { defaultSlides, morph, type SlideFrame, type SlideOptions } from './slides'
+import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
 export type Side = 'A' | 'B'
@@ -17,6 +17,7 @@ export interface CrossfaderState {
   mode: MorphMode
   shape: Partial<TransitionShape>
   seconds: number
+  glideMs?: number
   loop: boolean
 }
 
@@ -48,6 +49,12 @@ export class Crossfader {
   private phase = 0
   private swapped = false
   private velocity = 0
+  private pair?: ReturnType<typeof pairedMorph>
+  // Keep the pointer and the audible/rendered position separate. Browser
+  // input may be much faster than a GPU frame. Only the newest point matters.
+  private destination: number | undefined
+  private rate = 0
+  glideMs = 110
   seconds = 4
   loop = false
   mode: MorphMode
@@ -66,6 +73,13 @@ export class Crossfader {
 
   get position() {
     return this.swapped ? 1 - this.phase : this.phase
+  }
+  get moving() {
+    return this.running || this.destination !== undefined
+  }
+  get dial() {
+    const p = this.destination ?? this.phase
+    return this.swapped ? 1 - p : p
   }
   get reverse() {
     return this.phase > 0.5
@@ -128,16 +142,49 @@ export class Crossfader {
     this.phase = this.swapped ? 1 - p : p
   }
 
-  stop() {
+  follow(position: number) {
+    if (!Number.isFinite(position)) return
+    const p = Math.min(1, Math.max(0, position))
     this.velocity = 0
+    this.destination = this.swapped ? 1 - p : p
+  }
+
+  stop() {
+    this.velocity = this.rate = 0
+    this.destination = undefined
+  }
+
+  // Exact integration of a critically damped spring. Glide is the time to
+  // cover 95% of a step. A reversal sheds momentum before it can overshoot.
+  private glide(target: number, dt: number) {
+    const delta = this.phase - target
+    if (this.glideMs && delta !== 0) {
+      const omega = 4743.8645 / this.glideMs
+      const v = this.rate * delta > 0 ? 0 : this.rate
+      const pull = v + omega * delta
+      const decay = Math.exp(-omega * dt)
+      const remaining = (delta + pull * dt) * decay
+      if (remaining * delta > 0 && Math.abs(remaining) > 0.00004) {
+        this.phase = target + remaining
+        this.rate = (v - omega * pull * dt) * decay
+        return
+      }
+    }
+    this.phase = target
+    this.stop()
   }
 
   play() {
+    this.stop()
     this.velocity = this.reverse ? -1 : 1
   }
 
   advance(dt: number) {
-    if (!this.running || !Number.isFinite(dt) || dt <= 0) return false
+    if (!this.moving || !Number.isFinite(dt) || dt <= 0) return false
+    if (this.destination !== undefined) {
+      this.glide(this.destination, dt)
+      return true
+    }
     this.phase += (this.velocity * dt) / this.seconds
     if (this.phase >= 1 || this.phase <= 0) {
       if (!this.loop) {
@@ -159,16 +206,14 @@ export class Crossfader {
     const { settings: a } = this.left
     const { settings: b } = this.right
     const { mode, shape, phase, active } = this
-    const stage = (surface: Settings) =>
-      phase === 0 || phase === 1
-        ? surface
-        : morph(a, b, phase, mode === 'Cascade morph', shape.stagger / 100, surface)
+    if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
+    const [left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
     return {
       shape,
       mode,
       progress: phase,
-      settings: stage(active.settings),
-      target: stage(this.reverse ? a : b),
+      settings: this.reverse ? right : left,
+      target: this.reverse ? left : right,
       index: active.index,
       visibility: 1,
       incoming: this.reverse,
@@ -194,13 +239,14 @@ export class Crossfader {
       mode: this.mode,
       shape: readShape(this.shape),
       seconds: this.seconds,
+      glideMs: this.glideMs,
       loop: this.loop,
     }
   }
 
   static restore(value: unknown) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
-    const { a, b, position, mode, swapped, seconds, loop, shape } = value as CrossfaderState
+    const { a, b, position, mode, swapped, seconds, glideMs, loop, shape } = value as CrossfaderState
     if (
       !Number.isFinite(position) ||
       position < 0 ||
@@ -211,6 +257,7 @@ export class Crossfader {
       !Number.isFinite(seconds) ||
       seconds < 0.25 ||
       seconds > 30 ||
+      (glideMs !== undefined && (!Number.isInteger(glideMs) || glideMs < 0 || glideMs > 500)) ||
       !shape ||
       typeof shape !== 'object' ||
       Array.isArray(shape) ||
@@ -226,6 +273,7 @@ export class Crossfader {
     mix.swapped = swapped
     mix.loop = loop
     mix.seconds = seconds
+    if (glideMs !== undefined) mix.glideMs = glideMs
     mix.seek(position)
     mix.display(mix.active.settings)
     return mix

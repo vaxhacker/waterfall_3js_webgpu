@@ -1,0 +1,247 @@
+import './macro-target'
+import { html, nothing, type PropertyValues } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { macroKeys, sceneMasters, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
+import {
+  canMap,
+  macroLabelLimit,
+  macros,
+  makeTarget,
+  maxMacroTargets,
+  packMacros,
+  targetValue,
+  unpackMacros,
+} from '../sim/macros'
+import type { Parameter, Settings } from '../sim/settings'
+import { searchSettings, sliderLabel } from './catalog'
+import { SettingsPanel } from './fields'
+import { icon } from './icons'
+import { pathFor } from './paths'
+import styles from './styles/scene-macros.css'
+
+// The browser sends storage events only to other documents. The floating
+// and inline panels in this document also need to notice each other's saves.
+const banks = new EventTarget()
+
+export class SceneMacros extends SettingsPanel {
+  static override properties = {
+    base: { attribute: false },
+    scene: {},
+    editing: { state: true },
+    query: { state: true },
+    notice: { state: true },
+    saved: { state: true },
+  }
+  static override styles = [...super.styles, styles]
+  declare base: Settings
+  declare scene?: string
+  declare private editing: number | undefined
+  declare private query?: string
+  declare private notice?: string
+  declare private saved: string | undefined
+
+  private get storage() {
+    return 'cascade.macros.v1.' + (this.scene ?? 'current')
+  }
+  private refreshBank = (event?: StorageEvent | Event) => {
+    if (event instanceof StorageEvent && event.key && event.key !== this.storage) return
+    try {
+      this.saved = localStorage.getItem(this.storage) ?? undefined
+    } catch {
+      // A full scene link still works when browser storage is disabled.
+      this.saved = undefined
+    }
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    banks.addEventListener('change', this.refreshBank)
+    window.addEventListener('storage', this.refreshBank)
+    if (this.hasUpdated) this.refreshBank()
+  }
+  override disconnectedCallback() {
+    banks.removeEventListener('change', this.refreshBank)
+    window.removeEventListener('storage', this.refreshBank)
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changed: PropertyValues) {
+    if (!this.hasUpdated || changed.has('scene')) {
+      this.query = this.notice = ''
+      this.editing = undefined
+      this.refreshBank()
+    }
+  }
+
+  private remember() {
+    try {
+      localStorage.setItem(this.storage, packMacros(this.base))
+      banks.dispatchEvent(new Event('change'))
+      this.notice = 'Saved for this scene on this device.'
+    } catch {
+      this.notice = 'Storage unavailable. Copy URL keeps all macro settings.'
+    }
+  }
+  private recall() {
+    if (!this.saved) return
+    try {
+      this.tune(unpackMacros(this.saved))
+      this.notice = 'Assignments and positions recalled.'
+      this.editing = undefined
+    } catch {
+      this.notice = 'This saved mapping could not be loaded.'
+    }
+  }
+
+  private replace(i: number, slot: SceneMacro, patch: Partial<Settings> = {}) {
+    this.tune({ ...patch, macroMap: macros(this.base).map((m, j) => (i === j ? slot : m)) })
+  }
+  private assignment(i: number, slot: SceneMacro, key: Parameter, next: MacroTarget | null) {
+    const targets = slot.targets.flatMap((t) => (t.key !== key ? [t] : next ? [next] : []))
+    const value = next && targetValue(next, this.base[macroKeys[i]!])
+    this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
+  }
+  private add(i: number, key: Parameter) {
+    const target = makeTarget(this.base, macroKeys[i]!, key)
+    // One owner per child. Moving an existing mapping is explicit in the
+    // search results. Removing or moving it leaves the live dial in place.
+    const macroMap = macros(this.base).map((slot, j) => {
+      const targets = slot.targets.filter((t) => t.key !== key)
+      if (i === j) targets.push(target)
+      return { ...slot, targets }
+    })
+    this.tune({ macroMap })
+    this.query = ''
+  }
+  private editor(i: number, slot: SceneMacro) {
+    const scene = this.scene
+    const map = macros(this.base)
+    const matches = this.query?.trim()
+      ? searchSettings(this.query)
+          .filter((key): key is Parameter => canMap(key) && !slot.targets.some((t) => t.key === key))
+          .slice(0, 8)
+      : []
+    return html`<section aria-label=${'Assignments for ' + slot.label}>
+      <label
+        >Name
+        <input
+          type="text"
+          maxlength=${macroLabelLimit}
+          .value=${slot.label}
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key !== 'Enter' && e.key !== 'Escape') return
+            e.stopPropagation()
+            e.preventDefault()
+            const input = e.currentTarget as HTMLInputElement
+            if (e.key === 'Escape') input.value = slot.label
+            input.blur()
+          }}
+          @change=${(e: Event) => {
+            const input = e.currentTarget as HTMLInputElement
+            const label = input.value.trim() || slot.label
+            input.value = label
+            if (scene === this.scene && label !== slot.label) this.replace(i, { ...slot, label })
+          }}
+      /></label>
+      ${repeat(
+        slot.targets,
+        (t) => t.key,
+        (t) =>
+          html`<macro-assignment
+            .target=${t}
+            .value=${this.settings[t.key]}
+            @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
+              if (scene === this.scene) this.assignment(i, slot, t.key, event.detail)
+            }}
+          ></macro-assignment>`,
+      )}
+      ${
+        slot.targets.length >= maxMacroTargets
+          ? html`<small>Remove a slider to assign another.</small>`
+          : html`<input
+                type="search"
+                aria-label="Add slider"
+                placeholder="Add a slider…"
+                .value=${this.query ?? ''}
+                @input=${(event: Event) => {
+                  this.query = (event.target as HTMLInputElement).value
+                }}
+              />
+              ${matches.map((key) => {
+                const owner = map.find((other) => other.targets.some((t) => t.key === key))
+                return html`<button class="result" @click=${() => this.add(i, key)}>
+                  ${sliderLabel(key)}<small
+                    >${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
+                  >
+                </button>`
+              })}
+              ${this.query?.trim() && !matches.length ? html`<small>No other matching sliders.</small>` : nothing}`
+      }
+      <button
+        class="done"
+        @click=${() => {
+          this.editing = undefined
+        }}
+      >
+        Done
+      </button>
+    </section>`
+  }
+  protected override render() {
+    const slots = macros(this.base)
+    // Removing a focused exact-value editor can commit it on blur. Ignore
+    // that final event if its slider belonged to the previous scene.
+    const scene = this.scene
+    const guard = (event: Event) => {
+      if (scene !== this.scene) event.stopPropagation()
+    }
+    return html`<div class="tools">
+        <button
+          @click=${() => this.tune(sceneMasters.defaults)}
+          aria-description="Set all eight macros to 50%."
+        >
+          Center all
+        </button>
+        <button
+          @click=${this.remember}
+          aria-description="Save the assignments and positions for this preset in this browser."
+        >
+          Store
+        </button>
+        <button
+          ?disabled=${!this.saved}
+          @click=${this.recall}
+          aria-description="Load the stored macros for this preset on this device."
+        >
+          Recall
+        </button>
+      </div>
+      ${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}
+      ${repeat(
+        macroKeys,
+        (key) => scene + ':' + key,
+        (key, i) => {
+          const slot = slots[i]!
+          const open = this.editing === i
+          return html`<div @tune=${guard}>
+          ${this.slider(
+            key,
+            slot.label,
+            html`<button
+              class="pin"
+              aria-label=${'Edit macro ' + (i + 1) + ' · ' + slot.label}
+              aria-expanded=${open}
+              aria-description=${slot.targets.length ? 'Edit ' + slot.targets.map((t) => sliderLabel(t.key)).join(', ') : 'Assign sliders to this macro.'}
+              @click=${() => {
+                this.editing = open ? undefined : i
+                this.query = this.notice = ''
+              }}
+            >
+              ${icon('sliders', 16)}
+            </button>`,
+          )}
+          ${open ? this.editor(i, slot) : nothing}
+        </div>`
+        },
+      )}`
+  }
+}
+customElements.define('scene-macros', SceneMacros)

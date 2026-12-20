@@ -1,7 +1,7 @@
-import { beginCopy } from './clipboard'
+import './file-transfer'
 import './progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, minLoopSeconds } from '../sim/animated'
+import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../sim/animated'
 import { foundation } from './foundation'
 import exportStyles from './styles/media-export.css'
 import { animationFromVideo } from './video-frames'
@@ -70,30 +70,6 @@ export class MediaExport extends LitElement {
     this.result = undefined
     this.notice = ''
   }
-  private async copy(asset: MediaFile, label: string) {
-    // Match the native MIME type exactly. Copying APNG as ordinary image/png
-    // can cause a sanitizing clipboard to discard all but the first frame.
-    const type = asset.file.type.split(';')[0]!
-    const fallback = `Choose Save ${label} to share the file.`
-    let message: string
-    try {
-      if (
-        typeof ClipboardItem === 'undefined' ||
-        !navigator.clipboard?.write ||
-        (ClipboardItem.supports && !ClipboardItem.supports(type))
-      ) {
-        message = `This browser cannot copy that format. ${fallback}`
-      } else {
-        const file = asset.file.type === type ? asset.file : asset.file.slice(0, asset.file.size, type)
-        beginCopy()
-        await navigator.clipboard.write([new ClipboardItem({ [type]: file })])
-        message = `Copied ${label} to the clipboard.`
-      }
-    } catch {
-      message = `Clipboard access failed. ${fallback}`
-    }
-    if (asset === this.source || asset === this.result) this.notice = message
-  }
   private async create(format: AnimationOptions['format']) {
     const source = this.source
     if (!source || this.job) return
@@ -122,10 +98,7 @@ export class MediaExport extends LitElement {
     }
   }
   private actions(asset: MediaFile, label: string) {
-    return html`<div class="actions">
-      <a href=${asset.url} download=${asset.name}>Save ${label}</a>
-      <button type="button" @click=${() => this.copy(asset, label)}>Copy ${label}</button>
-    </div>`
+    return html`<file-transfer .media=${asset} .label=${label}></file-transfer>`
   }
   private select(key: keyof Settings, label: string, choices: readonly number[], suffix: string) {
     return html`<label>
@@ -142,7 +115,7 @@ export class MediaExport extends LitElement {
   }
   protected override render() {
     if (!this.source) return nothing
-    const latest = Math.max(0, Math.floor((this.source.seconds - minLoopSeconds) * 10) / 10)
+    const latest = latestLoopStart(this.source.seconds)
     const { start, seconds } = this.settings
     const end = Math.min(this.source.seconds, start + seconds)
     const busy = this.progress !== undefined

@@ -213,17 +213,12 @@ test('hold uses only its remaining time and the release spans any frame boundary
 class TestContext {
   sampleRate = 32000
   currentTime = 1
+  state = 'running'
   closed = false
   edges = []
   filters = []
   source = this.node()
-  analyser = {
-    ...this.node(),
-    getFloatTimeDomainData(samples) {
-      samples.fill(0)
-      samples[8] = -0.5
-    },
-  }
+  analysers = []
   node() {
     return {
       context: this,
@@ -275,8 +270,20 @@ class TestContext {
     this.compressors.push(node)
     return node
   }
+  createChannelSplitter(count) {
+    assert.equal(count, 2)
+    return this.node()
+  }
   createAnalyser() {
-    return this.analyser
+    const analyser = {
+      ...this.node(),
+      getFloatTimeDomainData(samples) {
+        samples.fill(0)
+        samples[samples.length - 8] = -0.5
+      },
+    }
+    this.analysers.push(analyser)
+    return analyser
   }
   createMediaStreamSource() {
     return this.source
@@ -290,6 +297,7 @@ class TestContext {
   async resume() {}
   async close() {
     this.closed = true
+    this.state = 'closed'
   }
   checkGraph() {
     const [high, low] = this.filters
@@ -301,8 +309,8 @@ class TestContext {
       if (!edges.length) sinks.push(node)
       for (const [, to] of edges) seen.add(to)
     }
-    assert.equal(sinks.length, 1)
-    assert.equal(sinks[0], this.analyser)
+    assert.equal(sinks.length, 2)
+    assert.deepEqual(sinks, this.analysers)
     assert.equal(this.filters.length, 10)
     assert.ok(this.filters.every((filter) => seen.has(filter)))
   }
@@ -354,7 +362,36 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
   assert.deepEqual([chain.mode, chain.level, chain.input, chain.value], [undefined, 0, 0, 0])
 })
 
-test('only external inputs can insert dynamics, with a real bypass and one silent analysis sink', async () => {
+test('Mix releases stale blocks on suspension and attaches once to a replacement output', async () => {
+  const first = new TestContext()
+  let current = first
+  const s = { ...defaults, chainPeak: 100, chainGain: 0, chainAttack: 1, chainRelease: 20 }
+  const chain = new Sidechain(() => current?.source)
+  await chain.connect('Mix')
+  chain.tick(s, 0.1)
+  close(chain.input, 0.5)
+  first.state = 'suspended'
+  chain.tick(s, 1)
+  close(chain.input, 0)
+  close(chain.value, 0)
+  first.state = 'running'
+  chain.tick(s, 0.1)
+  close(chain.input, 0.5)
+  await first.close()
+  first.source.disconnect = () => assert.fail('closed mixer already detached its outputs')
+  current = new TestContext()
+  for (let i = 0; i < 10; i++) chain.tick(s, 0.1)
+  current.checkGraph()
+  close(chain.input, 0.5)
+  const second = current
+  current = undefined
+  chain.tick(s, 0.1)
+  assert.equal(second.edges.length, 0)
+  assert.equal(second.closed, false)
+  assert.equal(chain.mode, undefined)
+})
+
+test('only external inputs can insert dynamics, with a real bypass and two silent analysis taps', async () => {
   const contexts = []
   devices.AudioContext = class extends TestContext {
     constructor() {

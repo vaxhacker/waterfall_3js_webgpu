@@ -1,22 +1,27 @@
+import { editMasters } from './macros'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** Shared by the live editor and the preset-reproduction check. Changes
  * submitted explicitly in a recipe always win over selector defaults. */
 export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
   const material = patch.liquid
-  return {
-    ...s,
-    ...(patch.path === 'Upstream' ? { frameRadius: 0 } : {}),
-    ...(patch.theme ? palette(patch.theme) : {}),
-    ...(material
-      ? {
-          ...withLiquid(material),
-          temperature: material === 'Methane' ? -170 : 18,
-          boilingPoint: material === 'Methane' ? -161.5 : 100,
-        }
-      : {}),
-    ...patch,
-  }
+  return editMasters(
+    s,
+    {
+      ...s,
+      ...(patch.path === 'Upstream' ? { frameRadius: 0 } : {}),
+      ...(patch.theme ? palette(patch.theme) : {}),
+      ...(material
+        ? {
+            ...withLiquid(material),
+            temperature: material === 'Methane' ? -170 : 18,
+            boilingPoint: material === 'Methane' ? -161.5 : 100,
+          }
+        : {}),
+      ...patch,
+    },
+    patch,
+  )
 }
 
 export type EditableKey = {

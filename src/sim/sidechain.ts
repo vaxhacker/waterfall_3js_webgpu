@@ -1,3 +1,4 @@
+import { stereoAnalysers } from './audio-nodes'
 import { tabAudio, tabFailure } from './sidechain-capture'
 import { compressor, compressorDefaults, inputCompressor } from './input-compressor'
 import type { Settings } from './settings'
@@ -224,7 +225,7 @@ function micFailure(error: unknown) {
 
 // Analysis has a separate graph. Never route the microphone or file to
 // the speakers, the recording bus or the saved scene.
-function analysisGraph(source: AudioNode, size: number, settings: ChainSettings, external: boolean) {
+function analysisGraph(source: AudioNode, settings: ChainSettings, external: boolean) {
   const ctx = source.context
   const high = ctx.createBiquadFilter()
   const low = ctx.createBiquadFilter()
@@ -232,8 +233,11 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
   low.type = 'lowpass'
   high.Q.value = low.Q.value = -3
   const eq = createEqualizer(ctx, 'chain')
-  const analyser = ctx.createAnalyser()
-  analyser.fftSize = size
+  // Duplicate mono before splitting so a single microphone keeps its
+  // calibrated level. Stereo channels contribute power independently.
+  low.channelCountMode = 'explicit'
+  low.channelCount = 2
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low)
   const insert = external ? inputCompressor(eq.output, high) : undefined
   if (!external) eq.output.connect(high)
   let lowCut = 0
@@ -254,20 +258,42 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
     highCut = hi
   }
   update(settings, true)
-  high.connect(low).connect(analyser)
+  high.connect(low)
   source.connect(eq.input)
+  // A suspended real-time context returns its last block indefinitely.
+  // Offline renders deliberately inspect each completed block at a suspension.
+  const live = () => ctx.state === 'running' || 'startRendering' in ctx
   return {
-    analyser,
-    update,
+    source,
+    sample(s: ChainSettings, follower: ChainFollower, dt: number) {
+      if (!live()) {
+        follower.sample(s, 0, 0, dt)
+        return
+      }
+      update(s)
+      let sum = 0
+      let peak = 0
+      for (const meter of meters) {
+        meter.getFloatTimeDomainData(samples)
+        for (let i = start; i < samples.length; i++) {
+          const x = samples[i]!
+          sum += x * x
+          peak = Math.max(peak, Math.abs(x))
+        }
+      }
+      follower.sample(s, Math.sqrt(sum / (2 * (samples.length - start))), peak, dt)
+    },
     get reduction() {
-      return insert?.reduction ?? 0
+      return live() ? (insert?.reduction ?? 0) : 0
     },
     disconnect() {
-      source.disconnect(eq.input)
+      // The retired mixer has already detached all outputs on close.
+      if (ctx.state !== 'closed') source.disconnect(eq.input)
       insert?.disconnect()
       eq.disconnect()
       high.disconnect()
       low.disconnect()
+      disconnect()
     },
   }
 }
@@ -296,7 +322,6 @@ export class Sidechain extends EventTarget implements WaterInput {
   private owned: AudioContext | undefined
   private media: MediaStream | undefined
   private graph: ReturnType<typeof analysisGraph> | undefined
-  private buffer = new Float32Array(2048)
   private follower = new ChainFollower()
   inputs: { id: string; label: string }[] = []
   device = ''
@@ -356,7 +381,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.device = this.deviceMessage = ''
     for (const track of this.media?.getTracks() ?? []) track.stop()
     this.graph?.disconnect()
-    if (this.owned) void this.owned.close()
+    if (this.owned && this.owned.state !== 'closed') void this.owned.close()
     this.media = this.graph = this.owned = undefined
     this.mode = undefined
     this.follower = new ChainFollower()
@@ -473,7 +498,7 @@ export class Sidechain extends EventTarget implements WaterInput {
           source = player
         }
       }
-      this.graph = analysisGraph(source, this.buffer.length, this.base?.() ?? chainDefaults, mode !== 'Mix')
+      this.graph = analysisGraph(source, this.base?.() ?? chainDefaults, mode !== 'Mix')
       this.notify(
         mode === 'File' && file
           ? file.name
@@ -497,15 +522,19 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   tick(s: ChainSettings, dt: number) {
     if (!this.graph) return
-    this.graph.update(s)
-    this.graph.analyser.getFloatTimeDomainData(this.buffer)
-    let sum = 0
-    let peak = 0
-    for (const x of this.buffer) {
-      sum += x * x
-      peak = Math.max(peak, Math.abs(x))
+    if (this.mode === 'Mix') {
+      const source = this.mix()
+      if (!source) return this.disconnect()
+      if (source !== this.graph.source) {
+        this.graph.disconnect()
+        this.graph = analysisGraph(source, s, false)
+      }
+    } else if (this.owned?.state === 'closed') {
+      this.disconnect()
+      this.notify('Audio input disconnected.')
+      return
     }
-    this.follower.sample(s, Math.sqrt(sum / this.buffer.length), peak, dt)
+    this.graph.sample(s, this.follower, dt)
     this.value = (this.level * s.chainDepth) / 100
   }
 }

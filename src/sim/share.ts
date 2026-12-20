@@ -129,16 +129,11 @@ export async function shareURL(json: string, base: string) {
   const { index, settings } = restoreScene(json, camera, simulation)
   const patch = presetPatch(index, settings)
   const { preset: name, camera: view, physics } = JSON.parse(sceneJSON(settings, camera, simulation, index))
-  const { time, signalTime, riverTravel, paused, transit, airMotion } = physics
+  const { time, signalTime, riverTravel, paused, transit, airMotion, remainder } = physics
   const mix: unknown = JSON.parse(json)?.crossfader
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
-  const tail = airMotion
-    ? [saved ?? null, transit ?? null, airMotion]
-    : transit
-      ? [saved ?? null, transit]
-      : saved
-        ? [saved]
-        : []
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined]
+  while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
     prefix + (await encode([name, patch, view, time, signalTime, riverTravel, paused, ...tail])),
@@ -155,8 +150,8 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 10) throw invalid()
-  const [name, patch, camera, time, signalTime, riverTravel, paused, mix, transit, airMotion] = raw
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 11) throw invalid()
+  const [name, patch, camera, time, signalTime, riverTravel, paused, mix, transit, airMotion, remainder] = raw
   const index = presets.findIndex((p) => p.name === name)
   const rig = new CameraRig(),
     sim = new Simulation()
@@ -166,7 +161,7 @@ export async function readShare(hash: string) {
     ...scene,
     crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
     camera,
-    physics: { ...scene.physics, time, signalTime, riverTravel, paused, transit: transit ?? null, airMotion },
+    physics: { ...scene.physics, time, signalTime, riverTravel, paused, transit: transit ?? null, airMotion, remainder:remainder??0 },
   })
   const restored = restoreScene(json, rig, sim)
   if (settings.look !== restored.settings.look) {

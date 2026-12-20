@@ -1,0 +1,47 @@
+:host {
+  display: block;
+  border-top: var(--ui-stroke);
+  font-size: var(--ui-detail);
+}
+summary {
+  padding: 7px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+output {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+}
+small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-block: 7px;
+}
+input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px;
+  border-radius: var(--desk-corner, 5px);
+  border: var(--ui-stroke);
+  background: var(--desk-select, #0004);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+button {
+  color: var(--aqua);
+  min-height: 26px;
+  padding: 4px;
+}

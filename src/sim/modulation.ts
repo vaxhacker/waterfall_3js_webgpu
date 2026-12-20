@@ -1,12 +1,7 @@
-import { framingKeys } from './framing'
+import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
+import { macros, writeMaster } from './macros'
+import type { Simulation } from './dynamics'
 import { applyAir, airState } from './environment'
-import { foundryTerrain } from './foundry'
-import { hallTerrain } from './liminal'
-import { machineTerrain } from './machines'
-import { transitTerrain } from './transit-station'
-import { maskTerrain } from './mask'
-import { terraceTerrain } from './terraces'
-import { meridianTerrain } from './meridian-controls'
 import {
   channels,
   controls,
@@ -21,30 +16,7 @@ import {
 } from './settings'
 export { channels, type Channel }
 
-const terrain = new Set<Parameter>([
-  ...framingKeys,
-  ...foundryTerrain,
-  ...hallTerrain,
-  ...machineTerrain,
-  ...transitTerrain,
-  ...maskTerrain,
-  ...terraceTerrain,
-  ...meridianTerrain,
-  'terrainSeed',
-  'basin',
-  'depth',
-  'opening',
-  'bankStart',
-  'rockHeight',
-  'rockWidth',
-  'rockTilt',
-  'monumentHeight',
-  'monumentSpacing',
-  'tiers',
-  'caveHeight',
-  'stackHeight',
-])
-export const assignable = (key: Parameter) => !terrain.has(key)
+export { assignable } from './destinations'
 
 const internal = new Set(['tempo', ...channels.flatMap((id) => Object.keys(lfoDials).map((key) => key + id))])
 export function destination(key: Parameter) {
@@ -77,7 +49,11 @@ export function lfoEnvelope(s: Settings, id: Channel, t: number) {
 export function oscillator(s: Settings, id: Channel, t: number) {
   const i = channels.indexOf(id)
   const clock = s.lfoClock
-  const phase = clock.cycles[i]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
+  const raw = clock.cycles[i]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
+  // A control sample landing exactly on a wrap or half-cycle must choose
+  // the same side of the discontinuity after fractional frame additions.
+  const boundary = Math.round(2 * raw) / 2
+  const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
   const f = phase - Math.floor(phase)
   const level = lfoEnvelope(s, id, t)
   switch (s[`shape${id}`]) {
@@ -130,7 +106,14 @@ export function rangePosition(range: RouteRange, signal: number, mic: boolean, r
   return u ** range.curve
 }
 
-function apply(base: Settings, out: Settings, keys: Parameter[], signals: number[], input: number) {
+function apply(
+  base: Settings,
+  out: Settings,
+  keys: Parameter[],
+  signals: number[],
+  input: number,
+  linked?: Set<Parameter>,
+) {
   for (const key of keys) {
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
@@ -161,10 +144,38 @@ function apply(base: Settings, out: Settings, keys: Parameter[], signals: number
     }
     // Absolute mappings share the destination proportionally. Keep the
     // original value for any unused weight, then add relative modulation.
-    const origin = weight > 1 ? mapped / weight : base[key] * (1 - weight) + mapped
+    const source = linked?.has(key) ? out[key] : base[key]
+    const origin = weight > 1 ? mapped / weight : source * (1 - weight) + mapped
     const x = logarithmic ? origin * (max / min) ** delta : origin + (max - min) * delta
     out[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
   }
+}
+
+interface MasterRoute {
+  key: MacroKey
+  feedback: MacroTarget[]
+  direct: MacroTarget[]
+}
+
+function routesFor(base: Settings, keys: Parameter[]) {
+  const masters: MasterRoute[] = []
+  const linked = new Set<Parameter>()
+  const sources = keys.filter(isMacro)
+  for (const key of sources) {
+    const { targets } = macros(base)[macroKeys.indexOf(key)]!
+    for (const target of targets) linked.add(target.key)
+    masters.push({
+      key,
+      feedback: targets.filter((t) => internal.has(t.key)),
+      direct: targets.filter((t) => !internal.has(t.key)),
+    })
+  }
+  return { sources, masters, linked }
+}
+
+function feedsBack(base: Settings, key: string) {
+  if (internal.has(key)) return true
+  return isMacro(key) && macros(base)[macroKeys.indexOf(key)]!.targets.some((t) => internal.has(t.key))
 }
 
 // All feedback paths read the same previous sample. A fixed control clock makes
@@ -177,20 +188,32 @@ const cache = new WeakMap<Settings, LfoClock>()
 // including when both sides were loaded from the same preset.
 const owners = new WeakMap<Settings, Settings>()
 export function carryFeedback(surface: Settings, frame: Settings) {
-  if (Object.keys(surface.routes).some((key) => internal.has(key)))
+  if (Object.keys(surface.routes).some((key) => feedsBack(surface, key)))
     owners.set(frame, owners.get(surface) ?? surface)
   return frame
 }
-function sample(base: Settings, t: number, keys: Parameter[], input = 0) {
-  const out = copySettings(base)
+function sample(base: Settings, t: number, keys: Parameter[], input = 0, out = copySettings(base)) {
+  const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
-  const origin = t < base.lfoClock.time ? initialClock : base.lfoClock
+  // Evaluate each stage from its own control sample. Master assignments
+  // supply the base, followed by the destination's own mapping. Feedback
+  // always uses the previous tick, including an LFO routed to its own rate.
+  const route = (signals: number[], loop: boolean) => {
+    if (plan) {
+      apply(base, out, plan.sources, signals, input)
+      for (const master of plan.masters)
+        writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
+    }
+    const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
+    apply(base, out, targets, signals, input, plan?.linked)
+  }
+  const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
-  if (feedback.length) {
+  if (feedback.length || plan?.masters.some((m) => m.feedback.length)) {
     const owner = owners.get(base) ?? base
     const prior = cache.get(owner)
-    if (prior && prior.time <= t && prior.time >= origin.time) clock = prior
-    const tick = Math.floor((t - origin.time) * samples)
+    if (prior && prior.time <= t + 1e-10 && prior.time >= origin.time) clock = prior
+    const tick = Math.floor((t - origin.time) * samples + 1e-8)
     let start = Math.round((clock.time - origin.time) * samples)
     // Ordinary playback advances a few ticks at a time. Files always have a
     // recent checkpoint. Bound work on a discontinuous seek without history
@@ -206,7 +229,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input = 0) {
     }
     for (let j = start; j < tick; j++) {
       out.lfoClock = clock
-      apply(base, out, feedback, clock.signals, input)
+      route(clock.signals, true)
       const time = origin.time + (j + 1) / samples
       clock = {
         time,
@@ -216,22 +239,16 @@ function sample(base: Settings, t: number, keys: Parameter[], input = 0) {
       }
     }
     cache.set(owner, clock)
-    apply(base, out, feedback, clock.signals, input)
+    route(clock.signals, true)
   }
   out.lfoClock = {
     ...clock,
     time: t,
-    cycles: channels.map((id, i) => clock.cycles[i]! + (t - clock.time) * frequency(out, id)),
+    cycles: channels.map((id, i) => clock.cycles[i]! + Math.max(0, t - clock.time) * frequency(out, id)),
   }
   const signals = channels.map((id) => (oscillator(out, id, t) * out[`depth${id}`]) / 100)
   out.lfoClock.signals = signals
-  apply(
-    base,
-    out,
-    keys.filter((key) => !internal.has(key)),
-    signals,
-    input,
-  )
+  route(signals, false)
   return out
 }
 
@@ -239,22 +256,27 @@ function sample(base: Settings, t: number, keys: Parameter[], input = 0) {
 // control tick so fractional-frame progress resumes on the same sample grid.
 export function snapshotLfo(base: Settings, t: number) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.some((key) => internal.has(key))) return base
-  if (t - base.lfoClock.time < checkpointSeconds && !owners.has(base)) return base
+  if (!keys.some((key) => feedsBack(base, key))) return base
+  // External input and time spent between A/B endpoints cannot be
+  // reconstructed from a static scene, even during the first bar.
+  if (!cache.has(owners.get(base) ?? base) && t - base.lfoClock.time < checkpointSeconds) return base
   sample(base, t, keys)
   return { ...base, lfoClock: cache.get(owners.get(base) ?? base)! }
 }
 // Anchor phase at the edit so changing speed never multiplies the new rate by
 // the entire scene age. Envelope triggers share the same pause-aware clock.
-export function retune(base: Settings, next: Settings, t: number): Settings {
+export function retune(base: Settings, next: Settings, t: number, input = 0): Settings {
   const keys = Object.keys(base.routes) as Parameter[]
-  const clock = sample(base, t, keys).lfoClock
+  // A sidechain can drive an oscillator rate through a master. Use the
+  // current detector for the fractional tick between the last sample and t.
+  const clock = sample(base, t, keys, input).lfoClock
   const triggers = channels.map((id, i) =>
     next[`envelope${id}`] && (!base[`envelope${id}`] || next[`loop${id}`] !== base[`loop${id}`])
       ? t
       : next.lfoClock.triggers[i]!,
   )
-  return { ...next, lfoClock: { ...clock, triggers } }
+  const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
+  return { ...next, macroMap: freeze ? macros(next) : next.macroMap, lfoClock: { ...clock, triggers } }
 }
 export function modulate(base: Settings, t: number, input = 0) {
   const keys = Object.keys(base.routes) as Parameter[]
@@ -267,4 +289,42 @@ export function modulate(base: Settings, t: number, input = 0) {
 export function liveSettings(base: Settings, sim: { signalTime: number; time: number }, input = 0) {
   const state = modulate(base, sim.signalTime, input)
   return state === base ? airState(base, sim.time) : applyAir(state, sim.time)
+}
+
+/** Integrate modulated settings on the control grid, including partial
+ * intervals on high refresh displays. Keep simulation and signal clocks
+ * separate. A route into speed must not change the oscillator's own rate. */
+export function advanceLive(
+  sim: Simulation,
+  seconds: number,
+  base: Settings,
+  first = liveSettings(base, sim),
+  detector?: { readonly value: number },
+) {
+  if (sim.paused || seconds <= 0) return 0
+  const keys = Object.keys(base.routes) as Parameter[]
+  if (!keys.length) return sim.advance(seconds, first)
+  const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
+  const end = sim.signalTime + Math.min(seconds, 0.1)
+  let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)
+  let steps = 0
+  // Reuse a single private control frame. Derived properties such as ice
+  // thickness and viscosity are applied separately when a mix needs them.
+  let frame: Settings | undefined
+  const start = sim.signalTime
+  while (end - sim.signalTime > 1e-12) {
+    const t = origin + tick / samples
+    tick++
+    const dt = Math.min(end, origin + tick / samples) - sim.signalTime
+    if (Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
+    else {
+      frame = sample(base, t, keys, detector?.value, frame)
+      steps += sim.advance(dt, airState(frame, sim.time))
+    }
+  }
+  // Complete the last control interval with the detector that actually
+  // sounded during it. A save or device disconnect can follow immediately.
+  if (detector && keys.some((key) => feedsBack(base, key)))
+    sample(base, sim.signalTime, keys, detector.value, frame)
+  return steps
 }

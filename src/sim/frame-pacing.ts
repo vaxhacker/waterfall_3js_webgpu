@@ -9,6 +9,7 @@ export class FramePacer {
   private lastTick = 0
   private refresh = 16.67
   private cost = 0
+  private recent = 0
   private pressure = 0
   private lastSubmit = 0
   private stalled = false
@@ -40,6 +41,13 @@ export class FramePacer {
       // single slow fence. Allow one newly submitted frame across a poll.
       if (this.pending > 1 && now - this.lastSubmit < 210) {
         this.pressure = Math.min(150, Math.max(this.interval, this.refresh) * 1.14)
+      } else if (!this.pending && this.lastRetired >= this.lastSubmit &&
+        this.lastRetired - this.lastSubmit < this.pressure * 0.55) {
+        // An empty queue that finished well before its deadline disproves
+        // residual pressure from a previous workload. Release that debt
+        // now, while still respecting measured render cost.
+        this.pressure = (this.lastRetired - this.lastSubmit) * 1.12
+        this.due = Math.min(this.due, this.lastSubmit + this.interval)
       } else this.pressure *= 0.91
       this.stalled = false
     }
@@ -68,8 +76,19 @@ export class FramePacer {
     }
   }
   measure(ms: number) {
-    // Shader compilation and device initialization are not recurring costs.
     if (this.software || !(ms > 0 && ms < 180)) return
-    this.cost += (ms - this.cost) * (this.cost ? 0.32 : 1)
+    // A shader compiling on first use can consume a whole frame budget.
+    // Sampling every twelfth submission used to multiply one long sample
+    // into several seconds of idle time. Confirm steep increases twice.
+    // The outstanding-work cap still applies on the very first frame.
+    const last = this.recent
+    this.recent = ms
+    if (!last) this.cost = Math.min(ms, 1000 / 30)
+    else if (ms > 1.8 * this.cost + 2 && last < 1.5 * this.cost + 1)
+      this.cost += Math.min(2, 0.2 * this.cost)
+    else {
+      const weight = ms < this.cost * 0.65 ? 0.84 : ms > this.cost * 1.8 ? 0.64 : 0.32
+      this.cost += (ms - this.cost) * weight
+    }
   }
 }

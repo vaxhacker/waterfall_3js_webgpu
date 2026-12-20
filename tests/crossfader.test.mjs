@@ -168,6 +168,7 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
     prefetch() {},
     clear() {},
     stageUpload() {},
+    takeTargets() {},
     partner: () => {
       allocations++
       return mock('B')
@@ -225,4 +226,80 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
   assert.equal(stage.scrubbing, false)
   assert.equal(stage.sim, b)
   assert.deepEqual(destroyed, ['A', 'texture'])
+})
+
+test('manual A/B coalesces input on the rendered frame clock and lands at the same time across refresh rates', () => {
+  for (const fps of [10, 20, 30, 60, 90, 120, 144, 240]) {
+    const m = create()
+    m.glideMs = 100
+    m.play()
+    for (let i = 0; i < 200; ++i) m.follow(i / 200)
+    m.follow(1)
+    assert.equal(m.position, 0)
+    assert.equal(m.dial, 1)
+    assert.equal(m.running, false)
+    assert.equal(m.moving, true)
+    for (let i = 0; i < Math.ceil(fps / 10); ++i) m.advance(Math.min(1 / fps, 0.1 - i / fps))
+    assert.ok(Math.abs(m.position - 0.95) < 1e-6)
+    m.follow(0)
+    const before = m.position
+    m.advance(1 / fps)
+    assert.ok(m.position < before && m.position >= 0)
+    m.swap()
+    assert.equal(m.dial, 1)
+    m.advance(1)
+    assert.equal(m.position, 1)
+    assert.equal(m.moving, false)
+    m.glideMs = 0
+    m.follow(0.759)
+    m.advance(1 / fps)
+    near(m.position, 0.759)
+    m.follow(0)
+    m.seek(0.45)
+    assert.equal(m.moving, false)
+    near(m.position, 0.45)
+  }
+})
+
+test('glide is bounded through sharp reversals, pause, replay and old A/B links', () => {
+  const m = create()
+  m.glideMs = 460
+  for (let i = 1; i < 1500; ++i) {
+    const p = i % 5 ? Math.sin(i * 0.02) / 2 + 0.5 : 0.5
+    const before = m.position
+    m.follow(p)
+    m.follow(NaN)
+    assert.equal(m.dial, p)
+    assert.equal(m.advance(0), false)
+    assert.equal(m.advance(Infinity), false)
+    m.advance(1 / (25 + (i % 100)))
+    assert.ok(m.position >= Math.min(p, before) && m.position <= Math.max(p, before))
+  }
+  const saved = m.serialize()
+  const copy = Crossfader.restore(saved)
+  assert.equal(copy.glideMs, 460)
+  near(copy.position, m.position)
+  assert.equal(copy.moving, false)
+  delete saved.glideMs
+  assert.equal(Crossfader.restore(saved).glideMs, 110)
+  for (const bad of [-1, '5', 1.5, 501, NaN, null])
+    assert.throws(() => Crossfader.restore({ ...saved, glideMs: bad }))
+})
+
+test('intermediate light, lens and opacity values stay continuous, paired settings follow edits', () => {
+  const a = { ...source.settings, accentHue: 359, glassOpacity: 60, lensMm: 100 }
+  const b = { ...a, accentHue: 1, glassOpacity: 61, lensMm: 101 }
+  const m = new Crossfader({ index: 0, settings: a })
+  m.seek(1)
+  m.edit(b)
+  m.seek(0.25)
+  const first = m.frame()
+  near(first.settings.accentHue, 359.3125)
+  near(first.settings.glassOpacity, 60.15625)
+  near(first.target.lensMm, 100 * (101 / 100) ** 0.15625)
+  m.edit({ ...a, glassOpacity: 50 })
+  const next = m.frame()
+  near(next.settings.glassOpacity, 50 + 11 * 0.15625)
+  near(next.target.glassOpacity, next.settings.glassOpacity)
+  assert.equal(first.settings.glassOpacity, 60.15625)
 })

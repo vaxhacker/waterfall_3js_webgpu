@@ -20,7 +20,8 @@ import { modulate, retune, editMapping, type MappingEdit } from './sim/modulatio
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
-import { resumeAfterReload, versionLabel } from './ui/release'
+import './ui/link-button'
+import { resumeAfterReload, version, versionLabel } from './ui/release'
 import { highlights } from './sim/show'
 import {
   galleryTour,
@@ -45,6 +46,8 @@ import './ui/pour'
 import './ui/skipping'
 import './ui/tip'
 import './ui/inspector'
+import './ui/studio-window'
+import type { StudioWindow } from './ui/studio-window'
 import './ui/math'
 import './ui/browser'
 import { randomScene, type Shuffle } from './sim/config'
@@ -79,6 +82,7 @@ const help = [
   ['Hold or resume tour', 'T'],
   ['Leave presentation view', 'Esc'],
   ['Show equations', 'M'],
+  ['Scene macros', 'K'],
   ['Probe pixel and surface', 'P'],
   ['Capture PNG', 'C'],
   ['Copy PNG', 'Shift C · Ctrl/⌘ C'],
@@ -166,6 +170,7 @@ export class CascadeLab extends LitElement {
   private popup: Popup = null
   private panel = !small()
   private math = false
+  private macrosOpen = false
   private pinned = false
   private pinning = false
   private unpin = () => {
@@ -401,7 +406,7 @@ export class CascadeLab extends LitElement {
         mix.display(this.lab.settings)
         this.syncMix()
       } else if (
-        mix.running &&
+        mix.moving &&
         !this.popup &&
         !document.hidden &&
         !this.imagePreview.opened && !this.studio.shadowRoot?.querySelector('dialog[open]') &&
@@ -707,6 +712,22 @@ export class CascadeLab extends LitElement {
     if (this.panel && small()) this.math = false
     this.updateLayout()
   }
+  private toggleMacros = () => {
+    this.macrosOpen = !this.macrosOpen
+    if (this.macrosOpen) {
+      this.hiddenUI = false
+      this.menu(null)
+    }
+    this.requestUpdate()
+    void this.updateComplete.then(() => {
+      if (this.macrosOpen) this.renderRoot.querySelector<StudioWindow>('#macros')?.focusHandle()
+      else {
+        const panel = this.renderRoot.querySelector('flow-inspector')
+        const target = panel?.shadowRoot?.querySelector<HTMLElement>('[aria-keyshortcuts="K"]')
+        ;(target ?? this.canvas).focus({preventScroll: true})
+      }
+    })
+  }
   private async showMath(e?: MouseEvent) {
     this.math = !this.math
     if (this.math && small()) this.panel = false
@@ -742,7 +763,7 @@ export class CascadeLab extends LitElement {
     const mask = (routes[key] ?? 0) ^ bit
     if (mask) routes[key] = mask
     else delete routes[key]
-    this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime))
+    this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain.value))
   }
   private setEdited(settings: Settings, restart = false) {
     if (this.lab.crossfader) {
@@ -763,8 +784,11 @@ export class CascadeLab extends LitElement {
       this.hint(this.lab.hdrMessage)
       return
     }
-    if (patch.intro !== undefined || patch.settle !== undefined) this.lab.camera.arrival = 0
-    this.setEdited(retune(this.editable, applyPatch(this.editable, patch), this.lab.sim.signalTime))
+    const base = this.editable
+    const next = applyPatch(base, patch)
+    if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
+      this.lab.camera.arrival = 0
+    this.setEdited(retune(base, next, this.lab.sim.signalTime, this.lab.chain.value))
     if (patch.path) this.lab.camera.clock = 0
     if (
       framingKeys.some((k) => patch[k] !== undefined) ||
@@ -877,6 +901,7 @@ export class CascadeLab extends LitElement {
       else if (this.probing) this.toggleProbe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()
+      else if (!this.popup && this.macrosOpen) this.toggleMacros()
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
       } else if (!this.popup && this.math) void this.showMath()
@@ -952,6 +977,9 @@ export class CascadeLab extends LitElement {
         break
       case 'h':
         this.hide()
+        break
+      case 'k':
+        if (!e.repeat && !this.presenting) this.toggleMacros()
         break
       case 'm':
         this.showMath()
@@ -1240,6 +1268,8 @@ export class CascadeLab extends LitElement {
       >
         <header>
           <h2>${icon('keys')}Controls</h2>
+          <span class="release-id"><span title=${versionLabel} aria-label="Release version">${versionLabel}</span>
+            ${version ? html`<copy-value compact label="Copy version number" .item=${version}></copy-value>` : nothing}</span>
           ${action('close', 'Close', () => this.menu(null))}
         </header>
         <p>
@@ -1279,7 +1309,6 @@ export class CascadeLab extends LitElement {
           href="https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/LICENSE"
           >AGPL v3</a
         >
-        <span class="release-id" aria-label="Release version">${versionLabel}</span>
         <div class="mobile-options">
           ${this.sceneButtons()}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
@@ -1449,6 +1478,10 @@ export class CascadeLab extends LitElement {
                         .beatClock=${lab.audio.readStep}
                         .meterLevels=${lab.audio.meterLevels}
                         .base=${this.editable}
+                        .scene=${presets[this.index]?.name}
+                        .macrosOpen=${this.macrosOpen}
+                        @toggle-macros=${this.toggleMacros}
+                        @performance-settings=${() => this.score.open()}
                         @start-defaults=${() =>
                           this.setEdited(
                             {
@@ -1500,6 +1533,17 @@ export class CascadeLab extends LitElement {
                         ${icon('sliders', 17)}<span>Simulation</span>
                       </button>`
                 }
+                ${
+                  this.macrosOpen && !this.presenting ? html`<studio-window id="macros" heading="Scene macros"
+                      .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
+                      ?hidden=${!!this.popup}>
+                    <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name}
+                      .base=${this.editable}
+                      .settings=${lab.crossfader || lab.settings.liquidMix || live.liquidMix ? modulate(this.editable, sim.signalTime, lab.chain.value) : live}
+                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+                    </scene-macros>
+                  </studio-window>` : nothing
+                }
                 <aside class="info">
                   ${this.math ? html`<live-math .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
@@ -1524,7 +1568,7 @@ export class CascadeLab extends LitElement {
                       symbol="meter"
                       variant="glass"
                       label="Performance"
-                      hint="GPU timings, quality lock and Waterfall Sim score"
+                      hint="Device limits, timing and Waterfall Sim score"
                       @click=${() => {
                         this.menu(null)
                         this.score.open()
@@ -1546,10 +1590,16 @@ export class CascadeLab extends LitElement {
                       @click=${this.showReplay}
                     ></flow-action>
                   </div>
-                  <div class="stats">
+                  <button
+                    type="button"
+                    class=${lab.budget.active ? 'stats limited' : 'stats'}
+                    aria-label="Device limits"
+                    title="Limit resolution, quality and frame rate on this device"
+                    @click=${() => { this.menu(null); this.score.open() }}
+                  >
                     <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : 'Starting'}</span>
                     ${lab.ready ? html`<span>${sim.paused && !lab.camera.auto ? 'Paused' : lab.fps + ' FPS'}</span><span>${this.canvas.width} × ${this.canvas.height}</span>` : nothing}
-                  </div>
+                  </button>
                 </aside>
                 ${
                   lab.crossfader && !this.mixCollapsed

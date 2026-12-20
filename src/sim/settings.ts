@@ -23,6 +23,7 @@ import { checker } from './checker'
 import { industrial, industrialBeds } from './industrial'
 import { webWorld } from './vr-world'
 import { idle } from './idle'
+import { sceneMasters, type SceneMacro } from './macro-dials'
 import { growth } from './growth'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -297,6 +298,8 @@ export const motionDefaults = {
   ...webWorld.defaults,
   ...idle.defaults,
   ...growth.defaults,
+  ...sceneMasters.defaults,
+  macroMap: [],
   ...whitewater.defaults,
   ...veil.defaults,
   ...sandDefaults,
@@ -701,6 +704,7 @@ export const controls = {
   ...webWorld.controls,
   ...idle.controls,
   ...growth.controls,
+  ...sceneMasters.controls,
   ...whitewater.controls,
   ...veil.controls,
   ...sandControls,
@@ -1085,6 +1089,7 @@ export type RouteRange = { min: number; max: number; scale: number; curve: numbe
 export type Settings = Record<Parameter, number> &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    macroMap: readonly SceneMacro[]
     lfoClock: LfoClock
     mushroom: (typeof mushrooms)[number]
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>

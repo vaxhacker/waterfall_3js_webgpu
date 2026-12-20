@@ -4,6 +4,17 @@ Checked features are implemented. The notes identify the model used and the rema
 
 [Follow the release checklist](RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
+## Release 1.1.3
+
+- [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
+
+- [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
+- [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
+- [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.
+- [x] Moving previews for animated exports, file handoff and explicit download controls. Direct animated clipboard transfer depends on browser format support.
+- [x] Detect both sides of stereo audio, including opposite-polarity signals. Check short transients from 32 to 192 kHz.
+- [x] Prepare terrain in the background, skip inactive foliage and keep open panels visible across desktop theme changes.
+
 ## Release 1.1
 
 - [x] **[Scenes and tours](CATALOG.md)**. The index has 400 scenes and 52 tours with 357 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
@@ -26,7 +37,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **[Live tiles](renders/Live-tiles.webp)** rotate through eligible visible cards on one renderer. An active hover preview takes priority. All eight transition styles share a 32-parameter editor. Hold Morph to for quick settings.
 - [x] **[Quick panel](renders/Quick.webp)** starts with six settings. Search, pins, on-demand sections, theme-aware tooltips and a single per-slider mapping button keep advanced controls available. Lit components use [shared, scoped styles](src/ui/styles/README.md).
 - [x] **[Instant replay](src/ui/replay.ts)** offers an opt-in six-second VP8 buffer, scrub, restart, slow playback and silent WebM download. **[Video export](src/ui/recorder.ts)** offers duration, frame rate, bitrate and optional simulation audio. Encoding support varies by browser.
-- [x] **[Quality lock](src/sim/performance.ts)** targets 30 through 144 FPS with Auto resolution and adaptive incoming morph targets. Performance shows frame time, 1% low, tempo and available GPU timestamps. Three-scene 1080p and 4K courses produce a [Waterfall Sim score](src/sim/benchmark.ts) and downloadable results.
+- [x] **[Quality lock](src/sim/performance.ts)** targets 24 through 144 FPS with Auto resolution and adaptive incoming morph targets. Performance shows frame time, 1% low, tempo and available GPU timestamps. Three-scene 1080p and 4K courses produce a [Waterfall Sim score](src/sim/benchmark.ts) and downloadable results.
 - [x] **[Water contact](renders/Contact.webp)** adds pressure-dependent foam, close-range bubbles, wave-driven wet edges and bank reflections. [Oil](renders/Oil.webp) uses a moving film, refracted path and three spectral bands across the pool, falling sheet and droplets. There are 12 liquids.
 - [x] **Splash** adds six patterns, 13 launch controls and a dock popover. Ripples have eleven controls. Water poured or splashed on a fire [cools and extinguishes it](renders/Quench.webp). Steam and cooling have eleven controls and the hearth can be relit.
 - [x] **Ice and stone** add crystal scale, fractures, optical depth and pool ice. Revised [Obsidian Forge, First Snow and Medieval treatments](renders/Ice-and-fire.webp) accompany The Melt Line’s grounded ledge. Medieval has four recipes and eight dials. Search Briarfall to explore the eleven Guild classic scenes.

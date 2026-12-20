@@ -6,6 +6,11 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Maintenance
 
+- [x] **1.1.3** TypeScript and the error-level lint check passed. All 305 automated tests passed. Browser checks cover device caps, macro editing, A/B, theme switching, image and file handling, detector stereo and worker preparation.
+
+- [x] Check the copy-version button in Help, image and text clipboards in separate tabs, and file transfer with animated GIF and PNG.
+- [x] Test device ceilings for slow laptops, lightweight startup, smooth A/B travel and reuse of render targets at handoff.
+
 - [x] Reproduce the First World.wrl feedback failure and verify stable stereo at 32, 44.1 and 48 kHz. Publish 1.1.1.
 - [x] Check image-only copying after copying a URL, all four entry points, ordinary text selections and a denied copy. A second Chrome tab received a PNG. A physical Discord paste still needs confirmation.
 - [x] Ship-ready controls for tour looping, one Anime look with an era slider, 80s cartoon and compatible older scene links.
@@ -17,7 +22,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [x] Refocus Silver Meadow to keep the water and banks sharp while leaving nearby leaves soft.
 
- ## Scene work
+## Scene work
 
 Every scene needs a visible source of water, a plausible path, an impact and a readable pool or a deliberate detail view. Review opening, motion and a second camera angle. Keep a style when it helps the picture. Make new options available through ordinary controls and scene links.
 
@@ -42,7 +47,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [ ] Verify full water and solid contacts for Checkerball and stick, including shared gravity, wetting, wakes, picking, save and replay.
 - [ ] Compare full resolution with optional WebGPU reconstruction and sharpening on the same frames. Separate browser measurements from physical GPU evidence.
 - [ ] Make scene and tour thumbnails in the running app. Bound GPU work and reuse previews across Lit components. Check first open, rapid scrolling and stale results.
-- [ ] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
+- [x] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
 - [ ] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
 - [ ] Author original electronic and noise studies, experimental sleeve art drawing on Warp Records design, groups of floating liquid lenses with material and motion controls, a wizard’s palace and a flooded archaeological adventure.
 - [ ] Review all visual assets in the app. Independently score readability of the water, composition, materials, integration, animation and cost. Record disagreements and retest the weakest results.

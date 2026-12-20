@@ -123,7 +123,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   // Preview buffers are reused after synchronous GPU upload. Grow on demand
   // for densely planted or highly tessellated scenes.
-  let data = scratch ?? new Float32Array((preview ? 4 : 24) * 1024 * 1024)
+  // Keep two typical full meshes in the 160 MiB cache even on a browser
+  // without workers. Packed worker replies only retain the used vertices.
+  const capacity = preview ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
   const cutBank = excavated(s) || machineExcavated(s)
@@ -778,6 +781,34 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
   const solidCount = cursor / 8
+  function widenBanks() {
+    // Widen the foreground gradually, keeping the fire pit fixed in world space.
+    const { opening, bankStart: widening, fire } = s
+    for (let i = bankStart; opening !== 1 && i < cursor; i += 8) {
+      // Rigid machinery and its footings must retain the same bearing and
+      // circular cross-section when the river mouth widens.
+      if (i === machineryStart) i = solidCount * 8
+      if (i >= cursor) break
+      const x = data[i]!,
+        z = data[i + 2]!
+      if (Math.abs(x) > 35 || (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
+      const spread = bankScale(opening, widening, z)
+      data[i] = x * spread
+      if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
+    }
+  }
+  const result = () => ({
+    vertices: data.subarray(0, cursor),
+    solidCount,
+    roots,
+    architecture: { start: machineryStart / 8, end: terraceStart / 8 },
+  })
+  // Every remaining vertex is gated by Foliage in all three passes. Keep
+  // the same widened banks, architecture and solver bed when it is off.
+  if (!s.foliage) {
+    widenBanks()
+    return result()
+  }
   // Fractional material IDs set the density threshold for a whole plant.
   // Hemp vertices store their root in the normal slot to scale around the soil.
   function blade(
@@ -929,20 +960,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       }
     }
   }
-  // Widen the foreground gradually, keeping the fire pit fixed in world space.
-  const { opening, bankStart: widening, fire } = s
-  for (let i = bankStart; opening !== 1 && i < cursor; i += 8) {
-    // Rigid machinery and its footings must retain the same bearing and
-    // circular cross-section when the river mouth widens.
-    if (i === machineryStart) i = solidCount * 8
-    if (i >= cursor) break
-    const x = data[i]!,
-      z = data[i + 2]!
-    if (Math.abs(x) > 35 || (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
-    const spread = bankScale(opening, widening, z)
-    data[i] = x * spread
-    if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
-  }
+  widenBanks()
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   {
     for (let i = 0; i < (preview ? 11 : 38); i++) {
@@ -1000,10 +1018,5 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     creepers(data.subarray(0, machineryStart), s, preview, tri)
     if (terraceStart < solidCount * 8) creepers(data.subarray(terraceStart, solidCount * 8), s, preview, tri)
   }
-  return {
-    vertices: data.subarray(0, cursor),
-    solidCount,
-    roots,
-    architecture: { start: machineryStart / 8, end: terraceStart / 8 },
-  }
+  return result()
 }

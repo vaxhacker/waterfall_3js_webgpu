@@ -15,7 +15,8 @@ import {
   type Course,
   type FrameSample,
 } from '../sim/benchmark'
-import { frameTargets } from '../sim/performance'
+import './device-limits'
+import type { DeviceLimits } from '../sim/device-budget'
 import { preset, presets } from '../sim/settings'
 import { action } from './shared'
 import { emit } from './fields'
@@ -73,9 +74,22 @@ export class ScorePanel extends LitElement {
     this.mode = '1080p Ultra'
     this.status = ''
   }
+  private permitted(mode: Course) {
+    if (mode === 'Quick check') return true
+    const { edge, fps, quality, trace, shadows, ao } = this.lab.budget.limits
+    return !fps && quality === 'Ultra' && ao && trace && shadows && (!edge || edge >= courses[mode].width)
+  }
+  private applyLimits(event: CustomEvent<DeviceLimits>) {
+    this.lab.setLimits(event.detail)
+    if (!this.permitted(this.mode)) this.mode = 'Quick check'
+    this.status = ''
+    this.requestUpdate()
+  }
   open() {
+    if (!this.permitted(this.mode)) this.mode = 'Quick check'
     this.status = ''
     this.dialog?.showModal()
+    this.dialog?.scrollTo(0,0)
     this.requestUpdate()
   }
   private watch = () => {
@@ -88,7 +102,7 @@ export class ScorePanel extends LitElement {
     super.connectedCallback()
     document.addEventListener('visibilitychange', this.visibility)
     this.tick = window.setInterval(() => {
-      if (this.running || (this.monitor && !this.concealed)) this.requestUpdate()
+      if (this.busy || (this.monitor && !this.concealed)) this.requestUpdate()
     }, 240)
   }
   override disconnectedCallback() {
@@ -102,6 +116,7 @@ export class ScorePanel extends LitElement {
     if (document.hidden && this.monitor) this.lab.stats.suspend()
   }
   private start() {
+    if(!this.permitted(this.mode)) return
     const lab = this.lab
     if (!lab.ready) {
       this.status = 'Wait for the first frame.'
@@ -318,7 +333,7 @@ export class ScorePanel extends LitElement {
         this.monitor && !this.running && !this.concealed
           ? html`<article class="monitor glass">
               <header>
-                ${paused ? 'Paused · last frames' : `${this.lab.live.quality} · ${this.lab.dimensions}`}
+                ${paused ? 'Paused · last frames' : `${this.lab.budget.render(this.lab.settings).quality} · ${this.lab.dimensions}`}
                 ${action('close', 'Hide performance monitor', this.watch)}
               </header>
               ${this.readings()}
@@ -337,7 +352,7 @@ export class ScorePanel extends LitElement {
       >
         <article>
           <header>
-            <strong>Waterfall Sim score</strong>
+            <strong>${this.running ? 'Waterfall Sim score' : 'Performance'}</strong>
             ${this.running ? html`<button @click=${() => this.stop('Canceled')}>Cancel run</button>` : action('close', 'Close performance', () => this.dialog?.close())}
           </header>
           ${
@@ -370,28 +385,21 @@ export class ScorePanel extends LitElement {
                         `
                       : nothing
                   }
-                  <label>
-                    Quality lock
-                    <select
-                      aria-label="Quality lock"
-                      @change=${(e: Event) => {
-                        const index = (e.currentTarget as HTMLSelectElement).selectedIndex
-                        this.lab.governor.target = frameTargets[index] ?? 0
-                        this.requestUpdate()
-                      }}
-                    >
-                      ${frameTargets.map((rate) => html`<option .value=${String(rate)} ?selected=${rate === this.lab.governor.target}>${rate ? `${rate} FPS` : 'Off'}</option>`)}
-                    </select>
-                  </label>
-                  <small
-                    >Target a steady frame rate by adapting Auto resolution and the incoming view in morphs.
-                    Fixed output dimensions stay unchanged. Actual FPS depends on your GPU and display.</small
-                  >
+                  <device-limits
+                    .limits=${this.lab.budget.limits}
+                    .actual=${this.lab.dimensions + ' · ' + this.lab.budget.render(this.lab.settings).quality}
+                    .locked=${!!this.lab.recordSize}
+                    .saved=${this.lab.limitsSaved}
+                    .temporary=${this.lab.liteStart}
+                    @limits-change=${this.applyLimits}
+                  ></device-limits>
+                  <strong class="course">Waterfall Sim score</strong>
+                  ${!this.permitted('4K Ultra') ? html`<small>Only tests that fit your device limits are available. Choose Unrestricted for all scores.</small>` : nothing}
                   <label
                     >Test resolution<select
                       @change=${(e: Event) => (this.mode = (e.target as HTMLSelectElement).value as Course)}
                     >
-                      ${modes.map((m) => html`<option ?selected=${m === this.mode}>${m}</option>`)}
+                      ${modes.map((m) => html`<option ?disabled=${!this.permitted(m)} .selected=${m === this.mode}>${m}</option>`)}
                     </select></label
                   >
                   <small

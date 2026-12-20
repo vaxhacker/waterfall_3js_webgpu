@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict'
+
+export async function exerciseMacros(inspector) {
+  const button = (name) => inspector.getByRole('button', { name, exact: true })
+  const setting = (key) => inspector.evaluate((panel, id) => panel.settings[id], key)
+  const before = await inspector.evaluate((panel) => panel.settings)
+  await button('Scene macros').click()
+  const rack = inspector.locator('scene-macros')
+  assert.equal(await rack.locator('flow-slider').count(), 8)
+  // Multiple input events in a single render turn must compose rather
+  // than resetting the other seven sliders to an old rendered value.
+  await rack.locator('flow-slider').evaluateAll((sliders) => {
+    for (let step = 0; step < 8; step++) {
+      for (const [i, slider] of sliders.entries()) {
+        const track = slider.shadowRoot.querySelector('input[type=range]')
+        track.value = String(10 * step + i)
+        track.dispatchEvent(new Event('input'))
+      }
+    }
+  })
+  for (let i = 0; i < 8; i++) assert.equal(await setting(`macro${i + 1}`), 70 + i)
+  await button('Center all').click()
+  assert.equal(await setting('flow'), before.flow)
+  const fader = rack.getByRole('slider', { name: 'Discharge', exact: true })
+  await fader.press('End')
+  assert.ok((await setting('flow')) > before.flow)
+  assert.ok((await setting('lip')) > before.lip)
+  await button('Center all').click()
+  assert.equal(await setting('flow'), before.flow)
+  await button('Edit macro 1 · Discharge').click()
+  const name = rack.getByLabel('Name', { exact: true })
+  await name.fill('Discard this draft')
+  await name.press('Escape')
+  assert.equal(await name.inputValue(), 'Discharge')
+  await name.fill('   ')
+  await name.press('Enter')
+  assert.equal(await name.inputValue(), 'Discharge')
+  await name.fill('  Flood tide  ')
+  await name.press('Enter')
+  assert.equal(await name.inputValue(), 'Flood tide')
+  const assignments = rack.locator('macro-assignment')
+  const flow = assignments.first()
+  await flow.locator('summary').click()
+  const low = flow.getByLabel('At 0%')
+  const curve = flow.getByLabel('Curve')
+  const initial = await curve.inputValue()
+  for (const value of ['0', '5.1', '']) {
+    await curve.fill(value)
+    await curve.press('Enter')
+    assert.equal(await curve.inputValue(), initial)
+  }
+  await curve.fill('2.125')
+  await curve.press('Enter')
+  assert.equal((await setting('macroMap'))[0].targets[0].curve, 2.125)
+  await low.fill('5.5')
+  await low.press('Enter')
+  await button('Reverse').click()
+  const search = rack.getByLabel('Add slider')
+  await search.fill('Time scale')
+  await rack.locator('button.result').first().click()
+  assert.equal(await assignments.count(), 5)
+  await search.fill('Macro')
+  assert.equal(await rack.locator('button.result').count(), 0)
+  await search.fill('')
+  assert.ok(await rack.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await rack.screenshot({ path: '.cache/mapping.png' })
+  await button('Done').click()
+  const flood = rack.getByRole('slider', { name: 'Flood tide', exact: true })
+  await flood.press('End')
+  assert.equal(await setting('flow'), 5.5)
+  assert.ok((await setting('timeScale')) > before.timeScale)
+  // A second connected rack shares the same preset, just like the K window.
+  const mirror = inspector.page().locator('scene-macros[floating]')
+  await inspector.evaluate((panel) => {
+    const second = document.createElement('scene-macros')
+    second.setAttribute('floating', '')
+    second.style.cssText = 'position:fixed;right:10px;top:10px;width:225px'
+    second.compactSliders = true
+    second.base = second.settings = panel.settings
+    second.scene = panel.scene
+    second.addEventListener('tune', ({ detail }) => panel.dispatchEvent(new CustomEvent('tune', { detail })))
+    document.body.append(second)
+  })
+  const otherButton = (name) => mirror.getByRole('button', { name, exact: true })
+  assert.ok(await otherButton('Recall').isDisabled())
+  await button('Store').click()
+  await button('Center all').click()
+  await otherButton('Recall').click()
+  assert.equal(await setting('flow'), 5.5)
+  assert.equal(await setting('macro1'), 100)
+  await otherButton('Center all').click()
+  await mirror.evaluate((el) => {
+    el.base = el.settings = document.querySelector('flow-inspector').settings
+  })
+  await otherButton('Store').click()
+  await mirror.evaluate((el) => el.remove())
+  await flood.press('Home')
+  await button('Recall').click()
+  assert.equal(await setting('macro1'), 50)
+  const savedMap = await setting('macroMap')
+  for (const field of ['name', 'range']) {
+    await button('Edit macro 1 · Flood tide').click()
+    if (field === 'name') await name.fill('Uncommitted name')
+    else {
+      await flow.locator('summary').click()
+      await low.fill('4')
+    }
+    await inspector.evaluate((panel) => {
+      panel.scene = 'A different scene'
+    })
+    assert.deepEqual(await setting('macroMap'), savedMap)
+    assert.equal(await assignments.count(), 0)
+    await inspector.evaluate((panel) => {
+      panel.scene = undefined
+    })
+  }
+  assert.equal(await setting('flow'), before.flow)
+  await rack.screenshot({ path: '.cache/masters.png' })
+  await button('Edit macro 1 · Flood tide').click()
+  const longLabel = 'W'.repeat(28)
+  await name.fill(longLabel)
+  await name.press('Enter')
+  await button('Edit macro 2 · Shred').click()
+  await search.fill('Flow rate')
+  const move = rack.locator('button.result').first()
+  assert.ok((await move.innerText()).includes('Move from ' + longLabel))
+  assert.ok(await rack.evaluate((el) => el.scrollWidth <= el.clientWidth), 'Long owner name overflow')
+  await move.click()
+  const map = await setting('macroMap')
+  assert.ok(!map[0].targets.some((t) => t.key === 'flow'))
+  assert.equal(map[1].targets.at(-1).key, 'flow')
+  const shred = rack.getByRole('slider', { name: 'Shred', exact: true })
+  await shred.press('End')
+  const held = await setting('flow')
+  assert.ok(held > before.flow)
+  await assignments.last().locator('summary').press('Enter')
+  await button('Remove Flow rate').click()
+  await shred.press('Home')
+  assert.equal(await setting('flow'), held)
+  await button('Recall').click()
+  assert.equal(await setting('flow'), before.flow)
+  await button('Edit value · Flood tide').click()
+  const exact = rack.getByLabel('Exact value · Flood tide')
+  await exact.fill('43.125')
+  await exact.press('Enter')
+  assert.equal(await setting('macro1'), 43.125)
+  await button('Edit value · Flood tide').click()
+  await exact.fill('93')
+  await inspector.evaluate((panel) => {
+    panel.scene = 'A different scene'
+  })
+  assert.ok(await button('Recall').isDisabled())
+  assert.equal(await exact.count(), 0)
+  assert.equal(await setting('macro1'), 43.125)
+  await inspector.evaluate((panel) => {
+    panel.scene = undefined
+  })
+  await button('Recall').click()
+  assert.equal(await setting('macro1'), 50)
+  await button('Store').evaluate((el) => {
+    const save = Storage.prototype.setItem
+    try {
+      Storage.prototype.setItem = () => {
+        throw new Error('Storage full')
+      }
+      el.click()
+    } finally {
+      Storage.prototype.setItem = save
+    }
+  })
+  const notice = rack.locator('small[role=status]')
+  assert.match(await notice.innerText(), /Storage unavailable/)
+  await inspector.evaluate(() => {
+    const key = 'cascade.macros.v1.current'
+    localStorage.setItem(key, '{')
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  })
+  await button('Recall').click()
+  assert.match(await notice.innerText(), /could not be loaded/)
+  assert.deepEqual(await setting('macroMap'), savedMap)
+  await inspector.evaluate(() => {
+    localStorage.removeItem('cascade.macros.v1.current')
+    window.dispatchEvent(new StorageEvent('storage'))
+  })
+  assert.ok(await button('Recall').isDisabled())
+  await button('Pin Flood tide').click()
+  await button('Scene macros').click()
+  await button('Favorites').click()
+  await button('Unpin Flood tide').click()
+  const find = inspector.getByLabel('Search settings')
+  await find.fill('Flood tide')
+  assert.equal(await inspector.getByRole('slider', { name: 'Flood tide', exact: true }).count(), 1)
+  await inspector.evaluate((panel) => {
+    panel.settings = { ...panel.settings, routes: { macro1: 17 } }
+  })
+  await button('LFO').click()
+  await button('Unmap A from Macro 1 · Flood tide').waitFor()
+  await button('Sound').click()
+  await button('Audio visualizer').click()
+  await button('Remove sidechain from Macro 1 · Flood tide').waitFor()
+  await button('Make sound').click()
+  await button('Quick').click()
+  await inspector.evaluate((panel, s) => {
+    panel.settings = s
+  }, before)
+  console.log('Scene macro assignment, editing, banks, search, pins and route labels passed')
+}

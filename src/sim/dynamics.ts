@@ -186,8 +186,14 @@ export class Simulation {
     this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
     this.nextRing = (this.nextRing + 1) % 8
   }
+  get remainder() {
+    return Math.max(0, this.budget)
+  }
+  restoreRemainder(seconds: number) {
+    this.budget = seconds
+  }
   get fractionalTime() {
-    return this.paused ? 0 : Math.max(0, this.budget)
+    return this.paused ? 0 : this.remainder
   }
   private skipSpray(p: Vector3, v: Vector3, s: Settings) {
     const speed = Math.hypot(v.x, v.z)

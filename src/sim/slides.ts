@@ -96,23 +96,63 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = copySettings(surface)
-  for (const key of keys) {
-    if (from[key] === to[key] || !assignable(key)) continue
+  interpolate(from, to, t, stagger, lag, s, keys)
+  return carryFeedback(surface, s)
+}
+
+// A long A/B performance uses the same two endpoints for thousands of
+// frames. Discover the interpolated controls once, then evaluate once per
+// frame, even though each landscape keeps its own identity and routes.
+export function pairedMorph(from: Settings, to: Settings) {
+  const changed = keys.filter((key) => from[key] !== to[key] && assignable(key))
+  return {
+    from,
+    to,
+    at(t: number, stagger: boolean, lag: number) {
+      if (t <= 0 || t >= 1) return [from, to] as const
+      const a = copySettings(from)
+      const b = copySettings(to)
+      interpolate(from, to, t, stagger, lag, a, changed, b)
+      return [carryFeedback(from, a), carryFeedback(to, b)] as const
+    },
+  }
+}
+
+function interpolate(
+  from: Settings,
+  to: Settings,
+  t: number,
+  stagger: boolean,
+  lag: number,
+  s: Settings,
+  dials: Parameter[],
+  other?: Settings,
+) {
+  for (const key of dials) {
+    if (!other && (from[key] === to[key] || !assignable(key))) continue
     const delay = water.has(key) ? 0 : lens.has(key) ? lag : lag / 2
     const f = smooth(stagger ? (t - delay) / (1 - lag) : t)
     const a = key === 'lensMm' ? focalLength(from) : from[key],
       b = key === 'lensMm' ? focalLength(to) : to[key]
+    const [, min, max, step, unit] = controls[key]
     const hue =
-      (key.endsWith('Hue') && controls[key][1] === 0 && controls[key][2] === 360) ||
+      (key.endsWith('Hue') && min === 0 && max === 360) ||
       key === 'glassTint' ||
       key === 'accentHue' ||
       key === 'signalHue' ||
       key === 'meridianDial' ||
       key === 'skipHue' ||
       key === 'alienHue' ||
-      key === 'seaHue'
+      key === 'seaHue' ||
+      (max - min === 360 &&
+        (key.endsWith('Azimuth') ||
+          key.endsWith('Yaw') ||
+          key === 'bearing' ||
+          key === 'roll' ||
+          key === 'stormLongitude' ||
+          key === 'irisAngle'))
     const value = hue
-      ? (a + (((b - a + 540) % 360) - 180) * f + 360) % 360
+      ? min + ((a - min + (((b - a + 540) % 360) - 180) * f + 360) % 360)
       : key === 'viscosity' ||
           key === 'density' ||
           key === 'iso' ||
@@ -123,10 +163,12 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
         : a + (b - a) * f
     // Stagger can reach an endpoint before its peers. Avoid carrying a
     // one-ulp undershoot into validation, serialized scenes or a GPU pass.
-    const [, min, max, step] = controls[key]
-    s[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(value) : value))
+    // A slider step of one percent, degree or millimetre is an editing
+    // increment. Applying it to animation makes light and focus visibly hop.
+    const discrete = step === 1 && unit !== '%' && unit !== '°' && unit !== 'mm'
+    s[key] = Math.max(min, Math.min(max, discrete ? Math.round(value) : value))
+    if (other) other[key] = s[key]
   }
-  return carryFeedback(surface, s)
 }
 
 export interface SlideFrame {

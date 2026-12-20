@@ -1,3 +1,4 @@
+import { numberField } from './number-field'
 import { LitElement, html, nothing } from 'lit'
 import { controls, type Parameter, type RouteRange } from '../sim/settings'
 import focus from './styles/focus.css'
@@ -26,37 +27,15 @@ export class RouteRangeEditor extends LitElement {
   private field(key: keyof RouteRange, label: string, min: number, max: number, tip: string) {
     const range = this.range!
     const integer = (key === 'min' || key === 'max') && controls[this.param][3] === 1
-    return html`<label
-      >${label}
-      <input
-        type="number"
-        required
-        .value=${String(range[key])}
-        step=${integer ? '1' : 'any'}
-        aria-description=${tip}
-        min=${min}
-        max=${max}
-        @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
-        @change=${(e: Event) => {
-          const input = e.currentTarget as HTMLInputElement
-          if (!Number.isFinite(input.valueAsNumber) || !input.checkValidity()) {
-            input.reportValidity()
-            input.value = String(range[key])
-            return
-          }
-          this.commit({ ...range, [key]: input.valueAsNumber })
-        }}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.key === 'Enter' || e.key === 'Escape') {
-            e.stopPropagation()
-            e.preventDefault()
-            const input = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') input.value = String(range[key])
-            input.blur()
-          }
-        }}
-      />
-    </label>`
+    return numberField(
+      label,
+      range[key],
+      min,
+      max,
+      tip,
+      (value) => this.commit({ ...range, [key]: value }),
+      integer,
+    )
   }
   protected override render() {
     const [, min, max, , unit] = controls[this.param]

@@ -4,7 +4,7 @@ import { LitElement, css, html, nothing } from 'lit'
 const storageKey = 'cascade:resume'
 const build = document.querySelector<HTMLMetaElement>('meta[name="cascade-version"]')?.content
 
-const version = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
+export const version = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
 export const versionLabel = version ? 'v' + version + (build ? ' · ' + build.slice(0, 8) : '') : 'Local build'
 
 // Only a published build has the release marker. An offline document and
