@@ -1,5 +1,6 @@
 import { compressor, compressorDefaults } from './input-compressor'
 import { waterfallInput } from './environmental-design'
+import { sceneDials } from './scene-signals'
 import { inputEQAdvice, inputEQControls, inputEQDefaults } from './equalizer'
 
 import { manualSensitivity } from './music-follow'
@@ -37,6 +38,7 @@ export const chainDefaults = {
   ...inputEQDefaults,
   ...contactDefaults,
   ...waterfallInput.defaults,
+  ...sceneDials.defaults,
   ...compressorDefaults,
 }
 export const impactPresets = {
@@ -91,6 +93,7 @@ export type ChainDesign = typeof detectorDefaults
 export const chainKeys = Object.keys(detectorDefaults) as (keyof ChainDesign)[]
 export const chainControls = {
   ...waterfallInput.controls,
+  ...sceneDials.controls,
   ...inputEQControls,
   ...compressor.controls,
   senseDrops: ['Drop sensitivity', 0, 4, 0.01, '×'],
@@ -123,6 +126,7 @@ export const chainControls = {
 } as const
 export const chainAdvice: Record<keyof typeof chainDefaults, string> = {
   ...waterfallInput.advice,
+  ...sceneDials.advice,
   ...inputEQAdvice,
   ...compressor.advice,
   chainCompress:
@@ -139,7 +143,7 @@ export const chainAdvice: Record<keyof typeof chainDefaults, string> = {
   chainDepth: 'Set how far the input moves connected sliders. Zero stops the movement. Negative depth turns peaks into dips.',
   chainAdapt: 'Adapt to loud and quiet parts of a song. Zero keeps sensitivity fixed. Use Noise floor to ignore background sound.',
   chainMemory: 'With Auto sensitivity, wait longer to recover after a loud section. A few seconds keeps quieter verses gentle.',
-  chainWindow: 'With Auto sensitivity, average each band over this much sound. Short windows catch hats, longer windows smooth bass.',
+  chainWindow: 'Average each band over this much sound. Short windows catch hats, longer windows smooth bass. Also affects Combined with Auto sensitivity.',
   chainGain: 'Raise this for a quiet input. Lower it if the meter stays full. Playback volume stays the same.',
   chainGate: 'Ignore soft background sounds. Raise the floor if the scene keeps moving in quiet gaps.',
   chainPeak: 'At zero, follow average loudness (RMS). Raise this to catch brief peaks like finger snaps.',

@@ -2,6 +2,22 @@
 
 For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and choose **Performance → Laptop**. Click **Battery** for a tighter ceiling. [Device limits](GUIDE.md#device-limits) explains the profiles. Choose Unrestricted before a scored comparison.
 
+## Tour levels in 1.3
+
+[The full library audit](docs/audio/LEVELS-13.md) covers 430 scenes at two sample rates, 12 additional rate checks and 60 full tours. The table here focuses on four new tours.
+
+The browser rendered an earlier 1.3 draft of each tour in stereo through its stored mix at level 55. Durations include the return to the first scene and the output tail. The last column compares stable passages on the two sides of each transition. The first three tours kept all 22 transitions under 2 dB. The last two rows compare the same nine scenes played with base controls and with growing branches, flowing dye and wet rock driving the sound.
+
+| Tour | Seconds | RMS in dBFS | Peak in dBFS | Largest step |
+| --- | ---: | ---: | ---: | ---: |
+| [The Rain Camera](docs/rain-camera.md) | 241 | −22.39 | −10.08 | 1.85 dB |
+| [In One Breath](docs/MATCH-CUTS.md) | 53 | −22.92 | −11.05 | 1.35 dB |
+| [Reverse Label](docs/REVERSE-LABEL.md) | 131 | −22.77 | −10.77 | 1.36 dB |
+| [Living Score](docs/LIVING-SCORE.md), base | 172 | −28.06 | −11.87 | 2.16 dB |
+| Living Score, sensors active | 172 | −27.71 | −11.69 | 1.72 dB |
+
+The original offline test page could omit processors that need a secure context. These results use the corrected browser setup and check for the requested processors before rendering. The comparison covers signal levels. Audio devices, room acoustics and listening volume vary.
+
 ## Motion detail and printing in 1.2.1
 
 ### Can the camera move past a leaf without a flash?

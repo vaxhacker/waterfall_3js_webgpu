@@ -1,33 +1,78 @@
+import type { CoverageMaps } from './coverage'
+import { stops, zones, type Zone } from '../sim/zones'
+import {
+  alongRamp, measure, sources, tileAt, tileBytes, tilePitch, unpackTile,
+  type ProbeImage, type ProbeRequest, type Source,
+} from '../sim/eyedropper'
 import { sphereOptics } from '../sim/suspended'
-import { DataUtils, Ray, Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { balls, type Settings } from '../sim/settings'
 import type { Simulation } from '../sim/dynamics'
 import type { WaveGrid } from './solver'
+import { pickRiver } from '../sim/channel'
+import { dyeSource } from '../sim/dye-flow'
 import { riverFlow, riverVelocity } from '../sim/environment'
 import { macroPatch } from '../sim/close-focus'
 import { sluice } from '../sim/foundry'
 
-export interface ProbePoint {
-  x: number
-  y: number
+export type { ProbePoint } from '../sim/eyedropper'
+
+export interface MaterialWeight {
+  zone: Zone
+  amount: number
 }
-export interface Reading extends ProbePoint {
+
+/** Rgba8unorm coverage of the six explicit layers and residual props.
+ * The same normalization as coverageAt in post.wgsl keeps tiny rounding
+ * residuals at transparent edges from overstating coverage. */
+export function readZoneWeights(dry: Uint8Array, wet: Uint8Array): MaterialWeight[] {
+  const bytes=[...dry.subarray(0,3),...wet.subarray(0,3)]
+  const total=bytes.reduce((a,b)=>a+b,0)
+  bytes.push(Math.max(0,255-total))
+  return zones.map((zone,i)=>({zone,amount:bytes[i]!/Math.max(255,total)}))
+    .filter(item=>item.amount>0)
+    .sort((a,b)=>b.amount-a.amount)
+}
+
+export interface Reading extends ProbeRequest {
   hex: string
-  target?: 'Water' | 'Stone' | 'Plants' | 'Sky' | 'Fire'
+  image: ProbeImage
+  zone: Zone
+  materials?: MaterialWeight[]
+  target?: 'Water' | 'Stone' | 'Plants' | 'Sky' | 'Fire' | 'Midtones'
   audio?: 'Falls' | 'Birds' | 'Fire'
   label: string
   detail: string
   position: string
+  world?: [number, number, number]
+  dye?: { dyeStation: number; dyeAcross: number }
   focalPlane?: number
   closeup?: Partial<Settings> | undefined
 }
 
-// Depth textures cannot be partially copied to a CPU buffer. Read one opaque
-// sample and one wave-grid cell with a single invocation, only while probing.
-// The linear color texture stores the material identifier in the unused
-// alpha channel. Read it before the display pass makes pixels opaque.
+// The built environment shares the stone grade. In the VRML set only
+// the spacecraft and sphere & box sculptures use the props grade.
+export function zoneForTag(id: number): Zone {
+  if (id === 109) return 'Spray'
+  if ((id >= 11 && id <= 37) || id === 95) return 'Plants'
+  if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102) return 'Stone'
+  return 'Props'
+}
+const zoneTint = {
+  Sky: 'Sky', Stone: 'Stone', Plants: 'Plants', Pool: 'Water',
+  Sheet: 'Water', Spray: 'Water', Props: 'Midtones',
+} as const
+
 export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
+  if (id === 109) return { label: s.liquid + ' drop', detail: 'Refracting droplet', audio: 'Falls' }
+  if (id === 108) return { label: 'Suspended crystal', detail: `${s.shardLength} m · ${s.shardHue}°` }
+  if (id>=105&&id<=107){
+    const lamp = (['key','fill','rim'] as const)[id-105]!
+    return {label: ['Key tube','Fill tube','Rim tube'][id-105]!,detail:`${s[`${lamp}Kelvin`]} K · ${s[`${lamp}Bar`]} m`}
+  }
+  if (id === 104)
+    return {label: 'CRT monitor',detail: `${s.crtLines} lines · ${s.crtPower}× phosphor`}
   if (id === 103) {
     const { ior, mirror } = sphereOptics(s)
     return {
@@ -45,7 +90,7 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   if (id === 102) return { label: 'Office tower', detail: `Window lights · ${s.saverCity}×` }
   if (id === 47) return { label: 'Aquarium fish', detail: `${s.tankShoals} shoals · ${s.tankSize}×` }
   if (id === 63) return { label: 'Checkerball', detail: `${s.checkerBall} m · ${s.checkerSpin} Hz` }
-  if (id === 85) return { label: 'Island machinery', detail: 'Meridian Isles', target: 'Stone' }
+  if (id === 85) return { label: 'Waterfront', detail: 'World', target: 'Stone' }
   if (id === 86) {
     const towers = `${s.cityTowers} ${s.cityTowers === 1 ? 'tower' : 'towers'}`
     const open = s.outfallFlow > 0 && s.freeze < 100 ? Math.round(s.outfallCount) : 0
@@ -59,15 +104,19 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     return { audio: 'Fire', label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
   if (id === 88)
     return { label: 'Gallery', detail: `${s.hallBays} bays · ${s.tileWidth} m tiles`, target: 'Stone' }
-  if (id === 89) return { label: 'Gallery light', detail: `${s.tubeHue}° · ${s.tubePower}×` }
+  if (id === 89) return { label: 'Gallery light', detail: `${s.tubeKelvin} K · ${s.tubePower}×` }
   if (id === 91 || id === 92)
     return {
       label: id === 91 ? 'Biomechanical ribs' : 'Industrial machinery',
       detail: 'Machine Garden',
       target: 'Stone',
     }
-  if (id === 94)
-    return { label: 'Spillway mask', detail: `${s.maskFangs} teeth · ${s.maskScale}×`, target: 'Stone' }
+  if (id === 94) {
+    const teeth = Math.round(s.maskFangs) + (s.maskJaw && s.maskTusks ? 6 : 0)
+    const ribs = Math.round(s.maskRibs) * 2
+    const count = `${teeth} ${teeth === 1 ? 'tooth' : 'teeth'}${ribs ? ` · ${ribs} ribs` : ''}`
+    return { label: 'Spillway mask', detail: `${count} · ${s.maskScale}×`, target: 'Stone' }
+  }
   if (id === 90)
     return { label: 'Carved stone', detail: `Cloud Terraces · ${s.terraceLevels} tiers`, target: 'Stone' }
   const plant: Record<number, string> = {
@@ -86,6 +135,10 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     27: 'Fern',
     28: 'Shrub',
     29: 'Shrub',
+    30: 'Branching vine',
+    31: 'Branching leaf',
+    32: 'Branching flower',
+    33: 'Clinging root',
     34: 'Palm trunk',
     35: 'Palm frond',
     95: 'Evergreen',
@@ -101,7 +154,9 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
           ? s.mushroom + ' · ' + s.fungi + ' caps'
           : id === 20
             ? 'Hemp · ' + s.hemp + ' stems'
-            : 'Wind ' + s.wind.toFixed(1) + ' m/s · ' + s.look,
+            : id >= 30 && id <= 33
+              ? `Side shoots ${Math.round(s.branchForks * 100)}% · Need for water ${Math.round(s.branchThirst * 100)}%`
+              : 'Wind ' + s.wind.toFixed(1) + ' m/s · ' + s.look,
     }
   const prop: Record<number, string> = {
     41: 'Macaw',
@@ -134,6 +189,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
             : 'Gravity ' + s.gravity.toFixed(1) + ' m/s²',
   }
 }
+// Read one depth sample and wave-grid cell. The raw alpha distinguishes
+// a transparent falling sheet from a rounded material ID on opaque geometry.
 const code = `
 @group(0) @binding(0) var depth:texture_depth_2d;
 @group(0) @binding(1) var<storage,read> waves:array<vec4f>;
@@ -142,7 +199,7 @@ const code = `
 @compute @workgroup_size(1) fn pick(){
  let pos=vec2i(i32(sampleData[0]),i32(sampleData[1]));
  let wave=waves[sampleData[2]];
- sampleData[4]=u32(round(textureLoad(tags,pos,0).a));
+ sampleData[4]=bitcast<u32>(textureLoad(tags,pos,0).a);
  sampleData[0]=bitcast<u32>(textureLoad(depth,pos,0));
  sampleData[1]=bitcast<u32>(wave.x);
  sampleData[2]=bitcast<u32>(wave.y);
@@ -150,23 +207,13 @@ const code = `
 }`
 
 export function readColor(bytes: ArrayBuffer, format: GPUTextureFormat) {
-  const rgb =
-    format === 'rgba16float'
-      ? Array.from(new Uint16Array(bytes, 16, 3), (x) => DataUtils.fromHalfFloat(x) * 255)
-      : Array.from(new Uint8Array(bytes, 16, 3))
-  if (format === 'bgra8unorm') rgb.reverse()
-  return (
-    '#' +
-    rgb
-      .map((x) =>
-        Math.max(0, Math.min(255, Math.round(x)))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
-  )
+  const one = tileAt({ x: 0, y: 0 }, { width: 1, height: 1 })
+  return measure(unpackTile(bytes, 16, format, 'Display', one), 1).hex
 }
 
+// Depth, the wave sample and raw material tag use 20 bytes. Leave room
+// for the existing optional pair of RGBA8 coverage masks and align to 8.
+const headerBytes = 32
 export class PixelProbe {
   private readonly pipeline: GPUComputePipeline
   private readonly sample: GPUBuffer
@@ -182,12 +229,12 @@ export class PixelProbe {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     })
     this.result = device.createBuffer({
-      size: 28,
+      size: headerBytes + sources.length * stops.length * tileBytes,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     })
   }
   async read(
-    point: ProbePoint,
+    point: ProbeRequest,
     output: GPUTexture,
     depth: GPUTexture,
     tags: GPUTexture,
@@ -195,17 +242,14 @@ export class PixelProbe {
     rig: CameraRig,
     s: Settings,
     sim: Simulation,
+    masks?: CoverageMaps,
   ): Promise<Reading> {
     this.busy = true
     try {
-      const { width, height, format } = output
       // The composited colour is full size. A/B previews and spatial
       // upscaling can put the active depth and object tags on a smaller grid.
-      const pixel = (u: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(u * n)))
-      const x = pixel(point.x, width)
-      const y = pixel(point.y, height)
-      const dx = pixel(point.x, depth.width)
-      const dy = pixel(point.y, depth.height)
+      const { x, y } = tileAt(point, output)
+      const { x: dx, y: dy } = tileAt(point, depth)
       const inv = rig.inverse.clone()
       const view = rig.camera.matrixWorldInverse.clone()
       const world = (z: number) =>
@@ -238,50 +282,78 @@ export class PixelProbe {
       )
       pass.dispatchWorkgroups(1)
       pass.end()
-      cmd.copyBufferToBuffer(this.sample, 0, this.result, 0, 16)
-      cmd.copyBufferToBuffer(this.sample, 16, this.result, 24, 4)
-      cmd.copyTextureToBuffer(
-        { texture: output, origin: [x, y] },
-        { buffer: this.result, offset: 16 },
-        [1, 1],
-      )
+      cmd.copyBufferToBuffer(this.sample, 0, this.result, 0, 20)
+      if (masks) {
+        // Reuse the one probe readback. Asking for a pixel never enables
+        // coverage or adds another pass to an ordinary scene.
+        cmd.copyTextureToBuffer({texture:masks.dry,origin:[dx,dy]},{buffer:this.result,offset:20},[1,1])
+        cmd.copyTextureToBuffer({texture:masks.wet,origin:[dx,dy]},{buffer:this.result,offset:24},[1,1])
+      }
+      // Copy both views now. Source, area and ramp stop can all change
+      // on a pin without touching the GPU or sampling a different frame.
+      let size = headerBytes
+      const points = alongRamp(point)
+      const queueTiles = (texture: GPUTexture, source: Source) => points.map((p) => {
+        const bounds = tileAt(p, texture)
+        const offset = size
+        const format = texture.format
+        cmd.copyTextureToBuffer(
+          { texture, origin: [bounds.left, bounds.top] },
+          { buffer: this.result, offset, bytesPerRow: tilePitch },
+          [bounds.columns, bounds.rows],
+        )
+        size += tileBytes
+        return (data: ArrayBuffer) => unpackTile(data, offset, format, source, bounds)
+      })
+      const scene = queueTiles(tags, 'Scene')
+      const display = queueTiles(output, 'Display')
       device.queue.submit([cmd.finish()])
-      await this.result.mapAsync(GPUMapMode.READ)
-      const buf = this.result.getMappedRange()
-      const hex = readColor(buf, format)
-      const [z = 1, wave = 0, velocity = 0, foam = -1] = new Float32Array(buf, 0, 4)
+      await this.result.mapAsync(GPUMapMode.READ, 0, size)
+      const buf = this.result.getMappedRange(0, size)
+      const image = { Scene: scene.map((read) => read(buf)), Display: display.map((read) => read(buf)) }
+      const hex = measure(image.Display.at(-1)!, 1).hex
+      const [z = 1, wave = 0, velocity = 0, foam = -1, alpha = 0] = new Float32Array(buf, 0, 5)
+      const materials = masks ? readZoneWeights(new Uint8Array(buf, 20, 4), new Uint8Array(buf, 24, 4)) : undefined
       const p = world(z)
       // The pool composites over the opaque pass without writing depth.
-      const pool = valid && foam >= 0 && distance < eye.distanceTo(p)
+      const pool = valid && foam >= 0 && ((alpha > 1 && alpha <= 1.25) || distance < eye.distanceTo(p))
       if (pool) surface.y += (wave * s.ripple) / 100
       const pos = pool ? surface : p
-      const tag = new Uint32Array(buf, 24, 1)[0]!
+      // Resolve a picked nozzle against the same camera that supplied
+      // the depth sample. Keep a little clearance for animated chop.
+      const river = point.commit && s.riverEnabled && !pool ? pickRiver(new Ray(eye, ray), s) : null
+      const dye = river && eye.distanceTo(river) <= eye.distanceTo(p) + .4
+        ? dyeSource(s, river.x, river.z) : undefined
+      const tag = Math.round(alpha)
       const body =
         tag === 63
           ? sim.bodies.find((b) => b.kind === 'Checkerball')
           : sim.bodies.find(
               (b) => b.kind !== 'Checkerball' && b.p.distanceToSquared(pos) < (b.radius + 0.025) ** 2,
             )
-      let water = false
+      let zone: Zone = 'Stone'
       let label = '≈ ' + s.bed,
         detail: string = s.look
       if (body) {
-        water = body.kind === 'drop'
+        zone = body.kind === 'drop' ? 'Spray' : 'Props'
         label = '≈ ' + (body.kind === 'drop' ? s.liquid : body.kind)
         detail = `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s`
       } else if (pool) {
-        water = true
+        zone = 'Pool'
         label = '≈ ' + s.liquid + ' · pool'
         detail = `${velocity.toFixed(2)} m/s ↑ · ${Math.round(foam * 100)}% foam`
       } else if (z >= 0.999999) {
+        zone = 'Sky'
         label = 'Sky'
         detail = s.backdrop === 'Landscape' ? s.sky : s.backdrop
       } else if (s.riverEnabled && p.y > 6.25 && p.z < -3.2 && Math.abs(p.x) < s.riverWidth * 0.65 + 1) {
-        water = true
+        zone = 'Pool'
         label = '≈ River'
         detail = riverVelocity(s).toFixed(2) + ' m/s · ' + s.liquid
-      } else if (p.y > 0 && p.y < 6.55 && p.z > -3.42 && p.z < 0.9 && Math.abs(p.x + 0.72) < 2.1 * s.lip) {
-        water = true
+      } else if ((alpha > 0 && alpha < 1) ||
+        (p.y > 0 && p.y < 6.55 && p.z > -3.42 && p.z < 0.9 && Math.abs(p.x + 0.72) < 2.1 * s.lip &&
+          (s.freeze > 0 || sim.transit.flowing(s, riverFlow(s))))) {
+        zone = 'Sheet'
         label = '≈ ' + s.waterfallShape + ' falls'
         detail = riverFlow(s).toFixed(2) + ' m³/s · ' + s.liquid
       }
@@ -293,19 +365,41 @@ export class PixelProbe {
               .map((v) => v.toFixed(2))
               .join('  ') + ' m'
       const found = identify(tag, s)
+      // An object can be seen through refracting water. Preserve its
+      // name, with the measured surface as the suggested grade zone.
+      const dominant = materials?.[0]?.zone
+      if (dominant && !found && dominant !== zone) {
+        // Leaves and translucent spray can cover a different depth sample.
+        // Do not label that background as the visible surface.
+        label = dominant === 'Plants' ? 'Foliage' : dominant === 'Sheet' ? 'Waterfall' :
+          dominant === 'Props' ? 'Props & wildlife' : dominant === 'Stone' ? s.bed : dominant
+        detail = 'Mixed coverage'
+      }
+      zone = dominant ?? (found ? zoneForTag(tag) : zone)
+      const water = zone === 'Pool' || zone === 'Sheet' || zone === 'Spray'
+      if (zone === 'Spray' && !body && !found) {
+        label = 'Spray & drops'
+        detail = s.liquid
+      }
       return {
         ...point,
+        ...(dye ? { dye } : {}),
+        image,
+        zone,
+        target: zoneTint[zone],
         label,
         detail,
         hex,
+        ...(materials ? { materials } : {}),
         position,
         ...(z < 0.999999 || pool
           ? {
+              world: pos.toArray(),
               focalPlane: Math.min(35, Math.max(s.macroRatio ? .071 : .5, -pos.clone().applyMatrix4(view).z)),
               closeup: macroPatch(pos.toArray(), eye.toArray()),
             }
           : {}),
-        ...(found ?? (water ? { audio: 'Falls' as const, target:'Water' as const } : {})),
+        ...(found ?? (water ? { audio: 'Falls' as const } : {})),
         ...(found && body && !found.target
           ? { detail: `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s` }
           : {}),

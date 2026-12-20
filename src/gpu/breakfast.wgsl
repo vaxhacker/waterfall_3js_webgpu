@@ -52,7 +52,7 @@ fn turnDish(angle:f32)->mat2x2f{
  let world=warp(center+scale*p);
  return Breakfast(clip(world),world,n,vec3f(part.x,hash(k+5.),select(61.,62.,loose)),point);
 }
-@fragment fn breakfastFS(v:Breakfast)->@location(0)vec4f{
+@fragment fn breakfastFS(v:Breakfast)->ZonePixel{
  if(g.detail.z>0. && v.p.y<0.){discard;}
  let n=normalize(v.n);
  let eye=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
@@ -79,5 +79,6 @@ fn turnDish(angle:f32)->mat2x2f{
  let studio=.33+.71*sat(dot(n,normalize(vec3f(-.36,.84,.56))));
  let bar=.9*exp(-21.*abs(r.y-.13*r.x-.53))+.46*exp(-18.*abs(r.y-.19*r.x+.49));
  let light=c*studio+(.094+env+bar)*gloss*(.31+.61*edge)+shine*(gloss*6.+.07)+.16*edge;
- return vec4f(light+fireLight(v.p,n,eye,c,.28),v.kind.z);
+ return gradeSample(vec4f(light+fireLight(v.p,n,eye,c,.28),v.kind.z),
+   Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

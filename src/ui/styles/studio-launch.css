@@ -34,11 +34,11 @@ kbd {
 @media (max-width: 1290px) {
   kbd { display: none; }
 }
-@media (max-width: 965px) {
+@media (max-width: 1090px) {
   button { padding: 0 7px; font-size: var(--ui-detail); }
   svg { display: none; }
 }
-@media (max-width: 675px) {
+@media (max-width: 710px) {
   button { width: 34px; padding: 0; }
   svg { display: block; width: 21px; }
   span { display: none; }
@@ -50,4 +50,12 @@ kbd {
   :host([kind='mixer']) button { width: 34px; padding: 0; }
   :host([kind='mixer']) svg {display:block;width:19px;}
   :host([kind='mixer']) span {display:none;}
+}
+@media (max-width: 1440px) {
+  :host([kind='color']) kbd {display:none;}
+}
+@media (max-width: 1360px) {
+  :host([kind='color']) button { width: 34px; padding: 0; }
+  :host([kind='color']) svg {display:block;width:22px;}
+  :host([kind='color']) span {display:none;}
 }

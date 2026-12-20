@@ -49,6 +49,50 @@ try {
       await page.goto('https://cascade.test/')
     }
     await page.addScriptTag({ content: outputFiles[0].text })
+    if (process.argv.includes('--opening')) {
+      const result = await page.evaluate(async (local) => {
+        const { LandscapeCache, preset } = window.modules
+        const s = preset(0)
+        const jobs = []
+        let first
+        for (const worker of [local, !local]) {
+          const cache = new LandscapeCache()
+          let frames = 0, id
+          const frame = () => {
+            frames++
+            id = requestAnimationFrame(frame)
+          }
+          try {
+            await new Promise(requestAnimationFrame)
+            id = requestAnimationFrame(frame)
+            const start = performance.now()
+            if (worker) await cache.opening(s)
+            const scheduled = performance.now()
+            const cached = cache.has(s)
+            const data = cache.read(s)
+            const finish = performance.now()
+            cancelAnimationFrame(id)
+            jobs.push({ worker, cached, frames, readMs: finish - scheduled, totalMs: finish - start })
+            if (first) {
+              for (const [a, b] of [[first.vertices, data.vertices], [first.architecture.bounds, data.architecture.bounds],
+                [first.terrain.heights, data.terrain.heights], [first.field.values, data.field.values]]) {
+                if (a.length !== b.length || !a.every((v, i) => v === b[i])) throw Error('Terrain mismatch')
+              }
+            }
+            first = data
+          } finally {
+            cache.dispose()
+          }
+        }
+        return jobs
+      }, local)
+      console.log(local ? 'file opening' : 'hosted opening', result)
+      assert.deepEqual(errors, [])
+      assert.equal(workers.length, 1)
+      assert.ok(result.every((job) => job.cached === job.worker))
+      await page.close()
+      continue
+    }
     const result = await page.evaluate(async () => {
       const { LandscapeCache, Miniatures, preset, presets } = window.modules
       const cache = new LandscapeCache()

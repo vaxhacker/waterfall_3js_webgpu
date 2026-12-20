@@ -1,3 +1,5 @@
+import { EnergyWindow, splitBands } from './music-bands'
+
 /** Extra detector controls are zero-impact on manual mic and Water patches. */
 export const manualSensitivity = { chainAdapt: 0, chainMemory: 1.6, chainWindow: 24 }
 type Sensitivity = typeof manualSensitivity
@@ -43,7 +45,7 @@ export class MusicContrast {
 }
 
 interface Listener<T> {
-  sample(settings: T, rms: number, peak: number, dt: number): void
+  sample(settings: T, rms: number, peak: number, dt: number, weight?: number): void
 }
 
 // Resolve the same small time slices at every display refresh rate. The
@@ -51,14 +53,12 @@ interface Listener<T> {
 // need not be discarded. No input node connects to a speaker or recorder.
 export class MusicWindow {
   private readonly stride: number
-  private readonly powers = new Float64Array(16)
-  private readonly peaks = new Float32Array(16)
   private readonly right: Float32Array<ArrayBuffer>
-  private cursor = 0
+  private combined = new EnergyWindow()
+  private bands: ReturnType<typeof splitBands> | undefined
+  private reference = 0
   private lastFrame = -1
   private count = 0
-  private power = 0
-  private top = 0
 
   constructor(
     private readonly rate: number,
@@ -70,9 +70,9 @@ export class MusicWindow {
 
   reset() {
     this.lastFrame = -1
-    this.count = this.power = this.top = this.cursor = 0
-    this.powers.fill(0)
-    this.peaks.fill(0)
+    this.count = this.reference = 0
+    this.combined = new EnergyWindow()
+    this.bands = undefined
   }
 
   read<T extends Sensitivity>(
@@ -82,6 +82,8 @@ export class MusicWindow {
     time: number,
     dt: number,
     follower: Listener<T>,
+    listeners?: readonly Listener<T>[],
+    manualStart = 0,
   ) {
     const end = Math.round(time * this.rate)
     // Use the audio clock within the history. On a long interruption the
@@ -89,37 +91,63 @@ export class MusicWindow {
     const rendered = Math.round(dt * this.rate)
     const elapsed =
       this.lastFrame < 0 ? rendered : Math.max(rendered > left.length ? rendered : 0, end - this.lastFrame)
-    this.lastFrame = end
-    if (elapsed <= 0) return
     if (elapsed > left.length) {
       this.reset()
-      this.lastFrame = end
-      follower.sample(s, 0, 0, (elapsed - left.length) / this.rate)
+      const gap = (elapsed - left.length) / this.rate
+      if (s.chainAdapt) follower.sample(s, 0, 0, gap)
+      if (listeners) for (const lane of listeners) lane.sample(s, 0, 0, gap)
     }
+    this.lastFrame = end
+    if (listeners) this.bands ??= splitBands(this.rate)
+    else if (this.bands) {
+      this.reference = 0
+      this.bands = undefined
+    }
+    if (elapsed <= 0 && s.chainAdapt) return
     meters[0]!.getFloatTimeDomainData(left)
     meters[1]!.getFloatTimeDomainData(this.right)
-    const blocks = Math.min(
-      this.powers.length,
-      Math.max(1, Math.round((s.chainWindow * 0.001 * this.rate) / this.stride)),
-    )
+    // Opening meters on a manual patch must leave the original combined
+    // 43 ms reading untouched. Reuse the two copies already made above.
+    if (!s.chainAdapt) {
+      let sum = 0,
+        peak = 0
+      for (const ear of [left, this.right]) {
+        for (let i = manualStart; i < ear.length; i++) {
+          const x = ear[i]!
+          sum += x * x
+          peak = Math.max(peak, Math.abs(x))
+        }
+      }
+      follower.sample(s, Math.sqrt(sum / (2 * (left.length - manualStart))), peak, dt)
+    }
+    const blocks = Math.min(16, Math.max(1, Math.round((s.chainWindow * 0.001 * this.rate) / this.stride)))
+    const interval = this.stride / this.rate
+    const bands = this.bands
     for (let i = Math.max(0, left.length - elapsed); i < left.length; i++) {
       const a = left[i]!,
         b = this.right[i]!
-      this.power += a * a + b * b
-      this.top = Math.max(this.top, Math.abs(a), Math.abs(b))
-      if (++this.count !== this.stride) continue
-      this.powers[this.cursor] = this.power
-      this.peaks[this.cursor] = this.top
-      let sum = 0,
-        peak = 0
-      for (let n = 0; n < blocks; n++) {
-        const slot = (this.cursor + this.powers.length - n) % this.powers.length
-        sum += this.powers[slot]!
-        peak = Math.max(peak, this.peaks[slot]!)
+      this.combined.push(a, b)
+      if (bands) {
+        bands[0].push(a, b)
+        bands[1].push(a, b)
+        bands[2].push(a, b)
       }
-      this.cursor = (this.cursor + 1) % this.powers.length
-      follower.sample(s, Math.sqrt(sum / (2 * blocks * this.stride)), peak, this.stride / this.rate)
-      this.count = this.power = this.top = 0
+      if (++this.count !== this.stride) continue
+      this.count = 0
+      this.combined.measure(blocks, this.stride)
+      if (s.chainAdapt) follower.sample(s, this.combined.rms, this.combined.peak, interval)
+      if (!listeners || !bands) continue
+      this.reference = Math.max(this.combined.rms, this.reference * Math.exp(-interval / 0.09))
+      for (let n = 0; n < bands.length; n++) {
+        const band = bands[n]!
+        band.measure(blocks, this.stride)
+        // Don't let automatic gain turn filter leakage into a full beat in
+        // an empty band. Scale the guard with the song, even at low volume.
+        const ratio = this.combined.rms ? band.rms / this.reference : 0
+        const focus = Math.max(0, Math.min(1, (ratio - 0.02) / (n === 2 ? 0.13 : 0.28)))
+        const weight = 1 - (1 - focus * focus * (3 - 2 * focus)) * (s.chainAdapt / 100)
+        listeners[n]!.sample(s, band.rms, band.peak, interval, weight)
+      }
     }
   }
 }

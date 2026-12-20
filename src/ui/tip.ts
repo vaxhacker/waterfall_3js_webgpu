@@ -15,7 +15,7 @@ class TipSurface extends LitElement {
 }
 customElements.define('tip-surface', TipSurface)
 
-export const hintTargets = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button]'
+export const hintTargets = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button],[tabindex][aria-description]'
 const guidance: Record<string, string> = {
   'Live math': 'Inspect live equations and tune the waves while the scene runs. Press M to toggle.',
   Simulation: 'Open the controls for water, scenery, motion, sound and rendering.',
@@ -31,7 +31,6 @@ const guidance: Record<string, string> = {
   'Second half': 'Set how long it takes to settle into the new scene.',
   'Reverb space': 'Choose the acoustic space used for the reflections in the mix.',
   'Palette harmony': 'Choose how the suggested colors relate to the current tint.',
-  'Clear all mappings': 'Remove all LFO and sidechain connections, including their amounts and custom ranges.',
   'Use A only': 'Keep the main liquid and reset the blend, marbling and second ingredient.',
   'Reset waterfall design': 'Return to the natural shape and reset the flow direction and ribbon settings.',
   'River view': 'Move the camera upstream to see the river feeding the falls.',

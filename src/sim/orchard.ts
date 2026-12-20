@@ -110,6 +110,11 @@ const orchardBank = {
   drift: 0.23,
   fov: 55,
   audioRoot: 147,
+  // Center the drone in the first and last shots. Leave the upper calls wide.
+  audioEqMode: 1,
+  audioEqSideAHz: 900,
+  audioEqSideAGain: -8.3,
+  audioEqTrim: 0.9,
 } as const
 
 export const orchard: ReelScene[] = [

@@ -1,5 +1,12 @@
 import { html } from 'lit'
-import { channelBands, channelPoints, mixKey, resetTone, type SpectrumReader, type Strip } from '../sim/mixer'
+import {
+  channelBands,
+  channelPoints,
+  toneKey,
+  resetTone,
+  type SpectrumReader,
+  type EqualizedStrip,
+} from '../sim/mixer'
 import { SettingsPanel } from './fields'
 import type { PointEdit } from './eq-plot'
 import toneStyle from './styles/channel-tone.css'
@@ -13,7 +20,7 @@ export class ChannelTone extends SettingsPanel {
     selected: { state: true },
   }
   static override styles = [...super.styles, toneStyle]
-  declare strip: Strip
+  declare strip: { id: EqualizedStrip; name: string }
   declare spectrum?: SpectrumReader
   declare sampleRate?: number
   declare private selected: number
@@ -22,18 +29,22 @@ export class ChannelTone extends SettingsPanel {
     this.selected = 1
   }
   selectBand(field: string) {
-    const index = channelBands.findIndex(({ name }) => field.startsWith(mixKey(this.strip.id, name)))
+    const index = channelBands.findIndex(({ name }) => field.startsWith(toneKey(this.strip.id, name)))
     if (index >= 0) this.selected = index
   }
   private edit({ detail }: CustomEvent<PointEdit>) {
-    const { hz, gain, index } = detail
+    const { hz, gain, index, q } = detail
     const band = channelBands[index]!.name
     const { id } = this.strip
-    this.tune({ [mixKey(id, band)]: gain, [mixKey(id, `${band}Hz`)]: hz })
+    this.tune({
+      [toneKey(id, band)]: gain,
+      [toneKey(id, `${band}Hz`)]: hz,
+      ...(band === 'Mid' && q !== undefined ? { [toneKey(id, 'MidQ')]: q } : {}),
+    })
   }
   protected override render() {
     const { id, name } = this.strip
-    const bypass = mixKey(id, 'Bypass')
+    const bypass = toneKey(id, 'Bypass')
     const off = this.settings[bypass] >= 0.5
     return html`<div class="tools">
       <strong>${name} EQ</strong>
@@ -60,12 +71,12 @@ export class ChannelTone extends SettingsPanel {
                 @click=${() => {
                   this.selected = i
                 }}>${name}</button>
-            ${this.slider(mixKey(id, `${name}Hz`), name + ' frequency')}
-            ${this.slider(mixKey(id, name), name + ' gain')}
+            ${this.slider(toneKey(id, `${name}Hz`), name + ' frequency')}
+            ${this.slider(toneKey(id, name), name + ' gain')}
           </div>`,
           )}
           <div>
-            ${this.slider(mixKey(id, 'MidQ'), 'Mid Q')}
+            ${this.slider(toneKey(id, 'MidQ'), 'Mid Q')}
             ${this.slider(bypass, 'EQ bypass')}
           </div>
         </div>

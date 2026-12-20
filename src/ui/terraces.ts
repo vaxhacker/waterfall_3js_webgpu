@@ -3,7 +3,7 @@ import type { ParameterBankSpec } from './parameter-bank'
 
 export const terraceBank = {
   title: 'Cloud Terraces',
-  help: 'Place Mesoamerican-inspired buildings and sculpture on any landscape. Use Overgrown structures and Hanging vines to let the forest return. The water forge adds a separate fantasy workshop.',
+  help: 'Place Mesoamerican-inspired buildings and sculpture on any landscape. The Water forge recipe adds a furnace and tilt hammer. Use Wheel speed in Waterfront to set its rhythm.',
   base: terraces.defaults,
   recipes: terraceRecipes,
   fields: ['rainTemple', 'twinShrines', 'roundLookout', 'stoneGateway', 'courtWalls', 'causeway', 'chacMool'],
@@ -16,6 +16,13 @@ export const terraceBank = {
       title: 'Platforms & paint',
       fields: ['terraceLevels', 'terraceSpread', 'terraceRelief', 'terracePaint'],
     },
-    { title: 'Workshop', fields: ['oreForge'] },
+    {
+      title: 'Workshop',
+      fields: ['oreForge', 'forgeHeat', 'forgeBlast', 'forgeTap', 'forgeFlue'],
+    },
+    {
+      title: 'Tilt hammer',
+      fields: ['forgeRace', 'forgeSparks', 'forgeThrow', 'forgeStrike'],
+    },
   ],
 } as const satisfies ParameterBankSpec

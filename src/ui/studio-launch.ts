@@ -1,6 +1,7 @@
 import { html, LitElement, svg } from 'lit'
 import { macroKeys } from '../sim/macro-dials'
 import { mixKey, mixerBuses, busAudible, type Bus } from '../sim/mixer'
+import { bands } from '../sim/zones'
 import type { Settings } from '../sim/settings'
 import { emit } from './fields'
 import { foundation } from './foundation'
@@ -9,6 +10,7 @@ import launchStyles from './styles/studio-launch.css'
 const channels: readonly Bus[] = ['Falls', 'Field', 'Grains', 'Drone', 'Bells', 'Drums', 'Synth']
 const labels = {
   macros: ['Macros', 'K', 'Move several settings with one of eight editable faders or play Macro Sessions.'],
+  color: ['Color', 'G', 'Edit eight hue bands, a palette and the print curve. Use zones and masks to target materials.'],
   mixer: ['Mixer', 'L', `Balance ${mixerBuses.length} channels, shape their tone and adjust the room sends.`],
 } as const
 
@@ -25,6 +27,11 @@ export class StudioLaunch extends LitElement {
   declare kind: keyof typeof labels
   private symbol() {
     const s = this.settings
+    if (this.kind === 'color') {
+      return bands.map(id => svg`<rect x=${1 + (id - 1) * 3.35} y=${2 + Math.abs(id - 4.5) * 0.7}
+        width="3" height=${13 - Math.abs(id - 4.5) * 1.4} rx="1.5"
+        fill=${'hsl(' + s[`eq${id}Center`] + ' 92% 62%)'} opacity=${s.gradeBypass || s[`eq${id}Bypass`] ? .45 : 1}/>`)
+    }
     if (this.kind === 'mixer') {
       return channels.map((id, i) => {
         const ratio = busAudible(s, id) ? (s[mixKey(id, 'Dry')] + 60) / 66 : 0
@@ -46,7 +53,6 @@ export class StudioLaunch extends LitElement {
       aria-label=${name}
       aria-expanded=${this.expanded}
       aria-keyshortcuts=${shortcut}
-      data-tip=${name + ' · ' + description + ' Press ' + shortcut + '.'}
       aria-description=${description + ' Press ' + shortcut + '.'}
       @click=${() => emit(this, 'toggle-window', null)}>
       <svg viewBox="0 0 28 17" aria-hidden="true">${this.symbol()}</svg>

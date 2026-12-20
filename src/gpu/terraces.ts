@@ -1,7 +1,8 @@
 import type { Settings } from '../sim/settings'
 import type { Finish } from './architecture'
-import { wheelHub, wheelYaw } from '../sim/meridian-controls'
-import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './meridian-parts'
+import { wheelHub, wheelYaw } from '../sim/waterfront'
+import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './waterfront-parts'
+import { furnaceBase, furnaceYaw } from '../sim/forge'
 import { furnace, sluice, tiltHammer } from './ore-forge'
 
 type Triangle = (
@@ -1309,7 +1310,7 @@ export function terraceArchitecture(s: Settings, tri: Triangle, preview: boolean
   if (s.oreForge) {
     const k = s.oreForge
     sluice(site(tri, s, -0.72, -0.92, k), preview)
-    furnace(site(tri, s, -0.72 - 4.224 * k, 3.416 * k, k, 0.42), preview)
+    furnace(site(tri, s, ...furnaceBase(k), k, furnaceYaw), preview)
     if (s.tideWheel) {
       const [x, , z] = wheelHub(s)
       tiltHammer(site(tri, s, x, z, s.tideWheel, wheelYaw(s)), s.tideDraft)

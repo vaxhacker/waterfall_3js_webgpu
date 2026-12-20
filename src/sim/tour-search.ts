@@ -6,7 +6,13 @@ const byName = new Map(sceneCatalog.map((scene) => [scene.name, scene]))
 // Environments replaces the sound design of its source scenes. Searching
 // for that reference should lead to the mix that actually plays it.
 const inspirations = new Map([
+  ['In One Breath', ['welcome','intro','first visit','opening','match cut','camera moves']],
+  ['Living Score', ['generative music', 'wet patterns', 'reaction diffusion', 'dye tracer', 'ink', 'river prints', 'vines', 'branching', 'granular', 'flowers', 'environmental sidechain']],
+  ['Reverse Label',['record sleeves','album covers','drum and bass','DnB','jungle','Metalheadz','Software','Digital Dance','Air 10000 Hz Legend','Deluxe Paint','color cycling']],
+  ['The Rain Camera', ['lo-fi','Black Moth Super Rainbow','B.M.S.R.','BMSR','The Seven Fields of Aphelion','Maux Boyle','Biosphere','Geir Jenssen','ambient']],
   ['Macro Sessions', ['macros', 'faders', 'automation', 'live', 'LFO', 'performance']],
+  ['After Rain', ['rainbows', 'rainbow', 'double rainbow', 'spectra', 'optics', 'dispersion']],
+  ['Music in Three Colours', ['visualizer', 'sidechain', 'tab audio', 'bass', 'midrange', 'treble', 'MilkDrop', 'external music']],
   [
     'Other Frequencies',
     ['chant', 'Gregorian', 'Thai chant', 'Androcell', 'Infected Mushroom', 'Ambient Swim'],

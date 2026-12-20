@@ -1,0 +1,233 @@
+.rack {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.channel {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  color: #dbe7ef;
+  border: 1px solid #fff2;
+  border-radius: var(--ui-radius);
+  padding-bottom: 5px;
+  background: linear-gradient(90deg, #0c1420, #121c28 45%, #0d1521);
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 1px 2px #0004;
+}
+.channel.active {
+  border-color: var(--led);
+  background: linear-gradient(color-mix(in srgb, var(--led) 17%, #0b1726), #0f1823);
+}
+.channel .read:not(.pin) {
+  color: var(--led);
+  background: none;
+  border: 0;
+  width: 100%;
+  font-weight: 650;
+  padding: 0;
+}
+.channel .read:not(.pin):hover {
+  background: #fff2;
+}
+.channel output {
+  color: var(--led);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.fader {
+  height: clamp(130px, 20vh, 178px);
+  width: 100%;
+  position: relative;
+  margin-bottom: 4px;
+}
+.rail,
+.throw {
+  position: absolute;
+  inset: 10px 50%;
+  min-width: 7px;
+  transform: translateX(-50%);
+}
+.rail {
+  margin-block: -4px;
+  width: 7px;
+  background: linear-gradient(to top, var(--led) var(--level), #060a11 var(--level));
+  border-radius: 5px;
+  box-shadow:
+    inset 1px 1px 2px #0009,
+    0 1px #ffffff36;
+}
+.rail::before,
+.rail::after {
+  position: absolute;
+  top: 4px;
+  bottom: 3px;
+  left: calc(100% + 5px);
+  width: 8px;
+  content: "";
+  background:
+    repeating-linear-gradient(#cde4ff48 0 1px, transparent 1px calc((100% - 1px) / 10)),
+    repeating-linear-gradient(#cde4ff7a 0 2px, transparent 2px calc((100% - 1px) / 2));
+}
+.rail::after {
+  left: auto;
+  right: calc(100% + 5px);
+}
+.throw::after {
+  content: "";
+  position: absolute;
+  height: 20px;
+  width: 36px;
+  border-radius: 4px;
+  bottom: var(--level);
+  left: 50%;
+  transform: translate(-50%, 50%);
+  background: linear-gradient(#344553, #1d2b36 44%, var(--led) 44% 56%, #182531 56%, #304453);
+  box-shadow:
+    inset 0 1px #b7d9fa96,
+    0 1px 1px #070d14,
+    0 3px 4px #0009;
+}
+.fader input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  appearance: none;
+  background: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.fader input::-webkit-slider-thumb {
+  appearance: none;
+  height: 20px;
+}
+.fader input::-moz-range-thumb {
+  height: 20px;
+  visibility: hidden;
+}
+.label {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding-right: 8px;
+}
+.label::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--led);
+  border: 1px solid #ffffff68;
+  border-radius: 50%;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--led) 30%, transparent);
+}
+.ranges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+.ranges section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border: var(--ui-stroke);
+  padding: 10px;
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-detail);
+  background: #1522372b;
+}
+.mask-chart {
+  position: relative;
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.mask-chart i {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  background: var(--led);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #111c,
+    0 1px 4px #000c;
+}
+.mask-chart:hover i {
+  box-shadow:
+    0 0 0 1px #fff,
+    0 1px 4px #000c;
+}
+.range {
+  display: block;
+  width: 100%;
+  height: 60px;
+  background: #0d1621;
+  border-radius: var(--ui-radius);
+  border: 1px solid #ffffff21;
+}
+.range polyline,
+.range path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke: var(--led);
+  stroke-width: 2;
+}
+.range polygon {
+  fill: var(--led);
+  opacity: 0.2;
+}
+.range path {
+  stroke: #ffffff27;
+  stroke-width: 1;
+}
+@container (width < 712px) {
+  .ranges {
+    grid-template-columns: 1fr;
+  }
+  .ranges section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .ranges .row {
+    grid-column: 1 / -1;
+  }
+}
+@container (width < 475px) {
+  .ranges section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rack {
+    gap: 2px;
+  }
+  .channel .read:not(.pin),
+  .channel output {
+    font-size: 10px;
+  }
+  .channel .read:not(.pin) {
+    letter-spacing: -0.3px;
+  }
+  .rail::before,
+  .rail::after {
+    width: 4px;
+  }
+  .throw::after {
+    width: 27px;
+  }
+}
+@container (width < 300px) {
+  .channel .read:not(.pin) {
+    font-size: 9px;
+  }
+  .channel output {
+    font-size: 9px;
+  }
+}

@@ -12,6 +12,7 @@ export const rippleDefaults = {
   rippleTwist: 0,
   rippleFoam: 0,
   rippleGlint: 0,
+  rippleScatter: 0.79,
 }
 export const rippleControls = {
   rippleSize: ['Ring height', 0, 3, 0.01, '×'],
@@ -25,6 +26,7 @@ export const rippleControls = {
   rippleTwist: ['Crest twist', -1, 1, 0.01, ''],
   rippleFoam: ['Crest foam', 0, 1, 0.01, ''],
   rippleGlint: ['Crest glint', 0, 3, 0.01, '×'],
+  rippleScatter: ['Glint breakup', 0, 1, 0.01, ''],
 } as const
 export const rippleAdvice = {
   rippleSize: 'Raise the impact waves from skips, splashes and the falling stream.',
@@ -38,6 +40,7 @@ export const rippleAdvice = {
   rippleTwist: 'Bend the ripple fronts into a rotating three-lobed spiral.',
   rippleFoam: 'Paint air bubbles on the crests of moving wakes.',
   rippleGlint: 'Concentrate the sun color on recent ripples.',
+  rippleScatter:'Separate a continuous strip of reflected light into small flecks on raised water. Zero gives graphic rings and one follows the light and surface slope.',
 }
 export const rippleUniforms = (s: Settings) => [
   s.rippleSize,
@@ -51,7 +54,7 @@ export const rippleUniforms = (s: Settings) => [
   s.rippleTwist,
   s.rippleFoam,
   s.rippleGlint,
-  0,
+  s.rippleScatter,
 ]
 
 function smooth(a: number, b: number, x: number) {

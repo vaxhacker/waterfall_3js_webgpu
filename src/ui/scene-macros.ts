@@ -160,6 +160,7 @@ export class SceneMacros extends SettingsPanel {
         >Name
         <input
           type="text"
+          aria-description="Rename this fader for the current scene. Enter applies the name and Escape cancels."
           maxlength=${macroLabelLimit}
           .value=${slot.label}
           @keydown=${(e: KeyboardEvent) => {
@@ -178,7 +179,9 @@ export class SceneMacros extends SettingsPanel {
           }}
       /></label>
       <label>Stop
-        <select aria-label=${'Set ' + slot.label + ' only'} @change=${(event: Event) => {
+        <select aria-label="Set ${slot.label} only"
+          aria-description="Move just this fader to its position in a variation. The other faders stay put."
+        @change=${(event: Event) => {
           const select = event.target as HTMLSelectElement
           if (scene === this.scene && select.value) this.tune({ [macroKeys[i]!]: Number(select.value) })
           select.selectedIndex = 0
@@ -207,6 +210,7 @@ export class SceneMacros extends SettingsPanel {
           : html`<input
                 type="search"
                 aria-label="Add slider"
+                aria-description="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
                 placeholder="Add a slider…"
                 .value=${this.query ?? ''}
                 @input=${(event: Event) => {
@@ -215,7 +219,11 @@ export class SceneMacros extends SettingsPanel {
               />
               ${matches.map((key) => {
                 const owner = map.find((other) => other.targets.some((t) => t.key === key))
-                return html`<button class="result" @click=${() => this.add(i, key)}>
+                return html`<button class="result"
+                  aria-description=${owner
+                    ? `Move this slider from ${owner.label} to ${slot.label}.`
+                    : `Assign this slider to ${slot.label}.`}
+                  @click=${() => this.add(i, key)}>
                   ${sliderLabel(key)}<small
                     >${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
                   >
@@ -225,7 +233,9 @@ export class SceneMacros extends SettingsPanel {
       }
       <button
         class="done"
+        aria-description="Close assignments and keep your changes."
         @click=${() => {
+          this.renderRoot.querySelector<HTMLButtonElement>('button.pin[aria-expanded="true"]')?.focus()
           this.editing = undefined
         }}
       >

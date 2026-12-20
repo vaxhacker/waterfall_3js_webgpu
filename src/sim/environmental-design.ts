@@ -45,7 +45,7 @@ export const waterfallInput = defineDials({
     200,
     0.1,
     '%',
-    'Follow the discharge crossing the crest. With travel delay, a change here reaches the plunge later.',
+    'Set the Crest lane gain. With travel delay, a change here reaches the plunge later.',
   ],
   senseSheet: [
     55,
@@ -54,7 +54,7 @@ export const waterfallInput = defineDials({
     200,
     0.1,
     '%',
-    'Sample three points along the accelerating curtain. Breakup and viscosity change how much energy reaches the pickup.',
+    'Sample three points along the accelerating curtain. Also adjust the strands peeling off into the Spray lane.',
   ],
   sensePlunge: [
     85,
@@ -63,7 +63,7 @@ export const waterfallInput = defineDials({
     200,
     0.1,
     '%',
-    'Follow the pressure where falling water lands. Wind, projection and twist can move the landing area.',
+    'Follow pressure where the falling water lands. Adjusts the Impact lane and rebounding drops in Spray.'
   ],
   sensePool: [
     38,

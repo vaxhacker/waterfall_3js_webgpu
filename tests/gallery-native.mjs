@@ -1,0 +1,308 @@
+// Optional offscreen review with the shipped render code and all materials.
+// See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
+import { deflateSync } from 'node:zlib'
+import { build } from 'esbuild'
+
+const opt = (key, fallback) =>
+  process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
+const width = Number(opt('width', '640'))
+assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
+const height = (width * 9) / 16
+const quality = opt('quality', 'High')
+const tag = opt('tag', 'opening')
+const cameraMargin = Number(opt('panel', '0'))
+const frames = Number(opt('frames', '1'))
+assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
+assert.ok(['Low', 'High', 'Ultra'].includes(quality))
+assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
+assert.match(tag, /^[a-z0-9_-]+$/i)
+const dir = join('.cache', 'review-' + tag)
+await mkdir(dir, { recursive: true })
+
+// Expose the atlas order to the test so material additions stay in sync.
+// The Node process only supplies decoded pixels. Mipmaps, meshes, the
+// simulation, material selection, drawing and effects use the app modules.
+async function bundle() {
+  const file = resolve(dir, 'scene-' + process.pid + '.mjs')
+  await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+      export { atlas, layers, streams, galaxy, MaterialStream } from './src/gpu/materials'
+      export { Renderer } from './src/gpu/renderer'
+      export { Stage } from './src/gpu/stage'
+      export { preset, presets, controls } from './src/sim/settings'
+      export { pngChunk, pngSignature } from './src/sim/png'
+      export { liveSettings, advanceLive } from './src/sim/modulation'
+      export { applyPatch } from './src/sim/recipe'
+      export { macroKeys } from './src/sim/macro-dials'
+      export { macroVariations } from './src/sim/macro-variations'
+      export { Sidechain } from './src/sim/sidechain'
+    `,
+    },
+    bundle: true,
+    target: 'es2022',
+    platform: 'node',
+    format: 'esm',
+    outfile: file,
+    loader: { '.wgsl': 'text', '.bin': 'binary' },
+    plugins: [
+      {
+        name: 'review-materials',
+        setup(b) {
+          b.onLoad({ filter: /[.]webp$/ }, ({ path }) => ({ contents: path, loader: 'text' }))
+          b.onLoad({ filter: /[/]gpu[/]materials[.]ts$/ }, async ({ path }) => ({
+            contents: (await readFile(path, 'utf8')) + '\nexport {layers,streams,galaxy}',
+            loader: 'ts',
+          }))
+        },
+      },
+    ],
+  })
+  try {
+    return await import(pathToFileURL(file).href)
+  } finally {
+    await unlink(file)
+  }
+}
+
+async function pixels(path, w, h) {
+  const file = join(dir, 'surface-' + process.pid + '.rgba')
+  try {
+    execFileSync('convert', [path, '-resize', w + 'x' + h + '!', '-depth', '8', 'rgba:' + file], {
+      stdio: 'inherit',
+    })
+    const raw = await readFile(file)
+    assert.equal(raw.length, w * h * 4, path)
+    return raw
+  } finally {
+    await unlink(file).catch(() => {})
+  }
+}
+
+async function materials(m, device) {
+  const atlas = m.atlas(device)
+  const source = new m.MaterialStream(device, atlas, () => {})
+  for (const [i, path] of m.layers.entries()) {
+    device.queue.writeTexture(
+      { texture: atlas, origin: [0, 0, i] },
+      await pixels(path, 2048, 2048),
+      { bytesPerRow: 8192 },
+      [2048, 2048],
+    )
+  }
+  source.mipmaps(0, m.layers.length, 0)
+  source.view = atlas.createView()
+  source.request = () => {}
+  const sky = device.createTexture({
+    size: [8192, 4096],
+    format: 'rgba8unorm',
+    mipLevelCount: 13,
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+  })
+  device.queue.writeTexture(
+    { texture: sky },
+    await pixels(m.galaxy, 8192, 4096),
+    { bytesPerRow: 32768 },
+    [8192, 4096],
+  )
+  source.mipmaps(0, 1, 0, sky)
+  source.galaxyView = sky.createView()
+  m.streams.set(atlas, source)
+  await device.queue.onSubmittedWorkDone()
+  return { atlas, sky }
+}
+
+function range(value, count) {
+  if (value === 'all') return Array.from({ length: count }, (_, i) => i)
+  return value.split(',').flatMap((part) => {
+    assert.match(part, /^\d+(-\d+)?$/)
+    const [lo, hi = lo] = part.split('-').map(Number)
+    assert.ok(hi >= lo && hi < count, part)
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
+  })
+}
+
+function png(m, rgba) {
+  const stride = 4 * width
+  const bytes = Buffer.alloc((1 + stride) * height)
+  for (let y = 0; y < height; y++) {
+    const at = y * stride
+    bytes.set(rgba.subarray(at, at + stride), at + y + 1)
+    // Save the RGB image as displayed on an opaque surface.
+    for (let i = at + y + 4; i < at + y + stride + 1; i += 4) bytes[i] = 255
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 6], 8)
+  return Buffer.concat([
+    m.pngSignature,
+    m.pngChunk('IHDR', head),
+    m.pngChunk('IDAT', deflateSync(bytes, { level: 2 })),
+    m.pngChunk('IEND', new Uint8Array()),
+  ])
+}
+
+function bank(m, base, variation) {
+  if (variation === 'base') return base
+  const edit = /^([a-zA-Z][a-zA-Z0-9]*):(-?\d+(?:\.\d+)?)$/.exec(variation)
+  if (edit) {
+    const [, key, n] = edit
+    const value = Number(n)
+    assert.ok(Object.hasOwn(m.controls, key), key)
+    const [, min, max] = m.controls[key]
+    assert.ok(value >= min && value <= max, variation)
+    return m.applyPatch(base, { [key]: value })
+  }
+  const pads = m.macroVariations(base)
+  assert.match(variation, /^(v[0-7]|0|50|100)$/)
+  const positions = variation.startsWith('v')
+    ? pads[Number(variation.slice(1))]?.positions
+    : m.macroKeys.map(() => Number(variation))
+  assert.ok(positions, variation + ' unavailable')
+  return m.applyPatch(base, Object.fromEntries(m.macroKeys.map((k, i) => [k, positions[i]])))
+}
+
+// Small image statistics flag dark, washed out or unresponsive variants
+// for visual inspection. These measurements are never aesthetic scores.
+function measure(pixels, reference) {
+  let black = 0,
+    white = 0,
+    mean = 0,
+    changed = 0,
+    error = 0
+  const count = pixels.length / 4
+  for (let p = 0; p < pixels.length; p += 4) {
+    const y = 0.2126 * pixels[p] + 0.7152 * pixels[p + 1] + 0.0722 * pixels[p + 2]
+    mean += y
+    if (y < 8) black++
+    if (y > 247) white++
+    if (reference) {
+      const distance =
+        Math.abs(pixels[p] - reference[p]) +
+        Math.abs(pixels[p + 1] - reference[p + 1]) +
+        Math.abs(pixels[p + 2] - reference[p + 2])
+      error += distance
+      if (distance > 3) changed++
+    }
+  }
+  const delta = reference
+    ? { meanAbsoluteDifference: error / (3 * count), pixelsAboveOne: changed }
+    : undefined
+  return { black: black / count, white: white / count, mean: mean / count, delta }
+}
+
+async function expose(m, device, renderer, output, readback, base, label, comparison) {
+  const stage = new m.Stage()
+  stage.attach(renderer)
+  const { sim, camera } = stage
+  const detector = new m.Sidechain(() => undefined)
+  const keys = new Set()
+  const dt = 1 / 30
+  camera.frame(base)
+  renderer.clear()
+  for (let i = 0; i < frames; i++) {
+    const s = m.liveSettings(base, sim, detector)
+    detector.syncWater(sim, s)
+    renderer.syncTerrain(s, sim)
+    camera.advance(dt, s, keys)
+    detector.observeArea(s, sim, camera.camera)
+    const steps = m.advanceLive(sim, dt, base, s, detector)
+    camera.update(width / height, s.fov, cameraMargin, s, sim.terrain)
+    stage.draw(output, s, steps, dt, cameraMargin)
+    if (i < frames - 1) await device.queue.onSubmittedWorkDone()
+  }
+  const cmd = device.createCommandEncoder()
+  cmd.copyTextureToBuffer({ texture: output }, { buffer: readback, bytesPerRow: width * 4 }, [width, height])
+  device.queue.submit([cmd.finish()])
+  await readback.mapAsync(GPUMapMode.READ)
+  let picture
+  try {
+    const data = new Uint8Array(readback.getMappedRange())
+    picture = measure(data, comparison.reference)
+    comparison.reference ??= data.slice()
+    await writeFile(join(dir, label + '.png'), png(m, data))
+  } finally {
+    readback.unmap()
+    detector.disconnect()
+  }
+  return {
+    picture,
+    time: sim.time,
+    eye: camera.camera.position.toArray(),
+    look: camera.camera.getWorldDirection(camera.camera.position.clone()).toArray(),
+  }
+}
+
+async function review(m, device, indices, variations) {
+  const { atlas, sky } = await materials(m, device)
+  const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
+  const output = device.createTexture({
+    size: [width, height],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  })
+  const readback = device.createBuffer({
+    size: width * height * 4,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  })
+  try {
+    for (const index of indices) {
+      const comparison = {}
+      for (const variant of variations) {
+        const title = m.presets[index].name
+        const label =
+          String(index).padStart(3, '0') + (variant === 'base' ? '' : '-' + variant.replace(':', '_'))
+        const s = { ...bank(m, m.preset(index), variant), quality }
+        const t = performance.now()
+        const shot = await expose(m, device, renderer, output, readback, s, label, comparison)
+        const elapsed = (performance.now() - t) / 1000
+        console.log(label, title, elapsed.toFixed(2))
+        await writeFile(
+          join(dir, label + '.json'),
+          JSON.stringify({ index, title, variant, width, height, frames, quality, cameraMargin, ...shot }),
+        )
+      }
+    }
+  } finally {
+    readback.destroy()
+    output.destroy()
+    renderer.destroy()
+    atlas.destroy()
+    sky.destroy()
+  }
+}
+
+const m = await bundle()
+const indices = range(opt('indices', '0'), m.presets.length)
+const variations = opt('variations', 'base').split(',')
+if (process.argv.includes('--list')) {
+  for (const i of indices) {
+    for (const v of variations) bank(m, m.preset(i), v)
+    console.log(i, m.presets[i].name, variations.length)
+  }
+} else {
+  assert.ok(process.env.CASCADE_DAWN, 'Set CASCADE_DAWN to the local WebGPU binding')
+  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  Object.assign(globalThis, globals)
+  const gpu = create([])
+  const adapter = await gpu.requestAdapter()
+  assert.ok(adapter, 'No WebGPU adapter')
+  const device = await adapter.requestDevice()
+  const errors = []
+  device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
+  try {
+    await review(m, device, indices, variations)
+    await device.queue.onSubmittedWorkDone()
+    assert.deepEqual(errors, [])
+  } finally {
+    device.destroy()
+  }
+}

@@ -1,3 +1,5 @@
+import './rain-camera.test.mjs'
+import './living-score.test.mjs'
 import './documentation.test.mjs'
 import './parameters.test.mjs'
 import './release-audit.test.mjs'
@@ -5,8 +7,17 @@ import './sharing.test.mjs'
 import './pictures.test.mjs'
 import './photo.test.mjs'
 import './stability.test.mjs'
+import './webgpu-audit.test.mjs'
+import './render-13.test.mjs'
+import './color.test.mjs'
+import './print-curve.test.mjs'
+import './paint-cycle.test.mjs'
+import './break-score.test.mjs'
+import './probe.test.mjs'
+import './zone-effects.test.mjs'
 import './macro-sessions.test.mjs'
 import './cataract.test.mjs'
+import './branches.test.mjs'
 import './web-worlds.test.mjs'
 import './syrup.test.mjs'
 import './machines.test.mjs'
@@ -14,15 +25,22 @@ import './foundry.test.mjs'
 import './basin.test.mjs'
 import './planetarium.test.mjs'
 import './terraces.test.mjs'
+import './forge.test.mjs'
 import './places.test.mjs'
 import './scene-search.test.mjs'
-import './meridian.test.mjs'
+import './waterfront.test.mjs'
 import './pacing.test.mjs'
 import './device-budget.test.mjs'
 import './reconstruction.test.mjs'
 import './suspended.test.mjs'
 import './lens-contacts.test.mjs'
 import './water-light.test.mjs'
+import './foam.test.mjs'
+import './ribbon-edges.test.mjs'
+import './wet-patterns.test.mjs'
+import './monitor.test.mjs'
+import './bank-camera.test.mjs'
+import './ballast.test.mjs'
 import './close-focus.test.mjs'
 import './replay.test.mjs'
 import './animated.test.mjs'
@@ -32,6 +50,9 @@ import './motes.test.mjs'
 import './steam.test.mjs'
 import './fire.test.mjs'
 import './sidechain.test.mjs'
+import './multiband.test.mjs'
+import './scene-sensors.test.mjs'
+import './glue.test.mjs'
 import './audio.test.mjs'
 import './environmental.test.mjs'
 import './random.test.mjs'
@@ -39,6 +60,7 @@ import './skipping.test.mjs'
 import './landmarks.test.mjs'
 import './station.test.mjs'
 import './river.test.mjs'
+import './dye.test.mjs'
 import './crest.test.mjs'
 import './rendering.test.mjs'
 import './scene-preparation.test.mjs'
@@ -56,6 +78,8 @@ const { outputFiles } = await build({
     export {reels} from './src/sim/reels'
     export * from './src/sim/saver'
     export * from './src/sim/recipe'
+    export { macroKeys } from './src/sim/macro-dials'
+    export { makeTarget, readMacros } from './src/sim/macros'
     export * from './src/sim/liquid-mix'
     export * from './src/sim/cascade'
     export {liquids} from './src/sim/liquids'
@@ -121,6 +145,9 @@ const {
   CascadeTransit,
   exactValue,
   sceneRecipe,
+  macroKeys,
+  makeTarget,
+  readMacros,
   applyPatch,
   editMapping,
   menuChoices,
@@ -974,7 +1001,7 @@ test('random order exhausts the other scenes and never immediately repeats', () 
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 23 + reels.length)
+  assert.equal(tours.length, 25 + reels.length)
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -1546,7 +1573,8 @@ test('screensavers share geometry batches and ship silent in ordinary worlds', (
   assert.equal(checker.instances({ ...s, checkerBall: 0.5 }), 1)
   assert.equal(checker.geometry.vertices, 64 * 32 * 6)
   assert.equal(identify(63, s).label, 'Checkerball')
-  assert.deepEqual(meshes.map((item) => item.id), ['toaster', 'toast'])
+  assert.deepEqual(meshes.map((item) => item.id), ['monitor', 'toaster', 'toast'])
+  assert.equal(identify(104, s).label, 'CRT monitor')
   for (const item of meshes) {
     assert.equal(item.instances(preset(0)), 0)
     const geometry = item.geometry.generate(0)
@@ -1637,6 +1665,12 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
     if (typeof v !== 'object') assert.ok(searchSettings(k).includes(k), 'Unsearchable ' + k)
   for (const [name, target] of catalogue) {
     let state = defaults
+    // Set fader positions with the slots empty before assigning children.
+    // Otherwise an automatic macro could move a newly entered control.
+    if (target.macroMap.length) {
+      const slots = target.macroMap.map(({ label }) => ({ label, targets: [] }))
+      state = applyPatch(state, { macroMap: readMacros(slots) })
+    }
     for (const key of sceneRecipe(target)) {
       const value = target[key],
         message = `${name} • ${key} ${value}`
@@ -1644,6 +1678,19 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       else if (typeof value === 'string') assert.ok(menuChoices[key][1].includes(value), message)
       else assert.ok(typeof value === 'boolean' && switches[key], message)
       state = applyPatch(state, { [key]: value })
+    }
+    if (target.macroMap.length) {
+      const slots = target.macroMap.map(({ label, targets }, i) => ({
+        label,
+        targets: targets.map(({ key, low, high, curve }) => {
+          // The editor captures home and position when the child is added.
+          // Only endpoints and curve may be entered manually.
+          assert.equal(exactValue(key, String(low)), low, key)
+          assert.equal(exactValue(key, String(high)), high, key)
+          return { ...makeTarget(state, macroKeys[i], key), low, high, curve }
+        }),
+      }))
+      state = applyPatch(state, { macroMap: readMacros(slots) })
     }
     const routes = {}
     for (const [key, mask] of Object.entries(target.routes)) {
@@ -1656,7 +1703,8 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
         if (amount === undefined && !range) continue
         const pct = Math.round((amount ?? 1) * 100)
         assert.ok(Math.abs(pct) <= 100)
-        state = { ...state, ...editMapping(state, { key, bit, amount: pct / 100, range }) }
+        const lane = bit === 16 ? target.chainLanes[key] : undefined
+        state = { ...state, ...editMapping(state, { key, bit, amount: pct / 100, range, lane }) }
       }
     }
     const result = { ...state, routes }

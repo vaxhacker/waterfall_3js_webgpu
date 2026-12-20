@@ -300,14 +300,6 @@ The shots to revisit are 144, 147, 168, 193, 217, 235, 277 and 404. The numbers 
 | 225 | [Last Call at the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ru34qk) | Keep | A magenta arch frames the pink fall. The bands of light return across the wet steps. |
 | 226 | [The Levee Burns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=unnka7) | [Revised](art-pass/227.webp) | A familiar dark cave interrupted the canal sequence. A tilted view catches hard rain, cyan water and a single orange spark bed. |
 | 227 | [Dial Tone at Sunrise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kefjad) | Keep | Returning to the palms in cool dawn light resolves the earlier pink view. |
-| 228 | [Vesper Quay](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l66uok) | Keep | The path lights draw the eye across water to a broad fall and a clear tower silhouette. |
-| 229 | [The Saltfern Mill](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13y32fx) | Keep | The wheel sits clear of the split water with spray visible at the posts. |
-| 230 | [Bellglass Sound](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mbxsdv) | Keep | From the raised dock both the boat and the deeper shapes have a clear relation to the spill. |
-| 231 | [The Two Moons of Rimewatch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qmgdij) | Keep | The dark tower is reflected in the cold foreground. Both moons clear the upper edge. |
-| 232 | [The Clockmaker’s Well](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19qro8i) | Keep | The face of the clock is readable on its plinth and leaves an entire stream visible beside it. |
-| 233 | [The Tide That Climbs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v9cub9) | Keep | The tilted current and rain lead into the wheel. The base stays visible in the disturbed water. |
-| 234 | [A Star Between the Shells](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7j94va) | Keep | The orrery and its reflection line up against an open part of the sky. |
-| 235 | [First Boat at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=le3lhr) | Watch | The boat meets the dock convincingly. The tower, orrery and wheel still compete in this final group shot. |
 | 236 | [Single Thread](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rqmpcz) | Keep | The single white thread resolves into an illuminated dot and a fine reflection. |
 | 237 | [Three Measures of Chalk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i47isi) | Keep | Thin parallel lines remain visible against the pale rock down to the blue pool. |
 | 238 | [Red at a Distance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xsl3ex) | [Revised](art-pass/239.webp) | The disc sat on a ridge above a broken current. Mars now clears the skyline above one continuous blue seam in the ice. |
@@ -410,7 +402,6 @@ The shots to revisit are 144, 147, 168, 193, 217, 235, 277 and 404. The numbers 
 | 325 | [Inside the Petal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18cn33i) | Study | The opening in the print nearly fills with yellow and red. A mint-green edge still marks the landing. |
 | 326 | [Soft Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sqmbe6) | Keep | Opposed wrists frame the bright stream and carry the purple tint into the foreground. |
 | 327 | [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98) | Keep | Hollow sockets, aged stone and muted water distinguish this skull from the comic pair. |
-| 328 | [A Measure of Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jlfbrx) | Keep | The orrery is grounded on the near walkway. The diagram fits above the left columns. |
 | 329 | [The Lacquer Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14xm90q) | Study | Red hatching and the dark circular eclipse survive the bright gray texture. |
 | 330 | [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip) | Keep | White scratches outline a clear fall and its reflection even at thumbnail scale. |
 | 331 | [Neon Mycelium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e6ghhg) | Study | Luminous green ribs pick out the descending line through deep black. |
@@ -424,7 +415,6 @@ The shots to revisit are 144, 147, 168, 193, 217, 235, 277 and 404. The numbers 
 | 339 | [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) | Keep | Low sun brushes the top of the beacon and reappears to the right of the spray. |
 | 340 | [The Mill Without a Key](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uvj1om) | Study | A yellow wheel stands out through the heavy dither. Its lower rim meets the blue surface beside the flow. |
 | 341 | [Customs on Europa](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jrhe9y) | Study | A worker at the foot of the crane gives scale to the otherwise abstract three-color sky. |
-| 342 | [First World.wrl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d0cnlc) | Study | The ring model has a solid base. The angular bands of color suit this early 3D demonstration. |
 | 343 | [Wireframe Island](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a8uxa6) | Study | Four pale jets cross the wire mesh and reach a strong reflection. |
 | 344 | [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) | Study | The sideways angle is legible because of the receding windows and central fall. |
 | 345 | [After the Test Card](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fieklo) | Study | A bouncing red sphere shares the floor pattern. The narrow fall behind it gives the movement scale. |

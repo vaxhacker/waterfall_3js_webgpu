@@ -11,6 +11,10 @@ const { outputFiles } = await build({
     export {preset,presets} from './src/sim/settings'
     export {morph} from './src/sim/slides'
     export {Stage} from './src/gpu/stage'
+    export { CameraRig } from './src/sim/camera'
+    export { alignShots, matchRecipes } from './src/sim/match-cut'
+    export { transitionDefaults } from './src/sim/transition'
+    export { waterMark } from './src/sim/shot'
   `,
   },
   bundle: true,
@@ -20,9 +24,19 @@ const { outputFiles } = await build({
   target: 'es2022',
   loader: { '.bin': 'binary' },
 })
-const { Crossfader, validateSettings, preset, presets, morph, Stage } = await import(
-  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
-)
+const {
+  Crossfader,
+  validateSettings,
+  preset,
+  presets,
+  morph,
+  Stage,
+  CameraRig,
+  alignShots,
+  matchRecipes,
+  transitionDefaults,
+  waterMark,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const lunar = presets.findIndex((p) => p.name === 'Lunar Falls')
 const source = { index: 0, settings: { ...preset(0), flow: 7, accentHue: 350, quality: 'Low' } }
 const create = () => new Crossfader(source, lunar)
@@ -311,4 +325,154 @@ test('intermediate light, lens and opacity values stay continuous, paired settin
   near(next.settings.glassOpacity, 50 + 11 * 0.15625)
   near(next.target.glassOpacity, next.settings.glassOpacity)
   assert.equal(first.settings.glassOpacity, 60.15625)
+})
+
+test('Match lines up two picked points and their optical scale before the cut, without touching the live poses', () => {
+  const a = { rig: new CameraRig(), settings: preset(0) },
+    b = { rig: new CameraRig(), settings: preset(lunar) }
+  const tune = {
+    ...transitionDefaults,
+    matchFrom: 4,
+    matchTo: 4,
+    matchAX: -1,
+    matchAY: 3.1,
+    matchAZ: 0,
+    matchBX: 0.84,
+    matchBY: 1.4,
+    matchBZ: -2.6,
+    matchX: 44,
+    matchY: 42,
+    matchZoom: 100,
+    matchLimit: 50,
+  }
+  const update = () => {
+    for (const { rig } of [a, b]) rig.update(16 / 9, 49, 0.013)
+  }
+  const pointA = a.rig.target.clone().set(tune.matchAX, tune.matchAY, tune.matchAZ)
+  const pointB = b.rig.target.clone().set(tune.matchBX, tune.matchBY, tune.matchBZ)
+  const onScreen = (rig, p) => p.clone().applyMatrix4(rig.vp)
+  for (const progress of [0.49, 0.5, 0.51, 0.49]) {
+    update()
+    const before = a.rig.camera.position.clone()
+    assert.equal(alignShots(a, b, tune, progress), Number(progress >= 0.5))
+    const p = onScreen(a.rig, pointA),
+      q = onScreen(b.rig, pointB)
+    near(p.x, q.x)
+    near(p.y, q.y)
+    near(p.x, -0.12)
+    near(p.y, 0.16)
+    near(before.distanceTo(a.rig.camera.position), 0)
+    near(q.clone().applyMatrix4(b.rig.inverse).distanceTo(pointB), 0)
+    const scale = (rig, pt) =>
+      rig.camera.projectionMatrix.elements[5] / -pt.clone().applyMatrix4(rig.camera.matrixWorldInverse).z
+    near(scale(a.rig, pointA), scale(b.rig, pointB))
+  }
+  update()
+  const before = a.rig.vp.clone()
+  near(alignShots(a, b, { ...tune, matchBlend: 60 }, 0.5), 0.5)
+  update()
+  assert.deepEqual(a.rig.vp, before, 'camera.update resets film shift')
+  for (const t of [0, 1]) {
+    assert.equal(alignShots(a, b, tune, t), t)
+    assert.deepEqual(a.rig.vp, before)
+  }
+})
+
+test('each Match recipe can be scrubbed back to the same framing at the splice', () => {
+  const a = { rig: new CameraRig(), settings: preset(0) }
+  const b = { rig: new CameraRig(), settings: preset(lunar) }
+  const shots = [a, b]
+  a.rig.radius = 16
+  b.rig.radius = 23
+  const reset = () => {
+    for (const { rig } of shots) rig.update(16 / 9, 49, 0)
+  }
+  const positions = () => shots.flatMap(({ rig }) => rig.vp.toArray())
+  reset()
+  const start = positions()
+  for (const { name, patch } of matchRecipes) {
+    const tune = { ...transitionDefaults, ...patch }
+    const run = (t) => {
+      reset()
+      const opacity = alignShots(a, b, tune, t)
+      const matrices = positions()
+      assert.ok(matrices.every(Number.isFinite), name)
+      return { opacity, matrices }
+    }
+    const forward = Array.from({ length: 101 }, (_, i) => run(i / 100))
+    assert.deepEqual(forward[0], { opacity: 0, matrices: start }, name)
+    assert.deepEqual(forward.at(-1), { opacity: 1, matrices: start }, name)
+    assert.notDeepEqual(forward[50].matrices, start, name)
+    near(forward[50].opacity, tune.matchBlend ? 0.5 : 1)
+    for (let i = 100; i > 0; i--) {
+      assert.ok(forward[i].opacity >= forward[i - 1].opacity, name)
+      assert.deepEqual(run(i / 100), forward[i], name)
+    }
+  }
+})
+
+test('Match softens to a plain dissolve when no safe line of sight exists', () => {
+  const a = { rig: new CameraRig(), settings: source.settings },
+    b = { rig: new CameraRig(), settings: preset(lunar) }
+  a.rig.update(16 / 9, 47, 0)
+  b.rig.update(16 / 9, 47, 0)
+  const before = a.rig.vp.clone()
+  const check = (view, patch = {}) => {
+    near(alignShots(a, view, { ...transitionDefaults, ...patch }, 0.41), 0.41)
+    assert.deepEqual(a.rig.vp, before)
+  }
+  check({ ...b, terrain: { at: () => 22 } })
+  check({ ...b, settings: { ...b.settings, riverEnabled: false, flow: 0, freeze: 0 } })
+  check(b, { matchTo: 4, matchBX: 0, matchBY: 0, matchBZ: 42 })
+  check(b, { matchTo: 4, matchBX: 139, matchBY: 132, matchBZ: 0 })
+  b.rig.reducedMotion = true
+  check(b)
+})
+
+test('centering a hard Match cut gives camera, capture and controls to the scene on screen', () => {
+  const mix = create()
+  mix.mode = 'Match'
+  mix.shape = { ...mix.shape, matchFrom: 3, matchTo: 3, matchBlend: 0 }
+  const views = ['A', 'B'].map((side) => {
+    const rig = new CameraRig()
+    rig.update(16 / 9, 49, 0)
+    return { rig, settings: mix.slot(side).settings }
+  })
+  mix.seek(0.5)
+  assert.equal(alignShots(views[0], views[1], mix.shape, mix.frame().progress), 1)
+  assert.equal(mix.active.index, lunar)
+  assert.equal(mix.frame().incoming, true)
+  assert.equal(mix.near, 'B')
+  mix.swap()
+  assert.equal(mix.side, 'A')
+  assert.equal(Crossfader.restore(mix.serialize()).active.index, lunar)
+  mix.play()
+  mix.advance(0.1)
+  assert.ok(mix.position > 0.5)
+  mix.seek(0.5)
+  mix.capture('B')
+  assert.equal(mix.slot('B').index, lunar)
+})
+
+test('A/B Match keeps each world intact through scrubs, swaps and URL restore', () => {
+  const mix = create()
+  mix.mode = 'Match'
+  mix.shape = { ...mix.shape, matchFrom: 1, matchTo: 4, matchBX: -3, matchBZ: 0.8, matchBlend: 37 }
+  const a = mix.slot('A').settings,
+    b = mix.slot('B').settings
+  for (const t of [0.1, 0.5, 0.63, 1, 0.35]) {
+    mix.seek(t)
+    const f = mix.frame()
+    assert.equal(f.settings, t > 0.5 ? b : a)
+    assert.equal(f.target, t > 0.5 ? a : b)
+    assert.equal(f.progress, t)
+  }
+  mix.swap()
+  const state = mix.serialize()
+  const copy = Crossfader.restore(state)
+  assert.equal(copy.mode, 'Match')
+  assert.equal(copy.flipped, true)
+  near(copy.frame().progress, 0.35)
+  assert.deepEqual(copy.shape, mix.shape)
+  assert.throws(() => Crossfader.restore({ ...state, shape: { matchFrom: 1.3 } }))
 })

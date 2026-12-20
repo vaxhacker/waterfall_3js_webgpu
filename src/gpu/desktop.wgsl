@@ -36,7 +36,7 @@ struct Skyline {
   let cells=uv*vec2f(round(4.41*width),round(4.1*lift));
   return Skyline(clip(p),p,cells,vec4f(f32(part),f32(face),key,row));
 }
-@fragment fn skylineFS(v:Skyline)->@location(0)vec4f{
+@fragment fn skylineFS(v:Skyline)->ZonePixel{
   let part=v.info.x;
   let key=v.info.z;
   let time=g.eye.w*g.enamel.w;
@@ -70,5 +70,6 @@ struct Skyline {
   }
   if(part==3.){lit+=power*vec3f(4.17,.098,.023)*smoothstep(.23,.76,sin(time*6.7+key));}
   let fog=.31*v.info.w;
-  return vec4f(atmospheric(v.p,mix(lit,vec3f(.051,.065,.12),fog)),102.);
+  return gradeSample(vec4f(atmospheric(v.p,mix(lit,vec3f(.051,.065,.12),fog)),102.),
+    Z_STONE,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

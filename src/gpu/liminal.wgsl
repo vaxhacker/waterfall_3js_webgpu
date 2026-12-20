@@ -4,35 +4,60 @@ fn hallTint(angle:f32,purity:f32)->vec3f{
  let dye=.5+.5*cos(angle+vec3f(0.,-2.0944,2.0944));
  return mix(vec3f(1.),dye*dye,purity);
 }
-fn ballastLevel(p:vec3f)->f32{
- let index=floor((p.z+3.26)/g.hall.z);
- let side=select(-43.,19.,p.x>-.72);
- let key=hash(216.3+index*3.41+side);
- let dip=sin(g.eye.w*g.ballast.y*6.283+key*4.13);
- return step(g.tubes.w,key)*g.tubes.x*(1.-g.ballast.x*(.55+.45*dip));
+fn tubeCircuit(p:vec3f)->vec4f{
+ let row=clamp(floor((p.z+3.26)/g.hall.z),0.,max(0.,g.hall.x-1.));
+ return g.circuits[2u*u32(row)+select(0u,1u,p.x>-.72)];
+}
+// Clip both light vectors to the luminous part of the tube. Diffuse
+// energy uses the closest point to the surface, glossy energy uses the
+// point nearest the reflected ray, which gives a streak in wet tile.
+fn tubeSpill(row:f32,side:u32,p:vec3f,n:vec3f,ray:vec3f,c:vec3f,rough:f32)->vec3f{
+ let color=g.circuits[u32(row)*2u+side].rgb;
+ let signX=select(-1.,1.,side>0u);
+ let zc=(row+.5)*g.hall.z-3.26;
+ let offset=vec3f(-.72+(g.hall.y-g.tubeSpread.z)*signX,g.hall.w-.752,zc)-p;
+ let end=g.hall.z*.24;
+ let nearest=offset-vec3f(0.,0.,clamp(offset.z,-end,end));
+ let dist2=dot(nearest,nearest);
+ let l=nearest*inverseSqrt(max(.001,dist2));
+ let bounce=(.23+.37*sat(n.y))*g.tubeBody.y;
+ let diffuse=c*(1.32*sat(dot(n,l))+bounce);
+ let t=max(0.,dot(offset.xy,ray.xy)/max(1e-5,dot(ray.xy,ray.xy)));
+ let brightest=offset+vec3f(0.,0.,clamp(ray.z*t-offset.z,-end,end));
+ let r=brightest*inverseSqrt(max(.001,dot(brightest,brightest)));
+ let blur=sat(.66*rough+.26*g.tubeSpread.x);
+ let highlight=pow(sat(dot(ray,r)),mix(139.,6.,blur))*(1.-rough);
+ let distance2=dist2/(g.tubeBody.z*g.tubeBody.z);
+ return color*(diffuse+.81*g.tubeBody.w*highlight)*6.4/(distance2+.72+3.6*g.tubeSpread.x);
+}
+fn tubeRow(row:f32,p:vec3f,n:vec3f,ray:vec3f,c:vec3f,rough:f32)->vec3f{
+ let right=smoothstep(-.72-g.hall.y,-.72+g.hall.y,p.x);
+ let leftLight=tubeSpill(row,0u,p,n,ray,c,rough);
+ let rightLight=tubeSpill(row,1u,p,n,ray,c,rough);
+ return mix(leftLight,rightLight,right)+g.tubeSpread.y*.26*mix(rightLight,leftLight,right);
 }
 fn hallSpill(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  if(g.hall.x<.5||g.tubes.x==0.){return vec3f(0.);}
- let zc=clamp(floor((p.z+3.26)/g.hall.z),0.,g.hall.x-1.)*g.hall.z+g.hall.z*.5-3.26;
- let signX=select(-1.,1.,p.x>-.72);
- let pos=vec3f(-.72+g.hall.y*signX,g.hall.w-.73,zc);
- let dest=pos+vec3f(0.,0.,clamp(p.z-zc,-g.hall.z*.24,g.hall.z*.24));
- let toLamp=dest-p;
- let distance2=dot(toLamp,toLamp);
- let dir=toLamp*inverseSqrt(max(.001,distance2));
- let nl=sat(dot(dir,n));
- let bounce=.23+.37*sat(n.y);
- let spec=pow(sat(dot(reflect(-v,n),dir)),mix(96.,5.,rough))*(1.-rough);
- let diffuse=c*(nl*1.32+bounce)+spec*.86;
- return hallTint(g.tubes.y,g.tubes.z)*ballastLevel(pos)*diffuse*6.4/(distance2+2.1);
+ let row=clamp((p.z+3.26)/g.hall.z-.5,0.,g.hall.x-1.);
+ let ray=reflect(-v,n);
+ let a=tubeRow(floor(row),p,n,ray,c,rough);
+ let b=tubeRow(ceil(row),p,n,ray,c,rough);
+ let soft=.059+.441*g.tubeSpread.y;
+ let blend=smoothstep(.5-soft,.5+soft,fract(row));
+ return g.tubes.x*mix(a,b,blend);
 }
 fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
  let tint=hallTint(g.ceramic.z,g.ceramic.w);
- let bulb=hallTint(g.tubes.y,g.tubes.z);
+ let current=tubeCircuit(p);
+ let bulb=current.rgb;
  let dry=1.-smoothstep(.0,.54,p.y);
  if(finish==104){
-   let strip=ballastLevel(p);
-   return FoundrySurface(vec3f(.34),n,.23,.2,bulb*strip*4.71);
+   let ends=abs(fract((p.z+3.26)/g.hall.z)-.5)/.24;
+   let wear=smoothstep(.62,1.01,ends)*g.tubeBody.x;
+   let filaments=smoothstep(.76,.98,ends)*current.w;
+   let filament=vec3f(1.,.177,.024)*filaments;
+   let emission=bulb*(1.-.87*wear)*4.71+1.24*filament;
+   return FoundrySurface(vec3f(.29-.18*wear),n,.23,.2,emission*g.tubes.x);
  }
  if(finish==105){
     let side=select(-1.,1.,p.x>-.72);
@@ -47,7 +72,7 @@ fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
     return FoundrySurface(select(vec3f(.18,.214,.208),vec3f(.041,.047,.04),finish==103),n,.195,.82,vec3f(0.));
  }
  if(finish==110||finish==111){
-    let level=select(.84,1.86,finish==110)*ballastLevel(p);
+    let level=select(.84,1.86,finish==110)*g.tubes.x;
     return FoundrySurface(vec3f(.29),n,.21,.13,bulb*level);
  }
  if(finish==112){
@@ -56,7 +81,7 @@ fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
  }
  if(finish==113){
     let brush=.76+.25*noise(p.xy*vec2f(2.,73.));
-    let glow=bulb*ballastLevel(p)*.024*pow(1.-sat(dot(n,v)),2.);
+    let glow=bulb*g.tubes.x*.024*pow(1.-sat(dot(n,v)),2.);
     return FoundrySurface(tint*brush*.029,n,.34,.46,glow);
  }
  let side=abs(n.x)>abs(n.z);
@@ -107,7 +132,7 @@ fn hallMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,px:f32)->FoundrySurface{
  if(finish==109){
    let bay=fract((-p.z-3.26)/g.hall.z);
    let wash=exp(-abs(bay-.36)*g.hall.z*1.64)*smoothstep(.17,3.,p.y-g.glaze.w);
-   sheen=bulb*ballastLevel(p)*color*(.064+1.87*wash);
+   sheen=bulb*g.tubes.x*color*(.064+1.87*wash);
  }
  return FoundrySurface(color,norm,rough,.085*gloss,sheen);
 }

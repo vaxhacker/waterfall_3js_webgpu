@@ -6,20 +6,7 @@ The same problem showed up in two very different places. The oil in *Motor Oil M
 
 ## After the review
 
-The [98 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
-
-### Check the camera in Chrome
-
-![Twelve shots from the 1.2 review](renders/Views-120.webp)
-
-Each row goes from left to right. The Other End uses the same Dawn render as the comparison page. For the other eleven shots the headless Chrome run uses WebGPU on SwiftShader, 512 × 288, High, SDR, a stationary camera at the end of the entrance, and a paused simulation. Thundersnow uses the first flash. The [quality test](tests/quality.mjs) checks scene identity, requested detail, reported browser errors and image range. A visible image still needs a composition review.
-
-| Left | Centre | Right |
-| --- | --- | --- |
-| Hidden Sanctuary | Thundersnow | Before the Plunge |
-| The Clockmaker’s Well | Blackwater Exchange | Cloud Customs |
-| The Other End | The Big Drip | The Bronze Giant |
-| The Windmill Demo | Rain on the Desktop | Flood Control Room |
+The [90 paired views](docs/reviews/SCENES.md) keep each earlier frame beside a fresh render. The new pictures use the production shaders with High detail, a settled camera and a loaded atlas. Differences in resolution, weather, wave phase and framing make these a composition check. The table below records the original review.
 
 ### Why Saturn still jumped
 
@@ -69,7 +56,6 @@ Scores run in order from art direction to scene identity to physics and audio.
 | Open scene | Three scores | Mean | Review |
 | --- | --- | ---: | --- |
 | [Beyond the Western Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=sazqub) | 9.4 · 9.4 · 8.8 | 9.20 | [No. 371](docs/reviews/351–400.md#scene-371) |
-| [Vesper Quay](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l66uok) | 9.5 · 9.4 · 8.7 | 9.20 | [No. 229](docs/reviews/201–250.md#scene-229) |
 | [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) | 9.4 · 9.3 · 8.8 | 9.17 | [No. 98](docs/reviews/051–100.md#scene-98) |
 | [Multnomah Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qbu8ls) | 9.3 · 9.4 · 8.8 | 9.17 | [No. 139](docs/reviews/101–150.md#scene-139) |
 | [The Last Bend](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dx9o7b) | 9.3 · 9.3 · 8.8 | 9.13 | [No. 356](docs/reviews/351–400.md#scene-356) |

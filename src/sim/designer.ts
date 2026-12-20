@@ -23,6 +23,10 @@ export const designerDefaults = {
   fallFocus: 45,
   fallBands: 0,
   fallGap: 0,
+  fallIrregularity: 0,
+  fallNotch: 0,
+  fallFray: 0,
+  fallTrickle: 0,
   fallTwist: 0,
   fallPleat: 0,
   fallBend: 0,
@@ -37,6 +41,10 @@ export const designerControls = {
   fallFocus: ['Waist position', 12, 88, 1, '%'],
   fallBands: ['Ribbon count', 0, 10, 1, ''],
   fallGap: ['Gap adjustment', -80, 80, 1, '%'],
+  fallIrregularity: ['Uneven spacing', 0, 100, 1, '%'],
+  fallNotch: ['Notch pattern', 0, 360, 1, '°'],
+  fallFray: ['Frayed edges', 0, 100, 1, '%'],
+  fallTrickle: ['Thread flow', 0, 100, 1, '%'],
   fallTwist: ['Extra twist', -720, 720, 1, '°'],
   fallPleat: ['Pleat depth', 0, 0.72, 0.01, 'm'],
   fallBend: ['Side bend', -3, 3, 0.01, 'm'],
@@ -53,6 +61,14 @@ export const designerAdvice: Record<keyof typeof designerDefaults, string> = {
   fallBands: 'Zero uses the shape’s own ribbon count. One closes the gaps for a solid sheet.',
   fallGap: 'Widen or close the space between ribbons. Set a count above one to split a solid sheet.',
   fallTwist: 'Add signed rotation around the descending stream. A full turn is 360 degrees.',
+  fallIrregularity:
+    'Offset the gaps and vary their width as if the lip were worn. Use two or more ribbons with open gaps. The landing pressure follows each stream.',
+  fallNotch:
+    'Slide the pattern across the lip without changing the number of ribbons. Turn up Uneven spacing or Thread flow to see it. A full turn repeats.',
+  fallFray:
+    'Let moving ridges tear into the sides of each ribbon. The top stays joined at the lip. Open the gaps between two or more ribbons first.',
+  fallTrickle:
+    'Leave a fine, broken thread in the open gaps. Increase it to join the fragments and send a little pressure into the quiet water between jets.',
   fallPleat: 'Fold the water toward and away from you. Ribbon count sets the number of folds.',
   fallBend: 'Bend the middle of the fall left or right while keeping both ends in place.',
   fallArch: 'Bow the sheet away from the cliff or pull it closer without moving the landing.',
@@ -123,4 +139,42 @@ export function designerUniforms(s: typeof designerDefaults) {
     Number(s.waterfallShape === 'Multnomah'),
     Number(s.waterfallShape === 'Latourell'),
   ] as const
+}
+
+// Shaping recipes deliberately leave the cliff, trajectory and liquid alone.
+export const ribbonRecipes = {
+  'Worn lip': {
+    fallStrength: 100,
+    fallBands: 5,
+    fallGap: -11,
+    fallIrregularity: 94,
+    fallNotch: 127,
+    fallFray: 73,
+    fallTrickle: 49,
+  },
+  'Rock cleft': {
+    fallStrength: 100,
+    fallBands: 3,
+    fallGap: 9,
+    fallIrregularity: 76,
+    fallNotch: 255,
+    fallFray: 47,
+    fallTrickle: 28,
+  },
+  'Silk rain': {
+    fallStrength: 100,
+    fallBands: 9,
+    fallGap: 17,
+    fallIrregularity: 56,
+    fallNotch: 33,
+    fallFray: 94,
+    fallTrickle: 96,
+  },
+  Even: { fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0 },
+} as const
+
+// Shared by the landing solver and renderer. Keep the last three frame
+// vectors in their existing positions for the tiled photo path.
+export function dividerUniforms(s: typeof designerDefaults) {
+  return [s.fallIrregularity / 100, s.fallNotch / 360, s.fallFray / 100, s.fallTrickle / 100] as const
 }

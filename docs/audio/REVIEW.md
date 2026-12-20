@@ -261,14 +261,6 @@ Each row covers a 12-second stereo render at 32 kHz with the master at 55%. **RM
 | 225 | [Last Call at the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ru34qk) | Revised | −20.52 | −23.39 | −21.5 | −11.3 | 0.35 | 7.32 |
 | 226 | [The Levee Burns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=unnka7) | Revised | −18.11 | −24.58 | −22.9 | −12.9 | −0.85 | 4.35 |
 | 227 | [Dial Tone at Sunrise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kefjad) | Revised | −21.54 | −24.06 | −22.4 | −12.3 | 0.91 | 5.74 |
-| 228 | [Vesper Quay](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l66uok) | Retained | −27.55 | −27.53 | −25.0 | −14.4 | −0.63 | 5.17 |
-| 229 | [The Saltfern Mill](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13y32fx) | Revised | −24.52 | −24.52 | −22.0 | −12.3 | 0.04 | 4.74 |
-| 230 | [Bellglass Sound](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mbxsdv) | Revised | −25.47 | −25.01 | −22.5 | −13.4 | 1.04 | 6.89 |
-| 231 | [The Two Moons of Rimewatch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qmgdij) | Retained | −27.50 | −27.50 | −24.5 | −14.7 | 0.51 | 3.02 |
-| 232 | [The Clockmaker’s Well](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19qro8i) | Revised | −15.98 | −25.94 | −23.8 | −13.2 | 1.10 | 5.35 |
-| 233 | [The Tide That Climbs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v9cub9) | Retained | −23.86 | −23.86 | −21.5 | −12.1 | −0.40 | 5.21 |
-| 234 | [A Star Between the Shells](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7j94va) | Revised | −23.81 | −23.94 | −21.6 | −11.8 | 0.68 | 5.09 |
-| 235 | [First Boat at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=le3lhr) | Retained | −27.00 | −26.97 | −24.4 | −13.9 | −0.69 | 4.54 |
 | 236 | [Single Thread](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rqmpcz) | Revised | −15.79 | −24.32 | −22.6 | −13.6 | 0.35 | 2.65 |
 | 237 | [Three Measures of Chalk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i47isi) | Revised | −33.63 | −27.64 | −24.3 | −12.5 | 0.65 | 9.75 |
 | 238 | [Red at a Distance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xsl3ex) | Retained | −27.22 | −27.21 | −25.2 | −14.0 | −0.68 | 3.90 |

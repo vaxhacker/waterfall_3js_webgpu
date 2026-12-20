@@ -1,9 +1,14 @@
+import { sleeveKeys } from './sleeve-keys'
+import { rainKeys } from './lofi-keys'
 import type { audioNodes } from './audio-nodes'
+import type { EdgeReader } from './scene-sensors'
+import { isTrigger } from './scene-signals'
+import type { SoundScene } from './soundscape'
 
 // Two bars of sixteenth notes. The first pitch is a bass note, a separate
 // stack marks chord voicings. Positions may coincide across the two parts.
 type Hit = readonly [at: number, pitch: number, steps: number, accent: number, ...stack: number[]]
-type Sequence = {
+export type Sequence = {
   name: string
   soft?: boolean
   bass: readonly Hit[]
@@ -233,6 +238,9 @@ export const synthPatterns: readonly Sequence[] = [
       [16, 12, 15, 1, 15, 19, 26],
     ],
   },
+  // IDs travel in saved scenes and macro banks. Always append.
+  ...rainKeys,
+  ...sleeveKeys,
 ]
 export const synthDefaults = {
   audioSynth: 0,
@@ -265,7 +273,7 @@ export const synthControls = {
   audioSynthWidth: ['Key spread', 0, 100, 1, '%'],
 } as const
 export const synthAdvice: Record<keyof Synth, string> = {
-  audioSynth: 'Blend the sequenced bass and upper keys into the mix.',
+  audioSynth: 'Blend bass and keys. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
   audioSynthPattern: 'Choose a pair of original bass and keyboard parts. Each loop lasts two bars.',
   audioSynthTune: 'Move both parts in semitones. The bass follows the shared root pitch.',
   audioSynthKeys: 'Balance the chords and high notes against the bass line.',
@@ -281,6 +289,9 @@ export const synthAdvice: Record<keyof Synth, string> = {
 function sound(audioSynthPattern: number, patch: Partial<Synth>): Synth {
   return { ...synthDefaults, audioSynth: 68, audioSynthPattern, ...patch }
 }
+const soundFor = (score: Sequence, patch: Partial<Synth>) =>
+  sound(synthPatterns.indexOf(score), patch)
+
 export const synthPresets = {
   'Orchard dub': sound(0, { audioSynthTone: 1270, audioSynthGlide: 37, audioSynthPeak: 5 }),
   'Rubber step': sound(1, {
@@ -363,15 +374,119 @@ export const synthPresets = {
     audioSynthLength: 1.1,
     audioSynthWow: 9,
   }),
+  [rainKeys[0].name]: soundFor(rainKeys[0], {
+    audioSynthKeys: 97,
+    audioSynthTone: 2610,
+    audioSynthSweep: 47,
+    audioSynthWidth: 69,
+    audioSynthPeak: 1.9,
+    audioSynthLength: 1.25,
+    audioSynthWow: 8,
+    audioSynthFM: 37,
+    audioSynthGlide: 68,
+  }),
+  [rainKeys[1].name]: soundFor(rainKeys[1], {
+    audioSynthKeys: 95,
+    audioSynthTone: 1840,
+    audioSynthSweep: 53,
+    audioSynthWidth: 54,
+    audioSynthPeak: 4.3,
+    audioSynthLength: 1.1,
+    audioSynthWow: 22,
+    audioSynthFM: 18,
+    audioSynthGlide: 87,
+  }),
+  [rainKeys[2].name]: soundFor(rainKeys[2], {
+    audioSynthKeys: 100,
+    audioSynthTone: 1370,
+    audioSynthSweep: 64,
+    audioSynthWidth: 72,
+    audioSynthPeak: 6.4,
+    audioSynthLength: 1.4,
+    audioSynthWow: 31,
+    audioSynthFM: 39,
+    audioSynthGlide: 121,
+  }),
+  [rainKeys[3].name]: soundFor(rainKeys[3], {
+    audioSynthKeys: 100,
+    audioSynthTone: 2210,
+    audioSynthSweep: 39,
+    audioSynthWidth: 92,
+    audioSynthPeak: 1.6,
+    audioSynthLength: 1.2,
+    audioSynthWow: 14,
+    audioSynthFM: 24,
+    audioSynthGlide: 103,
+  }),
+  [rainKeys[4].name]: soundFor(rainKeys[4], {
+    audioSynthKeys: 96,
+    audioSynthTone: 1180,
+    audioSynthSweep: 30,
+    audioSynthWidth: 85,
+    audioSynthPeak: 2.2,
+    audioSynthLength: 1.55,
+    audioSynthWow: 12,
+    audioSynthFM: 4,
+    audioSynthGlide: 186,
+  }),
+  [sleeveKeys[0].name]: soundFor(sleeveKeys[0], {
+    audioSynthTone:1780, audioSynthSweep:28, audioSynthKeys:96, audioSynthLength:1.23,
+    audioSynthPeak:2.2, audioSynthGlide:127, audioSynthFM:4, audioSynthWidth:79, audioSynthWow:13,
+  }),
+  [sleeveKeys[1].name]: soundFor(sleeveKeys[1], {
+    audioSynthTone:2470, audioSynthSweep:78, audioSynthKeys:82, audioSynthLength:.89,
+    audioSynthGlide:42, audioSynthPeak:3.2, audioSynthWidth:74, audioSynthFM:24, audioSynthWow:7,
+  }),
+  [sleeveKeys[2].name]: soundFor(sleeveKeys[2], {
+    audioSynthTone:1290, audioSynthSweep:46, audioSynthKeys:89, audioSynthLength:1.21,
+    audioSynthGlide:56, audioSynthPeak:4.3, audioSynthWidth:89, audioSynthFM:18,
+  }),
+  [sleeveKeys[3].name]: soundFor(sleeveKeys[3], {
+    audioSynthTone:1080, audioSynthSweep:72, audioSynthKeys:87, audioSynthLength:1.07,
+    audioSynthGlide:68, audioSynthPeak:5.4, audioSynthWidth:83, audioSynthFM:32,
+  }),
+  [sleeveKeys[4].name]: soundFor(sleeveKeys[4], {
+    audioSynthTone:820, audioSynthSweep:86, audioSynthKeys:73, audioSynthLength:1.2,
+    audioSynthGlide:98, audioSynthPeak:6.4, audioSynthWidth:64, audioSynthFM:37,
+  }),
 }
 
-export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode) {
+/** A trigger assigned to Synth level clocks the score. Use a separate
+ * cursor per deck, so rendering a second deck never consumes a hit. */
+export class SceneClock {
+  private last: ReturnType<EdgeReader>
+  private count = 0
+  constructor(private readonly edge?: EdgeReader) {}
+  update(s: SoundScene, play: (ordinal: number) => void) {
+    const lane = s.chainLanes?.audioSynth
+    const routed = lane && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
+      && (s.routeAmounts?.audioSynth?.[16] ?? 1) > 0 && s.sceneDepth !== 0
+    const current = routed ? this.edge?.(lane) : undefined
+    if (!current) {
+      this.last = undefined
+      return false
+    }
+    if (this.last !== current || this.count !== current.count) {
+      // Wait one frame if the display snapshot predates this physics tick.
+      // Coalesce multiple fast hits and never fire a backlog on resume.
+      if (current.age <= 0.16 && !s.audioSynth) return true
+      this.last = current
+      this.count = current.count
+      if (current.age <= 0.16) play((current.count - 1) >>> 0)
+    }
+    return true
+  }
+}
+
+export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, edge?: EdgeReader) {
   const { ctx, gain, filter, pan, set } = nodes
   const master = gain(0),
     keys = gain(0)
   master.connect(sink)
   keys.connect(master)
   let previous = 0
+  const events = new SceneClock(edge)
+  let triggered = false
   function note(s: Tone, hit: Hit, high: boolean, time: number, tick: number, soft = false) {
     const [, root, steps, accent, ...extra] = hit
     const duration = Math.min(8, steps * tick * s.audioSynthLength)
@@ -430,15 +545,20 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
     }
   }
   function pulse(s: Tone, step: number, time: number, tick: number) {
+    if (triggered) return
     const pattern = synthPatterns[Math.round(s.audioSynthPattern)]!
     for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick, pattern.soft)
     if (s.audioSynthKeys)
       for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft)
   }
-  function update(s: Tone) {
+  function update(s: SoundScene) {
     set(master.gain, s.audioSynth * 0.0076)
     set(keys.gain, s.audioSynthKeys / 100)
     if (!s.audioSynth) previous = 0
+    triggered = events.update(s, (ordinal) => {
+      const score = synthPatterns[Math.round(s.audioSynthPattern)]!.bass
+      note(s, score[ordinal % score.length]!, false, ctx.currentTime + 0.005, 15 / s.audioTempo)
+    })
   }
   return { update, pulse }
 }

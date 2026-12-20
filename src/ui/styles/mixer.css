@@ -6,8 +6,8 @@
 .console {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(67px, 1fr);
-  gap: 4px;
+  grid-auto-columns: minmax(59px, 1fr);
+  gap: 3px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   overscroll-behavior-inline: contain;
@@ -66,4 +66,8 @@ nav button[aria-pressed="true"] {
   .output stereo-meter {
     grid-column: 1;
   }
+}
+:host {
+  --tape-a: color-mix(in srgb, #faac56 72%, var(--ui-muted));
+  --tape-b: color-mix(in srgb, #ab8fee 70%, var(--ui-muted));
 }

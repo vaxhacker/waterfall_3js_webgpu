@@ -1,8 +1,11 @@
 import { html, nothing } from 'lit'
 import { MusicAudition, musicResponses } from '../sim/music-motion'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import './recipes'
+import { musicLooks } from '../sim/music-looks'
+import { musicTour } from '../sim/music-tour'
+import { firstSceneLane } from '../sim/scene-signals'
+import { matchesRecipe } from './recipes'
+import type { Parameter, Settings } from '../sim/settings'
+import { SettingsPanel, emit } from './fields'
 import styles from './styles/music-response.css'
 
 /** A single edit changes detector and destinations atomically. Choosing an
@@ -14,7 +17,7 @@ export class MusicResponse extends SettingsPanel {
   private readonly audition = new MusicAudition()
 
   private apply(event: CustomEvent<string>) {
-    const recipe = musicResponses.find((r) => r.name === event.detail)
+    const recipe = [...musicResponses, ...musicLooks].find((r) => r.name === event.detail)
     if (recipe) this.tune(this.audition.apply(this.base, recipe))
   }
 
@@ -24,7 +27,8 @@ export class MusicResponse extends SettingsPanel {
   }
 
   protected override render() {
-    const keys = Object.entries(this.base.routes).filter(([, mask]) => mask & 16)
+    const keys = Object.entries(this.base.routes).filter(([key, mask]) =>
+      (mask & 16) && (this.base.chainLanes[key as Parameter] ?? 0) < firstSceneLane)
     const active = keys.some(([key]) => !key.startsWith('audio'))
     const ours = this.audition.owns(this.base)
     return html`<div class="heading"><strong>React to music</strong>
@@ -45,7 +49,19 @@ export class MusicResponse extends SettingsPanel {
         .settings=${ours ? this.base : undefined}
         @tune=${(e: Event) => e.stopPropagation()}
         @recipe-applied=${this.apply}></recipe-buttons>
+      <strong>Three-band visuals</strong>
+      <recipe-buttons grid subject="Three-band visuals" .recipes=${musicLooks}
+        .settings=${ours ? this.base : undefined}
+        @tune=${(e: Event) => e.stopPropagation()}
+        @recipe-applied=${this.apply}></recipe-buttons>
+      <small>${musicLooks.find((look) => ours && matchesRecipe(this.base, look.patch))?.description ??
+        'Add colour, transparent fractals or light trails. Existing routes stay connected.'}</small>
       ${this.slider('chainDepth', 'Depth')}
+      <button @click=${() => emit(this, 'play-tour', musicTour)}
+        data-tip="Play eight editable scenes with this input. Macro 1 adjusts intensity."
+        aria-description="Play eight editable scenes with this input. Macro 1 adjusts intensity.">
+        Play ${musicTour.name}
+      </button>
     `
   }
 }

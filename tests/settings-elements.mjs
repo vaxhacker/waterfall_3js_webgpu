@@ -7,7 +7,7 @@ export async function checkSettingsElements(page) {
     fixture.id = 'settings-fixture'
     fixture.style.cssText = 'position:absolute;left:480px;top:620px;width:232px'
     fixture.events = []
-    for (const type of ['tune', 'upstream', 'dismiss', 'map-lfo', 'test-skip', 'hearth-action']) {
+    for (const type of ['tune', 'upstream', 'dismiss', 'map-lfo', 'test-skip', 'hearth-action', 'reset-patterns', 'open-mixer']) {
       fixture.addEventListener(type, ({ target, detail }) => {
         fixture.events.push({ type, detail })
         if (type === 'tune') target.settings = { ...target.settings, ...detail }
@@ -21,9 +21,15 @@ export async function checkSettingsElements(page) {
       'fire-controls',
       'skip-controls',
       'river-controls',
+      'wet-pattern-controls',
+      'master-compressor',
     ]) {
       const panel = document.createElement(name)
       panel.settings = settings
+      if (name === 'wet-pattern-controls') {
+        const chain = new window.model.Sidechain(() => undefined)
+        panel.addEventListener('get-chain', e => e.detail(chain))
+      }
       if (name === 'splash-controls' || name === 'skip-controls') panel.inline = true
       fixture.append(panel)
     }
@@ -120,11 +126,45 @@ export async function checkSettingsElements(page) {
 
     assert.equal(await fixture.locator('route-list button').count(), 3)
     const remove = button('Remove sidechain from Flow rate')
-    assert.equal(await remove.getAttribute('aria-description'), 'Amount -20%')
+    assert.match(await remove.getAttribute('aria-description'), /^Amount -20%\. .*disconnect.*pink dot/)
     await remove.press('Enter')
     assert.deepEqual(await event(), { type: 'map-lfo', detail: { key: 'flow', bit: 16 } })
     await button('Unmap B from Flow rate').press('Enter')
     assert.deepEqual(await event(), { type: 'map-lfo', detail: { key: 'flow', bit: 2 } })
+    const wet = fixture.locator('wet-pattern-controls')
+    const reset = button('Reset pattern', wet)
+    assert.ok(await reset.isDisabled())
+    await button('Dividing cells', wet).press('Enter')
+    const seed = await wet.evaluate(el => el.settings.patternSeed)
+    assert.ok(await wet.evaluate(el => el.settings.patternMix > 0 && !el.settings.routes.patternGlow))
+    await button('Next seed', wet).press('Space')
+    assert.equal((await event()).detail.patternSeed, seed + 1)
+    await reset.press('Enter')
+    assert.equal((await event()).type, 'reset-patterns')
+    const music = wet.locator('settings-details[heading="Pattern music"]')
+    await music.locator('summary').press('Enter')
+    for (const [name, lane] of [['Tide lace', 5], ['Orchid ink', 22], ['Kiln glaze', 12]]) {
+      await button(name, music).press('Enter')
+      assert.equal(await button(name, music).getAttribute('aria-pressed'), 'true')
+      assert.equal(await wet.evaluate(el => el.settings.chainLanes.patternGlow), lane)
+      assert.ok(await wet.evaluate(el => Object.values(el.settings.chainLanes).includes(25)))
+      assert.equal(await wet.getByRole('meter', { name: 'Pattern trigger' }).count(), 1)
+    }
+    assert.ok(await wet.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await button('Open Mixer', music).press('Space')
+    assert.equal((await event()).type, 'open-mixer')
+    await button('Undo study', music).press('Enter')
+    assert.equal(await wet.evaluate(el => el.settings.patternSeed), seed + 1)
+    assert.ok(await wet.evaluate(el => !el.settings.routes.audioSynth))
+    await button('Off', wet).press('Enter')
+    assert.ok(await reset.isDisabled())
+    const glue = fixture.locator('master-compressor')
+    const input = glue.getByRole('combobox', { name: 'Bus glue key' })
+    for (const [source, slot] of [['Pattern level', 19], ['Pattern trigger', 20], ['Impact trigger', 13]]) {
+      await input.selectOption({ label: source })
+      assert.equal((await event()).detail.audioGlueSource, slot)
+      assert.ok((await input.getAttribute('aria-description')).startsWith(source))
+    }
     const banks = fixture.locator('recipe-buttons')
     assert.ok(
       await banks.evaluateAll((elements) => {

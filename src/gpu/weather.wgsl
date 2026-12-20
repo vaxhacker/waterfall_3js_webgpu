@@ -50,15 +50,16 @@ fn arcPosition(t:f32,j:f32)->vec3f{
  let minimum=length(g.eye.xyz-p)/g.screen.y;
  let w=max(minimum, .133*width*g.bolt.z);
  let v=p+side*(u.x*2.-1.)*w;
- return Particle(clip(v),v,u*2.-1.,vec3f(j,width,f));
+ return Particle(clip(v),v,u*2.-1.,vec3f(j,width,f),0.);
 }
-@fragment fn boltFS(p:Particle)->@location(0) vec4f{
+@fragment fn boltFS(p:Particle)->ZonePixel{
  let d=abs(p.uv.x);
  let aa=clamp(fwidth(p.uv.x)*g.sampling.x,.012,1.);
  let core=1.-smoothstep(.042,.063+aa*.55,d);
  let corona=exp(-d*4.8);
  let energy=g.flash.x*sqrt(p.attrs.y);
- return vec4f((vec3f(.88,.94,1.)*13.*core+boltTint()*2.04*corona)*energy,1.);
+ return gradeSample(vec4f((vec3f(.88,.94,1.)*13.*core+boltTint()*2.04*corona)*energy,1.),
+   Z_SKY,p.world.y,0.,0.,p.pos.xy);
 }
 @vertex fn bubbleVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->Particle{
  let data=g.vents[instance];
@@ -68,9 +69,9 @@ fn arcPosition(t:f32,j:f32)->vec3f{
  let n=vec3f(sin(u)*cos(v),sin(v),cos(u)*cos(v));
  let r=data.z*sqrt(data.w)*(.92+.084*sin(4.*u+data.w*8.));
  let p=warp(vec3f(data.x,-.021,data.y)+n*r);
- return Particle(clip(p),p,uv,n);
+ return Particle(clip(p),p,uv,n,0.);
 }
-@fragment fn bubbleFS(v:Particle)->@location(0)vec4f{
+@fragment fn bubbleFS(v:Particle)->ZonePixel{
  let n=normalize(v.attrs);
  let view=normalize(g.eye.xyz-v.world);
  let glossy=schlick(.038,sat(dot(n,view)));
@@ -78,12 +79,16 @@ fn arcPosition(t:f32,j:f32)->vec3f{
  let tint=g.tint.rgb*(.44+.35*sat(dot(g.sun.xyz,n)));
  var c=mix(tint,bg,glossy+.13)+lightColor()*ggx(n,view,.14,.04);
  if(g.scene.w==8.){c=mix(tint*(.56+g.air.x),c,.36);}
- return vec4f(c,select(.61,.98,g.scene.w==8.));
+ return gradeSample(vec4f(c,select(.61,.98,g.scene.w==8.)),
+   Z_SPRAY,v.world.y,1.,0.,v.pos.xy);
 }
 @vertex fn vaporVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
  let d=g.vents[i/10u];
  let seed=f32(i)*5.3;
  let t=fract(g.eye.w*(.14+.13*g.thermal.y)+hash(seed));
  let p=vec3f(d.x+t*g.physics.y+sin(t*4.+seed)*.25,.07+t*(1.3+hash(seed+1.)*1.6),d.y+cos(5.*t+seed)*.3);
- return billboard(id,warp(p),vec2f(.16+t*.62),1.,g.air.y*g.thermal.x*.18*sat(d.z*11.)*sin(t*PI),seed);
+ var steam=billboard(id,warp(p),vec2f(.16+t*.62),1.,g.air.y*g.thermal.x*.18*sat(d.z*11.)*sin(t*PI),seed);
+ let tangent=vec3f(g.physics.y+cos(t*4.+seed),1.3+hash(seed+1.)*1.6,-1.5*sin(t*5.+seed));
+ steam.speed=length(tangent)*(.14+.13*g.thermal.y);
+ return steam;
 }

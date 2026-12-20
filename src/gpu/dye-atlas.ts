@@ -1,0 +1,188 @@
+import { stationWidth } from '../sim/channel'
+import { dyeColor } from '../sim/dye'
+import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
+import { LIP } from '../sim/nappe'
+import type { Settings } from '../sim/settings'
+import strokes from './dye-atlas.wgsl'
+
+const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
+const lanes = [0, 1, 2] as const
+const stride = 16
+const format = 'rgba16float'
+
+function pipeline(device: GPUDevice) {
+  const existing = kernels.get(device)
+  if (existing) return existing
+  const module = device.createShaderModule({ code: strokes, label: 'Dye deposition' })
+  const add: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one' }
+  const result = device.createRenderPipeline({
+    label: 'Dye deposition',
+    layout: 'auto',
+    vertex: {
+      module, entryPoint: 'dyeVS',
+      buffers: [{
+        arrayStride: 4 * stride, stepMode: 'instance',
+        attributes: [0, 1, 2, 3].map(shaderLocation => ({
+          shaderLocation, offset: 16 * shaderLocation, format: 'float32x4' as const,
+        })),
+      }],
+    },
+    primitive: { topology: 'triangle-strip' },
+    fragment: {
+      module, entryPoint: 'dyeFS',
+      targets: [{ format, blend: { color: add, alpha: add } }],
+    },
+  })
+  kernels.set(device, result)
+  return result
+}
+
+// The channel and falling sheet share material coordinates. One continuous
+// segment can straddle the lip. The second region is the world-space pool.
+// At most two pieces per adjacent pair, one on each side of impact.
+export class DyeGeometry {
+  readonly data = new Float32Array(dyeLimit * 3 * 2 * stride)
+  fill(flow: DyeFlow, s: Settings, size: number) {
+    let i = 0
+    const lip = stationWidth(s, 0)
+    const stream = (p: DyePoint) => p.z < 0 ? p.z : LIP * p.z
+    const stroke = (a: DyePoint, b: DyePoint, from: DyeRow, to: DyeRow, lane: number) => {
+      const pool = a.stage === 1
+      // Keep physical radii in metres through a taper or shaped crest.
+      const w = pool ? s.basin : a.z >= 0 && b.z >= 0 ? lip : stationWidth(s, Math.max(0, -.5 * (a.z + b.z)))
+      const data = this.data
+      data[i++] = pool ? a.x : a.x * w
+      data[i++] = pool ? a.z : stream(a)
+      data[i++] = pool ? b.x : b.x * w
+      data[i++] = pool ? b.z : stream(b)
+      data[i++] = from.radius
+      data[i++] = to.radius
+      data[i++] = from.dose
+      data[i++] = to.dose
+      data[i++] = from.mark
+      data[i++] = to.mark
+      data[i++] = lane
+      data[i++] = +pool
+      data[i++] = w
+      data[i++] = pool ? s.basin : s.riverLength + LIP
+      data[i++] = pool ? 12 : s.riverLength
+      data[i++] = size
+    }
+    for (const lane of lanes) {
+      let prior: DyePoint | undefined
+      let last: DyeRow | undefined
+      let connected = false
+      for (const row of flow.rows) {
+        const p = row.points[lane]
+        let join = false
+        if (prior && last) {
+          if (row.joined && p.stage !== 2) {
+            if (p.stage !== prior.stage) {
+              // Do not let an impact draw a chord across unrelated UVs.
+              const jet = p.stage === 0 ? p : prior
+              const end = p.stage === 0 ? row : last
+              if (jet.z > .7) stroke(jet, { x: jet.x, z: 1, stage: 0 }, end, end, lane)
+            } else {
+              const dx = (p.x - prior.x) * (p.stage === 0 ? lip : 1)
+              const dz = p.stage === 0 ? stream(p) - stream(prior) : p.z - prior.z
+              // Lifting the nozzle and large edits can separate sections.
+              // Cut stretched fibres before they cross an entire bay.
+              const length2 = dx * dx + dz * dz
+              if (length2 < 1e-10) {
+                // Many consecutive releases can occupy a stopped lip.
+                prior = p
+                last = row
+                continue
+              }
+              if (length2 < (1.9 + 2 * row.radius) ** 2) {
+                stroke(prior, p, last, row, lane)
+                join = true
+              }
+            }
+          }
+          if (!join && !connected) stroke(prior, prior, last, last, lane)
+        }
+        connected = join
+        prior = p.stage === 2 ? undefined : p
+        last = row
+      }
+      if (prior && last && !connected) stroke(prior, prior, last, last, lane)
+    }
+    return i / stride
+  }
+}
+
+const dry = new Float32Array(24)
+export function dyeUniforms(s: Settings, flow: DyeFlow, active: boolean) {
+  if (!active) return dry
+  return [
+    s.dyeOpacity / 100, s.dyeVeins / 100, s.dyeMask / 100, s.dyePaper / 100,
+    ...dyeColor(s, 'A').toArray(), s.basin,
+    ...dyeColor(s, 'B').toArray(), LIP,
+    ...dyeColor(s, 'C').toArray(), 1,
+    flow.travel, flow.flight, flow.pool, s.dyeStir / 100,
+    s.riverLength * s.dyeStation / 100, stationWidth(s, 0), s.dyeWidth, s.dyeMix / 100,
+  ]
+}
+
+export class DyeAtlas {
+  readonly image: GPUTexture
+  readonly view: GPUTextureView
+  private readonly field = new DyeGeometry()
+  private readonly buffer: GPUBuffer
+  private readonly draw: GPURenderPipeline
+  private revision = -1
+  private source?: DyeFlow
+  private width = 0
+  private bank = 0
+  private shape: Settings['waterfallShape'] | undefined
+  private strength = 0
+  private length = 0
+  private basin = 0
+
+  constructor(private device: GPUDevice, readonly size: number) {
+    this.image = device.createTexture({
+      label: 'Dye concentration',
+      size: [size * 1.5, size], format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    })
+    this.view = this.image.createView()
+    this.buffer = device.createBuffer({
+      label: 'Dye sections', size: this.field.data.byteLength,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
+    })
+    this.draw = pipeline(device)
+  }
+
+  update(cmd: GPUCommandEncoder, flow: DyeFlow, s: Settings) {
+    const width = stationWidth(s, 0)
+    if (this.source === flow && this.revision === flow.revision && this.width === width &&
+        this.bank === s.riverWidth && this.shape === s.waterfallShape && this.strength === s.fallStrength &&
+        this.length === s.riverLength && this.basin === s.basin) return
+    const count = this.field.fill(flow, s, this.size)
+    if (count) this.device.queue.writeBuffer(this.buffer, 0, this.field.data, 0, count * stride)
+    const pass = cmd.beginRenderPass({
+      label: 'Dye transport',
+      colorAttachments: [{ view: this.view, loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }],
+    })
+    if (count) {
+      pass.setPipeline(this.draw)
+      pass.setVertexBuffer(0, this.buffer)
+      pass.draw(4, count)
+    }
+    pass.end()
+    this.revision = flow.revision
+    this.source = flow
+    this.width = width
+    this.bank = s.riverWidth
+    this.shape = s.waterfallShape
+    this.strength = s.fallStrength
+    this.length = s.riverLength
+    this.basin = s.basin
+  }
+
+  destroy() {
+    this.image.destroy()
+    this.buffer.destroy()
+  }
+}

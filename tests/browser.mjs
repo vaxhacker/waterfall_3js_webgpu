@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
+  const welcome = process.argv.includes('--welcome')
   const paste = process.argv.includes('--paste')
   if (paste && process.platform !== 'linux') throw Error('Cross-tab paste requires isolated headless Linux')
   const controlsOnly = process.argv.includes('--controls')
@@ -35,8 +36,9 @@ export async function smokeTest(url) {
   })
   try {
     const page = await browser.newPage({
-      reducedMotion: tour ? 'no-preference' : 'reduce',
-      viewport: tour ? { width: 820, height: 556 } : { width: 1440, height: 900 },
+      hasTouch: process.argv.includes('--probe'),
+      reducedMotion: tour || welcome ? 'no-preference' : 'reduce',
+      viewport: tour || welcome ? { width: 820, height: 556 } : { width: 1440, height: 900 },
     })
     // SwiftShader may spend tens of seconds finishing a single frame on CI.
     page.setDefaultTimeout(120000)
@@ -53,6 +55,14 @@ export async function smokeTest(url) {
     })
     page.on('crash', () => console.error('Browser renderer crashed'))
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
+    // Exercise the new-visitor path separately in the cold startup test.
+    // Most interaction tests start from the returning visitor’s quiet scene.
+    if (!welcome) await page.addInitScript(() => localStorage.setItem('cascade.welcome.v1', 'seen'))
+    if (welcome) {
+      await (await import('./welcome-browser.mjs')).checkWelcome(page, url)
+      assert.deepEqual(errors, [])
+      return
+    }
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
@@ -65,6 +75,7 @@ export async function smokeTest(url) {
     const links = process.argv.includes('--links')
     const limits = process.argv.includes('--limits')
     const windows = process.argv.includes('--windows')
+    const probe = process.argv.includes('--probe')
     const photo = process.argv.includes('--photo')
     const sessions = process.argv.includes('--sessions')
     const compact =
@@ -72,6 +83,7 @@ export async function smokeTest(url) {
       photo ||
       limits ||
       windows ||
+      probe ||
       paste ||
       links ||
       pictures ||
@@ -84,6 +96,8 @@ export async function smokeTest(url) {
       library ||
       optics ||
       tour ||
+      process.argv.includes('--music-live') ||
+      process.argv.includes('--actions') ||
       process.argv.includes('--compact')
     if (compact) {
       // Keep the full desktop UI while limiting raster cost on the software adapter.
@@ -124,6 +138,11 @@ export async function smokeTest(url) {
     }
     if (process.argv.includes('--actions')) {
       await (await import('./actions.mjs')).checkActions(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (probe) {
+      await (await import('./probe-browser.mjs')).checkLiveProbe(page)
       assert.deepEqual(errors, [])
       return
     }
@@ -448,7 +467,6 @@ export async function smokeTest(url) {
       await button('Choose a tour').click()
       const query = page.getByLabel('Search tours')
       for (const [term, title] of [
-        ['Myst', 'The Meridian Isles'],
         ['FSOL', 'Environments'],
         ['Androcell', 'Other Frequencies'],
       ]) {

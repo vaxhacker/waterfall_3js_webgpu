@@ -14,12 +14,24 @@ const { outputFiles } = await build({
       'gpu/reconstruction',
       'sim/device-budget',
       'gpu/cache',
+      'gpu/bank-visibility',
       'gpu/field',
+      'gpu/solver',
+      'gpu/wet-patterns',
+      'sim/wet-patterns',
+      'sim/wet-studies',
+      'sim/grain-studies',
+      'sim/branches',
+      'sim/branch-music',
+      'sim/scene-signals',
+      'sim/sequencer',
+      'sim/sidechain',
       'gpu/props',
       'sim/tours',
       'sim/macro-sessions',
       'sim/macro-dials',
       'sim/macros',
+      'sim/macro-variations',
       'gpu/renderer',
       'gpu/probe',
       'sim/settings',
@@ -27,15 +39,39 @@ const { outputFiles } = await build({
       'sim/camera',
       'sim/crossfader',
       'sim/slides',
+      'sim/transition',
       'sim/config',
       'sim/environment',
       'sim/performance',
       'sim/water-light',
+      'sim/ballast',
+      'sim/color-temperature',
+      'sim/lighting',
+      'sim/optics',
+      'sim/paint-cycle',
+      'sim/break-score',
+      'sim/scene-signals',
+      'sim/paint-strip',
+      'sim/print-curve',
+      'sim/designer',
+      'sim/paint-studies',
+      'sim/liminal',
+      'ui/lighting',
       'sim/stability',
+      'sim/zones',
+      'sim/zone-effects',
+      'sim/zone-bank',
+      'sim/color-recipes',
+      'gpu/color-scope',
       'ui/stability',
       'sim/suspended',
       'sim/sphere-contacts',
       'sim/channel',
+      'sim/dye',
+      'sim/dye-current',
+      'sim/dye-flow',
+      'sim/sidechain',
+      'gpu/dye-atlas',
       'ui/suspended',
       'sim/whitewater',
       'sim/lens',
@@ -75,11 +111,14 @@ export const globalsLength = fields.reduce(
   0,
 )
 export function readGlobal(data, field) {
+  return Array.from(globalSpan(data, field))
+}
+export function globalSpan(data, field) {
   assert.equal(data.length, globalsLength, 'wrong GPU structure')
   let offset = 0
   for (const [, name, type, n] of fields) {
     const width = n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4
-    if (name === field) return Array.from(data.subarray(offset, offset + width))
+    if (name === field) return data.subarray(offset, offset + width)
     offset += width
   }
   assert.fail('Missing global ' + field)

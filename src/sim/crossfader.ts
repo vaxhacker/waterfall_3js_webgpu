@@ -1,11 +1,12 @@
-import { snapshotLfo } from './modulation'
+import type { Coverage } from './zone-effects'
+import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { preset, presets, type Settings } from './settings'
+import { initialClock, preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
 export type Side = 'A' | 'B'
-export type MorphMode = 'Soft morph' | 'Cascade morph'
+export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
 export type SceneSlot = { index: number; settings: Settings }
 
 type SavedSlot = { preset: string; patch: Partial<Settings> }
@@ -14,6 +15,7 @@ export interface CrossfaderState {
   b: SavedSlot
   position: number
   swapped: boolean
+  coverage?: Coverage
   mode: MorphMode
   shape: Partial<TransitionShape>
   seconds: number
@@ -50,6 +52,7 @@ export class Crossfader {
   // input may be much faster than a GPU frame. Only the newest point matters.
   private destination: number | undefined
   private rate = 0
+  coverage?: Coverage
   glideMs = 110
   seconds = 4
   loop = false
@@ -63,10 +66,13 @@ export class Crossfader {
   ) {
     this.left = { ...source }
     this.right = { index: target, settings: preset(target, source.settings) }
-    this.mode = options.mode === 'Cascade morph' ? options.mode : 'Soft morph'
+    this.mode = options.mode === 'Cascade morph' || options.mode === 'Match' ? options.mode : 'Soft morph'
     this.shape = { ...transitionDefaults, ...readShape(options) }
   }
 
+  get flipped() {
+    return this.swapped
+  }
   get position() {
     return this.swapped ? 1 - this.phase : this.phase
   }
@@ -77,8 +83,18 @@ export class Crossfader {
     const p = this.destination ?? this.phase
     return this.swapped ? 1 - p : p
   }
+  private get nearerRight() {
+    // At exactly 50% a hard Match cut already shows the arriving world.
+    // A double-click on the slider lands precisely on this frame.
+    return this.phase > 0.5 ||
+      (this.phase === 0.5 && !this.coverage && this.mode === 'Match' && this.shape.matchBlend === 0)
+  }
+  get near(): Side {
+    return this.nearerRight === this.swapped ? 'A' : 'B'
+  }
   get reverse() {
-    return this.phase > 0.5
+    // A material reveal never gives the background camera control.
+    return !this.coverage && this.nearerRight
   }
   get side(): Side {
     return this.reverse === this.swapped ? 'A' : 'B'
@@ -113,7 +129,7 @@ export class Crossfader {
     for (const scene of [this.left, this.right]) {
       const old = scene.settings
       if (old.quality !== quality || old.size !== size || old.hdr !== hdr)
-        scene.settings = { ...old, quality, size, hdr }
+        scene.settings = carryFeedback(old, { ...old, quality, size, hdr })
     }
   }
 
@@ -127,7 +143,12 @@ export class Crossfader {
   // Moving to that endpoint avoids interpolating the captured values twice.
   capture(side: Side) {
     const { index, settings } = this.frame()
-    this.assign(side, { index, settings })
+    // A replacement deck starts at zero. Give it its own feedback history
+    // and keep the current simulation's edit timestamps on this side.
+    const captured = side === this.side
+      ? settings
+      : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
+    this.assign(side, { index, settings: captured })
     this.seek(side === 'A' ? 0 : 1)
   }
 
@@ -172,7 +193,7 @@ export class Crossfader {
 
   play() {
     this.stop()
-    this.velocity = this.reverse ? -1 : 1
+    this.velocity = this.nearerRight ? -1 : 1
   }
 
   advance(dt: number) {
@@ -202,8 +223,25 @@ export class Crossfader {
     const a = audition && !this.reverse ? audition : this.left.settings
     const b = audition && this.reverse ? audition : this.right.settings
     const { mode, shape, phase, active } = this
-    if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
-    const [left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
+    if (this.coverage)
+      return {
+        coverage: this.coverage,
+        shape,
+        mode,
+        progress: phase,
+        settings: a,
+        target: b,
+        index: active.index,
+        visibility: 1,
+        incoming: false,
+        swap: false,
+        complete: false,
+      }
+    let left = a, right = b
+    if (mode !== 'Match') {
+      if (this.pair?.from !== a || this.pair.to !== b) this.pair = pairedMorph(a, b)
+      ;[left, right] = this.pair.at(phase, mode === 'Cascade morph', shape.stagger / 100)
+    }
     return {
       shape,
       mode,
@@ -223,7 +261,12 @@ export class Crossfader {
     // Restore its completed feedback tick before the next fader move.
     const save = (side: Side) => {
       const slot = this.slot(side)
-      if (signalTime === undefined || slot !== this.active) return saveSlot(slot)
+      if (slot !== this.active) {
+        const saved = saveSlot(slot)
+        if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
+        return saved
+      }
+      if (signalTime === undefined) return saveSlot(slot)
       const frame = snapshotLfo(this.frame().settings, signalTime)
       return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
     }
@@ -232,6 +275,7 @@ export class Crossfader {
       b: save('B'),
       position: this.position,
       swapped: this.swapped,
+      ...(this.coverage ? { coverage: this.coverage } : {}),
       mode: this.mode,
       shape: readShape(this.shape),
       seconds: this.seconds,
@@ -242,12 +286,14 @@ export class Crossfader {
 
   static restore(value: unknown) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
-    const { a, b, position, mode, swapped, seconds, glideMs, loop, shape } = value as CrossfaderState
+    const { a, b, position, mode, coverage, swapped, seconds, glideMs, loop, shape } =
+      value as CrossfaderState
     if (
       !Number.isFinite(position) ||
       position < 0 ||
       position > 1 ||
-      (mode !== 'Soft morph' && mode !== 'Cascade morph') ||
+      (mode !== 'Match' && mode !== 'Soft morph' && mode !== 'Cascade morph') ||
+      (coverage !== undefined && coverage !== 'through' && coverage !== 'zones') ||
       typeof swapped !== 'boolean' ||
       typeof loop !== 'boolean' ||
       !Number.isFinite(seconds) ||
@@ -265,12 +311,17 @@ export class Crossfader {
     const mix = new Crossfader(left, right.index)
     mix.right = right
     mix.mode = mode
+    if (coverage) mix.coverage = coverage
     mix.shape = { ...transitionDefaults, ...readShape(shape) }
     mix.swapped = swapped
     mix.loop = loop
     mix.seconds = seconds
     if (glideMs !== undefined) mix.glideMs = glideMs
     mix.seek(position)
+    // Older files included a second checkpoint without its simulation.
+    // Reaching that timestamp on a fresh deck would abruptly change phase.
+    const other = mix.slot(opposite(mix.side)).settings
+    if (other.lfoClock.time) other.lfoClock = initialClock
     mix.display(mix.active.settings)
     return mix
   }

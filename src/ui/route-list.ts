@@ -1,8 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { channels, destination } from '../sim/modulation'
+import { channels, destination, selectLane } from '../sim/modulation'
 import { isMacro, macroKeys } from '../sim/macro-dials'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
+import './chain-lane'
 import { emit, lfoColors } from './fields'
 import { foundation } from './foundation'
 import routeStyles from './styles/route-list.css'
@@ -16,12 +17,14 @@ export class RouteList extends LitElement {
     routes: { attribute: false },
     macroMap: { attribute: false },
     amounts: { attribute: false },
+    lanes: { attribute: false },
     sidechain: { type: Boolean },
     live: { attribute: false },
   }
   declare routes: Settings['routes']
   declare macroMap?: Settings['macroMap']
   declare amounts?: Settings['routeAmounts']
+  declare lanes?: Settings['chainLanes']
   declare sidechain: boolean
   declare live?: Settings
   static override styles = [...foundation, routeStyles]
@@ -49,13 +52,13 @@ export class RouteList extends LitElement {
           const amount = (percent > 0 ? '+' : '') + percent + '%'
           const [, , , step, unit] = controls[key]
           const digits = Math.max(0, Math.min(3, String(step).split('.')[1]?.length ?? 0))
-          return html`<button
+          const button = html`<button
             type="button"
             class=${this.live ? 'active' : ''}
             style=${'--signal:' + color}
             aria-label=${remove}
-            aria-description=${this.amounts ? 'Amount ' + amount : nothing}
-            data-tip=${this.amounts ? remove + ' · ' + amount : remove}
+            aria-description=${'Amount ' + amount + '. Activate to disconnect. To adjust, hold ' +
+              (this.sidechain ? 'the pink dot' : name) + ' beside the slider or press ↓ on it.'}
             @click=${() => emit(this, 'map-lfo', { key, bit })}
           >
             ${this.sidechain ? label : name + ' → ' + label}
@@ -67,6 +70,14 @@ export class RouteList extends LitElement {
                   : nothing
             } ×
           </button>`
+          if (!this.sidechain) return button
+          return html`<div class="connection">
+            <chain-lane compact .label=${label} .lane=${this.lanes?.[key]}
+              @lane-change=${(e: CustomEvent<ChainLane | 0>) =>
+                emit(this, 'tune', selectLane(this.lanes ?? {}, key, e.detail))}
+            ></chain-lane>
+            ${button}
+          </div>`
         },
       )}
     </div>`

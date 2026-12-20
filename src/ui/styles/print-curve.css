@@ -1,0 +1,143 @@
+.chart {
+  --color-curve: var(--aqua, #80ede3);
+  --full: #f5c878;
+  --reference: #aebcce;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  color: #afc1d5;
+  background: #081620;
+  padding: 8px 17px 13px 44px;
+  font-size: 11px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 15px;
+  margin-left: -30px;
+  justify-content: center;
+  margin-bottom: 17px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend span::before {
+  content: "";
+  width: 16px;
+  border-top: 1px solid;
+}
+.legend .full::before {
+  border-top-style: dashed;
+}
+.legend .live::before {
+  border-top-width: 2px;
+}
+.plot {
+  height: clamp(118px, 21cqi, 193px);
+  position: relative;
+}
+.plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+line,
+polyline {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: currentColor;
+}
+line {
+  opacity: 0.14;
+}
+.origin {
+  opacity: 0.58;
+}
+.standard {
+  color: var(--reference);
+}
+.full {
+  color: var(--full);
+}
+polyline.full {
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+.live {
+  color: var(--color-curve);
+}
+polyline.live {
+  stroke-width: 2.35;
+  stroke-linejoin: round;
+}
+.xlabel,
+.ylabel {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+}
+.xlabel {
+  top: calc(100% + 7px);
+}
+.ylabel {
+  right: calc(100% + 6px);
+  transform: translateY(50%);
+}
+.bleach {
+  position: relative;
+  display: flex;
+  margin-top: 30px;
+  background: #f3f4f4;
+  height: 6px;
+}
+.bleach i {
+  flex: 1;
+  background: var(--color-curve);
+}
+.bleach b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-left: 2px solid var(--full);
+  outline: 1px solid #101d2d;
+}
+.plot button.knot:not(.pin) {
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  background: none;
+  touch-action: none;
+}
+.knot::before {
+  content: "";
+  border-radius: 50%;
+  border: 2px solid var(--full);
+  background: #112032;
+  width: 9px;
+  height: 9px;
+}
+.knot:is(:hover, :focus-visible, :active)::before {
+  background: var(--full);
+  box-shadow: 0 0 0 5px #f5c8782e;
+}
+@container (width < 380px) {
+  .xlabel:nth-of-type(even) {
+    visibility: hidden;
+  }
+  .legend {
+    gap: 5px 8px;
+  }
+  .legend span::before {
+    width: 9px;
+  }
+}

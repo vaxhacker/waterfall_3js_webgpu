@@ -6,6 +6,8 @@ import { copySettings, type Settings } from './settings'
 
 export { riverFlow, riverVelocity }
 
+export { rainStrikes, gustAtOrigin } from './weather-input'
+
 export const riverProfiles = {
   'Quiet bend': {
     riverLength: 17,

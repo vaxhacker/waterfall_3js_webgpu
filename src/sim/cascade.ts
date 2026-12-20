@@ -30,6 +30,13 @@ export const directionRecipes = {
   Suspended: { fallDirection: 0 },
   Downstream: { fallDirection: 1 },
 } as const
+export function envelope(time: number, s: Settings) {
+  const u =
+    ((time % (s.attack + s.hold + s.decay)) + (s.attack + s.hold + s.decay)) % (s.attack + s.hold + s.decay)
+  const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
+  return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
+}
+
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[] }
 
 /** A fixed strip of delayed discharge values. Upwind interpolation follows

@@ -2,12 +2,14 @@ import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dia
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { applyAir, airState } from './environment'
+import { firstSceneLane, scoreSource } from './scene-signals'
 import {
   channels,
   controls,
   copySettings,
   initialClock,
   lfoDials,
+  type ChainLane,
   type Channel,
   type LfoClock,
   type Parameter,
@@ -80,10 +82,43 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   }
 }
 
-export type MappingEdit = { key: Parameter; bit: number; amount: number; range?: RouteRange | null }
+export type MappingEdit = {
+  key: Parameter
+  bit: number
+  amount: number
+  range?: RouteRange | null
+  lane?: ChainLane | 0
+}
+
+export function selectLane(current: Settings['chainLanes'], key: Parameter, lane: ChainLane | 0) {
+  const chainLanes = { ...current }
+  if (lane) chainLanes[key] = lane
+  else delete chainLanes[key]
+  return { chainLanes }
+}
+
+/** A single number drives the whole bank as before. A live detector can also
+ * supply a different sample for each destination, including macro faders. */
+export interface ChainDetector {
+  readonly value: number
+  lane?(id: ChainLane): number
+  readTick?(): number | undefined
+}
+export type ChainSignal = number | ChainDetector
+
+function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number) {
+  const lane = base.chainLanes[key]
+  const score = lane && scoreSource(lane)
+  if (score) {
+    const step = typeof input === 'number' ? undefined : input.readTick?.()
+    return score.signal(base, step ?? (t * base.audioTempo) / 15, score.id)
+  }
+  if (typeof input === 'number') return input
+  return lane && input.lane ? input.lane(lane) : input.value
+}
 
 /** Edit a mapping without sharing a nested object with the original preset. */
-export function editMapping(base: Settings, { key, bit, amount, range }: MappingEdit) {
+export function editMapping(base: Settings, { key, bit, amount, range, lane }: MappingEdit) {
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }
   const routeAmounts = { ...base.routeAmounts, [key]: { ...base.routeAmounts[key], [bit]: amount } }
   const routeRanges = { ...base.routeRanges }
@@ -94,7 +129,8 @@ export function editMapping(base: Settings, { key, bit, amount, range }: Mapping
     if (Object.keys(maps).length) routeRanges[key] = maps
     else delete routeRanges[key]
   }
-  return { routes, routeAmounts, routeRanges }
+  const source = bit === 16 && lane !== undefined ? selectLane(base.chainLanes, key, lane) : undefined
+  return { routes, routeAmounts, routeRanges, ...source }
 }
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))
@@ -111,7 +147,8 @@ function apply(
   out: Settings,
   keys: Parameter[],
   signals: number[],
-  input: number,
+  input: ChainSignal,
+  t:number,
   linked?: Set<Parameter>,
 ) {
   for (const key of keys) {
@@ -128,13 +165,14 @@ function apply(
       if (!(mask & bit)) continue
       const amount = amounts?.[bit] ?? 1
       const mic = bit === 16
-      const signal = mic ? input : signals[i]!
+      const signal = mic ? signalFor(base, key, input, t) : signals[i]!
       const range = ranges?.[bit]
       if (!range) {
         delta += signal * amount
         continue
       }
-      const flip = mic && (signal < 0 || (signal === 0 && base.chainDepth < 0))
+      const scene = (base.chainLanes[key] ?? 0) >= firstSceneLane
+      const flip = mic && (signal < 0 || (!scene && signal === 0 && base.chainDepth < 0))
       const u = rangePosition(range, signal, mic, flip !== amount < 0)
       const target = logarithmic
         ? range.min * (range.max / range.min) ** u
@@ -192,7 +230,7 @@ export function carryFeedback(surface: Settings, frame: Settings) {
     owners.set(frame, owners.get(surface) ?? surface)
   return frame
 }
-function sample(base: Settings, t: number, keys: Parameter[], input = 0, out = copySettings(base)) {
+function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments
@@ -200,12 +238,12 @@ function sample(base: Settings, t: number, keys: Parameter[], input = 0, out = c
   // always uses the previous tick, including an LFO routed to its own rate.
   const route = (signals: number[], loop: boolean) => {
     if (plan) {
-      apply(base, out, plan.sources, signals, input)
+      apply(base, out, plan.sources, signals, input, t)
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
-    apply(base, out, targets, signals, input, plan?.linked)
+    apply(base, out, targets, signals, input, t, plan?.linked)
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
@@ -265,7 +303,7 @@ export function snapshotLfo(base: Settings, t: number) {
 }
 // Anchor phase at the edit so changing speed never multiplies the new rate by
 // the entire scene age. Envelope triggers share the same pause-aware clock.
-export function retune(base: Settings, next: Settings, t: number, input = 0): Settings {
+export function retune(base: Settings, next: Settings, t: number, input: ChainSignal = 0): Settings {
   const keys = Object.keys(base.routes) as Parameter[]
   // A sidechain can drive an oscillator rate through a master. Use the
   // current detector for the fractional tick between the last sample and t.
@@ -278,7 +316,7 @@ export function retune(base: Settings, next: Settings, t: number, input = 0): Se
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
   return { ...next, macroMap: freeze ? macros(next) : next.macroMap, lfoClock: { ...clock, triggers } }
 }
-export function modulate(base: Settings, t: number, input = 0) {
+export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && t >= base.lfoClock.time) return base
   return sample(base, t, keys, input)
@@ -286,7 +324,7 @@ export function modulate(base: Settings, t: number, input = 0) {
 
 // Only the freshly sampled settings belong to this frame. Reuse them for
 // ice and mixture adjustments without mutating the editable scene.
-export function liveSettings(base: Settings, sim: { signalTime: number; time: number }, input = 0) {
+export function liveSettings(base: Settings, sim: { signalTime: number; time: number }, input: ChainSignal = 0) {
   const state = modulate(base, sim.signalTime, input)
   return state === base ? airState(base, sim.time) : applyAir(state, sim.time)
 }
@@ -298,10 +336,11 @@ export function advanceLive(
   sim: Simulation,
   seconds: number,
   base: Settings,
-  first = liveSettings(base, sim),
-  detector?: { readonly value: number },
+  first?: Settings,
+  detector?: ChainDetector,
 ) {
   if (sim.paused || seconds <= 0) return 0
+  first ??= liveSettings(base, sim, detector)
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length) return sim.advance(seconds, first)
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
@@ -318,13 +357,13 @@ export function advanceLive(
     const dt = Math.min(end, origin + tick / samples) - sim.signalTime
     if (Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
     else {
-      frame = sample(base, t, keys, detector?.value, frame)
+      frame = sample(base, t, keys, detector, frame)
       steps += sim.advance(dt, airState(frame, sim.time))
     }
   }
   // Complete the last control interval with the detector that actually
   // sounded during it. A save or device disconnect can follow immediately.
   if (detector && keys.some((key) => feedsBack(base, key)))
-    sample(base, sim.signalTime, keys, detector.value, frame)
+    sample(base, sim.signalTime, keys, detector, frame)
   return steps
 }

@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  font-size: 12px;
+}
+label {
+  display: grid;
+  grid-template-columns: auto 1fr 52px;
+  gap: 9px;
+  align-items: center;
+  min-height: 28px;
+}
+.arm {
+  grid-template-columns: auto 1fr;
+  cursor: pointer;
+}
+input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+output {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+p {
+  margin: 2px 0 8px;
+  opacity: 0.82;
+  line-height: 1.4;
+}

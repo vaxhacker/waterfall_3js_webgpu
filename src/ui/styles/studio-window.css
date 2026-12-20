@@ -12,7 +12,7 @@
 section {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 16px);
+  max-height: var(--window-height, calc(100dvh - 16px));
   overflow: hidden;
 }
 header {
@@ -75,4 +75,9 @@ small {
 }
 :host([front]) {
   z-index: 6;
+}
+:host(#color) {
+  --window-width: 778px;
+  top: clamp(10px, 11vh, 102px);
+  left: clamp(8px, 2vw, 36px);
 }

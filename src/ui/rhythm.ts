@@ -3,6 +3,7 @@ import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane } from
 import { SettingsPanel } from './fields'
 import { ringColors, type Turn } from './pulse-rings'
 import './recipes'
+import './break-editor'
 
 class RhythmStudio extends SettingsPanel {
   static override properties = { selected: { state: true }, clock: { attribute: false } }
@@ -92,7 +93,7 @@ class RhythmStudio extends SettingsPanel {
       <pulse-rings
         .patterns=${patterns}
         .selected=${this.selected}
-        .clock=${this.clock}
+        .clock=${s.audioEuclid ? this.clock : undefined}
         @focus-ring=${(e: CustomEvent<Lane>) => (this.selected = e.detail)}
         @turn-ring=${this.turn}
       ></pulse-rings>
@@ -137,9 +138,8 @@ class RhythmStudio extends SettingsPanel {
       ${this.sliders('audioEuclid', 'audioHumanize', 'audioAccent', 'audioPanMotion', 'audioRhythmDecay')}
       <strong>Shared clock</strong>
       ${this.sliders('audioTempo', 'audioSwing')}
-      <strong>Classic drums</strong>
-      <small>Layer the original kick, snare and hi-hat groove under the rings.</small>
-      ${this.sliders('audioBeat', 'audioBreaks')}
+      <break-editor data-panel="Drum patterns" .settings=${s} .pins=${this.pins}
+        .compactSliders=${this.compactSliders} .clock=${s.audioBeat?this.clock:undefined}></break-editor>
     `
   }
 }

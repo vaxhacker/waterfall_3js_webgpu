@@ -5,6 +5,9 @@ import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
 import './tour-picker'
 import './tour-sequence'
+import './cue-rhythm'
+import './shot-controls'
+import type { ShotMove } from '../sim/shot'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -126,10 +129,14 @@ export class TourEditor extends LitElement {
     this.json = null
     this.activeCue = 0
   }
-  private updateDraft(patch: Partial<Tour>) {
-    this.source = null
+  private updateDraft(patch: Partial<Tour>, source: Tour | null = null) {
+    // A generated export follows the controls. A hand-edited buffer belongs
+    // to the pending import and must survive changes such as toggling Loop.
+    const pending = this.json !== null && this.json !== JSON.stringify(this.draft, null, 2)
+    this.source = source
     this.draft = { ...this.draft, ...patch }
-    this.message = ''
+    if (this.json !== null && !pending) this.json = JSON.stringify(this.draft, null, 2)
+    this.message = pending ? 'Choose Import tour to use your edited JSON.' : ''
   }
   private edit(i: number, patch: Partial<Cue>) {
     const next = { ...this.draft.cues[i]!, ...patch }
@@ -222,6 +229,15 @@ export class TourEditor extends LitElement {
         />
         Wait for presenter
       </label>
+      <shot-controls .move=${item.shot} .hold=${item.hold}
+        @edit-shot=${({ detail }: CustomEvent<ShotMove | null>) => {
+          const next = { ...item }
+          if (detail) next.shot = detail
+          else delete next.shot
+          this.updateDraft({ cues: this.draft.cues.map((c, j) => i === j ? next : c) })
+        }}></shot-controls>
+      <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) =>
+        this.edit(i, { accentWindow: e.detail })}></cue-rhythm>
       <morph-controls
         .options=${item}
         @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(i, e.detail)}
@@ -231,8 +247,7 @@ export class TourEditor extends LitElement {
   private toggleLoop = () => {
     const loop = !this.draft.loop
     const live = this.activeTour && sameTour(this.activeTour, this.draft)
-    this.draft = { ...this.draft, loop }
-    if (this.json !== null) this.json = JSON.stringify(this.draft, null, 2)
+    this.updateDraft({ loop }, this.source)
     if (live) emit(this, 'tour-loop', loop)
   }
   private actions() {

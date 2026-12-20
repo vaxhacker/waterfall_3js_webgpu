@@ -1,3 +1,4 @@
+import { advanceInks, stillInks } from './paint-cycle'
 import type { Settings } from './settings'
 
 export const opticsDefaults = {
@@ -44,7 +45,8 @@ export const opticsAdvice: Record<keyof typeof opticsDefaults, string> = {
   rayFocus: 'Project sunlight through the moving wave grid onto the bed. Zero skips the extra GPU pass.',
   rayDepth: 'Scale the distance a refracted ray travels to the terrain before depositing light.',
   raySpread: 'Spread the refracted sunlight across neighboring pixels to soften narrow bright lines.',
-  rayPrism: 'Trace three refracted solar rays per surface point. Depth and slope separate the colors. Zero or minimum quality uses a single ray.',
+  rayPrism:
+    'Trace three refracted solar rays per surface point. Depth and slope separate the colors. Zero or minimum quality uses a single ray.',
   rayContrast: 'Raise the concentration of light needed to form a bright caustic.',
   shutter: 'Time before a previous bright sample fades to half intensity. Zero frees the history texture.',
   trailMix: 'Blend the accumulated light into the current image before bloom and film.',
@@ -91,6 +93,12 @@ export const opticsRecipes = {
 // captures the instant of activation even when simulation time is hours old.
 export class OpticalClock {
   private previous = -1
+  // Integrate velocity so automation and tempo changes cannot teleport
+  // a sail by time × delta speed. The print clock inherits this angle.
+  inkTurns = stillInks
+  sailTurns = 0
+  ballastTurns = 0
+  restartTurns = 0
   private local = 0
   private active = false
   private recording = false
@@ -103,6 +111,15 @@ export class OpticalClock {
   }
   tick(time: number, s: Settings) {
     const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous
+    const turns =
+      this.previous < 0 || time < this.previous ? time * s.vrSails : this.sailTurns + dt * s.vrSails
+    this.sailTurns = turns - Math.floor(turns)
+    const reset = this.previous < 0 || time < this.previous
+    this.inkTurns = advanceInks(s, reset ? time : dt, reset ? stillInks : this.inkTurns)
+    const ballast = reset ? time * s.tubeRate : this.ballastTurns + dt * s.tubeRate
+    const restart = reset ? time / s.tubeFaultTime : this.restartTurns + dt / s.tubeFaultTime
+    this.ballastTurns = ballast - Math.floor(ballast)
+    this.restartTurns = restart - Math.floor(restart)
     const running = s.bubbleRadius > 0
     this.local = running && this.active && this.previous <= time ? this.local + dt * s.bubbleSpeed : time
     const retention =

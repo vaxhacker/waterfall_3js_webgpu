@@ -1,9 +1,11 @@
 // Three terrain rings beyond the near geometry. Project the ray onto each
 // cylinder in world space so a moving camera separates the layers and the
 // reflected pass sees the same horizon. The input is a unit direction.
-fn distantTerrain(dir:vec3f, background:vec3f)->vec3f {
+struct DistantSample { rgb:vec3f, sky:f32, gate:f32 }
+fn distantTerrain(dir:vec3f,background:vec3f,pixel:vec2f)->DistantSample {
+  var gate=postGate(24.,0.,0.);
   let style=g.ranges.x;
-  if(style<.5 || dir.y>.87){return background;}
+  if(style<.5 || dir.y>.87){return DistantSample(background,1.,gate);}
   let h=max(.001,length(dir.xz));
   let ground=dir.xz/h;
   let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
@@ -15,6 +17,7 @@ fn distantTerrain(dir:vec3f, background:vec3f)->vec3f {
   let sunward=pow(sat(dot(ground,sun)),5.);
   let edge=clamp(1.55/g.screen.y,.0004,.006);
   var view=background;
+  var sky=1.;
   for(var layer=2;layer>=0;layer--){
     let f=f32(layer);
     let radius=(46.+f*(50.+42.*f))*g.ranges.w;
@@ -89,9 +92,12 @@ fn distantTerrain(dir:vec3f, background:vec3f)->vec3f {
     let thickness=.14+.26*f+.64*sat(delta*2.3);
     let mist=1.-exp(-g.ranges.z*thickness*sqrt(g.ranges.w));
     let scattering=haze*.46+light*(.016+.052*sunward);
-    view=mix(view,mix(groundLight,scattering,mist),coverage);
+    let stone=gradeLayer(mix(groundLight,scattering,mist),Z_STONE,2.+y*distance,0.,0.,pixel);
+    view=mix(view,stone,coverage);
+    sky*=1.-coverage;
+    gate=mix(gate,postGate(2.+y*distance,0.,0.),coverage);
   }
-  return view;
+  return DistantSample(view,sky,gate);
 }
 
 // A porous mineral crust follows the last waterline and exposed fracture

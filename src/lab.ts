@@ -6,14 +6,17 @@ import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
-import type { ProbePoint, Reading } from './gpu/probe'
+import type { GradePreview } from './sim/zones'
+import type { ScopeReader } from './gpu/color-scope'
+import type { Reading } from './gpu/probe'
+import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
 import { STEP } from './sim/dynamics'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
 import { PreviewPacer } from './ui/preview-pacer'
-import { advanceLive, liveSettings } from './sim/modulation'
+import { advanceLive, carryFeedback, liveSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
@@ -109,26 +112,29 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(base, sim, this.chain.value)
+    const settings = liveSettings(base, sim, this.chain)
     return {
       settings,
       time: sim.time,
+      impact: sim.forge.sound(settings, sim.time),
       distance: camera.radius,
       area: settings.audioArea ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
     }
-  })
+  }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
   readonly chain = new Sidechain(
-    () => (this.audio.enabled ? this.audio.output : undefined),
-    () => this.settings,
+    () => (this.audio.enabled ? this.audio.keyTap : undefined),
+    () => this.crossfader?.active.settings ?? this.settings,
+    () => this.stage.arrivingSettings,
+    this.audio.readTick,
   )
   settings: Settings = preset(0)
   constructor() {
+    this.stage.detector = this.chain
     this.camera.frame(this.settings)
     this.chain.addEventListener('status', this.bindWaterInput)
   }
   private bindWaterInput = () => {
-    if (this.chain.mode === 'Water') this.sim.waterInput = this.chain
-    else delete this.sim.waterInput
+    this.chain.syncWater(this.sim, this.settings)
   }
   // Audition is temporary even if a new cue arrives before pointer-up.
   // Leave the stored bank, URL, A/B endpoints and automation routes alone.
@@ -151,7 +157,7 @@ export class Lab {
       ? bank.preview : this.settings
   }
   get live() {
-    return liveSettings(this.effective, this.sim, this.chain.value)
+    return liveSettings(this.effective, this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -234,7 +240,7 @@ export class Lab {
       })
     this.hdrActive = enabled
     if (hdr && !enabled) {
-      this.settings = { ...this.settings, hdr: false }
+      this.settings = carryFeedback(this.settings, { ...this.settings, hdr: false })
       this.crossfader?.display(this.settings)
       this.onNotice(this.hdrAvailable ? 'Could not configure an HDR canvas. Using SDR.' : this.hdrMessage)
     }
@@ -271,23 +277,65 @@ export class Lab {
   private previewExpiry = 0
   obscured = () => false
   private dirty = true
-  private probePoint: ProbePoint | undefined
+  private gradePreview: GradePreview | undefined
+  readonly previewGrade = (preview?: GradePreview) => {
+    if (this.gradePreview === preview) return
+    this.gradePreview = preview
+    this.invalidate()
+  }
+  readonly readInk = () => this.renderer?.inkTurns
+  readonly readColorScope: ScopeReader = async () => {
+    if (this.disposed || this.photoOpen || this.capture || this.gradePreview || this.obscured()) return
+    const renderer = this.renderer
+    const index = this.index
+    const reading = await renderer?.readColorScope()
+    if (!this.disposed && renderer === this.renderer && index === this.index) return reading
+  }
+  private probePoint: ProbeRequest | undefined
   private probeEpoch = 0
   get probe() {
     return this.probePoint
   }
-  set probe(point: ProbePoint | undefined) {
-    if (!point) this.resetProbe()
+  set probe(point: ProbeRequest | undefined) {
+    if (!point) this.resetProbe(false)
     this.probePoint = point
   }
-  private resetProbe() {
+  private resetProbe(cut = true) {
     // A queued read can finish long after a cut, even on the same renderer.
     this.probeEpoch++
     this.sampledPoint = undefined
+    this.lastSample = -Infinity
+    if (cut) {
+      const p = this.probePoint
+      if (p?.commit || p?.from) this.probePoint = { x: p.x, y: p.y }
+      this.onProbeReset('scene')
+    }
   }
   onReading = (_r: Reading) => {}
-  private sampledPoint: ProbePoint | undefined
-  private lastSample = 0
+  onProbeReset = (_reason: 'scene' | 'unavailable') => {}
+  private sampledPoint: ProbeRequest | undefined
+  private pendingProbe = false
+  private lastSample = -Infinity
+
+  private async acceptReading(sample: Promise<Reading>, point: ProbeRequest) {
+    const epoch = this.probeEpoch, index = this.index, renderer = this.renderer
+    const current = () => !this.disposed && this.probeEpoch === epoch && renderer === this.renderer &&
+      index === this.index && this.probe && !!point.from === !!this.probe.from &&
+      (!(this.probe.commit || point.commit) || point === this.probe)
+    this.pendingProbe = true
+    try {
+      const reading = await sample
+      if (current()) this.onReading(reading)
+    } catch {
+      if (current()) {
+        this.probe = undefined
+        this.onProbeReset('unavailable')
+        this.onNotice('Probe unavailable on this device')
+      }
+    } finally {
+      this.pendingProbe = false
+    }
+  }
   readonly pacer = new FramePacer()
   adapterLabel = 'WebGPU'
   private readonly sampleGpu = (ms: number) => {
@@ -359,17 +407,25 @@ export class Lab {
       if (first && !this.disposed) this.onLoading(4, label)
       first = false
     }
-    const [maps] = await Promise.all([
+    const [maps, opening] = await Promise.all([
       loadRock(device, () => this.invalidate()).then((atlas) => {
         waitingFor('Loading terrain')
         return atlas
       }),
-      loadScans().then(() => waitingFor('Loading textures')),
+      loadScans().then(() => {
+        waitingFor('Loading textures')
+        return { ready: this.disposed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
+      }),
     ])
     this.maps = maps
     if (this.disposed) return
     this.onLoading(5, 'Building the landscape')
-    this.stage.attach(new Renderer(device, format, maps, this.budget.render(this.settings)))
+    const createRenderer = Renderer.begin(device, format)
+    await opening.ready
+    if (this.disposed) return
+    // Read the current key again in case the link changed while loading.
+    // A blocked worker leaves the original synchronous fallback available.
+    this.stage.attach(createRenderer(maps, this.budget.render(this.settings)))
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -465,7 +521,7 @@ export class Lab {
       if (warmup && publicOpening) warmSkipPreview(sim, s)
       const steps = advanceLive(sim, dt, base, s)
       camera.advance(dt, s, stationary)
-      camera.update(16 / 9, s.fov, 0, s)
+      camera.update(16 / 9, s.fov, 0, s, sim.terrain)
       const output = context.getCurrentTexture()
       stage.draw(output, s, steps, dt, 0)
       if (warmup) offer?.(output)
@@ -550,8 +606,10 @@ export class Lab {
     const renderer = this.renderer
     this.waitingForScene = undefined
     if (!this.ready || !renderer) return
-    renderer.prefetch(settings)
     if (!renderer.matches(settings)) this.waitingForScene = landscapes.request(settings)
+    // Immediate cuts have no compilation window. Let the first draw
+    // create each effect once, and still request the new material maps.
+    renderer.prefetch(this.budget.render(settings), !!this.waitingForScene)
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
@@ -635,10 +693,20 @@ export class Lab {
     this.sim.paused = true
     this.pendingSteps++
   }
+  private editTool(patch: Partial<Pick<Settings, 'path' | 'pourX' | 'pourZ'>>) {
+    const base = this.crossfader?.active.settings ?? this.settings
+    const next = carryFeedback(base, { ...base, ...patch })
+    if (this.crossfader) {
+      this.crossfader.edit(next)
+      const frame = this.crossfader.frame()
+      this.settings = frame.settings
+      this.stage.scrub(frame)
+    } else this.settings = next
+  }
   bullet() {
     this.camera.auto = !this.camera.auto
     if (this.camera.auto) {
-      this.settings = { ...this.settings, path: 'Manual' }
+      this.editTool({ path: 'Manual' })
       this.sim.paused = true
       const drops = this.sim.bodies.filter((b) => b.kind === 'drop')
       const highest = drops.reduce<(typeof drops)[number] | undefined>(
@@ -692,16 +760,18 @@ export class Lab {
     try {
       const previous = this.sim
       const previousIndex = this.index
-      if (this.chain.mode && this.chain.mode !== 'Water')
-        this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+      if (this.chain.mode && this.chain.mode !== 'Water') {
+        if (this.sim.paused) this.chain.pause()
+        else this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+      }
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
       this.stage.warmHidden()
       if (this.sim !== previous || this.index !== previousIndex) this.resetProbe()
       if (this.sim !== previous) delete previous.waterInput
-      if (this.chain.mode === 'Water') this.bindWaterInput()
       const canvas = this.canvas!,
         device = this.device!,
         settings = this.live
+      this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
@@ -721,11 +791,17 @@ export class Lab {
       this.renderer!.syncTerrain(settings, this.sim)
       const moving = this.camera.advance(dt, settings, this.keys)
       this.chain.observeArea(settings, this.sim, this.camera.camera)
+      // Coalesce movement while a map is pending, including on a paused
+      // shot. A release takes priority over the next scheduled hover.
+      if (this.sim.paused && (resized || this.dirty || moving || this.pendingSteps)) this.sampledPoint = undefined
+      const point = this.probe
+      const changed = point !== this.sampledPoint
+      const inspect = point && !this.pendingProbe && (point.commit || now - this.lastSample >= (changed ? 80 : 250))
       if (
         !this.sim.paused ||
         moving ||
         this.pendingSteps ||
-        (this.probe && this.probe !== this.sampledPoint && now - this.lastSample >= 142) ||
+        (inspect && changed) ||
         this.dirty ||
         resized ||
         this.camera.auto ||
@@ -746,7 +822,7 @@ export class Lab {
         }
         this.dirty = false
         const offset = this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0
-        this.camera.update(width / height, settings.fov, offset, settings)
+        this.camera.update(width / height, settings.fov, offset, settings, this.sim.terrain)
         const output = this.context!.getCurrentTexture()
         const live = this.live
         let sample: FrameSample | undefined
@@ -771,6 +847,7 @@ export class Lab {
         if (reconstruct) this.spatial ??= new SpatialDisplay(device)
         else this.spatial?.clear()
         const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
+        renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
         this.stage.draw(
           output,
           live,
@@ -780,6 +857,7 @@ export class Lab {
           this.recordSize || this.capture ? 1 : this.governor.incomingScale,
           display,
         )
+        renderer.gradePreview = undefined
         renderer.gpuSample = undefined
         if (logging) {
           sample = {
@@ -795,21 +873,13 @@ export class Lab {
           }
           this.stats.push(now, start, sample)
         }
-        if (this.probe && now - this.lastSample >= (this.probe === this.sampledPoint ? 250 : 142)) {
-          this.lastSample = now
-          const epoch = this.probeEpoch
-          const index = this.index
-          const current = () =>
-            !this.disposed && this.probe && this.probeEpoch === epoch && renderer === this.renderer && index === this.index
-          const sample = renderer.inspect(this.probe, output, this.camera, live, this.sim)
-          if (sample) this.sampledPoint = this.probe
-          void sample
-            ?.then((reading) => {
-              if (current()) this.onReading(reading)
-            })
-            .catch(() => {
-              if (current()) this.onNotice('Probe unavailable on this device')
-            })
+        if (inspect) {
+          const sample = renderer.inspect(point, output, this.camera, live, this.sim)
+          if (sample) {
+            this.lastSample = now
+            this.sampledPoint = point
+            void this.acceptReading(sample, point)
+          }
         }
         this.frames++
         this.checkPerformance(now,measuring && !resized && !this.stage.blending && !this.stage.preparing && this.sim===previous)
@@ -832,6 +902,9 @@ export class Lab {
           const capture = this.capture
           this.capture = undefined
           capture.encode(canvas, () => this.json())
+          // A paused scene may never request another frame. Restore the
+          // temporary Color inspection once the capture owns its pixels.
+          if (this.gradePreview) this.invalidate()
         }
       } else if (logging) this.stats.suspend()
       if (this.audio.enabled)
@@ -843,6 +916,7 @@ export class Lab {
           this.sim.time,
           this.chain.area,
           this.crossfader,
+          this.sim.forge.sound(settings, this.sim.time),
         )
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
@@ -944,12 +1018,7 @@ export class Lab {
         pourX: Math.max(-10, Math.min(10, x)),
         pourZ: Math.max(-24, Math.min(15, z)),
       }
-      if (this.crossfader) {
-        this.crossfader.edit({ ...this.crossfader.active.settings, ...patch })
-        const frame = this.crossfader.frame()
-        this.settings = frame.settings
-        this.stage.scrub(frame)
-      } else this.settings = { ...this.settings, ...patch }
+      this.editTool(patch)
       this.invalidate()
       this.onStats()
     }

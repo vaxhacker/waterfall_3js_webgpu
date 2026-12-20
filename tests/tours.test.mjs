@@ -7,6 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/tours'
+      export * from './src/sim/shot'
+      export * from './src/sim/welcome'
+      export { CameraRig } from './src/sim/camera'
       export { sessionPresets } from './src/sim/audio-design'
       export { dubNotes } from './src/sim/dub-sessions'
       export { highlights } from './src/sim/show'
@@ -26,7 +29,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  highlights,
+  highlights, shots, ShotPath, waterMark, CameraRig, introduction, takeFirstVisit, welcomeKey,
   sessionPresets,
   dubNotes,
   galleryTour,
@@ -393,4 +396,126 @@ test('tour loop toggles preserve the dwell clock and never edit the library or c
   player.seek(library.cues.length - 1)
   assert.equal(player.next, undefined)
   assert.deepEqual(library, copy)
+})
+
+test('Hold the drop hears a new attack only inside the final window, then carries the real overshoot', () => {
+  const tour = parseTour(JSON.stringify({
+    ...example,
+    cues: example.cues.map(c => ({ ...c, wait: false, accentWindow: 0.75 })),
+  }))
+  const p = new TourPlayer(tour)
+  assert.equal(p.tick(1.2, 2), undefined)
+  assert.equal(p.tick(0.05, 3), undefined, 'ignore attack sampled before window')
+  assert.equal(p.listening, true)
+  assert.equal(p.tick(0.1, 3), undefined, 'a sustained level is not a new beat')
+  assert.equal(p.tick(0.04, 4), 0)
+  assert.equal(p.remaining, 2)
+  assert.equal(p.tick(2.025, 5), 2.025)
+  p.advance()
+  assert.ok(Math.abs(p.holdRemaining - 9.975) < 1e-9)
+  p.seek(2)
+  assert.equal(p.tick(2.7, 10), undefined)
+  assert.equal(p.tick(0.25, 11), undefined, 'never shorten a terminal cue')
+  assert.equal(p.tick(0.05, 11), 0)
+})
+
+test('Hold the drop cannot stall on missing input, silence, reconnect, pause or a late attack', () => {
+  for (const muted of [true, false]) {
+    const p = new TourPlayer({ ...example, cues: example.cues.map(c => ({ ...c, accentWindow: 1 })) })
+    p.tick(1, 100)
+    p.toggleHold()
+    assert.equal(p.tick(20, 101), undefined)
+    p.toggleHold()
+    assert.equal(p.tick(0.25, 102), undefined)
+    p.disarm()
+    assert.equal(p.tick(0.25, 103), undefined)
+    assert.equal(p.tick(0.25, undefined), undefined)
+    assert.equal(p.tick(0.125, muted ? undefined : 109), undefined)
+    assert.equal(p.tick(0.25, muted ? undefined : 110), 0.125)
+  }
+  const p = new TourPlayer(example)
+  p.tick(1.75, 4)
+  assert.equal(p.tick(0.125, 5), undefined, 'off by default')
+  assert.equal(p.tick(0.125, 6), 0)
+  for (const accentWindow of [null, -1, 5.01, '1', true]) {
+    assert.throws(() => parseTour(JSON.stringify({ ...example, cues:[{ ...example.cues[0], accentWindow }] })))
+  }
+})
+
+test('all shot paths are frame-rate independent, resumable and give way to reduced motion', () => {
+  const s = preset(0)
+  const { cues } = parseTour(JSON.stringify({ ...example, cues: Object.values(shots).map(shot=>({ ...example.cues[0],shot })) }))
+  function run(shot,n,reduced=false) {
+    let path = new ShotPath()
+    const rig = new CameraRig()
+    rig.frame(s)
+    rig.reducedMotion = reduced
+    for(let i=0;i<n;i++){
+      if(i===n/2) path = new ShotPath()
+      path.advance(rig,s,shot,i/n,(i+1)/n)
+    }
+    return [rig.radius,rig.pitch,rig.yaw,...rig.target.toArray()]
+  }
+  for(const {shot} of cues) {
+    const one = run(shot,1)
+    const many = run(shot,240)
+    for (const [i, v] of one.entries()) assert.ok(Number.isFinite(v) && Math.abs(many[i] - v) < 1e-9)
+    assert.deepEqual(run(shot,30,true),run(shot,0))
+    assert.notDeepEqual(one,run(shot,0))
+  }
+  const timed = { ...shots['Into the spray'],start:35,finish:75 }
+  const path = new ShotPath(), rig = new CameraRig()
+  rig.frame(s)
+  const initial = rig.radius
+  path.advance(rig,s,timed,0,.3)
+  assert.equal(rig.radius,initial)
+  rig.zoom(10)
+  const manual = rig.radius
+  path.advance(rig,s,timed,.3,.75)
+  const end = rig.radius
+  assert.ok(Math.abs(end-manual*.36)<1e-9)
+  path.advance(rig,s,timed,.75,1)
+  assert.equal(rig.radius,end)
+  for (const shot of [null, {}, {...timed,start:75}, {...timed,tilt:-90},{...timed,target:'Foo'}, {...timed,push:null}]) {
+    assert.throws(()=>parseTour(JSON.stringify({...example,cues:[{ ...example.cues[0],shot }]})))
+  }
+})
+
+test('water landmarks track the same physical landing as the pool and are safe for a closed tap', () => {
+  const s = { ...preset(0), freeze:0, flow:10.5, riverEnabled:false, waterfallShape:'Curtain',fallStrength:0, reach:1,jetLaunch:0,wind:0 }
+  const hit=waterMark(s,'Impact')
+  assert.ok(Math.abs(hit.x + .53)<1e-8 && Math.abs(hit.z + .91)<1e-8)
+  const shifted=waterMark({...s,wind:1},'Impact')
+  assert.ok(Math.abs(shifted.x - hit.x - .38)<1e-8)
+  for(const kind of ['Impact','Lip'])
+    for(const waterfallShape of ['Horseshoe','Victoria','Latourell','Multnomah'])
+      for(const u of [-1,0,1])
+        assert.ok(waterMark({...s,waterfallShape,freeze:100,flow:0,riverEnabled:true},kind,u).toArray().every(Number.isFinite))
+})
+
+test('first arrival is an ordinary editable tour, starts at preset zero and only claims one fresh visit', () => {
+  const opening = tours.find(t=>t.name===introduction.name)
+  assert.equal(sceneIndex(opening.cues[0].scene),0)
+  assert.ok(opening.loop && opening.cues.every(c=>c.keepVolume && c.shot))
+  assert.ok(opening.cues.some(c=>c.mode==='Match'))
+  assert.deepEqual(parseTour(JSON.stringify(opening)),opening)
+  const url = new URL('https://example.local/falls/')
+  const profile = new Map()
+  const write=()=>({getItem:k=>profile.get(k)??null,setItem:(k,v)=>profile.set(k,v)})
+  assert.equal(takeFirstVisit(url,false,write),true)
+  assert.equal(profile.get(welcomeKey),'seen')
+  assert.equal(takeFirstVisit(url,false,write),false)
+  for (const link of ['#p=2','#scene=abc','#tour=abc','#t=abcd','?lite=1','?cascade-update=1']) {
+    profile.clear()
+    assert.equal(takeFirstVisit(new URL(link,url),false,write),false,link)
+  }
+  for (const key of ['cascade.tours.v1','cascade.pins.v1','cascade.device.v1','cascade.scene-stars.v1']) {
+    profile.clear()
+    profile.set(key,'saved')
+    assert.equal(takeFirstVisit(url,false,write),false,key)
+  }
+  profile.clear()
+  assert.equal(takeFirstVisit(url,true,write),false,'reduced motion, resumed or already interacting')
+  assert.equal(takeFirstVisit(url,false,()=>{throw Error('private window')}),false)
+  assert.equal(takeFirstVisit(url,false,()=>({getItem:()=>null,setItem(){throw Error('quota')}})),false)
 })

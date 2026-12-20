@@ -25,15 +25,17 @@ import { webWorld } from '../sim/vr-world'
 import { idle } from '../sim/idle'
 import { sceneMasters } from '../sim/macro-dials'
 import { growth } from '../sim/growth'
+import { wetPatterns } from '../sim/wet-patterns'
 import { stability } from '../sim/stability'
 import { waterLight } from '../sim/water-light'
+import { dyeAdvice } from '../sim/dye'
 import { nappe } from '../sim/nappe'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
 import { whirlAdvice } from '../sim/whirlpool'
 import { stationAdvice } from '../sim/station'
-import { meridianAdvice } from '../sim/meridian-controls'
+import { waterfrontAdvice } from '../sim/waterfront'
 import { sceneryAdvice } from '../sim/scenery'
 import { saverAdvice } from '../sim/saver'
 import { moteAdvice } from '../sim/motes'
@@ -46,6 +48,8 @@ import { lifeAdvice } from '../sim/life'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain-design'
 import { audioAdvice } from '../sim/audio-design'
+import { effectAdvice } from '../sim/zone-effects'
+import { gradeAdvice } from '../sim/zones'
 import { colorAdvice } from '../sim/color'
 import { opticsAdvice } from '../sim/optics'
 import { textureAdvice } from '../sim/textures'
@@ -88,7 +92,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneryAdvice,
   ...whirlAdvice,
   ...stationAdvice,
-  ...meridianAdvice,
+  ...waterfrontAdvice,
   ...illuminationAdvice,
   ...night.advice,
   ...terminal.advice,
@@ -111,9 +115,11 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...webWorld.advice,
   ...idle.advice,
   ...growth.advice,
+  ...wetPatterns.advice,
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
+  ...dyeAdvice,
   ...waterLight.advice,
   ...stability.advice,
   ...suspension.advice,
@@ -132,7 +138,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...audioAdvice,
   routeRanges: 'Set each mapping’s minimum, maximum, input scale and response curve.',
   routeAmounts: 'Individual strength and direction of each mapping.',
+  chainLanes: 'Choose an input band, scene follower or scene trigger for each sidechain destination. Combined follows the whole input.',
   ...colorAdvice,
+  ...gradeAdvice,
+  ...effectAdvice,
   ...opticsAdvice,
   ...cascadeAdvice,
   ...mixtureAdvice,
@@ -433,7 +442,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   rollArc: 'Tilt the horizon during sway and entry motion.',
   push: 'Move the Dolly camera closer to the target.',
   crane: 'Increase the vertical sweep of the Crane path.',
-  zoomRise: 'Lift the camera over obstacles as you zoom out.',
+  zoomRise: 'Raise the camera as you zoom out, even on flat ground.',
+  bankGuard: 'Raise the orbit above ridges between the lens and the subject. Turn down for a low shot through foreground rocks. Close macro shots stay on the lens rail.',
+  bankLookahead: 'Look ahead to either side of an orbit. A wider arc starts the lift earlier and lowers the camera more gradually as the ridge passes.',
+  bankSpace: 'Leave more room over the ridge with Clear banks enabled. The terrain map follows solid banks and rocks. It cannot see hanging leaves or roof openings.',
   breeze: 'Speed up the movement shared by windblown plants.',
   bearing: 'Turn the direction of vegetation movement.',
   gust: 'Add brief surges to the steady wind. Set Gust period to space them farther apart.',

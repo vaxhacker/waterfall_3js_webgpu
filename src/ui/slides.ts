@@ -1,9 +1,11 @@
+import './cue-rhythm'
 import slidesStyles from './styles/slides.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import {
   defaultSlides,
+  isBlend,
   minHold,
   transitions,
   type TransitionShape,
@@ -114,7 +116,7 @@ export class SlideSettings extends LitElement {
   }
   protected override render() {
     const mode = this.audition ?? this.options.mode
-    const blending = this.options.mode.endsWith('morph')
+    const blending = isBlend(this.options.mode)
     const dismiss = () => emit(this, 'dismiss', null)
     return html`<div class="backdrop" @click=${dismiss}></div>
       <section class="glass" aria-label="Tour and slideshow settings">
@@ -166,6 +168,8 @@ export class SlideSettings extends LitElement {
                     Random
                   </button>
                 </div>
+                <cue-rhythm .options=${this.options} @edit-window=${(e: CustomEvent<number>) =>
+                  this.change({ accentWindow: e.detail })}></cue-rhythm>
                 <h3>Transition</h3>
                 <div
                   class="modes"

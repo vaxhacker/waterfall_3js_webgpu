@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+
+// Keep the listening notes with their scene title. The index, fader choices,
+// pad and statistics come from the running library.
+export async function macroGuide(
+  { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
+  check,
+) {
+  const path = 'docs/reviews/MACROS.md'
+  const current = await readFile(path, 'utf8')
+  const notes = new Map()
+  for (const line of current.split('\n')) {
+    const row = line.match(/^\| \d+ · \[(.*?)\].*? \| .*? \| (.*?) \| \*\*.*?\*\* · (.*?) \|$/)
+    if (row) notes.set(row[1], { sound: row[2], note: row[3] })
+  }
+  assert.ok(notes.size > 400, 'Missing the original listening notes')
+  const heading = '### Scene notes'
+  const footer = '### Review and checks'
+  const [before, body] = current.split(heading)
+  const after = body.split(footer)[1]
+  assert.ok(before && after)
+  const targets = []
+  const lines = [before + heading, '']
+  const number = (i) => String(i + 1).padStart(3, '0')
+  for (let offset = 0; offset < sceneCatalog.length; offset += 50) {
+    const group = sceneCatalog.slice(offset, offset + 50)
+    lines.push(
+      offset ? '<details>' : '<details open>',
+      `<summary><strong>${number(offset)}–${number(offset + group.length - 1)}</strong> · ${group[0].name} to ${group.at(-1).name}</summary>`,
+      '',
+      '| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |',
+      '| --- | --- | --- | --- |',
+    )
+    for (const { index, name, lightning } of group) {
+      const settings = preset(index)
+      const bank = macros(settings)
+      const [pad] = macroVariations(settings)
+      assert.equal(bank.length, 8)
+      for (const slot of bank) for (const { key } of slot.targets) targets.push(key)
+      const old = notes.get(cell(name))
+      const sa = bank.findIndex((slot) => slot.targets.some((t) => t.key.startsWith('audio')))
+      assert.ok(sa >= 0, name)
+      const dial = bank[sa]
+      const voice = dial.targets
+        .filter((t) => t.key.startsWith('audio'))
+        .map((t) => (t.high > t.low ? '↑ ' : '↓ ') + cell(controls[t.key][0]))
+        .join(', ')
+      const use = bank.some(
+        ({ label, targets }, i) =>
+          old?.sound.startsWith(`**${i + 1} ${label}**`) && targets.some((t) => t.key.startsWith('audio')),
+      )
+      const sound = use ? old.sound : `**${sa + 1} ${cell(dial.label)}** · ${voice}`
+      const label = `${number(index)} · [${cell(name)}](${presetURL(index)})${lightning ? ' ⚡' : ''}`
+      const note = old?.note ?? cell(pad.description)
+      lines.push(
+        `| ${label} | ${cell(bank[0].label)} + ${cell(bank[1].label)} | ${sound} | **${cell(pad.name)}** · ${note} |`,
+      )
+    }
+    lines.push('', '</details>', '')
+  }
+  const count = sceneCatalog.length
+  const format = (n) => n.toLocaleString('en-US')
+  const tail = after
+    .replace(
+      /[\d,]+ scenes have [\d,]+ macro slots linking to [\d,]+ different/,
+      `${count} scenes have ${format(count * 8)} macro slots linking to ${format(new Set(targets).size)} different`,
+    )
+    .replace(/each of the [\d,]+ links/, `each of the ${format(targets.length)} links`)
+    .replace(/gives [\d,]+ control states/, `gives ${format(count * 384)} control states`)
+    .replace(/compare all [\d,]+ sets of positions/, `compare all ${format(count * 8)} sets of positions`)
+  const text = [...lines, footer + tail].join('\n')
+  if (check) assert.ok(text === current, 'Run npm run catalog to refresh the macro guide')
+  else if (text !== current) await writeFile(path, text)
+}

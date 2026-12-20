@@ -105,7 +105,7 @@ export class SceneStills {
       camera.frame(settings)
       camera.arrival = settings.settle
       camera.reducedMotion = true
-      camera.update(width / height, settings.fov, 0, settings)
+      camera.update(width / height, settings.fov, 0, settings, sim.terrain)
       this.output ??= this.device.createTexture({
         label: 'Library still',
         size: [width, height],

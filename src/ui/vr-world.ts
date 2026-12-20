@@ -11,6 +11,19 @@ export const webBank: ParameterBankSpec = {
       title: 'Temple & windmill',
       fields: ['vrShrineX', 'vrShrineZ', 'vrOrb', 'vrOrbLight', 'vrMillX', 'vrMillZ', 'vrSails', 'vrMachYaw'],
     },
+    {
+      title: 'Canvas & masonry',
+      fields: [
+        'vrSailStart',
+        'vrSailCloth',
+        'vrSailBelly',
+        'vrSailDye',
+        'vrMillBrick',
+        'vrMillAge',
+        'vrMillRoof',
+        'vrMillReach',
+      ],
+    },
     { title: 'Tower row', fields: ['vrFloors', 'vrSetback', 'vrDeck', 'vrRowZ', 'vrRepeat'] },
     {
       title: 'Flight & primitives',

@@ -304,7 +304,7 @@ class TestContext {
     this.closed = true
     this.state = 'closed'
   }
-  checkGraph() {
+  checkGraph(...eq) {
     const [high, low] = this.filters
     assert.deepEqual([high.type, low.type], ['highpass', 'lowpass'])
     const seen = new Set([this.source])
@@ -316,7 +316,8 @@ class TestContext {
     }
     assert.equal(sinks.length, 2)
     assert.deepEqual(sinks, this.analysers)
-    assert.equal(this.filters.length, 10)
+    // The detector always owns two cuts. A flat EQ has no filter bank.
+    assert.deepEqual(this.filters.map((node) => node.type), ['highpass', 'lowpass', ...eq])
     assert.ok(this.filters.every((filter) => seen.has(filter)))
   }
 }
@@ -354,7 +355,12 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
   chain.tick(s, 1 / 60)
   assert.deepEqual(high.changes, [[300, 1, 0.012]])
   assert.deepEqual(low.changes, [[500, 1, 0.012]])
-  assert.equal(ctx.filters.find((f) => f.type === 'lowshelf').gain.changes.at(-1)[0], 4)
+  ctx.checkGraph('lowshelf')
+  const shelf = ctx.filters[2]
+  assert.equal(shelf.gain.value, 4)
+  chain.tick({ ...s, chainEqAGain: 3.5 }, 1 / 60)
+  assert.deepEqual(shelf.gain.changes.at(-1), [3.5, 1, 0.018])
+  ctx.checkGraph('lowshelf')
   close(chain.input, 0.5)
   assert.ok(chain.level > 0)
   close(chain.value, -0.25 * chain.level)
@@ -837,4 +843,29 @@ test('music attacks keep moving right through a loud peak, even on maxed-out dia
       }
     }
   }
+})
+
+test('split EQ settings and routes survive saves without capturing a live monitor', () => {
+  const s = {
+    ...defaults,
+    audioEqMode: 1, audioEqWidth: 114, audioEqSideBType: 3, audioEqSideBQ: 8.5,
+    chainEqMode: 2, chainEqSideHOn: 1, chainEqSideHType: 4, chainEqSideHHz: 480,
+    depthA: 10, shapeA: 'Sine', phaseA: 90,
+    routes: { audioEqSideBHz: 1, chainEqSideHQ: 16 },
+  }
+  const frame = modulate(s, 0, 0.2)
+  assert.ok(frame.audioEqSideBHz > s.audioEqSideBHz && frame.chainEqSideHQ > s.chainEqSideHQ)
+  assert.equal(frame.audioEqBHz, s.audioEqBHz)
+  assert.equal(frame.chainEqHQ, s.chainEqHQ)
+  const encoded = sceneJSON(s, new CameraRig(), new Simulation(), 0)
+  assert.deepEqual(restoreScene(encoded, new CameraRig(), new Simulation()).settings, s)
+  assert.doesNotMatch(encoded, /(?:audio|chain)Eq(?:Scope|Solo|Monitor)/)
+  const old = { ...defaults, audioEqAGain: 2, chainEqCHz: 1100, chainEqCGain: -5 }
+  for (const key of Object.keys(old)) {
+    if (/^(audio|chain)Eq/.test(key) && !/Eq(Trim|Mix|LowCut|HighCut|[A-F](Hz|Gain)|[B-E]Q)$/.test(key)) delete old[key]
+  }
+  const legacy = validateSettings(old)
+  assert.equal(legacy.audioEqAGain, 2)
+  assert.equal(legacy.chainEqCHz, 1100)
+  assert.equal(legacy.audioEqMode + legacy.chainEqMode + legacy.chainEqGOn + legacy.audioEqHOn, 0)
 })

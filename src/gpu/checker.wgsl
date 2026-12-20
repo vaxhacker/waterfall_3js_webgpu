@@ -9,7 +9,7 @@
  let world=warp(g.checkBall.xyz+axis*stretch*g.checkBall.w);
  return Breakfast(clip(world),world,axis/stretch,vec3f(uv,63.),point);
 }
-@fragment fn checkerFS(v:Breakfast)->@location(0)vec4f{
+@fragment fn checkerFS(v:Breakfast)->ZonePixel{
  if(g.detail.z>0.&&v.p.y<0.){discard;}
  let n=normalize(v.n);
  let eye=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
@@ -24,5 +24,6 @@
  let rough=.52-.42*gloss;
  let shine=environment(reflect(-eye,n),rough)*schlick(.052,sat(dot(eye,n)));
  let color=lit+gloss*(sun*ggx(n,eye,rough,.062)+shine)+rig(v.p,n,eye,base,rough)+fireLight(v.p,n,eye,base,rough);
- return vec4f(atmospheric(v.p,color),63.);
+ return gradeSample(vec4f(atmospheric(v.p,color),63.),
+   Z_PROPS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

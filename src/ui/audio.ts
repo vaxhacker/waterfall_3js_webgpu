@@ -12,6 +12,8 @@ import {
 } from '../sim/audio-design'
 import { naturePresets, songNames } from '../sim/wildlife'
 import { fireTakes } from '../sim/fire-sound'
+import { glueKeys } from '../sim/glue-design'
+import { tapeKeys } from '../sim/tape-design'
 import { mixerKeys } from '../sim/mixer'
 import { delayTimes } from '../sim/reverb'
 import type { Sidechain } from '../sim/sidechain'
@@ -20,10 +22,11 @@ import { SettingsPanel, emit } from './fields'
 import styles from './styles/audio.css'
 import './recipes'
 import './rhythm'
+import './grain-studio'
 import './instruments'
 import './parameter-bank'
 
-const preserveMix = ['audioLevel', ...mixerKeys] as const
+const preserveMix = ['audioLevel', ...mixerKeys, ...glueKeys, ...tapeKeys] as const
 const instruments = ['Chant', 'Synth', 'Carrier'] as const
 export const soundSections = ['Mixes', 'Water', 'Voices', ...instruments, 'Rhythm', 'Reverb'] as const
 export type SoundSection = (typeof soundSections)[number]
@@ -55,10 +58,12 @@ const divine = bank(divinePresets, divineNotes)
 class SoundStudio extends SettingsPanel {
   static override properties = {
     enabled: { type: Boolean },
+    paused: { type: Boolean },
     beatClock: { attribute: false },
     panel: {},
   }
   declare enabled?: boolean
+  declare paused?: boolean
   declare beatClock?: () => number
   declare panel: SoundSection
   private previousArea = 100
@@ -187,7 +192,7 @@ class SoundStudio extends SettingsPanel {
         ></recipe-buttons>
         ${this.sliders('audioFlame', 'audioTimber', 'audioEmbers', 'audioFireRate', 'audioFireWidth')}
         <strong>Harmony</strong>
-        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells', 'audioBellWidth')}
+        ${this.sliders('audioPad', 'audioDrift', 'audioRoot', 'audioDetune', 'audioBells', 'audioBellWidth', 'audioHammer')}
         <strong>Effects</strong>
         ${this.sliders('audioNoise', 'audioDrive', 'audioCutoff', 'audioEcho')}
       </section>`
@@ -267,11 +272,7 @@ class SoundStudio extends SettingsPanel {
         <strong>Water &amp; tide</strong>
         ${this.sliders('audioField', 'audioRoar', 'audioSpray', 'audioDrops', 'audioSwell', 'audioCycle')}
         <strong>Granular synth</strong>
-        <small
-          >Slice the water recording into overlapping grains. Map an LFO to sample position to scan through
-          the loop.</small
-        >
-        ${this.sliders('audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch', 'audioPlayhead', 'audioSpread', 'audioReverse', 'audioResonance')}
+        <grain-studio .settings=${s} .pins=${this.pins} .enabled=${this.enabled && !this.paused}></grain-studio>
       </section>`
           : nothing
       }
@@ -281,7 +282,7 @@ class SoundStudio extends SettingsPanel {
         <rhythm-studio
           .settings=${s}
           .pins=${this.pins}
-          .clock=${this.panel === 'Rhythm' && this.enabled && s.audioEuclid ? this.beatClock : undefined}
+          .clock=${this.panel === 'Rhythm' && this.enabled && (s.audioEuclid || s.audioBeat) ? this.beatClock : undefined}
         ></rhythm-studio>
       </section>`
           : nothing

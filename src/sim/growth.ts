@@ -20,6 +20,15 @@ export const growth = defineDials({
     's',
     'Seconds from germination to maturity after restarting the scene. Zero uses the manual progress slider.',
   ],
+  growStart: [
+    0,
+    'Growth head start',
+    0,
+    100,
+    0.1,
+    '%',
+    'Begin this far through timed growth. At 50% the first frame shows the plants halfway through their first rise. Zero duration keeps manual progress.',
+  ],
   growCycle: [
     0,
     'Regrowth loop',
@@ -127,6 +136,30 @@ export const growth = defineDials({
     '',
     'Cover masonry, monuments, towers and concrete in moss, lichen and mycelium. Glass and lamps stay visible.',
   ],
+  branchCover: [
+    0, 'Branching density', 0, 1, 0.01, '',
+    'Seed the cliff and wall with plants that fork toward moisture. Turn Vegetation on. Zero removes them.',
+  ],
+  branchRoots: [
+    0.32, 'Root share', 0, 1, 0.01, '',
+    'Blend from climbing, leafy stems to thicker roots that split and follow the stone downhill.',
+  ],
+  branchForks: [
+    0.72, 'Side shoots', 0, 1, 0.01, '',
+    'Open more forks on each plant. Zero keeps the main stem alone, even after a splash.',
+  ],
+  branchThirst: [
+    0.6, 'Need for water', 0, 1, 0.01, '',
+    'Favor forks near the water and in the shade. Sun and dry air slow those on exposed stone.',
+  ],
+  branchPulse: [
+    0.55, 'Rain & splash response', 0, 1, 0.01, '',
+    'Let rain and fresh pool wakes open extra forks. Try a splash or skip a stone close to the bank.',
+  ],
+  branchMemory: [
+    6, 'Splash soak time', 0.5, 24, 0.1, 's',
+    'How long a pool wake feeds nearby branches. The eight most recent wakes can soak the bank.',
+  ],
   vineDensity: [
     0,
     'Climbing vines',
@@ -134,7 +167,7 @@ export const growth = defineDials({
     1,
     0.01,
     '',
-    'Populate supported surfaces with rooted creepers. Turn Foliage on to show the leaf geometry.',
+    'Populate supported surfaces with rooted creepers. Turn Vegetation on to show the leaves.',
   ],
   vineDrop: [0, 'Hanging vines', 0, 1, 0.01, '', 'Drape pendant leaves from ledges and cliff edges.'],
   vineReach: [
@@ -271,7 +304,7 @@ export const growthRecipes = {
 
 export function growthAt(s: Settings, time: number) {
   if (!s.growSeconds) return s.plantAge / 100
-  const u = time / s.growSeconds
+  const u = Math.max(0,time / s.growSeconds + s.growStart / 100)
   const cycle = 0.5 - 0.5 * Math.cos(u * Math.PI)
   return ((Math.min(1, u) * (1 - s.growCycle) + cycle * s.growCycle) * s.plantAge) / 100
 }

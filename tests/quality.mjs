@@ -9,6 +9,7 @@ export async function qualityTest() {
   const baseline = process.argv.includes('--baseline')
   const gallery = process.argv.includes('--gallery')
   const pan = process.argv.includes('--pan')
+  const timed = process.argv.includes('--timed')
   const dir = pan
     ? '.cache/' +
       (baseline ? 'before' : 'after') +
@@ -36,6 +37,16 @@ export async function qualityTest() {
         : { width: 1280, height: 720 }
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' })
     page.setDefaultTimeout(300000)
+    if (timed) await page.addInitScript(() => {
+      const proto = GPUDevice.prototype
+      for (const name of ['createRenderPipeline', 'createRenderPipelineAsync']) {
+        const compile = proto[name]
+        proto[name] = function (descriptor) {
+          window.compiled?.[name].push(descriptor.label || descriptor.vertex.entryPoint)
+          return compile.call(this, descriptor)
+        }
+      }
+    })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
@@ -82,7 +93,7 @@ export async function qualityTest() {
         ? await panIndices()
         : gallery
           ? await galleryIndices()
-          : [
+          : timed ? [0] : [
               0,
               8,
               10,
@@ -99,6 +110,9 @@ export async function qualityTest() {
             ])
     for (const index of indices) {
       assert.ok(Number.isSafeInteger(index) && index >= 0)
+      if (timed) await page.evaluate(() => {
+        window.compiled = { createRenderPipeline: [], createRenderPipelineAsync: [] }
+      })
       await app.evaluate(
         (el, { index, viewport, pan }) => {
           const button = el.shadowRoot.querySelector('.show-ui')
@@ -158,6 +172,10 @@ export async function qualityTest() {
       }, png.toString('base64'))
       assert.ok(span > 3, 'Empty output for scene ' + index)
       console.log('Captured', index, 'range', span)
+      if (timed) {
+        console.log('Complete', index, JSON.stringify(await timeStage(app, viewport)))
+        assert.deepEqual(errors, [])
+      }
     }
     console.log(
       indices.length,
@@ -171,6 +189,45 @@ export async function qualityTest() {
   } finally {
     await browser.close()
   }
+}
+
+// Exercise a loaded production scene at a fixed timestep. Stop the normal
+// frame clock during the sample. The offscreen texture has the same format
+// and size as the real display. Queue completion excludes presentation.
+async function timeStage(app, viewport) {
+  return app.evaluate(async ({ lab }, { width, height }) => {
+    const { device, camera, stage, sim } = lab
+    const target = device.createTexture({
+      format: lab.format, size: [width, height], usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    })
+    lab.photoOpen = true
+    const submit = [], complete = []
+    const round = (ms) => Math.round(100 * ms) / 100
+    try {
+      await device.queue.onSubmittedWorkDone()
+      for (let sample = -2; sample < 9; sample++) {
+        for (let step = 0; step < 2; step++) {
+          sim.tick(lab.live)
+          sim.signalTime += 1 / 120
+        }
+        const s = lab.live
+        camera.yaw += 0.025
+        camera.update(width / height, s.fov, 0, s, sim.terrain)
+        const start = performance.now()
+        stage.draw(target, s, 2, 1 / 60, 0)
+        const encoded = performance.now() - start
+        await device.queue.onSubmittedWorkDone()
+        if (sample >= 0) {
+          submit.push(round(encoded))
+          complete.push(round(performance.now() - start))
+        }
+      }
+      return { submit, complete, total: round(complete.reduce((a, b) => a + b, 0)), ...window.compiled }
+    } finally {
+      target.destroy()
+      lab.photoOpen = false
+    }
+  }, viewport)
 }
 
 async function panIndices() {

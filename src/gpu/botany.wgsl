@@ -82,7 +82,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
  return Flora(clip(p),p,uv,vec3f(kind,r,seed));
 }
-@fragment fn floraFS(v:Flora)->@location(0)vec4f{
+@fragment fn floraFS(v:Flora)->ZonePixel{
  let view=normalize(g.eye.xyz-v.p);
  let geom=cross(dpdx(v.p),dpdy(v.p));
  let normal=normalize(geom+vec3f(1e-10));
@@ -133,7 +133,8 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  }
  let light=shadow(v.p+n*.02);
  let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*light*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+lightColor()*light*ggx(n,view,.37,.036);
- return vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind);
+ return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind),
+   Z_PLANTS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }
 @vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
  let k=f32(i)*13.39;
@@ -141,8 +142,9 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let p=g.roots[16u+i%16u].xyz+vec3f(sin(k+4.*t)*.52+t*g.physics.y, .42+2.3*t,cos(k+5.*t)*.72);
  return billboard(id,warp(p),vec2f(.014+.017*hash(k+3.)),0.,sin(PI*t),k);
 }
-@fragment fn sporeFS(p:Particle)->@location(0)vec4f{
- return vec4f(pigment(g.alien.z+sin(p.attrs.z))*g.alien.w*3.4,p.attrs.y*exp(-dot(p.uv,p.uv)*4.));
+@fragment fn sporeFS(p:Particle)->ZonePixel{
+ return gradeSample(vec4f(pigment(g.alien.z+sin(p.attrs.z))*g.alien.w*3.4,p.attrs.y*exp(-dot(p.uv,p.uv)*4.)),
+   Z_PLANTS,p.world.y,0.,0.,p.pos.xy);
 }
 
 // Two swept membranes meet a spindle body. Each trailing lobe scallops
@@ -173,11 +175,12 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let pos=warp(c+offset*g.nocturne.y*(.24+.18*hash(seed+5.)));
  return Flora(clip(pos),pos,uv,vec3f(f32(batPart),seed,0.));
 }
-@fragment fn batFS(v:Flora)->@location(0)vec4f{
+@fragment fn batFS(v:Flora)->ZonePixel{
  let n=normalize(cross(dpdx(v.p),dpdy(v.p))+vec3f(.0000001));
  let view=normalize(g.eye.xyz-v.p);
  let skin=vec3f(.036,.013,.019)*(.43+.45*abs(sin(PI*4.*v.uv.x)));
  let edge=pow(1.-abs(dot(n,view)),3.);
  let c=skin*(.31+abs(dot(n,g.sun.xyz))*lightColor()*.27)+rig(v.p,n,view,skin,.52)+fireLight(v.p,n,view,skin,.5);
- return vec4f(atmospheric(v.p,c+edge*vec3f(.19,.073,.026)),42.);
+ return gradeSample(vec4f(atmospheric(v.p,c+edge*vec3f(.19,.073,.026)),42.),
+   Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

@@ -1,11 +1,13 @@
+import { visibleReveal } from '../sim/zone-effects'
 import type { Exposure } from '../sim/photo'
 import type { DisplayPass } from './reconstruction'
 import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
-import { advanceLive, liveSettings } from '../sim/modulation'
-import { morph, type SlideFrame } from '../sim/slides'
+import { advanceLive, liveSettings, type ChainDetector } from '../sim/modulation'
+import { alignShots, cleanMix } from '../sim/match-cut'
+import { morph, isBlend, type SlideFrame } from '../sim/slides'
 import type { Settings } from '../sim/settings'
 import { landscapes } from './cache'
 import type { Renderer } from './renderer'
@@ -20,6 +22,12 @@ export class Stage {
   constructor(private readonly budget = new DeviceBudget()) {}
   camera = new CameraRig()
   sim = new Simulation()
+  // Both visible worlds read the same detector. Only the active simulation
+  // owns the pickup or advances its delay lines. Thumbnails stay independent.
+  detector?: ChainDetector
+  get arrivingSettings() {
+    return this.blending ? this.blend?.target : undefined
+  }
   renderer?: Renderer
   private incoming: Stage | null = null
   private planned: Settings | undefined
@@ -31,6 +39,7 @@ export class Stage {
   }
   private image: GPUTexture | null = null
   private blendBudget = 1
+  private matchLevel = 0
   private effect: SlideFrame | undefined
   private blend: SlideFrame | null = null
   private reversed: boolean | undefined
@@ -42,7 +51,7 @@ export class Stage {
     return this.reversed !== undefined
   }
   get blending() {
-    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && this.blend.progress < 1))
+    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && (this.blend.coverage !== undefined || this.blend.progress < 1)))
   }
   attach(renderer: Renderer) {
     this.renderer = renderer
@@ -63,7 +72,7 @@ export class Stage {
       this.cancel()
       this.planned = target
       landscapes.prefetch(target)
-      this.renderer.prefetch(target)
+      this.renderer.prefetch(this.budget.render(target))
     }
     if (!this.incoming) {
       if (!landscapes.has(target)) return
@@ -105,7 +114,10 @@ export class Stage {
       other.sim.paused = this.sim.paused
       // The detector follows the active simulation, even when a manual
       // pointer event swaps the stages between two animation frames.
-      if (this.sim.waterInput) other.sim.waterInput = this.sim.waterInput
+      if (this.sim.waterInput) {
+        this.sim.waterInput.resetWater?.()
+        other.sim.waterInput = this.sim.waterInput
+      }
       else delete other.sim.waterInput
       delete this.sim.waterInput
       const { camera, sim, renderer } = this
@@ -117,7 +129,7 @@ export class Stage {
       other.renderer = renderer
     }
     this.reversed = frame.incoming
-    const endpoint = frame.progress === 0 || frame.progress === 1
+    const endpoint = frame.progress === 0 || (!frame.coverage && frame.progress === 1)
     if (replace === 'other' && endpoint && this.incoming && !this.incoming.renderer!.matches(frame.target)) {
       this.incoming.destroy()
       this.incoming = null
@@ -132,7 +144,7 @@ export class Stage {
       // Opening the strip never blocks on building a hidden landscape.
       this.blend = frame
       this.pendingPartner = landscapes.request(frame.target)
-      this.renderer.prefetch(frame.target)
+      this.renderer.prefetch(this.budget.render(frame.target))
     } else this.transition(frame)
   }
   transition(frame: SlideFrame, prepared?: LandscapeData) {
@@ -160,7 +172,7 @@ export class Stage {
         this.renderer.clear()
         this.camera.frame(frame.target)
       }
-    } else if (frame.mode === 'Soft morph' || frame.mode === 'Cascade morph') {
+    } else if (isBlend(frame.mode)) {
       if (!this.incoming) this.arrival(frame.target, false, prepared)
       this.blend = frame
     }
@@ -174,6 +186,16 @@ export class Stage {
     if (!this.incoming && landscapes.has(frame.target))
       this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
     this.incoming?.renderer?.stageUpload(16)
+  }
+  /** When a visitor grabs the picture halfway through a tour, keep
+   * whichever world is visible. Promote its running water and camera. */
+  keepForeground() {
+    const frame = this.blend
+    if (!frame || !this.incoming || this.scrubbing) return
+    const amount = frame.mode === 'Match' ? this.matchLevel : frame.progress
+    if (amount < .5) return
+    this.transition({ ...frame, settings:frame.target, complete:true, progress:1, swap:true })
+    return frame.target
   }
   private shutter?: Simulation
   /** Each interleaved tile replays the same trajectory, including both
@@ -235,25 +257,46 @@ export class Stage {
         this.image.destroy()
         this.image = null
       }
-      this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
+      if (frame.coverage && this.image) {
+        this.image.destroy()
+        this.image = null
+      }
       let budget = 0
       if (!film && this.scrubbing) next.sim.paused = this.sim.paused
-      const state = this.exposureSettings(liveSettings(frame.target, next.sim),film)
+      const state = this.exposureSettings(liveSettings(frame.target, next.sim, this.detector), film)
       const other = motion && next.expose(state,motion)
       const partner = other?.sim ?? next.sim
       if (other) budget = other.steps
       next.renderer!.syncTerrain(state, partner)
       if (!film) {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
-        budget = advanceLive(next.sim, elapsed, frame.target, state)
+        budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
         next.camera.advance(elapsed, state, stationary)
-        next.camera.update(destination.width / destination.height, state.fov, offset, state)
+        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain)
       }
       const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
+      if (frame.coverage) {
+        const image = visibleReveal(settings, frame.coverage)
+          ? next.renderer!.render(output, secondCamera, partner, state, budget, undefined, format,
+              undefined, undefined, { source: true, width, height })
+          : undefined
+        renderer.render(output, camera, sim, settings, steps, undefined, format, undefined, display,
+          image ? { source: false, coverage: frame.coverage, progress: frame.progress, image } : undefined)
+        return
+      }
+      this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
+      const matching = frame.mode === 'Match'
+      if (matching && !film) {
+        const active = { rig: camera, settings, terrain: sim.terrain }
+        const other = { rig: secondCamera, settings: state, terrain: partner.terrain }
+        this.matchLevel = alignShots(
+          this.reversed ? other : active, this.reversed ? active : other, frame.shape, frame.progress,
+        )
+      }
       const mix = {
         image: this.image,
-        shape: frame.shape,
-        progress: frame.progress * (frame.mode === 'Cascade morph' ? -1 : 1),
+        shape: matching ? cleanMix : frame.shape,
+        progress: matching ? this.matchLevel : frame.progress * (frame.mode === 'Cascade morph' ? -1 : 1),
       }
       // A floating point intermediate must still use the final display range.
       if (this.reversed) {

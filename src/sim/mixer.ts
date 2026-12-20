@@ -1,5 +1,8 @@
 import { type audioNodes, stereoAnalysers } from './audio-nodes'
 import type { TonePoint } from './equalizer'
+import type { tapeRack } from './tape'
+import { toneFields, toneInitial, toneKeys, type ToneField, channelBands, channelTone } from './strip-eq'
+import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from './tape-design'
 
 // Each source feeds exactly one strip. The source controls are the existing
 // instruments' own macros. Changing a balance never overwrites their levels.
@@ -11,7 +14,7 @@ export const mixerBuses = [
   { id: 'Grains', name: 'Grains', sources: ['audioGrains'] },
   { id: 'Drone', name: 'Drone', sources: ['audioPad'] },
   { id: 'Choir', name: 'Choir', sources: ['audioChoir'] },
-  { id: 'Bells', name: 'Bells', sources: ['audioBells'] },
+  { id: 'Bells', name: 'Bells', sources: ['audioBells', 'audioHammer'] },
   { id: 'Metal', name: 'Metal', sources: ['audioNoise'] },
   { id: 'Drums', name: 'Drums', sources: ['audioBeat', 'audioPulse'] },
   { id: 'Rings', name: 'Rings', sources: ['audioEuclid'] },
@@ -22,41 +25,12 @@ export const mixerBuses = [
 ] as const
 export type Strip = (typeof mixerBuses)[number]
 export type Bus = Strip['id']
-export type MeterId = Bus | 'Master'
+export type MeterId = Bus | TapeReturn | 'Master'
 export type MeterReader = (id: MeterId) => readonly [number, number]
 
 export type SpectrumReader = (id: MeterId, bins: Float32Array) => boolean
 
-export const channelBands = [
-  { name: 'Bass', type: 'lowshelf', hz: 110 },
-  { name: 'Mid', type: 'peaking', hz: 900 },
-  { name: 'Air', type: 'highshelf', hz: 6200 },
-] as const
-const toneFields = {
-  Bass: [
-    'Bass gain',
-    -18,
-    18,
-    0.1,
-    'dB',
-    'Boost or cut the bass in both the direct sound and the room send.',
-  ],
-  BassHz: ['Bass frequency', 20, 20000, 1, 'Hz', 'Bass gain affects frequencies below this point.'],
-  Mid: ['Mid gain', -18, 18, 0.1, 'dB', 'Boost or cut the range around Mid frequency.'],
-  MidHz: ['Mid frequency', 20, 20000, 1, 'Hz', 'Choose the center of the range affected by Mid gain.'],
-  MidQ: ['Mid Q', 0.2, 12, 0.01, '', 'Raise Q to focus on a narrow range. Lower it for a broader change.'],
-  Air: ['Air gain', -18, 18, 0.1, 'dB', 'Boost or cut the highest frequencies to brighten or soften this channel.'],
-  AirHz: ['Air frequency', 20, 20000, 1, 'Hz', 'Air gain affects frequencies above this point.'],
-  Bypass: [
-    'EQ bypass',
-    0,
-    1,
-    1,
-    '',
-    'Set to 1 to hear this channel without EQ. Return to 0 to hear your EQ settings again.',
-  ],
-} as const
-const toneInitial = { Bass: 0, BassHz: 110, Mid: 0, MidHz: 900, MidQ: 0.9, Air: 0, AirHz: 6200, Bypass: 0 }
+export { channelBands } from './strip-eq'
 const fields = {
   ...toneFields,
   Dry: [
@@ -65,7 +39,7 @@ const fields = {
     6,
     0.1,
     'dB',
-    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing the room send.',
+    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing the room or tape sends.',
   ],
   Pan: [
     'Pan',
@@ -73,7 +47,7 @@ const fields = {
     100,
     1,
     '%',
-    'Move both the direct sound and room send left or right. Negative values move left.',
+    'Move the direct sound and all three sends left or right. Negative values move left.',
   ],
   Room: [
     'Room send',
@@ -83,12 +57,36 @@ const fields = {
     'dB',
     'Send this channel to reverb independently of dry gain. −60 dB shuts off the send.',
   ],
-  Mute: ['Mute', 0, 1, 1, '', 'Set to 1 to silence this channel and its room send, even during a solo.'],
-  Solo: ['Solo', 0, 1, 1, '', 'Set to 1 to hear this channel alongside other solos. Muted channels stay silent.'],
+  TapeA: [
+    'Tape A send',
+    -60,
+    6,
+    0.1,
+    'dB',
+    'Send this channel to tape return A after EQ and pan, independently of Dry gain. −60 dB turns the send off.',
+  ],
+  TapeB: [
+    'Tape B send',
+    -60,
+    6,
+    0.1,
+    'dB',
+    'Send this channel to tape return B after EQ and pan, independently of Dry gain. −60 dB turns the send off.',
+  ],
+  Mute: ['Mute', 0, 1, 1, '', 'Set to 1 to silence this channel and all its sends, even during a solo.'],
+  Solo: [
+    'Solo',
+    0,
+    1,
+    1,
+    '',
+    'Set to 1 to hear this channel alongside other solos. Muted channels stay silent.',
+  ],
 } as const
 type Dial = keyof typeof fields
 type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
+type MixerFrame = MixerSettings | (MixerSettings & TapeDesign)
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
@@ -97,7 +95,8 @@ for (const { id, name } of mixerBuses) {
   for (const dial of Object.keys(fields) as Dial[]) {
     const key = mixKey(id, dial)
     const [label, lo, hi, step, unit, tip] = fields[dial]
-    mixerDefaults[key] = toneInitial[dial as keyof typeof toneInitial] ?? 0
+    mixerDefaults[key] =
+      dial === 'TapeA' || dial === 'TapeB' ? -60 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
   }
@@ -116,21 +115,22 @@ export function resetStrip(id: Bus) {
   return patch
 }
 
-export function resetTone(id: Bus) {
-  const patch: Partial<MixerSettings> = {}
-  for (const field of Object.keys(toneFields) as (keyof typeof toneFields)[]) {
-    patch[mixKey(id, field)] = toneInitial[field]
-  }
+export type EqualizedStrip = Bus | TapeReturn
+export const toneKey = (id: EqualizedStrip, field: ToneField) =>
+  id === 'TapeA' || id === 'TapeB' ? auxKey(id, field) : mixKey(id, field)
+export function resetTone(id: EqualizedStrip) {
+  const patch: Partial<MixerSettings & TapeDesign> = {}
+  for (const field of toneKeys) patch[toneKey(id, field)] = toneInitial[field]
   return patch
 }
 
-export function channelPoints(s: MixerSettings, id: Bus): TonePoint[] {
+export function channelPoints(s: MixerSettings & TapeDesign, id: EqualizedStrip): TonePoint[] {
   return channelBands.map(({ type, name }) => ({
     label: name,
     type,
-    hz: s[mixKey(id, `${name}Hz`)],
-    gain: s[mixKey(id, name)],
-    q: s[mixKey(id, 'MidQ')],
+    hz: s[toneKey(id, `${name}Hz`)],
+    gain: s[toneKey(id, name)],
+    q: s[toneKey(id, 'MidQ')],
   }))
 }
 
@@ -277,56 +277,20 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
   return { peaks, spectrum }
 }
 
-function channelTone(nodes: ReturnType<typeof audioNodes>, input: AudioNode, output: AudioNode, id: Bus) {
-  const { ctx, filter, set } = nodes
-  const bands = channelBands.map(({ name, type }) => ({
-    type,
-    gain: mixKey(id, name),
-    hz: mixKey(id, `${name}Hz`),
-  }))
-  const bypass = mixKey(id, 'Bypass'),
-    width = mixKey(id, 'MidQ')
-  let stages: BiquadFilterNode[] | undefined
-  input.connect(output)
-  // Keep unused strips direct. Install a chain once, then automate gain
-  // back to 0 dB for a click-free flat response on bypass.
-  return (s: MixerSettings, first: boolean) => {
-    const off = s[bypass] >= 0.5
-    if (!stages) {
-      if (off || !bands.some((b) => s[b.gain] !== 0)) return
-      input.disconnect(output)
-      stages = bands.map((b) => filter(b.type, Math.min(ctx.sampleRate * 0.49, s[b.hz])))
-      let tap = input
-      for (const stage of stages) tap = tap.connect(stage)
-      tap.connect(output)
-    }
-    for (let i = 0; i < bands.length; i++) {
-      const b = bands[i]!,
-        stage = stages[i]!
-      const db = off ? 0 : s[b.gain],
-        hz = Math.min(ctx.sampleRate * 0.49, s[b.hz])
-      if (first) {
-        stage.frequency.value = hz
-        stage.gain.value = db
-        if (b.type === 'peaking') stage.Q.value = s[width]
-      } else {
-        set(stage.frequency, hz, 0.018)
-        set(stage.gain, db, 0.018)
-        if (b.type === 'peaking') set(stage.Q, s[width], 0.018)
-      }
-    }
-  }
-}
-
 export function createMixer(
   nodes: ReturnType<typeof audioNodes>,
   direct: AudioNode,
   room: AudioNode,
   master: AudioNode,
+  tape?: ReturnType<typeof tapeRack>,
 ) {
   const { ctx, gain, set, pan } = nodes
   const inputs = {} as Record<Bus, GainNode>
   const taps = { Master: master } as Record<MeterId, AudioNode>
+  if (tape) {
+    taps.TapeA = tape.a.output
+    taps.TapeB = tape.b.output
+  }
   const readers = new Map<MeterId, ReturnType<typeof peakReader>>()
   function readerFor(id: MeterId) {
     let read = readers.get(id)
@@ -336,8 +300,8 @@ export function createMixer(
     }
     return read
   }
-  const meterLevels: MeterReader = (id) => readerFor(id).peaks()
-  const spectrum: SpectrumReader = (id, values) => readerFor(id).spectrum(values)
+  const meterLevels: MeterReader = (id) => (taps[id] ? readerFor(id).peaks() : noSignal)
+  const spectrum: SpectrumReader = (id, values) => !!taps[id] && readerFor(id).spectrum(values)
 
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
@@ -347,13 +311,29 @@ export function createMixer(
     entry.channelCount = 2
     inputs[id] = entry
     const balance = pan(0)
-    const updateTone = channelTone(nodes, entry, balance, id)
+    const updateTone = channelTone(nodes, entry, balance, (key) => mixKey(id, key))
     const dry = gain(1),
       send = gain(1)
     balance.connect(dry).connect(direct)
     balance.connect(send).connect(room)
     taps[id] = dry
+    // A silent auxiliary consumes no per-strip nodes until its first send.
+    function auxiliary(which: TapeReturn, input?: AudioNode) {
+      const key = mixKey(id, which)
+      let level: GainNode | undefined
+      return (s: MixerSettings, open: boolean) => {
+        const active = open && s[key] > -60
+        if (active && input && !level) {
+          level = gain(0)
+          balance.connect(level).connect(input)
+        }
+        if (level) adjust(level.gain, active ? busGain(s[key]) : 0)
+        return active
+      }
+    }
     return {
+      a: auxiliary('TapeA', tape?.a.input),
+      b: auxiliary('TapeB', tape?.b.input),
       id,
       updateTone,
       dry: dry.gain,
@@ -370,23 +350,30 @@ export function createMixer(
     else set(param, value, 0.009)
   }
   let only: Bus | undefined
-  let latest: MixerSettings | undefined
+  let latest: MixerFrame | undefined
   function monitor(id?: Bus) {
     if (only === id) return
     only = id
     // Respond even if the next graphics frame is still being rendered.
     if (latest) update(latest)
   }
-  function update(s: MixerSettings) {
+  function update(s: MixerFrame) {
     latest = s
     const solo = anySolo(s)
+    const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
+    const returnsOnly = !only && !!tape?.solo(deck)
+    let sentA = false,
+      sentB = false
     for (const strip of strips) {
       const open = busAudible(s, strip.id, solo, only)
       strip.updateTone(s, first)
-      adjust(strip.dry, open ? busGain(s[strip.dryKey]) : 0)
-      adjust(strip.send, open ? busGain(s[strip.roomKey]) : 0)
+      if (strip.a(s, open)) sentA = true
+      if (strip.b(s, open)) sentB = true
+      adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
+      adjust(strip.send, open && !returnsOnly ? busGain(s[strip.roomKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
+    tape?.update(deck, sentA, sentB, returnsOnly)
     first = false
   }
   return { inputs, update, monitor, meterLevels, spectrum }

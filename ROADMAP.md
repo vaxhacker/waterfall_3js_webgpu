@@ -88,33 +88,32 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.3 • Zoned images, live music and tours
 
-- [ ] Improve aerated waterfall foam, moving seams, splash rafts and drainage. Add scale, age, density, shape, lighting and persistence controls. Compare moving close views and reflections.
-- [ ] Add an original phase music study. Let two tuned patterns slide through each other, align periodically, and move separate parts of the waterfall. Expose rate, drift and visual destinations.
-- [ ] Add an ambient tour drawing on Black Moth Super Rainbow, The Seven Fields of Aphelion and Biosphere. Contrast weathered keyboards, long decays and cold open space with a warm foreground.
-- [ ] Add ambient and lo-fi sound and picture studies with atmospheric audio modulation. Support continuous environmental followers plus one-shot triggers with thresholds, cooldown and envelopes.
-- [ ] Rebuild The Windmill Demo with directional sails and a working head assembly. Simplify Three Windows Past Midnight around a single visual idea and check the scene in motion.
-- [ ] Rebuild The Drowned Forge as a working water-powered forge. Research wheel, paddles, bearings and hammer, then verify water and moving machinery meet.
-- [ ] Rework bone architecture and skulls in close, wide and moving views. Validate lighting, contact, recognizable anatomy and useful adjustments.
-- [ ] Add fluorescent fixtures with Kelvin and tint, spatial falloff, independently phased flicker, failing starts and outages to liminal spaces. Support steady light and reduced motion.
-- [ ] Expand the eyedropper with a loupe, point and area sampling, a color ramp from a drag and transfer to a selected zone. Verify it against pixels from the live image.
-- [ ] Add bus glue with an external key, Mid/Side EQ with solo and live spectrum and waveform, tape simulation with selectable IPS, saturation, warble, wow, flutter and hiss and independent returns. See [audio checks](RELEASE-CHECKLIST.md#studio-sound-expansion-in-13).
+- [x] Improve aerated waterfall foam, moving seams, splash rafts and drainage. Add scale, age, density, shape, lighting and persistence controls. Compare moving close views and reflections.
+- [x] Add an ambient tour drawing on Black Moth Super Rainbow, The Seven Fields of Aphelion and Biosphere. Contrast weathered keyboards, long decays and cold open space with a warm foreground.
+- [x] Add ambient and lo-fi sound and picture studies with atmospheric audio modulation. Support continuous environmental followers plus one-shot triggers with thresholds, cooldown and envelopes.
+- [x] Rebuild The Windmill Demo with directional sails and a working head assembly. Simplify Three Windows Past Midnight around a single visual idea and check the scene in motion.
+- [x] Rebuild The Drowned Forge as a working water-powered forge. Research wheel, paddles, bearings and hammer, then verify water and moving machinery meet.
+- [x] Rework bone architecture and skulls in close, wide and moving views. Validate lighting, contact, recognizable anatomy and useful adjustments.
+- [x] Add fluorescent fixtures with Kelvin and tint, spatial falloff, independently phased flicker, failing starts and outages to liminal spaces. Support steady light and reduced motion.
+- [x] Expand the eyedropper with a loupe, point and area sampling, a color ramp from a drag and transfer to a selected zone. Verify it against pixels from the live image.
+- [x] Add bus glue with an external key, Mid/Side EQ with solo and live spectrum and waveform, tape simulation with selectable IPS, saturation, warble, wow, flutter and hiss and independent returns. See [audio checks](RELEASE-CHECKLIST.md#studio-sound-expansion-in-13).
 
-- [ ] Bring old graphics tools to moving water. Build indexed gradients, palette range cycling, dithering and stencils with editable colors, limits and speed.
-- [ ] Create original scenes and an editable tour drawing on 1990s drum and bass sleeves, the early computer landscapes on Software records and the desert observatory on Air’s *10 000 Hz Legend*. Pair them with breaks, ambient voices, palette motion and macros.
+- [x] Bring old graphics tools to moving water. Build indexed gradients, palette range cycling, dithering and stencils with editable colors, limits and speed.
+- [x] Create original scenes and an editable tour drawing on 1990s drum and bass sleeves, the early computer landscapes on Software records and the desert observatory on Air’s *10 000 Hz Legend*. Pair them with breaks, ambient voices, palette motion and macros.
 
-- [ ] Trace dye from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
-- [ ] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
-- [ ] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
-- [ ] Refine any active zone by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
-- [ ] Split the existing environmental pickup into independently routable crest flow, impact energy and airborne spray. Use the sidechain controls and keep the combined pickup. Check muted operation, pausing, replay, impacts and gallery handoffs.
-- [ ] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
-- [ ] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.
-- [ ] Add independent bass, midrange and treble responses to the existing sidechain, live meters and editable mappings. Author external music presets with transparent Julia lenses, moving feedback trails and beat-responsive spray.
-- [ ] Make the visuals follow a song across a tour. Assign intensity to an editable slot in the ordinary eight-macro window.
-- [ ] Use the existing tour editor for reusable camera moves, including close pool, spray and pullback shots. Keep editing folded until requested.
-- [ ] Add **Match** to tours and A/B. Align lip, impact or chosen points. Check framing, occlusion, camera limits, reversibility and fallback to ordinary transitions.
-- [ ] **Hold the drop** stays optional. Look for a fresh accent in the final interval before the cue deadline. Never extend a cue for missing, silent, late or disconnected audio.
-- [ ] Open the normal, editable introductory tour once on a first visit. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
+- [x] [Trace dye](docs/DYE.md) from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
+- [x] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
+- [x] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
+- [x] [Refine any active zone](COLOR.md#shape-an-effect-by-motion) by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
+- [x] Split the existing environmental pickup into independently routable crest flow, impact energy and airborne spray. Use the sidechain controls and keep the combined pickup. Check muted operation, pausing, replay, impacts and gallery handoffs.
+- [x] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
+- [x] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.
+- [x] Add independent bass, midrange and treble responses to the existing sidechain, live meters and editable mappings. Author external music presets with transparent Julia lenses, moving feedback trails and beat-responsive spray.
+- [x] Make the visuals follow a song across a tour. Assign intensity to an editable slot in the ordinary eight-macro window.
+- [x] Use the existing tour editor for reusable camera moves, including close pool, spray and pullback shots. Keep editing folded until requested.
+- [x] Add **Match** to tours and A/B. Align lip, impact or chosen points. Check framing, occlusion, camera limits, reversibility and fallback to ordinary transitions.
+- [x] **Hold the drop** stays optional. Look for a fresh accent in the final interval before the cue deadline. Never extend a cue for missing, silent, late or disconnected audio.
+- [x] Open the normal, editable introductory tour once on a first visit. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
 - [ ] Validate controls, sharing, GPU cost and tour loops in a production build. Verify Pages.
 
 ## 1.4 • Living environments

@@ -27,10 +27,29 @@ fn landing(p:vec2f,wind:f32,velocity:f32,frozen:f32,span:vec4f,axis:vec4f)->vec2
   return vec2f(along,across/axis.z);
 }
 
+// Coordinates in units of one ribbon pitch. Two triangular waves give
+// each gap a stable bank and width. Moving the phase through one turn is
+// continuous. Keep each split inside its pitch so openings never cross.
+fn ribbonBreak(lane:f32,bands:f32,gap:f32,cuts:vec4f)->vec3f {
+  let index=floor(lane+.5);
+  let wave=abs(2.*fract(index*vec2f(.618034,.414214)+vec2f(cuts.y,.19-cuts.y)) - 1.);
+  let pattern=2.*smoothstep(vec2f(0.),vec2f(1.),wave)-1.;
+  let interior=index>0. && index<bands;
+  let width=gap*(1.+cuts.x*(.65*pattern.y-.08));
+  let h=clamp(.39*width-.025,-.025,.36);
+  let offset=cuts.x*pattern.x*min(.153,.415-h);
+  let thread=h*(.39*pattern.x-.18*pattern.y);
+  return vec3f(select(0.,offset,interior),h,select(2.,thread,interior));
+}
+
+fn foldedPitch(p:f32,gap:f32)->f32{
+  return p+gap*sin(6.2831853*p)/6.2831853;
+}
+
 // Longitudinal offset and relative pressure of a folded or split curtain.
 // Project the edges cut by ribbonCoverage through the lateral sine fold in
 // sculptFall. Diffuse over a physical distance, so nearby streams coalesce.
-fn impactLane(q:vec2f,radius:f32,axis:vec4f,ribbons:vec4f,shape:f32)->vec2f{
+fn impactLane(q:vec2f,radius:f32,axis:vec4f,ribbons:vec4f,shape:f32,cuts:vec4f)->vec2f{
   let gap=shape*ribbons.y;
   let pleat=shape*ribbons.w;
   if(gap+pleat<=0.){return vec2f(q.y,1.);}
@@ -38,12 +57,23 @@ fn impactLane(q:vec2f,radius:f32,axis:vec4f,ribbons:vec4f,shape:f32)->vec2f{
   let lane=.5*ribbons.x+clamp(q.x*radius,.11-radius,radius-.11)*k;
   let phase=6.2831853;
   let d=q.y-axis.x*pleat*cos(phase*lane)/axis.z;
-  let lip=max(0.,.39*gap-.025);
-  let split=lip+gap*sin(phase*lip)/phase;
+  let at=fract(lane+.5)-.5;
   let spread=min(.49,k*(.116+.072*axis.z));
-  let edge=abs(fract(lane+.5)-.5);
-  let open=smoothstep(split-spread,split+spread,edge);
   let loss=smoothstep(.0,.19,gap)*(1.-smoothstep(.32,1.26,k*.15));
+  if(gap>0. && (cuts.x+cuts.z+cuts.w)>0.){
+    let notch=ribbonBreak(lane,ribbons.x,gap,cuts);
+    // Map both edges through the same fold used by the falling sheet.
+    let left=foldedPitch(notch.x-notch.y,gap);
+    let right=foldedPitch(notch.x+notch.y,gap);
+    let dry=min(at-left,right-at);
+    let roll=min(.49,spread+.084*cuts.z*min(1.,gap*3.));
+    let open=smoothstep(-roll,roll,-dry);
+    let silk=foldedPitch(notch.x+notch.z,gap);
+    let drizzle=cuts.w*.41*smoothstep(.01,.12,notch.y)*(1.-smoothstep(.0,.063+roll,abs(at-silk)));
+    return vec2f(d,mix(1.,mix(open,1.,drizzle),loss*smoothstep(0.,.05,notch.y)));
+  }
+  let split=foldedPitch(max(0.,.39*gap-.025),gap);
+  let open=smoothstep(split-spread,split+spread,abs(at));
   return vec2f(d,mix(1.,open,loss));
 }
 

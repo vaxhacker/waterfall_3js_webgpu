@@ -62,13 +62,13 @@ const close = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`
 const decoded = (body) => m.restoreScene(body, new CameraRig(), new Simulation())
 
 for (const [bank, dials, pack, size] of [
-  [m.sprayBank, m.whitewater, (s) => [...m.sheetUniforms(s), ...m.sprayUniforms(s)], 40],
+  [m.sprayBank, m.whitewater, (s) => [...m.sheetUniforms(s), ...m.sprayUniforms(s)], 68],
   [m.airBank, m.airjet, (s) => m.airjetUniforms(s, 1.3), 28],
   [m.millBank, m.industrial, m.industrialUniforms, 16],
   [m.orbitBank, m.orbits, m.orbitUniforms, 16],
   [m.checkerBank, m.checker, (s) => m.checkerUniforms(s, new Simulation().syncChecker(s)), 20],
-  [m.webBank, m.webWorld, m.webWorldUniforms, 28],
-  [m.idleBank, m.idle, m.idleUniforms, 24],
+  [m.webBank, m.webWorld, m.webWorldUniforms, 36],
+  [m.idleBank, m.idle, m.idleUniforms, 48],
   [
     m.nightBank,
     { controls: { ...m.saver.controls, ...m.night.controls }, advice: { ...m.saver.advice, ...m.night.advice } },
@@ -468,6 +468,23 @@ test('wire models are finite, identified triangle batches with normalized transf
 test('the projected tesseract draws exactly 32 edges when enabled', () => {
   assert.equal(m.vectorCount(defaults), 0)
   assert.equal(m.vectorCount({ ...defaults, hypercube: 1 }), 32)
+  const wall = preset(m.sceneIndex('Three Windows Past Midnight'))
+  const monitor = m.sceneProps.find(p=>p.id === 'monitor')
+  assert.equal(monitor.instances(defaults),0)
+  assert.equal(monitor.instances(wall),3)
+  assert.equal(m.vectorCount(wall),0)
+  assert.equal(m.vectorCount({...wall,crtFeed:99}),32)
+  assert.equal(m.vectorCount({...wall,crtCount:0}),32)
+  const geometry=monitor.geometry.generate()
+  assert.ok(geometry.every(Number.isFinite))
+  const parts=new Set()
+  const faceplate=[]
+  for(let j=0; j<geometry.length; j+=8){
+    parts.add(geometry[j+6])
+    if(geometry[j+6]===2)faceplate.push(geometry[j+2])
+  }
+  assert.equal(parts.size,8)
+  assert.ok(faceplate.length>500 && Math.min(...faceplate)>.353)
 })
 
 test('desktop camera paths leave the lip, plunge and pool inside the frame', () => {
@@ -684,7 +701,15 @@ test('growth moves from dormant through full extension and back independently of
     close(packed[0], [0, (1 - Math.SQRT1_2) / 2, 0.5, 1, 0.5, 0, 1][i])
     assert.equal(packed[0], m.growthAt(s, t))
   }
-  const manual = { ...s, growSeconds: 0, plantAge: 37 }
+  for(const start of [0,10.5,50,65,100]){
+    const aged = {...s,growStart:start}
+    for(const time of [0,1,12,60]) {
+      const expected=m.growthAt(s,time+start*s.growSeconds/100)
+      close(m.growthAt(aged,time),expected)
+      close(m.growthUniforms(aged,time)[0],expected)
+    }
+  }
+  const manual = { ...s, growSeconds: 0, growStart: 89, plantAge: 37 }
   for (const time of [0, 18, 54, 1e8]) close(m.growthAt(manual, time), 0.37)
   const off = { ...s, vineDrop: 0, vineDensity: 0, routes: {} }
   assert.equal(m.hasVines(off), false)

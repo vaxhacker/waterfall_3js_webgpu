@@ -10,9 +10,11 @@ struct Pool {
   @location(2) foam:vec2f,
   @location(3) bank:vec2f,
   @location(4) glint:f32,
-  @location(5) surge:vec2f, // upward wave speed and lingering spray
+  @location(5) surge:vec3f, // upward wave speed, lingering spray and liquid fraction
   @location(6) roller:vec2f, // entrained air and signed distance from jet
   @location(7) beacons:f32,
+  @location(8) riseSpeed:f32,
+  @location(9) foamVelocity:vec2f,
 }
 fn cell(p:vec2i)->vec4f {
   let n=i32(g.detail.x);
@@ -51,7 +53,7 @@ fn paddleWake(coord:vec2f)->vec4f {
   let fromEdge=offset-axle*clamp(strip,-.35*hub.w,.35*hub.w);
   let omega=24.*abs(drive);
   // A scooped blade's copper lip leads its centreline by 0.034 rad.
-  let stroke=omega*g.eye.w-24.*sign(drive)*.034;
+  let stroke=select(omega*g.eye.w,24.*sign(drive)*g.forgeGear.x,g.forgeBase.w>0.)-24.*sign(drive)*.034;
   let c=sqrt(g.physics.x*min(g.timing.w,.27*span))*g.waves.y;
   let k=min(omega/max(.12,c),1.8*g.detail.x/g.pool.x);
   let strength=sat(mouth*abs(drive)*2.5)*(1.-g.ice.x);
@@ -76,7 +78,7 @@ fn paddleWake(coord:vec2f)->vec4f {
 fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
   let along=q.x*radius;
   let tongue=plungeTongue(along,1.-g.cascadePhase.y);
-  let lane=impactLane(q,radius,g.impactAxis,g.fallRibbons,g.fallShape.x);
+  let lane=impactLane(q,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let pulse=landingPulse(p.x,lane.x,g.eye.w);
   let surge=pulse.x*g.raft.w;
   let thrust=plungeThrow(tongue,power)*ingredientShare(0.)*(1.-g.ice.x);
@@ -179,7 +181,7 @@ fn waveVertex(id:u32)->Pool {
     h+=.29*loose*branch.x;
     grad+=.29*loose*branch.yz;
     roller.x=sat(roller.x+2.7*loose*branch.x);
-    if(foam>=0.){foam=max(foam,loose*branch.x);}
+    if(foam>=0.){foam=max(foam,loose*branch.x*mix(1.,sat(g.bubbleFeed.x),g.bubbleSkin.x));}
   }
   if(g.sugar.w>0.){
     // The buckling tip pushes up a short elliptical mound. Its derivative
@@ -213,11 +215,20 @@ fn waveVertex(id:u32)->Pool {
     h=.21*h+.037*strength*sin(ridge);
     grad=.21*grad+.333*strength*cos(ridge)*wind;
   }
+  let freshness=foamLiquid(data.w);
+  let lift=g.bubbleBody.z*g.bubbleSkin.x*openWater()*g.fx.y;
+  h+=lift*max(0.,foam)*(.23+.77*freshness);
   h+=funnel.x;
   grad+=funnel.yz;
+  var foamVelocity=vec2f(0.);
+  if(g.bubbleSkin.x>0.&&openWater()>0.&&g.fx.y>0.){
+    let flow=feed/10.5*(1.-g.ice.x)*min(1.5,abs(g.cascadePhase.z));
+    let carried=foamCurrent(coord,delta,t,flow,g.impactAxis.xy,g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
+    foamVelocity=(carried-bank*dot(bank,carried))*g.raft.x*(1.-g.ice.x)*g.syrup.x;
+  }
   let world=warp(vec3f(coord.x,h,coord.y));
   return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank,
-              sat(20.*scale*(wake.x+ring)),vec2f(sat(data.y*scale),data.w),roller,webBeacons(world));
+              sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity);
 }
 fn readDepth(uv:vec2f)->f32 {
   let size=vec2i(textureDimensions(depth));
@@ -287,7 +298,19 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
  let envelope=.49*gap+.23*air+.17*pulse+.11*breaking;
  return coverage*mix(.27,1.,smoothstep(.25,.82,envelope));
 }
-@fragment fn poolFS(v:Pool)->@location(0) vec4f {
+fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
+  var dist=min(12.,length(end-p));
+  if(water>0.&&seen>0.&&seen<.999){
+    // The front interface ends as the submerged sheet mixes into the
+    // pool. Its coverage drops before it stops writing depth. Restore
+    // the missing optical path to a local plane at the basin depth.
+    let path=clamp((g.pool.z+p.y)/max(.26,-dir.y),.2,12.);
+    let face=sat(seen)*(1.-smoothstep(.0,.48,max(.0,p.y-end.y)));
+    dist=mix(dist,max(dist,path),water*(1.-face));
+  }
+  return dist;
+}
+@fragment fn poolFS(v:Pool)->ZonePixel {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
   let uv=v.pos.xy/vec2f(textureDimensions(opaque));
@@ -308,29 +331,26 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   // At their contact with the moving grid, let foam ride a short distance
   // up the sheet instead of cutting a sharp depth-test edge at every fold.
   var join=0.;
-  var throughEdge=0.;
   let overlap=ground.y-p.y;
+  let filmAlpha=textureLoad(opaque,vec2i(v.pos.xy),0).a;
   if(z<v.pos.z){
-    if(v.foam.x<0.||overlap>1.23||overlap<0.){discard;}
-    let hit=textureLoad(opaque,vec2i(v.pos.xy),0).a;
-    if(hit<=0.||hit>=.999||openWater()+g.sugar.w<=0.){discard;}
-    // The sheet was blended over the dry bed before drawing the pool.
-    // At translucent edges restore the missing pool behind the film.
-    // Bound the correction along the camera ray as well as in height.
-    let open=1.-smoothstep(.075,.48,length(v.bank));
-    let thin=open*openWater()*(1.-smoothstep(.06,.85,hit));
-    let path=distance(ground,p);
-    throughEdge=thin*(1.-smoothstep(.17,1.23,overlap))*(1.-smoothstep(1.22,4.3,path));
-    if(throughEdge<=.001&&(overlap>.21||path>1.28)){discard;}
+    // Only the waterline can meet the film. A transparent strand may
+    // have a second sheet behind it. Projecting the whole pool onto
+    // that strand made a bright, straight strip up the face of the fall.
+    if(v.foam.x<0.||overlap>.27||overlap<0.||distance(ground,p)>1.28){discard;}
+    if(filmAlpha<=0.||filmAlpha>=.999||openWater()+g.sugar.w<=0.){discard;}
     join=1.;
   }
   let thickness=length(ground-p);
-  let shore=exp(-thickness*3.);
   let water=openWater();
   let bank=v.bank;
-  var gap=thickness;
+  // Fractional alpha is the transmitted waterfall. Its submerged
+  // continuation is miscible. No hard bank, capillary rim or rock wash.
+  let falling=water>0.&&filmAlpha>0.&&filmAlpha<.999;
+  var gap=select(thickness,max(thickness,2.45),falling);
+  let shore=exp(-gap*3.);
   var wall=bank;
-  if(water>0.&&thickness<.75){
+  if(water>0.&&gap<.75){
     let face=cross(dx,dy);
     let normal=face*inverseSqrt(max(1e-20,dot(face,face)));
     let incidence=dot(normal,view);
@@ -388,7 +408,10 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   }
   let detail=textureSampleLevel(grain,linear,(p.xz*37.-t*1.8)/512.,0.).rg-0.5;
   let small=1.-water*smoothstep(.008,.036,pixel);
-  let local=micro*(0.53+v.foam.x+shore)+detail*(0.14*small);
+  // A hydraulic roller still wrinkles a clear surface when air supply
+  // is zero. Keep the perturbation tangential and footprint filtered.
+  let chopWeight=g.bubbleDetail.w*g.bubbleSkin.x*sat(1.63*v.roller.x)*small;
+  let local=micro*(0.53+v.foam.x+shore+.74*chopWeight)+detail*((.14+.53*chopWeight)*small);
   let scale=g.hydraulic.z*g.waves.z*g.waves.x/(1.+g.fluid.y*0.53+g.fluid.z*0.001);
   let smoothSkin=mix(1.,.38+.44*g.syrup.x,g.sugar.w);
   let slope=local*scale*(1.-.73*contact)*smoothSkin-.29*meniscus*wall*sqrt(g.fluid.z/72.);
@@ -403,7 +426,9 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   through=mix(uv,clamp(through,vec2f(.001),vec2f(.999)),confidence*(1.-contact));
   var end=point(through,readDepth(through));
   if(end.y>p.y+0.05){through=uv;end=ground;}
-  let dist=min(12.,length(end-p));
+  let opaqueSize=textureDimensions(opaque);
+  let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
+  let dist=liquidPath(p,end,dir,water,seen);
   let fraction=stirred(p.xz+.23*micro);
   let tint=mix(g.tint.rgb,g.ingredient.rgb,fraction);
   var trans=exp(-g.tint.w*dist/g.surface.y*(vec3f(2.05,0.85,0.88)-min(tint,vec3f(0.66))*0.83));
@@ -414,7 +439,18 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let bed=textureSampleLevel(opaque,linear,through,0.).rgb;
   let l=shadow(p);
   let volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  // Combine the local flow-map speed (four units per metre) with the
+  // actual vertical wave velocity. The curtain already has its own grade.
+  let drift=(current-turning)*g.waves.y*g.pattern.w/(4.*(1.+g.fluid.y*.57));
+  let surfaceSpeed=length(vec3f(drift,v.riseSpeed))*(1.-g.ice.x);
   var color=mix(volume,bed,trans);
+  if(g.reveal.x==1.){
+    let strength=zoneStrength(Z_POOL,p.y,1.,surfaceSpeed);
+    if(strength>0.){
+      let behind=mix(volume,partnerLight(uv,through),pathGain(trans));
+      color=mix(color,behind,strength);
+    }
+  }
   if(g.focusRays.x>0.&&end.y<0.){
     let uvBed=(end.xz-vec2f(0.,g.pool.y))/g.pool.x+.5;
     let unit=1./f32(textureDimensions(sunMap).x);
@@ -460,7 +496,7 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   let raw=landing(p.xz,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
-  let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x);
+  let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
   let turbulence=fbm(q*1.3+micro*2.);
   let grainFoam=fbm(q*5.3+turbulence*3.)+g.fractal.x*(ridges(q*3.6)-.5);
@@ -492,19 +528,25 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
       let b=noise(q1*2.57+micro*.85);
       lace=mix(a,b,blend);
     }
-    let gathered=max(raft,edge)*g.surface.x*(.61+.86*lace);
+    let wetFoam=g.bubbleSkin.x;
+    let gathered=max(raft,edge)*g.surface.x*(.61+.86*lace)*mix(1.,g.bubbleRaft.w,wetFoam);
+    let supply=mix(1.,min(1.7,g.bubbleFeed.x),wetFoam);
+    let moisture=sat(max(v.surge.z,air*.96*supply));
     // The transported bubble field supplies the long-lived boundary. Within
     // that band, convection separates the foam into ridges and isolated rafts.
     let front=delta.y-.46*ridge;
     let decay=1./(1.+.91*front*front+4.*pow(abs(delta.x),6.));
     let curl=g.raft.y*(turbulence-.5)+.11*sin(11.*delta.x+g.cascadePhase.x*2.);
-    let ridges=.5+.5*cos(12.*front-4.63*g.cascadePhase.x*g.raft.x+6.1*curl);
+    let phaseShift=(grainFoam-.5)*2.4+curl+.74*(turbulence-.5);
+    let fingers=g.bubbleBody.w*wetFoam;
+    let ridges=.5+.5*cos(12.*front-4.63*g.cascadePhase.x*g.raft.x+6.1*curl+fingers*phaseShift*3.84);
     let bubbles=smoothstep(.16,.79,.49*turbulence+.31*grainFoam+.37*ridges);
     let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
     let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
-    let coverage=smoothstep(.45,.93,(aerated+gathered+islands)*g.fx.y+flecks*.91);
+    let landed=max(air*supply,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+abs(v.foam.y)*.68*sat(supply);
+    let coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
     let channelGap=smoothstep(.14,.54,.66*grainFoam+.34*turbulence);
-    let deepBubbles=sat(.39*air+v.foam.x*.76);
+    let deepBubbles=sat(.39*air*supply+v.foam.x*.76);
     let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
     foam=mix(foam,broken*sat(g.fx.y*6.),water);
 
@@ -514,13 +556,13 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     let span=max(pixel*26.,speed*.094)+.36*smoothstep(.0,.52,v.roller.x);
     let resolved=1.-smoothstep(.13,.41,span);
     var pocket=vec2f(0.);
-    if(resolved>0.&&foam>.001){
+    if(resolved>0.&&foam>.001&&wetFoam<.999){
       let curl=micro*.84;
       pocket=foamPockets(q0*6.5+curl,span);
       if(dot(turning,turning)>.000001){
         pocket=mix(pocket,foamPockets(q1*6.5+curl,span),blend);
       }
-      pocket*=resolved;
+      pocket*=resolved*(1.-wetFoam);
     }
     // Fine bubbles scatter skylight. Larger cells open windows to the
     // tinted water, with a brighter lip pointing toward the sun.
@@ -531,11 +573,25 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     if(v.roller.x>.001){
       let air=plungeFroth(p,pixel);
       let lift=sat(v.roller.x*1.5);
-      let opacity=sat(g.fx.y*1.52)*lift;
+      let opacity=sat(g.fx.y*1.52)*lift*mix(1.,g.bubbleSkin.z*supply,wetFoam);
       let billow=plungeLight(air,n,l);
       let lace=sat(.51+.72*air.x+.16*air.z+.23*(air.y-.5));
       white=mix(white,billow*(1.+.19*pocket.y),lift);
-      foam=max(foam,opacity*lace);
+      foam=max(foam,sat(opacity*lace));
+    }
+    if(wetFoam>0.&&g.fx.y>0.&&max(foam,deepBubbles)>.001){
+      let froth=foamDetail(p,view,n,micro,v.foamVelocity,pixel,1.-moisture,l,coverage,v.roller.x,breaking);
+      let near=sat(wetFoam*water);
+      let damp=1.-moisture;
+      let under=deepBubbles*g.bubbleBody.x*sat(g.fx.y*2.)*(.27+.73*moisture)*near;
+      let tintLight=mix(skyTint(),tint, .63)*(.19+.32*l);
+      color=mix(color,tintLight,sat(under)*(.82-.47*fresnel));
+      let wetTint=mix(vec3f(1.),.32+.78*tint,g.bubbleBody.y*sat(.89-.48*l+.33*damp));
+      let shell=white*froth.scattering*wetTint*g.bubbleLight.z;
+      let specular=lightColor()*min(1.3,froth.gleam*1.8);
+      let rimLight=(skyTint()*.77+.14*lightColor()*l)*froth.rim;
+      white=mix(white,shell+rimLight+specular,near);
+      foam*=mix(1.,froth.cover,near);
     }
   }
   foam=sat((foam+spirals*(.51+.71*turbulence))*(1.-.86*throat));
@@ -666,8 +722,19 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
       color+=spectrum*(.11+crest*crest*crest)*energy*sqrt(hit.w)*g.skipping.x;
     }
   }
-  color=mix(color,vec3f(.72,.85,.91),g.wakeFx.y*v.glint*(.55+.45*turbulence));
-  color+=lightColor()*g.wakeFx.z*v.glint*v.glint*max(.08,sat(dot(n,g.sun.xyz)));
+  if(g.wakeFx.y+g.wakeFx.z>0.&&v.glint>0.){
+    // Wake height is coherent across the whole front, specular glints
+    // appear only on local facets and gaps of clear water.
+    let slope=sat(dot(n,g.sun.xyz));
+    let microFacet=sat(dot(reflect(-view,n),g.sun.xyz));
+    let scatter=smoothstep(.44,.78,.51*turbulence+.29*grainFoam+.2*(.5+micro.y));
+    let fragment=mix(scatter,.18,smoothstep(.018,.082,pixel));
+    let blocked=(1.-.86*sat(foam))*sat(.18+.82*l);
+    let gleam=(.029+.39*fragment+1.09*pow(microFacet,46.))*blocked;
+    let crest=v.glint*mix(1.,.37+.63*fragment,g.wakeFx.w);
+    color=mix(color,vec3f(.72,.85,.91),g.wakeFx.y*crest*(.55+.45*turbulence));
+    color+=lightColor()*g.wakeFx.z*v.glint*v.glint*max(.08,slope)*mix(1.,gleam,g.wakeFx.w);
+  }
   color+=rig(p,n,view,volume,.11);
   if(g.checkArc.w>0.){
     let angle=g.checkGrid.z;
@@ -679,7 +746,7 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     let gloss=mix(board*(.62+.34*skyTint()),reflected,.12+.28*fresnel);
     color=mix(color,gloss,g.checkArc.w*(1.-.84*foam));
   }
-  if(g.webShrine.z+g.webMill.z+g.webMill.w+g.webStudy.y+g.webOrbit.x>0.){
+  if(g.webShrine.z+g.webMill.z+g.webMill.w+g.webStudy.y+g.webOrbit.x+g.crt.x>0.){
     color=webPool(p,n,view,v.beacons,color);
   }
   // Project the four dominant suspended lenses along the incident ray.
@@ -756,22 +823,30 @@ fn coverBand(coverage:f32,gap:f32,air:f32,pulse:f32,breaking:f32)->f32 {
     }
   }
   // Keep the visible submerged object ID through refraction.
-  let opaqueSize=textureDimensions(opaque);
-  let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
-  var result=atmospheric(p,waterPaint(color));
+  var result=dyeLayer(waterPaint(color),Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true);
   // The post stage sees the depth of the submerged curtain. Carry foam
   // opacity in the fractional part of water tag 1 so it cannot cast
   // vertical occlusion streaks on the roller. The probe rounds to 1.
-  let waterTag=1.+.25*sat(2.32*v.roller.x)*foam;
+  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling));
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
     let rise=v.roller.x*(.04+.21*turbulence)*foam;
-    let fade=smoothstep(.0,min(.21,.061+.098*foam+.019*micro.x+rise),overlap);
-    let weight=max(fade,smoothstep(.61,1.28,thickness))*(1.-throughEdge);
+    let thin=water*(1.-smoothstep(.06,.82,filmAlpha))*(1.-smoothstep(.075,.48,length(v.bank)));
+    let height=min(.27,.061+.098*foam+.019*micro.x+rise+.066*thin);
+    let fade=smoothstep(.0,height,overlap);
+    let weight=max(fade,smoothstep(.61,1.28,thickness));
     result=mix(result,curtain.rgb,weight);
-    return vec4f(result,mix(waterTag,curtain.a,weight));
+    var gate=1.;
+    if(g.coverage.y!=0.){
+      let y=select(1.,g.sand.y,g.scene.w==12.);
+      let sheet=postGate(p.y,y,sheetSpeed(1.,freeOutlet(0u).z));
+      gate=mix(postGate(p.y,1.,surfaceSpeed),sheet,weight);
+    }
+    return ZonePixel(vec4f(result,mix(waterTag,curtain.a,weight)),vec4f(0.,0.,0.,1.),vec4f(1.-weight,weight,0.,1.),vec4f(gate,0.,0.,1.));
   }
-  return vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.));
+  var sample=zonePixel(vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.)),Z_POOL);
+  sample.matte.r=postGate(p.y,1.,surfaceSpeed);
+  return sample;
 }
 
 // Trace a refracted sun ray from each moving grid vertex down to terrain.

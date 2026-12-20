@@ -1,3 +1,6 @@
+import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
+import { isPrintKey } from '../sim/print-curve'
+import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { horizonStyles, plantLayouts } from '../sim/scenery'
 import {
   themes,
@@ -30,6 +33,7 @@ import {
   type Settings,
 } from '../sim/settings'
 
+import { dyeFeeds } from '../sim/dye'
 import { waterfallShapes } from '../sim/designer'
 import { nozzles } from '../sim/pour'
 import { skipPatterns } from '../sim/skipping'
@@ -42,10 +46,13 @@ import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { searchPaths } from './paths'
 import { stationControls } from '../sim/station'
-import { meridianControls } from '../sim/meridian-controls'
+import { wetPatterns } from '../sim/wet-patterns'
+import { waterfrontControls } from '../sim/waterfront'
 
 // Share control definitions across tabs, search results and pinned settings.
 export const choices = {
+  paletteWeave: ['Dither pattern', inkWeaves],
+  paletteAxis: ['Palette source', paletteAxes],
   path: ['Camera path', paths],
   pattern: ['Distortion', distortions],
   liquid: ['Liquid', Object.keys(liquids)],
@@ -74,6 +81,7 @@ export const choices = {
   quality: ['Wave mesh & particles', detail],
   model: ['Shading view', models],
   waterfallShape: ['Waterfall shape', waterfallShapes],
+  dyeFeed: ['Dye feed', dyeFeeds],
   nozzle: ['Nozzle shape', nozzles],
   skipPattern: ['Throw pattern', skipPatterns],
   skipShape: ['Rock shape', stoneShapes],
@@ -86,6 +94,7 @@ export const choices = {
 } as const satisfies Record<SettingKey<string>, readonly [string, readonly string[]]>
 
 export const switches = {
+  ...gradeSwitches,
   chainCompress: 'Compress external input',
   altar: 'Stone altar',
   fire: 'Campfire',
@@ -99,6 +108,8 @@ export const switches = {
   shadows: 'Sun shadows',
   pourLocked: 'Continuous pour',
   autoSkip: 'Auto-skip stones',
+  dyeEnabled: 'Dye tracers',
+  dyeHold: 'Hold print',
   riverEnabled: 'Upstream river',
   riverLinked: 'Link to waterfall',
   syncA: 'LFO A · Sync to tempo',
@@ -139,11 +150,13 @@ const normalize = (text: string) =>
 
 // Keep the old shortcut searchable alongside the names people see in Sound.
 // A source is an action, so finding one should also offer a way to connect it.
+const otherInputs = new Set(['audio file', 'local audio file', 'mix input', 'loopback', 'other inputs', 'list inputs'])
+export const findsOtherInput = (query: string) => otherInputs.has(normalize(query))
 const sourceNames = new Set([
   'audio', 'sound', 'sidechain', 'side chain', 'audio input', 'audio input sidechain',
   'audio visualizer', 'audio visualiser', 'visualizer', 'visualiser', 'open audio visualizer',
   'open audio input sidechain', 'music', 'microphone', 'mic', 'connect mic', 'tab audio',
-  'share tab audio', 'audio file', 'loopback', 'water impacts',
+  'share tab audio', 'water impacts', 'music visualizer', 'music visualiser', 'music response', ...otherInputs,
 ])
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
@@ -154,12 +167,26 @@ export const settingLabel = (key: Field) =>
   isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
 const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
+function colorTerms(key: string) {
+  if (isPrintKey(key)) return 'color tone curve print curve curves'
+  if (key.startsWith('eq')) return 'color eq equalizer band'
+  if (key.startsWith('zone')) return 'color zone material'
+  if (key.startsWith('palette') && key in inkDefaults) return 'color palette cycling rotate deluxe paint indexed inks dither'
+  if (key.startsWith('palette')) return 'color palette ramp gradient'
+  if (key.startsWith('neutral')) return 'color eq neutral gray grey'
+  return key === 'gradeMix' || key === 'gradeBypass' ? 'color master grade' : 'color mask'
+}
 const synonyms: Partial<Record<Field, string>> = {
-  ...Object.fromEntries(Object.keys(meridianControls).map((key) => [key, 'meridian isles island machinery'])),
-  signalTower: 'meridian isles island lighthouse beacon',
-  tideWheel: 'meridian isles island waterwheel water wheel mill',
-  orrery: 'meridian isles island armillary observatory planets',
-  skiff: 'meridian isles island boat rowboat dinghy ferry',
+  ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
+    key, 'reaction diffusion gray scott wet patterns',
+  ])),
+  ...Object.fromEntries(fields.filter((key) => /^branch[A-Z]/.test(key)).map((key) => [key, 'branches'])),
+  ...Object.fromEntries(gradeKeys.map((key) => [key, 'colour ' + colorTerms(key)])),
+  ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
+  ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
+  signalTower: 'waterfront lighthouse beacon',
+  tideWheel: 'waterfront waterwheel water wheel mill',
+  skiff: 'waterfront boat rowboat dinghy ferry',
   ...Object.fromEntries(
     ['stackHeight', 'windows', ...Object.keys(stationControls)].map((key) => [
       key,
@@ -182,23 +209,46 @@ const synonyms: Partial<Record<Field, string>> = {
   chainAdsr: 'trigger blend envelope',
   senseContacts: 'water impacts sensors',
   audioLevel: 'sound master volume playback speakers',
+  audioTempo: 'music tempo bpm',
+  audioTapeSpeed: 'tape simulation simulator tape speed IPS cassette reel',
+  audioTapeSaturation: 'tape distortion magnetic drive',
+  audioTapeTubePre: 'preamp valve pre gain',
+  audioTapeTubePost: 'valve post gain',
+}
+
+// A section search should lead with a useful starting control. Exact labels
+// and full paths still take precedence, including scene-specific macro names.
+const startingControls: Partial<Record<Field, string[]>> = {
+  gradeMix: ['color', 'colour', 'color grading'],
+  toneMix: ['tone', 'tone curve', 'print curve', 'curves', 'color tone'],
+  gradeFloor: ['mask', 'color mask', 'colour mask'],
+  paletteAmount: ['palette', 'color palette', 'colour palette'],
+  audioLevel: ['mixer', 'channel mixer', 'master volume'],
+  audioGrains: ['grain', 'grains', 'granular', 'granular synth', 'grain synth', 'grain links'],
+  branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
+  patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
+  dyeEnabled: ['dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
+  shapeA: ['lfo', 'low frequency oscillator'],
 }
 const index = fields.map((key) => {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
-  const text = normalize([...qualified, key, synonyms[key], key.replace(/[A-Z]/g, ' $&'), options].join(' '))
+  const text = normalize([...qualified, key, synonyms[key], ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
 })
 
 export function searchSettings(query: string, scene?: Settings) {
   const value = normalize(query)
   if (!value) return []
-  const words = value.split(' ')
+  // “Dye and flow prints” should include every control under “Dye & flow prints”.
+  const words = value.split(' ').filter((word) => value === 'and' || word !== 'and')
+  if (!words.length) return []
   // “mic” should find the microphone before “Mica glints” and “Micro normals”.
   const whole = ' ' + value + ' '
-  const score = ({ label, qualified, text }: (typeof index)[number]) => {
-    if (label === value || qualified.includes(value)) return 0
+  const score = ({ key, label, qualified, text }: (typeof index)[number]) => {
+    if (label === value || qualified.includes(value)) return -1
+    if (startingControls[key]?.includes(value)) return 0
     if (label.startsWith(value + ' ')) return 1
     if ((' ' + label + ' ').includes(whole)) return 2
     if ((' ' + text + ' ').includes(whole)) return 3

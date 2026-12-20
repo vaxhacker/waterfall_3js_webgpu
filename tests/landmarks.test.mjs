@@ -12,10 +12,16 @@ const { outputFiles } = await build({
       export { landscape } from './src/gpu/landscape'
       export { populate, fieldKey } from './src/gpu/field'
       export { validateSettings } from './src/sim/config'
-      export { maskUniforms } from './src/sim/mask'
+      export { mask, maskTerrain, maskRecipes, maskUniforms } from './src/sim/mask'
+      export { maskBank } from './src/ui/mask'
+      export { assignable, modulate } from './src/sim/modulation'
+      export { macros } from './src/sim/macros'
+      export { applyPatch } from './src/sim/recipe'
       export { jetSection } from './src/sim/nappe'
       export { station } from './src/gpu/station'
       export { gargoyle } from './src/gpu/mask'
+      export { fangUniforms } from './src/gpu/mask-bones'
+      export { identify } from './src/gpu/probe'
     `,
     resolveDir: process.cwd(),
   },
@@ -35,9 +41,19 @@ const {
   populate,
   station,
   gargoyle,
+  fangUniforms,
+  identify,
   fieldKey,
   validateSettings,
+  mask,
+  maskBank,
+  maskTerrain,
+  maskRecipes,
   maskUniforms,
+  macros,
+  applyPatch,
+  assignable,
+  modulate,
   jetSection,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const scene = (name) => preset(presets.findIndex((p) => p.name === name))
@@ -108,16 +124,80 @@ test('the cap stones support the sheet across the approach and up to the brink',
   }
 })
 
-test('each spillway carving has closed surfaces, recessed sockets and teeth rooted in the palate', () => {
+test('the mask bank restores each sculpture, with live material routes and static geometry', () => {
+  const fields = [...maskBank.fields, ...maskBank.groups.flatMap((group) => group.fields)]
+  assert.deepEqual(fields.sort(), Object.keys(mask.defaults).sort())
+  const s = scene('Water for Bones')
+  for (const key of fields) {
+    const [, min, max] = mask.controls[key]
+    const low = { ...s, [key]: min },
+      high = { ...s, [key]: max }
+    assert.equal(fieldKey(low) !== fieldKey(high), maskTerrain.includes(key), key)
+    assert.equal(assignable(key), !maskTerrain.includes(key), key)
+    if (assignable(key)) assert.notDeepEqual(maskUniforms(low), maskUniforms(high), key)
+  }
+  for (const [name, recipe] of [
+    ['The Big Drip', 'Big drip'],
+    ['Water for Bones', 'Old bone'],
+  ]) {
+    const base = scene(name)
+    const patch = { ...maskBank.base, ...maskBank.recipes[recipe] }
+    assert.deepEqual(patch, Object.fromEntries(fields.map((key) => [key, base[key]])))
+    assert.equal(macros(base)[4].label, 'Heavy drops')
+    const dry = applyPatch(base, { macro5: 0 })
+    const heavy = applyPatch(base, { macro5: 100 })
+    assert.equal(dry.maskDrips, 0)
+    assert.ok(heavy.maskDrips > base.maskDrips && heavy.stretch > base.stretch)
+    assert.equal(fieldKey(dry), fieldKey(heavy))
+    assert.deepEqual(maskUniforms(applyPatch(heavy, { macro5: 50 })), maskUniforms(base))
+    const bright = applyPatch(base, { macro1: 100 })
+    assert.equal(fieldKey(bright), fieldKey(base))
+    assert.notDeepEqual(maskUniforms(bright), maskUniforms(base))
+    assert.deepEqual(maskUniforms(applyPatch(bright, { macro1: base.macro1 })), maskUniforms(base))
+  }
+  assert.equal(macros(s)[0].label, 'Mineral light')
+  assert.match(identify(94, s).detail, /18 teeth · 6 ribs/)
+  assert.match(identify(94, { ...s, maskJaw: 0 }).detail, /12 teeth · 6 ribs/)
+  const old = { ...s }
+  const keys = ['maskDrips', 'maskTusks', 'maskRibs', 'maskRibSpan', 'maskPhosphor', 'maskSutures']
+  for (const key of keys) delete old[key]
+  const loaded = validateSettings(old)
+  for (const key of keys) assert.equal(loaded[key], mask.defaults[key])
+  assert.throws(() => validateSettings({ ...s, routes: { maskRibs: 1 } }), /Invalid LFO route/)
+  const mapped = validateSettings({
+    ...s,
+    routes: { maskSutures: 1, maskPhosphor: 16, maskDrips: 16 },
+    shapeA: 'Sine',
+    rateA: 1,
+    phaseA: 0,
+    syncA: false,
+    depthA: 20,
+    chainDepth: 40,
+  })
+  const live = modulate(mapped, 0.25, 0.28)
+  assert.equal(fieldKey(live), fieldKey(mapped))
+  assert.ok(
+    live.maskSutures > s.maskSutures && live.maskPhosphor > s.maskPhosphor && live.maskDrips > s.maskDrips,
+  )
+})
+
+test('each spillway carving has closed surfaces, recessed sockets and rooted teeth', () => {
   gargoyle(scene('Hidden Sanctuary'), () => assert.fail('mask is off'))
-  for (const name of ['Water for Bones', 'The Big Drip', 'A Quiet Appetite', 'The Bronze Giant']) {
-    const s = scene(name)
+  for (const [name, recipe] of Object.entries(maskRecipes)) {
+    if (!recipe.maskScale) continue
+    const s = { ...scene('Hidden Sanctuary'), ...mask.defaults, ...recipe }
     for (const preview of [true, false]) {
       const points = new Map()
       const open = new Set()
       const apertures = new Set()
       const faces = []
       const roots = new Set()
+      const tips = new Set()
+      const lower = new Set()
+      const crowns = new Set()
+      const ribs = new Set()
+      let ribPoints = 0,
+        ribTriangles = 0
       let eyes = false
       function vertex(p, n, finish) {
         if (points.has(p)) return points.get(p)
@@ -132,6 +212,14 @@ test('each spillway carving has closed surfaces, recessed sockets and teeth root
         }
         if (finish >= 222 && finish <= 224) eyes = true
         if (finish >= 225 && finish < 225.5 && n[1] === 1) roots.add(p)
+        if (finish >= 225 && finish < 225.5 && n[1] === -1) tips.add(p)
+        if (finish >= 233 && finish < 233.5 && n[1] === -1) lower.add(p)
+        if (finish >= 233 && finish < 233.5 && n[1] === 1) crowns.add(p)
+        if (finish >= 232 && finish < 232.5) {
+          ribPoints++
+          assert.ok(Math.abs(x) > 0.84, 'rib clear of the falling sheet')
+          ribs.add(Math.sign(x))
+        }
         return id
       }
       // Opposite orientations of a shared edge cancel, including the
@@ -150,6 +238,7 @@ test('each spillway carving has closed surfaces, recessed sockets and teeth root
           edge(i, j)
           edge(j, k)
           edge(k, i)
+          if (u >= 232 && u < 232.5) ribTriangles++
           if (u <= 221 && Math.min(a[1], b[1], c[1]) < s.maskY + s.maskScale) {
             faces.push([new Vector3(...a), new Vector3(...b), new Vector3(...c)])
           }
@@ -161,13 +250,112 @@ test('each spillway carving has closed surfaces, recessed sockets and teeth root
       assert.deepEqual(apertures, new Set([-1, 0, 1]), name)
       assert.equal(eyes, s.maskPop > 0, name)
       assert.equal(roots.size, s.maskFangs, name)
-      for (const p of roots) {
-        const ray = new Ray(new Vector3(...p), new Vector3(0, 0, 1))
-        const hit = new Vector3()
-        assert.ok(
-          faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit)),
-          name,
-        )
+      assert.equal(tips.size, s.maskFangs, name)
+      // Sample a raised ledge on one bank, open water on the other.
+      const outlets = fangUniforms(s, { at: (x) => (x > 0 ? 0.42 : -2) })
+      assert.equal(outlets.length, 16)
+      for (let i = 0; i < 16; i += 4) {
+        const [x, y, z, floor] = outlets.slice(i, i + 4)
+        if (!s.maskDrips) {
+          assert.deepEqual([x, y, z, floor], [0, 0, 0, 0])
+          continue
+        }
+        const tip = Array.from(tips).find((p) => p[0] === x && p[1] === y && p[2] === z)
+        assert.ok(tips.delete(tip), 'each outlet has a distinct upper tooth')
+        assert.equal(floor, x > 0 ? 0.42 : 0)
+      }
+      assert.equal(lower.size, s.maskJaw && s.maskTusks ? 6 : 0, name)
+      assert.equal(crowns.size, lower.size, name)
+      assert.deepEqual(ribs, new Set(s.maskRibs ? [-1, 1] : []), name)
+      // Each closed rib has sphere topology, so V - F/2 is two per rib.
+      assert.equal(ribPoints - ribTriangles / 2, 4 * s.maskRibs, name)
+      // Tilt the rays off the midline to avoid counting a shared edge
+      // twice when an odd number of teeth puts an incisor in the centre.
+      const hit = new Vector3()
+      for (const p of [...lower, ...roots, ...crowns]) {
+        const direction = roots.has(p) ? new Vector3(0.002, 0.001, 1) : new Vector3(1, 0.001, 0.002)
+        const ray = new Ray(new Vector3(...p), direction.normalize())
+        for (let side = 0; side < 2; side++) {
+          const cuts = faces.filter(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))
+          if (crowns.has(p)) assert.equal(cuts.length % 2, 0, `${name} lower crown clears jaw`)
+          else assert.equal(cuts.length % 2, 1, `${name} tooth root inside bone`)
+          ray.direction.negate()
+        }
+      }
+    }
+  }
+})
+
+test('up to four distinct upper teeth feed the drops even on a sparse jaw', () => {
+  const s = scene('The Big Drip')
+  for (let maskFangs = 0; maskFangs <= mask.controls.maskFangs[2]; maskFangs++) {
+    const outlets = fangUniforms({ ...s, maskFangs }, { at: () => 0 })
+    const active = outlets.filter((v, i) => i % 4 === 1 && v > 0)
+    assert.equal(active.length, Math.min(4, maskFangs))
+    const positions = outlets.filter((_, i) => i % 4 === 0 && outlets[i + 1] > 0)
+    assert.equal(new Set(positions).size, active.length)
+  }
+})
+
+test('the skull and its falling stream fit portrait and landscape throughout the camera drift', () => {
+  for (const name of ['The Big Drip', 'Water for Bones']) {
+    const s = scene(name)
+    const subject = new Set()
+    const faces = []
+    const incisors = new Set()
+    function collect(p, n, shade) {
+      if (shade < 231.5 || shade > 232.5) subject.add(p)
+      const x = (p[0] - s.maskX) / (s.maskScale * s.maskWidth)
+      if (shade >= 225 && shade < 225.5 && n[1] === -1 && Math.abs(x) < 0.37) incisors.add(p)
+    }
+    gargoyle(
+      s,
+      (a, b, c, _material, shade, na, nb, nc) => {
+        const [u, v, w] = Array.isArray(shade) ? shade : [shade, shade, shade]
+        if (Math.min(a[1], b[1], c[1]) < 6.48)
+          faces.push([new Vector3(...a), new Vector3(...b), new Vector3(...c)])
+        collect(a, na, u)
+        collect(b, nb, v)
+        collect(c, nc, w)
+      },
+      true,
+    )
+    // The central teeth hang forward of the jet. The jet appears
+    // from behind those teeth when the shot swings to the side.
+    const z = (u) => -3.26 + jetSection(s, u).distance * u
+    assert.ok(incisors.size > 0)
+    for (const p of incisors) {
+      assert.ok(p[1] < 6.48 && p[2] > z(Math.sqrt(1 - p[1] / 6.48)) + 0.25, name)
+    }
+    const rig = new CameraRig()
+    rig.frame(s)
+    const stream = []
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8
+      const p = [-0.72, 6.48 * (1 - u * u), z(u)]
+      subject.add(p)
+      if (i >= 5) stream.push(new Vector3(...p))
+    }
+    const point = new Vector3()
+    for (const ratio of [9 / 16, 4 / 3, 16 / 9]) {
+      for (const t of [0, 7.25, 15, 23, 31, 43]) {
+        rig.clock = t * s.drift
+        rig.arrival = s.settle + t
+        rig.update(ratio, s.fov, 0, s)
+        const eye = rig.camera.position
+        for (const p of stream) {
+          const ray = new Ray(eye, p.clone().sub(eye).normalize())
+          const distance = eye.distanceToSquared(p)
+          const hidden = faces.some(
+            ([a, b, c]) =>
+              ray.intersectTriangle(a, b, c, false, point) && point.distanceToSquared(eye) < distance,
+          )
+          assert.equal(hidden, false, `${name} jaw or rib blocks the stream at ${ratio} after ${t}s`)
+        }
+        for (const p of subject) {
+          point.fromArray(p).applyMatrix4(rig.vp)
+          assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && point.z > 0 && point.z < 1, name)
+        }
       }
     }
   }

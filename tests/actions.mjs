@@ -116,7 +116,7 @@ export async function checkActions(page) {
 export async function checkMusicWindow(page) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
-  page.setDefaultTimeout(25000)
+  page.setDefaultTimeout(120000)
   await button('Open audio input & sidechain').click()
   // Supply a synthetic shared tab. No device or screen is accessed.
   await page.evaluate(() => {
@@ -147,6 +147,15 @@ export async function checkMusicWindow(page) {
     app.evaluate(({ lab }) => ({ signal: lab.chain.value, scene: lab.settings.flow, flow: lab.live.flow }))
   const idle = await check()
   assert.equal(idle.flow, idle.scene)
+  // Compact WebGPU checks start with a paused scene. Source access does
+  // not unpause the user's water, timeline, audio, or input followers.
+  const notice = page.locator('side-chain [data-input-paused][role=status]')
+  if (await app.evaluate((root) => root.lab.sim.paused)) {
+    await notice.waitFor()
+    assert.match(await notice.innerText(), /Resume.*Space/)
+    await button('Resume').click()
+    await notice.waitFor({ state: 'detached' })
+  }
   await page.evaluate(() => {
     window.toneGain.gain.value = 0.13
   })
@@ -164,10 +173,13 @@ export async function checkMusicWindow(page) {
       }),
   )
   assert.ok(peak.flow > peak.base + 0.5)
+  await button('Pause').click()
+  await notice.waitFor()
   const box = page.locator('music-response')
-  await box.scrollIntoViewIfNeeded()
+  await box.evaluate((el)=>el.scrollIntoView({block:'nearest'}))
   await page.screenshot({ path: '.cache/music-controls.png' })
   await button('Disconnect input').click()
+  await notice.waitFor({ state: 'detached' })
   assert.equal((await check()).signal, 0)
   await page.evaluate(() => window.toneContext.close())
   console.log('Music shortcut and live tab in real app', idle, peak)

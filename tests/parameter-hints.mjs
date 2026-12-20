@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkStudioDiscovery } from './studio-discovery.mjs'
 
 // Exercise keyboard and pointer delivery through the nested Lit roots, including
 // the tab picker that also has persistent instructions for screen readers.
@@ -61,4 +62,5 @@ export async function checkParameterHints(page, panel) {
     await page.setViewportSize(previous)
   }
   await button('Quick').click()
+  await checkStudioDiscovery(page, panel)
 }

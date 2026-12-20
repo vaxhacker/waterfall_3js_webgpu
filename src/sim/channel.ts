@@ -114,6 +114,11 @@ export function riverCeiling(s: Settings, z: number) {
   return y0 + s.riverGrade * Math.max(5, z0 - z) + 0.11 + 0.18
 }
 
+/** Distance between the shaped banks at one station in metres. */
+export function stationWidth(s: Settings, d: number) {
+  return 2 * (section(s, d).half + shift(s, d, .5))
+}
+
 /** A station in metres upstream, across in [-0.5, 0.5] from bank to bank. */
 export function riverPoint(s: Settings, d: number, across = 0) {
   const { x, y, half } = section(s, d)
@@ -133,6 +138,13 @@ function upstreamDistance(station: number, length: number, offset: number, reach
     d = Math.max(0, Math.min(length, d + error / slope))
   }
   return d
+}
+
+/** Speed along the station axis. Bank shear and meander affect parcels and rigid bodies equally. */
+export function stationVelocity(s: Settings, d: number, u: number, velocity = riverVelocity(s)) {
+  const slope = (center(s, d - 0.05) - center(s, d + 0.05)) / 0.1
+  const speed = velocity * (1 - s.riverShear * 0.79 * smooth((Math.abs(u) - 0.13) / 0.36))
+  return { slope, vz: speed / Math.hypot(1, slope) }
 }
 
 /** Inverse coordinates for the moving channel. The fast path for most of
@@ -163,9 +175,7 @@ export function riverAt(s: Settings, x: number, z: number, padding = 0) {
   const shoal = relief(s, d, 2 * u)
   const height = level(s, d, y, shoal)
   const bed = lerp(0.1, s.riverDepth, smooth(d / 2.9)) * (1 - 0.68 * shoal)
-  const slope = (center(s, d - 0.05) - center(s, d + 0.05)) / 0.1
-  const speed = riverVelocity(s) * (1 - s.riverShear * 0.79 * smooth((Math.abs(u) - 0.13) / 0.36))
-  const vz = speed / Math.hypot(1, slope)
+  const { slope, vz } = stationVelocity(s, d, u)
   return { d, u, height, margin, bed: y - bed, vx: slope * vz, vz }
 }
 

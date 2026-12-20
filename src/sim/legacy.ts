@@ -2,6 +2,10 @@
 // inside a sparse preset patch, in a modulation table or on a macro. Only
 // discard these known keys. Typos must still reach the normal validators.
 const retired = new Set([
+  'orrery',
+  'orreryClock',
+  'orreryLift',
+  'meridianDial',
   'mystify',
   'mystCorners',
   'mystCopies',

@@ -45,7 +45,7 @@
   let p=warp(root+local*plantProgress(root,seed));
   return Flora(clip(p),p,uv,stain);
 }
-@fragment fn pineFS(v:Flora)->@location(0)vec4f{
+@fragment fn pineFS(v:Flora)->ZonePixel{
   let normal=normalize(cross(dpdx(v.p),dpdy(v.p))+vec3f(1e-10));
   let view=normalize(g.eye.xyz-v.p);
   let n=select(-normal,normal,dot(view,normal)>0.);
@@ -70,5 +70,6 @@
   let l=shadow(v.p+n*.019);
   let light=skyTint()*(.34+.17*n.y)+lightColor()*l*(.61*sat(dot(n,g.sun.xyz))+soft*sat(dot(-n,g.sun.xyz)));
   let lit=gradeTarget(base*light,g.plantGrade)+rig(v.p,n,view,base,.74)+fireLight(v.p,n,view,base,.62);
-  return vec4f(atmospheric(v.p,lit),95.);
+  return gradeSample(vec4f(atmospheric(v.p,lit),95.),
+    Z_PLANTS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

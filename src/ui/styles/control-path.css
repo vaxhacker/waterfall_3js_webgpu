@@ -16,6 +16,8 @@
 
 button.path {
   justify-self: start;
+  min-height: 24px;
+  text-wrap: pretty;
   appearance: none;
   font-family: inherit;
   text-align: left;

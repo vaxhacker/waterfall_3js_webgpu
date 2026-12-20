@@ -9,45 +9,6 @@ The left frames come from the original 512 × 288 gallery review. For the right 
 The numbers refer to the original review. Open any group for paired images.
 
 <details open>
-<summary><strong>Clockwork and open water</strong> · 8 scenes</summary>
-
-Look for the clock base, jet clearance at the wheel, lamp height on the boats and open water between the props.
-
-**233 · [The Clockmaker’s Well](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19qro8i)**
-
-![The Clockmaker’s Well, 1.1.2 on the left and 1.2 on the right](comparisons/233.webp)
-
-**234 · [The Tide That Climbs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v9cub9)**
-
-![The Tide That Climbs, 1.1.2 on the left and 1.2 on the right](comparisons/234.webp)
-
-**230 · [The Saltfern Mill](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13y32fx)**
-
-![The Saltfern Mill, 1.1.2 on the left and 1.2 on the right](comparisons/230.webp)
-
-**236 · [First Boat at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=le3lhr)**
-
-![First Boat at Daybreak, 1.1.2 on the left and 1.2 on the right](comparisons/236.webp)
-
-**229 · [Vesper Quay](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l66uok)**
-
-![Vesper Quay, 1.1.2 on the left and 1.2 on the right](comparisons/229.webp)
-
-**231 · [Bellglass Sound](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mbxsdv)**
-
-![Bellglass Sound, 1.1.2 on the left and 1.2 on the right](comparisons/231.webp)
-
-**232 · [The Two Moons of Rimewatch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qmgdij)**
-
-![The Two Moons of Rimewatch, 1.1.2 on the left and 1.2 on the right](comparisons/232.webp)
-
-**235 · [A Star Between the Shells](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7j94va)**
-
-![A Star Between the Shells, 1.1.2 on the left and 1.2 on the right](comparisons/235.webp)
-
-</details>
-
-<details>
 <summary><strong>After hours</strong> · 5 scenes</summary>
 
 The tank and diner have open swimming water and a visible drop. A bank of city lights marks the skyline.

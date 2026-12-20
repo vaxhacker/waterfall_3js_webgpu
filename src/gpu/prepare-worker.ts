@@ -9,7 +9,7 @@ self.onmessage = ({
   data: { id: number; settings: Settings; miniature: boolean } | { scans: Scans }
 }) => {
   if ('scans' in data) return useScans(data.scans)
-  const { vertices, solidCount, withoutHemp, architecture, terrain, field } = prepare(
+  const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(
     data.settings,
     data.miniature,
     scratch,
@@ -17,7 +17,8 @@ self.onmessage = ({
   scratch = new Float32Array(vertices.buffer)
   const packed = vertices.slice()
   self.postMessage(
-    { id: data.id, vertices: packed, solidCount, withoutHemp, architecture, heights: terrain.heights, field },
-    { transfer: [packed.buffer, terrain.heights.buffer, field.values.buffer] },
+    { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
+      heights: terrain.heights, branches: terrain.branches, field },
+    { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer] },
   )
 }

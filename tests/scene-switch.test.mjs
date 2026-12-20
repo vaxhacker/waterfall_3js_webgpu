@@ -101,22 +101,42 @@ test('the hidden A/B endpoint warms once while paused and both cameras survive a
   assert.equal(device.log.live, 0)
 })
 
-test('hemp density at zero avoids the hidden tail in every camera and restores it without rebuilding', () => {
+test('each view keeps exactly the visible hemp runs without rebuilding the bank', () => {
   const { s, rig, sim, renderer, device, maps, output } = setup({
-    ...m.preset(rain), shadows: true, reflection: 100, model: 'Physical',
+    // A warped view submits all fixed stone, isolating the hemp thresholds.
+    ...m.preset(rain), quality: 'High', shadows: true, reflection: 100, model: 'Physical', pattern: 'Helix',
   })
   try {
+    const stone = renderer.stone
+    const { vertices, solidCount, withoutHemp } = m.landscapes.read(s)
+    // Derive runs from the uploaded materials independently of the root table.
     const counts = (hemp) => {
+      const level = Math.fround(hemp / 100)
+      const expected = []
+      let first = 0
+      for (let i = solidCount; i < vertices.length / 8; i++) {
+        const kind = vertices[i * 8 + 6]
+        if (Math.floor(kind) !== 10 || kind - 10 < level) continue
+        if (first < i) expected.push([first, i - first])
+        first = i + 1
+      }
+      if (first < vertices.length / 8) expected.push([first, vertices.length / 8 - first])
       device.log.draws.length = 0
       renderer.render(output, rig, sim, { ...s, hemp }, 0)
-      return device.log.draws.filter(([key]) => key === 'shadowVS' || key === 'rockVS').map((draw) => draw[2])
+      const runs = (name) => device.log.draws.filter(([key]) => key === name)
+        .map(([, , count, , start = 0]) => [start, count])
+      assert.deepEqual(runs('shadowVS'), expected)
+      // Reflection, main solid depth, main material and foliage.
+      assert.deepEqual(runs('rockVS'), [...expected, [0, solidCount], ...expected])
+      assert.equal(renderer.stone, stone)
+      return expected.reduce((n, [, count]) => n + count, 0)
     }
-    const disabled = counts(0)
-    const enabled = counts(1)
-    assert.equal(disabled.length, 3)
-    assert.ok(disabled.every((n, i) => n < enabled[i]))
-    assert.deepEqual(counts(100), enabled)
-    assert.deepEqual(counts(0), disabled)
+    assert.equal(counts(0), withoutHemp)
+    counts(1)
+    const partial = counts(50)
+    assert.ok(partial > withoutHemp && partial < vertices.length / 8)
+    assert.equal(counts(100), vertices.length / 8)
+    assert.equal(counts(0), withoutHemp)
   } finally {
     renderer.destroy()
     output.destroy()

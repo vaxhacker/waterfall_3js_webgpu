@@ -62,13 +62,14 @@ export async function startupTest() {
       }
     })
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: 90000 })
+    const firstOnly = process.argv.includes('--first-frame')
     await page.waitForFunction(
-      () =>
-        (window.boot.frames[3]?.done &&
+      (first) =>
+        (first ? window.boot.frames[0]?.done : window.boot.frames[3]?.done &&
           performance.getEntriesByName('cascade:materials').length &&
           performance.getEntriesByName('landscape-ready').length) ||
         document.querySelector('cascade-lab')?.error,
-      null,
+      firstOnly,
       { timeout: 240000 },
     )
     const profile = await page.evaluate(() => {
@@ -82,19 +83,33 @@ export async function startupTest() {
         ...window.boot,
         bytes,
         maps: time('cascade:materials'),
+        firstTerrain: time('landscape-opening'),
         terrain: time('landscape-ready'),
         meshRequests: performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.bin')).length,
         mask: performance.getEntriesByName('cascade:materials')[0]?.detail,
         paint: time('first-contentful-paint'),
         ready: el.lab.ready,
         paused: el.lab.sim.paused,
+        opening: el.tour?.tour.name,
+        loop: el.tour?.tour.loop,
+        audio: el.lab.audio.enabled,
+        sidechain: !!el.lab.chain.mode,
         error: el.error,
       }
     })
     console.log('Cold start', JSON.stringify(profile))
     assert.ok(!profile.error, profile.error)
+    if (firstOnly) {
+      assert.deepEqual(errors, [])
+      assert.ok(profile.frames[0]?.done)
+      return
+    }
     assert.equal(profile.paused, false)
     assert.ok(profile.ready)
+    assert.equal(profile.opening, 'In One Breath')
+    assert.equal(profile.loop, false)
+    assert.equal(profile.audio, false)
+    assert.equal(profile.sidechain, false)
     assert.equal(profile.mask & 4095, 4095)
     assert.equal(profile.readbacks, 0)
     assert.equal(profile.meshRequests, 1, 'Preload and app should share the packed geometry request')
@@ -153,6 +168,12 @@ export async function startupTest() {
     })
     await page.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.settings.flow === 6.3)
     assert.equal(await page.evaluate(() => document.querySelector('cascade-lab').lab.sim.paused), true)
+    assert.deepEqual(await page.evaluate(() => {
+      const root = document.querySelector('cascade-lab')
+      return [root.welcoming, root.tour?.tour.name, root.tour?.tour.loop]
+    }), [true, 'In One Breath', false])
+    await page.keyboard.press('Escape')
+    assert.equal(await page.evaluate(() => document.querySelector('cascade-lab').tour), null)
     assert.deepEqual(errors, [])
     console.log('New release notification, deferral, reload and recovery passed')
   } finally {

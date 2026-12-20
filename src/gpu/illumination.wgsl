@@ -12,7 +12,9 @@ fn lampHaze(uv:vec2f,jitter:f32)->vec3f {
     if(source.w<=0.){continue;}
     let delta=source.xyz-g.eye.xyz;
     let along=dot(dir,delta);
-    let halfSpan2=reach*reach-dot(delta,delta)+along*along;
+    let axis=g.lampAxis[i].xyz;
+    let volume=reach+length(axis);
+    let halfSpan2=volume*volume-dot(delta,delta)+along*along;
     if(halfSpan2<=0.){continue;}
     let halfSpan=sqrt(halfSpan2);
     let start=max(.0,along-halfSpan);
@@ -20,12 +22,13 @@ fn lampHaze(uv:vec2f,jitter:f32)->vec3f {
     if(end<=start){continue;}
     let aim=g.lamps[3u*i+1u];
     let style=g.lamps[3u*i+2u];
-    let tint=mix(vec3f(1.),.5+.5*cos(style.x+vec3f(0.,-2.0944,2.0944)),style.y);
+    let tint=g.lampWhite[i].rgb;
     let stride=(end-start)/(9.+4.*g.post.w);
     var integral=0.;
     for(var j=0;j<i32(9.+4.*g.post.w);j++){
       let t=start+(f32(j)+.28+.44*jitter)*stride;
-      let point=dir*t-delta;
+      let offset=dir*t-delta;
+      let point=offset-axis*clamp(dot(offset,axis)/max(1e-8,dot(axis,axis)),-1.,1.);
       let r2=max(.0001,dot(point,point));
       let forward=point*inverseSqrt(r2);
       let alignment=dot(forward,aim.xyz);
@@ -40,6 +43,26 @@ fn lampHaze(uv:vec2f,jitter:f32)->vec3f {
       integral+=density*cone*fade*phase/(r2+style.z*style.z)*exp(-.047*t);
     }
     sum+=tint*source.w*integral*stride;
+  }
+  if(g.forgeBase.w>0.){
+    // Integrate each finite source along the camera ray, stopping on
+    // the nearest surface so the pillar and the hammer can cut the glow.
+    for(var i=0;i<2;i++){
+      let die=i==1;
+      let source=select(g.forgeMouth,g.forgeDie,die);
+      if(source.w<=0.){continue;}
+      let d=warp(source.xyz)-g.eye.xyz;
+      let proj=dot(dir,d);
+      if(proj<0.){continue;}
+      let b2=max(.0,dot(d,d)-proj*proj);
+      let scale=source.w;
+      let radius=scale*select(.58,.18,die);
+      let span=sqrt(radius*radius+b2);
+      let falloff=exp(-span/scale*1.91);
+      let arc=atan((stop-proj)/span)+atan(proj/span);
+      let power=select(98.*g.forgeHeat.x,23.*g.forgeFeed.w,die);
+      sum+=vec3f(1.,.133,.018)*power*arc*falloff*scale/span;
+    }
   }
   // A shoulder limits white clipping when crossing a narrow beam.
   return 3.*(1.-exp(-.0033*g.beams.x*sum));
@@ -118,7 +141,7 @@ fn cameraFlare(uv:vec2f)->vec3f{
       if(cone<=0.){continue;}
       let visible=sourceVisibility(origin,aspect,q.z/q.w,min(.051,.4*style.z/q.w),false);
       if(visible<=0.){continue;}
-      let tint=mix(vec3f(1.),.5+.5*cos(style.x+vec3f(0.,-2.0944,2.0944)),style.y);
+      let tint=g.lampWhite[i].rgb;
       let power=5.2*source.w/(dot(diff,diff)+style.z*style.z);
       energy+=lensReflection(uv,origin,aspect,tint*3.8,visible*cone*g.lensLight.x*min(2.,power));
     }

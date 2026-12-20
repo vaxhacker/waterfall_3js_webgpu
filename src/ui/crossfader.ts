@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
-import { presets } from '../sim/settings'
+import './zone-sends'
+import { presets, type Settings } from '../sim/settings'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
 import { rangeField } from './range-field'
 import { emit } from './fields'
@@ -16,8 +17,14 @@ export type MixAction = 'cancel' | 'keep' | 'apply'
 
 export class SceneCrossfader extends LitElement {
   static override styles = [...foundation, crossfader]
-  static override properties = { mix: { attribute: false }, expanded: { state: true }, notice: {} }
+  static override properties = {
+    mix: { attribute: false },
+    expanded: { state: true },
+    live: { attribute: false },
+    notice: {},
+  }
   declare mix: Crossfader
+  declare live?: Settings
   declare private expanded: boolean
   declare notice?: string
 
@@ -76,11 +83,18 @@ export class SceneCrossfader extends LitElement {
         <select
           aria-label="Morph style"
           @change=${(e: Event) => {
-            mix.mode = (e.currentTarget as HTMLSelectElement).value as MorphMode
+            const value = (e.currentTarget as HTMLSelectElement).value
+            if (value === 'through' || value === 'zones') mix.coverage = value
+            else {
+              delete mix.coverage
+              mix.mode = value as MorphMode
+            }
             this.changed()
           }}
         >
-          ${['Soft morph', 'Cascade morph'].map((mode) => html`<option .selected=${mix.mode === mode}>${mode}</option>`)}
+          ${['Soft morph', 'Cascade morph', 'Match'].map((mode) => html`<option .selected=${!mix.coverage && mix.mode === mode}>${mode}</option>`)}
+          <option value="through" .selected=${mix.coverage === 'through'}>Through water</option>
+          <option value="zones" .selected=${mix.coverage === 'zones'}>Material zones</option>
         </select>
       </label>
       <div class="row">
@@ -125,7 +139,13 @@ export class SceneCrossfader extends LitElement {
           Loop
         </button>
       </div>
-      <morph-controls
+      ${
+        mix.coverage
+          ? html`<p>${mix.side} holds the camera. Move toward ${opposite(mix.side)} to reveal it.
+        Select Keep mix to keep both scenes live. Copy URL saves the pair.</p>
+        <zone-sends inline .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
+          : html`
+      <morph-controls .flipped=${mix.flipped} pair
         .options=${{ ...defaultSlides, ...mix.shape, mode: mix.mode }}
         @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => {
           mix.shape = { ...mix.shape, ...e.detail }
@@ -150,13 +170,14 @@ export class SceneCrossfader extends LitElement {
         title="Use the blended settings on the nearer landscape and close the crossfader."
       >
         Apply as one scene
-      </button>
+      </button>`
+      }
     </aside>`
   }
   protected override render() {
     const mix = this.mix
     if (!mix) return nothing
-    const next = opposite(mix.side)
+    const next = opposite(mix.near)
     return html`<section class="glass" aria-label="A/B mix">
       ${this.endpoint('A')}
       <ab-slider

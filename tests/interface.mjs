@@ -3,7 +3,10 @@
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { checkTapePanel } from './tape-panel.mjs'
+import { checkEqPanel } from './eq-panel.mjs'
 import { checkProbeHold } from './probe-listen.mjs'
+import { checkColorConsole } from './color-browser.mjs'
 import { exerciseMacros } from './scene-macros.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
@@ -18,8 +21,23 @@ const { outputFiles } = await build({
    import {controlHint} from './src/ui/tip'
    import './src/ui/inspector'
    import './src/ui/mixer'
+   import './src/ui/color-console'
+   import './src/ui/studio-window'
+   import './src/ui/studio-launch'
+   import {updateWindowStyle} from './src/ui/window-theme'
+   import {effects,effectKeys} from './src/sim/zone-effects'
+   import {colorLocation} from './src/ui/color-console'
+   import {bands, zones, stops, gradeKeys} from './src/sim/zones'
+   import {audioNodes} from './src/sim/audio-nodes'
+   import {createMixer} from './src/sim/mixer'
+   import {tapeRack} from './src/sim/tape'
+   import {createEqualizer} from './src/sim/equalizer'
+   import {Sidechain} from './src/sim/sidechain'
+   import {palette} from './src/sim/settings'
    import './src/ui/scene-macros'
    import './src/ui/probe'
+   import probeLayout from './src/ui/styles/layout.css'
+   window.probeLayout = probeLayout.cssText
    import './src/ui/math'
    import './src/ui/slides'
    import {equations, topics} from './src/sim/equations'
@@ -28,7 +46,7 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={createHintReview,controlHint,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={audioNodes,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import './src/ui/browser'
    import {controls,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -199,9 +217,13 @@ try {
       ),
     ),
   )
+  await checkTapePanel(page)
   await checkParameterHints(page, inspector)
   await exerciseMacros(inspector)
   await checkProbeHold(page)
+  await (await import('./probe-browser.mjs')).checkProbeControls(page)
+  await checkColorConsole(page)
+  await checkEqPanel(page)
   const result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),
@@ -212,6 +234,7 @@ try {
     const locations = {}
     const hints = window.model.createHintReview()
     const captured = new WeakMap()
+    const inspectedEQ = new WeakSet()
     function record(key, path) {
       locations[key] ??= []
       const paths = locations[key]
@@ -223,7 +246,9 @@ try {
       if (!key || captured.get(control) === key) return
       captured.set(control, key)
       if (control.getRootNode().host.localName === 'scene-macros') return record(key, 'Macros')
-      const path = []
+      const color = window.model.colorLocation(key)
+        if (color) return record(key, color)
+        const path = []
       let top = control
       for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
         if (node.parentNode === root.querySelector('article')) top = node
@@ -272,6 +297,23 @@ try {
         roots.push(...children.map((node) => node.shadowRoot))
       }
       const fields = (selector) => roots.flatMap((r) => [...r.querySelectorAll(selector)])
+      // The EQ mounts one editor at a time. Visit both curves without
+      // changing or playing the scene, including the stored Side settings.
+      for (const eq of fields('eq-studio')) {
+        if (inspectedEQ.has(eq)) continue
+        inspectedEQ.add(eq)
+        for (const lane of [0, 1]) {
+          eq.lane = lane
+          for (const band of eq.shadowRoot.querySelectorAll('.bands button')) {
+            band.click()
+            await eq.updateComplete
+            await collect(eq.shadowRoot)
+          }
+        }
+        eq.selected = 0
+        eq.lane = 0
+        await eq.updateComplete
+      }
       for (const r of roots) hints.inspect(r)
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
@@ -360,17 +402,42 @@ try {
       page.click()
       await mixer.updateComplete
       await collect(consoleRoot)
-      const eq=consoleRoot.querySelector('eq-studio')
-      if(eq)for(const band of eq.shadowRoot.querySelectorAll('.bands button')) {
-        band.click()
-        await collect(consoleRoot)
-      }
     }
-    for(const key of ['audioLevel','audioEqEGain','audioMixFallsSolo','audioMixBellsAirHz','audioTempo']){
+    // A single set of tape controls follows the chosen signal path.
+    await mixer.reveal('audioTapeSpeed')
+    const tape = consoleRoot.querySelector('tape-studio')
+    for (const button of tape.shadowRoot.querySelectorAll('[data-tape]')) {
+      button.click()
+      await mixer.updateComplete
+      await tape.updateComplete
+      await collect(consoleRoot)
+    }
+    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioTempo']){
       if(!await mixer.reveal(key))issues.push('Jump to '+key)
     }
     mixer.remove()
     inspector.expanded = ''
+    const grade = document.createElement('color-console')
+    grade.settings = grade.base = inspector.settings
+    document.body.append(grade)
+    const { bands, zones, stops, gradeKeys } = window.model
+    async function collectColor(changes) {
+      Object.assign(grade,changes)
+      await grade.updateComplete
+      await collect(grade.shadowRoot)
+    }
+    for (const band of bands) await collectColor({ band })
+    await collectColor({ neutral: true })
+    for (const stop of stops) await collectColor({ page: 'Palette', stop })
+    for (const zone of zones) await collectColor({ page: 'Zones', zone })
+    await collectColor({ page: 'Tone' })
+    await collectColor({ page: 'Mask' })
+    for (const effect of window.model.effects) await collectColor({page:'Effects',effect})
+    for (const key of [...gradeKeys,...window.model.effectKeys]) {
+      if (!locations[key]) issues.push('Missing Color path for ' + key)
+      if (!await grade.reveal(key)) issues.push('Jump to ' + key)
+    }
+    grade.remove()
     for (const patch of [
       { tab: 'LFO', envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true },
       { tab: 'LFO', syncA: true, syncB: true, syncC: true, syncD: true },
@@ -708,7 +775,7 @@ try {
     assert.equal(await library.locator('h3').filter({ hasText: category }).count(), 1)
   }
   for (const [style, names] of [
-    ['Myst', ['Vesper Quay', 'The Saltfern Mill']],
+    ['#water-wheel', ['The Mill Without a Key', 'The Drowned Forge']],
     ['Julia', ['A Vein of Glass', 'The Copper Seahorse']],
     ['Portland', ['Multnomah Falls', 'Latourell Falls']],
     ['Tetsunori Tawaraya', ['Neon Mycelium']],
@@ -876,6 +943,11 @@ try {
   await page.screenshot({ path: '.cache/slides.png' })
   await slides.getByText('Random', { exact: true }).click()
   assert.equal(await slides.evaluate((el) => el.options.shuffle), true)
+  const beat = slides.getByRole('checkbox',{name:'Hold the drop'})
+  assert.equal(await beat.isChecked(),false)
+  await beat.click()
+  await slides.getByLabel('Attack window').press('End')
+  assert.equal(await slides.evaluate(el=>el.options.accentWindow),5)
   await slides.getByRole('button', { name: 'Tours', exact: true }).click()
   const picker = slides.locator('tour-picker')
   const afterDark = picker.getByRole('option', { name: 'After dark', exact: true })
@@ -928,6 +1000,27 @@ try {
   await chooser('Scene 2').selectOption({ label: 'Black Mass' })
   await chooser('Hold seconds 2').fill('2.5')
   await chooser('Hold seconds 2').press('Tab')
+  await slides.locator('shot-controls summary').click()
+  await slides.getByRole('button',{name:'Pool skim',exact:true}).click()
+  await chooser('Move · Ease').press('Home')
+  await chooser('Move target').selectOption('Lip')
+  await beat.click()
+  await chooser('Transition 2').selectOption('Match')
+  await slides.getByText('Match controls',{exact:true}).click()
+  await slides.getByRole('button',{name:'Horizon',exact:true}).click()
+  const matched=slides.locator('match-controls')
+  await matched.getByRole('button',{name:'Use probe · Arriving'}).click()
+  assert.match(await matched.locator('p[role=status]').textContent(),/Pin a point/)
+  await slides.evaluate(el=>el.addEventListener('read-mark',e=>e.detail([1.17,2.22,-3.013]),{once:true}))
+  await matched.getByRole('button',{name:'Use probe · Arriving'}).click()
+  await chooser('Dissolve').press('Home')
+  await page.setViewportSize({width:320,height:610})
+  for(const id of ['match-controls','shot-controls','cue-rhythm']){
+    const extra=await slides.locator(id).evaluate(el=>el.scrollWidth-el.clientWidth)
+    assert.ok(extra<=1,id+' overflows by '+extra)
+  }
+  await matched.screenshot({path:'.cache/match-controls.png'})
+  await page.setViewportSize({width:920,height:850})
   await chooser('Move up cue 2').click()
   await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
   await slides.evaluate((el) => el.addEventListener('play-tour', (e) => (window.played = e.detail)))
@@ -935,6 +1028,9 @@ try {
   const tour = await page.evaluate(() => window.played)
   assert.equal(tour.cues[0].scene, 'Black Mass')
   assert.equal(tour.cues[0].hold, 2.5)
+  const first = tour.cues[0]
+  assert.deepEqual([first.mode,first.matchTo,first.matchBX,first.matchBZ,first.matchBlend],['Match',4,1.17,-3.01,0])
+  assert.deepEqual([first.shot.target,first.shot.ease,first.accentWindow],['Lip',0,.7])
   assert.equal(tour.cues[2].settings.liquid, 'Water')
   await edit.click()
   await edit.press('Enter')

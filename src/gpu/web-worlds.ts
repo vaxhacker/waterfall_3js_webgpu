@@ -176,14 +176,19 @@ function sail(m: ModelKit) {
   for (let j = 0; j <= 10; j++) beam(m, sailPoint(j, -0.27), sailPoint(j, 1.05), 0.032, oak, rotor)
   for (const x of [-0.24, 0.34, 0.67, 1]) beam(m, sailPoint(0, x), sailPoint(10, x), 0.034, oak, rotor)
 
+  // A narrow painted leading board sits forward of the spar. The
+  // trailing lattice on the opposite side is visible with the sail furled.
+  for (let i = 0; i < 10; i++) {
+    beam(m, sailPoint(i, -0.181, 0.033), sailPoint(i + 1, -0.181, 0.033), 0.061, clay, rotor)
+  }
   // A shallow camber between the laths, with a red band woven near the tip.
   // Leave two bays open at the heel so the pitch remains visible from the front.
   for (let row = 2; row < 10; row++) {
     const points: number[] = []
     const indices: number[] = []
-    for (let i = 0; i <= 4; i++) {
-      const u = i / 4
-      const depth = 0.024 + 0.062 * Math.sin(Math.PI * u)
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10
+      const depth = 0.028 + 0.068 * Math.sin(Math.PI * u)
       for (const j of [row, row + 1]) points.push(...sailPoint(j, 0.04 + 0.94 * u, depth))
       const k = i * 2
       if (i) indices.push(k - 2, k, k - 1, k - 1, k, k + 1)
@@ -197,8 +202,8 @@ function millTower(m: ModelKit) {
   // sweep of the sails and the balcony is braced back to the tapered tower.
   m.column([0, -0.68, 0], 1.35, 1.49, 1.68, basalt, house, 12)
   m.column([0, 0.174, 0], 1.38, 1.36, 0.125, slate, house)
-  m.column([0, 0.236, 0], 1.35, 1.41, 0.077, honey, house)
-  m.column([0, 0.69, 0], 0.886, 0.973, 0.86, clay, house)
+  m.column([0, 0.221, 0], 1.271, 1.274, 0.085, slate, house)
+  m.column([0, 0.69, 0], 0.886, 0.973, 0.86, plaster, house)
   m.column([0, 2.145, 0], 0.566, 0.857, 2.17, plaster, house)
   m.column([0, 1.096, 0], 1.239, 1.182, 0.107, oak, house)
   m.column([0, 1.152, 0], 1.25, 1.25, 0.034, plaster, house)
@@ -228,7 +233,12 @@ function millTower(m: ModelKit) {
           m.box([0, 0, 0.046], [0.149, 0.25, 0.012], lamp, house)
           m.box([0, 0, 0.057], [0.019, 0.262, 0.012], oak, house)
           m.box([0, 0.021, 0.058], [0.154, 0.018, 0.014], oak, house)
-          m.box([0, -0.157, 0.046], [0.245, 0.044, 0.095], clay, house)
+          m.box([0, -0.157, 0.046], [0.245, 0.044, 0.095], limestone, house)
+          for (const side of [-1, 1]) {
+            m.box([side * 0.15, 0, 0.021], [0.091, 0.296, 0.024], copper, house)
+            for (const dy of [-0.096, 0.096])
+              m.box([side * 0.15, dy, 0.038], [0.093, 0.018, 0.012], oak, house)
+          }
         })
       }
     })
@@ -257,20 +267,106 @@ function jetty(m: ModelKit) {
   m.box([0, 0.217, 1.405], [0.801, 0.038, 0.215], honey, dock)
 }
 
+/** A ribbed cap above a fixed curb. The bearing sits on its forward gable.
+ * Two diagonal outriggers carry a winding wheel down to the gallery at
+ * the back. Leave the whole forward half free for the inclined windshaft. */
+function millCap(m: ModelKit) {
+  const cap = 13
+  const profile: readonly Point3[] = [
+    [0.72, 3.29, 0.72],
+    [0.75, 3.42, 0.8],
+    [0.62, 3.66, 0.72],
+    [0.45, 3.84, 0.63],
+    [0.23, 3.94, 0.47],
+    [0.04, 3.965, 0.26],
+  ]
+  const contour = (side: number, row: number): Point3 => {
+    const [a, h, b] = profile[row]!
+    const t = (tau * side) / 16
+    return [Math.sin(t) * a, h, b * Math.cos(t) - 0.055]
+  }
+  // Each face of the weatherboards is split along the same diagonal.
+  for (let i = 0; i < 16; i++) {
+    const panel: number[] = []
+    for (let j = 0; j < profile.length - 1; j++) {
+      const a = contour(i, j)
+      const b = contour(i + 1, j)
+      const c = contour(i + 1, j + 1)
+      const d = contour(i, j + 1)
+      panel.push(...a, ...b, ...c, ...a, ...c, ...d)
+      if (!(i % 2)) beam(m, a, d, 0.029, copper, cap)
+    }
+    m.add(surface(panel), clay, cap)
+  }
+  // The curb and skirt hide the joint between the two moving parts.
+  m.column([0, 3.129, 0], 0.657, 0.657, 0.172, oak, house)
+  m.column([0, 3.246, 0], 0.697, 0.684, 0.127, plaster, house)
+  m.column([0, 3.301, 0], 0.751, 0.731, 0.073, oak, house)
+  m.column([0, 3.309, 0], 0.765, 0.764, 0.022, brass, house)
+  m.box([0, 3.966, -0.05], [0.102, 0.053, 0.601], copper, cap)
+  m.box([0, 3.465, 0.643], [0.427, 0.493, 0.25], oak, cap)
+  m.box([0, 3.493, 0.768], [0.337, 0.384, 0.052], clay, cap)
+  // Rear bracing and the wheel used to turn the cap to windward.
+  m.box([0, 3.363, -0.37], [2.02, 0.074, 0.083], oak, cap)
+  m.box([0, 3.364, -0.791], [1.13, 0.078, 0.061], oak, cap)
+  const top: Point3 = [0, 3.633, -0.66],
+    tail: Point3 = [0, 1.425, -1.332]
+  beam(m, top, tail, 0.101, oak, cap)
+  for (const side of [-1, 1]) {
+    beam(m, [0.976 * side, 3.363, -0.37], [0.03 * side, 1.627, -1.29], 0.049, honey, cap)
+    beam(m, [0.514 * side, 3.363, -0.791], [0.043 * side, 2.179, -1.122], 0.046, teak, cap)
+    m.box([side * 0.96, 3.363, -0.372], [0.043, 0.094, 0.097], brass, cap)
+  }
+  m.group(move(0, 1.736, -1.387), () => {
+    m.loop([0, 0, 0], 0.253, 0.021, oak, cap)
+    for (let i = 0; i < 4; i++)
+      m.group(roll((i * tau) / 8), () => m.box([0, 0, 0], [0.023, 0.541, 0.021], teak, cap))
+    m.ball([0, 0, 0], [0.048, 0.048, 0.149], copper, cap, 8)
+  })
+  m.column([0, 4.068, -0.12], 0.012, 0.022, 0.239, brass, cap, 6)
+  m.ball([0, 4.189, -0.12], [0.04, 0.046, 0.04], brass, cap, 8)
+}
+
+function quay(m: ModelKit) {
+  // The stone facing steps into the water. Irregular joints and individual
+  // projecting capstones interrupt the circular footing at the tide line.
+  for (let i = 0; i < 22; i++)
+    m.group(turn((i * tau) / 22), () => {
+      const rise = 0.015 * Math.cos(i * 3.17)
+      const at = 1.305 + 0.026 * Math.sin(i * 2.81)
+      m.box([0, 0.026 + rise, at], [0.372, 0.304, 0.21], i % 3 ? slate : basalt, 14)
+      m.box([0, 0.192 + 0.2 * rise, 1.301], [0.37, 0.104, 0.214], i % 4 ? limestone : slate, 14)
+      if (!(i % 3)) {
+        m.box([0, -0.12, 1.43], [0.25, 0.35 + 0.081 * Math.sin(i), 0.143], basalt, 14)
+        m.ball([0.101, -0.099, 1.498], [0.28, 0.186, 0.23], slate, 14, 7)
+      }
+    })
+  for (let i = 0; i < 12; i++)
+    m.group(turn((i * tau) / 12), () => {
+      const angle = tau / 12
+      beam(
+        m,
+        [0, 1.154, 1.225],
+        [Math.sin(angle) * 1.225, 1.43, Math.cos(angle) * 1.225],
+        0.021,
+        honey,
+        house,
+      )
+      m.box([0, 1.432, 1.225], [0.059, 0.047, 0.061], copper, house)
+      if (!(i % 3)) {
+        const at: Point3 = [0, 0.292, 1.199]
+        m.box(at, [0.123, 0.105, 0.105], basalt, house)
+        m.loop([0, 0.286, 1.252], 0.055, 0.01, brass, house)
+      }
+    })
+}
+
 export function mill() {
   const m = new ModelKit()
   millTower(m)
   m.group(turn(tau / 8), () => jetty(m))
-  // A timber curb supports the red cap. The windshaft passes through this
-  // drum, with the forward bearing sitting just outside the gable.
-  m.column([0, 3.115, 0], 0.636, 0.666, 0.119, oak, house)
-  m.column([0, 3.35, 0], 0.622, 0.633, 0.381, clay, house)
-  m.column([0, 3.572, 0], 0.611, 0.768, 0.122, clay, house)
-  m.column([0, 3.806, 0], 0.324, 0.652, 0.38, clay, house)
-  m.column([0, 4.053, 0], 0.096, 0.325, 0.134, clay, house)
-  m.column([0, 4.167, 0], 0.044, 0.123, 0.192, brass, house)
-  m.box([0, 3.425, 0.589], [0.46, 0.451, 0.32], oak, house)
-  m.box([0, 3.511, 0.734], [0.327, 0.302, 0.129], clay, house)
+  millCap(m)
+  quay(m)
   m.group(pitch(Math.PI / 2), () => {
     m.column([0, -0.454, 0], 0.104, 0.104, 1.088, oak, rotor)
     m.column([0, -0.146, 0], 0.211, 0.192, 0.179, basalt, rotor)

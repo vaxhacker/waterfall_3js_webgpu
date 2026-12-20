@@ -1,7 +1,8 @@
 import type { Settings } from './settings'
 import type { SceneMacro } from './macro-dials'
 import { gestures, type GestureId } from './macro-gestures'
-import { layouts } from './macro-layouts'
+import { backing, type Accompaniment } from './macro-backing'
+import { arrangement, layouts } from './macro-layouts'
 import { phrases, type Phrase } from './macro-phrases'
 import { scores, type Score } from './macro-scores'
 import { reversedStroke } from './macro-recipes'
@@ -21,11 +22,13 @@ for (const id of Object.keys(gestures) as GestureId[]) {
   assignments.set(links.map(([key]) => key).join(), id)
 }
 
-const arrangements = new Map<string, Score>()
+type Chart = { score: Score; backing: Accompaniment }
+const charts = new Map<string, Chart>()
 const plans = Object.entries(layouts)
-for (const [name, layout] of plans) {
+for (const [name, plan] of plans) {
   const score = scores[name]
-  if (score) arrangements.set(layout.join(), score)
+  const ensemble = arrangement(plan)
+  if (score && ensemble) charts.set(plan.join(), { score, backing: ensemble.backing })
 }
 
 function gesture(slot: SceneMacro) {
@@ -43,33 +46,19 @@ function gesture(slot: SceneMacro) {
   return id
 }
 
-// Each row gives the backing parts in score order. The lead takes its
-// authored direction, the other faders follow or answer at lower intensity.
-// A zero leaves one part exactly at centre in every variation.
-const backing = [
-  [100, 48, 0, -18, 27, -11, 18, 35],
-  [-49, 100, 18, 13, -27, 37, 0, -22],
-  [-69, -59, 100, -73, -52, -45, -37, 0],
-  [51, 65, -40, 100, 30, 0, 27, 22],
-  [-21, 31, 23, 0, 100, -28, -25, -33],
-  [18, 0, 25, 38, 41, 100, -12, 43],
-  [-31, -34, -27, -36, 0, -15, 100, -51],
-  [0, 22, 51, 23, 59, 30, 41, 100],
-] as const
+const fallback: Chart = { score: ['', 1, 2, -5, 4, 3, 6, -7, 8], backing: 'custom' }
 
-const fallback: Score = ['', 1, 2, -5, 4, 3, 6, -7, 8]
-
-function scoreFor(ids: readonly (GestureId | undefined)[]): Score {
-  const exact = arrangements.get(ids.join())
+function chartFor(ids: readonly (GestureId | undefined)[]): Chart {
+  const exact = charts.get(ids.join())
   if (exact) return exact
   // One or two edited faders can keep their neighbours in performance
   // order. If two scenes fit the surviving assignments, use a neutral order.
   if (ids.filter(Boolean).length < 6) return fallback
-  let found: Score | undefined
-  for (const [name, plan] of plans) {
+  let found: Chart | undefined
+  for (const [, plan] of plans) {
     if (ids.some((id, i) => id && id !== plan[i])) continue
     if (found) return fallback
-    found = scores[name]
+    found = charts.get(plan.join())
   }
   return found ?? fallback
 }
@@ -97,25 +86,39 @@ export function macroVariations(s: Settings): readonly MacroVariation[] {
   if (saved) return saved
 
   const ids = bank.map(gesture)
-  const [opening, ...parts] = scoreFor(ids)
+  const chart = chartFor(ids)
+  const [opening, ...parts] = chart.score
+  const rows = backing[chart.backing]
+  const voiced = bank.map(({ targets }, i) =>
+    chart !== fallback && i < 7 && targets.some(({ key }) => key.startsWith('audio')),
+  )
   const voices = bank.map((slot, i) => {
     const id = ids[i]
     return id ? phrases[id] : custom(slot, i)
   })
   const names = new Set<string>()
-  const variations = backing.map((row, lead) => {
+  const variations = rows.map((row, lead) => {
     const positions = Array<number>(bank.length).fill(50)
+    let reply = 0
+    let greatestTravel = -1
     const directions = parts.map((part, i) => {
       const index = Math.abs(part) - 1
       const [strength, left, right] = partAt(voices, index)
-      const delta = i === lead ? Math.sign(part) * Math.abs(strength) * 10 : Math.round(strength * partAt(row, i) / 10)
+      const stroke = i === lead ? Math.sign(part) * Math.abs(strength) : strength
+      // Move instrumental responses one quarter of the way toward
+      // 64% of a full stroke, preserving polarity, rests and leads.
+      const amount = partAt(row, i)
+      const pressure = voiced[index] && i !== lead ? 0.75 * amount + 16 * Math.sign(amount) : amount
+      const delta = Math.round(stroke * pressure / 10)
+      if (i !== lead && Math.abs(delta) > greatestTravel) {
+        greatestTravel = Math.abs(delta)
+        reply = i
+      }
       positions[index] = (500 + delta) / 10
       return delta > 0 ? right : left
     })
     const [title, action] = partAt(directions, lead)
-    const supporting = row.reduce<number>((best, value, i) =>
-      i !== lead && Math.abs(value) > Math.abs(partAt(row, best)) ? i : best, lead ? 0 : 1)
-    const [, answer] = partAt(directions, supporting)
+    const [, answer] = partAt(directions, reply)
     const preferred = lead === 0 && opening && ids[Math.abs(parts[0]) - 1] ? opening : title
     const name = names.has(preferred) ? `${preferred} ${lead + 1}` : preferred
     names.add(name)

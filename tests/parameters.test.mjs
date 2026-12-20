@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export { defaults } from './src/sim/settings'
       export { advice } from './src/ui/advice'
       export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { searchPaths } from './src/ui/paths'
+      export { searchPaths, inspectorPath, inspectorGroup } from './src/ui/paths'
       export { presetHint, sectionHint } from './src/ui/parameter-help'
     `,
     resolveDir: process.cwd(),
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { defaults, advice, searchSettings, settingLabel, searchPaths, presetHint, sectionHint } = await import(
+const { defaults, advice, searchSettings, settingLabel, searchPaths, inspectorPath, inspectorGroup, presetHint, sectionHint } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -58,6 +58,34 @@ test('search distinguishes duplicate names by location and preserves audio alias
   firstFive('Output EQ bass gain', 'audioEqAGain')
   firstFive('upstream river channel width', 'riverWidth')
   firstFive('lightning channel width', 'boltWidth')
+})
+
+test('section names and music terms lead to controls in the intended studios', () => {
+  for (const [query, key] of [
+    ['print curve', 'toneMix'],
+    ['colour mask', 'gradeFloor'],
+    ['palette', 'paletteAmount'],
+    ['scene macros', 'macro1'],
+    ['mixer', 'audioLevel'],
+    ['grain links', 'audioGrains'],
+    ['music tempo', 'audioTempo'],
+    ['branches', 'branchCover'],
+    ['wet patterns', 'patternMix'],
+    ['dye and flow prints', 'dyeEnabled'],
+    ['LFO', 'shapeA'],
+  ]) assert.equal(searchSettings(query, defaults)[0], key, query)
+  assert.ok(searchSettings('branches').includes('branchRoots'))
+  assert.ok(searchSettings('dye and flow prints').includes('dyeDose'))
+  assert.ok(!searchSettings('color mask').some((key) => key.startsWith('tone')))
+})
+
+test('search explains the river link when a control is hidden by the current mode', () => {
+  for (const [key, linked] of [['riverVelocity', true], ['riverSpeed', false]]) {
+    const path = inspectorPath(key, linked)
+    assert.match(path, /Link to waterfall/)
+    assert.equal(inspectorGroup(path), undefined)
+    assert.equal(inspectorGroup(inspectorPath(key, !linked)).group, 'Upstream river')
+  }
 })
 
 test('sections preview controls and presets identify settings, units and scope', () => {

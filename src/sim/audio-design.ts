@@ -1,5 +1,7 @@
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
 import { mixerDefaults, mixerControls, mixerAdvice } from './mixer'
+import { glue } from './glue-design'
+import { tape } from './tape-design'
 import { chantDefaults, chantControls, chantAdvice } from './chant-score'
 import { synthDefaults, synthControls, synthAdvice } from './sequencer'
 import { wildlife } from './wildlife'
@@ -9,11 +11,14 @@ import { carrierDefaults, carrierControls, carrierAdvice } from './carrier'
 import { makeDivine } from './divine-presets'
 export { divineNotes } from './divine-presets'
 export { sessionNotes } from './session-presets'
+import { grainDials } from './grain-score'
 import { rhythmDefaults, rhythmControls, rhythmAdvice } from './rhythm'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
 export { rooms, reverbPresets } from './reverb-design'
 
 export const audioDefaults = {
+  ...glue.defaults,
+  ...tape.defaults,
   ...mixerDefaults,
   ...wildlife.defaults,
   ...fireSound.defaults,
@@ -22,6 +27,7 @@ export const audioDefaults = {
   ...synthDefaults,
   ...outputEQDefaults,
   ...rhythmDefaults,
+  ...grainDials.defaults,
   audioLevel: 55,
   audioResponse: 100,
   audioField: 36,
@@ -51,6 +57,7 @@ export const audioDefaults = {
   audioRoot: 110,
   audioDetune: 6,
   audioBells: 0,
+  audioHammer: 0,
   audioBellWidth: 46,
   audioBeat: 0,
   audioTempo: 96,
@@ -65,6 +72,8 @@ export const audioDefaults = {
 
 export type AudioDesign = typeof audioDefaults
 export const audioControls = {
+  ...glue.controls,
+  ...tape.controls,
   ...mixerControls,
   ...wildlife.controls,
   ...fireSound.controls,
@@ -73,6 +82,7 @@ export const audioControls = {
   ...synthControls,
   ...outputEQControls,
   ...rhythmControls,
+  ...grainDials.controls,
   audioLevel: ['Master volume', 0, 100, 1, '%'],
   audioResponse: ['Follow scene', 0, 100, 1, '%'],
   audioField: ['Field recording', 0, 100, 1, '%'],
@@ -101,6 +111,7 @@ export const audioControls = {
   audioPad: ['Harmonic drone', 0, 100, 1, '%'],
   audioRoot: ['Root pitch', 55, 330, 1, 'Hz'],
   audioDetune: ['Detune', 0, 40, 1, 'ct'],
+  audioHammer: ['Forge hammer', 0, 100, 1, '%'],
   audioBells: ['Glass bells', 0, 100, 1, '%'],
   audioBellWidth: ['Bell spread', 0, 100, 1, '%'],
   audioBeat: ['Drum level', 0, 100, 1, '%'],
@@ -115,6 +126,8 @@ export const audioControls = {
 } as const
 
 export const audioAdvice: Record<keyof AudioDesign, string> = {
+  ...glue.advice,
+  ...tape.advice,
   ...mixerAdvice,
   ...wildlife.advice,
   ...fireSound.advice,
@@ -123,6 +136,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...synthAdvice,
   ...outputEQAdvice,
   ...rhythmAdvice,
+  ...grainDials.advice,
   audioLevel: 'Set the final level for listening and recording. Sound presets preserve your volume.',
   audioResponse:
     'Let water flow, ice and camera distance shape the mix. At 100% a frozen river falls silent.',
@@ -133,11 +147,11 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioSwell: 'Make the water sound louder and brighter at the crest of each wave.',
   audioCycle: 'Set the time between swells in the water sound. Raise Tidal swell to hear them.',
   audioGrains:
-    'Layer short, overlapping slices of the field recording. This level is independent of direct playback.',
-  audioGrainSize: 'Set the length of each slice of recorded water. Short slices sound more granular.',
-  audioDensity: 'Average number of grains triggered each second.',
+    'Layer slices of the recording or live Falls. This level is independent of direct playback.',
+  audioGrainSize: 'Set the duration of each grain. Live slices shorten when the capture history runs out.',
+  audioDensity: 'Average number of free grains each second. Bursts follow Audio tempo instead.',
   audioPitch: 'Shift the pitch of each slice. Raising it by 12 semitones doubles the playback rate.',
-  audioPlayhead: 'Choose the center of the sampled region. Map an LFO to scan through the recording.',
+  audioPlayhead: 'Scan from the oldest starting point to the newest. Map an LFO to sweep the selected history.',
   audioSpread: 'Scatter grains around the playhead and across the stereo field. Zero repeats a single slice.',
   audioReverse: 'Set the share of grains that read the selected slice of water backwards.',
   audioResonance: 'Pass this share of grains through narrow resonances tuned to the root and its harmonics.',
@@ -154,6 +168,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioPad: 'Fade in overlapping stereo voices that move at different rates.',
   audioRoot: 'Tune the chord, voices, calls, percussion and resonances together. 110 Hz is A2.',
   audioDetune: 'Spread the chord pitches by a few cents to hear slow beating.',
+  audioHammer: 'Ring the anvil at each blow of the water forge. Use the Tide wheel to drive it and the Bells strip to mix it.',
   audioBells: 'Add sparse, pitched bell strikes to the drifting chord.',
   audioBellWidth: 'Spread the bell strikes across the stereo field. Zero keeps every strike in the centre.',
   audioBeat: 'Balance the kick, snare and broken hi-hat pattern against the water.',

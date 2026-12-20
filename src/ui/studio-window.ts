@@ -107,12 +107,14 @@ export class StudioWindow extends LitElement {
         </h2>
         <button class="square" aria-label=${(this.folded ? 'Expand ' : 'Fold ') + heading}
           aria-expanded=${!this.folded} aria-controls="content"
+          aria-description=${this.folded ? 'Show the controls again.' : 'Hide the controls and keep the title bar in place.'}
           @click=${() => {
             this.folded = !this.folded
           }}>
           ${icon(this.folded ? 'down' : 'minus', 17)}
         </button>
-        <button class="square" aria-label=${'Close ' + heading} @click=${() => emit(this, 'dismiss', null)}>
+        <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
+          @click=${() => emit(this, 'dismiss', null)}>
           ${icon('close', 17)}
         </button>
       </header>

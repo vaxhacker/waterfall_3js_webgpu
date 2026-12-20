@@ -1,12 +1,13 @@
 import { html, nothing } from 'lit'
-import { busAudible, mixKey, resetStrip, type MeterReader, type Strip } from '../sim/mixer'
+import { busAudible, mixKey, mixerBuses, resetStrip, type MeterReader, type Strip } from '../sim/mixer'
 import { emit, SettingsPanel } from './fields'
+import { auxKey, tapeNames, type TapeReturn } from '../sim/tape-design'
 import stripStyles from './styles/mixer-common.css'
 import styles from './styles/mix-strip.css'
 import './audio-fader'
 import './stereo-meter'
 
-/** The channel's dry fader, pan and independent pre-fader room send stay
+/** The channel's dry fader, pan and three pre-fader sends stay
  * visible together. The full editor shares the same parameter keys. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
@@ -26,7 +27,7 @@ export class MixStrip extends SettingsPanel {
     const label = field + ' ' + name
     return html`<button class=${field.toLowerCase()} aria-pressed=${on} aria-label=${label}
       aria-description=${field === 'Mute'
-        ? 'Silence the direct sound and room send. Mute takes priority over Solo.'
+        ? 'Silence the direct sound and all sends. Mute takes priority over Solo.'
         : 'Hear this channel alongside other solos. Muted channels stay silent.'}
       @click=${() => this.tune({ [key]: on ? 0 : 1 })}>${field[0]}</button>`
   }
@@ -54,6 +55,8 @@ export class MixStrip extends SettingsPanel {
       </button>
       <audio-fader mode="Pan" .strip=${this.strip} .value=${get('Pan')}></audio-fader>
       <audio-fader mode="Room" .strip=${this.strip} .value=${get('Room')}></audio-fader>
+      <audio-fader mode="TapeA" .strip=${this.strip} .value=${get('TapeA')}></audio-fader>
+      <audio-fader mode="TapeB" .strip=${this.strip} .value=${get('TapeB')}></audio-fader>
       <div class="level">
         <audio-fader mode="Dry" .strip=${this.strip} .value=${get('Dry')} ?muted=${!open || off}></audio-fader>
         <stereo-meter compact vertical .reader=${this.reader} .bus=${id} .label=${name + ' dry'}></stereo-meter>
@@ -87,17 +90,19 @@ export class ChannelDetail extends SettingsPanel {
         ${this.slider(mixKey(id, 'Dry'), name + ' automation')}
         ${this.slider(mixKey(id, 'Pan'), 'Pan')}
         ${this.slider(mixKey(id, 'Room'), 'Room send')}
+        ${this.slider(mixKey(id, 'TapeA'), 'Tape A send')}
+        ${this.slider(mixKey(id, 'TapeB'), 'Tape B send')}
         ${this.slider(mixKey(id, 'Mute'), 'Mute')}
         ${this.slider(mixKey(id, 'Solo'), 'Solo')}
         <div class="grid">
           <button aria-label=${name + ' source levels'}
-            aria-description="Adjust the sounds feeding this channel before its fader and room send."
+            aria-description="Adjust the sounds feeding this channel before its fader and sends."
             aria-expanded=${!!this.editingSources}
             @click=${() => {
               this.editingSources = !this.editingSources
             }}>Sources</button>
           <button aria-label=${'Reset ' + name + ' channel'}
-            aria-description="Restore gain, pan, room send and EQ. Clear mute and solo on this channel only."
+            aria-description="Restore gain, pan, all sends and EQ. Clear mute and solo on this channel only."
             @click=${() => this.tune(resetStrip(id))}>Reset strip</button>
         </div>
       </div>
@@ -113,3 +118,60 @@ export class ChannelDetail extends SettingsPanel {
   }
 }
 customElements.define('channel-detail', ChannelDetail)
+
+// Return channels have no tape sends. The only downstream effect send is
+// to the room. The compact and full editors share the same setting keys.
+class TapeReturnStrip extends SettingsPanel {
+  static override properties = {
+    lane: {},
+    selected: { type: Boolean, reflect: true },
+    reader: { attribute: false },
+  }
+  declare lane: TapeReturn
+  declare selected?: boolean
+  declare reader?: MeterReader
+  static override styles = [...super.styles, stripStyles, styles]
+
+  private gate(field: 'Mute' | 'Solo') {
+    const key = auxKey(this.lane, field)
+    const on = this.settings[key] >= 0.5
+    return html`<button class=${field.toLowerCase()} aria-pressed=${on}
+      aria-label=${field + ' ' + tapeNames[this.lane]}
+      aria-description=${field === 'Mute'
+        ? 'Silence this tape return and its room send. Mute takes priority over Solo.'
+        : 'Hear the selected returns and their room reflections. Source solos still apply.'}
+      @click=${() => this.tune({ [key]: on ? 0 : 1 })}>${field[0]}</button>`
+  }
+
+  private selectTape() {
+    emit(this, 'select-tape', this.lane)
+  }
+
+  protected override render() {
+    const id = this.lane, s = this.settings
+    const name = tapeNames[id]
+    const count = mixerBuses.filter((strip) => s[mixKey(strip.id, id)] > -60).length
+    const muted = !count || s[auxKey(id, 'Mute')] >= 0.5 ||
+      (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5 && s[auxKey(id, 'Solo')] < 0.5)
+    return html`
+      <button class="name" aria-pressed=${!!this.selected}
+        aria-label=${'Select ' + name} aria-description="Edit the tape head, motion, output and source sends."
+        @click=${this.selectTape}>Return ${id.slice(-1)}</button>
+      <button class="curve" aria-label=${'Edit ' + name}
+        aria-description="Open the tape controls for this return." @click=${this.selectTape}>Tape ${id.slice(-1)}</button>
+      <audio-fader mode="Pan" .returnId=${id} .value=${s[auxKey(id, 'Pan')]}></audio-fader>
+      <audio-fader mode="Room" .returnId=${id} .value=${s[auxKey(id, 'Room')]}></audio-fader>
+      <span class="speed">${Number(s[auxKey(id, 'Speed')].toFixed(3))} IPS</span>
+      <span class="count">${count} ${count === 1 ? 'send' : 'sends'}</span>
+      <div class="level">
+        <audio-fader mode="Dry" .returnId=${id} .value=${s[auxKey(id, 'Level')]} ?muted=${muted}></audio-fader>
+        <stereo-meter compact vertical .reader=${this.reader} .bus=${id} .label=${name}></stereo-meter>
+      </div>
+      <div class="switches">${this.gate('Mute')}${this.gate('Solo')}</div>
+      <button class="active" aria-label=${'Route to ' + name}
+        aria-description="Adjust source sends and listen to the result on the tape return."
+        @click=${this.selectTape}>${count ? 'Route' : '+ Send'}</button>
+    `
+  }
+}
+customElements.define('tape-return-strip', TapeReturnStrip)

@@ -1,5 +1,5 @@
 import { suspension } from './suspended'
-import { mercuryLoop, sanctuary } from './studio-materials'
+import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
@@ -28,8 +28,10 @@ import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
 import { growth } from './growth'
+import { wetPatterns } from './wet-patterns'
 import { stability } from './stability'
 import { waterLight } from './water-light'
+import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { nappe } from './nappe'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -47,12 +49,17 @@ import { splashDefaults, splashControls } from './splash'
 import { steamDefaults, steamControls } from './steam'
 import { fireDefaults, fireControls } from './fire'
 import { stationDefaults, stationControls } from './station'
-import { meridianDefaults, meridianControls } from './meridian-controls'
+import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain-design'
+import type { DrumLane } from './break-score'
+import type { GrainLane } from './grain-score'
+import type { SceneLane } from './scene-signals'
 import { audioDefaults, audioControls } from './audio-design'
+import { effectDefaults, effectControls } from './zone-effects'
+import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
 import { colorDefaults, colorControls } from './color'
 import { opticsDefaults, opticsControls } from './optics'
 import { textureDefaults, textureControls } from './textures'
@@ -306,11 +313,13 @@ export const motionDefaults = {
   ...webWorld.defaults,
   ...idle.defaults,
   ...growth.defaults,
+  ...wetPatterns.defaults,
   ...sceneMasters.defaults,
   macroMap: [],
   macroLibrary: emptyLibrary,
   ...whitewater.defaults,
   ...nappe.defaults,
+  ...dyeDefaults,
   ...waterLight.defaults,
   ...stability.defaults,
   ...suspension.defaults,
@@ -323,7 +332,7 @@ export const motionDefaults = {
   ...steamDefaults,
   ...fireDefaults,
   ...stationDefaults,
-  ...meridianDefaults,
+  ...waterfrontDefaults,
   tipDelay: 430,
   tipWidth: 268,
   tipOpacity: 95,
@@ -334,7 +343,10 @@ export const motionDefaults = {
   ...audioDefaults,
   routeAmounts: {},
   routeRanges: {},
+  chainLanes: {},
   ...colorDefaults,
+  ...gradeDefaults,
+  ...effectDefaults,
   ...opticsDefaults,
   ...textureDefaults,
   ...designerDefaults,
@@ -665,6 +677,9 @@ export const motionDefaults = {
   push: 0.24,
   crane: 26,
   zoomRise: 38,
+  bankGuard: 0,
+  bankSpace: .38,
+  bankLookahead: 6,
   breeze: 0.76,
   bearing: 22,
   gust: 0.42,
@@ -716,9 +731,11 @@ export const controls = {
   ...webWorld.controls,
   ...idle.controls,
   ...growth.controls,
+  ...wetPatterns.controls,
   ...sceneMasters.controls,
   ...whitewater.controls,
   ...nappe.controls,
+  ...dye.controls,
   ...waterLight.controls,
   ...stability.controls,
   ...suspension.controls,
@@ -731,7 +748,7 @@ export const controls = {
   ...steamControls,
   ...fireControls,
   ...stationControls,
-  ...meridianControls,
+  ...waterfrontControls,
   tipDelay: ['Tooltip delay', 50, 1800, 10, 'ms'],
   tipWidth: ['Tooltip width', 180, 430, 1, 'px'],
   tipOpacity: ['Tooltip opacity', 50, 100, 1, '%'],
@@ -741,6 +758,8 @@ export const controls = {
   ...chainControls,
   ...audioControls,
   ...colorControls,
+  ...gradeControls,
+  ...effectControls,
   ...opticsControls,
   ...textureControls,
   ...designerControls,
@@ -852,7 +871,7 @@ export const controls = {
   pullRate: ['Rack focus rate', 0.01, 1, 0.01, 'Hz'],
   sensor: ['Sensor height', 8, 52, 0.1, 'mm'],
   airTemp: ['Air temperature', -55, 35, 0.5, '°C'],
-  iceHours: ['Cold exposure', 0, 240, 1, 'h'],
+  iceHours: ['Cold exposure', 0, 240, 0.1, 'h'],
   iceGrowth: ['Time lapse', 0, 6, 0.01, 'h/s'],
   iceGrain: ['Crystal scale', 0.25, 4, 0.01, '×'],
   iceFissure: ['Ice fractures', 0, 2, 0.01, '×'],
@@ -999,6 +1018,9 @@ export const controls = {
   push: ['Dolly distance', 0, 0.45, 0.01, '×'],
   crane: ['Crane lift', 0, 65, 1, '°'],
   zoomRise: ['Wide view lift', 0, 65, 1, '°'],
+  bankGuard: ['Clear banks', 0, 100, 1, '%'],
+  bankSpace: ['Bank clearance', 0, 2.4, .01, 'm'],
+  bankLookahead: ['Orbit lookahead', 0, 24, .1, '°'],
   breeze: ['Sway speed', 0, 4, 0.01, '×'],
   bearing: ['Wind bearing', -180, 180, 1, '°'],
   gust: ['Gust strength', 0, 2, 0.01, '×'],
@@ -1102,7 +1124,10 @@ export const controls = {
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
-export type Settings = Record<Parameter, number> &
+// A missing entry keeps the original combined detector. Lane assignments
+// survive a source change without binding the file to a particular device.
+export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
+export type Settings = Record<Parameter, number> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     macroMap: readonly SceneMacro[]
@@ -1111,6 +1136,7 @@ export type Settings = Record<Parameter, number> &
     mushroom: (typeof mushrooms)[number]
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>
     routeRanges: Partial<Record<Parameter, Partial<Record<number, RouteRange>>>>
+    chainLanes: Partial<Record<Parameter, ChainLane>>
     routes: Partial<Record<Parameter, number>>
     theme: (typeof themes)[number]
     planetType: (typeof planetTypes)[number]
@@ -1136,6 +1162,9 @@ export type Settings = Record<Parameter, number> &
     skipPattern: (typeof skipPatterns)[number]
     skipShape: StoneShape
     skipColor: StoneColor
+    dyeEnabled: boolean
+    dyeHold: boolean
+    dyeFeed: (typeof dyeFeeds)[number]
     riverEnabled: boolean
     riverLinked: boolean
     look: (typeof looks)[number]
@@ -1280,7 +1309,7 @@ const sources: Preset[] = [
   {
     name: 'Hidden Sanctuary',
     description: 'Forest light · Ferns and mist',
-    options: sanctuary,
+    options: sanctuaryOpening,
   },
   {
     name: 'Golden Hour',
@@ -1404,22 +1433,27 @@ const sources: Preset[] = [
       ...soundBeds.snow,
       audioResponse: 57,
       audioGrains: 18,
+      audioSwell: 15,
+      audioCycle: 17.6,
+      audioMixFallsAir: -2.8,
+      audioField: 23,
+      audioCutoff: 3650,
       terrainSeed: 808,
-      frameRadius: 15.1,
-      frameYaw: -10.5,
-      framePitch: 4.7,
-      frameX: -0.08,
-      frameY: 2.53,
+      frameRadius: 12,
+      frameYaw: -27,
+      framePitch: 5.7,
+      frameX: -1.11,
+      frameY: 2.94,
       frameZ: -1.7,
       fov: 44,
-      focus: 15.1,
+      focus: 12,
       horizonStyle: 'Glacier peaks',
       horizonDepth: 1.12,
       horizonHeight: 1.24,
       sun: -36,
       elevation: 29,
       ambient: 1.08,
-      exposure: -0.43,
+      exposure: -0.5,
       bloom: 9,
       shafts: 15,
       highlights: 3.6,
@@ -1436,11 +1470,11 @@ const sources: Preset[] = [
       clearWater: 1.48,
       fallGather: 97,
       lip: 1.21,
-      flow: 8.3,
+      flow: 16.4,
       vibrance: 83,
       waterfallShape: 'Curtain',
-      fallBands: 8,
-      fallGap: -20,
+      fallBands: 6,
+      fallGap: -27,
       foliage: false,
       iceDrip: 1.03,
       skyBlur: 1.2,
@@ -1449,8 +1483,8 @@ const sources: Preset[] = [
       region: 'Basalt needles',
       weather: 'Snow',
       rain: 25,
-      freeze: 48,
-      iceGlaze: 0.62,
+      freeze: 39,
+      iceGlaze: 0.82,
       iceScatter: 0.82,
       iceGrain: 0.78,
       icicles: 1.63,
@@ -1458,7 +1492,7 @@ const sources: Preset[] = [
       turbulence: 0.58,
       breakup: 1.14,
       backdrop: 'Snowy park',
-      skyPower: 0.53,
+      skyPower: 0.41,
       frost: 75,
       fluff: 95,
       bed: 'Glacial ice',
@@ -1466,9 +1500,21 @@ const sources: Preset[] = [
       hemp: 0,
       autumn: 0,
       sky: 'Sunlight',
-      sunlight: 0.74,
+      sunlight: 1.45,
       wind: -1.3,
       mist: 33,
+      fallIrregularity: 98,
+      fallNotch: 215,
+      fallFray: 100,
+      fallTrickle: 82,
+      contrast: 1.1,
+      iceFissure: 0.58,
+      iceHours: 4.1,
+      jetBulk: 1.34,
+      fallThickness: 0.133,
+      jetAir: 35,
+      jetTear: 0.99,
+      fallLace: 0.95,
     },
   },
   {
@@ -1574,6 +1620,12 @@ const sources: Preset[] = [
       elevation: 24,
       flow: 9.6,
       shafts: 63,
+      fallIrregularity: 89,
+      fallNotch: 33,
+      fallFray: 97,
+      fallTrickle: 48,
+      jetBulk: 1.28,
+      fallThickness: 0.125,
     },
   },
   {
@@ -1835,10 +1887,16 @@ const sources: Preset[] = [
       ...soundBeds.snow,
       audioRoar: 83,
       audioDrops: 52,
-      audioGrains: 27,
       audioGrainSize: 39,
       audioDensity: 13,
       audioPitch: 8,
+      audioSwell: 31,
+      audioCycle: 4.3,
+      audioSpray: 29,
+      audioGrains: 37,
+      audioReverse: 23,
+      audioSpread: 78,
+      audioReverb: 23,
       terrainSeed: 357,
       frameRadius: 12.9,
       frameYaw: -12,
@@ -1916,8 +1974,8 @@ const sources: Preset[] = [
       waterfallShape: 'Veil',
       lip: 1.06,
       reach: 1.16,
-      fallBands: 6,
-      fallGap: -17,
+      fallBands: 7,
+      fallGap: -18,
       fallGather: 82,
       fallWaist: 0.73,
       fallFlare: 0.91,
@@ -1961,6 +2019,12 @@ const sources: Preset[] = [
       folioPaper: 0.44,
       folioGold: 1.45,
       folioHue: 3,
+      fallIrregularity: 75,
+      fallNotch: 141,
+      fallFray: 82,
+      fallTrickle: 61,
+      jetBulk: 1.28,
+      fallThickness: 0.125,
     },
   },
   {
@@ -2947,15 +3011,23 @@ const sources: Preset[] = [
       sun: 21,
       bed: 'Sandstone',
       waterfallShape: 'Curtain',
-      fallBands: 3,
+      fallBands: 4,
       fallGather: 98,
-      fallGap: -18,
+      fallGap: -20,
       pattern: 'Breathing',
       rate: 0.065,
       amplitude: 0.51,
       breath: 0.2,
       region: 'Sea arch',
       sky: 'Sunset',
+      fallIrregularity: 89,
+      fallNotch: 197,
+      fallFray: 97,
+      fallTrickle: 48,
+      flow: 16.1,
+      fallThickness: 0.126,
+      jetBulk: 1.23,
+      jetAir: 37,
     },
   },
   {
@@ -3257,6 +3329,12 @@ const sources: Preset[] = [
       elevation: 29,
       birds: 3,
       foreground: 0.3,
+      fallIrregularity: 98,
+      fallNotch: 215,
+      fallFray: 100,
+      fallTrickle: 82,
+      jetBulk: 1.28,
+      fallThickness: 0.125,
     },
   },
   {
@@ -3311,11 +3389,11 @@ const sources: Preset[] = [
       monumentGold: 0.38,
       waterfallShape: 'Veil',
       fallGather: 100,
-      fallBands: 5,
-      fallGap: 11,
+      fallBands: 6,
+      fallGap: 0,
       fallFlare: 0.81,
       fallWaist: 0.89,
-      fallThickness: 0.11,
+      fallThickness: 0.109,
       lip: 0.75,
       plumeHeight: 1.22,
       impactMist: 46,
@@ -3327,6 +3405,11 @@ const sources: Preset[] = [
       ripple: 42,
       firePower: 1.45,
       flame: 1.1,
+      fallIrregularity: 98,
+      fallNotch: 215,
+      fallFray: 100,
+      fallTrickle: 82,
+      jetBulk: 1.25,
     },
   },
   {
@@ -3356,8 +3439,8 @@ const sources: Preset[] = [
       skyPower: 0.83,
       waterfallShape: 'Curtain',
       fallGather: 97,
-      fallBands: 4,
-      fallGap: -26,
+      fallBands: 5,
+      fallGap: -23,
       lip: 1.2,
       path: 'Drift',
       drift: 0.074,
@@ -3380,6 +3463,12 @@ const sources: Preset[] = [
       orbitSpeed: 0.32,
       stars: 1.6,
       mist: 3,
+      fallIrregularity: 75,
+      fallNotch: 141,
+      fallFray: 82,
+      fallTrickle: 61,
+      jetBulk: 1.19,
+      fallThickness: 0.119,
     },
   },
   {

@@ -1,3 +1,4 @@
+import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { focalLength } from './lens'
@@ -6,6 +7,7 @@ import { readShape, transitionDefaults, transitionDuration, type TransitionShape
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
+  Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',
   Cut: 'Switch to the next scene in one frame.',
   Fade: 'Fade through black, white or a tint with independent curves and timing.',
   Bitshift: 'Lose a few bits per channel as horizontal strips slide apart, then recover the picture.',
@@ -20,18 +22,25 @@ const { feather, warp, swirl } = transitionDefaults
 export const morphDefaults = { feather, warp, swirl }
 export type MorphShape = typeof morphDefaults
 export type { TransitionShape } from './transition'
+export function isBlend(mode: Transition) {
+  return mode === 'Match' || mode.endsWith('morph')
+}
 export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
-  return options.mode.endsWith('morph') && options.in + options.out > 0 ? 0 : 1
+  return isBlend(options.mode) && options.in + options.out > 0 ? 0 : 1
 }
 export interface SlideOptions extends Partial<TransitionShape> {
   shuffle?: boolean
+  /** Listen for the first new attack during the last part of the hold. */
+  accentWindow?: number
   mode: Transition
   hold: number
   out: number
   in: number
 }
 export const defaultSlides: SlideOptions = { shuffle: false, mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
-const keys = Object.keys(controls) as Parameter[]
+// A wet field belongs to its deck. Morphing the seed would erase its
+// history on every frame. A direct seed edit or explicit route still works.
+const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
@@ -97,6 +106,14 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+function morphSurface(surface: Settings) {
+  const s = copySettings(surface)
+  // A change in the visible subjects can select another automatic bank.
+  // Keep routed faders attached to the targets on their own deck.
+  if (!s.macroMap.length && macroKeys.some(k => s.routes[k])) s.macroMap = macros(surface)
+  return s
+}
+
 // Discrete properties and terrain dimensions change once when the new stage takes over.
 // Continually rebuilding the height field would stall both physics and rendering.
 export function morph(from: Settings, to: Settings, t: number, stagger: boolean, lag = 0.36, surface = from) {
@@ -104,10 +121,7 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   if (t >= 1) return to
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
-  const s = copySettings(surface)
-  // Keep an automated fader connected to the initial targets as the
-  // numerical signature of the world changes under it.
-  if (!s.macroMap.length && macroKeys.some(k => s.routes[k])) s.macroMap = macros(surface)
+  const s = morphSurface(surface)
   interpolate(from, to, t, stagger, lag, s, keys)
   return carryFeedback(surface, s)
 }
@@ -122,8 +136,8 @@ export function pairedMorph(from: Settings, to: Settings) {
     to,
     at(t: number, stagger: boolean, lag: number) {
       if (t <= 0 || t >= 1) return [from, to] as const
-      const a = copySettings(from)
-      const b = copySettings(to)
+      const a = morphSurface(from)
+      const b = morphSurface(to)
       interpolate(from, to, t, stagger, lag, a, changed, b)
       return [carryFeedback(from, a), carryFeedback(to, b)] as const
     },
@@ -148,11 +162,13 @@ function interpolate(
       b = key === 'lensMm' ? focalLength(to) : to[key]
     const [, min, max, step, unit] = controls[key]
     const hue =
+      key === 'patternRim' ||
+      key==='vrSailDye' ||
+      gradeAngle(key) ||
       (key.endsWith('Hue') && min === 0 && max === 360) ||
       key === 'glassTint' ||
       key === 'accentHue' ||
       key === 'signalHue' ||
-      key === 'meridianDial' ||
       key === 'skipHue' ||
       key === 'alienHue' ||
       key === 'seaHue' ||
@@ -184,6 +200,7 @@ function interpolate(
 }
 
 export interface SlideFrame {
+  coverage?: import('./zone-effects').Coverage
   shape: TransitionShape
   progress: number
   target: Settings
@@ -272,7 +289,7 @@ export class SlideTrack {
     const time = this.elapsed - options.hold
     const duration = transitionDuration(options)
     const complete = time + 1e-10 >= duration
-    const blending = mode === 'Soft morph' || mode === 'Cascade morph'
+    const blending = isBlend(mode)
     const incoming = mode === 'Cut' || complete || time >= options.out
     const swap = (blending ? complete : incoming) && !pass.swapped
     if (swap) pass.swapped = true
@@ -291,7 +308,7 @@ export class SlideTrack {
     const level = blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
     const curve = pass.shape.fadeCurve * (incoming ? pass.shape.fadeInEase : pass.shape.fadeOutEase)
     const visibility = mode === 'Fade' ? level ** curve : level
-    const state = blending
+    const state = mode === 'Match' ? (complete ? pass.to : pass.from) : blending
       ? morph(pass.from, pass.to, t, mode === 'Cascade morph', pass.shape.stagger / 100)
       : incoming
         ? pass.to

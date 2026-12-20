@@ -1,3 +1,5 @@
+import { drumDials } from './break-score'
+
 // Numeric voice IDs are saved in scenes. Append new instruments.
 export const percussion = [
   'Kick',
@@ -90,6 +92,7 @@ function rings(...parts: [Part, Part, Part]) {
   return values
 }
 export const rhythmDefaults = {
+  ...drumDials.defaults,
   audioEuclid: 0,
   audioHumanize: 8,
   audioAccent: 46,
@@ -99,6 +102,7 @@ export const rhythmDefaults = {
 }
 export type Rhythm = typeof rhythmDefaults
 export const rhythmControls = {
+  ...drumDials.controls,
   ...controls,
   audioEuclid: ['Euclidean level', 0, 100, 1, '%'],
   audioHumanize: ['Humanize', 0, 100, 1, '%'],
@@ -108,6 +112,7 @@ export const rhythmControls = {
 } as const
 export const rhythmAdvice: Record<keyof Rhythm, string> = {
   ...advice,
+  ...drumDials.advice,
   audioEuclid: 'Mix the three Euclidean rings independently of the classic drum groove.',
   audioHumanize: 'Vary the timing and strength of individual strikes without changing the tempo.',
   audioAccent: 'Emphasize the first hit of each cycle and the regular quarter-note pulse.',

@@ -33,7 +33,7 @@ struct LogVertex {
   return LogVertex(clip(p),p,n,vec3f(radial,u),vec2f(f32(i),select(0.,1.,cap)));
 }
 
-@fragment fn logFS(v:LogVertex)->@location(0) vec4f {
+@fragment fn logFS(v:LogVertex)->ZonePixel {
   let u=v.wood.z;
   let radial=v.wood.xy;
   let held=v.part.x==0.;
@@ -59,7 +59,8 @@ struct LogVertex {
   let direct=lightColor()*shadow(v.p+n*.012)*sat(dot(n,g.sun.xyz))*.23;
   let sheen=wet*pow(sat(dot(reflect(-view,n),g.sun.xyz)),24.)*direct;
   let color=albedo*(skyTint()*.21+direct)+sheen+fireLight(v.p,n,view,albedo,.72)+gradeTarget(emission,g.fireGrade);
-  return vec4f(atmospheric(v.p,color),43.);
+  return gradeSample(vec4f(atmospheric(v.p,color),43.),
+    Z_PROPS,v.p.y,gradeRain(v.p.y),0.,v.position.xy);
 }
 
 // Project the eight corners of a wind-sheared volume. Both camera passes
@@ -108,6 +109,8 @@ fn fireLocal(d:vec3f,shape:vec3f)->vec3f {
 struct FlameSample {
   @location(0) light:vec4f,
   @builtin(frag_depth) depth:f32,
+  @location(1) dry:vec4f,
+  @location(2) wet:vec4f,
 }
 @fragment fn flameFS(v:FlameBounds)->FlameSample {
   let reflectY=vec3f(1.,1.-2.*g.detail.z,1.);
@@ -189,7 +192,8 @@ struct FlameSample {
   }
   if(trans>.995){discard;}
   let pos=clip(camera+first*rayDir);
-  return FlameSample(vec4f(gradeTarget(radiance/(1.-trans),g.fireGrade),1.-trans),sat(pos.z/max(.0001,pos.w)));
+  let light=gradeLayer(gradeTarget(radiance/(1.-trans),g.fireGrade),Z_PROPS,(camera+first*rayDir).y,0.,0.,v.pos.xy);
+  return FlameSample(vec4f(light,1.-trans),sat(pos.z/max(.0001,pos.w)),vec4f(0.,0.,0.,1.-trans),vec4f(0.,0.,0.,1.-trans));
 }
 
 @vertex fn plumeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {
@@ -237,6 +241,7 @@ struct FlameSample {
     let alpha=g.smoke.w*g.smoke.x*smoothstep(0.,.07,u)*(1.-smoothstep(.44,1.,u))*smoothstep(0.,.04,rise);
     var spark=billboard(id,p,size,2.,alpha,rotation);
     spark.attrs.z=exp(-g.fireTrail.z*age);
+    spark.speed=length(velocity);
     return spark;
   }
   if(!steam){
@@ -251,7 +256,10 @@ struct FlameSample {
     let drift=wind*(seconds-.55*(1.-exp(-seconds/.55)));
     let p=g.pit.xyz+vec3f(offset.x+swirl+drift,.04+rise,offset.y+.26*t*sin(k+t*3.));
     let size=(.12+.88*spread)*(.75+r.z*.48);
-    return billboard(id,warp(p),vec2f(size),0.,g.smoke.y*g.smoke.w*.091*sin(PI*t),angle+t*1.15);
+    var smoke=billboard(id,warp(p),vec2f(size),0.,g.smoke.y*g.smoke.w*.091*sin(PI*t),angle+t*1.15);
+    let rate=1.+.65*t;
+    smoke.speed=length(vec2f(wind*(1.-exp(-seconds/.55)),speed/(rate*rate)));
+    return smoke;
   }
 
   // The pit and tip have separate clocks. Stagger the first emissions so
@@ -284,9 +292,13 @@ struct FlameSample {
   let p=source+vec3f(offset.x,.08+rise,offset.y);
   let size=g.condensate.x*select(.78,1.,pit)*(.14+.55*travel)*(.74+.52*r.y);
   let fade=smoothstep(0.,.038,t)*(1.-smoothstep(.39,1.,t));
-  return billboard(id,warp(p),size*vec2f(1.,1.24),3.,density*fade,roll+.66*seconds);
+  var puff=billboard(id,warp(p),size*vec2f(1.,1.24),3.,density*fade,roll+.66*seconds);
+  let rate=1./(1.+1.14*seconds);
+  let windSpeed=g.condensate.y*g.physics.y*(1.-exp(-seconds/.55));
+  puff.speed=length(vec3f(windSpeed,g.vapor.x*rate*(.61+.55*r.y),g.vapor.z*rate*(.5+r.x)));
+  return puff;
 }
-@fragment fn plumeFS(v:Particle)->@location(0) vec4f {
+@fragment fn plumeFS(v:Particle)->ZonePixel {
   let r=dot(v.uv,v.uv);
   if(r>=1.||v.attrs.y<.0001){discard;}
   if(v.attrs.x>2.5){
@@ -306,13 +318,15 @@ struct FlameSample {
     let rim=glowColor(g.fire.z)*g.fire.x*flicker()*exp(-1.31*distance(v.world,g.pit.xyz));
     let white=vec3f(.46,.52,.58)+skyTint()*(.41+.32*chord);
     let lit=white+lightColor()*.074*phase+rim*.61;
-    return vec4f(g.condensate.w*lit,1.-exp(-tau));
+    return gradeSample(vec4f(g.condensate.w*lit,1.-exp(-tau)),
+      Z_SPRAY,v.world.y,1.,v.speed,v.pos.xy);
   }
   if(v.attrs.x>1.5){
     let heat=v.attrs.z;
     let spark=glowColor(mix(293.,1.3*g.fire.z,heat));
     let emission=spark*heat*heat*(3.+7.*exp(-6.*r));
-    return vec4f(gradeTarget(emission,g.fireGrade),sat(1.62*v.attrs.y*heat*(1.-r)));
+    return gradeSample(vec4f(gradeTarget(emission,g.fireGrade),sat(1.62*v.attrs.y*heat*(1.-r))),
+      Z_PROPS,v.world.y,0.,v.speed,v.pos.xy);
   }
   // Shared with geothermal vapor. Both clouds receive skylight, only
   // the wood smoke gets a strong warm rim directly above the source.
@@ -322,7 +336,8 @@ struct FlameSample {
   let warm=gradeTarget(glowColor(g.fire.z),g.fireGrade)*flicker()*g.fire.x*exp(-1.43*distance(v.world,g.pit.xyz));
   let smoke=skyTint()*.24+vec3f(.067,.052,.044)+warm*.51;
   let white=vec3f(.62,.69,.76)+skyTint()*.53;
-  return vec4f(select(smoke,white,vapor),sat(v.attrs.y*fog*1.48));
+  return gradeSample(vec4f(select(smoke,white,vapor),sat(v.attrs.y*fog*1.48)),
+    select(Z_PROPS,Z_SPRAY,vapor),v.world.y,select(0.,1.,vapor),v.speed,v.pos.xy);
 }
 
 @vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
@@ -390,9 +405,11 @@ struct FlameSample {
     size.x=width;
   }
   a*=smoothstep(0.56,1.55,distance(world,g.eye.xyz));
-  return billboard(id,world,size,select(mode,7.,leaf),a,spin);
+  var particle=billboard(id,world,size,select(mode,7.,leaf),a,spin);
+  particle.speed=length(vec2f(breeze,speed));
+  return particle;
 }
-@fragment fn weatherFS(v:Particle)->@location(0) vec4f{
+@fragment fn weatherFS(v:Particle)->ZonePixel{
   let r=dot(v.uv,v.uv);
   let pixel=max(length(dpdx(v.uv)),length(dpdy(v.uv)))*g.sampling.x;
   if(r>=1.||v.attrs.y<0.001){discard;}
@@ -424,5 +441,6 @@ struct FlameSample {
     c+=spraySpectrum(view,sprayLight(v.world));
   }
   if(abs(mode-4.)<0.5){c*=0.55+pow(sat(1.-r),5.);}
-  return vec4f(c,alpha*v.attrs.y);
+  return gradeSample(vec4f(c,alpha*v.attrs.y),
+    select(Z_SPRAY,Z_PLANTS,mode>6.5),v.world.y,select(1.,0.,mode>6.5),v.speed,v.pos.xy);
 }

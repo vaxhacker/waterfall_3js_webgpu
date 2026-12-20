@@ -6,6 +6,7 @@
   box-shadow: var(--desk-card, none);
 }
 summary {
+  scroll-margin-block: 5px;
   padding: 11px 0 2px;
   color: var(--aqua);
   cursor: pointer;

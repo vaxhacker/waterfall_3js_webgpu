@@ -1,6 +1,7 @@
 import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { angleOfView, focalLength } from './lens'
 import { railDistance } from './close-focus'
+import type { Terrain } from './terrain'
 import type { Settings } from './settings'
 import {
   Matrix4,
@@ -15,6 +16,67 @@ import {
 
 const plane = new Plane(new Vector3(0, 1, 0), 0)
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+function bankHorizon(
+  ground: Pick<Terrain, 'sightHeight'>,
+  target: Vector3,
+  radius: number,
+  heading: number,
+  pitch: number,
+  padding: number,
+) {
+  const dx = Math.sin(heading),
+    dz = Math.cos(heading)
+  const ignore = clamp(radius * 0.04, 0.36, 0.67)
+  // Keep a constant step in metres. The last samples ease in before a
+  // dolly reaches them, eliminating jumps as the count changes.
+  const step = 0.105
+  const lead = 0.94
+  let horizon = pitch
+  let slope = Math.tan(pitch)
+  for (let range = ignore; range < radius + lead; range += step) {
+    const rise = ground.sightHeight(target.x + range * dx, target.z + range * dz) + padding - target.y
+    if (rise <= range * slope) continue
+    const weight = clamp(Math.min((range - ignore) / 0.56, (radius + lead - range) / lead), 0, 1)
+    const lift = Math.atan2(rise, range) - pitch
+    horizon = Math.max(horizon, pitch + lift * weight * weight * (3 - 2 * weight))
+    slope = Math.tan(horizon)
+  }
+  return horizon
+}
+
+/** Keep a bank out of the centre sightline by raising the orbit on
+ * its sphere. Preserve the focus distance, target, manual pitch and
+ * repeatability across scrubs, offscreen previews and camera cuts. */
+export function clearBank(
+  ground: Pick<Terrain, 'sightHeight'>,
+  target: Vector3,
+  radius: number,
+  heading: number,
+  pitch: number,
+  strength: number,
+  padding: number,
+  spread = 0,
+) {
+  if (strength <= 0 || radius <= 1.4 || pitch >= 1.5) return pitch
+  let horizon = bankHorizon(ground, target, radius, heading, pitch, padding)
+  if (spread > 0) {
+    // A symmetric sample is independent of travel direction. Start to
+    // clear a side wall before it reaches the middle of the picture.
+    const step = (spread * Math.PI) / 540
+    let total = 4 * horizon,
+      peak = horizon
+    for (let i = 1; i <= 3; i++) {
+      const a = bankHorizon(ground, target, radius, heading - i * step, pitch, padding)
+      const b = bankHorizon(ground, target, radius, heading + i * step, pitch, padding)
+      peak = Math.max(peak, a, b)
+      total += (4 - i) * (a + b)
+    }
+    horizon = Math.max(horizon, (0.69 * total) / 16 + 0.31 * peak)
+  }
+  const extent = clamp((radius - 1.4) / 1.4, 0, 1)
+  return pitch + (Math.min(1.5, horizon) - pitch) * extent * extent * (3 - 2 * extent) * strength * 0.01
+}
+
 export class CameraRig {
   readonly camera = new PerspectiveCamera(48, 1, 0.07, 160)
   readonly target = new Vector3()
@@ -145,7 +207,8 @@ export class CameraRig {
       this.panMotion.multiplyScalar(1 - k)
     }
     if (keys.size) {
-      const speed = dt * (keys.has('shift') ? 9 : 3) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
+      const speed =
+        dt * (keys.has('shift') ? 9 : 3) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
       const input = (a: string, b: string) => speed * (Number(keys.has(a)) - Number(keys.has(b)))
       this.target
         .add(
@@ -192,7 +255,7 @@ export class CameraRig {
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
   }
 
-  update(aspect: number, fov: number, offset: number, s?: Settings) {
+  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     camera.aspect = aspect
@@ -227,9 +290,12 @@ export class CameraRig {
             : path === 'Drift'
               ? (s?.tiltArc ?? 2.4) * Math.sin(0.6 * t)
               : 0))
-    camera.position
-      .setFromSphericalCoords(distance, Math.PI / 2 - clamp(tilt, -0.55, 1.54), heading)
-      .add(target)
+    const requested = clamp(tilt, -0.55, 1.54)
+    const pitchSafe =
+      terrain && s?.bankGuard && !s.macroRatio
+        ? clearBank(terrain, target, distance, heading, requested, s.bankGuard, s.bankSpace, s.bankLookahead)
+        : requested
+    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitchSafe, heading).add(target)
     camera.position.y = Math.max(0.12, camera.position.y)
     camera.lookAt(target)
     camera.rotateZ(
@@ -248,6 +314,21 @@ export class CameraRig {
     this.reflected.copy(this.vp).scale(new Vector3(1, -1, 1))
   }
 
+  /** A shift lens for matching details in two live worlds. This projection
+   * also drives picking and water reflections. update resets it each frame. */
+  shiftFilm(scale: number, x: number, y: number) {
+    const { camera } = this
+    const m = camera.projectionMatrix.elements
+    m[0] *= scale
+    m[5] *= scale
+    m[8] = m[8] * scale - x
+    m[9] = m[9] * scale - y
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.inverse.copy(this.vp).invert()
+    this.reflected.copy(this.vp).scale(new Vector3(1, -1, 1))
+  }
+
   film?: { plan: PhotoPlan; offset: FilmOffset; reference: CameraRig }
 
   /** Build a shifted projection of the last displayed pose. This never
@@ -258,12 +339,7 @@ export class CameraRig {
     next.camera.copy(this.camera)
     next.target.copy(this.target)
     const { scaleX, scaleY, translateX, translateY } = photoProjection(plan, offset)
-    next.vp.set(
-      scaleX, 0, 0, translateX,
-      0, scaleY, 0, translateY,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    ).multiply(this.vp)
+    next.vp.set(scaleX, 0, 0, translateX, 0, scaleY, 0, translateY, 0, 0, 1, 0, 0, 0, 0, 1).multiply(this.vp)
     next.inverse.copy(next.vp).invert()
     next.reflected.copy(next.vp).scale(new Vector3(1, -1, 1))
     return next

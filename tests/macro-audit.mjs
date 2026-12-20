@@ -24,6 +24,15 @@ function checkSubjects(s, keys) {
   const requires = (key, enabled) => {
     if (keys.has(key)) assert.ok(enabled, `${key} has no source`)
   }
+  requires('dyeWidth',s.dyeEnabled && s.riverEnabled && s.dyeDose && s.dyeFeed !== 'Manual' && !s.dyeHold)
+  requires('patternRelief',s.patternMix)
+  requires('patternHue',s.patternMix)
+  requires('toneSlope',s.toneMix && !s.gradeBypass && s.gradeMix)
+  requires('branchThirst',s.branchCover && s.foliage)
+  requires('growStart',s.growSeconds)
+  requires('paletteSpeedA', s.paletteIndexed && s.paletteAmount && s.paletteEndA!==s.paletteStartA)
+  requires('paletteSteps', s.paletteIndexed && s.paletteAmount)
+  requires('syrupTransmission', s.liquid === 'Maple syrup')
   requires('flow', s.flow)
   requires('boilRate', s.temperature > s.boilingPoint)
   requires('iceGlaze', s.freeze || s.iceHours)
@@ -87,28 +96,37 @@ function checkRange(m, s, out) {
   assert.equal(Boolean(out.rayFocus), Boolean(s.rayFocus))
 }
 
-function checkVoice(s, targets, slot) {
-  const [voice] = targets
-  if (slot === 7) {
-    assert.deepEqual(targets.map((t) => t.key), ['audioCutoff', 'audioReverb'])
-    return
-  }
-  const active = {
-    audioFireRate: s.audioFlame || s.audioTimber || s.audioEmbers,
-    audioMacawChance: s.birds && s.audioMacaw,
-    audioSongPace: s.audioBirdsong,
-    audioSynthSweep: s.audioSynth,
-    audioChantWidth: s.audioChant,
-    audioAccent: s.audioEuclid,
-    audioBreaks: s.audioBeat,
-    audioBellWidth: s.audioBells,
-    audioVowel: s.audioChoir,
-    audioDetune: s.audioPad,
-    audioGrainSize: s.audioGrains,
-    audioSwell: s.audioRoar || s.audioSpray || s.audioField || s.audioDrops,
-  }
-  assert.ok(active[voice.key], voice.key)
-  for (const end of ['low', 'high']) assert.ok(targets.some((t) => t[end] !== t.home), voice.key)
+// Check each destination independently of the rack's selection code. A
+// sounding first assignment can hide a second link to an idle instrument.
+function voiceControls(s) {
+  const synth = s.audioSynth || (s.routes.audioSynth & 16)
+  const tape = s.audioSynth && s.audioMixSynthTapeA > -60
+  const hammer = s.oreForge && s.tideWheel && s.tideDrive && s.audioHammer
+  const parts = [
+    [s.audioRoar || s.audioSpray || s.audioField, 'Swell Cycle'],
+    [s.audioReverb, 'Width Damping Diffusion'],
+    [s.audioOrbit, 'Orbit'],
+    [s.audioDrops, 'Drops'],
+    [s.audioFlame || s.audioTimber || s.audioEmbers, 'FireRate FireWidth'],
+    [s.birds && s.audioMacaw, 'MacawChance'],
+    [s.audioCalls, 'CallGap'],
+    [s.audioBirdsong, 'SongPace SongWidth SongReply SongGap'],
+    [s.audioCrickets, 'CricketRate CricketSpan CricketWidth'],
+    [s.audioGrains, 'GrainSize Spread Pitch Reverse Playhead Resonance GrainQ GrainRise'],
+    [s.audioGrains && s.audioGrainBurst < 100, 'Density'],
+    [s.audioChoir, 'Vowel'],
+    [s.audioPad, 'Detune'],
+    [s.audioChoir || s.audioPad, 'Drift'],
+    [s.audioChant, 'ChantWidth ChantVibrato ChantMouth ChantMotion ChantBreath'],
+    [hammer, 'Hammer'],
+    [hammer || s.audioBells, 'BellWidth'],
+    [s.audioBeat || s.audioEuclid || s.audioBells, 'Swing'],
+    [s.audioBeat, 'Breaks BreakGhost BreakDecay'],
+    [s.audioEuclid, 'Accent PanMotion Humanize RhythmDecay'],
+    [synth, 'SynthSweep SynthLength SynthFM SynthPeak SynthWidth SynthWow'],
+    [tape, 'TapeAWow TapeAWarble MixSynthTapeA'],
+  ]
+  return new Set(parts.flatMap(([active, names]) => active ? names.split(' ').map((k) => 'audio' + k) : []))
 }
 
 export function macroAudit(m) {
@@ -119,15 +137,20 @@ export function macroAudit(m) {
     'checkerSpin', 'toastSpeed', 'saverRate', 'saverSpin', 'codeSpeed', 'diagramSpeed',
   ])
 
-  test('each title selects its own arrangement, with active visual travel and two sound pairings', () => {
+  test('each title selects its own arrangement, with active visual travel and coordinated sound pairings', () => {
     assert.deepEqual(Object.keys(m.layouts).sort(), presets.map((p) => p.name).sort())
     const visualSets = new Set()
     const used = new Set()
+    const players = new Set()
+    const patterns = new Set()
     for (const [i, { name }] of presets.entries()) {
       const s = preset(i)
       const plan = m.factoryLayout(s)
       assert.equal(plan, m.layouts[name], name)
       const keys = new Set()
+      const active = voiceControls(s)
+      const { parts, backing } = m.arrangement(plan)
+      patterns.add(backing)
       const voiced = []
       for (const [slot, { label, targets }] of macros(s).entries()) {
         const id = plan[slot]
@@ -135,10 +158,17 @@ export function macroAudit(m) {
         assert.equal(label, m.gestures[id][0], name)
         const visual = targets.filter((t) => !t.key.startsWith('audio'))
         const audio = targets.filter((t) => t.key.startsWith('audio'))
-        if (audio.length) {
-          voiced.push(slot)
-          checkVoice(s, audio, slot)
-        }
+        if (slot === 7) {
+          assert.deepEqual(audio.map((t) => t.key), ['audioCutoff', 'audioReverb'], name)
+        } else if (parts[id]) {
+          const player = parts[id]
+          players.add(player)
+          voiced.push(id)
+          assert.deepEqual(audio.map((t) => t.key), m.players[player].slice(1).map(([key]) => key), name)
+          for (const t of audio) assert.ok(active.has(t.key), `${name} · ${label} · ${t.key}`)
+          for (const end of ['low', 'high'])
+            assert.ok(audio.some((t) => t[end] !== t.home), `${name} · ${label} · ${end}`)
+        } else assert.equal(audio.length, 0, name)
         for (const end of ['low', 'high'])
           assert.ok(visual.filter((t) => t[end] !== t.home).length >= 2, `${name} · ${label} · ${end}`)
         // pathFor returns the general Simulation screen for an unknown key.
@@ -155,8 +185,8 @@ export function macroAudit(m) {
           keys.add(key)
         }
       }
-      assert.equal(voiced.length, 2, name)
-      assert.equal(voiced[1], 7, name)
+      assert.ok(voiced.length >= 3, name)
+      assert.deepEqual(voiced.sort(), Object.keys(parts).sort(), name)
       checkSubjects(s, keys)
       // Reordering or renaming the same set of assignments is insufficient.
       const signature = [...keys].sort().join()
@@ -164,6 +194,25 @@ export function macroAudit(m) {
       visualSets.add(signature)
     }
     assert.deepEqual([...used].sort(), Object.keys(m.gestures).sort())
+    assert.deepEqual([...players].sort(), Object.keys(m.players).sort())
+    assert.deepEqual([...patterns].sort(), Object.keys(m.backing).filter((k) => k !== 'custom').sort())
+  })
+
+  test('opening ribbon gaps changes the rendered profile and never acts on a single stream', () => {
+    for (const [i, { name }] of presets.entries()) {
+      const base = preset(i)
+      for (const { targets } of macros(base)) {
+        if (!targets.some(({ key }) => key === 'fallGap')) continue
+        const profile = (end) => {
+          const s = { ...base }
+          for (const t of targets) s[t.key] = t[end]
+          return m.designerUniforms(s)
+        }
+        const left = profile('low')
+        const right = profile('high')
+        assert.ok(right[0] > 0 && right[4] >= 2 && right[5] > left[5], name)
+      }
+    }
   })
 
   test('each factory fader has 128 distinct visual settings and responds on both sides of centre', () => {
@@ -218,13 +267,15 @@ export function macroAudit(m) {
       // Replace any pre-existing child routes so we can check each output
       // exactly. The routing matrix also exercises their additive case.
       const base = m.retune(s, {
-        ...s, routes: positions((n) => n % 2 ? 16 : 1),
+        // Attach the macros before isolating the test signals. Some
+        // instruments are only audible via their existing detector routes.
+        ...s, routes: { ...s.routes, ...positions((n) => n % 2 ? 16 : 1) },
         routeAmounts: {}, routeRanges: {}, shapeA: 'Square', rateA: 1, depthA: 50,
         phaseA: 0, syncA: false, envelopeA: false,
       }, 0)
       assert.deepEqual(base.macroMap, macros(s), name)
       for (const inverse of [false, true]) {
-        const routed = inverse ? { ...base, routes: positions((n) => n % 2 ? 1 : 16) } : base
+        const routed = { ...base, routes: positions((n) => (n % 2 === 1) !== inverse ? 16 : 1) }
         for (const [time, input] of [[0.25, 0], [0.75, 0.5]]) {
           const frame = m.modulate(routed, time, input)
           for (const [n, key] of macroKeys.entries()) {

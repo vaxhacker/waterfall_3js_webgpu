@@ -67,7 +67,7 @@ struct Swimmer {
   let tint=g.oscillo.x+g.oscillo.y*6.283*(seed-.5)+.28*(fish-.5);
   return Swimmer(clip(p),p,uv,vec3f(f32(part),tint,kind));
 }
-@fragment fn shoalFS(v:Swimmer)->@location(0)vec4f{
+@fragment fn shoalFS(v:Swimmer)->ZonePixel{
   let view=normalize(g.eye.xyz-v.p);
   let norm=normalize(cross(dpdx(v.p),dpdy(v.p))+1e-10);
   let n=norm*sign(dot(norm,view));
@@ -118,7 +118,8 @@ struct Swimmer {
   let patterns=.5+.5*sin(9.51*v.p.x+1.38*sin(v.p.z*11.76+g.eye.w));
   let light=key+lightColor()*.074*sat(dot(g.sun.xyz,n))+.35*g.reef.y+.17*patterns;
   let shine=select(.51,.15,fin);
-  return vec4f(albedo*light+shine*(.31*rim+.51*sheen),47.);
+  return gradeSample(vec4f(albedo*light+shine*(.31*rim+.51*sheen),47.),
+    Z_PROPS,v.p.y,1.,0.,v.pos.xy);
 }
 
 // Air beads rise on one swaying plume per circuit. All surfaces remain
@@ -134,12 +135,16 @@ struct Swimmer {
   let p=warp(vec3f(axis.x+drift.x,(age-1.)*1.7-.062,axis.y+drift.y));
   let position=clip(p);
   let offset=q*r*vec2f(g.screen.y/g.screen.x,1.)*2.39;
-  return Swimmer(vec4f(position.xy+offset,position.zw),p,vec3f(q,age),vec3f(0.));
+  let rate=abs(g.enamel.w*(.34+.29*hash(key+2.)));
+  let tangent=vec2f(6.*cos(key+6.*age),-4.*sin(key+4.*age))*(.13+.18*age);
+  let speed=rate*length(vec3f(tangent,1.7));
+  return Swimmer(vec4f(position.xy+offset,position.zw),p,vec3f(q,age),vec3f(speed,0.,0.));
 }
-@fragment fn aeratorFS(v:Swimmer)->@location(0)vec4f{
+@fragment fn aeratorFS(v:Swimmer)->ZonePixel{
   let q=v.shape.xy;
   let rim=length(q);
   let shine=exp(-9.*abs(.69-rim))+.9*exp(-6.*distance(q,vec2f(-.39,.31)));
   let alpha=sat(g.tank.x*g.tank.w*shine)*(1.-smoothstep(.86,1.,rim));
-  return vec4f(.81,1.74,2.31,alpha);
+  return gradeSample(vec4f(.81,1.74,2.31,alpha),
+    Z_SPRAY,v.p.y,1.,v.detail.x,v.pos.xy);
 }

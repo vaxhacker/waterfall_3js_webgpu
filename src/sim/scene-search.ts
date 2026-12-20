@@ -1,9 +1,9 @@
 import { industrialBeds } from './industrial'
+import { branching } from './branches'
 import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
 import { category, note } from './gallery'
 import { angleOfView } from './lens'
-import { indexBearing } from './meridian-controls'
 import { preset, presets, type Settings } from './settings'
 
 const groupTags: Record<string, string[]> = {
@@ -11,6 +11,7 @@ const groupTags: Record<string, string[]> = {
   Screensavers: ['After Dark', 'desktop', 'retro'],
   'The Orchard Above the Storm': ['Bastion', 'fantasy', 'painterly'],
   'Hotline Broward County': ['Hotline Miami', 'Florida', 'neon', 'noir'],
+  'The Rain Camera': ['lo-fi', 'lofi', 'ambient music', 'field recordings', 'weather'],
   'Committees of Manitoba': ['Boards of Canada', 'BoC', 'analog', 'film'],
   'Divine Moment of Truth': ['Divine Moments of Truth'],
   'Into K-Space': ['K-Space', 'KSpace', 'breakbeat'],
@@ -53,11 +54,9 @@ export function settingTags(s: Settings) {
   if (s.vrTowers) add('towers')
   if (s.vrShips) add('spaceships', 'UFO', 'saucer')
   if (s.signalTower) add('signal tower', 'lighthouse', 'beacon')
-  if (s.tideWheel) add('waterwheel', 'water wheel', 'tide mill', 'clockwork')
-  if (s.orrery) {
-    add('orrery', 'armillary', 'clockwork', 'star lock', 'hidden sun')
-    if (s.meridianDial !== indexBearing && !s.routes.meridianDial) add('sleeper', 'secret')
-  }
+  if (s.tideWheel) add('waterwheel', 'water wheel', 'tide mill')
+  if (s.oreForge) add('forge', 'crucible', 'furnace', 'molten iron')
+  if (s.oreForge && s.tideWheel) add('tilt hammer', 'headrace', 'overshot')
   if (s.jetty) add('jetty', 'pier', 'dock')
   if (s.skiff) add('skiff', 'boat')
   if (s.region === 'Lunar surface') add('moon', 'lunar')
@@ -68,8 +67,10 @@ export function settingTags(s: Settings) {
   if (s.mold) add('mold', 'mould')
   if (s.fungus) add('fungi', 'mycelium')
   if (s.fungus && s.fungusGlow) add('foxfire', 'bioluminescence', 'glow')
-  const vines = s.foliage && (s.vineDensity || s.vineDrop)
-  if (s.growSeconds || s.propGrowth || s.mossCover > 1 || s.lichen || s.mold || s.fungus || vines)
+  const forks = branching(s)
+  const climbing = s.vineDensity || (forks && s.branchRoots < 1)
+  const vines = s.foliage && (climbing || s.vineDrop)
+  if (s.growSeconds || s.propGrowth || s.mossCover > 1 || s.lichen || s.mold || s.fungus || vines || forks)
     add('growth')
   if (s.growSeconds) add('time lapse', 'timelapse')
   if (s.growSeconds && s.growCycle) add('regrowth')
@@ -89,6 +90,12 @@ export function settingTags(s: Settings) {
   if (s.flow && !s.fallDirection) add('suspended', 'stopped time')
   if (s.flow >= 16) add('flood', 'high flow')
   if (s.riverEnabled) add('river', 'upstream', 'rapids', 'headwaters')
+  if (s.riverEnabled && s.dyeEnabled) {
+    add('dye', 'pigment', 'tracer', 'flow printing')
+    if (s.dyePaper) add('marbled paper', 'marbling')
+  }
+  if (s.patternMix) add('wet patterns', 'Gray Scott', 'reaction diffusion')
+  if (s.toneMix && !s.gradeBypass && s.gradeMix) add('tone curve')
   if (s.whirlSpeed) add('whirlpool', 'vortex', 'eddy')
   if (s.freeze || s.bed === 'Glacial ice') add('ice', 'frozen', 'winter')
   if (s.weather === 'Blizzard') add('snow', 'winter', 'storm')
@@ -105,9 +112,13 @@ export function settingTags(s: Settings) {
   if (s.fireflies) add('fireflies', 'insects')
   if (s.foliage) {
     if (s.pines && s.palms < 16) add('evergreen', 'pine', 'spruce', 'trees')
+    if (forks) {
+      add('branching', 'space colonization')
+      if (s.branchRoots) add('roots')
+    }
     if (vines) {
       add('ivy', 'vines', 'creepers')
-      if (s.vineDensity) add('climbing vines')
+      if (climbing) add('climbing vines')
       if (s.vineDrop) add('hanging vines')
       if (s.vineFruit) add('flowers')
       if (s.vineFruit && s.vineGlow) add('glowing flowers', 'bioluminescence', 'glow')
@@ -310,6 +321,9 @@ type SceneInfo = Pick<(typeof presets)[number], 'name' | 'description' | 'tags'>
 
 // Common spelling variants should find the work without becoming visible labels.
 const aliases: Record<string, string[]> = {
+  'The Seven Fields of Aphelion': ['Seven Fields of Aphelion', 'TSFOA', 'Maureen Boyle', 'Maux Boyle'],
+  'Black Moth Super Rainbow': ['BMSR', 'Tobacco', 'Tom Fec'],
+  Biosphere: ['Geir Jenssen'],
   'Paul Kirchner': ['Paul', 'Kirchner', 'Kirchener Paul', 'Kirchner Paul', 'Kirchener'],
   'H. R. Giger': ['Giger', 'HR Giger', 'H.R. Giger', 'Hans Ruedi Giger'],
   Mœbius: ['Moebius', 'Mobius'],

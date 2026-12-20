@@ -31,7 +31,7 @@ const tourPrefix = '#tour=1.'
 export const playSite = 'https://vaxhacker.github.io/waterfall_3js_webgpu/'
 
 function link(base: string, hash: string) {
-  if (hash.length > maxHash) throw Error('This link would be too long. Save a JSON file instead.')
+  if (hash.length > maxHash) throw new RangeError('This link would be too long. Save a JSON file instead.')
   const url = new URL(base)
   url.search = ''
   url.hash = hash
@@ -52,7 +52,7 @@ export function presetURL(index: number, base = playSite) {
 }
 async function encode(raw: unknown) {
   const data = new TextEncoder().encode(JSON.stringify(raw))
-  if (data.length > limit) throw Error('Too much data for a link. Save a JSON file instead.')
+  if (data.length > limit) throw new RangeError('Too much data for a link. Save a JSON file instead.')
   const bytes = await transform(data, true)
   return btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
@@ -132,7 +132,7 @@ export async function shareURL(json: string, base: string) {
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
-  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts]
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -152,7 +152,7 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 13) throw invalid()
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 15) throw invalid()
   const [
     name,
     patch,
@@ -167,6 +167,8 @@ export async function readShare(hash: string) {
     remainder,
     checker,
     sphereImpacts,
+    forge,
+    dye,
   ] = raw
   if (
     checker != null &&
@@ -187,6 +189,7 @@ export async function readShare(hash: string) {
     camera,
     physics: {
       ...scene.physics,
+      speed: settings.timeScale,
       sphereImpacts,
       time,
       signalTime,
@@ -194,6 +197,8 @@ export async function readShare(hash: string) {
       paused,
       transit: transit ?? null,
       airMotion,
+      forge,
+      dye,
       remainder: remainder ?? 0,
       ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
     },

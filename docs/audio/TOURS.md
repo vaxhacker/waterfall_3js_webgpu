@@ -1,6 +1,6 @@
 # Cascɐdè 1.2 · Tour transitions
 
-[Sound review](QA.md) · [407 scenes](REVIEW.md) · [36 mixes](MIXES.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[Sound review](QA.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
@@ -40,7 +40,6 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [Committees of Manitoba](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1q35x5v) | 8 | −12.15 | 2.37 | 3.50 | The Vacant Chair → Seven Names Under Water |
 | [The Orchard Above the Storm](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16im3c8) | 8 | −12.17 | 3.44 | 5.17 | The Carp That Swallowed Summer → The Hailstone Stair |
 | [Hotline Broward County](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1lbp9gp) | 8 | −8.87 | 0.96 | 2.71 | Westbound on the Canal → Sawgrass Wiretap |
-| [The Meridian Isles](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=i1wiuv) | 8 | −11.87 | 2.24 | 4.13 | Vesper Quay → The Saltfern Mill |
 | [Minimalist](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1gi8xes) | 8 | −11.56 | 2.53 | 3.33 | The Sand Clock → Nothing but Rings |
 | [In the Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1bvleg5) | 8 | −11.81 | 1.81 | 4.72 | Ultraviolet Orchard → Parallax at Dam Seven |
 | [Other Frequencies](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=5bwk7j) | 10 | −11.17 | 1.81 | 5.18 | The Birds Answer First → Under the Mango Trees |

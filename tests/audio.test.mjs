@@ -1,9 +1,12 @@
+import './grains.test.mjs'
+import './tape.test.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { wildlifeTests, renderWildlife } from './wildlife.mjs'
 import { checkProbeAudio } from './probe-listen.mjs'
+import { equalizerTests, checkEqualizer } from './equalizer.mjs'
 import { checkChannelTone } from './channel-tone.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -35,7 +38,9 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const source = outputFiles[0].text
-wildlifeTests(await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64')))
+const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+wildlifeTests(model)
+equalizerTests(model)
 const {
   audioAdvice,
   audioControls,
@@ -85,7 +90,7 @@ const {
   tailFeedback,
   tailIntervals,
   tailMatrix,
-} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+} = model
 
 test('all audio presets carry complete, valid patches without enabling playback', () => {
   const keys = Object.keys(audioDefaults).sort()
@@ -201,10 +206,11 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.equal(sources.length, new Set(sources).size)
   for (const key of sources) assert.ok(key in audioControls)
   assert.equal(mixerBuses.length, 15)
-  assert.equal(mixerKeys.length, mixerBuses.length * 13)
+  assert.equal(mixerKeys.length, mixerBuses.length * 15)
   for (const key of mixerKeys) {
     assert.equal(audioDefaults[key], mixerDefaults[key])
-    if (!/(?:Hz|Q)$/.test(key)) assert.equal(audioDefaults[key], 0)
+    if (/Tape[AB]$/.test(key)) assert.equal(audioDefaults[key], -60)
+    else if (!/(?:Hz|Q)$/.test(key)) assert.equal(audioDefaults[key], 0)
     for (const patch of Object.values(audioPresets)) assert.equal(patch[key],mixerDefaults[key])
   }
   assert.equal(busGain(0), 1)
@@ -289,7 +295,7 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
   const frequencies = [30, 80, 300, 1000, 3600, 11000, 19000]
   for (const bus of ['chain', 'audio']) {
     const recipes = eqRecipes(bus)
-    assert.equal(Object.keys(recipes.Flat).length, 20)
+    assert.equal(Object.keys(recipes.Flat).length, 9 + 2 * model.bands.length * model.bandFields.length)
     for (const patch of Object.values(recipes)) {
       assert.ok(Object.keys(patch).every((k) => k.startsWith(bus + 'Eq')))
       assert.ok(eqCurve(bus, patch, frequencies).every(Number.isFinite))
@@ -548,10 +554,14 @@ async function testMixer(page) {
       contents: `
         import './src/ui/mixer'
         import { defaults } from './src/sim/settings'
+        import { editMapping } from './src/sim/modulation'
         const studio = document.createElement('sound-mixer')
         studio.style.width = '278px'
+        window.noteClock = 0
+        studio.addEventListener('rhythm-clock', e => e.detail(() => window.noteClock))
         studio.audioState = 'off'
         studio.settings = { ...defaults, audioLevel: 23, birds: 0 }
+        studio.addEventListener('route-amount', ({detail}) => studio.settings = { ...studio.settings, ...editMapping(studio.settings, detail) })
         studio.addEventListener('tune', ({detail}) => studio.settings = { ...studio.settings, ...detail })
         document.body.append(studio)
       `,
@@ -567,7 +577,7 @@ async function testMixer(page) {
   const click = async (name) => mixer.getByRole('button', { name, exact: true }).click()
   const read = (key) => mixer.evaluate((el, k) => el.settings[k], key)
   const rack = mixer
-  assert.equal(await rack.getByRole('meter').count(), (mixerBuses.length + 1) * 2)
+  assert.equal(await rack.getByRole('meter').count(), (mixerBuses.length + 3) * 2)
   const strip = rack.getByRole('group', { name: 'Falls channel', exact: true })
   await click('Edit Falls EQ')
   const tone=rack.locator('channel-tone')
@@ -631,11 +641,12 @@ async function testMixer(page) {
     el.reader=undefined
   })
   await rack.locator('[aria-valuenow="-60.0"]').first().waitFor()
-  assert.ok(
-    await rack
-      .locator('mix-strip')
-      .evaluateAll((strips) => strips.every((strip) => strip.scrollWidth <= strip.clientWidth)),
+  const overflow = await rack.locator('mix-strip').evaluateAll((strips) =>
+    strips.filter((strip) => strip.scrollWidth > strip.clientWidth).map((strip) => ({
+      name: strip.getAttribute('aria-label'), actual: strip.scrollWidth, width: strip.clientWidth,
+    })),
   )
+  assert.deepEqual(overflow, [])
   await click('Voices')
   await click('Pine logs')
   for (const key of ['audioFlame', 'audioTimber', 'audioEmbers']) assert.ok((await read(key)) > 0)
@@ -658,6 +669,19 @@ async function testMixer(page) {
   assert.equal(await read('audioEuclid'), 0)
   await click('Play rings')
   assert.equal(await read('audioEuclid'), beatPresets['Star map'].audioEuclid)
+  await click('Cut paper')
+  assert.equal(await read('audioTempo'),174)
+  assert.equal(await read('audioBreakPattern'),2)
+  assert.equal(await read('audioEuclid'),beatPresets['Star map'].audioEuclid)
+  const breaks=mixer.locator('break-editor')
+  assert.ok(await breaks.evaluate(el=>el.scrollWidth<=el.clientWidth))
+  await breaks.getByRole('img',{name:/The scissors/}).waitFor()
+  await breaks.getByRole('slider',{name:/Pattern · The scissors/}).press('End')
+  assert.equal(await read('audioBreakPattern'),7)
+  await breaks.getByRole('img',{name:/Folding map/}).waitFor()
+  await breaks.locator('settings-details[heading="Kit balance"] summary').click()
+  await breaks.getByRole('slider',{name:'Snare trim',exact:true}).press('Home')
+  assert.equal(await read('audioBreakSnare'),0)
   await click('Reverb')
   await click('’80s kit')
   const room = mixer.getByLabel('Reverb space')
@@ -715,13 +739,19 @@ async function testMixer(page) {
   await mixer.getByRole('slider', { name: /Beat offset/ }).press('ArrowRight')
   assert.equal(await read('audioCarrierOffset'), 0.1)
   await click('Silence carrier')
+  const { checkGrainPanel } = await import('./grain-render.mjs')
+  await checkGrainPanel(page, mixer, read)
   assert.equal(await read('audioCarrier'), 0)
   assert.equal(await read('audioLevel'), 23)
   assert.equal(await mixer.evaluate((el) => el.audioState), 'off')
 }
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
-if (process.env.CASCADE_AUDIO_BROWSER)
+if (process.env.CASCADE_AUDIO_BROWSER) {
+  test('Chrome renders self and external Bus glue while keeping the Mix detector upstream', async () => {
+    const { checkGlue } = await import('./glue-browser.mjs')
+    await checkGlue()
+  })
   test('Chrome renders the studio online and offline', async () => {
     const { chromium } = await import('playwright-core')
     const browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -750,6 +780,11 @@ if (process.env.CASCADE_AUDIO_BROWSER)
           )
         } else await page.goto('https://cascade.test/')
         if (!offline) {
+          const { checkGrainRender } = await import('./grain-render.mjs')
+          await checkGrainRender(page)
+          const { checkTapeRender } = await import('./tape-render.mjs')
+          await checkTapeRender(page)
+          await checkEqualizer(page, source)
           await checkChannelTone(page,source)
           await checkProbeAudio(page,source)
           await renderWildlife(page,source)
@@ -1221,3 +1256,4 @@ if (process.env.CASCADE_AUDIO_BROWSER)
       await browser.close()
     }
   })
+}

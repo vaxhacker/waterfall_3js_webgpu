@@ -502,8 +502,9 @@ function sinceDousing(sim: State) {
 
 // The high bits select the particle family. Independent ranges keep every
 // position stable when another slider or oscillator changes the population.
-export function moteBatches(s: Settings, sim: State) {
-  const hot = s.fire && sinceDousing(sim) < 1.35 * s.emberLife
+export function moteBatches(s: Settings, sim?: State) {
+  // An arriving scene can precompile the shader before the first tick.
+  const hot = s.fire && (!sim || sinceDousing(sim) < 1.35 * s.emberLife)
   const chutes = (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0
   const mist = (s.flow > 0 || chutes) && s.freeze < 100 && s.mistOpacity > 0
   const counts = [

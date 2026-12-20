@@ -39,6 +39,7 @@ export function variationChecks(m) {
       assert.ok(!openings.has(opening), opening)
       openings.add(opening)
       const states = slots.map(() => new Set())
+      const players = slots.slice(0, 7).map(({ targets }) => targets.filter((t) => t.key.startsWith('audio')))
       const frames = []
       for (const [j, move] of moves.entries()) {
         assert.ok(move.name.length <= 23 && move.description.length <= 100, name)
@@ -50,6 +51,12 @@ export function variationChecks(m) {
         assert.equal(Math.sign(move.positions[lead] - 50), Math.sign(part), name)
         const live = applyPatch(base, patch(move))
         frames.push(live)
+        // A lead must carry the largest gesture. Even a quiet variation
+        // gives a player a real move separate from the overall tone dial.
+        const travel = move.positions.map((p) => Math.abs(p - 50))
+        assert.equal(travel[lead], Math.max(...travel), name)
+        assert.ok(players.some((part, n) =>
+          travel[n] >= 10 && part.some((t) => live[t.key] !== base[t.key])), `${name} · ${move.name}`)
         assert.equal(live.audioLevel, base.audioLevel, name)
         assert.equal(live.audioTempo, base.audioTempo, name)
         assert.equal(live.audioRoom, base.audioRoom, name)
@@ -73,6 +80,11 @@ export function variationChecks(m) {
       // the active routes, ice growth and liquid mixing at performance time.
       for (const [time, input] of [[0.451, 0.125], [3.17, 0], [17.06, 0.5]]) {
         const sampled = frames.map((s) => m.liveSettings(s, { signalTime: time, time }, input))
+        // The eight sound settings remain distinct under the original
+        // direct routes, even without the global cutoff and reverb.
+        const voices = players.flat().map(({ key }) => key)
+        const sounds = sampled.map((s) => voices.map((key) => s[key]).join())
+        assert.equal(new Set(sounds).size, 8, `${name} · players at ${time}s`)
         for (const { label, targets } of slots) {
           const visual = targets.filter((t) => !t.key.startsWith('audio'))
           const values = sampled.map((s) => visual.map((t) => s[t.key]).join())

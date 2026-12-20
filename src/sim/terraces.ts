@@ -1,4 +1,6 @@
 import { defineDials } from './dials'
+import { forgeDials, forgeWheel } from './forge'
+import type { Settings } from './settings'
 
 export const terraces = defineDials({
   rainTemple: [
@@ -91,6 +93,7 @@ export const terraces = defineDials({
     '%',
     'Fill the shallow dish with rainwater. Raise the camera to see its ripples. Zero leaves the carved hollow dry.',
   ],
+  ...forgeDials,
   oreForge: [
     0,
     'Water forge',
@@ -98,7 +101,7 @@ export const terraces = defineDials({
     1.5,
     0.01,
     '×',
-    'Build a stone furnace, loading crane and sluice beside the pool. Add a Tide wheel in Meridian Isles to drive the tilt hammer from its axle.',
+    'Build the furnace, casting ladle and sluice. Add a Tide wheel in Waterfront to drive the tilt hammer. Zero restores the ordinary banks and wheel.',
   ],
   terraceLevels: [
     6,
@@ -189,8 +192,18 @@ export const terraceRecipes = [
   },
   {
     name: 'Water forge',
-    description: 'Fire the furnace under a stone sluice. Add a Tide wheel to work the hammer.',
-    patch: { oreForge: 1 },
+    description: 'Fire the furnace and drive the tilt hammer from an overshot wheel.',
+    patch: { oreForge: 1, ...forgeWheel },
+  },
+  {
+    name: 'Cold forge',
+    description: 'Leave the wheel turning in the dark with the furnace banked.',
+    patch: { oreForge: 1, ...forgeWheel, forgeHeat: 0, forgeFlue: 0, forgeTap: 0 },
+  },
+  {
+    name: 'Remove forge',
+    description: 'Douse the fire, shut the gate and clear both the terraces and the Tide wheel.',
+    patch: { tideWheel: 0, forgeHeat: 0, forgeFlue: 0, forgeTap: 0, forgeRace: 0 },
   },
   { name: 'Clear', description: 'Remove the terraces and reset their controls.', patch: {} },
-] satisfies { name: string; description: string; patch: Partial<typeof terraces.defaults> }[]
+] satisfies { name: string; description: string; patch: Partial<Settings> }[]

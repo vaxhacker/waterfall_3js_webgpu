@@ -7,6 +7,7 @@ import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
+import { staticSkyKey } from './static-sky'
 import { nightUniforms } from '../sim/night-effects'
 import digital from './digital.wgsl'
 import aquarium from './aquarium.wgsl'
@@ -24,15 +25,26 @@ import { lifeUniforms } from '../sim/life'
 import { rippleUniforms } from '../sim/ripples'
 import { stoneProfiles, stoneTints } from '../sim/stone'
 import marine from './marine.wgsl'
+import { CoverageMaps, CoveragePipelines, ordinary, type Variant } from './coverage'
+import { coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
+import { inkUniforms } from '../sim/paint-cycle'
+import { printUniforms } from '../sim/print-curve'
+import { gradeUniforms, type GradePreview } from '../sim/zones'
+import hue from './hue.wgsl'
+import zonesShader from './zones.wgsl'
 import { colorUniforms } from '../sim/color'
 import { OpticalClock } from '../sim/optics'
-import { PixelProbe, type ProbePoint } from './probe'
+import { ColorScope } from './color-scope'
+import { PixelProbe } from './probe'
+import type { ProbeRequest } from '../sim/eyedropper'
 import { textureUniforms } from '../sim/textures'
-import { designerUniforms } from '../sim/designer'
+import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { streamedMaps } from './materials'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance } from '../sim/environment'
-import { lampUniforms, orbitalIrradiance } from '../sim/lighting'
-import { PropPass, type SceneProp } from './props'
+import { fixtureData, galleryData } from '../sim/ballast'
+import { orbitalIrradiance } from '../sim/lighting'
+import { PropPass, sceneProps, type SceneProp } from './props'
+import { BankView, fixedBanks } from './bank-visibility'
 import { Field, fieldKey, instanceLayout, uploadScans } from './field'
 import { boiling, vents, flash } from '../sim/thermal'
 import {
@@ -66,8 +78,11 @@ import { landscapes } from './cache'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { WaveGrid } from './solver'
+import { DyeAtlas, dyeUniforms } from './dye-atlas'
+import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
 import growthShader from './growth.wgsl'
+import { bareBranches, BranchDraw } from './branch-draw'
 import scenery from './scenery.wgsl'
 import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
@@ -85,7 +100,7 @@ import skycityShader from './skycity.wgsl'
 import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import liminalShader from './liminal.wgsl'
-import { machinesUniforms } from '../sim/machines'
+import { machinePresent, machinesUniforms } from '../sim/machines'
 import machinesShader from './machines.wgsl'
 import { sunsUniforms } from '../sim/suns'
 import sunsShader from './suns.wgsl'
@@ -94,6 +109,7 @@ import { drawingLooks } from '../sim/drawing'
 import printShader from './printmaking.wgsl'
 import { printmakingUniforms } from '../sim/printmaking'
 import { maskUniforms } from '../sim/mask'
+import { fangUniforms } from './mask-bones'
 import maskShader from './mask.wgsl'
 import { drawingUniforms } from '../sim/drawing'
 import { syrupUniforms, syrupShare } from '../sim/syrup'
@@ -107,13 +123,19 @@ import { webWorldUniforms } from '../sim/vr-world'
 import idleShader from './idle.wgsl'
 import { idleUniforms } from '../sim/idle'
 import traces from './traces.wgsl'
+import practicals from './practicals.wgsl'
+import monitorShader from './monitor.wgsl'
 import planetariumShader from './planetarium.wgsl'
 import { waterLightUniforms } from '../sim/water-light'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { planetariumUniforms } from '../sim/planetarium'
 import veilShader from './veil.wgsl'
 import landingShader from './landing.wgsl'
+import foamDetail from './foam-detail.wgsl'
+import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
+import { patternSide, patternUniforms } from '../sim/wet-patterns'
+import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { sceneryUniforms } from '../sim/scenery'
 import channel from './channel.wgsl'
@@ -127,8 +149,10 @@ import elements from './elements.wgsl'
 import pool from './pool.wgsl'
 import { fireUniforms } from '../sim/fire'
 import { stationUniforms } from '../sim/station'
-import { meridianUniforms } from '../sim/meridian-controls'
-import meridian from './meridian.wgsl'
+import forgeShader from './forge.wgsl'
+import { forgeUniforms } from '../sim/forge'
+import { waterfrontUniforms } from '../sim/waterfront'
+import waterfrontShader from './waterfront.wgsl'
 import station from './station.wgsl'
 import { illuminationUniforms } from '../sim/illumination'
 import illumination from './illumination.wgsl'
@@ -148,8 +172,14 @@ const geo: GPUVertexBufferLayout = {
     { shaderLocation: 2, offset: 24, format: 'float32x2' },
   ],
 }
+// A grid has (n + 1)^2 vertices. The 256-cell wave grid already
+// exceeds 16 bits even though the regular 152-cell Ultra sheet fits.
+function gridFormat(n: number): GPUIndexFormat {
+  return n < 256 ? 'uint16' : 'uint32'
+}
 function gridIndices(n: number) {
-  const values = new Uint32Array(n * n * 6)
+  const Indices = gridFormat(n) === 'uint16' ? Uint16Array : Uint32Array
+  const values = new Indices(n * n * 6)
   let offset = 0
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -194,28 +224,47 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     visibility: V,
     buffer: { type: 'read-only-storage' },
   })
-  const globals = layoutFor(device, [
+  const view: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility: F | V, buffer: {} },
     texture(1, false, F | V),
     { binding: 2, visibility: F | V, sampler: {} },
+  ]
+  const sunlight: GPUBindGroupLayoutEntry[] = [
     texture(3, true),
     { binding: 4, visibility: F, sampler: { type: 'comparison' } },
+  ]
+  const atlas: GPUBindGroupLayoutEntry = {
+    binding: 7, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' },
+  }
+  // Grading has eight inputs in group 1. Avoid filling all sixteen
+  // fragment texture slots with unrelated geometry and surface maps.
+  const postFrame = layoutFor(device, [...view, ...sunlight, texture(9), texture(10)])
+  const skyFrame = layoutFor(device, [...view, atlas, texture(8), texture(9)])
+  const globals = layoutFor(device, [
+    ...view,
+    ...sunlight,
     storage(5),
     texture(8),
     texture(9),
-    { binding: 7, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+    texture(10),
+    texture(11),
+    texture(12),
+    atlas,
     { binding: 6, visibility: F, buffer: { type: 'read-only-storage' } },
   ])
+  const bankPhase = layoutFor(device, [{ binding: 0, visibility: F, buffer: {} }])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const sphereInputs = layoutFor(device, [texture(0), { binding: 1, visibility: F | V, buffer: {} }])
-  const bright = layoutFor(device, [texture(0), texture(1, true)])
-  const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4)])
+  const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
+  const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   const shader = (label: string, body: string) =>
     device.createShaderModule({
       code:
         common +
+        hue +
+        zonesShader +
         digital +
         veilShader +
         foundryShader +
@@ -231,19 +280,40 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + scenery + growthShader + station + meridian + terraceShader + millShader + scene,
+      channel + landingShader + foamState + scenery + growthShader + station + waterfrontShader + terraceShader + millShader + scene,
     ),
     drops = shader(
       'Cascade',
-      channel + station + landingShader + plungeShader + nappeShader + waterLightShader + falls + cataract + elements + weather + botany + firShader + marine + motes,
+      channel + station + landingShader + plungeShader + nappeShader + waterLightShader + dyeShader + falls + cataract + elements + weather + botany + firShader + marine + motes + practicals,
     )
+  let forge: GPUShaderModule | undefined
+  function forgeModule() {
+    forge ??= shader('Water forge', forgeShader)
+    return forge
+  }
   let kitchen: GPUShaderModule | undefined
   function saverShader() {
-    kitchen ??= shader('Breakfast', channel + breakfast + checkerShader + webLight + archiveShader + desktop + aquarium + traces)
+    kitchen ??= shader('Breakfast', channel + breakfast + checkerShader + webLight + archiveShader + desktop + aquarium + traces + monitorShader)
     return kitchen
   }
-  const surface = shader('Refraction', landingShader + plungeShader + webLight + waterLightShader + pool),
+  const surface = shader('Refraction', landingShader + foamState + foamDetail + plungeShader + webLight + waterLightShader + dyeShader + pool),
     grade = shader('Optics', rainbowShader + illumination + idleShader + printShader + drawingShader + post)
+  // The base frame and the optional second group completely describe
+  // layout compatibility. Effects with the same inputs can share it.
+  const layouts = new Map<GPUBindGroupLayout, Map<GPUBindGroupLayout | undefined, GPUPipelineLayout>>()
+  function layout(frame: GPUBindGroupLayout, extra?: GPUBindGroupLayout) {
+    let family = layouts.get(frame)
+    if (!family) {
+      family = new Map()
+      layouts.set(frame, family)
+    }
+    let result = family.get(extra)
+    if (!result) {
+      result = device.createPipelineLayout({ bindGroupLayouts: extra ? [frame, extra] : [frame] })
+      family.set(extra, result)
+    }
+    return result
+  }
   function descriptor(
     module: GPUShaderModule,
     vs: string,
@@ -258,11 +328,10 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
       output?: GPUTextureFormat
     } = {},
   ): GPURenderPipelineDescriptor {
+    const frame = module === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame : globals
     return {
       label: fs,
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: opts.extra ? [globals, opts.extra] : [globals],
-      }),
+      layout: layout(frame, opts.extra),
       vertex: {
         module,
         entryPoint: vs,
@@ -278,7 +347,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
             ...(opts.transparent
               ? {
                   blend:
-                    fs === 'boltFS' || fs === 'rayFS' || fs === 'shardGlowFS'
+                    fs === 'forgeSparkFS' || fs === 'boltFS' || fs === 'rayFS' || fs === 'shardGlowFS'
                       ? { ...blend, color: { operation: 'add', srcFactor: 'one', dstFactor: 'one' } }
                       : fs === 'fallsFS' && opts.depth === 'write'
                         ? { ...blend, alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'zero' } }
@@ -299,45 +368,68 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
         : {}),
     }
   }
+  const variants = new CoveragePipelines(device)
   function pipeline(...args: Parameters<typeof descriptor>) {
-    return device.createRenderPipeline(descriptor(...args))
+    return variants.create(descriptor(...args))
   }
-  const shadow = device.createRenderPipeline({
-    label: 'Sun shadow map',
-    layout: 'auto',
-    vertex: { module: env, entryPoint: 'shadowVS', buffers: [geo] },
-    depthStencil: {
-      format: DEPTH,
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-      depthBias: 2,
-      depthBiasSlopeScale: 1.5,
-    },
-  })
-  const scanShadow = device.createRenderPipeline({
-    layout: 'auto',
-    vertex: { module: env, entryPoint: 'scanSun', buffers: [geo, instanceLayout] },
-    fragment: { module: env, entryPoint: 'cutout', targets: [] },
-    depthStencil: {
-      format: DEPTH,
-      depthWriteEnabled: true,
-      depthCompare: 'less',
-      depthBias: 2,
-      depthBiasSlopeScale: 1.5,
-    },
-  })
+  function shadowDescriptor(scan: boolean): GPURenderPipelineDescriptor {
+    return {
+      label: scan ? 'Scanned sun shadow' : 'Sun shadow map',
+      layout: 'auto',
+      vertex: {
+        module: env,
+        entryPoint: scan ? 'scanSun' : 'shadowVS',
+        buffers: scan ? [geo, instanceLayout] : [geo],
+      },
+      ...(scan ? { fragment: { module: env, entryPoint: 'cutout', targets: [] } } : {}),
+      depthStencil: {
+        format: DEPTH,
+        depthWriteEnabled: true,
+        depthCompare: 'less',
+        depthBias: 2,
+        depthBiasSlopeScale: 1.5,
+      },
+    }
+  }
   // Keep optional effects out of the first frame. Each pipeline is compiled
   // once per device and shared with previews and incoming worlds.
   const cache = new Map<string, GPURenderPipeline>()
-  function optional(key: string, make: () => GPURenderPipeline) {
+  type Factory = () => GPURenderPipelineDescriptor
+  function optional(key: string, make: Factory) {
     let result = cache.get(key)
     if (!result) {
-      result = make()
+      result = variants.create(make())
       cache.set(key, result)
     }
     return result
   }
-  const compiling = new Set<string>()
+  // Hints can overlap or arrive too late. Drawing never waits on a
+  // promise. An immediate cut keeps the pipeline it built synchronously.
+  const compiling = new Map<string, Promise<GPURenderPipeline | undefined>>()
+  function warm(key: string, make: Factory, shaped?: boolean) {
+    const known = cache.get(key)
+    if (known) {
+      if (shaped !== undefined) variants.warm(known, shaped)
+      return
+    }
+    let pending = compiling.get(key)
+    if (!pending) {
+      const spec = make()
+      pending = device.createRenderPipelineAsync(spec).then(
+        (result) => {
+          compiling.delete(key)
+          if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
+          return cache.get(key)
+        },
+        () => {
+          compiling.delete(key)
+          return undefined
+        },
+      )
+      compiling.set(key, pending)
+    }
+    if (shaped !== undefined) void pending.then((p) => { if (p) variants.warm(p, shaped) })
+  }
   let globeModule: GPUShaderModule | undefined
   function sphereDescriptor() {
     globeModule ??= shader('Suspended lenses', waterLightShader + suspendedShader)
@@ -359,172 +451,204 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
         transparent: !!item.transparent,
       },
     )
+  const drawing = (output: GPUTextureFormat) =>
+    descriptor(grade, 'quad', 'finish', { extra: finish, output, drawing: true })
+  const effects = {
+    shadow: () => shadowDescriptor(false),
+    scanShadow: () => shadowDescriptor(true),
+    sphere: sphereDescriptor,
+    rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
+    shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
+    leafEdges: () =>
+      descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
+    extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
+    litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
+    barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
+    outfalls: () => descriptor(env, 'outfallVS', 'outfallFS', { depth: 'write', transparent: true }),
+    shards: () => descriptor(env, 'shardVS', 'shardFS', { depth: 'write' }),
+    forgePour: () =>
+      descriptor(forgeModule(), 'forgePourVS', 'forgePourFS', { depth: 'write', transparent: true }),
+    forgeSparks: () =>
+      descriptor(forgeModule(), 'forgeSparkVS', 'forgeSparkFS', { depth: 'read', transparent: true }),
+    shardGlow: () => descriptor(env, 'shardGlowVS', 'shardGlowFS', { depth: 'read', transparent: true }),
+    bolt: () => descriptor(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }),
+    bubble: () => descriptor(drops, 'bubbleVS', 'bubbleFS', { depth: 'write', transparent: true }),
+    motes: () => descriptor(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true }),
+    vapor: () => descriptor(drops, 'vaporVS', 'plumeFS', { depth: 'read', transparent: true }),
+    logs: () => descriptor(drops, 'logVS', 'logFS', { depth: 'write' }),
+    flame: () => descriptor(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
+    plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
+    weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
+    built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
+    glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: lens }),
+    glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
+    bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
+    crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
+    display: () => descriptor(grade, 'quad', 'display', { extra: finish, output: format }),
+    displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
+  }
+  const effect = (key: keyof typeof effects) => optional(key, effects[key])
   return {
-    prop: (item: SceneProp) =>
-      optional(propKey(item), () => device.createRenderPipeline(propDescriptor(item))),
-    warmProp(item: SceneProp) {
-      const key = propKey(item)
-      if (cache.has(key) || compiling.has(key)) return
-      compiling.add(key)
-      // A cut can arrive first. Keep its synchronous pipeline if it did.
-      void device.createRenderPipelineAsync(propDescriptor(item)).then(
-        (result) => {
-          compiling.delete(key)
-          if (!cache.has(key)) cache.set(key, result)
-        },
-        () => compiling.delete(key),
-      )
-    },
+    format,
+    masked: variants.masked,
+    shaped: variants.shaped,
+    warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
+    warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
+    warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
+    prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
     sphereInputs,
     get sphere() {
-      return optional('lenses', () => device.createRenderPipeline(sphereDescriptor()))
-    },
-    warmSpheres() {
-      if (cache.has('lenses') || compiling.has('lenses')) return
-      compiling.add('lenses')
-      void device.createRenderPipelineAsync(sphereDescriptor()).then(
-        (result) => {
-          compiling.delete('lenses')
-          if (!cache.has('lenses')) cache.set('lenses', result)
-        },
-        () => compiling.delete('lenses'),
-      )
+      return effect('sphere')
     },
     get rayLight() {
-      return optional('caustics', () =>
-        pipeline(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
-      )
+      return effect('rayLight')
     },
     get shutter() {
-      return optional('shutter', () => pipeline(grade, 'quad', 'shutterFS', { extra: finish }))
+      return effect('shutter')
     },
-    scanShadow,
+    get scanShadow() {
+      return effect('scanShadow')
+    },
     scanned: pipeline(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write' }),
     get leafEdges() {
-      return optional('leafEdges', () =>
-        pipeline(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
-      )
+      return effect('leafEdges')
     },
-    drawingOutput: (target: GPUTextureFormat) =>
-      optional('art:' + target, () =>
-        pipeline(grade, 'quad', 'finish', { extra: finish, output: target, drawing: true }),
-      ),
+    warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
+    drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
     get extended() {
-      return optional('extended', () => pipeline(grade, 'quad', 'finish', { output: FLOAT, extra: finish }))
+      return effect('extended')
     },
     globals,
+    postFrame,
+    skyFrame,
+    bankPhase,
     water,
     lens,
     bright,
     finish,
-    shadow,
+    get shadow() {
+      return effect('shadow')
+    },
     get litDrums() {
-      return optional('litDrums', () =>
-        pipeline(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
-      )
+      return effect('litDrums')
     },
     get barrels() {
-      return optional('barrels', () =>
-        pipeline(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
-      )
+      return effect('barrels')
     },
     get outfalls() {
-      return optional('outfalls', () =>
-        pipeline(env, 'outfallVS', 'outfallFS', { depth: 'write', transparent: true }),
-      )
+      return effect('outfalls')
     },
     get shards() {
-      return optional('shards', () => pipeline(env, 'shardVS', 'shardFS', { depth: 'write' }))
+      return effect('shards')
+    },
+    get forgePour() {
+      return effect('forgePour')
+    },
+    get forgeSparks() {
+      return effect('forgeSparks')
     },
     get shardGlow() {
-      return optional('shardGlow', () =>
-        pipeline(env, 'shardGlowVS', 'shardGlowFS', { depth: 'read', transparent: true }),
-      )
+      return effect('shardGlow')
     },
     get bolt() {
-      return optional('bolt', () => pipeline(drops, 'boltVS', 'boltFS', { depth: 'read', transparent: true }))
+      return effect('bolt')
     },
     get bubble() {
-      return optional('bubble', () =>
-        pipeline(drops, 'bubbleVS', 'bubbleFS', { depth: 'write', transparent: true }),
-      )
+      return effect('bubble')
     },
     get motes() {
-      return optional('motes', () =>
-        pipeline(drops, 'moteVS', 'moteFS', { depth: 'read', transparent: true }),
-      )
+      return effect('motes')
     },
     get vapor() {
-      return optional('vapor', () =>
-        pipeline(drops, 'vaporVS', 'plumeFS', { depth: 'read', transparent: true }),
-      )
+      return effect('vapor')
     },
     get logs() {
-      return optional('logs', () => pipeline(drops, 'logVS', 'logFS', { depth: 'write' }))
+      return effect('logs')
     },
     get flame() {
-      return optional('flame', () =>
-        pipeline(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
-      )
+      return effect('flame')
     },
     get plume() {
-      return optional('plume', () =>
-        pipeline(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
-      )
+      return effect('plume')
     },
     get weather() {
-      return optional('weather', () =>
-        pipeline(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
-      )
+      return effect('weather')
     },
     captureSky: pipeline(env, 'quad', 'captureSky'),
     filterSky: pipeline(env, 'quad', 'filterSky'),
     sky: pipeline(env, 'quad', 'atmosphere', { depth: 'read' }),
     get built() {
-      return optional('architecture', () =>
-        pipeline(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write' }),
-      )
+      return effect('built')
     },
-    rocks: pipeline(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write' }),
+    rocks: pipeline(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     get ice() {
-      return optional('ice', () => pipeline(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }))
+      return effect('ice')
     },
     get glisten() {
-      return optional('glisten', () =>
-        pipeline(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: lens }),
-      )
+      return effect('glisten')
     },
     curtain: pipeline(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: lens }),
     spray: pipeline(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     get glass() {
-      return optional('glass', () => pipeline(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }))
+      return effect('glass')
     },
     get bodies() {
-      return optional('bodies', () => pipeline(drops, 'solidVS', 'solidFS', { depth: 'write' }))
+      return effect('bodies')
     },
     get crown() {
-      return optional('crown', () =>
-        pipeline(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
-      )
+      return effect('crown')
     },
     pool: pipeline(surface, 'poolVS', 'poolFS', { extra: water }),
     bloom: pipeline(grade, 'quad', 'bloomFS', { extra: bright }),
     get display() {
-      return optional('display', () => pipeline(grade, 'quad', 'display', { extra: finish, output: format }))
+      return effect('display')
     },
     get displayHDR() {
-      return optional('displayHDR', () =>
-        pipeline(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
-      )
+      return effect('displayHDR')
     },
     output: pipeline(grade, 'quad', 'finish', { extra: finish, output: format }),
   }
 }
 
+function photographic(s: Settings) {
+  return s.look === 'Photorealistic' || s.look === 'Ultra photorealistic'
+}
+
 const noSphereCasts = new Float32Array(20)
 
-function targets(device: GPUDevice, w: number, h: number, quality: number) {
+const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
+
+function shadowFrame(s: Settings, time: number, miniature: boolean) {
+  if (s.space !== 'Gorge' || s.pattern !== 'None') return time
+  const plants = s.foliage && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
+  if (!plants && !s.skiff && !(s.tideWheel && s.tideDrive)) return 0
+  return Math.floor(time * plantShadowRate(s, miniature))
+}
+
+function shadowMap(device: GPUDevice, enabled: boolean, miniature: boolean) {
+  // Binding 3 always requires a depth view. Disabled shadows never sample it.
+  const side = enabled ? (miniature ? 768 : 3072) : 1
+  return device.createTexture({
+    label: 'Sun shadow depth',
+    size: [side, side],
+    format: DEPTH,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  })
+}
+
+function reflections(device: GPUDevice, width: number, height: number) {
+  const make = (label: string, format: GPUTextureFormat) => device.createTexture({
+    label,
+    format,
+    size: [width, height],
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  })
+  return { mirror: make('Reflection', FLOAT), mirrorZ: make('Reflection depth', DEPTH) }
+}
+
+function targets(device: GPUDevice, w: number, h: number, quality: number, mw: number, mh: number) {
   function make(label: string, format: GPUTextureFormat, divisor = 1, extra = 0) {
     return device.createTexture({
       label,
@@ -533,7 +657,6 @@ function targets(device: GPUDevice, w: number, h: number, quality: number) {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra,
     })
   }
-  const div = Math.max(quality === 2 ? 1 : quality === 0 ? 3 : 2, Math.max(w, h) / 3840)
   const mapWidth = w < 400 ? 128 : [256, 512, 1024][quality]!
   return {
     radiance: device.createTexture({
@@ -546,8 +669,7 @@ function targets(device: GPUDevice, w: number, h: number, quality: number) {
     opaque: make('Bed', FLOAT, 1, GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST),
     depth: make('Depth', DEPTH),
     color: make('Pool', FLOAT, 1, GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC),
-    mirror: make('Reflection', FLOAT, div),
-    mirrorZ: make('Reflection depth', DEPTH, div),
+    ...reflections(device, mw, mh),
     glow: make('Bloom', FLOAT, 4),
   }
 }
@@ -556,20 +678,27 @@ function targets(device: GPUDevice, w: number, h: number, quality: number) {
 class RenderAssets {
   private users = 0
   private readonly grids = new Map<number, GPUBuffer>()
-  readonly pipelines: ReturnType<typeof makePipelines>
   readonly scans: ReturnType<typeof uploadScans>
   readonly noise: GPUTexture
   readonly props: PropPass
+  private readonly bankFlags: GPUBuffer[]
+  readonly bankPasses: GPUBindGroup[]
   constructor(
     private readonly device: GPUDevice,
-    format: GPUTextureFormat,
+    readonly pipelines: ReturnType<typeof makePipelines>,
   ) {
-    this.pipelines = makePipelines(device, format)
+    this.bankFlags = [0, 1].map((v) => this.upload(new Uint32Array([v]), GPUBufferUsage.UNIFORM))
+    this.bankPasses = this.bankFlags.map((buffer) =>
+      device.createBindGroup({
+        layout: this.pipelines.bankPhase,
+        entries: [{ binding: 0, resource: { buffer } }],
+      }),
+    )
     this.scans = uploadScans(device)
     this.noise = randomTexture(device)
     this.props = new PropPass(this.pipelines.prop, (data) => this.upload(data, GPUBufferUsage.VERTEX))
   }
-  upload(data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags) {
+  upload(data: Float32Array | Uint16Array | Uint32Array, usage: GPUBufferUsageFlags) {
     const buf = this.device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true })
     new Uint8Array(buf.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
     buf.unmap()
@@ -583,11 +712,27 @@ class RenderAssets {
     }
     return grid
   }
+  // At most one stationary depth image across the main stage, a
+  // transition partner, live tiles and stills sharing these assets.
+  private stoneDepth?: GPUTexture
+  reserveDepth(side: number) {
+    if (this.stoneDepth) return
+    this.stoneDepth = this.device.createTexture({
+      label: 'Fixed stone depth', size: [side, side], format: DEPTH,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    })
+    return this.stoneDepth
+  }
+  releaseDepth() {
+    this.stoneDepth?.destroy()
+    delete this.stoneDepth
+  }
   retain() {
     this.users++
   }
   release() {
     if (--this.users) return
+    for (const flag of this.bankFlags) flag.destroy()
     this.props.destroy()
     this.scans.vertices.destroy()
     this.scans.indices.destroy()
@@ -603,8 +748,11 @@ export class Renderer {
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
   private readonly frameData = new Float32Array(4096)
+  private branches?: BranchDraw
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
   private bindings?: ReturnType<Renderer['makeBindings']>
+  private dyeAtlas?: DyeAtlas
+  private masks?: CoverageMaps
   private readonly field: Field
   private readonly roots = new Float32Array(32 * 4)
   private stone: GPUBuffer
@@ -613,36 +761,50 @@ export class Renderer {
   private bareArea: string
   private readonly bodyData = new Float32Array(MAX_BODIES * 12)
   private readonly bodies: GPUBuffer
-  private readonly shadow: GPUTexture
+  private shadow: GPUTexture
   private readonly noise: GPUTexture
   private readonly uniforms: GPUBuffer[]
   terrain: Terrain
   private bed: GPUBuffer
   private readonly shared: GPUBindingResource[]
-  private readonly sunGroup: GPUBindGroup
-  private architecture: { start: number; end: number }
+  private sunGroup?: GPUBindGroup
+  private architecture: LandscapeData['architecture']
+  private readonly banks = [new BankView(false), new BankView(true)]
   private counts: number[]
+  private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
   private history: GPUTexture | undefined
   private sunMap: GPUTexture | undefined
   private images?: ReturnType<typeof targets>
   private indices?: GPUBuffer
   private grid?: WaveGrid
+  private patterns?: WetFilm
   private darkroom?: {grid:WaveGrid; clock:OpticalClock}
   private spheres?: SpherePass
   private photoMirror: {batch:symbol; target:GPUTexture; time:number} | undefined
   private shadowKey = ''
+  private stoneLight = ''
+  private shadowTime = -Infinity
+  private fixedShadow?: { texture: GPUTexture; spans: number[] }
   private reset = false
   private previewVertices?: Float32Array
   private quality = -1
   private width = 0
   private height = 0
+
+  // Queue shared shader work while the worker builds the opening scene.
+  // No geometry or textures are held if loading is cancelled.
+  static begin(device: GPUDevice, format: GPUTextureFormat) {
+    const pipelines = makePipelines(device, format)
+    return (maps: GPUTexture, settings: Settings) =>
+      new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
+  }
   constructor(
     private readonly device: GPUDevice,
     format: GPUTextureFormat,
     private readonly maps: GPUTexture,
     settings: Settings,
-    private readonly assets = new RenderAssets(device, format),
+    private readonly assets = new RenderAssets(device, makePipelines(device, format)),
     private readonly miniature = false,
     staged = false,
     prepared?: LandscapeData,
@@ -655,10 +817,12 @@ export class Renderer {
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
     this.bareArea = settings.foliage ? fieldKey({ ...settings, foliage: false }) : this.area
-    const { vertices, solidCount, withoutHemp, terrain, field, architecture } = prepared ?? landscapes.read(settings, this.miniature)
+    const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
+      prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
+    this.hemp = hemp
     this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
@@ -674,11 +838,7 @@ export class Renderer {
       size: this.bodyData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
-    this.shadow = device.createTexture({
-      size: miniature ? [768, 768] : [3072, 3072],
-      format: DEPTH,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
+    this.shadow = shadowMap(device, settings.shadows, miniature)
     this.noise = assets.noise
     const linear = device.createSampler({
       magFilter: 'linear',
@@ -700,7 +860,6 @@ export class Renderer {
       }),
     )
     this.shared = [this.noise.createView(), linear, this.view(this.shadow), compare, { buffer: this.bodies }]
-    this.sunGroup = this.group(this.p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
   }
   preview(format: GPUTextureFormat, s: Settings, prepared?: LandscapeData) {
     return new Renderer(this.device, format, this.maps, s, this.assets, true, false, prepared)
@@ -711,9 +870,9 @@ export class Renderer {
   matches(s: Settings) {
     return (s.foliage ? this.area : this.bareArea) === fieldKey(s)
   }
-  prefetch(s: Settings) {
-    if (s.orbCount > 0) this.p.warmSpheres()
+  prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
+    if (compile) this.hint(s, false)
   }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
@@ -730,31 +889,71 @@ export class Renderer {
   private birdLevel(s: Settings) {
     return Math.min(this.miniature ? 1 : 2, plumageLevels.indexOf(s.birdDetail))
   }
-  warm(s: Settings, morph: boolean) {
-    if (s.orbCount > 0) this.p.warmSpheres()
-    this.assets.props.warm(s, this.birdLevel(s), this.p.warmProp)
-    const q = detail.indexOf(s.quality)
-    this.waves(q)
-    if (this.architecture.start < this.architecture.end) void this.p.built
-    if (morph) {
-      if (drawingLooks.some((mode) => mode === s.look)) this.p.drawingOutput(FLOAT)
-      else void this.p.extended
+  // Start compiling while geometry is prepared. Keep mesh allocation
+  // and grid changes confined to the actual incoming renderer.
+  private hint(s: Settings, morph: boolean, staged = false) {
+    const { p } = this
+    const sends = coverageUniforms(s)
+    const shaped = sends[0] ? !!sends[1] : undefined
+    const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+    if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
+    else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
+    const falling = s.flow > 0 || s.freeze > 0 || s.riverEnabled
+    if (shaped !== undefined) {
+      for (const pipeline of [p.rocks, p.scanned, p.sky, p.pool]) p.warmCoverage(pipeline, shaped)
+      if (falling) p.warmCoverage(p.curtain, shaped)
+      if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
-    if (s.freeze > 0) void this.p.ice
-    if (s.barrelCount > 0) void this.p.barrels
-    if (s.outfallCount > 0) void this.p.outfalls
+    // During a manual cut the new bank may still be in the worker.
+    const built = staged ? this.architecture.start < this.architecture.end :
+      s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
+      s.outfallCount || s.barrelCount || s.hallBays || s.maskScale || s.signalTower || s.tideWheel ||
+      s.skiff || s.jetty || machinePresent(s)
+    if (built) p.warm('built', shaped)
+    if (s.shadows) {
+      p.warm('shadow')
+      p.warm('scanShadow')
+    }
+    if (s.orbCount >= 0.5) p.warm('sphere', shaped)
+    if (s.freeze > 0) p.warm('ice', shaped)
+    if (s.barrelCount > 0) p.warm('barrels', shaped)
+    if (s.outfallCount > 0) p.warm('outfalls', shaped)
     if (s.shardCount > 0) {
-      void this.p.shards
-      if (s.shardGlow > 0) void this.p.shardGlow
+      p.warm('shards', shaped)
+      if (s.shardGlow > 0) p.warm('shardGlow', shaped)
+    }
+    if (s.oreForge) {
+      p.warm('forgePour', shaped)
+      p.warm('forgeSparks', shaped)
     }
     if (s.fire) {
-      void this.p.logs
-      void this.p.flame
-      void this.p.plume
+      p.warm('logs', shaped)
+      p.warm('flame', shaped)
+      p.warm('plume', shaped)
     }
-    if (s.weather !== 'Clear' || s.leafFall) void this.p.weather
-    if (s.rayFocus) void this.p.rayLight
-    if (s.shutter) void this.p.shutter
+    if (boiling(s).heat) {
+      p.warm('bubble', shaped)
+      p.warm('vapor', shaped)
+    }
+    if (moteBatches(s).length) p.warm('motes', shaped)
+    if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
+    if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    if (photographic(s)) {
+      if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
+      if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
+        p.warm('leafEdges', shaped)
+    }
+    if (s.rayFocus) p.warm('rayLight')
+    if (s.shutter) p.warm('shutter')
+    const filtered = s.filter !== 'None' && s.filterMix > 0
+    if (filtered) p.warm(morph ? 'displayHDR' : 'display')
+    if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
+    else if (morph || filtered) p.warm('extended')
+  }
+  warm(s: Settings, morph: boolean) {
+    this.hint(s, morph, true)
+    if (s.patternMix) preparePatterns(this.device)
+    this.waves(detail.indexOf(s.quality))
   }
   compositeTarget(w: number, h: number, budget: number, exact = false) {
     const [width, height] = exact ? [w, h] as const : incomingDimensions(w, h, budget)
@@ -786,6 +985,7 @@ export class Renderer {
     atlas: GPUTextureView,
     destination: GPUTexture,
     galaxy: GPUTextureView,
+    world?: GPUTexture,
   ) {
     const { p } = this
     const opaque = this.view(rt.opaque),
@@ -796,13 +996,43 @@ export class Renderer {
     const history = this.history,
       sunMap = this.sunMap
     const trails = history ? this.view(history) : glow
-    const levels = Array.from({ length: rt.radiance.mipLevelCount }, (_, baseMipLevel) =>
-      rt.radiance.createView({ baseMipLevel, mipLevelCount: 1 }),
-    )
+    const patterns = this.patterns
+    const masks = this.masks
+    const dry = masks ? this.view(masks.dry) : galaxy
+    const wet = masks ? this.view(masks.wet) : galaxy
+    const matte = masks?.matte ? this.view(masks.matte) : galaxy
+    const dye = this.dyeAtlas?.view ?? galaxy
+    // A reflection toggle, mask or transition can rebind the scene
+    // without changing the source views or the six sky attachments.
+    const reuseSky: boolean = this.bindings?.rt.radiance === rt.radiance &&
+      this.bindings.atlas === atlas && this.bindings.galaxy === galaxy
+    const levels: GPUTextureView[] = reuseSky ? this.bindings!.levels :
+      Array.from({ length: rt.radiance.mipLevelCount }, (_, baseMipLevel) =>
+        rt.radiance.createView({ baseMipLevel, mipLevelCount: 1 }),
+      )
+    const camera = [
+      { binding: 0, resource: { buffer: this.uniforms[0]! } },
+      { binding: 1, resource: this.shared[0]! },
+      { binding: 2, resource: this.shared[1]! },
+    ]
+    const skyKey: string = reuseSky ? this.bindings!.skyKey : ''
+    const skyInputs: GPUBindGroup[] = reuseSky ? this.bindings!.skyInputs :
+      levels.map((_, i) =>
+        this.device.createBindGroup({
+          layout: p.skyFrame,
+          entries: [
+            ...camera,
+            { binding: 7, resource: atlas },
+            { binding: 8, resource: galaxy },
+            // Never sample the attachment. Capture binds a spare 2D
+            // view, subsequent levels use only mip i-1.
+            { binding: 9, resource: levels[i - 1] ?? galaxy },
+          ],
+        }),
+      )
     const waves = new Map<
       GPUBuffer,
       {
-        skyInputs: GPUBindGroup[]
         globals: GPUBindGroup[]
         water: GPUBindGroup
         rays: GPUBindGroup | undefined
@@ -811,41 +1041,50 @@ export class Renderer {
     return {
       rt,
       levels,
+      skyKey,
+      skyInputs,
+      frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
+      // Neither pass needs the wave buffer. Reuse even when it flips.
+      post: this.device.createBindGroup({
+        layout: p.postFrame,
+        entries: [
+          ...camera,
+          { binding: 3, resource: this.shared[2]! },
+          { binding: 4, resource: this.shared[3]! },
+          { binding: 9, resource: this.view(rt.radiance) },
+          { binding: 10, resource: world ? this.view(world) : galaxy },
+        ],
+      }),
       atlas,
       galaxy,
       destination,
+      world,
+      patterns,
+      dye,
+      masks,
       history,
       sunMap,
-      shutter: history ? this.group(p.finish, [color, depth, glow, trails, glow]) : undefined,
-      scan: this.device.createBindGroup({
+      shutter: history ? this.group(p.finish, [color, depth, glow, trails, glow, dry, wet, matte]) : undefined,
+      scan: this.shadow.width > 1 ? this.device.createBindGroup({
         layout: p.scanShadow.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: this.uniforms[0]! } },
           { binding: 2, resource: this.shared[1]! },
           { binding: 7, resource: atlas },
         ],
-      }),
+      }) : undefined,
       lens: this.group(p.lens, [opaque]),
       curtain: this.group(p.lens, [color]),
-      bright: this.group(p.bright, [color, depth]),
-      finish: this.group(p.finish, [color, depth, glow, incoming, trails]),
-      display: this.group(p.finish, [opaque, depth, glow, incoming, trails]),
+      bright: this.device.createBindGroup({
+        layout:p.bright,entries:[{binding:0,resource:color},{binding:1,resource:depth},
+          {binding:5,resource:dry},{binding:6,resource:wet},{binding:7,resource:matte}],
+      }),
+      finish: this.group(p.finish, [color, depth, glow, incoming, trails, dry, wet, matte]),
+      display: this.group(p.finish, [opaque, depth, glow, incoming, trails, dry, wet, matte]),
       forGrid: (buffer: GPUBuffer) => {
         let groups = waves.get(buffer)
         if (!groups) {
           groups = {
-            // A render attachment must never also be visible as an input.
-            // The first draw binds a spare 2D view, then only mip i-1.
-            skyInputs: levels.map((_, i) =>
-              this.group(p.globals, [
-                { buffer: this.uniforms[0]! },
-                ...this.shared,
-                { buffer },
-                atlas,
-                galaxy,
-                levels[i - 1] ?? galaxy,
-              ]),
-            ),
             globals: this.uniforms.map((uniform) =>
               this.group(p.globals, [
                 { buffer: uniform },
@@ -854,6 +1093,9 @@ export class Renderer {
                 atlas,
                 galaxy,
                 this.view(rt.radiance),
+                world ? this.view(world) : galaxy,
+                patterns?.view ?? galaxy,
+                dye,
               ]),
             ),
             water: this.group(p.water, [
@@ -879,26 +1121,47 @@ export class Renderer {
       },
     }
   }
+  private releaseFixedShadow() {
+    if (this.fixedShadow) this.assets.releaseDepth()
+    delete this.fixedShadow
+    this.stoneLight = ''
+  }
   clear() {
     this.reset = true
   }
   private timer?: RenderTimer
   gpuSample: ((ms: number) => void) | undefined
+  gradePreview: GradePreview | undefined
+  private colorScope?: ColorScope
+  private sampledGrade: number | undefined
+  get inkTurns() {
+    return this.optics.inkTurns
+  }
+  readColorScope() {
+    if (!this.images || this.bindings?.rt !== this.images || this.sampledGrade === undefined) return
+    this.colorScope ??= new ColorScope(this.device)
+    return this.colorScope.read(this.images.color, this.sampledGrade)
+  }
   private probe?: PixelProbe
-  inspect(point: ProbePoint, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
+  inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
     if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
     this.probe ??= new PixelProbe(this.device)
-    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim)
+    return this.probe.read(point, output, this.images.depth, this.images.color, this.grid, camera, s, sim, this.masks)
   }
   destroy() {
+    this.masks?.destroy()
+    this.dyeAtlas?.destroy()
     this.timer?.dispose()
     this.probe?.destroy()
+    this.colorScope?.destroy()
     this.spheres?.destroy()
     this.history?.destroy()
     this.sunMap?.destroy()
+    this.releaseFixedShadow()
     this.assets.release()
     this.field.destroy()
     this.grid?.destroy()
+    this.patterns?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -913,6 +1176,11 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
+    this.releaseFixedShadow()
+    this.dyeAtlas?.destroy()
+    delete this.dyeAtlas
+    this.masks?.destroy()
+    delete this.masks
     this.darkroom?.grid.destroy()
     delete this.darkroom
     this.photoMirror = undefined
@@ -929,6 +1197,7 @@ export class Renderer {
     for (const texture of Object.values(this.images ?? {})) texture.destroy()
     this.images = previous.images
     delete previous.images
+    delete previous.bindings
     this.width = previous.width
     this.height = previous.height
     this.quality = previous.quality
@@ -941,15 +1210,69 @@ export class Renderer {
       this.indices = this.assets.grid(n)
     }
   }
-  private setup(w: number, h: number, q: number, frozen = false) {
+  private setup(w: number, h: number, q: number, reflect: boolean, frozen: boolean) {
     // A print can use denser geometry but must keep the exact live wave buffers.
     if (!frozen || !this.grid) this.waves(q)
-    if (w !== this.width || h !== this.height || q !== this.quality) {
+    const div = Math.max(q === 2 ? 1 : q === 0 ? 3 : 2, Math.max(w, h) / 3840)
+    const mw = reflect ? Math.ceil(w / div) : 1
+    const mh = reflect ? Math.ceil(h / div) : 1
+    if (!this.images || w !== this.width || h !== this.height || q !== this.quality) {
       for (const tex of Object.values(this.images ?? {})) tex.destroy()
-      this.images = targets(this.device, w, h, q)
+      this.images = targets(this.device, w, h, q, mw, mh)
       this.width = w
       this.height = h
       this.quality = q
+    } else if (this.images.mirror.width !== mw || this.images.mirror.height !== mh) {
+      // An inactive mirror still needs a binding. A black texel also
+      // prevents residual highlights from a previous world or setting.
+      this.images.mirror.destroy()
+      this.images.mirrorZ.destroy()
+      this.images = { ...this.images, ...reflections(this.device, mw, mh) }
+    }
+  }
+
+  // displace() collapses each hidden fan to one point. Skip only
+  // those whole runs. Keep firstVertex and wire coordinates intact for
+  // visible plants, trailing vines and the separately shaded buildings.
+  private bankVertices(pass: GPURenderPassEncoder, limit: number, density: number, start = 0) {
+    if (density < 1) {
+      for (const fan of this.hemp) {
+        if (fan.first >= limit) break
+        if (fan.threshold < density) continue
+        if (fan.first > start) pass.draw(fan.first - start, 1, start)
+        start = fan.end
+      }
+    }
+    if (start < limit) pass.draw(limit - start, 1, start)
+  }
+  private drawGaps(pass: GPURenderPassEncoder, hidden?: readonly number[]) {
+    let first = 0
+    if (hidden) {
+      for (let i = 0; i < hidden.length; i += 2) {
+        const stop = hidden[i]!
+        if (first < stop) pass.draw(stop - first, 1, first)
+        first = hidden[i + 1]!
+      }
+    }
+    return first
+  }
+  // Keep the vertex pipeline, depth test and primitive order identical
+  // for both draws. The first fills depth for solids only. The second
+  // replaces every provisional pixel using the normal less-equal test.
+  private drawBanks(
+    pass: GPURenderPassEncoder, limit: number, density: number, depthOnly: boolean,
+    variant: Variant = ordinary, hidden?: readonly number[],
+  ) {
+    const { start, end } = this.architecture
+    pass.setPipeline(variant(this.p.rocks))
+    pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
+    const first = this.drawGaps(pass, hidden)
+    if (start === end) this.bankVertices(pass, limit, density, first)
+    else {
+      if (first < start) pass.draw(start - first, 1, first)
+      if (limit > end) this.bankVertices(pass, limit, density, end)
+      pass.setPipeline(variant(this.p.built))
+      pass.draw(end - start, 1, start)
     }
   }
 
@@ -959,11 +1282,8 @@ export class Renderer {
     const area = fieldKey(s)
     if (area !== (s.foliage ? this.area : this.bareArea)) {
       this.uploadQueue = undefined
-      const { vertices, solidCount, withoutHemp, terrain, field, architecture } = prepared ?? landscapes.read(
-        s,
-        this.miniature,
-        this.previewVertices,
-      )
+      const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
+        prepared ?? landscapes.read(s, this.miniature, this.previewVertices)
       if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
       // A planted mesh already contains the bare prefix. Going the other
       // way can require more vertices, but the water and collision bed stay.
@@ -973,6 +1293,7 @@ export class Renderer {
       this.bareArea = bareArea
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
+      this.hemp = hemp
       this.terrain = terrain
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
@@ -985,6 +1306,7 @@ export class Renderer {
         this.stone = this.assets.upload(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST)
       }
       this.shadowKey = ''
+      this.releaseFixedShadow()
       if (changedBed) {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
         this.clear()
@@ -1003,15 +1325,29 @@ export class Renderer {
     displayFormat = output.format,
     effect?: import('../sim/slides').SlideFrame,
     display?: DisplayPass,
+    layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
   ) {
+    const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
     const { device, p } = this
-    const w = output.width,
-      h = output.height
+    const w = layer?.source ? layer.width : output.width,
+      h = layer?.source ? layer.height : output.height
     this.syncTerrain(s, sim)
     this.stageUpload()
     const film = camera.film
-    this.setup(w, h, q, !!film)
+    const inspecting = film ? undefined : this.gradePreview
+    // Magma, mud and blood retain an intrinsic reflection in poolFS.
+    const reflect =
+      shareOf(s, 'Blood') > 0 ||
+      (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
+    this.setup(w, h, q, reflect, !!film)
+    const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
+    if (this.masks && (!sends[0] || this.masks.width!==w || this.masks.height!==h || !!this.masks.matte!==!!sends[1])) {
+      this.masks.destroy()
+      delete this.masks
+    }
+    if (sends[0]) this.masks ??= new CoverageMaps(device,w,h,!!sends[1])
+    const masks=this.masks
     const rt = this.images!
     const motion = film?.offset.motion
     const live = this.grid!
@@ -1024,13 +1360,20 @@ export class Renderer {
       this.history.destroy()
       this.history = undefined
     }
-    if (!film && s.shutter && !this.history) {
+    if (!film && !layer?.source && s.shutter && !this.history) {
       this.history = device.createTexture({
         label: 'Exposure history',
         size: [w, h],
         format: FLOAT,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       })
+    }
+    if ((this.shadow.width > 1) !== s.shadows) {
+      this.shadow.destroy()
+      this.shadow = shadowMap(device, s.shadows, this.miniature)
+      this.shared[2] = this.view(this.shadow) // global binding 3
+      this.shadowKey = ''
+      delete this.bindings
     }
     const side = grid.n * 2
     if (this.sunMap && (!s.rayFocus || this.sunMap.width !== side)) {
@@ -1059,12 +1402,44 @@ export class Renderer {
     const optics = clock.tick(sim.time + exposureStep, s)
     if (!q) optics[3] = 0
     optics[18] = side
-    optics[19] = +(s.shutter > 0)
+    optics[19] = +(s.shutter > 0 && !inspecting)
+    const resetPatterns = this.reset
     if (this.reset && !motion) {
       grid.clear(cmd)
       this.reset = false
     }
     grid.advance(cmd, sim, s, steps)
+    // All photo rays, including long exposures and Ultra overrides, read
+    // the same live pigment. The shutter only animates the waterline.
+    if (!film) {
+      const side = patternSide(q, this.miniature)
+      // Keep a modulated field across brief zero crossings, but release
+      // both surfaces on a plain bypass, a scene reset or a detail change.
+      const bypass = !s.patternMix && (!s.routes.patternMix || resetPatterns)
+      if (this.patterns && (bypass || this.patterns.side !== side)) {
+        this.patterns.destroy()
+        delete this.patterns
+        sim.patterns.reset()
+      }
+      if (s.patternMix) {
+        this.patterns ??= new WetFilm(device, side)
+        this.patterns.advance(cmd, grid, s, sim, steps, resetPatterns)
+      } else this.patterns?.silence(sim)
+    }
+    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain)
+    // A dry manual dropper needs no map. Retain it between automatic
+    // pulses to avoid allocation churn. A blank paper or mask can stand alone.
+    const pigment = s.dyeEnabled && s.riverEnabled && (s.dyeMask || s.dyePaper ||
+      (s.dyeOpacity && (sim.dye.rows.length || (this.dyeAtlas && s.dyeFeed === 'Pulse' && s.dyeDose))))
+    const dyeSize = !pigment ? 0 : this.miniature ? 192 : film ? 1536 : [384, 768, 1024][q]!
+    if (this.dyeAtlas && this.dyeAtlas.size !== dyeSize) {
+      this.dyeAtlas.destroy()
+      delete this.dyeAtlas
+    }
+    if (dyeSize) {
+      this.dyeAtlas ??= new DyeAtlas(device, dyeSize)
+      this.dyeAtlas.update(cmd, sim.dye, s)
+    }
     const rad = Math.PI / 180,
       lightning = flash(s, sim.time),
       heat = boiling(s)
@@ -1078,13 +1453,17 @@ export class Renderer {
       this.bindings?.rt !== rt ||
       this.bindings.atlas !== atlas ||
       this.bindings.galaxy !== galaxy ||
+      this.bindings.dye !== (this.dyeAtlas?.view ?? galaxy) ||
       this.bindings.destination !== destination ||
+      this.bindings.world !== world ||
+      this.bindings.masks !== masks ||
+      this.bindings.patterns !== this.patterns ||
       this.bindings.history !== this.history ||
       this.bindings.sunMap !== this.sunMap
     )
-      this.bindings = this.makeBindings(rt, atlas, destination, galaxy)
+      this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
     const bindings = this.bindings
-    const { skyInputs, globals, water: waterGroup, rays } = bindings.forGrid(grid.current)
+    const { globals, water: waterGroup, rays } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     sun.setFromSphericalCoords(1, ((90 - s.elevation) * Math.PI) / 180, ((180 - s.sun) * Math.PI) / 180)
     lamp.position.copy(sun).multiplyScalar(46)
@@ -1102,13 +1481,8 @@ export class Renderer {
     const discharge = riverFlow(s)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
-    const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 &&
-      (s.look === 'Photorealistic' || s.look === 'Ultra photorealistic')
+    const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photographic(s)
 
-    // Magma, mud and blood retain an intrinsic reflection in poolFS.
-    const reflect =
-      shareOf(s, 'Blood') > 0 ||
-      (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
     // Reflections are a secondary screen texture. Re-rasterizing it at
     // different subpixel phases repeats the pass grid inside highlights.
     // Freeze it at the unshifted lens, separately for each side of a mix.
@@ -1118,10 +1492,16 @@ export class Renderer {
       previous.target===rt.mirror && previous.time===sim.time)
     const checker = sim.syncChecker(s)
     const cityService = skyService(s, sim.time)
+    const forgeData = forgeUniforms(s, sim.forge, sim.time)
+    const impactAge = forgeData[2] ?? 10
     if (s.orbCount >= 0.5) this.spheres ??= new SpherePass(device, p.sphereInputs)
     const spheres = s.orbCount >= 0.5 ? this.spheres : undefined
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel) ?? noSphereCasts
     const dt = sim.fractionalTime
+    const planted = s.foliage && this.terrain.branches?.length
+    if (planted) this.branches ??= new BranchDraw()
+    const branches = planted ? this.branches : undefined
+    branches?.update(s, sim, plantShadowRate(s, this.miniature))
     {
       const values = [
         ...camera.vp.elements,
@@ -1425,7 +1805,7 @@ export class Renderer {
         orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
         0,
         0,
-        ...lampUniforms(s),
+        ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
         s.batSize,
         s.sigil,
@@ -1515,18 +1895,22 @@ export class Renderer {
         ...sprayUniforms(s, shape),
         ...veilUniforms(s),
         ...growthUniforms(s, sim.time),
+        ...(branches?.frame ?? bareBranches),
         ...illuminationUniforms(s),
         ...fireUniforms(s),
-        ...meridianUniforms(s),
+        ...waterfrontUniforms(s),
+        ...forgeData,
         ...stationUniforms(s),
         ...foundryUniforms(s, sim.drumFires.heat),
         ...sim.drumFires.uniforms(),
         ...effluentUniforms(s),
         ...liminalUniforms(s),
+        ...galleryData(s,clock,camera.reducedMotion),
         ...machinesUniforms(s),
         ...sunsUniforms(s),
         ...printmakingUniforms(s),
         ...maskUniforms(s),
+        ...fangUniforms(s, this.terrain),
         ...drawingUniforms(s),
         ...syrupUniforms(s),
         ...sheetUniforms(s, this.miniature),
@@ -1535,7 +1919,7 @@ export class Renderer {
         ...orbitUniforms(s),
         ...checkerUniforms(s, checker, dt, checker ? sim.poolLevel(s, checker.p.x, checker.p.z) : 0),
         ...industrialUniforms(s),
-        ...webWorldUniforms(s),
+        ...webWorldUniforms(s,clock.sailTurns),
         ...sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat),
         ...idleUniforms(s),
         ...planetariumUniforms(s),
@@ -1551,6 +1935,14 @@ export class Renderer {
         s.syrupScatter,
         s.syrupPearls,
         s.syrupLens,
+        ...patternUniforms(s, this.patterns?.side ?? 0),
+        ...gradeUniforms(s, inspecting),
+        ...printUniforms(s, inspecting || s.gradeBypass ? 0 : s.gradeMix / 100),
+        ...inkUniforms(s, clock.inkTurns),
+        ...revealUniforms(s, layer?.source === false ? layer : undefined),
+        ...sends,
+        ...dyeUniforms(s, sim.dye, !!this.dyeAtlas),
+        ...dividerUniforms(s),
         scaleX,
         scaleY,
         dx,
@@ -1613,7 +2005,8 @@ export class Renderer {
       }
     }
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
-    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]! - (branches?.hidden ?? 0)
+    const density = Math.fround(s.hemp / 100)
     const z = (image: GPUTexture): GPURenderPassDepthStencilAttachment => ({
       view: this.view(image),
       depthClearValue: 1,
@@ -1626,8 +2019,14 @@ export class Renderer {
         stream?.detailed,
         s.cityBasin ? cityService.join() : '',
         s.foliageFilter,
+        s.plantVariation,
+        s.fanPower
+          ? [s.fanPower, s.fanX, s.fanY, s.fanZ, s.fanYaw, s.fanTilt, s.fanLength, s.fanRadius,
+            s.fanSpread, s.fanPulse, s.fanHz].join()
+          : '',
         s.plantAge,
         s.growSeconds,
+        s.growStart,
         s.growFront,
         s.growWave,
         s.growCycle,
@@ -1640,6 +2039,8 @@ export class Renderer {
         s.vineSize,
         s.vineWind,
         s.vineFruit,
+        branches?.revision,
+        branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
         s.riverRiffles,
@@ -1656,14 +2057,8 @@ export class Renderer {
         s.space,
         s.foliage,
         s.warp,
-        s.orrery ? s.meridianDial : 0,
-        s.tideWheel || s.orrery ? s.tideDrive : 0,
-        s.space === 'Gorge' && s.pattern === 'None'
-          ? Math.floor(sim.time * (this.miniature ? 2 : s.quality === 'Low' ? 8 : 20)) *
-            (s.skiff || ((s.tideWheel || s.orrery) && s.tideDrive)
-              ? 1
-              : Math.min(1, s.sway) * Number(s.foliage))
-          : sim.time,
+        s.tideWheel ? s.tideDrive : 0,
+        shadowFrame(s, sim.time, this.miniature),
         s.shrubs,
         s.grass,
         s.hemp,
@@ -1688,14 +2083,46 @@ export class Renderer {
         s.frequency,
         s.folds,
       ].join('/')
+    const fixedLight = shadowKey && !this.miniature && q > 0 && s.space === 'Gorge' && s.pattern === 'None' &&
+      s.foliage && s.sway && this.architecture.start >= 400000 ? s.sun + '/' + s.elevation : ''
+    if (this.stoneLight !== fixedLight) this.releaseFixedShadow()
     if (shadowKey && this.shadowKey !== shadowKey) {
-      const pass = cmd.beginRenderPass({ colorAttachments: [], depthStencilAttachment: z(this.shadow) })
-      pass.setPipeline(p.shadow)
-      pass.setBindGroup(0, this.sunGroup)
-      pass.setVertexBuffer(0, this.stone)
-      pass.draw(count)
-      pass.setBindGroup(0, bindings.scan)
-      this.field.draw(pass, p.scanShadow, s.foliage)
+      this.sunGroup ??= this.group(p.shadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
+      const sunGroup = this.sunGroup
+      const beginDepth = (image: GPUTexture, depthLoadOp: GPULoadOp) => {
+        const pass = cmd.beginRenderPass({
+          colorAttachments: [], depthStencilAttachment: { ...z(image), depthLoadOp },
+        })
+        pass.setPipeline(p.shadow)
+        pass.setBindGroup(0, sunGroup)
+        pass.setVertexBuffer(0, this.stone)
+        return pass
+      }
+      // Wait for a second animated refresh with the same light. Camera
+      // motion cannot change the depth of fixed stone in light space.
+      if (fixedLight && this.stoneLight === fixedLight && sim.time > this.shadowTime && !this.fixedShadow) {
+        const texture = this.assets.reserveDepth(this.shadow.width)
+        if (texture) {
+          const spans = fixedBanks(this.architecture.bounds)
+          const pass = beginDepth(texture, 'clear')
+          for (let i = 0; i < spans.length; i += 2)
+            pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
+          pass.setBindGroup(0, bindings.scan!)
+          this.field.draw(pass, p.scanShadow, false)
+          pass.end()
+          this.fixedShadow = { texture, spans }
+        }
+      }
+      this.stoneLight = fixedLight
+      this.shadowTime = sim.time
+      const fixed = this.fixedShadow
+      if (fixed) cmd.copyTextureToTexture(
+        { texture: fixed.texture }, { texture: this.shadow }, [this.shadow.width, this.shadow.height],
+      )
+      const pass = beginDepth(this.shadow, fixed ? 'load' : 'clear')
+      this.bankVertices(pass, count, density, this.drawGaps(pass, fixed?.spans))
+      pass.setBindGroup(0, bindings.scan!)
+      this.field.draw(pass, p.scanShadow, s.foliage, undefined, !!fixed)
       pass.end()
       this.shadowKey = shadowKey
     }
@@ -1705,80 +2132,130 @@ export class Renderer {
       storeOp: 'store',
       clearValue: [0, 0, 0, 1],
     })
+    const sceneColors=(target:GPUTexture,load:GPULoadOp='load') => {
+      const colors=[color(target,load)]
+      if (masks) {
+        colors.push(color(masks.dry,load),color(masks.wet,load))
+        if (masks.matte) colors.push(color(masks.matte,load))
+      }
+      return colors
+    }
+    const primary=masks?.matte ? p.shaped : masks ? p.masked : ordinary
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
-    const sampleTime = this.gpuSample
+    const sampleTime = layer?.source ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
       this.timer ??= new RenderTimer(device)
       timer = this.timer
     }
-    for (const [level, view] of bindings.levels.entries()) {
-      const pass = cmd.beginRenderPass({
-        label: level ? 'Filter sky' : 'Capture sky',
-        ...(timer && level === 0 ? timer.start() : {}),
-        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-      })
-      pass.setBindGroup(0, skyInputs[level]!)
-      pass.setPipeline(level === 0 ? p.captureSky : p.filterSky)
-      pass.draw(3)
-      pass.end()
+    // A frozen Photo moves only the projection. The sun footprints
+    // use world coordinates. Sky capture uses directions at one pose.
+    // A new batch, shutter motion, wave step or streamed layer starts over.
+    const frozen = !motion && !steps ? film?.offset.batch : undefined
+    const previousLight = bindings.frozen
+    const mask = stream?.mask ?? 0xffffff
+    const sameLight = !!frozen && !resetPatterns && previousLight?.batch === frozen &&
+      previousLight.time === sim.time && previousLight.waves === grid.current && previousLight.mask === mask
+    const skyKey = staticSkyKey(s, fullHeight, mask, lightning.power)
+    const captureSky = !sameLight && (!skyKey || skyKey !== bindings.skyKey)
+    if (captureSky) {
+      for (const [level, view] of bindings.levels.entries()) {
+        const pass = cmd.beginRenderPass({
+          label: level ? 'Filter sky' : 'Capture sky',
+          ...(timer && level === 0 ? timer.start() : {}),
+          colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        })
+        pass.setBindGroup(0, bindings.skyInputs[level]!)
+        pass.setPipeline(level === 0 ? p.captureSky : p.filterSky)
+        pass.draw(3)
+        pass.end()
+      }
+      bindings.skyKey = skyKey
     }
     const clouds = moteBatches(s, sim)
     const flowing = sim.transit.flowing(s, discharge)
+    const drips =
+      flowing && s.freeze < 100 && s.maskScale > 0 && s.maskDrips > 0 &&
+      Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
     const sprayCount = s.freeze < 100 && s.spray > 0 && flowing ? [2600, 8500, 24000][q]! : 0
+    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      if (!sprayCount && !drips) return
+      pass.setPipeline(variant(p.spray))
+      // sprayVS reserves separate instance ranges for spray, bubbles
+      // and four pairs of drops. Keep both views on the same IDs.
+      if (sprayCount) pass.draw(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
+      if (!mirror && sprayCount && s.bubbleRadius > 0) pass.draw(6, sprayCount, 0, 32768)
+      if (drips) pass.draw(6, 8, 0, 65536)
+    }
     const hearth = s.fire || sim.hearth.state !== 'Ready'
-    const flames = hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
+    const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
+    const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
+    const flames = s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
-    const drawHeat = (pass: GPURenderPassEncoder) => {
+    const drawHeat = (pass: GPURenderPassEncoder, variant:Variant) => {
+      if (s.oreForge) {
+        pass.setPipeline(variant(p.forgeSparks))
+        if (s.forgeHeat > 0) {
+          if (s.tideWheel && s.forgeSparks && impactAge < 1)
+            pass.draw(6, Math.ceil(3.6 * s.forgeSparks))
+          if (s.forgeBlast) pass.draw(6, Math.ceil(124 * s.forgeBlast), 0, 512)
+          if (tap) pass.draw(6, Math.ceil(71 * s.forgeTap), 0, 1536)
+        }
+        if (race) pass.draw(6, Math.ceil(248 * s.forgeRace), 0, 1024)
+      }
       if (hearth) {
         if ((s.fire && sim.quench.burn > 0) || sim.hearth.heat > 0.04) {
-          pass.setPipeline(p.flame)
+          pass.setPipeline(variant(p.flame))
           if (s.fire && sim.quench.burn > 0) pass.draw(6, 1)
           if (sim.hearth.heat > 0.04) pass.draw(6, 1, 0, 1)
         }
-        pass.setPipeline(p.plume)
+        pass.setPipeline(variant(p.plume))
         pass.draw(6, 384)
       }
       if (burningDrums && s.barrelFlame > 0) {
-        pass.setPipeline(p.litDrums)
+        pass.setPipeline(variant(p.litDrums))
         pass.draw(6, solidCount)
       }
       if (sim.drumFires.steaming) {
-        pass.setPipeline(p.plume)
+        pass.setPipeline(variant(p.plume))
         pass.draw(6, 8 * 32, 0, 384)
       }
     }
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
+      const variant = i ? ordinary : primary
       let pass = cmd.beginRenderPass({
-        colorAttachments: [color(i ? rt.mirror : rt.opaque)],
+        // A cached sky leaves this as the first measured render pass.
+        ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
+        colorAttachments: i ? [color(rt.mirror)] : sceneColors(rt.opaque,'clear'),
         depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
       })
       pass.setBindGroup(0, globals[i]!)
-      pass.setPipeline(p.rocks)
       pass.setVertexBuffer(0, this.stone)
-      const { start, end } = this.architecture
-      if (start === end) pass.draw(count)
-      else {
-        if (start) pass.draw(start)
-        if (count > end) pass.draw(count - end, 1, end)
-        pass.setPipeline(p.built)
-        pass.draw(end - start, 1, start)
-      }
-      this.field.draw(pass, p.scanned, s.foliage)
+      const vp = i && batch && film ? film.reference.vp : camera.vp
+      const hidden = this.banks[i]!.project(this.architecture.bounds, s, vp)
+      // Keep Low, previews and reflections on the single material pass.
+      if (!this.miniature && q > 0 && !i) this.drawBanks(pass, this.counts[0]!, density, true, variant, hidden)
+      this.drawBanks(pass, count, density, false, variant, hidden)
+      const projected = this.field.project(s, vp, !!i)
+      this.field.draw(pass, variant(p.scanned), s.foliage, projected)
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
-      pass.setPipeline(p.sky)
+      pass.setPipeline(variant(p.sky))
       pass.draw(3)
-      this.assets.props.draw(pass, s, birdLevel, !!i)
+      this.assets.props.draw(pass, s, birdLevel, !!i, variant)
       if (s.shardCount > 0) {
-        pass.setPipeline(p.shards)
+        pass.setPipeline(variant(p.shards))
         pass.draw(72, Math.round(s.shardCount))
       }
+      if (tap || race) {
+        pass.setPipeline(variant(p.forgePour))
+        pass.draw(6 * 16 * 36, Number(tap) + Number(race), 0, tap ? 0 : 1)
+      }
       if (s.outfallCount > 0) {
-        pass.setPipeline(p.outfalls)
+        pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
       if (flowing || s.freeze > 0 || s.riverEnabled) {
@@ -1790,20 +2267,19 @@ export class Renderer {
           cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
           pass = cmd.beginRenderPass({
             label: 'Refracting waterfall',
-            colorAttachments: [color(rt.opaque, 'load')],
+            colorAttachments: sceneColors(rt.opaque),
             depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(p.curtain)
+        pass.setPipeline(variant(p.curtain))
         pass.setBindGroup(1, bindings.curtain)
-        pass.setIndexBuffer(this.assets.grid(m), 'uint32')
+        pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
         // Fine translucent strands test this surface, but must never
         // carve dark vertical slits through the foam or hide mist.
         const countPerLayer = single ? 1 : 5
-        const layered =
-          shareOf(s, 'Water') > 0 && (s.look === 'Photorealistic' || s.look === 'Ultra photorealistic')
+        const layered = shareOf(s, 'Water') > 0 && photographic(s)
         // Reuse the central ribbon of the second layer for the back of
         // the water volume. Draw it with depth writes so either bank can
         // see a continuous silhouette without another draw or grid.
@@ -1814,56 +2290,53 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(p.glisten)
+          pass.setPipeline(variant(p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
         }
         if (s.freeze > 0) {
-          pass.setPipeline(p.ice)
+          pass.setPipeline(variant(p.ice))
           pass.draw(12 * 18 * 6, single ? 108 : 184)
         }
-        if (i && sprayCount) {
-          pass.setPipeline(p.spray)
-          pass.draw(6, Math.floor(0.4 * sprayCount))
-        }
+        if (i) drawSpray(pass, variant, true)
       }
       // Composite fractional coverage over the actual cascade and sky.
       // The opaque leaf interiors already own their depth and probe IDs.
-      if (!i && leafEdges) this.field.draw(pass, p.leafEdges, true, true)
+      if (!i && leafEdges) this.field.draw(pass, variant(p.leafEdges), true, projected, true)
       if (s.shardCount > 0 && s.shardGlow > 0) {
-        pass.setPipeline(p.shardGlow)
+        pass.setPipeline(variant(p.shardGlow))
         pass.draw(6, Math.round(s.shardCount))
       }
       if (lightning.power > 0.001 && s.boltType !== 'Sheet') {
-        pass.setPipeline(p.bolt)
+        pass.setPipeline(variant(p.bolt))
         pass.draw(192 * 6, s.branches * 3 + 1)
       }
       if (hearth) {
-        pass.setPipeline(p.logs)
+        pass.setPipeline(variant(p.logs))
         if (s.fire) pass.draw(16 * 12, 7, 0, 1)
         if (sim.hearth.state !== 'Ready') pass.draw(16 * 12, 1)
       }
       if (solidCount) {
-        pass.setPipeline(p.bodies)
+        pass.setPipeline(variant(p.bodies))
         pass.draw(6 * 32 * 18, solidCount)
       }
       if (i && spheres) spheres.draw(pass, p.sphere)
-      if (i && flames) drawHeat(pass)
+      if (i && flames) drawHeat(pass, ordinary)
       if (i && clouds.length) {
-        pass.setPipeline(p.motes)
+        pass.setPipeline(variant(p.motes))
         for (const { count, first } of clouds) pass.draw(6, count, 0, first)
       }
       if (s.barrelCount > 0) {
-        pass.setPipeline(p.barrels)
+        pass.setPipeline(variant(p.barrels))
         pass.draw(6, Math.round(s.barrelCount))
       }
       if (crown) {
-        pass.setPipeline(p.crown)
+        pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)
       }
       pass.end()
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
-    if (this.sunMap && rays) {
+    if (this.sunMap && rays && !sameLight) {
       const beam = cmd.beginRenderPass({
         label: 'Sun ray footprints',
         colorAttachments: [color(this.sunMap)],
@@ -1871,15 +2344,16 @@ export class Renderer {
       beam.setPipeline(p.rayLight)
       beam.setBindGroup(0, globals[0]!)
       beam.setBindGroup(1, rays)
-      beam.setIndexBuffer(this.indices!, 'uint32')
+      beam.setIndexBuffer(this.indices!, gridFormat(grid.n))
       beam.drawIndexed(grid.n * grid.n * 6, optics[3] ? 3 : 1)
       beam.end()
     }
-    const water = cmd.beginRenderPass({ colorAttachments: [color(rt.color, 'load')] })
-    water.setPipeline(p.pool)
+    if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
+    const water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    water.setPipeline(primary(p.pool))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
-    water.setIndexBuffer(this.indices!, 'uint32')
+    water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
     water.end()
     // At full quality, the rear interface also sees the pool. The
@@ -1894,62 +2368,70 @@ export class Renderer {
     const particles =
       s.weather === 'Clear' ? 0 : s.weather === 'Drizzle' ? 2400 : s.weather === 'Blizzard' ? 28000 : 12500
     const rain = Math.floor((particles * s.rain) / 100)
-    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || clouds.length) {
+    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || clouds.length) {
       const pass = cmd.beginRenderPass({
-        colorAttachments: [color(rt.color, 'load')],
+        colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
       })
       pass.setBindGroup(0, globals[0]!)
-      if (spheres) spheres.draw(pass, p.sphere)
-      if (flames) drawHeat(pass)
+      if (spheres) spheres.draw(pass, primary(p.sphere))
+      if (flames) drawHeat(pass, primary)
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
-      if (sprayCount) {
-        pass.setPipeline(p.spray)
-        pass.draw(6, sprayCount)
-        if (s.bubbleRadius > 0) pass.draw(6, sprayCount, 0, 32768)
-      }
+      drawSpray(pass, primary, false)
       if (clouds.length) {
-        pass.setPipeline(p.motes)
+        pass.setPipeline(primary(p.motes))
         for (const { count, first } of clouds) pass.draw(6, count, 0, first)
       }
       if (heat.heat) {
-        pass.setPipeline(p.bubble)
+        pass.setPipeline(primary(p.bubble))
         pass.draw(24 * 10 * 6, s.ventCount)
-        pass.setPipeline(p.vapor)
+        pass.setPipeline(primary(p.vapor))
         pass.draw(6, s.ventCount * 10)
       }
       if (drops) {
-        pass.setPipeline(p.glass)
+        pass.setPipeline(primary(p.glass))
         pass.setBindGroup(1, bindings.lens)
         pass.draw(6, drops, 0, solidCount)
       }
       if (leaves || rain) {
-        pass.setPipeline(p.weather)
+        pass.setPipeline(primary(p.weather))
         if (leaves) pass.draw(6, 860)
         if (rain) pass.draw(6, rain, 0, 860)
       }
       pass.end()
     }
+    // Refraction samples the second world's linear radiance directly.
+    // Avoid a spare full-size texture, second shutter and double tonemapping.
+    if (layer?.source) {
+      device.queue.submit([cmd.finish()])
+      this.patterns?.submitted()
+      this.sampledGrade = undefined
+      this.colorScope?.invalidate()
+      if (!batch || !reflect) this.photoMirror = undefined
+      else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
+      return rt.color
+    }
     // Glass has finished reading the opaque target. Reuse it as the
     // graded input to the optional pixel format pass, even at 16K.
-    const filtered = s.filter !== 'None' && s.filterMix > 0
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const filtered = !maskPreview && s.filter !== 'None' && s.filterMix > 0
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({
         ...(timer && !display && target === output ? timer.end() : {}),
         colorAttachments: [color(target)],
       })
       pass.setPipeline(pipeline)
-      pass.setBindGroup(0, globals[0]!)
+      pass.setBindGroup(0, bindings.post)
       pass.setBindGroup(1, inputs)
       pass.draw(3)
       pass.end()
     }
-    if (!film && this.history && bindings.shutter) {
+    if (!film && !inspecting && this.history && bindings.shutter) {
       postPass(rt.opaque, p.shutter, bindings.shutter)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
-    if (s.bloom || s.shafts || s.halation || s.lampMist) postPass(rt.glow, p.bloom, bindings.bright)
+    if (!maskPreview && (s.bloom || s.shafts || s.halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
     const target = filtered ? rt.opaque : output
     const finalPass = drawingLooks.some((mode) => mode === s.look)
       ? p.drawingOutput(target.format)
@@ -1961,6 +2443,9 @@ export class Renderer {
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])
+    this.patterns?.submitted()
+    this.sampledGrade = film || inspecting ? undefined : s.neutralCut
+    this.colorScope?.invalidate()
     if (!batch || !reflect) this.photoMirror=undefined
     else if (mirrorPass) this.photoMirror={batch,target:rt.mirror,time:sim.time}
     if (timer && sampleTime) void timer.measure(sampleTime)

@@ -49,10 +49,10 @@
     max-height: calc(100dvh - 236px);
   }
 }
-@media (max-width: 1010px) {
-  .scene small {
-    display: none;
-  }
+@media (max-width: 1250px) {
+  .scene small { display: none; }
+}
+@media (max-width: 1090px) {
   .scene {
     padding: 0 6px;
     gap: 5px;
@@ -172,7 +172,7 @@
     width: max-content;
   }
 }
-@media (max-width: 570px) {
+@media (max-width: 660px) {
   .dock {
     max-width: 100vw;
   }
@@ -249,7 +249,7 @@
     padding: 9px 12px;
   }
 }
-@media (max-width: 460px) {
+@media (max-width: 511px) {
   .save-image {display:none;}
   .help .mobile-options {flex-wrap:wrap;}
   .utilities {gap:0;}
@@ -358,4 +358,52 @@
   .disconnect:has(~ scene-crossfader) {
     bottom: calc(var(--edge) + 164px);
   }
+}
+/* Uncover the full scene during Color picks and on compact screens.
+   Keep the workspace mounted so hidden windows retain their state. */
+scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .reopen, .dock, flow-inspector, studio-window, scene-crossfader) {
+  visibility: hidden;
+}
+/* Clear the view while Original is held. A brief pause after release
+   gives the graded image time to register before the panel returns. */
+studio-window#color {
+  transition: opacity .22s ease .32s;
+}
+studio-window#color:has(color-console[comparing]) {
+  opacity: .055;
+  transition: opacity .09s;
+}
+@media (max-width: 1000px) {
+  studio-window#color:has(color-console[watching]) {
+    --window-height: 54dvh;
+    top: calc(46dvh - 8px) !important;
+  }
+  :is(flow-inspector, .reopen, .top):has(~ studio-window#color color-console:is([watching], [comparing])),
+  studio-window#color:has(color-console:is([watching], [comparing])) ~ :is(.info, .corner, .dock) {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  studio-window#color, studio-window#color:has(color-console[comparing]) {
+    transition: none;
+  }
+}
+/* Reserve enough text to distinguish the current scene at the widths
+   where desktop tools return. Keep the source logo and every launcher. */
+@media (min-width: 811px) and (max-width: 976px) and (min-height: 551px) {
+  .brand { font-size: 0; gap: 0; }
+  .top { gap: 5px; }
+  .chooser, .utilities { padding-inline: 4px; }
+}
+@media (max-width: 475px) {
+  .chooser > .square { display: none; }
+  .top { gap: 3px; }
+}
+@media (max-width: 420px) {
+  .tour-options span { display: none; }
+}
+@media (max-width: 363px) {
+  :host { --edge: 7px; }
+  .mobile-help svg { width: 27px; }
+  .scene.cues b, .scene svg:last-child { display:none; }
 }

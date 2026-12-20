@@ -4,15 +4,20 @@ import { tabAudio, tabFailure } from './sidechain-capture'
 import { areaResponse, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
 import type { Simulation } from './dynamics'
-import type { Settings } from './settings'
+import type { ChainLane, Parameter, Settings } from './settings'
 import { GateEnvelope } from './sidechain-envelope'
 import { createEqualizer } from './equalizer'
 import { MusicContrast, MusicWindow } from './music-follow'
+import { AccentMeter } from './music-accent'
+import { detectorLanes, firstSceneLane, sceneMask, sensorIndex } from './scene-signals'
+import { SceneSensors } from './scene-sensors'
 import { stereoAnalysers } from './audio-nodes'
 export * from './sidechain-design'
 
 export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseObjects' | 'senseRain'
 export interface WaterInput {
+  resetWater?(): void
+  listens?(id: number): boolean
   impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number): void
   sampleWater(s: Settings, dt: number, sim: Simulation): void
 }
@@ -34,6 +39,7 @@ export function follow(s: ChainDesign, rms: number, previous: number, dt: number
 // Runtime state belongs to a single connected source. Older scenes have
 // zero peak blend, transient focus, hold and ADSR mix, preserving the RMS response.
 export class ChainFollower {
+  constructor(private readonly accent?: AccentMeter) {}
   readonly envelope = new GateEnvelope()
   private readonly music = new MusicContrast()
   private average = 0
@@ -42,7 +48,7 @@ export class ChainFollower {
   level = 0
   input = 0
 
-  sample(s: ChainDesign, rms: number, peak: number, dt: number) {
+  sample(s: ChainDesign, rms: number, peak: number, dt: number, weight = 1) {
     if (dt <= 0) return this.level
     const energy = rms + (peak - rms) * (s.chainPeak / 100)
     // Subtract a slow-moving baseline before trim and clipping. Onsets can
@@ -50,7 +56,8 @@ export class ChainFollower {
     const excess = this.music.shape(s, energy, this.average, dt)
     const memory = energy > this.average ? 0.14 : 0.07
     this.average += (energy - this.average) * -Math.expm1(-dt / memory)
-    this.input = excess * 10 ** (s.chainGain / 20)
+    this.input = weight * excess * 10 ** (s.chainGain / 20)
+    this.accent?.sample(energy, this.input >= 10 ** (s.chainGate / 20), dt)
     const triggered = this.envelope.sample(s, this.input, dt)
     const next = target(s, this.input)
     if (next >= this.continuous) this.hold = s.chainHold / 1000
@@ -127,16 +134,23 @@ function analysisGraph(source: AudioNode, settings: ChainSettings, external: boo
   const live = () => ctx.state === 'running' || 'startRendering' in ctx
   return {
     source,
-    sample(s: ChainSettings, follower: ChainFollower, dt: number) {
+    get eqScope() {
+      return live() ? eq.scope : undefined
+    },
+    pause() {
+      history = undefined
+    },
+    sample(s: ChainSettings, follower: ChainFollower, dt: number, lanes?: readonly ChainFollower[]) {
       if (!live()) {
         history = undefined
         follower.sample(s, 0, 0, dt)
+        if (lanes) for (const lane of lanes) lane.sample(s, 0, 0, dt)
         return
       }
       update(s)
-      if (s.chainAdapt > 0) {
+      if (s.chainAdapt > 0 || lanes) {
         history ??= new MusicWindow(ctx.sampleRate, samples.length)
-        history.read(s, meters, samples, ctx.currentTime, dt, follower)
+        history.read(s, meters, samples, ctx.currentTime, dt, follower, lanes, start)
         return
       }
       history = undefined
@@ -168,6 +182,18 @@ function analysisGraph(source: AudioNode, settings: ChainSettings, external: boo
 }
 
 type Source = 'Mic' | 'Tab' | 'File' | 'Mix' | 'Water'
+type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'audioGlueMix' | 'audioGlueSource'>>
+
+function splitRequested(s: InputFrame) {
+  const key = s.audioGlueSource ?? 0
+  if (s.audioGlueMix && key > 1 && key <= firstSceneLane) return true
+  for (const target in s.chainLanes) {
+    const key = target as Parameter
+    if (s.chainLanes[key]! < firstSceneLane && ((s.routes?.[key] ?? 0) & 16)) return true
+  }
+  return false
+}
+
 export class Sidechain extends EventTarget implements WaterInput {
   private power = 0
   private peak = 0
@@ -175,6 +201,88 @@ export class Sidechain extends EventTarget implements WaterInput {
   pickup: WaterfallPickup | undefined
   private listener?: AreaListener
   private frame?: Settings
+  private waterSim: Simulation | undefined
+  private readonly onsets = new AccentMeter()
+  private watching = 0
+  private depth = 0
+  lanes: readonly ChainFollower[] | undefined
+  scene: SceneSensors | undefined
+  private sceneWater = false
+
+  /** Only build the split bank when a destination or visible meter needs it. */
+  watchLanes() {
+    this.watching++
+    return () => this.watching--
+  }
+  private split(s: InputFrame) {
+    if (!this.watching && !splitRequested(s)) {
+      const other = this.arriving?.()
+      if (!other || !splitRequested(other)) {
+        this.lanes = undefined
+        return
+      }
+    }
+    this.lanes ??= [new ChainFollower(), new ChainFollower(), new ChainFollower()]
+    return this.lanes
+  }
+  listens(id: number) {
+    return !!this.scene?.channels[sensorIndex(id)]
+  }
+  lane(id: ChainLane) {
+    if (id >= firstSceneLane) return this.scene ? (this.scene.read(id) ?? 0) * this.scene.depth : 0
+    return ((this.lanes?.[id - 1]?.level ?? 0) * this.depth) / 100
+  }
+  // Bus glue takes a positive envelope before visual depth. Nothing from
+  // the input graph itself ever connects to a playback or recording node.
+  keyLevel(source: number) {
+    if (source > firstSceneLane) return this.scene?.read(detectorLanes[source]!)
+    if (!this.mode || (this.mode !== 'Water' && !this.graph)) return
+    return source === 1 ? this.level : this.lanes?.[source - 2]?.level
+  }
+  get accent() {
+    return this.onsets.count
+  }
+  pause() {
+    this.graph?.pause()
+  }
+  private resetLevels() {
+    this.lanes = undefined
+    this.follower = new ChainFollower(this.mode === 'Water' ? undefined : this.onsets)
+    this.depth = this.value = 0
+    this.onsets.reset()
+  }
+  private clearWater() {
+    this.pickup = this.waterSim = undefined
+    this.power = this.peak = 0
+  }
+  resetWater() {
+    this.clearWater()
+    this.scene = undefined
+    this.sceneWater = false
+    if (this.mode === 'Water') this.resetLevels()
+  }
+  bindWater(sim: Simulation) {
+    if (this.waterSim && this.waterSim !== sim) this.resetWater()
+    this.waterSim = sim
+    sim.waterInput = this
+  }
+  // Called before a frame advances. Leave the physics contact callback
+  // detached in ordinary scenes, even if an audio input is connected.
+  syncWater(sim: Simulation, s: Settings) {
+    const other = this.arriving?.()
+    const mask = sceneMask(s) | (other ? sceneMask(other) : 0)
+    if (this.mode === 'Water' || mask) {
+      this.bindWater(sim)
+      if (mask) {
+        this.scene ??= new SceneSensors()
+        this.scene.arm(mask)
+      } else this.scene = undefined
+      this.sceneWater = !!(mask & 7)
+    } else if (this.waterSim || sim.waterInput === this) {
+      this.resetWater()
+      delete sim.waterInput
+    }
+  }
 
   // Share the room with audible playback and the level displays. A routed
   // parameter can change inside a display frame, so sample it on the same
@@ -183,36 +291,50 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.listener = listener
     this.frame = s
     this.area =
-      s.audioArea > 0 || (this.mode === 'Water' && s.senseFalls > 0)
+      s.audioArea > 0 || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
         ? areaResponse(s, sim.terrain, listener)
         : undefined
   }
   // Accumulate short contacts at the same fixed rate as the integrator.
   // No MediaStream, microphone or running AudioContext is needed.
   impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number) {
-    if (this.mode !== 'Water') return
+    if (kind === 'senseRain' && this.scene) this.scene.rainHit = Math.max(this.scene.rainHit, strength)
+    if (this.mode !== 'Water' && !this.sceneWater) return
     const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * pickupAt(s, x, z))
     this.power += amplitude * amplitude
     this.peak = Math.max(this.peak, amplitude)
   }
   sampleWater(s: Settings, dt: number, sim?: Simulation) {
-    if (this.mode !== 'Water') return
+    if (sim && this.waterSim !== sim) this.syncWater(sim, s)
+    const main = this.mode === 'Water'
+    if (!main && !this.scene) return
+    const lanes = main ? this.split(s) : undefined
     const level = Math.min(1, Math.sqrt(this.power) * 0.58)
     const peak = Math.max(level, this.peak)
-    if (sim && s.senseFalls > 0) {
+    if (sim && (this.sceneWater || (main && s.senseFalls > 0))) {
       if (!this.pickup?.continues(sim)) this.pickup = new WaterfallPickup(sim)
       const room = this.frame && this.frame !== s ? undefined : this.area
-      this.pickup.sample(s, room ?? areaResponse(s, sim.terrain, this.listener), level, peak)
+      this.pickup.sample(s, room ?? areaResponse(s, sim.terrain, this.listener), level, peak, !!lanes || this.sceneWater)
     } else this.pickup = undefined
-    this.follower.sample(s, this.pickup?.rms ?? level, this.pickup?.peak ?? peak, dt)
-    this.value = (this.level * s.chainDepth) / 100
+    if (sim) this.scene?.sample(s, dt, sim, this.pickup, peak)
     this.power = this.peak = 0
+    if (!main) return
+    this.follower.sample(s, this.pickup?.rms ?? level, this.pickup?.peak ?? peak, dt)
+    if (lanes) {
+      for (let i = 0; i < lanes.length; i++) {
+        const source = this.pickup?.lanes?.[i]
+        // Contacts-only mode bypasses the room and the two flow sensors.
+        lanes[i]!.sample(s, source?.rms ?? (i === 1 ? level : 0), source?.peak ?? (i === 1 ? peak : 0), dt)
+      }
+    }
+    this.depth = s.chainDepth
+    this.value = (this.level * this.depth) / 100
   }
   private serial = 0
   private owned: AudioContext | undefined
   private media: MediaStream | undefined
   private graph: ReturnType<typeof analysisGraph> | undefined
-  private follower = new ChainFollower()
+  private follower = new ChainFollower(this.onsets)
   inputs: { id: string; label: string }[] = []
   device = ''
   deviceMessage = ''
@@ -243,6 +365,8 @@ export class Sidechain extends EventTarget implements WaterInput {
   constructor(
     private readonly mix: () => AudioNode | undefined,
     readonly base?: () => Settings,
+    private readonly arriving?: () => Settings | undefined,
+    readonly readTick: () => number | undefined = () => undefined,
   ) {
     super()
   }
@@ -251,6 +375,9 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   get input() {
     return this.follower.input
+  }
+  get eqScope() {
+    return this.graph?.eqScope
   }
   get reduction() {
     return this.graph?.reduction ?? 0
@@ -264,8 +391,6 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   disconnect() {
     ++this.serial
-    this.power = this.peak = 0
-    this.pickup = undefined
     if (this.mode === 'Mic')
       navigator.mediaDevices?.removeEventListener?.('devicechange', this.refreshDevices)
     this.inputs = []
@@ -275,14 +400,15 @@ export class Sidechain extends EventTarget implements WaterInput {
     if (this.owned && this.owned.state !== 'closed') void this.owned.close()
     this.media = this.graph = this.owned = undefined
     this.mode = undefined
-    this.follower = new ChainFollower()
-    this.value = 0
+    this.resetLevels()
+    if (!this.scene) this.clearWater()
     this.notify('')
   }
   async connect(mode: Source, file?: File, device = '') {
     this.disconnect()
     if (mode === 'Water') {
       this.mode = mode
+      this.resetLevels()
       this.notify('Water impacts active')
       return
     }
@@ -411,13 +537,14 @@ export class Sidechain extends EventTarget implements WaterInput {
       )
     }
   }
-  tick(s: ChainSettings, dt: number) {
+  tick(s: InputFrame, dt: number) {
     if (!this.graph) return
     if (this.mode === 'Mix') {
       const source = this.mix()
       if (!source) return this.disconnect()
       if (source !== this.graph.source) {
         this.graph.disconnect()
+        this.resetLevels()
         this.graph = analysisGraph(source, s, false)
       }
     } else if (this.owned?.state === 'closed') {
@@ -425,7 +552,8 @@ export class Sidechain extends EventTarget implements WaterInput {
       this.notify('Audio input disconnected.')
       return
     }
-    this.graph.sample(s, this.follower, dt)
-    this.value = (this.level * s.chainDepth) / 100
+    this.graph.sample(s, this.follower, dt, this.split(s))
+    this.depth = s.chainDepth
+    this.value = (this.level * this.depth) / 100
   }
 }

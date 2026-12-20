@@ -1,0 +1,100 @@
+/* A rotary view of the same focusable range, typed value and routes. */
+:host([rotary]) {
+  --dial-colour: var(--ring, var(--aqua));
+  --size: var(--knob, 70px);
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 25px;
+  grid-template-rows: auto var(--size) auto;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  row-gap: 1px;
+}
+:host([rotary]) > .row { display: contents; }
+:host([rotary]) > .row > label {
+  grid-area: 1 / 1 / 2 / -1;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .025em;
+}
+:host([rotary]) .row > precise-value {
+  grid-area: 3 / 1 / 4 / -1;
+  font-family: ui-monospace, monospace;
+  text-align: center;
+}
+:host([rotary]) > .row > .map,
+:host([rotary]) ::slotted(.pin) {
+  grid-area: 2 / 1;
+  align-self: end;
+  margin: 0;
+}
+:host([rotary]) ::slotted(.pin) { grid-column: 3; }
+:host([rotary]) :is(.amount, .routing) {
+  grid-column: 1 / -1;
+  width: min(430px, 100%);
+  box-sizing: border-box;
+}
+.rotor {
+  grid-area: 2 / 1 / 3 / -1;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: conic-gradient(from -135deg, var(--dial-colour) 0 var(--turn), #81939761 var(--turn) 270deg, transparent 270deg);
+  display: grid;
+  place-items: center;
+}
+.rotor::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: repeating-conic-gradient(from -136deg, #13181c 0deg 2deg, transparent 2deg 13.5deg);
+  mask: conic-gradient(from -135deg, black 0 270deg, transparent 270deg);
+}
+.wheel {
+  width: 84%;
+  height: 84%;
+  position: relative;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 49% 45%, transparent 52%, #0008 57%, #000c 59%, transparent 60%),
+    repeating-conic-gradient(#202931 0 1deg, #7a8288 1.4deg 2.2deg, #3d4851 3deg 4.5deg);
+  box-shadow: 0 0 0 3px #12191e, 0 5px 5px 1px #030406cc;
+}
+.wheel::before, .wheel::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.wheel::before {
+  inset: 8% 9% 12%;
+  background:
+    repeating-radial-gradient(#fcffff09 0 .4px, transparent .6px 1.2px),
+    conic-gradient(from -32deg, #3b444c, #72818a 23deg, #3f474d 51deg, #1e2227 123deg, #53616b 182deg, #282e34 228deg, #65717b 291deg, #3b444c);
+  box-shadow: inset 0 1px 1px #fff8, 0 1px 3px #030609;
+}
+.wheel::after {
+  inset: 2%;
+  transform: rotate(calc(var(--turn) - 135deg));
+  background: linear-gradient(#fffdf4, var(--dial-colour)) center 6% / 3px 31% no-repeat;
+  filter: drop-shadow(0 0 1px #090c11);
+}
+.rotor input {
+  position: absolute;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  opacity: 0;
+  cursor: ns-resize;
+}
+.rotor:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .rotor input { opacity: 1; appearance: auto; }
+}

@@ -61,7 +61,7 @@
  p=warp(p+scale*(side*q.x+up*q.y+forward*q.z));
  return Flora(clip(p),p,uv,vec3f(kind,r,f32(part)));
 }
-@fragment fn marineFS(v:Flora)->@location(0)vec4f{
+@fragment fn marineFS(v:Flora)->ZonePixel{
  let view=normalize(g.eye.xyz-v.p);
  let n=normalize(cross(dpdx(v.p),dpdy(v.p))+vec3f(1e-10));
  let edge=1.-abs(dot(n,view));
@@ -90,5 +90,6 @@
    light=tint*(.16+.43*ribs+.88*rim+.95*exp(-abs(t-1.)*56.));
  }
  let lit=paint*.68*(skyTint()*.38+lightColor()*(.19+.75*abs(dot(n,g.sun.xyz))*shadow(v.p)));
- return vec4f(atmospheric(v.p,lit+light*g.reef.y),44.+v.info.x);
+ return gradeSample(vec4f(atmospheric(v.p,lit+light*g.reef.y),44.+v.info.x),
+   Z_PROPS,v.p.y,1.,0.,v.pos.xy);
 }

@@ -1,4 +1,4 @@
-import { setup, m } from './gpu-commands.mjs'
+import { setup, m, globalsLength, readGlobal } from './gpu-commands.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
@@ -81,6 +81,42 @@ test('shutting off the feed drains the curtain instead of erasing it', () => {
   assert.equal(device.log.live, 0)
 })
 
+test('the upper teeth shed paired drops in both views, independent of whitewater spray', () => {
+  const scene = m.preset(m.presets.findIndex((p) => p.name === 'The Big Drip'))
+  const { s, device, maps, output, rig, sim, renderer } = setup({
+    ...scene,
+    reflection: 100,
+    spray: 0,
+    fallDelay: 0,
+  })
+  try {
+    const log = device.log
+    function draw(patch) {
+      log.draws.length = log.uniforms.length = 0
+      renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+      return log.draws.filter(([name]) => name === 'sprayVS').map((args) => args.slice(2))
+    }
+    const beads = [6, 8, 0, 65536]
+    assert.deepEqual(draw({}), [beads, beads])
+    const globals = log.uniforms.find((u) => u.length === globalsLength)
+    const tips = readGlobal(globals, 'fangTips')
+    assert.equal(tips.filter((v, i) => i % 4 === 1 && v > 0).length, 4)
+    assert.equal(readGlobal(globals, 'maskShape')[1], Math.fround(s.maskDrips))
+    const mixed = draw({ spray: 100, bubbleRadius: 0.05 })
+    assert.deepEqual(mixed.map(([, , , first = 0]) => first), [0, 65536, 0, 32768, 65536])
+    assert.equal(mixed[0][1], Math.floor(0.4 * mixed[2][1]))
+    assert.equal(mixed[2][1], mixed[3][1])
+    for (const patch of [{ maskDrips: 0 }, { wetness: 0 }, { flow: 0 }, { freeze: 100 }, { liquid: 'Honey' }]) {
+      assert.deepEqual(draw(patch), [], JSON.stringify(patch))
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('only the fall pass writing depth replaces the coverage used at the waterline', () => {
   const { renderer, device, maps, output } = setup()
   try {
@@ -154,6 +190,10 @@ test('the solver receives the split ribbon profile and the water fraction of ind
     fallFlare: 1.25,
     fallBands: 3,
     fallGap: 29,
+    fallIrregularity: 57,
+    fallNotch: 140,
+    fallFray: 72,
+    fallTrickle: 51,
     fallTwist: 90,
     fallPleat: 0.41,
     waterfallShape: 'Natural',
@@ -171,7 +211,12 @@ test('the solver receives the split ribbon profile and the water fraction of ind
       sim.tick(state)
       device.log.uniforms.length = 0
       renderer.render(output, rig, sim, state, 1)
-      const jets = device.log.uniforms[0].slice(28, 36)
+      const params = device.log.uniforms[0]
+      const jets = params.slice(28, 36)
+      const frame = device.log.uniforms.find((u) => u.length === globalsLength)
+      const expectedCuts = Float32Array.from([0.57, 140 / 360, 0.72, 0.51])
+      assert.deepEqual(params.slice(48, 52), expectedCuts)
+      assert.deepEqual(readGlobal(frame, 'fallNotches'), Array.from(expectedCuts))
       assert.deepEqual(jets, new Float32Array([expected, 0.8, 1.25, 0.2, 3, 0.71, 0.25, 0.41]))
     }
   } finally {
@@ -198,7 +243,9 @@ test('inspect at 4K uses color pixels at 4K and tag pixels at the active stage r
       stage.draw(output, frame.settings, stage.sim.advance(dt, frame.settings), dt, 0, 1)
       const probe = { x: 0.75, y: 0.75 }
       await stage.renderer.inspect(probe, output, stage.camera, frame.settings, stage.sim)
-      assert.deepEqual(device.log.copies.at(-1), [2880, 1620])
+      // The 11×11 loupe stays centered on the full-size displayed pixel.
+      const origin = device.log.copies.at(-1)
+      assert.deepEqual(origin.map((v) => v + 5), [2880, 1620])
       const depth = stage.renderer.images.depth
       const picked = device.log.samples.at(-1).slice(0, 2)
       const expected = [Math.floor(depth.width * probe.x), Math.floor(depth.height * probe.y)]

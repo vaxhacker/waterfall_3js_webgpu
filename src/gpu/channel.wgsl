@@ -67,6 +67,20 @@ fn crestAt(x:f32)->vec3f {
   }
   return siteCrest(u,0.);
 }
+
+// Horizontal distance to the nearest edge of the main sheet.
+// Follow its changing width, forward throw and lateral drift so
+// spray on a surface and beads leaving it agree as the feed changes.
+fn sprayDistance(p:vec3f,fall:f32,feed:f32)->f32 {
+  let speed=sqrt(feed/10.5);
+  let reach=g.cascade.z*(1.48+.75*speed)*mix(1.,.52,sqrt(g.ice.x));
+  let width=.5*g.jetSection.x*mix(.13+.87*speed,1.,g.ice.x)*(.94+fall*fall*g.cascadePhase.w);
+  let crosswind=(.19+.38*g.physics.y)*fall*fall;
+  let across=max(0.,abs(p.x-BRINK.x-crosswind)-width);
+  let z=BRINK.z+crestAt(p.x).z+fall*reach;
+  return length(vec2f(across,p.z-z));
+}
+
 fn channelZ(x:f32,d:f32)->f32 {
   let span=min(5.,g.channel.x);
   if(d>=span || g.fallShape.x==0. || (g.fallSite.x==0. && g.fallSite.y==0.)){return sillZ(x,d);}

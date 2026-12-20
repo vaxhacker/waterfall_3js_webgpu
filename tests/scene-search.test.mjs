@@ -66,7 +66,7 @@ test('preset search combines words and exact tags across case, accents, punctuat
   assert.ok(names('85mm #fire').includes('Keeper of the Coals'))
   assert.ok(names('slow motion birds').includes('Scarlet in Profile'))
   assert.ok(names('rain #night').includes('Lantern Hollow'))
-  assert.ok(names('#myst #water-wheel').includes('The Saltfern Mill'))
+  assert.ok(names('#water-wheel #jetty').includes('The Mill Without a Key'))
   assert.ok(names('#growth #vines').includes('The Sunken Forum'))
   assert.ok(names('#growth #foxfire').includes('Cubensis Cathedral'))
   assert.ok(names('#electronica #100bpm').includes('100% Electronica'))
@@ -91,7 +91,7 @@ test('references and alternate spellings find the requested setting, location an
   assert.ok(names('Columbia River Gorge').includes('Multnomah Falls'))
   assert.ok(names("elmer's glue").includes('Porcelain Thread'))
   assert.ok(names('marijuana #cannabis').includes('Hemp Garden'))
-  assert.ok(names('#myst #sleeper').includes('The Clockmaker’s Well'))
+  assert.ok(names('#water-wheel #forge').includes('The Drowned Forge'))
   assert.ok(names('classic #skybox').includes('Soft Reset'))
   assert.ok(names('nintendo 64').includes('Dial-Up Paradise'))
   assert.ok(names('#glare #flare').includes('The Aperture Opens'))
@@ -105,12 +105,15 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   assert.deepEqual(searchTours(tours, ''), tours)
   for (const tour of tours) assert.equal(shows(tour.name)[0], tour.name)
   for (const [query, title] of [
-    ['MYST', 'The Meridian Isles'],
-    ['#myst #water-wheel', 'The Meridian Isles'],
-    ['#myst clockmaker’s', 'The Meridian Isles'],
+    ['#water-wheel #jetty', 'Disk Two'],
     ['F.S.O.L.', 'Environments'],
     ['#future-sound-of-london', 'Environments'],
     ['#Julia', 'Fractal Fever'],
+    ['Air 10000 Hz Legend', 'Reverse Label'],
+    ['Metalheadz', 'Reverse Label'],
+    ['Software Digital Dance', 'Reverse Label'],
+    ['#double-rainbow', 'After Rain'],
+    ['#sidechain #bass', 'Music in Three Colours'],
     ['#glitch', 'Signal damage'],
     ['Androcell', 'Other Frequencies'],
     ['Infected Mushroom #the-other-side', 'Other Frequencies'],

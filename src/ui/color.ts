@@ -1,3 +1,5 @@
+import './color-plane'
+import type { ColorPoint } from './color-plane'
 import { beginCopy } from './clipboard'
 import colorStyles from './styles/color.css'
 import { html, nothing } from 'lit'
@@ -14,19 +16,21 @@ import {
   type ColorSettings,
   type Harmony,
 } from '../sim/color'
-import { SettingsPanel } from './fields'
+import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
 
 export class ColorStudio extends SettingsPanel {
   static override properties = {
     sample: { attribute: false },
+    ramp: { attribute: false },
     target: { state: true },
     harmony: { state: true },
     notice: { state: true },
   }
   declare sample: Reading | string | undefined
+  declare ramp?: readonly string[]
   declare target: ColorTarget
-  declare harmony: Harmony
+  declare harmony: Harmony | 'Sampled ramp'
   declare notice: string
   private timer = 0
   private copyText = ''
@@ -39,7 +43,9 @@ export class ColorStudio extends SettingsPanel {
 
   static override styles = [...super.styles, colorStyles]
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.has('ramp') && !changed.get('ramp') && this.ramp) this.harmony = 'Sampled ramp'
+    if (!this.ramp && this.harmony === 'Sampled ramp') this.harmony = 'Analogous'
     if (!this.target) {
       const label = typeof this.sample === 'object' ? this.sample.label : ''
       this.target =
@@ -57,13 +63,13 @@ export class ColorStudio extends SettingsPanel {
     this.notice = text
     if (!copyText) this.timer = window.setTimeout(() => (this.notice = ''), 2300)
   }
-  private async copy(hex: string) {
+  private async copy(hex: string, ramp = false) {
     try {
       beginCopy()
       await navigator.clipboard.writeText(hex)
-      this.message('Copied ' + hex.toUpperCase())
+      this.message(ramp ? 'Copied five colors and positions.' : 'Copied ' + hex.toUpperCase())
     } catch {
-      this.message('Copy the selected HEX value.', hex)
+      this.message(ramp ? 'Copy the selected stops.' : 'Copy the selected HEX value.', hex)
       await this.updateComplete
       this.renderRoot.querySelector<HTMLInputElement>('input[readonly]')?.select()
     }
@@ -74,7 +80,7 @@ export class ColorStudio extends SettingsPanel {
     if (!this.settings[amount] && !this.settings.routes[amount]) patch[amount] = grade ? 20 : 55
     this.tune(patch)
   }
-  private apply(hex: string) {
+  setColor(hex: string) {
     this.draft = undefined
     this.edit(colorPatch(this.target, hex))
   }
@@ -86,7 +92,7 @@ export class ColorStudio extends SettingsPanel {
     }
     this.tune(patch)
   }
-  private grade(palette: string[]) {
+  private grade(palette: readonly string[]) {
     this.tune({
       ...colorPatch('Shadows', palette[0]!),
       ...colorPatch('Midtones', palette[2]!),
@@ -97,22 +103,11 @@ export class ColorStudio extends SettingsPanel {
     })
     this.message('Applied to shadows, midtones and highlights.')
   }
-  private paint(e: PointerEvent) {
-    const field = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown' && e.button === 0) field.setPointerCapture(e.pointerId)
-    if (!field.hasPointerCapture(e.pointerId)) return
-    const r = field.getBoundingClientRect()
-    const pct = (x: number) => Math.min(100, Math.max(0, Math.round(x * 1000) / 10))
-    this.edit({
-      [`tint${this.target}Saturation`]: pct((e.clientX - r.left) / r.width),
-      [`tint${this.target}Lightness`]: pct((r.bottom - e.clientY) / r.height),
-    })
-  }
   private inputHex(e: Event) {
     const field = e.currentTarget as HTMLInputElement
     const value = parseHex(field.value)
     this.draft = undefined
-    if (value) this.apply(value)
+    if (value) this.setColor(value)
     else this.message('Enter three or six hexadecimal digits.')
     field.value = value ?? colorHex(this.settings, this.target)
   }
@@ -125,7 +120,7 @@ export class ColorStudio extends SettingsPanel {
       light = `tint${id}Lightness` as const
     const active = colorHex(s, id)
     const sample = parseHex(typeof this.sample === 'string' ? this.sample : (this.sample?.hex ?? ''))
-    const palette = colorPalette(sample ?? active, this.harmony)
+    const palette = this.harmony === 'Sampled ramp' ? this.ramp! : colorPalette(sample ?? active, this.harmony)
     return html`
       <div class="targets" role="group" aria-label="Tint destination">
         ${colorTargets.map(
@@ -133,7 +128,10 @@ export class ColorStudio extends SettingsPanel {
             html`<button
               aria-pressed=${target === id}
               title=${target + ' · ' + s[`tint${target}Amount`].toFixed(1) + '% tint'}
-              @click=${() => (this.target = target)}
+              @click=${() => {
+                this.target = target
+                emit(this, 'select-tint', target)
+              }}
             >
               <i
                 class=${s[`tint${target}Amount`] > 0 ? 'on' : ''}
@@ -146,7 +144,7 @@ export class ColorStudio extends SettingsPanel {
       ${
         sample
           ? html`<div class="sample">
-              <button aria-label=${'Apply sample to ' + id} @click=${() => this.apply(sample)}>
+              <button aria-label=${'Apply sample to ' + id} @click=${() => this.setColor(sample)}>
                 <i style=${'--swatch:' + sample}></i>${sample.toUpperCase()} → ${id}
               </button>
               <button aria-label="Copy sample HEX" @click=${() => this.copy(sample)}>Copy HEX</button>
@@ -159,7 +157,7 @@ export class ColorStudio extends SettingsPanel {
           aria-label=${id + ' color picker'}
           aria-description="Choose a tint with the system color picker. This turns the tint on if it was off."
           .value=${active}
-          @input=${(e: Event) => this.apply((e.currentTarget as HTMLInputElement).value)}
+          @input=${(e: Event) => this.setColor((e.currentTarget as HTMLInputElement).value)}
         />
         <input
           type="text"
@@ -205,20 +203,16 @@ export class ColorStudio extends SettingsPanel {
             </div>`
           : nothing
       }
-      <div
-        class="plane"
-        aria-hidden="true"
-        title="Drag to set saturation and lightness"
-        style="--hue:${s[hue]};--sat:${s[sat]}%;--y:${100 - s[light]}%;--swatch:${active}"
-        @pointerdown=${this.paint}
-        @pointermove=${this.paint}
-      ></div>
+      <color-plane class="plane" .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
+        @edit-color=${(e: CustomEvent<ColorPoint>) => this.edit({ [sat]: e.detail.saturation, [light]: e.detail.lightness })}>
+      </color-plane>
       <div class="palette">
         ${sample ? 'Sample palette' : 'Tint palette'}
         <select
           aria-label="Palette harmony"
-          @change=${(e: Event) => (this.harmony = (e.currentTarget as HTMLSelectElement).value as Harmony)}
+          @change=${(e: Event) => (this.harmony = (e.currentTarget as HTMLSelectElement).value as typeof this.harmony)}
         >
+          ${this.ramp ? html`<option ?selected=${this.harmony === 'Sampled ramp'}>Sampled ramp</option>` : nothing}
           ${Object.keys(harmonies).map((name) => html`<option ?selected=${name === this.harmony}>${name}</option>`)}
         </select>
       </div>
@@ -229,7 +223,7 @@ export class ColorStudio extends SettingsPanel {
               aria-label=${'Tint ' + id + ' ' + hex}
               title=${hex}
               style=${'--swatch:' + hex}
-              @click=${() => this.apply(hex)}
+              @click=${() => this.setColor(hex)}
             ></button>`,
         )}
       </div>
@@ -245,8 +239,10 @@ export class ColorStudio extends SettingsPanel {
       </div>
       <div class="actions">
         <button @click=${() => this.tune({ ...colorDefaults })}>Reset all tints</button>
+        ${this.ramp ? html`<button type="button" aria-description="Copy the five sampled colors with positions for the Palette editor."
+          @click=${() => this.copy(this.ramp!.map((color, i) => color + ' ' + i * 25 + '%').join(', '), true)}>Copy ramp</button>` : nothing}
         <button
-          title="Apply the dark, center and light swatches to shadows, midtones and highlights"
+          title="Use the first, middle and last swatches for shadows, midtones and highlights"
           @click=${() => this.grade(palette)}
         >
           Grade scene

@@ -4,6 +4,31 @@
 @group(1) @binding(3) var destination:texture_2d<f32>;
 @group(1) @binding(2) var glow:texture_2d<f32>;
 
+@group(1) @binding(5) var dryZones:texture_2d<f32>;
+@group(1) @binding(6) var wetZones:texture_2d<f32>;
+@group(1) @binding(7) var effectMask:texture_2d<f32>;
+
+struct CoveragePair { dry:vec4f, wet:vec4f }
+fn coverageAt(uv:vec2f)->CoveragePair{
+  let halfTexel=.5/vec2f(textureDimensions(dryZones));
+  let p=clamp(passUV(uv),halfTexel,1.-halfTexel);
+  let d=textureSampleLevel(dryZones,linear,p,0.).rgb;
+  let w=textureSampleLevel(wetZones,linear,p,0.).rgb;
+  // Normalize the at-most-three-byte rounding residual on accumulated
+  // translucent fragments. Uncovered material belongs to props.
+  let total=dot(d+w,vec3f(1.));
+  let div=1./max(1.,total);
+  var matte=1.;
+  if(g.coverage.y!=0.){matte=textureSampleLevel(effectMask,linear,p,0.).r;}
+  return CoveragePair(vec4f(d*div,w.x*div),vec4f(w.yz*div,max(0.,1.-total),matte));
+}
+fn zoneLevel(z:CoveragePair,i:u32)->f32{
+  if((u32(g.coverage.x)&(1u<<i))==0u){return 1.;}
+  let wet=g.sends[2u*i+1u];
+  let level=sat(dot(g.sends[2u*i],z.dry)+dot(wet.xyz,z.wet.xyz));
+  return level*mix(1.,z.wet.w,wet.w);
+}
+
 // Screen effects use true film coordinates. Only the texture lookups
 // convert back to the current exposure's interleaved camera lattice.
 fn passUV(uv:vec2f)->vec2f{return uv*g.photoUV.xy+g.photoUV.zw;}
@@ -43,14 +68,25 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
   var light=vec3f(0.);
-  for(var i=0;i<16;i++){
-    let a=f32(i)*2.4;
-    let c=sampleHDR(uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*mix(.0012,.0062,g.whitewater.w)*vec2f(g.screen.y/g.screen.x,1.));
-    light+=max(vec3f(0.),c-0.71)*0.0625;
+  let local=(u32(g.coverage.x)&3u)!=0u;
+  if(g.optics.y+g.emulsion.z>0.){
+    for(var i=0;i<16;i++){
+      let a=f32(i)*2.4;
+      let pos=uv+vec2f(cos(a),sin(a))*sqrt(f32(i))*mix(.0012,.0062,g.whitewater.w)*vec2f(g.screen.y/g.screen.x,1.);
+      var hot=max(vec3f(0.),sampleHDR(pos)-0.71)*0.0625;
+      if(local){
+        // Attenuate the source of the blur. A lamp on a selected wall
+        // can still scatter light beyond the wall into an excluded sky.
+        let hit=coverageAt(pos);
+        hot*=g.optics.y*zoneLevel(hit,0u)+vec3f(.39,.061,.016)*g.emulsion.z*zoneLevel(hit,1u);
+      }
+      light+=hot;
+    }
   }
   let toSun=g.screen.zw-uv;
   var rays=0.;
-  let jitter=noise(uv*g.screen.xy*.25);
+  var jitter=0.;
+  if(g.optics.z+g.beams.x>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0. && length(toSun)<1.45){
     for(var i=0;i<32;i++){
       let k=(f32(i)+jitter)/32.;
@@ -58,7 +94,7 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
       rays+=smoothstep(0.9974,0.99999,sampleZ(coord))*(1.-k);
     }
   }
-  light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;
+  if(!local){light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   return vec4f(light,rays*exp(-length(toSun)*2.48)*0.0625);
 }
@@ -71,12 +107,13 @@ fn printFilm(v:vec3f,p:vec2f)->vec3f{
   if(stock==3.){c=mix(vec3f(luma(v)),v,1.32)*vec3f(1.04,1.06,1.11)-.052;}
   if(stock==4.){c=v*vec3f(1.04,.97,.93)+(1.-v)*vec3f(.008,.054,.097);}
   if(stock==5.){c=vec3f(dot(v,vec3f(.31,.59,.10))*1.12-.053);}
+  let result=(mix(v,c,g.emulsion.w)-.44)*g.emulsion.y+.44;
+  if(g.style.y==0.){return result;}
   let frame=floor(g.eye.w*g.emulsion.x);
   let xy=p/g.film.z+vec2f(37.,113.)*frame;
   let grains=textureSampleLevel(grain,linear,xy/512.,0.).rgb-.5;
   let chroma=vec3f(noise(xy+7.),noise(xy+67.),noise(xy+117.))-.5;
   let grainPower=g.style.y*select(.36,.42,g.style.x==2.)*sqrt(g.film.y/100.);
-  let result=(mix(v,c,g.emulsion.w)-.44)*g.emulsion.y+.44;
   return result+mix(vec3f(grains.r),chroma,g.film.w)*grainPower*(1.-.6*sat(luma(result)));
 }
 fn displayFormat(c:vec3f,p:vec2f)->vec3f{
@@ -215,12 +252,11 @@ struct Print {
   base:vec3f,
   specular:vec3f,
 }
-fn printRange(scene:vec3f,headroom:f32)->Print {
-  // Bound radiance before squaring, including overdriven particle layers.
-  let c=clamp(scene,vec3f(0.),vec3f(8192.));
-  let sdr=clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),vec3f(0.),vec3f(1.));
+fn standardPrint(c:vec3f)->vec3f{
+  return clamp(c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14),vec3f(0.),vec3f(1.));
+}
+fn lightRange(c:vec3f,peak:f32,sdr:vec3f,headroom:f32)->Print {
   let base=outputSRGB(sdr);
-  let peak=max(c.r,max(c.g,c.b));
   let room=headroom-1.;
   if(room<=0.||peak<=1.){return Print(base,vec3f(0.));}
   // A continuous shoulder with zero initial slope keeps diffuse tones
@@ -228,6 +264,33 @@ fn printRange(scene:vec3f,headroom:f32)->Print {
   let slope=(peak-1.)*(peak-1.);
   let light=room*slope/(slope+8.*room);
   return Print(base,outputSRGB(sdr+light*(c/peak))-base);
+}
+
+fn printRange(scene:vec3f,headroom:f32)->Print {
+  let c=clamp(scene,vec3f(0.),vec3f(8192.));
+  return lightRange(c,max(c.r,max(c.g,c.b)),standardPrint(c),headroom);
+}
+
+// Both arcs of the transfer curve meet at 18% with the same tangent.
+// Scale from one peak, then take the shortest path towards neutral.
+// Leave the radiance ratio available to the extended-range output.
+fn developLight(c:vec3f,peak:f32,shape:vec4f,dyes:vec4f)->vec3f{
+  if(peak<=0.){return vec3f(dyes.y);}
+  let ev=log2(peak/.18);
+  let depth=select(1.-shape.y,shape.y-dyes.y,ev<0.);
+  let bend=select(dyes.x,shape.w,ev<0.);
+  let offset=ev*shape.z/depth;
+  let value=shape.y+depth*offset*pow(1.+pow(abs(offset),bend),-1./bend);
+  let glare=max(0.,ev-dyes.z);
+  let hue=mix(vec3f(1.),c/peak,exp2(-dyes.w*glare*glare));
+  return vec3f(dyes.y)+hue*(value-dyes.y);
+}
+fn developPrint(scene:vec3f,headroom:f32,shape:vec4f,dyes:vec4f)->Print{
+  if(shape.x<=0.){return printRange(scene,headroom);}
+  let c=clamp(scene,vec3f(0.),vec3f(8192.));
+  let peak=max(c.r,max(c.g,c.b));
+  let base=mix(standardPrint(c),developLight(c,peak,shape,dyes),shape.x);
+  return lightRange(c,peak,base,headroom);
 }
 
 // Register the plates in paper space. Linear radiance differences can
@@ -240,6 +303,11 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
 
 @fragment fn finish(pixel:Quad)->@location(0) vec4f {
   let q=filmPixel(pixel);
+  // The amber coverage pattern must remain legible under any film,
+  // display filter, lens or exposure. It never enters the saved image.
+  if(g.gradeMode.x>0.){
+    return vec4f(outputSRGB(satColor(sampleHDR(q.uv)*.54)),1.);
+  }
   var uv=q.uv;
   let blend=transitionUV(uv);
   uv=blend.exit;
@@ -258,8 +326,17 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   if(g.timeLens.z>0.){
     uv=mix(uv,g.timeLens.xy+(uv-g.timeLens.xy)/g.lensTrim.x,lensMask(uv));
   }
+  // Gather once in the pre-warp frame so the effect cannot move its
+  // own eligibility. Global scenes never sample a material map.
+  var routed=CoveragePair(vec4f(0.),vec4f(0.));
+  if((u32(g.coverage.x)&124u)!=0u){routed=coverageAt(uv);}
+  let fractalLevel=g.julia.x*zoneLevel(routed,2u);
+  let lensLevel=g.orbitGrade.w*zoneLevel(routed,3u);
+  let trapLevel=g.orbitGrade.y*zoneLevel(routed,4u);
+  let damageLevel=g.damage.x*zoneLevel(routed,5u);
+  let demoLevel=g.demo.y*zoneLevel(routed,6u);
   let phase=g.eye.w*g.demo.z;
-  if(g.demo.x>0.&&g.demo.y>0.&&g.demo.x!=3.){
+  if(g.demo.x>0.&&demoLevel>0.&&g.demo.x!=3.){
     let aspect=vec2f(g.screen.x/g.screen.y,1.);
     let center=(uv-.5)*aspect;
     let r=max(.001,length(center));
@@ -278,7 +355,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
       sampleAt+=.061*vec2f(sin(phase*2.+p.y+cos(p.x-phase)),sin(p.x+.8*cos(p.y+phase)-phase));
     }
     let repeatUV=1.-abs(fract(sampleAt*.5)*2.-1.);
-    uv=mix(uv,repeatUV,g.demo.y);
+    uv=mix(uv,repeatUV,demoLevel);
   }
   var orbitColor=vec3f(0.);
   if(g.julia.x>0.){
@@ -305,16 +382,20 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     // also limits the change in refraction near the escape boundary.
     let resolution=1.-smoothstep(.9,4.8,fwidth(curl)*g.sampling.x);
     let palette=.5+.5*resolution*cos(curl+g.orbitGrade.x+vec3f(.2,2.23,4.27));
-    orbitColor=palette*(.34+.66*trap)*g.orbitGrade.y;
-    uv=clamp(uv+g.julia.x*g.orbitGrade.w*vec2f(cos(curl),sin(curl))*(.016+.084*trap)*resolution,vec2f(.001),vec2f(.999));
+    orbitColor=palette*(.34+.66*trap)*trapLevel;
+    // sampleHDR knows both the working resolution and the interleaved
+    // Photo grid. A fixed inset here would move even untouched border pixels.
+    let distortion=fractalLevel*lensLevel*(.016+.084*trap)*resolution;
+    if(distortion>0.){uv=saturate(uv+distortion*vec2f(cos(curl),sin(curl)));}
   }
-  let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
-  let band=hash(floor(q.pos.y/19.)+clock*3.1);
-  let block=noise(floor(q.pos.xy/(g.filterFx.z*5.))+clock*173.);
-  let tear=step(1.-g.damage.x*.38,band)*g.damage.y;
-  let loss=step(1.-g.damage.x*g.damage.w*.78,block);
-  if(g.damage.x>0.){
-    uv.x=fract(uv.x+g.damage.x*((hash(band)-.5)*tear+loss*(block-.5)*.5));
+  var block=0.; var tear=0.; var loss=0.;
+  if(damageLevel>0.){
+    let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
+    let band=hash(floor(q.pos.y/19.)+clock*3.1);
+    block=noise(floor(q.pos.xy/(g.filterFx.z*5.))+clock*173.);
+    tear=step(1.-damageLevel*.38,band)*g.damage.y;
+    loss=step(1.-damageLevel*g.damage.w*.78,block);
+    uv.x=fract(uv.x+damageLevel*((hash(band)-.5)*tear+loss*(block-.5)*.5));
     uv.y=fract(uv.y+loss*(band-.5)*.38);
   }
   if(drawing){uv=drawingCoordinates(uv);}
@@ -405,19 +486,21 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
-  var b=vec4f(0.);
-  for(var j=-1;j<=1;j++){
-    for(var i=-1;i<=1;i++){
-      b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+  if(g.optics.y+g.emulsion.z+g.beams.x+g.optics.z>0.){
+    var b=vec4f(0.);
+    for(var j=-1;j<=1;j++){
+      for(var i=-1;i<=1;i++){
+        b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
+      }
     }
+    if(g.optics.y+g.emulsion.z+g.beams.x>0.){c+=b.rgb;}
+    c+=lightColor()*b.a*g.optics.z*.35;
   }
-  if(g.optics.y+g.emulsion.z+g.beams.x>0.){c+=b.rgb;}
-  c+=lightColor()*b.a*g.optics.z*.35;
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}
-  if(g.damage.x>0.){
-    let shift=vec2f(g.damage.z*g.damage.x*(.3+tear)/g.screen.x,0.);
-    c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),g.damage.x);
-    c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*g.damage.x);
+  if(damageLevel>0.){
+    let shift=vec2f(g.damage.z*damageLevel*(.3+tear)/g.screen.x,0.);
+    c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),damageLevel);
+    c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*damageLevel);
   }
   if(g.soap.y+g.plasma.y+g.desktop.x+g.saver.y>0.){
     let tag=textureLoad(hdr,passPixel(uv),0).a;
@@ -432,14 +515,14 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }
   c*=g.film.y/100.*exp2(g.sun.w);
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
-  c=max(vec3f(0.),c-0.012);
+  c=max(vec3f(0.),c-.012*(1.-g.printCurve.x));
   if(g.darkGrade.w+g.midGrade.w+g.brightGrade.w>0.){
     let y=luma(c);
     let shadows=1.-smoothstep(.01,.19,y);
     let highlights=smoothstep(.23,.95,y);
     c=shadows*gradeTarget(c,g.darkGrade)+(1.-shadows-highlights)*gradeTarget(c,g.midGrade)+highlights*gradeTarget(c,g.brightGrade);
   }
-  let paper=printRange(c,select(1.,g.flags.w,g.flags.z>0.));
+  let paper=developPrint(c,select(1.,g.flags.w,g.flags.z>0.),g.printCurve,g.printColor);
   c=paper.base;
 
   if(g.style.x==1.){
@@ -495,10 +578,10 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
       let y=.5+.39*sin(phase*1.8+i*1.6+.62*sin(uv.x*5.*g.demo.w+phase+i));
       let k=sat(1.-abs(y-uv.y)*22./g.demo.w);
       let hue=.54+.46*cos(i*2.+phase+vec3f(0.,2.,4.));
-      c=mix(c,hue*(.33+.98*k)+pow(k,8.)*.82,k*g.demo.y);
+      c=mix(c,hue*(.33+.98*k)+pow(k,8.)*.82,k*demoLevel);
     }
   }
-  if(g.julia.x>0.){c=mix(c,orbitColor*(.28+1.35*luma(c))+c*g.orbitGrade.z,g.julia.x);}
+  if(fractalLevel>0.){c=mix(c,orbitColor*(.28+1.35*luma(c))+c*g.orbitGrade.z,fractalLevel);}
   c=printFilm(c,q.pos.xy);
   if(g.style.x==GUILD){
     let y=max(.018,luma(c));

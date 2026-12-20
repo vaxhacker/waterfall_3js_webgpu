@@ -8,6 +8,7 @@ import type { AreaResponse } from './environmental-acoustics'
 import type { Settings } from './settings'
 import { whirlAt, whirlField } from './whirlpool'
 import { landingShape } from './whitewater'
+import { AirborneSpray } from './airborne-spray'
 
 export const sensors = [
   'senseRiver',
@@ -98,8 +99,31 @@ function amplitude(power: number, gain: number) {
   return 0.0022 * gain * Math.sqrt(power / (1 + 0.18 * power))
 }
 
-export class WaterfallPickup {
+// Each lane owns its delay line and diffuse tail. Sharing the model and
+// the terrain survey does not let an impact leak into the crest detector.
+class WaterSignal {
   private readonly room = new EnergyReturn()
+  direct = 0
+  reflected = 0
+  scene = 0
+  rms = 0
+  peak = 0
+  measure(s: Settings, area: AreaResponse, dry: number, crest: number, contact = 0, peak = 0) {
+    const reflected = this.room.sample(s, area, dry)
+    const wet = s.senseReflections / 100
+    const blend = s.senseFalls / 100
+    this.direct = Math.sqrt(dry)
+    this.reflected = Math.sqrt(reflected)
+    const combined = mix(dry, reflected, wet)
+    this.scene = Math.sqrt(combined)
+    this.rms = Math.min(1, Math.sqrt(mix(square(contact), combined, blend)))
+    this.peak = Math.min(1, Math.sqrt(mix(square(peak), mix(crest, reflected, wet), blend)))
+  }
+}
+
+export class WaterfallPickup extends WaterSignal {
+  lanes: [WaterSignal, WaterSignal, WaterSignal] | undefined
+  private spray: AirborneSpray | undefined
   private pool = 0
   private deep = 0
   private end = 0
@@ -114,11 +138,9 @@ export class WaterfallPickup {
     senseSubmerged: 0,
   }
   contacts = 0
-  direct = 0
-  reflected = 0
-  rms = 0
-  peak = 0
-  constructor(private readonly source: Simulation) {}
+  constructor(private readonly source: Simulation) {
+    super()
+  }
 
   continues(sim: Simulation) {
     return this.source === sim && sim.time > this.time
@@ -141,7 +163,7 @@ export class WaterfallPickup {
     return Math.min(12, energy)
   }
 
-  sample(s: Settings, area: AreaResponse, contact: number, peak: number) {
+  sample(s: Settings, area: AreaResponse, contact: number, peak: number, split = false) {
     const sim = this.source
     this.time = sim.time
     const flight = fallTime(s)
@@ -163,6 +185,10 @@ export class WaterfallPickup {
     const [half, arc, broad, stepped, ax, az, width, reach] = landingShape(s, shape)
     const foot = arrival(15)
     const velocity = Math.sqrt(foot)
+    if (split) {
+      this.lanes ??= [new WaterSignal(), new WaterSignal(), new WaterSignal()]
+      this.spray ??= new AirborneSpray()
+    } else this.spray = this.lanes = undefined
     const x = -0.53 + 0.38 * s.wind
     const z = -3.14 + mix(reach * (1.48 + 0.75 * velocity), 3.02, stepped)
     const span = Math.max(0.19, half * (0.13 + 0.87 * velocity) + 0.48 * broad + 0.41 * arc + 0.11)
@@ -176,12 +202,9 @@ export class WaterfallPickup {
     let curtain = 0,
       pressure = 0,
       rim = 0
-    for (let lane = -1; lane <= 1; lane++) {
-      const t = mix(0.72 * lane, along, focus)
-      const brink = riverPoint(s, 0, 0.36 * lane)
-      rim += square(pickupAt(s, brink.x, brink.z)) / 3
+    const tongue = (t: number, local: number, launch: boolean) => {
       const bend = 0.62 * arc * (1 - Math.cos(1.365 * t)) + 0.13 * broad * Math.sin(6 * t)
-      const offset = focus * signed((-dx * az + dz * ax - bend) / width)
+      const offset = local ? local * signed((-dx * az + dz * ax - bend) / width) : 0
       const across = bend + width * offset
       const px = x + t * span * ax - across * az
       const pz = z + t * span * az + across * ax
@@ -196,7 +219,22 @@ export class WaterfallPickup {
       const stress =
         Math.exp(-3.8 * square(offset - 0.17 * s.impactSurge * surge) - t ** 6) *
         Math.max(0.19, 1 + 0.52 * s.impactSurge * surge)
-      pressure += (square(stress * pickupAt(s, px, pz)) * (0.52 + 1.35 * square(impulse))) / 3
+      if (launch && this.spray) {
+        const feed = foot * stress * (0.62 + 0.68 * square(impulse)) * s.plunge
+        this.spray.launch(s, px, pz, ax, az, feed, speed, this.time * 283.2)
+      }
+      return (square(stress * pickupAt(s, px, pz)) * (0.52 + 1.35 * square(impulse))) / 3
+    }
+    const release = this.spray ? Math.round(this.time / STEP) % 3 - 1 : -2
+    for (let lane = -1; lane <= 1; lane++) {
+      const brink = riverPoint(s, 0, 0.36 * lane)
+      rim += square(pickupAt(s, brink.x, brink.z)) / 3
+      // Moving a local pickup must not move the launch positions of the
+      // fan or change its packet masses. Reuse the global samples when possible.
+      const position = 0.72 * lane
+      const launch = lane === release
+      pressure += tongue(mix(position, along, focus), focus, launch && !focus)
+      if (launch && focus) tongue(position, 0, true)
       const i = 8 + lane * 4
       const u = i / 15,
         h = u * u
@@ -243,13 +281,19 @@ export class WaterfallPickup {
     const hits = s.senseContacts / 100
     this.contacts = hits * contact
     const dry = energy + square(this.contacts)
-    const reflected = this.room.sample(s, area, dry)
-    const wet = s.senseReflections / 100
-    const blend = s.senseFalls / 100
-    this.direct = Math.sqrt(dry)
-    this.reflected = Math.sqrt(reflected)
-    this.rms = Math.min(1, Math.sqrt(mix(square(contact), mix(dry, reflected, wet), blend)))
     const crest = energy + square(hits * peak) + 0.55 * square(v.sensePlunge)
-    this.peak = Math.min(1, Math.sqrt(mix(square(peak), mix(crest, reflected, wet), blend)))
+    this.measure(s, area, dry, crest, contact, peak)
+    if (this.lanes && this.spray) {
+      const [rim, impact, air] = this.lanes
+      const toe = square(v.sensePlunge)
+      rim.measure(s, area, square(v.senseLip), square(v.senseLip))
+      impact.measure(s, area, toe + square(this.contacts), 1.55 * toe + square(hits * peak), contact, peak)
+      // Strands detach from the curtain, then the landing fan sends up
+      // discrete packets. The two existing source trims govern each part.
+      const strands = square(v.senseSheet) * s.jetTear * s.fallLace * 0.54
+      const rebound = amplitude(this.spray.sample(s, pickupAt) * density, s.sensePlunge)
+      const airborne = (strands + square(rebound)) * square(s.spray / 100)
+      air.measure(s, area, airborne, 1.4 * airborne)
+    }
   }
 }

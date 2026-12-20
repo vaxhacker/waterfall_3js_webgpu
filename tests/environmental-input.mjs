@@ -16,9 +16,10 @@ export async function checkTabInput() {
         import './src/ui/sidechain'
         import { Sidechain } from './src/sim/sidechain'
         import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
+        import { kickTest } from './src/sim/music-looks'
         import { liveSettings } from './src/sim/modulation'
         import { defaults } from './src/sim/settings'
-        window.detector = { Sidechain, defaults, chainPresets, addChainRoutes, liveSettings }
+        window.detector = { Sidechain, defaults, chainPresets, addChainRoutes, liveSettings, kickTest }
         let settings = {...defaults, chainCompress:true, chainCompThreshold:-38,chainCompRatio:12, chainCompAttack:5}
         const c = window.source = new Sidechain(()=>undefined,()=>settings)
         const panel = document.createElement('side-chain')
@@ -222,6 +223,7 @@ export async function checkTabInput() {
     assert.equal(await side.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
     await button('Use input').press('Enter')
     await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0)
+    assert.equal(await button('Julia glass').isVisible(), true)
     assert.equal((await report()).mic[0].audio.deviceId.exact, 'loop')
     assert.equal(await select.inputValue(), 'loop')
     await page.evaluate(() => {

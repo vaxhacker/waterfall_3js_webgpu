@@ -1,3 +1,5 @@
+import {monitor} from './monitor'
+import { fixtures } from '../sim/lighting'
 import { vectorCount } from '../sim/idle'
 import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
@@ -9,6 +11,7 @@ type Geometry = { generate: (level: number) => Float32Array } | { vertices: numb
 export type SceneProp = {
   id: string
   module: 'landscape' | 'cascade' | 'saver' | 'archive'
+  meshLevel?: (s: Settings, birdLevel: number) => number
   vertex: string
   fragment: string
   transparent?: boolean
@@ -43,11 +46,20 @@ function line(id: string, segments: number, instances: SceneProp['instances']): 
 // Order is also draw order. Opaque props write depth before emissive particles.
 export const sceneProps: readonly SceneProp[] = [
   {
+    id:'fluorescent',
+    module:'cascade',
+    vertex:'practicalVS',
+    fragment:'practicalFS',
+    instances: (s) => fixtures.some(id=>s[`${id}Bar`]>0&&s[`${id}Housing`]>0) ? 3:0,
+    geometry:{vertices:7*12*6},
+  },
+  {
     id: 'macaw',
     module: 'landscape',
     vertex: 'birdVS',
     fragment: 'birdFS',
     instances: (s) => s.birds,
+    meshLevel: (_s, level) => level,
     geometry: { generate: macaw },
   },
   {
@@ -88,6 +100,14 @@ export const sceneProps: readonly SceneProp[] = [
   archive('saucer', saucer, (s) => Math.round(s.vrShips)),
   archive('tower', tower, (s) => Math.round(s.vrTowers) * 2),
   archive('study', study, (s) => +(s.vrShapes > 0)),
+  {
+    id:'monitor',
+    module: 'saver',
+    vertex:'monitorVS',
+    fragment:'monitorFS',
+    instances:(s)=>Math.round(s.crtCount),
+    geometry:{generate:monitor},
+  },
   {
     id: 'checkerball',
     module: 'saver',
@@ -166,7 +186,7 @@ export class PropPass {
   private mesh(item: SceneProp, level: number) {
     const geometry = item.geometry
     if ('vertices' in geometry) return geometry.vertices
-    const key = `${item.id}:${item.id === 'macaw' ? level : 0}`
+    const key = `${item.id}:${level}`
     let mesh = this.meshes.get(key)
     if (!mesh) {
       const vertices = geometry.generate(level)
@@ -181,16 +201,17 @@ export class PropPass {
     for (const item of this.catalog) {
       if (item.instances(settings) <= 0) continue
       compile(item)
-      this.mesh(item, level)
+      this.mesh(item, item.meshLevel?.(settings, level) ?? 0)
     }
   }
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false) {
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant) {
     for (const item of this.catalog) {
       if (mirror && item.submerged) continue
       const count = item.instances(settings)
       if (count <= 0) continue
-      pass.setPipeline(this.pipeline(item))
-      const mesh = this.mesh(item, level)
+      const pipeline = this.pipeline(item)
+      pass.setPipeline(variant ? variant(pipeline) : pipeline)
+      const mesh = this.mesh(item, item.meshLevel?.(settings,level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {
         pass.setVertexBuffer(0, mesh)

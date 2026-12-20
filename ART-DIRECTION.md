@@ -26,7 +26,7 @@ For 1.1 the contact review included all 41 shots from The Singing Spine through 
 | Artist | Scene | What to adjust and check | Reviewed |
 | --- | --- | --- | --- |
 | [Jason Limon](https://www.thisiscolossal.com/2022/05/jason-limon-stripped-down/) | Water for Bones | Set **Stare** to zero for hollow sockets. Use **Split toning** to separate aged bone from turquoise water. | ✓ |
-| [Daniel Martin Diaz](https://www.danielmartindiaz.com/pages/about) | A Measure of Rain | Move the **Celestial diagram** into open sky. The fine scale and needle should echo the brass orrery without crossing the columns. | ✓ |
+| [Daniel Martin Diaz](https://www.danielmartindiaz.com/pages/about) | A Measure of Rain | Keep the fine lines of rain and the jetty legible between the columns. | ✓ |
 | [Takato Yamamoto](https://gallerykogure.com/artists/takato-yamamoto/) | The Lacquer Garden | Raise **Accent threshold** until vermilion picks out fine plant edges and the stone behind the water stays dark. | ✓ |
 | [Thomas Ott](https://cartoonmuseum.ch/en/ausstellungen/thomas-ott) | The White Cut | Start with **Scratchboard**. Adjust **Cut spacing** until narrow white scratches describe the pillars above a black floor. | ✓ |
 | [Tetsunori Tawaraya](https://tetsunori.com/selected-publication/) | Neon Mycelium | Try **Fluorescent ink** in place of the silver on black in *Grayworld*. Leave dark gaps between the ribs and the caps. | ✓ |

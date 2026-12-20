@@ -57,7 +57,7 @@ struct Globals {
   combustion:vec4f, plume:vec4f, horizon:vec4f,
   hydraulic:vec4f, resin:vec4f,
   drops:vec4f,
-  paint:vec4f,ambient:vec4f,bounce:vec4f,lamps:array<vec4f,9>,
+  paint:vec4f,ambient:vec4f,bounce:vec4f,lamps:array<vec4f,9>,lampWhite:array<vec4f,3>,lampAxis:array<vec4f,3>,
   nocturne:vec4f,
   upstream:vec4f, // turbulence, chop, foam, integrated travel in metres
   roots:array<vec4f,32>,
@@ -103,14 +103,21 @@ struct Globals {
   shardField:vec4f,shardShape:vec4f,shardOrbit:vec4f,shardLight:vec4f,
   season:vec4f,carpet:vec4f,lichens:vec4f,spores:vec4f,
   hypha:vec4f,climb:vec4f,ivy:vec4f,support:vec4f,
+  shoots:array<vec4f,64>, // two pairs of growth stage and water supply per vector
   beams:vec4f, // mist density, light reach, forward scatter, turbulence
   lensLight:vec4f, // local flare gain, streak width and length, glare
   coating:vec4f, // tint amount, hue, aperture facets, prism ring
   fireBed:vec4f,fireFlow:vec4f,fireHeat:vec4f,fireLamp:vec4f,fireTrail:vec4f,
-  wheelHub:vec4f,orreryHub:vec4f, // pivot xyz, radius scale
+  wheelHub:vec4f, // pivot xyz, radius scale
   isleSkiff:vec4f, // centre xz, scale, heading
-  isleTurn:vec4f, // axle yaw, jetty yaw, drive speed, dial
-  isleSignal:vec4f, // lamp hue, power, verdigris, shell lift
+  isleTurn:vec4f, // axle yaw, reserved, drive speed, reserved
+  isleSignal:vec4f, // lamp hue, power, verdigris, reserved
+  forgeGear:vec4f, // wheel phase, hammer tilt, age of impact, spark seed
+  forgeFrame:vec4f, // hinge xy, furnace sine and cosine
+  forgeDie:vec4f,forgeBase:vec4f, // world origins and independent scales
+  forgeHeat:vec4f, // fire, blast, tap, gallery
+  forgeFeed:vec4f, // race, sparks, throw, billet heat
+  forgeMouth:vec4f, // firebox opening, scale
   stationLight:vec4f, // lit fraction, kelvin, variation, spill
   stationGlass:vec4f, // room depth, haze, reflections, bar width
   stationYard:vec4f, // gate lamps, kelvin, beacons, weathering
@@ -122,22 +129,32 @@ struct Globals {
   steamJets:array<vec4f,16>,
   sludge:vec4f,fluorescence:vec4f,
   hall:vec4f,ceramic:vec4f,glaze:vec4f,tubes:vec4f,ballast:vec4f,
+  tubeBody:vec4f,tubeSpread:vec4f,hallAir:vec4f,circuits:array<vec4f,24>,
   machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,machineDrive:vec4f,
   stars:array<vec4f,6>,
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
-  carving:vec4f,patina:vec4f,
+  carving:vec4f, // bone hue and saturation, iris hue and radiance
+  maskOrigin:vec4f, // mouth position, jaw width
+  fossil:vec4f, // brow height, asymmetry, seam depth and brightness
+  maskShape:vec4f, // orbital scale, drip size, jaw length, upper tooth count
+  patina:vec4f, // engraving, age, overall scale, headdress
+  fangTips:array<vec4f,4>, // world position, height of the pool or bank below
   cel:vec4f,celLine:vec4f,celFilm:vec4f,celBack:vec4f,celEdge:vec4f,celResponse:vec4f,
   ega:vec4f,adventure:vec4f,brush:vec4f,knife:vec4f,canvas:vec4f,workstation:vec4f,wire:vec4f,vrSky:vec4f,modeler:vec4f,
   syrup:vec4f,coiling:vec4f,sugar:vec4f,
   brinkLight:vec4f,breakup:vec4f,breakupFlow:vec4f,raft:vec4f,rebound:vec4f,
+  bubbleFeed:vec4f,bubbleCell:vec4f,bubbleRaft:vec4f,bubbleLight:vec4f,bubbleBody:vec4f,bubbleSkin:vec4f,
+  bubbleDetail:vec4f, // size sorting, small bubbles, film width, ripple slope
   fir:vec4f,cone:vec4f,needles:vec4f,
   fanSource:vec4f,fanAxis:vec4f,fanCone:vec4f,fogNozzle:vec4f,fogAxis:vec4f,fogPulse:vec4f,jetTint:vec4f,
   orbitMap:vec4f,orbitFrame:vec4f,orbitTrap:vec4f,orbitGrade:vec4f,
   checkBall:vec4f,checkInk:vec4f,checkArc:vec4f,checkGrid:vec4f,checkTone:vec4f,
   millStock:vec4f,patinaWear:vec4f,millCoat:vec4f,millRelief:vec4f,
   webShrine:vec4f,webMotion:vec4f,webMill:vec4f,webCity:vec4f,webOrbit:vec4f,webStudy:vec4f,webInk:vec4f,
+  sail:vec4f, mill:vec4f, // offset, cloth, billow, dye / brick, wear, patina, jetty
   stormTravel:vec4f,gasPhase:vec4f,sparkPhase:array<vec4f,2>,
   hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f,
+  crt:vec4f,crtBank:vec4f,crtStand:vec4f,crtVideo:vec4f,crtRaster:vec4f,crtScope:vec4f,
   worldLight:vec4f,worldAir:vec4f,worldCloud:vec4f,worldStorm:vec4f,worldRings:vec4f,worldHaze:vec4f,
   worldShape:vec4f, // polar flattening, Sun latitude, Earth lights, moon clearance
   jetSection:vec4f,jetEdge:vec4f,jetAir:vec4f,jetSpray:vec4f,
@@ -156,6 +173,34 @@ struct Globals {
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
   syrupCells:vec4f, // peak air radius, size bias, microbubbles, reflections
+  wetPattern:vec4f, // mix, reciprocal tile width, moisture threshold, height
+  wetMask:vec4f, // rock and masonry masks, contour blend, emission
+  wetPigments:vec4f, // core and edge hue, reciprocal tile side, relief in m
+  gradeMaster:vec4f, // active, mix, neutral threshold, active band count
+  gradeNeutral:vec4f, // hue, tint, brightness, invert mask
+  gradeMode:vec4f, // inspection, zone index, palette axis, reverse palette
+  gradeMap:vec4f, // contrast, midpoint, retain light, neutral influence
+  gradeRange:array<vec4f,3>, // height, wetness, speed
+  gradeBand:array<vec4f,8>, // center, inverse half-width, feather, Q
+  gradeTone:array<vec4f,8>, // hue, saturation, vibrance, exposure
+  gradeDrive:array<vec4f,7>, // blend, EQ, palette, enabled
+  gradeZone:array<vec4f,7>, // material trim, same units as gradeTone
+  gradeStops:array<vec4f,5>, // linear RGB, sorted position
+  printCurve:vec4f, // mix, middle gray, slope per stop, shadow bend
+  printColor:vec4f, // highlight bend, black floor, bleach start and rate
+  inkScreen:vec4f, // amount, last index, dither, spacing in output pixels
+  inkStyle:vec4f, // weave
+  inkRanges:array<vec4f,3>, // first, last, integer shift, crossfade
+  reveal:vec4f, // 1 transmitted light, 2 material blend, exposure, bend, diffusion
+  revealOptics:vec4f, // absorption multiplier, Color mask mix
+  revealWeights:array<vec4f,2>, // per zone reveal after the fader
+  coverage:vec4f, // spatial effect bitset
+  sends:array<vec4f,14>, // 7 sends per effect, packed 4 + 3
+  dye:vec4f, // opacity, vein strength, signed grade mask, matte paper
+  dyeA:vec4f, dyeB:vec4f, dyeC:vec4f, // pigment RGB, basin, jet length, enabled
+  dyeTravel:vec4f, // river metres, jet metres, pool drift, fine eddies
+  dyeScale:vec4f, // source station, lip width, nozzle width and mixing
+  fallNotches:vec4f, // uneven spacing, pattern phase, fray, thin threads
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, fixed mirror
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
@@ -287,6 +332,38 @@ fn satelliteLight(body:vec4f,power:f32,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f
  let tint=select(vec3f(.53,.74,1.),vec3f(1.,.65,.37),warm);
  return tint*power*(c*sat(dot(n,d))+pow(sat(dot(n,normalize(v+d))),mix(118.,6.,rough))*(1.-rough));
 }
+// A finite orange source at the hearth and a smaller, hotter source at
+// the die. Evaluate the same emitters on stone, metal and the water plane.
+fn forgeSpill(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
+  var sum=vec3f(0.);
+  for(var i=0;i<2;i++){
+    let die=i==1;
+    let source=select(g.forgeMouth,g.forgeDie,die);
+    let size=source.w;
+    if(size<=0.){continue;}
+    let d=(warp(source.xyz)-p)/size;
+    let d2=max(.001,dot(d,d));
+    if(d2>32.){continue;}
+    let r=select(.58,.28,die);
+    let power=select(9.3*g.forgeHeat.x,1.71*g.forgeFeed.w,die);
+    let l=d*inverseSqrt(d2);
+    let half=normalize(l+v+vec3f(.0,.00001,.0));
+    let spread=sat(rough+r*.29*inverseSqrt(d2));
+    let gloss=pow(sat(dot(n,half)),mix(151.,5.,spread));
+    let spec=(1.-rough)*gloss*(.19+.63*pow(1.-sat(dot(v,n)),4.));
+    let hot=mix(vec3f(1.,.114,.012),vec3f(1.,.323,.049),sat(power*.079));
+    let falloff=power*(1.-smoothstep(12.,32.,d2))/(r*r+d2);
+    sum+=hot*falloff*(c*(.077+sat(dot(n,l)))+spec);
+  }
+  return sum;
+}
+// Closest point of a luminous strip to a target. At length zero
+// all consumers reduce to the original point source exactly.
+fn lampVector(id:u32,p:vec3f)->vec3f{
+ let center=g.lamps[id*3u].xyz-p;
+ let axis=g.lampAxis[id].xyz;
+ return center-axis*clamp(dot(center,axis)/max(1e-8,dot(axis,axis)),-1.,1.);
+}
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
  light+=satelliteLight(g.moon,g.bounce.x,n,v,c,rough)+satelliteLight(g.planet,g.bounce.y,n,v,c,rough);
@@ -295,17 +372,18 @@ fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  light+=hallSpill(p,n,v,c,rough);
  light+=companionSpill(n,v,c,rough);
  light+=machineSpill(p,n,v,c,rough);
+ if(g.forgeBase.w>0.){light+=forgeSpill(p,n,v,c,rough);}
  if(g.lamps[0].w+g.lamps[3].w+g.lamps[6].w<=0.){return light;}
  for(var j=0u;j<3u;j++){
    let src=g.lamps[j*3u];
    if(src.w<=0.){continue;}
    let aim=g.lamps[j*3u+1u];
    let style=g.lamps[j*3u+2u];
-   let diff=src.xyz-p;
+   let diff=lampVector(j,p);
    let d2=max(.0001,dot(diff,diff));
    let l=diff*inverseSqrt(d2);
    let cone=select(smoothstep(aim.w,aim.w+(1.-aim.w)*style.w,dot(aim.xyz,-l)),1.,aim.w<-.99999);
-   let tint=mix(vec3f(1.),.5+.5*cos(style.x+vec3f(0.,-2.0944,2.0944)),style.y);
+   let tint=g.lampWhite[j].rgb;
    let spec=pow(sat(dot(n,normalize(l+v))),mix(172.,4.,sat(rough+style.z*.32*inverseSqrt(d2))));
    let fres=.045+.955*pow(1.-sat(dot(n,v)),5.);
    let diffuse=sat(dot(n,l));
@@ -336,6 +414,13 @@ fn arrivalFlow(travel:f32)->f32{
   let flow=mix(g.discharge[i/4u][i%4u],g.discharge[j/4u][j%4u],fract(u));
   return mix(g.fluid.x,flow,g.fallMotion.x);
 }
+// Velocity of a material point on the ballistic sheet. Reuse at the pool
+// seam so a speed mask doesn't cut off just above the foam.
+fn sheetSpeed(travel:f32,height:f32)->f32{
+  let span=(1.48+.75*sqrt(max(0.,arrivalFlow(travel))/10.5))*g.cascade.z;
+  return length(vec2f(span,2.*height*travel))*abs(g.cascadePhase.z)/g.physics.z;
+}
+
 fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
   let u=fract(t/length)*length;
@@ -451,8 +536,8 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   let v=p-g.eye.xyz;
   let d=length(v);
   if(g.hall.x>0.&&g.ballast.z>0.){
-    let fluorescent=hallTint(g.tubes.y,g.tubes.z);
-    let glass=fluorescent*(.095+g.tubes.x*.124)+skyTint()*.079;
+    let fluorescent=g.hallAir.rgb;
+    let glass=fluorescent*(.095+g.tubes.x*.124)*g.tubeSpread.w+skyTint()*.079;
     c=mix(c,glass,1.-exp(-g.ballast.z*max(0.,d-3.4)*.083));
   }
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),5.);
@@ -554,6 +639,7 @@ fn sky(dir:vec3f)->vec3f {return environment(dir,0.);}
 // Shade the full sky once for a filtered, linear-light reflection
 // pyramid. Direct views retain native-resolution discs and star fields.
 @group(0) @binding(9) var radianceMap:texture_2d<f32>;
+@group(0) @binding(10) var worldB:texture_2d<f32>;
 fn environment(dir:vec3f,rough:f32)->vec3f{
  let level=clamp(rough*7.,0.,f32(textureNumLevels(radianceMap)-1u));
  let uv=angles(dir);

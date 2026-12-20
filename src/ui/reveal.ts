@@ -1,14 +1,24 @@
 import type { LitElement } from 'lit'
-import type { Field, FlowSlider } from './fields'
+import type { Field, FlowSlider, FlowSelect } from './fields'
 
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump from search, never in the render loop. */
 export async function revealSetting(panel: LitElement, field: Field) {
-  const visit = async (host: LitElement): Promise<FlowSlider | undefined> => {
+  const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | HTMLButtonElement | undefined> => {
     await host.updateComplete
     if (!host.isConnected || !host.shadowRoot) return
     for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider')) {
       if (slider.param === field) return slider
+    }
+    for (const list of host.shadowRoot.querySelectorAll<FlowSelect>('flow-select')) {
+      if (list.field === field) return list
+    }
+    for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
+      if (item.dataset.setting !== field) continue
+      if (item instanceof HTMLButtonElement) return item
+      // Rock shapes, colors and waterfall profiles use a bank of tiles.
+      const selected = item.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+      if (selected) return selected
     }
     for (const child of host.shadowRoot.querySelectorAll<LitElement>('*')) {
       if (!child.shadowRoot || child.localName === 'flow-slider') continue
@@ -26,9 +36,10 @@ export async function revealSetting(panel: LitElement, field: Field) {
     }
     el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host
   }
-  await slider.updateComplete
+  if (!(slider instanceof HTMLButtonElement)) await slider.updateComplete
   if (!slider.isConnected) return false
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
-  slider.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
+  const target = slider instanceof HTMLButtonElement ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
+  target?.focus({ preventScroll: true })
   return true
 }

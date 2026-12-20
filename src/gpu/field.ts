@@ -1,4 +1,6 @@
+import { placedBoxes, scanBoxes, ScanView } from './scan-visibility'
 import { hasVines } from './creepers'
+import { hasBranches } from '../sim/branches'
 import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
 import { formation } from './outcrops'
@@ -9,7 +11,8 @@ import { hallTerrain, excavated } from '../sim/liminal'
 import { machineTerrain, machineExcavated } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
 import { terraceTerrain } from '../sim/terraces'
-import { meridianTerrain } from '../sim/meridian-controls'
+import { forgePit } from '../sim/forge'
+import { waterfrontTerrain } from '../sim/waterfront'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -27,7 +30,7 @@ export const instanceLayout: GPUVertexBufferLayout = {
 export const fieldKey = (s: Settings) =>
   [
     s.region,
-    s.foliage ? +hasVines(s) : -1,
+    s.foliage ? +hasVines(s) + 2 * +hasBranches(s) : -1,
     Math.round(s.terrainSeed),
     s.plantLayout,
     formation(s),
@@ -38,7 +41,7 @@ export const fieldKey = (s: Settings) =>
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
     ...terraceTerrain.map((key) => s[key]),
-    ...meridianTerrain.map((key) => s[key]),
+    ...waterfrontTerrain.map((key) => s[key]),
     s.stackHeight,
     s.monumentHeight,
     s.monumentSpacing,
@@ -148,6 +151,7 @@ export function populate(s: Settings, terrain: Terrain) {
     density = 0,
   ) {
     if ((s.cityBasin > 0 || s.citySluice > 0 || excavated(s) || machineExcavated(s)) && id < 5) return
+    if (s.oreForge && id < 5 && forgePit(s.oreForge, pos[0], pos[2])) return
     if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
       roll += Math.sign(pos[0]) * s.rockTilt * 0.5
@@ -335,16 +339,30 @@ export function populate(s: Settings, terrain: Terrain) {
 
 // All stages use the same scans. Only instance placements change per scene.
 export function uploadScans(device: GPUDevice) {
-  const upload = (data: Float32Array | Uint32Array, usage: number) => {
+  const upload = (data: Float32Array | Uint16Array | Uint32Array, usage: number) => {
     const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST })
     device.queue.writeBuffer(buffer, 0, data)
     return buffer
   }
-  const { vertices, indices } = fieldScans()
-  return { vertices: upload(vertices, GPUBufferUsage.VERTEX), indices: upload(indices, GPUBufferUsage.INDEX) }
+  const scans = fieldScans()
+  // Keep the original CPU collision indices. The packed GPU list can
+  // use 16 bits if every vertex fits and the write is four-byte aligned.
+  const narrow = scans.vertices.length / 8 <= 65536 && scans.indices.length % 2 === 0
+  const indexFormat: GPUIndexFormat = narrow ? 'uint16' : 'uint32'
+  return {
+    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX),
+    indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX),
+    indexFormat,
+    boxes: scanBoxes(scans),
+  }
 }
 
+// Queue writes precede submission of the entire command buffer. Keep the
+// full shadow list and both camera lists in nonoverlapping buffer ranges.
+const slotBytes = 64 * 512
+
 export class Field {
+  private views: ScanView[] = []
   private readonly instances: GPUBuffer
   private draws: ReturnType<typeof populate>['draws'] = []
   constructor(
@@ -352,23 +370,40 @@ export class Field {
     private readonly meshes: ReturnType<typeof uploadScans>,
   ) {
     this.instances = device.createBuffer({
-      size: 64 * 512,
+      size: 3 * slotBytes,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     })
   }
   update(s: Settings, terrain: Terrain, field = populate(s, terrain)) {
     const { draws, values } = field
     this.draws = draws
+    const bounds = placedBoxes(this.meshes.boxes, field)
+    this.views = [new ScanView(field, bounds), new ScanView(field, bounds)]
     if (values.length) this.device.queue.writeBuffer(this.instances, 0, values)
   }
-  draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, foliage: boolean, leavesOnly = false) {
+  project(s: Settings, vp: Matrix4, mirror: boolean) {
+    if (!this.draws.length) return
+    const view = this.views[+mirror]!
+    const offset = (1 + Number(mirror)) * slotBytes
+    const packed = view.update(s, vp, mirror)
+    if (packed) this.device.queue.writeBuffer(this.instances, offset, packed)
+    return { draws: view.draws, offset }
+  }
+  draw(
+    pass: GPURenderPassEncoder,
+    pipeline: GPURenderPipeline,
+    foliage: boolean,
+    projected?: ReturnType<Field['project']>,
+    leavesOnly = false,
+  ) {
     if (!this.draws.length) return
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.meshes.vertices)
-    pass.setVertexBuffer(1, this.instances)
-    pass.setIndexBuffer(this.meshes.indices, 'uint32')
-    for (const d of this.draws)
-      if (d.plant ? foliage : !leavesOnly) pass.drawIndexed(d.length, d.instances, d.start, 0, d.first)
+    pass.setVertexBuffer(1, this.instances, projected?.offset ?? 0, slotBytes)
+    pass.setIndexBuffer(this.meshes.indices, this.meshes.indexFormat)
+    for (const d of projected?.draws ?? this.draws)
+      if (d.instances && (d.plant ? foliage : !leavesOnly))
+        pass.drawIndexed(d.length, d.instances, d.start, 0, d.first)
   }
   destroy() {
     this.instances.destroy()

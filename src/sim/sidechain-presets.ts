@@ -8,6 +8,7 @@ export type ChainPreset = {
   description: string
   patch: ChainDesign
   suggestions: Partial<Record<Parameter, number>>
+  lanes?: Settings['chainLanes']
 }
 
 export const voicePreset: ChainPreset = {
@@ -312,10 +313,31 @@ export const chainPresets: readonly ChainPreset[] = [
   },
 ]
 
-type Routing = Pick<Settings, 'routes' | 'routeAmounts'>
-export type Suggestions = Pick<ChainPreset, 'suggestions'>
+type Routing = Pick<Settings, 'routes' | 'routeAmounts'> & Partial<Pick<Settings, 'chainLanes'>>
+export type Suggestions = Pick<ChainPreset, 'suggestions' | 'lanes'>
 export const waterfallMotion: Suggestions = { suggestions: { mist: 0.55, spray: 0.72 } }
 export const waterfallSound: Suggestions = { suggestions: { audioReverb: 0.84, audioDamping: -0.32 } }
+export const splitFalls: Suggestions = {
+  suggestions: { crestGlint: 0.87, ripple: 0.82, shafts: 0.68 },
+  lanes: { crestGlint: 1, ripple: 2, shafts: 3 },
+}
+export const sceneSuggestions: readonly (Suggestions & { title: string })[] = [
+  {
+    title: 'Water keys',
+    suggestions: { audioSynth: 0.58, audioSynthTone: 0.47, audioReverb: 0.59 },
+    lanes: { audioSynth: 12, audioSynthTone: 4, audioReverb: 6 },
+  },
+  {
+    title: 'Storm echoes',
+    suggestions: { audioGrains: 0.44, audioCutoff: -0.41, audioEcho: 0.76 },
+    lanes: { audioGrains: 7, audioCutoff: 8, audioEcho: 16 },
+  },
+  {
+    title: 'Fire choir',
+    suggestions: { audioChoir: 0.52, audioVowel: 0.62, audioBells: 0.33 },
+    lanes: { audioChoir: 10, audioVowel: 10, audioBells: 17 },
+  },
+]
 
 export function suggestedRoutes(s: Routing, { suggestions }: Suggestions) {
   return (Object.entries(suggestions) as [Parameter, number][])
@@ -323,12 +345,16 @@ export function suggestedRoutes(s: Routing, { suggestions }: Suggestions) {
     .map(([key, amount]) => ({ key, amount }))
 }
 
-export function addChainRoutes(s: Routing, preset: Suggestions): Routing {
+export function addChainRoutes(s: Routing, preset: Suggestions): Required<Routing> {
   const routes = { ...s.routes }
   const routeAmounts = { ...s.routeAmounts }
+  const chainLanes = { ...s.chainLanes }
   for (const { key, amount } of suggestedRoutes(s, preset)) {
     routes[key] = (routes[key] ?? 0) | 16
     routeAmounts[key] = { ...routeAmounts[key], 16: amount }
+    const lane = preset.lanes?.[key]
+    if (lane) chainLanes[key] = lane
+    else delete chainLanes[key]
   }
-  return { routes, routeAmounts }
+  return { routes, routeAmounts, chainLanes }
 }

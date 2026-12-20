@@ -3,7 +3,8 @@
   --channel-color: color-mix(in srgb, var(--aqua) 40%, hsl(calc(177 + var(--channel, 0) * 52) 58% 72%));
   gap: 6px;
   min-width: 0;
-  padding: 5px 4px;
+  padding: 5px 2px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   text-align: center;
   border: var(--ui-stroke);
@@ -31,6 +32,8 @@ button {
   min-height: 21px;
 }
 .name {
+  font-size: 10px;
+  padding-inline: 0;
   font-weight: 570;
 }
 .curve {
@@ -94,3 +97,15 @@ audio-fader[muted] {
   min-height: 34px;
   font-size: var(--ui-detail);
 }
+:host(tape-return-strip) {
+  scroll-snap-align: start;
+  border-top: 2px solid var(--tape);
+}
+:host(tape-return-strip) .curve, .speed { color: var(--tape); }
+.speed, .count {
+  display: grid;
+  place-items: center;
+  height: 23px;
+  font: 10px ui-monospace, monospace;
+}
+.count { color: var(--ui-muted); }

@@ -128,7 +128,7 @@ a.brand:is(:hover, :focus-visible),
   padding: 1px 5px;
   border-radius: 5px;
 }
-@media (max-width: 975px) {
+@media (max-width: 1250px) {
   .tour-options small {
     display: none;
   }
@@ -240,11 +240,6 @@ canvas.probing {
 @media (max-width: 570px) {
   .mix-launch {
     padding: 0 6px;
-  }
-}
-@media (max-width: 420px) {
-  .chooser:has(.mix-launch) > .square {
-    display: none;
   }
 }
 .capture-status {

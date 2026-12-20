@@ -1,0 +1,64 @@
+:host {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  contain: layout paint;
+  container-type: inline-size;
+}
+svg {
+  position: absolute;
+  inset: var(--scope-top, 0px) 0 0;
+  width: 100%;
+  height: calc(100% - var(--scope-top, 0px));
+  opacity: 0.67;
+  mix-blend-mode: screen;
+}
+small,
+button.readout {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #dfe6ed;
+  font:
+    11px / 1.4 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #090e18;
+}
+i {
+  background: #83ebc6;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 1px #46ffd78c;
+}
+@container (width < 425px) {
+  span {
+    display: none;
+  }
+}
+
+button.readout {
+  pointer-events: auto;
+  min-height: 22px;
+  top: 1px;
+  padding-inline: 5px;
+  z-index: 2;
+  border-radius: 5px;
+}
+button.readout:hover {
+  background: #d1eaff21;
+}
+button.readout[aria-pressed="true"] {
+  background: #ffcb7524;
+  color: #ffdb9a;
+}
+button.readout[aria-pressed="true"] i {
+  background: currentColor;
+  border-radius: 1px;
+  box-shadow: none;
+}

@@ -4,7 +4,7 @@ import { hallTerrain } from './liminal'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
 import { terraceTerrain } from './terraces'
-import { meridianTerrain } from './meridian-controls'
+import { waterfrontTerrain } from './waterfront'
 import type { Parameter } from './settings'
 
 const terrain = new Set<Parameter>([
@@ -14,7 +14,7 @@ const terrain = new Set<Parameter>([
   ...machineTerrain,
   ...maskTerrain,
   ...terraceTerrain,
-  ...meridianTerrain,
+  ...waterfrontTerrain,
   'terrainSeed',
   'basin',
   'depth',

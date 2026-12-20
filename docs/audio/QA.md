@@ -1,6 +1,6 @@
 # Cascɐdè 1.2 · Sound and music
 
-[407 scenes](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[1.3 levels and listening notes](LEVELS-13.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 

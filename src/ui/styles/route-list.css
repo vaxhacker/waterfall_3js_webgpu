@@ -17,6 +17,8 @@ button {
 }
 span {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 button:hover {
   background: #ffffff26;
@@ -26,8 +28,20 @@ button.active {
   min-width: 0;
   text-align: left;
 }
+.connection {
+  display: grid;
+  grid-template-columns: minmax(0, 53%) minmax(0, 1fr);
+  width: 100%;
+  gap: 4px;
+}
+.connection button {
+  min-width: 0;
+  justify-content: start;
+  text-align: left;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 .active span {
   margin-left: auto;
-  flex-shrink: 0;
   color: var(--ui-text);
 }

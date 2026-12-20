@@ -1,5 +1,10 @@
+import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
 import { capillaryHz, sphereOptics } from './suspended'
+import { branchBudget, branchDrying, branchMist, rainSoak } from './branches'
+import { growthAt } from './growth'
+import { designerUniforms } from './designer'
 import { sheetGrid } from './whitewater'
+import { patternSide } from './wet-patterns'
 import { extensionLoss, reproduction, workingDistance } from './close-focus'
 import { sprayAngle, conductorFresnel, dispersion, fringeSpacing } from './water-light'
 import { fanField } from './airjet'
@@ -11,8 +16,16 @@ import { grainRestitution } from './sand'
 import { pourRate } from './pour'
 import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
+import { dyeDiffusion } from './dye-flow'
 import { jetReach, jetSection } from './nappe'
-import { riverVelocity, riverFlow, focalLength, focusDistance, fireDynamics } from './environment'
+import {
+  riverVelocity,
+  riverFlow,
+  focalLength,
+  focusDistance,
+  fireDynamics,
+  gustAtOrigin,
+} from './environment'
 import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from './fire'
 import { detail, liquids, type Settings } from './settings'
 import {
@@ -27,6 +40,8 @@ import {
   LIP,
 } from './dynamics'
 import { flash, boiling, quenchEnergy } from './thermal'
+import { drumLanes, drumSignal } from './break-score'
+import { grainRate, grainSignal, grainSource, liveDuration } from './grain-score'
 import { channels, frequency, oscillator, lfoEnvelope } from './modulation'
 
 export const topics = [
@@ -76,7 +91,14 @@ export function swellAt(x: number, t: number, s: Settings) {
   )
 }
 
-export function equations(s: Settings, t: number, particles = 0, skips = 0, signalTime = t) {
+export function equations(
+  s: Settings,
+  t: number,
+  particles = 0,
+  skips = 0,
+  signalTime = t,
+  audioTick?: number,
+) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
     (topic: Topic) =>
@@ -117,6 +139,22 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   waves('Funnel at centre', 'D = min(.88h, eU²k/2g)', whirl.depth, 'm')
   waves('Funnel at core rim', 'Δh(R) = −D / e', -whirl.depth / Math.E, 'm')
   waves('Foam retained per step', 'B = exp(−Δt / τᶠ)', 100 * Math.exp(-dt / s.foamLife), '%')
+  waves('Foam liquid retained', 'L′ / L = exp(−Δt / τᵈ)', 100 * Math.exp(-dt / s.foamDrain), '%')
+  waves('Liquid half-life', 't½ = τᵈ ln 2', s.foamDrain * Math.LN2, 's')
+  waves('Fresh foam at unit impact', 'R = 1 − exp(−kΔt)', 100 * (1 - Math.exp(-s.foamRenew * dt)), '%')
+  // Reference sizes use the nominal pitch with no sorting, per-cell
+  // variance or strain. Nearby walls clip a fully drained bubble.
+  const freeDiameter = 2 * (0.089 + 0.389 * 0.64 ** 2) * s.foamCell
+  waves('Free diameter after drainage', 'd∞ = 2R₀ G', freeDiameter * s.foamGrowth, 'mm')
+  waves('Wall in fresh foam', 'w₀ = .087 d T', 0.087 * s.foamCell * s.foamThickness, 'mm')
+  waves('Wall after drainage', 'w∞ = .028 d T', 0.028 * s.foamCell * s.foamThickness, 'mm')
+  waves('Microbubble pitch', 'm = d / 3.41', s.foamCell / 3.41, 'mm')
+  waves(
+    'Fine detail cutoff',
+    'p = .58 m min(1,E)',
+    ((0.58 * s.foamCell) / 3.41) * Math.min(1, s.foamStretch),
+    'mm/px',
+  )
   waves('Drift scale', 'U = u (1−ice) / D', (s.foamDrift * thaw) / syrupDrag(s), 'm/s')
   waves('Foam cell travel at U', 'C = U Δt / Δx', (s.foamDrift * thaw * dt) / (syrupDrag(s) * dx), 'cells')
   const falls = section('Waterfall')
@@ -124,10 +162,23 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
   falls('Triangles per sheet', 'N = 2 M²', 2 * sheetGrid(s) ** 2)
   falls('Reference lip', 'H', LIP, 'm')
-  const issued = jetSection(s,0)
-  const foot = jetSection(s,1)
+  const [strength, , , , ribbons, gap] = designerUniforms(s)
+  falls('Ribbon count', 'N', ribbons)
+  falls('Gap before variation', 'g = S g₀', 100 * strength * gap, '%')
+  if (gap * strength > 0) {
+    const half = Math.max(0, 0.39 * gap * strength - 0.025)
+    falls(
+      'Nominal dry width',
+      '2(h + g sin(2πh)/2π)',
+      200 * (half + (strength * gap * Math.sin(2 * Math.PI * half)) / (2 * Math.PI)),
+      '% of pitch',
+    )
+    falls('Notch phase', 'φ = 2π θ / 360', (s.fallNotch * Math.PI) / 180, 'rad')
+  }
+  const issued = jetSection(s, 0)
+  const foot = jetSection(s, 1)
   falls('Flow per metre', 'q = Q / B', issued.unitFlow, 'm²/s')
-  falls('Critical speed', 'vᶜ = ∛(gq)', Math.cbrt(s.gravity*issued.unitFlow),'m/s')
+  falls('Critical speed', 'vᶜ = ∛(gq)', Math.cbrt(s.gravity * issued.unitFlow), 'm/s')
   falls('Throw', 'L = v₀ τ', issued.distance, 'm')
   falls('Lip core', 'b₀ = q / v₀', 1000 * issued.depth, 'mm')
   falls('Impact speed', 'v = √(L² + 4H²) / τ', foot.speed, 'm/s')
@@ -181,6 +232,21 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     riverVelocity(s),
     'm/s',
   )
+  if (s.dyeEnabled && s.riverEnabled) {
+    const d = (s.riverLength * s.dyeStation) / 100
+    falls('Dye source upstream', 'd = L p / 100', d, 'm')
+    falls('Lead-in steps', 'N = ceil(24 t₀)', Math.ceil(24 * s.dyeLead))
+    falls('Dye diffusivity', 'D = .018 (mix / 100)²', dyeDiffusion(s), 'm²/s')
+    falls('Dye decay rate', 'k = ln(2) / t½', Math.LN2 / s.dyeDecay, '/s')
+    if (riverVelocity(s) > 0 && s.fallDirection > 0) {
+      falls(
+        'Dye travel, straight river',
+        'T = d / v + τ / direction',
+        d / riverVelocity(s) + fallTime(s) / s.fallDirection,
+        's',
+      )
+    }
+  }
   falls('River rise', 'Δh = S L + 0.11', s.riverEnabled ? s.riverLength * s.riverGrade + 0.11 : 0, 'm')
   falls('Froude number', 'Fr = v / √(gD)', riverVelocity(s) / Math.sqrt(s.gravity * s.riverDepth))
   falls('Discharge', 'Q = Qᵤ · E · thaw', riverFlow(s) * pulse * thaw, 'm³/s')
@@ -211,6 +277,17 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
   )
   lights('Forward phase gain', '(1 + g) / (1 − g)²', (1 + s.lampScatter) / (1 - s.lampScatter) ** 2)
+  if (s.hallBays || s.keyBallast + s.fillBallast + s.rimBallast > 0) {
+    lights('Restart frequency', 'f = 1 / T', 1 / s.tubeFaultTime, 'Hz')
+    lights('Dark interval', 'D = T · fraction', s.tubeFaultTime * s.tubeOut, 's')
+    lights(
+      'Warm-up',
+      'min(τ, T · (0.91 − fraction))',
+      Math.min(s.tubeFade, s.tubeFaultTime * (0.91 - s.tubeOut)),
+      's',
+    )
+    lights('Phase shift per bay', 'θ = 360° · delay', 360 * s.tubeDelay, '°')
+  }
   lights('Beam reach', 'dₘₐₓ', s.lampReach, 'm')
   lights('Lens ghost count', 'N', s.flareCount)
   lights('Starburst step', '360° / n', 360 / s.flareSpikes, '°')
@@ -218,9 +295,32 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   for (const id of fixtures) {
     const distance = Math.hypot(s[`${id}X`], s[`${id}Y`], s[`${id}Z`])
     lights(`${id} distance from origin`, 'd = √(x²+y²+z²)', distance, 'm')
+    if (s[`${id}Power`] > 0) {
+      lights(`${id} temperature`, 'T', s[`${id}Kelvin`], 'K')
+      lights(`${id} green gain`, '2⁽ᴱⱽ⁾', 2 ** s[`${id}Tint`])
+    }
     lights(`${id} gain before cone`, 'P / (d²+r²)', s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2))
   }
   const optics = section('Optics')
+  if (s.paletteIndexed > 0 && s.paletteAmount > 0) {
+    const last = Math.round(s.paletteSteps) - 1
+    for (const id of ['A', 'B', 'C'] as const) {
+      const width =
+        1 +
+        Math.abs(
+          Math.round((s[`paletteStart${id}`] * last) / 100) - Math.round((s[`paletteEnd${id}`] * last) / 100),
+        )
+      if (width <= 1) continue
+      const rate = s[`paletteSpeed${id}`] * (s.paletteSync ? s.tempo / 60 : 1)
+      const pendulum = s[`paletteFold${id}`]
+      optics(
+        'Ink ' + id,
+        pendulum ? '2 (N−1) |f|' : 'N f',
+        pendulum ? 2 * (width - 1) * Math.abs(rate) : width * rate,
+        'inks/s',
+      )
+    }
+  }
   const metal = shareOf(s, 'Liquid metal')
   if (metal > 0) {
     const reflectance = (cos: number) => 100 * conductorFresnel(cos, s.ior, s.metalK)
@@ -232,10 +332,23 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
       const primary = sprayAngle(s, shift, 1)
       const secondary = sprayAngle(s, shift, 2)
       const band = 'RGB'[index]
-      if (primary) optics(`${band} bow`, s.bowRadius===1 ? 'θ₁ = 4r − 2i' : 'θ₁ = scale (4r − 2i)', (primary * 180) / Math.PI, '°')
-      if (secondary && s.bowEcho) optics(`${band} second bow`, s.bowRadius===1 && s.bowGap===0 ? 'θ₂ = π + 2i − 6r' : 'θ₂ = scale (π + 2i − 6r) + offset', (secondary * 180) / Math.PI, '°')
+      if (primary)
+        optics(
+          `${band} bow`,
+          s.bowRadius === 1 ? 'θ₁ = 4r − 2i' : 'θ₁ = scale (4r − 2i)',
+          (primary * 180) / Math.PI,
+          '°',
+        )
+      if (secondary && s.bowEcho)
+        optics(
+          `${band} second bow`,
+          s.bowRadius === 1 && s.bowGap === 0 ? 'θ₂ = π + 2i − 6r' : 'θ₂ = scale (π + 2i − 6r) + offset',
+          (secondary * 180) / Math.PI,
+          '°',
+        )
     }
-    if(s.bowVeil && s.bowIridescence)optics('Fringe spacing','Δθ ≈ 0.64° (0.5 mm / D)²ᐟ³',fringeSpacing(s),'°')
+    if (s.bowVeil && s.bowIridescence)
+      optics('Fringe spacing', 'Δθ ≈ 0.64° (0.5 mm / D)²ᐟ³', fringeSpacing(s), '°')
   }
   if (metal < 1) {
     const path = s.fallThickness / Math.cos(Math.asin(Math.SQRT1_2 / s.ior))
@@ -268,7 +381,8 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   body('Interactive particles', 'N', particles)
   body('Stone skips', 'n', skips)
   if (s.ball !== 'Stick') body('Ball mass', 'm = 4πr³ρ / 3', volume * rho, 'kg')
-  if (s.ball !== 'Stick') body('Drop time in vacuum', '√(2h/g)', Math.sqrt((2 * s.dropHeight) / s.gravity), 's')
+  if (s.ball !== 'Stick')
+    body('Drop time in vacuum', '√(2h/g)', Math.sqrt((2 * s.dropHeight) / s.gravity), 's')
   body(
     'Submerged acceleration',
     'g (Bρfluid / ρball − 1)',
@@ -355,15 +469,20 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   if (s.orbCount > 0) {
     const lens = sphereOptics(s)
-    optics('Tether stiffness per mass','k / m = (2πf)²',(2 * Math.PI * s.orbTether) ** 2,'s⁻²')
-    optics('Tether damping per mass','c / m = 4πfζ',4 * Math.PI * s.orbTether * s.orbSettle,'s⁻¹')
-    optics('Captured volume decay','λ = ln(2) / t½',Math.LN2/s.orbDrain,'s⁻¹')
-    optics('Resting sphere volume', 'V = 4πR³ / 3', 4 * Math.PI * s.orbRadius ** 3 / 3, 'm³')
+    optics('Tether stiffness per mass', 'k / m = (2πf)²', (2 * Math.PI * s.orbTether) ** 2, 's⁻²')
+    optics('Tether damping per mass', 'c / m = 4πfζ', 4 * Math.PI * s.orbTether * s.orbSettle, 's⁻¹')
+    optics('Captured volume decay', 'λ = ln(2) / t½', Math.LN2 / s.orbDrain, 's⁻¹')
+    optics('Resting sphere volume', 'V = 4πR³ / 3', (4 * Math.PI * s.orbRadius ** 3) / 3, 'm³')
     optics('Capillary frequency', 'ν₂ = √(8σ / ρR³) / 2π', capillaryHz(s), 'Hz')
-    optics('Sphere rotation', 'φ = φ₀ + 360νt', ((s.orbPhase + 360*s.orbOrbit*t)%360+360)%360, '°')
+    optics(
+      'Sphere rotation',
+      'φ = φ₀ + 360νt',
+      (((s.orbPhase + 360 * s.orbOrbit * t) % 360) + 360) % 360,
+      '°',
+    )
     if (lens.mirror < 1) {
       optics('Clear surface return', 'F₀ = ((n−1)/(n+1))²', lens.normal * 100, '%')
-      optics('Path across diameter', 'T = exp(−2αR)', Math.exp(-2*lens.absorption*s.orbRadius)*100, '%')
+      optics('Path across diameter', 'T = exp(−2αR)', Math.exp(-2 * lens.absorption * s.orbRadius) * 100, '%')
     }
   }
   optics('Vertical view', '2 atan(h / 2f)', angleOfView(s), '°')
@@ -416,6 +535,14 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   weather('Strike position', 'x₀ + spread · sin(21.8 i)', strike.x, 'm')
   weather('Flash power', 'I exp(−3 age / duration)', strike.power)
   weather('Next cycle', 'period − age', s.boltRate - strike.age, 's')
+  if (s.patternMix > 0) {
+    const side = patternSide(detail.indexOf(s.quality), false)
+    weather('Wet pattern grid', 'N', side, 'cells')
+    weather('Pattern tile width', 'N · Δx', (side * s.patternScale) / 100, 'm')
+    weather('Growth target', 'r / Δt', s.patternRate / STEP, 'steps/s')
+    weather('Diffusion ratio', 'D(A) / D(B)', s.patternDiffuse / s.patternSpread)
+    weather('Base activator loss', 'F + k', s.patternFeed + s.patternKill)
+  }
   const wind = section('Wind & leaves')
   wind('Fan outlet', 'V₀ = v (1 − A sin²(πft))', fanField(s, t).speed, 'm/s')
   wind(
@@ -432,11 +559,7 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   wind('Cycle factor', 'κ = π′ / π', s.pi / Math.PI)
   wind('Breeze clock', 'τ = t · breeze · κ', (t * s.breeze * s.pi) / Math.PI, 's')
-  wind(
-    'Gust at origin',
-    '1 + G sin(2π τ / P)',
-    1 + s.gust * Math.sin((2 * s.pi * t * s.breeze) / s.gustPeriod),
-  )
+  wind('Gust at origin', '1 + G sin(2π τ / P)', gustAtOrigin(s, t))
   wind(
     'Leaf descent scale',
     '.87 · speed · fall · √(g / 9.81)',
@@ -444,6 +567,16 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     'm/s',
   )
   wind('Leaf spin', 'ω = 2 · spin', 2 * s.twirl, 'rad/s')
+  if (s.foliage && s.branchCover) {
+    if (s.growSeconds)
+      wind('Head start', 'u = t / duration + start / 100', t / s.growSeconds + s.growStart / 100, '×')
+    wind('Growth progress', 'age × growth(t)', 100 * growthAt(s, t), '%')
+    wind('Branching site limit', 'N', branchBudget(s), 'sites')
+    wind('Spray reaching the bank', 'min(1, flow × spray / 820) × thawed fraction', 100 * branchMist(s), '%')
+    wind('Air drying', '9% × wind fraction + 7% × warmth', 100 * branchDrying(s, t), '%')
+    wind('Rain contribution', 'response × min(1, strikes / 96)', 100 * rainSoak(s), '%')
+    wind('Dry side shoots', 'forks × (1 − thirst)', 100 * s.branchForks * (1 - s.branchThirst), '%')
+  }
   const flock = section('Flock')
   flock('Wingbeat range minimum', '2.61 · wingbeat', 2.61 * s.wingbeat, 'Hz')
   flock('Flight speed', 'v = 4 · flight', 4 * s.flight, 'm/s')
@@ -467,6 +600,21 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
   space('Planet spin', 't · spin', t * s.rotation, '°')
   const lens = section('Lens & film')
+  const toneMix = effectiveCurve(s)
+  const curve = {
+    toneMix,
+    toneSlope: s.toneSlope,
+    toneGrey: s.toneGrey,
+    toneToe: s.toneToe,
+    toneFloor: s.toneFloor,
+    toneWhite: s.toneWhite,
+    toneBleach: s.toneBleach,
+    toneShoulder: s.toneShoulder,
+  }
+  lens('Curve blend', 'mix · grade · (1 − bypass)', toneMix, '%')
+  lens('Gray output at 0 EV', '(1 − mix) S + mix T · 18% gray', 100 * grayResponse(curve, 0), '%')
+  lens('Gray output at +3 EV', '(1 − mix) S + mix T · 8× gray', 100 * grayResponse(curve, 3), '%')
+  lens('Curve color at +5 EV', '2^(−bleach · max(0, 5 − start)²)', 100 * highlightChroma(s, 5), '%')
   lens('Lens exposure', 'EV − ND + link log₂(125t (2.8/N)²)', lensExposure(s), 'EV')
   lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** lensExposure(s) * s.iso) / 100, '×')
   lens(
@@ -491,6 +639,20 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
   )
   lens('Glitch sample', 'floor(t · Hz) + seed', Math.floor(t * s.scramble) + s.glitchSeed)
   const lfo = section('Modulation')
+  if (s.audioBeat || Object.values(s.chainLanes).some((id) => drumLanes.some((part) => part.id === id))) {
+    const tick = audioTick ?? (signalTime * s.audioTempo) / 15
+    lfo('Two bars', 'T = 480 / BPM', 480 / s.audioTempo, 's')
+    for (const { id, name } of drumLanes)
+      lfo(name + ' accent', 'max aᵢ (1−Δtᵢ / τ)²', 100 * drumSignal(s, tick, id), '%')
+  }
+  if (s.audioGrainLive || s.audioGrainBurst || Object.values(s.chainLanes).some(grainSource)) {
+    const tick = audioTick ?? (signalTime * s.audioTempo) / 15
+    lfo('Grain speed', 'r = 2^(transpose / 12)', grainRate(s), '×')
+    if (s.audioGrainLive) lfo('Live window', 'min(length, history / r)', liveDuration(s), 'ms')
+    lfo('Burst interval', '15 · steps / BPM', (15 * Math.round(s.audioGrainStride)) / s.audioTempo, 's')
+    lfo('Grain burst', 'max(velocity · window)', 100 * grainSignal(s, tick, 22), '%')
+    lfo('Grain pitch', '(interval + 12) / 24', 100 * grainSignal(s, tick, 23), '%')
+  }
   lfo('Time scale', 'Δtₛᵢₘ / Δtₚₗₐᵧ', s.timeScale, '×')
   for (const id of channels) {
     lfo('Envelope ' + id, 'ADSR(t) · 100', lfoEnvelope(s, id, signalTime) * 100, '%')

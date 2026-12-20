@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { terraces, terraceTerrain } from './src/sim/terraces'
+      export { forgeDials } from './src/sim/forge'
       export { terracedFalls } from './src/sim/terrace-tour'
       export { terraceArchitecture } from './src/gpu/terraces'
       export { terraceBank } from './src/ui/terraces'
@@ -15,7 +16,7 @@ const { outputFiles } = await build({
       export { exactValue } from './src/sim/recipe'
       export { assignable } from './src/sim/modulation'
       export { Terrain } from './src/sim/terrain'
-      export { wheelHub, wheelYaw } from './src/sim/meridian-controls'
+      export { wheelHub, wheelYaw } from './src/sim/waterfront'
     `,
     resolveDir: process.cwd(),
   },
@@ -29,6 +30,7 @@ const { outputFiles } = await build({
 const {
   terraces,
   terraceTerrain,
+  forgeDials,
   terracedFalls,
   terraceArchitecture,
   terraceBank,
@@ -44,7 +46,7 @@ const {
   wheelYaw,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
-test('Cloud Terraces is optional, and only paint changes without rebuilding the site', () => {
+test('Cloud Terraces is optional, with live paint and forge controls', () => {
   terraceArchitecture(defaults, () => assert.fail('Unexpected architecture in the default gorge'), false)
   const legacy = { ...defaults }
   const fields = [...terraceBank.fields, ...terraceBank.groups.flatMap((group) => group.fields)]
@@ -52,7 +54,7 @@ test('Cloud Terraces is optional, and only paint changes without rebuilding the 
   for (const [key, [, minimum, maximum, step]] of Object.entries(terraces.controls)) {
     delete legacy[key]
     const baked = terraceTerrain.includes(key)
-    assert.equal(baked, key !== 'terracePaint')
+    assert.equal(baked, key !== 'terracePaint' && !Object.hasOwn(forgeDials, key))
     assert.equal(assignable(key), !baked, key)
     assert.notEqual(terraces.advice[key], '', key)
     const low = fieldKey({ ...defaults, [key]: minimum })

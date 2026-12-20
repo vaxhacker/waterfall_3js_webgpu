@@ -15,7 +15,9 @@ if (process.platform === 'linux') {
       const [start, end = start] = segment.split('-').map(Number)
       return Array.from({ length: end - start + 1 }, (_, i) => start + i)
     })
-  const count = Math.min(6, Math.max(1, Math.floor(cores.length / 5)))
+  const count = process.argv.includes('--two-cores')
+    ? Math.min(2, cores.length)
+    : Math.min(6, Math.max(1, Math.floor(cores.length / 5)))
   execFileSync('taskset', ['-pc', cores.slice(-count).join(','), task])
 }
 console.log('Background test budget', availableParallelism(), 'available logical CPUs')

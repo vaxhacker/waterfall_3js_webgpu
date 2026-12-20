@@ -13,6 +13,65 @@ function field(
 }
 
 export const transitionFields = {
+  matchFrom: field('Leaving', 0, 0, 4, '', 'Choose what to line up in the outgoing scene.'),
+  matchTo: field('Arriving', 0, 0, 4, '', 'Choose what meets it in the incoming scene.'),
+  matchFromLane: field(
+    'From bank',
+    0,
+    -100,
+    100,
+    '%',
+    'Pick a spot along the first curtain. Zero selects a central stream.',
+  ),
+  matchToLane: field(
+    'To bank',
+    0,
+    -100,
+    100,
+    '%',
+    'Pick a spot along the next curtain. Zero selects a central stream.',
+  ),
+  matchAX: field('Leaving X', -0.72, -160, 160, ' m', 'Horizontal coordinate in the first world.', 0.01),
+  matchAY: field('Leaving Y', 6.4, -160, 160, ' m', 'Height above the first pool.', 0.01),
+  matchAZ: field('Leaving Z', -3.26, -160, 160, ' m', 'Depth in the first world.', 0.01),
+  matchBX: field('Arriving X', -0.72, -160, 160, ' m', 'Horizontal coordinate in the second world.', 0.01),
+  matchBY: field('Arriving Y', 6.4, -160, 160, ' m', 'Height above the second pool.', 0.01),
+  matchBZ: field('Arriving Z', -3.26, -160, 160, ' m', 'Depth in the second world.', 0.01),
+  matchX: field('Meet X', 50, 5, 95, '%', 'Where the matched details meet, from left to right.'),
+  matchY: field('Meet Y', 66, 5, 95, '%', 'Where they meet, measured down from the top of the screen.'),
+  matchStrength: field('Alignment', 100, 0, 100, '%', 'How far both shots move toward the meeting point.'),
+  matchZoom: field(
+    'Scale lock',
+    68,
+    0,
+    100,
+    '%',
+    'Match the size of one metre in each view. The wider shot can zoom in by up to half.',
+  ),
+  matchLimit: field(
+    'Max travel',
+    26,
+    1,
+    60,
+    '%',
+    'Limit lens shift as a fraction of the frame to protect tight shots.',
+  ),
+  matchPause: field(
+    'Lock time',
+    12,
+    0,
+    75,
+    '%',
+    'Hold the alignment around the edit for this share of the transition.',
+  ),
+  matchBlend: field(
+    'Dissolve',
+    0,
+    0,
+    100,
+    '%',
+    'Zero cuts on the spot. Raise this for a gradual exchange centred on the match.',
+  ),
   cutZoom: field('Punch in', 0, 0, 75, '%', 'Start closer to the incoming scene and pull back.'),
   cutFlash: field('Flash', 0, 0, 100, '%', 'Wash the first incoming frame in white.'),
   cutRelease: field('Release', 0.3, 0.05, 2, ' s', 'How long the punch and flash take to settle.', 0.05),
@@ -94,6 +153,25 @@ export type TransitionKey = keyof typeof transitionFields
 export type TransitionShape = Record<TransitionKey, number>
 const morph = ['feather', 'warp', 'swirl', 'waveScale', 'waveRate', 'bias'] as const
 export const modeFields: Record<Transition, readonly TransitionKey[]> = {
+  Match: [
+    'matchFrom',
+    'matchFromLane',
+    'matchAX',
+    'matchAY',
+    'matchAZ',
+    'matchTo',
+    'matchToLane',
+    'matchBX',
+    'matchBY',
+    'matchBZ',
+    'matchX',
+    'matchY',
+    'matchStrength',
+    'matchZoom',
+    'matchLimit',
+    'matchPause',
+    'matchBlend',
+  ],
   Cut: ['cutZoom', 'cutFlash', 'cutRelease'],
   Fade: [
     'fadeCurve',
@@ -127,7 +205,9 @@ export function readShape(source: Partial<TransitionShape>): Partial<TransitionS
       !Number.isFinite(value) ||
       value < min ||
       value > max ||
-      (step === 1 && ['wipeSlats', 'bitRows', 'bitSteps', 'bitLoss'].includes(k) && !Number.isInteger(value))
+      (step === 1 &&
+        ['matchFrom', 'matchTo', 'wipeSlats', 'bitRows', 'bitSteps', 'bitLoss'].includes(k) &&
+        !Number.isInteger(value))
     )
       throw Error(`Check ${label} in the transition settings.`)
     patch[k] = value

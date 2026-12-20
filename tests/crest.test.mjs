@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
   const settings = { ...m.preset(0), foliage: false, riverEnabled: false }
@@ -154,4 +154,105 @@ if (process.env.CASCADE_DAWN) {
       device.destroy()
     }
   })
+
+  for (const [name, ledge] of [['The Big Drip', 0], ['Water for Bones', 0.71]]) {
+    test(`${name} beads fall to the bed, pause and retrace the same arc on reversal`, async () => {
+      const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+      const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
+      const gpu = create([])
+      const adapter = await gpu.requestAdapter()
+      const device = await adapter.requestDevice()
+      const scene = m.preset(m.presets.findIndex((p) => p.name === name))
+      const { renderer, rig, s, sim, maps, output, device: audit } = setup({ ...scene, pulse: 0 })
+      const heights = renderer.terrain.heights
+      const saved = heights.slice()
+      try {
+        // Use the actual paired release and the globals packed for this
+        // scene. A raised ledge must catch the drop before it hits the pool.
+        heights.fill(ledge)
+        const code = `${renderer.p.spray.vertex.module.code}
+          @group(0) @binding(10) var<storage,read_write> samples:array<vec4f>;
+          @compute @workgroup_size(8) fn sampleDrips(@builtin(global_invocation_id) index:vec3u) {
+            let i=index.x;
+            let drop=fangDrip(0u,i);
+            samples[i*2u]=vec4f(drop.world,drop.attrs.y);
+            samples[i*2u+1u]=vec4f(drop.grain.xyz,drop.speed);
+          }`
+        const pipeline = await device.createComputePipelineAsync({
+          layout: 'auto',
+          compute: { module: device.createShaderModule({ code }), entryPoint: 'sampleDrips' },
+        })
+        const count = 180
+        const bytes = 8 * 2 * 16
+        const uniforms = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+        const samples = device.createBuffer({ size: bytes, usage: B.STORAGE | B.COPY_SRC })
+        const back = device.createBuffer({ size: bytes * count, usage: B.MAP_READ | B.COPY_DST })
+        const group = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: uniforms } },
+            { binding: 10, resource: { buffer: samples } },
+          ],
+        })
+        const flight = m.fallTime(s)
+        const dt = flight / 60
+        let tips
+        for (let frame = 0; frame < count; frame++) {
+          const state = { ...s, fallDirection: frame <= 150 ? 1 : frame <= 154 ? 0 : -1 }
+          sim.time += dt
+          sim.transit.advance(state, dt, s.flow, flight)
+          audit.log.draws.length = audit.log.uniforms.length = 0
+          renderer.render(output, rig, sim, state, 0)
+          const packed = audit.log.uniforms.find((u) => u.length === globalsLength)
+          tips ??= readGlobal(packed, 'fangTips')
+          device.queue.writeBuffer(uniforms, 0, packed)
+          const cmd = device.createCommandEncoder()
+          const pass = cmd.beginComputePass()
+          pass.setPipeline(pipeline)
+          pass.setBindGroup(0, group)
+          pass.dispatchWorkgroups(1)
+          pass.end()
+          cmd.copyBufferToBuffer(samples, 0, back, frame * bytes, bytes)
+          device.queue.submit([cmd.finish()])
+        }
+        await back.mapAsync(Mode.READ)
+        const trace = new Float32Array(back.getMappedRange())
+        for (let i = 0; i < 8; i++) {
+          const read = (frame) => {
+            const offset = (frame * 8 + i) * 8
+            return trace.subarray(offset, offset + 8)
+          }
+          const [x, top, z, bed] = tips.slice(Math.floor(i / 2) * 4)
+          assert.equal(bed, Math.fround(ledge))
+          let highest = -Infinity, lowest = Infinity, falling = 0
+          for (let f = 1; f <= 150; f++) {
+            const [u, y, v, visible, , , age, speed] = read(f)
+            if (!visible) continue
+            assert.ok(x === u && z === v && y > bed && y < top)
+            highest = Math.max(highest, y)
+            lowest = Math.min(lowest, y)
+            const [, prev, , shown, , , prevAge, prevSpeed] = read(f - 1)
+            if (!shown) continue
+            assert.ok(y <= prev + 1e-5, 'the shrinking neck never lifts the centre of the drop')
+            if (age && prevAge) {
+              // Constant acceleration integrates exactly at the average speed.
+              assert.ok(Math.abs(prev - y - 0.5 * dt * (speed + prevSpeed)) < 1e-4)
+              falling++
+            }
+          }
+          assert.ok(top - highest < 0.005 && lowest - bed < 0.24 && falling > 40)
+          // Only the reported speed changes while the sheet is held.
+          for (let f = 151; f <= 154; f++) assert.deepEqual(read(f).slice(0, 7), read(150).slice(0, 7))
+          for (let f = 155; f < count; f++) assert.deepEqual(read(f), read(150 - (f - 154)))
+        }
+        back.unmap()
+      } finally {
+        heights.set(saved)
+        renderer.destroy()
+        maps.destroy()
+        output.destroy()
+        device.destroy()
+      }
+    })
+  }
 }

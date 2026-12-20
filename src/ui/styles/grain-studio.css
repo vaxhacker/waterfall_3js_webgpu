@@ -1,0 +1,73 @@
+:host,
+.dials {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 9px;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+}
+.status b {
+  color: var(--aqua);
+}
+svg {
+  width: 100%;
+  height: 42px;
+  border: var(--ui-stroke);
+  background: color-mix(in srgb, var(--aqua) 4%, transparent);
+  border-radius: var(--ui-radius);
+}
+.history {
+  touch-action: pan-y;
+  cursor: ew-resize;
+  height: 58px;
+}
+.history[data-full] {
+  cursor: default;
+}
+button {
+  font-size: var(--ui-detail);
+  min-height: 36px;
+  padding: 6px;
+  border: var(--ui-stroke);
+  overflow-wrap: anywhere;
+}
+button:is(:hover, :focus-visible) {
+  border-color: var(--aqua);
+}
+.pads {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.pads button {
+  padding: 4px 1px;
+  touch-action: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.pads button[aria-pressed="true"] {
+  background: var(--aqua);
+  color: #132826;
+}
+.links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+@container (min-width: 620px) {
+  .dials {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}
+@container (min-width: 860px) {
+  .dials {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

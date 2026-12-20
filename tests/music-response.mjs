@@ -8,6 +8,10 @@ export async function checkMusicResponse(page) {
       routes: s.routes,
       amounts: s.routeAmounts,
       ranges: s.routeRanges,
+      lanes: s.chainLanes,
+      julia: s.julia,
+      shutter: s.shutter,
+      glitter: s.glitter,
       gain: s.chainGain,
       adaptive: s.chainAdapt,
       depth: s.chainDepth,
@@ -31,12 +35,43 @@ export async function checkMusicResponse(page) {
   assert.equal((await read()).routes.tintWaterAmount & 16, 16)
   await choose('Undo music response')
   assert.deepEqual(await read(), before)
+  await choose('Kick test')
+  assert.equal((await read()).lanes.ripple, 2)
+  await choose('Undo music response')
+  assert.deepEqual(await read(), before)
+  await choose('Afterimage')
+  const fractal = await read()
+  assert.ok(fractal.shutter > 0 && fractal.julia > 0 && fractal.julia < 1)
+  assert.equal(fractal.lanes.orbitTurn, 2)
+  assert.equal(fractal.lanes.jetTail, 3)
+  assert.equal(fractal.lanes.julia, 1)
+  await choose('Colour organ')
+  assert.equal((await read()).shutter, before.shutter)
+  await choose('Julia glass')
+  assert.equal((await read()).glitter, before.glitter)
+  await choose('Undo music response')
+  assert.deepEqual(await read(), before)
+  assert.equal(await page.locator('chain-meters meter').count(), 3)
+  const lane = page.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
+  await lane.selectOption({ label: 'Treble' })
+  assert.equal((await read()).lanes.spray, 3)
+  assert.deepEqual((await read()).amounts, before.amounts)
+  await lane.selectOption({ label: 'Combined' })
+  assert.deepEqual(await read(), before)
   assert.ok(await page.locator('side-chain').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
+    window.played = [detail.name, detail.cues.length, detail.openMacros]
+  }, { once: true }))
+  await choose('Play Music in Three Colours')
+  assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 8, true])
+  assert.deepEqual(await read(), before)
+  await bank.screenshot({ path: '.cache/music-looks.png' })
 }
 
 // Use the full browser graph. These fixtures run in parallel on the audio
 // clock and sample it at the cadence of 10, 24, 60 and 120 Hz displays.
 export async function checkMusicLevels(page) {
+  await checkStereoBands(page)
   const rows = await page.evaluate(async () => {
     const { Sidechain, defaults, chainPresets } = window.detector
     const rate = 48000,
@@ -143,4 +178,63 @@ export async function checkMusicLevels(page) {
     const pair = rows.find((o) => o.name === r.name && o.fps === r.fps && o.db === -3)
     assert.ok(Math.abs(pair.peak - r.peak) < 0.1, JSON.stringify([r, pair]))
   }
+}
+
+// A single track alternates three instruments. The right channel is in
+// antiphase. A stereo mixer that downmixes before analysis would hear none.
+async function checkStereoBands(page) {
+  const report = await page.evaluate(async () => {
+    const { Sidechain, defaults, kickTest, addChainRoutes } = window.detector
+    const rate = 44100
+    const ctx = new OfflineAudioContext(2, rate * 3, rate)
+    const rigs = []
+    for (const db of [-42, -3]) {
+      const s = { ...defaults, ...kickTest.patch, ...addChainRoutes(defaults, kickTest) }
+      const source = ctx.createBufferSource()
+      const buffer = ctx.createBuffer(2, ctx.length, rate)
+      source.buffer = buffer
+      const l = buffer.getChannelData(0), r = buffer.getChannelData(1)
+      for (let i = 0; i < l.length; i++) {
+        const t = i / rate
+        const age = (t + 0.3) % 0.45
+        const hz = [65, 745, 7600][Math.floor((t + 0.3) / 0.45) % 3]
+        const env = age > 0.16 ? 0 : Math.exp(-age * 21) * (1 - Math.exp(-age * 540))
+        l[i] = Math.sin(2 * Math.PI * hz * age) * env * 10 ** (db / 20)
+        r[i] = -l[i]
+      }
+      for (const fps of [10, 24, 60]) {
+        const chain = new Sidechain(() => source, () => s)
+        await chain.connect('Mix')
+        rigs.push({ chain, s, fps, db, pulses: Array.from({ length: 6 }, () => [0, 0, 0]) })
+      }
+      source.start()
+    }
+    const events = Array.from({ length: 359 }, (_, i) => ctx.suspend((i + 1) / 120).then(() => {
+      for (const { fps, chain, s, pulses } of rigs) {
+        if ((i + 1) % (120 / fps)) continue
+        chain.tick(s, 1 / fps)
+        const t = ctx.currentTime - 0.15
+        const pulse = pulses[Math.floor(t / 0.45)]
+        if (!pulse || t % 0.45 > 0.2) continue
+        for (let j = 0; j < 3; j++) pulse[j] = Math.max(pulse[j], chain.lane(j + 1))
+      }
+      return ctx.resume()
+    }))
+    const [rendered] = await Promise.all([ctx.startRendering(), ...events])
+    if (rendered.getChannelData(0).some(Boolean)) throw Error('A music lane reached the output')
+    return rigs.map(({ chain, db, fps, pulses }) => {
+      const count = chain.accent
+      chain.disconnect()
+      return { db, fps, count, pulses: pulses.map((p) => p.map((n) => +n.toFixed(3))) }
+    })
+  })
+  for (const r of report) {
+    assert.equal(r.count, 7, JSON.stringify(r))
+    for (const [i, levels] of r.pulses.entries()) {
+      const active = (i + 1) % 3
+      assert.ok(levels[active] > 0.29, JSON.stringify(r))
+      assert.ok(levels.every((v, j) => j === active || v < 0.17), JSON.stringify(r))
+    }
+  }
+  console.log('Stereo bass, midrange and treble at 44.1 kHz', JSON.stringify(report))
 }

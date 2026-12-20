@@ -1,0 +1,251 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: [
+      'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config',
+      'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
+      'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks',
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    resolveDir: process.cwd(),
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const near = (v, target, epsilon = 1e-6) => assert.ok(Math.abs(v - target) < epsilon, `${v} ≠ ${target}`)
+const setup = (lanes, patch) => {
+  const s = {
+    ...m.defaults, sceneAttack: 1, sceneRelease: 5, sceneDecay: 200, sceneCooldown: 100,
+    chainDepth: -50, senseReflections: 0, flow: 0, ...patch, chainLanes: lanes,
+    routes: Object.fromEntries(Object.keys(lanes).map((key) => [key, 16])),
+  }
+  const chain = new m.Sidechain(() => assert.fail('An internal source must not arm audio'), () => s)
+  const sim = new m.Simulation()
+  chain.syncWater(sim, s)
+  const tick = (n = 1) => { for (let i = 0; i < n; i++) sim.tick(s) }
+  return { s, sim, chain, tick }
+}
+
+test('a dormant mapping has no contact callback, room, bank or playback cost', () => {
+  const { s, sim, chain, tick } = setup({})
+  chain.syncWater(sim, { ...s, chainLanes: { audioEcho: 16 }, routes: { audioEcho: 1 } })
+  tick()
+  assert.equal(sim.waterInput, undefined)
+  assert.equal(chain.scene, undefined)
+  assert.equal(chain.pickup, undefined)
+  s.audioGlueMix = 100
+  s.audioGlueSource = 17
+  chain.syncWater(sim, s)
+  tick()
+  assert.equal(chain.mode, undefined)
+  assert.equal(chain.pickup, undefined)
+  assert.equal(chain.keyLevel(17), 0)
+  assert.equal(chain.scene.channels.filter(Boolean).length, 1)
+  chain.syncWater(sim, { ...s, audioGlueMix: 0 })
+  assert.equal(chain.scene, undefined)
+  assert.equal(chain.keyLevel(17), undefined)
+  assert.equal(sim.waterInput, undefined)
+})
+
+test('a disconnected scene listens to the whole falls alongside the original Water contacts mode', async () => {
+  const lanes = { audioSynthTone: 4, audioEcho: 5, audioReverb: 6 }
+  const { s, sim, chain, tick } = setup(lanes, { flow: 12, senseFalls: 0 })
+  tick(120)
+  const before = m.modulate(s, 0, 0)
+  const live = m.modulate(s, 0, chain)
+  for (const [key, id] of Object.entries(lanes)) {
+    assert.ok(chain.lane(id) > 0.04, key)
+    assert.ok(live[key] > before[key], key)
+  }
+  const bank = chain.scene
+  await chain.connect('Water')
+  tick()
+  near(chain.value, 0)
+  assert.equal(chain.scene, bank)
+  assert.ok(chain.lane(4) > 0.04)
+  chain.impact(s, 'senseSplash', 1, 0, 0)
+  tick()
+  assert.ok(chain.value < 0 && chain.lane(5) > 0)
+  chain.disconnect()
+  assert.equal(chain.scene, bank)
+  assert.equal(chain.value, 0)
+  assert.ok(chain.lane(4) > 0)
+  const next = new m.Simulation()
+  chain.syncWater(next, s)
+  assert.notEqual(chain.scene, bank)
+  assert.equal(chain.lane(5), 0)
+  sim.waterInput = undefined
+  next.tick(s)
+  assert.ok(chain.lane(4) > 0)
+})
+
+test('one-shot impacts share no cooldown with other sensors, re-arm after a fixed delay and clear on replay', () => {
+  const { s, sim, chain, tick } = setup({ audioSynth: 12, audioReverb: 5, audioEcho: 17 }, { sceneDepth: 72 })
+  const strike = () => { chain.impact(s, 'senseSplash', 1, 0, 0); tick() }
+  tick(3)
+  near(chain.lane(12), 0)
+  strike()
+  near(chain.lane(12), 0.72)
+  near(chain.keyLevel(13), 1)
+  assert.ok(chain.lane(5) > 0.2)
+  tick(5)
+  s.fire = true
+  s.firePower = 2
+  strike()
+  near(chain.lane(17), 0.72)
+  near(chain.lane(12), 0.72 * 0.05 ** 0.25)
+  assert.equal(chain.scene.trigger(12).count, 1)
+  tick(5)
+  strike()
+  near(chain.lane(12), 0.72)
+  assert.equal(chain.scene.trigger(12).count, 2)
+  sim.paused = true
+  sim.advance(1, s)
+  near(chain.lane(12), 0.72)
+  sim.paused = false
+  tick(24)
+  near(chain.lane(12), 0.036)
+  sim.clear()
+  near(chain.lane(12), 0)
+  tick()
+  near(chain.lane(12), 0)
+  s.sceneThreshold = -1
+  chain.impact(s, 'senseSplash', 0.1, 0, 0)
+  tick()
+  near(chain.lane(12), 0)
+  s.senseRadius = 1
+  s.senseX = 9
+  strike()
+  near(chain.lane(12), 0)
+})
+
+test('room-only triggers wait for the actual return, including scene pre-delay', () => {
+  const { s, chain, tick } = setup({ audioSynth: 12, audioReverb: 5 }, {
+    ...m.areaPresets['Stone chamber'], audioPredelay: 170, sceneThreshold: -64, senseReflections: 100,
+  })
+  chain.area = m.areaResponse(s)
+  const first = chain.area.predelay + Math.min(...chain.area.taps.filter((tap) => tap.gain).map((tap) => tap.delay))
+  chain.impact(s, 'senseSplash', 1, 0, 0)
+  let arrival
+  for (let i = 1; i < 180; i++) {
+    tick()
+    if (chain.lane(12) > 0) {
+      arrival = i * m.STEP
+      break
+    }
+    near(chain.lane(5), 0)
+  }
+  near(arrival, first, m.STEP)
+})
+
+test('rain follows the actual precipitation budget while only pool contacts fire a trigger', () => {
+  const { s, chain, tick } = setup({ audioGrains: 7, audioEcho: 14 }, {
+    weather: 'Clear', rain: 12, fallSpeed: 1, gravity: 9.81, senseRain: 0,
+  })
+  tick(180)
+  assert.equal(chain.lane(7), 0)
+  assert.equal(chain.lane(14), 0)
+  s.weather = 'Drizzle'
+  tick(600)
+  near(chain.lane(7), m.rainStrikes(s, 1) / 170)
+  assert.equal(chain.scene.trigger(14).count, Math.floor(m.rainStrikes(s, 5)))
+  s.weather = 'Hail'
+  tick(120)
+  near(chain.lane(7), 0.12)
+  const hits = chain.scene.trigger(14).count
+  assert.ok(hits > 24 && hits <= 30)
+  s.weather = 'Snow'
+  tick(120)
+  near(chain.lane(7), 0)
+  assert.equal(chain.scene.trigger(14).count, hits)
+  assert.equal(chain.pickup, undefined)
+})
+
+test('gust phase, lightning cycle, flame strength, individual drum heat and quenching match the scene', () => {
+  const { s, sim, chain, tick } = setup({
+    audioCutoff: 8, audioDamping: 9, audioEcho: 16, audioChoir: 10, audioVowel: 17,
+  }, {
+    breeze: 1, wind: -2, gust: 0.5, gustPeriod: 1, pi: Math.PI, lightning: 78, boltRate: 1,
+    fire: true, firePower: 1.5, flame: 1.5, sceneRelease: 5,
+  })
+  tick()
+  near(chain.lane(16), 1)
+  near(chain.lane(17), 1)
+  near(chain.scene.channels[5].input, m.flash(s, sim.time).power)
+  tick(29)
+  near(chain.scene.channels[4].input, 0.75)
+  near(chain.lane(10), 0.5)
+  sim.quench.water(s, 0.05)
+  tick()
+  assert.ok(chain.lane(10) < 0.5)
+  sim.quench.douse(s)
+  tick(59)
+  near(chain.scene.channels[4].input, 0.25)
+  near(chain.lane(10), 0)
+  sim.quench.relight()
+  tick(32)
+  assert.equal(chain.scene.trigger(17).count, 2)
+  assert.equal(chain.scene.trigger(16).count, 2)
+  s.fire = false
+  s.wind = 0
+  s.lightning = 0
+  s.barrelCount = 2
+  s.barrelFlame = 0.8
+  s.barrelScale = 1
+  tick(180)
+  near(chain.lane(8), 0)
+  near(chain.lane(9), 0)
+  near(chain.lane(10), Math.SQRT2 * 0.32)
+  sim.drumFires.heat[0] = 0
+  tick(35)
+  near(chain.lane(10), 0.32)
+  assert.equal(chain.scene.trigger(16).count, 2)
+})
+
+test('scene notes advance the score once per edge, skip muted history and retain the grid for signed dips', () => {
+  let hit = { age: 0, count: 1 }
+  const notes = []
+  const clock = new m.SceneClock((id) => id === 12 ? hit : undefined)
+  const s = { ...m.defaults, routes: { audioSynth: 16 }, chainLanes: { audioSynth: 12 } }
+  const update = () => clock.update(s, (n) => notes.push(n))
+  assert.ok(update())
+  assert.deepEqual(notes, [])
+  s.audioSynth = 23
+  assert.ok(update() && update())
+  hit.count = 2
+  assert.ok(update())
+  hit = { age: 1, count: 10 }
+  assert.ok(update())
+  hit = { age: 0.02, count: 12 }
+  assert.ok(update())
+  assert.deepEqual(notes, [0, 1, 11])
+  s.routeAmounts = { audioSynth: { 16: -0.4 } }
+  assert.equal(update(), false)
+  s.routeAmounts = {}
+  s.chainLanes = { audioSynth: 5 }
+  assert.equal(update(), false)
+})
+
+test('all scene choices survive links and preset auditions with independent depth and ranges', async () => {
+  const lanes = {}
+  const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioCutoff', 'audioReverb', 'audioEcho',
+    'audioDamping', 'audioChoir', 'audioVowel', 'audioTempo', 'audioBells', 'audioDrops', 'audioSynthTone']
+  for (const [index, key] of destinations.entries()) lanes[key] = index + m.firstSceneLane
+  const { s } = setup(lanes)
+  assert.equal(m.sceneMask(s), 127)
+  const audition = new m.MusicAudition()
+  const look = { ...s, ...audition.apply(s, m.kickTest) }
+  for (const key of destinations) assert.equal(look.chainLanes[key], lanes[key])
+  for (const preset of m.sceneSuggestions) assert.deepEqual(m.addChainRoutes(s, preset).chainLanes, lanes)
+  const link = await m.shareURL(m.sceneJSON(s, new m.CameraRig(), new m.Simulation(), 0), 'https://example.org/')
+  const saved = await m.readShare(new URL(link).hash)
+  const restored = m.restoreScene(saved, new m.CameraRig(), new m.Simulation()).settings
+  assert.deepEqual(restored.chainLanes, lanes)
+  for (const id of [999, -1, 6.5, '5', {}, null]) assert.throws(() => m.validateSettings({ ...s, chainLanes: { flow: id } }))
+  const range = { min: 3, max: 10, curve: 1, scale: 1 }
+  const absolute = { ...s, ...m.editMapping(s, { key: 'flow', bit: 16, amount: 1, lane: 4, range }) }
+  near(m.modulate(absolute, 0, { value: -0.6, lane: () => 0 }).flow, 3)
+  near(m.modulate(absolute, 0, { value: -0.6, lane: () => 0.5 }).flow, 6.5)
+})

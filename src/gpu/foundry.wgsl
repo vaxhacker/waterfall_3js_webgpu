@@ -469,6 +469,7 @@ struct DrumPatch {
   @builtin(position) pos:vec4f,
   @location(0) st:vec2f,
   @location(1) @interpolate(flat) info:vec4f,
+  @location(2) height:f32,
 }
 fn drumPatch(id:u32,mouth:vec3f,scale:f32,burn:f32,seed:f32)->DrumPatch{
   let uv=array<vec2f,6>(vec2f(-1.,0.),vec2f(1.,0.),vec2f(1.,1.),
@@ -479,7 +480,7 @@ fn drumPatch(id:u32,mouth:vec3f,scale:f32,burn:f32,seed:f32)->DrumPatch{
   let y=uv.y*(height*2.36+scale*.13)-scale*.13;
   let z=uv.x*(.59*scale+.22*height);
   let p=mouth+z*right+vec3f(.082*g.physics.y*max(0.,y),y,0.);
-  return DrumPatch(clip(p),vec2f(z/scale,y/height),vec4f(scale,burn,seed,height));
+  return DrumPatch(clip(p),vec2f(z/scale,y/height),vec4f(scale,burn,seed,height),p.y);
 }
 fn drumFlame(v:DrumPatch)->vec4f {
   if(v.info.y<=0.||g.cityHeat.w*g.cityHeat.z<=0.){discard;}
@@ -541,7 +542,9 @@ fn drumFlame(v:DrumPatch)->vec4f {
   let mouth=warp(drum.xyz+vec3f(0.,.92*size,0.));
   return drumPatch(id,mouth,size,drum.w,f32(i));
 }
-@fragment fn barrelFS(v:DrumPatch)->@location(0) vec4f{return drumFlame(v);}
+@fragment fn barrelFS(v:DrumPatch)->ZonePixel{
+  return gradeSample(drumFlame(v),Z_PROPS,v.height,0.,0.,v.pos.xy);
+}
 
 // Constant discharge through a free jet. As gravity increases the speed,
 // shrinking the radius by sqrt(u0/u) preserves the flow of liquid.
@@ -590,7 +593,12 @@ fn drainSplash(s:f32,t:f32,side:f32,z:f32)->Jet{
   let p=warp(center+radius*radial);
   return Jet(clip(p),p,radial,vec2f(st.x,drift));
 }
-@fragment fn outfallFS(v:Jet)->@location(0) vec4f{
+@fragment fn outfallFS(v:Jet)->ZonePixel{
+  let speed=length(vec2f(drainSpeed(),sqrt(2.*g.physics.x*max(0.,g.cityDrain.z-v.p.y))));
+  let splash=v.st.x>1.&&g.skyPort.x==0.;
+  return gradeSample(outfallColor(v),select(Z_SHEET,Z_SPRAY,splash),v.p.y,1.,speed,v.pos.xy);
+}
+fn outfallColor(v:Jet)->vec4f{
   if(g.cityDrain.w<=0.||(g.detail.z>0.&&v.p.y<0.)){discard;}
   if(g.skyPort.x>0.&&v.st.x>1.){return portJetColor(v);}
   let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);

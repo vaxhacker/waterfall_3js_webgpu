@@ -148,7 +148,8 @@ if (balanceTest) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')
     await import('./tests/environmental.test.mjs')
-  } else if (test && process.argv.includes('--switch'))
+  } else if (test && process.argv.includes('--toolbar')) await import('./tests/toolbar.mjs')
+  else if (test && process.argv.includes('--switch'))
     await import('./tests/scene-switch-browser.mjs')
   else if (test && process.argv.includes('--loop-transfer'))
     await (await import('./tests/loop-transfer.mjs')).loopTransfer()

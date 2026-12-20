@@ -63,11 +63,11 @@ fn fixtureReflection(p:vec3f,ray:vec3f,rough:f32)->vec3f{
    if(src.w<=0.){continue;}
    let aim=g.lamps[j*3u+1u];
    let style=g.lamps[j*3u+2u];
-   let diff=src.xyz-p;
+   let diff=lampVector(j,p);
    let d2=max(.0001,dot(diff,diff));
    let l=diff*inverseSqrt(d2);
    let cone=select(smoothstep(aim.w,aim.w+(1.-aim.w)*style.w,dot(aim.xyz,-l)),1.,aim.w<-.99999);
-   let tint=mix(vec3f(1.),.5+.5*cos(style.x+vec3f(0.,-2.0944,2.0944)),style.y);
+   let tint=g.lampWhite[j].rgb;
    let r2=style.z*style.z;
    let sigma2=sat(r2/d2)+rough*rough*.93;
    let energy=min(32.,src.w/max(.0001,d2*sigma2));

@@ -1,5 +1,10 @@
+import type { EQScope, EQSolo } from './equalizer'
+import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
+import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import { busGlue, type KeyReader } from './bus-glue'
+import type { EdgeReader } from './scene-sensors'
 import type { Crossfader } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, type AreaResponse } from './environmental-acoustics'
@@ -21,6 +26,7 @@ export type Listen = (
       time: number
       distance: number
       area: AreaResponse | undefined
+      impact?: HammerBlow | undefined
     }
   | undefined
 
@@ -34,8 +40,10 @@ type Passage = {
   opened: boolean
   entered: boolean
 }
-const dials = Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]
-const audioDial = (key: Parameter) => Object.hasOwn(audioDefaults, key)
+// The master insert belongs to the common bus. A glue edit alone never
+// requires duplicating the sequencers or restarting a room tail.
+const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter((k) => !k.startsWith('audioGlue'))
+const audioDial = (key: Parameter) => !key.startsWith('audioGlue') && Object.hasOwn(audioDefaults, key)
 
 // A camera edit or a new landscape under the same music must not restart
 // its sequencer. Identical patches can keep following the live simulation.
@@ -50,7 +58,7 @@ function samePatch(a: Settings, b: Settings) {
   )
 }
 
-function fader(ctx: BaseAudioContext) {
+function fader(ctx: BaseAudioContext, key?: KeyReader) {
   // Shape one sample-accurate position into complementary gains. Even
   // reversals between display frames retain equal power at the crossover.
   const position = ctx.createConstantSource()
@@ -61,6 +69,10 @@ function fader(ctx: BaseAudioContext) {
     return Math.abs(x) <= 0.68 ? x : Math.sign(x) * (0.68 + 0.02 * Math.tanh(50 * (Math.abs(x) - 0.68)))
   })
   const output = ctx.createGain()
+  // A shared Mix key must see the music before its own gain reduction.
+  const monitor = ctx.createGain()
+  monitor.connect(limit)
+  const glue = busGlue(monitor, limit, key)
   limit.connect(output).connect(ctx.destination)
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
@@ -71,7 +83,7 @@ function fader(ctx: BaseAudioContext) {
     const gain = ctx.createGain()
     gain.gain.value = 0
     position.connect(curve).connect(gain.gain)
-    gain.connect(limit)
+    gain.connect(monitor)
     return gain
   }
   const ports = [side(true), side(false)] as const
@@ -96,9 +108,11 @@ function fader(ctx: BaseAudioContext) {
   }
   function close() {
     position.stop()
+    glue.close()
+    monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, ports, close }
+  return { move, output, monitor, glue, ports, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -113,28 +127,73 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private passage: Passage | undefined
   private master: ReturnType<typeof peakReader> | undefined
   private quiet = true
+  private eqSolo: EQSolo | undefined
+  private readonly view: EQScope
   private listening: { id: Bus } | undefined
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
+    key?: KeyReader,
+    private readonly edge?: EdgeReader,
   ) {
     this.library = soundLibrary(ctx)
-    this.fade = fader(ctx)
+    this.fade = fader(ctx, key)
+    // Both sides of a transition hear the same momentary solo request.
+    // The editor follows the leading cue, just like the channel meters.
+    this.view = {
+      sampleRate: ctx.sampleRate,
+      monitor: (solo) => {
+        this.eqSolo = solo
+        for (const voice of this.voices) voice?.eqScope.monitor(solo)
+      },
+      open: (pre) => {
+        let closed = false
+        let owner: Deck | undefined
+        let reader: ReturnType<EQScope['open']> | undefined
+        return {
+          read: (bins, left, right) => {
+            if (closed) return false
+            const cue = this.quiet ? undefined : this.lead
+            if (owner !== cue) {
+              reader?.close()
+              owner = cue
+              reader = cue?.eqScope.open(pre)
+            }
+            return reader?.read(bins, left, right) ?? false
+          },
+          close() {
+            closed = true
+            reader?.close()
+          },
+        }
+      },
+    }
     this.open(0)
   }
   get output() {
     return this.fade.output
   }
+  get eqScope() {
+    return this.view
+  }
+  get keyTap() {
+    return this.fade.monitor
+  }
+  get glue() {
+    return this.quiet ? undefined : this.fade.glue.meter
+  }
   get ready() {
-    return this.library.recording
+    return Promise.all([this.fade.glue.ready, ...this.voices.map((deck) => deck?.ready)])
+      .then(() => this.library.recording)
   }
   private get other() {
     return this.active === 0 ? 1 : 0
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge)
       this.voices[index].monitor(this.listening?.id)
+      this.voices[index].eqScope.monitor(this.eqSolo)
     }
     return this.voices[index]
   }
@@ -142,7 +201,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const p = this.passage
     return this.voices[p?.opened && p.progress > 0.5 ? this.other : this.active]
   }
+  readonly readTick = () => this.lead?.readTick()
   readonly readStep = () => this.lead?.readStep() ?? -1
+  readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
+  readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
+  readonly tapeMeter = (id: TapeId) => this.quiet ? undefined : this.lead?.tapeMeter(id)
   readonly meterLevels: MeterReader = (id) => {
     if (this.quiet) return noSignal
     if (id !== 'Master') return this.lead?.meterLevels(id) ?? noSignal
@@ -206,7 +269,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       p.complete = frame.complete
     } else if (frame.complete) this.jump(from, frame.target)
     else this.begin(from, frame.target, 'tour', frame.progress, false)
-    if (this.passage) this.passage.entered = frame.mode.endsWith('morph') ? frame.complete : frame.incoming
+    if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
   }
   private scrub(mix: Crossfader) {
     // Swapping A/B labels reverses the dial, but leaves the actual voices
@@ -230,8 +293,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     time: number,
     area?: AreaResponse,
     mix?: Crossfader,
+    impact?: HammerBlow,
   ) {
     this.quiet = false
+    this.fade.glue.update(design)
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()
     const p = this.passage
@@ -243,7 +308,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       } else if (p) return // Coalesce rapid skips until the quieter port is free.
     }
     const active = this.open(this.active)
-    if (!p) return active.update(flow, distance, design, time, area)
+    if (!p) return active.update(flow, distance, design, time, area, impact)
     const incoming = this.open(this.other)
     p.opened = true
     const render = (deck: Deck, base: Settings, other: boolean) => {
@@ -256,11 +321,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         s,
         stage?.time ?? time,
         wet,
+        stage?.impact,
       )
     }
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
-    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area)
+    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact)
     else {
       if (!p.entered || p.kind === 'ab') render(active, p.from, p.entered)
       render(incoming, p.to, !p.entered)
@@ -269,13 +335,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
   }
   silence() {
+    this.eqSolo = undefined
     this.endMonitor()
     if (this.quiet) return
     this.quiet = true
     for (const voice of this.voices) voice?.silence()
   }
   retire() {
+    this.eqSolo = undefined
     this.endMonitor()
+    this.fade.glue.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
     this.passage = undefined

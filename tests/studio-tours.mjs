@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { saveRecording } from './studio-listening.mjs'
 
 // Compare stable holds by averaging energy, including the tail on a loop.
 // The first half second of playback fades in. Continuously morphing
@@ -32,23 +33,32 @@ export async function checkSoundTours(page) {
   const full = process.argv.includes('--full')
   const titles = await page.evaluate(() => window.mixes.tours.map((t) => t.name))
   const reports = []
-  await mkdir('.cache', { recursive: true })
-  const path = full ? '.cache/sound-tours-full.json' : '.cache/sound-tours.json'
+  const capture = process.argv.includes('--sensors') ? (await import('./studio-sensors.mjs')).surveyTour : undefined
+  const saveAudio = process.argv.includes('--listen')
+  const suffix = (full ? '-full' : '') + (capture ? '-sensors' : '')
+  const directory = '.cache/listening-tours' + suffix
+  await mkdir(saveAudio ? directory : '.cache', { recursive: true })
+  const path = '.cache/sound-tours' + suffix + '.json'
   for (const name of selected.length ? selected : titles) {
     assert.ok(titles.includes(name), `Unknown tour ${name}`)
+    const survey = await capture?.(name, full)
     const report = await page.evaluate(
-      async ({ name, full }) => {
+      async ({ name, full, saveAudio, survey }) => {
         const {
           tours,
           TourPlayer,
           cueSettings,
           preset,
           SlideTrack,
+          isBlend,
           transitionDuration,
           SoundMixer,
           areaResponse,
           liveSettings,
           riverFlow,
+          ForgeDrive,
+          SensorPlayback,
+          detectorLanes,
         } = window.mixes
         const tour = tours.find((t) => t.name === name)
         const cues = tour.cues.map((c) => ({
@@ -80,24 +90,32 @@ export async function checkSoundTours(page) {
         // The incoming simulation starts at the beginning of a morph or
         // at the swap in a fade. Its LFO clock runs at normal speed.
         const starts = new Map([[settings[0], 0]])
+        // The stored forge runs at a constant speed. ForgeDrive can read
+        // its strike directly at either deck's elapsed time.
+        const forge = new ForgeDrive()
         const sample = (base) => {
           const signalTime = ctx.currentTime - (starts.get(base) ?? ctx.currentTime)
           const time = signalTime * base.timeScale
+          const settings = liveSettings(base, { signalTime, time }, clock)
           return {
-            settings: liveSettings(base, { signalTime, time }),
+            settings,
+            impact: forge.sound(settings, time),
             time,
             distance: base.frameRadius || 10,
             area: base.audioArea ? areaResponse(base) : undefined,
           }
         }
-        const mixer = new SoundMixer(ctx, sample)
+        const clock = new SensorPlayback(survey, () => mixer.readTick(), detectorLanes)
+        const mixer = new SoundMixer(ctx, sample, clock.key, clock.trigger)
+        const processors = new Set()
         const edges = []
         try {
           await mixer.ready
           let current = settings[0]
+          let owner = 0
           let start = 0
           async function tick(i) {
-            const before = impulses
+            const before = i === 0 ? 0 : impulses
             const step = i > 0 && edges.length < exits ? player.tick(0.04) : undefined
             let entering = current
             if (step !== undefined) {
@@ -110,8 +128,9 @@ export async function checkSoundTours(page) {
                 starts.delete(entering)
               }
               const frame = track.advance(step, pos, from, { ...player.current, hold: 0 }, next, entering)
-              if (!starts.has(entering) && (frame.mode.endsWith('morph') || frame.swap))
+              if (!starts.has(entering) && (isBlend(frame.mode) || frame.swap))
                 starts.set(entering, ctx.currentTime)
+              if (frame.swap) owner = next
               mixer.transition(from, frame)
               current = frame.complete ? entering : frame.settings
               if (frame.complete) {
@@ -119,14 +138,20 @@ export async function checkSoundTours(page) {
                 player.advance()
               }
             }
-            const { settings: s, time, distance, area } = sample(current)
-            mixer.update(riverFlow(s) * (1 - s.freeze / 100), distance, s, time, area)
+            // Both decks follow the visible stage's pickup through a
+            // morph. At swap the incoming stage owns a fresh detector.
+            clock.frame(owner,ctx.currentTime - starts.get(settings[owner]))
+            const { settings: s, time, distance, area, impact } = sample(current)
+            mixer.update(riverFlow(s) * (1 - s.freeze / 100), distance, s, time, area, undefined, impact)
             mixer.schedule(i / 25)
+            await window.checkStudio(mixer, processors)
             // Hold the offline clock while the room response decodes.
-            if (impulses === before + 1 && entering.audioRoom && entering.audioReverb) {
+            if (impulses === before + 1 && (entering.audioRoom || entering.audioSize !== 100) &&
+                entering.audioReverb && entering.audioArea < 100) {
               const deadline = performance.now() + 4500
               while (impulses === before + 1 && performance.now() < deadline)
                 await new Promise((resolve) => setTimeout(resolve, 12))
+              if (impulses === before + 1) throw Error(`${name} room did not load`)
             }
           }
           await tick(0)
@@ -164,15 +189,21 @@ export async function checkSoundTours(page) {
             delta = Math.max(delta, Math.abs(level - (last ?? level)))
             last = level
           }
-          return { name, full, seconds, edges, exits, master, min, max, delta, levels }
+          if (saveAudio) window.mixBuffer = buffer
+          return { name, full, seconds, rate, edges, exits, master, min, max, delta, levels, processors: [...processors] }
         } finally {
           mixer.close()
           Math.random = random
         }
       },
-      { name, full },
+      { name, full, saveAudio, survey },
     )
+    if (survey) report.pickups = survey.traces.map(lanes => lanes.map(({ level, peak, fires, notes }) =>
+      ({ level, peak, triggers: fires.length, notes: notes.length })))
+    report.index = titles.indexOf(name)
+    if (saveAudio) await saveRecording(page, `${directory}/${report.index}.wav`, report)
     report.handoffs = measureHandoffs(report)
+    if (saveAudio) await writeFile(`${directory}/${report.index}.json`, JSON.stringify(report))
     reports.push(report)
     await writeFile(path, JSON.stringify(reports, null, 2))
     console.log(name, report.edges.length, 'exits', report.seconds, 's', report.master.peak, 'dBFS peak')

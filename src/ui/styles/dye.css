@@ -1,0 +1,65 @@
+:host {
+  container-type: inline-size;
+}
+.row,
+.spools {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.spools {
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.row button,
+.row select,
+.spools button,
+.spools label {
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  color: inherit;
+  padding: 7px;
+  font-size: 12px;
+  min-width: 0;
+  min-height: 34px;
+}
+.spools label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.spools input {
+  appearance: none;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  width: 100%;
+  cursor: pointer;
+}
+.spools output {
+  font-size: 10px;
+  color: var(--ui-muted);
+  text-transform: uppercase;
+}
+.reading {
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+}
+.ramp {
+  display: block;
+  height: 12px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+}
+@container (max-width: 275px) {
+  .spools output {
+    display: none;
+  }
+  .spools label {
+    justify-content: center;
+  }
+}

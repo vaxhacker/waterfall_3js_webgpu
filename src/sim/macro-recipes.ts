@@ -1,5 +1,6 @@
-import { gestures, type Gesture, type GestureId, type Stroke } from './macro-gestures'
-import { layouts, type Layout } from './macro-layouts'
+import { gestures, type Gesture, type GestureId } from './macro-gestures'
+import { arrangement, layouts, type Layout } from './macro-layouts'
+import { players, type Player } from './macro-players'
 import { controls, defaults, presets, type Parameter, type Settings } from './settings'
 
 // The recipe editor, short links and crossfader all work with plain settings.
@@ -8,7 +9,7 @@ import { controls, defaults, presets, type Parameter, type Settings } from './se
 const sceneFields = [
   'terrainSeed', 'frameYaw', 'region', 'backdrop', 'sky', 'liquid', 'look', 'filter',
   'waterfallShape', 'pattern', 'demo', 'space', 'weather', 'fire', 'autoSkip', 'riverEnabled', 'foliage',
-  'orbCount', 'planetType', 'moonType', 'pourLocked',
+  'orbCount', 'planetType', 'moonType', 'pourLocked', 'dyeEnabled',
 ] as const
 
 // A hand edit can dim the light or thin the flock without changing the
@@ -18,6 +19,7 @@ const subjects = [
   'orbitCubic', 'planet', 'moon', 'rings', 'shardCount', 'birds', 'bats', 'fish', 'rays', 'jellies',
   'fungi', 'palms', 'pines', 'barrelCount', 'outfallCount', 'glitter', 'ash', 'groundFog', 'pollen',
   'fireflies', 'lightning', 'keyPower', 'fillPower', 'rimPower',
+  'oreForge', 'tideWheel', 'paletteIndexed', 'patternMix', 'branchCover',
 ] as const satisfies readonly Parameter[]
 
 function composition(s: Partial<Settings>) {
@@ -111,55 +113,35 @@ function improvise(s: Settings): Layout {
   return ['flow', 'shred', material(s), 'white', s.whirlSpeed ? 'whirl' : 'pool', air, accent(s, air), 'glow']
 }
 
-// Pair an existing voice with an action on screen. Save the last gesture
-// for room and tone. No instrument switches, impulse changes or gain rides.
-function voice(s: Settings, plan: Layout): [number, Stroke, ...Stroke[]] | undefined {
-  const find = (...ids: GestureId[]) => plan.findIndex((id, i) => i < 7 && ids.includes(id))
-  const partner = (...ids: GestureId[]) => {
-    const i = find(...ids)
-    return i < 0 ? 1 : i
-  }
-  const flames = find('fire', 'barrel', 'lava')
-  if (flames >= 0 && (s.audioFlame || s.audioTimber || s.audioEmbers))
-    return [flames, ['audioFireRate', 0.65, 0.93], ['audioFireWidth', 29, 1.29]]
-  // Flight and size already drive the macaws' pan, pitch and call timing.
-  const birds = find('birds', 'wings')
-  if (birds >= 0 && s.audioMacaw) {
-    const call: Stroke = ['audioMacawChance', 23, 0.94]
-    if (s.audioBirdsong) return [birds, call, ['audioSongPace', 0.43, 0.94]]
-    if (s.audioCalls) return [birds, call, ['audioCallGap', -3.1, 1.2]]
-    return [birds, call]
-  }
-  const leaves = find('wind', 'palm', 'grass')
-  if (leaves >= 0 && s.audioBirdsong)
-    return [leaves, ['audioSongPace', 0.43, 0.94], ['audioSongWidth', 28, 1.3]]
-  if (s.audioSynth)
-    return [partner('trap', 'orbitdrop', 'stretchorb', 'pulse', 'pattern'), ['audioSynthSweep', -31, 0.94], ['audioSynthLength', 0.38, 1.26]]
-  if (s.audioChant)
-    return [partner('ritual', 'shardlight', 'spectrum', 'lunar'), ['audioChantWidth', 26, 1.2], ['audioChantVibrato', 9, 1.34]]
-  if (s.audioEuclid)
-    return [partner('skip', 'wheel', 'surge', 'shred'), ['audioAccent', 32, 0.94], ['audioSwing', 13, 1.38]]
-  if (s.audioBeat && s.audioBeat >= s.audioGrains)
-    return [partner('shred', 'surge', 'tear', 'glitter'), ['audioBreaks', 29, 1.14], ['audioSwing', 14, 1.38]]
-  if (s.audioBells && s.audioBells >= s.audioGrains)
-    return [partner('stonewake', 'glitter', 'ripples', 'prismorb'), ['audioBellWidth', 37, 0.96], ['audioSwing', 16, 1.38]]
-  if (s.audioChoir > s.audioGrains)
-    return [partner('syrup', 'limb', 'stars', 'moon'), ['audioVowel', 34, 0.97], ['audioDrift', -11, 1.32]]
-  if (s.audioPad > 1.5 * s.audioGrains)
-    return [partner('twist', 'warp', 'sweep'), ['audioDetune', 8, 1.09], ['audioDrift', -14, 1.32]]
-  if (s.audioGrains)
-    return [partner('bubbles', 'slick', 'glitter', 'rain', 'snow', 'etch', 'spray'), ['audioGrainSize', -135, 0.91], ['audioSpread', 34, 1.31]]
-  if (s.audioRoar || s.audioSpray || s.audioField || s.audioDrops)
-    return [partner('white', 'spray', 'flow', 'pool'), ['audioSwell', 28, 1.15], ['audioCycle', -3.5, 0.96]]
+// Custom compositions have no authored orchestration. Keep a musical part
+// on an appropriate visible gesture, including after a change of subject.
+function improvisePlayer(s: Settings, plan: Layout): Partial<Record<GestureId, Player>> {
+  const find = (...ids: GestureId[]) => plan.find((id, i) => i < 7 && ids.includes(id))
+  const play = (voice: Player, ...ids: GestureId[]) => ({ [find(...ids) ?? plan[1]]: voice })
+  if (find('fire', 'barrel', 'lava') && players.fire[0](s)) return play('fire', 'fire', 'barrel', 'lava')
+  if (find('birds') && players.macaw[0](s))
+    return play(s.audioBirdsong ? 'flock' : s.audioCalls ? 'calls' : 'macaw', 'birds')
+  if (find('wind', 'palm', 'grass') && s.audioBirdsong) return play('birds', 'wind', 'palm', 'grass')
+  if (s.audioSynth) return play('sweep', 'trap', 'orbitdrop', 'stretchorb', 'pulse', 'pattern')
+  if (s.audioChant) return play('chant', 'ritual', 'shardlight', 'spectrum', 'lunar')
+  if (s.audioEuclid) return play('accent', 'skip', 'wheel', 'surge', 'shred')
+  if (s.audioBeat && s.audioBeat >= s.audioGrains) return play('fills', 'shred', 'surge', 'tear', 'glitter')
+  if (s.audioBells && s.audioBells >= s.audioGrains) return play('bells', 'stonewake', 'glitter', 'ripples', 'prismorb')
+  if (s.audioChoir > s.audioGrains) return play('choir', 'syrup', 'limb', 'stars', 'moon')
+  if (s.audioPad > 1.5 * s.audioGrains) return play('drone', 'twist', 'warp', 'sweep')
+  if (s.audioGrains) return play('scatter', 'bubbles', 'slick', 'glitter', 'rain', 'snow', 'etch', 'spray')
+  if (players.surge[0](s)) return play('surge', 'white', 'spray', 'flow', 'pool')
+  return {}
 }
 
 // A six-unit throw is generous on a flood and would turn a thin stream off.
 // Preserve a positive operating range on sources, time, optics and lights.
 // These limits constrain the factory stops only. Editing stays full-range.
 const relative: Partial<Record<Parameter, number>> = {
+  paletteAmount: .58,
   bowVeil:.68, bowDiameter:.78, bowRadius:.32, bowHeight:.71, bowSpan:.67,
   flow: 0.57, lip: 0.28, reach: 0.22, fallThickness: 0.56, fallWaist: 0.53, fallFlare: 0.42,
-  spray: 0.75, foam: 0.75, ripple: 0.72, swell: 0.85, mist: 0.8, impactMist: 0.72, rain: 0.73,
+  waveK: 0.72, spray: 0.75, foam: 0.75, ripple: 0.72, swell: 0.85, mist: 0.8, impactMist: 0.72, rain: 0.73,
   reflection: 0.72, fogOpacity: 0.71, flare: 0.72, aperture: 0.77, fogJetOpacity: 0.68, grain: 0.75,
   shutter: 0.76, trailMix: 0.74, bloom: 0.73, lampMist: 0.81, signalPower: 0.69, tubePower: 0.69,
   riverWidth: 0.19, riverSpeed: 0.37, timeScale: 0.56, macroRatio: 0.08, fStop: 0.38,
@@ -173,6 +155,9 @@ const relative: Partial<Record<Parameter, number>> = {
   cityFog: 0.79, demoMix: 0.76, amplitude: 0.72, shardPower: 0.65, orbPulse: 0.84, vapor: 0.77,
   tunnelTwist: 0.78, lattice: 0.82, pulse: 0.82, cloudCover: 0.73, pulseAmount: 0.78,
   flight: 0.81, wingbeat: 0.75, swimSpeed: 0.76, flyGlow: 0.77, batSpeed: 0.78, flySpeed: 0.75, glitterGain: 0.78,
+  patternMix:.79, patternRate:.76, dyeDose:.71, dyeWidth:.63, dyePeriod:.74, toneMix:.82,
+  audioDrops: 0.59, audioDamping: 0.61, audioDensity: 0.53, audioSongGap: 0.45, audioCricketRate: 0.58,
+  audioOrbit: 0.52, audioSwell: 0.83,
   audioCutoff: 0.72, audioReverb: 0.63, audioGrainSize: 0.59, audioCycle: 0.53,
 }
 
@@ -180,6 +165,7 @@ const relative: Partial<Record<Parameter, number>> = {
 // its original direction. Pulling back slows it without stopping it.
 const signedRates = new Set<Parameter>([
   'whirlSpeed', 'rate', 'demoRate', 'pulseRate', 'veilSpeed', 'cloudSpeed',
+  'paletteSpeedA',
   'checkerSpin', 'toastSpeed', 'saverRate', 'saverSpin', 'codeSpeed', 'diagramSpeed',
 ])
 
@@ -219,12 +205,13 @@ export type MacroRecipe = readonly [string, ...Link[]]
 
 export function macroRecipes(s: Settings): readonly MacroRecipe[] {
   const plan = factoryLayout(s) ?? improvise(s)
-  const sound = voice(s, plan)
+  const parts = arrangement(plan)?.parts ?? improvisePlayer(s, plan)
   return plan.map((id, index): MacroRecipe => {
     const [label, ...strokes]: Gesture = gestures[id]
-    if (sound && index === sound[0]) {
-      const [, ...links] = sound
-      strokes.push(...links)
+    const part = parts[id]
+    if (part) {
+      const [active, ...links] = players[part]
+      if (active(s)) strokes.push(...links)
     }
     if (index === 7) strokes.push(['audioCutoff', 6800, 1.16], ['audioReverb', 17, 1.42])
     const links = strokes.map(([key, amount, curve = 1]): Link => {

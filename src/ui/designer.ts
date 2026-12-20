@@ -1,7 +1,13 @@
 import { directionRecipes, cascadeDefaults } from '../sim/cascade'
 import './recipes'
 import { css, html, svg } from 'lit'
-import { designerDefaults, designerUniforms, waterfallShapes, type WaterfallShape } from '../sim/designer'
+import {
+  designerDefaults,
+  designerUniforms,
+  ribbonRecipes,
+  waterfallShapes,
+  type WaterfallShape,
+} from '../sim/designer'
 import { SettingsPanel } from './fields'
 
 const descriptions: Record<WaterfallShape, string> = {
@@ -139,7 +145,9 @@ export class WaterfallDesigner extends SettingsPanel {
       <small>${descriptions[s.waterfallShape]} Slider adjustments carry across shapes.</small>
       ${this.sliders('fallStrength', 'fallFlare', 'fallWaist', 'fallFocus')}
       <h4>Ribbons <small>${s.fallBands ? '' : 'Auto · '}${count}</small></h4>
+      <recipe-buttons .recipes=${ribbonRecipes} .settings=${s} subject="ribbon spacing"></recipe-buttons>
       ${this.sliders('fallBands', 'fallGap', 'fallPleat', 'fallGather')}
+      ${this.sliders('fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle')}
       <h4>Flight path</h4>
       ${this.sliders('fallTwist', 'fallBend', 'fallArch', 'fallWave')}
       <button class="replay" @click=${() => this.tune({ ...designerDefaults, ...cascadeDefaults })}>

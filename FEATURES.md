@@ -4,6 +4,21 @@ Checked features are implemented. The notes identify the model used and the rema
 
 [Follow the release checklist](RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
+## Release 1.3
+
+- [x] [Foam and water contact](docs/WHITEWATER.md) carries both bubble coverage and liquid fraction through the current. Drainage, replenishment, film thickness, fine bubbles, impact ripples and raft sorting are independently adjustable. The submerged stream loses its air boundary progressively. A local depth estimate restores the water path behind the thinning jet.
+- [x] **Motion → Camera travel** can lift an orbit above the bank, keep the subject distance fixed and anticipate turns. Hidden Sanctuary enables it. The [height field](src/sim/terrain.ts) covers solid banks and rocks. It cannot model overhangs or the gap between leaves.
+- [x] [Match cuts and camera moves](docs/MATCH-CUTS.md) align two moving landmarks in Tours, the slideshow and manual A/B. Beat cues have a deadline. A first visit plays **In One Breath** once, with sound off and immediate camera takeover.
+- [x] [Color](COLOR.md) adds hue bands, a palette, scope, mask view and zone sends. A/B can send light from the second world through the first world's liquid or show the second scene on selected materials.
+- [x] [The Rain Camera](docs/rain-camera.md) introduces eight slow scenes and five synthesized figures.
+- [x] [Mixer](docs/audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](docs/audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](docs/audio/MULTIBAND.md) connect internal, external and environmental sources.
+- [x] [Lights and motion](docs/LIGHTS-AND-MOTION.md) covers adjustable fluorescent fixtures, the mill and the three-monitor installation.
+- [x] [The Drowned Forge](docs/FORGE.md) couples the wheel, hammer, water, sparks, light and sound. [The WebGPU study](docs/WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
+
+- [x] [Living Score](docs/LIVING-SCORE.md) lets a [pigment front](docs/DYE.md), a [new fork](docs/BRANCHES.md) or a [changing wet surface](docs/WET-PATTERNS.md) play the instruments. [Grains](docs/audio/GRAINS.md) can read the current waterfall. Visual parameters can listen to those notes in turn.
+- [x] [Reverse Label](docs/REVERSE-LABEL.md) couples canyon falls, three drum parts and indexed paint cycles. [The Big Drip](docs/SPILLWAY.md) sends individual drips from the carved mouth to the pool.
+- [x] 2,701 numeric parameters are accessible through the interface. Of these 2,566 accept modulation. Parameter search identifies the panel and section, including the separate Color and Mixer windows.
+
 ## Release 1.2
 
 - [x] Reshape the source, crest and plunge using shared coordinates and an arrival profile. Maintain contact on steep banks and under ice. Simulate free droplets with gravity, wind and drag. Measure the launch direction at the moving edge.
@@ -12,7 +27,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and seven operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
-- [x] [98 paired views](docs/reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
+- [x] [90 paired views](docs/reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
 - [x] [Architecture diagrams](docs/architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
 
 ## Release 1.1.4
@@ -35,12 +50,12 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.1
 
-- [x] **[Scenes and tours](CATALOG.md)**. The index has 413 scenes and 56 tours with 388 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
+- [x] **[Scenes and tours](CATALOG.md)**. The index has 430 scenes and 60 tours with 419 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
 - [x] **[Whitewater](src/gpu/cataract.wgsl)**. Rolled crests, refracted background, grazing reflections, air pockets, shear, downstream breakup, spray at the toe and rafts of foam share the discharge and surface controls. A separate transparent pass preserves the waterline. [View the three angles](renders/River-to-pool.webp).
 - [x] **[17 materials](src/sim/liquids.ts)**. Check all 289 mixer combinations. [Sugar House](SYRUP.md) adds transmission, temperature, folding, gloss and coiling. Oil, magma, flowing sand and effluent use distinct shading and response models.
 - [x] **[Fire and snow](renders/Fire-in-snow.webp)**. A separate flame pass, snow melt and integrated motion clocks keep sparks and wind moving smoothly. A stronger gust changes velocity without restarting the weather. Fan, fog machine, barrel fires and steam all have inspector controls.
 - [x] **[Illustrated scenes](ART-DIRECTION.md)**. Includes 80s cartoon, a continuous Anime cel-to-digital control, DOS adventure, ink separation, scratchboard, monochrome, oils, studio CGI, [early-web 3D](renders/Wire.webp), old desktop themes and [classic screensavers](renders/Idle-time.webp). [Julia After Rain](renders/Julia.webp) uses the equation controls with the demo selector off.
-- [x] **[New landscapes](renders/New-worlds.webp)**. Cloud Terraces, Machine Garden, Moonfall, The Meridian Isles, Neon Runoff and The Empty Baths expose scenery and props through shared settings. Planetarium tools cover [eight worlds](renders/Planets.webp). Binary Light uses multiple suns.
+- [x] **[New landscapes](renders/New-worlds.webp)**. Cloud Terraces, Machine Garden, Moonfall, Neon Runoff and The Empty Baths expose scenery and props through shared settings. Planetarium tools cover [eight worlds](renders/Planets.webp). Binary Light uses multiple suns.
 - [x] **[Two-scene crossfader](renders/Crossfader.webp)**. Scrub between two running simulations. Capture an endpoint, reverse or loop, keep the blend, return to the starting scene or copy the mix URL. Endpoint feedback clocks survive a moving fader.
 - [x] **[Audio visualizer](GUIDE.md#play-music-from-another-tab)** uses tab audio, a microphone, loopback, a file, generated audio or water impacts. Six responsive scenes and six matching detector patches use the same sidechain controls. Device selection and permissions stay out of links.
 - [x] **[Sound and modulation](GUIDE.md#score-a-scene)**. Synthesized audio, measured spaces, long tails, external compressor, input and output EQ, threshold ADSR and four assignable oscillators. The local microphone, file, internal mix and water pickups can drive the same destinations. Range, scale, amount and curvature are per connection.
@@ -66,9 +81,9 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 339 presets using the Ultra photorealistic material mode. See [all 407 renders](renders/Gallery.webp).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 356 presets using the Ultra photorealistic material mode. See [all 444 renders](renders/Gallery.webp).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](renders/World-Falls.webp) show the differences.
-- [x] **Waterfall designer** has 13 profiles and 12 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve and gathering. Profile sketches and the shader share the same parameters. [Shape comparison](renders/Designer.webp).
+- [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](docs/RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](renders/Headwaters.webp).
 - [x] **Skipping** includes scheduled throws, jitter, cadence, burst spacing, aim, fan and crossing patterns, wake light, hue cycling and a saved schedule. It follows the simulation clock.
 - [x] **Pour** has a reusable Lit panel in the inspector and beside the tool. Choose Stream, Fan, Shower, Helix or Fountain, control 15 parameters including discharge and leave the source running while orbiting.
@@ -90,11 +105,11 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
 
-- [x] **413 scenes across 59 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 333 scenes start in the highest material mode.
+- [x] **430 scenes across 61 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 333 scenes start in the highest material mode.
 - [x] **Slideshow** under Tours, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Bitshift, Ring mod, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Four LFOs** have independently routable targets, six waveforms including Hold and Smooth random, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.
-- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 13 topics and 190 readings at the default settings, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
+- [x] **Live equations** share a [typed catalog](src/sim/equations.ts) with 13 topics and 202 readings at the default settings, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
 - [x] **Translucent UI** with 44 complete themes including Aero glass, Canopy, Volcanic glass, Lunar dust, Arcade phosphor and Liquid neon. Tint and accent hue, opacity, saturation, blur, highlight, rim and corners travel with the scene.
 - [x] **Motion direction** with entry and continuous sway, replay, settle time, pan, tilt, roll, zoom lift, crane and dolly controls. Device reduced-motion preference disables automatic sway.
 - [x] **Math presets** with helix, breathing, Lissajous, kaleidoscope, ripple and origami deformation. Experimental π changes the phase of swells, wind, sway and distortion while the underlying geometry constants stay fixed.
@@ -185,9 +200,9 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Cold Chrome startup with 3,129,802 initial request bytes in the 180-scene development build, no CPU image readbacks and an advancing simulation clock. The browser test also checks update notification, deferral, reload and recovery. See [measurement conditions](GUIDE.md#startup-and-frame-budget).
 - [x] All 446 Node tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
-- [x] Lit component checks for 2,014 settings, 1,879 modulation targets, conditional controls and filter and theme changes
+- [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including the automatic slideshow, tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [413 frames](renders/Gallery.webp) from the app and the offscreen WebGPU renderer. The [original 400-scene review](JURY.md) used Dawn on software Vulkan.
+- [x] [430 scene openings](renders/Gallery.webp) from the offscreen WebGPU renderer. The [original 400-scene review](JURY.md) used Dawn on software Vulkan.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](renders/Hidden-Sanctuary-4K.webp) and [16K](renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits
@@ -198,7 +213,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - The [display shader](src/gpu/reconstruction.wgsl) uses twelve neighbouring texels in one frame. Subpixel details can disappear when using low render scales. There is no temporal training data or vendor-specific accelerator.
 
 
-The checklist above tracks delivered controls and tested behavior. The gallery includes original reviews and replacement shots through 1.2. The guide also includes labeled comparisons and high-resolution examples from earlier builds. These boundaries still apply to the simulation and measurements.
+The checklist above tracks delivered controls and tested behavior. The gallery includes original reviews and replacement shots through 1.3. The guide also includes labeled comparisons and high-resolution examples from earlier builds. These boundaries still apply to the simulation and measurements.
 
 | Area | Implemented | Remaining limit |
 | --- | --- | --- |

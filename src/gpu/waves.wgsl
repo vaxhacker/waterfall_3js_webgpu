@@ -7,6 +7,10 @@ struct Step {
   span:vec4f,axis:vec4f,
   jets:vec4f, // independent side jets, shape mix, flare, gather
   ribbons:vec4f, // same ribbon count, gap, twist and pleat as the sheet
+  bubble:vec4f, // gas feed, liquid retained per step, breaking, renewal
+  surface:vec4f, // splash feed, wave speed, vortex draw, wet foam mix
+  vortex:vec4f, // position, radius and tangential speed
+  fallNotches:vec4f,
 }
 @group(0) @binding(0) var<uniform> u:Step;
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
@@ -42,29 +46,27 @@ fn neighbors(p:vec2i,d:vec2i,center:f32,hasBed:bool)->vec2f {
 }
 // First-order upwind transport. The source stencil shares the boundary
 // transform with the wave solver. A blocked port returns the center value.
-fn upstream(p:vec2i,center:f32)->f32{
-  let a=address(p);
-  let value=src[a.y*i32(u.mesh.x)+a.x].z;
-  return select(value,center,value<0.);
+// Advect total foam and the liquid carried by that foam as two
+// extensive quantities. Averaging age directly would make a newly
+// occupied cell inherit the zero history of the surrounding clear water.
+fn foamMass(value:vec4f)->vec2f{
+  return max(0.,value.z)*vec2f(1.,foamLiquid(value.w));
 }
-fn drift(p:vec2i,center:f32,q:vec2f,t:f32,flow:f32)->f32 {
+fn upstream(p:vec2i,center:vec2f)->vec2f{
+  let a=address(p);
+  let value=src[a.y*i32(u.mesh.x)+a.x];
+  return select(foamMass(value),center,value.z<0.);
+}
+fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,t:f32,flow:f32)->vec2f {
   if(u.hydraulics.y<=0.){return center;}
-  let tangent=u.axis.xy;
-  let downstream=vec2f(-tangent.y,tangent.x);
-  let spread=clamp(q.x,-1.,1.);
-  let outward=clamp(q.y*4.+.54,-.48,1.);
-  let reach=1./(1.+.43*dot(q,q));
-  let eddy=u.hydraulics.z*vec2f(
-    sin(6.3*q.x+1.15*t+q.y)*cos(3.24*q.y-1.1*t),
-    -cos(6.3*q.x+1.15*t+q.y)*sin(3.24*q.y-1.1*t));
-  let slip=sqrt(flow)*reach*(vec2f(.87*spread,outward*1.51)+.84*eddy);
-  let travel=tangent*slip.x+downstream*(slip.y+u.extent.z);
+  let travel=foamCurrent(coord,q,t,flow,u.axis.xy,u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
   let cells=travel*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
   let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
   let dir=vec2i(sign(cells));
-  let ports=vec2f(upstream(p-vec2i(dir.x,0),center),upstream(p-vec2i(0,dir.y),center));
-  return center+dot(w,ports-center);
+  let west=upstream(p-vec2i(dir.x,0),center);
+  let south=upstream(p-vec2i(0,dir.y),center);
+  return center+w.x*(west-center)+w.y*(south-center);
 }
 @compute @workgroup_size(8,8)
 fn integrate(@builtin(global_invocation_id) gid:vec3u){
@@ -83,7 +85,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let flow=u.forcing.y;
   let q=landing(coord,u.input.y,u.input.z,u.input.w,u.span,u.axis);
   let radius=landingRadius(u.input.z,u.input.w,u.span);
-  let lane=impactLane(q,radius,u.axis,u.ribbons,u.jets.y);
+  let lane=impactLane(q,radius,u.axis,u.ribbons,u.jets.y,u.fallNotches);
   let pulse=landingPulse(coord.x,lane.x,t);
   let across=lane.x-.17*u.hydraulics.w*pulse.x;
   let main=lane.y*exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*pulse.x);
@@ -93,24 +95,37 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   }
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
   v+=flow*u.extent.w*impact*pulse.y*dt*18.;
-  var carried=max(0.,prev.z);
-  if(flow>0.||carried>0.){carried=drift(p,carried,q,t,flow);}
-  var foam=max(carried*exp(-dt/u.hydraulics.x),impact*min(1.,flow));
+  var carried=foamMass(prev);
+  // Even empty cells must read their upstream neighbours after cutoff.
+  // Otherwise the front of a detached raft freezes at the old boundary.
+  if(flow>0.||carried.x>0.||u.extent.z!=0.||u.vortex.w!=0.){
+    carried=drift(p,carried,coord,q,t,flow);
+  }
+  let ds=u.extent.x/u.mesh.x;
+  let rising=smoothstep(.064,.42,max(0.,v)/max(.001,u.surface.y));
+  let curvature=smoothstep(.031,.46,-lap/ds);
+  let breaker=u.bubble.z*rising*curvature;
+  let source=clamp(u.bubble.x*(impact*min(1.,flow)+breaker),0.,1.);
+  let remainder=carried.x*exp(-dt/u.hydraulics.x);
+  var foam=max(remainder,source);
+  let saturation=clamp(carried.y/max(.000001,carried.x),0.,1.)*u.bubble.y;
+  let dry=remainder*(1.-saturation)*exp(-dt*source*u.bubble.w);
   for(var i=0u;i<u32(u.input.x);i++){
     let hit=hits[i];
     let delta=coord-hit.xy;
     let pulse=exp(-dot(delta,delta)/(hit.w*hit.w));
     v-=pulse*hit.z;
-    foam+=pulse*abs(hit.z)*0.53;
+    foam+=pulse*abs(hit.z)*.53*u.bubble.x*u.surface.x;
   }
-  let wet=max(prev.w*exp(-dt*0.24),min(1.,foam*2.));
+  let wet=max(rockWetness(prev.w)*exp(-dt*0.24),min(1.,foam*2.));
+  let liquid=select(0.,1.-dry/max(.000001,foam),foam>.000001);
   if(hasBed && ground(p)>0.){
     // Foam is nonnegative on water. A negative sentinel exports the same
     // shoreline to the surface shader without an additional GPU buffer.
-    dst[idx]=vec4f(0.,0.,-1.,wet);
+    dst[idx]=vec4f(0.,0.,-1.,foamState(wet,0.));
     return;
   }
   let edge=select(smoothstep(.39,.5,max(abs(coord.x),abs(coord.y-u.extent.y))/u.extent.x),0.,u.forcing.w==2. || u.forcing.w==4.);
   v*=exp(-dt*(u.mesh.w+edge*7.));
-  dst[idx]=vec4f(clamp(prev.x+dt*v,-0.65,0.65),v,min(1.,foam),wet);
+  dst[idx]=vec4f(clamp(prev.x+dt*v,-0.65,0.65),v,min(1.,foam),foamState(wet,liquid));
 }

@@ -6,6 +6,7 @@ struct TraceLine {
   @location(0) @interpolate(linear) local:vec2f,
   @location(1) @interpolate(flat) ink:vec4f,
   @location(2) @interpolate(flat) shape:vec3f,
+  @location(3) height:f32,
 }
 fn stroke(id:u32,startPoint:vec3f,endPoint:vec3f,rgb:vec3f,strength:f32,width:f32,halo:f32)->TraceLine{
   var a=startPoint;
@@ -15,7 +16,7 @@ fn stroke(id:u32,startPoint:vec3f,endPoint:vec3f,rgb:vec3f,strength:f32,width:f3
   let start=clip(warp(a));
   let end=clip(warp(b));
   if(max(a.y,b.y)<0.||min(start.w,end.w)<.09){
-    return TraceLine(vec4f(0.,0.,-1.,1.),vec2f(0.),vec4f(0.),vec3f(0.));
+    return TraceLine(vec4f(0.,0.,-1.,1.),vec2f(0.),vec4f(0.),vec3f(0.),0.);
   }
   let uv=deskCorner(id);
   let delta=.5*g.screen.xy*(end.xy/end.w-start.xy/start.w);
@@ -28,16 +29,17 @@ fn stroke(id:u32,startPoint:vec3f,endPoint:vec3f,rgb:vec3f,strength:f32,width:f3
   let local=vec2f(uv.x*size+outward.x,outward.y);
   let pos=mix(start,end,uv.x);
   let xy=pos.xy+2.*pos.w*(tangent*outward.x+normal*outward.y)/g.screen.xy;
-  return TraceLine(vec4f(xy,pos.zw),local,vec4f(rgb,strength),vec3f(size,px,halo));
+  return TraceLine(vec4f(xy,pos.zw),local,vec4f(rgb,strength),vec3f(size,px,halo),mix(a.y,b.y,uv.x));
 }
-@fragment fn traceFS(v:TraceLine)->@location(0)vec4f{
+@fragment fn traceFS(v:TraceLine)->ZonePixel{
   let px=v.shape.y;
   let d=length(vec2f(v.local.x-clamp(v.local.x,0.,v.shape.x),v.local.y));
   let core=1.-smoothstep(max(0.,.5*px-.54),.5*px+.54,d);
   let glow=v.shape.z*.32*exp(-1.19*d/px);
   let alpha=sat((core+glow)*min(1.,v.ink.w));
   let color=(v.ink.rgb+.028+.084*core)*max(1.,v.ink.w);
-  return vec4f(color/(1.-.91*g.desktop.x),alpha);
+  return gradeSample(vec4f(color/(1.-.91*g.desktop.x),alpha),
+    Z_PROPS,v.height,0.,0.,v.pos.xy);
 }
 fn beamPoint(p:vec3f)->vec3f{
   let rotation=turnDish(g.oscillo.z*g.enamel.w*g.eye.w);
@@ -65,7 +67,7 @@ fn projectFour(i:u32,phase:f32)->vec3f {
   let p=projectFour(corner,t*2.*PI);
   let q=projectFour(corner|bit,t*2.*PI);
   let color=terminalInk(g.oscillo.x+(f32(axis)*1.57+t*.4)*g.oscillo.y);
-  let power=g.hyper.x*clamp(.83+.06*(p.z+q.z),.33,1.71);
+  let power=g.hyper.x*select(1.,1.-g.crtVideo.x,g.crt.x>0.)*clamp(.83+.06*(p.z+q.z),.33,1.71);
   return stroke(id,beamPoint(p),beamPoint(q),color,power,g.projection4.w,g.soap.x);
 }
 

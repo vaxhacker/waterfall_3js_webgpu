@@ -1,10 +1,13 @@
+import { PatternPickup } from './wet-patterns'
 import { SphereContacts } from './sphere-contacts'
+import { ForgeDrive } from './forge'
 import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
 import { DrumFires } from './drum-fires'
+import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { whirlAt, whirlField } from './whirlpool'
 import { displacementLimit, poolDisplacement } from './ripples'
@@ -12,7 +15,7 @@ import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
 import { pourDrop, pourRate } from './pour'
-import { riverFlow, riverVelocity } from './environment'
+import { rainStrikes, riverFlow, riverVelocity } from './environment'
 import { type Ray, Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
@@ -44,12 +47,8 @@ export function solverSteps(s: Settings, n: number) {
   return Math.max(1, Math.ceil((waveSpeed(s) * STEP * n) / (s.basin * 0.6)))
 }
 
-export function envelope(time: number, s: Settings) {
-  const u =
-    ((time % (s.attack + s.hold + s.decay)) + (s.attack + s.hold + s.decay)) % (s.attack + s.hold + s.decay)
-  const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
-  return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
-}
+export { envelope } from './cascade'
+
 // Illustrative restitution and tangential velocity retained on a wet ledge.
 export const surfaceResponse: Record<Settings['bed'], readonly [number, number]> = {
   'Mossy basalt': [0.39, 0.81],
@@ -283,9 +282,12 @@ export class Simulation {
   paused = false
   signalTime = 0
   readonly spheres = new SphereContacts()
+  readonly patterns = new PatternPickup()
   private readonly shed = (p:Vector3,v:Vector3,r:number) => this.emit('drop',p,v,r)
+  readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
   readonly transit = new CascadeTransit()
+  readonly dye = new DyeFlow()
   riverTravel = 0
   skips = 0
   pourAt: Vector3 | null = null
@@ -320,6 +322,9 @@ export class Simulation {
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.restore(this.transit.snapshot())
+    out.dye.copy(this.dye)
+    out.forge.phase = this.forge.phase
+    out.forge.age = this.forge.age
     out.airMotion.restore(this.airMotion.snapshot())
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
@@ -337,6 +342,7 @@ export class Simulation {
   }
 
   clear() {
+    this.waterInput?.resetWater?.()
     this.bodies.length = this.impacts.length = 0
     this.checker = undefined
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
@@ -345,8 +351,11 @@ export class Simulation {
     this.seed = 32
     this.riverWakes.clear()
     this.transit.clear()
+    this.dye.clear()
+    this.forge.clear()
     this.airMotion.clear()
     this.spheres.restore()
+    this.patterns.reset()
     this.rings.fill(0)
     this.nextRing = 0
     this.drumFires.restore()
@@ -597,6 +606,7 @@ export class Simulation {
 
   tick(s: Settings) {
     this.syncChecker(s)
+    this.forge.advance(s, this.time, STEP)
     this.airMotion.advance(s, STEP, this.quench.burn, this.hearth.heat, this.time)
     // Integrate both water clocks from the same start so editing speed or
     // opening an old link cannot send the curtain back to time zero.
@@ -604,6 +614,7 @@ export class Simulation {
     this.riverTravel += STEP * riverVelocity(s)
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
     this.time += STEP
+    if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
@@ -614,10 +625,10 @@ export class Simulation {
     this.drumFires.tick(STEP, s)
     this.hearth.tick(STEP, s, this.quench.burn)
     this.quench.transfer(s)
-    if (['Drizzle', 'Rain', 'Sideways rain', 'Hail'].includes(s.weather)) {
+    const rain = rainStrikes(s, STEP)
+    if (rain > 0) {
       const hail = s.weather === 'Hail'
-      this.rainBudget +=
-        STEP * s.rain * s.fallSpeed * Math.sqrt(s.gravity / 9.81) * (s.weather === 'Drizzle' ? 0.34 : 1.7)
+      this.rainBudget += rain
       while (this.rainBudget >= 1) {
         this.rainBudget--
         const strike = new Vector3(this.random() * 10 - 5, 0, this.random() * 11 - 2)

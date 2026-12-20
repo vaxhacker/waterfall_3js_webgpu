@@ -1,6 +1,6 @@
 # Cascɐdè 1.2 · Studio mixes
 
-[Sound review](QA.md) · [407 scenes](REVIEW.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
+[Sound review](QA.md) · [Sound archive](REVIEW.md) · [Tour levels](TOURS.md) · [Catalog](../../CATALOG.md) · [Guide](../../GUIDE.md#build-the-soundtrack)
 
 Choose **Sound → Make sound → Mixes** to try one of these arrangements. Applying a mix preserves the master and channel strips. A muted or soloed strip can change what you hear. The measurements below use default strips and a 55% master.
 

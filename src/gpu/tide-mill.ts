@@ -1,5 +1,6 @@
+import { forgeWheel } from './forge-wheel'
 import type { Settings } from '../sim/settings'
-import { wheelHub, wheelYaw } from '../sim/meridian-controls'
+import { wheelHub, wheelYaw } from '../sim/waterfront'
 import {
   type Point,
   type Triangle,
@@ -20,7 +21,7 @@ import {
   turn,
   box,
   rod,
-} from './meridian-parts'
+} from './waterfront-parts'
 
 const paddle = 26,
   stave = 27,
@@ -268,12 +269,15 @@ export function mill(tri: Triangle, s: Settings, preview: boolean) {
     hub = wheelHub(s)
   const stand = fixed(tri, hub, wheelYaw(s), k),
     wheel = rotor(tri, 5.25)
-  const bed = (-s.depth - 0.28 - hub[1]) / k
-  for (const side of [-1, 1]) {
-    cheek(wheel, side, preview)
-    bearing(stand, side, bed, -hub[1] / k)
+  if (s.oreForge) forgeWheel(wheel, preview)
+  else {
+    const bed = (-s.depth - 0.28 - hub[1]) / k
+    for (const side of [-1, 1]) {
+      cheek(wheel, side, preview)
+      bearing(stand, side, bed, -hub[1] / k)
+    }
+    buckets(wheel)
+    spindle(wheel)
   }
-  buckets(wheel)
-  spindle(wheel)
   if (s.tideSpray > 0) droplets(rotor(tri, 5.265625), s.tideSpray, preview)
 }

@@ -8,6 +8,41 @@ export type Stroke = readonly [key: Parameter, amount: number, curve?: number]
 export type Gesture = readonly [name: string, first: Stroke, second: Stroke, ...more: Stroke[]]
 
 export const gestures = {
+  // Different lead gestures for a surge at the lip, a crest that stays
+  // clear, and a heavy impact. Keep the body of the fall in all three.
+  head: ['Heavy arc', ['flow', 7.3, 0.93], ['lip', 0.26, 1.16], ['reach', 0.32, 0.9], ['jetBulk', 0.75, 1.08], ['impactSurge', 0.7, 1.26], ['jetToe', 0.62, 1.38]],
+  chute: ['Shoot the gap', ['flow', 6.6, 0.97], ['lip', -0.25, 1.1], ['reach', 0.33, 0.92], ['fallThickness', 0.072, 1.16], ['jetFeed', 0.38, 1.28]],
+  spill: ['Over the edge', ['flow', 6.4, 1.09], ['lip', 0.37, 0.87], ['fallThickness', 0.068, 1.13], ['jetFeed', -0.44], ['jetRibs', 0.62, 1.24]],
+  wirefall: ['Draw wire', ['flow', -5.3, 1.18], ['lip', -0.23, 0.92], ['fallThickness', -0.052, 0.98], ['reach', 0.26], ['jetGlint', 0.53, 1.22]],
+  airfall: ['Cloudburst', ['flow', 6.8, 1.07], ['lip', 0.32, 0.91], ['fallThickness', 0.067, 1.21], ['fallScatter', 0.84, 1.32], ['fallBells', 0.62, 1.13], ['jetScatter', 0.75]],
+  lacefall: ['Torn silk', ['flow', 4.8, 1.17], ['lip', 0.36, 0.95], ['fallThickness', -0.049, 1.11], ['jetTear', 0.67, 0.9], ['fallBells', 0.76, 1.28]],
+  spillway: ['Sluice gate', ['flow', 7.7, 0.9], ['reach', 0.27, 1.11], ['fallThickness', 0.071], ['lip', 0.2, 1.26], ['jetToe', 0.88, 1.08], ['impactWidth', 0.74, 1.21]],
+
+  // A solid curtain can be pleated without cutting pretend gaps in it.
+  // The next two gestures are only for multi-ribbon profiles. Cold water
+  // leaves threads across the gap, rougher channels chip away at the lip.
+  channels: ['Carve channels', ['fallPleat', 0.42, 1.2], ['jetRibs', 0.73, 0.93], ['fallFlare', 0.41, 1.08], ['jetFold', 0.7, 1.27]],
+  notches: ['Broken ledge', ['fallGap', 39, 0.91], ['fallPleat', 0.25, 1.17], ['fallFlare', 0.41], ['fallFocus', 17, 1.08], ['fallIrregularity', 84, 0.95], ['fallNotch', 153, 1.19], ['fallFray', 63, 1.37]],
+  threads: ['Thread the gaps', ['fallGap', 35, 0.94], ['fallFlare', 0.32], ['fallFocus', 18, 1.19], ['fallPleat', 0.21, 1.13], ['fallTrickle', 85, 1.06], ['fallIrregularity', 49, 1.21], ['fallNotch', 102, 1.37]],
+
+  // Isolate the landing, seam foam, light in the shallows and the sky
+  // in the pool. These four surfaces remain playable under a busy crest.
+  kick: ['Kickback', ['spray', 61, 0.96], ['foam', 57, 1.11], ['toeLift', 0.93, 0.89], ['toeReach', 0.76, 1.17], ['impactSurge', 0.67, 1.28]],
+  froth: ['Head of foam', ['foam', 74, 0.89], ['foamFeed', 0.83, 1.08], ['foamCell', 15, 0.95], ['foamGrowth', 1.32, 1.23], ['foamWall', 0.86, 1.16], ['foamGlint', 0.76, 1.31]],
+  splinter: ['Shatter the sky', ['swell', 0.76, 1.05], ['ripple', 65, 1.18], ['normal', 72, 0.91], ['reflection', -31, 1.29], ['glass', -0.61, 1.09]],
+  longlight: ['Stretch the light', ['swell', -0.67, 1.19], ['normal', -68, 0.87], ['reflection', 39, 1.09], ['glass', 0.71, 0.96], ['ripple', -57, 1.3]],
+  see: ['See through', ['normal', -59, 1.06], ['clearWater', 1.43, 0.97], ['caustics', 1.06, 1.23], ['reflection', -54, 0.89], ['swell', -0.64, 1.17]],
+  rainpool: ['Dimpled glass', ['ripple', 72, 0.9], ['swell', -0.52, 1.12], ['normal', 62], ['reflection', 31, 1.19], ['rippleScatter', 0.84, 1.21], ['rippleGlint', 1.49, 1.36]],
+  backwash: ['Backwash', ['swell', 0.76, 0.92], ['ripple', 58], ['foamChop', 0.84, 1.31], ['foamCurl', 0.71, 1.17], ['impactSurge', 0.68, 1.07], ['normal', 59, 1.24]],
+  wakes: ['Breaking foam', ['foamFilm', 0.46, 1.08], ['foam', 64, 0.91], ['foamStretch', 1.58, 1.19], ['foamLace', 0.84, 1.24], ['swell', 0.65, 1.12], ['ripple', 59, 0.97]],
+
+  comb: ['Comb the water', ['waveK', 2.9, 0.9], ['harmonic', 1.04, 1.31], ['normal', -51, 1.13], ['swell', 0.42, 0.97], ['reflection', 27, 1.12]],
+  halos: ['Wake glints', ['ripple', 56, 0.92], ['rippleSize', 0.73, 1.16], ['rippleSharp', 0.94, 1.27], ['rippleGlint', 1.73, 1.08], ['rippleFoam', 0.67, 1.33], ['normal', -63, 0.96]],
+  maple: ['Maple grade', ['syrupTransmission', 42, 0.89], ['syrupLight', 0.49, 1.08], ['syrupLens', 0.58, 1.21], ['syrupScatter', -0.73, 1.27]],
+  polish: ['Wet stone', ['surfaceFinish', -0.36, 0.96], ['surfaceContrast', 0.32, 1.13], ['surfaceColor', -0.41, 1.27], ['wetness', 39, 0.91], ['relief', 0.69, 1.09]],
+  bowfall: ['Bow out', ['fallBend', 0.66, 0.97], ['fallArch', 0.46, 1.23], ['flow', 5.7, 1.07], ['lip', 0.22, 0.94], ['reach', 0.18, 1.29]],
+  emberspray: ['Long sparks', ['sparkSpeed', 0.94, 0.93], ['sparkSize', 3.6, 1.22], ['sparkCooling', 0.62, 1.13], ['sparkDrag', -0.66, 1.09], ['emberLift', 0.67, 0.96]],
+
   // Water from the lip to the pool
   flow: ['Discharge', ['flow', 6.8, 0.92], ['lip', 0.29, 0.84], ['reach', 0.19, 1.18], ['fallThickness', 0.058, 1.08]],
   closeflow: ['Full frame', ['flow', 5.4, 0.96], ['lip', 0.13, 0.92], ['fallThickness', 0.053, 1.08], ['jetFeed', -0.38, 1.18]],
@@ -138,6 +173,14 @@ export const gestures = {
   sunlight3: ['Third light', ['sunCPower', 0.47, 1.18], ['sunCHue', -49, 0.96], ['sunCHalo', 0.66, 1.31], ['sunCSpill', 0.39, 1.46]],
 
   // Light and optics
+  // Split toning. On a neutral grade, pulling left lays a cool tint
+  // into the shadows. Pushing right gilds just the bright parts.
+  amber: ['Amber print', ['tintHighlightsAmount', 33, 0.94], ['tintShadowsAmount', -29, 1.04], ['contrast', 0.21, 1.16], ['vibrance', 38, 1.08], ['exposure', -0.19, 1.32]],
+  cobalt: ['Cobalt shadows', ['tintShadowsAmount', 34, 0.93], ['tintHighlightsAmount', -23, 1.19], ['vibrance', -34, 1.13], ['contrast', 0.23], ['exposure', -0.15, 1.31]],
+  liftblack: ['Silver wash', ['contrast', -0.24, 0.94], ['exposure', 0.26, 1.18], ['vibrance', -39, 1.07], ['tintHighlightsAmount', 17, 1.27]],
+  chroma: ['Colour separation', ['vibrance', 51, 0.94], ['contrast', 0.22, 1.23], ['tintShadowsAmount', 26, 1.1], ['tintShadowsHue', -49, 1.31], ['tintHighlightsAmount', 21, 1.17], ['exposure', -0.22, 1.14]],
+  horizon: ['Lift the horizon', ['skyPower', 0.46, 1.14], ['skyRise', 0.14, 0.94], ['skyContrast', 0.38, 1.23], ['ambient', 0.36, 1.12], ['haze', -0.64, 0.97]],
+
   sun: ['Sun break', ['sunlight', 0.3], ['shafts', 34, 1.31], ['sun', 4.2, 1.08], ['sunRadius', 0.28, 1.46]],
   shade: ['Open shade', ['ambient', 0.42, 0.96], ['penumbra', 0.73, 1.08], ['shadowFloor', 0.23, 1.18]],
   stone: ['Grazing light', ['relief', 0.71, 0.96], ['strata', 0.72, 1.08], ['wetness', 38], ['microDetail', 0.67, 1.31]],
@@ -158,9 +201,9 @@ export const gestures = {
   bow: ['Spray bow', ['bowGain', 1.28], ['bowWidth', 0.54, 1.31]],
   spectrum: ['Double arc', ['bowChroma', 0.96, 0.96], ['bowEcho', 0.52, 1.46]],
   moonbow: ['Moonlit mist', ['bowMoon', 2.4, 1.08], ['moonLight', 4.8, 1.31], ['moonPhase', 28, 0.96]],
-  key: ['Key light', ['keyPower', 8.8, 1.18], ['keyHue', 54, 0.96], ['keyColor', 0.26, 1.31], ['keyRadius', -0.58, 1.08]],
-  fill: ['Fill light', ['fillPower', 8.8, 1.18], ['fillHue', -56, 0.96], ['fillColor', 0.27, 1.31], ['fillRadius', -0.65, 1.08]],
-  rim: ['Rim light', ['rimPower', 9.6, 1.18], ['rimHue', 46, 0.96], ['rimColor', 0.3, 1.31], ['rimRadius', -0.59, 1.08]],
+  key: ['Key light', ['keyPower', 8.8, 1.18], ['keyHue', 54, 0.96], ['keyColor', 0.26, 1.31], ['keyRadius', -0.58, 1.08], ['keyKelvin', -2140, 1.24]],
+  fill: ['Fill light', ['fillPower', 8.8, 1.18], ['fillHue', -56, 0.96], ['fillColor', 0.27, 1.31], ['fillRadius', -0.65, 1.08], ['fillKelvin', 2660, 1.19]],
+  rim: ['Rim light', ['rimPower', 9.6, 1.18], ['rimHue', 46, 0.96], ['rimColor', 0.3, 1.31], ['rimRadius', -0.59, 1.08], ['rimKelvin', 2790, 1.21]],
   lamps: ['Beam spread', ['lampMist', 0.74, 1.18], ['lampReach', 6.8], ['lampScatter', 0.31, 1.31], ['lampTexture', 0.35, 0.96]],
   focus: ['Rack focus', ['focus', 0.66], ['aperture', 20, 1.18], ['bokeh', 0.42, 1.08], ['fStop', -1.85, 1.31]],
   glow: ['Afterglow', ['bloom', 23, 1.18], ['exposure', -0.18, 1.08], ['bloomScatter', 0.33, 1.08]],
@@ -178,7 +221,6 @@ export const gestures = {
   mono: ['Silver tone', ['monoGamma', 0.37, 0.96], ['monoBlack', 0.069, 1.18], ['monoWhite', -0.14, 1.31], ['monoTint', 0.19, 1.08]],
   etch: ['Crosshatch', ['etchPitch', -4.8, 0.96], ['etchCross', 0.34, 1.08], ['etchAngle', 27], ['etchScratch', 0.26, 1.31]],
   hotink: ['Spot colour', ['glowInkThreshold', -0.21, 1.08], ['glowInkHue', 57, 0.96], ['glowInk', 0.47, 1.18], ['glowInkEdge', -0.31, 1.31]],
-  diagram: ['Compass', ['diagramPhase', 97, 0.96], ['diagramSpeed', 0.069, 1.08], ['diagramMarks', 17, 1.18], ['diagramSize', 0.12, 1.31]],
   bands: ['Colour bands', ['bandArc', 124], ['bandHue', 44, 0.96], ['bandCount', 4, 1.18], ['bandLift', 0.3, 1.31]],
   cel: ['Cel shadows', ['celSteps', -3, 0.96], ['celShadow', 0.19, 1.08], ['celSoft', -0.23, 1.18], ['celSat', 0.55, 1.31]],
   pencil: ['Pencil test', ['celLine', 0.38, 0.92], ['celWidth', 1.04], ['celWobble', 0.67, 1.46], ['celTooth', 0.4, 1.18]],
@@ -228,7 +270,7 @@ export const gestures = {
   shapes: ['Spin shapes', ['vrSpin', 0.45, 0.96], ['vrShapesY', 0.65, 1.08], ['vrMachYaw', 32, 1.18]],
   towerlight: ['Model lights', ['vrMachLamp', 1.13, 1.31], ['vrMachHue', 57, 0.96], ['vrMachGloss', 0.37, 1.18]],
   temple: ['Temple orb', ['vrOrb', 0.43, 0.96], ['vrOrbLight', 1.78, 1.31], ['vrSpin', 0.35, 1.08]],
-  sails: ['Windmill', ['vrSails', 0.61, 0.96], ['vrMachYaw', 21, 1.08]],
+  sails: ['Windmill', ['vrSails', 0.17, 0.96], ['vrSailCloth', -39, 1.06], ['vrSailBelly', 47, 1.1], ['vrMachYaw', 15, 1.08]],
   towers: ['Tower canyon', ['vrSetback', 1.67, 1.08], ['vrDeck', 0.49], ['vrRowZ', 0.95, 1.18]],
   ships: ['Formation', ['vrSpeed', 0.079, 0.96], ['vrOrbit', 2.17, 1.08], ['vrAltitude', 1.07, 1.18], ['vrShipSize', 0.45, 1.31]],
   bounce: ['Bounce', ['checkerHeight', 1.3, 0.96], ['checkerRate', 0.32, 1.08], ['checkerReach', 1.17, 1.18], ['checkerSquash', 0.17, 1.31]],
@@ -255,6 +297,9 @@ export const gestures = {
   glyphs: ['Glyph size', ['codeRows', -26, 1.31], ['codeGlow', 1.29, 1.18], ['codeHue', 61, 0.96], ['codeArc', 0.74, 1.08]],
   cube: ['Fourth wall', ['hyperSize', 0.078, 0.96], ['hyperDepth', -0.89, 1.08], ['hyperTilt', 28, 1.18]],
   orbit: ['Double rotation', ['hyperXW', 0.11, 0.96], ['hyperWY', -0.051, 1.08], ['hyperYZ', 0.083]],
+  video: ['Voltage', ['crtScope',100, .92], ['crtPitch',1.7,1.18],['crtRatio',-.49,1.31],['crtSignal', .31]],
+  phosphor: ['Phosphor', ['crtPower',1.75,1.11], ['crtTint',-64,.96],['idleNib',1.49],['idleHalo',.59]],
+  relay:['Time relay', ['crtStagger',-5.75,.88], ['crtDeflect',.71,1.27],['crtRoll',-.62]],
   nib: ['Trace glow', ['idleNib', 1.29, 0.96], ['idleHalo', 0.76, 1.31], ['hypercube', 0.62, 1.18]],
   starclock: ['Sidereal', ['skyYaw', 32, 0.96], ['stars', 1.22, 1.18]],
   bubble: ['Soap bubbles', ['soapSize', 0.055, 0.96], ['soapLens', 0.47, 1.18]],
@@ -269,10 +314,12 @@ export const gestures = {
   beacon: ['Gate lights', ['gateLights', 0.94, 1.31], ['gateKelvin', 1630, 0.96], ['stackBeacons', 0.89, 1.18]],
   terrace: ['Painted stone', ['terracePaint', 0.54, 0.96], ['relief', 0.62, 1.08], ['wetness', 28, 1.18]],
   mask: ['Weathered bone', ['maskPatina', 0.45, 0.96], ['maskWrinkle', 0.67], ['maskTint', 0.26, 1.18], ['maskHue', 29, 1.31]],
+  fang: ['Heavy drops', ['maskDrips', 1.2, 0.94], ['stretch', 0.52, 1.16], ['wetness', 42, 1.26]],
+  fossil: ['Bone carving', ['maskSutures', 0.91, 0.96], ['maskWrinkle', 0.73], ['maskPatina', 0.36, 1.26]],
+  marrow: ['Mineral light', ['maskPhosphor', 2.37, 0.94], ['maskGlow', 1.39, 1.12], ['maskIris', -34, 1.23], ['maskTint', 0.34, 1.36], ['maskHue', 247, 1.81]],
   eyes: ['Painted eyes', ['maskIris', 74, 0.92], ['maskGlow', 1.37, 1.31]],
   signal: ['Signal lamp', ['signalHue', 66, 0.96], ['signalPower', 0.84, 1.31]],
   wheel: ['Paddle drive', ['tideDrive', 6.2, 0.92], ['spray', 48, 1.18], ['mist', 22, 1.31]],
-  dial: ['Clock hands', ['meridianDial', 91, 1.08], ['tideDrive', 3.64, 0.96]],
   neon: ['Neon signs', ['neonHue', 66, 0.96], ['neonAccent', -54], ['neonPower', 0.99, 1.31], ['neonDrift', 1.2, 1.08]],
   skylinecity: ['City windows', ['cityWindows', 0.24, 0.96], ['cityWindowPower', 0.72, 1.18], ['citySpill', 0.61, 1.31], ['cityBeacon', 0.79, 1.46]],
   cloudsea: ['Cloud floor', ['cityCloudHeight', 2.74], ['cityCloudSpeed', 0.92, 1.18], ['cityCloudSize', 0.51, 1.08]],
@@ -295,6 +342,10 @@ export const gestures = {
   enamelmill: ['Hazard stripes', ['millWarning', 0.44, 0.96], ['millPitch', 0.14, 1.18], ['millWear', -0.35, 1.31], ['millHue', 52]],
   blower: ['Cross blast', ['fanPower', 8.4, 0.96], ['fanTilt', 21, 1.08], ['fanSpread', 16, 1.18], ['fanPulse', 0.34, 1.31]],
   milljet: ['Fog jet', ['fogJetSpeed', 3.2, 0.96], ['fogJetOpacity', 0.44, 1.31], ['fogLift', 0.52], ['fogSpread', 0.53, 1.18]],
+  headrace: ['Headrace gate', ['forgeRace', 0.72], ['tideDrive', 2.9, 1.18]],
+  hammer: ['Hammer blow', ['forgeSparks', 56], ['forgeThrow', 0.57], ['forgeStrike', 0.92]],
+  bellows: ['Bellows', ['forgeHeat', 0.78], ['forgeBlast', 0.9], ['forgeFlue', 0.89]],
+  casting: ['Iron pour', ['forgeTap', 0.72], ['keyPower', 8.4], ['lampMist', 0.32]],
 
   // Close focus and suspended globes
   fine: ['Fine focus', ['macroFocus', 47], ['macroStack', 23, 1.18]],
@@ -316,9 +367,38 @@ export const gestures = {
   breathorb: ['Pressure', ['orbElastic', 0.34, 1.08], ['orbPulse', 0.13, 0.96], ['orbTempo', 0.84, 1.18]],
   gloworb: ['Caustic light', ['orbGlow', 0.43, 1.31], ['orbCaustic', 0.79, 1.18], ['orbLight', 0.49, 1.08]],
   melt: ['Thaw', ['iceDrip', 0.63, 0.96], ['iceGrowth', 1.4, 1.18], ['freeze', -18, 1.31]],
-  compass: ['Pointer', ['meridianDial', 74, 0.96], ['verdigris', 0.34, 1.18]],
   spectrumlines: ['Wire loop', ['saverSpin', 13, 0.96], ['saverRainbow', 0.36, 1.18]],
   windup: ['Overflight', ['saverRate', 0.54, 0.96], ['skyContrast', -0.24, 1.18]],
+
+  // Reverse Label
+  inkturn: ['Spin the inks', ['paletteSpeedA', 0.071, 0.89], ['paletteAmount', 27, 1.21], ['palettePivot', 11, 1.08]],
+  gridprint: ['Print grain', ['paletteSteps', -13, 1.09], ['paletteDither', 34, 0.93], ['paletteContrast', 0.38, 1.24]],
+  // The Rain Camera
+  reedlight: ['Gold leaf', ['leafTransmission', 0.78, 0.92], ['tintPlantsAmount', 27], ['tintPlantsHue', -23, 1.18], ['leafGold', 0.27, 1.31], ['tintHighlightsAmount', 22, 1.08], ['tintShadowsHue', -41]],
+  separation: ['Ribbon spacing', ['fallGap', 26, 0.96], ['fallPleat', 0.12, 1.31], ['fallFlare', -0.11, 1.18], ['fallFocus', 11, 1.08], ['fallWaist', 0.12]],
+  sunshower: ['Sun shower', ['rain', 34, 0.92], ['slant', 7.8, 1.08], ['fallSpeed', 0.58, 1.18], ['flakes', 0.52, 1.31], ['mist', 21], ['ripple', 41], ['normal', 47, 0.96], ['reflection', -26, 1.31]],
+  sunrim: ['Sun ring', ['halo', 0.77, 0.96], ['haloWidth', 0.93, 1.08], ['haloRadius', 5.4, 1.18], ['halation', 0.61, 1.31]],
+  tapestain: ['Tape stain', ['filterMix', 0.13, 0.92], ['julia', 0.12, 1.08], ['orbitLens', 0.68, 1.18], ['grain', 7, 1.31]],
+  secondimage: ['Second image', ['orbRadius', 0.32, 0.96], ['orbRefraction', 3.61, 1.18], ['orbDispersion', 0.024, 1.31], ['orbDrift', 0.1, 1.08]],
+  waterline: ['Surface glass', ['reflection', 43, 1.08], ['normal', -27, 0.92], ['swell', -0.24, 1.18], ['clearWater', -2.22, 1.31], ['swimDepth', 0.26, 1.08], ['tintWaterAmount', 21]],
+  glassedge: ['Backlit threads', ['thinRim', 0.52, 0.92], ['tintWaterAmount', 23], ['veilThreads', 0.78, 1.18], ['tintWaterSaturation', 18, 1.31]],
+  icesignal: ['Ice fringe', ['freeze', 16, 0.92], ['iceDrip', -0.32, 1.08], ['icicles', 0.82, 1.18], ['translucency', -26, 1.31]],
+  boreal: ['Northern lights', ['skyPower', 0.32, 1.18], ['skyContrast', 0.31, 0.96], ['skyYaw', 19, 1.08], ['starlight', 0.042, 1.31]],
+
+  // Living Score
+  canopyfork: ['Leaf out', ['branchRoots', -0.21, 0.89], ['branchForks', 0.37, 1.1], ['branchThirst', -0.24, 0.93], ['vineSize', 0.45, 1.2]],
+  newtip: ['Bud clocks', ['growStart', 17, 0.95], ['growSeconds', -3.15, 1.17], ['growWave', -0.21, 0.87], ['growFront', 0.22, 1.35]],
+  pollenlight: ['Bell garden', ['vineGlow', 0.79, 1.08], ['vineFruit', 0.41, 0.91], ['bloomHue', 36, 0.89], ['vineWind', 0.5, 1.21]],
+  livingpigment: ['Living velvet', ['patternMix', 37, 1.16], ['patternHue', -36, 0.94], ['patternRim', 62, 1.32], ['patternContour', 39, 0.95]],
+  cellwall: ['Cell walls', ['patternRelief', 31, 1.24], ['patternScale', 1.3, 0.96], ['patternGlow', 0.56, 1.23], ['patternHeight', 1.95, 0.89]],
+  seedwash: ['Seed wash', ['patternRate', 0.58, 0.96], ['patternPulse', 41, 1.21], ['patternFeed', 0.0041], ['patternSpread', -0.052, 1.16]],
+  inkfeed: ['Load the brush', ['dyeDose', 0.91, 0.93], ['dyeWidth', 0.42, 1.12], ['dyeDecay', 3.1, 1.31], ['dyeSplit', 15, 0.96]],
+  inkweave: ['Weave', ['dyeSweep', 16, 0.96], ['dyePeriod', -1.15, 1.11], ['dyeStir', 24, 1.29], ['dyeAcross', 8, 0.95]],
+  inkshift: ['Pigment wheel', ['dyeAHue', 58, 0.94], ['dyeBHue', 72, 1.11], ['dyeCHue', 52, 1.19], ['dyeBLightness', 11]],
+  inkpool: ['Vein print', ['dyeVeins', 46, 0.91], ['dyeMix', -22, 1.06], ['dyeOpacity', 27, 1.31]],
+  inkveil: ['Paper lift', ['dyePaper', 39, 1.13], ['dyeALightness', 11, 0.89], ['dyeCLightness', 15, 1.18], ['dyeBSaturation', -22, 1.24]],
+  poolpivot: ['Spindle', ['whirlX', 0.78, 0.94], ['whirlZ', -0.64, 1.2], ['foamDrift', 0.46, 0.89], ['foamFilm', 0.42, 1.09]],
+  silverarc: ['Soft silver', ['toneMix', 36, 0.91], ['toneGrey', 4.6, 1.09], ['toneShoulder', -0.73, 1.17], ['toneSlope', -3.8, 0.98], ['toneBleach', 5.3, 1.31]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

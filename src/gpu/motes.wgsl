@@ -44,6 +44,9 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   var alpha=1.;
   var spin=0.;
   var detail=r.z;
+  // Track the carrier motion in world units. Small-scale eddies, camera
+  // warps and changes in billboard size do not drive the speed mask.
+  var motion=0.;
   if(family==0u){
     // A finite bank continually sheds and reforms low strands. The envelope
     // is local even in a strong wind and motion stops at zero evolution.
@@ -52,6 +55,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let radius=sqrt(r.y)*g.fogSite.z;
     let center=g.fogSite.xy+radius*vec2f(cos(phase),sin(phase));
     let drift=(age-.5)*g.fogSite.z*tanh(wind);
+    motion=abs(g.fogFlow.z*(.042+.054*r.z)*g.fogSite.z*tanh(wind));
     p=vec3f(center.x+drift,g.fogSite.w*(.62+.7*r.z),center.y);
     let roll=moteEddy(p*.73,clock);
     p+=vec3f(.39,g.fogFlow.y*.27,.32)*roll;
@@ -86,15 +90,22 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let lift=g.mistFlow.x*travel*(.52+.82*r.w)*sqrt(g.physics.x/9.81);
     p=origin+vec3f(fan*sin(heading)+wind*(age-travel),lift,fan*cos(heading));
     p+=.18*travel*moteEddy(p,t);
+    let rate=1./(1.+1.2*age);
+    let crosswind=wind*(1.-rate);
+    let dx=rate*(g.mistFlow.y*sin(heading)+fan*cos(heading)*g.mistFlow.w);
+    let dz=rate*(g.mistFlow.y*cos(heading)-fan*sin(heading)*g.mistFlow.w);
+    let dy=rate*g.mistFlow.x*(.52+.82*r.w)*sqrt(g.physics.x/9.81);
+    motion=length(vec3f(dx+crosswind,dy,dz));
     size=g.mistShape.x*(.31+1.48*u)*(.69+.67*r.z)*vec2f(1.,g.mistShape.y);
     spin=.42*g.mistFlow.w*travel;
     detail=t;
-    alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.);
+    alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.,r.xyz);
     if(lane>0u){alpha*=1.-g.fallShape.x*g.fallPath.w;}
     if(chute){alpha=g.mistShape.w*.64*sin(PI*u)*sat(g.cityDrain.w)*(1.-g.ice.x);}
     if(drain){
       let energy=sat(.26*g.cityDrain.w*sqrt(g.cityDrain.z)+.13);
       p=mix(origin,p,.24+.36*energy);
+      motion*=.24+.36*energy;
       size*=.32+.49*energy;
       alpha=g.mistShape.w*.74*sin(PI*u)*sat(g.cityDrain.w)*energy*(1.-g.ice.x);
     }
@@ -104,6 +115,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let u=fract(r.y+t*settle*(.61+.8*r.w)/9.);
     let across=fract(r.x+t*wind*(.76+.41*r.z)/18.);
     p=vec3f(18.*(across-.5),9.*(1.-u),14.*r.z-4.);
+    motion=length(vec2f(wind*(.76+.41*r.z),settle*(.61+.8*r.w)));
     p+=moteEddy(p*.6,t)*vec3f(.44,.25,.49);
     let flutter=t*g.ashFlow.z*(1.7+4.6*r.z)+phase;
     if(ash){
@@ -131,6 +143,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
       size=g.ashFlow.x*(.45+r.y)*vec2f(1.,.2+.8*abs(cos(spin)));
     }else{
       let next=cinderPath(age+.014,r,false);
+      motion=distance(p,next)/.014;
       let a=clip(warp(p));
       let b=clip(warp(next));
       let delta=(b.xy/max(.01,b.w)-a.xy/max(.01,a.w))*g.screen.xy;
@@ -149,6 +162,8 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let start=vec3f(-.72+side*(g.cityPlan.w+.37),8.68+g.cityBuild.w+.48*side,-4.41);
     let rise=log(1.+age*1.6)*2.38;
     let jet=vec3f(wind*(age-.42*rise),rise,.16*age);
+    let rate=3.808/(1.+age*1.6);
+    motion=length(vec3f(wind*(1.-.42*rate),rate,.16));
     let spread=.12+.44*u;
     p=start+jet+vec3f(sin(phase),0.,cos(phase))*spread;
     p+=moteEddy(p,t)*(.046+.46*u);
@@ -171,6 +186,9 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let start=g.fogNozzle.xyz;
     let jet=g.fogAxis.xyz*(g.fogNozzle.w*drive*(.74+.51*r.y));
     p=start+jet+side*spread*sqrt(r.y);
+    let rate=exp(-.61*age);
+    let exit=g.fogAxis.xyz*(g.fogNozzle.w*rate*(.74+.51*r.y));
+    motion=length(exit+side*g.fanCone.z*sqrt(r.y)+vec3f(wind*(1.-rate),g.fogAxis.w,0.));
     p+=vec3f(wind*(age-drive),age*g.fogAxis.w,0.)+.23*drive*moteEddy(p,t);
     p+=fanVelocity(start+.5*jet)*min(.51,.25*(age-drive));
     p.y=.036+abs(p.y);
@@ -184,6 +202,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let radius=sqrt(r.z)*g.sparkle.z;
     let speed=g.foil.y*sqrt(g.physics.x/9.81)*(.7+.6*r.w);
     let age=fract(r.y+t*speed/height);
+    motion=abs(speed);
     let wave=t*.58+phase;
     p=vec3f(-.48+radius*cos(phase),height*(1.-age),g.glitter.z+radius*sin(phase));
     p+=g.glitter.y*(vec3f(.28*sin(wave)+tanh(wind)*age,.16*cos(2.3*wave),.26*cos(wave))+.21*moteEddy(p,t));
@@ -199,6 +218,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let center=vec3f(hash(group+5.4)*9.-4.5,.54+2.18*hash(group),7.*hash(group+.71));
     let leader=center+.42*moteEddy(center,clock)+vec3f(.6*tanh(wind)*sin(clock*.61),0.,0.);
     let beat=clock*(.95+1.27*r.w);
+    motion=abs(g.flyFlow.y*(.95+1.27*r.w)*(.4+.84*r.y));
     p=leader+vec3f(sin(phase+beat),.52*sin(13.*r.z+beat*1.24),cos(beat*.93+13.*r.y))*(.4+.84*r.y);
     p+=.11*sin(phase+beat*vec3f(4.2,5.1,3.7));
     p.y=.15+abs(p.y);
@@ -214,10 +234,11 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   if(alpha<.0001){size=vec2f(0.);}
   var out=billboard(id,world,size,f32(family),alpha,spin);
   out.attrs.z=detail;
+  out.speed=motion;
   return out;
 }
 
-@fragment fn moteFS(v:Particle)->@location(0) vec4f {
+@fragment fn moteFS(v:Particle)->ZonePixel {
   let uv=v.uv;
   let r=dot(uv,uv);
   if(r>=1.||v.attrs.y<.0001){discard;}
@@ -287,5 +308,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     color=vec3f(.036,.031,.019)+wings*.48+vec3f(.66,1.,.072)*(halo+body*pulse*3.);
     alpha*=body+wings+halo;
   }
-  return vec4f(color,sat(alpha));
+  let mist=family==1u || family==8u;
+  let zone=select(select(Z_PROPS,Z_SKY,family==0u||family==9u),Z_SPRAY,mist);
+  return gradeSample(vec4f(color,sat(alpha)),zone,v.world.y,select(0.,1.,mist),v.speed,v.pos.xy);
 }

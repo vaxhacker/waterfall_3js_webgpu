@@ -162,7 +162,7 @@ export interface RelatedScene {
 }
 
 // Fingerprints include the creator's exact tags for details such as
-// chrysanthemums, an orrery or silver ink. Never count every alias.
+// chrysanthemums or silver ink. Never count every alias.
 const labels = new Map(sceneSections.flatMap((r) => r.options.map((o) => [o.key, o.name] as const)))
 const sections = new Map(sceneSections.flatMap((r) => r.options.map((o) => [o.key, r.title] as const)))
 type Feature = { name: string; key: string; weight: number; section: FilterSection | 'Detail' }

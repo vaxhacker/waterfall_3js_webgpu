@@ -14,6 +14,10 @@ export async function crossfaderTest(page) {
       a: lab.crossfader?.slot('A').settings.flow,
       b: lab.crossfader?.slot('B').settings.flow,
       side: lab.crossfader?.side,
+      coverage: lab.crossfader?.coverage,
+      pool: lab.settings.sendRevealPool,
+      waterfall: lab.settings.sendRevealSheet,
+      sky: lab.settings.sendRevealSky,
       blending: lab.stage.blending,
       scrubbing: lab.stage.scrubbing,
       running: lab.crossfader?.running,
@@ -90,7 +94,51 @@ export async function crossfaderTest(page) {
   assert.equal(await app.evaluate(({ lab }) => lab.crossfader.glideMs), 500)
   await glide.press('Home')
   assert.equal(await app.evaluate(({ lab }) => lab.crossfader.glideMs), 0)
-  await fader.getByLabel('Morph style').selectOption('Cascade morph')
+  const mode = fader.getByLabel('Morph style')
+  await mode.selectOption('Match')
+  await frame()
+  const shape = fader.locator('morph-controls summary')
+  await shape.click()
+  await fader.getByRole('button',{name:'Springboard'}).click()
+  const mapping=await app.evaluate(({lab})=>lab.crossfader.shape)
+  assert.equal(mapping.matchFrom,0)
+  assert.equal(mapping.matchTo,1)
+  // Swap mirrored the UI. Scene A edits the physical target now.
+  await fader.getByLabel('Scene A landmark').selectOption('Curtain')
+  assert.equal(await app.evaluate(({lab})=>lab.crossfader.shape.matchTo),2)
+  await shape.click()
+  const sends = fader.locator('zone-sends')
+  await mode.selectOption('through')
+  await frame()
+  assert.equal((await state()).side, 'B')
+  assert.equal((await state()).coverage, 'through')
+  assert.equal((await state()).flow, original)
+  assert.equal(await sends.locator('.strip').count(), 3)
+  await sends.getByRole('button', { name: 'Only Waterfall', exact: true }).click()
+  await frame()
+  const curtain = await state()
+  assert.deepEqual([curtain.pool, curtain.waterfall, curtain.sky], [0, 100, 0])
+  await sends.locator('summary').click()
+  await sends.getByRole('slider', { name: 'Second scene refraction', exact: true }).press('Home')
+  await frame()
+  assert.equal(await app.evaluate(({ lab }) => lab.settings.revealBend), 0)
+  await page.screenshot({ path: '.cache/crossfader-glass.png' })
+  await mode.selectOption('zones')
+  assert.equal(await sends.locator('.strip').count(), 7)
+  await sends.getByRole('button', { name: 'Only Sky', exact: true }).click()
+  await frame()
+  const sky = await state()
+  assert.deepEqual([sky.pool, sky.waterfall, sky.sky], [0, 0, 100])
+  assert.equal(sky.coverage, 'zones')
+  assert.equal(sky.side, 'B')
+  assert.equal(await sends.getByRole('slider', { name: 'Second scene refraction', exact: true }).count(), 0)
+  await sends.getByRole('button', { name: 'Reset Second scene routing' }).click()
+  await frame()
+  const reset = await state()
+  assert.deepEqual([reset.pool, reset.waterfall, reset.sky], [100, 100, 0])
+  assert.equal(await app.evaluate(({ lab }) => lab.settings.revealBend), 100)
+  console.log('Physical glass, material solo, reset and camera ownership passed')
+  await mode.selectOption('Cascade morph')
   await fader.locator('morph-controls summary').click()
   await fader.getByLabel('Warp', { exact: true }).press('End')
   await fader.getByLabel('Sweep duration').press('Home')

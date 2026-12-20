@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { OpticalClock } from './src/sim/optics'
       export { CameraRig } from './src/sim/camera'
       export { presets, preset, defaults, controls } from './src/sim/settings'
       export { validateSettings } from './src/sim/config'
@@ -31,6 +32,7 @@ const {
   defaults,
   controls,
   CameraRig,
+  OpticalClock,
   validateSettings,
   assignable,
   sceneRecipe,
@@ -97,11 +99,22 @@ test('all four sails clear the quay, gallery and cap for a full revolution', () 
   const mesh = mill()
   const fixed = vertices(mesh, 10)
   const rotor = vertices(mesh, 11)
+  const cap = vertices(mesh, 13)
+  const stones = vertices(mesh, 14)
   const dock = vertices(mesh, 12)
   const dockTop = Math.max(...dock.map((p) => p.y))
   assert.ok(dock.some((p) => p.y < 0) && dockTop > 0.275)
   const landing = dock.filter((p) => p.y > 0.1 && p.y < 0.27)
   assert.ok(Math.min(...landing.map(span)) < 1.36 && Math.max(...landing.map(span)) > 3.4)
+  // At both ends of the length control the first plank still lands on
+  // the quay, with a continuous solid foundation down to the water.
+  assert.ok(stones.some((p) => p.y < 0) && stones.some((p) => p.y > 0.22))
+  const limits = controls.vrMillReach.slice(1, 3)
+  for (const scale of limits) {
+    const along = landing.map((p) => 1.4 + (((p.x + p.z) * Math.SQRT1_2 - 1.4) * scale) / 100)
+    assert.ok(Math.min(...along) < 1.4)
+    assert.ok(Math.max(...along) > 1.4 + (2 * scale) / 100)
+  }
   const rail = Math.max(...fixed.filter((p) => p.y > 0.3 && p.y <= 1.46).map(span))
   const drum = Math.max(...fixed.filter((p) => p.y > 1.46).map(span))
   const roof = Math.max(...fixed.map((p) => p.y))
@@ -114,15 +127,37 @@ test('all four sails clear the quay, gallery and cap for a full revolution', () 
     hubY = 3.58,
     hubZ = 1.1
   const cosine = Math.cos(inclination)
+  const stoneTop = Math.max(...stones.map((p) => p.y))
+  const forward = Math.max(...cap.map((p) => (p.z - hubZ) * cosine + (p.y - hubY) * Math.sin(inclination)))
+  assert.ok(forward < -0.11)
   for (const p of rotor) {
     const radius = Math.hypot(p.x, p.y)
     if (radius < 0.23) continue // The axle enters the bearing.
     const bottom = hubY - radius * cosine + p.z * Math.sin(inclination)
     assert.ok(bottom > dockTop)
     const depthAt = (y) => hubZ + (hubY - y) * Math.tan(inclination) + p.z / cosine
+    assert.ok(bottom > stoneTop && p.z > forward)
     if (bottom <= 1.46) assert.ok(depthAt(1.46) > rail)
     assert.ok(depthAt(roof) > drum)
   }
+})
+
+test('windshaft integrates rate changes without a phase jump during automation or a shutter fork', () => {
+  const clock = new OpticalClock()
+  const turn = (t, hz, device = clock) => {
+    device.tick(t, { ...defaults, vrSails: hz })
+    return device.sailTurns
+  }
+  assert.equal(turn(1024.5, 0.125), 0.0625)
+  assert.equal(turn(1024.5, -1), 0.0625)
+  assert.equal(turn(1024.625, -1), 0.9375)
+  const shutter = clock.fork()
+  assert.equal(turn(1024.75, 0.5, shutter), 0)
+  assert.equal(turn(1031, 0), 0.9375)
+  assert.equal(turn(1031.5, 0.125), 0)
+  assert.equal(turn(0.25, 0.5), 0.125)
+  clock.reset()
+  assert.equal(turn(11, 0.5), 0.5)
 })
 
 test('counter-rotating rings clear one another and the orb clears the pedestal at full size', () => {

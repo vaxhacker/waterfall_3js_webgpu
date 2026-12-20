@@ -1,438 +1,1766 @@
 import type { GestureId } from './macro-gestures'
+import type { Accompaniment } from './macro-backing'
+import type { Player } from './macro-players'
 
 type Pair = readonly [GestureId, GestureId]
 export type Layout = readonly [...Pair, ...Pair, ...Pair, ...Pair]
 
+type Parts = Partial<Record<GestureId, Player>>
+const lines = new Map<Layout, { backing: Accompaniment; parts: Parts }>()
+
+// A scene's instrumentation travels with its visual layout. Check the
+// players against the gestures in this particular scene at authoring time.
+function cast<const T extends Layout>(
+  plan: T,
+  backing: Exclude<Accompaniment, 'custom'>,
+  parts: Partial<Record<NoInfer<T[number]>, Player>>,
+): T {
+  lines.set(plan, { backing, parts })
+  return plan
+}
+
+export const arrangement = (plan: Layout) => lines.get(plan)
+
 // Read left to right in performance order. Titles keep the arrangements
 // attached to the same compositions when the catalogue is reordered.
 export const layouts: Readonly<Record<string, Layout>> = {
-  'Hidden Sanctuary': ['flow', 'shred', 'crest', 'white', 'pool', 'wind', 'sun', 'glow'],
-  'Golden Hour': ['flow', 'fan', 'pool', 'spray', 'wind', 'autumn', 'sun', 'dusk'],
-  'Ember Grotto': ['fire', 'sparks', 'flow', 'pinch', 'pool', 'smoke', 'night', 'glow'],
-  'First Snow': ['ice', 'ribbons', 'flow', 'snow', 'pool', 'frost', 'shade', 'contrast'],
-  'Jade Monsoon': ['rain', 'flow', 'shred', 'white', 'wind', 'pool', 'lightning', 'shade'],
-  'Red Maple Pass': ['autumn', 'wind', 'flow', 'fan', 'white', 'pool', 'sun', 'glow'],
-  'Ice Cathedral': ['ice', 'frost', 'snow', 'ribbons', 'flow', 'pool', 'night', 'glow'],
-  'Lantern Hollow': ['fire', 'rain', 'sparks', 'flow', 'pinch', 'spray', 'pool', 'glow'],
-  'Silver Meadow': ['flow', 'pinch', 'wind', 'pool', 'crest', 'spray', 'sun', 'focus'],
-  'Hailstone': ['rain', 'lightning', 'flow', 'shred', 'white', 'pool', 'night', 'grade'],
-  'Sunken Keep': ['folio', 'gild', 'fire', 'sparks', 'flow', 'ribbons', 'pool', 'night'],
-  'Emerald Falls': ['flow', 'fan', 'shred', 'white', 'wind', 'pool', 'sun', 'grade'],
-  'Last Light': ['film', 'grain', 'flow', 'fan', 'white', 'wind', 'sun', 'dusk'],
-  'White Ribbon': ['glue', 'flow', 'ribbons', 'stretch', 'spray', 'pool', 'shade', 'glow'],
-  'Infinite Fold': ['warp', 'twist', 'flow', 'fan', 'surge', 'pool', 'cosmic', 'glow'],
-  'Saddle of Stars': ['warp', 'stars', 'flow', 'shred', 'glitter', 'pool', 'night', 'grade'],
-  'Amber Thread': ['sugar', 'flow', 'syrup', 'honey', 'coil', 'pinch', 'pool', 'sun'],
-  'Lunar Tide': ['moon', 'earth', 'twist', 'flow', 'fan', 'pool', 'stars', 'night'],
-  'Mercury Loop': ['mirror', 'cords', 'twist', 'flow', 'ribbons', 'warp', 'pool', 'glow'],
-  'Event Horizon': ['warp', 'plasma', 'flow', 'fan', 'shred', 'pool', 'stars', 'grade'],
-  'Caldera': ['lava', 'crust', 'flow', 'ribbons', 'surge', 'pool', 'stone', 'glow'],
-  'Alien Spring': ['oil', 'slick', 'planet', 'rings', 'flow', 'twist', 'glitter', 'grade'],
-  'Macaw Crossing': ['birds', 'wings', 'flow', 'shade', 'pool', 'wind', 'white', 'sun'],
-  'Cherry Rush': ['wave', 'fruit', 'birds', 'wind', 'flow', 'white', 'pool', 'glow'],
-  'Obsidian Forge': ['lava', 'crust', 'flow', 'pinch', 'pool', 'surge', 'night', 'glow'],
+  'Hidden Sanctuary': cast(
+    ['flow', 'shred', 'crest', 'kick', 'see', 'wind', 'sun', 'glow'],
+    'surge', { crest: 'hall', kick: 'surge', wind: 'birds', sun: 'answers' },
+  ),
+  'Golden Hour': cast(
+    ['spill', 'fan', 'longlight', 'spray', 'wind', 'autumn', 'sun', 'dusk'],
+    'breath', { spill: 'surge', spray: 'bubbles', wind: 'birds', autumn: 'crickets' },
+  ),
+  'Ember Grotto': cast(
+    ['fire', 'sparks', 'chute', 'pinch', 'longlight', 'smoke', 'night', 'glow'],
+    'duet', { fire: 'fire', chute: 'surge', smoke: 'distance' },
+  ),
+  'First Snow': cast(
+    ['ice', 'threads', 'lacefall', 'snow', 'pool', 'frost', 'shade', 'cobalt'],
+    'breath', { ice: 'pluck', snow: 'scatter', pool: 'ebb' },
+  ),
+  'Jade Monsoon': cast(
+    ['rain', 'head', 'shred', 'froth', 'wind', 'rainpool', 'lightning', 'shade'],
+    'surge', { rain: 'shower', head: 'surge', wind: 'birds' },
+  ),
+  'Red Maple Pass': cast(
+    ['autumn', 'wind', 'bowfall', 'fan', 'white', 'longlight', 'sun', 'glow'],
+    'duet', { autumn: 'crickets', wind: 'birds', bowfall: 'surge', fan: 'hall' },
+  ),
+  'Ice Cathedral': cast(
+    ['ice', 'frost', 'snow', 'threads', 'airfall', 'see', 'night', 'glow'],
+    'nocturne', { ice: 'bells', frost: 'pluck', snow: 'scatter', night: 'choir' },
+  ),
+  'Lantern Hollow': cast(
+    ['fire', 'rain', 'emberspray', 'chute', 'pinch', 'spray', 'rainpool', 'glow'],
+    'duet', { fire: 'fire', rain: 'bubbles', chute: 'surge' },
+  ),
+  'Silver Meadow': cast(
+    ['chute', 'pinch', 'wind', 'see', 'crest', 'spray', 'sun', 'focus'],
+    'breath', { chute: 'surge', wind: 'birds', crest: 'hall', spray: 'bubbles' },
+  ),
+  'Hailstone': cast(
+    ['rain', 'lightning', 'spillway', 'shred', 'kick', 'splinter', 'night', 'cobalt'],
+    'syncopation', { rain: 'scatter', lightning: 'pluck', spillway: 'surge' },
+  ),
+  'Sunken Keep': cast(
+    ['folio', 'gild', 'fire', 'emberspray', 'spill', 'ribbons', 'backwash', 'night'],
+    'negative', { gild: 'hall', fire: 'fire', spill: 'surge' },
+  ),
+  'Emerald Falls': cast(
+    ['flow', 'fan', 'shred', 'kick', 'wind', 'see', 'sun', 'chroma'],
+    'surge', { flow: 'surge', shred: 'bubbles', wind: 'distance' },
+  ),
+  'Last Light': cast(
+    ['film', 'grain', 'airfall', 'fan', 'froth', 'wind', 'sun', 'dusk'],
+    'nocturne', { grain: 'crickets', airfall: 'surge', wind: 'birds', sun: 'answers' },
+  ),
+  'White Ribbon': cast(
+    ['glue', 'lacefall', 'threads', 'stretch', 'spray', 'pool', 'shade', 'glow'],
+    'breath', { glue: 'reverse', spray: 'scatter', pool: 'ebb' },
+  ),
+  'Infinite Fold': cast(
+    ['warp', 'twist', 'chute', 'fan', 'surge', 'splinter', 'cosmic', 'glow'],
+    'orbit', { warp: 'drone', twist: 'scatter', cosmic: 'trails' },
+  ),
+  'Saddle of Stars': cast(
+    ['warp', 'stars', 'airfall', 'shred', 'glitter', 'splinter', 'night', 'chroma'],
+    'orbit', { warp: 'drone', stars: 'trails', shred: 'shower', glitter: 'scatter' },
+  ),
+  'Amber Thread': cast(
+    ['sugar', 'flow', 'syrup', 'honey', 'coil', 'pinch', 'longlight', 'sun'],
+    'duet', { flow: 'scatter', syrup: 'ebb', honey: 'hall', coil: 'bubbles' },
+  ),
+  'Lunar Tide': cast(
+    ['moon', 'earth', 'twist', 'spill', 'fan', 'comb', 'stars', 'night'],
+    'breath', { moon: 'drone', earth: 'scatter', twist: 'trails' },
+  ),
+  'Mercury Loop': cast(
+    ['mirror', 'cords', 'twist', 'wirefall', 'channels', 'warp', 'longlight', 'glow'],
+    'orbit', { mirror: 'pluck', cords: 'scatter', twist: 'trails' },
+  ),
+  'Event Horizon': cast(
+    ['warp', 'plasma', 'chute', 'fan', 'shred', 'splinter', 'stars', 'chroma'],
+    'negative', { warp: 'drone', plasma: 'scatter', shred: 'shower' },
+  ),
+  'Caldera': cast(
+    ['lava', 'crust', 'chute', 'notches', 'surge', 'splinter', 'polish', 'glow'],
+    'surge', { lava: 'fire', crust: 'scatter', surge: 'drone' },
+  ),
+  'Alien Spring': cast(
+    ['oil', 'slick', 'planet', 'rings', 'lacefall', 'twist', 'glitter', 'chroma'],
+    'orbit', { oil: 'reverse', slick: 'scatter', planet: 'drone', rings: 'hall' },
+  ),
+  'Macaw Crossing': cast(
+    ['birds', 'wings', 'bowfall', 'shade', 'see', 'wind', 'white', 'sun'],
+    'duet', { birds: 'flock', wings: 'answers', bowfall: 'surge', wind: 'crickets' },
+  ),
+  'Cherry Rush': cast(
+    ['wave', 'fruit', 'birds', 'wind', 'chute', 'kick', 'splinter', 'glow'],
+    'surge', { wave: 'hall', birds: 'macaw', chute: 'surge' },
+  ),
+  'Obsidian Forge': cast(
+    ['lava', 'crust', 'spill', 'pinch', 'longlight', 'surge', 'night', 'glow'],
+    'nocturne', { lava: 'fire', crust: 'pluck', surge: 'drone' },
+  ),
 
-  'Through the Ferns': ['wind', 'shade', 'flow', 'fan', 'white', 'pool', 'sun', 'focus'],
-  'Quiet Current': ['flies', 'pool', 'flow', 'crest', 'night', 'wind', 'haze', 'glow'],
-  'Wind Through Reeds': ['wind', 'grass', 'flow', 'shred', 'pool', 'spray', 'autumn', 'sun'],
-  'Hemp Garden': ['hemp', 'wind', 'shade', 'focus', 'flow', 'pool', 'white', 'glow'],
-  'Rain in Stillness': ['rain', 'fog', 'flow', 'pool', 'crest', 'wind', 'shade', 'glow'],
-  'Helical Spring': ['twist', 'wave', 'flow', 'shred', 'pool', 'pattern', 'sun', 'grade'],
-  'The Gorge Breathes': ['pattern', 'ribbons', 'flow', 'white', 'fog', 'pool', 'autumn', 'sun'],
-  'Lissajous Falls': ['pattern', 'fire', 'sparks', 'flow', 'wave', 'pool', 'night', 'glow'],
-  'Liquid Mandala': ['demo', 'facets', 'pattern', 'mirror', 'cords', 'fill', 'night', 'grade'],
-  'π = 4': ['pattern', 'pinch', 'flow', 'whirl', 'pool', 'wind', 'shade', 'glow'],
-  'Paper Canyon': ['pattern', 'folio', 'gild', 'ribbons', 'flow', 'spray', 'pool', 'sun'],
-  'Negative Time': ['pattern', 'warp', 'plasma', 'ribbons', 'flow', 'glitter', 'surge', 'grade'],
-  'Strange Attractor': ['warp', 'pattern', 'flow', 'wave', 'pool', 'key', 'rim', 'glow'],
-  'The Sunken Forum': ['birds', 'wings', 'flow', 'ribbons', 'vines', 'pool', 'sun', 'contrast'],
-  'Temple of Tides': ['planet', 'seasons', 'fire', 'flow', 'pool', 'glitter', 'fill', 'grade'],
-  'Periapsis': ['planet', 'rings', 'moon', 'stars', 'flow', 'ribbons', 'pool', 'glow'],
-  'Lunar Falls': ['planet', 'globe', 'flow', 'pinch', 'crest', 'pool', 'sun', 'contrast'],
-  'Nix • Methane Sea': ['rings', 'planet', 'moon', 'ice', 'ribbons', 'flow', 'snow', 'key'],
-  'Boiling Mud Flats': ['boil', 'vents', 'mud', 'vapor', 'pool', 'ripples', 'sun', 'grade'],
-  'Hot Springs': ['boil', 'vents', 'vapor', 'flow', 'pinch', 'rain', 'pool', 'shade'],
-  'Florida Electric': ['lightning', 'forks', 'rain', 'palm', 'flow', 'fog', 'pool', 'glow'],
-  'Chain Reaction': ['lightning', 'forks', 'rain', 'flow', 'ribbons', 'pool', 'night', 'contrast'],
-  'Thunderhead': ['sheet', 'rain', 'fog', 'flow', 'shred', 'white', 'pool', 'night'],
-  'Neon Negative': ['tracking', 'tear', 'grain', 'fire', 'sparks', 'flow', 'pool', 'grade'],
-  'Scarlet Flyway': ['birds', 'wings', 'wind', 'flow', 'fan', 'pool', 'shade', 'glow'],
+  'Through the Ferns': cast(
+    ['wind', 'shade', 'airfall', 'fan', 'white', 'pool', 'sun', 'focus'],
+    'breath', { wind: 'birds', shade: 'distance', white: 'surge', sun: 'answers' },
+  ),
+  'Quiet Current': cast(
+    ['flies', 'pool', 'lacefall', 'crest', 'night', 'wind', 'haze', 'glow'],
+    'nocturne', { flies: 'crickets', night: 'distance', wind: 'birds' },
+  ),
+  'Wind Through Reeds': cast(
+    ['wind', 'grass', 'bowfall', 'shred', 'wakes', 'spray', 'autumn', 'sun'],
+    'duet', { wind: 'birds', grass: 'crickets', shred: 'scatter', spray: 'bubbles' },
+  ),
+  'Hemp Garden': cast(
+    ['hemp', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
+    'breath', { hemp: 'answers', wind: 'birds', focus: 'distance' },
+  ),
+  'Rain in Stillness': cast(
+    ['rain', 'fog', 'airfall', 'rainpool', 'crest', 'wind', 'shade', 'glow'],
+    'breath', { rain: 'scatter', fog: 'distance', wind: 'birds' },
+  ),
+  'Helical Spring': cast(
+    ['twist', 'wave', 'head', 'shred', 'splinter', 'pattern', 'sun', 'chroma'],
+    'orbit', { twist: 'trails', head: 'surge', shred: 'bubbles' },
+  ),
+  'The Gorge Breathes': cast(
+    ['pattern', 'notches', 'flow', 'white', 'fog', 'longlight', 'autumn', 'sun'],
+    'surge', { flow: 'surge', white: 'bubbles', fog: 'distance' },
+  ),
+  'Lissajous Falls': cast(
+    ['pattern', 'fire', 'sparks', 'spill', 'wave', 'splinter', 'night', 'glow'],
+    'duet', { pattern: 'hall', fire: 'fire', spill: 'surge' },
+  ),
+  'Liquid Mandala': cast(
+    ['demo', 'facets', 'pattern', 'mirror', 'cords', 'fill', 'night', 'amber'],
+    'orbit', { demo: 'trails', facets: 'scatter', pattern: 'drone', cords: 'pluck' },
+  ),
+  'π = 4': cast(
+    ['pattern', 'pinch', 'chute', 'whirl', 'backwash', 'wind', 'shade', 'glow'],
+    'syncopation', { pinch: 'accent', whirl: 'rings', backwash: 'surge' },
+  ),
+  'Paper Canyon': cast(
+    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'spray', 'see', 'sun'],
+    'negative', { pattern: 'reverse', bowfall: 'surge', spray: 'scatter' },
+  ),
+  'Negative Time': cast(
+    ['pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
+    'negative', { pattern: 'reverse', warp: 'drone', glitter: 'scatter' },
+  ),
+  'Strange Attractor': cast(
+    ['warp', 'pattern', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
+    'orbit', { warp: 'trails', pattern: 'scatter', wave: 'drone' },
+  ),
+  'The Sunken Forum': cast(
+    ['birds', 'wings', 'bowfall', 'notches', 'vines', 'see', 'sun', 'amber'],
+    'duet', { birds: 'calls', wings: 'hall', bowfall: 'surge' },
+  ),
+  'Temple of Tides': cast(
+    ['planet', 'seasons', 'fire', 'lacefall', 'pool', 'glitter', 'fill', 'cobalt'],
+    'nocturne', { planet: 'distance', fire: 'fire', lacefall: 'surge' },
+  ),
+  'Periapsis': cast(
+    ['planet', 'rings', 'moon', 'stars', 'chute', 'ribbons', 'longlight', 'glow'],
+    'orbit', { planet: 'drone', rings: 'scatter', stars: 'pluck' },
+  ),
+  'Lunar Falls': cast(
+    ['planet', 'globe', 'chute', 'pinch', 'crest', 'comb', 'sun', 'cobalt'],
+    'duet', { planet: 'drone', globe: 'scatter', chute: 'surge' },
+  ),
+  'Nix • Methane Sea': cast(
+    ['rings', 'planet', 'moon', 'ice', 'threads', 'lacefall', 'snow', 'key'],
+    'nocturne', { rings: 'bells', planet: 'drone', ice: 'pluck', snow: 'scatter' },
+  ),
+  'Boiling Mud Flats': cast(
+    ['boil', 'vents', 'mud', 'vapor', 'splinter', 'ripples', 'sun', 'grade'],
+    'syncopation', { boil: 'bubbles', vents: 'scatter', mud: 'reverse', vapor: 'distance' },
+  ),
+  'Hot Springs': cast(
+    ['boil', 'vents', 'vapor', 'chute', 'pinch', 'rain', 'rainpool', 'shade'],
+    'breath', { boil: 'bubbles', vapor: 'distance', rain: 'scatter' },
+  ),
+  'Florida Electric': cast(
+    ['lightning', 'forks', 'rain', 'palm', 'spill', 'fog', 'rainpool', 'glow'],
+    'surge', { forks: 'pluck', rain: 'scatter', palm: 'drone' },
+  ),
+  'Chain Reaction': cast(
+    ['lightning', 'forks', 'rain', 'spill', 'notches', 'rainpool', 'night', 'cobalt'],
+    'syncopation', { forks: 'pluck', rain: 'scatter', spill: 'surge' },
+  ),
+  'Thunderhead': cast(
+    ['sheet', 'rain', 'fog', 'head', 'shred', 'froth', 'rainpool', 'night'],
+    'nocturne', { sheet: 'drone', rain: 'scatter', fog: 'distance' },
+  ),
+  'Neon Negative': cast(
+    ['tracking', 'tear', 'grain', 'fire', 'emberspray', 'chute', 'splinter', 'chroma'],
+    'negative', { tracking: 'reverse', tear: 'scatter', fire: 'fire' },
+  ),
+  'Scarlet Flyway': cast(
+    ['birds', 'wings', 'wind', 'airfall', 'fan', 'wakes', 'shade', 'glow'],
+    'duet', { birds: 'flock', wings: 'answers', wind: 'crickets', airfall: 'surge' },
+  ),
 
-  'River Glass': ['pool', 'crest', 'flow', 'ribbons', 'shore', 'drift', 'sun', 'grade'],
-  'Night Watch': ['fire', 'sparks', 'ice', 'frost', 'flow', 'pool', 'smoke', 'night'],
-  'Silver Nitrate': ['rain', 'flow', 'shred', 'white', 'grain', 'shade', 'pool', 'contrast'],
-  'The Ninth Bath': ['pinch', 'flow', 'vapor', 'fog', 'pool', 'sun', 'stone', 'dusk'],
-  'Thundersnow': ['lightning', 'snow', 'ice', 'frost', 'flow', 'white', 'key', 'rim'],
-  'Saffron Moon': ['rings', 'planet', 'rain', 'flow', 'ribbons', 'pool', 'key', 'contrast'],
-  'Black Transit': ['moon', 'planet', 'seasons', 'lava', 'crust', 'flow', 'surge', 'glow'],
-  'Gravity Rose': ['twist', 'pattern', 'warp', 'plasma', 'ribbons', 'flow', 'glitter', 'grade'],
-  'Terminal Velocity': ['glyph', 'stars', 'pattern', 'ribbons', 'flow', 'pool', 'key', 'fill'],
-  'Mirror Test': ['mirror', 'cords', 'flow', 'pinch', 'pool', 'key', 'fill', 'dusk'],
-  'Three Against Two': ['cords', 'mirror', 'ribbons', 'flow', 'pool', 'surge', 'key', 'fill'],
-  'Fault Line': ['lava', 'crust', 'ash', 'pattern', 'flow', 'fan', 'pool', 'grade'],
-  'Near and Far': ['birds', 'wings', 'flow', 'fan', 'pool', 'wind', 'shade', 'haze'],
-  'Beat Frequency': ['warp', 'glitter', 'ribbons', 'flow', 'shred', 'pool', 'stars', 'glow'],
-  'Bonus Lagoon': ['console', 'birds', 'wings', 'flow', 'wind', 'pool', 'white', 'grade'],
-  'Kiln Run': ['console', 'lava', 'crust', 'ash', 'flow', 'ribbons', 'surge', 'contrast'],
-  'Memory Card Sea': ['console', 'planet', 'rings', 'plasma', 'pattern', 'flow', 'wave', 'grade'],
-  'The Drowned Arcade': ['console', 'fire', 'sparks', 'rain', 'flow', 'fan', 'pool', 'glow'],
-  'Tithe of Gold': ['gilt', 'fog', 'stone', 'flow', 'ribbons', 'pool', 'shade', 'contrast'],
-  'The Pale Choir': ['gilt', 'ice', 'frost', 'snow', 'flow', 'ribbons', 'key', 'night'],
-  'The Mercurial Well': ['gilt', 'mirror', 'cords', 'fire', 'sparks', 'flow', 'ribbons', 'fill'],
-  'Harvest of Cinders': ['moon', 'gilt', 'flow', 'ribbons', 'wind', 'pool', 'stars', 'night'],
-  'Jade Cathedral': ['flow', 'shred', 'crest', 'white', 'pool', 'wind', 'sun', 'grade'],
-  'A Fire in the Snow': ['fire', 'sparks', 'ice', 'frost', 'snow', 'flow', 'pool', 'night'],
-  'Last Flight Out': ['birds', 'wings', 'wind', 'flow', 'fan', 'pool', 'sun', 'dusk'],
+  'River Glass': cast(
+    ['pool', 'crest', 'spill', 'threads', 'shore', 'drift', 'sun', 'amber'],
+    'duet', { pool: 'surge', crest: 'hall', drift: 'bubbles', sun: 'birds' },
+  ),
+  'Night Watch': cast(
+    ['fire', 'emberspray', 'ice', 'frost', 'lacefall', 'longlight', 'smoke', 'night'],
+    'nocturne', { fire: 'fire', emberspray: 'scatter', ice: 'reverse' },
+  ),
+  'Silver Nitrate': cast(
+    ['rain', 'spillway', 'shred', 'froth', 'grain', 'shade', 'rainpool', 'liftblack'],
+    'negative', { rain: 'scatter', spillway: 'surge', grain: 'pluck' },
+  ),
+  'The Ninth Bath': cast(
+    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'dusk'],
+    'breath', { chute: 'surge', vapor: 'bubbles', fog: 'distance' },
+  ),
+  'Thundersnow': cast(
+    ['lightning', 'snow', 'ice', 'frost', 'head', 'froth', 'key', 'rim'],
+    'syncopation', { lightning: 'pluck', snow: 'scatter', head: 'surge' },
+  ),
+  'Saffron Moon': cast(
+    ['rings', 'planet', 'rain', 'lacefall', 'threads', 'longlight', 'key', 'amber'],
+    'nocturne', { rings: 'trails', planet: 'drone', rain: 'scatter' },
+  ),
+  'Black Transit': cast(
+    ['moon', 'planet', 'seasons', 'lava', 'crust', 'chute', 'surge', 'glow'],
+    'negative', { moon: 'drone', lava: 'fire', crust: 'scatter' },
+  ),
+  'Gravity Rose': cast(
+    ['twist', 'pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'chroma'],
+    'orbit', { twist: 'trails', pattern: 'drone', glitter: 'scatter' },
+  ),
+  'Terminal Velocity': cast(
+    ['glyph', 'stars', 'pattern', 'notches', 'spill', 'splinter', 'key', 'fill'],
+    'syncopation', { glyph: 'snare', stars: 'pluck', pattern: 'sweep' },
+  ),
+  'Mirror Test': cast(
+    ['mirror', 'cords', 'wirefall', 'pinch', 'pool', 'key', 'fill', 'dusk'],
+    'duet', { mirror: 'pluck', cords: 'scatter', pool: 'trails', key: 'drone' },
+  ),
+  'Three Against Two': cast(
+    ['cords', 'mirror', 'ribbons', 'wirefall', 'comb', 'surge', 'key', 'fill'],
+    'syncopation', { cords: 'pluck', ribbons: 'rings', surge: 'accent' },
+  ),
+  'Fault Line': cast(
+    ['lava', 'crust', 'ash', 'pattern', 'chute', 'fan', 'splinter', 'amber'],
+    'surge', { lava: 'fire', crust: 'scatter', ash: 'drone' },
+  ),
+  'Near and Far': cast(
+    ['birds', 'wings', 'bowfall', 'fan', 'wakes', 'wind', 'shade', 'haze'],
+    'breath', { birds: 'flock', wings: 'answers', bowfall: 'surge', wind: 'crickets' },
+  ),
+  'Beat Frequency': cast(
+    ['warp', 'glitter', 'threads', 'airfall', 'shred', 'splinter', 'stars', 'glow'],
+    'orbit', { warp: 'drone', glitter: 'scatter', threads: 'pluck' },
+  ),
+  'Bonus Lagoon': cast(
+    ['console', 'birds', 'wings', 'spill', 'wind', 'see', 'white', 'chroma'],
+    'syncopation', { console: 'bells', birds: 'macaw', spill: 'surge' },
+  ),
+  'Kiln Run': cast(
+    ['console', 'lava', 'crust', 'ash', 'chute', 'notches', 'surge', 'amber'],
+    'negative', { console: 'pluck', lava: 'fire', crust: 'scatter', ash: 'drone' },
+  ),
+  'Memory Card Sea': cast(
+    ['console', 'planet', 'rings', 'plasma', 'pattern', 'spillway', 'wave', 'chroma'],
+    'orbit', { console: 'snare', planet: 'keys', rings: 'scatter', pattern: 'sweep' },
+  ),
+  'The Drowned Arcade': cast(
+    ['console', 'fire', 'emberspray', 'rain', 'bowfall', 'fan', 'rainpool', 'glow'],
+    'duet', { console: 'pluck', fire: 'fire', rain: 'scatter' },
+  ),
+  'Tithe of Gold': cast(
+    ['gilt', 'fog', 'polish', 'wirefall', 'threads', 'pool', 'shade', 'amber'],
+    'nocturne', { gilt: 'choir', fog: 'bells', wirefall: 'surge' },
+  ),
+  'The Pale Choir': cast(
+    ['gilt', 'ice', 'frost', 'snow', 'wirefall', 'channels', 'key', 'night'],
+    'nocturne', { ice: 'choir', snow: 'scatter', wirefall: 'ebb' },
+  ),
+  'The Mercurial Well': cast(
+    ['gilt', 'mirror', 'cords', 'fire', 'sparks', 'wirefall', 'threads', 'fill'],
+    'negative', { mirror: 'drone', cords: 'scatter', fire: 'fire' },
+  ),
+  'Harvest of Cinders': cast(
+    ['moon', 'gilt', 'spill', 'notches', 'wind', 'comb', 'stars', 'night'],
+    'nocturne', { moon: 'distance', gilt: 'scatter', spill: 'surge' },
+  ),
+  'Jade Cathedral': cast(
+    ['airfall', 'shred', 'crest', 'froth', 'see', 'wind', 'sun', 'chroma'],
+    'surge', { airfall: 'surge', shred: 'bubbles', wind: 'birds', sun: 'answers' },
+  ),
+  'A Fire in the Snow': cast(
+    ['fire', 'emberspray', 'ice', 'frost', 'snow', 'lacefall', 'longlight', 'night'],
+    'duet', { fire: 'fire', ice: 'pluck', snow: 'scatter' },
+  ),
+  'Last Flight Out': cast(
+    ['birds', 'wings', 'wind', 'bowfall', 'fan', 'wakes', 'sun', 'dusk'],
+    'breath', { birds: 'macaw', wings: 'hall', bowfall: 'surge' },
+  ),
 
-  'Storm Organ': ['ribbons', 'rain', 'lightning', 'flow', 'shred', 'pool', 'stone', 'night'],
-  'Ruby Narrows': ['fruit', 'flow', 'fan', 'pool', 'crest', 'spray', 'stone', 'contrast'],
-  'Furnace of Stars': ['fire', 'sparks', 'lava', 'crust', 'ash', 'flow', 'ribbons', 'glow'],
-  'Two Oceans': ['planet', 'moon', 'seasons', 'mirror', 'cords', 'flow', 'pool', 'rim'],
-  'Lotus Engine': ['plasma', 'pattern', 'glitter', 'flow', 'ribbons', 'key', 'fill', 'grade'],
-  'Rainforest A.M.': ['vines', 'shade', 'wind', 'flow', 'fan', 'fog', 'pool', 'sun'],
-  'Flood Stage': ['flow', 'shred', 'white', 'surge', 'rain', 'pool', 'stone', 'contrast'],
-  'At Grass Height': ['grass', 'wind', 'shade', 'flow', 'pool', 'spray', 'focus', 'glow'],
-  'Under the Ice Shelf': ['ice', 'frost', 'ribbons', 'flow', 'snow', 'pool', 'stone', 'grade'],
-  'Inside the Plume': ['shred', 'crest', 'closeflow', 'veil', 'plume', 'spray', 'wind', 'grade'],
-  'Sandstone Oasis': ['palm', 'frond', 'flow', 'pinch', 'pool', 'shore', 'sun', 'grade'],
-  'Steam in the Cedars': ['vapor', 'boil', 'fog', 'flow', 'pinch', 'pool', 'rain', 'shade'],
-  'Camp at Blue Hour': ['fire', 'sparks', 'smoke', 'flow', 'ribbons', 'pool', 'night', 'glow'],
-  'Wish You Were Here': ['tracking', 'tear', 'palm', 'frond', 'flow', 'pool', 'sun', 'dusk'],
-  'Missing Macaws': ['blocks', 'tear', 'birds', 'wings', 'flow', 'pool', 'wind', 'grade'],
-  'Palette Thief': ['pixels', 'tear', 'moon', 'flow', 'iceblue', 'pool', 'stars', 'grade'],
-  'Bad Registration': ['pixels', 'tear', 'stone', 'flow', 'fan', 'pool', 'shade', 'contrast'],
-  'Four Shades of Moss': ['pixels', 'tear', 'pattern', 'flow', 'fan', 'pool', 'wind', 'contrast'],
-  'Hotline 2400': ['demo', 'pixels', 'tear', 'lava', 'crust', 'flow', 'surge', 'grade'],
-  'Tunnel Vision': ['demo', 'tear', 'warp', 'plasma', 'planet', 'flow', 'stars', 'grade'],
-  'The Mirror Gives Way': ['demo', 'tear', 'mirror', 'cords', 'flow', 'wave', 'pool', 'contrast'],
-  'The Emerald Window': ['fan', 'flow', 'shred', 'crest', 'pool', 'wind', 'sun', 'glow'],
-  'Before the Plunge': ['rapids', 'current', 'river', 'flow', 'crest', 'shred', 'wind', 'shade'],
-  'Scarlet in Profile': ['wings', 'birds', 'focus', 'flow', 'white', 'wind', 'shade', 'glow'],
-  'Keeper of the Coals': ['fire', 'sparks', 'embers', 'smoke', 'flow', 'pool', 'night', 'grade'],
+  'Storm Organ': cast(
+    ['notches', 'rain', 'lightning', 'chute', 'shred', 'rainpool', 'polish', 'night'],
+    'syncopation', { notches: 'drone', rain: 'scatter', lightning: 'pluck', chute: 'surge' },
+  ),
+  'Ruby Narrows': cast(
+    ['fruit', 'spill', 'fan', 'splinter', 'crest', 'spray', 'stone', 'liftblack'],
+    'negative', { fruit: 'pluck', spill: 'surge', spray: 'scatter' },
+  ),
+  'Furnace of Stars': cast(
+    ['fire', 'emberspray', 'lava', 'crust', 'ash', 'chute', 'notches', 'glow'],
+    'nocturne', { fire: 'fire', emberspray: 'scatter', lava: 'drone' },
+  ),
+  'Two Oceans': cast(
+    ['planet', 'moon', 'seasons', 'mirror', 'cords', 'wirefall', 'longlight', 'rim'],
+    'orbit', { planet: 'drone', moon: 'scatter', mirror: 'trails' },
+  ),
+  'Lotus Engine': cast(
+    ['plasma', 'pattern', 'glitter', 'spill', 'notches', 'key', 'fill', 'chroma'],
+    'syncopation', { plasma: 'keys', pattern: 'sweep', glitter: 'scatter', notches: 'snare' },
+  ),
+  'Rainforest A.M.': cast(
+    ['vines', 'shade', 'wind', 'airfall', 'fan', 'fog', 'see', 'sun'],
+    'breath', { vines: 'crickets', wind: 'birds', airfall: 'surge', fog: 'distance' },
+  ),
+  'Flood Stage': cast(
+    ['spillway', 'shred', 'kick', 'surge', 'rain', 'splinter', 'stone', 'contrast'],
+    'surge', { spillway: 'surge', shred: 'shower', rain: 'scatter' },
+  ),
+  'At Grass Height': cast(
+    ['grass', 'wind', 'shade', 'airfall', 'see', 'spray', 'focus', 'glow'],
+    'breath', { grass: 'birds', wind: 'crickets', spray: 'scatter', focus: 'distance' },
+  ),
+  'Under the Ice Shelf': cast(
+    ['ice', 'frost', 'threads', 'lacefall', 'snow', 'see', 'stone', 'cobalt'],
+    'nocturne', { ice: 'pluck', snow: 'scatter', see: 'ebb' },
+  ),
+  'Inside the Plume': cast(
+    ['shred', 'crest', 'closeflow', 'veil', 'plume', 'spray', 'wind', 'liftblack'],
+    'surge', { shred: 'bubbles', plume: 'distance', spray: 'surge' },
+  ),
+  'Sandstone Oasis': cast(
+    ['palm', 'frond', 'chute', 'pinch', 'pool', 'shore', 'sun', 'amber'],
+    'breath', { palm: 'birds', frond: 'answers', chute: 'surge', sun: 'crickets' },
+  ),
+  'Steam in the Cedars': cast(
+    ['vapor', 'boil', 'fog', 'chute', 'pinch', 'rainpool', 'rain', 'shade'],
+    'breath', { vapor: 'distance', boil: 'bubbles', chute: 'surge', rain: 'crickets' },
+  ),
+  'Camp at Blue Hour': cast(
+    ['fire', 'sparks', 'smoke', 'spill', 'threads', 'backwash', 'night', 'glow'],
+    'nocturne', { fire: 'fire', sparks: 'answers', spill: 'surge', night: 'crickets' },
+  ),
+  'Wish You Were Here': cast(
+    ['tracking', 'tear', 'palm', 'frond', 'spill', 'splinter', 'sun', 'dusk'],
+    'negative', { tracking: 'reverse', tear: 'scatter', palm: 'birds', frond: 'crickets' },
+  ),
+  'Missing Macaws': cast(
+    ['blocks', 'tear', 'birds', 'wings', 'airfall', 'see', 'wind', 'chroma'],
+    'syncopation', { blocks: 'scatter', tear: 'pluck', birds: 'macaw' },
+  ),
+  'Palette Thief': cast(
+    ['pixels', 'tear', 'moon', 'spillway', 'iceblue', 'splinter', 'stars', 'chroma'],
+    'syncopation', { pixels: 'snare', tear: 'sweep', moon: 'trails' },
+  ),
+  'Bad Registration': cast(
+    ['pixels', 'tear', 'polish', 'bowfall', 'fan', 'splinter', 'shade', 'liftblack'],
+    'negative', { pixels: 'reverse', tear: 'scatter', bowfall: 'surge' },
+  ),
+  'Four Shades of Moss': cast(
+    ['pixels', 'tear', 'pattern', 'chute', 'fan', 'splinter', 'wind', 'contrast'],
+    'negative', { pixels: 'snare', tear: 'pluck', pattern: 'sweep' },
+  ),
+  'Hotline 2400': cast(
+    ['demo', 'pixels', 'tear', 'lava', 'crust', 'chute', 'surge', 'chroma'],
+    'syncopation', { demo: 'sweep', pixels: 'snare', tear: 'scatter', lava: 'fire' },
+  ),
+  'Tunnel Vision': cast(
+    ['demo', 'tear', 'warp', 'plasma', 'planet', 'spillway', 'stars', 'chroma'],
+    'orbit', { demo: 'trails', tear: 'sweep', warp: 'keys', plasma: 'snare' },
+  ),
+  'The Mirror Gives Way': cast(
+    ['demo', 'tear', 'mirror', 'cords', 'wirefall', 'wave', 'splinter', 'liftblack'],
+    'negative', { demo: 'drone', tear: 'scatter', mirror: 'pluck' },
+  ),
+  'The Emerald Window': cast(
+    ['fan', 'spill', 'shred', 'crest', 'see', 'wind', 'sun', 'glow'],
+    'surge', { fan: 'hall', spill: 'surge', wind: 'birds', sun: 'answers' },
+  ),
+  'Before the Plunge': cast(
+    ['rapids', 'current', 'river', 'head', 'crest', 'shred', 'wind', 'shade'],
+    'surge', { rapids: 'bubbles', river: 'surge', crest: 'hall', wind: 'birds' },
+  ),
+  'Scarlet in Profile': cast(
+    ['wings', 'birds', 'focus', 'airfall', 'froth', 'wind', 'shade', 'glow'],
+    'duet', { wings: 'macaw', birds: 'scatter', focus: 'distance' },
+  ),
+  'Keeper of the Coals': cast(
+    ['fire', 'sparks', 'embers', 'smoke', 'chute', 'longlight', 'night', 'amber'],
+    'nocturne', { fire: 'fire', sparks: 'bubbles', smoke: 'distance' },
+  ),
 
-  'The Sunken Sun': ['palm', 'frond', 'flow', 'ribbons', 'pool', 'stone', 'sun', 'contrast'],
-  'The River Stops': ['ice', 'frost', 'snow', 'melt', 'flow', 'pool', 'night', 'glow'],
-  'Porcelain Thread': ['glue', 'stretch', 'ribbons', 'flow', 'pool', 'key', 'fill', 'contrast'],
-  'The Dreaming Reef': ['caps', 'spores', 'planet', 'cloud', 'palm', 'flow', 'pool', 'glow'],
-  'Glass Harmonica': ['demo', 'facets', 'flow', 'fan', 'pool', 'stone', 'sun', 'contrast'],
-  'Exit Through Europa': ['demo', 'ice', 'frost', 'flow', 'crest', 'pool', 'night', 'grade'],
-  'Copper Mine': ['fire', 'sparks', 'ash', 'flow', 'pinch', 'key', 'fill', 'rim'],
-  'Motor Oil Mirage': ['slick', 'oil', 'whirl', 'demo', 'flow', 'key', 'fill', 'contrast'],
-  'Mycelium Engine': ['demo', 'facets', 'caps', 'spores', 'flow', 'fan', 'fill', 'grade'],
-  'Time Is a River': ['river', 'rapids', 'current', 'demo', 'palm', 'flow', 'crest', 'shade'],
-  'Solar Disc': ['demo', 'flow', 'fan', 'pool', 'stone', 'sun', 'haze', 'contrast'],
-  'Last Raster': ['demo', 'crt', 'caps', 'spores', 'flow', 'pool', 'night', 'glow'],
-  'The Great Red Spot': ['planet', 'belts', 'globe', 'flow', 'ribbons', 'key', 'fill', 'rim'],
-  'Valles Marineris': ['planet', 'globe', 'flow', 'pinch', 'pool', 'key', 'rim', 'grade'],
-  'Four Stacks': ['windows', 'beacon', 'flow', 'ribbons', 'pool', 'fill', 'rim', 'contrast'],
-  'Shift Change': ['ink', 'dots', 'windows', 'beacon', 'rain', 'flow', 'pool', 'grade'],
-  'Dune Builder': ['voxel', 'palm', 'frond', 'flow', 'fan', 'pool', 'shade', 'contrast'],
-  'Trouble in Paradise': ['ink', 'dots', 'palm', 'frond', 'flow', 'white', 'pool', 'key'],
-  'C Drive': ['pixels', 'tear', 'planet', 'rings', 'flow', 'ribbons', 'key', 'contrast'],
-  'Mode 13h': ['pixelgrade', 'planet', 'cloud', 'flow', 'crest', 'pool', 'key', 'contrast'],
-  'Black Mass': ['ritual', 'bats', 'fire', 'ash', 'planet', 'blood', 'ribbons', 'sparks'],
-  'The Belfry': ['bats', 'moon', 'flow', 'ribbons', 'pool', 'stone', 'fill', 'contrast'],
-  'Moth Light': ['bats', 'fire', 'sparks', 'smoke', 'flow', 'pinch', 'key', 'fill'],
-  'Blood Moon': ['moon', 'blood', 'flow', 'ribbons', 'pool', 'key', 'rim', 'grade'],
-  'Three Lanterns': ['key', 'fill', 'rim', 'lamps', 'flow', 'ribbons', 'pool', 'glow'],
+  'The Sunken Sun': cast(
+    ['palm', 'frond', 'chute', 'threads', 'longlight', 'polish', 'sun', 'amber'],
+    'breath', { palm: 'hall', frond: 'scatter', chute: 'surge' },
+  ),
+  'The River Stops': cast(
+    ['ice', 'frost', 'snow', 'melt', 'airfall', 'see', 'night', 'glow'],
+    'nocturne', { ice: 'pluck', snow: 'scatter', melt: 'ebb' },
+  ),
+  'Porcelain Thread': cast(
+    ['glue', 'stretch', 'threads', 'wirefall', 'comb', 'key', 'fill', 'liftblack'],
+    'duet', { glue: 'reverse', stretch: 'scatter', wirefall: 'surge' },
+  ),
+  'The Dreaming Reef': cast(
+    ['caps', 'spores', 'planet', 'cloud', 'palm', 'airfall', 'see', 'glow'],
+    'nocturne', { caps: 'choir', spores: 'scatter', planet: 'trails' },
+  ),
+  'Glass Harmonica': cast(
+    ['demo', 'facets', 'bowfall', 'fan', 'splinter', 'stone', 'sun', 'liftblack'],
+    'orbit', { demo: 'rings', facets: 'accent', stone: 'pluck' },
+  ),
+  'Exit Through Europa': cast(
+    ['demo', 'ice', 'frost', 'lacefall', 'crest', 'pool', 'night', 'cobalt'],
+    'orbit', { demo: 'trails', ice: 'scatter', frost: 'pluck' },
+  ),
+  'Copper Mine': cast(
+    ['fire', 'sparks', 'ash', 'chute', 'pinch', 'key', 'fill', 'rim'],
+    'duet', { fire: 'fire', ash: 'distance', chute: 'surge' },
+  ),
+  'Motor Oil Mirage': cast(
+    ['slick', 'oil', 'whirl', 'demo', 'spill', 'key', 'fill', 'chroma'],
+    'orbit', { slick: 'scatter', oil: 'drone', demo: 'reverse' },
+  ),
+  'Mycelium Engine': cast(
+    ['demo', 'facets', 'caps', 'spores', 'airfall', 'fan', 'fill', 'chroma'],
+    'syncopation', { demo: 'keys', facets: 'sweep', caps: 'scatter', spores: 'snare' },
+  ),
+  'Time Is a River': cast(
+    ['river', 'rapids', 'current', 'demo', 'palm', 'head', 'crest', 'shade'],
+    'orbit', { rapids: 'bubbles', demo: 'distance', head: 'surge' },
+  ),
+  'Solar Disc': cast(
+    ['demo', 'spillway', 'fan', 'splinter', 'stone', 'sun', 'haze', 'amber'],
+    'syncopation', { demo: 'rings', spillway: 'accent', sun: 'hall' },
+  ),
+  'Last Raster': cast(
+    ['demo', 'crt', 'caps', 'spores', 'spill', 'backwash', 'night', 'glow'],
+    'negative', { demo: 'snare', crt: 'sweep', caps: 'keys', spores: 'scatter' },
+  ),
+  'The Great Red Spot': cast(
+    ['planet', 'belts', 'globe', 'airfall', 'ribbons', 'key', 'fill', 'rim'],
+    'orbit', { planet: 'drone', belts: 'scatter', globe: 'trails' },
+  ),
+  'Valles Marineris': cast(
+    ['planet', 'globe', 'chute', 'pinch', 'comb', 'key', 'rim', 'amber'],
+    'nocturne', { planet: 'distance', globe: 'scatter', chute: 'surge' },
+  ),
+  'Four Stacks': cast(
+    ['windows', 'beacon', 'spillway', 'notches', 'rainpool', 'fill', 'rim', 'amber'],
+    'syncopation', { windows: 'hall', spillway: 'surge', rainpool: 'bubbles' },
+  ),
+  'Shift Change': cast(
+    ['ink', 'dots', 'windows', 'beacon', 'rain', 'spillway', 'rainpool', 'chroma'],
+    'syncopation', { ink: 'snare', dots: 'sweep', windows: 'keys', rain: 'scatter' },
+  ),
+  'Dune Builder': cast(
+    ['voxel', 'palm', 'frond', 'spill', 'fan', 'see', 'shade', 'amber'],
+    'negative', { voxel: 'shower', palm: 'scatter', spill: 'surge' },
+  ),
+  'Trouble in Paradise': cast(
+    ['ink', 'dots', 'palm', 'frond', 'airfall', 'froth', 'splinter', 'key'],
+    'duet', { dots: 'bubbles', palm: 'hall', airfall: 'surge' },
+  ),
+  'C Drive': cast(
+    ['pixels', 'tear', 'planet', 'rings', 'chute', 'ribbons', 'key', 'cobalt'],
+    'syncopation', { pixels: 'snare', tear: 'sweep', planet: 'trails', rings: 'keys' },
+  ),
+  'Mode 13h': cast(
+    ['pixelgrade', 'planet', 'cloud', 'spill', 'crest', 'longlight', 'key', 'liftblack'],
+    'duet', { pixelgrade: 'snare', planet: 'sweep', cloud: 'reverse', longlight: 'trails' },
+  ),
+  'Black Mass': cast(
+    ['ritual', 'bats', 'fire', 'ash', 'planet', 'blood', 'threads', 'emberspray'],
+    'nocturne', { ritual: 'choir', bats: 'distance', fire: 'fire' },
+  ),
+  'The Belfry': cast(
+    ['bats', 'moon', 'wirefall', 'threads', 'longlight', 'polish', 'fill', 'cobalt'],
+    'nocturne', { bats: 'distance', moon: 'bells', wirefall: 'surge' },
+  ),
+  'Moth Light': cast(
+    ['bats', 'fire', 'emberspray', 'smoke', 'chute', 'pinch', 'key', 'fill'],
+    'duet', { bats: 'hall', fire: 'fire', chute: 'surge' },
+  ),
+  'Blood Moon': cast(
+    ['moon', 'blood', 'spill', 'notches', 'splinter', 'key', 'rim', 'chroma'],
+    'nocturne', { moon: 'choir', blood: 'scatter', spill: 'surge' },
+  ),
+  'Three Lanterns': cast(
+    ['key', 'fill', 'rim', 'lamps', 'spill', 'ribbons', 'longlight', 'glow'],
+    'duet', { key: 'hall', lamps: 'crickets', spill: 'surge' },
+  ),
 
-  'Firefly Garden': ['flies', 'caps', 'spores', 'bats', 'palm', 'flow', 'pool', 'fill'],
-  'Altar of Ice': ['ritual', 'ice', 'frost', 'snow', 'flow', 'ribbons', 'pool', 'night'],
-  'After Midnight': ['windows', 'beacon', 'rain', 'flow', 'ribbons', 'pool', 'key', 'rim'],
-  'Fernwater Falls': ['wind', 'shade', 'flow', 'ribbons', 'crest', 'white', 'pool', 'sun'],
-  'The Melt Line': ['ice', 'frost', 'snow', 'flow', 'pinch', 'pool', 'stone', 'contrast'],
-  'Palm Spring': ['flare', 'palm', 'frond', 'flow', 'pinch', 'pool', 'sun', 'dusk'],
-  'Bamboo Downpour': ['rain', 'wind', 'flow', 'shred', 'white', 'pool', 'shade', 'grade'],
-  'Upland Switchback': ['river', 'rapids', 'current', 'crest', 'flow', 'shred', 'wind', 'pool'],
-  'Under the Overhang': ['crest', 'flow', 'ribbons', 'white', 'pool', 'key', 'fill', 'contrast'],
-  'October Narrows': ['autumn', 'wind', 'flow', 'ribbons', 'crest', 'spray', 'pool', 'sun'],
-  'Blue Hour at the Spill': ['plume', 'spray', 'flow', 'crest', 'veil', 'pool', 'night', 'glow'],
-  'Niagara · Horseshoe Falls': ['rapids', 'river', 'current', 'flow', 'crest', 'plume', 'white', 'pool'],
-  'Victoria Falls': ['ribbons', 'flow', 'shred', 'plume', 'white', 'pool', 'sun', 'contrast'],
-  'Multnomah Falls': ['flow', 'pinch', 'crest', 'plume', 'spray', 'pool', 'stone', 'key'],
-  'Latourell Falls': ['flow', 'pinch', 'crest', 'veil', 'spray', 'wind', 'stone', 'key'],
-  'The Silent Bell': ['guild', 'ore', 'flow', 'fan', 'vines', 'pool', 'sun', 'contrast'],
-  'Foxglove Reach': ['guild', 'ore', 'rapids', 'current', 'river', 'flow', 'ribbons', 'shade'],
-  'The Ferryman’s Toll': ['skip', 'stonewake', 'guild', 'ore', 'autumn', 'flow', 'pool', 'glow'],
-  'Seven Bats at Dusk': ['bats', 'moon', 'guild', 'ore', 'flow', 'ribbons', 'pool', 'fill'],
-  'The Smith’s Hollow': ['guild', 'ore', 'fire', 'sparks', 'bats', 'flow', 'key', 'fill'],
-  'Mooncap Grotto': ['caps', 'flies', 'wave', 'flow', 'n64', 'spores', 'fill', 'rim'],
-  'The Frost Seal': ['ritual', 'guild', 'ore', 'ice', 'ribbons', 'snow', 'pool', 'fill'],
-  'The Bell Foundry': ['lava', 'crust', 'ash', 'guild', 'ore', 'pinch', 'key', 'fill'],
-  'The Crimson Oath': ['pulse', 'patternlight', 'twist', 'blood', 'ritual', 'fire', 'planet', 'fog'],
-  'Storm at the Abbey': ['guild', 'ore', 'lightning', 'rain', 'flow', 'ribbons', 'pool', 'night'],
+  'Firefly Garden': cast(
+    ['flies', 'caps', 'spores', 'bats', 'palm', 'lacefall', 'see', 'fill'],
+    'nocturne', { flies: 'crickets', caps: 'pluck', palm: 'birds', see: 'ebb' },
+  ),
+  'Altar of Ice': cast(
+    ['ritual', 'ice', 'frost', 'snow', 'chute', 'threads', 'pool', 'night'],
+    'nocturne', { ritual: 'chant', ice: 'vowels', snow: 'scatter' },
+  ),
+  'After Midnight': cast(
+    ['windows', 'beacon', 'rain', 'spillway', 'notches', 'rainpool', 'key', 'rim'],
+    'negative', { windows: 'hall', beacon: 'pluck', rain: 'scatter', spillway: 'surge' },
+  ),
+  'Fernwater Falls': cast(
+    ['wind', 'shade', 'bowfall', 'notches', 'crest', 'kick', 'see', 'sun'],
+    'surge', { wind: 'birds', bowfall: 'surge', kick: 'scatter' },
+  ),
+  'The Melt Line': cast(
+    ['ice', 'frost', 'snow', 'chute', 'pinch', 'see', 'polish', 'liftblack'],
+    'breath', { ice: 'reverse', snow: 'scatter', chute: 'surge' },
+  ),
+  'Palm Spring': cast(
+    ['flare', 'palm', 'frond', 'chute', 'pinch', 'longlight', 'sun', 'dusk'],
+    'breath', { flare: 'answers', palm: 'birds', frond: 'crickets', longlight: 'ebb' },
+  ),
+  'Bamboo Downpour': cast(
+    ['rain', 'wind', 'head', 'shred', 'froth', 'rainpool', 'shade', 'cobalt'],
+    'surge', { rain: 'scatter', wind: 'birds', head: 'surge' },
+  ),
+  'Upland Switchback': cast(
+    ['river', 'rapids', 'current', 'crest', 'head', 'shred', 'wind', 'splinter'],
+    'surge', { river: 'hall', rapids: 'bubbles', head: 'surge', wind: 'birds' },
+  ),
+  'Under the Overhang': cast(
+    ['crest', 'spill', 'threads', 'kick', 'longlight', 'key', 'fill', 'cobalt'],
+    'nocturne', { crest: 'hall', spill: 'surge', kick: 'bubbles' },
+  ),
+  'October Narrows': cast(
+    ['autumn', 'wind', 'bowfall', 'notches', 'crest', 'spray', 'wakes', 'amber'],
+    'breath', { autumn: 'crickets', wind: 'birds', bowfall: 'surge' },
+  ),
+  'Blue Hour at the Spill': cast(
+    ['plume', 'spray', 'chute', 'crest', 'veil', 'pool', 'night', 'glow'],
+    'breath', { plume: 'distance', spray: 'surge', crest: 'bubbles', night: 'crickets' },
+  ),
+  'Niagara · Horseshoe Falls': cast(
+    ['rapids', 'river', 'current', 'head', 'crest', 'plume', 'froth', 'splinter'],
+    'surge', { rapids: 'bubbles', river: 'hall', head: 'surge' },
+  ),
+  'Victoria Falls': cast(
+    ['notches', 'spillway', 'shred', 'plume', 'white', 'splinter', 'sun', 'liftblack'],
+    'surge', { spillway: 'surge', shred: 'bubbles', plume: 'distance' },
+  ),
+  'Multnomah Falls': cast(
+    ['spill', 'pinch', 'crest', 'plume', 'spray', 'wakes', 'stone', 'key'],
+    'duet', { spill: 'surge', plume: 'distance', spray: 'bubbles', stone: 'birds' },
+  ),
+  'Latourell Falls': cast(
+    ['chute', 'pinch', 'crest', 'veil', 'spray', 'wind', 'polish', 'key'],
+    'breath', { chute: 'surge', veil: 'answers', spray: 'bubbles', wind: 'birds' },
+  ),
+  'The Silent Bell': cast(
+    ['guild', 'ore', 'spill', 'fan', 'vines', 'see', 'sun', 'amber'],
+    'duet', { guild: 'hall', ore: 'drone', vines: 'pluck', sun: 'bells' },
+  ),
+  'Foxglove Reach': cast(
+    ['guild', 'ore', 'rapids', 'current', 'river', 'head', 'notches', 'shade'],
+    'surge', { rapids: 'bubbles', river: 'hall', head: 'surge' },
+  ),
+  'The Ferryman’s Toll': cast(
+    ['skip', 'stonewake', 'guild', 'ore', 'autumn', 'chute', 'halos', 'glow'],
+    'duet', { stonewake: 'bells', autumn: 'hall', chute: 'surge' },
+  ),
+  'Seven Bats at Dusk': cast(
+    ['bats', 'moon', 'guild', 'ore', 'wirefall', 'threads', 'pool', 'fill'],
+    'nocturne', { bats: 'scatter', moon: 'drone', wirefall: 'surge' },
+  ),
+  'The Smith’s Hollow': cast(
+    ['guild', 'ore', 'fire', 'emberspray', 'bats', 'chute', 'key', 'fill'],
+    'syncopation', { ore: 'drone', fire: 'fire', emberspray: 'hall', chute: 'surge' },
+  ),
+  'Mooncap Grotto': cast(
+    ['caps', 'flies', 'wave', 'lacefall', 'n64', 'spores', 'fill', 'rim'],
+    'nocturne', { caps: 'crickets', flies: 'bells', wave: 'hall', spores: 'answers' },
+  ),
+  'The Frost Seal': cast(
+    ['ritual', 'guild', 'ore', 'ice', 'threads', 'snow', 'comb', 'fill'],
+    'nocturne', { ritual: 'bells', guild: 'drone', ice: 'pluck', snow: 'scatter' },
+  ),
+  'The Bell Foundry': cast(
+    ['lava', 'crust', 'ash', 'guild', 'ore', 'pinch', 'key', 'fill'],
+    'syncopation', { lava: 'fire', crust: 'snare', ash: 'bells', guild: 'drone' },
+  ),
+  'The Crimson Oath': cast(
+    ['pulse', 'patternlight', 'twist', 'blood', 'ritual', 'fire', 'planet', 'fog'],
+    'syncopation', { pulse: 'drone', twist: 'hall', fire: 'fire' },
+  ),
+  'Storm at the Abbey': cast(
+    ['guild', 'ore', 'lightning', 'rain', 'spill', 'notches', 'rainpool', 'night'],
+    'surge', { ore: 'drone', lightning: 'pluck', rain: 'scatter', spill: 'surge' },
+  ),
 
-  'The First Peal': ['skip', 'stonewake', 'guild', 'ore', 'pinch', 'fog', 'pool', 'contrast'],
-  '100% Electronica': ['pulse', 'patternlight', 'fan', 'palm', 'flow', 'fill', 'rim', 'contrast'],
-  'Dial-Up Paradise': ['n64', 'skip', 'stonewake', 'palm', 'frond', 'flow', 'pool', 'shade'],
-  'Turbine House': ['windows', 'beacon', 'ribbons', 'flow', 'pool', 'fill', 'rim', 'night'],
-  'Mint Condition': ['guild', 'ore', 'wave', 'pattern', 'flow', 'shred', 'wind', 'key'],
-  'Static Bloom': ['demo', 'facets', 'pulse', 'patternlight', 'caps', 'pinch', 'stars', 'grade'],
-  'Sunset in Misprint': ['ink', 'dots', 'press', 'flow', 'ribbons', 'stone', 'sun', 'contrast'],
-  'Bass Fissure': ['lava', 'crust', 'twist', 'pattern', 'ash', 'flow', 'key', 'rim'],
-  'Lunar Dub': ['mirror', 'cords', 'planet', 'cloud', 'grain', 'key', 'pour', 'pool'],
-  'The Last Chord': ['pulse', 'patternlight', 'demo', 'rapids', 'river', 'crest', 'white', 'contrast'],
-  'The Manta Garden': ['shoal', 'fins', 'reef', 'pool', 'shore', 'flow', 'ribbons', 'shade'],
-  'A Choir of Bells': ['shoal', 'fins', 'reef', 'pool', 'shore', 'flow', 'night', 'glow'],
-  'The Gilded Shoal': ['shoal', 'fins', 'reef', 'pool', 'drift', 'flow', 'shade', 'sun'],
-  'Liberty After Rain': ['caps', 'spores', 'rain', 'fog', 'flow', 'pinch', 'pool', 'shade'],
-  'Cubensis Cathedral': ['caps', 'spores', 'flies', 'flow', 'pinch', 'pool', 'fill', 'glow'],
-  'Symbiotic Sea': ['shoal', 'fins', 'reef', 'caps', 'spores', 'shore', 'pool', 'night'],
-  'Velvet Meridian': ['stars', 'moon', 'flow', 'ribbons', 'pool', 'night', 'haze', 'glow'],
-  'The Glass Observatory': ['planet', 'rings', 'moon', 'shoal', 'fins', 'reef', 'glitter', 'pool'],
-  'In the Shadow of Io': ['planet', 'moon', 'belts', 'twist', 'flow', 'pinch', 'stars', 'pool'],
-  'The Red Sacrament': ['eclipse', 'bats', 'flow', 'ribbons', 'pool', 'stars', 'fill', 'grade'],
-  'Cathedral of Ash': ['ritual', 'fire', 'sparks', 'ash', 'bats', 'fog', 'ribbons', 'fill'],
-  'Soft Reset': ['n64', 'skip', 'stonewake', 'ribbons', 'flow', 'pool', 'stars', 'grade'],
-  'Three Winters': ['halo', 'arcs', 'flare', 'ice', 'flow', 'crest', 'pool', 'contrast'],
-  'Breakfast at 3 AM': ['toast', 'wingspan', 'heat', 'crt', 'flow', 'pool', 'key', 'fill'],
+  'The First Peal': cast(
+    ['skip', 'stonewake', 'guild', 'ore', 'pinch', 'fog', 'halos', 'amber'],
+    'duet', { skip: 'bubbles', stonewake: 'bells', fog: 'distance' },
+  ),
+  '100% Electronica': cast(
+    ['pulse', 'patternlight', 'fan', 'palm', 'spill', 'fill', 'rim', 'chroma'],
+    'syncopation', { pulse: 'sweep', patternlight: 'keys', fan: 'rings', palm: 'trails' },
+  ),
+  'Dial-Up Paradise': cast(
+    ['n64', 'skip', 'stonewake', 'palm', 'frond', 'bowfall', 'halos', 'shade'],
+    'syncopation', { n64: 'snare', skip: 'sweep', stonewake: 'scatter', palm: 'rings' },
+  ),
+  'Turbine House': cast(
+    ['windows', 'beacon', 'notches', 'spillway', 'backwash', 'fill', 'rim', 'horizon'],
+    'nocturne', { windows: 'keys', beacon: 'sweep', notches: 'rings', spillway: 'surge' },
+  ),
+  'Mint Condition': cast(
+    ['guild', 'ore', 'wave', 'pattern', 'chute', 'shred', 'wind', 'key'],
+    'orbit', { guild: 'keys', wave: 'rings', pattern: 'sweep', shred: 'scatter' },
+  ),
+  'Static Bloom': cast(
+    ['demo', 'facets', 'pulse', 'patternlight', 'caps', 'pinch', 'stars', 'chroma'],
+    'orbit', { demo: 'trails', facets: 'rings', pulse: 'sweep', patternlight: 'keys', caps: 'snare' },
+  ),
+  'Sunset in Misprint': cast(
+    ['ink', 'dots', 'press', 'bowfall', 'ribbons', 'stone', 'sun', 'amber'],
+    'negative', { ink: 'snare', dots: 'sweep', press: 'keys', ribbons: 'rings' },
+  ),
+  'Bass Fissure': cast(
+    ['lava', 'crust', 'twist', 'pattern', 'ash', 'chute', 'key', 'rim'],
+    'syncopation', { lava: 'fire', crust: 'snare', twist: 'sweep', pattern: 'rings' },
+  ),
+  'Lunar Dub': cast(
+    ['mirror', 'cords', 'planet', 'cloud', 'grain', 'key', 'pour', 'longlight'],
+    'nocturne', { mirror: 'pluck', cords: 'sweep', planet: 'drone', pour: 'rings' },
+  ),
+  'The Last Chord': cast(
+    ['pulse', 'patternlight', 'demo', 'rapids', 'river', 'crest', 'froth', 'chroma'],
+    'orbit', { pulse: 'sweep', patternlight: 'keys', demo: 'rings', rapids: 'surge' },
+  ),
+  'The Manta Garden': cast(
+    ['shoal', 'fins', 'reef', 'pool', 'shore', 'lacefall', 'threads', 'shade'],
+    'breath', { shoal: 'drone', fins: 'scatter', reef: 'trails' },
+  ),
+  'A Choir of Bells': cast(
+    ['shoal', 'fins', 'reef', 'pool', 'shore', 'chute', 'night', 'glow'],
+    'nocturne', { shoal: 'bells', fins: 'scatter', reef: 'choir' },
+  ),
+  'The Gilded Shoal': cast(
+    ['shoal', 'fins', 'reef', 'see', 'drift', 'airfall', 'shade', 'sun'],
+    'duet', { shoal: 'trails', fins: 'scatter', reef: 'pluck', see: 'ebb' },
+  ),
+  'Liberty After Rain': cast(
+    ['caps', 'spores', 'rain', 'fog', 'spill', 'pinch', 'rainpool', 'shade'],
+    'breath', { caps: 'crickets', spores: 'pluck', rain: 'scatter', fog: 'distance' },
+  ),
+  'Cubensis Cathedral': cast(
+    ['caps', 'spores', 'flies', 'chute', 'pinch', 'longlight', 'fill', 'glow'],
+    'nocturne', { caps: 'pluck', spores: 'choir', flies: 'crickets' },
+  ),
+  'Symbiotic Sea': cast(
+    ['shoal', 'fins', 'reef', 'caps', 'spores', 'shore', 'pool', 'night'],
+    'duet', { shoal: 'drone', fins: 'scatter', reef: 'trails', caps: 'crickets' },
+  ),
+  'Velvet Meridian': cast(
+    ['stars', 'moon', 'airfall', 'threads', 'longlight', 'night', 'haze', 'glow'],
+    'nocturne', { stars: 'scatter', moon: 'drone', longlight: 'trails' },
+  ),
+  'The Glass Observatory': cast(
+    ['planet', 'rings', 'moon', 'shoal', 'fins', 'reef', 'glitter', 'see'],
+    'orbit', { planet: 'hall', rings: 'drone', shoal: 'scatter', reef: 'surge' },
+  ),
+  'In the Shadow of Io': cast(
+    ['planet', 'moon', 'belts', 'twist', 'chute', 'pinch', 'stars', 'comb'],
+    'nocturne', { planet: 'hall', twist: 'drone', chute: 'surge' },
+  ),
+  'The Red Sacrament': cast(
+    ['eclipse', 'bats', 'spill', 'notches', 'splinter', 'stars', 'fill', 'chroma'],
+    'negative', { eclipse: 'distance', spill: 'surge', stars: 'choir' },
+  ),
+  'Cathedral of Ash': cast(
+    ['ritual', 'fire', 'sparks', 'ash', 'bats', 'fog', 'ribbons', 'fill'],
+    'nocturne', { ritual: 'bells', fire: 'fire', ash: 'distance' },
+  ),
+  'Soft Reset': cast(
+    ['n64', 'skip', 'stonewake', 'threads', 'spill', 'halos', 'stars', 'chroma'],
+    'syncopation', { n64: 'snare', skip: 'fills', stonewake: 'pluck' },
+  ),
+  'Three Winters': cast(
+    ['halo', 'arcs', 'flare', 'ice', 'airfall', 'crest', 'comb', 'liftblack'],
+    'duet', { arcs: 'hall', airfall: 'surge', crest: 'bubbles' },
+  ),
+  'Breakfast at 3 AM': cast(
+    ['toast', 'wingspan', 'heat', 'crt', 'bowfall', 'splinter', 'key', 'fill'],
+    'syncopation', { toast: 'snare', wingspan: 'fills', heat: 'drone' },
+  ),
 
-  'Last Window Awake': ['skyline', 'curtain', 'rain', 'glyph', 'grade', 'pool', 'night', 'flow'],
-  'Fish in the Monitor': ['shoal', 'fins', 'reef', 'tank', 'curtain', 'flow', 'pool', 'glow'],
-  'Rose Plotter': ['rose', 'petals', 'starflight', 'curtain', 'crt', 'spectrumlines', 'grade', 'glow'],
-  'The Night Watchman': ['spot', 'windows', 'beacon', 'tape', 'rain', 'flow', 'ribbons', 'night'],
-  'Butter Beyond Orion': ['toast', 'wingspan', 'heat', 'enamel', 'starflight', 'curtain', 'night', 'glow'],
-  'Iguazú Falls': ['rapids', 'river', 'flow', 'crest', 'white', 'birds', 'palm', 'pool'],
-  'Angel Falls': ['pinch', 'flow', 'plume', 'fog', 'spray', 'pool', 'stone', 'sun'],
-  'Yosemite Falls': ['flow', 'pinch', 'veil', 'white', 'plume', 'pool', 'stone', 'contrast'],
-  'Kaieteur Falls': ['river', 'rapids', 'crest', 'flow', 'fan', 'shred', 'pool', 'grade'],
-  'Skógafoss': ['flow', 'ribbons', 'shred', 'crest', 'white', 'pool', 'flare', 'contrast'],
-  'Dettifoss': ['ribbons', 'flow', 'shred', 'white', 'plume', 'spray', 'pool', 'contrast'],
-  'Seljalandsfoss': ['flare', 'pinch', 'flow', 'spray', 'plume', 'pool', 'sun', 'dusk'],
-  'Gullfoss': ['river', 'rapids', 'flow', 'ribbons', 'ice', 'crest', 'white', 'grade'],
-  'Plitvice Lakes': ['ribbons', 'flow', 'crest', 'white', 'pool', 'shore', 'wind', 'shade'],
-  'Havasu Falls': ['fan', 'flow', 'crest', 'spray', 'pool', 'shore', 'stone', 'grade'],
-  'Bản Giốc–Detian Falls': ['fan', 'flow', 'fog', 'crest', 'white', 'pool', 'wind', 'sun'],
-  'Jog Falls': ['ribbons', 'flow', 'rain', 'shred', 'white', 'pool', 'wind', 'shade'],
-  'Tugela Falls': ['pinch', 'flow', 'veil', 'plume', 'spray', 'pool', 'stone', 'dusk'],
-  'Sutherland Falls': ['flow', 'ribbons', 'rain', 'fog', 'spray', 'pool', 'wind', 'shade'],
-  'Rhine Falls': ['fan', 'flow', 'rapids', 'river', 'crest', 'white', 'spray', 'pool'],
-  'Shoshone Falls': ['ribbons', 'flow', 'crest', 'shred', 'plume', 'pool', 'sun', 'contrast'],
-  'Grand Canyon · The Lost Spillway': ['flow', 'fan', 'crest', 'white', 'mineral', 'pool', 'stone', 'sun'],
-  'Sahara · The Green Return': ['palm', 'frond', 'flare', 'fan', 'flow', 'pool', 'sun', 'contrast'],
-  'Giza · Nile Above the Stars': ['moon', 'stars', 'flow', 'pinch', 'pool', 'stone', 'key', 'fill'],
-  'Death Valley · Badwater Break': ['mineral', 'ribbons', 'flow', 'crest', 'pool', 'stone', 'shade', 'grade'],
+  'Last Window Awake': cast(
+    ['skyline', 'curtain', 'rain', 'glyph', 'chroma', 'rainpool', 'night', 'lacefall'],
+    'nocturne', { skyline: 'bells', curtain: 'drone', rain: 'scatter' },
+  ),
+  'Fish in the Monitor': cast(
+    ['shoal', 'fins', 'reef', 'tank', 'curtain', 'spill', 'see', 'glow'],
+    'breath', { fins: 'drone', reef: 'hall', tank: 'bubbles' },
+  ),
+  'Rose Plotter': cast(
+    ['rose', 'petals', 'starflight', 'curtain', 'crt', 'spectrumlines', 'grade', 'glow'],
+    'orbit', { rose: 'drone', petals: 'fills', starflight: 'scatter', spectrumlines: 'snare' },
+  ),
+  'The Night Watchman': cast(
+    ['spot', 'windows', 'beacon', 'tape', 'rain', 'spillway', 'notches', 'night'],
+    'nocturne', { spot: 'hall', windows: 'bells', rain: 'bubbles' },
+  ),
+  'Butter Beyond Orion': cast(
+    ['toast', 'wingspan', 'heat', 'enamel', 'starflight', 'curtain', 'night', 'glow'],
+    'orbit', { toast: 'trails', wingspan: 'drone', heat: 'scatter', starflight: 'reverse' },
+  ),
+  'Iguazú Falls': cast(
+    ['rapids', 'river', 'head', 'crest', 'froth', 'birds', 'palm', 'splinter'],
+    'surge', { rapids: 'bubbles', head: 'surge', birds: 'flock', palm: 'answers' },
+  ),
+  'Angel Falls': cast(
+    ['pinch', 'chute', 'plume', 'fog', 'spray', 'wakes', 'polish', 'sun'],
+    'breath', { chute: 'surge', plume: 'distance', spray: 'bubbles' },
+  ),
+  'Yosemite Falls': cast(
+    ['chute', 'pinch', 'veil', 'froth', 'plume', 'see', 'polish', 'liftblack'],
+    'surge', { chute: 'surge', veil: 'birds', froth: 'bubbles', plume: 'distance' },
+  ),
+  'Kaieteur Falls': cast(
+    ['river', 'rapids', 'crest', 'head', 'fan', 'shred', 'splinter', 'amber'],
+    'surge', { river: 'hall', head: 'surge', shred: 'bubbles' },
+  ),
+  'Skógafoss': cast(
+    ['spillway', 'channels', 'shred', 'crest', 'froth', 'splinter', 'flare', 'cobalt'],
+    'surge', { spillway: 'surge', shred: 'bubbles', crest: 'hall' },
+  ),
+  'Dettifoss': cast(
+    ['notches', 'head', 'shred', 'froth', 'plume', 'spray', 'splinter', 'liftblack'],
+    'surge', { head: 'surge', plume: 'distance', spray: 'bubbles' },
+  ),
+  'Seljalandsfoss': cast(
+    ['flare', 'pinch', 'chute', 'spray', 'plume', 'wakes', 'sun', 'dusk'],
+    'duet', { flare: 'hall', chute: 'surge', spray: 'bubbles' },
+  ),
+  'Gullfoss': cast(
+    ['river', 'rapids', 'head', 'notches', 'ice', 'crest', 'froth', 'cobalt'],
+    'surge', { rapids: 'bubbles', head: 'surge', ice: 'distance' },
+  ),
+  'Plitvice Lakes': cast(
+    ['threads', 'bowfall', 'crest', 'froth', 'pool', 'shore', 'wind', 'shade'],
+    'breath', { threads: 'scatter', bowfall: 'surge', froth: 'bubbles', wind: 'birds' },
+  ),
+  'Havasu Falls': cast(
+    ['fan', 'spill', 'crest', 'spray', 'pool', 'shore', 'polish', 'amber'],
+    'duet', { fan: 'hall', spill: 'surge', spray: 'bubbles', polish: 'birds' },
+  ),
+  'Bản Giốc–Detian Falls': cast(
+    ['fan', 'bowfall', 'fog', 'crest', 'kick', 'longlight', 'wind', 'sun'],
+    'breath', { fan: 'hall', bowfall: 'surge', wind: 'birds' },
+  ),
+  'Jog Falls': cast(
+    ['notches', 'bowfall', 'rain', 'shred', 'kick', 'rainpool', 'wind', 'shade'],
+    'surge', { notches: 'hall', rain: 'bubbles', kick: 'surge', wind: 'birds' },
+  ),
+  'Tugela Falls': cast(
+    ['pinch', 'wirefall', 'veil', 'plume', 'spray', 'wakes', 'stone', 'dusk'],
+    'breath', { wirefall: 'surge', plume: 'distance', spray: 'scatter' },
+  ),
+  'Sutherland Falls': cast(
+    ['chute', 'threads', 'rain', 'fog', 'spray', 'rainpool', 'wind', 'shade'],
+    'duet', { threads: 'hall', rain: 'bubbles', spray: 'surge', wind: 'birds' },
+  ),
+  'Rhine Falls': cast(
+    ['fan', 'head', 'rapids', 'river', 'crest', 'froth', 'spray', 'splinter'],
+    'surge', { fan: 'hall', head: 'surge', spray: 'bubbles' },
+  ),
+  'Shoshone Falls': cast(
+    ['notches', 'spillway', 'crest', 'shred', 'plume', 'splinter', 'sun', 'amber'],
+    'surge', { spillway: 'surge', shred: 'bubbles', plume: 'distance' },
+  ),
+  'Grand Canyon · The Lost Spillway': cast(
+    ['head', 'fan', 'crest', 'froth', 'mineral', 'see', 'stone', 'sun'],
+    'duet', { head: 'surge', fan: 'hall', froth: 'bubbles' },
+  ),
+  'Sahara · The Green Return': cast(
+    ['palm', 'frond', 'flare', 'fan', 'bowfall', 'longlight', 'sun', 'amber'],
+    'breath', { palm: 'birds', frond: 'crickets', flare: 'choir', longlight: 'trails' },
+  ),
+  'Giza · Nile Above the Stars': cast(
+    ['moon', 'stars', 'chute', 'pinch', 'longlight', 'polish', 'key', 'fill'],
+    'nocturne', { moon: 'choir', stars: 'scatter', longlight: 'trails', polish: 'pluck' },
+  ),
+  'Death Valley · Badwater Break': cast(
+    ['mineral', 'threads', 'spill', 'crest', 'see', 'polish', 'shade', 'liftblack'],
+    'negative', { mineral: 'hall', spill: 'surge', crest: 'bubbles' },
+  ),
 
-  'Everest · The White Stair': ['ice', 'snow', 'fog', 'halo', 'flow', 'pinch', 'stone', 'contrast'],
-  'Valles Marineris · First Rain': ['moon', 'rain', 'ribbons', 'flow', 'shred', 'pool', 'stone', 'dusk'],
-  'Yellowstone · Sky Vent': ['boil', 'vents', 'vapor', 'flow', 'pinch', 'pool', 'mineral', 'sun'],
-  'Antarctica · The Black Lead': ['ice', 'snow', 'fan', 'flow', 'crest', 'pool', 'stars', 'key'],
-  'Parhelion Survey, 1973': ['halo', 'arcs', 'flare', 'wind', 'pollen', 'flow', 'pool', 'grain'],
-  'The All-Night Substation': ['windows', 'beacon', 'tape', 'rain', 'ribbons', 'flow', 'fill', 'rim'],
-  'The Lake Keeps Minutes': ['ice', 'frost', 'snow', 'flow', 'mist', 'pool', 'key', 'contrast'],
-  'Warm Earth at Station Four': ['boil', 'vents', 'vapor', 'ripples', 'pool', 'key', 'stone', 'grade'],
-  'The Vacant Chair': ['eclipse', 'pinch', 'ash', 'flow', 'stars', 'key', 'rim', 'grade'],
-  'Seven Names Under Water': ['shoal', 'fins', 'reef', 'pool', 'flow', 'mist', 'fill', 'glow'],
-  'A Vote by Firelight': ['ritual', 'fire', 'sparks', 'fog', 'fan', 'flow', 'pool', 'rim'],
-  'The Field Without Us': ['moon', 'flies', 'fog', 'flow', 'wind', 'pool', 'stars', 'rim'],
-  'Windfall on Apricot Hill': ['ink', 'dots', 'autumn', 'wind', 'flare', 'fan', 'pool', 'contrast'],
-  'The Kingfisher Road': ['ink', 'press', 'birds', 'rapids', 'river', 'crest', 'flow', 'grade'],
-  'The Chanterelle Post': ['caps', 'spores', 'ink', 'dots', 'fog', 'flow', 'key', 'fill'],
-  'The Carp That Swallowed Summer': ['shoal', 'fins', 'reef', 'ink', 'press', 'pool', 'shore', 'contrast'],
-  'The Hailstone Stair': ['ink', 'dots', 'rain', 'ice', 'frost', 'flow', 'spray', 'shade'],
-  'Fire in the Seed Vault': ['fire', 'sparks', 'smoke', 'ink', 'dots', 'flow', 'pool', 'fill'],
-  'Islands of the Updraft': ['twist', 'wave', 'ink', 'press', 'flow', 'pool', 'wind', 'contrast'],
-  'A Thousand Green Tomorrows': ['skip', 'stonewake', 'birds', 'wind', 'fan', 'ink', 'dots', 'pool'],
-  'Vacancy in Flamingo Pink': ['tape', 'flare', 'palm', 'skip', 'stonewake', 'ribbons', 'pool', 'grade'],
-  'Westbound on the Canal': ['pulse', 'patternlight', 'rapids', 'current', 'river', 'palm', 'flow', 'rim'],
-  'Sawgrass Wiretap': ['flies', 'grass', 'fog', 'flow', 'pinch', 'pool', 'key', 'fill'],
-  'Operator at Lock Nine': ['windows', 'beacon', 'ink', 'dots', 'rain', 'fan', 'flow', 'rim'],
-  'The Bottomless Deep End': ['shoal', 'fins', 'reef', 'pool', 'shore', 'key', 'fill', 'rim'],
+  'Everest · The White Stair': cast(
+    ['ice', 'snow', 'fog', 'halo', 'lacefall', 'pinch', 'stone', 'cobalt'],
+    'breath', { ice: 'bells', snow: 'scatter', fog: 'distance', halo: 'drone' },
+  ),
+  'Valles Marineris · First Rain': cast(
+    ['moon', 'rain', 'notches', 'spill', 'shred', 'rainpool', 'stone', 'dusk'],
+    'breath', { moon: 'choir', rain: 'scatter', spill: 'surge' },
+  ),
+  'Yellowstone · Sky Vent': cast(
+    ['boil', 'vents', 'vapor', 'chute', 'pinch', 'see', 'mineral', 'sun'],
+    'surge', { boil: 'bubbles', vents: 'scatter', vapor: 'distance' },
+  ),
+  'Antarctica · The Black Lead': cast(
+    ['ice', 'snow', 'fan', 'lacefall', 'crest', 'comb', 'stars', 'key'],
+    'nocturne', { ice: 'pluck', snow: 'scatter', stars: 'choir' },
+  ),
+  'Parhelion Survey, 1973': cast(
+    ['halo', 'arcs', 'flare', 'wind', 'pollen', 'airfall', 'wakes', 'grain'],
+    'syncopation', { halo: 'drone', arcs: 'fills', flare: 'hall', wind: 'snare' },
+  ),
+  'The All-Night Substation': cast(
+    ['windows', 'beacon', 'tape', 'rain', 'notches', 'spillway', 'fill', 'rim'],
+    'syncopation', { windows: 'drone', beacon: 'fills', tape: 'snare', rain: 'surge' },
+  ),
+  'The Lake Keeps Minutes': cast(
+    ['ice', 'frost', 'snow', 'lacefall', 'mist', 'pool', 'key', 'liftblack'],
+    'negative', { ice: 'drone', frost: 'fills', snow: 'snare', mist: 'distance' },
+  ),
+  'Warm Earth at Station Four': cast(
+    ['boil', 'vents', 'vapor', 'ripples', 'splinter', 'key', 'polish', 'amber'],
+    'syncopation', { boil: 'bubbles', vents: 'fills', vapor: 'drone', ripples: 'snare' },
+  ),
+  'The Vacant Chair': cast(
+    ['eclipse', 'pinch', 'ash', 'chute', 'stars', 'key', 'rim', 'chroma'],
+    'nocturne', { eclipse: 'distance', pinch: 'drone', chute: 'surge' },
+  ),
+  'Seven Names Under Water': cast(
+    ['shoal', 'fins', 'reef', 'see', 'chute', 'mist', 'fill', 'glow'],
+    'breath', { shoal: 'drone', fins: 'fills', reef: 'hall', mist: 'snare' },
+  ),
+  'A Vote by Firelight': cast(
+    ['ritual', 'fire', 'emberspray', 'fog', 'fan', 'spill', 'backwash', 'rim'],
+    'duet', { ritual: 'bells', fire: 'fire', emberspray: 'snare', fog: 'drone' },
+  ),
+  'The Field Without Us': cast(
+    ['moon', 'flies', 'fog', 'airfall', 'wind', 'pool', 'stars', 'rim'],
+    'nocturne', { moon: 'bells', flies: 'drone', fog: 'reverse', stars: 'distance' },
+  ),
+  'Windfall on Apricot Hill': cast(
+    ['ink', 'dots', 'autumn', 'wind', 'flare', 'fan', 'splinter', 'amber'],
+    'negative', { dots: 'snare', autumn: 'crickets', wind: 'birds', flare: 'drone' },
+  ),
+  'The Kingfisher Road': cast(
+    ['ink', 'press', 'birds', 'rapids', 'river', 'crest', 'head', 'chroma'],
+    'syncopation', { ink: 'snare', press: 'drone', birds: 'flock', rapids: 'fills' },
+  ),
+  'The Chanterelle Post': cast(
+    ['caps', 'spores', 'ink', 'dots', 'fog', 'chute', 'key', 'fill'],
+    'duet', { caps: 'crickets', spores: 'bells', dots: 'drone', fog: 'distance' },
+  ),
+  'The Carp That Swallowed Summer': cast(
+    ['shoal', 'fins', 'reef', 'ink', 'press', 'pool', 'shore', 'amber'],
+    'negative', { shoal: 'drone', fins: 'fills', reef: 'hall', press: 'snare' },
+  ),
+  'The Hailstone Stair': cast(
+    ['ink', 'dots', 'rain', 'ice', 'frost', 'spill', 'spray', 'shade'],
+    'syncopation', { dots: 'fills', rain: 'snare', ice: 'drone', spray: 'bubbles' },
+  ),
+  'Fire in the Seed Vault': cast(
+    ['fire', 'emberspray', 'smoke', 'ink', 'dots', 'chute', 'splinter', 'fill'],
+    'duet', { fire: 'fire', emberspray: 'snare', smoke: 'drone', dots: 'fills' },
+  ),
+  'Islands of the Updraft': cast(
+    ['twist', 'wave', 'ink', 'press', 'wirefall', 'splinter', 'wind', 'liftblack'],
+    'orbit', { twist: 'drone', wave: 'fills', ink: 'snare', wind: 'birds' },
+  ),
+  'A Thousand Green Tomorrows': cast(
+    ['skip', 'stonewake', 'birds', 'wind', 'fan', 'ink', 'dots', 'halos'],
+    'syncopation', { skip: 'fills', stonewake: 'drone', birds: 'flock', wind: 'crickets' },
+  ),
+  'Vacancy in Flamingo Pink': cast(
+    ['tape', 'flare', 'palm', 'skip', 'stonewake', 'threads', 'halos', 'chroma'],
+    'negative', { tape: 'drone', flare: 'fills', palm: 'crickets', skip: 'snare' },
+  ),
+  'Westbound on the Canal': cast(
+    ['pulse', 'patternlight', 'rapids', 'current', 'river', 'palm', 'spillway', 'rim'],
+    'syncopation', { pulse: 'drone', patternlight: 'fills', rapids: 'snare', river: 'surge' },
+  ),
+  'Sawgrass Wiretap': cast(
+    ['flies', 'grass', 'fog', 'chute', 'pinch', 'rainpool', 'key', 'fill'],
+    'nocturne', { flies: 'crickets', grass: 'fills', fog: 'drone', key: 'snare' },
+  ),
+  'Operator at Lock Nine': cast(
+    ['windows', 'beacon', 'ink', 'dots', 'rain', 'fan', 'spillway', 'rim'],
+    'syncopation', { windows: 'drone', beacon: 'fills', ink: 'snare', rain: 'bubbles' },
+  ),
+  'The Bottomless Deep End': cast(
+    ['shoal', 'fins', 'reef', 'pool', 'shore', 'key', 'fill', 'rim'],
+    'duet', { shoal: 'drone', fins: 'fills', reef: 'hall', key: 'snare' },
+  ),
 
-  'Last Call at the Spillway': ['pulse', 'patternlight', 'skip', 'stonewake', 'palm', 'ribbons', 'pool', 'rim'],
-  'The Levee Burns': ['fire', 'sparks', 'smoke', 'rain', 'flow', 'ribbons', 'key', 'fill'],
-  'Dial Tone at Sunrise': ['birds', 'palm', 'frond', 'ribbons', 'flow', 'pool', 'sun', 'contrast'],
-  'Vesper Quay': ['signal', 'moon', 'fog', 'flies', 'flow', 'lamps', 'pool', 'night'],
-  'The Saltfern Mill': ['wheel', 'signal', 'fan', 'flow', 'spray', 'vines', 'pollen', 'pool'],
-  'Bellglass Sound': ['signal', 'shoal', 'fins', 'reef', 'flow', 'pool', 'key', 'fill'],
-  'The Two Moons of Rimewatch': ['signal', 'moon', 'planet', 'ice', 'snow', 'ribbons', 'fog', 'night'],
-  'The Clockmaker’s Well': ['dial', 'signal', 'flies', 'flow', 'ribbons', 'pool', 'lamps', 'sun'],
-  'The Tide That Climbs': ['wheel', 'signal', 'rain', 'lightning', 'flow', 'fan', 'fog', 'pool'],
-  'A Star Between the Shells': ['dial', 'signal', 'glitter', 'stars', 'ribbons', 'flow', 'pool', 'rim'],
-  'First Boat at Daybreak': ['wheel', 'signal', 'compass', 'flare', 'palm', 'flow', 'pool', 'contrast'],
-  'Single Thread': ['pinch', 'flow', 'veil', 'spray', 'plume', 'pool', 'stone', 'contrast'],
-  'Three Measures of Chalk': ['ribbons', 'flow', 'drift', 'crest', 'pool', 'shore', 'stone', 'grade'],
-  'Red at a Distance': ['moon', 'ice', 'frost', 'flow', 'crest', 'pool', 'stars', 'night'],
-  'The Sand Clock': ['sand', 'dune', 'pinch', 'flow', 'surge', 'pool', 'stone', 'dusk'],
-  'Nothing but Rings': ['ringskip', 'skip', 'stonewake', 'ripples', 'pool', 'rain', 'key', 'fill'],
-  'Unbroken Silver': ['mirror', 'cords', 'twist', 'flow', 'pool', 'key', 'fill', 'contrast'],
-  'Blue by Degrees': ['ice', 'frost', 'ribbons', 'flow', 'crest', 'key', 'fill', 'rim'],
-  'A Green Interval': ['pinch', 'flow', 'spray', 'plume', 'vines', 'pool', 'sun', 'contrast'],
-  'The Two Operators': ['key', 'rim', 'lamps', 'flareglass', 'pollen', 'flow', 'white', 'glow'],
-  'Sundog Passage': ['halo', 'arcs', 'flare', 'snow', 'ice', 'flow', 'pool', 'contrast'],
-  'Amber in the Bell Jar': ['glitter', 'glitterfall', 'pinch', 'flow', 'pool', 'key', 'lamps', 'glow'],
-  'Burning through the Glass': ['fire', 'sparks', 'smoke', 'ash', 'flow', 'pool', 'fill', 'lamps'],
-  'Ultraviolet Orchard': ['key', 'fill', 'lamps', 'caps', 'spores', 'vines', 'flow', 'pool'],
-  'Parallax at Dam Seven': ['windows', 'beacon', 'key', 'lamps', 'rain', 'flow', 'pool', 'night'],
+  'Last Call at the Spillway': cast(
+    ['pulse', 'patternlight', 'skip', 'stonewake', 'palm', 'ribbons', 'halos', 'rim'],
+    'syncopation', { pulse: 'drone', patternlight: 'fills', skip: 'snare', stonewake: 'hall' },
+  ),
+  'The Levee Burns': cast(
+    ['fire', 'emberspray', 'smoke', 'rain', 'spillway', 'notches', 'key', 'fill'],
+    'surge', { fire: 'fire', emberspray: 'snare', rain: 'fills', spillway: 'surge' },
+  ),
+  'Dial Tone at Sunrise': cast(
+    ['birds', 'palm', 'frond', 'threads', 'bowfall', 'comb', 'sun', 'amber'],
+    'duet', { birds: 'macaw', palm: 'fills', frond: 'snare', comb: 'drone' },
+  ),
+  'Single Thread': cast(
+    ['pinch', 'chute', 'veil', 'spray', 'plume', 'see', 'stone', 'liftblack'],
+    'breath', { chute: 'drone', veil: 'scatter', plume: 'distance' },
+  ),
+  'Three Measures of Chalk': cast(
+    ['ribbons', 'spill', 'drift', 'crest', 'pool', 'shore', 'polish', 'liftblack'],
+    'duet', { ribbons: 'hall', spill: 'bells', drift: 'bubbles' },
+  ),
+  'Red at a Distance': cast(
+    ['moon', 'ice', 'frost', 'wirefall', 'crest', 'pool', 'stars', 'night'],
+    'nocturne', { moon: 'choir', ice: 'pluck', frost: 'scatter', stars: 'bells' },
+  ),
+  'The Sand Clock': cast(
+    ['sand', 'dune', 'pinch', 'chute', 'surge', 'splinter', 'stone', 'dusk'],
+    'syncopation', { sand: 'scatter', dune: 'sweep', pinch: 'keys', surge: 'rings' },
+  ),
+  'Nothing but Rings': cast(
+    ['ringskip', 'skip', 'stonewake', 'ripples', 'longlight', 'rain', 'key', 'fill'],
+    'orbit', { ringskip: 'rings', skip: 'accent', stonewake: 'drone', ripples: 'pluck', rain: 'scatter' },
+  ),
+  'Unbroken Silver': cast(
+    ['mirror', 'cords', 'twist', 'wirefall', 'comb', 'key', 'fill', 'liftblack'],
+    'negative', { mirror: 'pluck', cords: 'choir', twist: 'trails' },
+  ),
+  'Blue by Degrees': cast(
+    ['ice', 'frost', 'threads', 'lacefall', 'crest', 'key', 'fill', 'rim'],
+    'duet', { ice: 'pluck', frost: 'scatter', threads: 'bells', crest: 'drone' },
+  ),
+  'A Green Interval': cast(
+    ['pinch', 'chute', 'spray', 'plume', 'vines', 'see', 'sun', 'contrast'],
+    'breath', { chute: 'chant', spray: 'scatter', plume: 'vowels', vines: 'birds' },
+  ),
+  'The Two Operators': cast(
+    ['key', 'rim', 'lamps', 'flareglass', 'pollen', 'spill', 'froth', 'glow'],
+    'duet', { key: 'rings', rim: 'accent', lamps: 'drone', flareglass: 'snare', pollen: 'scatter' },
+  ),
+  'Sundog Passage': cast(
+    ['halo', 'arcs', 'flare', 'snow', 'ice', 'airfall', 'pool', 'liftblack'],
+    'breath', { halo: 'bells', arcs: 'drone', snow: 'scatter', ice: 'pluck' },
+  ),
+  'Amber in the Bell Jar': cast(
+    ['glitter', 'glitterfall', 'pinch', 'spill', 'longlight', 'key', 'lamps', 'glow'],
+    'nocturne', { glitter: 'scatter', glitterfall: 'choir', spill: 'surge', lamps: 'trails' },
+  ),
+  'Burning through the Glass': cast(
+    ['fire', 'emberspray', 'smoke', 'ash', 'spill', 'longlight', 'fill', 'lamps'],
+    'surge', { fire: 'fire', emberspray: 'scatter', smoke: 'drone', ash: 'bells' },
+  ),
+  'Ultraviolet Orchard': cast(
+    ['key', 'fill', 'lamps', 'caps', 'spores', 'vines', 'airfall', 'see'],
+    'nocturne', { key: 'drone', fill: 'scatter', lamps: 'trails', caps: 'pluck' },
+  ),
+  'Parallax at Dam Seven': cast(
+    ['windows', 'beacon', 'key', 'lamps', 'rain', 'spillway', 'rainpool', 'night'],
+    'syncopation', { windows: 'choir', beacon: 'sweep', key: 'keys', rain: 'scatter' },
+  ),
 
-  'The Aperture Opens': ['flare', 'palm', 'frond', 'fan', 'flow', 'spray', 'pool', 'sun'],
-  'Runway beneath the Tide': ['skip', 'stonewake', 'ringskip', 'pool', 'flow', 'lamps', 'rim', 'night'],
-  'Green Screen at the End of the World': ['code', 'glyphs', 'rain', 'flow', 'fan', 'pool', 'key', 'grade'],
-  'Executive Aquarium': ['tank', 'fishbowl', 'skyline', 'curtain', 'flow', 'pool', 'key', 'fill'],
-  'Nothing on Channel Three': ['ribbonscope', 'rainbow', 'crt', 'mix', 'plasma', 'flow', 'curtain', 'grade'],
-  'The Diner at Light Speed': ['tunnel', 'starflight', 'toast', 'wingspan', 'enamel', 'flow', 'ribbons', 'key'],
-  'Escape Key Observatory': ['code', 'glyphs', 'signal', 'flow', 'fan', 'pool', 'key', 'glow'],
-  'Ninety-Nine Open Windows': ['code', 'glyphs', 'toast', 'wingspan', 'heat', 'enamel', 'flow', 'grade'],
-  'Last Screen before Sleep': ['rose', 'petals', 'ribbonscope', 'tunnel', 'spectrumlines', 'curtain', 'flow', 'glow'],
-  'Under the Mango Trees': ['birds', 'wings', 'palm', 'frond', 'flow', 'river', 'pool', 'sun'],
-  'Bees in the Amp': ['mix', 'sugar', 'wave', 'glitter', 'glitterfall', 'flare', 'pool', 'dusk'],
-  'Through the Other Side': ['mix', 'pattern', 'warp', 'fan', 'plasma', 'flow', 'key', 'fill'],
-  'The Spores Have Clocks': ['caps', 'spores', 'glitter', 'glitterfall', 'rain', 'flow', 'pool', 'focus'],
-  'Shallow End, 3:17 AM': ['tape', 'grain', 'palm', 'ribbons', 'flow', 'pool', 'fill', 'dusk'],
-  'Garden on the Switchboard': ['vines', 'windows', 'beacon', 'flow', 'shred', 'pool', 'sun', 'contrast'],
-  'Canticle for an Empty Roof': ['vines', 'flow', 'pinch', 'spray', 'pool', 'stone', 'sun', 'dusk'],
-  'The Choir below the Dam': ['windows', 'beacon', 'flow', 'pinch', 'spray', 'pool', 'stars', 'night'],
-  'Lanterns after Rain': ['glitter', 'glitterfall', 'lamps', 'flow', 'fan', 'pool', 'key', 'fill'],
-  'The Birds Answer First': ['birds', 'wings', 'palm', 'flow', 'wind', 'white', 'pool', 'shade'],
-  'Divine Moment of Truth': ['demo', 'facets', 'pattern', 'planes', 'whirl', 'glitter', 'plasma', 'grade'],
-  'Prism Tide': ['whirl', 'demo', 'prism', 'flow', 'crest', 'pool', 'key', 'fill'],
-  'Folded Halo': ['demo', 'facets', 'warp', 'pattern', 'mix', 'mirror', 'cords', 'grade'],
-  'Clear Return': ['flow', 'crest', 'white', 'pool', 'glitter', 'birds', 'sun', 'contrast'],
-  'Into K-Space': ['windows', 'beacon', 'lamps', 'key', 'rim', 'flow', 'ribbons', 'pool'],
+  'The Aperture Opens': cast(
+    ['flare', 'palm', 'frond', 'fan', 'spill', 'spray', 'longlight', 'sun'],
+    'breath', { flare: 'trails', palm: 'sweep', frond: 'drone', spray: 'scatter' },
+  ),
+  'Runway beneath the Tide': cast(
+    ['skip', 'stonewake', 'ringskip', 'halos', 'chute', 'lamps', 'rim', 'night'],
+    'nocturne', { skip: 'bubbles', stonewake: 'drone', chute: 'surge', lamps: 'distance' },
+  ),
+  'Green Screen at the End of the World': cast(
+    ['code', 'glyphs', 'rain', 'spill', 'fan', 'rainpool', 'key', 'chroma'],
+    'negative', { code: 'bells', glyphs: 'choir', rain: 'scatter', spill: 'surge' },
+  ),
+  'Executive Aquarium': cast(
+    ['tank', 'fishbowl', 'skyline', 'curtain', 'spill', 'see', 'key', 'fill'],
+    'duet', { tank: 'bubbles', fishbowl: 'drone', skyline: 'pluck' },
+  ),
+  'Nothing on Channel Three': cast(
+    ['ribbonscope', 'rainbow', 'crt', 'mix', 'plasma', 'airfall', 'curtain', 'chroma'],
+    'orbit', { ribbonscope: 'drone', rainbow: 'fills', crt: 'snare', mix: 'scatter' },
+  ),
+  'The Diner at Light Speed': cast(
+    ['tunnel', 'starflight', 'toast', 'wingspan', 'enamel', 'spill', 'ribbons', 'key'],
+    'syncopation', { tunnel: 'rings', starflight: 'sweep', toast: 'snare', wingspan: 'keys' },
+  ),
+  'Escape Key Observatory': cast(
+    ['code', 'glyphs', 'signal', 'airfall', 'fan', 'longlight', 'key', 'glow'],
+    'nocturne', { code: 'keys', glyphs: 'sweep', signal: 'choir', longlight: 'trails' },
+  ),
+  'Ninety-Nine Open Windows': cast(
+    ['code', 'glyphs', 'toast', 'wingspan', 'heat', 'enamel', 'spillway', 'chroma'],
+    'syncopation', { code: 'snare', glyphs: 'fills', toast: 'drone', wingspan: 'scatter' },
+  ),
+  'Last Screen before Sleep': cast(
+    ['rose', 'petals', 'ribbonscope', 'tunnel', 'spectrumlines', 'curtain', 'lacefall', 'glow'],
+    'breath', { rose: 'drone', petals: 'scatter', ribbonscope: 'bells', spectrumlines: 'pluck' },
+  ),
+  'Under the Mango Trees': cast(
+    ['birds', 'wings', 'palm', 'frond', 'airfall', 'river', 'see', 'sun'],
+    'duet', { birds: 'calls', wings: 'keys', palm: 'rings', frond: 'scatter' },
+  ),
+  'Bees in the Amp': cast(
+    ['mix', 'sugar', 'wave', 'glitter', 'glitterfall', 'flare', 'pool', 'dusk'],
+    'orbit', { mix: 'keys', sugar: 'sweep', wave: 'rings', glitter: 'scatter', glitterfall: 'bells' },
+  ),
+  'Through the Other Side': cast(
+    ['mix', 'pattern', 'warp', 'fan', 'plasma', 'spill', 'key', 'fill'],
+    'negative', { mix: 'keys', pattern: 'sweep', warp: 'rings', plasma: 'snare' },
+  ),
+  'The Spores Have Clocks': cast(
+    ['caps', 'spores', 'glitter', 'glitterfall', 'rain', 'chute', 'rainpool', 'focus'],
+    'syncopation', { caps: 'keys', spores: 'sweep', glitter: 'scatter', glitterfall: 'rings', rain: 'snare' },
+  ),
+  'Shallow End, 3:17 AM': cast(
+    ['tape', 'grain', 'palm', 'threads', 'spill', 'longlight', 'fill', 'dusk'],
+    'nocturne', { tape: 'reverse', grain: 'sweep', palm: 'drone', longlight: 'trails' },
+  ),
+  'Garden on the Switchboard': cast(
+    ['vines', 'windows', 'beacon', 'spillway', 'shred', 'backwash', 'sun', 'amber'],
+    'duet', { vines: 'chant', windows: 'sweep', beacon: 'keys', shred: 'scatter' },
+  ),
+  'Canticle for an Empty Roof': cast(
+    ['vines', 'chute', 'pinch', 'spray', 'wakes', 'polish', 'sun', 'dusk'],
+    'breath', { vines: 'vowels', chute: 'chant', spray: 'bubbles' },
+  ),
+  'The Choir below the Dam': cast(
+    ['windows', 'beacon', 'spillway', 'pinch', 'spray', 'wakes', 'stars', 'night'],
+    'nocturne', { windows: 'drone', beacon: 'chant', spillway: 'surge', spray: 'vowels' },
+  ),
+  'Lanterns after Rain': cast(
+    ['glitter', 'glitterfall', 'lamps', 'airfall', 'fan', 'longlight', 'key', 'fill'],
+    'nocturne', { glitter: 'bells', glitterfall: 'chant', lamps: 'vowels', longlight: 'trails' },
+  ),
+  'The Birds Answer First': cast(
+    ['birds', 'wings', 'palm', 'spill', 'wind', 'froth', 'see', 'shade'],
+    'duet', { birds: 'flock', wings: 'answers', palm: 'crickets', wind: 'chant', froth: 'scatter' },
+  ),
+  'Divine Moment of Truth': cast(
+    ['demo', 'facets', 'pattern', 'planes', 'whirl', 'glitter', 'plasma', 'chroma'],
+    'orbit', { demo: 'vowels', facets: 'chant', pattern: 'drone', whirl: 'trails', glitter: 'scatter' },
+  ),
+  'Prism Tide': cast(
+    ['whirl', 'demo', 'prism', 'spill', 'crest', 'splinter', 'key', 'fill'],
+    'orbit', { whirl: 'rings', demo: 'sweep', prism: 'keys', splinter: 'trails' },
+  ),
+  'Folded Halo': cast(
+    ['demo', 'facets', 'warp', 'pattern', 'mix', 'mirror', 'cords', 'chroma'],
+    'orbit', { demo: 'rings', facets: 'keys', warp: 'trails', pattern: 'sweep', mirror: 'pluck' },
+  ),
+  'Clear Return': cast(
+    ['spill', 'crest', 'kick', 'see', 'glitter', 'birds', 'sun', 'liftblack'],
+    'surge', { spill: 'surge', kick: 'scatter', birds: 'calls', sun: 'chant' },
+  ),
+  'Into K-Space': cast(
+    ['windows', 'beacon', 'lamps', 'key', 'rim', 'spillway', 'notches', 'backwash'],
+    'nocturne', { windows: 'bells', beacon: 'sweep', lamps: 'keys', notches: 'rings' },
+  ),
 
-  'Broken Orbit Club': ['whirl', 'warp', 'pattern', 'twist', 'flow', 'pool', 'grade', 'glow'],
-  'The Floor Drops Out': ['code', 'glyphs', 'demo', 'facets', 'pattern', 'warp', 'mix', 'plasma'],
-  'Pale Blue Exit Sign': ['tape', 'skip', 'stonewake', 'palm', 'flow', 'pool', 'fill', 'trails'],
-  'The Blue Inheritance': ['lunar', 'disc', 'shards', 'shardlight', 'glitter', 'flies', 'fog', 'key'],
-  'The Threadbare Sky': ['fabric', 'silk', 'vines', 'ribbons', 'fog', 'glitter', 'pool', 'sun'],
-  'The Drowned Choir': ['shards', 'shardlight', 'fog', 'glitter', 'fan', 'rain', 'fill', 'glow'],
-  'The Bell of Rime': ['lunar', 'disc', 'ice', 'snow', 'pinch', 'flow', 'fog', 'rim'],
-  'The Mourning Mantle': ['fabric', 'silk', 'lunar', 'disc', 'fire', 'ash', 'flow', 'fog'],
-  'A Crown for the Deep': ['shards', 'shardlight', 'whirl', 'glitter', 'pinch', 'fog', 'rim', 'glow'],
-  'The Last Ferryman': ['signal', 'lunar', 'fabric', 'silk', 'flies', 'flow', 'fog', 'fill'],
-  'The Pale Flood': ['lunar', 'disc', 'fabric', 'silk', 'vines', 'flow', 'fog', 'fill'],
-  'The White Causeway': ['terrace', 'vines', 'palm', 'birds', 'flow', 'pool', 'key', 'fill'],
-  'The Twin Stairways': ['terrace', 'fan', 'flow', 'spray', 'pool', 'key', 'fill', 'rim'],
-  'Orchid Gate': ['terrace', 'vines', 'palm', 'flow', 'ribbons', 'pool', 'key', 'contrast'],
-  'The Flooded Ballcourt': ['terrace', 'vines', 'fan', 'rain', 'pool', 'key', 'fill', 'rim'],
-  'The Wind Gallery': ['terrace', 'vines', 'palm', 'flow', 'pool', 'key', 'fill', 'rim'],
-  'Splayed Upon the Chac Mool': ['terrace', 'vines', 'fog', 'pool', 'key', 'fill', 'rim', 'contrast'],
-  'Mercury · Quicksilver': ['planet', 'globe', 'mirror', 'cords', 'mix', 'flare', 'pool', 'contrast'],
-  'Venus · Sulfur Sky': ['planet', 'clouds', 'limb', 'hazeair', 'lava', 'crust', 'ash', 'flare'],
-  'Earth · The Blue Hour': ['planet', 'cloud', 'limb', 'flies', 'palm', 'flow', 'pool', 'night'],
-  'Mars · Rust Tide': ['planet', 'clouds', 'limb', 'sand', 'dune', 'ash', 'flare', 'key'],
-  'Jupiter · The Turning Sea': ['planet', 'moon', 'belts', 'twist', 'mix', 'whirl', 'pool', 'rim'],
-  'Saturn · Between the Rings': ['rings', 'planet', 'belts', 'limb', 'glitter', 'flow', 'ribbons', 'pool'],
-  'Uranus · Sideways Light': ['rings', 'planet', 'limb', 'ice', 'mix', 'plasma', 'pinch', 'glitter'],
-  'Neptune · Eye of the Wind': ['storm', 'planet', 'clouds', 'limb', 'mix', 'wave', 'fog', 'pool'],
+  'Broken Orbit Club': cast(
+    ['whirl', 'warp', 'pattern', 'twist', 'chute', 'splinter', 'grade', 'glow'],
+    'syncopation', { whirl: 'rings', warp: 'keys', pattern: 'sweep', twist: 'snare' },
+  ),
+  'The Floor Drops Out': cast(
+    ['code', 'glyphs', 'demo', 'facets', 'pattern', 'warp', 'mix', 'plasma'],
+    'negative', { code: 'rings', glyphs: 'scatter', demo: 'trails', facets: 'keys', pattern: 'sweep' },
+  ),
+  'Pale Blue Exit Sign': cast(
+    ['tape', 'skip', 'stonewake', 'palm', 'spill', 'halos', 'fill', 'trails'],
+    'duet', { tape: 'drone', skip: 'sweep', stonewake: 'bells', palm: 'rings' },
+  ),
+  'The Blue Inheritance': cast(
+    ['lunar', 'disc', 'shards', 'shardlight', 'glitter', 'flies', 'fog', 'key'],
+    'nocturne', { lunar: 'choir', shards: 'bells', shardlight: 'pluck', glitter: 'scatter' },
+  ),
+  'The Threadbare Sky': cast(
+    ['fabric', 'silk', 'vines', 'threads', 'fog', 'glitter', 'pool', 'sun'],
+    'breath', { fabric: 'drone', silk: 'chant', threads: 'vowels', glitter: 'scatter' },
+  ),
+  'The Drowned Choir': cast(
+    ['shards', 'shardlight', 'fog', 'glitter', 'fan', 'rain', 'fill', 'glow'],
+    'nocturne', { shardlight: 'chant', fog: 'choir', glitter: 'scatter', rain: 'vowels' },
+  ),
+  'The Bell of Rime': cast(
+    ['lunar', 'disc', 'ice', 'snow', 'pinch', 'chute', 'fog', 'rim'],
+    'duet', { lunar: 'chant', disc: 'vowels', ice: 'pluck', snow: 'scatter' },
+  ),
+  'The Mourning Mantle': cast(
+    ['fabric', 'silk', 'lunar', 'disc', 'fire', 'ash', 'chute', 'fog'],
+    'nocturne', { fabric: 'drone', silk: 'chant', lunar: 'vowels', fire: 'fire' },
+  ),
+  'A Crown for the Deep': cast(
+    ['shards', 'shardlight', 'whirl', 'glitter', 'pinch', 'fog', 'rim', 'glow'],
+    'orbit', { shards: 'bells', shardlight: 'choir', whirl: 'trails', glitter: 'scatter' },
+  ),
+  'The Last Ferryman': cast(
+    ['signal', 'lunar', 'fabric', 'silk', 'flies', 'lacefall', 'fog', 'fill'],
+    'nocturne', { signal: 'bells', lunar: 'scatter', fabric: 'choir', flies: 'pluck' },
+  ),
+  'The Pale Flood': cast(
+    ['lunar', 'disc', 'fabric', 'silk', 'vines', 'airfall', 'fog', 'fill'],
+    'breath', { lunar: 'chant', disc: 'vowels', fabric: 'drone', silk: 'bells' },
+  ),
+  'The White Causeway': cast(
+    ['terrace', 'vines', 'palm', 'birds', 'chute', 'see', 'key', 'fill'],
+    'duet', { terrace: 'drone', vines: 'crickets', palm: 'scatter', birds: 'calls' },
+  ),
+  'The Twin Stairways': cast(
+    ['terrace', 'fan', 'spillway', 'spray', 'wakes', 'key', 'fill', 'rim'],
+    'surge', { terrace: 'bells', fan: 'choir', spillway: 'surge', spray: 'scatter' },
+  ),
+  'Orchid Gate': cast(
+    ['terrace', 'vines', 'palm', 'bowfall', 'threads', 'see', 'key', 'amber'],
+    'breath', { terrace: 'pluck', vines: 'choir', palm: 'crickets' },
+  ),
+  'The Flooded Ballcourt': cast(
+    ['terrace', 'vines', 'fan', 'rain', 'rainpool', 'key', 'fill', 'rim'],
+    'surge', { terrace: 'hall', rain: 'bubbles', rainpool: 'surge' },
+  ),
+  'The Wind Gallery': cast(
+    ['terrace', 'vines', 'palm', 'lacefall', 'longlight', 'key', 'fill', 'rim'],
+    'nocturne', { terrace: 'distance', vines: 'choir', palm: 'crickets' },
+  ),
+  'Splayed Upon the Chac Mool': cast(
+    ['terrace', 'vines', 'fog', 'see', 'key', 'fill', 'rim', 'cobalt'],
+    'breath', { terrace: 'drone', vines: 'scatter', fog: 'distance', key: 'snare' },
+  ),
+  'Mercury · Quicksilver': cast(
+    ['planet', 'globe', 'mirror', 'cords', 'mix', 'flare', 'longlight', 'liftblack'],
+    'negative', { planet: 'trails', globe: 'choir', mirror: 'pluck', cords: 'bells' },
+  ),
+  'Venus · Sulfur Sky': cast(
+    ['planet', 'clouds', 'limb', 'hazeair', 'lava', 'crust', 'ash', 'flare'],
+    'surge', { planet: 'drone', clouds: 'hall', lava: 'fire' },
+  ),
+  'Earth · The Blue Hour': cast(
+    ['planet', 'cloud', 'limb', 'flies', 'palm', 'chute', 'comb', 'night'],
+    'nocturne', { planet: 'trails', cloud: 'reverse', limb: 'choir', flies: 'scatter' },
+  ),
+  'Mars · Rust Tide': cast(
+    ['planet', 'clouds', 'limb', 'sand', 'dune', 'ash', 'flare', 'key'],
+    'nocturne', { planet: 'trails', limb: 'choir', sand: 'scatter', dune: 'pluck' },
+  ),
+  'Jupiter · The Turning Sea': cast(
+    ['planet', 'moon', 'belts', 'twist', 'mix', 'whirl', 'splinter', 'rim'],
+    'orbit', { belts: 'scatter', twist: 'drone', whirl: 'surge' },
+  ),
+  'Saturn · Between the Rings': cast(
+    ['rings', 'planet', 'belts', 'limb', 'glitter', 'airfall', 'ribbons', 'longlight'],
+    'orbit', { rings: 'bells', planet: 'drone', belts: 'trails', glitter: 'scatter' },
+  ),
+  'Uranus · Sideways Light': cast(
+    ['rings', 'planet', 'limb', 'ice', 'mix', 'plasma', 'pinch', 'glitter'],
+    'duet', { rings: 'bells', planet: 'scatter', ice: 'pluck', mix: 'drone' },
+  ),
+  'Neptune · Eye of the Wind': cast(
+    ['storm', 'planet', 'clouds', 'limb', 'mix', 'wave', 'fog', 'splinter'],
+    'orbit', { storm: 'trails', clouds: 'reverse', limb: 'choir', wave: 'scatter' },
+  ),
 
-  'Blackwater Exchange': ['neon', 'barrel', 'drains', 'sludge', 'flow', 'rain', 'fog', 'skylinecity'],
-  'Caustic Violet': ['waste', 'mix', 'drains', 'neon', 'barrel', 'rain', 'flow', 'fog'],
-  'Last Watch': ['barrel', 'burn', 'sludge', 'mix', 'rain', 'flow', 'fog', 'rim'],
-  'Rain Debt': ['drains', 'waste', 'mix', 'neon', 'skylinecity', 'rain', 'flow', 'pool'],
-  'The Cobalt Works': ['drains', 'neon', 'skylinecity', 'waste', 'mix', 'flow', 'rain', 'fill'],
-  'Cloud Customs': ['cloudsea', 'cityair', 'skylinecity', 'neon', 'rapids', 'river', 'flow', 'pool'],
-  'Reservoir of Air': ['drains', 'cloudsea', 'cityair', 'skylinecity', 'neon', 'pool', 'fog', 'contrast'],
-  'After Closing': ['tubes', 'glaze', 'tiles', 'hall', 'flow', 'ribbons', 'pool', 'contrast'],
-  'Nine Steps Under': ['tubes', 'tiles', 'glaze', 'hall', 'flow', 'crest', 'pool', 'grade'],
-  'A Room for Noon': ['tiles', 'glaze', 'tubes', 'ribbons', 'flow', 'pool', 'sun', 'contrast'],
-  'The Wrong Floor': ['tubes', 'fault', 'tiles', 'hall', 'fan', 'flow', 'pool', 'glow'],
-  'The Other End': ['hall', 'tiles', 'glaze', 'fault', 'tubes', 'ripples', 'pool', 'contrast'],
-  'The Singing Spine': ['machinery', 'alloy', 'mirror', 'cords', 'flow', 'pool', 'fog', 'key'],
-  'Amber Lens': ['machinery', 'alloy', 'iris', 'cityair', 'flow', 'spray', 'fog', 'rim'],
-  'The Brine Organ': ['machinery', 'alloy', 'iris', 'flow', 'ribbons', 'fog', 'pool', 'fill'],
-  'Salvage Weather': ['drive', 'machinery', 'alloy', 'cityair', 'flow', 'fog', 'key', 'rim'],
-  'Weld Light': ['drive', 'machinery', 'alloy', 'mix', 'rain', 'flow', 'fog', 'rim'],
-  'The Last Dry Dock': ['drive', 'machinery', 'alloy', 'cityair', 'flow', 'fog', 'pool', 'contrast'],
-  'Double Exposure': ['second', 'sunlight2', 'flare', 'flow', 'fan', 'crest', 'pool', 'contrast'],
+  'Blackwater Exchange': cast(
+    ['neon', 'barrel', 'drains', 'sludge', 'spillway', 'rain', 'fog', 'skylinecity'],
+    'syncopation', { neon: 'drone', barrel: 'accent', drains: 'snare', rain: 'scatter' },
+  ),
+  'Caustic Violet': cast(
+    ['waste', 'mix', 'drains', 'neon', 'barrel', 'rain', 'spillway', 'fog'],
+    'negative', { waste: 'drone', mix: 'fills', drains: 'snare', neon: 'scatter' },
+  ),
+  'Last Watch': cast(
+    ['barrel', 'burn', 'sludge', 'mix', 'rain', 'spillway', 'fog', 'rim'],
+    'duet', { barrel: 'fire', burn: 'choir', rain: 'scatter', spillway: 'surge' },
+  ),
+  'Rain Debt': cast(
+    ['drains', 'waste', 'mix', 'neon', 'skylinecity', 'rain', 'spillway', 'rainpool'],
+    'syncopation', { drains: 'surge', waste: 'bells', neon: 'drone', rain: 'scatter' },
+  ),
+  'The Cobalt Works': cast(
+    ['drains', 'neon', 'skylinecity', 'waste', 'mix', 'spillway', 'rain', 'fill'],
+    'syncopation', { drains: 'snare', neon: 'drone', skylinecity: 'fills', rain: 'scatter' },
+  ),
+  'Cloud Customs': cast(
+    ['cloudsea', 'cityair', 'skylinecity', 'neon', 'rapids', 'river', 'spillway', 'splinter'],
+    'orbit', { cloudsea: 'choir', cityair: 'scatter', skylinecity: 'bells', neon: 'trails' },
+  ),
+  'Reservoir of Air': cast(
+    ['drains', 'cloudsea', 'cityair', 'skylinecity', 'neon', 'longlight', 'fog', 'liftblack'],
+    'breath', { drains: 'bubbles', cloudsea: 'scatter', cityair: 'drone', skylinecity: 'bells' },
+  ),
+  'After Closing': cast(
+    ['tubes', 'glaze', 'tiles', 'hall', 'spill', 'threads', 'longlight', 'cobalt'],
+    'nocturne', { tubes: 'drone', glaze: 'scatter', hall: 'distance' },
+  ),
+  'Nine Steps Under': cast(
+    ['tubes', 'tiles', 'glaze', 'hall', 'chute', 'crest', 'longlight', 'cobalt'],
+    'nocturne', { tubes: 'drone', tiles: 'chant', glaze: 'vowels', hall: 'trails' },
+  ),
+  'A Room for Noon': cast(
+    ['tiles', 'glaze', 'tubes', 'notches', 'spill', 'backwash', 'sun', 'liftblack'],
+    'duet', { tiles: 'pluck', glaze: 'sweep', tubes: 'keys', spill: 'surge' },
+  ),
+  'The Wrong Floor': cast(
+    ['tubes', 'fault', 'tiles', 'hall', 'fan', 'chute', 'splinter', 'glow'],
+    'negative', { tubes: 'trails', fault: 'choir', tiles: 'scatter', chute: 'surge' },
+  ),
+  'The Other End': cast(
+    ['hall', 'tiles', 'glaze', 'fault', 'tubes', 'ripples', 'longlight', 'cobalt'],
+    'nocturne', { hall: 'distance', tiles: 'choir', fault: 'pluck', tubes: 'bells' },
+  ),
+  'The Singing Spine': cast(
+    ['machinery', 'alloy', 'mirror', 'cords', 'wirefall', 'longlight', 'fog', 'key'],
+    'syncopation', { machinery: 'drone', alloy: 'scatter', mirror: 'pluck', fog: 'distance' },
+  ),
+  'Amber Lens': cast(
+    ['machinery', 'alloy', 'iris', 'cityair', 'spillway', 'spray', 'fog', 'rim'],
+    'duet', { machinery: 'bells', iris: 'choir', spray: 'scatter', fog: 'trails' },
+  ),
+  'The Brine Organ': cast(
+    ['machinery', 'alloy', 'iris', 'spillway', 'ribbons', 'fog', 'comb', 'fill'],
+    'syncopation', { machinery: 'drone', alloy: 'fills', iris: 'snare', spillway: 'surge' },
+  ),
+  'Salvage Weather': cast(
+    ['drive', 'machinery', 'alloy', 'cityair', 'spillway', 'fog', 'key', 'rim'],
+    'syncopation', { drive: 'snare', machinery: 'choir', alloy: 'fills', fog: 'scatter' },
+  ),
+  'Weld Light': cast(
+    ['drive', 'machinery', 'alloy', 'mix', 'rain', 'spillway', 'fog', 'rim'],
+    'duet', { drive: 'snare', machinery: 'fills', mix: 'drone', rain: 'bubbles' },
+  ),
+  'The Last Dry Dock': cast(
+    ['drive', 'machinery', 'alloy', 'cityair', 'spillway', 'fog', 'wakes', 'amber'],
+    'nocturne', { drive: 'fills', machinery: 'scatter', alloy: 'snare', spillway: 'surge' },
+  ),
+  'Double Exposure': cast(
+    ['second', 'sunlight2', 'flare', 'airfall', 'fan', 'crest', 'longlight', 'liftblack'],
+    'duet', { second: 'drone', sunlight2: 'chant', flare: 'vowels', crest: 'scatter' },
+  ),
 
-  'Evensong on Salt': ['second', 'sunlight2', 'mirror', 'cords', 'flow', 'pool', 'flare', 'grade'],
-  'Two Days on Cinder': ['second', 'sunlight2', 'lava', 'crust', 'flow', 'ribbons', 'flare', 'contrast'],
-  'Three Colors of Noon': ['second', 'third', 'sunlight2', 'sunlight3', 'flow', 'ribbons', 'flare', 'pool'],
-  'The Big Drip': ['mask', 'etch', 'mono', 'ink', 'dots', 'flow', 'pool', 'key'],
-  'The Apricot Sea': ['bands', 'ink', 'dots', 'press', 'second', 'sunlight2', 'flow', 'pool'],
-  'A Quiet Appetite': ['eyes', 'mask', 'etch', 'mono', 'ink', 'caps', 'ribbons', 'pool'],
-  'The Night Crew': ['hotink', 'mono', 'ink', 'dots', 'windows', 'mix', 'flow', 'contrast'],
-  'Inside the Petal': ['bands', 'ink', 'press', 'dots', 'whirl', 'plasma', 'caps', 'flow'],
-  'Soft Circuit': ['bands', 'ink', 'drive', 'machinery', 'caps', 'vines', 'flow', 'grade'],
-  'Water for Bones': ['mask', 'mono', 'etch', 'flow', 'crest', 'pool', 'stone', 'contrast'],
-  'A Measure of Rain': ['diagram', 'dial', 'signal', 'etch', 'mono', 'rain', 'flow', 'pool'],
-  'The Lacquer Garden': ['hotink', 'etch', 'mono', 'vines', 'caps', 'flow', 'pool', 'key'],
-  'The White Cut': ['mono', 'etch', 'tiles', 'tubes', 'flow', 'pool', 'key', 'fill'],
-  'Neon Mycelium': ['hotink', 'etch', 'mono', 'machinery', 'alloy', 'caps', 'flow', 'key'],
-  'Snow Above Stillwater': ['brush', 'canvas', 'pines', 'snow', 'flow', 'pinch', 'pool', 'contrast'],
-  'Two Little Pines': ['brush', 'canvas', 'pines', 'flow', 'fan', 'pool', 'sun', 'key'],
-  'The Last Warm Light': ['brush', 'canvas', 'pines', 'fog', 'ribbons', 'pool', 'key', 'contrast'],
-  'A Place for the Mist': ['brush', 'canvas', 'moon', 'signal', 'pines', 'fog', 'flow', 'pool'],
-  'Parrot Patrol': ['cel', 'pencil', 'birds', 'wings', 'palm', 'fan', 'flow', 'grade'],
-  'The Bronze Giant': ['eyes', 'mask', 'cel', 'pencil', 'flow', 'pool', 'key', 'fill'],
-  'A Lantern in the Rain': ['flies', 'signal', 'rain', 'cel', 'pencil', 'vines', 'flow', 'pool'],
-  'Tide at Daybreak': ['signal', 'flare', 'glitter', 'cel', 'pencil', 'flow', 'pool', 'contrast'],
-  'The Mill Without a Key': ['wheel', 'signal', 'ega', 'pixelsize', 'pines', 'flow', 'pool', 'key'],
+  'Evensong on Salt': cast(
+    ['second', 'sunlight2', 'mirror', 'cords', 'wirefall', 'longlight', 'flare', 'amber'],
+    'duet', { second: 'bells', sunlight2: 'sweep', mirror: 'pluck', cords: 'scatter' },
+  ),
+  'Two Days on Cinder': cast(
+    ['second', 'sunlight2', 'lava', 'crust', 'chute', 'channels', 'flare', 'amber'],
+    'surge', { second: 'drone', lava: 'fire', crust: 'scatter', channels: 'snare' },
+  ),
+  'Three Colors of Noon': cast(
+    ['second', 'third', 'sunlight2', 'sunlight3', 'airfall', 'channels', 'flare', 'comb'],
+    'duet', { second: 'choir', third: 'sweep', sunlight2: 'keys', sunlight3: 'rings' },
+  ),
+  'The Big Drip': cast(
+    ['fossil', 'etch', 'mono', 'ink', 'fang', 'chute', 'splinter', 'key'],
+    'negative', { fossil: 'rings', etch: 'sweep', mono: 'keys', fang: 'snare' },
+  ),
+  'The Apricot Sea': cast(
+    ['bands', 'ink', 'dots', 'press', 'second', 'sunlight2', 'spill', 'longlight'],
+    'negative', { bands: 'choir', ink: 'sweep', dots: 'rings', press: 'snare' },
+  ),
+  'A Quiet Appetite': cast(
+    ['eyes', 'mask', 'etch', 'mono', 'ink', 'caps', 'threads', 'pool'],
+    'duet', { mask: 'drone', etch: 'scatter', mono: 'distance', caps: 'crickets' },
+  ),
+  'The Night Crew': cast(
+    ['hotink', 'mono', 'ink', 'dots', 'windows', 'mix', 'spillway', 'liftblack'],
+    'negative', { hotink: 'bells', mono: 'scatter', ink: 'snare', dots: 'drone' },
+  ),
+  'Inside the Petal': cast(
+    ['bands', 'ink', 'press', 'dots', 'whirl', 'plasma', 'caps', 'airfall'],
+    'orbit', { bands: 'keys', ink: 'sweep', press: 'rings', whirl: 'trails' },
+  ),
+  'Soft Circuit': cast(
+    ['bands', 'ink', 'drive', 'machinery', 'caps', 'vines', 'spillway', 'chroma'],
+    'syncopation', { bands: 'choir', ink: 'sweep', drive: 'keys', machinery: 'scatter' },
+  ),
+  'Water for Bones': cast(
+    ['marrow', 'mono', 'etch', 'chute', 'fang', 'see', 'fossil', 'liftblack'],
+    'negative', { marrow: 'drone', mono: 'fills', etch: 'snare', fang: 'bubbles' },
+  ),
+  'A Measure of Rain': cast(
+    ['ripples', 'mist', 'sun', 'etch', 'mono', 'rain', 'spill', 'rainpool'],
+    'orbit', { ripples: 'vowels', mist: 'chant', sun: 'pluck', rain: 'scatter' },
+  ),
+  'The Lacquer Garden': cast(
+    ['hotink', 'etch', 'mono', 'vines', 'caps', 'chute', 'longlight', 'key'],
+    'negative', { hotink: 'bells', etch: 'chant', mono: 'vowels', caps: 'scatter' },
+  ),
+  'The White Cut': cast(
+    ['mono', 'etch', 'tiles', 'tubes', 'spill', 'splinter', 'key', 'fill'],
+    'negative', { mono: 'drone', etch: 'scatter', tiles: 'snare', tubes: 'fills' },
+  ),
+  'Neon Mycelium': cast(
+    ['hotink', 'etch', 'mono', 'machinery', 'alloy', 'caps', 'chute', 'key'],
+    'syncopation', { hotink: 'pluck', etch: 'scatter', machinery: 'drone', caps: 'trails' },
+  ),
+  'Snow Above Stillwater': cast(
+    ['brush', 'canvas', 'pines', 'snow', 'chute', 'pinch', 'longlight', 'cobalt'],
+    'breath', { brush: 'reverse', pines: 'drone', snow: 'scatter' },
+  ),
+  'Two Little Pines': cast(
+    ['brush', 'canvas', 'pines', 'airfall', 'fan', 'longlight', 'sun', 'key'],
+    'breath', { brush: 'reverse', canvas: 'choir', pines: 'birds', sun: 'answers' },
+  ),
+  'The Last Warm Light': cast(
+    ['brush', 'canvas', 'pines', 'fog', 'threads', 'longlight', 'key', 'amber'],
+    'nocturne', { brush: 'reverse', canvas: 'choir', pines: 'crickets', longlight: 'trails' },
+  ),
+  'A Place for the Mist': cast(
+    ['brush', 'canvas', 'moon', 'signal', 'pines', 'fog', 'chute', 'pool'],
+    'breath', { brush: 'reverse', canvas: 'drone', signal: 'bells', fog: 'distance' },
+  ),
+  'Parrot Patrol': cast(
+    ['cel', 'pencil', 'birds', 'wings', 'palm', 'fan', 'spill', 'chroma'],
+    'syncopation', { pencil: 'scatter', birds: 'macaw', wings: 'keys', palm: 'drone' },
+  ),
+  'The Bronze Giant': cast(
+    ['eyes', 'mask', 'cel', 'pencil', 'chute', 'comb', 'key', 'fill'],
+    'duet', { eyes: 'bells', mask: 'sweep', cel: 'keys', pencil: 'rings' },
+  ),
+  'A Lantern in the Rain': cast(
+    ['flies', 'signal', 'rain', 'cel', 'pencil', 'vines', 'chute', 'rainpool'],
+    'nocturne', { flies: 'bells', signal: 'chant', rain: 'scatter', vines: 'vowels' },
+  ),
+  'Tide at Daybreak': cast(
+    ['signal', 'flare', 'glitter', 'cel', 'pencil', 'spill', 'longlight', 'amber'],
+    'breath', { signal: 'vowels', flare: 'chant', glitter: 'scatter', pencil: 'drone' },
+  ),
+  'The Mill Without a Key': cast(
+    ['wheel', 'signal', 'ega', 'pixelsize', 'pines', 'spillway', 'splinter', 'key'],
+    'syncopation', { wheel: 'surge', signal: 'chant', ega: 'vowels', pixelsize: 'scatter' },
+  ),
 
-  'Customs on Europa': ['drive', 'machinery', 'planet', 'belts', 'ega', 'pixelsize', 'flow', 'pool'],
-  'First World.wrl': ['dial', 'signal', 'facets3d', 'plastic', 'skybands', 'flow', 'pool', 'key'],
-  'Wireframe Island': ['wire', 'facets3d', 'skybands', 'plastic', 'flow', 'ribbons', 'pool', 'fill'],
-  'Channel 85': ['neon', 'skylinecity', 'cityair', 'facets3d', 'plastic', 'skybands', 'flow', 'pool'],
-  'After the Test Card': ['bounce', 'checker', 'floor', 'facets3d', 'skybands', 'flow', 'pool', 'key'],
-  'The Last Bend': ['river', 'rapids', 'current', 'flow', 'crest', 'shred', 'spray', 'shade'],
-  'Clear Over the Lip': ['crest', 'roll', 'air', 'veil', 'flow', 'river', 'rapids', 'shade'],
-  'In the White Room': ['plume', 'spray', 'white', 'foamlines', 'drift', 'pool', 'sun', 'glow'],
-  'The Downstream Side': ['pool', 'ripples', 'shore', 'drift', 'flow', 'shred', 'crest', 'sun'],
-  'Rain at the Narrows': ['rain', 'fog', 'flow', 'ribbons', 'white', 'pool', 'vines', 'dusk'],
-  'Ice in the Blue Hour': ['ice', 'frost', 'snow', 'flow', 'crest', 'white', 'pool', 'key'],
-  'First Draw': ['sugar', 'syrup', 'honey', 'coil', 'flow', 'pinch', 'pool', 'shade'],
-  'Maple After Rain': ['sugar', 'syrup', 'honey', 'bubbles', 'river', 'crest', 'flow', 'sun'],
-  'Heather Honey': ['coil', 'sugar', 'syrup', 'honey', 'bubbles', 'flow', 'pool', 'shade'],
-  'Blackstrap Nocturne': ['sugar', 'syrup', 'honey', 'coil', 'pinch', 'flow', 'rim', 'glow'],
-  'Before the First Road': ['flies', 'pines', 'fog', 'glitter', 'flare', 'flow', 'pinch', 'pool'],
-  'The Court of White Leaves': ['vines', 'glitter', 'glitterfall', 'flare', 'ribbons', 'flow', 'pool', 'contrast'],
-  'The Drowned Forge': ['wheel', 'signal', 'ash', 'ribbons', 'flow', 'fog', 'key', 'rim'],
-  'The Oath Stones': ['lunar', 'disc', 'shards', 'shardlight', 'fog', 'flies', 'flow', 'pool'],
-  'The Red Mountain': ['lava', 'crust', 'fire', 'sparks', 'ash', 'lightning', 'flow', 'grade'],
-  'Beyond the Western Rain': ['signal', 'pines', 'fog', 'rain', 'flare', 'flow', 'pool', 'dusk'],
-  'Annex D': ['shapes', 'floor', 'facets3d', 'plastic', 'skybands', 'flow', 'pool', 'grade'],
-  'Temple of the Glowing Orb': ['temple', 'towerlight', 'wire', 'plastic', 'skybands', 'flow', 'pool', 'key'],
-  'The Windmill Demo': ['sails', 'towerlight', 'wire', 'facets3d', 'skybands', 'pines', 'flow', 'pool'],
-  'Towers on 28.8': ['towers', 'towerlight', 'floor', 'wire', 'skybands', 'flow', 'ribbons', 'pool'],
+  'Customs on Europa': cast(
+    ['drive', 'machinery', 'planet', 'belts', 'ega', 'pixelsize', 'chute', 'comb'],
+    'syncopation', { drive: 'rings', machinery: 'accent', planet: 'drone', ega: 'scatter' },
+  ),
+  'First World.wrl': cast(
+    ['shred', 'crest', 'facets3d', 'plastic', 'skybands', 'spill', 'longlight', 'key'],
+    'orbit', { shred: 'trails', crest: 'sweep', facets3d: 'keys', skybands: 'choir' },
+  ),
+  'Wireframe Island': cast(
+    ['wire', 'facets3d', 'skybands', 'plastic', 'spill', 'ribbons', 'splinter', 'fill'],
+    'syncopation', { wire: 'snare', facets3d: 'fills', skybands: 'drone', spill: 'surge' },
+  ),
+  'Channel 85': cast(
+    ['neon', 'skylinecity', 'cityair', 'facets3d', 'plastic', 'skybands', 'spillway', 'splinter'],
+    'negative', { neon: 'keys', skylinecity: 'sweep', cityair: 'choir', facets3d: 'snare' },
+  ),
+  'After the Test Card': cast(
+    ['bounce', 'checker', 'floor', 'facets3d', 'skybands', 'chute', 'comb', 'key'],
+    'syncopation', { bounce: 'snare', checker: 'fills', floor: 'scatter', skybands: 'drone' },
+  ),
+  'The Last Bend': cast(
+    ['river', 'rapids', 'current', 'head', 'crest', 'shred', 'spray', 'shade'],
+    'duet', { river: 'birds', rapids: 'choir', current: 'reverse', spray: 'scatter' },
+  ),
+  'Clear Over the Lip': cast(
+    ['crest', 'roll', 'air', 'veil', 'airfall', 'river', 'rapids', 'shade'],
+    'surge', { crest: 'hall', air: 'bubbles', airfall: 'surge' },
+  ),
+  'In the White Room': cast(
+    ['plume', 'spray', 'froth', 'foamlines', 'drift', 'splinter', 'sun', 'glow'],
+    'surge', { plume: 'distance', spray: 'surge', foamlines: 'bubbles' },
+  ),
+  'The Downstream Side': cast(
+    ['pool', 'ripples', 'shore', 'drift', 'spill', 'shred', 'crest', 'sun'],
+    'breath', { pool: 'ebb', ripples: 'drone', drift: 'bubbles' },
+  ),
+  'Rain at the Narrows': cast(
+    ['rain', 'fog', 'spill', 'notches', 'white', 'rainpool', 'vines', 'dusk'],
+    'duet', { rain: 'bubbles', fog: 'bells', spill: 'surge', vines: 'crickets' },
+  ),
+  'Ice in the Blue Hour': cast(
+    ['ice', 'frost', 'snow', 'airfall', 'crest', 'froth', 'longlight', 'key'],
+    'nocturne', { ice: 'pluck', frost: 'drone', snow: 'scatter' },
+  ),
+  'First Draw': cast(
+    ['sugar', 'syrup', 'maple', 'coil', 'wirefall', 'pinch', 'longlight', 'shade'],
+    'duet', { sugar: 'scatter', syrup: 'choir', maple: 'trails' },
+  ),
+  'Maple After Rain': cast(
+    ['sugar', 'syrup', 'maple', 'bubbles', 'river', 'crest', 'wirefall', 'sun'],
+    'duet', { sugar: 'surge', syrup: 'bells', bubbles: 'scatter', river: 'hall' },
+  ),
+  'Heather Honey': cast(
+    ['coil', 'sugar', 'syrup', 'honey', 'bubbles', 'wirefall', 'longlight', 'shade'],
+    'orbit', { coil: 'reverse', syrup: 'ebb', bubbles: 'scatter' },
+  ),
+  'Blackstrap Nocturne': cast(
+    ['sugar', 'syrup', 'honey', 'coil', 'pinch', 'wirefall', 'rim', 'glow'],
+    'nocturne', { sugar: 'drone', syrup: 'scatter', honey: 'pluck', coil: 'bubbles' },
+  ),
+  'Before the First Road': cast(
+    ['flies', 'pines', 'fog', 'glitter', 'flare', 'chute', 'pinch', 'pool'],
+    'breath', { flies: 'crickets', pines: 'choir', fog: 'distance', glitter: 'scatter' },
+  ),
+  'The Court of White Leaves': cast(
+    ['vines', 'glitter', 'glitterfall', 'flare', 'threads', 'spill', 'pool', 'amber'],
+    'nocturne', { vines: 'vowels', glitter: 'chant', flare: 'hall', spill: 'surge' },
+  ),
+  'The Drowned Forge': cast(
+    ['hammer', 'bellows', 'headrace', 'casting', 'spillway', 'froth', 'fog', 'rim'],
+    'syncopation', { hammer: 'hammer', bellows: 'chant', headrace: 'surge', casting: 'drone' },
+  ),
+  'The Oath Stones': cast(
+    ['lunar', 'disc', 'shards', 'shardlight', 'fog', 'flies', 'lacefall', 'longlight'],
+    'nocturne', { lunar: 'bells', disc: 'drone', shards: 'scatter', shardlight: 'pluck' },
+  ),
+  'The Red Mountain': cast(
+    ['lava', 'crust', 'fire', 'sparks', 'ash', 'lightning', 'chute', 'amber'],
+    'surge', { lava: 'fire', crust: 'drone', ash: 'distance', chute: 'surge' },
+  ),
+  'Beyond the Western Rain': cast(
+    ['signal', 'pines', 'fog', 'rain', 'flare', 'chute', 'rainpool', 'dusk'],
+    'nocturne', { signal: 'drone', pines: 'chant', fog: 'vowels', rain: 'scatter' },
+  ),
+  'Annex D': cast(
+    ['shapes', 'floor', 'facets3d', 'plastic', 'skybands', 'spill', 'splinter', 'cobalt'],
+    'orbit', { shapes: 'bells', floor: 'choir', facets3d: 'scatter', skybands: 'trails' },
+  ),
+  'Temple of the Glowing Orb': cast(
+    ['temple', 'towerlight', 'wire', 'plastic', 'skybands', 'chute', 'longlight', 'key'],
+    'duet', { temple: 'vowels', towerlight: 'chant', wire: 'hall', chute: 'surge' },
+  ),
+  'The Windmill Demo': cast(
+    ['sails', 'towerlight', 'wire', 'facets3d', 'skybands', 'pines', 'bowfall', 'wakes'],
+    'orbit', { sails: 'drone', towerlight: 'sweep', wire: 'keys', skybands: 'scatter' },
+  ),
+  'Towers on 28.8': cast(
+    ['towers', 'towerlight', 'floor', 'wire', 'skybands', 'spillway', 'channels', 'splinter'],
+    'syncopation', { towers: 'drone', towerlight: 'scatter', floor: 'fills', wire: 'snare' },
+  ),
 
-  'Space Two': ['ships', 'towerlight', 'planet', 'belts', 'facets3d', 'skybands', 'flow', 'pool'],
-  'Please Move the Mouse': ['tank', 'fishbowl', 'palm', 'frond', 'flow', 'pool', 'shore', 'sun'],
-  'The Last Two Points': ['planet', 'rings', 'moon', 'starflight', 'crt', 'flow', 'pool', 'dusk'],
-  'Somebody Left the Lights On': ['ships', 'towerlight', 'skyline', 'windup', 'crt', 'flow', 'pool', 'night'],
-  'Three Windows Past Midnight': ['cube', 'orbit', 'nib', 'rainbow', 'starclock', 'pool', 'flow', 'glow'],
-  'Rain on the Desktop': ['bubble', 'soapfilm', 'float', 'flow', 'crest', 'pool', 'sun', 'grade'],
-  'Phosphor Burn': ['interference', 'moire', 'latticeink', 'rainbow', 'curtain', 'flow', 'pool', 'glow'],
-  'Palette at the End of the Disk': ['interference', 'moire', 'latticeink', 'rainbow', 'crt', 'curtain', 'flow', 'pool'],
-  'Nobody at the Terminal': ['cube', 'orbit', 'nib', 'bubble', 'soapfilm', 'float', 'starflight', 'trails'],
-  'A Vein of Glass': ['julia', 'orbitpan', 'trap', 'fractal', 'lens', 'flow', 'pool', 'night'],
-  'Peacock Boundary': ['julia', 'orbitpan', 'trap', 'fractal', 'lens', 'flow', 'pool', 'grade'],
-  'The Copper Seahorse': ['seahorse', 'orbitpan', 'trap', 'fractal', 'lens', 'flow', 'pool', 'contrast'],
-  'Keel of the Burning Ship': ['burning', 'orbitpan', 'trap', 'fractal', 'lens', 'flow', 'pool', 'contrast'],
-  'Three Mouths of the River': ['cubic', 'orbitpan', 'trap', 'fractal', 'lens', 'flow', 'pool', 'glow'],
-  'Flood Control Room': ['seams', 'milljet', 'windows', 'beacon', 'flow', 'spray', 'pool', 'night'],
-  'Weathering Yard': ['rust', 'seams', 'blower', 'flow', 'crest', 'spray', 'pool', 'contrast'],
-  'Acid Test No. 5': ['runoff', 'barrel', 'waste', 'mix', 'enamelmill', 'rain', 'flow', 'pool'],
-  'Chromium Test Chamber': ['brushing', 'seams', 'blower', 'milljet', 'mirror', 'cords', 'key', 'rim'],
-  'Tile Works at Dawn': ['glazeplate', 'seams', 'rain', 'trails', 'flow', 'white', 'pool', 'shade'],
-  'Signal Check': ['colour', 'flow', 'spray', 'crest', 'pool', 'stars', 'key', 'glow'],
-  'A Voice in the Ferns': ['mist', 'wind', 'shade', 'flow', 'spray', 'crest', 'pool', 'sun'],
-  'Below the Kick': ['windows', 'beacon', 'flow', 'surge', 'white', 'ripples', 'pool', 'key'],
-  'Pinprick Rain': ['glitter', 'glitterfall', 'spray', 'flow', 'mist', 'ripples', 'pool', 'key'],
-  'The Colour of a Chord': ['colour', 'flow', 'pinch', 'white', 'pool', 'wind', 'sun', 'glow'],
-  'Hot Master': ['hotink', 'colour', 'spray', 'mist', 'flow', 'pool', 'key', 'contrast'],
+  'Space Two': cast(
+    ['ships', 'towerlight', 'planet', 'belts', 'facets3d', 'skybands', 'spill', 'comb'],
+    'orbit', { ships: 'trails', towerlight: 'fills', planet: 'drone', facets3d: 'snare' },
+  ),
+  'Please Move the Mouse': cast(
+    ['tank', 'fishbowl', 'palm', 'frond', 'spill', 'pool', 'shore', 'sun'],
+    'syncopation', { tank: 'bubbles', fishbowl: 'fills', palm: 'drone', frond: 'snare' },
+  ),
+  'The Last Two Points': cast(
+    ['planet', 'rings', 'moon', 'starflight', 'crt', 'spill', 'longlight', 'dusk'],
+    'nocturne', { planet: 'bells', rings: 'trails', moon: 'choir', starflight: 'scatter' },
+  ),
+  'Somebody Left the Lights On': cast(
+    ['ships', 'towerlight', 'skyline', 'windup', 'crt', 'spillway', 'backwash', 'night'],
+    'syncopation', { ships: 'rings', towerlight: 'sweep', skyline: 'keys', windup: 'snare' },
+  ),
+  'Three Windows Past Midnight': cast(
+    ['cube', 'orbit', 'phosphor', 'video', 'relay', 'longlight', 'chute', 'starclock'],
+    'orbit', { cube: 'hall', orbit: 'drone', longlight: 'ebb' },
+  ),
+  'Rain on the Desktop': cast(
+    ['bubble', 'soapfilm', 'float', 'lacefall', 'crest', 'see', 'sun', 'liftblack'],
+    'breath', { bubble: 'scatter', soapfilm: 'sweep', float: 'trails', see: 'ebb' },
+  ),
+  'Phosphor Burn': cast(
+    ['interference', 'moire', 'latticeink', 'rainbow', 'curtain', 'spill', 'splinter', 'glow'],
+    'negative', { interference: 'drone', moire: 'fills', latticeink: 'snare', rainbow: 'scatter' },
+  ),
+  'Palette at the End of the Disk': cast(
+    ['interference', 'moire', 'latticeink', 'rainbow', 'crt', 'curtain', 'chute', 'comb'],
+    'syncopation', { interference: 'scatter', moire: 'sweep', latticeink: 'keys', rainbow: 'bells' },
+  ),
+  'Nobody at the Terminal': cast(
+    ['cube', 'orbit', 'nib', 'bubble', 'soapfilm', 'float', 'starflight', 'trails'],
+    'orbit', { cube: 'drone', orbit: 'scatter', nib: 'snare', starflight: 'trails' },
+  ),
+  'A Vein of Glass': cast(
+    ['julia', 'orbitpan', 'trap', 'fractal', 'lens', 'chute', 'longlight', 'night'],
+    'duet', { orbitpan: 'trails', trap: 'sweep', fractal: 'choir', lens: 'scatter' },
+  ),
+  'Peacock Boundary': cast(
+    ['julia', 'orbitpan', 'trap', 'fractal', 'lens', 'spill', 'splinter', 'chroma'],
+    'surge', { julia: 'drone', orbitpan: 'scatter', trap: 'bells', fractal: 'snare' },
+  ),
+  'The Copper Seahorse': cast(
+    ['seahorse', 'orbitpan', 'trap', 'fractal', 'lens', 'wirefall', 'comb', 'amber'],
+    'orbit', { seahorse: 'trails', orbitpan: 'accent', trap: 'rings', fractal: 'choir' },
+  ),
+  'Keel of the Burning Ship': cast(
+    ['burning', 'orbitpan', 'trap', 'fractal', 'lens', 'spill', 'splinter', 'cobalt'],
+    'negative', { burning: 'reverse', orbitpan: 'drone', trap: 'scatter', lens: 'distance' },
+  ),
+  'Three Mouths of the River': cast(
+    ['cubic', 'orbitpan', 'trap', 'fractal', 'lens', 'airfall', 'wakes', 'glow'],
+    'orbit', { cubic: 'rings', orbitpan: 'accent', trap: 'snare', fractal: 'drone' },
+  ),
+  'Flood Control Room': cast(
+    ['seams', 'milljet', 'windows', 'beacon', 'spillway', 'spray', 'splinter', 'night'],
+    'syncopation', { seams: 'snare', milljet: 'fills', windows: 'drone', spray: 'scatter' },
+  ),
+  'Weathering Yard': cast(
+    ['rust', 'seams', 'blower', 'chute', 'crest', 'spray', 'splinter', 'amber'],
+    'duet', { rust: 'scatter', seams: 'choir', blower: 'trails', chute: 'surge' },
+  ),
+  'Acid Test No. 5': cast(
+    ['runoff', 'barrel', 'waste', 'mix', 'enamelmill', 'rain', 'spillway', 'rainpool'],
+    'surge', { runoff: 'surge', barrel: 'fills', waste: 'drone', mix: 'snare', rain: 'scatter' },
+  ),
+  'Chromium Test Chamber': cast(
+    ['brushing', 'seams', 'blower', 'milljet', 'mirror', 'cords', 'key', 'rim'],
+    'syncopation', { brushing: 'keys', seams: 'sweep', blower: 'rings', milljet: 'scatter', cords: 'snare' },
+  ),
+  'Tile Works at Dawn': cast(
+    ['glazeplate', 'seams', 'rain', 'trails', 'airfall', 'froth', 'rainpool', 'shade'],
+    'breath', { glazeplate: 'vowels', seams: 'chant', rain: 'scatter', trails: 'reverse' },
+  ),
+  'Signal Check': cast(
+    ['colour', 'chute', 'spray', 'crest', 'pool', 'stars', 'key', 'glow'],
+    'duet', { colour: 'hall', chute: 'bells', spray: 'bubbles' },
+  ),
+  'A Voice in the Ferns': cast(
+    ['mist', 'wind', 'shade', 'lacefall', 'spray', 'crest', 'see', 'sun'],
+    'breath', { mist: 'vowels', wind: 'chant', spray: 'scatter', see: 'trails' },
+  ),
+  'Below the Kick': cast(
+    ['windows', 'beacon', 'spillway', 'surge', 'froth', 'ripples', 'splinter', 'key'],
+    'surge', { windows: 'hall', beacon: 'drone', surge: 'surge', froth: 'bubbles' },
+  ),
+  'Pinprick Rain': cast(
+    ['glitter', 'glitterfall', 'spray', 'chute', 'mist', 'ripples', 'rainpool', 'key'],
+    'syncopation', { glitter: 'keys', glitterfall: 'sweep', spray: 'scatter', mist: 'trails', ripples: 'rings' },
+  ),
+  'The Colour of a Chord': cast(
+    ['colour', 'chute', 'pinch', 'froth', 'comb', 'wind', 'sun', 'glow'],
+    'duet', { colour: 'bells', chute: 'drone', froth: 'scatter' },
+  ),
+  'Hot Master': cast(
+    ['hotink', 'colour', 'spray', 'mist', 'spill', 'splinter', 'key', 'chroma'],
+    'negative', { hotink: 'snare', colour: 'sweep', spray: 'scatter', mist: 'reverse' },
+  ),
 
-  'One Step from the Edge': ['roll', 'crest', 'air', 'veil', 'shred', 'flow', 'shade', 'sun'],
-  'Cold Flow': ['fine', 'magnify', 'glass', 'sweep', 'crest', 'air', 'veil', 'slow'],
-  'First Light in Amber': ['fine', 'magnify', 'glass', 'bubbles', 'sugar', 'honey', 'slow', 'key'],
-  'A Pocket of Air': ['fine', 'magnify', 'sweep', 'bubbles', 'sugar', 'syrup', 'honey', 'key'],
-  'Heather Under Glass': ['fine', 'glass', 'sweep', 'bubbles', 'honey', 'syrup', 'slow', 'key'],
-  'The Last Molasses': ['fine', 'magnify', 'glass', 'bubbles', 'sugar', 'syrup', 'slow', 'rim'],
-  'Liquid Negative': ['fine', 'sweep', 'glass', 'mirror', 'cords', 'slow', 'key', 'fill'],
-  'The Sun at Your Back': ['bow', 'spectrum', 'flow', 'shred', 'white', 'pool', 'wind', 'shade'],
-  'A Bow by Moonlight': ['bow', 'spectrum', 'moonbow', 'flow', 'crest', 'white', 'pool', 'night'],
-  'Catchment': ['orbsize', 'satellites', 'lift', 'glassorb', 'prismorb', 'skin', 'breathorb', 'gloworb'],
-  'Two Bodies, One Shadow': ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
-  'Nickel Orchard': ['orbsize', 'satellites', 'join', 'silverorb', 'orbitdrop', 'lift', 'skin', 'breathorb'],
-  'Twelve Places at Midnight': ['ring', 'orbitdrop', 'orbsize', 'join', 'silverorb', 'prismorb', 'breathorb', 'gloworb'],
-  'Quadratic Bloom': ['orbsize', 'lift', 'glassorb', 'skin', 'julia', 'trap', 'fractal', 'gloworb'],
-  'Spare Parts for the Sun': ['orbitdrop', 'satellites', 'orbsize', 'ring', 'glassorb', 'prismorb', 'skin', 'gloworb'],
-  'Static in the Fruit Bowl': ['stretchorb', 'ring', 'join', 'orbitdrop', 'prismorb', 'skin', 'breathorb', 'silverorb'],
-  'Double Rainbow All the Way': ['doublearc','rayveil','flow','splitlight','fringes','white','wind','sun'],
-  'The Third Red Edge': ['fringes','splitlight','cone','shred','crest','flow','rayveil','shade'],
-  'Rain Returning to the Sea': ['paintarc','rain','doublearc','pool','flow','white','rayveil','sun'],
-  'The White Bow': ['fogbow','ice','rayveil','fog','flow','mist','pool','night'],
-  'Prism Motor': ['cone','paintarc','fringes','doublearc','flow','pool','shred','glow'],
-  'Moon Crossing the Spray': ['moonbow','rayveil','flow','splitlight','wind','pool','veil','night'],
-  'The Orchard Is Weightless': ['orbsize', 'ring', 'satellites', 'lift', 'orbitdrop', 'join', 'prismorb', 'skin'],
+  'One Step from the Edge': cast(
+    ['roll', 'crest', 'air', 'veil', 'shred', 'spillway', 'shade', 'sun'],
+    'surge', { roll: 'hall', crest: 'scatter', air: 'bubbles', shred: 'shower' },
+  ),
+  'Cold Flow': cast(
+    ['fine', 'magnify', 'glass', 'sweep', 'crest', 'air', 'veil', 'slow'],
+    'breath', { fine: 'distance', magnify: 'scatter', glass: 'reverse', air: 'bubbles' },
+  ),
+  'First Light in Amber': cast(
+    ['fine', 'magnify', 'glass', 'bubbles', 'sugar', 'maple', 'slow', 'key'],
+    'nocturne', { fine: 'trails', magnify: 'choir', bubbles: 'scatter', sugar: 'pluck' },
+  ),
+  'A Pocket of Air': cast(
+    ['fine', 'magnify', 'sweep', 'bubbles', 'sugar', 'syrup', 'maple', 'key'],
+    'duet', { magnify: 'bells', sweep: 'distance', bubbles: 'scatter', syrup: 'ebb' },
+  ),
+  'Heather Under Glass': cast(
+    ['fine', 'glass', 'sweep', 'bubbles', 'honey', 'syrup', 'slow', 'key'],
+    'breath', { fine: 'reverse', sweep: 'hall', bubbles: 'scatter', syrup: 'ebb' },
+  ),
+  'The Last Molasses': cast(
+    ['fine', 'magnify', 'glass', 'bubbles', 'sugar', 'syrup', 'slow', 'rim'],
+    'nocturne', { fine: 'drone', glass: 'pluck', bubbles: 'scatter', slow: 'surge' },
+  ),
+  'Liquid Negative': cast(
+    ['fine', 'sweep', 'glass', 'mirror', 'cords', 'slow', 'key', 'fill'],
+    'negative', { fine: 'drone', sweep: 'scatter', mirror: 'pluck', cords: 'trails' },
+  ),
+  'The Sun at Your Back': cast(
+    ['bow', 'spectrum', 'airfall', 'shred', 'kick', 'longlight', 'wind', 'shade'],
+    'surge', { airfall: 'surge', shred: 'scatter', wind: 'birds' },
+  ),
+  'A Bow by Moonlight': cast(
+    ['bow', 'spectrum', 'moonbow', 'spill', 'crest', 'froth', 'pool', 'night'],
+    'nocturne', { bow: 'distance', moonbow: 'crickets', spill: 'surge', froth: 'bubbles' },
+  ),
+  'Catchment': cast(
+    ['orbsize', 'satellites', 'lift', 'glassorb', 'prismorb', 'skin', 'breathorb', 'gloworb'],
+    'orbit', { orbsize: 'hall', satellites: 'sweep', lift: 'rings', glassorb: 'keys', skin: 'scatter' },
+  ),
+  'Two Bodies, One Shadow': cast(
+    ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
+    'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },
+  ),
+  'Nickel Orchard': cast(
+    ['orbsize', 'satellites', 'join', 'silverorb', 'orbitdrop', 'lift', 'skin', 'breathorb'],
+    'orbit', { satellites: 'pluck', silverorb: 'scatter', orbitdrop: 'sweep', lift: 'rings' },
+  ),
+  'Twelve Places at Midnight': cast(
+    ['ring', 'orbitdrop', 'orbsize', 'join', 'silverorb', 'prismorb', 'breathorb', 'gloworb'],
+    'orbit', { orbitdrop: 'sweep', orbsize: 'keys', silverorb: 'pluck', breathorb: 'rings' },
+  ),
+  'Quadratic Bloom': cast(
+    ['orbsize', 'lift', 'glassorb', 'skin', 'julia', 'trap', 'fractal', 'gloworb'],
+    'negative', { lift: 'scatter', glassorb: 'drone', julia: 'trails', trap: 'snare' },
+  ),
+  'Spare Parts for the Sun': cast(
+    ['orbitdrop', 'satellites', 'orbsize', 'ring', 'glassorb', 'prismorb', 'skin', 'gloworb'],
+    'orbit', { orbitdrop: 'sweep', satellites: 'bells', ring: 'rings', glassorb: 'pluck', skin: 'keys' },
+  ),
+  'Static in the Fruit Bowl': cast(
+    ['stretchorb', 'ring', 'join', 'orbitdrop', 'prismorb', 'skin', 'breathorb', 'silverorb'],
+    'syncopation', { stretchorb: 'sweep', ring: 'rings', orbitdrop: 'keys', prismorb: 'snare', breathorb: 'scatter' },
+  ),
+  'Double Rainbow All the Way': cast(
+    ['doublearc', 'rayveil', 'airfall', 'splitlight', 'fringes', 'froth', 'wind', 'sun'],
+    'duet', { doublearc: 'choir', rayveil: 'distance', splitlight: 'scatter', wind: 'birds' },
+  ),
+  'The Third Red Edge': cast(
+    ['fringes', 'splitlight', 'cone', 'shred', 'crest', 'lacefall', 'rayveil', 'shade'],
+    'orbit', { fringes: 'bells', splitlight: 'scatter', cone: 'drone', shred: 'bubbles' },
+  ),
+  'Rain Returning to the Sea': cast(
+    ['paintarc', 'rain', 'doublearc', 'rainpool', 'chute', 'kick', 'rayveil', 'sun'],
+    'breath', { paintarc: 'trails', rain: 'choir', doublearc: 'reverse', kick: 'surge' },
+  ),
+  'The White Bow': cast(
+    ['fogbow', 'ice', 'rayveil', 'fog', 'wirefall', 'mist', 'comb', 'night'],
+    'breath', { fogbow: 'drone', ice: 'bells', rayveil: 'trails', fog: 'reverse' },
+  ),
+  'Prism Motor': cast(
+    ['cone', 'paintarc', 'fringes', 'doublearc', 'spillway', 'splinter', 'shred', 'glow'],
+    'orbit', { cone: 'trails', paintarc: 'choir', fringes: 'scatter', doublearc: 'bells' },
+  ),
+  'Moon Crossing the Spray': cast(
+    ['moonbow', 'rayveil', 'lacefall', 'splitlight', 'wind', 'longlight', 'veil', 'night'],
+    'nocturne', { moonbow: 'trails', rayveil: 'choir', splitlight: 'scatter', wind: 'crickets' },
+  ),
+  'The Orchard Is Weightless': cast(
+    ['orbsize', 'ring', 'satellites', 'lift', 'orbitdrop', 'join', 'prismorb', 'skin'],
+    'orbit', { orbsize: 'scatter', satellites: 'rings', orbitdrop: 'sweep', join: 'keys' },
+  ),
+
+  'Milkweed at Noon': cast(
+    ['lacefall', 'reedlight', 'crest', 'pollen', 'kick', 'longlight', 'shade', 'glow'],
+    'breath', { reedlight: 'sweep', pollen: 'scatter', shade: 'birds' },
+  ),
+  'Pocketful of Sun': cast(
+    ['separation', 'sunrim', 'spill', 'sunshower', 'haze', 'colour', 'sun', 'amber'],
+    'surge', { separation: 'rings', sunrim: 'sweep', sunshower: 'scatter', colour: 'choir' },
+  ),
+  'Plum Receiver': cast(
+    ['wave', 'tapestain', 'slow', 'flies', 'key', 'comb', 'night', 'chroma'],
+    'syncopation', { wave: 'keys', tapestain: 'sweep', flies: 'snare', comb: 'trails' },
+  ),
+  'Rain on Both Sides': cast(
+    ['rain', 'secondimage', 'chute', 'separation', 'foamlines', 'fog', 'film', 'glow'],
+    'duet', { rain: 'scatter', secondimage: 'sweep', separation: 'keys', fog: 'drone' },
+  ),
+  'The Sky Is in the Pool': cast(
+    ['reef', 'waterline', 'chute', 'pinch', 'shoal', 'fill', 'froth', 'cobalt'],
+    'breath', { reef: 'choir', waterline: 'sweep', shoal: 'reverse' },
+  ),
+  'The Listening Tube': cast(
+    ['focus', 'glassedge', 'slow', 'threads', 'air', 'shred', 'rim', 'film'],
+    'breath', { focus: 'trails', glassedge: 'choir', air: 'scatter', shred: 'accent' },
+  ),
+  'A Signal in the Sleet': cast(
+    ['icesignal', 'snow', 'chute', 'fan', 'ice', 'shore', 'night', 'cobalt'],
+    'nocturne', { icesignal: 'bells', snow: 'scatter', ice: 'pluck', night: 'drone' },
+  ),
+  'Radio at the Narrows': cast(
+    ['shred', 'spillway', 'crest', 'mist', 'longlight', 'kick', 'sun', 'glow'],
+    'syncopation', { shred: 'breaks', spillway: 'sweep', crest: 'keys', mist: 'tape', kick: 'scatter' },
+  ),
+  'Two Signals West': cast(
+    ['foamlines', 'channels', 'crest', 'rain', 'rainpool', 'key', 'night', 'chroma'],
+    'duet', { foamlines: 'tape', channels: 'sweep', crest: 'breaks', rain: 'scatter' },
+  ),
+  'Capacitor Beach': cast(
+    ['inkturn', 'skin', 'palm', 'gridprint', 'orbitdrop', 'comb', 'channels', 'dusk'],
+    'orbit', { inkturn: 'breaks', skin: 'scatter', palm: 'drone', gridprint: 'tape', orbitdrop: 'sweep' },
+  ),
+  'Pocket Archipelago': cast(
+    ['inkturn', 'trap', 'gridprint', 'prismorb', 'roll', 'veil', 'see', 'shade'],
+    'orbit', { inkturn: 'breaks', trap: 'sweep', gridprint: 'tape', prismorb: 'keys' },
+  ),
+  'Runout Groove': cast(
+    ['inkturn', 'whirl', 'spill', 'gridprint', 'spray', 'ripples', 'mist', 'glow'],
+    'syncopation', { inkturn: 'breaks', whirl: 'sweep', gridprint: 'tape', spray: 'scatter' },
+  ),
+  'Black on Chrome': cast(
+    ['gridprint', 'cords', 'mirror', 'inkturn', 'wirefall', 'key', 'rim', 'liftblack'],
+    'negative', { gridprint: 'tape', cords: 'sweep', mirror: 'keys', inkturn: 'breaks' },
+  ),
+  'Salt on the Needle': cast(
+    ['inkturn', 'shred', 'gridprint', 'trails', 'splinter', 'foamlines', 'mist', 'night'],
+    'syncopation', { inkturn: 'breaks', shred: 'sweep', gridprint: 'tape', trails: 'reverse' },
+  ),
+  'Off Air at Dawn': cast(
+    ['spray', 'foamlines', 'ripples', 'head', 'rain', 'mist', 'sun', 'amber'],
+    'nocturne', { spray: 'breaks', foamlines: 'sweep', ripples: 'tape', rain: 'scatter' },
+  ),
+  'Blue Until Morning': cast(
+    ['spill', 'boreal', 'separation', 'fog', 'backwash', 'plume', 'shade', 'glow'],
+    'nocturne', { boreal: 'sweep', separation: 'scatter', fog: 'choir', plume: 'surge' },
+  ),
+
+  // Living Score
+  'Green Counterpoint': cast(
+    ['canopyfork', 'spill', 'livingpigment', 'crest', 'white', 'wind', 'sun', 'silverarc'],
+    'duet', { canopyfork: 'birds', spill: 'surge', livingpigment: 'focus', crest: 'attack', white: 'scatter' },
+  ),
+  'The Bell in the Leaf': cast(
+    ['pollenlight', 'newtip', 'canopyfork', 'reedlight', 'closeflow', 'cellwall', 'crest', 'silverarc'],
+    'breath', { pollenlight: 'attack', newtip: 'scatter', canopyfork: 'birds', cellwall: 'focus' },
+  ),
+  'The Blue Tributary': cast(
+    ['inkfeed', 'inkweave', 'rapids', 'inkshift', 'head', 'current', 'crest', 'silverarc'],
+    'surge', { inkfeed: 'focus', inkweave: 'weave', rapids: 'surge', inkshift: 'transpose' },
+  ),
+  'Carmine Returns': cast(
+    ['inkweave', 'inkfeed', 'inkpool', 'surge', 'closeflow', 'inkshift', 'crest', 'chroma'],
+    'syncopation', { inkweave: 'weave', inkfeed: 'focus', inkpool: 'attack', surge: 'surge', inkshift: 'transpose' },
+  ),
+  'Porcelain Eddy': cast(
+    ['inkshift', 'inkweave', 'inkfeed', 'whirl', 'inkpool', 'poolpivot', 'inkveil', 'liftblack'],
+    'orbit', { inkshift: 'transpose', inkweave: 'weave', inkfeed: 'focus', whirl: 'ebb' },
+  ),
+  'The Violet Bank': cast(
+    ['livingpigment', 'cellwall', 'seedwash', 'spray', 'foamlines', 'longlight', 'night', 'silverarc'],
+    'nocturne', { livingpigment: 'transpose', cellwall: 'focus', seedwash: 'surge', spray: 'scatter' },
+  ),
+  'The Third Shift': cast(
+    ['newtip', 'canopyfork', 'windows', 'pollenlight', 'spillway', 'rain', 'lamps', 'night'],
+    'syncopation', { newtip: 'drone', canopyfork: 'focus', pollenlight: 'attack', rain: 'scatter' },
+  ),
+  'A Scale of Ice': cast(
+    ['ice', 'snow', 'livingpigment', 'icesignal', 'lacefall', 'air', 'key', 'silverarc'],
+    'breath', { ice: 'focus', snow: 'scatter', livingpigment: 'transpose', icesignal: 'trails' },
+  ),
+  'Gold at the Outcrop': cast(
+    ['seedwash', 'livingpigment', 'cellwall', 'airfall', 'air', 'rain', 'sun', 'amber'],
+    'duet', { seedwash: 'decay', livingpigment: 'sweep', cellwall: 'strikes', air: 'keys', rain: 'birds' },
+  ),
 }

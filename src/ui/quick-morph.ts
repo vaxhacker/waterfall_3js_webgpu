@@ -56,7 +56,7 @@ export class QuickMorph extends LitElement {
     this.draft = defaultSlides
     this.setOptions({
       ...options,
-      mode: options.mode === 'Soft morph' ? 'Soft morph' : 'Cascade morph',
+      mode: options.mode === 'Soft morph' || options.mode === 'Match' ? options.mode : 'Cascade morph',
       out: instant ? 0.75 : options.out,
       in: instant ? 0.75 : options.in,
     })

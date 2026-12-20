@@ -1,3 +1,6 @@
+import { livingScore } from './living-score'
+import { reverseLabel } from './reverse-label'
+import { rainCamera } from './rain-camera'
 import { afterRain } from './rainbow-tour'
 import { sleeves } from './sleeves'
 import { insideTheDrop } from './macro-tour'
@@ -27,7 +30,6 @@ import { frequencies } from './frequencies'
 import { afterHours } from './after-hours'
 import { lightStudy } from './light-study'
 import { miniatures } from './miniatures'
-import { meridian } from './meridian'
 import { manitoba } from './manitoba'
 import { orchard } from './orchard'
 import { broward } from './broward'
@@ -48,7 +50,6 @@ export const reels = [
   { name: 'Committees of Manitoba', scenes: manitoba },
   { name: 'The Orchard Above the Storm', scenes: orchard },
   { name: 'Hotline Broward County', scenes: broward },
-  { name: 'The Meridian Isles', scenes: meridian },
   { name: 'Minimalist', scenes: miniatures },
   { name: 'In the Light', scenes: lightStudy },
   { name: 'After Hours', scenes: afterHours },
@@ -78,4 +79,7 @@ export const reels = [
   { name: 'Inside the Drop', scenes: insideTheDrop },
   { name: 'Weightless Records', scenes: sleeves },
   { name: 'After Rain', scenes: afterRain },
+  { name: 'The Rain Camera', scenes: rainCamera },
+  { name: 'Reverse Label', scenes: reverseLabel },
+  { name: 'Living Score', scenes: livingScore },
 ]

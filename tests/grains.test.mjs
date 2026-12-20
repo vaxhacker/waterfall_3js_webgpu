@@ -1,0 +1,225 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: [
+      'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
+      'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    resolveDir: process.cwd(),
+  },
+  bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const near = (x, y, delta = 1e-5) => assert.ok(Math.abs(x - y) <= delta, `${x} vs ${y} ± ${delta}`)
+const peak = (x) => x.reduce((p, v) => Math.max(p, Math.abs(v)), 0)
+const rms = (x) => Math.sqrt(x.reduce((sum, y) => sum + y * y, 0) / x.length)
+const dials = Object.keys(m.grainDials.defaults)
+
+test('live grains default off, preserve old recordings and accept regular automation on every new dial', () => {
+  const legacy = { ...m.defaults }
+  for (const key of dials) delete legacy[key]
+  const restored = m.validateSettings(legacy)
+  for (const patch of [restored, ...Object.values(m.audioPresets)]) {
+    assert.equal(patch.audioGrainLive, 0)
+    assert.equal(patch.audioGrainBurst, 0)
+    assert.equal(patch.audioGrainFreeze, 0)
+    assert.equal(patch.audioGrainRise, 50)
+    assert.equal(patch.audioGrainHold, 0)
+    assert.equal(patch.audioGrainQ, 18)
+  }
+  for (const key of dials) {
+    assert.ok(m.assignable(key) && m.audioAdvice[key])
+    const [, low, high] = m.audioControls[key]
+    const edit = { ...restored, [key]: low, phaseA: 90, depthA: 100, routes: { [key]: 1 } }
+    near(m.modulate(edit, 0)[key], high)
+    near(m.modulate({ ...edit, routes: { [key]: 16 } }, 0, 1)[key], high)
+    assert.throws(() => m.validateSettings({ ...restored, [key]: high + 1 }))
+  }
+  const audio = new m.FallsAudio()
+  for (const { patch } of m.grainStudies) audio.update(10, 3, false, { ...m.defaults, ...patch })
+  assert.equal(audio.state, 'off')
+  assert.equal(audio.output, undefined)
+  assert.equal(audio.grainMeter(), undefined)
+  assert.equal(audio.holdGrain(7), undefined)
+})
+
+test('the four water studies share, save and reverse A/B with editable, additive links and no sample payload', async () => {
+  const unique = new Set()
+  for (const { patch, links, routes } of m.grainStudies) {
+    assert.ok(!('audioLevel' in patch) && !Object.keys(patch).some((k) => k.startsWith('audioMix')))
+    assert.ok(patch.audioGrains > 0 && patch.audioGrainLive === 100 && patch.audioGrainBurst > 0)
+    const s = m.validateSettings({ ...m.defaults, ...patch, ...routes })
+    unique.add(s.audioGrainFigure)
+    const lanes = Object.values(s.chainLanes)
+    assert.ok(lanes.includes(22) && lanes.includes(23) && m.sceneMask(s))
+    const key = Object.keys(s.routes)[0]
+    const edited = { ...s, routes: { [key]: 17 }, routeAmounts: { [key]: { 1: 0.08, 16: -0.9 } }, chainLanes: { [key]: 3 } }
+    const next = m.addChainRoutes(edited, links)
+    assert.equal(next.routes[key], 17)
+    assert.deepEqual(next.routeAmounts[key], edited.routeAmounts[key])
+    assert.equal(next.chainLanes[key], 3)
+    const json = m.sceneJSON(s, new m.CameraRig(), new m.Simulation(), 0)
+    const link = await m.shareURL(json, 'https://example.org/')
+    const scene = await m.readShare(new URL(link).hash)
+    const restored = m.restoreScene(scene, new m.CameraRig(), new m.Simulation()).settings
+    assert.deepEqual(restored.chainLanes, s.chainLanes)
+    assert.deepEqual(restored.routeAmounts, s.routeAmounts)
+    const ab = m.Crossfader.restore(new m.Crossfader({ index: 0, settings: s }).serialize())
+    for (const key of dials) {
+      assert.equal(restored[key], s[key])
+      assert.equal(ab.slot('A').settings[key], s[key])
+    }
+    assert.ok(link.length < 16000)
+  }
+  assert.equal(unique.size, 4)
+})
+
+test('the visible clock cannot lead scheduled audio or jump backward on an overdue callback', () => {
+  const time = new m.PulseClock()
+  time.remember(21, 1, 0.2)
+  time.remember(22, 1.2, 0.1)
+  time.remember(23, 1.3, 0.08)
+  assert.equal(time.at(0.5), undefined)
+  near(time.at(1.05), 21.25)
+  near(time.at(1.25), 22.5)
+  near(time.at(1.32), 23.25)
+  near(time.at(3), 24)
+  time.clear()
+  assert.equal(time.at(3), undefined)
+})
+
+test('sixteenth bursts and visual routes agree on every onset, roll, pitch and rest, with muted clock fallback', () => {
+  for (const [audioGrainFigure, { steps }] of m.grainFigures.entries()) {
+    for (const audioGrainStride of [1, 2, 3, 8]) for (const audioGrainRoll of [1, 2, 3]) {
+      const s = {
+        ...m.defaults, audioTempo: 120, audioGrainSize: 20, audioGrainFigure, audioGrainStride, audioGrainRoll,
+        routes: { mist: 16, spray: 16 }, chainLanes: { mist: 22, spray: 23 }, mist: 0, spray: 0,
+        routeAmounts: { mist: { 16: 0.5 }, spray: { 16: 0.5 } },
+      }
+      assert.equal(m.sceneMask(s), 0)
+      for (let tick = 0; tick < steps.length * audioGrainStride; tick++) {
+        const value = steps[Math.floor(tick / audioGrainStride)]
+        const pitch = value == null ? 0 : (value + 12) / 24
+        near(m.grainSignal(s, tick, 23), pitch)
+        near(m.grainSignal(s, tick, 22), 0)
+        let n = 0
+        m.grainNotes(s, tick, (offset, played, level) => {
+          near(offset, n / audioGrainRoll)
+          assert.equal(played, value)
+          const time = tick + offset + 0.08
+          near(m.grainSignal(s, time, 22), level)
+          const live = m.modulate(s, 1200, {
+            value: 0, lane: () => assert.fail('score must not arm a detector'), readTick: () => time,
+          })
+          assert.equal(live.mist, Math.round(100 * level))
+          assert.equal(live.spray, Math.round(100 * pitch))
+          assert.equal(m.modulate(s, time / 8).mist, live.mist)
+          n++
+        })
+        assert.equal(n, value == null || tick % audioGrainStride ? 0 : audioGrainRoll)
+      }
+    }
+  }
+  assert.equal(m.sensorLabel(22), 'Grain burst')
+  assert.equal(m.sensorLabel(23), 'Grain pitch')
+  for(const unused of [18,19,20,21]) assert.equal(m.scoreSource(unused), undefined)
+  assert.equal(m.sensorLabel(14), 'Rain trigger')
+  assert.equal(m.scoreSource(14), undefined)
+  assert.equal(m.scoreSource(24), undefined)
+})
+
+test('short live histories trim the burst envelope, including the sounding Live math readings', () => {
+  const s = { ...m.defaults, audioGrainLive: 100, audioGrainSize: 600, audioPitch: 24,
+    audioGrainHistory: 100, audioTempo: 120, audioGrainStride: 2 }
+  near(m.grainSignal(s, 0.1, 22), 1)
+  near(m.grainSignal(s, 0.2, 22), 0)
+  near(m.grainSignal({ ...s, audioGrainLive: 0 }, 0.2, 22), Math.sin(Math.PI / 24) ** 2)
+  const rows = m.equations(s, 1, 0, 0, 12, 0.1).Modulation
+  const value = (label) => rows.find((r) => r.label === label).value
+  near(value('Grain speed'), 4)
+  near(value('Live window'), 25)
+  near(value('Burst interval'), 0.25)
+  near(value('Grain burst'), 100)
+  near(value('Grain pitch'), 50)
+})
+
+function render(rate, seconds, program, input, freeze = () => false, history = 4000) {
+  const river = m.grainKernel(rate)
+  const size = Math.round(rate * seconds)
+  const x = Float32Array.from({ length: size }, (_, i) => input(i))
+  const y = x.map((v) => -v)
+  const left = new Float32Array(size), right = new Float32Array(size)
+  const note = { frame: rate, length: Math.round(rate * 0.4), speed: 1, position: 0, pan: 0, level: 1, rise: 0.5, hold: 0, hz: 0, q: 18, key: 0 }
+  for (const event of program) river.schedule({ ...note, ...event })
+  for (let i = 0; i < size; i += 128) {
+    const window = typeof history === 'function' ? history(i) : history
+    river.process(i, x.subarray(i, i + 128), y.subarray(i, i + 128), left.subarray(i, i + 128), right.subarray(i, i + 128), freeze(i), window)
+  }
+  return { left, right, x, meter: river.meter() }
+}
+
+test('reverse reads the identical transposed frame range, including the oldest sample after a stereo ring wrap', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) for (const speed of [0.25, 1, 4]) {
+    const frame = rate * 5 + 49, length = rate * 0.6
+    const before = (i) => i >= frame ? 0.95 : 0.5 * i / frame
+    const a = render(rate, 5.7, [{ frame, length, speed }], before)
+    const b = render(rate, 5.7, [{ frame, length, speed: -speed }], before)
+    assert.equal(peak(a.left.subarray(0, frame)), 0)
+    assert.equal(peak(b.right.subarray(frame + length)), 0)
+    near(a.meter.seconds, 4)
+    for (let i = 0; i < length; i += 13) {
+      const sample = a.left[frame + i]
+      near(sample, b.left[frame + length - 1 - i])
+      near(sample, -a.right[frame + i])
+      const point = frame - 4 * rate + i * speed
+      near(sample, before(point) * m.grainWindow(m.defaults, i / (length - 1)), 0.00045)
+    }
+  }
+})
+
+test('a restored freeze fills once, replays the captured material, then follows new water after release', () => {
+  const rate = 48000
+  const events = [0.4, 0.8, 1.4].map((t) => ({ frame: rate * t, length: 9600, position: 1 }))
+  const source = (i) => i < rate * 0.25 ? 0.25 : -0.5
+  const held = render(rate, 1.7, events, source, (i) => i < rate, 250)
+  const rolling = render(rate, 1.7, events, source, () => false, 250)
+  for (const t of [0.5, 0.9]) {
+    near(held.left[rate * t], 0.25)
+    near(rolling.left[rate * t], -0.5)
+  }
+  near(held.left[rate * 1.5], -0.5)
+  assert.equal(held.meter.state, 'rolling')
+  const silent = render(rate, 1.7, events, () => 0, () => true, 250)
+  assert.equal(peak(silent.left), 0)
+  assert.equal(peak(silent.right), 0)
+  assert.equal(silent.meter.state, 'held')
+  near(silent.meter.seconds, 0.25)
+  // Change the target while filling. Once held, widening the window
+  // must never restart the capture or overwrite the original material.
+  const resized = render(rate, 1.7, events, source, () => true,
+    (i) => i < 0.15 * rate ? 800 : i < 0.6 * rate ? 240 : 900)
+  near(resized.meter.seconds, 0.24)
+  near(resized.left[rate * 1.5], 0.25)
+})
+
+test('asymmetric windows trim to the selected history and the tuned filter passes its root', () => {
+  const rate = 48000, frame = 49217
+  for (const rise of [0.05, 0.5, 0.95]) for (const hold of [0, 0.8]) {
+    const program = [{ frame, speed: -4, rise, hold, position: 0.8 }]
+    const { left } = render(rate, 1.2, program, () => 1, () => false, 100)
+    const end = frame + 1200
+    assert.equal(peak(left.subarray(end)), 0)
+    assert.equal(left[frame], 0)
+    assert.equal(left[end - 1], 0)
+    for (let i = 0; i < 1200; i++) {
+      const p = { audioGrainRise: rise * 100, audioGrainHold: hold * 100 }
+      near(left[frame + i], m.grainWindow(p, i / 1199), 0.0004)
+    }
+  }
+  const energy = (hz) => rms(render(rate, 1.5, [{ hz }], (i) => Math.sin(i * 2 * Math.PI * 660 / rate)).left)
+  near(energy(660), energy(0), 0.002)
+  assert.ok(energy(660) > 20 * energy(330))
+})

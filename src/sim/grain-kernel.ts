@@ -1,0 +1,186 @@
+// A note carries only timing and settings. Both recorded and live voices
+// use the same jitter, pan, transposition, resonance and window.
+export type LiveGrain = {
+  frame: number
+  length: number
+  speed: number
+  position: number
+  pan: number
+  level: number
+  rise: number
+  hold: number
+  hz: number
+  q: number
+  key: number
+}
+export type GrainMeter = {
+  state: 'loading' | 'rolling' | 'arming' | 'held' | 'unavailable'
+  seconds: number
+  peaks: Float32Array
+}
+
+/** This closure runs unchanged in the worklet and the numeric tests.
+ * Keep the newest four seconds plus a full grain behind the oldest
+ * readable sample. A reverse voice can finish while recording continues.
+ * No separate frozen or reversed copy. All positions are sample frames. */
+export function grainKernel(rate: number) {
+  const capacity = Math.ceil(4.6 * rate) + 2048
+  const left = new Float32Array(capacity)
+  const right = new Float32Array(capacity)
+  const slope = Float32Array.from({ length: 2049 }, (_, i) => Math.sin((i * Math.PI) / 4096) ** 2)
+  const pending: LiveGrain[] = []
+  // A 600 ms window can contain 36 free grains at minimum jitter
+  // spacing and 24 notes at the fastest three-grain roll. Leave four
+  // more slots for block boundaries and a pad handoff.
+  const voices = Array.from({ length: 64 }, () => ({
+    length: 0, key: 0, fade: 0, age: 0, delay: 0, pos: 0, speed: 0, attack: 0, release: 0,
+    l: 0, r: 0, lr: 0, rl: 0, b: 0, a1: 0, a2: 0, l1: 0, l2: 0, r1: 0, r2: 0,
+  }))
+  let written = 0, history = Math.round(4 * rate)
+  let freezeAt = Infinity
+
+  function schedule(note: LiveGrain) {
+    // Bursts and free grains arrive from different loops in the same
+    // scheduler. Store the soonest at the back. A normal queue spans
+    // 140 ms. Leave room for pre-scheduled OfflineAudioContext renders.
+    let i = pending.length
+    if (i >= 2048) return
+    while (i && pending[i - 1]!.frame < note.frame) {
+      pending[i] = pending[i - 1]!
+      i--
+    }
+    pending[i] = note
+  }
+
+  function strike(note: LiveGrain, delay: number, head: number, history: number) {
+    const available = Math.min(head, history)
+    const speed = Math.abs(note.speed)
+    const length = Math.min(note.length, 1 + Math.floor((available - 1) / speed))
+    // Wait for a usable slice on startup. Never read a future sample,
+    // even at the latest playhead position or four times normal speed.
+    if (length < 0.005 * rate) return
+    let index = 0
+    while (index < voices.length && voices[index]!.length) index++
+    const v = voices[index]
+    if (!v) return
+    const span = speed * (length - 1)
+    const start = head - available + (available - 1 - span) * note.position
+    v.pos = (start + (note.speed < 0 ? span : 0)) % capacity
+    v.speed = note.speed
+    v.length = length
+    v.key = note.key
+    v.fade = 2048
+    v.age = 0
+    v.delay = delay
+    const sloped = (length - 1) * (1 - note.hold)
+    v.attack = 2048 / (sloped * note.rise)
+    v.release = 2048 / (sloped * (1 - note.rise))
+    const angle = note.pan * Math.PI / 2
+    v.l = note.level * (angle > 0 ? Math.cos(angle) : 1)
+    v.r = note.level * (angle < 0 ? Math.cos(angle) : 1)
+    v.lr = note.level * (angle > 0 ? Math.sin(angle) : 0)
+    v.rl = note.level * (angle < 0 ? -Math.sin(angle) : 0)
+    v.b = 0
+    if (note.hz) {
+      // Constant-peak bandpass matching the recording's resonator.
+      const w = 2 * Math.PI * note.hz / rate
+      const alpha = Math.sin(w) / (2 * note.q)
+      v.b = alpha / (1 + alpha)
+      v.a1 = 2 * Math.cos(w) / (1 + alpha)
+      v.a2 = (alpha - 1) / (1 + alpha)
+      v.l1 = v.l2 = v.r1 = v.r2 = 0
+    }
+  }
+
+  function pause() {
+    pending.length = 0
+    for (let i = 0; i < voices.length; i++) voices[i]!.length = 0
+  }
+
+  function process(
+    frame: number,
+    captureL: Float32Array | undefined, captureR: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array,
+    freeze: boolean, historyMs: number, held = 0,
+  ) {
+    const block = outL.length
+    history = Math.round(historyMs * rate / 1000)
+    if (!freeze) freezeAt = Infinity
+    // A saved freeze contains no PCM. Prime once before holding. An
+    // in-session edit with water already available holds immediately.
+    else if (freezeAt === Infinity) freezeAt = written < 0.02 * rate ? history : written
+    else if (written < freezeAt) freezeAt = Math.max(written, history)
+    const begin = written
+    const count = Math.min(block, freezeAt - begin)
+    let write = begin % capacity
+    for (let i = 0; i < count; i++) {
+      left[write] = captureL?.[i] ?? 0
+      right[write] = captureR?.[i] ?? left[write]!
+      if (++write === capacity) write = 0
+    }
+    written += count
+
+    while (pending.length && pending[pending.length - 1]!.frame < frame + block) {
+      const note = pending.pop()!
+      if (note.frame < frame - 0.05 * rate || (note.key && note.key !== held)) continue
+      const delay = Math.max(0, note.frame - frame)
+      strike(note, delay, begin + Math.min(count, delay), history)
+    }
+    // One inner loop per active voice, with no sorting, allocations or
+    // trigonometry at audio rate. Web Audio supplies zeroed output blocks.
+    for (let j = 0; j < voices.length; j++) {
+      const v = voices[j]!
+      if (!v.length) continue
+      // A released performance pad must also cancel look-ahead notes,
+      // leaving the independent cloud and its tails untouched.
+      const cut = v.key && v.key !== held ? 2048 / (rate * 0.008) : 0
+      const end = Math.min(block, v.delay + v.length - v.age, cut ? v.delay + Math.ceil(v.fade / cut) : block)
+      let pos = v.pos
+      for (let i = v.delay; i < end; i++) {
+        const x = Math.floor(pos)
+        const y = x === capacity - 1 ? 0 : x + 1
+        const t = pos - x
+        let l = left[x]! + (left[y]! - left[x]!) * t
+        let r = right[x]! + (right[y]! - right[x]!) * t
+        if (v.b) {
+          const a = v.b * l, b = v.b * r
+          l = a + v.l1
+          r = b + v.r1
+          v.l1 = v.l2 + v.a1 * l
+          v.r1 = v.r2 + v.a1 * r
+          v.l2 = v.a2 * l - a
+          v.r2 = v.a2 * r - b
+        }
+        const amp = slope[Math.round(Math.min(v.age * v.attack, (v.length - 1 - v.age) * v.release, v.fade))]!
+        v.fade -= cut
+        outL[i] = outL[i]! + amp * (v.l * l + v.rl * r)
+        outR[i] = outR[i]! + amp * (v.r * r + v.lr * l)
+        v.age++
+        pos += v.speed
+        if (pos < 0) pos += capacity
+        else if (pos >= capacity) pos -= capacity
+      }
+      v.delay = 0
+      v.pos = pos
+      if (v.age === v.length || v.fade <= 0) v.length = 0
+    }
+  }
+
+  // The editor asks for a small stereo peak preview. No running meter,
+  // sample blocks or port traffic when the editor is closed.
+  const peaks = new Float32Array(80)
+  function meter(): GrainMeter {
+    const n = Math.min(written, history)
+    for (let i = 0; i < peaks.length; i++) {
+      let peak = 0
+      for (let j = 0; j < 16; j++) {
+        const offset = Math.floor(written - n + n * (i + j / 16) / peaks.length) % capacity
+        peak = Math.max(peak, Math.abs(left[offset]!), Math.abs(right[offset]!))
+      }
+      peaks[i] = peak
+    }
+    const state = freezeAt === Infinity ? 'rolling' : written < freezeAt ? 'arming' : 'held'
+    return { state, seconds: n / rate, peaks }
+  }
+  return { schedule, process, pause, meter }
+}

@@ -146,6 +146,9 @@ article > * {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  nav {
+    padding-block: 3px 5px;
+  }
   article {
     flex: none;
     overflow: visible;
@@ -178,6 +181,7 @@ nav button:hover {
   background: var(--desk-pick, var(--ui-hover));
 }
 @container(max-width:310px) {
+  .search:has(input:not(:placeholder-shown)) > svg { display: none; }
   header {padding-inline:8px;gap:3px;}
   header h2 {font-size:15px;}
   header h2 svg {display:none;}

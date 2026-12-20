@@ -1,18 +1,20 @@
 import { syrupDrag } from '../sim/syrup'
 import { shareOf } from '../sim/liquid-mix'
 import { jetImpacts } from '../sim/drains'
-import { designerUniforms } from '../sim/designer'
+import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
 import { envelope, fallTime, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
+import foamState from './foam-state.wgsl'
+import { whirlField } from '../sim/whirlpool'
 import waveShader from './waves.wgsl'
 import landingShader from './landing.wgsl'
 import { landingShape } from '../sim/whitewater'
-const code = landingShader + waveShader
+const code = landingShader + foamState + waveShader
 
 const STRIDE = 256
-const STEP_FLOATS = 36 // Nine vec4s in waves.wgsl
+const STEP_FLOATS = 52 // Thirteen vec4s in waves.wgsl
 const MAX_STEPS = 128
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
@@ -57,7 +59,9 @@ export class WaveGrid {
     bed: GPUBuffer,
   ) {
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-    this.buffers = [0, 1].map(() => device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }))
+    this.buffers = [0, 1].map(() =>
+      device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }),
+    )
     this.hits = device.createBuffer({ size: MAX_IMPACTS * 16, usage })
     this.params = device.createBuffer({
       size: MAX_STEPS * STRIDE,
@@ -86,7 +90,7 @@ export class WaveGrid {
   rewind(cmd: GPUCommandEncoder, from: WaveGrid) {
     if (from.n !== this.n || from === this) throw Error('Invalid exposure grid')
     this.active = 0
-    cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n*this.n*16)
+    cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
   advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number) {
     if (!steps) return
@@ -119,6 +123,7 @@ export class WaveGrid {
     const flow = (feed + (sim.transit.profile[15]! - feed) * s.fallDelay) / 10.5
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
+    const vortex = whirlField(s)
     const motion = thaw * Math.min(1.5, Math.abs(s.fallDirection))
     this.values.set([
       this.n,
@@ -150,6 +155,19 @@ export class WaveGrid {
       shape[5],
       shape[6],
       shape[7],
+      s.foamFeed,
+      Math.exp(-dt / s.foamDrain),
+      s.foamBreak * thaw * s.foamFilm,
+      s.foamRenew,
+      s.foamBurst,
+      waveSpeed(s),
+      vortex.draw,
+      s.foamFilm,
+      s.whirlX,
+      s.whirlZ,
+      s.whirlRadius,
+      vortex.speed,
+      ...dividerUniforms(s),
     ])
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)

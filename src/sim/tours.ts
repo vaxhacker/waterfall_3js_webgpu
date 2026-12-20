@@ -1,7 +1,10 @@
+import { introduction } from './welcome'
+import { readShot, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
+import { musicTour } from './music-tour'
 import { dubTour } from './dub-tour'
 import { reels } from './reels'
 import { questScenes } from './quest'
@@ -13,6 +16,7 @@ import { SceneOrder, minHold, transitions, type SlideOptions, type Transition } 
 
 export interface Cue extends SlideOptions {
   scene: string
+  shot?: ShotMove
   settings?: Settings
   wait?: boolean
   keepVolume?: boolean
@@ -23,6 +27,7 @@ export interface Tour {
   cues: Cue[]
   openMacros?: boolean
 }
+export const maxAccentWindow = 5
 export function tourDuration({ cues, loop }: Tour) {
   if (cues.some((c) => c.wait)) return 'Manual stops'
   const total = Math.round(
@@ -144,7 +149,9 @@ const programs: Tour[] = [
       cue('The Dreaming Reef', 12),
     ],
   },
+  introduction,
   macroTour,
+  musicTour,
   {
     name: 'Signal orbit',
     loop: true,
@@ -649,6 +656,8 @@ export function parseTour(source: string): Tour {
       (c.keepVolume !== undefined && typeof c.keepVolume !== 'boolean') ||
       !Object.hasOwn(transitions, c.mode) ||
       ![c.hold, c.out, c.in].every(Number.isFinite) ||
+      (c.accentWindow !== undefined &&
+        (!Number.isFinite(c.accentWindow) || c.accentWindow < 0 || c.accentWindow > maxAccentWindow)) ||
       c.hold < minHold(c) ||
       c.hold > 180 ||
       Math.min(c.out, c.in) < 0 ||
@@ -657,6 +666,8 @@ export function parseTour(source: string): Tour {
       throw Error(`Check the scene, transition and timing on cue ${i + 1}.`)
     return {
       ...cue(presets[sceneIndex(c.scene)]!.name, c.hold, c.mode, c.out, c.in),
+      ...(c.shot !== undefined ? { shot: readShot(c.shot) } : {}),
+      ...(c.accentWindow !== undefined ? { accentWindow: c.accentWindow } : {}),
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
@@ -710,6 +721,15 @@ export class TourPlayer {
   private leaving = false
   private forced = false
   private wrapping = false
+  private lastAttack: number | undefined
+  /** Discard events that arrived while a dialog owned the clock. */
+  disarm() {
+    this.lastAttack = undefined
+  }
+  get listening() {
+    return !this.held && !this.departing && !!this.next && this.holdRemaining > 0 &&
+      this.holdRemaining <= (this.current.accentWindow ?? 0)
+  }
   constructor(
     public tour: Tour,
     public manual = false,
@@ -750,6 +770,7 @@ export class TourPlayer {
     return total ? this.elapsed / total : 1
   }
   toggleHold() {
+    this.disarm()
     this.manual = !this.held
     this.waiting = false
   }
@@ -758,6 +779,7 @@ export class TourPlayer {
   }
   seek(index: number, elapsed = 0) {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
+    this.disarm()
     this.index = index
     // Only settled cues can be restored. Old snapshots start at zero.
     this.elapsed = Number.isFinite(elapsed) ? Math.min(this.current.hold, Math.max(0, elapsed)) : 0
@@ -783,10 +805,17 @@ export class TourPlayer {
   }
   // Own the dwell clock here. Only the time beyond the hold goes to SlideTrack.
   // A hold requested during a transition takes effect on the arriving scene.
-  tick(dt: number): number | undefined {
+  tick(dt: number, attack?: number): number | undefined {
     if (!this.leaving && this.held) return
+    // The detector publishes a serial, never a latched level. Only accept
+    // a change observed inside this cue. An attack advances the edit,
+    // silence cannot add even one frame to the scheduled cut.
+    const early = attack !== undefined && this.lastAttack !== undefined &&
+      this.lastAttack !== attack && this.listening
+    this.lastAttack = attack
     this.elapsed += dt
     if (this.leaving) return dt
+    if (early) this.elapsed = Math.max(this.current.hold, this.elapsed)
     if (this.elapsed + 1e-10 < this.current.hold) return
     this.leaving = true
     return Math.max(0, this.elapsed - this.current.hold)

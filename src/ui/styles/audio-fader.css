@@ -63,7 +63,7 @@ input::-moz-range-thumb {
   width: 100%;
   position: relative;
   display: grid;
-  grid-template-columns: 24px minmax(30px, 1fr);
+  grid-template-columns: 23px minmax(24px, 1fr);
   align-items: center;
   gap: 0 2px;
   font-size: 10px;
@@ -83,8 +83,8 @@ input::-moz-range-thumb {
   grid-row: span 2;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 23px;
+  height: 23px;
   border-radius: 50%;
   background: conic-gradient(
     from -135deg,
@@ -110,7 +110,9 @@ input::-moz-range-thumb {
 }
 .caption {
   color: var(--ui-muted);
-  font-family: var(--ui-font, system-ui);
+  font-family: Arial, sans-serif;
+  white-space: nowrap;
+  letter-spacing: -.02em;
 }
 .number {
   font-size: 10px;
@@ -121,3 +123,7 @@ input::-moz-range-thumb {
     opacity: 1;
   }
 }
+:host([mode='TapeA']) .dial { --aqua: var(--tape-a, #ffbf80); }
+:host([mode='TapeB']) .dial { --aqua: var(--tape-b, #b8aeff); }
+:host([mode='TapeA']) .caption { color: var(--tape-a, #ffbf80); }
+:host([mode='TapeB']) .caption { color: var(--tape-b, #b8aeff); }

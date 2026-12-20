@@ -2,9 +2,11 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to find 413 scenes in 59 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to find 430 scenes in 61 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
 
-[Gallery of all 413 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
+[Scene contact sheet](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
+
+On your first visit [In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) plays once. Drag the scene to take over. Use [camera moves, match cuts and beat timing](docs/MATCH-CUTS.md) in **Tours → Edit tour**.
 
 **Press F** or open **Tours → Showcase** for a minute of continuous playback. Use **← →** to navigate and **T** to hold. Click, scroll or press **Esc** to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
 
@@ -25,6 +27,7 @@ Start in **Hidden Sanctuary**. Click its name to find 413 scenes in 59 collectio
 | At the lip | Waterfall designer and Lip & envelope | Width, direction, contraction and the timing of bursts |
 | Through the curtain | Whitewater → Moving threads and Breakup & aeration | The scale of individual streaks, pockets of air and the breakup of the falling sheet |
 | At the toe | Whitewater → Impact & plume and Rebound spray | Where spray is launched and how far it travels |
+| Inside a raft | [Whitewater → Air & drainage, Bubble structure and Film detail](docs/WHITEWATER.md) | Bubble size, renewal, film thickness and where small pockets gather |
 | Across the pool | Whitewater → Pooling foam and Pool & shoreline | The drift and persistence of foam above the wave grid |
 | Near the bank | Ripples, Whirlpool and Rock skipping | Wave spacing, circulation, skipping angle and spin |
 
@@ -61,6 +64,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 ![Nine waterfall shapes compared under the same camera and light](renders/Designer.webp)
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
+
+Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](docs/RIBBONS.md).
 
 ## Run locally
 
@@ -144,9 +149,13 @@ Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes 
 
 In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a full A to B pass. **Loop** turns it around.
 
-Use **Soft morph** with high Feather for a wide dissolve. Lower Feather to reveal a moving edge. **Cascade morph** sends the water first and the camera last.
+Use [**Match**](docs/MATCH-CUTS.md) to pair two water features or points pinned with Probe. Use **Soft morph** with high Feather for a wide dissolve. Lower Feather to reveal a moving edge. **Cascade morph** sends the water first and the camera last.
 
-**Keep** leaves both worlds active. Select A/B again to make changes. Cancel restores the original scene. **J → Copy URL** includes the endpoints and fader position. The active simulation supplies the saved camera and object state.
+Choose **Through water** to see a second scene behind the water. The camera and tools stay with the foreground even at the other end of the fader. Expand **Light & refraction**. Try **Transmission depth** at 30% to see into a deep pool. **Second scene refraction** at zero steadies the view behind the moving surface. Opaque metal and most of the foam still hide it.
+
+**Material zones** lets you replace part of the picture, such as just the sky. Click the eye beside a material to isolate it. A 60% waterfall send and a fader at 50% show 30% of the second scene on the sheet. Choose **Follow Color mask** to limit the reveal by height, wetness and motion. [Color and material controls](COLOR.md) also apply to scenes with no A/B mix.
+
+**Keep mix** leaves both worlds active. Select A/B again to make changes. Cancel restores the original scene. **J → Copy URL** includes the endpoints and fader position. The active simulation supplies the saved camera and object state.
 
 ![A/B mix open over a moonlit pool](renders/Crossfader.webp)
 
@@ -248,7 +257,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 **Quick** keeps six controls in reach. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
-Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Sound → Make sound → Rhythm → Shared clock** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Rhythm → Shared clock** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
 Under a routing letter or the sidechain dot, open its amount controls to set direction, scale, curve and the minimum and maximum for a destination. A smaller absolute amount blends the mapped value with the original setting.
 
@@ -259,13 +268,13 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all four channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
 - Enable a channel’s envelope to set attack, decay, sustain level, sustain time and release. Loop it or press **Retrigger** for a one-shot. The envelope controls signal strength.
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
-- Of the 1,696 numeric sliders, 1,583 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
+- Of the 2,701 numeric sliders, 2,566 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. The 13 topic tabs show 190 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Score a scene
 
-Under **Sound → Make sound**, enable audio at a low level. Choose a patch in **Mixes**. Try High tides, Ambient drift, IDM, Abrasive noise, Drones, Deep current, Tape dub or Rain glass. The granular voice cuts small overlapping grains from a [field recording of water by Fg2](https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg). The six-voice drone adds pitch drift and detuning. Map an LFO to the cutoff or grain rate.
+Open **Mixer** with **L** and choose **Enable audio** at a low level. Choose a patch in **Mixes**. Try High tides, Ambient drift, IDM, Abrasive noise, Drones, Deep current, Tape dub or Rain glass. The granular voice cuts small overlapping grains from a [field recording of water by Fg2](https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg). The six-voice drone adds pitch drift and detuning. Map an LFO to the cutoff or grain rate.
 
 Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.
 
@@ -321,12 +330,23 @@ The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=
 
 Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
 
-[![The Mixer with all 15 channels in one row and the crickets’ EQ open](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+[![The Mixer with 15 channels, two tape returns and the output EQ](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
 1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Use **S** on a strip to listen to one voice at a time. Solo a second one to hear the pair. **Clear solos** brings back the ensemble. **M** silences both a strip and its room send.
 2. Use the top knob for pan, the next knob for the room send and the tall fader for the dry level. Drag up or right to increase a knob. Hold Shift for precision. Double-click to reset. **+ In** brings an idle voice into the mix. Check the master peak as you add voices.
 3. Click a channel’s name or the small EQ curve above its knobs. Drag a point in that channel’s EQ to change frequency and gain. **Mid Q** narrows or widens the middle band. Try cutting air on the falls and leaving the birds bright. **Bypass** preserves the curve, while **Flat** resets the tone controls.
-4. Click the channel name again to release it. **Output EQ** opens the six-band response for the entire generated mix. For reactive visuals, use the input EQ under **Sound → Audio input & sidechain**. A shared tab feeds the detector without sending a duplicate track to the speakers.
+4. Click the channel name again to release it. [**Output EQ**](docs/audio/EQ.md) opens eight bands per curve for the entire generated mix. For reactive visuals, use the input EQ under **Sound → Audio input & sidechain**. A shared tab feeds the detector without sending a duplicate track to the speakers.
+
+### Two hands on the water
+
+
+### Let a scene play the notes
+
+[Living Score](docs/LIVING-SCORE.md) lets a growing shoot, a drop of red ink or a patch of lichen change what you hear. Turn on **Mixer → Enable audio** and open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Under **Fluid → Dye & flow prints**, set **Dye feed** to **Manual**. Listen as the last color reaches the pool. Choose **Dose now** for another note. Each key waits for the pigment to travel the full distance.
+
+The same waveform button on a slider can listen to a level, a trigger, a breakbeat or a [grain cut directly from the waterfall](docs/audio/GRAINS.md). The detector runs with or without speakers. External music is optional.
+
+[Grow vines](docs/BRANCHES.md) · [Print with dye](docs/DYE.md) · [Wet patterns](docs/WET-PATTERNS.md) · [Rhythm and palette cycles](docs/REVERSE-LABEL.md)
 
 ### Build the soundtrack
 
@@ -349,6 +369,8 @@ To identify a sound in the picture, press **P** and pin a point on the falls, fi
 
 ## Follow light and time
 
+[Try the light in the baths](docs/LIGHTS-AND-MOTION.md). Adjust the spill from the turning mill or move the three signals across the monitors.
+
 Try [Afterglow with automatic stone skips](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxFUEFuwjAQ_Eq1Z2PFIQTqI0iF9oRK1R5QD0uyJRaWHTlOUYT4e-XYofJpxrMzO3uEnaprMk8HNJXv0Q3AbuBweLFV34EUfLVg0DW99-RAZrwsGHiHSn80jrrG6npkV4ndojJhav6QKeNBiuUk2FhtH0an_nTS9I61Cll5PjGHlmj0zUJ64irUFKzzkgH23h4uqgXpXU8Muotq9xh2NCBhr8y1IdIQP16NJ_eLOhiuIvWmYp8E173rPMhFRFtsg1TkEaZlRMbLSHyiU-iVDUUT9aVq34CcczHNOMIwlAJ2pM6NH13nkZlK_-dstb0-dtj1BDIvE9oMVeie8TJp12jqDmTB8zu7gUd3Jg_yOMv4M8u5WLGZ4MtvBgNexwixYNAqXzXjUZcFA5fyRcGLeE-QP6g7YlBpW11AZgzQORUPd2fZ-EbJ9x9anbAL). Open **Render → Light & time** to switch recipes or tune each effect independently. Selecting a recipe resets this group.
 
 | Experiment | What to watch |
@@ -357,6 +379,8 @@ Try [Afterglow with automatic stone skips](https://vaxhacker.github.io/waterfall
 | Silver trails | Flick a splash against dark rock. Bright HDR samples persist with a decay of `2^(−Δt / halfLife)`. Raise the threshold to isolate spray. Lower it for trails across the entire picture. |
 | Stopped spray | Shift-click inside the scene to center the lens. The second spray clock can freeze or run backward. Set magnification to 1× to see the same geometry through the border. |
 | Rewind / Afterglow | Try reversing the spray while a stone crosses the lens. The water grid, thrown objects and surrounding scene keep their own time. |
+
+**G** opens the [Color window](COLOR.md). Shape eight overlapping hue bands, pick a color from the image or build a gradient with two to five stops. In **Zones**, mix the EQ and palette separately for the sky, stone, vegetation, water, spray and props. **Mask** selects height, wetness and motion. Hold **Original** to compare.
 
 **P** or the eyedropper beside Live math toggles a small **Probe**. Move over the image for the output color, a position estimate and a local reading. A compute invocation reads the depth and a wave cell. The pool reports vertical velocity and foam. A tilde marks inferred surfaces. Transparent overlays, a distorted lens, screen filters and a morph can move color away from its underlying depth. HDR hex values are clamped to display range.
 
@@ -559,7 +583,8 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | World → Weather & storms | Try **Jade Monsoon**, switch the weather to hail or snow, adjust side drift and particle size, then use **Ice waterfall** to freeze the curtain. Some storm presets use flashes. Set Lightning to 0% to disable them. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
-| Render → Camera & motion | Choose Drift, Crane, Dolly or Orbit, then adjust easing, speed, lens blur, focus, field of view, roll and cinematic bars. Use Manual to stop the path. |
+| Motion → Camera travel | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
+| Render → Lens & bokeh | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
 | Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. |
@@ -730,6 +755,8 @@ For a slider, add its default and range to [settings](src/sim/settings.ts), give
 - [Parameters and presets](src/sim/settings.ts) define the units, ranges, material defaults and initial states. [Lit elements](src/ui) expose them to the inspector. Settings and captures stay local.
 
 ## Verification
+
+[Run an offscreen review](docs/GALLERY-REVIEW.md) · [Check studio controls](docs/UI-QA-13.md) · [Measure a musical tour](docs/LIVING-SCORE.md#how-to-check-it)
 
 ```sh
 npm run check

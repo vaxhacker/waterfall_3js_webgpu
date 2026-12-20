@@ -1,13 +1,16 @@
 import { Vector3 } from 'three'
+import type { BranchSite } from './branches'
 import { POOL } from './dynamics'
 
 const N = 256
 
 /** Orthographic raster of the riverbed, shared by object collisions and the GPU shoreline. */
 export class Terrain {
+  branches: readonly BranchSite[] | undefined
   readonly heights = new Float32Array(N * N)
   private readonly dx: number
   private readonly origin: number
+  private ridges: Float32Array | undefined
   get spacing() {
     return this.dx
   }
@@ -18,6 +21,7 @@ export class Terrain {
     this.add(vertices, vertexCount)
   }
   add(vertices: Float32Array, vertexCount: number) {
+    this.ridges = undefined
     for (let i = 0; i < vertexCount * 8; i += 24) {
       // Include basalt slabs and the stepped altar in the pool boundary.
       const material = vertices[i + 6]
@@ -28,6 +32,7 @@ export class Terrain {
   // Scanned rocks use mesh-local transformed xyz positions and a shared
   // GPU index buffer. Rasterize directly without expanding a triangle list.
   addIndexed(coords: Float32Array, indices: Uint32Array, base: number, start: number, length: number) {
+    this.ridges = undefined
     for (let i = start; i < start + length; i += 3)
       this.triangle(
         coords,
@@ -68,6 +73,39 @@ export class Terrain {
       j = Math.round(z / this.dx + this.origin)
     return i < 0 || j < 0 || i >= N || j >= N ? -2.4 : this.heights[i + j * N]!
   }
+  /** A camera approaching a sheer face needs warning before it reaches
+   * the first solid cell. Propagate a slope-limited envelope from the
+   * highest rock in each column, leaving the collision map unchanged. */
+  private buildRidges() {
+    const ridges = this.heights.slice()
+    const drop = this.dx * 2.4
+    for (let z = 0; z < N; z++) {
+      const start = N * z
+      for (let i = start + 1; i < start + N; i++) ridges[i] = Math.max(ridges[i]!, ridges[i - 1]! - drop)
+      for (let i = start + N - 2; i >= start; i--) ridges[i] = Math.max(ridges[i]!, ridges[i + 1]! - drop)
+    }
+    for (let i = N; i < ridges.length; i++) ridges[i] = Math.max(ridges[i]!, ridges[i - N]! - drop)
+    for (let i = ridges.length - N - 1; i >= 0; i--) ridges[i] = Math.max(ridges[i]!, ridges[i + N]! - drop)
+    return ridges
+  }
+  sightHeight(x: number, z: number) {
+    this.ridges ??= this.buildRidges()
+    const cells = this.ridges
+    const ix = x / this.dx + N / 2,
+      iz = z / this.dx + this.origin
+    const column = Math.max(0, Math.min(N - 1, ix)),
+      row = Math.max(0, Math.min(N - 1, iz))
+    const i = Math.min(N - 2, Math.floor(column)),
+      j = Math.min(N - 2, Math.floor(row))
+    const u = column - i,
+      v = row - j,
+      base = i + j * N
+    const low = cells[base]! * (1 - u) + cells[base + 1]! * u
+    const high = cells[base + N]! * (1 - u) + cells[base + N + 1]! * u
+    // Continue the ramp at the edge of a finite collision map.
+    return low * (1 - v) + high * v - (Math.abs(ix - column) + Math.abs(iz - row)) * 2.4 * this.dx
+  }
+
   normal(x: number, z: number) {
     return new Vector3(
       this.at(x - this.dx, z) - this.at(x + this.dx, z),

@@ -267,7 +267,7 @@ fn shardAxis(i:f32)->vec3f {
   let p=warp(orb.xyz+orb.w*local);
   return Prism(clip(p),p,q,vec2f(radius*u,radius*(1.-u)),i);
 }
-@fragment fn shardFS(v:Prism)->@location(0) vec4f {
+@fragment fn shardFS(v:Prism)->ZonePixel {
   let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
   let view=normalize(eye-v.world);
   let norm=cross(dpdx(v.world),dpdy(v.world));
@@ -310,12 +310,14 @@ fn shardAxis(i:f32)->vec3f {
   let shine=.18+.82*heart;
   let lit=strength*((bands+.003)*streaks*facet+shine*(sheen+.31*gleam+filament*(.13+.37*crack)));
   let reflected=environment(internal,.09)*(.086+.55*rim)+lightColor()*spec;
-  return vec4f(atmospheric(v.world,reflected+lit),1.);
+  return gradeSample(vec4f(atmospheric(v.world,reflected+lit),108.),
+    Z_PROPS,v.world.y,0.,0.,v.pos.xy);
 }
 struct Aura {
   @builtin(position) pos:vec4f,
   @location(0) uv:vec2f,
   @location(1) @interpolate(flat) energy:f32,
+  @location(2) height:f32,
 }
 @vertex fn shardGlowVS(@builtin(vertex_index) id:u32,@builtin(instance_index) index:u32)->Aura {
   let i=f32(index);
@@ -327,9 +329,9 @@ struct Aura {
   let uv=array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
       vec2f(-1.,-1.),vec2f(1.,1.),vec2f(-1.,1.))[id];
   let p=orb.xyz+orb.w*(right*uv.x*.76+axis*uv.y);
-  return Aura(clip(warp(p)),uv,shardFire(i)*g.shardLight.y*g.shardLight.z);
+  return Aura(clip(warp(p)),uv,shardFire(i)*g.shardLight.y*g.shardLight.z,p.y);
 }
-@fragment fn shardGlowFS(v:Aura)->@location(0) vec4f {
+@fragment fn shardGlowFS(v:Aura)->ZonePixel {
   let q=v.uv;
   let radial=dot(q,q);
   let spread=exp(-radial*5.)*(1.-smoothstep(.59,1.,radial));
@@ -340,5 +342,6 @@ struct Aura {
   let haze=veilColor(g.shardLight.x);
   let spark=.28+.72*veilColor(g.shardLight.x-.41);
   let light=haze*(.042*spread+.37*core)+spark*(.36*highlight+.11*streak);
-  return vec4f(light*v.energy,0.);
+  return gradeSample(vec4f(light*v.energy,0.),
+    Z_PROPS,v.height,0.,0.,v.pos.xy);
 }

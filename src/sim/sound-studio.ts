@@ -1,11 +1,18 @@
+import { playBreak } from './break-score'
+import { forgeBell, type HammerBlow } from './forge-bell'
 import { audioNodes } from './audio-nodes'
-import { grainTrim, whitewater } from './audio-water'
+import type { EdgeReader } from './scene-sensors'
+import { whitewater } from './audio-water'
+import { createGrains } from './grain-player'
+export { grainPitch, grainShape } from './grain-player'
 import { createChant } from './chant'
 import { createCarrier } from './carrier'
 import { createSequencer } from './sequencer'
 import { echoPlayer } from './echo'
 import { createEqualizer } from './equalizer'
+import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
+import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
 import { wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
@@ -62,20 +69,6 @@ function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
   return buffer
 }
 
-export function grainShape(s: AudioDesign, seconds: number, position: number, pan: number, reverse = false) {
-  const length = s.audioGrainSize / 1000
-  const rate = 2 ** (s.audioPitch / 12)
-  const spread = s.audioSpread / 100
-  const center = s.audioPlayhead / 100
-  const region = Math.max(0, seconds - rate * length)
-  const start = region * Math.min(1, Math.max(0, center + (position - 0.5) * spread))
-  // Mirror the window as well as the source. A stationary playhead must
-  // address the same part of the recording in both directions.
-  const offset = reverse ? region - start : start
-  const level = 1 / Math.sqrt(Math.max(1, s.audioDensity * length * 0.375))
-  return { length, rate, offset, pan: (2 * pan - 1) * spread, level }
-}
-
 function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {
   const copy = ctx.createBuffer(sample.numberOfChannels, sample.length, sample.sampleRate)
   for (let c = 0; c < sample.numberOfChannels; c++) {
@@ -85,17 +78,6 @@ function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {
   }
   return copy
 }
-
-const harmonics = [3, 4, 6, 8, 9, 12, 15] as const
-export function grainPitch(root: number, rate: number, position: number) {
-  // Move the bank up in octaves with the recording. A high transposition
-  // leaves very little energy in the lowest harmonics of the water.
-  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / root)))
-  const harmonic = harmonics[Math.floor(position * harmonics.length)] ?? 15
-  return root * 2 ** octave * harmonic
-}
-
-const hann = Float32Array.from({ length: 129 }, (_, i) => Math.sin((Math.PI * i) / 128) ** 2)
 
 // All overlapping cues share immutable material. The room cache is keyed
 // by space, with size and processing still local to each reverb.
@@ -125,6 +107,7 @@ export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
   destination: AudioNode = ctx.destination,
   shared?: ReturnType<typeof soundLibrary>,
+  edge?: EdgeReader,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -168,12 +151,14 @@ export function createStudio(
   const wet = gain(0)
   const sum = gain(1)
   const output = gain(0)
-  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output)
+  const equalizer = createEqualizer(ctx, 'audio')
+  const tape = tapeRack(nodes, sum, equalizer.input, roomBus.input)
+  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output, tape)
   const { inputs } = mixer
   dryBus.output.connect(direct).connect(sum)
   wet.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, roomBus.input)
-  const equalizer = createEqualizer(ctx, 'audio')
+  // The insert adds only the difference to this permanent connection.
   sum.connect(equalizer.input)
   // Bound listening and capture peaks after EQ, including sudden boosts.
   equalizer.output.connect(saturate()).connect(output).connect(destination)
@@ -207,7 +192,8 @@ export function createStudio(
   const water = falls.inlet
   const noise = library.noise
   const percussion = createPercussion(nodes, noise, inputs.Rings)
-  const sequencer = createSequencer(nodes, inputs.Synth)
+  const timeline = new PulseClock()
+  const sequencer = createSequencer(nodes, inputs.Synth, edge)
   let chant: ReturnType<typeof createChant> | undefined
   let lastChant = 0
   let carrierPair: ReturnType<typeof createCarrier> | undefined
@@ -267,10 +253,9 @@ export function createStudio(
 
   const drums = gain(0)
   const bells = gain(0)
-  const grains = gain(0)
+  const grains = createGrains(nodes, falls.foam, inputs.Grains, () => sample, library)
   drums.connect(inputs.Drums)
   bells.connect(inputs.Bells)
-  grains.connect(inputs.Grains)
   function strike(
     bus: AudioNode,
     time: number,
@@ -291,20 +276,24 @@ export function createStudio(
     o.start(time)
     o.stop(time + duration)
   }
+  const hammer = forgeBell((first, last, seconds, level, position) =>
+    strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
+  )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
     src.buffer = noise
     const amp = gain(0)
-    const length = snare ? 0.18 : 0.055
+    const length = (snare ? 0.18 : 0.055) * design.audioBreakDecay
+    const pitch = design.audioBreakRate
     amp.gain.setValueAtTime(0, time)
     amp.gain.linearRampToValueAtTime(level, time + 0.001)
     amp.gain.exponentialRampToValueAtTime(0.0001, time + length)
     src
-      .connect(filter('highpass', snare ? 780 : 5400))
+      .connect(filter('highpass', Math.min(ctx.sampleRate*.46,(snare ? 780 : 5400)*pitch)))
       .connect(amp)
       .connect(drums)
     src.start(time, Math.random() * 3, length)
-    if (snare) strike(drums, time, 232, 164, 0.105, 0.29)
+    if (snare) strike(drums, time, 232*pitch, 164*pitch, .105*design.audioBreakDecay, .29*level/.85)
   }
   let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
@@ -313,18 +302,15 @@ export function createStudio(
   function pulse(step: number, time: number, tick: number) {
     const s = design
     const j = step % 16
-    const breaks = s.audioBreaks / 100
     if (s.audioEuclid) percussion.pulse(s, step, time)
     if (s.audioSynth) sequencer.pulse(s, step, time, tick)
     if (s.audioPulse) soundscape?.pulse(step, time, s.audioRoot)
     if (s.audioBeat) {
-      if (j === 0 || j === 10 || ((j === 7 || j === 14) && Math.random() < breaks))
-        strike(drums, time, 157, 44, 0.25, 0.83)
-      if (j === 4 || j === 12) hit(time, true, 0.85)
-      else if (j % 2 === 0 || Math.random() < breaks * 0.42) hit(time, false, 0.32)
-      if (j % 4 === 3 && Math.random() < breaks) {
-        for (let i = 0; i < 3; i++) hit(time + (i * tick) / 7, false, 0.43 - i * 0.075)
-      }
+      playBreak(s,step,(voice,fraction,level)=>{
+        const due=time+fraction*tick
+        if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
+        else hit(due,voice===1,(voice===1?.85:.416)*level)
+      })
     }
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
@@ -334,36 +320,11 @@ export function createStudio(
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
     }
   }
-  function grain(time: number) {
-    const backwards = design.audioReverse > 0 && Math.random() * 100 < design.audioReverse
-    const g = grainShape(design, sample.duration, Math.random(), Math.random(), backwards)
-    const src = ctx.createBufferSource()
-    src.buffer = backwards ? library.backwards(sample) : sample
-    src.playbackRate.value = g.rate
-    const window = gain(0)
-    window.gain.setValueCurveAtTime(hann, time, g.length)
-    const tuned = design.audioResonance > 0 && Math.random() * 100 < design.audioResonance
-    let trim = 1
-    if (tuned) {
-      const hz = grainPitch(design.audioRoot, g.rate, Math.random())
-      const resonator = filter('bandpass', Math.min(ctx.sampleRate * 0.44, hz))
-      trim = grainTrim(hz)
-      resonator.Q.value = 18
-      src.connect(resonator).connect(window)
-    } else src.connect(window)
-    window
-      .connect(gain(g.level * trim * (sample === noise ? 0.2 : 1)))
-      .connect(pan(g.pan))
-      .connect(grains)
-    src.start(time, g.offset)
-    src.stop(time + g.length)
-  }
 
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextTick = 0,
     nextDrop = 0,
-    nextGrain = 0,
     step = 0
   let timer: number | undefined
   // A short history covers both the 140 ms lookahead and swing at 200 BPM.
@@ -387,6 +348,8 @@ export function createStudio(
     nextTick = Math.max(nextTick, now)
     while (nextTick < horizon) {
       const time = nextTick + (step % 2 ? (tick * s.audioSwing) / 100 : 0)
+      grains.pulse(s, step, nextTick, tick)
+      timeline.remember(step,nextTick,tick)
       pulse(step, time, tick)
       tickTimes.push(time)
       if (tickTimes.length > 5) tickTimes.shift()
@@ -407,22 +370,31 @@ export function createStudio(
       )
       nextDrop += (0.25 + 1.5 * Math.random()) / (0.5 + s.audioDrops * 0.13)
     }
-    nextGrain = Math.max(nextGrain, now)
-    while (s.audioGrains && nextGrain < horizon) {
-      grain(nextGrain)
-      nextGrain += (0.8 + 0.4 * Math.random()) / s.audioDensity
-    }
+    grains.schedule(s, now, horizon)
   }
 
   function silence() {
     ping.stop()
-    if (timer !== undefined) chant?.reset()
+    equalizer.scope.monitor()
+    if (timer !== undefined) {
+      chant?.reset()
+      grains.pause()
+      tape.silence()
+    }
     clearInterval(timer)
     timer = undefined
     tickTimes.length = 0
+    timeline.clear()
     set(output.gain, 0, 0.018)
   }
-  function update(flow: number, distance: number, s: SoundScene, sceneTime: number, area?: AreaResponse) {
+  function update(
+    flow: number,
+    distance: number,
+    s: SoundScene,
+    sceneTime: number,
+    area?: AreaResponse,
+    impact?: HammerBlow,
+  ) {
     design = s
     mixer.update(s)
     dryBus.update(s)
@@ -466,7 +438,7 @@ export function createStudio(
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     cascade.update(s, intensity)
     set(field.gain, s.audioField * 0.01)
-    set(grains.gain, s.audioGrains * 0.013)
+    grains.update(s)
     set(pad.gain, s.audioPad * 0.0016)
     voices.forEach(({ o, motion, ratio }, i) => {
       set(o.frequency, ratio * s.audioRoot, 0.12)
@@ -477,6 +449,7 @@ export function createStudio(
     set(carrier.frequency, 4.7 * s.audioRoot)
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
+    hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
     set(direct.gain, Math.cos((s.audioReverb * Math.PI) / 200))
     set(wet.gain, Math.sin((s.audioReverb * Math.PI) / 200))
     reverb(s, area)
@@ -491,12 +464,18 @@ export function createStudio(
     chant?.stop()
     carrierPair?.stop()
     nodes.stop()
+    grains.close()
+    tape.close()
+    equalizer.disconnect()
     output.disconnect()
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
   return {
-    ready,
+    get ready() { return Promise.all([ready, tape.ready, grains.ready]).then(() => undefined) },
+    tapeMeter: tape.read,
+    grainMeter: grains.meter,
+    holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,
     update,
@@ -504,7 +483,9 @@ export function createStudio(
     silence,
     close,
     readStep,
+    readTick: () => timeline.at(ctx.currentTime),
     meterLevels,
+    eqScope: equalizer.scope,
     spectrum: mixer.spectrum,
     monitor: mixer.monitor,
     ping: ping.play,

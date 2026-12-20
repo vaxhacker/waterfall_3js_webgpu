@@ -1,0 +1,428 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Matrix4 } from 'three'
+import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+
+function close({ renderer, maps, output, device }) {
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+}
+
+test('only wholly fixed stone can leave a camera draw or enter the stable sun map', () => {
+  const s = { ...m.preset(0), space: 'Gorge', pattern: 'None', look: 'Photorealistic' }
+  const n = 384 * 24
+  const data = new Float32Array((n * 5 + 3) * 8)
+  for (let i = 0; i < data.length / 8; i++) {
+    data[i * 8] = i < n || i >= n * 2 ? 3 : 0
+    data[i * 8 + 1] = i < n * 2 ? -0.1 : 0.1
+    data[i * 8 + 2] = 0.5
+    if (i >= n * 2 && i < n * 3) data[i * 8 + 6] = 20
+    if (i >= n * 3 && i < n * 4) data[i * 8 + 7] = -1
+  }
+  // Respect the architecture boundary, a partial final block and a
+  // single moving vertex in each otherwise static neighbouring block.
+  const bounds = m.bankBounds(data, n * 5 + 3)
+  const camera = new m.BankView(false)
+  const mirror = new m.BankView(true)
+  const vp = new Matrix4()
+  assert.deepEqual(m.fixedBanks(bounds), [0, 2 * n, 4 * n, 5 * n])
+  assert.deepEqual(camera.project(bounds, s, vp), [0, n, 4 * n, 5 * n])
+  assert.deepEqual(mirror.project(bounds, s, vp), [0, 2 * n, 4 * n, 5 * n])
+  assert.equal(camera.project(bounds, { ...s, pattern: 'Helix' }, vp), undefined)
+  assert.equal(camera.project(bounds, { ...s, look: 'PlayStation' }, vp), undefined)
+  assert.equal(camera.project(bounds, { ...s, space: 'Vortex' }, vp), undefined)
+  vp.makeTranslation(-3, 0, 0)
+  assert.deepEqual(camera.project(bounds, s, vp), [n, 2 * n])
+  const moving = data.slice()
+  moving[6] = 1
+  const restricted = m.bankBounds(moving, 2 * n)
+  assert.deepEqual(m.fixedBanks(restricted), [384, 2 * n])
+})
+
+test('every skipped triangle on a moving camera and its reflection lies beyond a clip plane', () => {
+  const s = m.preset(0)
+  const { vertices, architecture, terrain } = m.landscapes.read(s)
+  const rig = new m.CameraRig()
+  rig.frame(s)
+  rig.arrival = s.settle
+  const views = [new m.BankView(false), new m.BankView(true)]
+  const omitted = [0, 0]
+  for (const aspect of [16 / 9, 1, 9 / 16]) {
+    rig.yaw += 0.17
+    rig.update(aspect, s.fov, 0, s, terrain)
+    const e = Float32Array.from(rig.vp.elements)
+    for (const [mirror, view] of views.entries()) {
+      const gaps = view.project(architecture.bounds, s, rig.vp)
+      for (let k = 0; k < gaps.length; k += 2) {
+        const start = gaps[k], stop = gaps[k + 1]
+        assert.ok(start % 3 === 0 && stop % 3 === 0 && stop <= architecture.start)
+        omitted[mirror] += stop - start
+        for (let index = start; index < stop; index += 3) {
+          // Independent homogeneous clip-space test on the actual
+          // vertices. A shared bit rejects the whole triangle.
+          let shared = 127
+          for (let v = index * 8; v < (index + 3) * 8; v += 8) {
+            const x = vertices[v], y = vertices[v + 1] * (mirror ? -1 : 1), z = vertices[v + 2]
+            const u = x * e[0] + y * e[4] + z * e[8] + e[12]
+            const t = x * e[1] + y * e[5] + z * e[9] + e[13]
+            const d = x * e[2] + y * e[6] + z * e[10] + e[14]
+            const w = x * e[3] + y * e[7] + z * e[11] + e[15]
+            shared &= (u < -w) | ((u > w) << 1) | ((t < -w) << 2) | ((t > w) << 3) |
+              ((d < 0) << 4) | ((d > w) << 5) | ((mirror && y > 0) << 6)
+            if (vertices[v + 6] || vertices[v + 7] < 0) assert.fail('deformed vertex culled')
+          }
+          if (!shared) assert.fail(`potentially visible triangle skipped at vertex ${index}`)
+        }
+      }
+    }
+  }
+  assert.ok(omitted.every((n) => n > 0))
+})
+
+test('a moving sun, a scene cut and disabled shadows retire the fixed depth image', () => {
+  const state = setup({ quality: 'High', shadows: true, sway: 1, foliage: true, hemp: 100 })
+  const { s, output, rig, sim, device, renderer } = state
+  const copies = []
+  const encode = device.createCommandEncoder
+  device.createCommandEncoder = () => {
+    const cmd = encode()
+    cmd.copyTextureToTexture = (a, b, size) => {
+      if (a.texture.label !== 'Fixed stone depth') return
+      a.texture.use()
+      b.texture.use()
+      assert.deepEqual(size, [3072, 3072])
+      assert.ok(a.texture.usage & GPUTextureUsage.COPY_SRC)
+      assert.ok(b.texture.usage & GPUTextureUsage.COPY_DST)
+      copies.push(a.texture)
+    }
+    return cmd
+  }
+  const other = renderer.partner(s)
+  const draw = (time, target = renderer, patch = {}) => {
+    device.log.draws.length = copies.length = 0
+    sim.time = time
+    target.render(output, rig, sim, { ...s, ...patch }, 0)
+    return device.log.draws.filter(([vs]) => vs === 'shadowVS')
+      .map(([, , count, , start = 0]) => [start, count])
+      .sort((a, b) => a[0] - b[0])
+  }
+  try {
+    const first = draw(0)
+    assert.equal(copies.length, 0)
+    const build = draw(0.1)
+    assert.equal(copies.length, 1)
+    const stone = copies[0]
+    assert.ok(build.length > 1)
+    let next = 0
+    for (const [start, count] of build) {
+      assert.equal(start, next)
+      next += count
+    }
+    assert.deepEqual(first, [[0, next]])
+    const moving = draw(0.2)
+    assert.deepEqual(copies, [stone])
+    assert.ok(moving.reduce((total, [, count]) => total + count, 0) < next)
+    const plants = renderer.field.draws.filter((d) => d.plant && d.instances)
+    assert.deepEqual(device.log.draws.filter(([vs]) => vs === 'scanSun').map((d) => d[4]), plants.map((d) => d.start))
+    assert.deepEqual(draw(0.2), [])
+    assert.equal(copies.length, 0)
+    draw(0, other)
+    assert.deepEqual(draw(0.1, other), first)
+    assert.equal(copies.length, 0, 'no second full-size cache across partners')
+    assert.deepEqual(draw(0.2, renderer, { sun: s.sun + 1 }), first)
+    assert.ok(stone.disposed)
+    draw(0.2, other)
+    const second = copies[0]
+    assert.ok(second && !second.disposed)
+    draw(0.3, other, { shadows: false })
+    assert.ok(second.disposed)
+    draw(0.4)
+    draw(0.5)
+    const final = copies[0]
+    assert.ok(final && !final.disposed)
+    renderer.syncTerrain({ ...s, basin: s.basin + 1 }, sim)
+    assert.ok(final.disposed)
+  } finally {
+    other.destroy()
+    close(state)
+  }
+})
+
+test('disabled reflections need one texel and never keep highlights from another frame', () => {
+  const state = setup({ quality: 'Ultra', reflection: 0, liquid: 'Water', liquidMix: 0, model: 'Physical' })
+  const { renderer, s, output, rig, sim } = state
+  const draw = (patch) => {
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return renderer.images
+  }
+  try {
+    const disabled = draw({})
+    assert.equal(disabled.mirror.width, 1)
+    assert.equal(disabled.mirrorZ.height, 1)
+    const full = draw({ reflection: 100 })
+    assert.equal(full.color, disabled.color)
+    assert.ok(disabled.mirror.disposed && disabled.mirrorZ.disposed)
+    assert.equal(full.mirror.width, 3840)
+    assert.equal(full.mirrorZ.height, 2160)
+    for (const liquid of ['Magma', 'Blood', 'Mud']) assert.equal(draw({ liquid }).mirror, full.mirror)
+    const debug = draw({ model: 'Depth', reflection: 100 })
+    assert.equal(debug.mirror.width, 1)
+    assert.ok(full.mirror.disposed && full.mirrorZ.disposed)
+    assert.equal(draw({ reflection: 100, quality: 'High' }).mirror.width, 1920)
+    assert.equal(draw({ reflection: 100, quality: 'Low' }).mirror.width, 1280)
+  } finally {
+    close(state)
+  }
+})
+
+test('sky and post reuse one group per view or level and leave four fragment texture slots free', () => {
+  const state = setup({ maskBloom: 83, gradeFloor: 1, bloom: 55, shutter: 0.3, patternMix: 80,
+    riverEnabled: true, dyeEnabled: true, dyePaper: 50 })
+  const { renderer, s, output, rig, sim } = state
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    const { p, bindings, masks, dyeAtlas, patterns, grid } = renderer
+    assert.ok(masks.matte && dyeAtlas && patterns)
+    const slots = (pipeline) => pipeline.layout.bindGroupLayouts
+      .flatMap((group) => group.entries)
+      .filter((e) => e.texture && (e.visibility & GPUShaderStage.FRAGMENT)).length
+    for (const pipeline of [p.output, p.display, p.extended, p.shutter, p.pool, p.drawingOutput(output.format)])
+      assert.equal(slots(pipeline), 12)
+    assert.equal(p.output.layout, p.display.layout)
+    assert.equal(p.scanned.layout, p.leafEdges.layout)
+    assert.notEqual(p.pool.layout, p.output.layout)
+    assert.equal(slots(p.bloom), 9)
+    assert.equal(slots(p.captureSky), 4)
+    assert.equal(slots(p.filterSky), 4)
+    const ids = (group) => group.entries.map((e) => e.binding)
+    assert.deepEqual(ids(bindings.post), [0, 1, 2, 3, 4, 9, 10])
+    for (const [level, group] of bindings.skyInputs.entries()) {
+      assert.deepEqual(ids(group), [0, 1, 2, 7, 8, 9])
+      const previous = group.entries.at(-1).resource
+      assert.equal(previous, level ? bindings.levels[level - 1] : bindings.galaxy)
+    }
+    const first = bindings.forGrid(grid.current)
+    sim.tick(s)
+    renderer.render(output, rig, sim, s, 1)
+    assert.equal(renderer.bindings, bindings)
+    assert.notEqual(bindings.forGrid(grid.current), first)
+  } finally {
+    close(state)
+  }
+})
+
+test('preparing a masked scene queues the selected effects once and leaves no synchronous draw compile', async () => {
+  const state = setup({ weather: 'Rain', rain: 30, toasters: 2, toastSlices: 3, orbCount: 4, shutter: 0.2,
+    maskBloom: 75, gradeFloor: 1, bloom: 42, freeze: 10, shardCount: 2, shardGlow: 0.5 })
+  const { renderer, s, device, output, rig, sim } = state
+  const async = [], sync = []
+  const compile = device.createRenderPipeline
+  device.createRenderPipeline = (spec) => {
+    sync.push(spec.label)
+    return compile(spec)
+  }
+  device.createRenderPipelineAsync = async (spec) => {
+    async.push(spec.label)
+    return compile(spec)
+  }
+  try {
+    renderer.prefetch(s, false)
+    assert.deepEqual(async, [], 'an immediate cut cannot await a hint')
+    renderer.prefetch(s)
+    renderer.warm(s, true)
+    renderer.prefetch(s)
+    await new Promise((done) => setImmediate(done))
+    assert.deepEqual(sync, [])
+    assert.equal(device.log.draws.length, 0)
+    for (const fn of ['sphereFS', 'weatherFS', 'shardFS', 'iceFS', 'shutterFS', 'rockFS · zones and mask',
+      'poolFS · zones and mask', 'sphereFS · zones and mask', 'weatherFS · zones and mask'])
+      assert.equal(async.filter((v) => v === fn).length, 1, fn)
+    assert.ok(!async.includes('forgeSparkFS'))
+    const count = async.length
+    renderer.warm(s, true)
+    renderer.render(output, rig, sim, s, 0)
+    assert.equal(async.length, count)
+    assert.deepEqual(sync, [])
+  } finally {
+    close(state)
+  }
+})
+
+test('a cut before compilation and a rejected background hint both keep immediate drawing available', async () => {
+  const state = setup()
+  const { device, renderer: { p } } = state
+  try {
+    const compile = device.createRenderPipeline
+    let resolved
+    device.createRenderPipelineAsync = async (spec) => (resolved = compile(spec))
+    p.warm('motes')
+    const cut = p.motes
+    assert.notEqual(cut, resolved)
+    await Promise.resolve()
+    assert.equal(p.motes, cut)
+    p.warmCoverage(cut, true)
+    const masked = p.shaped(cut)
+    assert.notEqual(masked, resolved)
+    await Promise.resolve()
+    assert.equal(p.shaped(cut), masked)
+    device.createRenderPipelineAsync = async () => { throw Error('deliberate rejection') }
+    p.warm('ice', false)
+    p.warmCoverage(p.pool, false)
+    await new Promise((done) => setImmediate(done))
+    assert.equal(p.ice.fragment.entryPoint, 'iceFS')
+    assert.equal(p.masked(p.pool).fragment.targets.length, 3)
+  } finally {
+    close(state)
+  }
+})
+
+test('growing branches and wind remain in the live shadow pass when stone is cached', () => {
+  const state = setup({ quality: 'High', shadows: true, sway: 1, foliage: true, hemp: 100,
+    branchCover: 1, branchRoots: 0.24, branchForks: 0.78, branchThirst: 0.67, vineRock: 1, vineWall: 1,
+    vineReach: 1, vineDensity: 0, vineDrop: 0, growSeconds: 5, growCycle: 1 })
+  const { renderer, s, sim, rig, output, device } = state
+  try {
+    const data = m.landscapes.read(s)
+    const total = data.vertices.length / 8
+    const shoots = data.terrain.branches.at(-1).end
+    assert.ok(shoots > 0)
+    const draw = (time, cover = 1) => {
+      sim.time = time
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, { ...s, branchCover: cover }, 0)
+      return device.log.draws.filter(([vs]) => vs === 'shadowVS')
+    }
+    draw(0)
+    draw(0.1)
+    const cached = renderer.fixedShadow
+    assert.ok(cached.spans.at(-1) <= total - shoots)
+    let seen = false
+    for (const [time, cover] of [[1.4, 1], [2.3, 0.35], [3.4, 1], [4.2, 0.5]]) {
+      const calls = draw(time, cover)
+      const [, , count, , start] = calls.at(-1)
+      const end = total - renderer.branches.hidden
+      assert.ok(start <= total - shoots)
+      assert.equal(start + count, end)
+      assert.equal(renderer.fixedShadow, cached)
+      if (end > total - shoots) seen = true
+    }
+    assert.ok(seen)
+  } finally {
+    close(state)
+  }
+})
+
+test('opening uses worker data immediately, a different key or a failed worker takes the normal CPU path', async () => {
+  const previous = globalThis.Worker
+  const s = m.preset(0)
+  const other = { ...s, terrainSeed: s.terrainSeed + 1 }
+  const cache = new m.LandscapeCache()
+  const data = m.landscapes.read(s)
+  try {
+    globalThis.Worker = class {}
+    const calls = []
+    cache.worker.build = async (settings, small) => {
+      calls.push([settings, small])
+      return settings === s ? data : undefined
+    }
+    await cache.opening(s)
+    await cache.opening(s)
+    assert.equal(cache.read(s), data)
+    await cache.opening(other)
+    assert.deepEqual(calls, [[s, false], [other, false]])
+    assert.equal(cache.has(other), false)
+    const fallback = cache.read(other)
+    assert.notEqual(fallback.terrain, data.terrain)
+    assert.equal(cache.read(other), fallback)
+  } finally {
+    cache.dispose()
+    if (previous === undefined) delete globalThis.Worker
+    else globalThis.Worker = previous
+  }
+})
+
+test('starting shader creation ahead of terrain holds no textures or meshes and compiles the shared set once', () => {
+  const device = deviceForAudit()
+  const create = device.createRenderPipeline
+  let built = 0
+  device.createRenderPipeline = (spec) => {
+    built++
+    return create(spec)
+  }
+  const begin = m.Renderer.begin(device, 'bgra8unorm')
+  assert.equal(device.log.live, 0)
+  const shared = built
+  assert.ok(shared > 0)
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const renderer = begin(maps, m.preset(0))
+  try {
+    assert.equal(built, shared)
+    assert.ok(device.log.live > 1)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('a shadow cap skips both caster pipelines until the first enabled view', () => {
+  const state = setup({ quality: 'Low', shadows: false })
+  const { renderer, s, device, output, rig, sim } = state
+  const build = device.createRenderPipeline
+  const casters = []
+  device.createRenderPipeline = (spec) => {
+    const name = spec.vertex.entryPoint
+    if (name === 'scanSun' || name === 'shadowVS') casters.push(name)
+    return build(spec)
+  }
+  try {
+    const draw = (shadows) => renderer.render(output, rig, sim, { ...s, shadows }, 0)
+    draw(false)
+    assert.equal(renderer.bindings.scan, undefined)
+    assert.equal(renderer.sunGroup, undefined)
+    assert.deepEqual(casters, [])
+    draw(true)
+    draw(false)
+    draw(true)
+    assert.deepEqual(casters.sort(), ['scanSun', 'shadowVS'])
+  } finally {
+    close(state)
+  }
+})
+
+test('a frozen Photo reuses world-space light across eight rays and still shades every projection', () => {
+  const state = setup({ quality: 'Ultra', rayPrism: 1, rayFocus: 2, backdrop: 'Landscape', reflection: 100 })
+  const { renderer, s, device, rig, sim } = state
+  const plan = m.photoPlan(768, 432, { edge: 0, samples: 2, budget: 'Small' }, {
+    maxTextureDimension2D: 384, maxBufferSize: 384 * 216 * 16, maxStorageBufferBindingSize: 384 * 216 * 16,
+  })
+  assert.equal(plan.exposures, 8)
+  const image = device.createTexture({ size: [384, 216], format: 'rgba16float' })
+  const draw = (batch, i = 0) => {
+    const offset = { ...m.photoSample(plan, Math.floor(i / 2), i % 2), batch }
+    device.log.draws.length = 0
+    renderer.render(image, rig.exposure(plan, offset), sim, s, 0, undefined, 'rgba8unorm')
+    const calls = device.log.draws
+    const beams = calls.filter(([vs]) => vs === 'rayVS')
+    const sky = calls.filter(([, fs]) => fs === 'captureSky' || fs === 'filterSky')
+    assert.equal(calls.filter(([vs]) => vs === 'poolVS').length, 1)
+    assert.ok(calls.some(([, fs]) => fs === 'finish'))
+    if (beams.length) assert.deepEqual(beams[0].slice(2), [512 * 512 * 6, 3])
+    return [sky.length, beams.length]
+  }
+  try {
+    const batch = Symbol()
+    assert.deepEqual(draw(batch), [6, 1])
+    for (let i = 1; i < plan.exposures; i++) assert.deepEqual(draw(batch, i), [0, 0])
+    sim.time += 0.1
+    assert.deepEqual(draw(batch), [6, 1])
+    assert.deepEqual(draw(Symbol()), [6, 1])
+    assert.deepEqual(draw(), [6, 1])
+    assert.deepEqual(draw(), [6, 1])
+  } finally {
+    image.destroy()
+    close(state)
+  }
+})

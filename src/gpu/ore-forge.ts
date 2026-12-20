@@ -1,8 +1,9 @@
-import { box, rod, tau, turn, type Point, type Surface } from './meridian-parts'
+import { helve, tailLength } from '../sim/forge'
+import { box, rod, tau, turn, type Point, type Surface } from './waterfront-parts'
 import type { Site } from './terraces'
 
 // Cast iron, charcoal and timber have their own finishes in the stone
-// pass. The last three codes move with the mill in forgeMotion().
+// pass. The cam, hammer and oak beam move with the wheel in forgeMotion().
 const footing = 0,
   granite = 6 + 9 / 256,
   iron = 6 + 10 / 256,
@@ -12,8 +13,12 @@ const footing = 0,
   firebox = 6 + 15 / 256,
   cam = 6 + 17 / 256,
   hammer = 6 + 18 / 256,
-  helve = 6 + 19 / 256,
-  soot = 6 + 20 / 256
+  oakBeam = 6 + 19 / 256,
+  soot = 6 + 20 / 256,
+  billet = 6 + 21 / 256,
+  windowLight = 6 + 22 / 256,
+  ironBath = 6 + 23 / 256,
+  millstone = 6 + 25 / 256
 const sides = [-1, 1] as const
 
 // Wedge-shaped voussoirs carry the vault, each with a projecting front
@@ -45,7 +50,7 @@ function vault(
       arc(b, high, -depth),
       arc(a, high, -depth),
     ] as const
-    face(...front, granite, shade)
+    face(...front, millstone, shade)
     face(rear[3], rear[2], rear[1], rear[0], granite, shade)
     for (const [j, k] of [
       [0, 1],
@@ -69,24 +74,25 @@ function vault(
 
 // Alternating iron links have a clear centre and cast a single silhouette
 // across the mist, even under the arch.
-function chain(draw: Surface, x: number, top: number, z: number, n: number) {
+function chain({ face }: Site, x: number, top: number, z: number, n: number) {
   for (let i = 0; i < n; i++) {
     const y = top - 0.172 * (i + 0.5)
-    const at = (j: number): Point => {
+    const yaw = 0.52 + ((i % 2) * tau) / 4
+    const at = (j: number, r: number): Point => {
       const a = (j * tau) / 8
-      const w = 0.079 * Math.sin(a)
-      return [x + (i % 2 ? 0.21 : 1) * w, y + 0.126 * Math.cos(a), z + (i % 2 ? 1 : -0.21) * w]
+      const w = (0.081 + r) * Math.sin(a)
+      return [x + Math.cos(yaw) * w, y + (0.129 + r) * Math.cos(a), z + Math.sin(yaw) * w]
     }
-    for (let j = 0; j < 8; j++) rod(draw, at(j), at(j + 1), 0.023, iron, 4)
+    for (let j = 0; j < 8; j++) face(at(j, -0.024), at(j + 1, -0.024), at(j + 1, 0.024), at(j, 0.024), iron)
   }
   return top - 0.172 * n
 }
 
 function ore(draw: Surface, x: number, y: number, z: number, w: number, depth: number, hot: boolean) {
   // Split billets and black charcoal among small, glowing fractures.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 18; i++) {
     const a = i * 2.39996,
-      k = Math.sqrt((i + 0.5) / 26)
+      k = Math.sqrt((i + 0.5) / 18)
     const u = x + w * Math.sin(a) * k,
       v = z + depth * Math.cos(a) * k
     const size = 0.085 + 0.035 * Math.sin(i * 8.31)
@@ -95,321 +101,516 @@ function ore(draw: Surface, x: number, y: number, z: number, w: number, depth: n
   }
 }
 
-function headframe({ bed, block, draw, plaque }: Site, preview: boolean) {
-  // A cantilever carries the hoist clear of the wheel. Put the shoe
-  // at the headgate, well behind both paddles and hammer.
-  block(3.474, 1.182, 0.291, 0.324, bed, 0.634, footing)
-  block(3.474, 1.182, 0.344, 0.362, -0.147, 0.913, granite)
-  block(3.474, 1.182, 0.216, 0.218, 0.913, 7.483, oak)
-  for (const y of [0.776, 3.295, 5.091, 7.319]) {
-    block(3.474, 1.182, 0.252, 0.276, y, y + 0.246, iron)
-    for (const d of sides) plaque(3.474 + 0.143 * d, y + 0.123, 1.451, 0.053, 0.054, 0.038, bronze, tau / 8)
-  }
-  block(3.474, 1.334, 0.143, 0.19, 4.61, 6.322, oak, 1, 0.143, 0.19, 0, 2.916)
-  block(3.474, 2.579, 0.173, 2.098, 6.264, 6.607, oak)
-  block(4.598, 4.609, 1.482, 0.216, 6.153, 6.549, oak)
-  block(4.598, 4.806, 1.547, 0.064, 6.188, 6.264, iron)
-  block(5.811, 4.609, 0.137, 0.161, 4.458, 6.367, oak, 1, 0.137, 0.161, -0.91)
-  block(6.36, 4.609, 0.764, 0.211, 4.237, 4.499, oak)
-  block(5.829, 4.609, 0.242, 0.228, 4.239, 4.504, iron)
-  plaque(5.829, 4.373, 4.832, 0.082, 0.082, 0.046, bronze, tau / 8)
-  for (const u of [3.474, 4.458, 5.453]) {
-    block(u, 4.609, 0.087, 0.242, 6.126, 6.592, iron)
-    plaque(u, 6.361, 4.846, 0.061, 0.061, 0.061, bronze, tau / 8)
-  }
-  // The tackle and counterweight hang above the helve at maximum lift.
-  const x = 4.82
-  turn(
-    draw,
-    [x, 5.746, 4.628],
-    [
-      [-0.266, 0, iron],
-      [-0.266, 0.451, iron],
-      [-0.111, 0.497, bronze],
-      [-0.075, 0.431, oak],
-      [0.079, 0.431, bronze],
-      [0.113, 0.497, iron],
-      [0.19, 0.451, oak],
-      [0.19, 0.186, iron],
-      [0.238, 0.158, bronze],
-      [0.238, 0, bronze],
-    ],
-    preview ? 12 : 24,
-    tau / 4,
-  )
-  for (const d of sides) {
-    block(x, 4.628 + d * 0.24, 0.091, 0.05, 5.733, 6.311, iron)
-    const u = x + 0.431 * d
-    const h = chain(draw, u, 5.747, 4.628, d === 1 ? 12 : 6)
-    block(u, 4.628, 0.116, 0.15, h - 0.429, h, iron)
-    block(u, 4.628, 0.13, 0.164, h - 0.334, h - 0.269, bronze)
-  }
-}
-
-// The flood enters through the elevated headgate. Nothing crosses the
-// lower part of the channel, including in the shoreline height raster.
-export function sluice(site: Site, preview: boolean) {
-  const { bed, block, draw, plaque } = site
+// Each brass ring surrounds a deep vent. Opening the shutter lets the
+// furnace glow between the ribs without lighting the rest of the masonry.
+function vent({ block, plaque, face }: Site, x: number, y: number, z: number, w: number, h: number) {
+  block(x, z, w + 0.096, 0.062, y - 0.09, y + h + 0.07, soot)
+  const pane = z + 0.079
+  face([x - w, y, pane], [x + w, y, pane], [x + w, y + h, pane], [x - w, y + h, pane], windowLight)
   for (const side of sides) {
-    const x = side * 3.2
-    block(x, 0, 0.748, 0.79, bed, 0.41, footing)
-    block(x, 0, 0.891, 0.94, -0.122, 0.67, granite, 0.91, 0.816, 0.87)
-    block(x, 0, 0.777, 0.769, 0.67, 4.51, granite, 0.91)
-    block(x, 0, 0.865, 0.913, 0.67, 0.815, iron)
-    block(x, 0, 0.821, 0.849, 4.17, 4.31, bronze)
-    block(x, 0, 0.895, 0.934, 4.31, 4.51, iron)
-    // Projecting skewbacks and iron tension bands.
-    block(side * 4.13, -0.11, 0.37, 0.805, 0.06, 4.172, granite, 0.74, 0.195, 0.622, -0.18 * side, 0)
-    for (const edge of sides) {
-      const u = x + 0.53 * edge
-      block(u, 0.771, 0.119, 0.089, 0.802, 4.17, iron)
-      for (const y of [1.03, 2.526, 3.972]) plaque(u, y, 0.861, 0.087, 0.087, 0.035, bronze, tau / 8)
+    block(x + side * w, z + 0.087, 0.044, 0.079, y, y + h, iron)
+    const k = y + (side > 0 ? h : 0)
+    block(x, z + 0.088, w + 0.074, 0.123, k - 0.054, k + 0.061, iron)
+    plaque(x, k, z + 0.207, 0.076, 0.071, 0.029, bronze, tau / 8)
+  }
+  for (let i = -1; i <= 1; i++) {
+    const u = x + w * i * 0.48
+    for (const sign of sides) {
+      const edge = u + sign * 0.024
+      const tip = z + 0.138
+      face([u, y, tip], [edge, y, pane], [edge, y + h, pane], [u, y + h, tip], iron)
     }
-    plaque(x, 2.444, 0.769, 0.353, 1.23, 0.085, iron, 0, 0.18)
-    plaque(x, 2.444, 0.85, 0.229, 0.869, 0.048, bronze, 0, 0.3)
-    plaque(x, 2.444, 0.899, 0.143, 0.63, 0.044, soot, 0, 0.32)
-    block(x, -0.46, 0.883, 0.294, 4.51, 7.842, granite, 0.68)
   }
-  vault(site, 4.51, 0, 0.746, 2.43, 3.42, 17, iron)
-  // A partially raised iron sluice gate and a planked maintenance walk.
-  for (let i = -7; i <= 7; i++) {
-    const x = i * 0.284
-    const y = 6.65 - 0.207 * x * x
-    block(x, -0.483, 0.067, 0.085, y, 7.891, iron)
-    block(x, -0.483, 0.025, 0.038, y - 0.24, y, bronze, 0.87, 0.067, 0.085)
-  }
-  for (const y of [6.897, 7.674]) block(0, -0.37, 2.461, 0.067, y, y + 0.127, iron)
-  block(0, 0.06, 6.883, 0.744, 7.834, 8.12, granite)
-  block(0, 0.851, 6.763, 0.114, 7.733, 8.042, oak)
-  block(0, 0.973, 6.819, 0.066, 7.74, 7.86, iron)
-  for (let j = -6; j <= 6; j++) {
-    block(j * 1.051, 0.775, 0.054, 0.061, 8.12, 8.93, iron)
-    plaque(j * 1.051, 7.904, 0.976, 0.096, 0.094, 0.059, bronze, tau / 8)
-  }
-  block(0, 0.775, 6.64, 0.072, 8.87, 8.976, iron)
-  // A crane on the headgate holds a bowl of ore above the loading pier.
-  const x = -2.637
-  block(x, 1.284, 0.147, 0.696, 7.499, 7.862, oak)
-  block(x, 1.821, 0.173, 0.098, 7.44, 7.948, iron)
-  block(x, 1.051, 0.083, 0.134, 6.271, 7.551, iron, 0.8, 0.083, 0.134, 0, 0.749)
-  const h = chain(draw, x, 7.544, 1.82, 16)
-  for (const side of sides) {
-    rod(draw, [x, h, 1.82], [x + 0.372 * side, h - 0.531, 1.82], 0.024, bronze)
-  }
-  turn(
-    draw,
-    [x, h, 1.82],
-    [
-      [-0.886, 0, iron],
-      [-0.886, 0.239, iron],
-      [-0.81, 0.339, iron],
-      [-0.564, 0.4, bronze],
-      [-0.511, 0.423, bronze],
-      [-0.479, 0.384, iron],
-      [-0.493, 0, iron],
-    ],
-    preview ? 10 : 16,
-  )
-  ore(draw, x, h - 0.447, 1.82, 0.29, 0.29, false)
-  headframe(site, preview)
+  for (const t of [0.17, 0.76]) block(x, z + 0.124, w, 0.033, y + t * h, y + t * h + 0.048, iron)
 }
 
-// Tall, battered stone stack tapering above the hearth. The firebox is
-// recessed behind the grate and masonry arch rather than painted onto it.
-export function furnace(site: Site, preview: boolean) {
-  const { bed, block, draw, plaque } = site
-  block(0, 0.486, 1.893, 2.053, bed, 0.395, footing)
-  block(0, 0.486, 1.937, 2.112, -0.173, 0.487, granite, 0.89)
-  block(0, 0.486, 1.972, 2.134, 0.487, 0.592, iron)
-  for (let i = -4; i <= 4; i++)
-    block(i * 0.431, 0.486, 0.209, 2.107, 0.592, 0.694, granite, 0.87 + 0.084 * Math.cos(23 * i))
-  block(0, -0.128, 1.61, 1.334, 0.694, 1.237, granite)
-  block(0, -0.128, 1.647, 1.388, 1.237, 1.372, iron)
-  block(0, -0.627, 1.494, 0.767, 1.372, 3.564, granite, 0.66)
-  for (const sign of sides) {
-    block(sign * 1.204, 0.642, 0.294, 0.552, 1.372, 2.296, granite)
-    block(sign * 1.349, 0.11, 0.171, 1.021, 2.296, 3.56, granite, 0.72)
-    block(sign * 1.521, 0.168, 0.168, 0.888, 0.689, 3.461, granite, 0.86, 0.127, 0.778, -0.127 * sign, -0.282)
-    block(sign * 1.232, 1.249, 0.293, 0.08, 1.445, 2.241, iron)
-    plaque(sign * 1.232, 1.905, 1.338, 0.178, 0.178, 0.063, bronze, tau / 8)
-    // Iron air nozzles advance through the side walls toward the coals.
-    rod(draw, [sign * 1.624, 0.994, 0.643], [sign * 0.764, 1.657, 0.641], 0.111, iron, 8)
+function catwalk({ block, plaque }: Site, y: number, z: number, width: number) {
+  block(0, z - 0.52, width, 0.601, y - 0.273, y, granite)
+  block(0, z + 0.093, width, 0.081, y - 0.207, y - 0.057, iron)
+  const n = Math.ceil(width)
+  for (let i = -n; i <= n; i++) {
+    const u = ((width - 0.091) * i) / n
+    block(u, z, 0.035, 0.042, y, y + 0.818, iron)
+    block(u, z, 0.059, 0.057, y - 0.247, y + 0.145, iron)
+    plaque(u, y - 0.126, z + 0.159, 0.054, 0.05, 0.047, bronze, tau / 8)
   }
-  block(0, 0, 1.476, 0.109, 2.296, 3.607, soot, 0.64)
-  vault(site, 2.296, 0.948, 0.283, 0.917, 1.356, 11, iron)
-  // A concave firebed, brightest at the hearth and fading to soot
-  // inside the chimney. The lower coals overlap its entire base.
-  for (let i = 0; i < 12; i++) {
-    const wall = (j: number, h: number): Point => {
-      const x = (j - 6) * 0.156
-      const y = 1.374 + h * (0.918 + Math.sqrt(1.064 - x * x))
-      return [x, y, 0.261 + 0.429 * x * x]
+  for (const h of [0.341, 0.804]) block(0, z, width, 0.045, y + h - 0.041, y + h + 0.039, iron)
+}
+
+// The raised furnace gallery turns around the pool on masonry arcades.
+// Two cutwaters on each side carry the iron walk above the flood.
+function gallery(site: Site, preview: boolean) {
+  const { bed, block, draw, plaque, turn: lathe } = site
+  for (const side of sides) {
+    const x = 7.632 * side
+    for (const z of [2.122, 5.363]) {
+      block(x, z, 0.621, 0.744, bed, 0.73, footing)
+      block(x, z, 0.493, 0.522, 0.71, 4.69, footing)
+      block(x, z, 0.698, 0.791, -0.306, 0.608, granite)
+      block(x, z, 0.729, 0.834, 0.603, 0.794, millstone)
+      block(x, z, 0.644, 0.781, 0.793, 4.169, granite, 0.87, 0.521, 0.569)
+      block(x, z, 0.644, 0.668, 4.162, 4.322, iron)
+      block(x, z, 0.633, 0.689, 4.31, 4.72, granite, 1, 0.717, 0.981)
+      for (const d of sides) {
+        block(x + d * 0.394, z + 0.623, 0.052, 0.073, 0.793, 4.164, iron, 1, 0.052, 0.073, 0, -0.065)
+        for (const y of [1.05, 2.24, 3.671]) plaque(x + d * 0.394, y, z + 0.699, 0.049, 0.055, 0.036, bronze)
+      }
+      vent(site, x, 2.046, z + 0.71, 0.216, 1.694)
     }
-    site.face(wall(i, 0), wall(i + 1, 0), wall(i + 1, 1), wall(i, 1), firebox, 1, 0.01)
+    block(x, 3.51, 0.701, 3.039, 4.716, 5.051, granite)
+    block(x, 3.539, 0.771, 3.073, 4.834, 4.944, iron)
+    // A glazed upper gallery and a tiny walkway give scale to the shaft.
+    block(x, 3.501, 0.632, 2.719, 5.049, 9.27, granite)
+    block(x, 3.57, 0.741, 2.981, 8.176, 8.467, millstone)
+    block(x, 3.534, 0.768, 3.083, 8.179, 8.292, iron)
+    vent(site, x, 5.801, 6.23, 0.332, 1.991)
+    for (let i = 0; i <= 3; i++) block(x + (i - 1.5) * 0.442, 6.512, 0.031, 0.035, 5.04, 5.82, iron)
+    block(x, 6.514, 0.724, 0.046, 5.766, 5.841, iron)
+    // Return the side gallery to the main structure. Its walls enclose
+    // the rough back of the water gate even when the banks are spread.
+    block(side * 7.828, 2.667, 0.418, 3.736, bed, 9.33, footing)
+    block(side * 7.828, 2.667, 0.447, 3.767, -0.148, 9.38, granite, 0.67)
   }
-  block(0, 0.662, 0.931, 0.501, 1.374, 1.477, coal)
-  for (let j = 0; j < 4; j++) ore(draw, (-1.5 + j) * 0.426, 1.526, 0.887, 0.248, 0.326, true)
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 0.208
-    block(x, 1.17, 0.026, 0.034, 1.371, 1.844, iron)
-    block(x, 1.17, 0.035, 0.036, 1.846, 1.975, bronze, 1, 0.007, 0.013)
-  }
-  block(0, 1.212, 0.942, 0.029, 1.648, 1.698, iron)
-  // A riveted smoke hood contracts to the flue.
-  block(0, -0.087, 1.606, 1.367, 3.559, 3.722, iron)
-  block(0, -0.087, 1.553, 1.305, 3.722, 5.49, granite, 0.97, 0.849, 0.671)
-  block(0, -0.087, 0.847, 0.671, 5.49, 8.22, granite)
-  for (const y of [3.75, 4.112, 5.422, 5.641, 7.326, 7.962]) {
-    const t = Math.max(0, (5.49 - y) / 1.76)
-    const w = 0.883 + 0.696 * t,
-      d = 0.703 + 0.669 * t
-    block(0, -0.087, w, d, y, y + 0.084, iron)
-    for (let i = -2; i <= 2; i++) plaque(w * i * 0.395, y + 0.044, d - 0.089, 0.036, 0.032, 0.041, bronze)
-  }
-  for (const sign of sides) {
-    block(sign * 1.211, 1.216, 0.096, 0.083, 3.724, 5.491, iron, 0.87, 0.096, 0.083, -sign * 0.638, -0.656)
-    block(sign * 0.709, 1.227, 0.085, 0.047, 3.784, 5.405, bronze, 0.84, 0.084, 0.047, -sign * 1.135, -0.581)
-  }
-  plaque(0.014, 4.836, 0.87, 0.184, 0.189, 0.112, iron, tau / 8)
-  plaque(0.014, 4.836, 0.98, 0.094, 0.094, 0.051, bronze, tau / 8)
-  // Iron-bound timber staging, tongs and bars stacked beside the anvil.
-  for (const side of sides) {
-    block(side * 1.736, 2.388, 0.111, 0.119, bed, 0.777, footing)
-    block(side * 1.736, 2.388, 0.13, 0.132, -0.18, 1.561, oak)
-    for (const y of [0.36, 1.252, 1.482]) block(side * 1.736, 2.388, 0.146, 0.148, y, y + 0.059, iron)
-  }
-  for (let i = -2; i <= 2; i++) {
-    block(i * 0.351 - 0.754, 2.026, 0.158, 0.368, 0.713, 0.839, iron, 0.76, 0.116, 0.341)
-    if (i !== 2) block(i * 0.351 - 0.578, 2.026, 0.158, 0.368, 0.846, 0.978, iron, 0.89, 0.116, 0.341)
+  // A loading cage on the left gallery. Its drum, suspension and cradle
+  // sit wholly outside the stepping stones and the casting ladle.
+  const x = -6.327
+  const z = 6.014
+  block(-6.984, z, 1.07, 0.14, 6.98, 7.262, oak)
+  block(-7.273, z, 0.102, 0.115, 5.992, 7.004, iron, 1, 0.102, 0.115, 0.863)
+  for (const u of [x - 0.366, x + 0.254]) {
+    block(u, z, 0.052, 0.182, 6.912, 7.308, iron)
+    plaque(u, 7.136, z + 0.176, 0.043, 0.061, 0.047, bronze)
   }
   turn(
     draw,
-    [0.931, 0.694, 2.09],
+    [x, 6.907, z],
     [
-      [0, 0.37, oak],
-      [0.072, 0.367, iron],
-      [0.112, 0.367, oak],
-      [0.412, 0.327, iron],
-      [0.469, 0.331, oak],
-      [0.51, 0.321, oak],
-      [0.51, 0, oak],
-    ],
-    preview ? 8 : 12,
-  )
-  block(0.934, 2.09, 0.279, 0.21, 1.196, 1.325, iron, 1, 0.168, 0.123)
-  block(0.934, 2.09, 0.168, 0.123, 1.325, 1.479, iron, 1, 0.228, 0.18)
-  block(0.934, 2.09, 0.364, 0.18, 1.479, 1.596, iron)
-  block(1.402, 2.09, 0.233, 0.028, 1.547, 1.596, iron, 1, 0.234, 0.102)
-  block(0.908, 2.09, 0.228, 0.037, 1.599, 1.656, coal)
-  for (const side of sides)
-    rod(draw, [0.913, 1.626, 2.09 + 0.043 * side], [0.024, 1.625, 2.09 - 0.131 * side], 0.023, iron)
-  // Drowned loading steps. Only the masonry core excludes water. A
-  // handrail terminates in the pool, just above the last submerged step.
-  for (let i = 0; i < 5; i++) {
-    const h = 0.563 - i * 0.155,
-      z = 2.736 + i * 0.294
-    block(-0.281, z, 0.923, 0.147, bed, h - 0.071, footing)
-    block(-0.281, z, 0.956, 0.147, h - 0.192, h, granite, 0.76)
-    block(-0.281, z + 0.143, 0.931, 0.029, h - 0.046, h, iron)
-  }
-  for (const x of [-1.278, 0.696]) {
-    block(x, 2.658, 0.057, 0.059, 0.049, 1.31, iron)
-    block(x, 3.937, 0.061, 0.063, -0.458, 0.635, iron)
-    block(x, 3.937, 0.049, 0.093, 0.647, 1.348, bronze, 1, 0.049, 0.093, 0, -1.279)
-  }
-}
-
-// The mill's rear spindle ends at -1.08 wheel units. A keyed extension
-// carries three rollers, with its own outboard bearing and a two-post
-// timber hinge. The platform stops below the hammer's full swing.
-export function tiltHammer({ bed, block, draw }: Site, draft: number) {
-  const y = 1.79 - draft,
-    z = -1.749
-  const level = y - 1.187
-  block(1.231, -1.917, 1.948, 0.789, bed, level - 0.123, footing)
-  block(1.231, -1.917, 1.984, 0.824, -0.155, level, granite)
-  block(1.231, -1.917, 2.015, 0.859, level, level + 0.085, iron)
-  block(0, -2.339, 0.263, 0.156, level + 0.085, y, oak)
-  turn(
-    draw,
-    [0, y, -2.33],
-    [
-      [-0.22, 0, iron],
-      [-0.22, 0.226, iron],
-      [0.164, 0.225, bronze],
-      [0.164, 0, bronze],
-    ],
-    14,
-    tau / 4,
-  )
-  turn(
-    draw,
-    [0, y, 0],
-    [
-      [-2.38, 0.169, cam],
-      [-2.04, 0.169, cam],
-      [-1.976, 0.221, cam],
-      [-1.526, 0.221, cam],
-      [-1.425, 0.17, cam],
-      [-1.062, 0.17, cam],
-    ],
-    18,
-    tau / 4,
-  )
-  for (let j = 0; j < 3; j++) {
-    const a = (j * tau) / 3
-    const point = (r: number): Point => [r * Math.sin(a), y - r * Math.cos(a), z]
-    box(draw, point(0.311), 0.074, 0.154, 0.164, cam, -a)
-    turn(
-      draw,
-      point(0.475),
-      [
-        [-0.219, 0, cam],
-        [-0.219, 0.077, cam],
-        [0.219, 0.077, cam],
-        [0.219, 0, cam],
-      ],
-      10,
-      tau / 4,
-    )
-  }
-  const hinge = y - 0.45
-  for (const side of sides) {
-    const u = z + side * 0.294
-    block(1.12, u, 0.137, 0.104, level + 0.085, hinge + 0.158, oak)
-    block(1.12, u, 0.149, 0.117, hinge - 0.13, hinge + 0.112, iron)
-    block(1.12, u, 0.149, 0.117, level + 0.085, level + 0.136, bronze)
-  }
-  turn(
-    draw,
-    [1.12, hinge, z],
-    [
-      [-0.452, 0, bronze],
-      [-0.452, 0.087, bronze],
-      [0.451, 0.087, bronze],
-      [0.451, 0, bronze],
+      [-0.167, 0, iron],
+      [-0.167, 0.227, bronze],
+      [0.165, 0.226, iron],
+      [0.165, 0.198, bronze],
+      [0.182, 0.179, iron],
+      [0.182, 0, iron],
     ],
     12,
     tau / 4,
   )
-  box(draw, [1.108, hinge, z], 1.594, 0.119, 0.133, helve)
-  for (const x of [-0.432, 0.558, 1.42, 2.269]) {
-    box(draw, [x, hinge, z], 0.04, 0.125, 0.143, hammer)
-    box(draw, [x, hinge, z + 0.143], 0.026, 0.026, 0.018, hammer, tau / 8)
+  const h = 3.961
+  if (preview) rod(draw, [x, 6.908, z], [x, h, z], 0.057, iron)
+  else chain(site, x, 6.866, z, 17)
+  for (const d of sides) rod(draw, [x, h + 0.051, z], [x + d * 0.382, h - 0.736, z], 0.031, iron)
+  lathe(
+    x,
+    z,
+    [
+      [h - 1.091, 0, iron],
+      [h - 1.091, 0.239, iron],
+      [h - 0.942, 0.338, bronze],
+      [h - 0.856, 0.359, iron],
+      [h - 0.741, 0.415, bronze],
+      [h - 0.68, 0.419, iron],
+      [h - 0.687, 0, iron],
+    ],
+    preview ? 10 : 18,
+  )
+  ore(draw, x, h - 0.635, z, 0.282, 0.297, true)
+}
+
+// Chamfer the head in three dimensions. The broad faces stay quiet, the
+// narrow edges pick up a moving reflection from the hot steel below.
+function dieHead({ face, plaque }: Site, pivot: number, hit: number) {
+  const { die, z } = helve
+  type Octagon = [Point, Point, Point, Point, Point, Point, Point, Point]
+  function ring(y: number, w: number, d: number, cut: number): Octagon {
+    return [
+      [die - w + cut, y, z + d],
+      [die + w - cut, y, z + d],
+      [die + w, y, z + d - cut],
+      [die + w, y, z - d + cut],
+      [die + w - cut, y, z - d],
+      [die - w + cut, y, z - d],
+      [die - w, y, z - d + cut],
+      [die - w, y, z + d - cut],
+    ]
   }
-  box(draw, [2.598, hinge, z], 0.241, 0.302, 0.214, hammer)
-  for (const d of sides) {
-    box(draw, [2.598, hinge + d * 0.166, z], 0.258, 0.037, 0.225, hammer)
-    box(draw, [2.598, hinge, z + d * 0.212], 0.082, 0.082, 0.034, hammer, tau / 8)
+  const base = ring(hit, 0.191, 0.204, 0.036)
+  const crown = ring(pivot + 0.302, 0.237, 0.193, 0.061)
+  let low = base
+  for (const high of [
+    ring(hit + 0.048, 0.203, 0.211, 0.036),
+    ring(hit + 0.136, 0.286, 0.249, 0.061),
+    ring(pivot + 0.229, 0.286, 0.249, 0.061),
+    crown,
+  ]) {
+    for (const [i, j] of [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+      [7, 0],
+    ] as const) {
+      face(low[i], low[j], high[j], high[i], hammer, i % 2 ? 1.34 : 0.86)
+    }
+    low = high
   }
-  block(2.598, z, 0.181, 0.169, hinge - 0.386, hinge - 0.291, hammer, 1, 0.241, 0.214)
-  block(2.598, z, 0.372, 0.341, level + 0.085, hinge - 0.566, iron, 1, 0.254, 0.232)
-  block(2.598, z, 0.254, 0.232, hinge - 0.566, hinge - 0.478, iron, 1, 0.303, 0.259)
-  block(2.598, z, 0.381, 0.264, hinge - 0.478, hinge - 0.423, iron)
-  block(2.598, z, 0.295, 0.091, hinge - 0.423, hinge - 0.386, coal)
-  for (let i = 0; i < 7; i++) {
-    const x = i * 0.591 - 0.564
-    block(x, -1.094, 0.221, 0.046, level - 0.217, level + 0.078, granite, 0.81)
-    box(draw, [x, level - 0.061, -1.047], 0.048, 0.048, 0.017, bronze, tau / 8)
+  for (const [a, b, c] of [
+    [1, 2, 3],
+    [3, 4, 5],
+    [5, 6, 7],
+  ] as const) {
+    face(base[c], base[b], base[a], base[0], hammer)
+    face(crown[0], crown[a], crown[b], crown[c], hammer)
   }
+  for (const side of sides) {
+    const front = z + side * 0.247
+    for (const y of [pivot + 0.19, pivot - 0.241])
+      plaque(die, y, front, 0.224, 0.024, side * 0.029, hammer, 0, 0.11)
+    plaque(die, pivot, front, 0.142, 0.141, side * 0.036, hammer, tau / 8)
+    plaque(die, pivot, front + side * 0.034, 0.087, 0.088, side * 0.024, hammer, tau / 8)
+    for (const d of sides) plaque(die + d * 0.187, pivot, front, 0.027, 0.029, side * 0.022, hammer, tau / 8)
+  }
+}
+
+// The water passes through two independent rings of cut stone. Anchor
+// the outer piers to the pool bed. Open space below the walk does not
+// enter the pool raster or stop the advancing whitewater.
+export function sluice(site: Site, preview: boolean) {
+  const { bed, block, draw, plaque } = site
+  gallery(site, preview)
+  const spring = 4.72
+  vault(site, spring, -1.04, 0.45, 2.751, 3.633, 17, iron)
+  vault(site, spring, 0, 0.594, 2.69, 3.617, 19, millstone)
+  for (const side of sides) {
+    const x = side * 3.396
+    block(x, -0.452, 0.673, 1.013, bed, spring - 0.047, footing)
+    block(x, -0.452, 0.78, 1.158, -0.255, 0.678, granite)
+    block(x, -0.452, 0.711, 1.041, 0.678, spring, granite)
+    block(x, -0.456, 0.787, 1.129, 0.678, 0.912, millstone)
+    block(x, -0.416, 0.794, 1.104, 4.321, spring, millstone)
+    block(x, -0.414, 0.803, 1.113, 4.322, 4.391, bronze)
+    for (const d of sides) block(x + d * 0.526, 0.621, 0.067, 0.046, 0.912, 4.327, iron)
+    vent(site, x, 1.939, 0.613, 0.251, 1.401)
+    block(x + side * 0.078, -0.591, 0.832, 0.809, spring, 9.76, granite)
+    block(side * 5.978, -0.902, 1.929, 1.631, bed, 10.89, footing)
+    block(side * 5.978, -0.902, 1.982, 1.659, -0.291, 10.92, granite, 0.76)
+    for (let j = 0; j < 3; j++) {
+      const u = side * (4.478 + 1.211 * j)
+      for (const y of [1.18, 4.651, 8.21]) vent(site, u, y, 0.78, 0.303, 1.862)
+      block(u + 0.57 * side, 0.668, 0.16, 0.31, 0.179, 10.83, millstone)
+    }
+    for (const y of [0.694, 3.61, 7.177]) {
+      block(side * 5.994, 0.739, 2.021, 0.372, y, y + 0.372, granite)
+      block(side * 5.994, 1.081, 2.057, 0.071, y + 0.21, y + 0.285, bronze)
+    }
+    // Windlass over the raised sluice. Suspend its balance weights just
+    // outside the waterway, fixed to the drum and clear of both piers.
+    const u = side * 2.476
+    block(u, 0.903, 0.149, 0.73, 7.787, 8.211, iron)
+    block(u, 1.477, 0.176, 0.179, 7.721, 8.349, oak)
+    plaque(u, 7.963, 1.656, 0.112, 0.111, 0.043, bronze, tau / 8)
+    const h = chain(site, u, 7.854, 1.463, preview ? 10 : 17)
+    const low = 4.201
+    if (preview) rod(draw, [u, h, 1.463], [u, 4.942, 1.463], 0.042, iron)
+    block(u, 1.463, 0.136, 0.128, low, preview ? 4.98 : h, iron)
+    for (const y of [low + 0.109, low + 0.529]) block(u, 1.463, 0.151, 0.146, y, y + 0.074, bronze)
+  }
+  for (let i = -8; i <= 8; i++) {
+    const x = i * 0.262
+    const y = 7.148 - 0.203 * x * x
+    block(x, -0.71, 0.048, 0.062, y, 8.605, iron)
+    block(x, -0.71, 0.012, 0.019, y - 0.16, y, bronze, 1, 0.048, 0.062)
+  }
+  block(0, -0.649, 2.801, 0.091, 7.644, 7.842, iron)
+  // A raised shutter fills the back of the arch. Its bottom edge hangs
+  // just above the headwater, with a clear slot beneath for the crest.
+  block(0, -1.389, 2.816, 0.093, 6.524, 8.409, oak)
+  block(0, -1.286, 2.817, 0.071, 6.532, 6.748, iron)
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.468
+    block(x, -1.248, 0.039, 0.051, 6.715, 8.241, iron)
+    plaque(x, 6.638, -1.22, 0.044, 0.043, 0.027, bronze, tau / 8)
+  }
+  plaque(0, 6.827, -1.194, 0.191, 0.191, 0.056, iron, tau / 8)
+  plaque(0, 6.827, -1.143, 0.127, 0.127, 0.033, bronze, tau / 8)
+  block(0, -0.863, 3.92, 0.762, 8.209, 11.673, granite)
+  catwalk(site, 8.523, 0.993, 7.89)
+}
+
+// The collision raster only sees the buried stone cores. Take them
+// nearly to the walking surface or a dropped object sinks into the step.
+export function furnace(site: Site, preview: boolean) {
+  const { bed, block, draw, plaque, turn: lathe } = site
+  block(0, 0.491, 1.956, 2.16, bed, 0.629, footing)
+  block(0, -0.082, 1.57, 1.36, 0.618, 1.43, footing)
+  block(0, -0.666, 1.551, 0.779, 1.415, 3.784, footing)
+  block(0, 0, 0.91, 0.708, 3.813, 9.825, footing)
+  block(0, 0.491, 2.032, 2.202, -0.216, 0.461, granite, 0.83)
+  block(0, 0.491, 2.065, 2.229, 0.46, 0.569, iron)
+  for (let i = -4; i <= 4; i++) {
+    block(i * 0.447, 0.491, 0.222, 2.186, 0.569, 0.649, millstone, 0.78 + Math.sin(i * 3.2) * 0.15)
+    plaque(i * 0.447, 0.512, 2.697, 0.06, 0.055, 0.04, bronze)
+  }
+  block(0, -0.072, 1.62, 1.419, 0.648, 1.332, granite)
+  block(0, -0.052, 1.73, 1.519, 1.332, 1.512, iron)
+  block(0, -0.648, 1.607, 0.861, 1.509, 3.829, soot)
+  for (const sign of sides) {
+    block(sign * 1.285, 0.581, 0.311, 0.69, 1.492, 2.419, granite)
+    block(sign * 1.389, 0.511, 0.199, 0.511, 2.419, 3.853, granite)
+    block(sign * 1.662, 0.19, 0.254, 1.04, 0.643, 3.723, granite, 0.83, 0.132, 0.971, -0.177 * sign, -0.138)
+    block(sign * 1.372, 1.327, 0.272, 0.094, 1.579, 2.361, iron)
+    plaque(sign * 1.365, 2.011, 1.417, 0.139, 0.144, 0.075, bronze, tau / 8)
+    // Tuyères turn the blast down into the bed.
+    rod(draw, [sign * 1.782, 0.981, 0.728], [sign * 0.815, 1.873, 0.742], 0.121, iron, 8)
+    block(sign * 1.748, 1.024, 0.138, 0.196, 0.636, 3.87, iron)
+    for (const y of [0.853, 1.463, 2.468, 3.489]) {
+      block(sign * 1.748, 1.024, 0.178, 0.217, y, y + 0.137, bronze)
+      plaque(sign * 1.748, y + 0.061, 1.237, 0.061, 0.062, 0.041, iron, tau / 8)
+    }
+    vent(site, sign * 1.273, 0.854, 1.354, 0.197, 0.354)
+  }
+  vault(site, 2.419, 1.109, 0.334, 0.976, 1.522, 13, millstone)
+  for (let i = 0; i < 16; i++) {
+    const wall = (j: number, h: number): Point => {
+      const x = (j - 8) * 0.128
+      return [x, 1.49 + h * (0.969 + Math.sqrt(1.073 - x * x)), 0.292 + 0.53 * x * x]
+    }
+    site.face(wall(i, 0), wall(i + 1, 0), wall(i + 1, 1), wall(i, 1), firebox, 1, 0.01)
+  }
+  block(0, 0.819, 1.024, 0.549, 1.507, 1.611, coal)
+  for (let j = 0; j < 4; j++) ore(draw, (j - 1.5) * 0.456, 1.633, 1.086, 0.253, 0.281, true)
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.216
+    block(x, 1.387, 0.023, 0.032, 1.49, 1.863, iron)
+    block(x, 1.387, 0.029, 0.036, 1.862, 1.989, bronze, 1, 0.003, 0.006)
+  }
+  block(0, 1.415, 1.114, 0.038, 1.711, 1.776, iron)
+  // Riveted hood and chimney. The iron bands follow the batter of the
+  // hood. A round relief is bolted to its vertical lintel.
+  block(0, 0, 1.873, 1.541, 3.79, 4.109, iron)
+  block(0, 0, 1.774, 1.454, 4.109, 5.951, granite, 0.89, 0.977, 0.765)
+  block(0, 0, 0.977, 0.765, 5.95, 9.847, granite)
+  for (const y of [3.887, 4.138, 5.689, 5.967, 6.432, 8.621, 9.708]) {
+    const t = Math.min(1, Math.max(0, (5.951 - y) / 1.842))
+    const w = 1.021 + 0.881 * t
+    const d = 0.811 + 0.75 * t
+    block(0, 0, w, d, y, y + 0.114, iron)
+    for (let j = -2; j <= 2; j++) plaque(w * j * 0.418, y + 0.056, d - 0.002, 0.053, 0.049, 0.026, bronze)
+  }
+  for (const sign of sides) {
+    block(sign * 1.58, 1.491, 0.086, 0.123, 4.106, 5.951, iron, 1, 0.086, 0.114, -sign * 0.712, -0.681)
+    block(sign * 1.099, 1.484, 0.048, 0.084, 4.106, 5.951, bronze, 1, 0.048, 0.093, -sign * 0.484, -0.682)
+    vent(site, sign * 0.347, 6.88, 0.786, 0.232, 1.361)
+  }
+  turn(
+    draw,
+    [0, 4.137, 1.619],
+    [
+      [-0.29, 0, iron],
+      [-0.29, 0.428, iron],
+      [-0.046, 0.448, bronze],
+      [0.032, 0.388, iron],
+      [0.032, 0.284, bronze],
+      [0.025, 0, soot],
+    ],
+    preview ? 10 : 20,
+    tau / 4,
+  )
+  plaque(0, 4.137, 1.641, 0.161, 0.161, 0.049, bronze, tau / 8)
+  plaque(0, 4.137, 1.682, 0.091, 0.091, 0.029, windowLight, tau / 8)
+  // Tapping spout and refractory-lined ladle, seated on a low plinth.
+  block(0, 1.605, 0.218, 0.328, 1.295, 1.432, iron)
+  for (const sign of sides) {
+    block(sign * 0.158, 1.672, 0.068, 0.274, 1.359, 1.553, bronze)
+    block(sign * 0.527, 2.121, 0.104, 0.124, 0.64, 1.133, iron)
+    rod(draw, [sign * 0.39, 1.018, 2.122], [sign * 0.62, 1.018, 2.122], 0.068, iron)
+    plaque(sign * 0.527, 1.024, 2.235, 0.059, 0.06, 0.046, bronze, tau / 8)
+  }
+  block(0, 2.121, 0.243, 0.216, 0.81, 1.106, footing)
+  lathe(
+    0,
+    2.121,
+    [
+      [0.648, 0.314, iron],
+      [0.772, 0.361, iron],
+      [0.866, 0.422, bronze],
+      [0.921, 0.421, iron],
+      [1.118, 0.493, bronze],
+      [1.177, 0.495, iron],
+      [1.177, 0.413, soot],
+      [1.134, 0.403, ironBath],
+      [1.134, 0, ironBath],
+    ],
+    preview ? 12 : 24,
+  )
+  for (let j = 0; j < 4; j++) {
+    const x = -1.692 + j * 0.312
+    block(x, 2.114, 0.139, 0.313, 0.643, 0.813, iron, 0.78, 0.106, 0.302)
+    if (j < 3) block(x + 0.146, 2.113, 0.139, 0.313, 0.812, 0.985, iron, 0.819, 0.106, 0.302)
+  }
+  // The handrail disappears into the submerged loading steps.
+  for (let i = 0; i < 6; i++) {
+    const y = 0.533 - i * 0.156
+    const z = 2.861 + i * 0.299
+    block(-0.631, z, 1.005, 0.143, bed, y - 0.017, footing)
+    block(-0.631, z, 1.053, 0.151, y - 0.196, y, granite)
+    block(-0.631, z + 0.149, 1.054, 0.023, y - 0.061, y + 0.003, iron)
+  }
+  for (const x of [-1.709, 0.447]) {
+    for (const i of [0, 2, 5]) {
+      const z = 2.863 + i * 0.291
+      const y = 0.535 - i * 0.156
+      block(x, z, 0.032, 0.035, y - 0.143, y + 0.641, iron)
+      block(x, z, 0.049, 0.051, y + 0.492, y + 0.55, bronze)
+    }
+    rod(draw, [x, 1.193, 2.836], [x, 0.361, 4.383], 0.042, iron)
+  }
+}
+
+// The flume sits above a pair of curved cheeks. One stone pier supports
+// its head, while the diagonal braces take the cantilever back to the pier.
+function flume({ block, plaque, bed }: Site, hub: number) {
+  const high = hub + 2.417
+  block(2.844, 0, 0.504, 0.694, bed, high + 0.391, footing)
+  block(2.844, 0, 0.543, 0.728, -0.178, high + 0.427, granite)
+  block(2.844, 0, 0.637, 0.779, 0.337, 0.447, iron)
+  for (const y of [1.238, high - 0.932, high + 0.179]) {
+    block(2.844, 0, 0.59, 0.776, y, y + 0.147, iron)
+    for (const d of sides) plaque(2.844 + 0.406 * d, y + 0.072, 0.767, 0.058, 0.054, 0.027, bronze, tau / 8)
+  }
+  block(1.057, 0, 1.267, 0.486, high - 0.11, high, iron)
+  block(1.053, 0, 1.27, 0.503, high - 0.17, high - 0.104, oak)
+  for (const sign of sides) {
+    block(1.052, sign * 0.431, 1.271, 0.061, high, high + 0.231, oak)
+    block(1.052, sign * 0.431, 1.271, 0.073, high + 0.211, high + 0.263, bronze)
+    for (const x of [-0.134, 0.509, 1.142, 1.766, 2.191]) {
+      block(x, sign * 0.435, 0.039, 0.086, high - 0.173, high + 0.271, iron)
+      plaque(x, high + 0.112, sign * 0.519, 0.028, 0.028, sign * 0.021, bronze)
+    }
+    block(2.361, sign * 0.411, 0.112, 0.062, high - 1.269, high - 0.133, iron, 1, 0.113, 0.062, -1.111)
+  }
+  block(2.294, 0, 0.102, 0.368, high - 0.014, high + 0.356, soot)
+}
+
+function bearings({ bed, block, draw, plaque }: Site, hub: number) {
+  for (const side of sides) {
+    const z = side * 0.866
+    block(0, z, 0.347, 0.169, bed, 0.435, footing)
+    block(0, z, 0.196, 0.129, 0.417, hub - 0.169, footing)
+    block(0, z, 0.38, 0.193, -0.133, 0.381, granite)
+    block(0, z, 0.392, 0.196, 0.377, 0.458, iron)
+    block(0, z, 0.351, 0.189, 0.458, hub - 0.16, granite, 0.91, 0.214, 0.15)
+    block(0, z, 0.334, 0.187, hub - 0.29, hub - 0.143, iron)
+    for (const sign of sides) plaque(sign * 0.253, hub - 0.217, z + 0.182, 0.048, 0.041, 0.028, bronze)
+    turn(
+      draw,
+      [0, hub, z],
+      [
+        [-0.16, 0.15, iron],
+        [-0.16, 0.236, bronze],
+        [-0.136, 0.262, iron],
+        [0.136, 0.262, bronze],
+        [0.16, 0.236, iron],
+        [0.16, 0.15, iron],
+      ],
+      16,
+      tau / 4,
+    )
+  }
+}
+
+export function tiltHammer(site: Site, draft: number) {
+  const { bed, block, draw, plaque } = site
+  const { x, y: rise, z, die, radius, roller, half, depth, cams } = helve
+  const hub = 1.79 - draft
+  const pivot = hub + rise
+  const hit = pivot - depth
+  const level = hit - 0.389
+  flume(site, hub)
+  bearings(site, hub)
+  // Key the four cam rollers to the protruding shaft. The end of the
+  // helve clears both the bearing blocks and the body of the shaft.
+  turn(
+    draw,
+    [0, hub, 0],
+    [
+      [1.041, 0.15, cam],
+      [1.309, 0.15, cam],
+      [1.352, 0.212, cam],
+      [1.709, 0.212, cam],
+      [1.756, 0.169, cam],
+      [1.788, 0.173, cam],
+      [1.806, 0.123, cam],
+      [1.806, 0, cam],
+    ],
+    16,
+    tau / 4,
+  )
+  for (let j = 0; j < cams; j++) {
+    const a = (j * tau) / cams
+    const point = (r: number): Point => [r * Math.sin(a), hub - r * Math.cos(a), z]
+    box(draw, point(0.302), 0.057, 0.164, 0.152, cam, -a)
+    turn(
+      draw,
+      point(radius),
+      [
+        [-0.194, 0, cam],
+        [-0.194, roller, cam],
+        [0.183, roller, cam],
+        [0.201, roller * 0.8, cam],
+        [0.201, 0, cam],
+      ],
+      12,
+      tau / 4,
+    )
+  }
+  block(-1.236, z, 1.625, 0.504, bed, level - 0.018, footing)
+  block(die, z, 0.229, 0.131, level - 0.031, hit - 0.013, footing)
+  block(-1.236, z, 1.657, 0.521, -0.317, level - 0.073, granite)
+  block(-1.236, z, 1.674, 0.538, level - 0.073, level, iron)
+  for (let i = 0; i < 9; i++) {
+    const u = -2.778 + i * 0.387
+    block(u, z + 0.512, 0.038, 0.043, level - 0.261, level + 0.017, iron)
+    plaque(u, level - 0.071, z + 0.548, 0.029, 0.029, 0.024, bronze)
+  }
+  for (const side of sides) {
+    const u = z + side * 0.24
+    block(x, u, 0.18, 0.068, level, pivot + 0.054, oak)
+    block(x, u, 0.208, 0.083, pivot - 0.168, pivot + 0.111, iron)
+    block(x, u, 0.226, 0.094, level, level + 0.132, bronze)
+    for (const dir of sides)
+      block(x + 0.429 * dir, u, 0.07, 0.067, level, pivot - 0.116, iron, 1, 0.061, 0.068, -0.315 * dir)
+  }
+  turn(
+    draw,
+    [x, pivot, z],
+    [
+      [-0.35, 0, bronze],
+      [-0.35, 0.099, bronze],
+      [0.36, 0.098, bronze],
+      [0.361, 0.147, iron],
+      [0.411, 0.143, bronze],
+      [0.431, 0.111, bronze],
+      [0.431, 0, bronze],
+    ],
+    16,
+    tau / 4,
+  )
+  // The driving roller contacts a straight timber. Binding straps stop
+  // short of the contact track. The face of the die sits on the hot bar.
+  const end = x + tailLength
+  box(draw, [(end + die) / 2, pivot, z], (end - die) / 2, half, 0.119, oakBeam)
+  for (const u of [x - 0.28, x + 0.278, die + 0.43, die + 0.546]) {
+    box(draw, [u, pivot, z], 0.039, 0.129, 0.128, hammer)
+    plaque(u, pivot, z + 0.124, 0.03, 0.031, 0.021, hammer, tau / 8)
+  }
+  dieHead(site, pivot, hit)
+  block(die, z, 0.425, 0.389, level, hit - 0.286, iron, 1, 0.32, 0.24)
+  block(die, z, 0.32, 0.24, hit - 0.286, hit - 0.187, iron, 1, 0.268, 0.221)
+  block(die, z, 0.27, 0.222, hit - 0.187, hit - 0.144, iron, 1, 0.423, 0.301)
+  block(die, z, 0.423, 0.301, hit - 0.144, hit - 0.074, iron)
+  block(die, z, 0.467, 0.161, hit - 0.074, hit - 0.016, billet)
+  block(die, z, 0.467, 0.161, hit - 0.016, hit, billet, 1, 0.443, 0.143)
 }

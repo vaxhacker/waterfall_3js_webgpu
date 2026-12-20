@@ -3,6 +3,7 @@ import { signalCheck } from '../sim/visualizer'
 import { compressorRecipes } from '../sim/input-compressor'
 import { destination } from '../sim/modulation'
 import { hasMacroRoute } from '../sim/macro-dials'
+import { firstSceneLane, sceneMask, sensorLabel } from '../sim/scene-signals'
 import {
   impactPresets,
   detectorDefaults,
@@ -13,6 +14,8 @@ import {
 import {
   addChainRoutes,
   chainPresets,
+  splitFalls,
+  sceneSuggestions,
   suggestedRoutes,
   voicePreset,
   waterfallMotion,
@@ -24,6 +27,7 @@ import { waterBank } from './environmental'
 import { SettingsPanel, emit } from './fields'
 import { matchesRecipe } from './recipes'
 import './music-response'
+import { type LaneMeters } from './chain-lane'
 import './route-list'
 import './parameter-bank'
 import type { ParameterBankSpec } from './parameter-bank'
@@ -49,14 +53,18 @@ const contactBank: ParameterBankSpec = {
   groups: [{ title: 'Pickup area', fields: ['senseRadius', 'senseX', 'senseZ'] }],
 }
 import './settings-details'
+import type { SettingsDetails } from './settings-details'
 import './equalizer'
 
-class SideChain extends SettingsPanel {
+export class SideChain extends SettingsPanel {
+  static override properties = { paused: { type: Boolean } }
+  declare paused: boolean
   private chain?: Sidechain
   private previous: ChainDesign | undefined
   private previousMix = 100
   private previousFalls = 100
   private timer = 0
+  private stopWatching?: () => void
 
   static override styles = [
     ...super.styles,
@@ -124,6 +132,12 @@ class SideChain extends SettingsPanel {
       .level {
         position: relative;
       }
+      [data-input-paused] {
+        border-inline-start: 3px solid var(--aqua);
+        padding: 4px 8px;
+        color: inherit;
+        background: var(--ui-hover);
+      }
       .level i {
         position: absolute;
         top: 2px;
@@ -179,6 +193,7 @@ class SideChain extends SettingsPanel {
     super.connectedCallback()
     emit(this, 'get-chain', (chain: Sidechain) => {
       this.chain = chain
+      this.stopWatching = chain.watchLanes()
     })
     this.chain?.addEventListener('status', this.refresh)
     this.chain?.addEventListener('devices', this.refresh)
@@ -188,6 +203,7 @@ class SideChain extends SettingsPanel {
   override disconnectedCallback() {
     super.disconnectedCallback()
     clearInterval(this.timer)
+    this.stopWatching?.()
     this.chain?.removeEventListener('status', this.refresh)
     this.chain?.removeEventListener('devices', this.refresh)
   }
@@ -213,6 +229,7 @@ class SideChain extends SettingsPanel {
     const input = this.renderRoot?.querySelector<HTMLMeterElement>('#input')
     const c = this.chain
     if (!meter || !input || !c) return
+    this.renderRoot.querySelector<LaneMeters>('chain-meters')?.requestUpdate()
     const reduction = this.renderRoot.querySelector<HTMLMeterElement>('#reduction')
     const amount = this.renderRoot.querySelector('#compression')
     if (reduction && amount) {
@@ -321,6 +338,9 @@ class SideChain extends SettingsPanel {
               >Mic mutes playback. Audio stays local. Water works in silence.</small
             >`
       }
+      ${this.paused && c?.mode
+        ? html`<small role="status" data-input-paused>Input response paused. Choose Resume or press Space from the scene.</small>`
+        : nothing}
       <div>
         <div class="reading">
           <span>${s.chainAdapt ? 'Auto input' : 'Input'}</span>
@@ -334,9 +354,16 @@ class SideChain extends SettingsPanel {
         <div class="reading"><span>Signal</span><span id="phase">0.0%</span></div>
         <meter id="signal" aria-label="Sidechain level" min="0" max="1" value="0"></meter>
       </div>
+      ${c?.mode ? html`<chain-meters .chain=${c} .adsr=${!!s.chainAdsr}></chain-meters>
+        <small>${falls
+          ? 'Each sensor has its own room return. Reflected energy sets the blend for all three.'
+          : c.mode === 'Water'
+            ? 'Only Impact is active. Choose Waterfall to include Crest and Spray.'
+            : 'Bass below 190 Hz · Midrange · Treble above 2.4 kHz. Input filters affect all bands.'}</small>`
+        : nothing}
       ${
         falls
-          ? html`${this.suggestions(waterfallMotion)}${this.suggestions(waterfallSound)}`
+          ? html`${this.suggestions(splitFalls)}${this.suggestions(waterfallMotion)}${this.suggestions(waterfallSound)}`
           : html`<button class="suggestions" ?hidden=${music} aria-label="Animate the falls"
             aria-description="Apply the Voice preset and connect flow and spray to the input. Keep existing connections."
             @click=${() => this.routePreset(voicePreset)}>
@@ -344,7 +371,9 @@ class SideChain extends SettingsPanel {
             <small>Voice preset · ${labels.join(' · ') || 'Keep current routes'}</small>
           </button>`
       }
-      ${music ? html`<music-response .base=${this.base} .settings=${s} .pins=${this.pins}></music-response>` : nothing}
+      ${music || c?.mode === 'Mic'
+        ? html`<music-response .base=${this.base} .settings=${s} .pins=${this.pins}></music-response>`
+        : nothing}
       <button
         class="suggestions"
         aria-label="Test quiet audio"
@@ -355,12 +384,12 @@ class SideChain extends SettingsPanel {
         Test quiet audio
         <small>Signal check · ${testing ? 'Lower Input trim if the meter stays full.' : 'See even a faint sound.'}</small>
       </button>
-      <route-list sidechain .live=${c?.mode ? s : undefined} .routes=${this.base.routes} .macroMap=${this.base.macroMap}
-        .amounts=${this.base.routeAmounts}></route-list>
+      <route-list sidechain .live=${c?.mode || sceneMask(s) ? s : undefined} .routes=${this.base.routes} .macroMap=${this.base.macroMap}
+        .amounts=${this.base.routeAmounts} .lanes=${this.base.chainLanes}></route-list>
       <small>
-        ${falls ? 'Shape the pickup below.' : c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : c?.mode === 'Tab' ? 'Play the shared tab to move the water.' : c?.mode === 'Mic' ? 'Speak to move the water.' : 'Watch the Signal meter as sound plays.'} To add a route, open
-        the waveform beside a slider and tap the pink dot. Hold the dot or press ↓ to set its amount. Tap a
-        route to remove it.
+        ${falls ? 'Shape the pickup below.' : c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : c?.mode === 'Tab' ? 'Play the shared tab to move the water.' : c?.mode === 'Mic' ? 'Speak to move the water.' : 'Watch the Signal meter as sound plays.'}
+        Open the wave button beside a slider. Tap the pink dot to connect or disconnect.
+        Hold it or press ↓ on it to choose a source, amount and range.
       </small>
     </section>`
   }
@@ -370,9 +399,19 @@ class SideChain extends SettingsPanel {
     this.tune({ ...recipe.patch, ...addChainRoutes(this.base, recipe) })
   }
 
+  async showOtherInputs() {
+    await this.updateComplete
+    const group = this.renderRoot.querySelector<SettingsDetails>('#other-inputs')
+    if (!group) return
+    group.open = true
+    await group.updateComplete
+    const summary = group.shadowRoot?.querySelector('summary')
+    summary?.scrollIntoView({ block: 'start' })
+    summary?.focus({ preventScroll: true })
+  }
   private otherInputs() {
     const c = this.chain
-    return html`<settings-details heading="Other inputs">
+    return html`<settings-details id="other-inputs" heading="Other inputs">
       <div class="row">
         <input
           type="file"
@@ -491,12 +530,14 @@ class SideChain extends SettingsPanel {
   }
 
   private routeLabels(preset: Suggestions) {
-    return suggestedRoutes(this.base, preset).map(
-      ({ key, amount }) => `${destination(key)} ${amount > 0 ? '+' : ''}${Math.round(amount * 100)}%`,
-    )
+    return suggestedRoutes(this.base, preset).map(({ key, amount }) => {
+      const lane = preset.lanes?.[key]
+      const prefix = !lane ? '' : (lane >= firstSceneLane ? sensorLabel(lane) : ['Crest', 'Impact', 'Spray'][lane - 1]) + ' → '
+      return `${prefix}${destination(key)} ${amount > 0 ? '+' : ''}${Math.round(amount * 100)}%`
+    })
   }
 
-  private suggestions(preset: Suggestions) {
+  private suggestions(preset: Suggestions & { title?: string }) {
     const labels = this.routeLabels(preset)
     if (!labels.length) return nothing
     const audio = Object.keys(preset.suggestions).some((key) => key.startsWith('audio'))
@@ -505,9 +546,27 @@ class SideChain extends SettingsPanel {
       aria-description="Add the amounts shown. Existing sidechain and LFO connections stay in place."
       @click=${() => this.tune(addChainRoutes(this.base, preset))}
     >
-      ${audio ? 'Add audio routes' : 'Add visual routes'}
+      ${preset.title ?? (preset === splitFalls ? 'Split the falls' : audio ? 'Add audio routes' : 'Add visual routes')}
       <small>${labels.join(' · ')}</small>
     </button>`
+  }
+
+  private sceneSignals(mask: number) {
+    const suggestions = sceneSuggestions.filter((preset) => suggestedRoutes(this.base, preset).length)
+    return html`<settings-details heading="Scene followers &amp; triggers" .open=${!!mask}>
+      <small>Scene sources work on any pink route, with or without an input.
+        ${suggestions.length
+          ? 'Add audio routes below, then start playback to hear them.'
+          : 'Adjust the connected routes above. Start playback to hear them.'}</small>
+      ${suggestions.map((preset) => this.suggestions(preset))}
+      ${mask ? html`<scene-meters .mask=${mask} .chain=${this.chain}></scene-meters>` : nothing}
+      <small>Levels follow strength. Triggers fire once at threshold and fade. A positive trigger on Synth level
+        plays the next bass note. Try Water keys and Splash.</small>
+      ${this.sliders('sceneDepth', 'sceneGain', 'sceneAttack', 'sceneRelease')}
+      ${this.sliders('sceneThreshold', 'sceneCooldown', 'sceneDecay')}
+      <small>Crest, Impact and Spray use the Water pickup trims and reflected energy below.
+        Rain, wind, lightning and fire follow the scene itself.</small>
+    </settings-details>`
   }
 
   protected override render() {
@@ -518,10 +577,12 @@ class SideChain extends SettingsPanel {
       Object.entries(base.routes).some(([key, mask]) => key.startsWith('audio') && mask & 16) ||
       hasMacroRoute(base, (key) => key.startsWith('audio'), 16)
     const falls = this.chain?.mode === 'Water' && base.senseFalls > 0
+    const mask = sceneMask(this.settings)
     return html`${this.source()}
+      ${this.sceneSignals(mask)}
       <settings-details heading="Water pickup" .open=${this.chain?.mode === 'Water'}>
         <settings-details heading="Waterfall" .open=${falls}>
-          ${falls ? html`<environmental-meter></environmental-meter>` : nothing}
+          ${falls || (mask & 7) ? html`<environmental-meter></environmental-meter>` : nothing}
           <parameter-bank .bank=${waterBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
           ${
             base.senseRiver && !base.riverEnabled
@@ -547,7 +608,7 @@ class SideChain extends SettingsPanel {
       </settings-details>
       <section>
         <strong>Sidechain presets</strong>
-        ${audio ? html`<small>Audio routes follow every preset. Negative depth reverses their direction.</small>` : nothing}
+        ${audio ? html`<small>Presets shape the selected input. Scene routes keep their own sensitivity and depth.</small>` : nothing}
         <recipe-buttons
           grid
           subject="Sidechain presets"

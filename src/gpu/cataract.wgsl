@@ -29,7 +29,7 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f
  return mix(fallback,bg*absorption+g.tint.rgb*(1.-absorption),inside);
 }
 struct Cataract {color:vec3f,coverage:f32}
-fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f)->Cataract{
+fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f,speed:f32)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
@@ -66,6 +66,20 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
     let clear=transmittedSheet(v.world,view,n,d,base);
     let strength=sat(upper*g.brinkLight.y*(1.04-air*.75));
     color=mix(color,mix(clear,reflected,fres),strength);
+ }
+ // Expose only clear paths through the sheet. The reflection and
+ // aerated filaments still belong to this water, even at full reveal.
+ if(g.reveal.x==1.){
+    let w=zoneStrength(Z_SHEET,v.world.y,1.,speed)*(1.-.87*air);
+    if(w>0.){
+      let normal=select(n,-n,dot(n,view)<0.);
+      let inRay=refract(-view,normal,1./max(1.001,g.fluid.w));
+      let span=d/max(.26,abs(dot(normal,inRay)));
+      let hit=project(v.world+inRay*span);
+      let clear=partnerLight(windowUV(v.pos.xy),hit);
+      let body=exp(-span*g.revealOptics.x*g.tint.w*max(vec3f(.02),1.06-g.tint.rgb));
+      color=mix(color,mix(mix(g.tint.rgb,clear,body),reflected,fres),w);
+    }
  }
  color+=g.brinkLight.w*(.65*min(glint,vec3f(1.18))+.4*fres*reflected)*(.22+upper*.78);
  let path=smoothstep(.19,.79,bulge);
@@ -106,6 +120,15 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);
  let fill=(1.-.48*mip)*.72;
  color=mix(color,radiant,opaque*fill);
+ // The longest air seams descend with the moving material coordinate.
+ // Split the foot into uneven lobes before it disappears into the pool.
+ let seam=smoothstep(.58,.96,down+.173*(billow-.5)+.17*(eddy-.5));
+ let veil=sat(g.bubbleSkin.y*g.bubbleSkin.x*openWater()*g.bubbleFeed.x*g.fx.y);
+ let pearl=smoothstep(.26,.83,.41*pocket+.34*filament+.26*eddy+.073*granules);
+ let rimFoam=.12+.66*pearl+.22*billow;
+ let froth=(skyTint()*(.56+.27*silver)+visibility*.063*lightColor())*
+     (.41+.58*rimFoam+.13*entrained)*g.bubbleLight.z;
+ color=mix(color,froth,veil*seam*rimFoam*(1.-.51*mip));
  // A longer, thinner cell wall follows the advected material coordinate.
  // The footprint suppresses subpixel streaks under animated zoom.
  let needleUV=vec2f(face.x+twist*.43+.11*eddy,face.y+.18*pocket)*vec2f(28.6,1.38);

@@ -1,0 +1,96 @@
+// Use two scene-sized RGB masks. The seventh category is whatever remains
+// after source-over blending. The alphas carry fragment coverage only and
+// never have to share the ID/foam channel in the radiance attachment.
+const format: GPUTextureFormat = 'rgba8unorm'
+export class CoverageMaps {
+  readonly dry: GPUTexture
+  readonly wet: GPUTexture
+  readonly matte?: GPUTexture
+  constructor(
+    device: GPUDevice,
+    readonly width: number,
+    readonly height: number,
+    masked = false,
+  ) {
+    const make = (label: string, format: GPUTextureFormat = 'rgba8unorm') =>
+      device.createTexture({
+        label,
+        format,
+        size: [width, height],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+      })
+    this.dry = make('Sky, stone, vegetation')
+    this.wet = make('Pool, falls, spray')
+    if (masked) this.matte = make('Height, moisture and motion', 'r8unorm')
+  }
+  destroy() {
+    this.dry.destroy()
+    this.wet.destroy()
+    this.matte?.destroy()
+  }
+}
+export type Variant = (pipeline: GPURenderPipeline) => GPURenderPipeline
+export const ordinary: Variant = (pipeline) => pipeline
+
+/** A fast path can bind just location zero. Cache the optional variant
+ * per pipeline, including asynchronously prepared prop and lens materials.
+ * Both variants reuse the same shader modules, layouts and depth tests. */
+export class CoveragePipelines {
+  private readonly descriptors = new WeakMap<GPURenderPipeline, GPURenderPipelineDescriptor>()
+  private readonly variants = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
+  private readonly mattes = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
+  private readonly pending = [new WeakSet<GPURenderPipeline>(), new WeakSet<GPURenderPipeline>()]
+  constructor(private readonly device: GPUDevice) {}
+  remember(p: GPURenderPipeline, d: GPURenderPipelineDescriptor) {
+    this.descriptors.set(p, d)
+    return p
+  }
+  create(d: GPURenderPipelineDescriptor) {
+    return this.remember(this.device.createRenderPipeline(d), d)
+  }
+  readonly masked: Variant = (original) => this.target(original, false)
+  readonly shaped: Variant = (original) => this.target(original, true)
+  warm(original: GPURenderPipeline, shaped: boolean) {
+    const cache = shaped ? this.mattes : this.variants
+    const pending = this.pending[+shaped]!
+    if (cache.has(original) || pending.has(original)) return
+    pending.add(original)
+    void this.device.createRenderPipelineAsync(this.descriptor(original, shaped)).then(
+      (pipeline) => {
+        pending.delete(original)
+        if (!cache.has(original)) cache.set(original, pipeline)
+      },
+      () => pending.delete(original),
+    )
+  }
+  private target(original: GPURenderPipeline, shaped: boolean) {
+    const cache = shaped ? this.mattes : this.variants
+    const known = cache.get(original)
+    if (known) return known
+    const p = this.device.createRenderPipeline(this.descriptor(original, shaped))
+    cache.set(original, p)
+    return p
+  }
+  private descriptor(original: GPURenderPipeline, shaped: boolean): GPURenderPipelineDescriptor {
+    const d = this.descriptors.get(original)
+    const fragment = d?.fragment
+    if (!d || !fragment) throw new Error('Missing coverage pipeline')
+    const [base] = fragment.targets
+    if (!base) throw new Error('Missing radiance attachment')
+    // Light-only effects don't hide the surface below. Material IDs in
+    // opaque outputs are not alpha, so opaque draws always replace both maps.
+    const mask: GPUColorTargetState =
+      base.blend?.color.dstFactor === 'one'
+        ? { format, writeMask: 0 }
+        : base.blend
+          ? { format, blend: { color: base.blend.color, alpha: { srcFactor: 'one', dstFactor: 'zero' } } }
+          : { format }
+    const targets: GPUColorTargetState[] = [base, mask, mask]
+    if (shaped) targets.push({ ...mask, format: 'r8unorm' })
+    return {
+      ...d,
+      label: `${d.label} · zones${shaped ? ' and mask' : ''}`,
+      fragment: { ...fragment, targets },
+    }
+  }
+}

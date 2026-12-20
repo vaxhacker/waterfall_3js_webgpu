@@ -91,7 +91,14 @@ test('1.1 desktop edits migrate through files, links, A/B slots and tour patches
 // Use the actual shell, its Lit template and Lab.animate. Bind the minimal
 // host inside this bundle so other suites see no fake browser globals.
 const { outputFiles } = await build({
-  entryPoints: ['src/main.ts'],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { CascadeLab } from './src/main'
+      export { TourEditor } from './src/ui/tours'
+      export { SceneStudio } from './src/ui/studio'
+    `,
+  },
   bundle: true,
   write: false,
   platform: 'node',
@@ -100,15 +107,16 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: {
     js: `
-      const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720 }
+      const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 }
       const requestAnimationFrame = () => 1
       const matchMedia = () => ({matches: false})
       const document = {hidden: false, querySelector: () => null}
       const customElements = {define() {}}
+      const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab } = await import(
+const { CascadeLab, TourEditor, SceneStudio } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -129,6 +137,174 @@ function controller() {
   return { shell, lab }
 }
 
+test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
+  const edited = { ...m.preset(0), timeScale: 0.375 }
+  const scene = m.sceneJSON(edited, new m.CameraRig(), new m.Simulation(), 0)
+  const hash = new URL(await m.shareURL(scene, m.playSite)).hash
+  const data = JSON.parse(await m.readShare(hash))
+  assert.equal(data.settings.timeScale, 0.375)
+  assert.equal(data.physics.speed, data.settings.timeScale)
+})
+
+test('a camera move includes the fraction of its hold already elapsed on arrival', () => {
+  for (const mode of ['Cut', 'Fade']) {
+    const { shell, lab } = controller()
+    lab.stage.prepare = () => {}
+    const shot = { target: 'View', strength: 0, across: 0, push: 0, tilt: 0, yaw: 40, ease: 0, start: 0, finish: 100 }
+    const cues = [
+      { scene: m.presets[0].name, mode, hold: 1.05, out: 0.12, in: 0.08 },
+      { scene: m.presets[1].name, mode: 'Cut', hold: 1, out: 0, in: 0, shot },
+    ]
+    shell.tour = new m.TourPlayer({ name: 'Early entrance', loop: false, cues })
+    for (let i = 0; i < (mode === 'Cut' ? 6 : 7); i++) shell.advanceSlides(0.2)
+    const baseline = new m.CameraRig()
+    baseline.frame(m.preset(1))
+    assert.equal(shell.tour.position, 1)
+    assert.ok(Math.abs(shell.tour.elapsedHold - 0.15) < 1e-10)
+    const degrees = (lab.camera.yaw - baseline.yaw) * 180 / Math.PI
+    assert.ok(Math.abs(degrees - 6) < 1e-8, mode + ' moved ' + degrees + ' degrees')
+  }
+})
+
+test('tour JSON follows cue edits and keeps an in-progress import through loop changes', () => {
+  const editor = new TourEditor()
+  editor.json = JSON.stringify(editor.draft, null, 2)
+  editor.index = m.sceneIndex('Golden Hour')
+  editor.settings = { ...m.preset(editor.index), flow: 7.654 }
+  editor.add(true)
+  editor.edit(editor.activeCue, { hold: 9.5 })
+  const last = JSON.parse(editor.json).cues.at(-1)
+  assert.equal(last.scene, 'Golden Hour')
+  assert.equal(last.settings.flow, 7.654)
+  assert.equal(last.hold, 9.5)
+  const pending = '{"name":"In progress"'
+  editor.json = pending
+  editor.toggleLoop()
+  assert.equal(editor.json, pending)
+})
+
+test('a delayed scene file cannot overwrite the more recently selected JSON', async () => {
+  const studio = new SceneStudio()
+  const field = { value: '' }
+  studio.renderRoot = { querySelector: (selector) => selector === 'textarea' ? field : { open: true } }
+  const read = (name, text) => studio.read({ target: { files: [{ name, text }], value: name } })
+  let complete
+  const first = read('first.json', () => new Promise((resolve) => { complete = resolve }))
+  await read('second.json', async () => '{"preset":"Golden Hour"}')
+  complete('{"preset":"Hidden Sanctuary"}')
+  await first
+  assert.equal(JSON.parse(field.value).preset, 'Golden Hour')
+  assert.match(studio.status, /second.json/)
+})
+
+test('the scene editor discards obsolete links and distinguishes valid oversized edits from invalid JSON', async () => {
+  const studio = new SceneStudio()
+  const field = { value: m.sceneJSON(m.preset(0), new m.CameraRig(), new m.Simulation(), 0) }
+  studio.renderRoot = { querySelector: (selector) => selector === 'textarea' ? field : { open: true } }
+  const pending = studio.copyLink()
+  studio.edited()
+  await pending
+  assert.equal(studio.link, '')
+  assert.equal(studio.status, '')
+  const data = JSON.parse(field.value)
+  for (const key of Object.keys(m.controls).filter(m.assignable).slice(0, 1200)) {
+    const [, min, max] = m.controls[key]
+    data.settings.routes[key] = 1
+    data.settings.routeRanges[key] = { 1: { min, max, scale: 1, curve: 1 } }
+  }
+  field.value = JSON.stringify(data)
+  await studio.copyLink()
+  assert.match(studio.status, /save a JSON file/i)
+  field.value = '{'
+  await studio.copyLink()
+  assert.match(studio.status, /check the scene JSON/i)
+})
+
+test('macro audition follows the same scene detector as applying the pad', () => {
+  for (const touring of [false, true]) {
+    const { shell, lab } = controller()
+    if (touring) shell.tour = new m.TourPlayer(m.tours.find((t) => t.openMacros))
+    const s = { ...m.preset(0), routes: { rateA: 16, flow: 1 }, chainLanes: { rateA: 4 } }
+    lab.settings = s
+    lab.chain.lane = (id) => id === 4 ? 0.25 : 0
+    lab.sim.signalTime = 0.504
+    const end = shell.auditionMacros({ macro2: 83 })
+    const expected = m.modulate(s, lab.sim.signalTime, lab.chain)
+    assert.deepEqual(lab.effective.lfoClock.cycles, expected.lfoClock.cycles)
+    end()
+    assert.equal(lab.effective, s)
+    assert.equal(lab.live.flow, expected.flow)
+  }
+})
+
+test('a paused theme, speed or camera edit preserves the scene detector’s accumulated phase', () => {
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), routes: { rateA: 16, flow: 1 }, chainLanes: { rateA: 4 } }
+  lab.sim.paused = true
+  lab.sim.signalTime = 1
+  lab.chain.lane = () => 0.1
+  const before = lab.live
+  lab.chain.lane = () => 0
+  for (const [label, action] of [
+    ['Color theme', () => shell.change({ detail: { theme: 'Amber' } })],
+    ['Time scale', () => shell.setEdited({ ...shell.editable, timeScale: 0.25 })],
+    ['Recenter', () => shell.home()],
+    ['Frozen orbit', () => lab.bullet()],
+  ]) {
+    action()
+    const saved = JSON.parse(lab.json())
+    assert.deepEqual(saved.settings.lfoClock.cycles, before.lfoClock.cycles, label)
+    assert.equal(lab.live.flow, before.flow, label)
+  }
+})
+
+test('frozen orbit persists on the active A/B camera when the fader moves', () => {
+  const { lab } = controller()
+  lab.settings = { ...m.preset(0), path: 'Drift' }
+  lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })
+  lab.bullet()
+  assert.equal(lab.settings.path, 'Manual')
+  lab.crossfader.seek(0.25)
+  assert.equal(lab.crossfader.frame().settings.path, 'Manual')
+})
+
+test('release recovery preserves a kept mix and the original scene behind Cancel', () => {
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), flow: 6.789 }
+  lab.sim.paused = true
+  lab.camera.yaw = 0.525
+  shell.originalScene = lab.json()
+  lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })
+  lab.crossfader.choose('A', 2)
+  lab.crossfader.seek(0.75)
+  const frame = lab.crossfader.frame()
+  lab.settings = frame.settings
+  lab.index = frame.index
+  shell.finishMix('keep')
+  const template = shell.render()
+  const snapshot = template.values[template.strings.findIndex((s) => s.endsWith('.snapshot='))]()
+  assert.ok(JSON.parse(snapshot).originalScene === shell.originalScene)
+  const copy = controller()
+  copy.shell.restoreSession(snapshot)
+  assert.equal(copy.shell.mixCollapsed, true)
+  assert.equal(copy.lab.crossfader.position, 0.75)
+  copy.shell.finishMix('cancel')
+  assert.equal(copy.lab.index, 0)
+  assert.equal(copy.lab.settings.flow, 6.789)
+  assert.equal(copy.lab.camera.yaw, 0.525)
+  assert.ok(copy.lab.sim.paused)
+})
+
+test('an unavailable tour after an update still recovers the edited scene', () => {
+  const { shell, lab } = controller()
+  const scene = m.sceneJSON({ ...m.preset(1), flow: 8.125 }, lab.camera, lab.sim, 1)
+  shell.restoreSession(JSON.stringify({ scene, tour: { cues: [] }, slides: true }))
+  assert.equal(lab.index, 1)
+  assert.equal(lab.settings.flow, 8.125)
+  assert.equal(shell.tour, null)
+  assert.equal(shell.slideshow, false)
+})
+
 test('a release reload waits for a paused fade to finish and saves the arriving cue', () => {
   const { shell, lab } = controller()
   const cues = m.presets
@@ -140,6 +316,12 @@ test('a release reload waits for a paused fade to finish and saves the arriving 
   const busy = hook('.busy')
   const snapshot = hook('.snapshot')
   assert.equal(busy(), false)
+  shell.destination = 1
+  assert.equal(busy(), true, 'a requested manual transition can still be loading its landscape')
+  shell.destination = null
+  shell.tour.depart()
+  assert.equal(busy(), true, 'a presenter can request a transition before the first draw')
+  shell.tour.seek(0)
   for (let i = 0; i < 17; i++) shell.advanceSlides(0.1)
   assert.equal(lab.index, 1)
   assert.equal(shell.tour.position, 0)
@@ -292,4 +474,50 @@ test('a late probe cannot label a paused replacement scene or block its first re
   lab.animate(1200)
   await Promise.resolve()
   assert.deepEqual(readings, [current])
+})
+
+test('A slow map cannot commit an earlier hover, trigger redraws while pending or outlive a canceled ramp', async () => {
+  const { shell, lab } = controller()
+  const readings = [], pending = []
+  let draws = 0
+  lab.onReading = (r) => readings.push(r)
+  lab.sim.paused = true
+  lab.camera.reducedMotion = true
+  lab.stage.renderer.render = () => draws++
+  lab.stage.renderer.inspect = (point) => new Promise((done) => pending.push(() => done(point)))
+  const cursor = { x: 0.25, y: 0.37 }
+  lab.probe = cursor
+  lab.animate(500)
+  assert.equal(pending.length, 1)
+  const first = draws
+  for (let t = 510; t < 780; t += 10) {
+    lab.probe = { x: 0.77, y: 0.53 }
+    lab.animate(t)
+  }
+  assert.equal(pending.length, 1)
+  assert.equal(draws, first)
+  const ramp = { ...cursor, from: { x: 0.77, y: 0.53 }, commit: true }
+  lab.probe = ramp
+  pending.shift()()
+  await Promise.resolve()
+  assert.deepEqual(readings, [])
+  lab.animate(781)
+  pending.shift()()
+  await Promise.resolve()
+  assert.deepEqual(readings, [ramp])
+  lab.probe = undefined
+  lab.animate(1100)
+  assert.equal(pending.length, 0)
+  lab.probe = ramp
+  lab.animate(1250)
+  shell.load(m.sceneIndex('Golden Hour'))
+  pending.shift()()
+  await Promise.resolve()
+  assert.deepEqual(lab.probe, cursor)
+  assert.deepEqual(readings, [ramp])
+  lab.animate(1300)
+  lab.probe = undefined
+  pending.shift()()
+  await Promise.resolve()
+  assert.deepEqual(readings, [ramp])
 })

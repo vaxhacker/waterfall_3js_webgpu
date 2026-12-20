@@ -1,5 +1,9 @@
 import type { EchoTest } from './echo'
+import type { TapeId } from './tape-design'
+import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import type { KeyReader } from './bus-glue'
+import type { EdgeReader } from './scene-sensors'
 import { type Bus, noSignal, type MeterReader, type SpectrumReader } from './mixer'
 import type { SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
@@ -11,7 +15,7 @@ export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
-  constructor(private readonly sample?: Listen) {}
+  constructor(private readonly sample?: Listen, private readonly key?: KeyReader, private readonly edge?: EdgeReader) {}
   private revision = 0
   private starting = false
   private retire: number | undefined
@@ -20,6 +24,9 @@ export class FallsAudio {
     if (this.starting) return 'starting'
     return this.enabled && this.studio ? this.studio.ctx.state : 'off'
   }
+  readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
+  readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
   readonly meterLevels: MeterReader = (id) =>
     this.state === 'running' && this.studio ? this.studio.meterLevels(id) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
@@ -27,12 +34,22 @@ export class FallsAudio {
   readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
+  get eqScope() {
+    return this.state === 'running' ? this.studio?.eqScope : undefined
+  }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
+  readonly readTick = () => this.state === 'running' ? this.studio?.readTick() : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output
+  }
+  get keyTap() {
+    return this.studio?.keyTap
+  }
+  get glue() {
+    return this.state === 'running' ? this.studio?.glue : undefined
   }
 
   holdFrame() {
@@ -54,7 +71,7 @@ export class FallsAudio {
     if (!this.studio) {
       const ctx = new AudioContext()
       try {
-        this.studio = new SoundMixer(ctx, this.sample)
+        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge)
       } catch (error) {
         void ctx.close()
         throw error
@@ -101,10 +118,11 @@ export class FallsAudio {
     sceneTime = 0,
     area?: AreaResponse,
     mix?: Crossfader,
+    impact?: HammerBlow,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) this.studio.silence()
-    else this.studio.update(flow, distance, design, sceneTime, area, mix)
+    else this.studio.update(flow, distance, design, sceneTime, area, mix, impact)
   }
 
   capture() {

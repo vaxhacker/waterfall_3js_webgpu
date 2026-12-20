@@ -55,8 +55,8 @@ export class LfoRack extends SettingsPanel {
     const id = this.channel,
       s = this.settings
     return html`<small
-        >Open the wave button beside a slider, then choose A–D. An oscillator can move its own rate or another oscillator’s
-        depth.</small
+        >Open the wave button beside a slider, then choose A–D. Hold a letter or press ↓ for amount and range.
+        Each oscillator can move its own rate or another oscillator’s depth.</small
       >
       <div class="bank">
         ${channels.map(
@@ -72,7 +72,7 @@ export class LfoRack extends SettingsPanel {
             </button>`,
         )}
       </div>
-      <route-list .routes=${s.routes} .macroMap=${s.macroMap}></route-list>
+      <route-list .routes=${s.routes} .macroMap=${s.macroMap} .amounts=${s.routeAmounts}></route-list>
       ${this.sliders('tempo')}
       <header style=${'--signal:' + lfoColors[id]}>
         <strong>LFO ${id}</strong>${frequency(s, id).toFixed(2)} Hz
@@ -83,7 +83,8 @@ export class LfoRack extends SettingsPanel {
       <div class="env" style=${'--signal:' + lfoColors[id]}>
         ${this.toggle('ADSR envelope', `envelope${id}`)} ${s[`envelope${id}`] ? this.envelope(id) : nothing}
       </div>
-      <button class="replay" @click=${() => this.tune({ routes: {}, routeAmounts: {}, routeRanges: {} })}>
+      <button class="replay" aria-description="Remove all LFO and sidechain connections, including their amounts and custom ranges."
+        @click=${() => this.tune({ routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} })}>
         Clear all mappings
       </button>`
   }

@@ -1,6 +1,6 @@
 import type { Settings } from '../sim/settings'
 import { masonry, type Triangle } from './architecture'
-import { rod, rotor, type Point } from './meridian-parts'
+import { rod, rotor, type Point } from './waterfront-parts'
 
 const tile = 100,
   concrete = 101,

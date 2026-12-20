@@ -26,6 +26,8 @@ struct OrbWindow {
 struct OrbPixel {
   @location(0) color:vec4f,
   @builtin(frag_depth) depth:f32,
+  @location(1) dry:vec4f,
+  @location(2) wet:vec4f,
 }
 fn orbScale(d:Globule)->vec3f { return vec3f(d.ball.w,d.form.x,d.ball.w); }
 fn orbBound(d:Globule)->f32 {return max(d.ball.w,d.form.x);}
@@ -264,5 +266,6 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   let fill=.085*rig(p,n,view,dye,rough);
   color+=fill*(1.-metal)+groupLens.hue.w*pigment*(.34+.88*grazing);
   color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
-  return OrbPixel(vec4f(atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade)),103.),point.z/point.w);
+  let surface=atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
+  return OrbPixel(vec4f(gradeLayer(surface,Z_PROPS,p.y,1.,0.,v.clip.xy),103.),point.z/point.w,vec4f(0.,0.,0.,1.),vec4f(0.,0.,0.,1.));
 }

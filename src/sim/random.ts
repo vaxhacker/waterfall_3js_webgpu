@@ -8,6 +8,8 @@ import { illuminationDefaults } from './illumination'
 import { skyDefaults } from './sky'
 import { splashDefaults } from './splash'
 import { audioDefaults, audioPresets } from './audio-design'
+import { effectKeys } from './zone-effects'
+import { gradeKeys, isGradeKey } from './zones'
 import { colorDefaults, colorTargets, harmonies } from './color'
 import { designerDefaults } from './designer'
 import { riverProfiles } from './environment'
@@ -40,6 +42,8 @@ import { industrial } from './industrial'
 import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { growth } from './growth'
+import { wetPatterns } from './wet-patterns'
+import { dyeDefaults } from './dye'
 import { nappe } from './nappe'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -52,7 +56,7 @@ import { skipDefaults } from './skipping'
 import { steamDefaults } from './steam'
 import { fireDefaults } from './fire'
 import { stationDefaults } from './station'
-import { meridianDefaults } from './meridian-controls'
+import { waterfrontDefaults } from './waterfront'
 import { textureDefaults, prints, printRecipe, type StudioLook } from './textures'
 import {
   channels,
@@ -101,7 +105,7 @@ export const lockGroups = {
     ...keys(liminal.defaults),
     ...keys(machines.defaults),
     ...keys(mask.defaults),
-    ...keys(meridianDefaults),
+    ...keys(waterfrontDefaults),
     'rockHeight',
     'rockTilt',
     'rockWidth',
@@ -121,6 +125,7 @@ export const lockGroups = {
     'depth',
     'bankStart',
     'wetness',
+    ...keys(wetPatterns.defaults),
     'altar',
     'sigil',
   ],
@@ -144,6 +149,7 @@ export const lockGroups = {
     'riverLength',
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
+    ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
     'flow',
     'lip',
@@ -425,6 +431,9 @@ export const lockGroups = {
     'exposureLink',
     'exposureTime',
     'neutralDensity',
+    'bankGuard',
+    'bankLookahead',
+    'bankSpace',
     'intro',
     'settle',
     'breath',
@@ -479,6 +488,8 @@ export const lockGroups = {
   ],
   Color: [
     ...keys(colorDefaults),
+    ...gradeKeys,
+    ...effectKeys,
     'stock',
     'grainSize',
     'grainColor',
@@ -524,7 +535,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'lfoClock'],
+  Modulation: [...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock'],
   Tools: [
     ...keys(pourDefaults),
     ...keys(skipDefaults),
@@ -821,6 +832,8 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
   ...framingKeys,
+  ...gradeKeys,
+  ...effectKeys,
   ...keys(closeFocus.defaults),
   ...input,
   ...audio,
@@ -986,9 +999,9 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   }
 
   if (wild) {
-    for (const key of keys(choices)) Object.assign(s, { [key]: pick(choices[key]!) })
+    for (const key of keys(choices)) if (!isGradeKey(key)) Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (!isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)
@@ -1022,6 +1035,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (!keep.has('routes') && !(remix && motion === 'Scene' && !options.locks?.length)) {
     // Never add a microphone feed or modulation to a protected destination.
     // Preserve an existing sidechain, including signed per-route depths.
+    s.chainLanes = { ...current.chainLanes }
     const targets = new Set([
       ...keys(current.routes),
       ...keys(s.routes),

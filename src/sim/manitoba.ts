@@ -318,6 +318,11 @@ export const manitoba: ReelScene[] = [
       audioLowCut: 136,
       audioWidth: 74,
       audioRoot: 87,
+      // Narrow the drone below the upper bells.
+      audioEqMode: 1,
+      audioEqSideAHz: 625,
+      audioEqSideAGain: -5,
+      audioEqTrim: 0.7,
       audioBells: 45,
       audioBeat: 24,
       audioReverb: 42,

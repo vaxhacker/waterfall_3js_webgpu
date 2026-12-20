@@ -2,6 +2,7 @@ import { controls, type Parameter, type Settings } from './settings'
 import type { ChainDesign } from './sidechain'
 import { addChainRoutes, type ChainPreset } from './sidechain-presets'
 import { mastered, slowly, subTest, topTest } from './visualizer'
+import type { MusicLook } from './music-looks'
 
 // Shortcuts combine the ordinary detector and ordinary editable routes. A
 // kick should still read in a daylight scene with no glow or material tint.
@@ -44,8 +45,9 @@ export const musicResponses: readonly ChainPreset[] = [
   },
 ]
 
-type Routing = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges'>
-type Patch = Routing & ChainDesign
+type Routing = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
+type Picture = Partial<Record<Parameter, number>>
+type Patch = Routing & ChainDesign & Picture
 
 // Replacing an audition must not pile up destinations. Keep the original
 // patch only while the exact route objects still belong to this audition.
@@ -53,15 +55,32 @@ type Patch = Routing & ChainDesign
 export class MusicAudition {
   private original: Patch | undefined
   private current: Patch | undefined
+  private previous: Picture = {}
+  private picture: Picture = {}
   owns(s: Routing) {
     return (
       this.current?.routes === s.routes &&
       this.current.routeAmounts === s.routeAmounts &&
+      this.current.chainLanes === s.chainLanes &&
       this.current.routeRanges === s.routeRanges
     )
   }
-  apply(s: Settings, recipe: ChainPreset): Patch {
+  // Return only dials this look still owns. A subsequent manual colour or
+  // lens change stays in the scene when replacing or undoing the audition.
+  private release(s: Settings) {
+    const patch: Picture = {}
+    for (const key of Object.keys(this.picture) as Parameter[]) {
+      if (this.picture[key] === s[key]) patch[key] = this.previous[key]!
+    }
+    this.previous = {}
+    this.picture = {}
+    return patch
+  }
+  apply(s: Settings, recipe: MusicLook): Patch {
+    const picture = this.owns(s) ? this.release(s) : {}
     if (!this.original || !this.owns(s)) {
+      this.previous = {}
+      this.picture = {}
       const detector = { ...recipe.patch }
       for (const key of Object.keys(detector) as (keyof ChainDesign)[]) detector[key] = s[key]
       this.original = {
@@ -69,9 +88,15 @@ export class MusicAudition {
         routes: s.routes,
         routeAmounts: s.routeAmounts,
         routeRanges: s.routeRanges,
+        chainLanes: s.chainLanes,
       }
     }
     const source = this.original
+    for (const key of Object.keys(recipe.picture ?? {}) as Parameter[]) {
+      if (source.routes[key]) continue
+      this.previous[key] = picture[key] ?? s[key]
+      this.picture[key] = picture[key] = recipe.picture![key]!
+    }
     const range = { ...source.routeRanges }
     const suggestions = { ...recipe.suggestions }
     const depth = Math.max(0.01, Math.abs(recipe.patch.chainDepth) / 100)
@@ -80,10 +105,13 @@ export class MusicAudition {
       // Leave room for a full-scale transient. A dial close to the top
       // ducks on the beat so loud playback can still move it.
       const [, low, high] = controls[key]
-      const position = (s[key] - low) / (high - low)
+      const position = ((picture[key] ?? s[key]) - low) / (high - low)
       const down = position > 0.79
       const headroom = down ? position : 1 - position
-      suggestions[key] = (down ? -1 : 1) * Math.min(suggestions[key]!, (headroom * 0.94) / depth)
+      // The amount editor works in hundredths. Keep the exact authored
+      // percentage available when reconstructing an edited tour cue.
+      const amount = Math.min(suggestions[key]!, (headroom * 0.94) / depth)
+      suggestions[key] = (down ? -1 : 1) * Math.round(100 * amount) / 100
       // A user can detach a route and leave its last range for later. A new
       // music connection should be relative unless the user already routed it.
       if (range[key]?.[16]) {
@@ -93,6 +121,7 @@ export class MusicAudition {
       }
     }
     this.current = {
+      ...picture,
       ...recipe.patch,
       ...addChainRoutes(source, { ...recipe, suggestions }),
       routeRanges: range,
@@ -100,7 +129,7 @@ export class MusicAudition {
     return this.current
   }
   restore(s: Settings) {
-    const patch = this.owns(s) ? this.original : undefined
+    const patch = this.owns(s) ? { ...this.original!, ...this.release(s) } : undefined
     this.original = this.current = undefined
     return patch
   }

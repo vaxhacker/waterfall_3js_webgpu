@@ -1,0 +1,48 @@
+:host {
+  gap: 10px;
+  min-width: 0;
+  padding-block: 4px;
+}
+:host([inline]) {
+  margin-top: 8px;
+}
+select {
+  flex: 1;
+  min-width: 108px;
+}
+.sends {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: 8px 16px;
+}
+.strip {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.strip button:not(.pin) {
+  min-height: 26px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+summary {
+  cursor: pointer;
+  font-size: var(--ui-label);
+  padding-block: 7px;
+  border-top: var(--ui-stroke);
+  color: var(--aqua);
+}
+small {
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  line-height: 1.4;
+}
+@container (width >= 560px) {
+  .sends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

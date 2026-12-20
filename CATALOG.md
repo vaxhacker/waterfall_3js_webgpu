@@ -11,7 +11,9 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | Play | Time | Cues | First shot | Last shot |
 | --- | ---: | ---: | --- | --- |
 | [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl) | 1 min 18 s | 6 | The Emerald Window | The Dreaming Reef |
+| [In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) | 52 s | 6 | Hidden Sanctuary | Milkweed at Noon |
 | [Macro Sessions](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vd71rc) | 3 min 13 s | 13 | Hidden Sanctuary | The Sun at Your Back |
+| [Music in Three Colours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ylgday) | 2 min 24 s | 8 | 100% Electronica | Prism Tide |
 | [Signal orbit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=62f0px) | 48 s | 6 | Periapsis | Two Oceans |
 | [Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) | 1 min | 9 | Upland Switchback | Firefly Garden |
 | [Showcase](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) | 1 min | 7 | Grand Canyon · The Lost Spillway | The Field Without Us |
@@ -34,7 +36,6 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Committees of Manitoba](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1q35x5v) | 2 min 8 s | 8 | Parhelion Survey, 1973 | The Field Without Us |
 | [The Orchard Above the Storm](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16im3c8) | 1 min 36 s | 8 | Windfall on Apricot Hill | A Thousand Green Tomorrows |
 | [Hotline Broward County](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1lbp9gp) | 1 min 20 s | 8 | Vacancy in Flamingo Pink | Dial Tone at Sunrise |
-| [The Meridian Isles](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=i1wiuv) | 2 min 9 s | 8 | Vesper Quay | First Boat at Daybreak |
 | [Minimalist](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1gi8xes) | 3 min 9 s | 8 | Single Thread | A Green Interval |
 | [In the Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1bvleg5) | 2 min 31 s | 8 | The Two Operators | Runway beneath the Tide |
 | [After Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1on5a02) | 1 min 54 s | 7 | Green Screen at the End of the World | Last Screen before Sleep |
@@ -64,12 +65,15 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) | 2 min 6 s | 9 | One Step from the Edge | A Bow by Moonlight |
 | [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) | 2 min 14 s | 8 | Catchment | The Orchard Is Weightless |
 | [After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd) | 2 min 18 s | 6 | Double Rainbow All the Way | Moon Crossing the Spray |
+| [The Rain Camera](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=6vopf1) | 4 min | 8 | Milkweed at Noon | Blue Until Morning |
+| [Reverse Label](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=wegsdj) | 2 min 10 s | 8 | Radio at the Narrows | Off Air at Dawn |
+| [Living Score](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q) | 2 min 50 s | 9 | Green Counterpoint | Gold at the Outcrop |
 | [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 413 scenes across 59 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 430 scenes across 61 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -443,338 +447,365 @@ Use Find in your browser to search 413 scenes across 59 collections. Numbers mat
 | 226 | [The Levee Burns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=unnka7) | Water | Ultra photorealistic | The call goes dead. Across the water a patch of hot orange light survives the downpour. |
 | 227 | [Dial Tone at Sunrise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kefjad) | Water | Ultra photorealistic | Back by the pool, peach light slides over the water. A flock heads east before the phone rings again. |
 
-### The Meridian Isles
-
-| No. | Open scene | Liquid | Look | What to watch |
-| ---: | --- | --- | --- | --- |
-| 228 | [Vesper Quay](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l66uok) | Water | Ultra photorealistic | The ferry is gone. Follow the amber lanterns to the tower. A bell is still ringing across the water. |
-| 229 | [The Saltfern Mill](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13y32fx) | Water | Ultra photorealistic | Watch the drops fly from the rising paddles. Try a positive Clockwork speed to turn the wheel the other way. |
-| 230 | [Bellglass Sound](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mbxsdv) | Water | Ultra photorealistic | The keeper’s skiff is empty. A second string of lights moves beneath it. Watch for broad wings among the fish. |
-| 231 | [The Two Moons of Rimewatch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qmgdij) | Water | Ultra photorealistic | The keeper left one bearing in the log. Halfway between west and north, look for a diamond set in brass. |
-| 232 | [The Clockmaker’s Well](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19qro8i) | Water | Ultra photorealistic | Find the jewel on the rim. In World › Meridian Isles, turn the Meridian dial until the pointer meets the jewel. |
-| 233 | [The Tide That Climbs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v9cub9) ⚡ | Water | Ultra photorealistic | Watch the streaks in the waterfall. Rain still falls, but the sea is climbing back over the cliff. |
-| 234 | [A Star Between the Shells](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7j94va) | Water | Ultra photorealistic | Watch the pointer sweep past 315°. Each time it crosses the jewel, the brass shells part around a small sun. |
-| 235 | [First Boat at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=le3lhr) | Water | Ultra photorealistic | The first boat is tied up beside the jetty. The wheel turns with the water again, and the tower answers the brass sun. |
-
 ### Minimalist
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 236 | [Single Thread](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rqmpcz) | Water | Ultra photorealistic | The high thread breaks just above its reflection. |
-| 237 | [Three Measures of Chalk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i47isi) | Water | Ultra photorealistic | Three pale bands climb the wall while the pool holds still. |
-| 238 | [Red at a Distance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xsl3ex) | Water | Ultra photorealistic | A thin strip of moving water stays open as the banks ice over. |
-| 239 | [The Sand Clock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=igu46k) | Sand | Ultra photorealistic | Watch fine dry grains turn a darker color at the foot of the drop. |
-| 240 | [Nothing but Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=321m52) | Water | Ultra photorealistic | A few rings cross each other in a pool of dark stone. |
-| 241 | [Unbroken Silver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19h7dw4) | Liquid metal | Ultra photorealistic | A silver ribbon twists into itself over a black mirror. |
-| 242 | [Blue by Degrees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c20sz3) | Water | Ultra photorealistic | The last pale stream slowly closes as ice gathers on the lip. |
-| 243 | [A Green Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b2rf4w) | Water | Ultra photorealistic | A low bank slowly puts out leaves. The last one opens just before the scene changes. |
+| 228 | [Single Thread](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rqmpcz) | Water | Ultra photorealistic | The high thread breaks just above its reflection. |
+| 229 | [Three Measures of Chalk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i47isi) | Water | Ultra photorealistic | Three pale bands climb the wall while the pool holds still. |
+| 230 | [Red at a Distance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xsl3ex) | Water | Ultra photorealistic | A thin strip of moving water stays open as the banks ice over. |
+| 231 | [The Sand Clock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=igu46k) | Sand | Ultra photorealistic | Watch fine dry grains turn a darker color at the foot of the drop. |
+| 232 | [Nothing but Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=321m52) | Water | Ultra photorealistic | A few rings cross each other in a pool of dark stone. |
+| 233 | [Unbroken Silver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19h7dw4) | Liquid metal | Ultra photorealistic | A silver ribbon twists into itself over a black mirror. |
+| 234 | [Blue by Degrees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c20sz3) | Water | Ultra photorealistic | The last pale stream slowly closes as ice gathers on the lip. |
+| 235 | [A Green Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b2rf4w) | Water | Ultra photorealistic | A low bank slowly puts out leaves. The last one opens just before the scene changes. |
 
 ### In the Light
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 244 | [The Two Operators](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3g0aqz) | Water | Ultra photorealistic | Look for blue and magenta shadows separating inside the spray. |
-| 245 | [Sundog Passage](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2r2qu5) | Water | Ultra photorealistic | A solar pillar rises behind a narrow white fall. The two spots beside it are sundogs. |
-| 246 | [Amber in the Bell Jar](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcxzo0) | Water | Ultra photorealistic | A few bright flecks pass the focus plane and dissolve into amber discs. |
-| 247 | [Burning through the Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r09ogu) | Water | Ultra photorealistic | The wall catches the pulse of the coals. Douse them to replace the flames with steam. |
-| 248 | [Ultraviolet Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17yig2d) | Water | Ultra photorealistic | The wet walls glow first. Purple flowers unfold above the floodlights. |
-| 249 | [Parallax at Dam Seven](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17eqhyg) | Water | Ultra photorealistic | Floodlight moves across the spray while distant rooms appear behind the glass. |
-| 250 | [The Aperture Opens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mmb1dp) | Water | Ultra photorealistic | Follow a row of glass reflections from the sun to the lower corner. |
-| 251 | [Runway beneath the Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ta394j) | Water | Ultra photorealistic | Each skip draws a thin turquoise arc. Follow the last one into the dark. |
+| 236 | [The Two Operators](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3g0aqz) | Water | Ultra photorealistic | Look for blue and magenta shadows separating inside the spray. |
+| 237 | [Sundog Passage](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2r2qu5) | Water | Ultra photorealistic | A solar pillar rises behind a narrow white fall. The two spots beside it are sundogs. |
+| 238 | [Amber in the Bell Jar](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcxzo0) | Water | Ultra photorealistic | A few bright flecks pass the focus plane and dissolve into amber discs. |
+| 239 | [Burning through the Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r09ogu) | Water | Ultra photorealistic | The wall catches the pulse of the coals. Douse them to replace the flames with steam. |
+| 240 | [Ultraviolet Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17yig2d) | Water | Ultra photorealistic | The wet walls glow first. Purple flowers unfold above the floodlights. |
+| 241 | [Parallax at Dam Seven](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17eqhyg) | Water | Ultra photorealistic | Floodlight moves across the spray while distant rooms appear behind the glass. |
+| 242 | [The Aperture Opens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mmb1dp) | Water | Ultra photorealistic | Follow a row of glass reflections from the sun to the lower corner. |
+| 243 | [Runway beneath the Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ta394j) | Water | Ultra photorealistic | Each skip draws a thin turquoise arc. Follow the last one into the dark. |
 
 ### After Hours
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 252 | [Green Screen at the End of the World](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4oqp17) | Water | Ultra photorealistic | The reflected characters fracture where the rain hits the pool. |
-| 253 | [Executive Aquarium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t0q56s) | Water | Ultra photorealistic | Three shoals circle beneath the reflections of the offices. Look for gold fins and the fine trails of air rising between them. |
-| 254 | [Nothing on Channel Three](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13zy5n8) | Plasma | Ultra photorealistic | Waves of color spill across the banks. The cooler bands bend in the ripples under the scan lines. |
-| 255 | [The Diner at Light Speed](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fztvq2) | Water | Ultra photorealistic | The flock sweeps out of a spiral of pink and blue rings. Watch the reflected arches break up under the waterfall. |
-| 256 | [Escape Key Observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2eavq5) | Water | Ultra photorealistic | The beacon turns under a low ceiling of amber type. |
-| 257 | [Ninety-Nine Open Windows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z5xhhu) | Water | Ultra photorealistic | The columns bend faster than the machines can fly. |
-| 258 | [Last Screen before Sleep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fmtoql) | Water | Ultra photorealistic | The outer loops of the rose slip through a slower set of curves. |
+| 244 | [Green Screen at the End of the World](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4oqp17) | Water | Ultra photorealistic | The reflected characters fracture where the rain hits the pool. |
+| 245 | [Executive Aquarium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t0q56s) | Water | Ultra photorealistic | Three shoals circle beneath the reflections of the offices. Look for gold fins and the fine trails of air rising between them. |
+| 246 | [Nothing on Channel Three](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=13zy5n8) | Plasma | Ultra photorealistic | Waves of color spill across the banks. The cooler bands bend in the ripples under the scan lines. |
+| 247 | [The Diner at Light Speed](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fztvq2) | Water | Ultra photorealistic | The flock sweeps out of a spiral of pink and blue rings. Watch the reflected arches break up under the waterfall. |
+| 248 | [Escape Key Observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2eavq5) | Water | Ultra photorealistic | The beacon turns under a low ceiling of amber type. |
+| 249 | [Ninety-Nine Open Windows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z5xhhu) | Water | Ultra photorealistic | The columns bend faster than the machines can fly. |
+| 250 | [Last Screen before Sleep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fmtoql) | Water | Ultra photorealistic | The outer loops of the rose slip through a slower set of curves. |
 
 ### Other Frequencies
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 259 | [Under the Mango Trees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fsr5mx) | Water | Ultra photorealistic | A low dub line, offbeat keys and bird calls bounce across a still lake. |
-| 260 | [Bees in the Amp](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11tryqu) | Honey | Ultra photorealistic | Sliding bass runs beneath pitched drums and bright grains of water through a damped plate. |
-| 261 | [Through the Other Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5dfru) | Plasma | Ultra photorealistic | Two synth lines move against each other while a snare gate cuts across the stereo field. |
-| 262 | [The Spores Have Clocks](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1cn5b3v) | Water | Ultra photorealistic | Resonant bass, irregular percussion and backwards reflections turn the rain into short bursts. |
-| 263 | [Shallow End, 3:17 AM](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bhpwkn) | Water | Ultra photorealistic | Slow tape chords drift over pool water and a hazy digital hall. |
-| 264 | [Garden on the Switchboard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=okgzce) | Water | Ultra photorealistic | Scattered keys and a changing vowel surface through a cloud of reversed water. |
-| 265 | [Canticle for an Empty Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18884iz) | Water | Ultra photorealistic | One Gregorian-inspired wordless line rises above the quiet water in a measured church. |
-| 266 | [The Choir below the Dam](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l83wnf) | Water | Ultra photorealistic | Parallel fifths bloom in a vast reactor hall above a low, slowly beating drone. |
-| 267 | [Lanterns after Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=hojvsg) | Water | Ultra photorealistic | Two groups exchange Thai-inspired wordless phrases over wood taps and running water. |
-| 268 | [The Birds Answer First](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v0ex5k) | Water | Ultra photorealistic | A low call gives way to a high answer across a lake as the tide rolls back in. |
+| 251 | [Under the Mango Trees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fsr5mx) | Water | Ultra photorealistic | A low dub line, offbeat keys and bird calls bounce across a still lake. |
+| 252 | [Bees in the Amp](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11tryqu) | Honey | Ultra photorealistic | Sliding bass runs beneath pitched drums and bright grains of water through a damped plate. |
+| 253 | [Through the Other Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5dfru) | Plasma | Ultra photorealistic | Two synth lines move against each other while a snare gate cuts across the stereo field. |
+| 254 | [The Spores Have Clocks](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1cn5b3v) | Water | Ultra photorealistic | Resonant bass, irregular percussion and backwards reflections turn the rain into short bursts. |
+| 255 | [Shallow End, 3:17 AM](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bhpwkn) | Water | Ultra photorealistic | Slow tape chords drift over pool water and a hazy digital hall. |
+| 256 | [Garden on the Switchboard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=okgzce) | Water | Ultra photorealistic | Scattered keys and a changing vowel surface through a cloud of reversed water. |
+| 257 | [Canticle for an Empty Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18884iz) | Water | Ultra photorealistic | One Gregorian-inspired wordless line rises above the quiet water in a measured church. |
+| 258 | [The Choir below the Dam](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l83wnf) | Water | Ultra photorealistic | Parallel fifths bloom in a vast reactor hall above a low, slowly beating drone. |
+| 259 | [Lanterns after Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=hojvsg) | Water | Ultra photorealistic | Two groups exchange Thai-inspired wordless phrases over wood taps and running water. |
+| 260 | [The Birds Answer First](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v0ex5k) | Water | Ultra photorealistic | A low call gives way to a high answer across a lake as the tide rolls back in. |
 
 ### Divine Moment of Truth
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 269 | [Divine Moment of Truth](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dmqxf6) | Plasma | Ultra photorealistic | A quiet pair of tones rises through wordless overtones and two distant blooms of reverb. |
-| 270 | [Prism Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11f3w0a) | Water | Ultra photorealistic | Bright keys and resonant droplets cross in the reflection of a slowly swaying carrier. |
-| 271 | [Folded Halo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4vg4mz) | Liquid metal | Ultra photorealistic | A low beating pair slips through a drum pattern as the reflections draw closer together. |
-| 272 | [Clear Return](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=igl11s) | Water | Ultra photorealistic | The carrier settles into a pure vowel-like tone over birdsong and the long rise of the tide. |
+| 261 | [Divine Moment of Truth](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dmqxf6) | Plasma | Ultra photorealistic | A quiet pair of tones rises through wordless overtones and two distant blooms of reverb. |
+| 262 | [Prism Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11f3w0a) | Water | Ultra photorealistic | Bright keys and resonant droplets cross in the reflection of a slowly swaying carrier. |
+| 263 | [Folded Halo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4vg4mz) | Liquid metal | Ultra photorealistic | A low beating pair slips through a drum pattern as the reflections draw closer together. |
+| 264 | [Clear Return](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=igl11s) | Water | Ultra photorealistic | The carrier settles into a pure vowel-like tone over birdsong and the long rise of the tide. |
 
 ### Into K-Space
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 273 | [Into K-Space](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=geeo1t) | Water | Ultra photorealistic | A four-beat kick turns the gate lights into a slow pulse. |
-| 274 | [Broken Orbit Club](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=469b8s) | Water | Ultra photorealistic | Bass and two opposing currents pull the mirrored sky into the water. |
-| 275 | [The Floor Drops Out](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fp9w7w) | Plasma | Ultra photorealistic | The liquid changes direction inside an eight-sided shaft. The beat stays at 128. |
-| 276 | [Pale Blue Exit Sign](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qhxtry) | Water | Ultra photorealistic | A breakbeat rolls under a slower bass figure as the last city lights go out. |
+| 265 | [Into K-Space](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=geeo1t) | Water | Ultra photorealistic | A four-beat kick turns the gate lights into a slow pulse. |
+| 266 | [Broken Orbit Club](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=469b8s) | Water | Ultra photorealistic | Bass and two opposing currents pull the mirrored sky into the water. |
+| 267 | [The Floor Drops Out](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fp9w7w) | Plasma | Ultra photorealistic | The liquid changes direction inside an eight-sided shaft. The beat stays at 128. |
+| 268 | [Pale Blue Exit Sign](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qhxtry) | Water | Ultra photorealistic | A breakbeat rolls under a slower bass figure as the last city lights go out. |
 
 ### Moonfall
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 277 | [The Blue Inheritance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w681cc) | Water | Ultra photorealistic | The long blue crystals clear the mist one by one. Watch their reflections bend in the plunge pool. |
-| 278 | [The Threadbare Sky](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5y1c1) | Water | Ultra photorealistic | Two sheets of silk meet above the broken columns. Gold dust catches in the air beneath the loose threads. |
-| 279 | [The Drowned Choir](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=185isy4) | Water | Ultra photorealistic | Every green thread grows on stone. The taller blue prisms drift just above the dark water. |
-| 280 | [The Bell of Rime](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a9fk2h) | Water | Ultra photorealistic | A violet crescent reveals the unlit side of the moon. Below it, a thin bell of water freezes at the edges. |
-| 281 | [The Mourning Mantle](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x86klk) | Water | Ultra photorealistic | The sky darkens under a trail of black silk. The only warm light left on the bank comes from a small fire. |
-| 282 | [A Crown for the Deep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yr36pn) | Water | Ultra photorealistic | A crown of tapered crystals turns slowly above the lip. Below it the water spirals in the other direction. |
-| 283 | [The Last Ferryman](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fomxv0) | Water | Ultra photorealistic | A little boat rolls beside the jetty. Look past the lantern to the pale moon beneath the lifting veil. |
-| 284 | [The Pale Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j5r04g) | Water | Ultra photorealistic | The moon fills the gap between the ridges. A few last threads of silver cross its upper edge. |
+| 269 | [The Blue Inheritance](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w681cc) | Water | Ultra photorealistic | The long blue crystals clear the mist one by one. Watch their reflections bend in the plunge pool. |
+| 270 | [The Threadbare Sky](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5y1c1) | Water | Ultra photorealistic | Two sheets of silk meet above the broken columns. Gold dust catches in the air beneath the loose threads. |
+| 271 | [The Drowned Choir](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=185isy4) | Water | Ultra photorealistic | Every green thread grows on stone. The taller blue prisms drift just above the dark water. |
+| 272 | [The Bell of Rime](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a9fk2h) | Water | Ultra photorealistic | A violet crescent reveals the unlit side of the moon. Below it, a thin bell of water freezes at the edges. |
+| 273 | [The Mourning Mantle](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x86klk) | Water | Ultra photorealistic | The sky darkens under a trail of black silk. The only warm light left on the bank comes from a small fire. |
+| 274 | [A Crown for the Deep](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yr36pn) | Water | Ultra photorealistic | A crown of tapered crystals turns slowly above the lip. Below it the water spirals in the other direction. |
+| 275 | [The Last Ferryman](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fomxv0) | Water | Ultra photorealistic | A little boat rolls beside the jetty. Look past the lantern to the pale moon beneath the lifting veil. |
+| 276 | [The Pale Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j5r04g) | Water | Ultra photorealistic | The moon fills the gap between the ridges. A few last threads of silver cross its upper edge. |
 
 ### Cloud Terraces
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 285 | [The White Causeway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hr77o9) | Water | Ultra photorealistic | A pale causeway runs into the pool. High above it, sunlight breaks through the openings in the roof comb. |
-| 286 | [The Twin Stairways](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1oyl4tb) | Water | Ultra photorealistic | Two stairways climb above the waterfall. Their painted shrines catch the last light on the ridge. |
-| 287 | [Orchid Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v8nce9) | Water | Ultra photorealistic | Each course of stone reaches farther over the falling water. Flowering vines thread the gaps. |
-| 288 | [The Flooded Ballcourt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1plpr89) | Water | Ultra photorealistic | Rain dimples the flooded court. Two carved bands weave around the opening in each stone ring. |
-| 289 | [The Wind Gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16ow50g) | Water | Ultra photorealistic | The windows of a circular lookout frame a violet sky. Amber light reaches the steps below. |
-| 290 | [Splayed Upon the Chac Mool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wiy926) | Water | Ultra photorealistic | The reclining figure turns its face toward the bank. Moonlight catches the water in the stone bowl. |
+| 277 | [The White Causeway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hr77o9) | Water | Ultra photorealistic | A pale causeway runs into the pool. High above it, sunlight breaks through the openings in the roof comb. |
+| 278 | [The Twin Stairways](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1oyl4tb) | Water | Ultra photorealistic | Two stairways climb above the waterfall. Their painted shrines catch the last light on the ridge. |
+| 279 | [Orchid Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v8nce9) | Water | Ultra photorealistic | Each course of stone reaches farther over the falling water. Flowering vines thread the gaps. |
+| 280 | [The Flooded Ballcourt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1plpr89) | Water | Ultra photorealistic | Rain dimples the flooded court. Two carved bands weave around the opening in each stone ring. |
+| 281 | [The Wind Gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16ow50g) | Water | Ultra photorealistic | The windows of a circular lookout frame a violet sky. Amber light reaches the steps below. |
+| 282 | [Splayed Upon the Chac Mool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wiy926) | Water | Ultra photorealistic | The reclining figure turns its face toward the bank. Moonlight catches the water in the stone bowl. |
 
 ### The Grand Tour
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 291 | [Mercury · Quicksilver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mn0xgl) | Liquid metal | Ultra photorealistic | Liquid metal reflects the falls. Look for bright impact rays on the half-lit globe above them. |
-| 292 | [Venus · Sulfur Sky](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=73ib9t) | Magma | Ultra photorealistic | Dark streaks sweep through Venus’s clouds. An imagined river of lava cuts through the amber haze below. |
-| 293 | [Earth · The Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=speku7) | Water | Ultra photorealistic | Watch the city lights come on across the night side of Earth. Fireflies blink among the palms below. |
-| 294 | [Mars · Rust Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ylqohz) | Sand | Ultra photorealistic | Blue light cuts through the red dust. The imagined falls below Mars carry grains of sand past banks of red stone. |
-| 295 | [Jupiter · The Turning Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1vo43va) | Water | Ultra photorealistic | Two currents of ivory and copper twist beneath Jupiter. Watch a moon and its shadow cross the cloud belts. |
-| 296 | [Saturn · Between the Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4ochk7) | Methane | Ultra photorealistic | A sliver of dark sky divides Saturn’s bright rings. Their shadow cuts a second arc across the clouds. |
-| 297 | [Uranus · Sideways Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10rqjwj) | Plasma | Ultra photorealistic | The rings stand nearly upright. Beneath them a ribbon of mint-green light climbs from the pool to the ice. |
-| 298 | [Neptune · Eye of the Wind](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bcocxi) | Methane | Ultra photorealistic | White streamers wind around a dark eye. Below them the last river of the journey falls in a long blue curve. |
+| 283 | [Mercury · Quicksilver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mn0xgl) | Liquid metal | Ultra photorealistic | Liquid metal reflects the falls. Look for bright impact rays on the half-lit globe above them. |
+| 284 | [Venus · Sulfur Sky](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=73ib9t) | Magma | Ultra photorealistic | Dark streaks sweep through Venus’s clouds. An imagined river of lava cuts through the amber haze below. |
+| 285 | [Earth · The Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=speku7) | Water | Ultra photorealistic | Watch the city lights come on across the night side of Earth. Fireflies blink among the palms below. |
+| 286 | [Mars · Rust Tide](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ylqohz) | Sand | Ultra photorealistic | Blue light cuts through the red dust. The imagined falls below Mars carry grains of sand past banks of red stone. |
+| 287 | [Jupiter · The Turning Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1vo43va) | Water | Ultra photorealistic | Two currents of ivory and copper twist beneath Jupiter. Watch a moon and its shadow cross the cloud belts. |
+| 288 | [Saturn · Between the Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4ochk7) | Methane | Ultra photorealistic | A sliver of dark sky divides Saturn’s bright rings. Their shadow cuts a second arc across the clouds. |
+| 289 | [Uranus · Sideways Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10rqjwj) | Plasma | Ultra photorealistic | The rings stand nearly upright. Beneath them a ribbon of mint-green light climbs from the pool to the ice. |
+| 290 | [Neptune · Eye of the Wind](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=bcocxi) | Methane | Ultra photorealistic | White streamers wind around a dark eye. Below them the last river of the journey falls in a long blue curve. |
 
 ### Neon Runoff
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 299 | [Blackwater Exchange](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5b24k) | Sewage | Ultra photorealistic | Pink and blue lights run the length of the canal. The floodgates stain the mist rose red. |
-| 300 | [Caustic Violet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=flsyuq) | Toxic waste | Ultra photorealistic | Violet lamps wash the upper deck. Acid green liquid spills through the sluice and pours from the mains. |
-| 301 | [Last Watch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2axvbu) | Sewage | Ultra photorealistic | Sparks drift above the oil slick. The last two pumps are still emptying into the pool. |
-| 302 | [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk) | Toxic waste | Ultra photorealistic | Look down between the service galleries. Each of the six outlets punches its own moving ring into the basin. |
-| 303 | [The Cobalt Works](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r7bdgp) | Toxic waste | Ultra photorealistic | The last vats drain at blue hour. Two high pipes send bright green streams into the mist below the towers. |
-| 304 | [Cloud Customs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=if480m) | Water | Ultra photorealistic | A single crate rises to the open hatch. Beside the still berth, the sunset canal pours over a bronze sill. |
-| 305 | [Reservoir of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3fa4eb) | Water | Ultra photorealistic | Two suspended spillways feed the clear reservoir above a sea of clouds. |
+| 291 | [Blackwater Exchange](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5b24k) | Sewage | Ultra photorealistic | Pink and blue lights run the length of the canal. The floodgates stain the mist rose red. |
+| 292 | [Caustic Violet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=flsyuq) | Toxic waste | Ultra photorealistic | Violet lamps wash the upper deck. Acid green liquid spills through the sluice and pours from the mains. |
+| 293 | [Last Watch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2axvbu) | Sewage | Ultra photorealistic | Sparks drift above the oil slick. The last two pumps are still emptying into the pool. |
+| 294 | [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk) | Toxic waste | Ultra photorealistic | Look down between the service galleries. Each of the six outlets punches its own moving ring into the basin. |
+| 295 | [The Cobalt Works](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r7bdgp) | Toxic waste | Ultra photorealistic | The last vats drain at blue hour. Two high pipes send bright green streams into the mist below the towers. |
+| 296 | [Cloud Customs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=if480m) | Water | Ultra photorealistic | A single crate rises to the open hatch. Beside the still berth, the sunset canal pours over a bronze sill. |
+| 297 | [Reservoir of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3fa4eb) | Water | Ultra photorealistic | Two suspended spillways feed the clear reservoir above a sea of clouds. |
 
 ### The Empty Baths
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 306 | [After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm) | Water | Ultra photorealistic | The shallow end is lit. Listen for the low note that remains between the splashes. |
-| 307 | [Nine Steps Under](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1iaixuw) | Water | Ultra photorealistic | A pair of stairs rises from below the surface. Each landing has a light and a door without a handle. |
-| 308 | [A Room for Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6y6rky) | Water | Ultra photorealistic | Sunlight through the roof divides the pool into bright squares. There is no deep end. |
-| 309 | [The Wrong Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gywm67) | Water | Ultra photorealistic | The fall splits into two. Red light spills down the stairs to a floor with no number. |
-| 310 | [The Other End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1a7ox8v) | Water | Ultra photorealistic | Turn away from the fall. The last lit bay is just out of reach. |
+| 298 | [After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm) | Water | Ultra photorealistic | The shallow end is lit. Listen for the low note that remains between the splashes. |
+| 299 | [Nine Steps Under](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1iaixuw) | Water | Ultra photorealistic | A pair of stairs rises from below the surface. Each landing has a light and a door without a handle. |
+| 300 | [A Room for Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6y6rky) | Water | Ultra photorealistic | Sunlight through the roof divides the pool into bright squares. There is no deep end. |
+| 301 | [The Wrong Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gywm67) | Water | Ultra photorealistic | The fall splits into two. Red light spills down the stairs to a floor with no number. |
+| 302 | [The Other End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1a7ox8v) | Water | Ultra photorealistic | Turn away from the fall. The last lit bay is just out of reach. |
 
 ### Machine Garden
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 311 | [The Singing Spine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p41voa) | Liquid metal | Ultra photorealistic | Light travels through the nerves of five rib vaults above a fall of liquid metal. |
-| 312 | [Amber Lens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vkkcm4) | Water | Ultra photorealistic | Sixteen armored shutters surround the amber lens. Water pours from the gap between the towers. |
-| 313 | [The Brine Organ](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w09kx3) | Water | Ultra photorealistic | A red pulse passes through five resonators beneath the abandoned pump lab’s observation windows. |
-| 314 | [Salvage Weather](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1i90reu) | Water | Ultra photorealistic | A salvage robot holds a recovered bearing in one hand and lowers a hook over the pool with the other. |
-| 315 | [Weld Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vvatod) | Water | Ultra photorealistic | Two welding torches light the underside of the crane. Sparks shower the water between the workbenches. |
-| 316 | [The Last Dry Dock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nzcvrk) | Water | Ultra photorealistic | A stranded ship lies beside the spillway. The evening sun picks out its exposed frames and the cranes beyond. |
+| 303 | [The Singing Spine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p41voa) | Liquid metal | Ultra photorealistic | Light travels through the nerves of five rib vaults above a fall of liquid metal. |
+| 304 | [Amber Lens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vkkcm4) | Water | Ultra photorealistic | Sixteen armored shutters surround the amber lens. Water pours from the gap between the towers. |
+| 305 | [The Brine Organ](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w09kx3) | Water | Ultra photorealistic | A red pulse passes through five resonators beneath the abandoned pump lab’s observation windows. |
+| 306 | [Salvage Weather](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1i90reu) | Water | Ultra photorealistic | A salvage robot holds a recovered bearing in one hand and lowers a hook over the pool with the other. |
+| 307 | [Weld Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vvatod) | Water | Ultra photorealistic | Two welding torches light the underside of the crane. Sparks shower the water between the workbenches. |
+| 308 | [The Last Dry Dock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nzcvrk) | Water | Ultra photorealistic | A stranded ship lies beside the spillway. The evening sun picks out its exposed frames and the cranes beyond. |
 
 ### Binary Light
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 317 | [Double Exposure](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12q66fh) | Water | Ultra photorealistic | White water passes between two suns. Look for the blue edge on the shaded bank. |
-| 318 | [Evensong on Salt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3dnorf) | Liquid metal | Ultra photorealistic | A small white star crosses the shoulder of an amber giant. The molten river turns to bronze at grazing angles. |
-| 319 | [Two Days on Cinder](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r3rrl2) | Magma | Ultra photorealistic | A dim sun hangs over a volcanic shore. Its white companion gives the crust a cold rim. |
-| 320 | [Three Colors of Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zr0nhk) | Methane | Ultra photorealistic | Three colors meet on the lip. Move the third star and follow the green specular streak on the surface. |
+| 309 | [Double Exposure](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12q66fh) | Water | Ultra photorealistic | White water passes between two suns. Look for the blue edge on the shaded bank. |
+| 310 | [Evensong on Salt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3dnorf) | Liquid metal | Ultra photorealistic | A small white star crosses the shoulder of an amber giant. The molten river turns to bronze at grazing angles. |
+| 311 | [Two Days on Cinder](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r3rrl2) | Magma | Ultra photorealistic | A dim sun hangs over a volcanic shore. Its white companion gives the crust a cold rim. |
+| 312 | [Three Colors of Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zr0nhk) | Methane | Ultra photorealistic | Three colors meet on the lip. Move the third star and follow the green specular streak on the surface. |
 
 ### Paper Current
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 321 | [The Big Drip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=116i5pp) | Water | Comic ink | The water comes through a crooked bite. The jaw is carved in the rock all the way around the outlet. |
-| 322 | [The Apricot Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ab7u61) | Water | Comic ink | A nearly empty planet hangs above the channel. Only a hairline separates the mesas from the sky. |
-| 323 | [A Quiet Appetite](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v2vfp6) | Water | Comic ink | A wide eye and its twin watch an ascending veil. The shadows bend around the stems. |
-| 324 | [The Night Crew](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7khfbv) | Water | Comic ink | A burst of red catches on the wet factory wall. Underneath, a narrow stripe of oil travels toward the viewer. |
-| 325 | [Inside the Petal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18cn33i) | Plasma | Comic ink | A moving fold passes through the water. The colored layers open and close at different speeds. |
-| 326 | [Soft Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sqmbe6) | Water | Comic ink | In a canopy of cable and leaf, two grippers wait for fruit that never arrives. |
+| 313 | [The Big Drip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=116i5pp) | Water | Comic ink | A crooked tooth hangs over the stream. Four pairs of ribs curl out of the ink around the plunge pool. |
+| 314 | [The Apricot Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ab7u61) | Water | Comic ink | A nearly empty planet hangs above the channel. Only a hairline separates the mesas from the sky. |
+| 315 | [A Quiet Appetite](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v2vfp6) | Water | Comic ink | A wide eye and its twin watch an ascending veil. The shadows bend around the stems. |
+| 316 | [The Night Crew](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7khfbv) | Water | Comic ink | A burst of red catches on the wet factory wall. Underneath, a narrow stripe of oil travels toward the viewer. |
+| 317 | [Inside the Petal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18cn33i) | Plasma | Comic ink | A moving fold passes through the water. The colored layers open and close at different speeds. |
+| 318 | [Soft Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sqmbe6) | Water | Comic ink | In a canopy of cable and leaf, two grippers wait for fruit that never arrives. |
 
 ### The Black Index
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 327 | [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98) | Water | Ultra photorealistic | Two dark sockets sit above the teeth of a little stone reservoir. A trace of turquoise remains in the water. |
-| 328 | [A Measure of Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jlfbrx) | Water | Ultra photorealistic | A brass instrument measures the wet season. Follow the long hand around the engraved scale. |
-| 329 | [The Lacquer Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14xm90q) | Water | Ultra photorealistic | One plate of vermilion catches the flowers along the water. The rest of the garden stays in shadow. |
-| 330 | [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip) | Water | Ultra photorealistic | There is no gray paint in the tunnel. The wall turns silver only where the strokes cut through. |
-| 331 | [Neon Mycelium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e6ghhg) | Methane | Ultra photorealistic | Thin fluorescent cuts glint among the ridges. The hue shifts a few degrees with each breath. |
+| 319 | [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98) | Water | Ultra photorealistic | A turquoise spring spills through a split jaw. The water casts a cool light on the teeth and cracked bone. |
+| 320 | [A Measure of Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jlfbrx) | Water | Ultra photorealistic | Rain falls on the jetty beside the ruins. |
+| 321 | [The Lacquer Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14xm90q) | Water | Ultra photorealistic | One plate of vermilion catches the flowers along the water. The rest of the garden stays in shadow. |
+| 322 | [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip) | Water | Ultra photorealistic | There is no gray paint in the tunnel. The wall turns silver only where the strokes cut through. |
+| 323 | [Neon Mycelium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e6ghhg) | Methane | Ultra photorealistic | Thin fluorescent cuts glint among the ridges. The hue shifts a few degrees with each breath. |
 
 ### The Quiet Brush
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 332 | [Snow Above Stillwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v49wek) | Water | Wet-on-wet oils | A white ridge catches the first light. The same white breaks into short strokes on the falling water. |
-| 333 | [Two Little Pines](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10sukeg) | Water | Wet-on-wet oils | Two pines keep watch over the bank. A little boat turns its bow toward the falling water. |
-| 334 | [The Last Warm Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j1u5jh) | Water | Wet-on-wet oils | A stripe of copper runs down the pool between the dark banks. Follow it back to the sun. |
-| 335 | [A Place for the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3sn3fk) | Water | Wet-on-wet oils | Mist softens the foot of each ridge. A single warm light holds its place in all that blue. |
+| 324 | [Snow Above Stillwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v49wek) | Water | Wet-on-wet oils | A white ridge catches the first light. The same white breaks into short strokes on the falling water. |
+| 325 | [Two Little Pines](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10sukeg) | Water | Wet-on-wet oils | Two pines keep watch over the bank. A little boat turns its bow toward the falling water. |
+| 326 | [The Last Warm Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j1u5jh) | Water | Wet-on-wet oils | A stripe of copper runs down the pool between the dark banks. Follow it back to the sun. |
+| 327 | [A Place for the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3sn3fk) | Water | Wet-on-wet oils | Mist softens the foot of each ridge. A single warm light holds its place in all that blue. |
 
 ### Light in Transit
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 336 | [Parrot Patrol](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lgc8c5) | Water | 80s cartoon | Scarlet wings cut across a turquoise cove. The birds fly faster than the painted clouds can move. |
-| 337 | [The Bronze Giant](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gun3mp) | Water | 80s cartoon | The giant watches the stream with turquoise eyes. Stone steps climb the hillside behind its cheeks. |
-| 338 | [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6) | Water | Anime | A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light. |
-| 339 | [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) | Water | Anime | The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray. |
+| 328 | [Parrot Patrol](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lgc8c5) | Water | 80s cartoon | Scarlet wings cut across a turquoise cove. The birds fly faster than the painted clouds can move. |
+| 329 | [The Bronze Giant](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gun3mp) | Water | 80s cartoon | The giant watches the stream with turquoise eyes. Stone steps climb the hillside behind its cheeks. |
+| 330 | [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6) | Water | Anime | A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light. |
+| 331 | [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) | Water | Anime | The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray. |
 
 ### Disk Two
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 340 | [The Mill Without a Key](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uvj1om) | Water | DOS adventure | The miller has gone. The wheel still turns, and somebody has lit the lamps along the pier. |
-| 341 | [Customs on Europa](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jrhe9y) | Water | DOS adventure | The little inspection station has one customer. Jupiter is still waiting for clearance. |
-| 342 | [First World.wrl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d0cnlc) | Water | SGI VRML | The two shells of the orrery frame a tiny sun. Watch the rings turn against the bands of violet sky. |
-| 343 | [Wireframe Island](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a8uxa6) | Water | SGI VRML | A luminous mesh climbs the steps of a pyramid. Its lines break up in the ripples of a green pool. |
-| 344 | [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) | Water | 80s CGI | The camera banks into a canyon of color. Neon signs pulse above the spillway. |
-| 345 | [After the Test Card](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fieklo) | Water | 80s CGI | A spinning ball skips across a checkerboard. The pattern turns with the ball and stays put under the water. |
+| 332 | [The Mill Without a Key](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uvj1om) | Water | DOS adventure | The miller has gone. The wheel still turns, and somebody has lit the lamps along the pier. |
+| 333 | [Customs on Europa](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jrhe9y) | Water | DOS adventure | The little inspection station has one customer. Jupiter is still waiting for clearance. |
+| 334 | [First World.wrl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d0cnlc) | Water | SGI VRML | Watch the waterfall against the bands of violet sky. |
+| 335 | [Wireframe Island](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=a8uxa6) | Water | SGI VRML | A luminous mesh climbs the steps of a pyramid. Its lines break up in the ripples of a green pool. |
+| 336 | [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) | Water | 80s CGI | The camera banks into a canyon of color. Neon signs pulse above the spillway. |
+| 337 | [After the Test Card](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fieklo) | Water | 80s CGI | A spinning ball skips across a checkerboard. The pattern turns with the ball and stays put under the water. |
 
 ### Headwaters
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 346 | [The Last Bend](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dx9o7b) | Water | Ultra photorealistic | Follow the S-bend between mossy ledges to the pale fan of foam below. |
-| 347 | [Clear Over the Lip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=p4ul1e) | Water | Ultra photorealistic | Watch the dark rock bend through the clear water just before the drop. |
-| 348 | [In the White Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ca8sav) | Water | Ultra photorealistic | Spray hangs above the pool for a moment before falling back through its reflection. |
-| 349 | [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj) | Water | Ultra photorealistic | At water level, each ripple breaks the long reflection of the falls. |
-| 350 | [Rain at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xato77) | Water | Ultra photorealistic | Rain stipples the pool while the setting sun catches the tips of the leaves. |
-| 351 | [Ice in the Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ouck1i) | Water | Ultra photorealistic | A narrow strip of open water catches the first light between the ice shelves. |
+| 338 | [The Last Bend](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dx9o7b) | Water | Ultra photorealistic | Follow the S-bend between mossy ledges to the pale fan of foam below. |
+| 339 | [Clear Over the Lip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=p4ul1e) | Water | Ultra photorealistic | Watch the dark rock bend through the clear water just before the drop. |
+| 340 | [In the White Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ca8sav) | Water | Ultra photorealistic | Spray hangs above the pool for a moment before falling back through its reflection. |
+| 341 | [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj) | Water | Ultra photorealistic | At water level, each ripple breaks the long reflection of the falls. |
+| 342 | [Rain at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xato77) | Water | Ultra photorealistic | Rain stipples the pool while the setting sun catches the tips of the leaves. |
+| 343 | [Ice in the Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ouck1i) | Water | Ultra photorealistic | A narrow strip of open water catches the first light between the ice shelves. |
 
 ### Sugar House
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 352 | [First Draw](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jayj0h) | Maple syrup | Ultra photorealistic | The first pour runs warm. Watch the sun catch the thin edges as the maple stretches over the rock. |
-| 353 | [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy) | Maple syrup | Ultra photorealistic | A darker pour turns copper at the lip. The wet stone shows through the thinnest folds. |
-| 354 | [Heather Honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) | Honey | Ultra photorealistic | A slow turn at the foot of each strand leaves a fold in the pool. Tiny air bubbles drift out from the landing. |
-| 355 | [Blackstrap Nocturne](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64) | Molasses | Ultra photorealistic | One heavy thread gathers under the ledge. A line of light winds around its dark centre. |
+| 344 | [First Draw](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jayj0h) | Maple syrup | Ultra photorealistic | The first pour runs warm. Watch the sun catch the thin edges as the maple stretches over the rock. |
+| 345 | [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy) | Maple syrup | Ultra photorealistic | A darker pour turns copper at the lip. The wet stone shows through the thinnest folds. |
+| 346 | [Heather Honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) | Honey | Ultra photorealistic | A slow turn at the foot of each strand leaves a fold in the pool. Tiny air bubbles drift out from the landing. |
+| 347 | [Blackstrap Nocturne](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64) | Molasses | Ultra photorealistic | One heavy thread gathers under the ledge. A line of light winds around its dark centre. |
 
 ### The Last Starwood
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 356 | [Before the First Road](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h3btxf) | Water | Ultra photorealistic | Before anyone named the river, the fireflies marked its banks. Follow their lights into the oldest wood. |
-| 357 | [The Court of White Leaves](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cowgiz) | Water | Ultra photorealistic | White pillars stand in the sun. High in the empty court, a voice begins a song the river still remembers. |
-| 358 | [The Drowned Forge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ku2hd4) | Water | Ultra photorealistic | The dwarves fled the flood a hundred winters ago. Their wheel still turns, bringing the hammer down on glowing iron. |
-| 359 | [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5bq) | Water | Ultra photorealistic | The moon hangs between two stones. Here the ferrymen swore to carry every exile home. |
-| 360 | [The Red Mountain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qywhsm) ⚡ | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
-| 361 | [Beyond the Western Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=sazqub) | Water | Ultra photorealistic | A lamp burns in the little boat where the rain ends. The ferrymen have kept their oath. |
+| 348 | [Before the First Road](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h3btxf) | Water | Ultra photorealistic | Before anyone named the river, the fireflies marked its banks. Follow their lights into the oldest wood. |
+| 349 | [The Court of White Leaves](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cowgiz) | Water | Ultra photorealistic | White pillars stand in the sun. High in the empty court, a voice begins a song the river still remembers. |
+| 350 | [The Drowned Forge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ku2hd4) | Water | Ultra photorealistic | The flood reached the casting floor a hundred winters ago. Far under the mountain the bellows still breathe, and the river still swings the hammer. |
+| 351 | [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5bq) | Water | Ultra photorealistic | The moon hangs between two stones. Here the ferrymen swore to carry every exile home. |
+| 352 | [The Red Mountain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qywhsm) ⚡ | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
+| 353 | [Beyond the Western Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=sazqub) | Water | Ultra photorealistic | A lamp burns in the little boat where the rain ends. The ferrymen have kept their oath. |
 
 ### Worlds on a Wire
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 362 | [Annex D](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
-| 363 | [Temple of the Glowing Orb](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
-| 364 | [The Windmill Demo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12g0vln) | Water | SGI VRML | The sails turn at five revolutions a minute. The stone below them stays put. |
-| 365 | [Towers on 28.8](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
-| 366 | [Space Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
+| 354 | [Annex D](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
+| 355 | [Temple of the Glowing Orb](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
+| 356 | [The Windmill Demo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12g0vln) | Water | SGI VRML | A shadow turns across the limewash. Follow it through the gallery rail and out over the mill pond. |
+| 357 | [Towers on 28.8](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
+| 358 | [Space Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
 
 ### Idle Time
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 367 | [Please Move the Mouse](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=f8ik68) | Water | Ultra photorealistic | A shoal of butterflyfish threads the ripples below the palms. Follow the tiny bubbles into the foam. |
-| 368 | [The Last Two Points](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14wx3j9) | Water | Ultra photorealistic | Look for the little moon across the falls from the ringed planet. The last pink light catches on the ridges. |
-| 369 | [Somebody Left the Lights On](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7mfhjn) | Water | Ultra photorealistic | Flying saucers circle the city. The light from their ports skims the water beneath the fall. |
-| 370 | [Three Windows Past Midnight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1884736) | Water | Ultra photorealistic | Track one edge as it slips behind the water and appears again in the pool. |
-| 371 | [Rain on the Desktop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mp5mbf) | Water | Ultra photorealistic | Transparent shells bend the falls and catch the sun along the edge. Follow the small bubbles through the large ones. |
-| 372 | [Phosphor Burn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ptchj7) | Water | Ultra photorealistic | Thin cyan bands collide. The wide dark areas move more slowly than the rings within them. |
-| 373 | [Palette at the End of the Disk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wqx23g) | Water | Ultra photorealistic | Thirteen bands of color slide under the surface. A bent copy of the falls shows through the gaps. |
-| 374 | [Nobody at the Terminal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wwnom4) | Water | Ultra photorealistic | A pale blue wire frame turns through a slow field of stars. Watch the falling water through the glass. |
+| 359 | [Please Move the Mouse](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=f8ik68) | Water | Ultra photorealistic | A shoal of butterflyfish threads the ripples below the palms. Follow the tiny bubbles into the foam. |
+| 360 | [The Last Two Points](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14wx3j9) | Water | Ultra photorealistic | Look for the little moon across the falls from the ringed planet. The last pink light catches on the ridges. |
+| 361 | [Somebody Left the Lights On](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7mfhjn) | Water | Ultra photorealistic | Flying saucers circle the city. The light from their ports skims the water beneath the fall. |
+| 362 | [Three Windows Past Midnight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1884736) | Water | Ultra photorealistic | Three picture tubes watch the same cube turn. Read the delay from left to right in their reflections. |
+| 363 | [Rain on the Desktop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mp5mbf) | Water | Ultra photorealistic | Transparent shells bend the falls and catch the sun along the edge. Follow the small bubbles through the large ones. |
+| 364 | [Phosphor Burn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ptchj7) | Water | Ultra photorealistic | Thin cyan bands collide. The wide dark areas move more slowly than the rings within them. |
+| 365 | [Palette at the End of the Disk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wqx23g) | Water | Ultra photorealistic | Thirteen bands of color slide under the surface. A bent copy of the falls shows through the gaps. |
+| 366 | [Nobody at the Terminal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wwnom4) | Water | Ultra photorealistic | A pale blue wire frame turns through a slow field of stars. Watch the falling water through the glass. |
 
 ### Julia After Rain
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 375 | [A Vein of Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gibyr) | Water | Ultra photorealistic | Set Orbit light to zero and follow the way the river bends. The next four views grow out of that distortion. |
-| 376 | [Peacock Boundary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=od5go9) | Water | Ultra photorealistic | Twin scrolls of cyan narrow into an island. The plume still moves inside the boundary. |
-| 377 | [The Copper Seahorse](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ex490v) | Water | Ultra photorealistic | The pixel has become the constant. Follow one filament as the entire valley rotates around it. |
-| 378 | [Keel of the Burning Ship](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xkxxcp) | Water | Ultra photorealistic | Both coordinates fold toward the positive quadrant. Watch the long, straight masts rise above the falls. |
-| 379 | [Three Mouths of the River](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=121lrxr) | Water | Ultra photorealistic | Two arms split into three. The light dwindles again until the geometry is visible only by refraction. |
+| 367 | [A Vein of Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gibyr) | Water | Ultra photorealistic | Set Orbit light to zero and follow the way the river bends. The next four views grow out of that distortion. |
+| 368 | [Peacock Boundary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=od5go9) | Water | Ultra photorealistic | Twin scrolls of cyan narrow into an island. The plume still moves inside the boundary. |
+| 369 | [The Copper Seahorse](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ex490v) | Water | Ultra photorealistic | The pixel has become the constant. Follow one filament as the entire valley rotates around it. |
+| 370 | [Keel of the Burning Ship](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xkxxcp) | Water | Ultra photorealistic | Both coordinates fold toward the positive quadrant. Watch the long, straight masts rise above the falls. |
+| 371 | [Three Mouths of the River](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=121lrxr) | Water | Ultra photorealistic | Two arms split into three. The light dwindles again until the geometry is visible only by refraction. |
 
 ### Second Shift
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 380 | [Flood Control Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l6hqt) | Water | Ultra photorealistic | Pools of warm light give away the scale of the gatehouse. Down by the apron the mist catches the blue lamps. |
-| 381 | [Weathering Yard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yxz9z3) | Water | Ultra photorealistic | Water bleeds out of the rust-colored joints. The crosswind combs the spray into the afternoon sun. |
-| 382 | [Acid Test No. 5](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5naxc) | Toxic waste | Ultra photorealistic | The black bands repeat at the edge of every sheet. A yellow-green discharge mixes with oil below the drains. |
-| 383 | [Chromium Test Chamber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2xcq6p) | Liquid metal | Ultra photorealistic | A pink fog machine fires from the left. Watch its color come and go along the brushed grain. |
-| 384 | [Tile Works at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hxaei2) | Water | Ultra photorealistic | Blue porcelain runs all the way down to the waterline. Listen for the last of the pumps winding down. |
+| 372 | [Flood Control Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l6hqt) | Water | Ultra photorealistic | Pools of warm light give away the scale of the gatehouse. Down by the apron the mist catches the blue lamps. |
+| 373 | [Weathering Yard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yxz9z3) | Water | Ultra photorealistic | Water bleeds out of the rust-colored joints. The crosswind combs the spray into the afternoon sun. |
+| 374 | [Acid Test No. 5](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5naxc) | Toxic waste | Ultra photorealistic | The black bands repeat at the edge of every sheet. A yellow-green discharge mixes with oil below the drains. |
+| 375 | [Chromium Test Chamber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2xcq6p) | Liquid metal | Ultra photorealistic | A pink fog machine fires from the left. Watch its color come and go along the brushed grain. |
+| 376 | [Tile Works at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hxaei2) | Water | Ultra photorealistic | Blue porcelain runs all the way down to the waterline. Listen for the last of the pumps winding down. |
 
 ### Sound into Light
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 385 | [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) | Water | Ultra photorealistic | Open Sound → Audio input & sidechain and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
-| 386 | [A Voice in the Ferns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
-| 387 | [Below the Kick](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
-| 388 | [Pinprick Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |
-| 389 | [The Colour of a Chord](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16x477g) | Water | Ultra photorealistic | Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops. |
-| 390 | [Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i) | Water | Ultra photorealistic | Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents. |
+| 377 | [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) | Water | Ultra photorealistic | Open Sound → Audio input & sidechain and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
+| 378 | [A Voice in the Ferns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
+| 379 | [Below the Kick](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
+| 380 | [Pinprick Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |
+| 381 | [The Colour of a Chord](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16x477g) | Water | Ultra photorealistic | Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops. |
+| 382 | [Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i) | Water | Ultra photorealistic | Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents. |
 
 ### Inside the Drop
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 391 | [One Step from the Edge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11burg7) | Water | Ultra photorealistic | Look across the crest. The clear upper river curls into whitewater just below eye level. |
-| 392 | [Cold Flow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kt03v1) | Water | Ultra photorealistic | A bead catches the sky while bands of trapped air run past it. |
-| 393 | [First Light in Amber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=virc5n) | Maple syrup | Ultra photorealistic | A pale thread of sap splits around the darkest folds of the ledge. |
-| 394 | [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897) | Maple syrup | Ultra photorealistic | The leading edge catches a white strip of sky. Look into the red shadows for the tiny bubbles. |
-| 395 | [Heather Under Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) | Honey | Ultra photorealistic | Watch the reflection stretch as a rope of honey turns across the pool. |
-| 396 | [The Last Molasses](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jf9xh9) | Molasses | Ultra photorealistic | A warm lamp draws a narrow line along the only part of the pour thin enough to see through. |
-| 397 | [Liquid Negative](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo) | Liquid metal | Ultra photorealistic | The passing thread carries the green hills behind the camera. Each loose bead reflects them too. |
-| 398 | [The Sun at Your Back](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t80a4h) | Water | Ultra photorealistic | Orbit the camera to find the bow again. Its center follows the line from the Sun through your eye. |
-| 399 | [A Bow by Moonlight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wdon6q) | Water | Ultra photorealistic | A long exposure brings out the color that a dark-adapted eye would lose. |
+| 383 | [One Step from the Edge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11burg7) | Water | Ultra photorealistic | Look across the crest. The clear upper river curls into whitewater just below eye level. |
+| 384 | [Cold Flow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kt03v1) | Water | Ultra photorealistic | A bead catches the sky while bands of trapped air run past it. |
+| 385 | [First Light in Amber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=virc5n) | Maple syrup | Ultra photorealistic | A pale thread of sap splits around the darkest folds of the ledge. |
+| 386 | [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897) | Maple syrup | Ultra photorealistic | The leading edge catches a white strip of sky. Look into the red shadows for the tiny bubbles. |
+| 387 | [Heather Under Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) | Honey | Ultra photorealistic | Watch the reflection stretch as a rope of honey turns across the pool. |
+| 388 | [The Last Molasses](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jf9xh9) | Molasses | Ultra photorealistic | A warm lamp draws a narrow line along the only part of the pour thin enough to see through. |
+| 389 | [Liquid Negative](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo) | Liquid metal | Ultra photorealistic | The passing thread carries the green hills behind the camera. Each loose bead reflects them too. |
+| 390 | [The Sun at Your Back](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=t80a4h) | Water | Ultra photorealistic | Orbit the camera to find the bow again. Its center follows the line from the Sun through your eye. |
+| 391 | [A Bow by Moonlight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wdon6q) | Water | Ultra photorealistic | A long exposure brings out the color that a dark-adapted eye would lose. |
 
 ### Weightless Records
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 400 | [Catchment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1h2i9e8) | Water | Ultra photorealistic | Start with the image in the center. The white current runs upward inside the glass and down either side of it. |
-| 401 | [Two Bodies, One Shadow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ul9tef) | Water | Ultra photorealistic | Two drops stretch a shared neck over the pool. The smaller shape in the mirror breaks a moment later. |
-| 402 | [Nickel Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16l4gbg) | Liquid metal | Ultra photorealistic | The landscape behind the camera appears on moving silver surfaces. The center drop takes in a satellite. |
-| 403 | [Twelve Places at Midnight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=o11ijz) | Liquid metal | Ultra photorealistic | Count the pearls, then turn down Ring alignment. A perfect ellipse unravels into a cloud. |
-| 404 | [Quadratic Bloom](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=5fytaa) | Water | Ultra photorealistic | Scroll toward the sheet. The largest bubble becomes a second lens inside the fractal. |
-| 405 | [Spare Parts for the Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12qdcs0) | Water | Ultra photorealistic | The low sun lights the gorge from behind. A little of that pink sky gets trapped in each copper bead. |
-| 406 | [Static in the Fruit Bowl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=u1tii5) | Liquid metal | Ultra photorealistic | Thin beads stretch as they orbit a pool of quicksilver. The chord changes with the tape speed. |
-| 407 | [The Orchard Is Weightless](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e86c46) | Water | Ultra photorealistic | Watch the smallest beads fall into step with the larger spheres as the view returns to the gorge. |
+| 392 | [Catchment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1h2i9e8) | Water | Ultra photorealistic | Start with the image in the center. The white current runs upward inside the glass and down either side of it. |
+| 393 | [Two Bodies, One Shadow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ul9tef) | Water | Ultra photorealistic | Two drops stretch a shared neck over the pool. The smaller shape in the mirror breaks a moment later. |
+| 394 | [Nickel Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16l4gbg) | Liquid metal | Ultra photorealistic | The landscape behind the camera appears on moving silver surfaces. The center drop takes in a satellite. |
+| 395 | [Twelve Places at Midnight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=o11ijz) | Liquid metal | Ultra photorealistic | Count the pearls, then turn down Ring alignment. A perfect ellipse unravels into a cloud. |
+| 396 | [Quadratic Bloom](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=5fytaa) | Water | Ultra photorealistic | Scroll toward the sheet. The largest bubble becomes a second lens inside the fractal. |
+| 397 | [Spare Parts for the Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12qdcs0) | Water | Ultra photorealistic | The low sun lights the gorge from behind. A little of that pink sky gets trapped in each copper bead. |
+| 398 | [Static in the Fruit Bowl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=u1tii5) | Liquid metal | Ultra photorealistic | Thin beads stretch as they orbit a pool of quicksilver. The chord changes with the tape speed. |
+| 399 | [The Orchard Is Weightless](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e86c46) | Water | Ultra photorealistic | Watch the smallest beads fall into step with the larger spheres as the view returns to the gorge. |
 
 ### After Rain
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 408 | [Double Rainbow All the Way](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u6axdp) | Water | Ultra photorealistic | Follow the red edges. They face each other across the darker band of air. |
-| 409 | [The Third Red Edge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qqr717) | Water | Ultra photorealistic | Small drops of nearly one size make the inner bands easier to see. Change Mist drop diameter to open up the space between them. |
-| 410 | [Rain Returning to the Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uemwbq) | Water | Ultra photorealistic | The arc hangs between the camera and the cliff. Try the polarizer to erase it a piece at a time. |
-| 411 | [The White Bow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s1jft5) | Water | Ultra photorealistic | The finest mist softens the spectrum into a pale line. A little color survives on the inner rim. |
-| 412 | [Prism Motor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jrx49j) | Water | Ultra photorealistic | Two oscillators change the filter angle and move the cone through the spray. The water keeps falling through the rings. |
-| 413 | [Moon Crossing the Spray](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=159v3tq) | Water | Ultra photorealistic | The pale bow belongs to the moon. Slide the moon in the sky and watch the arc answer from the opposite side. |
+| 400 | [Double Rainbow All the Way](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u6axdp) | Water | Ultra photorealistic | Follow the red edges. They face each other across the darker band of air. |
+| 401 | [The Third Red Edge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qqr717) | Water | Ultra photorealistic | Small drops of nearly one size make the inner bands easier to see. Change Mist drop diameter to open up the space between them. |
+| 402 | [Rain Returning to the Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uemwbq) | Water | Ultra photorealistic | The arc hangs between the camera and the cliff. Try the polarizer to erase it a piece at a time. |
+| 403 | [The White Bow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s1jft5) | Water | Ultra photorealistic | The finest mist softens the spectrum into a pale line. A little color survives on the inner rim. |
+| 404 | [Prism Motor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jrx49j) | Water | Ultra photorealistic | Two oscillators change the filter angle and move the cone through the spray. The water keeps falling through the rings. |
+| 405 | [Moon Crossing the Spray](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=159v3tq) | Water | Ultra photorealistic | The pale bow belongs to the moon. Slide the moon in the sky and watch the arc answer from the opposite side. |
+
+### The Rain Camera
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 406 | [Milkweed at Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcirii) | Water | Ultra photorealistic | A bright third opens one note at a time. A second, quieter call comes from the other bank. |
+| 407 | [Pocketful of Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j8h0e1) | Water | Ultra photorealistic | A warm ring opens over a divided fall. The bass slides up an octave while the shaker slips between the kicks. |
+| 408 | [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4) | Water | Ultra photorealistic | The upper note hangs in place for three chords. A different beat keeps slipping behind the violet bend in the water. |
+| 409 | [Rain on Both Sides](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mlrpm3) | Water | Ultra photorealistic | A hanging drop catches a second view of the ledge. The keys lean left while a breath opens on the right. |
+| 410 | [The Sky Is in the Pool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c97y01) | Water | Ultra photorealistic | A breath hangs above the pool for one beat before the high keys arrive. |
+| 411 | [The Listening Tube](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z6n0m9) | Water | Ultra photorealistic | The keyboard gives way to three small sounds. Two of them move across the stereo field before the low drum catches up. |
+| 412 | [A Signal in the Sleet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ua2oz) | Water | Ultra photorealistic | A bell marks every thirteenth step. Between strikes, short slivers of the waterfall answer it. |
+| 413 | [Blue Until Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iwilm5) | Water | Ultra photorealistic | What sounded like light in the meadow returns as a long chord under the northern sky. |
+
+### Reverse Label
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 414 | [Radio at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yix38a) | Water | Ultra photorealistic | Watch for low notes in the mist, then follow the bright edge over the sandstone into the pool. |
+| 415 | [Two Signals West](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vc79zz) | Water | Ultra photorealistic | The same figure returns in a lower register. The rim of the fall catches the backbeat. The high ticks fall on the surface like short blue rain. |
+| 416 | [Capacitor Beach](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u5qac8) | Water | Ultra photorealistic | A single bead floats above the pool. See the ridge turn inside out on its lower edge while the sky cycles through peach and violet. |
+| 417 | [Pocket Archipelago](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h4aoae) | Water | Ultra photorealistic | The glass bends the stream into another shoreline. Each snare adds one more fine green fold to the water while the low chords drift past. |
+| 418 | [Runout Groove](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=utwzy4) | Water | Ultra photorealistic | Watch the fine lines in the pool. The hats lift the reflected light while the kick widens the sheet by a few centimeters. The first break comes in at double the opening tempo. |
+| 419 | [Black on Chrome](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16wbvyp) | Liquid metal | Ultra photorealistic | A silver blade crosses the black stone. Each cut in the drum pattern opens the comb for a moment. Look for the blue glints on the wet rocks. |
+| 420 | [Salt on the Needle](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v92or8) | Water | Ultra photorealistic | The bright green rim is a photocopied echo of the wave front. The current runs through three bands of indexed color. Hold the sheet still and follow the little ghost strokes in the score. |
+| 421 | [Off Air at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=szg5nv) | Water | Ultra photorealistic | The tempo falls by half. The foam brightens with the kick. Light reaches the floor of the gorge at the end of the phrase. |
+
+### Living Score
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 422 | [Green Counterpoint](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=81vjdq) | Water | Ultra photorealistic | Water striking the pool lights the rock. Listen for the filter opening as the green spreads, and a low note with each new patch. |
+| 423 | [The Bell in the Leaf](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1de9d59) | Water | Ultra photorealistic | Watch the side shoots around the lip. Each new fork plucks a key. The opening leaves change its tone while long grains of water rise an octave below. |
+| 424 | [The Blue Tributary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e) | Water | Ultra photorealistic | Watch the blue and gold lines gather speed around the bend. A phrase cut from the falling water opens the source. The returning color moves the next slice through the recording. |
+| 425 | [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl) | Water | Ultra photorealistic | Pink runs over the brink and breaks into amber. The first edge of each pulse strikes a low key as it lands. Short cuts of the water play backwards over the top. |
+| 426 | [Porcelain Eddy](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b48aos) | Water | Ultra photorealistic | Look straight down. Three inks catch the turn in the current. The amount of pigment reaching the pool moves the pitch of the grains. Use Hold dye to keep one fold. |
+| 427 | [The Violet Bank](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5mx3z) | Water | Ultra photorealistic | A contour splits around each pocket of spray. The pattern scans a reversed recording of the falls. Its shortest notes send a new wave of light across the bank. |
+| 428 | [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5) | Water | Ultra photorealistic | Watch the pier between the fall and the lamps. Small white flowers open on it, each one plucking a bright key. Drizzle opens the filter on the higher notes. |
+| 429 | [A Scale of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vhk6yk) | Water | Ultra photorealistic | Hold a short stretch of the falling water in memory. New impacts drag the playhead through it. The notes make small rings in the pool and silver the ice. |
+| 430 | [Gold at the Outcrop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rkziy5) | Water | Ultra photorealistic | Raindrops draw fresh lines of gold. Its growth lengthens the drums. Listen for the bass when the wet front reaches another patch of stone. |

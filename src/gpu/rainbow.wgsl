@@ -133,5 +133,6 @@ fn mistPrism(c:vec3f,uv:vec2f)->vec3f{
     colors+=prismPair(-dir,moon,vec3f(.58,.79,1.),lunar,pixel);
   }
   let shade=1.-min(.64,weight*colors.w*sat(g.bowOne.w)*.64);
-  return c*shade+colors.rgb*(weight*g.bowOne.w*.54);
+  let spectral=gradeLayer(colors.rgb,Z_SPRAY,g.prismCenter.y,1.,0.,uv*g.screen.xy);
+  return c*shade+spectral*(weight*g.bowOne.w*.54);
 }

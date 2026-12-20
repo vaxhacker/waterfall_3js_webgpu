@@ -1,6 +1,6 @@
 import { isMacro, macroKeys, type MacroKey } from './macro-dials'
 import { applyPatch } from './recipe'
-import { modulate, retune } from './modulation'
+import { modulate, retune, type ChainSignal } from './modulation'
 import { preset, presets, type Settings } from './settings'
 import type { Cue, Tour } from './tours'
 
@@ -100,24 +100,26 @@ export const macroTour: Tour = {
 
 // Hand control back for this play of the cue only. Faders are edited
 // independently, so direct routes on individual children remain active.
-export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: number) {
+export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal) {
   const keys = Object.keys(patch).filter(isMacro)
   if (!keys.length || keys.length !== Object.keys(patch).length) return
   const routes = { ...base.routes }
   const routeAmounts = { ...base.routeAmounts }
   const routeRanges = { ...base.routeRanges }
+  const chainLanes = { ...base.chainLanes }
   for (const key of keys) {
     delete routes[key]
     delete routeAmounts[key]
     delete routeRanges[key]
+    delete chainLanes[key]
   }
   const next = applyPatch(base, patch)
-  return retune(base, { ...next, routes, routeAmounts, routeRanges }, time, input)
+  return retune(base, { ...next, routes, routeAmounts, routeRanges, chainLanes }, time, input)
 }
 
 // Stop at the current positions, including when the last non-looping
 // cue ends. Keep unrelated LFOs and the editable tour unchanged.
-export function settleTourMacros(base: Settings, time: number, input: number) {
+export function settleTourMacros(base: Settings, time: number, input: ChainSignal) {
   const live = modulate(base, time, input)
   const positions: Partial<Settings> = {}
   for (const key of macroKeys) if (base.routes[key]) positions[key] = live[key]

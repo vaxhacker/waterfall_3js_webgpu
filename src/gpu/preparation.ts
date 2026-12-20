@@ -1,21 +1,33 @@
 import type { Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
+import { bankBounds } from './bank-visibility'
 import { populate } from './field'
 import { landscape, groundPlants } from './landscape'
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array) {
-  const { vertices, solidCount, roots, architecture } = landscape(s, miniature, scratch)
+  const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch)
   const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
+  terrain.branches = branches
   const field = populate(s, terrain)
   const planted = groundPlants(vertices, roots, terrain, s)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
   // zero density in displace(). Never truncate vines or other geometry.
   let withoutHemp = planted.length / 8
+  const hemp = []
   for (let i = roots.length - 1; i >= 0; i--) {
     const root = roots[i]!
-    if (root.end !== withoutHemp * 8 || Math.floor(planted[root.start + 6]!) !== 10) break
-    withoutHemp = root.start / 8
+    const kind = planted[root.start + 6]!
+    if (Math.floor(kind) !== 10) break
+    const first = root.start / 8
+    const end = root.end / 8
+    if (end === withoutHemp) withoutHemp = first
+    // Every stem and blade of a fan shares this exact float32 material.
+    hemp.push({ first, end, threshold: kind - 10 })
   }
-  return { vertices: planted, solidCount, withoutHemp, architecture, terrain, field }
+  const bounds = bankBounds(planted, architecture.start)
+  return {
+    vertices: planted, solidCount, withoutHemp, hemp: hemp.reverse(),
+    architecture: { ...architecture, bounds }, terrain, field,
+  }
 }
 export type LandscapeData = ReturnType<typeof prepare>

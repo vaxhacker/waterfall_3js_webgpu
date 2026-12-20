@@ -10,7 +10,7 @@ import styles from './styles/environmental.css'
 
 export const waterBank: ParameterBankSpec = {
   title: 'Waterfall pickup presets',
-  help: 'Contact echoes uses the impact controls below. Pair it with Droplet taps to isolate drops. Reflections follow Reverb › Area acoustics, even in silence.',
+  help: 'Contact echoes uses the impact controls below. Pair it with Droplet taps to isolate drops. Reflections follow Mixer › Reverb › Area acoustics, even in silence.',
   recipes: waterfallPresets,
   fields: ['senseFalls', 'senseContacts', 'senseReflections'],
   groups: [{ title: 'Sources', fields: sensors }],

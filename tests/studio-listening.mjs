@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 
 // Long-running check for an entire catalog. Keep results per preset so a
 // browser restart does not force another complete pass. Tests never open
 // an audio device or change the listener's volume.
 export async function checkSoundLibrary(page) {
-  const directory = '.cache/listening'
+  const cd = process.argv.includes('--rate=44100')
+  const long = cd || process.argv.includes('--long-listen')
+  const directory = cd ? '.cache/listening-44100' : long ? '.cache/listening-long' : '.cache/listening'
   await mkdir(directory, { recursive: true })
   const selected = process.argv
     .find((x) => x.startsWith('--scenes='))
@@ -21,21 +23,26 @@ export async function checkSoundLibrary(page) {
     assert.ok(scene, 'unknown scene index')
     const target = `${directory}/${scene.index}`
     if (rerun) {
-      const stored = await readFile(target + '.json', 'utf8').catch(() => null)
-      if (stored && JSON.parse(stored).name === scene.name) {
-        summary.push(JSON.parse(stored))
+      const stored = await readFile(`${target}.json`, 'utf8').then(JSON.parse).catch(() => null)
+      const audio = saveAudio ? await stat(`${target}.wav`).catch(() => null) : undefined
+      if (
+        stored?.name === scene.name && stored.processors &&
+        (!stored.settings?.audioHammer || stored.hammerStrikes) &&
+        (!saveAudio || audio?.size === 44 + stored.rate * stored.seconds * 4)
+      ) {
+        summary.push(stored)
         continue
       }
     }
-    const { report, sound } = await page.evaluate(
-      async ({ scene, saveAudio }) => {
-        const { preset, liveSettings, SoundMixer, mixerBuses, areaResponse, riverFlow } = window.mixes
+    const report = await page.evaluate(
+      async ({ scene, saveAudio, long, cd }) => {
+        const { preset, liveSettings, SoundMixer, mixerBuses, areaResponse, riverFlow, ForgeDrive } = window.mixes
         const base = preset(scene.index)
-        const rate = 32000
-        const seconds = 12
+        const rate = cd ? 44100 : long ? 48000 : 32000
+        const seconds = long ? 36 : 12
         const ctx = new OfflineAudioContext(2, seconds * rate, rate)
         const nativeRandom = Math.random
-        let seed = 77
+        let seed = long ? 911 : 77
         Math.random = () => {
           seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
           return seed / 4294967296
@@ -47,29 +54,38 @@ export async function checkSoundLibrary(page) {
           return original()
         }
         const mixer = new SoundMixer(ctx)
+        const processors = new Set()
+        const clock = { value: 0, readTick: mixer.readTick }
+        const forge = new ForgeDrive()
+        const strikes = new Set()
         try {
           await mixer.ready
           const area = base.audioArea ? areaResponse(base) : undefined
-          const tick = (i) => {
+          const tick = async (i) => {
             const t = i / 25
-            const s = liveSettings(base, { signalTime: t, time: t * base.timeScale })
+            const time = t * base.timeScale
+            const s = liveSettings(base, { signalTime: t, time }, clock)
+            const impact = forge.sound(s, time)
+            if (impact) strikes.add(Math.round(impact.at * 1000))
             // Match the discharge and frozen fraction used by Lab and both
             // decks. Raw Flow can hide a silent patch on a frozen river.
-            mixer.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius || 10, s, t * base.timeScale, area)
+            mixer.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius || 10, s, time, area, undefined, impact)
             mixer.schedule(t)
+            await window.checkStudio(mixer, processors)
           }
-          tick(0)
-          if (base.audioRoom && base.audioReverb) {
+          await tick(0)
+          if ((base.audioRoom || base.audioSize !== 100) && base.audioReverb && base.audioArea < 100) {
             const deadline = performance.now() + 4500
             while (impulses < 2 && performance.now() < deadline)
               await new Promise((resolve) => setTimeout(resolve, 12))
+            if (impulses < 2) throw Error(`${scene.name} room did not load`)
           }
           const pending = []
           for (let i = 1; i < seconds * 25; i++) {
             pending.push(
               ctx.suspend(i / 25).then(async () => {
                 try {
-                  tick(i)
+                  await tick(i)
                 } finally {
                   await ctx.resume()
                 }
@@ -88,7 +104,6 @@ export async function checkSoundLibrary(page) {
           const levels = []
           const db = (x) => Math.round(1000 * Math.log10(Math.max(1e-14, x))) / 100
           let sum = 0
-          const bytes = saveAudio ? new Int16Array(l.length * 2) : undefined
           for (let i = 0; i < l.length; i++) {
             const a = l[i],
               b = r[i]
@@ -104,23 +119,15 @@ export async function checkSoundLibrary(page) {
             }
             if (i > 0) maxJump = Math.max(maxJump, Math.abs(l[i - 1] - a), Math.abs(r[i - 1] - b))
             if (Math.abs(a) > 0.68 || Math.abs(b) > 0.68) limited++
-            if (bytes) {
-              bytes[i * 2] = Math.round(32767 * Math.max(-1, Math.min(1, a)))
-              bytes[i * 2 + 1] = Math.round(32767 * Math.max(-1, Math.min(1, b)))
-            }
           }
-          let sound = ''
-          if (bytes) {
-            const raw = new Uint8Array(bytes.buffer)
-            for (let i = 0; i < raw.length; i += 16384)
-              sound += String.fromCharCode(...raw.subarray(i, i + 16384))
-            sound = btoa(sound)
-          }
-          const report = {
+          if (saveAudio) window.mixBuffer = buffer
+          return {
             ...scene,
             rate,
             seconds,
             impulses,
+            hammerStrikes: strikes.size,
+            processors: [...processors],
             levels,
             master: window.statistics(buffer, 0, 1),
             stereo: {
@@ -149,24 +156,51 @@ export async function checkSoundLibrary(page) {
               Object.entries(base.routes).filter(([k]) => k.startsWith('audio') || k.startsWith('mix')),
             ),
           }
-          return { report, sound }
         } finally {
           Math.random = nativeRandom
           mixer.close()
         }
       },
-      { scene, saveAudio },
+      { scene, saveAudio, long, cd },
     )
     const { master } = report
     assert.ok(Number.isFinite(master.rms) && master.rms > -140, `${scene.name} has a silent or invalid master`)
     assert.equal(report.limitedSamples, 0, `${scene.name} hit the safety limiter`)
-    if (sound) await writeFile(target + '.wav', waveFile(Buffer.from(sound, 'base64'), report.rate))
-    await writeFile(target + '.json', JSON.stringify(report, null, 2))
+    if (saveAudio) await saveRecording(page, `${target}.wav`, report)
+    await writeFile(`${target}.json`, JSON.stringify(report, null, 2))
     summary.push(report)
     console.log(scene.index, scene.name, master.rms, master.peak, report.impulses)
   }
   if (!selected) await writeFile(directory + '/all.json', JSON.stringify(summary))
   console.log('Measured', summary.length, 'stereo scenes in the app mixer')
+}
+
+// Keep the browser transport bounded even for several minutes of music.
+export async function saveRecording(page, path, { rate, seconds }) {
+  const parts = []
+  for (let start = 0; start < seconds; start += 12) {
+    const sound = await page.evaluate((start) => {
+      const buffer = window.mixBuffer
+      const from = start * buffer.sampleRate
+      const end = Math.min(buffer.length, from + 12 * buffer.sampleRate)
+      const bytes = new Int16Array((end - from) * 2)
+      for (let ear = 0; ear < 2; ear++) {
+        const samples = buffer.getChannelData(ear)
+        for (let i = from; i < end; i++)
+          bytes[2 * (i - from) + ear] = Math.round(32767 * Math.max(-1, Math.min(1, samples[i])))
+      }
+      let raw = ''
+      const pcm = new Uint8Array(bytes.buffer)
+      for (let i = 0; i < pcm.length; i += 16384)
+        raw += String.fromCharCode(...pcm.subarray(i, i + 16384))
+      if (end === buffer.length) delete window.mixBuffer
+      return btoa(raw)
+    }, start)
+    parts.push(Buffer.from(sound, 'base64'))
+  }
+  const samples = Buffer.concat(parts)
+  assert.equal(samples.length, rate * seconds * 4)
+  await writeFile(path, waveFile(samples, rate))
 }
 
 function waveFile(samples, sampleRate) {

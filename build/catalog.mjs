@@ -1,6 +1,7 @@
 // Reuse the application's link encoder, metadata and duration calculation.
 // A generated index keeps the static GitHub catalog independent of WebGPU.
 import { build } from 'esbuild'
+import { macroGuide } from './macro-guide.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 
@@ -10,7 +11,9 @@ const { outputFiles } = await build({
       export { sceneCatalog } from './src/sim/scene-search'
       export { tourDuration, tours } from './src/sim/tours'
       export { playSite, presetURL, tourURL } from './src/sim/share'
-      export { preset } from './src/sim/settings'
+      export { controls, preset } from './src/sim/settings'
+      export { macros } from './src/sim/macros'
+      export { macroVariations } from './src/sim/macro-variations'
       export { note } from './src/sim/gallery'
     `,
     resolveDir: process.cwd(),
@@ -23,9 +26,19 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
 })
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
-const { sceneCatalog, tourDuration, tours, playSite, presetURL, tourURL, preset, note } = await import(
-  moduleUrl
-)
+const {
+  macros,
+  macroVariations,
+  controls,
+  sceneCatalog,
+  tourDuration,
+  tours,
+  playSite,
+  presetURL,
+  tourURL,
+  preset,
+  note,
+} = await import(moduleUrl)
 
 function cell(value) {
   return String(value).replaceAll('|', '&#124;').replaceAll('\n', ' ').trim()
@@ -86,4 +99,8 @@ if (process.argv.includes('--check')) {
   if ((await readFile('CATALOG.md', 'utf8')) !== text)
     throw new Error('The catalog changed. Run npm run catalog.')
 } else await writeFile('CATALOG.md', text)
+await macroGuide(
+  { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
+  process.argv.includes('--check'),
+)
 console.log(`${sceneCatalog.length} scenes · ${tours.length} tours · ${links.size} unique links`)

@@ -1,4 +1,7 @@
 import { hasVines, creepers } from './creepers'
+import { hasBranches, type BranchSite } from '../sim/branches'
+import { branchField } from './branch-field'
+import { branchMesh } from './branch-mesh'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { placeTerrain } from './place-terrain'
 import { outcrops } from './outcrops'
@@ -7,6 +10,7 @@ import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry, Vector3 } from 'three'
 import { station } from './station'
 import { terraceArchitecture } from './terraces'
+import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
 import { excavated } from '../sim/liminal'
@@ -14,7 +18,7 @@ import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
 import { gargoyle } from './mask'
-import { islandMachinery } from './meridian'
+import { waterfront } from './waterfront'
 import { PIT } from '../sim/hearth'
 import { regions, type Settings } from '../sim/settings'
 import { LIP } from '../sim/dynamics'
@@ -131,6 +135,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   let cursor = 0
   let onRiver = false
   const cutBank = channel || excavated(s) || machineExcavated(s)
+  const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
   const a = new Vector3(),
@@ -206,6 +211,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const shade = (0.56 + 0.72 * rand()) * (support === 'sill' || support === 'abutment' ? -1 : 1)
     // Still consume the random stream for any upstream rocks that follow.
     if (cutBank && !onRiver) return
+    // The forge is cut into the banks. Keep the river shelf and lip
+    // supports but clear loose stone from the wheel pit and furnace.
+    if (forgeSize && !onRiver && forgePit(forgeSize, x, z)) return
     const avg = Math.cbrt(rx * ry * rz)
     const detail = details[avg < 0.19 ? 0 : avg < 0.6 ? 1 : avg < 1.4 ? 2 : 3]!
     let template = templates.get(detail)
@@ -843,7 +851,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
-  islandMachinery(s, tri, preview)
+  waterfront(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
   const solidCount = cursor / 8
@@ -863,10 +871,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread
     }
   }
+  let branches: BranchSite[] | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
     solidCount,
     roots,
+    branches,
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
@@ -1083,6 +1093,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   if (hasVines(s)) {
     creepers(data.subarray(0, machineryStart), s, preview, tri)
     if (terraceStart < solidCount * 8) creepers(data.subarray(terraceStart, solidCount * 8), s, preview, tri)
+  }
+  if (hasBranches(s)) {
+    const colonies = branchField(data.subarray(0, solidCount * 8), s, preview)
+    branches = branchMesh(colonies, preview, tri)
   }
   return result()
 }

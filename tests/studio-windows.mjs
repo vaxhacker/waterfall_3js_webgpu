@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkColorWindow } from './color-browser.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -10,7 +11,10 @@ export async function checkStudioWindows(page) {
   const current = (name) => app.evaluate((el, key) => el.lab.settings[key], name)
   const handle = rack.getByRole('group', { name: 'Move Scene macros' })
   // Exercise every breakpoint with actual shadow styles, fonts and tour controls.
-  for (const width of [320, 360, 365, 390, 570, 675, 676, 810, 811, 965, 966, 1024, 1161, 1280, 1440]) {
+  for (const width of [
+    320, 355, 356, 360, 365, 376, 390, 420, 421, 460, 461, 570, 571,
+    675, 676, 810, 811, 851, 965, 966, 976, 1011, 1024, 1161, 1191, 1280, 1351, 1361, 1440,
+  ]) {
     await page.setViewportSize({ width, height: width < 640 ? 760 : 900 })
     const layout = await app.evaluate((root) => {
       const rect = (name) => root.shadowRoot.querySelector(name).getBoundingClientRect()
@@ -28,6 +32,7 @@ export async function checkStudioWindows(page) {
       'Toolbar at ' + width + 'px ' + layout,
     )
   }
+  await checkColorWindow(page)
   const startFlow = await current('flow')
   await trigger.click()
   await region.waitFor()
@@ -82,7 +87,7 @@ export async function checkStudioWindows(page) {
   assert.equal(await fader.inputValue(), '50')
   await trigger.click()
   await region.waitFor({ state: 'detached' })
-  assert.equal(await app.locator('.utilities studio-launch').count(), 1)
+  assert.equal(await app.locator('.utilities studio-launch').count(), 2)
   await button('Mixer').click()
   const desk = page.locator('studio-window#mixer')
   const consoleRow = desk.locator('.console')
@@ -90,7 +95,12 @@ export async function checkStudioWindows(page) {
     consoleRow.locator('mix-strip').evaluateAll((strips) => new Set(strips.map((s) => s.offsetTop)).size)
   const use = (name) => desk.getByRole('button', { name, exact: true })
   await desk.waitFor()
-  assert.equal(await consoleRow.getByRole('slider').count(), 45)
+  const sources = consoleRow.locator('mix-strip')
+  const returns = consoleRow.locator('tape-return-strip')
+  assert.equal(await sources.count(), 15)
+  assert.equal(await returns.count(), 2)
+  assert.equal(await sources.getByRole('slider').count(), 15 * 5)
+  assert.equal(await returns.getByRole('slider').count(), 2 * 3)
   const besideSearch = async () => {
     const [mixer, inspector] = await Promise.all([desk.boundingBox(), panel.boundingBox()])
     return mixer.x + mixer.width <= inspector.x
@@ -173,6 +183,9 @@ export async function checkStudioWindows(page) {
   assert.equal(await bell.evaluate((el) => el.matches(':focus')), true)
   await bell.press('ArrowUp')
   assert.equal(await current('audioMixBellsMid'), 0.1)
+  // Following the Bells result expanded the floating mixer over the
+  // inspector. Fold it again before clicking the next result.
+  await use('Fold Channel mixer').click()
   await search.fill('tempo')
   await panel
     .getByRole('button', { name: /Mixer › Rhythm/ })
@@ -184,7 +197,14 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('k')
   await region.waitFor()
   assert.ok(await rack.evaluate((el) => el.hasAttribute('front')))
-  await page.keyboard.press('Escape')
+  await button('Fold Scene macros').click()
+  await search.fill('scene macros')
+  await panel.getByRole('button', { name: 'Macros · Macro 1', exact: true }).press('Enter')
+  await fader.waitFor()
+  assert.ok(await fader.evaluate((el) => el.matches(':focus')))
+  assert.ok(await desk.isVisible())
+  await search.press('Escape')
+  await fader.press('Escape')
   await region.waitFor({ state: 'detached' })
   assert.ok(await desk.isVisible())
   await page.keyboard.press('l')
@@ -209,7 +229,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 15 channels, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 15 channels, two tape returns, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await button('Minimize controls').click()
   await page.keyboard.press('k')

@@ -1,0 +1,28 @@
+:host {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+svg {
+  width: 100%;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--aqua) 4%, transparent);
+}
+text {
+  font-size: 12px;
+  fill: currentColor;
+}
+.lane0 {
+  fill: var(--aqua);
+}
+.lane1 {
+  fill: #ffba7e;
+}
+.lane2 {
+  fill: #d8a9ff;
+}
+.playhead {
+  fill: currentColor;
+  opacity: 0.3;
+}

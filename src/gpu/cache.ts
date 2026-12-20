@@ -20,7 +20,8 @@ export class LandscapeCache {
   }
   private store(key: string, entry: LandscapeData) {
     const size = (value: LandscapeData) =>
-      value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength
+      value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
+      value.architecture.bounds.byteLength
     if (this.cache.has(key) || size(entry) > this.limit) return
     while (this.cache.size && this.bytes + size(entry) > this.limit) {
       const oldest = this.cache.keys().next().value!
@@ -60,13 +61,23 @@ export class LandscapeCache {
       if (!this.next?.selected || selected) this.next = { key, settings, selected }
       return
     }
-    this.current = { key, settings, selected }
-    void this.worker.build(settings, false).then((data) => {
+    void this.start({ key, settings, selected }, 'landscape-ready')
+  }
+  // The first frame can use the same worker once its scans have decoded.
+  // Keep the existing readiness mark reserved for the next scene.
+  opening(settings: Settings) {
+    if (this.disabled || this.current || typeof Worker === 'undefined' || this.has(settings)) return
+    return this.start({ key: fieldKey(settings), settings, selected: true }, 'landscape-opening')
+  }
+  private start(request: Request, mark: string) {
+    this.current = request
+    const { key, settings } = request
+    return this.worker.build(settings, false).then((data) => {
       if (this.disabled) return
       if (data) {
         this.store(key, data)
-        performance.clearMarks('landscape-ready')
-        performance.mark('landscape-ready')
+        performance.clearMarks(mark)
+        performance.mark(mark)
       }
       this.current = undefined
       const next = this.next

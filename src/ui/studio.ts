@@ -38,6 +38,23 @@ export class SceneStudio extends LitElement {
     return this.renderRoot.querySelector('dialog')!
   }
   private apply!: (text: string) => void
+  private revision = 0
+
+  // A large PNG read or link compression may finish after another file,
+  // a hand edit, or a fresh snapshot has taken over this editor.
+  private edited() {
+    this.revision++
+    this.status = ''
+    if (this.link) {
+      this.link = ''
+      this.requestUpdate()
+    }
+  }
+  private currentCopy() {
+    const latest = beginCopy()
+    const revision = this.revision
+    return () => latest() && this.revision === revision && this.dialog.open
+  }
 
   constructor() {
     super()
@@ -46,10 +63,9 @@ export class SceneStudio extends LitElement {
     this.options = shuffleDefaults
   }
   async open(mode: StudioMode, json: string, apply: (text: string) => void) {
-    this.link = ''
+    this.edited()
     this.mode = mode
     if (mode === 'shuffle') this.updateOptions({ seed: this.freshSeed() })
-    this.status = ''
     this.apply = apply
     await this.updateComplete
     if (mode === 'json') this.editor.value = this.pretty(json)
@@ -61,16 +77,16 @@ export class SceneStudio extends LitElement {
     return JSON.stringify(scene, null, scene.physics?.bodies?.length > 100 ? 0 : 2)
   }
   private async copyLink() {
-    const current = beginCopy()
+    const current = this.currentCopy()
     let url: string
     try {
       url = await shareURL(this.editor.value, location.protocol === 'file:' ? playSite : location.href)
-    } catch {
+    } catch (error) {
       if (!current()) return
-      this.status = 'Check the scene JSON before sharing.'
+      this.status = error instanceof RangeError ? error.message : 'Check the scene JSON before sharing.'
       return
     }
-    if (!current() || !this.dialog.open) return
+    if (!current()) return
     this.link = url
     this.requestUpdate()
     try {
@@ -85,11 +101,12 @@ export class SceneStudio extends LitElement {
   }
   private link = ''
   private async copy() {
-    beginCopy()
+    const current = this.currentCopy()
     try {
       await navigator.clipboard.writeText(this.editor.value)
-      this.status = 'Scene copied.'
+      if (current()) this.status = 'Scene copied.'
     } catch {
+      if (!current()) return
       this.editor.select()
       this.status = 'Press Ctrl+C or ⌘C to copy the selection.'
     }
@@ -106,14 +123,19 @@ export class SceneStudio extends LitElement {
     const file = field.files?.[0]
     if (!file) return
     field.value = ''
+    this.edited()
+    const revision = this.revision
+    const current = () => this.revision === revision && this.dialog.open
     try {
       const png = file.name.toLowerCase().endsWith('.png')
       if (!png && file.size > 8 * 1024 * 1024) throw Error('Choose a JSON file under 8 MB.')
-      this.link = ''
-      this.editor.value = this.pretty(png ? await sceneFromPNG(file) : await file.text())
+      const data = png ? await sceneFromPNG(file) : await file.text()
+      if (!current()) return
+      this.editor.value = this.pretty(data)
+      this.edited()
       this.status = 'Loaded ' + file.name + '. Choose Apply to restore it.'
     } catch (error) {
-      this.status = String(error)
+      if (current()) this.status = String(error)
     }
   }
   private restore() {
@@ -329,13 +351,7 @@ export class SceneStudio extends LitElement {
         the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
       </p>
       <textarea
-        @input=${() => {
-          if (this.link) {
-            this.link = ''
-            this.status = ''
-            this.requestUpdate()
-          }
-        }}
+        @input=${this.edited}
         aria-label="Scene JSON"
         spellcheck="false"
         autocapitalize="off"

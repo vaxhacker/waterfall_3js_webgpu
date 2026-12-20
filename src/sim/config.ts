@@ -1,14 +1,19 @@
 import { readOrbImpacts } from './sphere-contacts'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
+import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
+import { inkWeaves } from './paint-cycle'
+import { paletteAxes } from './zones'
 import { horizonStyles, plantLayouts } from './scenery'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
+import { readDye } from './dye-flow'
+import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
@@ -55,8 +60,11 @@ import {
 } from './settings'
 
 const choices = {
+  paletteAxis: paletteAxes,
+  paletteWeave: inkWeaves,
   mushroom: mushrooms,
   waterfallShape: waterfallShapes,
+  dyeFeed: dyeFeeds,
   nozzle: nozzles,
   shapeA: shapes,
   shapeB: shapes,
@@ -172,6 +180,15 @@ export function validateSettings(input: unknown): Settings {
         signals: vector('signals', -1, 1),
         triggers: vector('triggers', 0, 1e6),
       }
+    } else if (key === 'chainLanes') {
+      const lanes = value === undefined ? {} : activeFields(record(value))
+      for (const [name, lane] of Object.entries(lanes)) {
+        if (!Object.hasOwn(controls, name) || !assignable(name as Parameter) ||
+          typeof lane !== 'number' || !Number.isInteger(lane) || lane < 1 ||
+          (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane)))
+          throw Error('Invalid sidechain lane')
+      }
+      result[key] = { ...lanes }
     } else if (key === 'routeAmounts' || key === 'routeRanges') {
       const amounts = activeFields(record(value ?? {}))
       for (const [name, bits] of Object.entries(amounts)) {
@@ -207,6 +224,7 @@ export function validateSettings(input: unknown): Settings {
       result[key] = { ...routes }
     } else if (Object.hasOwn(controls, key)) {
       const [, lo, hi] = controls[key as Parameter]
+      if (key === 'audioGlueSource' && !Number.isInteger(value)) throw Error('Invalid glue detector')
       result[key] = number(value, lo, hi)
     } else {
       const options: readonly string[] | undefined = choices[key as Choice]
@@ -262,7 +280,9 @@ export function sceneJSON(
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
       transit: sim.transit.snapshot(),
+      dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
+      forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
       skipSchedule: sim.skipSchedule.snapshot(),
@@ -383,6 +403,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)
   const airMotion = readAirMotion(physics.airMotion)
+  const dye = readDye(physics.dye)
+  const forge = physics.forge == null ? undefined : record(physics.forge)
+  const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
   const schedule = readSkipSchedule(physics.skipSchedule)
   const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
@@ -403,7 +426,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
+  sim.dye.restore(dye)
   sim.airMotion.restore(airMotion)
+  if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
   sim.spheres.restore(spheres)

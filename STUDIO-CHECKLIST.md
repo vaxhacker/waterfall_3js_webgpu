@@ -30,8 +30,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 Every scene needs a visible source of water, a plausible path, an impact and a readable pool or a deliberate detail view. Review opening, motion and a second camera angle. Keep a style when it helps the picture. Make new options available through ordinary controls and scene links.
 
-- [x] **The Meridian Isles**. Review all eight island views. Give The Clockmaker’s Well a working astronomical clock, a real foundation and a clear view of the falls. Align the wheel, wake and spray in The Tide That Climbs and The Saltfern Mill. Recess the boat lamp into the bow and check Two Little Pines and the lantern shots.
-- [x] **After Hours and Idle Time**. Inspect all desktop and screensaver scenes. Integrate Executive Aquarium with water. Reveal the falls and pool at The Diner at Light Speed. Remove the maze and ricocheting lines, including code and controls. Keep old links usable.
+- [x] **After Hours and Idle Time**. Inspect all desktop and screensaver scenes. Integrate Executive Aquarium with water. Reveal the falls and pool at The Diner at Light Speed. Remove the retired screensavers, including code and controls. Keep old links usable.
 - [x] **Cloud Terraces**. Rebuild The Flooded Ballcourt and Splayed Upon the Chac Mool. Review the whole set for grounded masonry and water passing through the site. Remove borrowed court geometry from The Drowned Forge.
 - [x] **The Grand Tour**. Check all eight planets. Watch the alignment between Saturn’s tilted globe and rings in motion.
 - [x] **Neon Runoff**. Keep the mood of Blackwater Exchange. Make the other works, drainage channels, exhaust and lights believable at human and industrial scales.
@@ -41,8 +40,19 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] **Binary Light**. Separate the two solar elevations in Double Exposure. Preserve its framing.
 - [x] **Ink, print and animation**. Rebuild the skulls in The Big Drip and related shots. Revisit The Bronze Giant. Preserve The Night Crew’s direction, increase whitewater separation in The White Cut and keep the painterly studies quiet.
 - [x] **Worlds on a Wire**. Give Temple of the Glowing Orb and The Windmill Demo a geometry and motion pass in the original low-poly style. Check all five shots.
-- [ ] **Julia After Rain**. Expand the translucent fractal effect. Keep the water and landscape visible. Test each control independently.
+- [x] **Julia After Rain**. Expand the translucent fractal effect. All 21 individual control changes in A Vein of Glass altered at least 16,246 of 82,944 pixels by more than one channel step. Resetting the eight macros reproduced the opening pixels exactly on software WebGPU.
 - [x] **Keepers**. Protect the extreme close-ups, First Draw, Maple After Rain, the painting studies and The Other End when changing shared assets.
+
+## Review of 1.3
+
+[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](docs/UI-QA-13.md) · [Run a picture comparison](docs/GALLERY-REVIEW.md)
+
+- [x] Match the [ribbon gaps and spray](docs/RIBBONS.md) to the landing solver. Compare the new profiles in First Snow, Red Maple Pass and 16 other scenes.
+- [x] Connect [Living Score](docs/LIVING-SCORE.md) to real falling dye, new shoots, wet rock and the live granular instrument. Sweep the connected sliders after a scene round trip.
+- [x] Audition all 575 numeric audio controls at minimum, maximum and restored values on one running mixer.
+- [x] Check all 2,701 numeric controls and 2,566 modulation destinations through Lit. Verify the first matching path is reachable on a short screen.
+- [x] Test the first tour, Match and movement through the usual editor. Keep the six scenes’ own macro controls. Try **Sun break** in the first shot and **Two hands** in the fifth.
+- [x] Check shadow, middle and highlight edits in the [Tone window](COLOR.md#keep-texture-in-bright-spray). Compare the live shader with the graph.
 
 ## Current release checks
 
@@ -67,7 +77,8 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Make scene and tour thumbnails in the running app. Bound GPU work and reuse previews across Lit components. Check first open, rapid scrolling and stale results.
 - [x] Check the editable eight-control macro panel on every preset. Verify links, routes, LFO and sidechain interactions.
 - [x] Test independent audio handoffs and recovery. Add a floating channel mixer, environmental pickup, room response and diagnostics for silence.
-- [ ] Author original electronic and noise studies, experimental sleeve art drawing on Warp Records design, groups of floating liquid lenses with material and motion controls, a wizard’s palace and a flooded archaeological adventure.
+- [x] Compose original electronic and noise studies, experimental sleeve art and groups of floating liquid lenses. See [Reverse Label](docs/REVERSE-LABEL.md) and [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [ ] Build a wizard’s palace and a flooded archaeological adventure.
 - [ ] Review all visual assets in the app. Independently score readability of the water, composition, materials, integration, animation and cost. Record disagreements and retest the weakest results.
 - [x] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
 - [x] Run the edge-case test audit, browser checks, formatting and release review. Update the main documentation and pictures.
@@ -80,18 +91,18 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 ## Photo
 
 - [x] Expose a separate still render with fixed simulation time, selectable resolution, 1–128 samples, progress and cancellation.
-- [ ] Check GPU memory, output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
+- [x] [Measure print budgets](PERFORMANCE.md#motion-detail-and-printing-in-121), output dimensions, scene metadata, transparency at edges and continuity across the whole frame.
 - [x] Improve temporal stability on spray, wet stone highlights, leaves and contact shadows.
 
 ## Studio instruments and living weather
 
-- [ ] Track dye from a picked source through the waterfall to the basin. Include both pulse and continuous release modes.
+- [x] [Track dye](docs/DYE.md) from a picked source through the waterfall to the basin. Include both pulse and continuous release modes.
 
-- [ ] Route the three waterfall signals independently. Use flow at the lip, impact strength and spray to animate light, space and the second world.
-- [ ] Limit zone edits by height, speed and wetness with soft thresholds.
-- [ ] Reusable bass, midrange and treble routes. A music tour with transparent fractals and moving feedback, editable in any scene.
-- [ ] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
-- [ ] Play a normal editable opening tour once. Respect reduced motion, direct links and user input. Use existing macros for show intensity.
+- [x] Route the three waterfall signals independently. Use flow at the lip, impact strength and spray to animate light, space and the second world.
+- [x] Limit zone edits by height, speed and wetness with soft thresholds.
+- [x] Reusable bass, midrange and treble routes. A music tour with transparent fractals and moving feedback, editable in any scene.
+- [x] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
+- [x] Play an editable opening tour once. Respect reduced motion, direct links and user input. Use the normal scene macros.
 - [ ] Move the camera through the waterline, with underwater light, bubbles, lens wetting and a smooth sound change.
 - [x] Document and validate the [architecture diagrams](docs/architecture/README.md).
 
@@ -99,7 +110,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Give crickets and birdcalls independent voices, spatial controls and mixer sends.
 - [x] Create original dub-techno patches and a tour with syncopated sub, chord stabs, dusty edits and filtered tape returns.
 - [ ] Model wet banks, moss retention, puddle drainage and tide markings after a flood.
-- [ ] After 1.1.3, add autonomous, reproducible weather fronts with adjustable buildup, storm crossings, clearings, runoff, changing light, wind and responsive sound.
+- [ ] Add autonomous, reproducible weather fronts with adjustable buildup, storm crossings, clearings, runoff, changing light, wind and responsive sound.
 
 ## Held for later
 

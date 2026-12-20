@@ -12,7 +12,10 @@ export async function checkBalance() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
+        import { SensorPlayback } from './tests/studio-pickup.mjs'
+        import { detectorLanes } from './src/sim/scene-signals'
         import { areaResponse } from './src/sim/environmental-acoustics'
+        import { ForgeDrive } from './src/sim/forge'
         import { riverFlow } from './src/sim/discharge'
         import { mixerBuses } from './src/sim/mixer'
         import { audioPresets } from './src/sim/audio-design'
@@ -23,15 +26,15 @@ export async function checkBalance() {
         import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
         import { liveSettings } from './src/sim/modulation'
         import { Crossfader } from './src/sim/crossfader'
-        import { SlideTrack } from './src/sim/slides'
+        import { SlideTrack, isBlend } from './src/sim/slides'
         import { cueSettings, TourPlayer, tours } from './src/sim/tours'
         import { transitionDuration } from './src/sim/transition'
-        import { preset, presets } from './src/sim/settings'
+        import { controls, preset, presets } from './src/sim/settings'
         const named = name => preset(presets.findIndex(x => x.name === name))
         window.mixes = {
-          presets, preset, mixerBuses, areaResponse, riverFlow, audioPresets, named,
+          SensorPlayback, detectorLanes, controls, presets, preset, mixerBuses, areaResponse, riverFlow, ForgeDrive, audioPresets, named,
           createStudio, soundLibrary, FallsAudio, SoundMixer, Sidechain, liveSettings,
-          Crossfader, SlideTrack, chainPresets, addChainRoutes,
+          Crossfader, SlideTrack, isBlend, chainPresets, addChainRoutes,
           cueSettings, TourPlayer, tours, transitionDuration
         }
       `,
@@ -45,7 +48,13 @@ export async function checkBalance() {
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    await page.setContent('<script type="application/json" id="cascade-audio"></script>')
+    // An opaque document can silently fall back to a dry mix. Give the
+    // offline renders the same secure AudioWorklet context as the app.
+    await page.route('https://cascade.test/', (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><script type="application/json" id="cascade-audio"></script>',
+    }))
+    await page.goto('https://cascade.test/')
     const files = {}
     for (const name of await readdir('public/audio'))
       if (name.endsWith('.wav')) {
@@ -118,6 +127,23 @@ export async function checkBalance() {
         )
       }
       window.statistics = stats
+      // Inserts load on the first update of each cue. Hold the offline
+      // clock for module loading and any newly scheduled live grains.
+      window.checkStudio = async (mixer, processors) => {
+        if (!(await mixer.ready)) throw Error('Could not decode the water recording')
+        const states = {
+          Glue: mixer.glue,
+          Tape: mixer.tapeMeter('Tape'),
+          TapeA: mixer.tapeMeter('TapeA'),
+          TapeB: mixer.tapeMeter('TapeB'),
+          Grains: mixer.grainMeter(),
+        }
+        for (const [name, meter] of Object.entries(states)) {
+          if (!meter) continue
+          if (meter.state === 'unavailable') throw Error(`${name} worklet unavailable`)
+          if (meter.state !== 'loading') processors.add(name)
+        }
+      }
       window.measure = async ({
         name,
         patch,
@@ -187,6 +213,11 @@ export async function checkBalance() {
       }
       return Object.keys(audioPresets)
     })
+    if (process.argv.includes('--studio-controls')) {
+      await (await import('./studio-controls.mjs')).checkStudioControls(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (process.argv.includes('--sound-tours')) {
       await (await import('./studio-tours.mjs')).checkSoundTours(page)
       assert.deepEqual(errors, [])
