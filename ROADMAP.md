@@ -7,7 +7,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | Release | Focus | Ship gate |
 | --- | --- | --- |
 | 1.1.3 | Device caps, macros, smoother A/B and scene changes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7af589a) |
-| 1.1.4 | Music sensitivity, main toolbar and interaction fixes | Browser interaction, links and hosted file checks |
+| 1.1.4 | Music sensitivity, main toolbar and interaction fixes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) |
 | 1.2 | Water, optics, studio mixer, art and performance | Matched renders, sound levels, release tests and automatic device fitting |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
 | 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
@@ -22,7 +22,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Move Stick into **Drop**. Keep keyboard 6, picking, lifting, heating, tossing and quenching. Selecting the stick leaves the fire alone.
 - [x] Navigate Showcase, Slideshow and Tours with ← and →. Preserve focused controls and Escape.
 - [x] Check the toolbar in Chrome at 15 widths from 320 to 1440 pixels, including every breakpoint. Pass all 309 automated tests, TypeScript and lint at error level.
-- [ ] Verify the published URL and lightweight URL against the release files.
+- [x] [Pages deployment](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50571328358) passed. Verified the root URL, lightweight URL and 44 hosted files against build `2a241c7fd21b1c8b`.
 
 ## 1.2 • Water and studio
 
