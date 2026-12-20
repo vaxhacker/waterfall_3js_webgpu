@@ -1,3 +1,4 @@
+import { MusicContrast, MusicWindow } from './music-follow'
 import { stereoAnalysers } from './audio-nodes'
 import { tabAudio, tabFailure } from './sidechain-capture'
 import { compressor, compressorDefaults, inputCompressor } from './input-compressor'
@@ -5,7 +6,9 @@ import type { Settings } from './settings'
 import { GateEnvelope } from './sidechain-envelope'
 import { createEqualizer, inputEQAdvice, inputEQControls, inputEQDefaults } from './equalizer'
 
+import { manualSensitivity } from './music-follow'
 export const detectorDefaults = {
+  ...manualSensitivity,
   chainDepth: 22,
   chainGain: 6,
   chainGate: -54,
@@ -106,6 +109,9 @@ export const chainControls = {
   senseX: ['Pickup X', -12, 12, 0.01, 'm'],
   senseZ: ['Pickup Z', -24, 44, 0.01, 'm'],
   chainDepth: ['Sidechain depth', -100, 100, 0.1, '%'],
+  chainAdapt: ['Auto sensitivity', 0, 100, 1, '%'],
+  chainMemory: ['Loudness memory', 0.25, 8, 0.05, 's'],
+  chainWindow: ['Music window', 6, 96, 6, 'ms'],
   chainGain: ['Input trim', -36, 48, 0.1, 'dB'],
   chainGate: ['Noise floor', -90, -6, 1, 'dB'],
   chainPeak: ['Peak blend', 0, 100, 1, '%'],
@@ -137,6 +143,9 @@ export const chainAdvice: Record<keyof typeof chainDefaults, string> = {
   senseX: 'Move the pickup left or right in world metres. Use the probe to read a position.',
   senseZ: 'Move the pickup upstream with negative values or toward the foreground with positive values.',
   chainDepth: 'Scale the input envelope. Negative depth turns peaks into dips.',
+  chainAdapt: 'Follow changes in the song’s level before trim. The noise floor suppresses the quietest background. Zero restores fixed sensitivity.',
+  chainMemory: 'How slowly sensitivity rises after a loud section. Use a few seconds to keep quieter verses gentle.',
+  chainWindow: 'With Auto sensitivity, average each band over this much sound. Short windows catch hats, longer windows smooth bass.',
   chainGain: 'Amplify the analysis signal without changing the speaker volume.',
   chainGate: 'Ignore sound below this threshold after input trim and transient focus.',
   chainPeak: 'At zero, follow average energy (RMS). Raise this to catch short peaks like finger snaps.',
@@ -175,6 +184,7 @@ export function follow(s: ChainDesign, rms: number, previous: number, dt: number
 // zero peak blend, transient focus, hold and ADSR mix, preserving the RMS response.
 export class ChainFollower {
   readonly envelope = new GateEnvelope()
+  private readonly music = new MusicContrast()
   private average = 0
   private hold = 0
   private continuous = 0
@@ -186,7 +196,7 @@ export class ChainFollower {
     const energy = rms + (peak - rms) * (s.chainPeak / 100)
     // Subtract a slow-moving baseline before trim and clipping. Onsets can
     // still stand out against a loud backing track. Reset faster in the gaps.
-    const excess = Math.max(0, energy - this.average * (s.chainTransient / 100))
+    const excess = this.music.shape(s, energy, this.average, dt)
     const memory = energy > this.average ? 0.14 : 0.07
     this.average += (energy - this.average) * -Math.expm1(-dt / memory)
     this.input = excess * 10 ** (s.chainGain / 20)
@@ -237,7 +247,8 @@ function analysisGraph(source: AudioNode, settings: ChainSettings, external: boo
   // calibrated level. Stereo channels contribute power independently.
   low.channelCountMode = 'explicit'
   low.channelCount = 2
-  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low)
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low, 0.155)
+  let history: MusicWindow | undefined
   const insert = external ? inputCompressor(eq.output, high) : undefined
   if (!external) eq.output.connect(high)
   let lowCut = 0
@@ -267,10 +278,17 @@ function analysisGraph(source: AudioNode, settings: ChainSettings, external: boo
     source,
     sample(s: ChainSettings, follower: ChainFollower, dt: number) {
       if (!live()) {
+        history = undefined
         follower.sample(s, 0, 0, dt)
         return
       }
       update(s)
+      if (s.chainAdapt > 0) {
+        history ??= new MusicWindow(ctx.sampleRate, samples.length)
+        history.read(s, meters, samples, ctx.currentTime, dt, follower)
+        return
+      }
+      history = undefined
       let sum = 0
       let peak = 0
       for (const meter of meters) {

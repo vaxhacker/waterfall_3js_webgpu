@@ -228,12 +228,12 @@ export function equations(s: Settings, t: number, particles = 0, skips = 0, sign
     )
   }
   const body = section('Objects'),
-    rho = solidDensity[s.ball],
+    rho = solidDensity[s.ball === 'Stick' ? 'Wood' : s.ball],
     volume = (4 / 3) * Math.PI * s.radius ** 3
   body('Interactive particles', 'N', particles)
   body('Stone skips', 'n', skips)
-  body('Ball mass', 'm = 4πr³ρ / 3', volume * rho, 'kg')
-  body('Drop time in vacuum', '√(2h/g)', Math.sqrt((2 * s.dropHeight) / s.gravity), 's')
+  if (s.ball !== 'Stick') body('Ball mass', 'm = 4πr³ρ / 3', volume * rho, 'kg')
+  if (s.ball !== 'Stick') body('Drop time in vacuum', '√(2h/g)', Math.sqrt((2 * s.dropHeight) / s.gravity), 's')
   body(
     'Submerged acceleration',
     'g (Bρfluid / ρball − 1)',

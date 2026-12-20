@@ -194,7 +194,10 @@ export class Lab {
   private readonly sampleGpu = (ms: number) => {
     this.pacer.measure(ms)
   }
-  private drag?: { x: number; y: number; action: Tool | 'pan'; point: Vector3 }
+  private get pointerTool() {
+    return this.tool === 'Drop' && this.live.ball === 'Stick' ? 'Stick' : this.tool
+  }
+  private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3 }
   private pointers = new Map<number, Vector3>()
   private pinch = 0
 
@@ -617,7 +620,7 @@ export class Lab {
   }
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
-    const tool = this.drag?.action ?? this.tool
+    const tool = this.drag?.action ?? this.pointerTool
     const s = this.live
     return this.camera.pick(
       (e.clientX - rect.left) / rect.width,
@@ -647,7 +650,7 @@ export class Lab {
       delete this.drag
       return
     }
-    const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.tool
+    const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.pointerTool
     const point = this.position(e)
     this.drag = { x: e.clientX, y: e.clientY, action, point }
     if (action === 'Orbit' || action === 'pan') {
@@ -710,7 +713,7 @@ export class Lab {
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
     const target = this.position(e)
     const dir = target.clone().sub(point).normalize()
-    if (action === 'Float') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
+    if (action === 'Drop') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
     if (action === 'Stick') this.sim.hearth.release(this.live, target)
     if (action === 'Splash')
       this.sim.splash(

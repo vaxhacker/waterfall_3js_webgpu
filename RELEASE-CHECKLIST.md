@@ -4,9 +4,12 @@
 
 This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
-[Current studio checklist](STUDIO-CHECKLIST.md)
+[Release plan](ROADMAP.md) · [Current studio checklist](STUDIO-CHECKLIST.md)
 
 ## Maintenance updates
+
+- [x] **1.1.4** Pass 309 tests, lint at error level and TypeScript. Test the dedicated macro button, keyboard, drag, mobile layout and 15 toolbar widths. Verify contrast and zero redraw requests from theme changes across 33 desktop styles and Lagoon on a paused shot. Check 1,707 controls and 1,594 modulation destinations.
+- [x] **1.1.4** Verify adaptive music at 10, 24, 60 and 120 Hz with three input levels. Check one-click responses, undo, manual routes, detector silence, the Drop tool, hidden fire and arrow navigation in Chrome. Inspect 1,707 controls with 1,594 modulation destinations.
 
 - [x] **1.1.3** Test a 16K Ultra request under a 640-pixel ceiling, keep the original request intact, reload and check a light start. Test Auto resolution with Retina and portrait dimensions and frame caps at multiple refresh rates.
 

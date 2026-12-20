@@ -4,6 +4,13 @@ Checked features are implemented. The notes identify the model used and the rema
 
 [Follow the release checklist](RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
+## Release 1.1.4
+
+- [x] A live eight-fader **Macros** button beside **Tours** opens the independent bank. It retains shortcut K and restores keyboard focus on close.
+- [x] Four [music responses](GUIDE.md#tune-the-music-response) with automatic sensitivity, selectable integration time, live destination values and undo. Tab audio, Mix and local files share the controls. Music analysis uses separate left and right power and 6 ms steps.
+- [x] The Drop menu includes the persistent fire stick. Key **6** selects it. The fire switch stays unchanged.
+- [x] The same arrow keys move through a slideshow, a tour, a presentation and Showcase. Focused sliders keep their arrow keys.
+
 ## Release 1.1.3
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
@@ -119,7 +126,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
-- [x] **Buoyancy and ball choices** — use the arrow next to Float to choose cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door or a crate. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
+- [x] **Buoyancy and ball choices** — use the arrow next to Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door or a crate. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
 - [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six speed presets and a continuous slider cover 0.05× to 2×. Period advances one 120 Hz tick.
 - [x] **Alternative spaces** — low-gravity floating rocks in Orbit, twisted geometry and circulating forces in Vortex, and mirrored periodic boundaries in Klein bottle mode. The latter changes the topology of the pool and trajectories, with a visual bend for the scene. It skips ordinary rock collision boundaries to allow wraparound.

@@ -19,6 +19,7 @@ import {
 } from '../sim/sidechain-presets'
 import { SettingsPanel, emit } from './fields'
 import { matchesRecipe } from './recipes'
+import './music-response'
 import './route-list'
 import './parameter-bank'
 import type { ParameterBankSpec } from './parameter-bank'
@@ -143,6 +144,7 @@ class SideChain extends SettingsPanel {
       meter::-moz-meter-bar {
         background: #fa91bc;
       }
+      .suggestions[hidden] { display: none; }
       .suggestions {
         display: grid;
         gap: 3px;
@@ -249,6 +251,7 @@ class SideChain extends SettingsPanel {
     const c = this.chain
     const s = this.settings
     const threshold = s.chainAdsr ? Math.max(s.chainGate, s.chainThreshold) : s.chainGate
+    const music = c?.mode === 'Tab' || c?.mode === 'File' || c?.mode === 'Mix'
     const labels = this.routeLabels(voicePreset)
     const testing = matchesRecipe(this.base, signalCheck.patch)
     return html`<section>
@@ -294,7 +297,7 @@ class SideChain extends SettingsPanel {
       }
       <div>
         <div class="reading">
-          <span>Input</span>
+          <span>${s.chainAdapt ? 'Auto input' : 'Input'}</span>
           <span>${s.chainAdsr ? 'Trigger' : 'Floor'} ${Math.round(threshold)} dB</span>
           <span id="db">−∞ dB</span>
         </div>
@@ -305,10 +308,11 @@ class SideChain extends SettingsPanel {
         <div class="reading"><span>Signal</span><span id="phase">0.0%</span></div>
         <meter id="signal" aria-label="Sidechain level" min="0" max="1" value="0"></meter>
       </div>
-      <button class="suggestions" aria-label="Animate the falls" @click=${() => this.routePreset(voicePreset)}>
+      <button class="suggestions" ?hidden=${music} aria-label="Animate the falls" @click=${() => this.routePreset(voicePreset)}>
         Animate the falls
         <small>Voice preset · ${labels.join(' · ') || 'Keep current routes'}</small>
       </button>
+      ${music ? html`<music-response .base=${this.base} .settings=${s} .pins=${this.pins}></music-response>` : nothing}
       <button
         class="suggestions"
         aria-label="Test quiet audio"
@@ -319,7 +323,7 @@ class SideChain extends SettingsPanel {
         Test quiet audio
         <small>Signal check · ${testing ? 'Lower Input trim if the meter stays full.' : 'See even a faint sound.'}</small>
       </button>
-      <route-list sidechain .routes=${this.base.routes} .macroMap=${this.base.macroMap} .amounts=${this.base.routeAmounts}></route-list>
+      <route-list sidechain .live=${c?.mode ? s : undefined} .routes=${this.base.routes} .macroMap=${this.base.macroMap} .amounts=${this.base.routeAmounts}></route-list>
       <small>
         ${c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : c?.mode === 'Tab' ? 'Play the shared tab to move the water.' : c?.mode === 'Mic' ? 'Speak to move the water.' : 'Watch the Signal meter as sound plays.'} To add a route, open
         the waveform beside a slider and tap the pink dot. Hold the dot or press ↓ to set its amount. Tap a
@@ -524,13 +528,13 @@ class SideChain extends SettingsPanel {
       </section>
       <section>
         <strong>Input &amp; depth</strong>
-        <small>Raise Input trim if the meter barely moves. Lower it if the meter stays full.</small>
+        <small>Use Auto sensitivity for music. Input trim changes detector sensitivity without changing speaker volume.</small>
         ${this.sliders('chainDepth', 'chainGain', 'chainGate')}
       </section>
       ${this.envelope()}
       <settings-details heading="Detector filters &amp; response">
         ${this.chain?.mode === 'Water' ? html`<small>Water impulses bypass audio frequency filters and input EQ.</small>` : this.sliders('chainLow', 'chainHigh')}
-        ${this.sliders('chainPeak', 'chainTransient', 'chainCurve')}
+        ${this.sliders('chainAdapt', 'chainMemory', 'chainWindow', 'chainPeak', 'chainTransient', 'chainCurve')}
       </settings-details>
       <settings-details ?hidden=${this.chain?.mode === 'Water'} heading="Input EQ">
         <eq-studio bus="chain" .settings=${this.settings} .pins=${this.pins}></eq-studio>

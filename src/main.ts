@@ -1,4 +1,4 @@
-import { updateWindowStyle } from './ui/window-theme'
+import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch } from './sim/recipe'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
@@ -15,6 +15,8 @@ import { Vector3 } from 'three'
 import './ui/recorder'
 import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
+import './ui/scene-macros'
+import './ui/macro-launch'
 import './ui/objects'
 import { modulate, retune, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
@@ -61,13 +63,12 @@ const hints: Record<Tool, string> = {
   Pour: 'Hold and drag over the pool to pour',
   Splash: 'Click or flick to toss water · B freezes and orbits the spray',
   Skip: 'Click to aim or drag across the pool to skip a stone',
-  Float: 'Drop or flick a ball · Choose its material in Fluid → Stones & balls',
-  Stick: 'Click the pool to toss a stick · Drag to place it',
+  Drop: 'Click to drop · Flick to throw · Choose the object with the arrow',
 }
 const help = [
   ['Orbit, zoom, pan', 'Drag · Scroll · Shift + drag'],
   ['Orbit with any tool', 'Alt + drag'],
-  ['Select tool', '1 – 6'],
+  ['Select tool · Drop stick', '1 – 5 · 6'],
   ['Fly · Lift · Boost', 'WASD · Q/E · Shift'],
   ['Turn upside down', 'I'],
   ['Randomize · Scene JSON', 'X · J'],
@@ -98,7 +99,7 @@ const toolMenus: Partial<Record<Tool, ToolPopup>> = {
   Pour: 'pour',
   Splash: 'splash',
   Skip: 'skip',
-  Float: 'objects',
+  Drop: 'objects',
 }
 
 export class CascadeLab extends LitElement {
@@ -398,6 +399,7 @@ export class CascadeLab extends LitElement {
       this.lab.sim.paused = false
     }
     this.menu(null)
+    if (enable) this.canvas.focus({ preventScroll: true })
   }
   private advanceSlides = (dt: number) => {
     const mix = this.lab.crossfader
@@ -722,7 +724,7 @@ export class CascadeLab extends LitElement {
     void this.updateComplete.then(() => {
       if (this.macrosOpen) this.renderRoot.querySelector<StudioWindow>('#macros')?.focusHandle()
       else {
-        const panel = this.renderRoot.querySelector('flow-inspector')
+        const panel = this.renderRoot.querySelector('macro-launch')
         const target = panel?.shadowRoot?.querySelector<HTMLElement>('[aria-keyshortcuts="K"]')
         ;(target ?? this.canvas).focus({preventScroll: true})
       }
@@ -786,6 +788,14 @@ export class CascadeLab extends LitElement {
     }
     const base = this.editable
     const next = applyPatch(base, patch)
+    // A paused shot can be very expensive to render again at export size.
+    // Retain the regular edit path during a tour, A/B, or an active morph.
+    if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
+        !this.slideshow && appearanceOnly(patch)) {
+      this.lab.settings = next
+      this.requestUpdate()
+      return
+    }
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retune(base, next, this.lab.sim.signalTime, this.lab.chain.value))
@@ -812,7 +822,10 @@ export class CascadeLab extends LitElement {
     if (small() && this.panel) this.togglePanel()
     if (menu) return this.menu(menu)
     this.popup = null
-    this.hint(hints[tool])
+    if (tool === 'Drop' && this.lab.live.ball === 'Stick') {
+      this.message = ''
+      this.requestUpdate()
+    } else this.hint(hints[tool])
   }
   private pause() {
     const sim = this.lab.sim
@@ -866,7 +879,34 @@ export class CascadeLab extends LitElement {
       return
     }
     if (command) return
-    if (this.showcasing && !e.repeat) return this.endShowcase(e)
+    // Showcase uses the same tour player. Give navigation first refusal
+    // before treating a key as a request to leave the fullscreen canvas.
+    if (this.tour && !this.popup && !(target instanceof HTMLInputElement) &&
+        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
+        !(target instanceof HTMLElement && target.isContentEditable) &&
+        !e.composedPath().some((el) => el instanceof HTMLElement &&
+          (el === this.studio || el === this.recorder || el === this.replay ||
+           el.matches('[role="slider"], [role="listbox"], [role="tablist"], [role="spinbutton"]')))) {
+      const commands: Record<string, () => void> = {
+        arrowleft: () => this.stepCue(-1),
+        arrowright: () => this.stepCue(1),
+        pageup: () => this.stepCue(-1),
+        pagedown: () => this.stepCue(1),
+        home: () => this.jumpToCue(0),
+        end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
+        t: this.holdTour,
+      }
+      const command = Object.hasOwn(commands, e.key.toLowerCase()) ? commands[e.key.toLowerCase()] : undefined
+      if (command) {
+        e.preventDefault()
+        if (!e.repeat) command()
+        return
+      }
+    }
+    if (this.showcasing) {
+      if (!e.repeat) this.endShowcase(e)
+      return
+    }
     if ((this.popup === 'presets' || this.popup === 'slides') && e.key === 'Escape') {
       e.preventDefault()
       this.menu(null)
@@ -909,22 +949,12 @@ export class CascadeLab extends LitElement {
       return
     }
     if (this.popup === 'help' && e.key !== '?') return
-    if (this.tour && !this.popup && !(target instanceof HTMLInputElement)) {
-      const commands: Record<string, () => void> = {
-        arrowleft: () => this.stepCue(-1),
-        arrowright: () => this.stepCue(1),
-        pageup: () => this.stepCue(-1),
-        pagedown: () => this.stepCue(1),
-        home: () => this.jumpToCue(0),
-        end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
-        t: this.holdTour,
+    if (e.key === '6') {
+      if (!e.repeat) {
+        if (this.editable.ball !== 'Stick') this.change(new CustomEvent('tune', { detail: { ball: 'Stick' } }))
+        this.tool('Drop')
       }
-      const command = commands[e.key.toLowerCase()]
-      if (command) {
-        e.preventDefault()
-        if (!e.repeat) command()
-        return
-      }
+      return
     }
     const tool = tools[Number(e.key) - 1]
     if (tool) {
@@ -1010,7 +1040,7 @@ export class CascadeLab extends LitElement {
     ${action('json', 'View / copy scene JSON (J)', () => this.open('json'))}
     ${action('flip', 'Turn world upside down (I)', () => this.flip())}`
   }
-  private top() {
+  private top(live: Settings) {
     const full = !!document.fullscreenElement
     const enabled = this.lab.audio.enabled
     const tour = this.tour
@@ -1081,6 +1111,8 @@ export class CascadeLab extends LitElement {
                 </button>`
               : nothing
           }
+          ${this.presenting ? nothing : html`<macro-launch .settings=${live} .expanded=${this.macrosOpen}
+            @toggle-macros=${this.toggleMacros}></macro-launch>`}
           <div class="tour-actions">
             ${tour ? tourHold(tour, this.holdTour) : nothing}
             ${tour ? tourLoop(tour.tour.loop, this.loopTour) : nothing}
@@ -1153,7 +1185,7 @@ export class CascadeLab extends LitElement {
           : '')
     return html`<div class="glass dock" role="toolbar" aria-label="Interaction tools">
       ${
-        tool === 'Stick' && !this.message
+        tool === 'Drop' && live.ball === 'Stick' && !this.message
           ? html`<div class="hint wood">
               <span>${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span>
               ${this.lab.settings.fire ? html`<button @click=${() => this.stick('Fire')}>Toss into fire</button>` : nothing}
@@ -1182,17 +1214,17 @@ export class CascadeLab extends LitElement {
         return html`<div class="tool-pair">
           <button
             class="tool"
-            title=${hints[t] + ' (' + (i + 1) + ')'}
+            title=${t === 'Drop' ? (live.ball === 'Stick' ? 'Stick · Click to toss or drag to place (6)' : live.ball + ' · ' + hints.Drop + ' (5)') : hints[t] + ' (' + (i + 1) + ')'}
             aria-pressed=${tool === t}
             @click=${() => this.tool(t)}
           >
-            ${icon(t, 22)}${t}
+            ${icon(t === 'Drop' && live.ball === 'Stick' ? 'Stick' : t, 22)}${t}
           </button>
           ${
             menu
               ? html`<button
                   class="nozzle"
-                  aria-label=${(t === 'Float' ? 'Object' : t) + ' settings'}
+                  aria-label=${(t === 'Drop' ? 'Object' : t) + ' settings'}
                   aria-expanded=${this.popup === menu}
                   @click=${() => this.tool(t, menu)}
                 >
@@ -1429,7 +1461,7 @@ export class CascadeLab extends LitElement {
               </button>
               ${this.message ? html`<div class="glass capture-status" role="status">${this.message}</div>` : nothing}`
             : html`
-                ${this.top()}
+                ${this.top(live)}
                 ${
                   this.popup === 'slides'
                     ? html`<slide-settings
@@ -1479,8 +1511,6 @@ export class CascadeLab extends LitElement {
                         .meterLevels=${lab.audio.meterLevels}
                         .base=${this.editable}
                         .scene=${presets[this.index]?.name}
-                        .macrosOpen=${this.macrosOpen}
-                        @toggle-macros=${this.toggleMacros}
                         @performance-settings=${() => this.score.open()}
                         @start-defaults=${() =>
                           this.setEdited(

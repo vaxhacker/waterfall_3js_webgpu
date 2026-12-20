@@ -6,6 +6,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Maintenance
 
+- [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
+
 - [x] **1.1.3** TypeScript and the error-level lint check passed. All 305 automated tests passed. Browser checks cover device caps, macro editing, A/B, theme switching, image and file handling, detector stereo and worker preparation.
 
 - [x] Check the copy-version button in Help, image and text clipboards in separate tabs, and file transfer with animated GIF and PNG.
@@ -54,7 +56,16 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [ ] Render every preset through the audio engine. Independently rate headroom, noise, balance, variation, scene fit and transitions. Keep quiet scenes intentional.
 - [ ] Run the edge-case test audit, browser checks, formatting and release review. Update the main documentation and pictures.
 
+## Studio instruments and living weather
+
+- [ ] Reusable bass, midrange and treble routes. A music tour with transparent fractals and moving feedback, editable in any scene.
+- [ ] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
+- [ ] Play a normal editable opening tour once. Respect reduced motion, direct links and user input. Use existing macros for show intensity.
+- [ ] Move the camera through the waterline, with underwater light, bubbles, lens wetting and a smooth sound change.
+- [ ] Document and validate the 1.2 architecture diagrams.
+
 ## Held for later
+
 
 - [ ] Optional timeline inside Edit tour. Research and mockups only.
 - [ ] Slit scan and time-stop experiments remain deferred.

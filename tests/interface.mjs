@@ -14,6 +14,7 @@ const { outputFiles } = await build({
     contents: `
    import './src/ui/tip'
    import './src/ui/inspector'
+   import './src/ui/scene-macros'
    import './src/ui/math'
    import './src/ui/slides'
    import {equations, topics} from './src/sim/equations'
@@ -203,6 +204,10 @@ try {
     const locations = {}
     function capture(control, key) {
       if (!key || locations[key]) return
+      if (control.getRootNode().host.localName === 'scene-macros') {
+        locations[key] = 'Macros'
+        return
+      }
       const path = []
       let top = control
       for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
@@ -233,11 +238,11 @@ try {
       if (path.includes('Scene recipe')) return
       locations[key] = [inspector.tab, ...new Set(path)].join(' › ')
     }
-    async function collect() {
+    async function collect(start = root) {
       await inspector.updateComplete
       // Traverse Lit panels at any depth. Strip controls, EQ sections and
       // recipe banks can all be composed without maintaining a tag list.
-      const roots = [root]
+      const roots = [start]
       for (const r of roots) {
         const children = [...r.querySelectorAll('*')].filter(
           (node) => node.shadowRoot && node.localName !== 'flow-slider',
@@ -284,6 +289,13 @@ try {
       }
     }
     await inspector.updateComplete
+    const bank = document.createElement('scene-macros')
+    bank.settings = bank.base = inspector.settings
+    bank.compactSliders=true
+    document.body.append(bank)
+    await bank.updateComplete
+    await collect(bank.shadowRoot)
+    bank.remove()
     for (const nav of root.querySelectorAll('nav button')) {
       nav.click()
       await collect()

@@ -7,10 +7,11 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/sidechain'
       export * from './src/sim/sidechain-presets'
+      export * from './src/sim/music-motion'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation } from './src/sim/dynamics'
-      export { defaults, presets, preset } from './src/sim/settings'
+      export { defaults, presets, preset, controls } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
       export { soundIntoLight } from './src/sim/visualizer-tour'
@@ -33,6 +34,7 @@ const { outputFiles } = await build({
 })
 const {
   CameraRig,
+  controls,
   ChainFollower,
   Sidechain,
   Simulation,
@@ -42,6 +44,8 @@ const {
   chainControls,
   chainDefaults,
   chainPresets,
+  MusicAudition,
+  musicResponses,
   defaults,
   presets,
   preset,
@@ -724,5 +728,109 @@ test('Sound into Light scenes move visible controls on the detector without choo
     assert.equal(loud.audioLevel, s.audioLevel)
     assert.equal(new Sidechain(() => undefined).mode, undefined)
     assert.deepEqual(validateSettings(s), s)
+  }
+})
+
+test('music buttons switch detector and destinations together without rewriting user connections', () => {
+  const stored = {
+    ...defaults,
+    routes: { flow: 1, mist: 16, spray: 18 },
+    routeAmounts: { flow: { 1: 0.19 }, spray: { 2: 0.45, 16: -0.18 } },
+    routeRanges: { flow: { 16: { min: 0, max: 0, scale: 1, curve: 1 } } },
+  }
+  const before = structuredClone(stored)
+  const bank = new MusicAudition()
+  let s = stored
+  for (const response of musicResponses) {
+    const audition = bank.apply(s, response)
+    s = { ...s, ...audition }
+    assert.equal(s.chainAdapt, 100)
+    assert.equal(s.routeAmounts.spray[16], -0.18)
+    assert.equal(s.routeAmounts.flow[1], 0.19)
+    assert.equal(s.routes.spray, 18)
+    assert.equal(s.routes.mist, 16)
+    assert.equal(s.audioLevel, stored.audioLevel)
+    if (response.suggestions.flow) {
+      assert.equal(s.routes.flow, 17)
+      assert.equal(s.routeRanges.flow?.[16], undefined)
+    } else {
+      assert.equal(s.routes.flow, 1)
+      assert.deepEqual(s.routeRanges.flow, stored.routeRanges.flow)
+    }
+    assert.equal(s.routes.bloom, response.suggestions.bloom ? 16 : undefined)
+    assert.equal(bank.owns(s), true)
+  }
+  assert.deepEqual({ ...s, ...bank.restore(s) }, before)
+  assert.deepEqual(stored, before)
+  const live = { ...stored, ...bank.apply(stored, musicResponses[0]) }
+  const manual = { ...live, routeAmounts: { ...live.routeAmounts, flow: { 1: 0.19, 16: -0.2 } } }
+  assert.equal(bank.restore(manual), undefined)
+})
+
+test('music responses reach every scene, survive save and keep low-level noise out', () => {
+  for (const recipe of musicResponses) {
+    for (let index = 0; index < presets.length; index++) {
+      const s = preset(index)
+      const row = new MusicAudition().apply(s, recipe)
+      const next = { ...s, ...row }
+      const idle = modulate(next, 0.4, 0),
+        active = modulate(next, 0.4, 0.55)
+      const moves = Object.keys(recipe.suggestions).filter((k) => Math.abs(idle[k] - active[k]) > 0.001)
+      assert.ok(moves.length >= 1, recipe.name + ' → ' + presets[index].name)
+    }
+    const patch = new MusicAudition().apply(defaults, recipe)
+    const s = { ...defaults, ...patch, ball: 'Stick' }
+    assert.deepEqual(validateSettings(s), s)
+    const rig = new CameraRig(),
+      sim = new Simulation()
+    assert.deepEqual(restoreScene(sceneJSON(s, rig, sim, 0), rig, sim).settings, s)
+    const f = new ChainFollower()
+    for (let i = 0; i < 280; i++) assert.equal(f.sample(s, 1e-6, 1e-5, 0.008), 0)
+  }
+})
+
+test('level following recovers between a loud chorus, quiet verse, silence and a second track', () => {
+  for (const name of ['Loud playback', 'Sub pressure', 'Kick']) {
+    const { patch: s } = recipe(name)
+    const f = new ChainFollower()
+    function hits(db, count) {
+      const peaks = []
+      const gain = 10 ** (db / 20)
+      for (let k = 0; k < count; k++) {
+        let highest = 0
+        for (let n = 0; n < 80; n++) {
+          const energy = gain * (0.14 + 0.8 * Math.exp(-0.13 * n))
+          const value = f.sample(s, energy, energy * 1.3, 0.006)
+          highest = Math.max(highest, value)
+          assert.ok(value >= 0 && value < 1)
+        }
+        peaks.push(highest)
+      }
+      return peaks
+    }
+    const first = hits(-9, 8)
+    const next = hits(-29, 13)
+    assert.ok(first.at(-1) > 0.7)
+    assert.ok(next.at(-1) > first.at(-1) * 0.64, name + ' ' + next)
+    assert.ok(hits(-Infinity, 4).at(-1) < 0.005)
+    assert.ok(hits(-10, 1)[0] > 0.65)
+  }
+})
+
+test('music attacks keep moving right through a loud peak, even on maxed-out dials', () => {
+  for (const recipe of musicResponses) {
+    for (const key of Object.keys(recipe.suggestions)) {
+      const [, low, high, step] = controls[key]
+      for (const fraction of [0, 0.46, 0.78, 0.8, 1]) {
+        const s = { ...defaults, [key]: low + fraction * (high - low) }
+        const fresh = { ...s, ...new MusicAudition().apply(s, recipe) }
+        const amount = fresh.routeAmounts[key][16]
+        assert.equal(amount < 0, fraction > 0.79)
+        const attack = (strength) => modulate(fresh, 0, (strength * fresh.chainDepth) / 100)[key]
+        const peak = attack(1)
+        assert.ok(peak > low && peak < high, [recipe.name, key, peak, step].join(' '))
+        assert.ok(Math.abs(peak - attack(0.88)) > 1e-6, [recipe.name, key].join(' '))
+      }
+    }
   }
 })

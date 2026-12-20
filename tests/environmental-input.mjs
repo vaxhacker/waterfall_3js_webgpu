@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
+import { checkMusicResponse, checkMusicLevels } from './music-response.mjs'
 import { checkDetector, checkFile } from './sidechain-browser.mjs'
 
 // Synthetic audio and a blank canvas exercise actual MediaStreamAudioSource,
@@ -175,6 +176,7 @@ export async function checkTabInput() {
     await changeLevel(0.8)
     await page.waitForFunction(() => window.source.level > 0.11)
     assert.equal((await report()).picker.length, 1)
+    await checkMusicResponse(page)
     await page.evaluate(() => window.lastAudio.dispatchEvent(new Event('ended')))
     state = await status()
     assert.deepEqual(state, {
@@ -231,6 +233,7 @@ export async function checkTabInput() {
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     await button('Disconnect input').click()
     await checkDetector(page)
+    await checkMusicLevels(page)
     await checkFile(page, side)
     const final = await report()
     assert.equal(final.sinks, 0)

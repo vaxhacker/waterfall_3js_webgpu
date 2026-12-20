@@ -77,7 +77,7 @@ export const beds = [
   ...industrialBeds,
 ] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
-export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Float', 'Stick'] as const
+export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Drop'] as const
 export type Tool = (typeof tools)[number]
 export const skies = ['Sunlight', 'Sunset', 'Moonlight', 'Nebula'] as const
 export const sizes = ['Auto', '1080p', '4K', '8K', '16K'] as const
@@ -144,6 +144,9 @@ export const balls = [
   'Ball',
   'Oil drum',
 ] as const
+// The stick has its own persistent body. Keep it out of the material
+// indices used by the renderer for ordinary thrown objects.
+export const dropObjects = ['Stick', ...balls] as const
 export const paths = ['Manual', 'Drift', 'Crane', 'Dolly', 'Orbit', 'Upstream'] as const
 export const filters = [
   'None',
@@ -1124,7 +1127,7 @@ export type Settings = Record<Parameter, number> &
     look: (typeof looks)[number]
     region: (typeof regions)[number]
     weather: (typeof weatherTypes)[number]
-    ball: (typeof balls)[number]
+    ball: (typeof dropObjects)[number]
     path: (typeof paths)[number]
     altar: boolean
     fire: boolean

@@ -9,6 +9,25 @@ export async function checkStudioWindows(page) {
   const region = rack.getByRole('region', { name: 'Scene macros' })
   const current = (name) => app.evaluate((el, key) => el.lab.settings[key], name)
   const handle = rack.getByRole('group', { name: 'Move Scene macros' })
+  // Exercise every breakpoint with actual shadow styles, fonts and tour controls.
+  for (const width of [320, 360, 365, 390, 570, 675, 676, 810, 811, 965, 966, 1024, 1161, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width < 640 ? 760 : 900 })
+    const layout = await app.evaluate((root) => {
+      const rect = (name) => root.shadowRoot.querySelector(name).getBoundingClientRect()
+      const chooser = rect('.chooser'),
+        utilities = rect('.utilities'),
+        scene = rect('.scene')
+      const right = Math.max(rect('.tour-actions').right, rect('macro-launch').right)
+      return [chooser.left, scene.width, chooser.right, right, utilities.left, utilities.right].map(
+        Math.round,
+      )
+    })
+    const [start, nameWidth, end, last, next, edge] = layout
+    assert.ok(
+      start >= 0 && nameWidth >= 32 && last <= end + 1 && end <= next && edge <= width,
+      'Toolbar at ' + width + 'px ' + layout,
+    )
+  }
   const startFlow = await current('flow')
   await trigger.click()
   await region.waitFor()
@@ -55,8 +74,14 @@ export async function checkStudioWindows(page) {
   assert.equal(await current('flow'), startFlow)
   await page.keyboard.press('Escape')
   await region.waitFor({ state: 'detached' })
-  await panel.getByRole('button', { name: 'Scene macros', exact: true }).click()
-  assert.equal(await panel.getByRole('slider', { name: 'Discharge', exact: true }).inputValue(), '50')
+  assert.equal(await panel.locator('scene-macros').count(), 0)
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(await app.locator('.chooser macro-launch').count(), 1)
+  assert.equal(await trigger.evaluate((button) => button.matches(':focus')), true)
+  await trigger.click()
+  assert.equal(await fader.inputValue(), '50')
+  await trigger.click()
+  await region.waitFor({ state: 'detached' })
   await button('Minimize controls').click()
   await page.keyboard.press('k')
   await region.waitFor()

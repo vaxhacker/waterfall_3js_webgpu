@@ -359,6 +359,7 @@ export class Simulation {
   }
 
   float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
+    if (s.ball === 'Stick') return this.hearth.release(s, p)
     if (this.bodies.length >= MAX_BODIES) return
     this.emit(
       s.ball,

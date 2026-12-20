@@ -91,6 +91,16 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
+    if (process.argv.includes('--music-live')) {
+      await (await import('./actions.mjs')).checkMusicWindow(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (process.argv.includes('--actions')) {
+      await (await import('./actions.mjs')).checkActions(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (windows) {
       await (await import('./studio-windows.mjs')).checkStudioWindows(page)
       assert.deepEqual(errors, [])
@@ -606,7 +616,11 @@ export async function smokeTest(url) {
     await button('Next preset').click()
     await page.getByText('Ember Grotto', { exact: true }).waitFor()
     console.log('Switched landscapes and applied advanced controls')
-    await button('Stick').click()
+    assert.equal(await button('Stick').count(), 0)
+    await button('Object settings').click()
+    await page.locator('object-controls').getByLabel('Drop object', {exact:true}).selectOption('Stick')
+    await button('Close object settings').click()
+    assert.equal(await button('Drop').getAttribute('aria-pressed'), 'true')
     await button('Toss into fire').click()
     await page.keyboard.press('j')
     const heated = JSON.parse(await studio.locator('textarea').inputValue())
@@ -618,10 +632,11 @@ export async function smokeTest(url) {
     await button('Orbit').click()
     await button('Previous preset').click()
     await button('Previous preset').click()
-    await button('Stick').click()
+    await page.keyboard.press('6')
     assert.equal(await button('Toss into fire').count(), 0)
     await page.keyboard.press('j')
     const untouched = JSON.parse(await studio.locator('textarea').inputValue())
+    assert.equal(untouched.settings.ball, 'Stick')
     assert.equal(untouched.settings.fire, false)
     assert.equal(untouched.physics.hearth.state, 'Ready')
     await button('Close').click()

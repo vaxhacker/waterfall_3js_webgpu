@@ -17,14 +17,20 @@ Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. S
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Click to return. The **Tours** menu also has [52 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [52 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a full-resolution PNG with the scene inside it. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
+## Play a song through the falls
+
+Play music in another tab. Choose **Quick → Open audio visualizer → Tab audio**, select the playing tab and enable **Share tab audio**. Press **Whole track**. Listen for an accent and watch the spray, flow, bloom and colour respond together. **Bass hits** sends the kick into the pool. **Cymbals** catches bright percussion. **Long swells** turns chords into mist and colour.
+
+Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
+
 ## Play eight controls at once
 
-Press **K** to open **Scene macros**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
+Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Discharge** up and move **Shred** slowly across the middle to break the sheet into streams. Try **Sun break** for a shaft of light. Each slider can move up to sixteen parameters. [Edit a mapping](GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
 [![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
 
@@ -66,7 +72,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Audio visualizer** for a playing tab, a microphone, a local track or water impacts.
-- **Try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](GUIDE.md#pick-a-response) show what to look for.
+- **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
 ## After dark
@@ -99,6 +105,7 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 | Read | Find |
 | --- | --- |
 | [Illustrated guide](GUIDE.md) | Tools, camera, sound, controls and how to extend the simulator |
+| [Release plan](ROADMAP.md) | Current work, what passed testing and what is live |
 | [Studio checklist](STUDIO-CHECKLIST.md) | Current priorities, visual review and pending verification |
 | [All scenes and tours](CATALOG.md) | Direct links, tour lengths and a viewing note for each shot |
 | [Performance study](PERFORMANCE.md) | Frame timing, browser diagnostics, GPU timestamps and the Waterfall Sim score |

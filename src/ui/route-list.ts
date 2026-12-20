@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { channels, destination } from '../sim/modulation'
 import { isMacro, macroKeys } from '../sim/macro-dials'
-import type { Parameter, Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { emit, lfoColors } from './fields'
 import { foundation } from './foundation'
 import routeStyles from './styles/route-list.css'
@@ -17,11 +17,13 @@ export class RouteList extends LitElement {
     macroMap: { attribute: false },
     amounts: { attribute: false },
     sidechain: { type: Boolean },
+    live: { attribute: false },
   }
   declare routes: Settings['routes']
   declare macroMap?: Settings['macroMap']
   declare amounts?: Settings['routeAmounts']
   declare sidechain: boolean
+  declare live?: Settings
   static override styles = [...foundation, routeStyles]
 
   protected override render() {
@@ -45,8 +47,11 @@ export class RouteList extends LitElement {
           const remove = (this.sidechain ? 'Remove sidechain from ' : 'Unmap ' + name + ' from ') + label
           const percent = Math.round((this.amounts?.[key]?.[bit] ?? 1) * 100)
           const amount = (percent > 0 ? '+' : '') + percent + '%'
+          const [, , , step, unit] = controls[key]
+          const digits = Math.max(0, Math.min(3, String(step).split('.')[1]?.length ?? 0))
           return html`<button
             type="button"
+            class=${this.live ? 'active' : ''}
             style=${'--signal:' + color}
             aria-label=${remove}
             aria-description=${this.amounts ? 'Amount ' + amount : nothing}
@@ -54,7 +59,13 @@ export class RouteList extends LitElement {
             @click=${() => emit(this, 'map-lfo', { key, bit })}
           >
             ${this.sidechain ? label : name + ' → ' + label}
-            ${this.amounts ? html`<span>${amount}</span>` : nothing} ×
+            ${
+              this.live
+                ? html`<span aria-hidden="true">${this.live[key].toFixed(digits)}${unit}</span>`
+                : this.amounts
+                  ? html`<span>${amount}</span>`
+                  : nothing
+            } ×
           </button>`
         },
       )}

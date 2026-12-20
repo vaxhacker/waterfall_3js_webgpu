@@ -9,7 +9,7 @@ const master = (index: number) =>
     100,
     0.1,
     '%',
-    'Move several sliders together. Open Scene macros in Quick to see or edit the assignments.',
+    'Move several sliders together. Click Macros beside Tours or press K to see or edit the assignments.',
   ] as const
 
 export const sceneMasters = defineDials({

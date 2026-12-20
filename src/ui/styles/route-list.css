@@ -21,3 +21,13 @@ span {
 button:hover {
   background: #ffffff26;
 }
+button.active {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.active span {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ui-text);
+}

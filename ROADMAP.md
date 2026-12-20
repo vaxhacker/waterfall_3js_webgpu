@@ -1,0 +1,85 @@
+# Cascɐdè release plan
+
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Shipped features](FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
+
+Check **Help → Version** to identify the running build. A checked feature has passed its named check. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
+
+| Release | Focus | Ship gate |
+| --- | --- | --- |
+| 1.1.3 | Device caps, macros, smoother A/B and scene changes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7af589a) |
+| 1.1.4 | Music sensitivity, main toolbar and interaction fixes | Browser interaction, links and hosted file checks |
+| 1.2 | Water, optics, studio mixer, art and performance | Matched renders, sound levels, release tests and automatic device fitting |
+| 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
+| 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
+| Later | Twitch | [Feasibility and product plan](docs/TWITCH.md) only |
+
+## 1.1.4 • Immediate fixes
+
+- [x] Make **Macros** a dedicated toolbar button beside Tours. Keep the K shortcut and a separately movable, foldable Lit window. Remove the duplicate eight-slider bank from Simulation. Preserve search, pins, macro assignments and storage.
+- [x] Put **Open audio visualizer** on Quick for every scene. Add Whole track, Bass hits, Cymbals and Long swells to the shared tab, file and Mix inputs. Preserve existing manual routes, support undo and display live destination values.
+- [x] Add automatic sensitivity, loudness memory and music integration time. Test 10, 24, 60 and 120 Hz, three input levels, a dense sustained bed, stereo cancellation, low-level noise and recovery after silence.
+- [x] Keep sidechain capture local. Test cancellation, disconnection, switching inputs, no audio, saves and microphone exclusivity.
+- [x] Move Stick into **Drop**. Keep keyboard 6, picking, lifting, heating, tossing and quenching. Selecting the stick leaves the fire alone.
+- [x] Navigate Showcase, Slideshow and Tours with ← and →. Preserve focused controls and Escape.
+- [x] Check the toolbar in Chrome at 15 widths from 320 to 1440 pixels, including every breakpoint. Pass all 309 automated tests, TypeScript and lint at error level.
+- [ ] Verify the published URL and lightweight URL against the release files.
+
+## 1.2 • Water and studio
+
+### Fall, pool and lens
+
+- [x] Anchor the upper river, sheet and frozen roots to the same lip. Test flat, offset, curved, reversed and icy falls.
+- [x] Resolve the bank foam tab, separate contact pressure for split streams, roll the pool at impact and vary it with liquid properties. Inspect the remaining thin film edge on extreme pleats.
+- [x] Launch droplets from the actual tongues of water. Check wind, drag, sunlight and gravity over 262,144 GPU trajectories.
+- [ ] Give the sheet volume through the middle, increase backlit edge transmission, preserve darkness in deep water and protect the existing pool.
+- [ ] Check solar caustics and moonbows with camera, light angle, spray density, rain and quality controls. Compare close passes and silhouette edges under motion.
+- [ ] Check universal object contact, stick, checkerball, rain and upstream impacts. Verify picking, fire, buoyancy, wakes, replay and save.
+- [ ] Add close-focus optics with working distance, magnification, lens extension and controllable focus travel. Photograph water, honey, maple syrup and molasses at macro scale.
+- [ ] Refine mercury as reflective liquid metal. Check that highlights, beads, density and flow remain distinct from stone, chrome and water.
+- [ ] Add a family of suspended liquid lenses. Expose number, size distribution, movement, tension, coalescence, appearance, light and refraction. Build an original electronic sleeve-art tour.
+
+### Sound and controls
+
+- [x] Give songbirds and crickets separate controls and mixer paths. Check the synthesized voices in browser audio renders.
+- [x] Test a floating 14-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
+- [ ] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
+- [ ] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, mic and tab permissions.
+- [ ] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
+- [ ] Verify animated GIF and APNG handoff. Test whether an actual file survives a drag to another origin. Keep a reliable download fallback and describe Discord limitations.
+
+### Scene and engineering review
+
+- [x] Collect 400 browser frames and 400 stereo renders. Have three independent reviewers score each. Sound scores use PCM measurements and patch settings. Human listening remains separate.
+- [ ] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
+- [ ] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
+- [ ] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
+- [ ] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
+- [ ] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
+- [ ] Publish source-linked architecture diagrams, test audit, frame studies, updated controls, gallery, license and release evidence. Verify Pages.
+
+## 1.3 • Zoned images, live music and tours
+
+- [ ] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
+- [ ] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
+- [ ] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
+- [ ] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.
+- [ ] Add independent bass, midrange and treble responses to the existing sidechain, live meters and editable mappings. Author external music presets with transparent Julia lenses, moving feedback trails and beat-responsive spray.
+- [ ] Make the visuals follow a song across a tour. Assign intensity to an editable slot in the ordinary eight-macro window.
+- [ ] Use the existing tour editor for reusable camera moves, including close pool, spray and pullback shots. Keep editing folded until requested.
+- [ ] Add **Match** to tours and A/B. Align lip, impact or chosen points. Check framing, occlusion, camera limits, reversibility and fallback to ordinary transitions.
+- [ ] **Hold the drop** stays optional. Look for a fresh accent in the final interval before the cue deadline. Never extend a cue for missing, silent, late or disconnected audio.
+- [ ] Open the normal, editable introductory tour once on a first visit. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
+- [ ] Validate controls, sharing, GPU cost and tour loops in a production build. Verify Pages.
+
+## 1.4 • Living environments
+
+- [ ] Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.
+- [ ] Cross the waterline with a continuous camera, refracted view of the sky, underwater bubbles, lens wetness and an audio filter. Expose controls to macros.
+- [ ] Finish the floating wizard’s palace and flooded archaeological adventure. Use original architecture and controllable props.
+- [ ] Check new scenes with the device cap, updated catalog, screenshots, tours, timing and share links. Verify Pages.
+
+## Separate research and hardware checks
+
+- [x] Document the Twitch plan. The goal is an in-app Go Live button with a clean canvas and optional stereo simulator sound. No live stream, token or account setup during research.
+- [x] Keep the tour timeline in research. Slit scan and time-stop remain deferred.
+- [ ] Verify physical MacBook performance, RTX 4090 timing, Firefox pacing, HDR display response, a full 16K render and Discord attachment playback. Software rendering alone cannot settle those questions.

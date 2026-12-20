@@ -23,6 +23,30 @@ export async function verifyDesktops(page) {
   const header = page.locator('flow-inspector header').first()
   const panel = page.locator('flow-inspector')
   const seen = new Set()
+  const app = page.locator('cascade-lab')
+  await app.evaluate((root) => {
+    const { lab } = root
+    const invalidate = lab.invalidate.bind(lab)
+    window.themeInvalidations = []
+    // Late texture decode legitimately wakes the canvas. Count only
+    // synchronous redraw requests from actual theme edits.
+    let selection
+    root.addEventListener(
+      'tune',
+      (e) => {
+        selection = e.detail.theme
+        if (selection) window.themeChanges = (window.themeChanges ?? 0) + 1
+        queueMicrotask(() => {
+          selection = undefined
+        })
+      },
+      true,
+    )
+    lab.invalidate = () => {
+      if (selection) window.themeInvalidations.push(selection)
+      invalidate()
+    }
+  })
   for (const theme of [...themes, 'Lagoon']) {
     await field.selectOption(theme)
     await page.waitForFunction((name) => document.querySelector('cascade-lab').lab.live.theme === name, theme)
@@ -42,6 +66,12 @@ export async function verifyDesktops(page) {
     assert.ok(view.scroll <= view.width + 1, theme)
     assert.equal(!!view.bar, theme !== 'Lagoon', theme)
     if (view.selection) {
+      const [foreground, background] = await button('Macros').evaluate((el) => {
+        const style = getComputedStyle(el)
+        return [style.color, style.backgroundColor]
+      })
+      const contrastRatio = (luminance(background) + 0.05) / (luminance(foreground) + 0.05)
+      assert.ok(Math.max(contrastRatio, 1 / contrastRatio) >= 4.5, theme + ' macro button')
       const contrast = (luminance(view.text) + 0.05) / (luminance(view.fill) + 0.05)
       assert.ok(contrast >= 4.5, `${theme} selected tab contrast ${contrast.toFixed(2)}`)
     }
@@ -68,6 +98,9 @@ export async function verifyDesktops(page) {
     }
   }
   assert.ok(seen.size > 20)
+  const [redraws, changes] = await app.evaluate(() => [window.themeInvalidations, window.themeChanges])
+  assert.equal(changes, themes.length + 1)
+  assert.deepEqual(redraws, [], 'paused scene redrawn by a theme change')
   await field.selectOption('Amiga Workbench')
   await page.setViewportSize({ width: 390, height: 820 })
   await page.screenshot({ path: '.cache/desktop/narrow.png' })

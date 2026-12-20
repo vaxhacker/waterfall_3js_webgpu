@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+
+export async function checkActions(page) {
+  const app = page.locator('cascade-lab')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const scene = () =>
+    app.evaluate(({ lab }) => ({
+      ball: lab.settings.ball,
+      fire: lab.settings.fire,
+      tool: lab.tool,
+      state: lab.sim.hearth.state,
+      destination: lab.sim.hearth.destination,
+    }))
+  const player = () =>
+    app.evaluate((root) => ({
+      index: root.tour?.position,
+      showcase: root.showcasing,
+      length: root.tour?.tour.cues.length,
+      gallery: root.slideshow,
+    }))
+  const press = (key) => page.keyboard.press(key)
+  const pause = () =>
+    app.evaluate((root) => {
+      root.lab.sim.paused = true
+    })
+  // Stop time while navigating so the software raster speed cannot influence cue positions.
+  assert.equal(await button('Stick').count(), 0)
+  await button('Object settings').click()
+  const select = page.locator('object-controls').getByLabel('Drop object', { exact: true })
+  await select.selectOption('Stick')
+  await button('Close object settings').click()
+  assert.equal(await button('Drop').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(await scene(), {
+    ball: 'Stick',
+    fire: false,
+    tool: 'Drop',
+    state: 'Ready',
+    destination: 'Pool',
+  })
+  assert.equal(await button('Toss into fire').count(), 0)
+  await button('Toss into pool').click()
+  assert.equal((await scene()).state, 'Airborne')
+  await button('Pick up').click()
+  assert.equal((await scene()).state, 'Held')
+  await button('Object settings').click()
+  await page.screenshot({ path: '.cache/drop-stick.png' })
+  await select.selectOption('Door')
+  await button('Close object settings').click()
+  assert.equal((await scene()).ball, 'Door')
+  await page.mouse.click(680, 583)
+  assert.equal(await app.evaluate((el) => el.lab.sim.bodies.some((b) => b.kind === 'Door')), true)
+  await press('6')
+  assert.equal((await scene()).ball, 'Stick')
+  assert.equal((await scene()).fire, false)
+  await button('Orbit').click()
+  await button('Choose a tour').click()
+  await button('Slideshow').click()
+  await button('Start slideshow').click()
+  await pause()
+  assert.equal((await player()).gallery, true)
+  await press('ArrowRight')
+  assert.equal((await player()).index, 1)
+  await press('ArrowLeft')
+  assert.equal((await player()).index, 0)
+  const slider = page.getByRole('slider', { name: 'Flow rate', exact: true }).first()
+  // Native inputs retain the keys. A real edit also dismisses playback.
+  const previous = await slider.inputValue()
+  await slider.press('ArrowRight')
+  assert.notEqual(await slider.inputValue(), previous)
+  assert.notEqual((await player()).index, 1)
+  await button('Orbit').click()
+  await press('f')
+  await pause()
+  assert.equal((await player()).showcase, true)
+  await press('ArrowRight')
+  assert.equal((await player()).index, 1)
+  await press('ArrowLeft')
+  assert.equal((await player()).index, 0)
+  await press('End')
+  const last = await player()
+  assert.equal(last.index, last.length - 1)
+  await press('Home')
+  assert.equal((await player()).index, 0)
+  assert.equal((await player()).showcase, true)
+  await press('Escape')
+  assert.equal((await player()).showcase, false)
+  await button('Choose a tour').click()
+  await button('Tours').click()
+  await button('Present').click()
+  await pause()
+  await press('ArrowRight')
+  assert.equal((await player()).index, 1)
+  await press('ArrowLeft')
+  assert.equal((await player()).index, 0)
+  await press('Escape')
+  await button('Stop tour').click()
+  console.log('Drop, persistent stick, no automatic fire, door, controls and tour navigation passed')
+}
+
+export async function checkMusicWindow(page) {
+  const app = page.locator('cascade-lab')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  page.setDefaultTimeout(25000)
+  await button('Open audio visualizer').click()
+  // Supply a synthetic shared tab. No device or screen is accessed.
+  await page.evaluate(() => {
+    const devices = new EventTarget()
+    devices.getDisplayMedia = async () => {
+      const ctx = new AudioContext()
+      window.toneContext = ctx
+      await ctx.resume()
+      const osc = ctx.createOscillator(),
+        out = ctx.createMediaStreamDestination()
+      osc.frequency.value = 72
+      const amp = ctx.createGain()
+      window.toneGain = amp
+      amp.gain.value = 0
+      osc.connect(amp).connect(out)
+      osc.start()
+      const canvas = document.createElement('canvas')
+      const [track] = canvas.captureStream(0).getVideoTracks()
+      track.getSettings = () => ({ displaySurface: 'browser' })
+      const stream = new MediaStream([track, ...out.stream.getAudioTracks()])
+      return stream
+    }
+    Object.defineProperty(navigator, 'mediaDevices', { value: devices })
+  })
+  await button('Tab audio').click()
+  await button('Whole track').click()
+  const check = () =>
+    app.evaluate(({ lab }) => ({ signal: lab.chain.value, scene: lab.settings.flow, flow: lab.live.flow }))
+  const idle = await check()
+  assert.equal(idle.flow, idle.scene)
+  await page.evaluate(() => {
+    window.toneGain.gain.value = 0.13
+  })
+  const peak = await app.evaluate(
+    (root) =>
+      new Promise((resolve, reject) => {
+        const start = performance.now()
+        const check = () => {
+          if (root.lab.chain.value > 0.045)
+            resolve({ flow: root.lab.live.flow, base: root.lab.settings.flow })
+          else if (performance.now() - start > 20000) reject(Error('No music modulation'))
+          else requestAnimationFrame(check)
+        }
+        check()
+      }),
+  )
+  assert.ok(peak.flow > peak.base + 0.5)
+  const box = page.locator('music-response')
+  await box.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: '.cache/music-controls.png' })
+  await button('Disconnect input').click()
+  assert.equal((await check()).signal, 0)
+  await page.evaluate(() => window.toneContext.close())
+  console.log('Music shortcut and live tab in real app', idle, peak)
+}

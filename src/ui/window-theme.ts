@@ -1,6 +1,28 @@
 import { desktopFor } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
 
+const appearance = new Set<keyof Settings>([
+  'theme',
+  'lettering',
+  'glassTint',
+  'accentHue',
+  'glassSaturation',
+  'glassShine',
+  'glassBorder',
+  'glassOpacity',
+  'glassBlur',
+  'roundness',
+  'desktopRelief',
+  'desktopStripe',
+  'desktopOpen',
+  'desktopShade',
+])
+
+/** These CSS-only edits can leave a frozen canvas untouched. */
+export function appearanceOnly(patch: Partial<Settings>) {
+  return (Object.keys(patch) as (keyof Settings)[]).every((key) => appearance.has(key))
+}
+
 const fixed = '"Lucida Console", "DejaVu Sans Mono", monospace'
 
 /** Inherited tokens cross the shadow boundaries of the shared Lit controls.
@@ -137,16 +159,31 @@ export function windowTokens(s: Settings) {
 // Avoid rebuilding dozens of inherited CSS values unless the window
 // controls changed. Cache values rather than a mutable Settings reference.
 const themeKeys = [
-  'theme', 'look', 'lettering', 'accentHue', 'desktopOpen', 'desktopRelief', 'desktopShade',
-  'desktopStripe', 'glassBlur', 'glassBorder', 'glassOpacity', 'glassSaturation',
-  'glassShine', 'glassTint', 'roundness',
+  'theme',
+  'look',
+  'lettering',
+  'accentHue',
+  'desktopOpen',
+  'desktopRelief',
+  'desktopShade',
+  'desktopStripe',
+  'glassBlur',
+  'glassBorder',
+  'glassOpacity',
+  'glassSaturation',
+  'glassShine',
+  'glassTint',
+  'roundness',
 ] as const satisfies readonly (keyof Settings)[]
-const applied = new WeakMap<CSSStyleDeclaration, (string|number)[]>()
+const applied = new WeakMap<CSSStyleDeclaration, (string | number)[]>()
 
 export function updateWindowStyle(style: CSSStyleDeclaration, settings: Settings) {
   const previous = applied.get(style)
-  if (previous && themeKeys.every((key,i)=>settings[key] === previous[i])) return
-  applied.set(style, themeKeys.map((key) => settings[key]))
+  if (previous && themeKeys.every((key, i) => settings[key] === previous[i])) return
+  applied.set(
+    style,
+    themeKeys.map((key) => settings[key]),
+  )
   for (const [key, value] of Object.entries(windowTokens(settings))) {
     const token = '--' + key
     if (style.getPropertyValue(token) !== String(value)) style.setProperty(token, String(value))

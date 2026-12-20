@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict'
 
 export async function exerciseMacros(inspector) {
-  const button = (name) => inspector.getByRole('button', { name, exact: true })
   const setting = (key) => inspector.evaluate((panel, id) => panel.settings[id], key)
   const before = await inspector.evaluate((panel) => panel.settings)
-  await button('Scene macros').click()
-  const rack = inspector.locator('scene-macros')
+  await inspector.evaluate(panel=>{
+    const rack = document.createElement('scene-macros')
+    rack.id='editor'
+    rack.style.cssText='position:absolute;left:335px;top:0;width:320px'
+    const controller = {
+      hostUpdate() {
+        rack.base = rack.settings = panel.settings
+        rack.scene = panel.scene
+      }
+    }
+    panel.addController(controller)
+    controller.hostUpdate()
+    rack.addEventListener('tune',({detail})=>panel.dispatchEvent(new CustomEvent('tune',{detail})))
+    document.body.append(rack)
+    window.closeRack = () => {panel.removeController(controller);rack.remove()}
+  })
+  const rack = inspector.page().locator('#editor')
+  const button = name => rack.getByRole('button',{name,exact:true})
   assert.equal(await rack.locator('flow-slider').count(), 8)
   // Multiple input events in a single render turn must compose rather
   // than resetting the other seven sliders to an old rendered value.
@@ -183,23 +198,24 @@ export async function exerciseMacros(inspector) {
     window.dispatchEvent(new StorageEvent('storage'))
   })
   assert.ok(await button('Recall').isDisabled())
-  await button('Pin Flood tide').click()
-  await button('Scene macros').click()
-  await button('Favorites').click()
-  await button('Unpin Flood tide').click()
+  await inspector.evaluate(()=>window.closeRack())
+  const sidebar = name => inspector.getByRole('button',{name,exact:true})
   const find = inspector.getByLabel('Search settings')
   await find.fill('Flood tide')
   assert.equal(await inspector.getByRole('slider', { name: 'Flood tide', exact: true }).count(), 1)
+  await sidebar('Pin Flood tide').click()
+  await sidebar('Favorites').click()
+  await sidebar('Unpin Flood tide').click()
   await inspector.evaluate((panel) => {
     panel.settings = { ...panel.settings, routes: { macro1: 17 } }
   })
-  await button('LFO').click()
-  await button('Unmap A from Macro 1 · Flood tide').waitFor()
-  await button('Sound').click()
-  await button('Audio visualizer').click()
-  await button('Remove sidechain from Macro 1 · Flood tide').waitFor()
-  await button('Make sound').click()
-  await button('Quick').click()
+  await sidebar('LFO').click()
+  await sidebar('Unmap A from Macro 1 · Flood tide').waitFor()
+  await sidebar('Sound').click()
+  await sidebar('Audio visualizer').click()
+  await sidebar('Remove sidechain from Macro 1 · Flood tide').waitFor()
+  await sidebar('Make sound').click()
+  await sidebar('Quick').click()
   await inspector.evaluate((panel, s) => {
     panel.settings = s
   }, before)

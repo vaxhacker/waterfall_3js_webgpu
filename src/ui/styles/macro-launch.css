@@ -1,0 +1,45 @@
+:host {
+  display: block;
+  flex: none;
+}
+button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  height: 34px;
+  padding: 0 9px;
+  color: var(--desk-field-ink, var(--desk-text, var(--aqua)));
+  font-size: var(--ui-label);
+  font-weight: 650;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: var(--desk-field-bg, color-mix(in srgb, var(--aqua) 12%, transparent));
+}
+button:is(:hover, [aria-expanded='true']) {
+  color: var(--desk-pick-text, var(--desk-inverse, #06241f));
+  background: var(--desk-pick, var(--aqua));
+  border-color: var(--aqua);
+}
+svg {
+  width: 25px;
+  height: 17px;
+}
+kbd {
+  font: inherit;
+  font-size: 10px;
+  line-height: 15px;
+  min-width: 15px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 4px;
+}
+@media (max-width: 1290px) {
+  kbd { display: none; }
+}
+@media (max-width: 965px) {
+  button { padding: 0 7px; font-size: var(--ui-detail); }
+  svg { display: none; }
+}
+@media (max-width: 675px) {
+  button { width: 34px; padding: 0; }
+  svg { display: block; width: 21px; }
+  span { display: none; }
+}

@@ -124,7 +124,7 @@ export class SlideSettings extends LitElement {
               class="showreel"
               aria-label="Showcase"
               aria-keyshortcuts="F"
-              data-tip="Watch the one-minute Showcase without controls. Click or press any key to return."
+              data-tip="Watch the one-minute Showcase without controls. Use the arrows to move through scenes. Click or press Escape to return."
               @click=${() => emit(this, 'showcase', null)}
             >
               ${icon('showcase', 14)} Showcase <small>1 min</small>

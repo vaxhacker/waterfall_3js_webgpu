@@ -6,7 +6,7 @@ Start in **Hidden Sanctuary**. Click its name to find 400 scenes in 57 collectio
 
 [Gallery of all 400 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
 
-**Press F** or open **Tours → Showcase** for a minute of continuous playback. Click, scroll or press a key to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
+**Press F** or open **Tours → Showcase** for a minute of continuous playback. Use **← →** to navigate and **T** to hold. Click, scroll or press **Esc** to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
 
 [![From upstream to the pool](renders/River-to-pool.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur)
 
@@ -101,7 +101,7 @@ Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, sl
 
 ### Scene macros
 
-Press **K** or open **Scene macros** in **Quick**. Drag the title bar to move the panel and use the dash to fold it. Each preset starts with eight named sliders. At the center you hear and see the original settings.
+Select **Macros** next to **Tours** or press **K**. On small screens, look for the eight little faders. Drag the title bar to move the panel and use the dash to fold it. Each preset starts with eight named sliders. At the center you hear and see the original settings.
 
 ![The eight master sliders for Hidden Sanctuary](renders/Scene-macros.png)
 
@@ -247,12 +247,25 @@ Open **Sound → Audio visualizer**. This bank works with the sound generator si
 
 #### Play music from another tab
 
-1. Open [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) and start music or a video in a second tab. Open **Quick → Open audio visualizer**.
+1. Play music or a video in a second tab. On any scene, choose **Quick → Open audio visualizer**.
 2. Select **Tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. Cascɐdè immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
-3. Watch the Signal meter and the waterfall. At rest it is turquoise. Quiet sounds bring out blue spray, and loud ones turn it violet. If it stays full, choose **Loud playback** or reduce **Input trim**. This does not affect the listening volume.
+3. Under **React to music**, choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells**. This sets the detector and connects the picture in one click. The pink rows show the live values of the connected sliders. Raise or lower **Depth** to set the strength. Switching responses replaces only their suggested connections. **Undo** restores the earlier detector and routes while you are comparing responses. A manual route edit starts a new comparison.
 4. Choose **Disconnect input** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
 
 Use a secure page in a desktop browser that offers tab audio. If there is no audio checkbox or you need a desktop app, use **Other inputs → List inputs**, select a loopback device supplied by the operating system or interface, then choose **Use input**. A loopback sends a copy of an output into an input. The browser can ask for microphone permission for that device. The tab button captures one shared tab and never requests the full desktop mix.
+
+#### Tune the music response
+
+| Response | Listen for | Watch |
+| --- | --- | --- |
+| Whole track | Accents in the full recording | Water surges, spray, colour and bloom |
+| Bass hits | Low notes between 27 and 114 Hz | Whitewater and rings in the pool |
+| Cymbals | Brief treble accents | Flecks of light in the spray |
+| Long swells | Sustained chords | Coloured water and slowly changing mist |
+
+**Auto sensitivity** tracks the recent loudness and the relative size of accents. Look in **Detector filters & response**. **Loudness memory** sets how long a loud section influences what follows. **Music window** smooths low notes at long values and catches short transients at short values. Music analysis advances in 6 ms steps. On long display stalls only the recent analyser history is available.
+
+When the meter moves but the picture appears still, check for pink connections. A single **Sidechain preset** changes the detector alone. **Add visual routes** connects its suggestions. Reducing **Input trim** helps if the meter sticks at the top. The [Signal Check scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) is for testing very faint signals. Its high trim can hold the picture still on a loud song.
 
 #### Pick a response
 
@@ -366,8 +379,8 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 1. Select **Splash**, flick upward across the pool, and press **B** while the droplets are airborne. The camera centers on the highest droplet and begins a slow orbit. Scroll to fly closer.
 2. Select **Orbit** and drag to take over the camera. Press **.** to advance 1/120 second at a time. **R** returns to the wide shot and **Space** resumes the simulation.
 3. Select **Skip** and drag from the near edge toward the falls. Open **Live math** to watch the bounce count. Increase stone spin or switch to honey and repeat.
-4. In **Fluid → Stones & balls**, select a rubber ball. Use **Float** to drop or flick it. Skip a stone toward the ball, then change gravity and try again. The same gravity drives both objects.
-5. Select **Ember Grotto**, choose **Stick** and click **Toss into fire**. Let the heat rise, click **Pull out**, then **Quench**. You can also drag a hot stick over the water and release it. Resume time if paused. **World → Campfire & steam** controls the flame, its light and the steam.
+4. In **Fluid → Stones & balls**, select a rubber ball. Use **Drop** to release or flick it. Skip a stone toward the ball, then change gravity and try again. The same gravity drives both objects.
+5. Select **Ember Grotto**, choose **Drop → Stick** and click **Toss into fire**. Let the heat rise, click **Pull out**, then **Quench**. You can also drag a hot stick over the water and release it. Resume time if paused. **World → Campfire & steam** controls the flame, its light and the steam.
 6. In **Render**, choose **4K** and **Ultra**. Press **C** to save a clean PNG. **H** hides the interface. A minimum of 3840 pixels on the longest axis requires a device that supports a texture that large.
 
 ![Lunar Falls, pyramids, a cave hearth and four stacks above the spillway](renders/Landmarks.webp)
@@ -376,7 +389,7 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 - Open the arrow beside **Splash** for six patterns and 13 controls. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
 - The arrow beside **Pour** opens a nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
-- The arrow beside **Float** opens **Objects**. Pick a door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
+- The arrow beside **Drop** opens **Objects**. Pick a stick, door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
 - **Fluid → Rock skipping** has five throw recipes. Still pond launches a single low stone on a timer. Try Counterpoint for crossing paths, then Prism storm for shifting rings. Adjust the interval, timing jitter, grouping, arc, spread and glow. Pause also stops the schedule.
 
 ![Prism storm throwing luminous rings across the pool beside a Fractal Fever view](renders/Remix.webp)
@@ -487,7 +500,8 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 
 | Control | Action |
 | --- | --- |
-| 1–6 | Orbit, Pour, Splash, Skip, Float, Stick |
+| 1–5 | Orbit, Pour, Splash, Skip, Drop |
+| 6 | Select Drop with Stick |
 | Click or drag | Use the selected tool. Hold Pour for a continuous stream |
 | Alt + drag or middle drag | Orbit with any tool selected |
 | Shift + drag or right drag | Pan |

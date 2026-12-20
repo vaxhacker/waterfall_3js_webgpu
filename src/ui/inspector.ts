@@ -3,7 +3,6 @@ import './lens-controls'
 import './liquid-mixer'
 import type { MeterReader } from '../sim/mixer'
 import './scene-recipe'
-import './scene-macros'
 import './parameter-bank'
 import { withLiquid } from '../sim/settings'
 import { beamRecipes, lensRecipes } from '../sim/illumination'
@@ -96,7 +95,6 @@ export class FlowInspector extends SettingsPanel {
     meterLevels: { attribute: false },
     base: { attribute: false },
     scene: {},
-    macrosOpen: { type: Boolean },
     micPanel: { state: true },
     query: { state: true },
     limit: { state: true },
@@ -109,7 +107,6 @@ export class FlowInspector extends SettingsPanel {
   declare meterLevels?: MeterReader
   declare base?: Settings
   declare scene?: string
-  declare macrosOpen?: boolean
   declare beatClock?: () => number
   declare private micPanel: boolean
   declare query: string
@@ -204,22 +201,17 @@ export class FlowInspector extends SettingsPanel {
     if (this.query.trim() || this.favorites) return this.renderResults()
     if (this.tab === 'Quick')
       return html`
-        ${
-          Object.values((this.base ?? this.settings).routes).some((mask) => mask & 16)
-            ? html`<button
+        <button
                 class="replay"
-                aria-description="This scene follows an input. Choose tab audio, a microphone, a file or the simulation."
+                aria-description="Use music from a tab, a microphone, a local file or the simulation to move this scene."
                 @click=${() => {
                   this.tab = 'Sound'
                   this.micPanel = true
                   this.search()
                 }}
-              >Open audio visualizer</button>`
-            : nothing
-        }
+              >Open audio visualizer</button>
         ${this.control('liquid')} ${this.sliders('flow', 'spray')} ${this.control('sky')}
         ${this.sliders('mist', 'timeScale')}
-        ${this.group('Scene macros', () => html`<scene-macros .scene=${this.scene} .base=${this.base ?? this.settings} .settings=${this.settings} .pins=${this.pins}></scene-macros>`)}
         ${this.group('Scene recipe', () => html`<scene-recipe .settings=${this.base ?? this.settings} .pins=${this.pins}></scene-recipe>`)}
       `
     if (this.tab === 'Sound')
@@ -454,10 +446,6 @@ export class FlowInspector extends SettingsPanel {
     return html`<section class="glass" @pin-setting=${this.pinSetting}>
       <header>
         <h2>${icon('sliders', 19)} <slot name="heading">Simulation</slot></h2>
-        <button class="window-shortcut" aria-expanded=${!!this.macrosOpen}
-          aria-description="Eight master sliders for this scene in a movable window. Press K."
-          aria-keyshortcuts="K"
-          @click=${() => emit(this, 'toggle-macros', null)}>Macros ${icon('expand',12)}</button>
         <span class="muted"
           >${action('reset', 'Reset preset', () => emit(this, 'reset-all', null), 17)}
           ${action('minus', 'Minimize controls', () => emit(this, 'minimize', null), 18)}</span
