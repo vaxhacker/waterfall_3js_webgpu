@@ -6,7 +6,8 @@ import {
   maxEdges,
   optionalPasses,
   renderScales,
-  sameLimits,
+  profileName,
+  profileNames,
   unrestricted,
 } from '../sim/device-budget'
 import { frameTargets } from '../sim/performance'
@@ -28,6 +29,8 @@ const edgeLabels = {
 }
 const effects = { hdr: 'HDR', trace: 'Ray tracing', shadows: 'Shadows', ao: 'Ambient occlusion' }
 const hints = {
+  'Ultra light': 'For older computers. Rebuild a 360p picture at up to 24 FPS with sky and water effects on a small budget.',
+  'Detail 30': 'Keep High water detail and shadows. Rebuild up to 1080p from a 67% render at up to 30 FPS.',
   Battery: 'Up to 540p, Low detail, 24 FPS. Turns off shadows, HDR, ray tracing and ambient occlusion.',
   Laptop: 'Up to 720p, Low detail, 30 FPS. Keeps shadows and skips three expensive effects.',
   Balanced: 'Up to 1080p, High detail, 60 FPS and SDR.',
@@ -84,37 +87,53 @@ export class DeviceLimitsPanel extends LitElement {
       </select>
     </label>`
   }
+  private autoFit() {
+    if (!this.locked) emit(this, 'limits-change', null)
+  }
+
+  private chooseProfile(event: Event) {
+    const input = event.currentTarget as HTMLSelectElement
+    if (input.value === 'Auto fit') this.autoFit()
+    else {
+      const name = profileNames.find((id) => id === input.value)
+      if (name) this.apply(deviceProfiles[name])
+    }
+  }
+
+  private get policy() {
+    if (this.locked) return 'Recording in progress'
+    if (this.temporary) return 'Temporary · This tab'
+    if (!this.saved) return 'This tab only'
+    if (this.automatic) return this.assessment + (this.measured ? ' · ' + this.measured + ' FPS' : '')
+    return 'Saved on this device'
+  }
+
   protected override render() {
     const limits = this.limits
+    const current = this.automatic ? 'Auto fit' : profileName(limits)
+    const hint = current === 'Auto fit'
+      ? 'Start sharp and adapt to measured frame times. Edit any limit to switch to manual control.'
+      : current === 'Custom' ? 'Your limits apply across scenes, tours and A/B mixes.' : hints[current]
     return html`<fieldset ?disabled=${this.locked}>
       <legend>Device limits</legend>
       <span class="actual">${this.actual}</span>
-      <div class="automatic">
-        <button type="button" aria-pressed=${this.automatic}
-          title="Use measured frame times to fit the picture to this device. Respects the scene’s lower settings. Choose a profile or edit any limit for manual control."
-          @click=${() => {
-            if (!this.locked) emit(this, 'limits-change', null)
-          }}>
-          ${this.automatic ? 'Recheck' : 'Auto fit'}
-        </button>
-        <span>
-          ${
-            this.automatic
-              ? html`<b>Auto fit</b> · ${this.assessment}${this.measured ? ' · ' + this.measured + ' FPS' : ''}
-            <small>${this.software ? 'Software rendering detected. Try enabling hardware acceleration.' : 'Adapts to frame time during playback. Change any limit to switch to manual.'}</small>`
-              : html`<small>Choose Auto fit to adjust picture quality and resolution during playback.</small>`
-          }
-        </span>
+      <div class="profile">
+        <label title=${hint}>Performance profile
+          <select aria-label="Performance profile" aria-description=${hint} @change=${this.chooseProfile}>
+            <option .selected=${current === 'Auto fit'}>Auto fit</option>
+            ${profileNames.map((name) => html`<option title=${hints[name]} .selected=${name === current}>${name}</option>`)}
+            <option disabled .selected=${current === 'Custom'}>Custom</option>
+          </select>
+        </label>
+        ${this.automatic ? html`<button type="button" @click=${this.autoFit}
+          title="Measure again from the opening quality.">Recheck</button>` : nothing}
       </div>
-      <div class="profiles">
-        ${(Object.keys(deviceProfiles) as (keyof typeof deviceProfiles)[]).map(
-          (name) => html`<button
-          type="button" title=${hints[name]} aria-description=${hints[name]}
-          aria-pressed=${!this.automatic && sameLimits(limits, deviceProfiles[name])}
-          @click=${() => this.apply(deviceProfiles[name])}
-        >${name}</button>`,
-        )}
+      <div class="policy">
+        <small>${this.policy}</small>
+        ${this.temporary || this.automatic ? html`<button type="button" @click=${() => this.apply(limits)}
+          title="Use these limits for every scene and tour on this device.">Keep these limits</button>` : nothing}
       </div>
+      ${this.software ? html`<small class="software">Software rendering detected. Check browser hardware acceleration.</small>` : nothing}
       <div class="choices">
         ${this.choice('edge', 'Resolution cap', 'Limit the longest edge in pixels. The image always fits the shape of your window.', maxEdges, (n) => (n ? edgeLabels[n] + ' · ' + n : edgeLabels[n]))}
         ${this.choice('quality', 'Quality cap', 'Keep lower scene settings. Higher settings are limited to this detail level.', detail, (s) => (s === 'Ultra' ? 'No cap' : s))}
@@ -146,8 +165,6 @@ export class DeviceLimitsPanel extends LitElement {
           ${optionalPasses.map((key) => html`<label><input type="checkbox" .checked=${limits[key]} @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}/>${effects[key]}</label>`)}
         </div>
       </details>
-      <small>${this.locked ? 'Finish recording to change limits.' : this.temporary ? 'Temporary light start. Choose a profile to save it.' : !this.saved ? 'Storage unavailable. Changes apply to this tab.' : this.automatic ? 'Only the starting quality is remembered here. Photo can use a separate size.' : 'Saved in this browser across all scenes and tours. Photo can use a separate size.'}</small>
-      ${(this.temporary || this.automatic) && !this.locked ? html`<button class="save" @click=${() => this.apply(limits)}>Keep these limits</button>` : nothing}
     </fieldset>`
   }
 }

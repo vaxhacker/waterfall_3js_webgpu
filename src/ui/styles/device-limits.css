@@ -24,21 +24,24 @@ legend {
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
 }
-.automatic {
+.profile,
+.policy {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
   align-items: center;
-  margin-block: 10px;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--ui-detail);
 }
-.automatic button { padding-inline: 10px; }
-.automatic small { margin-top: 3px; }
-.profiles {
-  display: flex;
-  gap: 4px;
-  margin: 10px 0;
+.profile {
+  margin-top: 10px;
+  grid-template-columns: minmax(0, 1fr) 7.5em;
+  align-items: end;
+}
+.policy {
+  min-height: max(32px, 3em);
+  font-variant-numeric: tabular-nums;
+}
+.software {
+  margin: 0 0 9px;
 }
 button,
 select {
@@ -53,10 +56,7 @@ select {
   border-radius: var(--ui-radius);
   cursor: pointer;
 }
-button {
-  flex: 1 1 auto;
-}
-button:is(:hover,[aria-pressed='true']) {
+button:hover {
   border-color: var(--aqua);
   color: var(--aqua);
   background: color-mix(in srgb, var(--aqua) 12%, transparent);
@@ -101,13 +101,12 @@ small {
   font-size: var(--ui-detail);
   line-height: 1.45;
 }
-.save {
-  margin-top: 5px;
-}
 @container(max-width:326px) {
-  .profiles { display:grid; grid-template-columns: 1fr 1fr; }
+  .profile { grid-template-columns: minmax(0, 1fr) 5.5em; }
+  .policy { min-height: max(44px, 3.5em); }
   .actual { display: block; position: static; margin-top: 4px; }
 }
 @container(max-width:235px) {
   .choices { grid-template-columns: 1fr; }
+  .policy { min-height: 6em; grid-template-columns: 1fr; gap: 2px; align-content: center; }
 }

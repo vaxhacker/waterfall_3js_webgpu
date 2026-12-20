@@ -331,9 +331,13 @@ export function createReverb(
     return { same, other }
   })
   stereo.connect(wet)
-  return (s: Mix, area?: AreaResponse) => {
-    const blend = area && s.audioReverb > 0 ? s.audioArea / 100 : 0
-    if (s.audioReverb > 0 && blend < 1) chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize))
+  let first = true
+  return (s: Mix, area?: AreaResponse, wetOnly = false) => {
+    // B has its own wet level and filters. The shared Room mix controls
+    // neither the space selection nor the listener on this independent bus.
+    const enabled = wetOnly || s.audioReverb > 0
+    const blend = area && enabled ? s.audioArea / 100 : 0
+    if (enabled && blend < 1) chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize))
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
       local.out.connect(loop)
@@ -366,12 +370,14 @@ export function createReverb(
     set(original.gain, 1 - diffusion)
     set(reflected.gain, s.audioEarly * 0.0048)
     predelay.forEach(({ delay, wave, depth }, i) => {
-      set(delay.delayTime, times[i]!, 0.055)
+      if (wetOnly && first) delay.delayTime.value = times[i]!
+      else set(delay.delayTime, times[i]!, 0.055)
       set(wave.frequency, s.audioWanderRate * (i ? 1.17 : 1))
       set(depth.gain, s.audioWander / 1000, 0.055)
       set(early[i]!, (i ? 0.000271 : 0.000139) * s.audioSize)
       set(width[i]!.same.gain, (energy * (1 + balance)) / 2)
       set(width[i]!.other.gain, (energy * (1 - balance)) / 2)
     })
+    first = false
   }
 }

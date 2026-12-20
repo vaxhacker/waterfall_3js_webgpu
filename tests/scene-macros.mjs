@@ -307,7 +307,21 @@ export async function exerciseMacros(inspector) {
   await sidebar('LFO').click()
   await sidebar('Unmap A from Macro 1 · Flood tide').waitFor()
   await sidebar('Sound').click()
-  await sidebar('Remove sidechain from Macro 1 · Flood tide').waitFor()
+  await inspector.evaluate(el => {
+    el.addEventListener('open-input', () => {
+      const input = document.createElement('side-chain')
+      input.settings = el.settings
+      const c = new window.model.Sidechain(() => undefined, () => input.settings)
+      input.addEventListener('get-chain', e => e.detail(c))
+      document.body.append(input)
+    },{once:true})
+  })
+  await sidebar('Open audio input & sidechain').click()
+  const input = inspector.page().locator('side-chain')
+  await input.getByRole('button', { name: 'Remove Macro 1 · Flood tide connection' }).waitFor()
+  await input.getByRole('button', { name: 'Edit Macro 1 · Flood tide connection' }).click()
+  await input.getByText(/Macro moves /).waitFor()
+  await input.evaluate(el=>el.remove())
   assert.equal(await inspector.locator('sound-mixer,sound-studio').count(),0)
   await sidebar('Quick').click()
   await inspector.evaluate((panel, s) => {

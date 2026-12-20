@@ -7,16 +7,17 @@ import styles from './styles/control-path.css'
 
 /** A lightweight location hint for any control shown away from its panel. */
 export class ControlPath extends LitElement {
-  static override properties = { field: {}, path: {} }
+  static override properties = { field: {}, path: {}, link: { type: Boolean } }
   static override styles = [focus, styles]
   declare field?: Field
   declare path?: string
+  declare link?: boolean
   protected override render() {
     const path = this.path ?? (this.field ? pathFor(this.field) : '')
     const [panel] = path.split(' › ')
-    const destination = panel === 'Mixer' || panel === 'Color' || panel === 'Macros'
+    const destination = panel === 'Input' || panel === 'Mixer' || panel === 'Color' || panel === 'Macros' || panel === 'Apps'
       ? panel.toLowerCase()
-      : inspectorGroup(path) ? 'section' : undefined
+      : this.link || inspectorGroup(path) ? 'section' : undefined
     const label = this.field ? settingLabel(this.field) : 'this control'
     return html`${
       destination

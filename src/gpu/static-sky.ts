@@ -22,7 +22,10 @@ const panoramas = new Set<Settings['backdrop']>([
 export function staticSkyKey(s: Settings, height: number, mask: number, flash: number) {
   if (
     !panoramas.has(s.backdrop) ||
+    s.orreryEnabled ||
     s.skyDrift ||
+    s.neonRidge ||
+    s.neonSun ||
     flash ||
     s.planet ||
     s.moon ||
@@ -58,6 +61,7 @@ export function staticSkyKey(s: Settings, height: number, mask: number, flash: n
     s.elevation,
     s.sunlight,
     s.sunRadius,
+    s.sunHalo,
     s.sundogs,
     s.halo,
     s.haloRadius,

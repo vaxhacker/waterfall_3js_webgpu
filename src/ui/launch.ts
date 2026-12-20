@@ -1,6 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
 import { foundation } from './foundation'
 import { icon } from './icons'
+import './identity'
 import './progress'
 import './waterfall-spinner'
 import launch from './styles/launch.css'
@@ -22,12 +23,12 @@ export class LaunchStatus extends LitElement {
   }
   protected override render() {
     if (this.failure)
-      return html`<div role="alert">
+      return html`<brand-lockup></brand-lockup><div role="alert">
         <strong>${icon('droplet', 18)}Preview only</strong>
         <p>${this.failure.replace(/^Error: /, '')}</p>
         <button @click=${() => location.reload()}>Try again</button>
       </div>`
-    return html`<div role="status" aria-atomic="true">
+    return html`<brand-lockup></brand-lockup><div role="status" aria-atomic="true">
         <strong><waterfall-spinner></waterfall-spinner>${this.label}<span>${this.step} / 6</span></strong>
       </div>
       <flow-progress

@@ -2,7 +2,7 @@ import { html } from 'lit'
 import { moteDefaults, moteRecipes } from '../sim/motes'
 import { SettingsPanel } from './fields'
 import { icon } from './icons'
-import './recipes'
+import './preset-picker'
 import './settings-details'
 import controlStack from './styles/control-stack.css'
 
@@ -12,8 +12,8 @@ export class MoteControls extends SettingsPanel {
   protected override render() {
     return html`
       <small>Layer effects by selecting more than one recipe. Firestorm and Last coals light the fire.</small>
-      <recipe-buttons grid subject="Particles and fog" .recipes=${moteRecipes} .settings=${this.settings}>
-      </recipe-buttons>
+      <preset-picker subject="Particles and fog" .recipes=${moteRecipes} .settings=${this.settings}>
+      </preset-picker>
       <settings-details heading="Embers &amp; ash" open>
         <small>Embers and campfire ash need a lit fire. Falling ash works anywhere.</small>
         ${this.sliders(

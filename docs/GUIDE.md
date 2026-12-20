@@ -1,8 +1,8 @@
-# Cascɐdè · Illustrated guide
+# WaterfallSim · Illustrated guide
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](../README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to find 430 scenes in 61 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to find 455 scenes in 65 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
@@ -67,6 +67,14 @@ Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corks
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
+## Play on a phone or tablet
+
+Open [WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) over HTTPS. Try [Safari 26 or later on iPhone and iPad](https://webkit.org/blog/17333/) or [Chrome on an eligible Android GPU](https://developer.chrome.com/docs/web-platform/webgpu/overview). The browser must provide a working WebGPU adapter. A lower quality setting still requires WebGPU.
+
+Drag with one finger in **Orbit**, pinch with two fingers to zoom, and rotate the phone for a wider camera. For a struggling device, start with [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra). Change the profile under **Performance**. Saved limits apply in this browser across scene changes. To switch texture sets, reload after choosing a different profile. **Unrestricted** requests the desktop maps at the next startup.
+
+See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A touch viewport in Chrome covers interaction and layout. Test actual frame rates and sustained heat on the intended device.
+
 ## Run locally
 
 Use a current desktop browser with WebGPU and hardware acceleration enabled. Use Node 20 or newer for development.
@@ -76,7 +84,7 @@ npm ci --ignore-scripts
 npm run play
 ```
 
-Open [Cascɐdè on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
+Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
 
 The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and slideshow in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
@@ -109,6 +117,14 @@ Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, sl
 Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and **Spheres** to see either kind of scene. Choose **Night** under **Light** to keep only night shots. Each number counts results with the other groups still in effect. Tap a selected chip to remove it. **Clear** keeps your typed search and category.
 
 Use the star on a card to save a favorite on this device. The star beside Filters shows your favorites. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
+
+### Drop a rubber duck
+
+Open the arrow on **Drop** and choose **Rubber duck**. Click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
+
+![A rubber duck floating in the pool with the waterfall reflected behind it](../renders/Rubber-duck.png)
+
+A scene JSON file saves the actual moving duck. A compact link keeps the selected object and release settings, leaving out transient throws.
 
 ### Liquid lenses over the river
 
@@ -159,6 +175,12 @@ Choose **Through water** to see a second scene behind the water. The camera and 
 
 ![A/B mix open over a moonlit pool](../renders/Crossfader.webp)
 
+### Let the water lead a transition
+
+Hold **Morph to** and choose **Liquid light**. The incoming waterfall appears before the dry banks. **Water reveal** sets how far ahead the water gets. **Edge light** lights the passing edge and **Prism spread** refracts red and blue around it. The render uses the live water mask, so the effect follows a changing lip or a moving camera.
+
+Try **Foam cut** for a tight edge, **Tidal glass** for a gentle roll or **Prism rush** for a stronger color split. Set all three controls to zero for the original timing. The incoming scene stays intact when the transition completes.
+
 ### Three original tours
 
 Select a title from **Choose a tour** for the timed sequence. The pictures open the first shot. Use the links below each sheet to explore individual scenes. The audio patches are original and play only when you enable sound.
@@ -192,7 +214,7 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 | Tour | What happens |
 | --- | --- |
 | Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
-| [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=77307a) | Nine rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
+| [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) | Nine rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
 | [The Bell of Briarfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
 | Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
 | Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
@@ -208,7 +230,7 @@ Open **Tours**, select a show and choose **Edit tour**. The editor opens only wh
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then choose its preset. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
 3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
-4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON** opens an editable copy with **Copy JSON** and **Import tour**.
+4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue includes the changes you captured.
 
 ![Edit one cue at a time, with the other shots visible in the sequence](../renders/Sequence.webp)
 
@@ -243,7 +265,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Macaw Crossing | Follow the bright feathers across the cascade. Try increasing flock size under World. |
 | The Sunken Forum | Fly between the weathered columns and over the arch. |
 | Boiling Mud Flats | Watch the clay domes grow, burst and scatter droplets. Compare Hot Springs with the same gravity. |
-| Lunar Falls | Throw a ball under lunar gravity and watch how long it stays aloft. |
+| [Lunar Falls](reviews/LUNAR-FLIGHT.md) | Throw a ball under lunar gravity. Change **Fluid → Pressure & flight** to cool the spray. **Apps → Orrery** moves the lights independently. |
 | Nix • Methane Sea | Look up past the frozen flow to see the rings of the parent planet. |
 | Three Against Two | Open LFO to see two repeating signals drive several controls at once. |
 | Kiln Run | Follow the beat of the glowing lava in the PlayStation look. |
@@ -255,9 +277,9 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 ![Six Quick settings, search and pinned Favorites](../renders/Quick.webp)
 
-**Quick** keeps six controls in reach. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
+**Simulation → Quick** lists the settings that make this scene different, including mapped controls. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
-Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Rhythm → Shared clock** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
 Under a routing letter or the sidechain dot, open its amount controls to set direction, scale, curve and the minimum and maximum for a destination. A smaller absolute amount blends the mapped value with the original setting.
 
@@ -280,12 +302,12 @@ Choose a synthetic gorge or convolution with measured impulse responses from Whe
 
 ### Route audio and water impacts
 
-Open **Sound → Audio input & sidechain**. This bank works with the sound generator silent.
+Open **Input** with **O**. This bank works with the sound generator silent.
 
 #### Play music from another tab
 
-1. Play music or a video in a second tab. On any scene, choose **Quick → Open audio input & sidechain**.
-2. Select **Tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. Cascɐdè immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
+1. Play music or a video in a second tab. On any scene, choose **Input** or press **O**.
+2. Select **Tab audio → Share tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. WaterfallSim immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
 3. Under **React to music**, choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells**. This sets the detector and connects the picture in one click. The pink rows show the live values of the connected sliders. Raise or lower **Depth** to set the strength. Switching responses replaces only their suggested connections. **Undo** restores the earlier detector and routes while you are comparing responses. A manual route edit starts a new comparison.
 4. Choose **Disconnect input** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
 
@@ -330,19 +352,21 @@ The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=
 
 Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
 
-[![The Mixer with 15 channels, two tape returns and the output EQ](../renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+[![Mixer with a strip for each source, two returns and a pinned Master](studio/mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
-1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Use **S** on a strip to listen to one voice at a time. Solo a second one to hear the pair. **Clear solos** brings back the ensemble. **M** silences both a strip and its room send.
-2. Use the top knob for pan, the next knob for the room send and the tall fader for the dry level. Drag up or right to increase a knob. Hold Shift for precision. Double-click to reset. **+ In** brings an idle voice into the mix. Check the master peak as you add voices.
-3. Click a channel’s name or the small EQ curve above its knobs. Drag a point in that channel’s EQ to change frequency and gain. **Mid Q** narrows or widens the middle band. Try cutting air on the falls and leaving the birds bright. **Bypass** preserves the curve, while **Flat** resets the tone controls.
-4. Click the channel name again to release it. [**Output EQ**](audio/EQ.md) opens eight bands per curve for the entire generated mix. For reactive visuals, use the input EQ under **Sound → Audio input & sidechain**. A shared tab feeds the detector without sending a duplicate track to the speakers.
+1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Turn on **Audio** at the top of Master. Each source has a separate **Source** switch. **Solo** isolates an active source. **Mute** silences that strip and its sends. **Clear solos** restores the rest of the mix.
+2. On a source strip, set pan and adjust its three sends. **Room** feeds the shared space. **A** sends to Echo and **B** sends to Reverb. The tall fader sets the direct level. To hear only a return, lower the direct fader while keeping the send up.
+3. Click the strip name to see its signal chain. Scroll through the devices. Double-click a device header to fold it or expand it again. Its power switch changes the sound. Closing a window or folding a device leaves the sound alone.
+4. Click a strip’s EQ graph to go directly to that [equalizer](audio/EQ.md). Drag a band for frequency and gain. For an edit to the air around the whole mix, use the Master graph, set **Mode** to **Mid/Side**, choose **Side**, then listen with **Solo Side**. The separate **Input → Input EQ** shapes the sidechain detector.
+5. Click **Return A**. Turn off Echo and Tape, then turn on Glue. On a playing strip, raise send A slowly to mix a compressed copy in parallel. [See the signal paths and examples](STUDIO-MAP.md).
 
 ### Two hands on the water
 
+Open **Apps → Droplets** to drag the silhouette of a bead. Move the top handle vertically to stretch the drop, then pull its waist in. Try a different liquid in **Simulation**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
 
 ### Let a scene play the notes
 
-[Living Score](LIVING-SCORE.md) lets a growing shoot, a drop of red ink or a patch of lichen change what you hear. Turn on **Mixer → Enable audio** and open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Under **Fluid → Dye & flow prints**, set **Dye feed** to **Manual**. Listen as the last color reaches the pool. Choose **Dose now** for another note. Each key waits for the pigment to travel the full distance.
+[Living Score](LIVING-SCORE.md) lets a growing shoot, a drop of red ink or a patch of lichen change what you hear. Turn on **Mixer → Master → Audio** and open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Under **Fluid → Dye & flow prints**, set **Dye feed** to **Manual**. Listen as the last color reaches the pool. Choose **Dose now** for another note. Each key waits for the pigment to travel the full distance.
 
 The same waveform button on a slider can listen to a level, a trigger, a breakbeat or a [grain cut directly from the waterfall](audio/GRAINS.md). The detector runs with or without speakers. External music is optional.
 
@@ -350,7 +374,7 @@ The same waveform button on a slider can listen to a level, a trigger, a breakbe
 
 ### Build the soundtrack
 
-In the Mixer, use **Water**, **Voices**, **Chant**, **Synth** and **Carrier** to build the sound sources. Select **Balances** for channel presets. The Rhythm panel arranges hits on three Euclidean rings. Compare two different cycle lengths over the same audio clock. Output EQ affects the generated sound.
+Click a channel name in Mixer to edit its source. The **Apps** menu can open the same instrument beside the waterfall. Both views follow the same controls and clock. Drag the mouth in **Chant** to sweep through vowels or turn the rings in **Agate** to shift a rhythm. **Sound preset** at the top of Mixer proposes a wider change to the mix. Review it and select **Apply**. Within a device, choosing a preset takes effect immediately.
 
 **Reverb** has 20 spaces, including the four measured responses, synthetic outdoor locations, plates, gated and reverse-gate effects. Set pre-delay, early reflections, damping, diffusion, width and modulation. Tail extension reaches 60 seconds. Start with a low send and level for long decays. [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
 
@@ -358,7 +382,7 @@ In the Mixer, use **Water**, **Voices**, **Chant**, **Synth** and **Carrier** to
 
 <img src="../renders/Echo-map.webp" align="right" width="242" alt="Compact echo map with the 46.4 ms reflection from the left bank selected">
 
-1. Press **L → Reverb → Area acoustics**. Enable sound. Start with **At the falls** and a quiet master level.
+1. Press **L → Return B → Reverb** and find **Area acoustics**. Enable sound. Start with **At the falls** and a quiet master level.
 2. **Plan** looks down on the source and your listening position. **Height** shows the path from bed to roof. Pick a surface to see the path length, arrival time and level.
 3. **Ping path** plays a click and that first reflection. Deselect the surface and try **Ping paths** for all the early returns. **Ping mix** includes the selected reverb and its tail.
 4. Open **Place source** to move the sound. Change the listener blend or **Reflection levels** to hear which bank shapes the space. The map estimates six reflecting planes from the terrain and scene settings. Small rocks and trees do not cast individual sound shadows.
@@ -472,17 +496,17 @@ For a block landscape, choose **Voxel**, then **World → Surface → Sand**. **
 
 Open **Render → Lens & bokeh** to change the sensor width, field of view, f-number, focus distance and aperture effect. Shape out-of-focus highlights with blade count, iris rotation, roundness and stretch. Try a slow focus sweep with foreground leaves. Under **Render → Demoscene**, choose Tunnel, Kaleidoscope, Copper bars or Liquid glass. For stronger image damage, try the **Glitch lab** category.
 
-Use **Render** to stack these stages. Color and display effects stay out of the physics solver.
+Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for the lens, HDR and window appearance. Color and display effects stay out of the physics solver.
 
-1. **Film stock & grain** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose Kodak Portra 400 or Gold 200, Fujifilm Velvia 50, CineStill 800T or Ilford HP5 Plus. These are artistic approximations. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
-2. **Filter** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
-3. **Glitch & bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Bash changes the seed. Set speed to zero to hold a pattern, or corruption to zero to bypass it.
+1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose Kodak Portra 400 or Gold 200, Fujifilm Velvia 50, CineStill 800T or Ilford HP5 Plus. These are artistic approximations. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
+2. **Apps → Glitch & Bash → Video filter** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
+3. **Apps → Glitch & Bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Move the joystick to tear and separate colors. Raise the T-bar to mix in distortion. Bash image picks a new seed and raises corruption. Set speed to zero to hold a pattern.
 4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
 5. **Interface glass** adjusts the windows independently of the image. Try Aero glass or choose the tint, accent, saturation, opacity, blur, sheen, rim light and corners. The JSON and embedded scene include the interface theme, custom values and LFO routes. Captures omit the interface.
 
 [![Eight desktop experiments with colour cycles and tesseracts](../renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
 
-Try **World → Classic screensavers** to combine tesseracts, thin-film bubbles, interference, flying toasters and star trails. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
+Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, thin-film bubbles, interference, flying toasters and star trails. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
 
 | Windows 3.11 | Amiga Workbench | Mac OS X Aqua |
 | --- | --- | --- |
@@ -558,7 +582,7 @@ Open [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5b
 
 For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz). Adjust the flame and warming light in **World → Campfire & steam**. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
 
-**World → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
+**Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
 
 [![Flying toasters, city lights, aquarium, rose plotter, spotlight and a trip through the stars](../renders/Desktop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gxcwzc)
 
@@ -587,7 +611,7 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | Render → Lens & bokeh | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
 | Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
-| Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. |
+| Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. Turn on [Hard floor](HARD-FLOOR.md) to pour onto a solid surface, deepen the low spots or close the drains and let the water rise. |
 | Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
 | World → Planets & moons | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
 | World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Increase Lightning to see strikes and tune afterglow, position and branching. |
@@ -669,16 +693,18 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | M / H / C | Live math / toggle controls / save a PNG |
 | ? / Escape | Open / close shortcuts |
 
-Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the Cascɐdè symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.
+Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the WaterfallSim symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.
 
 ## Device limits
 
-[Launch light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a temporary low-cost start. Click the resolution readout or **Performance**. Choose **Keep these limits** to remember the light start. A profile or an individual edit is saved immediately in this browser, including when you open a shared scene. If storage is unavailable the panel tells you.
+Open **Performance → Performance profile**. A choice takes effect immediately and is saved on this device when browser storage is available. To try a smaller budget for one visit, launch [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail), [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra). These links respect tighter saved limits. Choose **Keep these limits** to save a temporary choice. Return to **Auto fit** to let the app adapt again.
 
 | Profile | Longest edge | Maximum detail | Frame cap | Effects allowed |
 | --- | ---: | --- | ---: | --- |
-| Battery | 960 px | Low | 24 FPS | Shadows |
+| Ultra light | 640 px at 67% | Low | 24 FPS | None of the four optional passes |
+| Battery | 960 px | Low | 24 FPS | None of the four optional passes |
 | Laptop | 1280 px | Low | 30 FPS | Shadows |
+| Detail 30 | 1920 px at 67% | High | 30 FPS | Shadows |
 | Balanced | 1920 px | High | 60 FPS | Shadows, ray tracing, ambient occlusion |
 | Unrestricted | Adapter limit | Ultra | Display | All, including HDR on compatible displays |
 
@@ -686,7 +712,9 @@ Hover or keyboard-focus an inspector control for a short explanation. On narrow 
 
 The effects column lists the four optional passes in this panel. A check allows the scene to use an effect. Clearing it skips that effect everywhere. The frame cap controls how often the simulator submits a new frame. Quality lock lets Auto reduce the resolution when the frame rate falls short. Fixed sizes still respect the maximum edge. Auto on Low may use just 1100 pixels on the long side and reduce that further during motion.
 
-**Auto fit** starts conservatively, then uses sustained frame timing to choose a resolution and effects budget. It can move down quickly under a heavy load and waits for stable headroom before moving back up. A coarse starting level expires after a week. **Recheck** runs the measurement again. A manual profile takes priority until you return to Auto fit.
+**Auto fit** starts new hardware adapters at High with a native 1920-pixel ceiling. Software rendering starts lower. Eight steps let the app trade resolution for detail or increase the ceiling to 3840 pixels when there is sustained headroom. A recent measurement can lower the starting budget for a week. An explicit saved profile stays put until you change it.
+
+On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct a 1920 × 1080 frame. It retains the denser water surface and shadow detail. **Ultra light** can reconstruct 640 × 360 from 429 × 241. Expect softer textures and fewer small surface details. Controls stay at the display’s normal resolution. Caps describe maximums. Actual dimensions follow the window, quality lock and hardware limits.
 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
@@ -735,7 +763,7 @@ The app requests a high-performance adapter. Auto uses the device pixel ratio, e
 
 Resolution is independent of mesh detail. At 16∶9, 4K, 8K and 16K request 3840 × 2160, 7680 × 4320 and 15360 × 8640. Other aspect ratios preserve framing. The actual dimensions are shown at lower left. The device texture limit clamps the selected size. Memory and browser canvas limits still apply. At 16K, two half-float buffers and one 32-bit depth buffer alone require about 2.47 GiB. If the device runs out of memory, reload to return to Auto. Start at 4K and increase the resolution while watching the live frame rate.
 
-## Extending Cascɐdè
+## Extending WaterfallSim
 
 The [Lit controls](../src/ui) compose [shared stylesheets](../src/ui/styles) inside shadow roots. Use [FlowAction](../src/ui/action.ts) for a toolbar action and [SettingsPanel](../src/ui/fields.ts) for a settings group. Import the styles a component needs, then place its own rules last. The [build plugin](../build/styles.mjs) compiles static CSS once per module. Scene colors, typography and glass controls travel as inherited custom properties. See the [style guide](../src/ui/styles/README.md).
 
@@ -779,4 +807,4 @@ Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard
 
 ## License
 
-Cascɐdè is licensed under the [GNU Affero General Public License, version 3 only](../LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](../public/THIRD-PARTY-NOTICES.txt).
+WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](../LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](../public/THIRD-PARTY-NOTICES.txt).

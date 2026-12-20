@@ -11,6 +11,7 @@ struct Step {
   surface:vec4f, // splash feed, wave speed, vortex draw, wet foam mix
   vortex:vec4f, // position, radius and tangential speed
   fallNotches:vec4f,
+  rockLand:array<vec4f,3>,
 }
 @group(0) @binding(0) var<uniform> u:Step;
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
@@ -68,6 +69,19 @@ fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,t:f32,flow:f32)->vec2f {
   let south=upstream(p-vec2i(0,dir.y),center);
   return center+w.x*(west-center)+w.y*(south-center);
 }
+// A strike pushes water sideways. A purely downward velocity impulse
+// drains a closed pool with every skip. Use the discrete Laplacian of
+// the pressure footprint. Each shared face transfers equal and opposite
+// momentum, even at a sub-cell center or next to an irregular shoreline.
+fn pressureAt(p:vec2i,hit:vec4f,ds:f32,width2:f32)->f32 {
+  let offset=(vec2f(p)-.5*u.mesh.x)*ds+vec2f(0.,u.extent.y)-hit.xy;
+  return exp(-dot(offset,offset)/width2);
+}
+fn transfer(p:vec2i,hit:vec4f,ds:f32,width2:f32,center:f32,hasBed:bool)->f32 {
+  if(any(p<vec2i(0))||any(p>=vec2i(i32(u.mesh.x)))){return 0.;}
+  if(hasBed && ground(p)>0.){return 0.;}
+  return pressureAt(p,hit,ds,width2)-center;
+}
 @compute @workgroup_size(8,8)
 fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let p=vec2i(gid.xy);
@@ -90,11 +104,14 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let across=lane.x-.17*u.hydraulics.w*pulse.x;
   let main=lane.y*exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*pulse.x);
   var impact=main;
-  if(flow>0.&&u.jets.x>0.){
-    impact=max(main,sidePressure(q,radius,u.axis,u.jets,t).x);
+  var runoff=0.;
+  if(u.jets.x>0.){
+    if(flow>0.){impact=max(main,sidePressure(q,radius,u.axis,u.jets,t,u.rockLand).x);}
+    runoff=rockPressure(coord,u.axis,u.jets,t,u.rockLand).x;
   }
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
   v+=flow*u.extent.w*impact*pulse.y*dt*18.;
+  v+=runoff*u.extent.w*pulse.y*dt*18.;
   var carried=foamMass(prev);
   // Even empty cells must read their upstream neighbours after cutoff.
   // Otherwise the front of a detached raft freezes at the old boundary.
@@ -105,17 +122,30 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let rising=smoothstep(.064,.42,max(0.,v)/max(.001,u.surface.y));
   let curvature=smoothstep(.031,.46,-lap/ds);
   let breaker=u.bubble.z*rising*curvature;
-  let source=clamp(u.bubble.x*(impact*min(1.,flow)+breaker),0.,1.);
+  let source=clamp(u.bubble.x*(impact*min(1.,flow)+runoff+breaker),0.,1.);
   let remainder=carried.x*exp(-dt/u.hydraulics.x);
   var foam=max(remainder,source);
   let saturation=clamp(carried.y/max(.000001,carried.x),0.,1.)*u.bubble.y;
   let dry=remainder*(1.-saturation)*exp(-dt*source*u.bubble.w);
-  for(var i=0u;i<u32(u.input.x);i++){
-    let hit=hits[i];
+  // Integer spans stay exact in f32. The low six bits hold this tick's
+  // length. Other ticks share the upload, never the pressure impulse.
+  let span=u32(u.input.x);
+  let first=span>>6u;
+  for(var i=0u;i<(span&63u);i++){
+    let hit=hits[first+i];
     let delta=coord-hit.xy;
-    let pulse=exp(-dot(delta,delta)/(hit.w*hit.w));
-    v-=pulse*hit.z;
-    foam+=pulse*abs(hit.z)*.53*u.bubble.x*u.surface.x;
+    let r2=max(1.e-8,hit.w*hit.w);
+    let width2=max(ds*ds,1.8*r2);
+    let distance2=dot(delta,delta);
+    if(distance2>25.*width2){continue;}
+    let center=pressureAt(p,hit,ds,width2);
+    let lift=transfer(p-d,hit,ds,width2,center,hasBed)+transfer(p+d,hit,ds,width2,center,hasBed)
+            +transfer(p-d.yx,hit,ds,width2,center,hasBed)+transfer(p+d.yx,hit,ds,width2,center,hasBed);
+    // Match the center speed of a resolved strike. Spread sub-cell
+    // impulses across a cell without magnifying tiny rain impacts.
+    let response=min(1.,1.8*r2/width2)/max(1.e-6,4.*(1.-exp(-ds*ds/width2)));
+    v+=hit.z*lift*response;
+    foam+=exp(-distance2/r2)*abs(hit.z)*.53*u.bubble.x*u.surface.x;
   }
   let wet=max(rockWetness(prev.w)*exp(-dt*0.24),min(1.,foam*2.));
   let liquid=select(0.,1.-dry/max(.000001,foam),foam>.000001);

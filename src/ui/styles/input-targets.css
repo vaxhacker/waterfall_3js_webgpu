@@ -1,0 +1,26 @@
+.route {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 8px;
+  padding-block: 4px;
+  border-top: var(--ui-stroke);
+}
+.destination {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  gap: 2px;
+}
+.destination b { color: var(--aqua); }
+.amount {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 6em;
+  gap: 10px;
+  align-items: center;
+}
+input[type=range] { min-width: 0; accent-color: var(--aqua); width: 100%; }
+@container (width < 260px) {
+  .route { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .route button:last-child { justify-self:end; min-height: 29px; }
+}

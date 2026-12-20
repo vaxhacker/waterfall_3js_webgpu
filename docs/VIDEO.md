@@ -1,0 +1,78 @@
+# The video devices
+
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](STUDIO-MAP.md) · [Picture controls](GUIDE.md#controls)
+
+**To remove the flying toasters**, open **Apps → Screensavers** and move the power switch to **Off**. The flying objects disappear. Turn it back on and your edits return.
+
+**To clear video damage**, open **Apps → Glitch & Bash**. Switch **Distortion** off. If you still see scan lines, blocks or a restricted palette, set **Format** to **Off · None** too.
+
+Opening, folding or closing a window leaves the picture alone. Each device shares its controls with the current scene. A program changes its own part of the scene immediately. Save a [scene file or link](GUIDE.md#save-and-remix) to keep the combination.
+
+## Darkroom
+
+![Darkroom showing a monochrome film preview, camera gain meter and grain controls](media/darkroom.webp)
+
+Open **Apps → Darkroom** for stills and film. The center monitor follows the scene. With playback paused you can compare the same frame under different settings.
+
+- Pick one of nine **Darkroom presets** to recall the print, camera gain and grain together. Try **Fern slide** for foliage, **Silver falls** for black and white, or **Clear base** to start clean.
+- Choose **Stock emulation** to change the color response while keeping camera gain and grain. A colored stock loaded at zero strength brings strength back up so you can see it.
+- **Film** bypasses the stock, contrast, halation and grain. The settings stay available. **Film ISO** and **Exposure** still set camera gain with film off. Use **Lens & bokeh** for shutter, aperture and depth of field.
+- **Halation** adds a warm glow around bright highlights. Raise it to see the individual material levels. Raising **Film grain** makes size and color noise visible. Resume playback to see the cadence change.
+- These edits are local to the scene. A film preset keeps your material amounts and modulation routes.
+
+## Glitch & Bash
+
+![The live console with the joystick up and right, mixing a split picture over Hidden Sanctuary](media/video-mixer.webp)
+
+1. Choose **Prism edges**. Check that **Distortion** is on. The T-bar moves to 64%.
+2. Move the joystick up to separate red and blue, then push right to tear horizontal lines. Use the arrow keys for small changes, Shift with an arrow for a larger one and Home to reset the two axes.
+3. Pull the T-bar down to compare with the clean feed. At zero, moving the joystick prepares the next gesture. There is no visible distortion until you bring the bar back up.
+4. Try **Loose tracking**, then **Bash image**. This picks a new seed and raises corruption to at least 70%. The seed also drives VHS jitter. Set glitch speed to zero to hold a pattern.
+5. Choose **CRT** under **Video filter**. Now switch distortion off. The filter stays on. A distortion preset keeps the filter and its settings, modulation routes, material weights and power state.
+
+The T-bar and the joystick map directly to three continuous controls. The letters under each axis assign modulation. **Data corruption by material** limits the distortion to selected materials. If you set all the levels to zero, the monitor tells you why the stage is clean.
+
+### Video formats
+
+**Format** chooses one look. **Filter strength** blends it into the picture. Try high strength first and zoom in on the fine ripples. **Pixel block** sets the size of cells, scan patterns or artifacts. The video filter and camera treatment can run together.
+
+| Format | What to watch for |
+| --- | --- |
+| JPEG | Hard edges break into blocks. Two low-frequency cosine terms preserve the direction of the edge. Color is shared across a block. |
+| GIF | Ordered dither breaks a smooth sky into eight red, eight green and four blue levels. |
+| Interlaced | Alternate lines trade places in the field cadence. Look along the lip of the falls. |
+| BBS ANSI | Ten 5 × 7 glyphs describe brightness. A 16-color terminal palette supplies ink and paper. |
+| CRT | Staggered phosphors and dark rows are easiest to see on bright spray. Adjust raster height separately. |
+| Game Boy | Four green tones keep their outlines on a coarse grid. |
+| VHS | Fine color detail trails the edge, lines wobble and the bottom of the frame bends. |
+| DOS | A 16-color EGA treatment keeps saturated edges and hard transitions. |
+| VGA | A 216-color cube and 40 neutral levels fill a low-resolution raster. |
+| Halftone | Dark areas grow into an angled pattern of ink dots. |
+
+These are [GPU simulations of display artifacts](../src/gpu/video-filters.wgsl). Choosing JPEG here changes what the camera sees. Use the capture menu to choose the actual file type. The [GPU tests](../tests/video-filters.test.mjs) compare each format across a color chart, different strengths and moving frames.
+
+## Screensavers
+
+![Screen Saver Control showing the program list and the flight controls for the winged toasters](media/screensavers.png)
+
+- **Power** hides all screensaver layers while keeping edits. Switching on from an empty starting point begins **Breakfast flight**.
+- **Program collection** filters the list. Choose one of the 18 names to replace the screensaver layers and turn them on. The waterfall, sound, camera and window theme stay as they were.
+- **Edit layer** chooses which controls to display. It preserves the other layers. Start with **Star tunnel**, switch the editor to **Glass bubbles** and raise the number of bubbles to combine them.
+- **Reset classic** clears the hypercube, screens, bubbles and interference family. **Reset desktop** clears the desktop props and night effects. Use **Off** to hide the whole combination.
+- A full scene selected from the scene library can also include a checkered ball, a sky terminal, fish, custom lighting or music. Those are separate scene settings. Use Simulation search to find them.
+
+The small screens use the same final camera frame as the stage. Folding the window disconnects the preview. Turning a device off bypasses its effect while leaving the preview available.
+
+## Liminal Spaces
+
+![Inside the Flooded lobby, with controls on the pool, lights and fog](media/liminal.png)
+
+Choose **Apps → Liminal Spaces → Gallery preset → Flooded lobby**. Drag **Width** on the image to move the banks of the pool. Pull **Tubes** up and watch reflections stretch down the water. **Haze** changes the visibility of distant pillars.
+
+**Walkthrough** uses the room geometry and light circuits with illustrative water and daylight. Drag it horizontally to look around. With the view focused, use W and S to walk, A and D to turn and 0 to face forward. This inspection leaves your scene camera where you put it. When WebGL 2 is unavailable the window shows the floor plan.
+
+Switch to **Scene camera** to check the real waterfall, terrain, light and reflections. Power hides the gallery and keeps the design. A room preset rebuilds the gallery. A **Tube preset** changes the gallery lights and keeps the structure. Both leave the timing shared with other lights alone.
+
+## Design references
+
+The joystick, monitor and T-bar take cues from live switchers in [Roland’s event video handbook](https://static.roland.com/assets/media/pdf/EventHandbook2009.pdf#page=4) and [the V-440HD manual](https://www.av-projektering.se/av_projektering/pdf/V-440HD_v2_e07.pdf#page=11). The program list, gray panel and original pixel artwork recall [After Dark on early Windows](https://winworldpc.com/product/after-dark/3x).

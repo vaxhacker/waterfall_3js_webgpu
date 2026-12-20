@@ -1,0 +1,36 @@
+{
+  "info": [
+    "mesa",
+    "software",
+    "llvmpipe: Mesa 25.2.8-0ubuntu0.24.04.2 (LLVM 20.1.2)"
+  ],
+  "width": 3840,
+  "height": 2160,
+  "quality": "High",
+  "rows": [
+    {
+      "name": "Sundog Passage",
+      "index": 236,
+      "sprayFilter": 0.78,
+      "foliageFilter": 0.86,
+      "glintFilter": 0.67,
+      "contactFilter": 0.84,
+      "fov": 47,
+      "frameRadius": 17,
+      "time": 0.03333333333333333,
+      "stockDelta": {
+        "meanAbsY": 0,
+        "fractionOverOne": 0
+      },
+      "mip3Delta": {
+        "meanAbsY": 0.9521588932572401,
+        "fractionOverOne": 0.22613654996141974
+      },
+      "repeatDelta": {
+        "meanAbsY": 0,
+        "fractionOverOne": 0
+      }
+    }
+  ],
+  "errors": []
+}

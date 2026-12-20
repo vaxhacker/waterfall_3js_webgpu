@@ -3,10 +3,26 @@ import type { BranchSite } from './branches'
 import { POOL } from './dynamics'
 
 const N = 256
+// Local projection towards the viewer and up the cliff at 45 degrees.
+// Both a crown and a vertical wall are single-valued in (x, z-y). Keep
+// its pitch independent of the basin size, even on the widest terrain.
+const FACE = 160
+const pitch = .05
+const left = -5
+const back = -7
+
+export function faceHeight(face: Float32Array, x: number, d: number) {
+  const u = (x - left) / pitch, v = (d - back) / pitch
+  if (u < 0 || v < 0 || u >= FACE - 1 || v >= FACE - 1) return -1
+  const i = Math.floor(u), j = Math.floor(v), k = i + FACE * j, a = u - i, b = v - j
+  return (1 - b) * (face[k]! * (1 - a) + face[k + 1]! * a)
+    + b * (face[k + FACE]! * (1 - a) + face[k + FACE + 1]! * a)
+}
 
 /** Orthographic raster of the riverbed, shared by object collisions and the GPU shoreline. */
 export class Terrain {
   branches: readonly BranchSite[] | undefined
+  face: Float32Array | undefined
   readonly heights = new Float32Array(N * N)
   private readonly dx: number
   private readonly origin: number
@@ -14,10 +30,11 @@ export class Terrain {
   get spacing() {
     return this.dx
   }
-  constructor(vertices: Float32Array, vertexCount: number, span = POOL, depth = 2.4) {
+  constructor(vertices: Float32Array, vertexCount: number, span = POOL, depth = 2.4, ledges = false) {
     this.dx = span / N
     this.origin = POOL / 2 / this.dx
     this.heights.fill(-depth)
+    if (ledges) this.face = new Float32Array(FACE * FACE).fill(-1)
     this.add(vertices, vertexCount)
   }
   add(vertices: Float32Array, vertexCount: number) {
@@ -42,36 +59,58 @@ export class Terrain {
       )
   }
   private triangle(vertices: Float32Array, a: number, b: number, c: number) {
-    const ax = vertices[a]! / this.dx + N / 2,
-      bx = vertices[b]! / this.dx + N / 2,
-      cx = vertices[c]! / this.dx + N / 2
+    const ax = vertices[a]!, ay = vertices[a + 1]!, az = vertices[a + 2]!
+    const bx = vertices[b]!, by = vertices[b + 1]!, bz = vertices[b + 2]!
+    const cx = vertices[c]!, cy = vertices[c + 1]!, cz = vertices[c + 2]!
+    // Exclude overhangs high above the jets and rocks out in the pool.
+    // Both the bank triangles and transformed solid scans take this path.
+    if (this.face && Math.min(ax, bx, cx) < 3 && Math.max(ax, bx, cx) > left &&
+        Math.min(az, bz, cz) < 1 && Math.max(az, bz, cz) > -3.2 &&
+        Math.max(ay, by, cy) < 4 && Math.max(ay, by, cy) > 0) {
+      this.raster(this.face, FACE,
+        (ax - left) / pitch, ay, (az - ay - back) / pitch,
+        (bx - left) / pitch, by, (bz - by - back) / pitch,
+        (cx - left) / pitch, cy, (cz - cy - back) / pitch)
+    }
+    this.raster(this.heights, N,
+      ax / this.dx + N / 2, ay, az / this.dx + this.origin,
+      bx / this.dx + N / 2, by, bz / this.dx + this.origin,
+      cx / this.dx + N / 2, cy, cz / this.dx + this.origin)
+  }
+  private raster(heights: Float32Array, n: number,
+    ax: number, ay: number, az: number,
+    bx: number, by: number, bz: number,
+    cx: number, cy: number, cz: number,
+  ) {
     const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
-      maxX = Math.min(N - 1, Math.max(ax, bx, cx))
+      maxX = Math.min(n - 1, Math.max(ax, bx, cx))
     if (minX > maxX) return
-    const az = vertices[a + 2]! / this.dx + this.origin,
-      bz = vertices[b + 2]! / this.dx + this.origin,
-      cz = vertices[c + 2]! / this.dx + this.origin
     const minZ = Math.max(0, Math.ceil(Math.min(az, bz, cz))),
-      maxZ = Math.min(N - 1, Math.max(az, bz, cz))
+      maxZ = Math.min(n - 1, Math.max(az, bz, cz))
     if (minZ > maxZ) return
     const det = (bx - ax) * (cz - az) - (bz - az) * (cx - ax)
     if (Math.abs(det) < 1e-8) return
-    const ay = vertices[a + 1]!,
-      by = vertices[b + 1]!,
-      cy = vertices[c + 1]!
     for (let z = minZ; z <= maxZ; z++)
       for (let x = minX; x <= maxX; x++) {
         const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det
         const v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / det
         if (u < 0 || v < 0 || u + v > 1) continue
-        const index = z * N + x
-        this.heights[index] = Math.max(this.heights[index]!, ay + u * (by - ay) + v * (cy - ay))
+        const index = z * n + x
+        heights[index] = Math.max(heights[index]!, ay + u * (by - ay) + v * (cy - ay))
       }
   }
   at(x: number, z: number) {
     const i = Math.round(x / this.dx) + N / 2,
       j = Math.round(z / this.dx + this.origin)
     return i < 0 || j < 0 || i >= N || j >= N ? -2.4 : this.heights[i + j * N]!
+  }
+  // A height belongs to the exact point rasterized on a triangle. The
+  // requested coordinates may already be in midair past a sharp edge.
+  samplePosition(x: number, z: number) {
+    return {
+      x: Math.round(x / this.dx) * this.dx,
+      z: (Math.round(z / this.dx + this.origin) - this.origin) * this.dx,
+    }
   }
   /** A camera approaching a sheer face needs warning before it reaches
    * the first solid cell. Propagate a slope-limited envelope from the

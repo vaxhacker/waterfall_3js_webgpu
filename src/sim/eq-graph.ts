@@ -128,19 +128,30 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
 function plotReader(tap: AudioNode, release: () => void) {
   const ctx = tap.context
   const feed = tap.connect(ctx.createGain())
-  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, 0.08)
+  // 8192 samples of history at 44.1/48 kHz. Keep the short time-domain
+  // window for transients. Only the visible meter pays for a longer FFT.
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, 0.16)
   const resolution = samples.length / ctx.sampleRate
+  let edges = new Uint16Array(0)
+  // Map logarithmic cells once per display size. At low frequencies a
+  // single FFT line can span many columns. Above Nyquist draw silence.
+  function boundaries(length: number) {
+    if (edges.length === length+1) return
+    edges=new Uint16Array(length+1)
+    for(let i=0;i<=length;i++)
+      edges[i]=Math.min(samples.length/2,Math.max(1,Math.round(20*resolution*1000**(i/length))))
+  }
   let closed = false
   for (const meter of meters) meter.smoothingTimeConstant = 0.58
   function read(bins?: Float32Array, left?: Float32Array, right?: Float32Array) {
     if (closed || (ctx.state !== 'running' && !('startRendering' in ctx))) return false
-    bins?.fill(0)
+    if (bins) {bins.fill(0);boundaries(bins.length)}
     for (const [ear, meter] of meters.entries()) {
       if (bins) {
         meter.getFloatFrequencyData(samples)
-        let first = Math.max(1, Math.round(20 * resolution))
+        let first = edges[0]!
         for (let i = 0; i < bins.length; i++) {
-          const next = Math.round(20 * resolution * 1000 ** ((i + 1) / bins.length))
+          const next = edges[i+1]!
           const end = Math.min(meter.frequencyBinCount, Math.max(first + 1, next))
           let peak = -90
           for (let k = first; k < end; k++) peak = Math.max(peak, samples[k]!)
@@ -197,6 +208,7 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
   let opened = -1
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
+  let processing = false
   let solo: EQSolo | undefined
   let closed = false
   function update(s: Tuning<B>, force = false) {
@@ -217,6 +229,9 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
     }
     if (!changed) return
     const plan = eqPlan(bus, s, solo)
+    processing = Math.abs(plan.dry + plan.wet - 1) > 1e-8 || !!(plan.wet &&
+      (plan.common.length || plan.lanes[0].filters.length || plan.lanes[1].filters.length ||
+        (plan.mode && (plan.lanes[0].level !== 1 || plan.lanes[1].level !== 1))))
     const process = plan.wet && (plan.mode || plan.common.length || plan.lanes[0].filters.length)
     if (active && (!process || !active.matches(plan))) {
       // A suspended clock can still receive edits. Discard an unplayed
@@ -263,5 +278,5 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
     active?.disconnect()
     for (const node of [input, direct, output]) node.disconnect()
   }
-  return { input, output, update, scope, disconnect }
+  return { input, output, update, scope, disconnect, get processing() { return processing } }
 }

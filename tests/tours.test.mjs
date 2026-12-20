@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { present } from './src/ui/present'
       export { transitions, SlideTrack } from './src/sim/slides'
       export { preset } from './src/sim/settings'
+      export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
       export { saverScenes } from './src/sim/saver'
     `,
     resolveDir: process.cwd(),
@@ -39,6 +40,9 @@ const {
   parseTour,
   tourShelf,
   preset,
+  lanes,
+  laneSettings,
+  euclideanHit,
   saverScenes,
   sceneIndex,
   SlideTrack,
@@ -161,6 +165,50 @@ test('all factory tours, both showcases and the gallery keep the listening level
   }
   const authored = { ...cue('Hidden Sanctuary'), settings: { ...preset(0), audioLevel: 28 } }
   assert.equal(cueSettings(authored, preset(0)).audioLevel, 28)
+})
+
+test('Briarfall withholds the abbey bell and brings it back above the original drone', () => {
+  const tour = tours.find((t) => t.name === 'The Bell of Briarfall')
+  const at = (i) => cueSettings(tour.cues.at(i), { ...preset(0), audioLevel: 17 })
+  const opening = at(0), toll = at(2), peal = at(-1)
+  assert.equal(opening.audioBells, 0)
+  assert.ok(opening.audioPad > 0)
+  assert.equal(laneSettings(toll, 1).instrument, 'Water tap')
+  assert.ok(peal.audioBells > toll.audioBells)
+  assert.equal(peal.audioRoot / opening.audioRoot, 1.5)
+  assert.equal(peal.audioLevel, 17)
+})
+
+test('the score follows the visible counts in the chalk bands, ribs and helical stream', () => {
+  const figures = (name) => {
+    const s = preset(sceneIndex(name))
+    assert.ok(s.audioEuclid && !s.audioMixRingsMute)
+    return lanes.map((id) => laneSettings(s, id)).filter((p) => p.pulses && p.level).map((p) => {
+      const hits = Array.from({ length: p.steps }, (_, step) => euclideanHit(step, p)).filter(Boolean)
+      return [p.instrument, hits.length]
+    })
+  }
+  const chalk = 'Three Measures of Chalk'
+  const spine = 'The Singing Spine'
+  assert.deepEqual(figures(chalk), [['Glass', preset(sceneIndex(chalk)).fallBands]])
+  assert.deepEqual(figures(spine), [['Glass', preset(sceneIndex(spine)).machineRibs]])
+  assert.deepEqual(figures('Helical Spring'), [['Glass', 2], ['Water tap', 3]])
+  const kiln = preset(sceneIndex('Kiln Run'))
+  assert.ok(kiln.audioPulse > 0)
+  assert.equal(kiln.audioTempo, kiln.tempo)
+})
+
+test('the motel beat returns after distinct scenes on the 120 BPM grid', () => {
+  const tour = tours.find((t) => t.name === 'Hotline Broward County')
+  const parts = tour.cues.map((c) => cueSettings(c, preset(0)))
+  for (const s of parts) {
+    assert.ok(s.audioBeat > 0 && !s.audioMixDrumsMute)
+    assert.equal(s.audioTempo, 120)
+    assert.equal(s.audioTempo, s.tempo)
+  }
+  assert.equal(parts[0].audioBreakPattern, parts.at(-1).audioBreakPattern)
+  assert.equal(parts[0].audioBreakRate, parts.at(-1).audioBreakRate)
+  assert.equal(new Set(parts.slice(0, 6).map((s) => s.audioBreakPattern)).size, 6)
 })
 
 test('Dub at Low Water uses five editable session mixes in whole two-bar phrases', () => {

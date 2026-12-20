@@ -44,7 +44,7 @@ export class MacroAssignment extends LitElement {
         <label>Scale
           <select aria-label="Scale" aria-description="Auto uses ratios for viscosity. Log also handles signed ranges. S curve eases in and out. Stairs quantizes each side of the saved center."
             @change=${(e: Event) => this.edit({ scale: (e.target as HTMLSelectElement).value as MacroScale })}>
-            ${macroScales.map((scale) => html`<option ?selected=${scale === (this.target.scale ?? 'Auto')}>${scale}</option>`)}
+            ${macroScales.map((scale) => html`<option .selected=${scale === (this.target.scale ?? 'Auto')}>${scale}</option>`)}
           </select>
         </label>
         ${this.target.scale === 'Stairs' ? numberField('Steps', this.target.steps ?? 8, 2, 64, 'Number of equal jumps on either side of the home position.', (steps) => this.edit({ steps }), true) : null}

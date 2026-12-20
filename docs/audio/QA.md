@@ -1,10 +1,10 @@
-# Cascɐdè 1.2 · Sound and music
+# WaterfallSim 1.2 · Sound and music
 
 [1.3 levels and listening notes](LEVELS-13.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
-Try [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) for five original dub techno arrangements, or [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=77307a) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
+Try [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) for five original dub techno arrangements, or [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
 
 All 417 scenes produced sound in the stereo test. The largest measured differences between consecutive scenes are now the two sides of [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399). Its quiet droplets and bells leave space for microphone and tab audio during calibration. In the 55 tours, the same two changes were the only steps larger than 6 dB between stable holds.
 
@@ -48,7 +48,7 @@ The earlier comparison uses the archived audio settings. For 39 scenes we repeat
 
 [Continuous playback](TOURS.md) uses both sound decks and the written cue timings. Across the same 52 tours, 81 of 351 measurable changes were above 6 dB before the revisions, including two involving a dropout. Now two are. The current 55 tours covered 7,310 seconds including recording tails. Across 379 exits, the highest sample peak was −8.87 dBFS. After each opening half-second, no 100 ms block fell to −100 dBFS or lower. Six continuous transitions have no stationary hold for a step comparison.
 
-An additional 62 scenes ran for 36 seconds at 48 kHz with a different random seed. The highest sample peak was −10.50 dBFS, with channel differences up to 1.77 dB. We also checked 100% Electronica, First World.wrl and Heather Honey at 44.1 and 96 kHz. These are offline measurements. Moving the camera, live input, personal mixer settings, speakers and headphones can all change the listening experience.
+An additional 62 scenes ran for 36 seconds at 48 kHz with a different random seed. The highest sample peak was −10.50 dBFS, with channel differences up to 1.77 dB. We also checked 300% Electronica, First World.wrl and Heather Honey at 44.1 and 96 kHz. These are offline measurements. Moving the camera, live input, personal mixer settings, speakers and headphones can all change the listening experience.
 
 ## Repeat the checks
 

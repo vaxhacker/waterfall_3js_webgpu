@@ -7,6 +7,10 @@ export const grainFigures: readonly { name: string; steps: readonly (number | nu
   { name: 'Cut glass', steps: [7, null, -12, 10, null, -5, 2, null, 0, 12, null, null, -7, null, 3] },
   { name: 'Ripple canon', steps: [0, 7, 4, 2, 9, 7, 12, null, 11, 7, 4, 9, 2, 0, -5, null] },
   { name: 'Night ferry', steps: [-12, 0, 7, null, -2, 3, 0, -5, 10, null, 5, 3] },
+  // Let a dotted echo fill the rests. The answering phrase clips three
+  // steps off the end, shifting its downbeat against the drum pattern.
+  { name: 'Rain line', steps: [null, 0, 7, null, 2, null, null, -5, 3, 2, null, 10, null, 7, null, null] },
+  { name: 'Red thread', steps: [0, null, 7, 2, null, 3, 10, null, -2, -5, null, 2, 7] },
 ]
 
 export const grainDials = defineDials({

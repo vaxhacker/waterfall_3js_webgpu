@@ -1,4 +1,4 @@
-# Cascɐdè · Finding scenes
+# WaterfallSim · Finding scenes
 
 [Try the library](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene index](CATALOG.md) · [Controls](GUIDE.md#finding-a-scene-by-feel)
 
@@ -15,7 +15,7 @@ The six groups cover **Character**, **Material**, **Place**, **Light**, **Camera
 
 ## Decisions from the instrument review
 
-| What the player wants | Reference | Cascɐdè decision |
+| What the player wants | Reference | WaterfallSim decision |
 | --- | --- | --- |
 | Find a neighbor by character | [Absynth 6](https://docs.native-instruments.com/online-guides/absynth-6-user-guide/en/browser-page) offers a map and a list | Keep visual judgment on the cards. Offer a direct comparison from any scene and an easy return. |
 | Narrow many choices without knowing names | [Komplete Kontrol](https://docs.native-instruments.com/online-guides/komplete-kontrol-manual/en/browser-and-presets.html), [Kontakt](https://docs.native-instruments.com/ni-tech-manuals/kontakt-manual/en/browser-and-presets) and [Analog Lab](https://support.arturia.com/hc/en-us/articles/11077881030556-Analog-Lab-Pro-General-Questions) organize content by several attributes | Separate material, camera and sound. Keep the collection selector and ordinary search available. |

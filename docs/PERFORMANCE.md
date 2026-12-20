@@ -1,6 +1,45 @@
 # Frame timing and Showcase performance
 
-For a low-power computer, [start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and choose **Performance → Laptop**. Click **Battery** for a tighter ceiling. [Device limits](GUIDE.md#device-limits) explains the profiles. Choose Unrestricted before a scored comparison.
+Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for an integrated GPU. [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
+
+## Smaller GPUs in 1.4
+
+The browser test changed all six profiles, switched back to Auto fit and measured the positions of the dialog and its controls. Each stayed in place. A 16K scene request remained capped at a 640-pixel long edge. Reloading retained the manual choice and temporary links respected the lower limits. See [the test](../tests/device-limits.mjs).
+
+The renderer now skips scanned objects outside each face of a local reflection. Across 19 openings with active probe faces, the six views submitted 115,614,891 scan indices, down from 469,270,206. This is a 75.36% reduction for that part of the render. The [comparison](reviews/SCAN-COST.md) covers 231 command frames and 42 readbacks. These results measure submitted geometry and image agreement. Timing on a physical integrated GPU is still open.
+
+Low detail uses a 1024 × 1024 sun map when shadows are enabled. That is one ninth the texel count of the 3072 × 3072 High and Ultra map. Disabled shadows keep only a one-texel binding. The active and cached shadow maps resize together.
+
+### Rain on the Desktop
+
+| Earlier scene | Revised scene |
+| --- | --- |
+| ![Broad curtain, bright mirrored water and two layers of soap bubbles](media/bubbles-orig.webp) | ![Four strands above a clearer pool, with the bubbles still in motion](media/bubbles-new.webp) |
+
+The [revised scene](reviews/CATALOG-14.md#group-06) keeps two layers of refractive soap bubbles moving. The background plants stay still so their sun shadows can be reused. Setting the pool reflection to zero removes its extra mirror pass. The four narrower channels leave the pool bed visible. The same approach gives the fish more room in **Please Move the Mouse**. These are editable scene choices.
+
+| Scene | Change in submitted vertices and indices | Earlier median | Revised median |
+| --- | ---: | ---: | ---: |
+| Rain on the Desktop | −48.2% | 1,123.5 ms | 631.3 ms |
+| Please Move the Mouse | −40.3% | 1,142.6 ms | 788.4 ms |
+
+At High quality over 30 warm frames of Rain on the Desktop, draw calls went from 1,960 to 1,020. Submitted vertices and indices fell from 306,804,690 to 158,785,020. Background shadow refreshes fell from 20 to zero in this interval.
+
+The separate timing run used Dawn and Mesa llvmpipe with two CPU threads at 768 × 432, High. It measured render submission through queue completion in the order new, old, old, new, discarding the first three frames of each run. Each median covers 14 remaining frames per version. These software measurements compare workloads. They cannot predict browser FPS on a laptop or phone.
+
+### Touch screens
+
+The browser uses touch, hover and screen size to select textures at startup. A narrow desktop window keeps its desktop maps. Auto fit starts at High on handhelds with a 1920-pixel long edge ceiling, unless a slower remembered level or software renderer applies. A manual choice stays in this browser. Changing the active render size takes effect immediately. Reopen the page to change the texture allocation.
+
+| Material choice | Per layer | 24-layer RGBA atlas incl. mipmaps | Optional galaxy |
+| --- | ---: | ---: | ---: |
+| Desktop or explicitly Unrestricted | 2048 × 2048 | 512 MiB | 8192 × 4096 |
+| Touch or Laptop | 1024 × 1024 | 128 MiB | 2048 × 1024 |
+| Ultra light or Battery | 512 × 512 | 32 MiB | 2048 × 1024 |
+
+Atlas estimates count pixel storage only. They exclude framebuffer memory, the optional sky texture, simulation buffers and driver allocation overhead. The small sets load the same 25 compact files. The browser resizes them for a 512-pixel atlas. The complete set totals 2,833,388 bytes against 25,059,678 bytes for all high-resolution files. The online build fetches 12 opening layers for Hidden Sanctuary and requests other layers on demand. The single-file edition already includes both sets. If a texture allocation runs out of memory, the loader releases it and tries the next smaller size.
+
+`node tests/texture-budget.test.mjs` checks dimensions, memory fallback and automatic quality behavior. `npm run play -- --test --background --smoke-only --phone` exercised a 390 × 844 touch viewport at device scale 2 in Chrome with WebGPU on SwiftShader. It checked the twelve compact requests, eleven mip levels, a two-finger pinch, pointer release and both screen orientations. Physical phone GPU speed and battery life still require device measurements.
 
 ## Tour levels in 1.3
 

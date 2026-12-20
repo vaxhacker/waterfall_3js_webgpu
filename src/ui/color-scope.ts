@@ -1,22 +1,37 @@
-import { LitElement, html, nothing, svg } from 'lit'
+import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import type { ScopeReader, ScopeReading } from '../gpu/color-scope'
 import { foundation } from './foundation'
 import styles from './styles/color-scope.css'
+import slate from './styles/color-measurements.css'
+
+/** The always-visible image meter is the sole sampler. Its current
+ * histogram follows the user into either chart without rerendering the
+ * surrounding controls or polling the GPU a second time. */
+export class ScopeFeed extends EventTarget {
+  reading: ScopeReading | undefined
+  publish(data?: ScopeReading) {
+    if (this.reading === data) return
+    this.reading = data
+    this.dispatchEvent(new Event('reading'))
+  }
+}
 
 /** Only this display refreshes on GPU samples. A folded window, a hidden
  * tab or a mask preview holds the last reading without issuing new work. */
-export class ColorScopeDisplay extends LitElement {
-  static override styles = [...foundation, styles]
+export class ColorMeasurements extends LitElement {
+  static override styles = [...foundation, slate]
   static override properties = {
     reader: { attribute: false },
-    light: { type: Boolean, reflect: true },
+    feed: { attribute: false },
+    sceneKey: { attribute: false },
     reading: { state: true },
     unavailable: { state: true },
     frozen: { state: true },
   }
   declare reader?: ScopeReader
-  declare light?: boolean
-  declare reading?: ScopeReading
+  declare feed: ScopeFeed
+  declare sceneKey?: string | number
+  declare reading: ScopeReading | undefined
   declare private unavailable?: boolean
   declare private frozen?: boolean
   private ticket = 0
@@ -37,8 +52,15 @@ export class ColorScopeDisplay extends LitElement {
     this.follow()
     super.disconnectedCallback()
   }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('sceneKey')) {
+      this.frozen = this.unavailable = false
+      this.reading = undefined
+    }
+  }
   protected override updated(changes: Map<PropertyKey, unknown>) {
-    if (changes.has('reader') || changes.has('frozen')) this.follow()
+    if (changes.has('reading') || changes.has('feed')) this.feed.publish(this.reading)
+    if (changes.has('reader') || changes.has('frozen') || changes.has('sceneKey')) this.follow()
   }
 
   private follow() {
@@ -65,8 +87,60 @@ export class ColorScopeDisplay extends LitElement {
 
   protected override render() {
     const r = this.reading
-    const pending = this.unavailable ? 'Scope unavailable' : this.reader ? 'Sampling…' : 'Scope paused'
-    if (!r) return html`<small>${pending}</small>`
+    const live = !!this.reader && !this.unavailable && !this.frozen
+    const state = this.frozen ? 'Held' : !this.reader ? 'Paused' : this.unavailable ? 'Offline' : r ? 'Live' : 'Waiting'
+    const total = r?.samples.toLocaleString('en-US')
+    const peak = r && Math.max(...r.hues)
+    const center = peak ? (r!.hues.indexOf(peak) + 0.5) * 360 / r!.hues.length : undefined
+    const percent = (n: number | undefined) => n === undefined ? '—' : (100 * n).toFixed(1) + '%'
+    const hint = 'Graded image before film, bloom and lens effects. Hold the readings to compare as you edit.'
+    return html`<div class="slate" role="group" aria-label="Whole image before film" data-tip=${hint}>
+      <button type="button" class=${live && r ? 'live' : ''} ?disabled=${!r || !this.reader}
+        aria-label=${(this.frozen ? 'Resume' : 'Hold') + ' image readings'} aria-pressed=${!!this.frozen}
+        aria-description=${hint} @click=${() => (this.frozen = !this.frozen)}><i></i>${state}</button>
+      <span class="scope"><b>Whole image</b><span> · pre-film</span></span>
+      <div class="swatches" data-tip="Five image averages from shadows to highlights. Empty intervals borrow the nearest available color.">
+        ${r?.swatches.map((hex) => html`<i style=${'background:' + hex} title=${hex}></i>`)}
+      </div>
+      <span class="peak" data-tip="Center of the most populated hue bin, excluding near grays.">
+        Peak hue <b>${center === undefined ? '—' : +center.toFixed(1) + '°'}</b></span>
+      <span data-tip="Samples below the Color EQ neutral threshold.">Neutral <b>${percent(r?.neutrals)}</b></span>
+      <span data-tip="Samples with at least one linear channel above 1 before film and lens effects.">
+        HDR <b>${percent(r?.highlights)}</b></span>
+      <span class="count"><b>${total ?? '—'}</b> samples</span>
+    </div>`
+  }
+}
+customElements.define('color-measurements', ColorMeasurements)
+
+export class ColorScopeDisplay extends LitElement {
+  static override styles = [styles]
+  static override properties = {
+    feed: { attribute: false },
+    light: { type: Boolean, reflect: true },
+  }
+  declare feed?: ScopeFeed
+  declare light?: boolean
+  private readonly refresh = () => this.requestUpdate()
+  override connectedCallback() {
+    super.connectedCallback()
+    this.feed?.addEventListener('reading', this.refresh)
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.feed?.removeEventListener('reading', this.refresh)
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('feed')) {
+      changes.get('feed')?.removeEventListener('reading', this.refresh)
+      if (this.isConnected) this.feed?.addEventListener('reading', this.refresh)
+    }
+  }
+  get reading() { return this.feed?.reading }
+  protected override render() {
+    const r = this.reading
+    if (!r) return nothing
     const bins = this.light ? r.light : r.hues
     const maximum = Math.max(1, ...bins)
     const n = bins.length
@@ -88,15 +162,7 @@ export class ColorScopeDisplay extends LitElement {
         )}</linearGradient>
       </defs>
       <path fill="none" stroke=${this.light ? 'url(#light)' : 'url(#rainbow)'} stroke-width=".8" d=${path.join('')}/>
-    </svg>
-    <button type="button" class="readout"
-      aria-label=${(this.frozen ? 'Resume ' : 'Hold ') + (this.light ? 'light' : 'hue') + ' scope'}
-      aria-pressed=${!!this.frozen}
-      data-tip="Hold the meter to keep this reading while grading. Click again to resume live samples."
-      @click=${() => (this.frozen = !this.frozen)}>
-      ${this.frozen ? html`<i></i>Held` : this.reader && !this.unavailable ? html`<i></i>${this.light ? 'Light' : 'Hue'}` : pending}
-      <b>·</b> ${gray}% neutral ${this.light ? nothing : html`<span>· ${bright}% HDR</span>`}
-    </button>`
+    </svg>`
   }
 }
 customElements.define('color-scope', ColorScopeDisplay)

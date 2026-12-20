@@ -1,8 +1,12 @@
+import type { MixTiming } from './audio-timing'
+import type { MonitoredVoice, VoiceReading } from './voice'
+import { createVoiceRack } from './voice-rack'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { audioNodes } from './audio-nodes'
+import { audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
+import { createFieldMonitor } from './field-monitor'
 import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
 import { createChant } from './chant'
@@ -10,12 +14,14 @@ import { createCarrier } from './carrier'
 import { createSequencer } from './sequencer'
 import { echoPlayer } from './echo'
 import { createEqualizer } from './equalizer'
+import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
 import { wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
+import { metalCenter, metalDials } from './metal-design'
 import { createSoundscape, createTrails, type SoundScene } from './soundscape'
 import { createReverb } from './reverb'
 import type { AreaResponse } from './environmental-acoustics'
@@ -48,25 +54,6 @@ async function readSound(ctx: BaseAudioContext, file: string, signal: AbortSigna
   const response = await fetch(url, { signal })
   if (!response.ok) throw Error(file)
   return ctx.decodeAudioData(await response.arrayBuffer())
-}
-
-function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
-  const buffer = ctx.createBuffer(2, ctx.sampleRate * (impulse ? 2 : 5), ctx.sampleRate)
-  for (let c = 0; c < 2; c++) {
-    const data = buffer.getChannelData(c)
-    let brown = 0
-    for (let i = 0; i < data.length; i++) {
-      const white = Math.random() * 2 - 1
-      brown = brown * 0.974 + white * 0.14
-      data[i] = impulse ? (brown + white) * Math.exp((-7 * i) / data.length) * 0.06 : brown + white * 0.28
-    }
-    if (impulse) {
-      // Early wall reflections, offset a little between the two ears.
-      for (const t of [0.027, 0.058, 0.094, 0.163])
-        data[Math.round((t + 0.002 * c) * ctx.sampleRate)] = 0.68 - t * 3
-    }
-  }
-  return buffer
 }
 
 function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {
@@ -108,6 +95,7 @@ export function createStudio(
   destination: AudioNode = ctx.destination,
   shared?: ReturnType<typeof soundLibrary>,
   edge?: EdgeReader,
+  readKey?: KeyReader,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -152,9 +140,10 @@ export function createStudio(
   const sum = gain(1)
   const output = gain(0)
   const equalizer = createEqualizer(ctx, 'audio')
-  const tape = tapeRack(nodes, sum, equalizer.input, roomBus.input)
-  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output, tape)
+  const tape = tapeRack(nodes, sum, equalizer.input, roomBus.input, readKey, library)
+  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output, tape, readKey)
   const { inputs } = mixer
+  const instruments = createVoiceRack(nodes, inputs)
   dryBus.output.connect(direct).connect(sum)
   wet.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, roomBus.input)
@@ -211,11 +200,14 @@ export function createStudio(
   wind.start(0, 1.1)
   const cascade = whitewater(nodes, deep, wind, water)
   const field = gain(0)
+  const fieldMonitor = createFieldMonitor(ctx)
   const { substitute } = cascade
   substitute.connect(field).connect(recording.inlet)
   let sample = noise
   const ready = library.recording.then((clip) => {
-    if (!clip || pending.signal.aborted) return
+    if (pending.signal.aborted) return
+    fieldMonitor.loaded(clip)
+    if (!clip) return
     const source = loop(clip.buffer, 1)
     source.loopStart = clip.start
     const fade = gain(0)
@@ -229,9 +221,11 @@ export function createStudio(
   const metal = gain(0)
   const ring = gain(0)
   const carrier = oscillator(620, 'triangle')
-  const resonance = filter('bandpass', 1300)
-  resonance.Q.value = 2.4
-  oscillator(0.41).connect(gain(990)).connect(resonance.frequency)
+  const resonance = filter('bandpass', metalCenter)
+  resonance.Q.value = metalDials.defaults.audioMetalFocus
+  const sweep = oscillator(metalDials.defaults.audioMetalRate)
+  const sweepDepth = gain(metalDials.defaults.audioMetalDepth)
+  sweep.connect(sweepDepth).connect(resonance.frequency)
   oscillator(3.31).connect(gain(84)).connect(carrier.frequency)
   carrier.connect(ring.gain)
   wind.connect(resonance).connect(ring).connect(metal).connect(inputs.Metal)
@@ -302,6 +296,7 @@ export function createStudio(
   function pulse(step: number, time: number, tick: number) {
     const s = design
     const j = step % 16
+    instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) percussion.pulse(s, step, time)
     if (s.audioSynth) sequencer.pulse(s, step, time, tick)
     if (s.audioPulse) soundscape?.pulse(step, time, s.audioRoot)
@@ -345,6 +340,7 @@ export function createStudio(
     wildlife?.schedule(s, now, horizon)
     fire?.schedule(s, now, horizon)
     chant?.schedule(s, now, horizon)
+    instruments.schedule(s, now, horizon)
     nextTick = Math.max(nextTick, now)
     while (nextTick < horizon) {
       const time = nextTick + (step % 2 ? (tick * s.audioSwing) / 100 : 0)
@@ -374,6 +370,7 @@ export function createStudio(
   }
 
   function silence() {
+    instruments.silence()
     ping.stop()
     equalizer.scope.monitor()
     if (timer !== undefined) {
@@ -394,14 +391,16 @@ export function createStudio(
     sceneTime: number,
     area?: AreaResponse,
     impact?: HammerBlow,
+    timing?: MixTiming,
   ) {
     design = s
-    mixer.update(s)
+    mixer.update(s, timing, area)
     dryBus.update(s)
     roomBus.update(s)
     equalizer.update(s)
     percussion.update(s)
     sequencer.update(s)
+    instruments.update(s, sceneTime)
     if (s.audioCarrier) {
       carrierPair ??= createCarrier(nodes, inputs.Carrier, s)
       carrierPair.update(s)
@@ -446,7 +445,10 @@ export function createStudio(
       set(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
     })
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
-    set(carrier.frequency, 4.7 * s.audioRoot)
+    set(carrier.frequency, s.audioMetalRatio * s.audioRoot)
+    set(resonance.Q, s.audioMetalFocus)
+    set(sweep.frequency, s.audioMetalRate)
+    set(sweepDepth.gain, s.audioMetalDepth)
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
@@ -463,8 +465,10 @@ export function createStudio(
     pending.abort()
     chant?.stop()
     carrierPair?.stop()
+    instruments.close()
     nodes.stop()
     grains.close()
+    mixer.close()
     tape.close()
     equalizer.disconnect()
     output.disconnect()
@@ -472,9 +476,19 @@ export function createStudio(
   }
   const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
   return {
-    get ready() { return Promise.all([ready, tape.ready, grains.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, tape.ready, grains.ready, mixer.ready, instruments.ready]).then(() => undefined) },
+    get timing(){return mixer.timing},
+    readVoice(id: MonitoredVoice): VoiceReading | undefined {
+      if (id === 'Chant') return timer === undefined ? undefined : chant?.read()
+      if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
+      return instruments.read(id)
+    },
+    playVoice: instruments.play,
+    insert:mixer.insert,
     tapeMeter: tape.read,
+    tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
+    readField: () => timer === undefined ? undefined : fieldMonitor.read(),
     holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,

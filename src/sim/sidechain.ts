@@ -1,17 +1,14 @@
-import { chainDefaults, type ChainDesign, type ChainSettings } from './sidechain-design'
-import { inputCompressor } from './input-compressor'
-import { tabAudio, tabFailure } from './sidechain-capture'
+import { chainDefaults, type ChainSettings } from './sidechain-design'
+import { analysisGraph, ChainFollower, InputCheck } from './input-detector'
+import { InputSource, type Source, type Request } from './input-source'
+export { ChainFollower, follow } from './input-detector'
 import { areaResponse, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
 import type { Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
-import { GateEnvelope } from './sidechain-envelope'
-import { createEqualizer } from './equalizer'
-import { MusicContrast, MusicWindow } from './music-follow'
 import { AccentMeter } from './music-accent'
-import { detectorLanes, firstSceneLane, sceneMask, sensorIndex } from './scene-signals'
+import { detectorLanes, firstSceneLane, sceneMask, sensorIndex, usesSplitDetector } from './scene-signals'
 import { SceneSensors } from './scene-sensors'
-import { stereoAnalysers } from './audio-nodes'
 export * from './sidechain-design'
 
 export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseObjects' | 'senseRain'
@@ -22,171 +19,10 @@ export interface WaterInput {
   sampleWater(s: Settings, dt: number, sim: Simulation): void
 }
 
-function target(s: ChainDesign, input: number) {
-  const floor = 10 ** (s.chainGate / 20)
-  return Math.max(0, Math.min(1, (input - floor) / (1 - floor))) ** s.chainCurve
-}
-
-function smooth(s: ChainDesign, level: number, previous: number, dt: number) {
-  const time = level > previous ? s.chainAttack : s.chainRelease
-  return previous + (level - previous) * -Math.expm1((-1000 * Math.max(0, dt)) / time)
-}
-
-export function follow(s: ChainDesign, rms: number, previous: number, dt: number) {
-  return smooth(s, target(s, rms * 10 ** (s.chainGain / 20)), previous, dt)
-}
-
-// Runtime state belongs to a single connected source. Older scenes have
-// zero peak blend, transient focus, hold and ADSR mix, preserving the RMS response.
-export class ChainFollower {
-  constructor(private readonly accent?: AccentMeter) {}
-  readonly envelope = new GateEnvelope()
-  private readonly music = new MusicContrast()
-  private average = 0
-  private hold = 0
-  private continuous = 0
-  level = 0
-  input = 0
-
-  sample(s: ChainDesign, rms: number, peak: number, dt: number, weight = 1) {
-    if (dt <= 0) return this.level
-    const energy = rms + (peak - rms) * (s.chainPeak / 100)
-    // Subtract a slow-moving baseline before trim and clipping. Onsets can
-    // still stand out against a loud backing track. Reset faster in the gaps.
-    const excess = this.music.shape(s, energy, this.average, dt)
-    const memory = energy > this.average ? 0.14 : 0.07
-    this.average += (energy - this.average) * -Math.expm1(-dt / memory)
-    this.input = weight * excess * 10 ** (s.chainGain / 20)
-    this.accent?.sample(energy, this.input >= 10 ** (s.chainGate / 20), dt)
-    const triggered = this.envelope.sample(s, this.input, dt)
-    const next = target(s, this.input)
-    if (next >= this.continuous) this.hold = s.chainHold / 1000
-    else {
-      // A render frame can straddle the start of the release.
-      this.hold = Math.min(this.hold, s.chainHold / 1000)
-      const held = Math.min(this.hold, dt)
-      this.hold -= held
-      dt -= held
-    }
-    this.continuous = smooth(s, next, this.continuous, dt)
-    this.level = this.continuous + (triggered - this.continuous) * (s.chainAdsr / 100)
-    return this.level
-  }
-}
-
-function micFailure(error: unknown) {
-  const name = error && typeof error === 'object' && 'name' in error ? error.name : ''
-  switch (name) {
-    case 'NotAllowedError':
-    case 'SecurityError':
-      return 'Microphone access is blocked. Open the site controls beside the address bar and allow or reset Microphone. Reload, then choose Connect mic. If still blocked, check microphone access for your browser in system settings.'
-    case 'NotFoundError':
-    case 'OverconstrainedError':
-      return 'No microphone found. Plug one in or select another input in your device settings, then choose Connect mic.'
-    case 'NotReadableError':
-    case 'AbortError':
-      return 'The microphone could not start. Close other apps using it, check your input device, then choose Connect mic.'
-    default:
-      return 'Microphone unavailable. Check your browser and system microphone settings, then choose Connect mic.'
-  }
-}
-
-// Analysis has a separate graph. Never route the microphone or file to
-// the speakers, the recording bus or the saved scene.
-function analysisGraph(source: AudioNode, settings: ChainSettings, external: boolean) {
-  const ctx = source.context
-  const high = ctx.createBiquadFilter()
-  const low = ctx.createBiquadFilter()
-  high.type = 'highpass'
-  low.type = 'lowpass'
-  high.Q.value = low.Q.value = -3
-  const eq = createEqualizer(ctx, 'chain')
-  // Duplicate mono before splitting so a single microphone keeps its
-  // calibrated level. Stereo channels contribute power independently.
-  low.channelCountMode = 'explicit'
-  low.channelCount = 2
-  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low, 0.155)
-  let history: MusicWindow | undefined
-  const insert = external ? inputCompressor(eq.output, high) : undefined
-  if (!external) eq.output.connect(high)
-  let lowCut = 0
-  let highCut = 0
-  function update(s: ChainSettings, initial = false) {
-    eq.update(s)
-    insert?.update(s)
-    const lo = Math.min(s.chainLow, s.chainHigh, ctx.sampleRate / 2)
-    const hi = Math.min(Math.max(s.chainLow, s.chainHigh), ctx.sampleRate / 2)
-    if (initial) {
-      high.frequency.value = lo
-      low.frequency.value = hi
-    } else {
-      if (lowCut !== lo) high.frequency.setTargetAtTime(lo, ctx.currentTime, 0.012)
-      if (highCut !== hi) low.frequency.setTargetAtTime(hi, ctx.currentTime, 0.012)
-    }
-    lowCut = lo
-    highCut = hi
-  }
-  update(settings, true)
-  high.connect(low)
-  source.connect(eq.input)
-  // A suspended real-time context returns its last block indefinitely.
-  // Offline renders deliberately inspect each completed block at a suspension.
-  const live = () => ctx.state === 'running' || 'startRendering' in ctx
-  return {
-    source,
-    get eqScope() {
-      return live() ? eq.scope : undefined
-    },
-    pause() {
-      history = undefined
-    },
-    sample(s: ChainSettings, follower: ChainFollower, dt: number, lanes?: readonly ChainFollower[]) {
-      if (!live()) {
-        history = undefined
-        follower.sample(s, 0, 0, dt)
-        if (lanes) for (const lane of lanes) lane.sample(s, 0, 0, dt)
-        return
-      }
-      update(s)
-      if (s.chainAdapt > 0 || lanes) {
-        history ??= new MusicWindow(ctx.sampleRate, samples.length)
-        history.read(s, meters, samples, ctx.currentTime, dt, follower, lanes, start)
-        return
-      }
-      history = undefined
-      let sum = 0
-      let peak = 0
-      for (const meter of meters) {
-        meter.getFloatTimeDomainData(samples)
-        for (let i = start; i < samples.length; i++) {
-          const x = samples[i]!
-          sum += x * x
-          peak = Math.max(peak, Math.abs(x))
-        }
-      }
-      follower.sample(s, Math.sqrt(sum / (2 * (samples.length - start))), peak, dt)
-    },
-    get reduction() {
-      return live() ? (insert?.reduction ?? 0) : 0
-    },
-    disconnect() {
-      // The retired mixer has already detached all outputs on close.
-      if (ctx.state !== 'closed') source.disconnect(eq.input)
-      insert?.disconnect()
-      eq.disconnect()
-      high.disconnect()
-      low.disconnect()
-      disconnect()
-    },
-  }
-}
-
-type Source = 'Mic' | 'Tab' | 'File' | 'Mix' | 'Water'
 type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'audioGlueMix' | 'audioGlueSource'>>
 
 function splitRequested(s: InputFrame) {
-  const key = s.audioGlueSource ?? 0
-  if (s.audioGlueMix && key > 1 && key <= firstSceneLane) return true
+  if (usesSplitDetector(s)) return true
   for (const target in s.chainLanes) {
     const key = target as Parameter
     if (s.chainLanes[key]! < firstSceneLane && ((s.routes?.[key] ?? 0) & 16)) return true
@@ -254,6 +90,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   private clearWater() {
     this.pickup = this.waterSim = undefined
     this.power = this.peak = 0
+    this.energy = { rms: 0, peak: 0 }
   }
   resetWater() {
     this.clearWater()
@@ -319,20 +156,30 @@ export class Sidechain extends EventTarget implements WaterInput {
     if (sim) this.scene?.sample(s, dt, sim, this.pickup, peak)
     this.power = this.peak = 0
     if (!main) return
-    this.follower.sample(s, this.pickup?.rms ?? level, this.pickup?.peak ?? peak, dt)
+    this.energy.rms = this.pickup?.rms ?? level
+    this.energy.peak = this.pickup?.peak ?? peak
+    this.follower.sample(s, this.energy.rms, this.energy.peak, dt)
+    const test = this.checking === this.active ? this.test : undefined
+    if (test) test.follower.sample(test.calibrated(s), this.energy.rms, this.energy.peak, dt)
     if (lanes) {
       for (let i = 0; i < lanes.length; i++) {
         const source = this.pickup?.lanes?.[i]
         // Contacts-only mode bypasses the room and the two flow sensors.
-        lanes[i]!.sample(s, source?.rms ?? (i === 1 ? level : 0), source?.peak ?? (i === 1 ? peak : 0), dt)
+        const rms = source?.rms ?? (i === 1 ? level : 0)
+        const maximum = source?.peak ?? (i === 1 ? peak : 0)
+        lanes[i]!.sample(s, rms, maximum, dt)
+        if (test) test.lanes[i]!.sample(test.calibrated(s), rms, maximum, dt)
       }
     }
     this.depth = s.chainDepth
     this.value = (this.level * this.depth) / 100
   }
   private serial = 0
-  private owned: AudioContext | undefined
-  private media: MediaStream | undefined
+  private energy = { rms: 0, peak: 0 }
+  private active: InputSource | undefined
+  private waiting: InputSource | undefined
+  private checking: InputSource | undefined
+  test: InputCheck | undefined
   private graph: ReturnType<typeof analysisGraph> | undefined
   private follower = new ChainFollower(this.onsets)
   inputs: { id: string; label: string }[] = []
@@ -359,7 +206,27 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
     this.dispatchEvent(new Event('devices'))
   }
-  mode: Source | undefined
+  get mode(): Source | undefined {
+    const mode = this.active?.mode
+    return mode === 'Example' ? undefined : mode
+  }
+  get identity() { return this.test ?? this.active }
+  get label() { return this.active?.label }
+  get suspended() { return (this.checking ?? this.active)?.suspended }
+  get pending() { return this.waiting?.mode }
+  get testing() { return this.checking?.mode }
+  get testLabel() { return this.checking?.label }
+  get candidate() { return !!this.checking && this.checking !== this.active && this.testing !== 'Example' }
+  get sampleRate() { return (this.checking ?? this.active)?.source?.context.sampleRate }
+  get error() { return this.message && this.message !== this.label ? this.message : '' }
+  get incoming() {
+    const input = this.checking ?? this.active
+    return input?.mode === 'Water' ? this.energy : input?.read()
+  }
+  releaseMeter() {
+    this.active?.releaseMeter()
+    this.checking?.releaseMeter()
+  }
   message = ''
   value = 0
   constructor(
@@ -385,156 +252,124 @@ export class Sidechain extends EventTarget implements WaterInput {
   get stage() {
     return this.follower.envelope.stage
   }
-  private notify(text: string) {
-    this.message = text
+  // UI state can change without switching a live detector. Only a real
+  // handoff disarms a tour, updates physics bindings or mutes playback.
+  private readonly refresh = () => this.dispatchEvent(new Event('request'))
+  private notify(message: string) {
+    this.message = message
     this.dispatchEvent(new Event('status'))
+  }
+  async resume() {
+    try {
+      await (this.checking ?? this.active)?.resume()
+    } catch {
+      this.message = 'The input clock is still suspended. Reconnect the source.'
+    }
+    this.refresh()
+  }
+  private retire() {
+    if (this.mode === 'Mic')
+      navigator.mediaDevices?.removeEventListener?.('devicechange', this.refreshDevices)
+    this.device = this.deviceMessage = ''
+    this.graph?.disconnect()
+    this.active?.close()
+    this.graph = this.active = undefined
+    if (!this.scene) this.clearWater()
+  }
+  private clearCheck() {
+    this.test?.graph?.disconnect()
+    if (this.checking !== this.active) this.checking?.close()
+    this.test = this.checking = undefined
+    this.waiting?.close()
+    this.waiting = undefined
+  }
+  cancel() {
+    ++this.serial
+    this.clearCheck()
+    this.message = this.label ?? ''
+    this.refresh()
   }
   disconnect() {
     ++this.serial
-    if (this.mode === 'Mic')
-      navigator.mediaDevices?.removeEventListener?.('devicechange', this.refreshDevices)
+    this.clearCheck()
+    this.retire()
     this.inputs = []
-    this.device = this.deviceMessage = ''
-    for (const track of this.media?.getTracks() ?? []) track.stop()
-    this.graph?.disconnect()
-    if (this.owned && this.owned.state !== 'closed') void this.owned.close()
-    this.media = this.graph = this.owned = undefined
-    this.mode = undefined
     this.resetLevels()
-    if (!this.scene) this.clearWater()
     this.notify('')
   }
-  async connect(mode: Source, file?: File, device = '') {
-    this.disconnect()
-    if (mode === 'Water') {
-      this.mode = mode
+  private ended(input: InputSource) {
+    const reason = input.mode === 'Tab' ? 'Tab sharing ended.' : 'Audio input disconnected.'
+    if (input === this.active) {
+      if (this.checking === input) this.clearCheck()
+      this.retire()
       this.resetLevels()
-      this.notify('Water impacts active')
+      this.notify(reason)
+    } else if (this.waiting === input || this.checking === input) {
+      ++this.serial
+      this.clearCheck()
+      this.message = reason
+      this.refresh()
+    }
+  }
+  private preview(input: InputSource) {
+    this.active?.releaseMeter()
+    this.test = new InputCheck(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix')
+    this.checking = input
+    this.refresh()
+  }
+  testActive() {
+    if (!this.active) return
+    this.clearCheck()
+    this.preview(this.active)
+  }
+  private activate(input: InputSource) {
+    if (input.mode === 'Example') return
+    if (input.mode === 'Mix' && this.mix() !== input.source) {
+      input.close()
+      this.message = 'Playback changed. Reconnect Mix from Input.'
+      this.refresh()
       return
     }
-    if (mode === 'Mic') {
-      if (globalThis.isSecureContext === false) {
-        this.notify(
-          'The microphone needs a secure page. Open Cascɐdè over HTTPS or on localhost, then choose Connect mic.',
-        )
-        return
-      }
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        this.notify(
-          'This page cannot request a microphone. Open it directly in a browser with microphone support, or use Audio file.',
-        )
-        return
-      }
+    // Build the new graph before touching either the current clock or its
+    // media stream. No async gap in the final handoff.
+    const graph = input.source ? analysisGraph(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix') : undefined
+    this.retire()
+    this.active = input
+    this.graph = graph
+    this.resetLevels()
+    if (input.mode === 'Mic' && typeof navigator.mediaDevices?.enumerateDevices === 'function') {
+      this.device = input.device
+      navigator.mediaDevices.addEventListener?.('devicechange', this.refreshDevices)
+      this.refreshDevices()
     }
-    if (
-      mode === 'Tab' &&
-      (globalThis.isSecureContext === false ||
-        typeof navigator === 'undefined' ||
-        !navigator.mediaDevices?.getDisplayMedia)
-    ) {
-      this.notify(
-        'Tab sharing needs HTTPS or localhost and a browser that supports screen sharing. You can also choose a loopback input.',
-      )
-      return
-    }
-    const id = this.serial
-    this.mode = mode
-    this.notify(
-      mode === 'Mic'
-        ? 'Waiting for the microphone. Choose Allow if prompted.'
-        : mode === 'Tab'
-          ? 'Choose a tab and enable Share tab audio in the browser picker.'
-          : 'Connecting…',
-    )
+    this.notify(input.label)
+  }
+  useCandidate() {
+    const next = this.checking
+    if (!next || !this.candidate) return
+    this.test?.graph?.disconnect()
+    this.test = this.checking = undefined
+    this.activate(next)
+  }
+  async connect(mode: Request, file?: File, device = '', testOnly = false) {
+    const id = ++this.serial
+    this.clearCheck()
+    const input: InputSource = new InputSource(mode, () => this.ended(input), this.refresh)
+    this.waiting = input
+    this.message = ''
+    this.refresh()
     try {
-      let source: AudioNode
-      if (mode === 'Mix') {
-        const mix = this.mix()
-        if (!mix) {
-          this.mode = undefined
-          this.notify('Enable Cascɐdè audio first.')
-          return
-        }
-        source = mix
-      } else {
-        const ctx = new AudioContext()
-        this.owned = ctx
-        if (mode === 'Mic' || mode === 'Tab') {
-          // Start the audio clock and picker together, before any await
-          // can consume the transient activation of the button press.
-          const ready = ctx.resume().then(
-            () => true,
-            () => false,
-          )
-          const api = navigator.mediaDevices
-          const media = await (mode === 'Tab'
-            ? tabAudio(api)
-            : api.getUserMedia({
-                audio: {
-                  echoCancellation: false,
-                  noiseSuppression: false,
-                  autoGainControl: false,
-                  ...(device ? { deviceId: { exact: device } } : {}),
-                },
-              }))
-          if (id !== this.serial) {
-            for (const track of media.getTracks()) track.stop()
-            return
-          }
-          this.media = media
-          for (const track of media.getTracks())
-            track.addEventListener(
-              'ended',
-              () => {
-                if (id !== this.serial) return
-                this.disconnect()
-                this.notify(mode === 'Tab' ? 'Tab sharing ended.' : 'Audio input disconnected.')
-              },
-              { once: true },
-            )
-          if (!(await ready)) throw Error('Audio clock unavailable')
-          if (id !== this.serial) return
-          if (!media.getTracks().length || media.getTracks().some((track) => track.readyState === 'ended'))
-            throw Error('Input disconnected')
-          source = ctx.createMediaStreamSource(media)
-          if (mode === 'Mic' && typeof api.enumerateDevices === 'function') {
-            this.device = device || media.getTracks()[0]?.getSettings?.().deviceId || ''
-            api.addEventListener?.('devicechange', this.refreshDevices)
-            this.refreshDevices()
-          }
-        } else {
-          await ctx.resume()
-          if (id !== this.serial) return
-          if (!file) throw Error('Missing audio file')
-          const buffer = await ctx.decodeAudioData(await file.arrayBuffer())
-          if (id !== this.serial) return
-          const player = ctx.createBufferSource()
-          player.buffer = buffer
-          player.loop = true
-          player.start()
-          source = player
-        }
-      }
-      this.graph = analysisGraph(source, this.base?.() ?? chainDefaults, mode !== 'Mix')
-      this.notify(
-        mode === 'File' && file
-          ? file.name
-          : mode === 'Mix'
-            ? 'Cascɐdè mix'
-            : mode === 'Tab'
-              ? 'Tab audio active'
-              : 'Microphone active',
-      )
+      await input.open(this.mix, file, device)
+      if (input !== this.waiting) return
+      this.waiting = undefined
+      if (mode === 'Example' || (testOnly && mode !== 'Water')) this.preview(input)
+      else this.activate(input)
     } catch (error) {
-      if (id !== this.serial) return
-      this.disconnect()
-      this.notify(
-        mode === 'Mic'
-          ? micFailure(error)
-          : mode === 'Tab'
-            ? tabFailure(error)
-            : 'Could not open this source.',
-      )
+      input.close()
+      if (id !== this.serial || (this.waiting && input !== this.waiting)) return
+      this.waiting = undefined
+      this.message = input.failure(error)
+      this.refresh()
     }
   }
   tick(s: InputFrame, dt: number) {
@@ -543,11 +378,16 @@ export class Sidechain extends EventTarget implements WaterInput {
       const source = this.mix()
       if (!source) return this.disconnect()
       if (source !== this.graph.source) {
+        if (this.active) {
+          if (this.active === this.checking) this.cancel()
+          this.active.releaseMeter()
+          this.active.source = source
+        }
         this.graph.disconnect()
         this.resetLevels()
         this.graph = analysisGraph(source, s, false)
       }
-    } else if (this.owned?.state === 'closed') {
+    } else if (this.active?.source?.context.state === 'closed') {
       this.disconnect()
       this.notify('Audio input disconnected.')
       return

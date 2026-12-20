@@ -9,6 +9,13 @@ type Dial = readonly [
   unit: string,
   help: string,
 ]
+/** Keep the slider, automatic macro span, modulation and scene
+ * transitions in the same coordinate system for wide positive ranges. */
+export function logarithmicDial(key: string) {
+  return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'orreryYear' ||
+    key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod'
+}
+
 type Catalog = Record<string, Dial>
 type Range = readonly [string, number, number, number, string]
 export function defineDials<const T extends Catalog>(entries: T) {

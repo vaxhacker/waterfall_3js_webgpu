@@ -1,8 +1,235 @@
-# Cascɐdè studio checklist
+# WaterfallSim studio checklist
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
+[Studio map](../STUDIO-MAP.md) · [Detailed idea archive](../IDEAS.md) · [Review notebook](../REVIEW-IDEAS.md) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
+
+## Local 1.4 work
+
+**Public 1.3.0 remains live.** Preview 5 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
+
+### Water and landscape checks from the latest playtest
+
+- [x] Compare the left outlet of Emerald Falls from the front and three side angles. Share the ledge collision path across quality levels and texture styles.
+- [ ] Inspect the edges of that collision for spray, foam, gaps and penetration during flow changes.
+- [ ] Rebuild the thin ice at First Snow and check that flowing water stays visible.
+- [ ] Stabilize the distant bright ridge in The Pale Choir during camera movement.
+- [ ] Check the right edge of Before the Plunge for a leaf caught in the landing zone.
+- [ ] Fit the liquid-metal landing in Mirror Test to each ribbon and the water surface.
+- [ ] Replace thin caps at Temple of Tides with supported stonework and add adjustable climbing wildflowers to ruins.
+- [ ] Give the pond editable lilies, blossoms, frogs and pond scum. Check fireflies in the same shot.
+- [ ] Add a swimming pool device with a 1980s pool brochure design. Include liminal pools, industrial basins, finish, lighting and water controls. Check collision and appearance in each.
+
+### Catalog review
+
+[Per-scene checklist](../reviews/CATALOG-14.md) · 455 scenes in 65 collections. Each of the twelve groups receives a separate Astra 6.3 Max review of sound and picture. Check entries only after reviewing real render evidence.
+
+- [ ] Compare opening frames, musical roles, continuity, peaks and unnecessary noise. Record changes and reasons to preserve a scene.
+- [ ] Verify every changed recipe and replay the tour handoffs. Compare the final list against the live catalog so no scene can silently disappear.
+- [x] Rename the scene and tour to **300% Electronica**. Preserve old scene, tour and custom cue links.
+- [x] Rendered **Black Mass** and **Altar of Ice** with the upright star.
+- [x] Put device profiles in one stable selector. Check Ultra light, Detail 30, automatic quality and manual overrides across scenes and restarts.
+
+### Screen effects, mobile and Drop
+
+- [x] Add water-led transitions to the normal transition controls. Verify the shader against real wet and dry pixels, both with and without an active filter, and preserve exact endpoints.
+- [ ] Offer the new morph recipes in tours and verify them from the quick picker.
+- [x] Use compact material maps on small touch screens. Verify Chrome at 390 × 844 with touch zoom, rotation and all 12 opening layers loaded over HTTP.
+- [ ] Check a physical Android phone and iPhone for frame time, temperature and memory pressure.
+- [x] Provide direct tour file download and import alongside existing JSON text transfer.
+- [x] Give [Screensavers](../VIDEO.md#screensavers) a Windows 3.1 panel and one on/off switch. Verify that switching off restores the scene and that edits survive.
+- [x] Give [Liminal Spaces](../VIDEO.md#liminal-spaces) a live architectural editor with its own bypass.
+- [x] Put film and grain together in [Darkroom](../VIDEO.md#darkroom) with a preview and instant stock selection.
+- [x] Build a joystick and T-bar into [Glitch & Bash](../VIDEO.md#glitch--bash). Check two-axis control, wet mix, independent video filters, mouse, keyboard and touch.
+- [x] Test the two video monitors together. Switching a program updates both. Closing Screensavers keeps the console live.
+- [x] Test Rubber duck in Drop for impact, buoyancy, righting, collision, reflection and saved state. Choose it in Chrome and check the radius at the clicked point.
+- [x] Fix the highest crane shot of The Gilded Shoal. Sample the first 60 seconds every 50 ms, including the second pass of the camera.
+
+### Current pass · mixer and window behavior
+
+- [x] **One strip, one rack.** Choose a strip by name. Remove Channel and Device dropdowns. Stack devices vertically in signal order, including both returns and the pinned Master. No duplicate signal controls.
+- [x] **Device headers.** Double-click to fold or expand only that device. Support touch, keyboard and visible focus. Power works independently. A fold, channel change or EQ jump never writes a setting or changes playback.
+- [x] **Remember each rack.** Visit a return and come back to the same view. Retain scroll position, collapsed devices and channel settings. Search can reveal a folded control.
+- [x] **Direct EQ.** Each strip has its own live response curve and EQ shortcut. One click selects the channel and reveals its full EQ. Check Stereo, Mid/Side, Left/Right, both curves, eight bands, solo, filters, Q, spectrum, bypass, modulation, presets and isolated audio output.
+- [ ] **Instrument design.** Include Field as a high-end portable recorder. Check Birds, Crickets, Grains, Euclidean beats, Reverb and all remaining sources per the detailed list below.
+- [x] **Simulation toggle.** Compare paused WebGPU images and camera projection after toggling, dragging and folding. Check compact placement and restoration.
+- [x] **Shared components.** Use typed Lit elements for rack devices, strip EQ, preset selection and instrument controls. Keep component styles scoped and verify touch layouts and keyboard operation.
+- [x] [Independent Astra 6.3 Max test audit](../reviews/TEST-AUDIT-14.md). Five deliberately broken builds exposed gaps. Added checks for each and corrected a timing defect of up to 5.033 mm. The full assembled run is separate.
+
+### Feature overview
+
+The studio uses the same approach for water, color and sound. Open a named instrument, touch the thing it models and see the result. The instrument has its own visual design. Its movable Lit window, help, automation, presets, pins and keyboard gestures are shared. A window can never switch on audio, grant input permission, load a scene or stop the instrument by closing. Sound stays generative.
+
+| Requested feature | Where it stands | What demonstrates completion |
+| --- | --- | --- |
+| VST-style water and sound apps | One Apps menu, shared instruments on the mixer strips | Shape droplets, strike a pan or move a fader on the painted ravine. Compare it with the live scene and output. |
+| The other instruments | Divine Moment of Truth, Rainmaker, AW-TEKHER11 and SP1R1TB0X integrated locally | Four distinct instruments, with editable programs and generative sound on their own strips |
+| Mixer, effects and audio input | Each strip has a rack. The first integrated Chrome audio run passed 80 checks including both returns and the limiter. | Balance sources, edit a strip, send to a return, test a music source and see latency without losing the Master |
+| Color, dropper and Simulation | Direct material correction and panel changes local | Visible, reversible edits under every theme, including dormant and absent targets |
+| Waterfall and lighting design | Local scene reflections and backlighting now reach the falling sheet. Updated ice surfaces share the same material across the banks. | Follow one stream from the lip to a wet rock and the pool, with the same lighting during an orbit |
+| Macros, A/B, scenes and tours | Core tools public. Performance studies and new cue review local | Stable blends, audio transitions, modulations and programmable scenes across the catalog |
+| World simulation | Hemp, hard floors, orbits, tides and impact fixes local. Autonomous weather, flood memory and underwater camera remain open | Compare dry and flooded land, a complete storm, lunar tides, low gravity and refraction through the waterline |
+| Library, export and identity | Current tag search public. WaterfallSim brand and credits local | Preserve saved links, discover controls and keep generated sound on compatible recordings |
+| Separate studies | Twitch and the arrangement timeline | Design documents only. Slit scan and time stop remain deferred. |
+
+### New requests and field reports
+
+- [x] **Grade scene.** Remove the temporary tint notice. Click once, verify shadows at 18%, midtones at 12% and highlights at 18%, unchanged status text and a stationary control.
+- [x] **Glitch & Bash.** A live video processor shares its output and settings with the scene. Test timebase, channel offsets, damaged blocks, bit inversion, bypass, instant presets, fold and cleanup.
+- [x] **Neon contours.** Control mountain lines, banks, the water grid, falling streams, palm fronds and the striped sun separately. Test each layer against a paused capture, turn it off and confirm a repeatable image.
+- [x] **Prisms of Winter.** Test the two sets of sundogs, methane double bow and changing orbital light. Review [optical measurements](../reviews/ALIEN-OPTICS.md) and all three audio transitions.
+- [x] **Heat shimmer.** Control amplitude, drift, cell size and the height of the warm air. Start at zero in existing scenes.
+- [x] **Instrument coverage.** Preview 4 passed all 328 toolbar layouts. The Lit inspector found 5,323 settings and 5,188 modulation routes with no missing paths.
+- [x] **Future Sound of Manchester.** Review seven rendered openings and measure all seven transitions across a 241-second browser render. Peak −11.08 dBFS. Check every choice against the public control catalog.
+- [x] **Neon Current.** Review seven scenes. Peak −11.43 dBFS across 172 seconds in the browser. The musical checks measure generated output, separate from a human listening session.
+- [x] **Tiny Acid.** Four new generative programs on Synth. Keep the 21 old pattern IDs. Exercise extreme resonance and held chords.
+- [x] **Converter.** [Master resolution and clock controls](../audio/CONVERTER.md), eight scoped programs, bypass and live measurements. First integrated audio run passed all 88 checks.
+- [x] **Multitap.** [16 stereo taps](../audio/MULTITAP.md) on Return A. Preserve the original Stereo bank, measure arrival times, draw six lanes and inspect every tap.
+- [x] **Pressure & flight.** Add a log pressure slider and five editable conditions. Check 7,920 reference states for cooling, ice, vapour and remaining liquid, then check drag, targeting, rendering data, saved links and morphs.
+- [x] [Lunar Falls](../reviews/LUNAR-FLIGHT.md). Reviewed the opening frame, a narrow live pressure editor and five separate GPU readbacks with reversible changes.
+- [x] **Grains and Chant.** Test standalone and strip views in Chrome. Return via A without losing a changed setting. Confirm the live graph has measurable output with each editor closed.
+- [x] **Every sound source.** Use the same source editor through Apps and its strip, retain the generator, routing and signal when changing views, and keep Master power separate.
+
+- [x] **Reflections on the falling water.** Sample nearby banks and fixtures in the sheet itself, with sharp reflections on clear lips and softened highlights over air pockets and spray. Check water and mercury against the sky-only result, shared capture cost, folds, movement, previews and photo tiles.
+- [x] **Möbius surfaces and metallic rain.** Test the seam and normals at all 13 twist settings, pointing and pouring through the hole, drip timing, pool hits, scene restores, capture faces, resource bounds and allocation release. See [liquid form checks](../../tests/liquid-forms.test.mjs).
+- [x] **Simulation framing.** Hide and restore Simulation on a paused WebGPU scene with no changed RGB samples, camera or picking projection. Check N, dragging, scroll, section state, compact folding and docking.
+
+- [x] **The Waterfall Co.** Separate original company artwork and “The brightest and best in waterfall simulation technologies, today and tomorrow.” in Help → Credits. Retain the app logo and byline everywhere else.
+
+- [x] **Chillwave and synthwave.** Distinct waterfall presets with generative sound, editable macros, scene tags and a playable sequence. Check light, water silhouette, audio continuity and visual transitions. No hidden effects. See **Neon Current**. Its seven cues include **Brïn Éo** and **Fields of Perihelion**.
+
+- [ ] Centralize the WaterfallSim name, logo, byline and download names. Update display copy, artwork, docs, installers and build outputs. Preserve old links, saves, presets and file readers. Offer the fictional Waterfall Co. credits in Help.
+- [x] Keep the [idea index](../IDEAS.md), [25 waterfall references](../reviews/WATERFALL-REFERENCES.md) and approval numbers together. Keep studies separate from release scope.
+- [x] Review [A/B performance](../reviews/AB-EXPRESSIVE.md), [rock skipping](../reviews/SKIP-QUALITY.md), [dropped objects and filling](../reviews/DROP-FILL.md). Track implementation and tests separately.
+- [x] [Nothing but Rings](../reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
+- [x] [Hard floor](../HARD-FLOOR.md). Deduct the water in skip spray from the surface. In a sealed test basin the worst error after nine skips was below 0.05 mL, including drops still airborne.
+- [x] Carry river wakes through speed changes and reversals. Use the moving centres for both surface and sound.
+- [x] [Research waterfall rendering, game rivers and compute methods](../../reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). See the [follow-up measurements](../reviews/RIVER-FLIGHT.md) for updated numbers.
+- [x] Match the cross-section of the linked river to the outlet. Check normal flux including sideways motion over 100 sections.
+- [x] Launch beads from the moving sheet and check velocity, zero drag and size-dependent drift directly in the shader.
+- [x] Give each GPU impact its own tick. Compare grid values across five frame schedules, including eight outfalls.
+- [ ] Compare continuous arrival pulses, rock contact and foam under varying flow. Measure optical stability and real hardware speed.
+- [x] [The Two Operators](../reviews/FALLING-LIGHT.md). Test fixed lamp positions, separate backlighting from atmosphere and render the lit sheet from multiple angles. Keep direct fixture placement in the shared light editor.
+- [x] [Photoreal surfaces research](../../reports/Photoreal%20waterfall%20surfaces.md) with controlled native 4K stone-map tests.
+- [x] [Sundog Passage](../reviews/GLACIER.md). Match the ice on scanned and generated rocks at the same world scale. Inspect an identical pair of 1792 px frames, tune the lighting and verify 18 renders of individual controls.
+- [ ] Compare against higher-density scan data at the same world scale. Measure shimmer in motion.
+- [x] [VST history and contemporary practice, Reaktor, Max and Absynth](../../reports/VST%20instrument%20design%20through%20time.md).
+- [ ] Review all instrument layouts against working gestures and sound feedback.
+- [ ] Glue lookahead dropdown with Off, 1 ms and 10 ms. Verify phase alignment, timing, self and external detectors, latency changes and resilient bypass. Show real audio latency and health in Performance where supported.
+
+- [x] **SKYYB0X1000.** A separate visual instrument with a wide, live view of the active sky. Draw on the view from a stadium suite. Use direct controls for horizon, light, upper atmosphere and sky type, with a visible connection to each change. Preserve the shared scene and avoid adding a second set of sky settings.
+
+### Instrument windows requested for 1.4
+
+- [x] **Shared behavior.** Keep the current generative playback model. Raising a source level brings it into the mix when audio is enabled. Opening a window only inspects it. Never enable global audio, capture a mic, unmute a strip or start a tour from an instrument. Existing deliberate silence, tempo, pause, solo, mute and volume settings must hold.
+- [x] **Individual design reviews.** Assign each of the following seven windows its own Astra Max designer. Give each a distinct visual identity and a visible connection between each gesture and its result. Share the Lit window frame, keyboard, responsive layout, typed controls, scoped preset picker, help, pinning, A–D and SC. Leave all values editable. No separate score editor.
+- [x] **Droplets.** Separate movable and foldable window. Show the actual drop profile changing in real time, a scale and a live range of generated beads. Edit the shape directly. Match simulation, paused close-ups and preview. Check on narrow screens, reduced motion and software WebGPU.
+- [x] **Steel pan.** A pitched percussion instrument with a playable pitch layout and an optional generative rhythmic pattern. Start with the current level and timing conventions. Verify voicing, rhythm, touch, routing, CPU use and bounded output.
+- [x] **Didgeridoo.** A continuous wind instrument with playable drone, mouth shape, breath and rhythmic accents. Keep a sustained note possible. Verify timbre, transitions, layering, routing and bounded output.
+- [x] **Divine Moment of Truth.** Give the existing two-tone carrier its own instrument display. Expose pitch, detuning, beat motion, glide, sweep, spread, overtone and level in one place. Preserve the existing scene, independent sound and links.
+- [x] **Rainmaker.** A generative rainstick instrument. Let a tilt release a visible stream of beads over pins. Shape the rattle, body and bead flow. Offer a slow continuous rocking motion. Leave scene weather and external audio unchanged. Verify synchronization, settling, sustained motion and performance.
+- [x] **AW-TEKHER11.** Design a live patch-style generative IDM instrument. Let interacting clocks, changing rhythms, transients, timbre and bounded feedback produce an evolving performance. Distinguish adjustable nodes from decorative signal flow.
+- [x] **SP1R1TB0X.** A simulated scanning radio with generated static, swells, whistles and interference, a drifting frequency display and tunable dynamics. Never require audio capture, streams or broadcasts.
+- [ ] Test each instrument in isolation and together, across cue changes, A/B blends, saved links, loads, LFO and sidechain use. Verify closing a window does not silence a running instrument. Check no duplicate generator, clock or parameter state.
+- [x] One **Apps** dropdown with a shared instrument directory. Narrow layouts keep it in the waterfall menu. Test 328 toolbar cases and actual open, fold, restore and close actions on all seven editors.
+- [x] Local Droplets, Steel pan and Didgeridoo windows. Component checks include actual offline DSP renders, responsive interaction and scoped presets. Verify active scenes and real audio transitions separately.
+
+- [x] Local preview 2 adds Divine Moment of Truth, Rainmaker, AW-TEKHER11 and SP1R1TB0X. Check that opening, folding and closing all seven windows preserves scene values, playback and pause.
+- [x] Browser interface pass for preview 2 found 5,214 editable controls, including 5,079 with modulation routing. Track the remaining hint quality and listening checks separately.
+
+### Current review queue
+
+- [x] Serve the first local preview in isolation. Render Hidden Sanctuary in WebGPU, pin grass, compare live brightness, saturation, hue and restore pixels, check height and palette gating, then exit to Orbit. The [eyedropper review](../reviews/EYEDROPPER.md) records this workflow. The older automated window walkthrough still needs its Color navigation updated.
+- [x] Capture proposals for the [Waterfall Designer](../REVIEW-IDEAS.md), visual first impressions and environmental instruments. Treat the proposals separately from the approved release.
+- [ ] **Eyedropper first.** Compare public and local layouts, independently review the grass workflow, remove unrelated destinations, preserve the sample and prove the three adjustments change the selected material. Check a mixed edge, an absent material, a mask, bypass, keyboard, phones and ramp sampling.
+- [x] **Capacitor Beach.** [Measure sphere flicker across 11 scenes](../reviews/SPHERES.md). Record the motion gains and sharpness costs of the fix.
+- [x] Rebuild all nine Living Score cues through the UI, including loop, timing, transition shape, Master volume policy and audio sidechains. Document the recipe and test the saved tour.
+- [x] **Acid Test No. 5.** Test the tour panel under its 3.11 Hot Dog theme. At five widths down to 320 px the cue preview no longer moves Play when the number of thumbnails changes.
+- [x] [Review the A/B workflow](../reviews/AB-PERFORMANCE.md) against live video mixers and the Octatrack. Evaluate preview, output, editing scope and continuous gestures. Keep the exploration separate from implementation.
+- [x] [Add a direct light position and aim editor](../reviews/LIGHTING.md) to existing key, fill and rim controls. Expose failure and restoration behavior beside each visible bulb. Check glare, dynamic range and a steady reduced-motion setting.
+- [ ] Measure and reduce temporal shimmer. Evaluate temporal reconstruction after fixing the scene, compare controlled native and scaled frames and document the DLSS boundary.
+- [ ] **Color.** Keep global grading here, give the EQ a direct instrument display, preserve all sample and ramp transfers at the destination, and keep window geometry stable. Show the effect of each setting on the live picture.
+- [ ] **Mixer and Input.** Complete the channel strip build, live input test and workflow review below. Compare each field with the 1.3 baseline before removing a duplicate.
+- [x] Remove the duplicate Device limits command from Parameters. Keep limits in Performance. Make resolution a passive readout, remove duplicate studio launchers.
+- [x] Clarify Living Score in the README with a direct link and a menu path.
+- [x] Commission an Astra Max study of high fidelity surface scans, practical shader techniques, licensing, temporal stability, performance, asset size and before/after trials on the actual falls.
+- [ ] **Window behavior.** Fold on double-click of empty title space. Keep header controls independent. Drive fixed-size Mixer and Color icons with measured audio and scene color. Respect reduced motion.
+
+### Instruments and routing
+
+- [ ] Put the destination and labeled parallel sends on the source strip. Expose independent returns and pinned Master with meters and vertical levels. Preserve mute, solo, monitoring and levels during selection and device changes.
+- [ ] Show power, owner, preset dropdown and active controls directly on each device. Avoid duplicate parameter rows. Put A–D and SC under the knob. Support keyboard, touch, errors and clear bypass states.
+- [ ] Audio EQ with sharp live spectrum, editable bands, M/S, solo, scale, adaptive Q and scoped presets. Keep input EQ and output EQ distinct. Place the detector source on Glue. Keep speed, warble, hiss, distortion and pre/post tube processing on Tape.
+- [x] Complete the [21-product D16 research pass](../../reports/D16%20plugins%20for%20WaterfallSim.md).
+- [ ] Integrate the original in-app devices. Cover D16’s current catalog, early digital conversion, asymmetric tube shaping and a 16-line multi-tap sequencer. Independent delay sends and feedback controls must remain safe under modulation.
+- [ ] ’80s room device with impulse spaces and tails. Expressive Chant vowel control. Keep the Euclidean rings and add a playable velocity pattern, compact acid voice, granular sound and probability sequence ideas. Verify clock, edits, scene recall and sound output.
+- [ ] Distinct Input workspace. Connect mic or a shared audio tab, test before routing, identify clipping or silence, show pre-compression and level, edit EQ, use music-friendly follower presets, disconnect cleanly.
+- [ ] Verify shared-element morphs including the lip and sound transitions. Report any outstanding quality or performance limits. Keep old links and current presets usable.
+
+### Worlds and art
+
+- [ ] Separate lunar sky cycle, light, reflections, eclipses and tidal controls from the low-gravity lunar waterfall, vacuum, vapor and freezing model. Document the approximation and verify independent operation.
+- [x] Integrate authored hemp and other plant variations and six new scenes. Check the [score review](../audio/SCORE-13.md) for the 436 scene sound pass.
+- [x] Integrate the [solid floor model](../HARD-FLOOR.md) with water, drainage and impacts.
+- [ ] Verify the integrated controls for both systems and review all openings, including sound and transitions, after the strip changes.
+- [ ] Independent rendered asset pass, including the Mayan temples and each prop family. Prioritize grounding, material detail, silhouettes and credible light. Keep the style controls reproducible across scenes. Compare frames before and after changes.
+- [x] Separate Astra Max studies for first impressions, Waterfall Designer, A/B performance, environmental sound and the lighting model. Record ideas and evidence in the [review notebook](../REVIEW-IDEAS.md).
+- [ ] Review 1990s screensaver interactions for useful principles. Preserve the user’s exclusions. No unrequested clip-art props or new modes.
+- [ ] Verify previously removed content stays out. This includes Write a Figure, phase controls, the dishes, clockwork, train and plumbing scenes, maze and laser effects. Keep any saved experiments outside the app.
+
+### Engineering and previous commitments
+
+- [ ] Consolidate shared Lit components and scoped CSS. Use typed patches and idiomatic strict TypeScript. Test that presets and routing are recoverable from public controls. Add regression cases for changing themes, resizing, focus and slow devices.
+- [ ] Rerun the usability and parity audit and an independent defect pass. Include the release checklist, docs, screenshots and measured limits. Keep study findings separate from a real user session.
+- [ ] Preserve deferred scope. The streaming and timeline requests were research. Slit scan and time stop remain deferred. Global multi-path undo is also deferred.
+
+### Additional work in the local review
+
+- [ ] **Instrument recall.** Source, processor and water instruments apply the selected preset immediately. Verify one atomic edit per selection and no unrelated audio power or level changes. Keep broad sound and scene transactions distinct.
+- [x] **Return navigation.** Select an instrument, visit Return A or B, then reselect its strip. Restore that instrument and its scroll position without touching its settings.
+- [ ] **Signal chain.** Fixed Return A echo, Return B reverb and a master output with EQ, Glue, Tape and limiting. Individual bypass and parallel compression. Preserve old projects and reject doubled dry paths.
+- [ ] **Instrument art and interaction.** All 20 source strips. Birds as a tropical aviary. Crickets with a Japanese listening cage. Euclidean beats with lapis, agate and pearl inlays on slate and a dedicated visual review. Grains as an industrial instrument with its current features. Reverb as a 1980s rack. Give the other sources distinct, legible controls. Keep Apps and Mixer on the same state.
+- [ ] **Automatic quality.** Aim for the highest sustainable quality at actual canvas size. Do not override saved limits. Test recovery from a stall, slow devices, laptop ceilings and device changes.
+
+- [ ] **Color.** Apply a preset on selection. Keep the plot stable, show live measurements and support custom color picking in the same view. Verify broad and material-specific changes against pixels.
+
+- [x] **Floating liquid forms.** [Compare reflected surfaces](../reviews/FALLING-LIGHT.md) and verify contacts and drips through all 13 twist settings. Keep the camera and picking path through the opening.
+- [x] **Mechanical orrery.** [Test orbital motion](../reviews/ORRERY.md), inclination, time direction, conjunction, eclipse, illumination and tide against the controls available to every scene.
+- [ ] **Planetary optics and terrain.** Compare a pair of 22° sundogs, an independent pair around a second sun, methane rainbows and unfamiliar frozen landscapes. Validate the optics, lighting, preset settings, loading, replay and performance. Include scene proposals and document the limits of the model.
+- [ ] **Test depth.** Run deterministic tests, randomized extremes, saved-scene round trips, GPU images at different times and live interaction tests for these additions.
+
+## Implementation evidence
+
+The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416). This section covers the separate working copy. A checked study is evidence for the design only. Each implementation and its tests are tracked separately.
+
+### A predictable workflow
+
+- [x] Record the [1.3 audio walkthrough](../audio/WORKFLOWS-13.md) with 77 steps and 184 preset choices. Record the [Live reference study](../audio/ABLETON-UX.md) and agree on [design principles](../UX-PRINCIPLES.md).
+- [x] Trace all 308 Color fields. Measure layout movement at three viewport widths and record ineffective settings. Review other controls for the same errors.
+- [x] Draft the [catalog plan](../PARAMETER-CATALOG-PLAN.md). Include owners, dependencies, units, scope, interactions and synonyms.
+- [x] Share Lit title motion and the existing launcher across Simulation and the studio windows. Remove reset from the header. Use Quick for active scene settings.
+- [ ] Test all breakpoints, focus, dragging, Home to dock, hide and restore, long scenes and stable edits at the default.
+- [ ] Keep direct edits on the selected material. Remove unrelated destinations and global side effects from the probe. Check grass pixels and scope.
+- [ ] Stabilize Color. Put material controls beside their effects, suppress inactive adjustments, explain inactive search matches. Verify pixel changes, preview cleanup and responsiveness.
+- [ ] Fix unsafe side effects in river, dye, routes, sound, tours and preset changes. Separate preset selection, application, comparison, navigation and destructive edits.
+- [ ] Make metadata searchable, use it from shared Lit components, verify paths and tooltips including control dependencies.
+
+### Sound and recording
+
+- [x] Model per-channel device keys and wire the signal path. Pass the existing 59 audio checks.
+- [ ] Deliver linked strips with source power, mute, solo, pan, sends, returns, level and pinned Master. Keep instrument, return and output changes local.
+- [ ] Use one EQ, Glue and Tape editor per selected owner. Verify two-curve M/S, detector, band audition, processing order, high resolution and low overhead.
+- [ ] Validate the Input workflow, preview and routing against music. Meter the source independently and explain silence.
+- [ ] Keep generated sound in compatible video and replay exports. Check decoded output and keep external capture private.
+
+### Art, physics and release
+
+- [ ] Review all existing scenes for composition, sound, transitions and consistency. Verify the new scenes too. Keep controls public and reproducible.
+- [ ] Judge water and vegetation comparisons, contact, whitewater and shimmer. Record realism priorities and rendering limits.
+- [x] Add separately controllable plant shapes, flowers, materials and hemp forests with new original presets.
+- [ ] Distinguish checkered water from a hard surface. Verify impact spray, pooling, drainage, hard contact and buoyancy together.
+- [ ] Run lint, strict TypeScript, unit, browser, GPU and audio tests. Inspect screens at narrow and wide widths. Report limitations and remaining issues.
+- [ ] Publish tested changes to main and Pages. Confirm the public build ID and every file in the build manifest.
 
 ## Maintenance
 
@@ -114,6 +341,8 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Held for later
 
-- [x] [Optional timeline inside Edit tour](../TOUR-TIMELINE.md). Research and mockups only.
+- [ ] **Several releases later.** Branching, multi-step undo and redo across the app with a global history. Preserve the existing local controls during 1.4. No history development in this release.
+
+- [x] [Optional timeline inside Edit tour](../TOUR-TIMELINE.md). Research and mockups only. The timing strip covers scene order, holds, transitions and play position. Optional per-scene envelopes are a separate open design question.
 - [ ] Slit scan and time-stop experiments remain deferred.
 - [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](../PERFORMANCE.md#full-size-photo-checks) passed.

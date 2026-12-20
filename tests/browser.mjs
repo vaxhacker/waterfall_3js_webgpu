@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
   const welcome = process.argv.includes('--welcome')
+  const phone = process.argv.includes('--phone')
   const paste = process.argv.includes('--paste')
   if (paste && process.platform !== 'linux') throw Error('Cross-tab paste requires isolated headless Linux')
   const controlsOnly = process.argv.includes('--controls')
@@ -36,9 +37,11 @@ export async function smokeTest(url) {
   })
   try {
     const page = await browser.newPage({
-      hasTouch: process.argv.includes('--probe'),
+      hasTouch: phone || process.argv.includes('--probe'),
+      isMobile: phone,
+      deviceScaleFactor: phone ? 2 : 1,
       reducedMotion: tour || welcome ? 'no-preference' : 'reduce',
-      viewport: tour || welcome ? { width: 820, height: 556 } : { width: 1440, height: 900 },
+      viewport: phone ? {width:390,height:844} : tour || welcome ? { width: 820, height: 556 } : { width: 1440, height: 900 },
     })
     // SwiftShader may spend tens of seconds finishing a single frame on CI.
     page.setDefaultTimeout(120000)
@@ -58,6 +61,11 @@ export async function smokeTest(url) {
     // Exercise the new-visitor path separately in the cold startup test.
     // Most interaction tests start from the returning visitor’s quiet scene.
     if (!welcome) await page.addInitScript(() => localStorage.setItem('cascade.welcome.v1', 'seen'))
+    if (phone) {
+      await (await import('./phone-browser.mjs')).checkPhone(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (welcome) {
       await (await import('./welcome-browser.mjs')).checkWelcome(page, url)
       assert.deepEqual(errors, [])
@@ -67,6 +75,9 @@ export async function smokeTest(url) {
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
     const optics = process.argv.includes('--optics')
+    const orrery = process.argv.includes('--orrery')
+    const skybox = process.argv.includes('--skybox')
+    const bash = process.argv.includes('--bash')
     const bench = process.argv.includes('--benchmark')
     const pictures = process.argv.includes('--pictures')
     const desktop = process.argv.includes('--desktop')
@@ -78,7 +89,9 @@ export async function smokeTest(url) {
     const probe = process.argv.includes('--probe')
     const photo = process.argv.includes('--photo')
     const sessions = process.argv.includes('--sessions')
+    const color = process.argv.includes('--color')
     const compact =
+      color ||
       sessions ||
       photo ||
       limits ||
@@ -94,9 +107,13 @@ export async function smokeTest(url) {
       bench ||
       captureMode ||
       library ||
+      orrery ||
+      skybox ||
+      bash ||
       optics ||
       tour ||
       process.argv.includes('--music-live') ||
+      process.argv.includes('--source-windows') ||
       process.argv.includes('--actions') ||
       process.argv.includes('--compact')
     if (compact) {
@@ -115,6 +132,22 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (bash) {
+      await (await import('./bash-browser.mjs')).checkBashBrowser(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (orrery || skybox) {
+      if (skybox) await (await import('./skybox-browser.mjs')).checkSkyboxBrowser(page)
+      else await (await import('./orrery-browser.mjs')).checkOrreryBrowser(page)
+      const fixture = 'https://cascade.test/'
+      await page.route(fixture, route => route.fulfill({ contentType: 'text/html', body: '<body></body>' }))
+      await page.goto(fixture)
+      if (skybox) await (await import('./skybox-gpu.mjs')).checkSkyboxGPU(page)
+      else await (await import('./orrery-gpu.mjs')).checkOrreryGPU(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (photo || sessions) {
       if (photo) await (await import('./photo-browser.mjs')).checkPhoto(page)
       if (sessions) await (await import('./macro-sessions-browser.mjs')).checkSessions(page)
@@ -131,6 +164,11 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
+    if (process.argv.includes('--source-windows')) {
+      await (await import('./source-windows.mjs')).checkSourceWindows(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (process.argv.includes('--music-live')) {
       await (await import('./actions.mjs')).checkMusicWindow(page)
       assert.deepEqual(errors, [])
@@ -138,6 +176,11 @@ export async function smokeTest(url) {
     }
     if (process.argv.includes('--actions')) {
       await (await import('./actions.mjs')).checkActions(page)
+      assert.deepEqual(errors, [])
+      return
+    }
+    if (color) {
+      await (await import('./color-browser.mjs')).checkColorWindow(page)
       assert.deepEqual(errors, [])
       return
     }
@@ -242,24 +285,29 @@ export async function smokeTest(url) {
       await page.getByRole('tooltip').waitFor({ timeout: 3000 })
       await studio.getByRole('button', { name: 'Close', exact: true }).click()
       await button('Splash settings').click()
-      await button('Lotus').click()
+      await page.getByLabel('Splash patterns preset', { exact: true }).selectOption({ label: 'Lotus' })
+      await button('Apply Splash patterns preset').click()
+      assert.equal(await app.evaluate((el) => el.lab.settings.burstJets), 12)
       await button('Test burst').click()
       assert.ok(await app.evaluate((el) => el.lab.sim.bodies.length > 50))
       await button('Close splash settings').click()
       await (await import('./mic-controls.mjs')).checkMicControls(page)
-      await button('Open mixer · L').click()
+      await page.getByRole('button',{ name:'Mixer',exact:true }).click()
       await page.getByRole('group', { name: 'Drone channel' }).waitFor()
-      const drone = button('Activate Drone source')
-      if (await drone.isVisible()) await drone.click()
+      const drone = page.getByRole('switch', { name: 'Drone source', exact: true })
+      if (await drone.getAttribute('aria-checked') !== 'true') await drone.click()
       assert.ok(await app.evaluate((el) => el.lab.settings.audioPad > 0))
-      await button('Enable audio').click()
-      await button('Mute audio').click()
+      const masterPower = page.getByRole('switch', { name: 'Master audio', exact: true })
+      await masterPower.click()
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.audio.state === 'running')
+      await masterPower.click()
       await page.screenshot({ path: '.cache/sim-audio.png' })
       await button('Close Channel mixer').click()
       console.log('Seeded studio, splash, fake mic, silent WAV input and drone playback passed')
       await button('World').click()
       await button('Particles & fog').click()
-      await button('Firestorm').click()
+      await page.getByLabel('Particles and fog preset', { exact: true }).selectOption({ label: 'Firestorm' })
+      await button('Apply Particles and fog preset').click()
       await button('Advance one step (.)').click()
       await button('Campfire & steam').click()
       await button('Douse fire').click()
@@ -362,23 +410,30 @@ export async function smokeTest(url) {
       }
       await button('Probe').click()
       await page.mouse.click(510, 452)
-      await page.waitForTimeout(3000)
-      console.log(
-        'Probe',
-        await page
-          .locator('cascade-lab')
-          .evaluate((el) => [el.pinned, el.pinning, el.reading?.label, el.lab.probe]),
-      )
+      const probe = page.locator('scene-probe')
+      await probe.getByRole('region', { name: 'Pinned scene probe' }).waitFor()
+      const hex = await probe.locator('.reading b').innerText()
+      assert.match(hex, /^#[0-9a-f]{6}$/i)
+      assert.equal(await page.locator('color-console').count(), 0)
       await page.screenshot({ path: '.cache/probe-check.png' })
-      const pin = page.locator('scene-probe color-studio')
-      await pin.getByRole('button', { name: 'Water', exact: true }).click({ timeout: 25000 })
-      await pin.getByRole('button', { name: 'Apply sample to Water' }).click()
+      await probe.getByRole('button', { name: 'Close probe' }).click()
+      await probe.waitFor({ state: 'detached' })
+
+      // The destination owns the transfer. Sampling alone cannot modify a
+      // global tint or open another studio.
+      await page.keyboard.press('g')
+      const color = page.locator('color-console')
+      await color.getByRole('tab', { name: 'Tints' }).click()
+      await color.getByLabel('Tint destination').selectOption('Water')
+      await color.getByLabel('Color source').selectOption('last')
+      assert.equal((await color.evaluate((el) => el.sample)).toLowerCase(), hex.toLowerCase())
+      await color.getByRole('button', { name: 'Set Water tint' }).click()
       await page.waitForFunction(() => document.querySelector('cascade-lab').lab.settings.tintWaterAmount > 0)
-      await pin.getByRole('button', { name: 'Grade scene' }).click()
+      await color.getByRole('button', { name: 'Tint shadows, midtones & highlights' }).click()
       await page.screenshot({ path: '.cache/grade-pin.png' })
-      await button('Unpin').click()
-      await button('Probe').click()
-      console.log('Pinned sample and graded water')
+      await page.keyboard.press('Escape')
+      await color.waitFor({ state: 'detached' })
+      console.log('Pinned sample, transferred from Color and graded the water')
       await page.locator('.scene').press('Enter')
       await page.getByLabel('Search presets').fill('lunar falls')
       await button('Morph to Lunar Falls').press('ArrowDown')
@@ -408,7 +463,9 @@ export async function smokeTest(url) {
         ['Oil', 277, 1.47],
       )
       await button('Advance one step (.)').click()
-      await button('Reset preset').click()
+      await page.locator('.scene').press('Enter')
+      await page.getByLabel('Search presets').press('Enter')
+      await page.locator('preset-browser').waitFor({ state: 'detached' })
       await button('Render').click()
       await button('Light & time').click()
       await button('Afterglow').click()
@@ -499,14 +556,14 @@ export async function smokeTest(url) {
         await page.locator('.scene').getByText(title, { exact: true }).waitFor()
         assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), look)
       }
-      await button('Minimize controls').click()
+      await button('Close Simulation').click()
       for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
         await page.setViewportSize({ width, height: 800 })
         const chooser = await page.locator('.chooser').boundingBox()
         const utilities = await page.locator('.utilities').boundingBox()
         assert.ok(chooser.x + chooser.width <= utilities.x, 'Chooser overlaps utilities at ' + width)
         const tools = await page.locator('.readouts').boundingBox()
-        const neighbor = await page.locator(width <= 810 ? '.reopen' : '.dock').boundingBox()
+        const neighbor = await page.locator('.dock').boundingBox()
         assert.ok(
           tools.x + tools.width <= neighbor.x || tools.y + tools.height <= neighbor.y,
           'Readout overlap at ' + width,
@@ -604,7 +661,7 @@ export async function smokeTest(url) {
       await button('Photo (Shift+P)').click()
       await button('Save PNG (C)').click()
       const capture = await shot
-      assert.match(capture.suggestedFilename(), /^Cascɐdè-.*png$/)
+      assert.match(capture.suggestedFilename(), /^WaterfallSim-.*png$/)
       await capture.saveAs('.cache/snapshot.png')
       await button('Turn world upside down (I)').click()
       await button('View / copy scene JSON (J)').click()
@@ -662,7 +719,7 @@ export async function smokeTest(url) {
     await page.getByText('Wave travel').waitFor()
     await button('Stones & balls').click()
     await page.locator('flow-select select').last().selectOption('Rubber')
-    await button('Minimize controls').click()
+    await button('Close Simulation').click()
     await button('Next preset').click()
     await page.getByText('Ember Grotto', { exact: true }).waitFor()
     console.log('Switched landscapes and applied advanced controls')
@@ -702,7 +759,7 @@ export async function smokeTest(url) {
     await page.setViewportSize({ width: 390, height: 844 })
     await button('Simulation').click()
     await page.screenshot({ path: '.cache/mobile.png' })
-    await button('Minimize controls').click()
+    await button('Close Simulation').click()
     await button('Skip').click()
     await page.mouse.click(182, 570)
     await page.keyboard.press('h')

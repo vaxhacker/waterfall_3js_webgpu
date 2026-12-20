@@ -43,7 +43,7 @@ export const musicTour: Tour = {
   loop: true,
   openMacros: true,
   cues: [
-    shot('100% Electronica', kickTest, 13, 0, {
+    shot('300% Electronica', kickTest, 13, 0, {
       spray: 31, flow: 7.2, toeLift: 1.08, glowInk: 0.12, glowInkHue: 323, push: 0.075,
     }),
     shot('The Dreaming Reef', colourOrgan, 16, 24, {

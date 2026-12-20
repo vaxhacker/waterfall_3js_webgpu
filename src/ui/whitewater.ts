@@ -3,6 +3,7 @@ import type { ParameterBankSpec } from './parameter-bank'
 
 export const sprayBank: ParameterBankSpec = {
   title: 'whitewater',
+  instant: true,
   help: 'Choose a starting point for the fall and plunge pool. Recipes adjust bubble structure and lifetime. The main Foam and Mist levels stay where you set them.',
   recipes: waterRecipes,
   base: { ...whitewater.defaults, foamLife: 1 },
@@ -11,6 +12,14 @@ export const sprayBank: ParameterBankSpec = {
     {
       title: 'Crest & light',
       fields: ['crestRoll', 'crestClarity', 'crestRefract', 'crestGlint', 'fallThickness', 'fallScatter'],
+    },
+    {
+      title: 'Local reflections',
+      fields: ['sheetLocal', 'sheetBlur', 'sheetRipple', 'sheetHaze', 'sheetLuster'],
+    },
+    {
+      title: 'Backlit water',
+      fields: ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs'],
     },
     {
       title: 'Breakup & aeration',

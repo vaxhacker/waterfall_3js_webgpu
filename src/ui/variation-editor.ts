@@ -130,8 +130,8 @@ export class VariationEditor extends LitElement {
         ${
           lib.takes.length
             ? html`<select aria-label="Edit personal variation" @change=${(e: Event) => this.select(+(e.target as HTMLSelectElement).value)}>
-          <option value="-1" ?selected=${!chosen}>New variation</option>
-          ${lib.takes.map((t, i) => html`<option value=${i} ?selected=${i === this.selected}>${t.name}</option>`)}
+          <option value="-1" .selected=${!chosen}>New variation</option>
+          ${lib.takes.map((t, i) => html`<option value=${i} .selected=${i === this.selected}>${t.name}</option>`)}
         </select>`
             : nothing
         }

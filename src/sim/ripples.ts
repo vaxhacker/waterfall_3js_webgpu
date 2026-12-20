@@ -1,3 +1,4 @@
+import { poolTide } from './orrery'
 import type { Settings } from './settings'
 
 export const rippleDefaults = {
@@ -65,7 +66,8 @@ function smooth(a: number, b: number, x: number) {
 // Bound the search band for ray tests and airborne spray. Beyond it no
 // crest can reach the body, so large pours need few trigonometric samples.
 export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
-  if (!s.ripple) return 0
+  const tide = s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0
+  if (!s.ripple) return tide
   let wakes = 0
   for (let j = 0; j < rings.length; j += 4) {
     const size = rings[j + 3]!
@@ -73,14 +75,14 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
     if (size && age < 2.6) wakes += Math.sqrt(size) * Math.exp(-age * 1.8)
   }
   const swell = (s.swell * (0.077 + 0.018 * s.harmonic)) / (1 + 0.61 * Math.log10(1 + s.viscosity))
-  return (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
+  return tide + (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
 }
 
 // The four long waves in common.wgsl and eight travelling rings in
 // pool.wgsl are available at each physics tick, even without a GPU.
 // The finer capillary grid remains on the device.
-export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array) {
-  if (!s.ripple) return 0
+export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolTide(s,t)) {
+  if (!s.ripple) return tide
   function swell(dx: number, dz: number, k: number, rate: number) {
     const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
     const angle = k * (x * dx + z * dz) - t * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k)
@@ -115,5 +117,5 @@ export function poolDisplacement(s: Settings, t: number, x: number, z: number, r
       (1 - ice)
     height += (Math.sin(phase) + 0.46 * s.rippleEcho * Math.sin(phase * 0.53 - 2 * age)) * magnitude
   }
-  return height * (s.ripple / 100) * (1 - s.iceGlaze * smooth(0.35, 0.96, ice))
+  return tide + height * (s.ripple / 100) * (1 - s.iceGlaze * smooth(0.35, 0.96, ice))
 }

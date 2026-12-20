@@ -1,4 +1,6 @@
+import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
+import type {ChannelId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
@@ -24,9 +26,15 @@ export class FallsAudio {
     if (this.starting) return 'starting'
     return this.enabled && this.studio ? this.studio.ctx.state : 'off'
   }
+  readonly readVoice = (id: MonitoredVoice) => this.state === 'running' ? this.studio?.readVoice(id) : undefined
+  readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
+    if (this.state === 'running') this.studio?.playVoice(id, note, velocity)
+  }
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
+  readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined
   readonly meterLevels: MeterReader = (id) =>
     this.state === 'running' && this.studio ? this.studio.meterLevels(id) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
@@ -34,8 +42,24 @@ export class FallsAudio {
   readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
+  insert(id:ChannelId){return this.state==='running'?this.studio?.insert(id):undefined}
   get eqScope() {
     return this.state === 'running' ? this.studio?.eqScope : undefined
+  }
+  /** Context estimates and graph compensation are different quantities.
+   * Querying them must never start a context or imply a hardware round trip. */
+  get timing() {
+    if (!this.enabled || !this.studio) return undefined
+    const { ctx, timing } = this.studio
+    return {
+      rate: ctx.sampleRate,
+      base: ctx.baseLatency,
+      output: ctx.outputLatency,
+      worklets: !!ctx.audioWorklet,
+      sources: timing.sources,
+      returns: timing.returns,
+      master: timing.master,
+    }
   }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
@@ -47,6 +71,12 @@ export class FallsAudio {
   }
   get keyTap() {
     return this.studio?.keyTap
+  }
+  get converter() {
+    return this.state === 'running' ? this.studio?.converter : undefined
+  }
+  get limiter() {
+    return this.state === 'running' ? this.studio?.limiter : undefined
   }
   get glue() {
     return this.state === 'running' ? this.studio?.glue : undefined

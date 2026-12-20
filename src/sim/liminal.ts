@@ -475,9 +475,10 @@ export const hallTerrain = [
   'hallSigns',
 ] as const satisfies readonly (keyof typeof liminal.defaults)[]
 export function excavated(s: Settings) {
-  return s.hallBays > 0 && s.hallCut > 0
+  return !s.hallBypass && s.hallBays > 0 && s.hallCut > 0
 }
-export function liminalUniforms(s: Settings) {
+export function liminalUniforms(settings: Settings) {
+  const s = settings.hallBypass ? liminal.defaults : settings
   const rad = Math.PI / 180
   return [
     s.hallBays,

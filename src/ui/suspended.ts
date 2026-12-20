@@ -2,12 +2,16 @@ import { sphereRecipes, suspension } from '../sim/suspended'
 import type { ParameterBankSpec } from './parameter-bank'
 
 export const sphereBank: ParameterBankSpec = {
-  title: 'suspended spheres',
-  help: 'Use Pour, Drop, Splash or Skip to strike a lens. Pin it with Probe to focus the camera.',
+  title: 'suspended spheres and ribbons',
+  instant:true,
+  help: 'Ribbon count turns the first spheres into hoops. Set one half twist for a Möbius band. Aim through its opening or strike the edge.',
   base: suspension.defaults,
   recipes: sphereRecipes,
-  fields: ['orbCount', 'orbRadius', 'orbSpread', 'orbSatellites', 'orbSeed'],
+  fields: ['orbCount', 'orbRibbons', 'orbRadius', 'orbDrip', 'orbSpread', 'orbSatellites', 'orbSeed'],
   groups: [
+    {title:'Ribbons and Möbius bands', fields:['orbHalfTurns','orbBandWidth','orbBandDepth','orbBandTilt','orbBandYaw','orbBandPhase','orbBandTurn','orbBandRoll']},
+    {title:'Dripping',fields:['orbDripRadius','orbDripSites','orbDripLength','orbDripVar','orbDripSpread','orbDripKick']},
+    {title:'Surface shimmer',fields:['orbShimmer','orbShimmerSize','orbShimmerHz']},
     {
       title: 'Lip & river',
       recipes: [
@@ -73,6 +77,7 @@ export const sphereBank: ParameterBankSpec = {
         'orbRefraction',
         'orbDispersion',
         'orbMirror',
+        'orbLocal',
         'orbRough',
         'orbFilm',
         'orbFilmDepth',

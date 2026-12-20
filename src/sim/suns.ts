@@ -1,5 +1,7 @@
 import { defineDials } from './dials'
+import { distantStar, type OrreryFrame } from './orrery'
 import type { Settings } from './settings'
+import { bowSource } from './water-light'
 
 export const suns = defineDials({
   sunBPower: [
@@ -9,7 +11,7 @@ export const suns = defineDials({
     5,
     0.01,
     '×',
-    'Set the intensity of a second distant light. Zero switches off the disc and its contribution to surfaces.',
+    'Set the intensity of a second distant light. Zero removes its disc, reflections, sundogs and rainbows.',
   ],
   sunBAzimuth: [
     -18,
@@ -64,7 +66,16 @@ export const suns = defineDials({
     3,
     0.01,
     '×',
-    'Scale the secondary diffuse and specular lighting independently of its visible surface.',
+    'Light surfaces, ice crystals and spray from the second sun. Zero leaves only its disc and corona.',
+  ],
+  sunBTrack: [
+    0,
+    'Second sun tracking',
+    -2,
+    2,
+    0.01,
+    '×',
+    'With Orrery on, 1 follows the stars from the bearing and altitude at day zero. Zero holds the disc in place. Negative reverses the drift.',
   ],
   sunCPower: [
     0,
@@ -128,7 +139,16 @@ export const suns = defineDials({
     3,
     0.01,
     '×',
-    'Control light from the third sun on surfaces independently of its sky brightness.',
+    'Light surfaces, ice crystals and spray from the third sun. Zero leaves only its disc and corona.',
+  ],
+  sunCTrack: [
+    0,
+    'Third sun tracking',
+    -2,
+    2,
+    0.01,
+    '×',
+    'With Orrery on, 1 follows the stars from the bearing and altitude at day zero. Zero holds the disc in place. Negative reverses the drift.',
   ],
 })
 export const sunRecipes = {
@@ -162,28 +182,73 @@ export const sunRecipes = {
 } satisfies Record<string, Partial<Settings>>
 
 const rad = Math.PI / 180
-export function sunsUniforms(s: Settings) {
-  const pack = (id: 'B' | 'C') => {
-    const az = s[`sun${id}Azimuth`] * rad,
-      alt = s[`sun${id}Alt`] * rad
+const wedge = Math.PI / 3
+
+// Minimum deviation for a 60° vertical prism, in the horizontal plane.
+// Bravais' effective index grows with source elevation. At grazing
+// incidence there is no longer a ray through the two faces.
+// https://www.guntherkonnen.com/documents/61/1983_polintdistrhalos_JOSA.pdf
+export function parhelionAzimuth(altitude: number, haloAngle = 22, indexShift = 0) {
+  const n = 2 * Math.sin((haloAngle * rad + wedge) / 2) + indexShift
+  const cos = Math.cos(altitude * rad)
+  const ray = 0.5 * Math.sqrt(1 + (n * n - 1) / (cos * cos))
+  return ray < 1 ? (2 * Math.asin(ray) - wedge) / rad : undefined
+}
+
+type StarId = 'B' | 'C'
+export function companionAt(s: Settings, id: StarId, frame?: OrreryFrame) {
+  return distantStar(s, s[`sun${id}Azimuth`], s[`sun${id}Alt`], s[`sun${id}Size`], s[`sun${id}Track`], frame)
+}
+
+const off = [0, 0, 0, 0] as const
+const noLight = { star: [...off, ...off, ...off], plate: off, bow: off }
+const noSuns = [...noLight.star, ...noLight.star, ...off, ...off, ...off, ...off, ...off]
+export function sunsUniforms(s: Settings, frame?: OrreryFrame) {
+  if (!(s.sunBPower || s.sunCPower || s.sundogs || s.pillar)) return noSuns
+  const plate = (altitude: number) => {
+    if (!s.sundogs) return [0, 0, 0, altitude * rad]
+    // An unavailable ray packs the limiting bearing of 120°. The
+    // shader fades into it separately for each wavelength.
+    const bearing = (shift: number) =>
+      (parhelionAzimuth(altitude, s.haloRadius, shift * s.dispersion) ?? 120) * rad
+    return [bearing(-0.004), bearing(0), bearing(0.006), altitude * rad]
+  }
+  const pack = (id: StarId) => {
     const power = s[`sun${id}Power`]
+    if (!power) return noLight
+    const disc = companionAt(s, id, frame)
     const hue = s[`sun${id}Hue`] * rad,
       tint = s[`sun${id}Tint`]
     const color = (offset: number) => 1 - tint + tint * (0.5 + 0.5 * Math.cos(hue + offset)) ** 3
-    return [
-      Math.sin(az) * Math.cos(alt),
-      Math.sin(alt),
-      -Math.cos(az) * Math.cos(alt),
-      power,
-      color(0),
-      color((-2 * Math.PI) / 3),
-      color((2 * Math.PI) / 3),
-      s[`sun${id}Size`] * rad,
-      s[`sun${id}Halo`],
-      s[`sun${id}Spill`],
-      0,
-      0,
-    ]
+    const radiance = s[`sun${id}Spill`] * power
+    const spill = radiance * disc.daylight
+    const source = s.bowTurn || s.bowTilt ? bowSource(s, disc) : disc.axis
+    return {
+      star: [
+        ...disc.axis,
+        power,
+        color(0),
+        color((-2 * Math.PI) / 3),
+        color((2 * Math.PI) / 3),
+        disc.radius * rad,
+        s[`sun${id}Halo`],
+        spill,
+        radiance,
+        disc.daylight,
+      ],
+      plate: plate(disc.altitude),
+      bow: [...source, spill],
+    }
   }
-  return [...pack('B'), ...pack('C')]
+  const b = pack('B'),
+    c = pack('C')
+  return [
+    ...b.star,
+    ...c.star,
+    ...plate(frame?.star.altitude ?? s.elevation),
+    ...b.plate,
+    ...c.plate,
+    ...b.bow,
+    ...c.bow,
+  ]
 }

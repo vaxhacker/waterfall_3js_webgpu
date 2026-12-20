@@ -1,4 +1,5 @@
-import { svg } from 'lit'
+import { html, svg } from 'lit'
+import emblem from '../../public/icon.svg' with { type: 'text' }
 
 const symbols = {
   layers: 'M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -62,11 +63,6 @@ export type Icon = keyof typeof symbols
 export function icon(name: Icon, size = 20) {
   return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill=${name === 'play' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${name === 'pause' ? 3.7 : 1.75} stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]}/></svg>`
 }
-export const logo = svg`<svg width="44" height="44" aria-hidden="true" viewBox="0 0 48 48" fill="none">
- <circle cx="31" cy="12" r="6.8" fill="#fddaa2"/>
- <path fill="#abcac0" d="M2 20 11 6 19 15 24 9 33 21 41 14 47 31 34 28 16 28Z" opacity=".55"/>
- <path fill="#142f35" d="M1 16H24L33 21 30 36 41 40H8L6 33 14 29 13 24 4 22Z"/>
- <path fill="#b3dbd1" d="M1 15 Q8 17 17 15 C31 13 22 33 39 38 L19 39 C25 26 24 18 16 18 L2 18Z"/>
- <path fill="#fffdf4" d="M6 15 Q13 15 20 14 C30 14 24 32 36 36 25 36 29 15 19 16 11 18 8 16 6 15Z"/>
- <path stroke="#f4fff7" stroke-width="1.3" stroke-linecap="round" d="M20 18C27 21 18 33 23 35 M5 38 Q17 35 22 37 T44 37 M12 41H33 M18 44H26"/>
- <g fill="#def3ed"><circle cx="17" cy="32" r="1"/><circle cx="39" cy="34" r="1"/><circle cx="32" cy="27" r=".8"/></g></svg>`
+// One vector asset across the toolbar, Help, boot screen and single-file build.
+const mark = 'data:image/svg+xml,' + encodeURIComponent(emblem)
+export const logo = html`<img width="44" height="44" alt="" draggable="false" src=${mark}>`

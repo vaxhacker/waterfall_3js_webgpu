@@ -1,11 +1,20 @@
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
 import { mixerDefaults, mixerControls, mixerAdvice } from './mixer'
+import { converter } from './converter-design'
+import { limiter } from './limiter-design'
+import { returnEcho, returnHeads, returnReverb } from './return-design'
 import { glue } from './glue-design'
 import { tape } from './tape-design'
 import { chantDefaults, chantControls, chantAdvice } from './chant-score'
 import { synthDefaults, synthControls, synthAdvice } from './sequencer'
 import { wildlife } from './wildlife'
+import { steelPan } from './steel-pan-design'
+import { rainmaker } from './rainmaker-design'
+import { tekher } from './tekher-design'
+import { spirit } from './spirit-design'
+import { didgeridoo } from './didgeridoo-design'
 import { fireSound } from './fire-sound'
+import { metalDials } from './metal-design'
 import { makeSessions } from './session-presets'
 import { carrierDefaults, carrierControls, carrierAdvice } from './carrier'
 import { makeDivine } from './divine-presets'
@@ -18,10 +27,21 @@ export { rooms, reverbPresets } from './reverb-design'
 
 export const audioDefaults = {
   ...glue.defaults,
+  ...converter.defaults,
+  ...limiter.defaults,
+  ...returnEcho.defaults,
+  ...returnHeads.defaults,
+  ...returnReverb.defaults,
   ...tape.defaults,
   ...mixerDefaults,
   ...wildlife.defaults,
   ...fireSound.defaults,
+  ...metalDials.defaults,
+  ...steelPan.defaults,
+  ...didgeridoo.defaults,
+  ...spirit.defaults,
+  ...tekher.defaults,
+  ...rainmaker.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -73,10 +93,21 @@ export const audioDefaults = {
 export type AudioDesign = typeof audioDefaults
 export const audioControls = {
   ...glue.controls,
+  ...converter.controls,
+  ...limiter.controls,
+  ...returnEcho.controls,
+  ...returnHeads.controls,
+  ...returnReverb.controls,
   ...tape.controls,
   ...mixerControls,
   ...wildlife.controls,
   ...fireSound.controls,
+  ...metalDials.controls,
+  ...steelPan.controls,
+  ...didgeridoo.controls,
+  ...spirit.controls,
+  ...tekher.controls,
+  ...rainmaker.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -127,10 +158,21 @@ export const audioControls = {
 
 export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...glue.advice,
+  ...converter.advice,
+  ...limiter.advice,
+  ...returnEcho.advice,
+  ...returnHeads.advice,
+  ...returnReverb.advice,
   ...tape.advice,
   ...mixerAdvice,
   ...wildlife.advice,
   ...fireSound.advice,
+  ...metalDials.advice,
+  ...steelPan.advice,
+  ...didgeridoo.advice,
+  ...spirit.advice,
+  ...tekher.advice,
+  ...rainmaker.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,
@@ -178,7 +220,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioNoise: 'Add a metallic hiss that sweeps in pitch through ring modulation.',
   audioDrive: 'Warm up the mix with soft distortion before the tone filter. Raise it for a rougher sound.',
   audioCutoff: 'Roll off high frequencies before the echo and reverb sends.',
-  audioEcho: 'Add a filtered, repeating echo in time with the sequencer.',
+  audioEcho: 'Add dotted repeats to the direct mix and Room sends. Return A has its own Echo timing and feedback.',
   ...reverbAdvice,
 }
 

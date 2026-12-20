@@ -1,3 +1,4 @@
+import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
 import { mixtureAdvice } from '../sim/liquid-mix'
@@ -6,6 +7,7 @@ import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
 import { night, terminal } from '../sim/night-effects'
 import { terraces } from '../sim/terraces'
+import { orreryAdvice } from '../sim/orrery'
 import { planetarium } from '../sim/planetarium'
 import { foundry } from '../sim/foundry'
 import { effluent } from '../sim/effluent'
@@ -15,11 +17,13 @@ import { suns } from '../sim/suns'
 import { printmaking } from '../sim/printmaking'
 import { mask } from '../sim/mask'
 import { drawing } from '../sim/drawing'
+import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
+import { floorDials } from '../sim/hard-floor'
 import { industrial } from '../sim/industrial'
 import { webWorld } from '../sim/vr-world'
 import { idle } from '../sim/idle'
@@ -29,6 +33,7 @@ import { wetPatterns } from '../sim/wet-patterns'
 import { stability } from '../sim/stability'
 import { waterLight } from '../sim/water-light'
 import { dyeAdvice } from '../sim/dye'
+import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
@@ -47,6 +52,7 @@ import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain-design'
+import { insertAdvice } from '../sim/insert-design'
 import { audioAdvice } from '../sim/audio-design'
 import { effectAdvice } from '../sim/zone-effects'
 import { gradeAdvice } from '../sim/zones'
@@ -95,9 +101,11 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...waterfrontAdvice,
   ...illuminationAdvice,
   ...night.advice,
+  ...beadShape.advice,
   ...terminal.advice,
   ...terraces.advice,
   ...planetarium.advice,
+  ...orreryAdvice,
   ...foundry.advice,
   ...effluent.advice,
   ...liminal.advice,
@@ -106,11 +114,14 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...printmaking.advice,
   ...mask.advice,
   ...drawing.advice,
+  ...neon.advice,
   ...syrup.advice,
   ...evergreen.advice,
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
+  ...floorDials.advice,
+  hardFloor: 'Replace the pool with a hard floor. Pour water to form puddles or let the falls flood it. Switching back to the pool clears the puddles.',
   ...industrial.advice,
   ...webWorld.advice,
   ...idle.advice,
@@ -119,6 +130,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
+  ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,
   ...stability.advice,
@@ -136,6 +148,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...rippleAdvice,
   ...chainAdvice,
   ...audioAdvice,
+  ...insertAdvice,
   routeRanges: 'Set each mapping’s minimum, maximum, input scale and response curve.',
   routeAmounts: 'Individual strength and direction of each mapping.',
   chainLanes: 'Choose an input band, scene follower or scene trigger for each sidechain destination. Combined follows the whole input.',
@@ -175,7 +188,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   size: 'Set the longest output edge. Auto can reduce resolution to keep motion smooth.',
   quality: 'Increase simulation grid density, spray count and reflection detail.',
   model: 'Inspect normals, surface height or depth instead of the finished image.',
-  ball: 'Select a stick, a solid object or a ball material for the Drop tool.',
+  ball: 'Pick what to drop. The hollow rubber duck rights itself in the current. Dense objects such as steel sink.',
   birdDetail: 'Higher tiers add wing layers, facial markings and bill detail.',
   demo: 'Remap screen coordinates or composite animated bands of light.',
   planetType: 'Select a planet. Give it a positive angular radius to reveal it.',
@@ -228,6 +241,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   microDetail: 'Bring out fine stone grains, mineral flecks and fissures in Ultra and fantasy modes.',
   penumbra: 'Spread the shadow samples to soften the borders of sunlit leaves and rocks.',
   shadowFloor: 'Let some sunlight through the darkest sun shadows.',
+  sunHalo: 'Set the light scattered around the primary sun in the sky and reflections. Zero gives a sharp disc in black space. The direct beam stays the same.',
   sunRadius: 'Change the apparent width of the sun in the sky and reflections.',
   ink: 'Darken outlines at depth discontinuities.',
   hatching: 'Add diagonal pen strokes in darker parts of the image.',
@@ -314,8 +328,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   iceVeins: 'Increase light scattered by fractures and trapped air.',
   iceDrip: 'Speed up drops leaving partially frozen tips. Zero stops them.',
   earthClouds: 'Cover more of the Earth map with moving cloud bands.',
-  earthLongitude: 'Rotate the starting meridian of the mapped planets.',
-  earthTilt: 'Tilt the pole of the mapped planets toward or away from the camera.',
+  earthLongitude: 'Rotate the starting meridian of mapped planets and the fractured ice shell.',
+  earthTilt: 'Tilt the pole of mapped planets and the ice shell toward or away from the camera.',
   flameRadius: 'Widen the fire bed and soften the nearby illumination.',
   flameSpeed: 'Change the speed of rising hot gas.',
   fireCurl: 'Bend the flame around turbulent pockets of hot air.',
@@ -346,7 +360,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   longitude: 'Move the planet horizontally across the sky.',
   latitude: 'Set the angle of the planet above the horizon.',
   orbitSpeed: 'Move the planet around the horizon over time.',
-  rotation: 'Spin the mapped surfaces about their polar axes.',
+  rotation: 'Spin the mapped surfaces and the ice shell about their polar axes.',
   rings: 'Increase the opacity of the rings around the planet.',
   ringTilt: 'Rotate the ring system and planet in the sky.',
   planetPhase: 'Turn the light across the disc from full to crescent.',
@@ -386,7 +400,17 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   contrast: 'Separate shadows and highlights around a middle gray.',
   halation: 'Add warm scattered light around bright features.',
   filmMix: 'Blend the chosen stock response into the image.',
-  glitch: 'Control how much of the picture breaks up.',
+  glitch: 'Blend in digital damage across the enabled materials. Zero passes the picture through with all other settings intact.',
+  bashHeight: 'Group adjacent scanlines into taller displaced strips. Raise Horizontal tear to see the slices.',
+  bashWidth: 'Scale the damaged tiles independently of the display filter. Block loss controls how many break up.',
+  bashBits: 'Quantize the video channels. Eight bits preserves the image, one bit reduces each channel to two values.',
+  bashFlip: 'Flip individual bits in each display channel. At full strength the entire signal becomes a negative.',
+  bashTrail: 'Echo the signal at two offsets along each scanline. Distant copies lose strength.',
+  bashJitter: 'Bend horizontal sync with a rolling wave. Glitch speed advances the clock, zero holds one distortion.',
+  saverBypass: 'Hide all screensaver effects and keep their settings. The water, camera, sound and dropped objects stay live.',
+  hallBypass: 'Remove the gallery, its lighting and its room reflections. Switch back on to rebuild the same room.',
+  filmBypass: 'Compare with the film processing bypassed. Your settings and underlying camera remain unchanged.',
+  bashBypass: 'Switch off video damage without losing the preset, damage amounts or material levels.',
   tear: 'Shift selected scan lines sideways.',
   split: 'Pull the red and blue channels apart.',
   blockLoss: 'Displace patches of the image.',

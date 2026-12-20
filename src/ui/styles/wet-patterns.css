@@ -1,0 +1,10 @@
+:host { display: grid; min-width: 0; gap: 10px; }
+.pair { display: flex; gap: 5px; flex-wrap: wrap; }
+button {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 6px;
+  font-size: var(--ui-detail);
+  border: var(--ui-stroke);
+}
+button:is(:hover, :focus-visible, [aria-pressed=true]) { color: var(--aqua); border-color: var(--aqua); }

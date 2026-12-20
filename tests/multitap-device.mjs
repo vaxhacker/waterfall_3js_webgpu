@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict'
+
+// A deterministic meter drives the visual test. The separate offline
+// render exercises the minified worklet and actual mixer path.
+export async function checkMultitapDevice(page, bundle) {
+  const previous = page.viewportSize()
+  await page.setViewportSize({ width: 1200, height: 1500 })
+  await page.evaluate(() => {
+    const { defaults, palette, updateWindowStyle, applyPatch } = window.model
+    const host = document.createElement('main')
+    host.id = 'tap-test'
+    host.style.cssText = 'position:fixed;inset:0 auto auto 0;width:900px;z-index:500;background:#11222b;box-sizing:border-box'
+    host.theme = theme => {
+      updateWindowStyle(host.style, { ...defaults, ...palette(theme), theme })
+      host.style.background = theme === 'Lagoon' ? '#11222b' : '#bec4ca'
+    }
+    host.theme('Lagoon')
+    host.settings = {
+      ...defaults, audioTempo: 120, audioReturnEchoBypass: 1, audioReturnEchoMs: 41,
+      audioReturnEchoFeedback: 48.7, audioMixFallsTapeA: -16, audioTapeALevel: -12,
+    }
+    host.writes = []
+    host.commands = []
+    host.restore = []
+    host.reads = 0
+    host.state = 'active'
+    host.peak = 0.57
+    host.addEventListener('get-audio', e => e.detail({
+      tapMeter: () => {
+        host.reads++
+        return { state: host.state, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
+      },
+      meterLevels: () => [0.19, 0.13],
+    }))
+    host.addEventListener('tune', ({ detail }) => {
+      host.writes.push(detail)
+      host.settings = host.firstElementChild.settings = applyPatch(host.settings, detail)
+    })
+    host.addEventListener('echo-stroke', ({ detail }) => host.restore.push(detail))
+    for (const event of ['toggle-audio', 'map-lfo', 'pin-setting'])
+      host.addEventListener(event, ({ detail }) => host.commands.push([event, detail]))
+    host.mount = async tag => {
+      const el = document.createElement(tag)
+      el.settings = host.settings
+      el.pins = []
+      el.running = true
+      host.replaceChildren(el)
+      await el.updateComplete
+    }
+    document.body.append(host)
+    return host.mount('echo-device')
+  })
+  const panel = page.locator('#tap-test')
+  const role = (kind, name) => panel.getByRole(kind, { name, exact: true })
+  const button = name => role('button', name)
+  const dial = name => role('slider', name)
+  const field = name => role('combobox', name)
+  const read = key => panel.evaluate((el, k) => el.settings[k], key)
+  const writes = () => panel.evaluate(el => el.writes.length)
+  const tap = n => button(`Tap ${n}`)
+  const preset = field('Return A Echo preset')
+  const draw = async (a, b, cancel = false) => {
+    const start = await tap(a).locator('.track').boundingBox()
+    const end = await tap(b).locator('.track').boundingBox()
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height * 0.25)
+    await page.mouse.down()
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height * 0.75, { steps: 3 })
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+  }
+  try {
+    assert.equal(await writes(), 0)
+    assert.equal(await field('Echo mode').inputValue(), '0')
+    assert.equal(await panel.locator('tap-ruler').count(), 0)
+    assert.equal(await button('Apply Return A Echo preset').count(), 0)
+    await preset.selectOption({ label: 'Skipping stones' })
+    await preset.selectOption({ label: 'Skipping stones' })
+    assert.equal(await writes(), 1)
+    assert.equal(await read('audioReturnEchoMode'), 1)
+    assert.equal(await read('audioReturnEchoBypass'), 1)
+    assert.equal(await read('audioReturnEchoMs'), 41)
+    assert.equal(await read('audioReturnEchoFeedback'), 48.7)
+    assert.match(await panel.locator('.status').innerText(), /Bypassed/)
+    assert.equal(await panel.evaluate(el => el.reads), 0)
+    await role('switch', 'Echo').click()
+    assert.equal(await preset.inputValue(), 'Skipping stones')
+    await page.waitForFunction(() => document.querySelector('#tap-test').reads > 0)
+    await panel.evaluate(el => { el.peak = 1.4 })
+    await panel.getByText('Over 0 dB · Lower tap levels', { exact: true }).waitFor()
+    await panel.evaluate(el => { el.peak = 0.57; el.state = 'unavailable' })
+    await panel.getByText('AudioWorklet unavailable', { exact: true }).waitFor()
+    await panel.evaluate(el => { el.state = 'active' })
+    await panel.getByText('AudioWorklet unavailable', { exact: true }).waitFor({ state: 'hidden' })
+    assert.equal(await panel.locator('.stem').count(), 16)
+    assert.match(await panel.locator('.readout').innerText(), /375 ms/)
+    assert.match(await panel.locator('.readout').innerText(), /500 ms.*50.0%/)
+    await page.mouse.move(1100, 900)
+    for (const [width, theme] of [[900, 'Lagoon'], [650, 'Lagoon'], [390, 'Lagoon'], [270, 'Lagoon'],
+      [900, 'Windows 3.11']]) {
+      await page.setViewportSize({ width, height: 1500 })
+      await panel.evaluate((el, [w, theme]) => {
+        el.style.width = `${w}px`
+        el.theme(theme)
+      }, [width, theme])
+      await panel.screenshot({ path: `.cache/multitap-${width}${theme === 'Lagoon' ? '' : '-light'}.png` })
+    }
+    await page.setViewportSize({ width: 1200, height: 1050 })
+    await panel.evaluate(el => {
+      el.style.width = '900px'
+      el.theme('Lagoon')
+    })
+    const overflow = await panel.evaluate(async el => {
+      const device = el.firstElementChild, root = device.shadowRoot
+      const ruler = root.querySelector('tap-ruler')
+      const issues = []
+      for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
+        el.theme(theme)
+        for (const width of [1080, 930, 820, 752, 740, 716, 650, 623, 605, 600, 520, 500, 499, 410, 390,
+          354, 320, 303, 270, 247, 242]) {
+          el.style.width = `${width}px`
+          const faces = root.querySelectorAll('.chassis, .screen, .bank, .signal, .transport, .device-choice, flow-slider, device-strip, parameter-routes')
+          const check = () => {
+            for (const node of [device, ...faces, ...ruler.shadowRoot.querySelectorAll('.readout, .heading, .cells, .footer, .stem')]) {
+              if (node.scrollWidth > node.clientWidth + 1)
+                issues.push([theme, width, node.param ?? node.className, node.clientWidth, node.scrollWidth])
+            }
+            const [grid, ping] = root.querySelectorAll('.transport select')
+            if (grid.getBoundingClientRect().right > ping.getBoundingClientRect().left)
+              issues.push([theme, width, 'Clock overlap'])
+          }
+          check()
+          const before = root.querySelector('.bank').getBoundingClientRect().top
+          device.live = { ...el.settings, audioTempo: 40, audioReturnEchoTap3Spacing: 8, audioReturnEchoRegen: 85,
+            audioReturnEchoTap3Feedback: 100, audioReturnEchoTap3Level: 100, audioTapeBSolo: 1 }
+          await device.updateComplete
+          await ruler.updateComplete
+          check()
+          const movement = root.querySelector('.bank').getBoundingClientRect().top - before
+          if (Math.abs(movement) > 1) issues.push([theme, width, 'Vertical shift', movement])
+          device.live = undefined
+          await device.updateComplete
+          await ruler.updateComplete
+        }
+      }
+      el.style.width = '900px'
+      el.theme('Lagoon')
+      return issues
+    })
+    assert.deepEqual(overflow.slice(0, 20), [])
+    await panel.evaluate(el => {
+      el.firstElementChild.live = { ...el.settings, audioReturnEchoTap3Level: 36.5, audioReturnEchoMode: 0 }
+    })
+    assert.equal(await dial('Level').inputValue(), '70.8')
+    assert.equal(await panel.locator('.live').count(), 1)
+    assert.match(await panel.locator('.value').innerText(), /36.5%/)
+    assert.equal(await panel.locator('.status').innerText(), 'Stereo mode')
+    await panel.evaluate(el => { el.firstElementChild.live = undefined })
+    const before = await writes()
+    await tap(6).click()
+    assert.equal(await tap(6).getAttribute('aria-pressed'), 'true')
+    assert.equal(await dial('Level').inputValue(), '50.1')
+    await tap(6).press('ArrowRight')
+    await tap(7).press('ArrowLeft')
+    await field('Draw lane').selectOption({ label: 'Pan' })
+    assert.equal(await writes(), before)
+    await tap(6).press('ArrowDown')
+    assert.equal(await read('audioReturnEchoTap6Pan'), 24)
+    assert.equal(await preset.inputValue(), '')
+    await button('Edit value · Tap feedback').click()
+    await panel.getByLabel('Exact value · Tap feedback').fill('47.325')
+    await panel.getByLabel('Exact value · Tap feedback').press('Enter')
+    assert.equal(await read('audioReturnEchoTap6Feedback'), 47.325)
+    await dial('Spacing').press('ArrowRight')
+    assert.equal(await read('audioReturnEchoTap6Spacing'), 3)
+    for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
+      await button(`${source} · Timing`).click()
+    await button('Pin Timing').click()
+    assert.deepEqual(await panel.evaluate(el => el.commands), [
+      ...[1, 2, 4, 8, 16].map(bit => ['map-lfo', { key: 'audioReturnEchoTap6Timing', bit }]),
+      ['pin-setting', 'audioReturnEchoTap6Timing'],
+    ])
+    await field('Draw lane').selectOption({ label: 'Level' })
+    await draw(1, 8, true)
+    assert.equal(await read('audioReturnEchoTap1Level'), 0)
+    assert.equal(await read('audioReturnEchoTap6Level'), 50.1)
+    await draw(1, 8)
+    const stroke = await panel.evaluate(el => el.restore)
+    assert.equal(stroke.length, 1)
+    assert.equal(Object.keys(stroke[0]).length, 8)
+    assert.equal(stroke[0].audioReturnEchoTap3Level, 70.8)
+    assert.ok(await read('audioReturnEchoTap1Level') > 70)
+    assert.ok(await read('audioReturnEchoTap8Level') < 30)
+    assert.equal(await read('audioReturnEchoTap6Pan'), 24)
+    const levels = await panel.evaluate(el => Object.entries(el.settings).filter(([k]) =>
+      k.startsWith('audioReturnEchoTap') && k.endsWith('Level')))
+    await field('Echo mode').selectOption({ label: 'Stereo' })
+    assert.equal(await dial('Offset').inputValue(), '41')
+    await role('switch', 'Echo').click()
+    await preset.selectOption({ label: 'Deep dub' })
+    assert.equal(await read('audioReturnEchoBypass'), 1)
+    for (const [key, value] of levels) assert.equal(await read(key), value)
+    await preset.selectOption({ label: 'Bank to bank' })
+    assert.equal(await field('Ping-pong').inputValue(), '1')
+    assert.equal(await read('audioReturnEchoBypass'), 1)
+    assert.equal(await read('audioReturnEchoFeedback'), 76)
+    assert.equal(await read('audioMixFallsTapeA'), -16)
+    assert.equal(await read('audioTapeALevel'), -12)
+    assert.ok(await panel.evaluate(el => el.writes.every(patch =>
+      Object.keys(patch).every(k => k.startsWith('audioReturnEcho')))))
+    await field('Echo mode').selectOption({ label: 'Stereo' })
+    const navigation = await writes()
+    await panel.evaluate(async el => {
+      await el.mount('sound-mixer')
+      el.firstElementChild.style.height = '1020px'
+    })
+    const reveal = key => panel.evaluate((el, k) => el.firstElementChild.reveal(k), key)
+    assert.ok(await reveal('audioReturnEchoTap13Timing'))
+    assert.equal(await tap(13).getAttribute('aria-pressed'), 'true')
+    assert.equal(await field('Draw lane').inputValue(), 'Timing')
+    assert.match(await panel.locator('.inspecting').innerText(), /Stored Multitap/)
+    assert.ok(await reveal('audioReturnEchoMs'))
+    assert.equal(await writes(), navigation)
+    assert.equal(await read('audioReturnEchoMode'), 0)
+    await field('Echo mode').selectOption({ label: 'Multitap' })
+    await field('Draw lane').selectOption({ label: 'Level' })
+    await draw(1, 6)
+    assert.ok(await read('audioReturnEchoTap1Level') > 70)
+    assert.ok(await reveal('audioLimiterGain'))
+    await button('Undo change').click()
+    assert.equal(await read('audioReturnEchoTap1Level'), 0)
+    assert.equal(await read('audioReturnEchoTap2Level'), 56)
+    assert.equal(await read('audioReturnEchoBypass'), 1)
+    assert.ok(await panel.evaluate(el => !el.commands.some(([k]) => k === 'toggle-audio')))
+    console.log('Multitap drawing, cancellation, precision, A–D, SC, search, undo, power and compact widths passed')
+  } finally {
+    await panel.evaluate(el => el.remove())
+    await page.setViewportSize(previous)
+  }
+  await touch(page.context().browser(), bundle)
+}
+
+async function touch(browser, bundle) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    deviceScaleFactor: 2, reducedMotion: 'reduce',
+  })
+  try {
+    page.setDefaultTimeout(5000)
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    const origin = 'https://cascade.test/'
+    await page.route(origin, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><flow-inspector hidden></flow-inspector>',
+    }))
+    await page.goto(origin)
+    await page.addScriptTag({ content: bundle })
+    await page.evaluate(async () => {
+      const { defaults, updateWindowStyle, applyPatch } = window.model
+      const win = document.createElement('studio-window')
+      win.id = 'mixer'
+      win.heading = 'Channel mixer'
+      const el = document.createElement('sound-mixer')
+      el.base = el.settings = { ...defaults, audioReturnEchoMode: 1, audioReturnEchoBypass: 1 }
+      el.pins = []
+      el.writes = []
+      el.addEventListener('tune', ({ detail }) => {
+        el.writes.push(detail)
+        el.base = el.settings = applyPatch(el.base, detail)
+      })
+      updateWindowStyle(win.style, el.settings)
+      win.append(el)
+      document.body.append(win)
+      document.body.style.cssText = 'margin:0;background:#123'
+      await el.updateComplete
+      await el.reveal('audioReturnEchoMode')
+    })
+    const mixer = page.locator('sound-mixer')
+    const echo = mixer.locator('echo-device')
+    const tap = echo.getByRole('button', { name: 'Tap 16', exact: true })
+    await tap.tap()
+    assert.equal(await tap.getAttribute('aria-pressed'), 'true')
+    assert.equal(await mixer.evaluate(el => el.writes.length), 0)
+    await page.locator('studio-window#mixer').screenshot({ path: '.cache/multitap-phone.png' })
+    await echo.getByRole('button', { name: 'Edit value · Level', exact: true }).tap()
+    const value = echo.getByLabel('Exact value · Level', { exact: true })
+    await value.fill('68.2')
+    await value.press('Enter')
+    assert.deepEqual(await mixer.evaluate(el => el.writes), [{ audioReturnEchoTap16Level: 68.2 }])
+    assert.equal(await mixer.evaluate(el => el.settings.audioReturnEchoBypass), 1)
+    assert.deepEqual(errors, [])
+    console.log('Return A tap selection and exact edit on a 390 px touch mixer passed')
+  } finally {
+    await page.close()
+  }
+}

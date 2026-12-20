@@ -1,4 +1,4 @@
-# Cascɐdè architecture
+# WaterfallSim architecture
 
 [Version](../../package.json) · [One frame](#one-frame) · [Controls and tours](#controls-and-tours) · [Sound and sidechain](#sound-and-sidechain)
 

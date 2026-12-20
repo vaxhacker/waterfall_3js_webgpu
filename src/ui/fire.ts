@@ -6,7 +6,7 @@ import { defaults, shelters, type Parameter } from '../sim/settings'
 import { quenchEnergy } from '../sim/thermal'
 import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
-import './recipes'
+import './preset-picker'
 import './settings-details'
 import controlStack from './styles/control-stack.css'
 import fireStyles from './styles/fire.css'
@@ -69,7 +69,7 @@ export class FireControls extends SettingsPanel {
           : nothing
       }
       <small>Recipes light the fire. The estimates below assume dry logs.</small>
-      <recipe-buttons grid subject="Campfire recipes" .recipes=${fireRecipes} .base=${initial} .settings=${s}>
+      <preset-picker subject="Campfire recipes" .recipes=${fireRecipes} .base=${initial} .settings=${s}>
         <button
           type="button"
           aria-label="Reset fire sliders"
@@ -78,7 +78,7 @@ export class FireControls extends SettingsPanel {
         >
           ${icon('reset', 14)} Reset
         </button>
-      </recipe-buttons>
+      </preset-picker>
       <dl
         aria-label="Full burn estimates"
         data-tip="At full burn. Open Live equations and choose Combustion for details."

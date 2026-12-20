@@ -1,4 +1,4 @@
-# Go live inside Cascɐdè
+# Go live inside WaterfallSim
 
 This is a feasibility plan. No account, broadcast service or streaming permission is required to play. No broadcasting code is enabled.
 
@@ -13,7 +13,7 @@ This is a feasibility plan. No account, broadcast service or streaming permissio
 
 ```mermaid
 flowchart LR
-  subgraph App["Cascɐdè"]
+  subgraph App["WaterfallSim"]
     Scene["Final GPU image"] --> Capture["Clean video"]
     Master["Stereo master"] --> OptIn["Optional audio"]
   end

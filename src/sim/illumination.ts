@@ -1,6 +1,10 @@
 import type { Settings } from './settings'
 
 export const illuminationDefaults = {
+  shimmerAir: 0,
+  shimmerRate: .77,
+  shimmerSize: 1,
+  shimmerLine: .56,
   lampMist: 0,
   lampReach: 12,
   lampScatter: 0.47,
@@ -15,6 +19,10 @@ export const illuminationDefaults = {
   flareRing: 0.12,
 }
 export const illuminationControls = {
+  shimmerAir: ['Heat shimmer', 0, 8, .01, 'px'],
+  shimmerRate: ['Rising air', -4, 4, .01, '×'],
+  shimmerSize: ['Heat cell width', .2, 6, .01, '×'],
+  shimmerLine: ['Heat boundary', 0, 1, .01, ''],
   lampMist: ['Light in mist', 0, 4, 0.01, '×'],
   lampReach: ['Beam reach', 1, 32, 0.1, 'm'],
   lampScatter: ['Forward scatter', 0, 0.9, 0.01, ''],
@@ -29,6 +37,10 @@ export const illuminationControls = {
   flareRing: ['Prism ring', 0, 2, 0.01, '×'],
 } as const
 export const illuminationAdvice: Record<keyof typeof illuminationDefaults, string> = {
+  shimmerAir: 'Bend light through a rising layer of hot air. The strength is in pixels at 1080p and scales with the final picture.',
+  shimmerRate: 'Set the speed of the rippling air. Zero holds the pattern still and negative values send it downward.',
+  shimmerSize: 'Stretch the heat ripples into wider cells. Small cells give the brightest edges a fine tremor.',
+  shimmerLine: 'Move the heat layer down the picture. Zero covers the frame. One keeps distortion near the foot of the picture.',
   lampMist:
     'Trace the view through mist lit by the key, fill and rim lamps. Higher values make their cones visible in air.',
   lampReach: 'Fade the light scattered by air at this distance from each lamp.',

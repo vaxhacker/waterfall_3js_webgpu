@@ -1,3 +1,4 @@
+import { sheetWind } from './decompression'
 import { Vector3 } from 'three'
 import { riverPoint } from './channel'
 import { designerUniforms } from './designer'
@@ -30,7 +31,7 @@ export function waterMark(s: Settings, kind: Landmark, across = 0) {
   )
   const bow = 0.62 * arc * (1 - Math.cos(1.365 * u)) + 0.13 * broad * Math.sin(6 * u)
   return new Vector3(
-    -0.53 + 0.38 * s.wind + dx * radius * u - dz * bow,
+    -0.53 + 0.38 * sheetWind(s) + dx * radius * u - dz * bow,
     0.045,
     -3.14 + projected + dz * radius * u + dx * bow,
   )

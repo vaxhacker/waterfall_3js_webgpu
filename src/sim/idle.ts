@@ -437,7 +437,8 @@ export function vectorCount(s: Settings) {
   return s.hypercube > 0 && (s.crtCount < 0.5 || s.crtFeed < 100) ? 32 : 0
 }
 
-export function idleUniforms(s: Settings) {
+export function idleUniforms(settings: Settings) {
+  const s = settings.saverBypass ? idle.defaults : settings
   return [
     s.hypercube,
     s.hyperSize,

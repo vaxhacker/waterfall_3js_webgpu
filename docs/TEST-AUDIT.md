@@ -1,4 +1,4 @@
-# Cascɐdè 1.2 test audit
+# WaterfallSim 1.2 test audit
 
 **19 December 2026 · Node 20.20.0** · [Release checklist](release/RELEASE-CHECKLIST.md) · [Studio checklist](release/STUDIO-CHECKLIST.md)
 

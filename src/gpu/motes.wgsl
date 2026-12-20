@@ -27,7 +27,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   let s=stream(lane);
   let span=s.y*g.cascade.y*(.13+.87*flow)*1.25;
   let reach=(1.48+.75*flow)*g.cascade.z*mix(1.,.52,sqrt(g.ice.x));
-  let p=vec3f(s.x+span*x+.19+.38*g.physics.y,.08,s.w+reach);
+  let p=vec3f(s.x+span*x+.19+.38*g.jetFlight.x,.08,s.w+reach);
   return siteFlight(sculptFall(p,s,x,1.,span),x,1.,flow);
 }
 

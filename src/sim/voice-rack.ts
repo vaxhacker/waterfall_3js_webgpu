@@ -1,0 +1,85 @@
+import type { AudioDesign } from './audio-design'
+import { createRainmaker } from './rainmaker'
+import { createTekher } from './tekher'
+import { createSpirit } from './spirit'
+import { createDidgeridoo } from './didgeridoo'
+import { createSteelPan } from './steel-pan'
+import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
+
+const builders = {
+  Steel: createSteelPan,
+  Didgeridoo: createDidgeridoo,
+  Spirit: createSpirit,
+  Tekher: createTekher,
+  Rainmaker: createRainmaker,
+} satisfies Partial<Record<VoiceId, VoiceBuilder>>
+type ActiveId = keyof typeof builders
+type Inputs = Readonly<Record<ActiveId, AudioNode>>
+
+/** One collection per deck. All time comes from the same audio clock as
+ * drums and grain pulses. Closing, folding or moving a view has no effect. */
+export function createVoiceRack(
+  nodes: VoiceNodes,
+  inputs: Inputs,
+  factories: Readonly<Record<ActiveId, VoiceBuilder>> = builders,
+) {
+  const live = new Map<VoiceId, InstrumentVoice>()
+  const slots = (Object.keys(factories) as ActiveId[]).map((id) => ({
+    id,
+    level: `audio${id}` as const,
+    last: -Infinity,
+  }))
+  let paused = true
+  let closed = false
+
+  function update(s: AudioDesign, sceneTime: number) {
+    if (closed) return
+    paused = false
+    const now = nodes.ctx.currentTime
+    for (const slot of slots) {
+      const { id, level } = slot
+      let voice = live.get(id)
+      if (s[level] > 0) {
+        slot.last = now
+        if (!voice) {
+          voice = factories[id](nodes, inputs[id])
+          live.set(id, voice)
+        }
+      } else if (voice && now - slot.last >= 0.5) {
+        voice.close()
+        live.delete(id)
+        continue
+      }
+      voice?.update(s, sceneTime)
+    }
+  }
+  return {
+    update,
+    pulse(s: AudioDesign, step: number, when: number, duration: number) {
+      if (!paused) for (const voice of live.values()) voice.pulse?.(s, step, when, duration)
+    },
+    schedule(s: AudioDesign, now: number, horizon: number) {
+      if (!paused) for (const voice of live.values()) voice.schedule?.(s, now, horizon)
+    },
+    get ready() {
+      return Promise.all(Array.from(live.values(), (voice) => voice.ready))
+    },
+    play(id: VoiceId, note: number, velocity: number) {
+      if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
+      live.get(id)?.play?.(note, Math.min(1, velocity))
+    },
+    read(id: VoiceId) {
+      return paused ? undefined : live.get(id)?.read?.()
+    },
+    silence() {
+      if (paused) return
+      paused = true
+      for (const voice of live.values()) voice.silence()
+    },
+    close() {
+      closed = paused = true
+      for (const voice of live.values()) voice.close()
+      live.clear()
+    },
+  }
+}

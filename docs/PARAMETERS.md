@@ -1,4 +1,4 @@
-# Finding and playing controls in Cascɐdè
+# Finding and playing controls in WaterfallSim
 
 **Keep the compact Simulation panel.** Try a category view in World first. For live use, offer two columns in Favorites when there is room. In the desktop test, widening the panel by 236 px still leaves three of eight pins below the fold. The two-column mockup fits all eight.
 

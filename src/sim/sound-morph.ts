@@ -1,9 +1,14 @@
+import { immediate, mixTiming } from './audio-timing'
+import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
+import {insertKeys,isInsert,type ChannelId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { busGlue, type KeyReader } from './bus-glue'
+import { masterConverter } from './converter'
+import { masterLimiter } from './limiter'
+import { glueInsert, type KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import type { Crossfader } from './crossfader'
 import { riverFlow } from './discharge'
@@ -40,10 +45,11 @@ type Passage = {
   opened: boolean
   entered: boolean
 }
-// The master insert belongs to the common bus. A glue edit alone never
+// Glue, Converter and Limiter belong to the common bus. An edit there never
 // requires duplicating the sequencers or restarting a room tail.
-const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter((k) => !k.startsWith('audioGlue'))
-const audioDial = (key: Parameter) => !key.startsWith('audioGlue') && Object.hasOwn(audioDefaults, key)
+const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') && !key.startsWith('audioLimiter')
+const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter(onDeck)
+const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
 
 // A camera edit or a new landscape under the same music must not restart
 // its sequencer. Identical patches can keep following the live simulation.
@@ -54,6 +60,7 @@ function samePatch(a: Settings, b: Settings) {
       !b.audioArea &&
       !hasMacroRoute(a, audioDial) &&
       !hasMacroRoute(b, audioDial) &&
+      insertKeys.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
   )
 }
@@ -71,8 +78,11 @@ function fader(ctx: BaseAudioContext, key?: KeyReader) {
   const output = ctx.createGain()
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
-  monitor.connect(limit)
-  const glue = busGlue(monitor, limit, key)
+  const compressed = ctx.createGain()
+  const glue = glueInsert(monitor, compressed, key)
+  const converted = ctx.createGain()
+  const converter = masterConverter(compressed, converted)
+  const limiter = masterLimiter(converted, limit)
   limit.connect(output).connect(ctx.destination)
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
@@ -109,10 +119,12 @@ function fader(ctx: BaseAudioContext, key?: KeyReader) {
   function close() {
     position.stop()
     glue.close()
+    converter.close()
+    limiter.close()
     monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, monitor, glue, ports, close }
+  return { move, output, monitor, glue, converter, limiter, ports, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -133,7 +145,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
-    key?: KeyReader,
+    private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
   ) {
     this.library = soundLibrary(ctx)
@@ -176,14 +188,25 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get eqScope() {
     return this.view
   }
+  insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
+  get timing(){
+    const timing = this.lead?.timing ?? immediate
+    return { ...timing, master: this.fade.glue.seconds + this.fade.converter.seconds }
+  }
   get keyTap() {
     return this.fade.monitor
   }
   get glue() {
     return this.quiet ? undefined : this.fade.glue.meter
   }
+  get converter() {
+    return this.quiet ? undefined : this.fade.converter.meter
+  }
+  get limiter() {
+    return this.quiet ? undefined : this.fade.limiter.meter
+  }
   get ready() {
-    return Promise.all([this.fade.glue.ready, ...this.voices.map((deck) => deck?.ready)])
+    return Promise.all([this.fade.glue.ready, this.fade.converter.ready, this.fade.limiter.ready, ...this.voices.map((deck) => deck?.ready)])
       .then(() => this.library.recording)
   }
   private get other() {
@@ -191,7 +214,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
     }
@@ -203,9 +226,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   readonly readTick = () => this.lead?.readTick()
   readonly readStep = () => this.lead?.readStep() ?? -1
+  readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
+  readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
+    if (!this.quiet) this.lead?.playVoice(id, note, velocity)
+  }
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
+  readonly readField = () => this.quiet ? undefined : this.lead?.readField()
   readonly tapeMeter = (id: TapeId) => this.quiet ? undefined : this.lead?.tapeMeter(id)
+  readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
   readonly meterLevels: MeterReader = (id) => {
     if (this.quiet) return noSignal
     if (id !== 'Master') return this.lead?.meterLevels(id) ?? noSignal
@@ -297,6 +326,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   ) {
     this.quiet = false
     this.fade.glue.update(design)
+    this.fade.converter.update(design)
+    this.fade.limiter.update(design)
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()
     const p = this.passage
@@ -311,8 +342,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!p) return active.update(flow, distance, design, time, area, impact)
     const incoming = this.open(this.other)
     p.opened = true
-    const render = (deck: Deck, base: Settings, other: boolean) => {
-      const stage = this.sample?.(base, other)
+    const first = (p.kind !== 'cut' && (!p.entered || p.kind === 'ab')) ? this.sample?.(p.from,p.entered) : undefined
+    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to,!p.entered)
+    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
+      ? mixTiming(first?.settings ?? p.from) : active.timing)
+    const render = (deck: Deck, base: Settings, stage: typeof first) => {
       const s = stage?.settings ?? base
       const wet = stage?.area ?? (s.audioArea ? areaResponse(s) : undefined)
       deck.update(
@@ -322,14 +356,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         stage?.time ?? time,
         wet,
         stage?.impact,
+        timing,
       )
     }
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
-    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact)
+    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
     else {
-      if (!p.entered || p.kind === 'ab') render(active, p.from, p.entered)
-      render(incoming, p.to, !p.entered)
+      if (!p.entered || p.kind === 'ab') render(active, p.from, first)
+      render(incoming, p.to, second)
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
@@ -339,12 +374,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.endMonitor()
     if (this.quiet) return
     this.quiet = true
+    this.fade.converter.unwatch()
     for (const voice of this.voices) voice?.silence()
   }
   retire() {
     this.eqSolo = undefined
     this.endMonitor()
     this.fade.glue.retire()
+    this.fade.converter.retire()
+    this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
     this.passage = undefined

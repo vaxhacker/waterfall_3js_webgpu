@@ -66,13 +66,14 @@ export class Stage {
     return next
   }
   // Prepare the next cue in advance without starting its physics or camera.
-  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings) {
+  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0) {
     if (!this.renderer || this.blend) return
     if (this.planned !== target) {
       this.cancel()
       this.planned = target
       landscapes.prefetch(target)
       this.renderer.prefetch(this.budget.render(target))
+      if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
       if (!landscapes.has(target)) return

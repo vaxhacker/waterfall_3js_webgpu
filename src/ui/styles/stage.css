@@ -47,8 +47,7 @@ canvas.orbit:active {
   .loading {
     padding-bottom: 14px;
   }
-  .loading ~ .info,
-  .loading ~ .reopen {
+  .loading ~ .info {
     visibility: hidden;
   }
 }

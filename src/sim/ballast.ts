@@ -79,18 +79,26 @@ export function fixtureAxis(azimuth: number, tilt: number, roll: number, length:
   ]
 }
 
+/** The studio lamps follow the gallery channels, so a permanently broken
+ * gallery fixture can never disable a studio lamp. */
+export function lampCircuit(s: Settings, id: (typeof fixtures)[number], clock: CircuitClock, reduced = false) {
+  const strength = s[`${id}Ballast`] / 100
+  if (!strength) return { level: 1, starting: 0 }
+  const c = circuit(s, channels + fixtures.indexOf(id), clock, reduced)
+  return { level: 1 - strength * (1 - c.level), starting: strength * c.starting }
+}
+
 /** Key, fill and rim driver. All shader paths use one level and RGB,
  * including the haze integral, lens ghost energy and mercury highlights. */
 export function fixtureData(s: Settings, clock: CircuitClock, reduced = false) {
   const levels: number[] = [],
     colors: number[] = [],
     axes: number[] = []
-  for (const [i, id] of fixtures.entries()) {
-    const strength = s[`${id}Ballast`] / 100
-    const c = strength ? circuit(s, i + channels, clock, reduced) : undefined
-    levels.push(c ? 1 - strength * (1 - c.level) : 1)
+  for (const id of fixtures) {
+    const c = lampCircuit(s, id, clock, reduced)
+    levels.push(c.level)
     const tint = color(s[`${id}Kelvin`], s[`${id}Tint`], s[`${id}Hue`], s[`${id}Color`], false)
-    colors.push(...tint, strength * (c?.starting ?? 0))
+    colors.push(...tint, c.starting)
     const bar = s[`${id}Bar`]
     const axis = fixtureAxis(s[`${id}Azimuth`], s[`${id}Tilt`], s[`${id}BarRoll`], bar)
     axes.push(...axis, s[`${id}Housing`])
@@ -101,7 +109,7 @@ export function fixtureData(s: Settings, clock: CircuitClock, reduced = false) {
 /** Solve temporal modulation once per frame. The shader only evaluates
  * the local strip falloff, then uses the same table for every surface. */
 export function galleryData(s: Settings, clock: CircuitClock, reduced = false) {
-  if (!s.hallBays) {
+  if (s.hallBypass || !s.hallBays) {
     if (!s.keyBar && !s.fillBar && !s.rimBar) return dark
     const unlit = dark.slice()
     unlit[0] = s.tubeWear

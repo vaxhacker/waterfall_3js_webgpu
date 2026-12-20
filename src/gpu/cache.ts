@@ -21,7 +21,7 @@ export class LandscapeCache {
   private store(key: string, entry: LandscapeData) {
     const size = (value: LandscapeData) =>
       value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
-      value.architecture.bounds.byteLength
+      value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
     if (this.cache.has(key) || size(entry) > this.limit) return
     while (this.cache.size && this.bytes + size(entry) > this.limit) {
       const oldest = this.cache.keys().next().value!

@@ -90,7 +90,9 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let t=v.uv.y;
  let x=abs(v.uv.x*2.-1.);
  let phase=(t-.094*x)*g.frond.y+x*.11*sin(t*63.);
- let ribVisibility=1.-smoothstep(.13,.76,fwidth(phase)*g.sampling.x);
+ let ribPitch=fwidth(phase)*g.sampling.x;
+ let bladePitch=max(.0001,fwidth(v.uv.x)*2.*g.sampling.x);
+ let ribVisibility=1.-smoothstep(.13,.76,ribPitch);
  let kind=v.info.x;
  let fine=noise(v.uv*vec2f(57.,143.));
  let grain=fract(t*36.+fine*.11+.095*sin(v.uv.x*16.));
@@ -133,7 +135,20 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  }
  let light=shadow(v.p+n*.02);
  let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*light*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+lightColor()*light*ggx(n,view,.37,.036);
- return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind),
+ var surface=lit+glow;
+ if(kind<2. && g.neonPalm.x>0.){
+   // Blade edges live in leaf UVs. Bark rings live on the trunk, which
+   // has a periodic UV seam and needs a view-dependent silhouette instead.
+   let width=g.neonPalm.w;
+   let edge=exp(-max(0.,(1.-x)/bladePitch-.24*width)/(.57*width));
+   let spine=exp(-x/(.72*bladePitch*width));
+   let thread=wireStroke(phase,ribPitch,.5*width)*g.neonPalm.z;
+   let bark=sat(1.4-3.9*abs(dot(n,view))/width);
+   let line=select(bark+.32*thread,edge+.61*spine+.48*thread,kind==1.);
+   let ink=mix(phosphor(g.neonPalm.y),phosphor(g.neonHue.y),sat(edge));
+   surface=luminous(surface,ink,.62*sat(line),g.neonPalm.x);
+ }
+ return gradeSample(vec4f(atmospheric(v.p,gradeTarget(surface,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind),
    Z_PLANTS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }
 @vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{

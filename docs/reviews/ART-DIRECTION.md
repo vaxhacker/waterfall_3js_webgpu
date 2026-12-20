@@ -1,4 +1,4 @@
-# Cascɐdè · Illustrated worlds
+# WaterfallSim · Illustrated worlds
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release checklist](../release/RELEASE-CHECKLIST.md) · [All features](../FEATURES.md)
 

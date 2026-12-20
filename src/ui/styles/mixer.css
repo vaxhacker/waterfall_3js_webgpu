@@ -1,73 +1,130 @@
 :host {
-  --panel-gap: 12px;
-  container-type: inline-size;
-  min-width: 0;
+  --strip: 112px;
+  --gutter: 6px;
+  display:grid;
+  min-width:0;
+  gap:var(--gutter);
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(0,1fr);
 }
+header {
+  display:flex;
+  align-items:start;
+  gap:9px;
+  min-width:0;
+}
+preset-picker {
+  flex:1 1 420px;
+}
+.strip-tools {display:flex; gap:7px;margin-left:auto;}
+.actions,.rack,.routing {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+}
+.actions { flex:0 1 auto; }
+.routing {
+  justify-content:flex-end;
+  max-width:46%;
+  margin-left:auto;
+  min-height:32px;
+  color:var(--ui-muted);
+  font-size:var(--ui-detail);
+}
+button {
+  min-height:32px;
+  padding:4px 9px;
+  border:var(--ui-stroke);
+  font-size:var(--ui-label);
+  border-radius:var(--ui-radius);
+}
+button:disabled { opacity:.48; cursor:default; }
+button.solo:enabled { color:#ffd474; }
+button:enabled:hover {border-color:var(--aqua);}
 .console {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(59px, 1fr);
-  gap: 3px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ui-muted) transparent;
-  padding-block: 1px 5px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) var(--strip);
+  align-items:start;
+  gap:9px;
+}
+.channels,.generators,.editor {
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--ui-muted) transparent;
+  min-width:0;
+}
+.channels, .generators {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:var(--strip);
+  justify-content:start;
+  align-items:start;
+  overflow:auto hidden;
+  scroll-snap-type:x proximity;
+  gap:3px;
+  padding-bottom:2px;
+}
+/* Keep both return meters beside the sending strip whenever four
+   complete source strips and the three output strips fit together. */
+@container (width >= 826px) {
+  .channels {
+    grid-template-columns: minmax(0, 1fr) repeat(2, var(--strip));
+    overflow: visible;
+    padding-bottom: 0;
+  }
+}
+@container (width < 826px) {
+  .generators { display: contents; }
 }
 .output {
-  display: grid;
-  grid-template-columns: auto minmax(215px, 1fr) 0.85fr;
-  align-items: center;
-  gap: 12px;
+  color:var(--ui-muted);
+  display:grid;
+  place-items:center;
+  gap:6px;
+  font-variant-numeric:tabular-nums;
+  font-size:12px;
+  line-height:1.3;
 }
-section {
-  display: grid;
-  min-width: 0;
-  gap: 12px;
-  padding-block: 4px;
+.output strong {
+  color:var(--desk-ink,inherit);
+  font-weight:600;
+  font-size:22px;
 }
-nav,
-.reset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.output small {display:block;font-size:11px;letter-spacing:.06em;}
+.rack {gap:16px;border-top:var(--ui-stroke);padding-top:var(--gutter);}
+.rack strong {font-size:15px;}
+.rack span {color:var(--ui-muted);font-size:var(--ui-label);}
+rack-device + rack-device {margin-block-start:12px;}
+
+.editor {
+  min-height:0;
+  overflow-anchor:none;
+  scrollbar-gutter:stable;
+  overflow:auto;
+  padding:2px 6px 8px 2px;
+  container-type:inline-size;
 }
-nav button,
-.reset button {
-  padding-inline: 9px;
-  flex: 1;
-  white-space: nowrap;
+/* Focusing a fader changes the mapping label during pointerdown. Never
+   move a strip under the pointer when a longer name needs more room. */
+.routing {flex-wrap:nowrap;min-width:0;}
+.routing span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.routing parameter-routes {flex:none;}
+@container (width < 880px) {
+  header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;}
+  .actions {justify-content:flex-end;gap:4px;}
+  .actions button {padding:4px 6px;font-size:12px;}
+  .routing {max-width:100%;}
 }
-nav button[aria-pressed="true"] {
-  color: var(--desk-pick-text, var(--aqua));
-  border-color: var(--aqua);
-  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 9%, transparent));
+@container (width < 710px) {
+  .rack {gap:6px;}
+  .strip-tools {gap:4px;}
+  .strip-tools button {font-size:12px;}
 }
-.solo {
-  background: #ffca77;
-  color: #291f11;
+@container (width < 480px) {
+  .rack span {display:none;}
 }
-@container (max-width: 580px) {
-  .output {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .output stereo-meter {
-    grid-column: 1 / -1;
-  }
-  nav button {
-    padding-inline: 5px;
-  }
-}
-@container (max-width: 350px) {
-  .output {
-    grid-template-columns: 1fr;
-  }
-  .output stereo-meter {
-    grid-column: 1;
-  }
-}
-:host {
-  --tape-a: color-mix(in srgb, #faac56 72%, var(--ui-muted));
-  --tape-b: color-mix(in srgb, #ab8fee 70%, var(--ui-muted));
+@media (height < 790px), (width < 740px) {
+  :host {grid-template-rows:auto;gap:6px;}
+  .editor {max-height:max(340px,76dvh);overscroll-behavior-y:auto;}
 }

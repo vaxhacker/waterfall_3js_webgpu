@@ -1,0 +1,124 @@
+small.scope { min-height: 3.1em; }
+.chassis {
+  --metal: #303b5b;
+  --lilac: #c3b0ff;
+  --gold: #ffc580;
+  --ring: var(--aqua);
+  --knob: clamp(50px, 6.1cqi, 62px);
+  --gap: clamp(8px, 1.25cqi, 12px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.capture, .filter {
+  min-width: 0;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(156px, 19%) minmax(0, 1fr) minmax(156px, 19%);
+}
+.primary {
+  --knob: clamp(78px, 9.6cqi, 96px);
+  --value-size: 14px;
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.device-choice { grid-template-columns: minmax(0, 1fr); }
+.knob { min-width: 0; text-align: center; }
+.primary .knob { width: 100%; }
+.primary .device-choice { width: min(100%, 178px); }
+.primary flow-slider::part(knob) {
+  box-shadow: 0 0 0 4px #080e1b66, 0 0 0 5px #bcd3f229;
+}
+.word { --ring: var(--gold); }
+.device-choice label {
+  min-width: 0;
+  font: 12px/1.2 var(--desk-font, system-ui);
+  color: var(--silver-ink);
+}
+.device-choice select {
+  color: #e8f5fa;
+  background: #111b2e;
+  font: 12px/1 ui-monospace, monospace;
+  text-align: center;
+  border-radius: 4px;
+  padding-inline: 2px;
+}
+.device-choice parameter-routes { min-width: 0; justify-self: center; max-width: 100%; }
+.knob small {
+  display: block;
+  height: 14px;
+  white-space: nowrap;
+  font: 10px/14px ui-monospace, monospace;
+}
+.knob[data-idle] flow-slider { --ring: #9eafc2; }
+.knob + .knob { border-inline-start: 1px solid var(--edge); }
+.texture {
+  --columns: 7;
+  gap: 6px 0;
+  border-block: 1px solid var(--edge);
+  padding-block-start: var(--gap);
+}
+.texture .knob:nth-child(4) { --ring: var(--gold); }
+.texture .knob:nth-child(5), .texture .knob:nth-child(6) { --ring: var(--lilac); }
+.filter {
+  --ring: var(--lilac);
+  grid-template-columns: minmax(164px, 22%) minmax(0, 1fr) minmax(224px, 32%);
+  align-items: center;
+}
+.choices { display: grid; gap: 10px; }
+.tone { --columns: 2; }
+.response {
+  color: var(--lilac);
+  font: 11px/1.2 ui-monospace, monospace;
+  gap: 3px;
+}
+.response div { display: flex; justify-content: space-between; }
+.response b { font-weight: 500; color: var(--silver-ink); }
+.response svg { width: 100%; height: 66px; fill: none; }
+.response path { vector-effect: non-scaling-stroke; }
+.response .grid { stroke: #9fbcec49; stroke-dasharray: 2 3; }
+.response .fill { fill: #9c84f71f; }
+.response .line { stroke: currentColor; stroke-width: 1.7px; }
+.response .axis {
+  display: grid;
+  grid-template-columns: 23.3% 33.3% 33.4% 10%;
+  color: var(--desk-mid);
+  font-size: 10px;
+}
+.axis span + span { justify-self: start; transform: translateX(-50%); }
+@container (width < 785px) {
+  .texture { --columns: 4; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .texture .knob { grid-column: span 3; }
+  .texture .knob:nth-child(n + 5) { grid-column: span 4; }
+  .texture .knob:nth-child(5) { border: 0; }
+}
+@container (width < 645px) {
+  .capture, .filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  converter-scope { grid-area: 1 / 1 / 2 / -1; }
+  .response { grid-column: 2; }
+  .filter .tone { grid-column: 1 / -1; }
+  .choices { justify-self: center; width: min(100%, 180px); }
+}
+@container (width < 461px) {
+  .texture { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .texture .knob:nth-child(n) { grid-column: auto; }
+  .texture .knob:nth-child(odd) { border: 0; }
+  .texture .knob:last-child { grid-column: 1 / -1; }
+  .device-choice label { flex-direction: column; }
+  .device-choice select { width: 100%; flex-basis: auto; }
+  .choices { grid-column: 1 / -1; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .response { grid-column: 1 / -1; }
+  .primary { --knob: clamp(56px, 20cqi, 80px); }
+}
+@container (width < 305px) {
+  device-strip { width: min(100%, 247px); justify-self: center; }
+  .device-choice parameter-routes { justify-self: stretch; }
+  .primary { --value-size: 12px; }
+  .knob small { font-size: 9px; }
+}
+@container (width < 224px) {
+  .capture, .filter, .choices, .texture { grid-template-columns: minmax(0, 1fr); }
+  .knob + .knob { border: 0; }
+}

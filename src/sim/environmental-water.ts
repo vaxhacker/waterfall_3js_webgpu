@@ -1,3 +1,4 @@
+import { sheetWind } from './decompression'
 import { riverAt, riverPoint } from './channel'
 import { designerUniforms } from './designer'
 import { jetImpacts } from './drains'
@@ -60,7 +61,7 @@ function upstream(s: Settings, sim: Simulation) {
     const age = Math.max(0, sim.time - (wakes[i + 2] ?? 0))
     if (age > 3) continue
     const x = wakes[i] ?? 0,
-      z = (wakes[i + 1] ?? 0) + age * velocity
+      z = wakes[i + 1] ?? 0
     power += square(strength * pickupAt(s, x, z)) * Math.exp(-4 * age)
   }
   return power
@@ -189,7 +190,7 @@ export class WaterfallPickup extends WaterSignal {
       this.lanes ??= [new WaterSignal(), new WaterSignal(), new WaterSignal()]
       this.spray ??= new AirborneSpray()
     } else this.spray = this.lanes = undefined
-    const x = -0.53 + 0.38 * s.wind
+    const x = -0.53 + 0.38 * sheetWind(s)
     const z = -3.14 + mix(reach * (1.48 + 0.75 * velocity), 3.02, stepped)
     const span = Math.max(0.19, half * (0.13 + 0.87 * velocity) + 0.48 * broad + 0.41 * arc + 0.11)
     // Concentrate the three integration points around a small pickup,

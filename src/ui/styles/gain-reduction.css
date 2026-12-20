@@ -1,0 +1,23 @@
+:host { display:grid; gap:6px; min-width:0; font-variant-numeric:tabular-nums; }
+svg {
+  display:block;
+  background:
+    linear-gradient(148deg,#fff8 5%, transparent 37%, #0001 62%, #fff2),
+    radial-gradient(ellipse at 50% 103%,#fffce0 20%,#ffe4a4 60%,#bb894b);
+  color:#2c231e;
+  border:5px solid #0e151b;
+  box-shadow:inset 0 4px 11px #45280d9c,0 1px #ffffff54,0 -2px #101418;
+  width:100%;
+  max-height:134px;
+  border-radius:5px;
+}
+path { stroke:currentColor; fill:none; stroke-width:1.2; }
+text { text-anchor:middle; fill:currentColor; font:600 9px system-ui; }
+.needle { stroke:#a93319; stroke-width:2; stroke-linecap:round; }
+.circle, circle { fill:#212229; }
+.caption { letter-spacing:.18em; font-size:8px; }
+.unit { font-weight:400; }
+.deep { stroke:#a64729; stroke-width:3; }
+output { display:flex; align-items:center; flex-wrap:wrap; gap:4px; justify-content:space-between; }
+b { color:var(--ring); font:600 13px ui-monospace,monospace; }
+small { font-size:var(--ui-detail); color:#cedeeb; }

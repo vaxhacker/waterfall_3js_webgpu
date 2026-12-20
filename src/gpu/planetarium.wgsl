@@ -104,7 +104,7 @@ fn globeGases(p:vec3f,kind:f32,detail:f32)->vec3f {
 // Rotate the sampling point around an axis fixed to the spinning globe.
 // The angle decays away from the eye so the outer filaments join the
 // surrounding belts continuously.
-fn globeClouds(p:vec3f,source:vec3f,light:f32,detail:f32)->vec3f {
+fn globeClouds(p:vec3f,source:vec3f,light:vec3f,detail:f32)->vec3f {
   let setting=g.worldCloud;
   let bands=g.worldStorm.x;
   let wind=g.eye.w*setting.w;
@@ -193,7 +193,20 @@ fn ringShadow(p:vec3f,n:vec3f,sun:vec3f,pole:vec3f,px:f32)->f32 {
   let depth=ringDensity(radius,width)*weight;
   return 1.-.89*g.orbit.y*g.worldRings.w*depth;
 }
-fn ringSystem(q:vec2f,sun:vec3f,pole:vec3f,stretch:f32,coverage:f32,px:f32,source:vec3f)->vec3f {
+fn globeRay(local:mat3x3f,dir:vec3f)->vec3f {
+  // +z in the projection points away from us, +z on the face toward us.
+  let ray=local*dir;
+  return vec3f(ray.xy,-ray.z);
+}
+fn ringExposure(start:vec3f,sun:vec3f,axis:vec3f,pole:vec3f,stretch:f32,width:f32)->f32 {
+  // Shadow rays intersect the same ellipsoid as the cloud tops.
+  let ray=normalize(worldStretch(sun,pole,stretch));
+  let clearance=length(start-min(0.,dot(start,ray))*ray);
+  let edge=.009+.64*min(.12,width);
+  let shade=1.-.94*g.worldRings.w*(1.-smoothstep(1.-edge,1.+edge,clearance));
+  return (.49+.81*abs(dot(axis,sun)))*shade;
+}
+fn ringSystem(q:vec2f,sun:vec3f,pole:vec3f,stretch:f32,coverage:f32,px:f32,source:vec3f,local:mat3x3f)->vec3f {
   let axis=vec3f(0.,cos(g.worldRings.x),sin(g.worldRings.x));
   if(abs(axis.z)<.001){return source;}
   let point=vec3f(q,-q.y*axis.y/axis.z);
@@ -203,15 +216,17 @@ fn ringSystem(q:vec2f,sun:vec3f,pole:vec3f,stretch:f32,coverage:f32,px:f32,sourc
   let width=px*length(vec2f(q.x,q.y/(axis.z*axis.z)))/max(.01,radius);
   let depth=ringDensity(radius,width);
   if(depth<=0.){return source;}
-  // Distance to the globe along the shadow ray, in the same ellipsoid
-  // used for the silhouette and cloud bands.
   let start=worldStretch(point,pole,stretch);
-  let ray=normalize(worldStretch(sun,pole,stretch));
-  let clearance=length(start-min(0.,dot(start,ray))*ray);
-  let edge=.009+.64*min(.12,width);
-  let shade=1.-.94*g.worldRings.w*(1.-smoothstep(1.-edge,1.+edge,clearance));
+  var lit=vec3f(ringExposure(start,sun,axis,pole,stretch,width));
+  if(g.orrery.x>0.&&g.stars[2].z+g.stars[5].z>0.){
+    for(var i=0u;i<6u;i+=3u){
+      let power=g.stars[i+2u].z;
+      if(power<=0.){continue;}
+      let beam=globeRay(local,g.stars[i].xyz);
+      lit+=g.stars[i+1u].rgb*(.76*power)*ringExposure(start,beam,axis,pole,stretch,width);
+    }
+  }
   let tint=.41+.48*veilColor(g.worldRings.z);
-  let lit=(.49+.81*abs(dot(axis,sun)))*shade;
   let albedo=tint*lit*(.56+.44*depth)*g.worldLight.x;
   return mix(source,albedo,visible*depth*g.orbit.y*smoothstep(.001,.031,abs(axis.z)));
 }
@@ -245,7 +260,7 @@ fn earthWeather(uv:vec2f,lod:f32)->f32 {
   let cloud=vec2f(fract(uv.x+g.eye.w*.00061),clamp(uv.y*.5,.008,.492));
   return material(cloud,23,lod).r;
 }
-fn earthFace(geo:vec3f,n:vec3f,sun:vec3f,lighting:f32,pixel:f32)->vec3f {
+fn earthFace(geo:vec3f,n:vec3f,sun:vec3f,lighting:vec3f,shade:vec3f,pixel:f32)->vec3f {
   // Blue Marble surface, MODIS weather and VIIRS emission. Cloud
   // shadows run along the local solar tangent, including at high tilt.
   let uv=globeUV(geo);
@@ -274,7 +289,37 @@ fn earthFace(geo:vec3f,n:vec3f,sun:vec3f,lighting:f32,pixel:f32)->vec3f {
   let cities=pow(lights,1.47)*vec3f(1.59,.76,.24)*night*g.worldShape.z;
   let sunset=exp(-abs(incidence+.026)*21.);
   let dusk=vec3f(.31,.082,.012)*sunset*(.041+cover);
-  return daylight*lighting+dusk+cities;
+  return daylight*lighting+(dusk+cities)*shade;
+}
+
+// Curved fracture families cross a shell of clean and stained ice.
+// Distances live on the globe, so turning the pole never opens a seam.
+// Filter the trough and its two raised shoulders as they merge into
+// one fine line in the water or at a grazing angle near the limb.
+fn iceShell(p:vec3f,pixel:f32,detail:f32)->vec3f {
+  let field=globeTurbulence(p*2.16);
+  let floe=globeTurbulence(p*8.52+1.36*field);
+  let q=p+.18*(field-.5)+.034*(floe-.5);
+  let old=abs(vec3f(
+    dot(q,vec3f(.31,.87,-.38))-.14,
+    dot(q,vec3f(.82,-.27,.50))+.19,
+    dot(q,vec3f(.69,.61,.39))-.53));
+  let young=abs(vec3f(
+    dot(q,vec3f(-.12,.78,.61))+.03,
+    dot(q,vec3f(.39,-.11,.91))-.58,
+    dot(q,vec3f(.84,.52,.15))+.32));
+  let d=min(min(old.x,old.y),old.z);
+  let gap=min(min(young.x,young.y),young.z);
+  let sheet=smoothstep(.21,.74,field.y+.64*(floe.x-.5));
+  var ice=mix(vec3f(.042,.19,.32),vec3f(.75,.91,.96),sheet);
+  let stain=exp(-d*29.)*smoothstep(.21,.68,field.x);
+  ice=mix(ice,vec3f(.49,.165,.079),stain*.85);
+  let width=.005+.011*floe.g;
+  let footprint=length(vec2f(width,.62*pixel));
+  let crack=min(d,1.7*gap)/footprint;
+  let trough=exp(-crack*crack)*(width/footprint);
+  let shoulder=exp(-3.*(crack-1.8)*(crack-1.8))*detail;
+  return ice*(.81+.32*floe.b-.67*trough)+vec3f(.24,.31,.32)*shoulder;
 }
 
 // Fictional worlds share the same disc, atmosphere and shadow model.
@@ -291,10 +336,6 @@ fn imaginedWorld(n:vec3f,sun:vec3f,kind:f32,pixel:f32)->vec3f {
   if(kind==1.){
     let land=mix(vec3f(.009,.077,.22),vec3f(.13,.22,.088),smoothstep(.44,.47,fbm(map*4.+eddy)));
     return mix(land,vec3f(.88),smoothstep(.5,.76,cloud+abs(n.y)*.095));
-  }
-  if(kind==3.){
-    let ice=smoothstep(.52,.85,eddy);
-    return mix(vec3f(.096,.32,.46),vec3f(.71,.96,1.),cloud*.95+ice*.49);
   }
   return mix(vec3f(.24,.058,.023),vec3f(1.24,.88,.48),smoothstep(.21,.76,eddy));
 }
@@ -320,6 +361,45 @@ fn transitShadow(p:vec3f,n:vec3f,sun:vec3f,local:mat3x3f,radius:f32,px:f32)->f32
   return 1.-.93*visible*eclipse*smoothstep(0.,.03,g.worldShape.w)*sat(size/width);
 }
 
+// The viewer's horizon and eclipses do not apply at a moon or planet.
+// Trace each of the incident beams through the local masks independently.
+fn globeShade(p:vec3f,n:vec3f,sun:vec3f,sourceRadius:f32,primary:bool,local:mat3x3f,radius:f32,px:f32)->vec3f {
+  if(primary){
+    var shade=1.;
+    if(g.orbit.y>0.&&g.worldRings.w>0.){
+      let plane=vec3f(0.,cos(g.worldRings.x),sin(g.worldRings.x));
+      shade*=ringShadow(p,n,sun,plane,px);
+    }
+    if(g.moon.x>0.&&g.worldShape.w>0.){shade*=transitShadow(p,n,sun,local,radius,px);}
+    return vec3f(shade);
+  }
+  if(g.moonSun.w>0.&&sun.z>0.){
+    // The host covers the star progressively across its diameter.
+    let offset=length(sun.xy+p.xy*radius);
+    let width=sin(sourceRadius)+px*radius*.5;
+    let depth=sat(g.moonSun.w/sourceRadius);
+    let shade=depth*depth*smoothstep(-width,width,sin(g.moonSun.w)-offset);
+    return mix(vec3f(1.),vec3f(.118,.023,.009),shade);
+  }
+  return vec3f(1.);
+}
+
+fn companionExposure(p:vec3f,n:vec3f,primary:bool,local:mat3x3f,radius:f32,px:f32)->vec3f {
+  var light=vec3f(0.);
+  if(g.orrery.x<=0.||g.stars[2].z+g.stars[5].z<=0.){return light;}
+  for(var i=0u;i<6u;i+=3u){
+    let flux=g.stars[i+2u].z;
+    if(flux<=0.){continue;}
+    let beam=globeRay(local,g.stars[i].xyz);
+    let incidence=dot(n,beam);
+    if(incidence<=0.){continue;}
+    let source=g.stars[i+1u];
+    let visible=globeShade(p,n,beam,source.w,primary,local,radius,px);
+    light+=visible*source.rgb*(.76*1.26*flux*incidence);
+  }
+  return light;
+}
+
 fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->vec3f {
   let axis=globeAxis(body);
   if(dot(axis,dir)<=0.){return bg;}
@@ -342,7 +422,10 @@ fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->v
   let aa=px*.73;
   let coverage=1.-smoothstep(1.-aa,1.+aa,r);
   let sunHeight=g.worldShape.y;
-  let sun=vec3f(sin(phase)*cos(sunHeight),sin(sunHeight),cos(phase)*cos(sunHeight));
+  var sun=vec3f(sin(phase)*cos(sunHeight),sin(sunHeight),cos(phase)*cos(sunHeight));
+  if(g.orrery.x>0.){
+    sun=globeRay(local,select(g.moonSun.xyz,g.planetSun.xyz,primary));
+  }
   let power=select(1.,g.worldLight.x,primary);
   let air=g.worldAir;
   let scatter=.027+veilColor(air.x);
@@ -358,11 +441,15 @@ fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->v
     let incidence=dot(n,sun);
     let day=smoothstep(-.085,.1,incidence)*sqrt(sat(incidence*.91+.09));
     let night=select(0.,g.worldLight.w*(1.-day)*.29,primary);
-    let lighting=(day*1.26+.012+night)*(.67+.33*sqrt(sat(n.z)));
+    let shade=globeShade(p,n,sun,g.orrery.x,primary,local,radius,px);
+    let falloff=.67+.33*sqrt(sat(n.z));
+    let companions=companionExposure(p,n,primary,local,radius,px);
+    let lighting=(shade*(day*1.26+.012+night)+companions)*falloff;
     let footprint=px/max(.13,n.z);
     let detail=1.-smoothstep(.009,.067,footprint);
     var face=vec3f(0.);
-    if(kind==5.){face=earthFace(geo,n,sun,lighting,footprint);}
+    if(kind==3.){face=iceShell(geo,footprint,detail)*lighting;}
+    else if(kind==5.){face=earthFace(geo,n,sun,lighting,shade,footprint);}
     else if(kind==6.||kind==7.){face=mappedWorld(geo,kind,footprint)*lighting;}
     else if(kind==8.){face=mercuryRock(geo,globePoint(sun),detail)*lighting;}
     else if(kind>=9.){face=globeGases(geo,kind,detail)*lighting;}
@@ -373,18 +460,13 @@ fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->v
         face=mix(face,value*(.084+1.67*veilColor(g.worldLight.y)),g.worldLight.z);
       }
       if(g.worldCloud.x>0.){face=globeClouds(geo,face,lighting,detail);}
-      if(rings&&g.worldRings.w>0.){
-        let plane=vec3f(0.,cos(g.worldRings.x),sin(g.worldRings.x));
-        face*=ringShadow(p,n,sun,plane,px);
-      }
-      if(g.moon.x>0.&&g.worldShape.w>0.){face*=transitShadow(p,n,sun,local,radius,px);}
       let edge=exp(-n.z*4.81/sqrt(air.z));
       let dusk=air.w*exp(-abs(incidence+.02)*18./sqrt(air.z));
       face+=scatter*(air.y*edge*(.016+.5*rimLight)+.19*dusk);
     }
     if(kind<5.&&kind!=4.){
       let rim=select(vec3f(.46,.72,1.),vec3f(1.,.14,.036),kind==2.);
-      face+=rim*pow(sat(1.-n.z),3.6)*(.024+.61*day);
+      face+=rim*pow(sat(1.-n.z),3.6)*(.024+.61*day)*select(shade,vec3f(1.),primary);
     }
     color=mix(bg,face*power,coverage);
   }
@@ -398,18 +480,38 @@ fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->v
     let glow=.29*exp(-height*77.)+.054*exp(-height*16.);
     color+=scatter*glow*(.016+.984*rimLight)*air.y*power;
   }
-  if(rings){color=ringSystem(q,sun,pole,stretch,coverage,px,color);}
+  if(rings){color=ringSystem(q,sun,pole,stretch,coverage,px,color,local);}
   return color;
 }
 
+// Place the photosphere at its actual depth in the sky stack. Foreground
+// bodies cover the bright source per pixel. Only atmospheric glare and
+// light reaching the water use the area-averaged eclipse attenuation.
+fn orreryStar(dir:vec3f,rough:f32,pixel:f32,bg:vec3f)->vec3f {
+  let r=2.*sin(.5*g.orrery.x);
+  let d=distance(dir,g.sun.xyz);
+  let aa=max(.000001,pixel*.68);
+  let limb=(1.-smoothstep(r-aa,r+aa,d))*sat(r/aa);
+  let halo=pow(sat(dot(dir,g.sun.xyz)),8.);
+  let scatter=(.17*halo+1.21*pow(halo,21.25))*g.droplet.w*g.airOptics.w;
+  let corona=.14*exp(-abs(d-r)/max(.0001,.29*r));
+  let photosphere=limb*(14.+3.*sat(1.-d/r))+corona;
+  return bg+solarColor()*(scatter+g.orrery.y*photosphere*exp(-rough*32.));
+}
 fn planetariumLight(dir:vec3f,rough:f32,bg:vec3f)->vec3f {
-  if(g.planet.x+g.moon.x<=0.){return bg;}
+  if(g.planet.x+g.moon.x+g.orrery.x<=0.){return bg;}
   // One angular footprint in both the camera and reflection atlas. The
   // on-screen framebuffer height does not predict the atlas resolution.
   let pixel=max(length(dpdx(dir)),length(dpdy(dir)))+rough*.29;
   var color=bg;
+  if(g.orrery.x>0.&&g.planetSun.w==0.){color=orreryStar(dir,rough,pixel,color);}
   if(g.planet.x>0.){color=planetDisc(dir,g.planet,g.orbit.w,true,pixel,color);}
+  if(g.orrery.x>0.&&g.planetSun.w>0.){color=orreryStar(dir,rough,pixel,color);}
   if(g.moon.x>0.){color=planetDisc(dir,g.moon,g.celestial.x,false,pixel,color);}
+  if(g.orrery.x>0.){
+    let edge=max(.00001,pixel*.5);
+    return mix(bg,color,smoothstep(-edge,edge,dir.y));
+  }
   return color;
 }
 
@@ -434,6 +536,15 @@ fn planetariumSky(dir:vec3f,rough:f32,bg:vec3f)->vec3f {
   // Fine particles leave a narrower forward lobe in the colour of
   // the source, separate from the broad wash of dust along the horizon.
   let forward=normalize(solarColor())*sun*(.25+.78*pow(alignment,37.));
-  let light=tint*(.29+.41*cloud+sun*.46)+forward;
+  var light=tint*(.29+.41*cloud+sun*.46)+forward;
+  if(g.stars[2].y+g.stars[5].y>0.){
+    for(var i=0u;i<6u;i+=3u){
+      let spill=g.stars[i+2u].y;
+      if(spill<=0.){continue;}
+      let mu=sat(dot(dir,g.stars[i].xyz));
+      let beam=pow(mu,8.)*sat(spill*2.);
+      light+=g.stars[i+1u].rgb*beam*(.46*tint+.18+.61*pow(mu,37.));
+    }
+  }
   return mix(bg,light,1.-exp(-depth*(.72+cloud)));
 }

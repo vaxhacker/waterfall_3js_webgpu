@@ -1,3 +1,4 @@
+import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
 import './photo-proof'
 import type { PhotoProof } from '../sim/photo-proof'
@@ -131,7 +132,7 @@ export class PhotoStudio extends LitElement {
         },
       )
       if (this.lab !== lab || this.cancelling) return
-      this.file = new MediaFile(blob, `Cascɐdè-${plan.width}x${plan.height}-${Date.now()}.png`, 0)
+      this.file = new MediaFile(blob, exportName('png', `${plan.width}x${plan.height}`), 0)
       this.message = `${(blob.size / 1e6).toFixed(2)} MB · ${((performance.now() - this.started) / 1000).toFixed(1)} s`
     } catch (error) {
       if (this.lab === lab)
@@ -154,7 +155,7 @@ export class PhotoStudio extends LitElement {
     return html`<label data-tip=${hint}>${title}
       <select aria-label=${title} aria-description=${hint}
         @change=${(e: Event) => set(values[(e.target as HTMLSelectElement).selectedIndex]!)}>
-        ${values.map((v) => html`<option ?selected=${v === current}>${v}</option>`)}
+        ${values.map((v) => html`<option .selected=${v === current}>${v}</option>`)}
       </select></label>`
   }
   private choices() {

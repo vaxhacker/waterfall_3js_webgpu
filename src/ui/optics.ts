@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { opticsRecipes, opticsDefaults } from '../sim/optics'
-import './recipes'
+import './preset-picker'
 import { SettingsPanel } from './fields'
 import controlStack from './styles/control-stack.css'
 
@@ -8,12 +8,12 @@ class OpticalControls extends SettingsPanel {
   static override styles = [...super.styles, controlStack]
 
   protected override render() {
-    return html`<recipe-buttons
+    return html`<preset-picker
         .recipes=${opticsRecipes}
         .base=${opticsDefaults}
         .settings=${this.settings}
         subject="light and time effects"
-      ></recipe-buttons>
+      ></preset-picker>
       <strong>Wave caustics</strong
       >${this.sliders('rayFocus', 'rayDepth', 'raySpread', 'rayPrism', 'rayContrast')}
       <strong>Long exposure</strong

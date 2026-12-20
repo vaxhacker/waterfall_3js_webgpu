@@ -15,6 +15,7 @@ struct Pool {
   @location(7) beacons:f32,
   @location(8) riseSpeed:f32,
   @location(9) foamVelocity:vec2f,
+  @location(10) film:f32,
 }
 fn cell(p:vec2i)->vec4f {
   let n=i32(g.detail.x);
@@ -116,7 +117,7 @@ fn waveVertex(id:u32)->Pool {
   let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
   let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
   let stream=sqrt(feed/10.5);
-  let delta=landing(coord,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let impact=length(delta*vec2f(1.17,g.impactAxis.z));
   let ring=g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
@@ -164,8 +165,8 @@ fn waveVertex(id:u32)->Pool {
     var tilt=vec2f(0.);
     for(var side=0;side<2;side++){
       let axis=select(vec2f(step,0.),vec2f(0.,step),side>0);
-      let a=landing(coord-axis,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
-      let b=landing(coord+axis,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+      let a=landing(coord-axis,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+      let b=landing(coord+axis,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
       let lo=plungeSurface(coord-axis,a,power,radius,step);
       let hi=plungeSurface(coord+axis,b,power,radius,step);
       tilt[side]=.5*cells*(hi.x-lo.x);
@@ -176,12 +177,21 @@ fn waveVertex(id:u32)->Pool {
   }
   if(strength>0.&&g.channel.x<=0.&&g.style.w!=12.&&g.plunging.z==0.){
     let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
-    let branch=sidePressure(delta,radius,g.impactAxis,jets,t);
+    let branch=sidePressure(delta,radius,g.impactAxis,jets,t,g.rockLand);
     let loose=strength*(1.-roller.x);
     h+=.29*loose*branch.x;
     grad+=.29*loose*branch.yz;
     roller.x=sat(roller.x+2.7*loose*branch.x);
     if(foam>=0.){foam=max(foam,loose*branch.x*mix(1.,sat(g.bubbleFeed.x),g.bubbleSkin.x));}
+  }
+  if(data.z>=0.&&g.rockLand[0].w+g.rockLand[1].w+g.rockLand[2].w>0.){
+    let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
+    let branch=rockPressure(coord,g.impactAxis,jets,t,g.rockLand);
+    let loose=openWater()*plungePower(1.)*sqrt(g.hydraulic.y)*min(1.35,scale)*(1.-roller.x);
+    h+=.29*loose*branch.x;
+    grad+=.29*loose*branch.yz;
+    roller.x=sat(roller.x+2.7*loose*branch.x);
+    foam=max(foam,loose*branch.x*mix(1.,sat(g.bubbleFeed.x),g.bubbleSkin.x));
   }
   if(g.sugar.w>0.){
     // The buckling tip pushes up a short elliptical mound. Its derivative
@@ -190,7 +200,7 @@ fn waveVertex(id:u32)->Pool {
     let halfWidth=span-.11;
     let pitch=max(.16,2.*halfWidth/g.syrup.z);
     let bend=syrupBend(1.,-.72+.63*delta.x*span/pitch);
-    let offset=landing(coord-bend-vec2f(0.,.12),g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+    let offset=landing(coord-bend-vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
     let radii=vec2f(span*1.24+.14,.32+.24*g.impactAxis.z);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let local=offset*vec2f(span,g.impactAxis.z)/radii;
@@ -226,9 +236,22 @@ fn waveVertex(id:u32)->Pool {
     let carried=foamCurrent(coord,delta,t,flow,g.impactAxis.xy,g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
     foamVelocity=(carried-bank*dot(bank,carried))*g.raft.x*(1.-g.ice.x)*g.syrup.x;
   }
+  var film=-1.;
+  if(g.checkTone.y>0.){
+    let floor=floorSample(coord);
+    film=floor.y;
+    let scale=smoothstep(.0,.21,film);
+    // Oscillations ride on top of the conserved water. The bed remains
+    // exposed where no water has arrived, even with a very large swell.
+    h=floor.x+film+clamp(h*scale,-.45*film,.45*film);
+    grad=floorGradient(coord,1.)+grad*scale;
+    foamVelocity=floor.zw/max(.0001,film);
+    foam*=smoothstep(.001,.051,film);
+    roller.x*=smoothstep(.001,.083,film);
+  }
   let world=warp(vec3f(coord.x,h,coord.y));
   return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank,
-              sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity);
+              sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity,film);
 }
 fn readDepth(uv:vec2f)->f32 {
   let size=vec2i(textureDimensions(depth));
@@ -321,6 +344,8 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let dx=dpdx(ground);
   let dy=dpdy(ground);
+  let hard=g.checkTone.y>0.;
+  if(hard && v.film<.0001){discard;}
   if(g.skyPort.x>0.){
     // A rounded cap on the last row of wave cells meets the inner face
     // of the suspended basin. Leave the outer air visible below the rim.
@@ -347,7 +372,9 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   // Fractional alpha is the transmitted waterfall. Its submerged
   // continuation is miscible. No hard bank, capillary rim or rock wash.
   let falling=water>0.&&filmAlpha>0.&&filmAlpha<.999;
-  var gap=select(thickness,max(thickness,2.45),falling);
+  // A thin film is close to the floor everywhere. Reserve the bank foam
+  // and wall-normal response for actual vertical obstacles in the water.
+  var gap=select(thickness,max(thickness,2.45),falling || (hard && filmAlpha==91.));
   let shore=exp(-gap*3.);
   var wall=bank;
   if(water>0.&&gap<.75){
@@ -395,7 +422,8 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   // downstream. The local advection resets with the same pair of phases
   // as the bank current, without dragging distant rafts along with it.
   let wake=vec2f(-g.impactAxis.y,g.impactAxis.x)*clamp(v.roller.y*4.,-1.,1.);
-  let runoff=orbit+.77*v.roller.x*g.raft.x*wake;
+  var runoff=orbit+.77*v.roller.x*g.raft.x*wake;
+  if(hard){runoff+=4.*v.foamVelocity;}
   let turning=bank*dot(current+runoff,bank)-runoff;
   let q=p.xz*4.-t*current;
   let phase=fract(t*.5);
@@ -495,7 +523,7 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
-  let raw=landing(p.xz,g.physics.y,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
   let turbulence=fbm(q*1.3+micro*2.);
@@ -736,13 +764,8 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
     color+=lightColor()*g.wakeFx.z*v.glint*v.glint*max(.08,slope)*mix(1.,gleam,g.wakeFx.w);
   }
   color+=rig(p,n,view,volume,.11);
-  if(g.checkArc.w>0.){
-    let angle=g.checkGrid.z;
-    let rot=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
-    let coord=rot*(p.xz+vec2f(0.,-g.eye.w*g.checkGrid.w))/g.checkGrid.x;
-    let tile=checkerValue(coord);
-    let ink=checkerTint(g.checkGrid.y)*.23+vec3f(.013);
-    let board=mix(ink,vec3f(.81,.87,.96),mix(.5,tile,g.checkTone.x));
+  if(!hard && g.checkArc.w>0.){
+    let board=checkerBoard(p.xz);
     let gloss=mix(board*(.62+.34*skyTint()),reflected,.12+.28*fresnel);
     color=mix(color,gloss,g.checkArc.w*(1.-.84*foam));
   }
@@ -783,12 +806,7 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
       }
     }
   }
-  if(g.checkBall.w>0.){
-    let center=g.checkBall.xz-g.checkBall.y*g.sun.xz/max(.48,g.sun.y);
-    let offset=p.xz-mix(g.checkBall.xz,center,.31);
-    let radius=g.checkBall.w*(.89+.28*g.checkArc.y);
-    color*=1.-.72*exp(-dot(offset,offset)/(radius*radius)-.55*g.checkArc.y);
-  }
+  if(!hard && g.checkBall.w>0.){color*=checkerShadow(p.xz);}
   if(g.ice.x*g.crystal.w>0.){
     // Stationary fracture network in pool space. The waterfall keeps an
     // open lead below the impact while shallows and sheltered banks glaze.
@@ -823,7 +841,9 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
     }
   }
   // Keep the visible submerged object ID through refraction.
-  var result=dyeLayer(waterPaint(color),Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true);
+  var paintedPool=waterPaint(color);
+  if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
+  var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true);
   // The post stage sees the depth of the submerged curtain. Carry foam
   // opacity in the fractional part of water tag 1 so it cannot cast
   // vertical occlusion streaks on the roller. The probe rounds to 1.
@@ -844,6 +864,7 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
     }
     return ZonePixel(vec4f(result,mix(waterTag,curtain.a,weight)),vec4f(0.,0.,0.,1.),vec4f(1.-weight,weight,0.,1.),vec4f(gate,0.,0.,1.));
   }
+  if(hard){result=mix(textureLoad(opaque,vec2i(v.pos.xy),0).rgb,result,smoothstep(.0001,.0017,v.film));}
   var sample=zonePixel(vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.)),Z_POOL);
   sample.matte.r=postGate(p.y,1.,surfaceSpeed);
   return sample;
@@ -861,6 +882,7 @@ struct Beam{
  @location(2) @interpolate(flat) spectrum:vec3f,
 }
 fn receiver(p:vec2f)->f32{
+ if(g.checkTone.y>0.){return floorSample(p).x;}
  let uv=(p-vec2f(0.,g.pool.y))/g.pool.x+.5;
  let cellId=vec2u(clamp(uv*256.,vec2f(0.),vec2f(255.)));
  return min(-.04,terrainHeight[cellId.y*256u+cellId.x]);
@@ -897,4 +919,27 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
  textureSampleLevel(sunMap,linear,uv-r,0.).rgb+
  textureSampleLevel(sunMap,linear,uv+r.yx,0.).rgb+
  textureSampleLevel(sunMap,linear,uv-r.yx,0.).rgb);
+}
+
+// Secondary bounce into small curved reflectors. Use the very same wave
+// vertices, crests, pigments and wet boundary. Stop before recursively
+// sampling the mirrored camera or the reflecting metal itself.
+@fragment fn probePoolFS(v:Pool)->@location(0) vec4f {
+  if(v.foam.x<0.||(g.checkTone.y>0.&&v.film<.0001)){discard;}
+  let n=normalize(v.normal);
+  let view=normalize(g.eye.xyz*vec3f(1.,-1.,1.)-v.world);
+  let mu=sat(dot(view,n));
+  let glint=reflect(-view,n);
+  let visibility=shadow(v.world);
+  let metal=ingredientShare(2.);
+  let water=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let spec=mix(schlick(.021,mu),.82,metal);
+  let sky=environment(glint,.17);
+  let direct=lightColor()*visibility;
+  let diffuse=.37*skyTint()+.42*direct*sat(dot(n,g.sun.xyz));
+  let foam=sat(v.foam.x*g.fx.y)*(1.-metal);
+  let silver=mix(sky*.74,sky,metal)+fixtureReflection(v.world,glint,.14)*.35;
+  let radiance=mix(diffuse*water,silver,spec)+direct*min(1.5,ggx(n,view,.19,mix(.021,.64,metal)));
+  let surface=mix(radiance,diffuse*1.36,foam);
+  return vec4f(atmospheric(v.world,gradeTarget(max(surface,vec3f(0.)),g.waterGrade)),1.);
 }

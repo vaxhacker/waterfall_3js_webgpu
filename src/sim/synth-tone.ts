@@ -1,0 +1,135 @@
+import { acidGate } from './acid-patterns'
+import type { Hit, Sequence, SynthTone } from './sequencer'
+import type { VoiceNodes } from './voice'
+
+// All oscillators in a chord hear the same movement. Derive the phase
+// from absolute audio time, so moving between timbres never resets it.
+export function wowCurve(s: SynthTone, time: number, duration: number) {
+  return Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
+    const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
+    return s.audioSynthWow * (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
+  })
+}
+
+export function attackFM(
+  { ctx, gain }: VoiceNodes, carrier: OscillatorNode, s: SynthTone,
+  hz: number, time: number, duration: number, high: boolean,
+) {
+  if (!s.audioSynthFM) return
+  const mod = ctx.createOscillator(), index = gain(0)
+  mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
+  index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
+  index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
+  mod.connect(index).connect(carrier.frequency)
+  mod.start(time)
+  mod.stop(time + duration * 0.52)
+}
+
+export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
+  const { ctx, gain, filter, set } = nodes
+  const active = new Set<{ shape: BiquadFilterNode; gate: GainNode; end: number }>()
+  let drive: WaveShaperNode | undefined
+  let tied = -1, tailEnd = -1
+
+  // A single soft knee for the resonant peaks. Leave the entire graph
+  // unallocated on decks that only play the original Synth patterns.
+  function output() {
+    if (!drive) {
+      drive = ctx.createWaveShaper()
+      drive.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.52 * Math.tanh((i - 512) / 310))
+      drive.oversample = '2x'
+      drive.connect(master)
+    }
+    return drive
+  }
+
+  function update(s: SynthTone) {
+    if (!s.audioSynth) tied = -1
+    if (drive && ctx.currentTime > tailEnd + 0.5) {
+      drive.disconnect()
+      drive = undefined
+    }
+    for (const voice of active) {
+      if (voice.end <= ctx.currentTime) active.delete(voice)
+      else {
+        // The detune envelope is independent of the live filter controls.
+        set(voice.shape.frequency, Math.min(s.audioSynthTone, ctx.sampleRate * 0.44), 0.009)
+        set(voice.shape.Q, s.audioSynthPeak, 0.009)
+      }
+    }
+  }
+
+  // A slide is one attack with two pitches. The gate never falls between
+  // them, and the second pitch inherits the ongoing filter decay and FM.
+  function strike(s: SynthTone, hit: Hit, time: number, tick: number, target?: Hit, swing = 0) {
+    const first = tick * (1 + swing)
+    const tail = target ? tick * (1 - swing) * acidGate(target[2], s.audioSynthLength) : 0
+    const duration = target ? first + tail : first * acidGate(hit[2], s.audioSynthLength)
+    const end = time + duration
+    const attack = Math.min(0.004, duration * 0.15)
+    const amplitude = hit[3]
+    // Fast impacts and abrupt tempo changes can overtake a scheduled tail.
+    for (const old of active) {
+      if (old.end > time) {
+        if (old.gate.gain.cancelAndHoldAtTime) old.gate.gain.cancelAndHoldAtTime(time)
+        else old.gate.gain.cancelScheduledValues(time)
+        old.gate.gain.linearRampToValueAtTime(0, time + attack)
+        old.end = time + attack
+      }
+    }
+    const gate = gain(0)
+    gate.gain.setValueAtTime(0, time)
+    gate.gain.linearRampToValueAtTime(amplitude, time + attack)
+    gate.gain.exponentialRampToValueAtTime(amplitude * 0.46, time + duration * 0.82)
+    gate.gain.linearRampToValueAtTime(0, end)
+    gate.connect(output())
+
+    const shape = filter('lowpass', Math.min(s.audioSynthTone, ctx.sampleRate * 0.44))
+    shape.Q.value = s.audioSynthPeak
+    const peak = 1200 * Math.log2(amplitude)
+    const depth = s.audioSynthSweep * 57
+    shape.detune.setValueAtTime(peak - depth * 0.37, time)
+    shape.detune.linearRampToValueAtTime(peak, time + attack)
+    shape.detune.linearRampToValueAtTime(peak - depth * 0.7, time + duration * 0.48)
+    shape.detune.linearRampToValueAtTime(peak - depth, end)
+    shape.connect(gate)
+    active.add({ gate, shape, end })
+    tailEnd = end
+
+    const pitch = (h: Hit) => s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12)
+    const hz = pitch(hit)
+    const saw = ctx.createOscillator(), body = ctx.createOscillator()
+    saw.type = 'sawtooth'
+    saw.connect(shape)
+    // Keep a little of the fundamental when the filter closes.
+    body.connect(gain(0.21)).connect(gate)
+    const wow = wowCurve(s, time, duration)
+    for (const o of [saw, body]) {
+      o.frequency.setValueAtTime(hz, time)
+      if (target) {
+        const glide = Math.min(tail * 0.78, s.audioSynthGlide * 0.001)
+        const boundary = time + first
+        if (glide) {
+          o.frequency.setValueAtTime(hz, boundary)
+          o.frequency.exponentialRampToValueAtTime(pitch(target), boundary + glide)
+        } else o.frequency.setValueAtTime(pitch(target), boundary)
+      }
+      o.detune.setValueCurveAtTime(wow, time, duration)
+      o.start(time)
+      o.stop(end)
+    }
+    attackFM(nodes, saw, s, hz, time, duration, false)
+  }
+
+  function pulse(s: SynthTone, pattern: Sequence, step: number, time: number, tick: number) {
+    if (step === tied) return
+    const at = step % 32
+    const index = pattern.bass.findIndex(hit => hit[0] === at)
+    const hit = pattern.bass[index]
+    if (!hit) return
+    const target = pattern.acid?.slides.has(at) ? pattern.bass[index + 1] : undefined
+    tied = target ? step + 1 : -1
+    strike(s, hit, time, tick, target, (step % 2 ? -1 : 1) * s.audioSwing / 100)
+  }
+  return { pulse, strike, update }
+}

@@ -338,7 +338,7 @@ export async function checkGrainRender(page) {
   }
   for (const pad of result.pads) assert.ok(pad.before === 0 && pad.held > 0.005 && pad.after < 1e-6, JSON.stringify(pad))
   for (const { name, isolated, full } of result.studies) for (const mix of [isolated, full]) {
-    const message = name + ' ' + JSON.stringify(mix)
+    const message = `${name} ${JSON.stringify(mix)}`
     assert.ok(mix.peak > 0.005 && mix.peak < 0.55, message)
     assert.ok(mix.left > 0.001 && mix.right > 0.001 && mix.side > 0.0005, message)
     assert.ok(mix.mono > 0.0008 && mix.after > 0.0008, message)
@@ -363,16 +363,25 @@ export async function checkGrainPanel(page, mixer, read) {
   // Use a steady snapshot to exercise the UI without a running sound card.
   await mixer.evaluate((el) => {
     el.padEvents = []
-    el.addEventListener('get-audio', (event) => event.detail({
+    const mockVoice = (event) => {
+      if(event.composedPath()[0]?.localName!=='grain-studio')return
+      el.removeEventListener('get-audio',mockVoice)
+      event.detail({
       holdGrain: (pitch) => {
         el.padEvents.push(pitch)
         return () => el.padEvents.push('off')
       },
       grainMeter: () => ({ state: 'held', seconds: 0.75, peaks: new Float32Array(80).fill(0.12) }),
-    }), { once: true })
+      })
+    }
+    el.addEventListener('get-audio',mockVoice)
   })
-  await click('Water')
-  await click('Switchback')
+  await mixer.locator('mix-strip[track="Grains"] .owner').click()
+  const study = async (name) => {
+    await mixer.getByRole('combobox', { name: 'Live waterfall studies preset' }).selectOption({ label: name })
+    assert.equal(await mixer.getByRole('button',{name:'Apply Live waterfall studies preset'}).count(),0)
+  }
+  await study('Switchback')
   const studio = mixer.locator('grain-studio')
   assert.equal(await read('audioGrainLive'), 100)
   assert.equal(await read('audioReverse'), 100)
@@ -380,10 +389,12 @@ export async function checkGrainPanel(page, mixer, read) {
   assert.equal(await mixer.evaluate((el) => el.audioState), 'off')
   const pad = studio.getByRole('button', { name: 'Play grain · +7 semitones' })
   assert.equal(await pad.isDisabled(), true)
-  const freeze = studio.getByRole('slider', { name: /Freeze capture/ })
-  await freeze.press('End')
+  const freeze = studio.getByRole('switch', { name: 'Freeze capture' })
+  await freeze.press('Space')
   assert.equal(await read('audioGrainFreeze'), 1)
   await mixer.evaluate((el) => { el.audioState = 'running' })
+  // The waveform stops polling whenever it scrolls out of the rack.
+  await studio.locator('grain-display').scrollIntoViewIfNeeded()
   await studio.getByText('Frozen', { exact: true }).waitFor()
   await pad.focus()
   await page.keyboard.down('Space')
@@ -404,7 +415,6 @@ export async function checkGrainPanel(page, mixer, read) {
   assert.ok(Math.abs(await read('audioPlayhead') - 50) < 2)
   await studio.getByRole('slider', { name: 'Sample position' }).press('Home')
   assert.equal(await read('audioPlayhead'), 0)
-  await studio.locator('settings-details[heading="Window & bursts"] summary').click()
   const resonance = studio.getByRole('slider', { name: 'Grain Q', exact: true })
   await resonance.press('End')
   assert.equal(await read('audioGrainQ'), 72)
@@ -419,14 +429,13 @@ export async function checkGrainPanel(page, mixer, read) {
     assert.equal((await read('chainLanes')).audioGrainQ, id)
   }
   await source.press('Tab')
-  await studio.locator('settings-details[heading="Grain links"] summary').click()
   await click('Skip spray')
   assert.equal((await read('chainLanes')).audioPlayhead, 12)
   assert.equal((await read('chainLanes')).sprayLight, 23)
   await click('Breathe mist')
   assert.equal((await read('chainLanes')).audioPlayhead, 12)
   assert.equal((await read('chainLanes')).mist, 22)
-  await click('Frost tape')
+  await study('Frost tape')
   assert.equal(await read('audioGrainFreeze'), 1)
   assert.equal(await read('audioGrainFigure'), 3)
   assert.ok(await studio.evaluate((el) => el.scrollWidth <= el.clientWidth))

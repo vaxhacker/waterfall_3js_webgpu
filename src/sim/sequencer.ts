@@ -1,3 +1,5 @@
+import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
+import { createAcidBass, wowCurve, attackFM } from './synth-tone'
 import { sleeveKeys } from './sleeve-keys'
 import { rainKeys } from './lofi-keys'
 import type { audioNodes } from './audio-nodes'
@@ -7,14 +9,38 @@ import type { SoundScene } from './soundscape'
 
 // Two bars of sixteenth notes. The first pitch is a bass note, a separate
 // stack marks chord voicings. Positions may coincide across the two parts.
-type Hit = readonly [at: number, pitch: number, steps: number, accent: number, ...stack: number[]]
+export type Hit = readonly [at: number, pitch: number, steps: number, accent: number, ...stack: number[]]
 export type Sequence = {
   name: string
   soft?: boolean
+  acid?: AcidLine
   bass: readonly Hit[]
   upper: readonly Hit[]
 }
-export const synthPatterns: readonly Sequence[] = [
+// The bass leaves the first downbeat to the kick. Hold A over the
+// change of bass at the midpoint, then walk the top note back to G.
+const slateDub = {
+  name: 'Slate dub',
+  bass: [
+    [2, 0, 4.6, 0.95],
+    [8, 7, 1.3, 0.54],
+    [11, 0, 3.1, 0.9],
+    [16, -2, 5.8, 0.81],
+    [23, 3, 1.4, 0.72],
+    [26, -2, 1.6, 0.6],
+    [29, 0, 2.7, 0.84],
+  ],
+  upper: [
+    [3, 19, 1.6, 0.82, 22, 26],
+    [10, 27, 0.93, 0.63, 31],
+    [15, 26, 4.6, 0.7],
+    [18, 15, 0.95, 0.75, 22],
+    [24, 17, 1.8, 0.6, 22, 26],
+    [28, 19, 1.3, 0.85, 24],
+  ],
+} as const satisfies Sequence
+
+export const synthPatterns: readonly [Sequence, ...Sequence[]] = [
   {
     name: 'Orchard dub',
     bass: [
@@ -241,6 +267,8 @@ export const synthPatterns: readonly Sequence[] = [
   // IDs travel in saved scenes and macro banks. Always append.
   ...rainKeys,
   ...sleeveKeys,
+  slateDub,
+  ...acidPatterns,
 ]
 export const synthDefaults = {
   audioSynth: 0,
@@ -255,9 +283,10 @@ export const synthDefaults = {
   audioSynthWow: 4,
   audioSynthLength: 1,
   audioSynthWidth: 58,
+  ...acid.defaults,
 }
 type Synth = typeof synthDefaults
-type Tone = Synth & { audioRoot: number }
+export type SynthTone = Synth & { audioRoot: number; audioSwing: number }
 export const synthControls = {
   audioSynth: ['Synth level', 0, 100, 1, '%'],
   audioSynthPattern: ['Synth sequence', 0, synthPatterns.length - 1, 1, ''],
@@ -271,20 +300,22 @@ export const synthControls = {
   audioSynthWow: ['Tape wow', 0, 55, 1, 'ct'],
   audioSynthLength: ['Note length', 0.2, 2, 0.05, '×'],
   audioSynthWidth: ['Key spread', 0, 100, 1, '%'],
+  ...acid.controls,
 } as const
 export const synthAdvice: Record<keyof Synth, string> = {
   audioSynth: 'Blend bass and keys. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
-  audioSynthPattern: 'Choose a pair of original bass and keyboard parts. Each loop lasts two bars.',
+  audioSynthPattern: 'Change the notes while keeping your tone settings. An Acid pattern generates a two-bar bass line. Synth preset recalls the matching sound and notes.',
   audioSynthTune: 'Move both parts in semitones. The bass follows the shared root pitch.',
   audioSynthKeys: 'Balance the chords and high notes against the bass line.',
-  audioSynthTone: 'Set the brightest point in each note’s filter envelope.',
+  audioSynthTone: 'Set the brightest point in each note’s filter envelope. This also reaches a held Acid bass note.',
   audioSynthSweep: 'Close the low-pass filter as each note decays. Zero holds the filter open.',
-  audioSynthPeak: 'Boost the frequencies near the filter cutoff for a more liquid sweep.',
+  audioSynthPeak: 'Boost the frequencies near the cutoff for a more liquid sweep. Acid keys ease back above 9 dB to leave room for bass.',
   audioSynthFM: 'Strike the oscillator with a short burst of frequency modulation.',
-  audioSynthGlide: 'Slide the bass from the preceding pitch. Zero gives each note a clean start.',
+  audioSynthGlide: 'Set the bend time between bass pitches, limited by note length. Acid patterns bend only the linked pairs. Zero steps straight to pitch.',
   audioSynthWow: 'Let the pitches drift together like tape through a slowly turning capstan.',
-  audioSynthLength: 'Stretch the notes independently of tempo. Long notes can overlap.',
-  audioSynthWidth: 'Scatter the upper keys across the stereo field. The bass stays centred.',
+  audioSynthLength: 'Stretch notes independently of tempo. Acid bass stops before the next step except on slides. Long keys can overlap.',
+  audioSynthWidth: 'Spread the upper keys across the stereo field. The bass stays centred.',
+  ...acid.advice,
 }
 function sound(audioSynthPattern: number, patch: Partial<Synth>): Synth {
   return { ...synthDefaults, audioSynth: 68, audioSynthPattern, ...patch }
@@ -449,6 +480,46 @@ export const synthPresets = {
     audioSynthTone:820, audioSynthSweep:86, audioSynthKeys:73, audioSynthLength:1.2,
     audioSynthGlide:98, audioSynthPeak:6.4, audioSynthWidth:64, audioSynthFM:37,
   }),
+  [slateDub.name]: soundFor(slateDub, {
+    audioSynthTone: 1190,
+    audioSynthSweep: 69,
+    audioSynthKeys: 74,
+    audioSynthPeak: 3.6,
+    audioSynthGlide: 65,
+    audioSynthFM: 11,
+    audioSynthWidth: 71,
+    audioSynthWow: 9,
+  }),
+  [acidPatterns[0].name]: soundFor(acidPatterns[0], {
+    audioSynthKeys: 38, audioSynthTone: 2470, audioSynthSweep: 84, audioSynthPeak: 11.7,
+    audioSynthGlide: 61, audioSynthFM: 12, audioSynthLength: 1.15,
+  }),
+  [acidPatterns[1].name]: soundFor(acidPatterns[1], {
+    audioSynthKeys: 44, audioSynthTone: 1640, audioSynthSweep: 76, audioSynthPeak: 13.1,
+    audioSynthSeed: 76, audioSynthRests: 14, audioSynthSlides: 7, audioSynthAccents: 3,
+    audioSynthGlide: 119, audioSynthWow: 17, audioSynthFM: 4, audioSynthLength: 1.6,
+  }),
+  [acidPatterns[2].name]: soundFor(acidPatterns[2], {
+    audioSynthKeys: 19, audioSynthTone: 3830, audioSynthSweep: 95, audioSynthPeak: 14.4,
+    audioSynthSeed: 7, audioSynthRests: 6, audioSynthSlides: 2, audioSynthAccents: 6,
+    audioSynthGlide: 39, audioSynthFM: 33, audioSynthLength: 0.9,
+  }),
+  [acidPatterns[3].name]: soundFor(acidPatterns[3], {
+    audioSynthKeys: 61, audioSynthTone: 2850, audioSynthSweep: 79, audioSynthPeak: 9.2,
+    audioSynthSeed: 204, audioSynthRests: 11, audioSynthSlides: 4, audioSynthAccents: 5,
+    audioSynthGlide: 80, audioSynthWow: 8, audioSynthFM: 6, audioSynthLength: 1.35, audioSynthWidth: 85,
+  }),
+}
+
+export function synthReader() {
+  const variation = acidReader()
+  return (s: Synth) => variation(synthPatterns[Math.round(s.audioSynthPattern)] ?? synthPatterns[0], s)
+}
+
+export function synthTrigger(s: SoundScene) {
+  const lane = s.chainLanes?.audioSynth
+  return lane && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
+    && (s.routeAmounts?.audioSynth?.[16] ?? 1) > 0 && s.sceneDepth !== 0 ? lane : undefined
 }
 
 /** A trigger assigned to Synth level clocks the score. Use a separate
@@ -458,10 +529,8 @@ export class SceneClock {
   private count = 0
   constructor(private readonly edge?: EdgeReader) {}
   update(s: SoundScene, play: (ordinal: number) => void) {
-    const lane = s.chainLanes?.audioSynth
-    const routed = lane && isTrigger(lane) && ((s.routes?.audioSynth ?? 0) & 16)
-      && (s.routeAmounts?.audioSynth?.[16] ?? 1) > 0 && s.sceneDepth !== 0
-    const current = routed ? this.edge?.(lane) : undefined
+    const lane = synthTrigger(s)
+    const current = lane ? this.edge?.(lane) : undefined
     if (!current) {
       this.last = undefined
       return false
@@ -487,13 +556,20 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
   let previous = 0
   const events = new SceneClock(edge)
   let triggered = false
-  function note(s: Tone, hit: Hit, high: boolean, time: number, tick: number, soft = false) {
+  let impact = -1
+  const score = synthReader()
+  let bass: ReturnType<typeof createAcidBass> | undefined
+  function acidBass() {
+    bass ??= createAcidBass(nodes, master)
+    return bass
+  }
+  function note(s: SynthTone, hit: Hit, high: boolean, time: number, tick: number, soft = false, trim = 1) {
     const [, root, steps, accent, ...extra] = hit
     const duration = Math.min(8, steps * tick * s.audioSynthLength)
     const attack = Math.min(soft ? 0.22 : 0.012, duration * (soft ? 0.21 : 0.095))
     const end = time + duration
     const voices = [root, ...extra]
-    const level = ((high ? 0.64 : 0.84) * accent) / Math.sqrt(voices.length)
+    const level = ((high ? 0.64 : 0.84) * accent * trim) / Math.sqrt(voices.length)
     const amp = gain(0)
     amp.gain.setValueAtTime(0, time)
     amp.gain.linearRampToValueAtTime(level, time + attack)
@@ -516,12 +592,7 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
         body = ctx.createOscillator()
       carrier.type = soft ? 'triangle' : 'sawtooth'
       const glide = Math.min(duration * 0.62, s.audioSynthGlide * 0.001)
-      const wow = Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
-        const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
-        return (
-          s.audioSynthWow * (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
-        )
-      })
+      const wow = wowCurve(s, time, duration)
       for (const o of [carrier, body]) {
         const from = !high && previous && glide ? previous : hz
         o.frequency.setValueAtTime(from, time)
@@ -532,33 +603,39 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
         o.stop(end)
       }
       if (!high) previous = hz
-      if (s.audioSynthFM) {
-        const mod = ctx.createOscillator(),
-          index = gain(0)
-        mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
-        index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
-        index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
-        mod.connect(index).connect(carrier.frequency)
-        mod.start(time)
-        mod.stop(time + duration * 0.52)
-      }
+      attackFM(nodes, carrier, s, hz, time, duration, high)
     }
   }
-  function pulse(s: Tone, step: number, time: number, tick: number) {
-    if (triggered) return
-    const pattern = synthPatterns[Math.round(s.audioSynthPattern)]!
-    for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick, pattern.soft)
-    if (s.audioSynthKeys)
-      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft)
+  function pulse(s: SynthTone, step: number, time: number, tick: number) {
+    if (triggered || !s.audioSynth) return
+    const pattern = score(s)
+    if (pattern.acid) acidBass().pulse(s, pattern, step, time, tick)
+    else for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick, pattern.soft)
+    if (s.audioSynthKeys) {
+      // A sustained, highly resonant chord can coincide with a full
+      // bass accent. Compensate excess boost on the generated keys only.
+      const trim = pattern.acid ? 10 ** (-Math.max(0, s.audioSynthPeak - 9) / 20) : 1
+      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft, trim)
+    }
   }
   function update(s: SoundScene) {
     set(master.gain, s.audioSynth * 0.0076)
     set(keys.gain, s.audioSynthKeys / 100)
     if (!s.audioSynth) previous = 0
+    bass?.update(s)
     triggered = events.update(s, (ordinal) => {
-      const score = synthPatterns[Math.round(s.audioSynthPattern)]!.bass
-      note(s, score[ordinal % score.length]!, false, ctx.currentTime + 0.005, 15 / s.audioTempo)
+      const pattern = score(s)
+      const hit = pattern.bass[ordinal % pattern.bass.length]
+      if (!hit) return
+      impact = hit[0]
+      const when = ctx.currentTime + 0.005
+      if (pattern.acid) acidBass().strike(s, hit, when, 15 / s.audioTempo)
+      else note(s, hit, false, when, 15 / s.audioTempo)
     })
+    if (!triggered) impact = -1
   }
-  return { update, pulse }
+  function read() {
+    return impact < 0 ? undefined : { time: ctx.currentTime, note: impact }
+  }
+  return { update, pulse, read }
 }

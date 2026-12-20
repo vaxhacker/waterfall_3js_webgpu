@@ -25,20 +25,30 @@ export async function checkStudioDiscovery(page, panel) {
   // Opening a file search result must leave capture and the file picker idle.
   await panel.evaluate((el) => {
     const chain = new window.model.Sidechain(() => undefined, () => el.settings)
-    el.addEventListener('get-chain', (event) => event.detail(chain), { once: true })
-    el.paused = true
+    const input = document.createElement('side-chain')
+    input.addEventListener('get-chain', e => e.detail(chain))
+    input.settings = el.settings
+    input.paused = true
+    el.addEventListener('open-input', async e => {
+      document.body.append(input)
+      await input.reveal(e.detail)
+    }, { once: true })
   })
   await find.fill('audio file')
   await button('Open audio input & sidechain').press('Enter')
-  await button('Audio file').waitFor()
-  assert.ok(await focused(panel.locator('side-chain #other-inputs summary')))
-  const paused = panel.locator('side-chain [data-input-paused][role=status]')
+  const input = page.locator('side-chain')
+  const source = input.getByLabel('Choose source',{exact:true})
+  await source.waitFor()
+  assert.ok(await focused(source))
+  const paused = input.locator('[data-input-paused][role=status]')
   assert.equal(await paused.count(), 0)
-  await button('Water impacts').click()
+  await source.selectOption('Water')
+  await input.getByRole('button',{name:'Connect Water'}).click()
   await paused.waitFor()
-  await panel.evaluate((el) => (el.paused = false))
+  await input.evaluate((el) => (el.paused = false))
   await paused.waitFor({ state: 'detached' })
-  await button('Disconnect input').click()
+  await input.getByRole('button',{name:'Disconnect input'}).click()
+  await input.evaluate(el=>el.remove())
 
   await panel.evaluate((el) => {
     el.settings = { ...window.model.defaults, routes: { flow: 1 }, routeAmounts: { flow: { 1: -0.34 } } }

@@ -48,6 +48,10 @@ test('Kick, snare and hat lanes match the scheduled hits with fractional swing a
       audioBeat: 0,
       audioBreakGhost: 87,
       audioBreakSnare: 120,
+      audioBreakVelocity1: 125,
+      audioBreakVelocity2: 0,
+      audioBreakVelocity3: 19,
+      audioBreakVelocity6: 62,
       chainLanes: { mist: 30, spray: 31, foam: 32 },
       routes: { mist: 16, spray: 16, foam: 16 },
       routeAmounts: { mist: { 16: 0.5 }, spray: { 16: 0.5 }, foam: { 16: 0.5 } },
@@ -92,13 +96,72 @@ test('All break controls map, recipes keep harmony and room settings and muted d
     assert.ok(m.assignable(key) && m.canMap(key), key)
   }
   assert.deepEqual(m.validateSettings(old), base)
+  const oldMix = { ...base, audioTempo: 99, audioSwing: 21, audioBeat: 0, audioPulse: 28, audioMixDrumsMute: 1 }
   for (const { patch } of m.drumLooks) {
-    const s = m.validateSettings({ ...base, ...patch })
-    assert.ok(s.audioBeat > 0)
-    for (const key of ['audioRoom', 'audioSynth', 'audioLevel', 'audioRing2Voice', 'audioEuclid'])
-      assert.equal(s[key], base[key])
+    const s = m.validateSettings({ ...oldMix, ...m.drumDials.defaults, ...patch })
+    assert.ok(Object.keys(patch).every(k => k === 'audioBreaks' || Object.hasOwn(m.drumDials.controls, k)))
+    for (const key of ['audioRoom', 'audioSynth', 'audioLevel', 'audioRing2Voice', 'audioEuclid',
+      'audioTempo', 'audioSwing', 'audioBeat', 'audioPulse', 'audioMixDrumsMute'])
+      assert.equal(s[key], oldMix[key])
     assert.equal(events({ ...s, audioBreakKick: 0, audioBreakHats: 0, audioBreakSnare: 0 }, 0, 128).length, 0)
   }
+})
+
+test('Beat velocities shape the generated strikes in place, including rolls after rotation', () => {
+  const weights = [33, 0, 87, 125, 24, 85, 100, 98]
+  const dials = Object.fromEntries(m.drumVelocityKeys.map((key, i) => [key, weights[i]]))
+  for (let audioBreakPattern = 0; audioBreakPattern < m.drumScores.length; audioBreakPattern++) {
+    const s = { ...base, audioBreakPattern, audioBreakShift: 3, audioBreaks: 86, audioSwing: 50 }
+    const scaled = { ...s, ...dials }
+    const expected = events(s, 0, 128).map(([time, voice, level]) =>
+      [time, voice, level * weights[Math.floor(time / 4) % 8] / 100]).filter(([, , level]) => level > 0)
+    const actual = events(scaled, 0, 128)
+    assert.equal(actual.length, expected.length)
+    for (const [i, [time, voice, level]] of actual.entries()) {
+      assert.deepEqual([time, voice], expected[i].slice(0, 2))
+      assert.ok(Math.abs(level - expected[i][2]) < 1e-9)
+    }
+    for (let step = 0; step < 128; step++) {
+      const played = [[], [], []]
+      m.playBreak(scaled, step, (voice, _, level) => played[voice].push(level))
+      for (const voice of m.drumVoices)
+        assert.deepEqual(m.drumCell(scaled, step, voice).strikes.filter(Boolean), played[voice])
+    }
+  }
+  const ghost = { ...base, audioBreakPattern: 1, audioBreakGhost: 0 }
+  assert.equal(m.drumCell(ghost, 7, 1).hit, 'g')
+  assert.deepEqual(m.drumCell(ghost, 7, 1).strikes, [0])
+  assert.equal(m.drumCell({ ...base, audioBreakPattern: 0, audioBreaks: 0 }, 7, 0).fill, true)
+})
+
+test('Velocity defaults, saved links, scene recipes, A/B slots and automation round-trip', async () => {
+  const old = { ...base }
+  let s = { ...base, audioBreakPattern: 5, audioBreakSeed: 76 }
+  for (const [i, key] of m.drumVelocityKeys.entries()) {
+    assert.equal(m.defaults[key], 100)
+    delete old[key]
+    s = { ...s, [key]: 31 + 8 * i, ...m.editMapping(s, { key, bit: 16, amount: -0.15, lane: 3 }) }
+    s = { ...s, ...m.editMapping(s, { key, bit: 4, amount: 0.07 }) }
+  }
+  assert.deepEqual(m.validateSettings(old), base)
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const link = await m.shareURL(m.sceneJSON(s, camera, sim, 0), 'https://example.org/')
+  const copy = m.restoreScene(await m.readShare(new URL(link).hash), camera, sim).settings
+  const slots = new m.Crossfader({ index: 0, settings: s })
+  const restored = m.Crossfader.restore(slots.serialize()).slot('A').settings
+  const recipe = m.sceneRecipe(s)
+  const live = m.modulate(copy, 0, { value: 0, lane: () => 1 })
+  for (const key of m.drumVelocityKeys) {
+    assert.ok(recipe.includes(key))
+    assert.equal(copy[key], s[key])
+    assert.equal(restored[key], s[key])
+    assert.equal(copy.routes[key], 20)
+    assert.deepEqual(copy.routeAmounts[key], s.routeAmounts[key])
+    assert.equal(copy.chainLanes[key], 3)
+    assert.ok(live[key] < s[key])
+  }
+  assert.deepEqual(events(copy, 0, 128), events(s, 0, 128))
+  assert.throws(() => m.validateSettings({ ...s, audioBreakVelocity4: 126 }))
 })
 
 test('Reverse Label couples the whole two-bar score to editable controls, even without sound', () => {

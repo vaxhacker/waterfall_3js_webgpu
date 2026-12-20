@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 import { parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
 import { preset, presets } from './settings'
@@ -28,7 +29,7 @@ async function transform(data: Uint8Array<ArrayBuffer>, encode: boolean) {
 
 const maxHash = 32768
 const tourPrefix = '#tour=1.'
-export const playSite = 'https://vaxhacker.github.io/waterfall_3js_webgpu/'
+export const playSite = brand.homepage
 
 function link(base: string, hash: string) {
   if (hash.length > maxHash) throw new RangeError('This link would be too long. Save a JSON file instead.')
@@ -82,9 +83,15 @@ export async function tourURL(tour: Tour, base = playSite) {
   )
   return link(base, tourPrefix + (await encode({ ...checked, cues })))
 }
+const previousTourCodes = new Map([
+  ['3yus5b', entryCode('Light in Transit')],
+  ['77307a', entryCode('300% Electronica')],
+])
+
 export async function readTour(hash: string): Promise<Tour> {
   if (hash.startsWith('#t=')) {
-    const code = hash === '#t=3yus5b' ? entryCode('Light in Transit') : hash.slice(3)
+    const id = hash.slice(3)
+    const code = previousTourCodes.get(id) ?? id
     const tour = tours.find((t) => entryCode(t.name) === code)
     if (!tour) throw invalid()
     return tour
@@ -132,7 +139,7 @@ export async function shareURL(json: string, base: string) {
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
-  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye]
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -152,7 +159,7 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 15) throw invalid()
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 17) throw invalid()
   const [
     name,
     patch,
@@ -169,6 +176,8 @@ export async function readShare(hash: string) {
     sphereImpacts,
     forge,
     dye,
+    floor,
+    dripPhase,
   ] = raw
   if (
     checker != null &&
@@ -191,6 +200,7 @@ export async function readShare(hash: string) {
       ...scene.physics,
       speed: settings.timeScale,
       sphereImpacts,
+      dripPhase,
       time,
       signalTime,
       riverTravel,
@@ -199,6 +209,7 @@ export async function readShare(hash: string) {
       airMotion,
       forge,
       dye,
+      floor,
       remainder: remainder ?? 0,
       ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
     },

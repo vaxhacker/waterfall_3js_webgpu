@@ -583,7 +583,7 @@ export class PresetBrowser extends LitElement {
                 aria-label="Preset category"
                 @change=${(e: Event) => this.filter((e.target as HTMLSelectElement).value, this.query)}
               >
-                ${[all, ...groups.map((g) => g.name)].map((name) => html`<option ?selected=${this.group === name}>${name}</option>`)}</select
+                ${[all, ...groups.map((g) => g.name)].map((name) => html`<option .selected=${this.group === name}>${name}</option>`)}</select
               >${icon('down', 15)}</label
             >
           </div>

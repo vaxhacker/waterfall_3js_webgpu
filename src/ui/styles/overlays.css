@@ -11,14 +11,14 @@ live-math {
   height: min(640px, calc(100dvh - 210px));
   width: min(354px, calc(100vw - 2 * var(--edge)));
 }
-button.stats {
+.stats {
   display: flex;
   min-height: 24px;
   min-width: 0;
   padding: 0;
   border: none;
   background: none;
-  cursor: pointer;
+  pointer-events: none;
   text-align: left;
   gap: 10px;
   align-items: center;
@@ -29,10 +29,8 @@ button.stats {
   text-shadow: 0 1px 5px black;
   letter-spacing: 0.035em;
 }
-.stats:is(:hover, :focus-visible) span:last-child, .stats.limited span:last-child {
+.stats.limited span:last-child {
   color: var(--aqua);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
 }
 .stats i {
   height: 7px;
@@ -153,4 +151,18 @@ kbd {
   padding: 7px 13px;
   font-size: var(--ui-detail);
   color: #ffbbce;
+}
+.help .credits-link {
+  min-height: 28px;
+  padding: 3px 0;
+  font: inherit;
+  font-size: var(--ui-detail);
+  color: var(--ui-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.help .credits-link:is(:hover, :focus-visible) {
+  color: var(--aqua);
+  text-decoration-color: currentColor;
 }

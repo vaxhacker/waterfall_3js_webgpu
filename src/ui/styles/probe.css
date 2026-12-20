@@ -65,7 +65,7 @@ section {
   letter-spacing: -.04em;
 }
 .reading, header,
-.choices, .row, .tools, .sample, .ramp, .materials {
+.choices, .tools, .sample, .ramp, .materials {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -182,6 +182,7 @@ header {
   padding: 10px 13px;
   border-bottom: var(--ui-stroke);
 }
+header button { color: var(--desk-head-ink, var(--aqua)); }
 header h2 {
   min-width: 0;
 }
@@ -219,7 +220,7 @@ select {
   background: var(--desk-field-bg, #12212b);
   text-overflow: ellipsis;
 }
-.choices, .choices > *, .row > select {
+.choices, .choices > * {
   flex: 1;
 }
 .choices select {
@@ -231,7 +232,7 @@ select {
 }
 .sample {
   gap: 12px;
-  margin: 12px 0;
+  margin: 0 0 10px;
   align-items: stretch;
 }
 .sample > div {
@@ -247,10 +248,6 @@ select {
 }
 .sample small {
   overflow-wrap: anywhere;
-}
-.transfers {
-  display: grid;
-  gap: 6px;
 }
 .ramp {
   padding: 25px 7px 7px;
@@ -272,15 +269,6 @@ select {
 .ramp button:focus-visible {
   outline-offset: 4px;
 }
-.row button {
-  flex: none;
-}
-.row select:first-child {
-  max-width: 68%;
-}
-.row select:first-child + button {
-  flex: 1;
-}
 .detail {
   margin: 10px 0;
   padding-top: 10px;
@@ -293,9 +281,6 @@ select {
 }
 .materials {
   flex-wrap: wrap;
-}
-button.focus {
-  margin-bottom: 9px;
 }
 @media (max-width: 747px) {
   .pinned {
@@ -311,18 +296,51 @@ button.focus {
   }
 }
 @media (max-width: 360px) {
-  .tools, .choices, .row {
+  .tools, .choices {
     gap: 4px;
   }
   button, select {
     padding-inline: 5px;
   }
 }
-.listen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+.sample-tools {
+  margin-top: 6px;
+  display: flex;
   gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 9px;
+}
+.sample-tools button { background: transparent; min-height: 27px; }
+.sample-tools output { overflow-wrap: anywhere; user-select: text; }
+material-edit {
+  padding-block: 9px;
   margin-bottom: 10px;
-  font-size: var(--ui-detail);
+  border-block: var(--ui-stroke);
+}
+.materials { margin-bottom: 10px; color: var(--ui-muted); }
+
+.compact-swatch {
+  display: none;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #fff7;
+  flex: none;
+}
+/* Keep the marker uncovered. Give the first input priority over metadata
+   when the card and the sample must share a short screen. */
+@media (max-height: 720px), (max-width: 747px) {
+  .compact-swatch { display: inline-block; }
+  header { padding: 4px 9px; }
+  article { display:flex; flex-direction:column; padding: 6px 9px; }
+  article > * { flex:none; }
+  material-edit {
+    order: -1;
+    border-top: 0;
+    margin-bottom: 7px;
+    padding-block: 0 6px;
+  }
+  .sample { gap: 8px; margin-bottom: 8px; }
+  .sample b { font-size:15px; }
 }

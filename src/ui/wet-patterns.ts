@@ -1,4 +1,4 @@
-import { css, html, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import { sceneMask, sensorIndex } from '../sim/scene-signals'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
@@ -7,8 +7,9 @@ import { emit, SettingsPanel } from './fields'
 import type { ParameterBankSpec } from './parameter-bank'
 import './chain-lane'
 import './parameter-bank'
-import './recipes'
+import './preset-picker'
 import './settings-details'
+import styles from './styles/wet-patterns.css'
 
 const bank: ParameterBankSpec = {
   title: 'Wet patterns',
@@ -35,33 +36,17 @@ const pictures = [
 ]
 const patternBit = 1 << sensorIndex(24)
 const auditions = new WetAudition()
+const performances = wetStudies.map(study=>({
+  name:study.name,
+  description:study.description,
+  patch:study.patch,
+  matches:(base:Settings)=>auditions.active(base)===study.name,
+  resolve:(base:Settings)=>auditions.apply(base,study)
+}))
 
 class WetControls extends SettingsPanel {
   static override properties = { base: { attribute: false } }
-  static override styles = [
-    ...super.styles,
-    css`
-      :host { display: grid; min-width: 0; gap: 10px; }
-      .pair { display: flex; gap: 5px; flex-wrap: wrap; }
-      button {
-        flex: 1 1 auto;
-        min-height: 34px;
-        padding: 6px;
-        font-size: var(--ui-detail);
-        border: var(--ui-stroke);
-      }
-      button:is(:hover, :focus-visible, [aria-pressed=true]) { color: var(--aqua); border-color: var(--aqua); }
-      .study { text-align: left; display: grid; gap: 3px; }
-      .study strong { display: flex; gap: 6px; align-items: center; }
-      .study i {
-        width: 13px;
-        height: 13px;
-        border-radius: 50%;
-        border: 2px solid hsl(var(--rim) 74% 65%);
-        background: hsl(var(--core) 78% 48%);
-      }
-    `,
-  ]
+  static override styles=[...super.styles,styles]
   declare base?: Settings
   private chain?: Sidechain
 
@@ -81,8 +66,8 @@ class WetControls extends SettingsPanel {
     const listening = sceneMask(base) & patternBit
     return html`
       <small>Grow spots and veins on wet stone. Add rain in Weather &amp; storms to carry them up the cliff.</small>
-      <recipe-buttons grid subject="Wet patterns · picture only"
-        .recipes=${pictures} .settings=${base} @recipe-applied=${this.reset}></recipe-buttons>
+      <preset-picker subject="Wet patterns · picture only"
+        .recipes=${pictures} .settings=${base} @recipe-applied=${this.reset}></preset-picker>
       <div class="pair">
         <button type="button" ?disabled=${!s.patternMix} @click=${this.reset}
           data-tip="Regrow the current seed without restarting water, camera or music.">Reset pattern</button>
@@ -92,25 +77,10 @@ class WetControls extends SettingsPanel {
       ${s.patternMix && !s.wetness
         ? html`<small>The stone is dry. Raise Wetness in Weather &amp; storms to reveal growth.</small>` : nothing}
       <settings-details heading="Pattern music">
-        <small>Load a picture, instruments and links together. Existing pink routes stay put.
-          Choose Enable audio in Mixer to listen.</small>
-        ${wetStudies.map(study => html`
-          <button type="button" class="study" aria-label=${study.name} aria-pressed=${active === study.name}
-            aria-description=${study.description} data-tip=${study.description}
-            @click=${() => {
-              this.tune(auditions.apply(base, study))
-              this.reset()
-            }}>
-            <strong>
-              <i aria-hidden="true" style="--core:${study.picture.patternHue};--rim:${study.picture.patternRim}"></i>
-              ${study.name}
-            </strong>
-            <small>${study.description}</small>
-          </button>
-        `)}
+        <small>Apply a picture, instruments and links together. Keep your existing pink routes and the Master audio switch.</small>
+        <preset-picker subject="Pattern music" .recipes=${performances} .settings=${base}
+          @recipe-applied=${this.reset}></preset-picker>
         <div class="pair">
-          <button type="button" data-tip="Open Mixer to listen and adjust the instruments."
-            @click=${() => emit(this, 'open-mixer', null)}>Open Mixer</button>
           ${active ? html`<button type="button"
             data-tip="Restore the picture, instruments and links from before this audition. Keep hand-edited values."
             @click=${() => {

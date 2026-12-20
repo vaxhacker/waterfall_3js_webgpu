@@ -1,16 +1,15 @@
 import { fixtures, type lampParts } from '../sim/lighting'
 import type { ParameterBankSpec } from './parameter-bank'
 
-/** All lamp variations share one layout. Keep the controls for point
- * lights at the top so old scenes can still be adjusted in one click. */
+/** Both point and strip lamps can follow the shared circuit. */
 export const lampBanks = fixtures.map((id) => {
-  const name = id.charAt(0).toUpperCase() + id.slice(1) + ' light'
+  const name = `${id.charAt(0).toUpperCase() + id.slice(1)} light`
   const key = (part: (typeof lampParts)[number]) => `${id}${part}` as const
   const bank: ParameterBankSpec = {
     title: name,
-    help: 'Raise Power to switch on this source. Set Tube length above zero for a strip. Fluorescent circuits controls intermittent starts.',
     fields: [
       key('Power'),
+      key('Ballast'),
       key('X'),
       key('Y'),
       key('Z'),
@@ -24,15 +23,15 @@ export const lampBanks = fixtures.map((id) => {
         title: 'Beam & aim',
         fields: [key('Radius'), key('Azimuth'), key('Tilt'), key('Cone'), key('Softness')],
       },
-      { title: 'Strip light', fields: [key('Bar'), key('BarRoll'), key('Housing'), key('Ballast')] },
+      { title: 'Strip light', fields: [key('Bar'), key('BarRoll'), key('Housing')] },
     ],
   }
-  return bank
+  return { ...bank, id }
 })
 
 export const fluorescentBank: ParameterBankSpec = {
   title: 'fluorescent circuit',
-  help: 'Gallery bays provide ceiling lights. To use this circuit anywhere, connect a key, fill or rim light with Fluorescent response. Device reduced motion keeps lamps steady.',
+  help: 'Shared by gallery lights and any lamp with Fluorescent response above zero. Raise Failing starts for outages. Set Broken fixtures in Liminal spaces for permanent gallery failures. Reduced motion keeps working lamps steady.',
   fields: ['tubeMotion', 'tubeFlicker', 'tubeRate', 'tubeFailures', 'tubeSeed'],
   recipes: {
     Steady: { tubeMotion: 0 },

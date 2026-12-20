@@ -1,0 +1,208 @@
+import { tapKey, tapNumbers, tapTiming, type TapFrame } from './multitap-design'
+
+// Resolve timing and filter coefficients off the rendering thread. Send
+// one atomic snapshot on an edit instead of scheduling 100 AudioParams.
+export function tapVoices(s: TapFrame, rate: number) {
+  return tapNumbers.map(n => {
+    const { first, period, feedback } = tapTiming(s, n)
+    const tone = s[tapKey(n, 'Tone')]
+    return {
+      delay: Math.round(first * rate),
+      interval: Math.round(period * rate),
+      level: s[tapKey(n, 'Level')] / 100,
+      pan: s[tapKey(n, 'Pan')] / 100,
+      filter: tone >= 18000 ? 1 : -Math.expm1(-2 * Math.PI * tone / rate),
+      same: s.audioReturnEchoPingPong < 0.5 ? feedback : 0,
+      cross: s.audioReturnEchoPingPong < 0.5 ? 0 : feedback,
+    }
+  })
+}
+type Voices = ReturnType<typeof tapVoices>
+
+/** Fully wet. Share the input history across all lines, but give each its
+ * own stereo feedback ring. Up to eight sixteenths at 40 BPM per loop.
+ * Pan the incoming strike before recirculation so ping-pong can move it,
+ * then tone and level the output once, outside the feedback loop. */
+export function tapKernel(rate: number, initial: Voices) {
+  const stride = Math.ceil(rate * 0.01)
+  const history = Math.ceil(rate * 0.375 * 16.2) + stride + 1
+  const loop = Math.ceil(rate * 0.375 * 8) + 1
+  const inputL = new Float32Array(history), inputR = new Float32Array(history)
+  const fade = Math.ceil(rate * 0.012)
+  const slew = -Math.expm1(-1 / (rate * 0.005))
+  const lines = initial.map(v => ({
+    ...v, previous: v.delay, priorInterval: v.interval, remaining: 0,
+    left: new Float32Array(loop), right: new Float32Array(loop),
+    lowL: 0, lowR: 0, age: 0,
+  }))
+  let targets = initial
+  let source = 0, write = 0
+  let empty = true
+  // One peak per line and a final cell for the sum ahead of the guard.
+  const peaks = new Float32Array(lines.length + 1)
+
+  function process(left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    // An open send may belong to a silent instrument. This shortcut only
+    // applies before the first strike, never in a gap between echoes.
+    if (empty) {
+      for (let i = 0; i < outL.length; i++) {
+        if (left?.[i] || right?.[i]) {
+          empty = false
+          break
+        }
+      }
+      if (empty) {
+        outL.fill(0)
+        outR.fill(0)
+        return
+      }
+      for (let lane = 0; lane < lines.length; lane++) {
+        const v = lines[lane]
+        if (v) v.level = targets[lane]?.level ?? 0
+      }
+    }
+    const release = Math.exp(-outL.length / (0.12 * rate))
+    for (let lane = 0; lane < peaks.length; lane++) peaks[lane] = (peaks[lane] ?? 0) * release
+    // No assumption about the browser quantum. Chunk sizes are shorter
+    // than the earliest allowed arrival, even at the highest tempo.
+    for (let start = 0; start < outL.length; start += stride) {
+      const end = Math.min(start + stride, outL.length)
+      let cursor = source
+      for (let i = start; i < end; i++) {
+        const sample = left?.[i] ?? 0
+        inputL[cursor] = sample
+        inputR[cursor] = right?.[i] ?? sample
+        if (++cursor === history) cursor = 0
+        outL[i] = outR[i] = 0
+      }
+      for (let lane = 0; lane < lines.length; lane++) {
+        const v = lines[lane], t = targets[lane]
+        if (!v || !t) continue
+        // A muted repeating line keeps its loop. Empty one-shots skip
+        // the entire sample loop and invalidate old ring contents by age.
+        if (!t.level && !t.same && !t.cross && v.level < 1e-6 && v.same + v.cross < 1e-6) {
+          v.level = v.age = v.lowL = v.lowR = v.same = v.cross = v.remaining = 0
+          continue
+        }
+        if (!v.age) {
+          v.delay = t.delay
+          v.interval = t.interval
+          v.same = t.same
+          v.cross = t.cross
+          v.filter = t.filter
+          v.pan = t.pan
+        }
+        // Fade between fixed heads at changes of tempo, spacing or slip.
+        // A faster sequence of edits waits for the preceding fade to end.
+        if (!v.remaining && (v.delay !== t.delay || v.interval !== t.interval)) {
+          v.previous = v.delay
+          v.priorInterval = v.interval
+          v.delay = t.delay
+          v.interval = t.interval
+          v.remaining = fade
+        }
+        const l = v.left, r = v.right
+        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter
+        let lowL = v.lowL, lowR = v.lowR, peak = peaks[lane] ?? 0
+        let head = source, pos = write
+        for (let i = start; i < end; i++) {
+          level += (t.level - level) * slew
+          pan += (t.pan - pan) * slew
+          same += (t.same - same) * slew
+          cross += (t.cross - cross) * slew
+          filter += (t.filter - filter) * slew
+          const a = head >= v.delay ? head - v.delay : head - v.delay + history
+          const b = pos >= v.interval ? pos - v.interval : pos - v.interval + loop
+          let x = inputL[a] ?? 0, y = inputR[a] ?? 0
+          let echoL = v.age < v.interval ? 0 : l[b] ?? 0
+          let echoR = v.age < v.interval ? 0 : r[b] ?? 0
+          if (v.remaining) {
+            const mix = v.remaining-- / fade
+            const p = head >= v.previous ? head - v.previous : head - v.previous + history
+            const q = pos >= v.priorInterval ? pos - v.priorInterval : pos - v.priorInterval + loop
+            x += ((inputL[p] ?? 0) - x) * mix
+            y += ((inputR[p] ?? 0) - y) * mix
+            echoL += ((v.age < v.priorInterval ? 0 : l[q] ?? 0) - echoL) * mix
+            echoR += ((v.age < v.priorInterval ? 0 : r[q] ?? 0) - echoR) * mix
+          }
+          // Center is exact stereo, hard pan folds the pair to mono.
+          const mid = (x + y) * 0.5
+          x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
+          y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
+          const u = x + same * echoL + cross * echoR
+          const w = y + same * echoR + cross * echoL
+          l[pos] = u
+          r[pos] = w
+          lowL += (u - lowL) * filter
+          lowR += (w - lowR) * filter
+          const wetL = level * lowL, wetR = level * lowR
+          outL[i] = (outL[i] ?? 0) + wetL
+          outR[i] = (outR[i] ?? 0) + wetR
+          peak = Math.max(peak, Math.abs(wetL), Math.abs(wetR))
+          if (++pos === loop) pos = 0
+          if (++head === history) head = 0
+          v.age++
+        }
+        v.level = level
+        v.pan = pan
+        v.same = same
+        v.cross = cross
+        v.filter = filter
+        v.lowL = lowL
+        v.lowR = lowR
+        peaks[lane] = peak
+      }
+      write = (write + end - start) % loop
+      source = cursor
+      let peak = peaks[lines.length] ?? 0
+      for (let i = start; i < end; i++) {
+        const l = outL[i] ?? 0, r = outR[i] ?? 0
+        const amp = Math.max(Math.abs(l), Math.abs(r))
+        peak = Math.max(peak, amp)
+        if (amp > 1) {
+          outL[i] = l / amp
+          outR[i] = r / amp
+        }
+      }
+      peaks[lines.length] = peak
+    }
+  }
+  return {
+    process, peaks, update: (next: Voices) => { targets = next },
+    bytes: 2 * (history + lines.length * loop) * Float32Array.BYTES_PER_ELEMENT,
+  }
+}
+
+declare const sampleRate: number
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
+type Options = { processorOptions: Voices }
+declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
+
+function register(kernel: typeof tapKernel, name: string) {
+  class Multitap extends AudioWorkletProcessor {
+    private readonly dsp: ReturnType<typeof kernel>
+    private active = true
+    constructor({ processorOptions }: Options) {
+      super()
+      this.dsp = kernel(sampleRate, processorOptions)
+      this.port.onmessage = (e: MessageEvent<'close' | 'read' | Voices>) => {
+        if (e.data === 'close') this.active = false
+        else if (e.data === 'read') this.port.postMessage(this.dsp.peaks)
+        else this.dsp.update(e.data)
+      }
+    }
+    process(input: Float32Array[][], output: [[Float32Array, Float32Array]]) {
+      if (!this.active) return false
+      // Even an empty input block can contain a scheduled arrival.
+      this.dsp.process(input[0]?.[0], input[0]?.[1], output[0][0], output[0][1])
+      return true
+    }
+  }
+  registerProcessor(name, Multitap)
+}
+
+export const tapProcessor = 'cascade-multitap'
+export const tapSource = () => `(${register.toString()})(${tapKernel.toString()}, '${tapProcessor}')`

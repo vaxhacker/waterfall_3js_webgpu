@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Matrix4 } from 'three'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 function dispose({ renderer, maps, output, device }) {
   renderer.destroy()
@@ -250,11 +250,11 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
 test('disabled shadows retain a one-texel binding and re-enabling rebuilds the depth map', () => {
   const state = setup({ shadows: false })
   const { renderer, s, output, rig, sim, device } = state
-  const draw = (shadows) => {
+  const draw = (shadows, quality = 'High') => {
     device.log.draws.length = 0
     const previous = renderer.shadow
-    renderer.render(output, rig, sim, { ...s, shadows }, 0)
-    assert.equal(renderer.shadow.width, shadows ? 3072 : 1)
+    renderer.render(output, rig, sim, { ...s, shadows, quality }, 0)
+    assert.equal(renderer.shadow.width, !shadows ? 1 : quality === 'Low' ? 1024 : 3072)
     assert.equal(previous.disposed, previous !== renderer.shadow)
     return Number(device.log.draws.some(([vs]) => vs === 'shadowVS'))
   }
@@ -263,6 +263,10 @@ test('disabled shadows retain a one-texel binding and re-enabling rebuilds the d
     assert.equal(draw(false), 0)
     assert.equal(draw(true), 1)
     assert.equal(draw(true), 0)
+    assert.equal(draw(true, 'Low'), 1)
+    assert.equal(draw(true, 'Low'), 0)
+    assert.equal(draw(true, 'Ultra'), 1)
+    assert.equal(draw(true, 'High'), 0)
     assert.equal(draw(false), 0)
     assert.equal(draw(false), 0)
     assert.equal(draw(true), 1)
@@ -347,10 +351,132 @@ test('sheet and wave grid index widths follow their last vertex across quality c
   }
 })
 
+test('A water-led morph reuses coverage, only between endpoints, with no extra scene draws', () => {
+  const state = setup()
+  const { s, renderer, device, output, rig, sim } = state
+  const image = device.createTexture({ size: [output.width, output.height], format: 'rgba16float' })
+  function draw(progress, waterReveal = 0, edgeLight = 0, settings = s) {
+    const { log } = device
+    log.draws.length = log.uniforms.length = 0
+    renderer.render(output, rig, sim, settings, 0, {
+      image,
+      progress,
+      shape: { ...m.transitionDefaults, waterReveal, edgeLight },
+    })
+    const block = log.uniforms.find((u) => u.length === globalsLength)
+    assert.equal(readGlobal(block, 'passage')[3], Math.fround(waterReveal / 100))
+    assert.equal(readGlobal(block, 'transition')[3], Math.fround(edgeLight / 100))
+    return structuredClone(log.draws)
+  }
+  try {
+    draw(0)
+    const regular = draw(0.36)
+    const before = device.log.live
+    assert.equal(renderer.masks, undefined)
+    assert.deepEqual(draw(0.36, 0, 70), regular)
+    assert.equal(device.log.live, before)
+    assert.deepEqual(draw(-0.36, 61, 91), regular)
+    assert.equal(device.log.live, before + 2)
+    const wet = renderer.masks.wet
+    draw(-0.68, 100)
+    assert.equal(wet, renderer.masks.wet)
+    draw(-1, 100)
+    assert.equal(renderer.masks, undefined)
+    assert.equal(device.log.live, before)
+    draw(0, 100)
+    assert.equal(renderer.masks, undefined)
+    const routed = { ...s, sendBloomSky: 0, gradeSlow: 5 }
+    draw(0, 0, 0, routed)
+    const zones = renderer.masks
+    assert.ok(zones)
+    draw(0.43, 100, 90, routed)
+    assert.equal(renderer.masks, zones)
+    draw(1, 100, 90, routed)
+    assert.equal(renderer.masks, zones)
+  } finally {
+    image.destroy()
+    dispose(state)
+  }
+})
+
+// With a black destination and no warp, out² = source² × (1 − weight).
+// Recover the blend per pixel and compare it with the actual wet coverage.
+async function checkWaterReveal(t, device, width, height, renderer, capture, read, settings) {
+  const image = device.createTexture({
+    size: [width, height], format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  })
+  const shape = { ...m.transitionDefaults, warp: 0, swirl: 0, feather: 100 }
+  const shot = (progress, waterReveal, edgeLight) =>
+    capture({ image, progress, shape: { ...shape, waterReveal, edgeLight } })
+  try {
+    const start = await capture()
+    assert.ok(Buffer.from(start).equals(await shot(0, 100, 100)), 'The first frame must be unchanged')
+    const keyed = await shot(0.38, 100, 0)
+    const wet = await read(renderer.masks.wet)
+    const lit = await shot(0.38, 100, 100)
+    let falling = 0, dry = 0, sheet = 0, bank = 0, bright = 0, clips = 0
+    for (let i = 0; i < wet.length; i += 4) {
+      const clear = wet[i] + wet[i + 1] + wet[i + 2] === 0
+      // Choosing the strongest component also works under a strong tint.
+      const channel = i + (start[i] >= start[i+1] && start[i] >= start[i+2] ? 0 : start[i+1] >= start[i+2] ? 1 : 2)
+      if (start[channel] >= 64) {
+        const weight = 1 - (keyed[channel] / start[channel]) ** 2
+        if (wet[i+1] > 128) {
+          sheet += weight
+          falling++
+        } else if (clear) {
+          bank += weight
+          dry++
+        }
+      }
+      for (let c = i; c < i+3; c++) {
+        bright += Number(lit[c] > keyed[c] + 3)
+        clips += Number(lit[c] === 255 && keyed[c] < 254)
+      }
+    }
+    t.diagnostic(`Water reveal · ${falling} falling pixels at ${(sheet/falling).toFixed(3)} · ${dry} dry at ${(bank/dry).toFixed(3)} · ${bright} brighter channels · ${clips} new clips`)
+    assert.ok(falling > 200 && dry > 200)
+    assert.ok(sheet / falling - bank / dry > 0.22, 'Falling water should reveal the new scene first')
+    assert.ok(bright > width * height / 20, 'Edge lighting should be visible')
+    assert.equal(clips, 0, 'Retain highlight detail')
+    const end = await shot(1, 100, 100)
+    assert.equal(end.some((x, i) => i % 4 !== 3 && x !== 0), false, 'The destination is clean')
+    assert.ok(Buffer.from(start).equals(await capture()), 'The old image must return exactly')
+    // Coloured detail is necessary to measure the optional prism. A solid
+    // destination cannot distinguish a displaced channel from the original.
+    const stripes = new Uint8Array(width * height * 4)
+    for (let i = 0; i < stripes.length; i += 4) {
+      const value = (i / 32) & 1 ? 225 : 19
+      stripes.set([value, 84, 255 - value, 255], i)
+    }
+    device.queue.writeTexture({ texture: image }, stripes, { bytesPerRow: width * 4 }, [width, height])
+    const { filter, filterMix } = settings
+    try {
+      for (const mode of ['None', 'JPEG']) {
+        Object.assign(settings, { filter: mode, filterMix: 0.82 })
+        const prism = (amount, progress = -0.51) =>
+          capture({ image, progress, shape: { ...shape, ...m.morphRecipes['Prism rush'], edgeLight: 0, prism: amount } })
+        const plain = await prism(0)
+        const split = await prism(100)
+        const changed = split.reduce((n, x, i) => n + Number(Math.abs(plain[i]-x) > 2), 0)
+        t.diagnostic(mode + ' · prism changed ' + changed + ' channel samples')
+        assert.ok(changed > width * height / 20)
+        assert.equal(split.some((x, i) => i % 4 === 1 && x !== plain[i]), false, 'Green stays at the centre')
+        assert.ok(Buffer.from(stripes).equals(await prism(100, -1)), 'The final image is untouched')
+      }
+    } finally {
+      Object.assign(settings, { filter, filterMix })
+    }
+  } finally {
+    image.destroy()
+  }
+}
+
 // Optional same-device equivalence check. Like reconstruction.test.mjs,
 // this uses a locally provided Dawn binary and installs nothing.
 if (process.env.CASCADE_DAWN)
-  test('WebGPU bank depth, scan culling, fan selection and a reused sky match full shading', async () => {
+  test('WebGPU bank depth, scan culling, fan selection and a reused sky match full shading', async (t) => {
     const { createRequire } = await import('node:module')
     const { resolve } = await import('node:path')
     const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
@@ -391,10 +517,12 @@ if (process.env.CASCADE_DAWN)
       renderer = new m.Renderer(device, output.format, maps, m.preset(0))
       for (const [name, hemp] of [
         ['Hidden Sanctuary', 13], ['One Step from the Edge', 55], ['Rain on the Desktop', 0],
-        ['Reservoir of Air', 0],
+        ['Northern Lights in Bloom', 41],
+        ['Reservoir of Air', 0], ['The Two Operators', 0], ['Coast Road FM', 0], ['Lunar Falls', 0],
       ]) {
-        const s = { ...m.preset(m.sceneIndex(name)), ...panorama, backdrop: 'Alpine valley',
-          hemp, foliage: true, shutter: 0, quality: 'High' }
+        const s = { ...m.preset(m.sceneIndex(name)), shutter: 0, quality: 'High' }
+        if (name !== 'Lunar Falls')
+          Object.assign(s, panorama, { backdrop: 'Alpine valley', hemp, foliage: true })
         const sim = new m.Simulation()
         sim.time = 3.17
         camera.frame(s)
@@ -402,16 +530,82 @@ if (process.env.CASCADE_DAWN)
         camera.update(width / height, s.fov, 0, s)
         renderer.clear()
         renderer.syncTerrain(s, sim)
-        const capture = async () => {
-          renderer.shadowKey = ''
-          renderer.render(output, camera, sim, s, 0)
+        const read = async (texture) => {
           const cmd = device.createCommandEncoder()
-          cmd.copyTextureToBuffer({ texture: output }, { buffer, bytesPerRow: width * 4 }, [width, height])
+          cmd.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: width * 4 }, [width, height])
           device.queue.submit([cmd.finish()])
           await buffer.mapAsync(MapMode.READ)
           const data = new Uint8Array(buffer.getMappedRange()).slice()
           buffer.unmap()
           return data
+        }
+        const capture = async (mix) => {
+          renderer.shadowKey = ''
+          renderer.render(output, camera, sim, s, 0, mix)
+          return read(output)
+        }
+        if (name === 'Hidden Sanctuary') {
+          await checkWaterReveal(t, device, width, height, renderer, capture, read, s)
+          // Exercise the actual cube, its distance mipmaps and per-liquid
+          // sampling. A uniform write alone is not evidence of a visible reflection.
+          const original={...s}
+          const difference=(a,b)=>a.reduce((total,v,i)=>total+Number(i%4!==3 && Math.abs(v-b[i])>1),0)
+          for(const liquid of ['Water','Liquid metal']){
+            Object.assign(s,m.withLiquid(liquid),{sheetLocal:0,sheetBlur:.08,sheetLuster:1.65,
+              sheetRipple:.5,orbCount:0,crestGlint:1.58,crestClarity:.89})
+            const sky=await capture()
+            s.sheetLocal=1
+            const local=await capture()
+            const reflected=difference(sky,local)
+            t.diagnostic(liquid+' · '+reflected+' changed RGB samples on the falling liquid')
+            assert.ok(reflected>100,'Local reflection must be visible on '+liquid)
+            s.sheetBlur=1
+            const diffuse=await capture()
+            assert.ok(difference(local,diffuse)>25,'Softness had no effect on '+liquid)
+            s.sheetLocal=0
+            const reset=await capture()
+            assert.equal(difference(sky,reset),0,'Turning off the effect must restore the previous view')
+          }
+          Object.assign(s,original)
+        }
+        // Hold the camera and simulation fixed, compare actual SDR pixels
+        // and make sure a bypass restores the original frame.
+        if (name === 'Coast Road FM' || name === 'The Two Operators' || name === 'Lunar Falls') {
+          const difference = (a, b) => a.reduce((n, v, i) => n + Number(i % 4 !== 3 && Math.abs(v - b[i]) > 2), 0)
+          const check = async (key, threshold, alternate = 0) => {
+            const on = s[key]
+            assert.notEqual(on, alternate, name + ' needs ' + key)
+            const original = await capture()
+            s[key] = alternate
+            const off = await capture()
+            const delta = difference(original, off)
+            t.diagnostic(name + ' · ' + key + ' changed ' + delta + ' RGB samples')
+            assert.ok(delta > threshold, key + ' has too little visible effect')
+            s[key] = on
+            assert.equal(difference(original, await capture()), 0, key + ' did not restore the frame')
+          }
+          if (name === 'Lunar Falls') {
+            // Isolate the exposed water layer from wind, terrain and camera motion.
+            // Repeat each measurement with the original value to catch stale caches.
+            assert.equal(s.wind, 0)
+            await check('escapeRate', 100)
+            await check('gasPressure', 100, m.seaPressure)
+            await check('skinDepth', 100, 0.2)
+            await check('jetTemp', 30, 49)
+            await check('sunHalo', 25, 1)
+          } else if (name === 'Coast Road FM') {
+            for (const key of ['neonRidge','neonStone','neonSun','neonPool','neonFall','neonPalm'])
+              await check(key, 100)
+            s.shimmerAir = 5
+            await check('shimmerAir', 100)
+            s.shimmerAir = 0
+          } else {
+            // Do not let a rolling local reflection pass mask a missing beam.
+            s.sheetLocal = 0
+            await check('sheetBeam', 150)
+            await check('keyPower', 120)
+            await check('rimPower', 120)
+          }
         }
         const fans = renderer.hemp
         const banks = renderer.drawBanks.bind(renderer)
@@ -427,6 +621,18 @@ if (process.env.CASCADE_DAWN)
         delete renderer.field.project
         const filtered = await capture()
         assert.equal(filtered.findIndex((byte, i) => byte !== full[i]), -1, name)
+        // A blank texture, a stale readback or two suppressed render passes
+        // would also match byte for byte. Move the camera at the same time.
+        camera.rotate(24, 0)
+        camera.update(width / height, s.fov, 0, s)
+        const moved = await capture()
+        let changed = 0
+        for (let i = 0; i < moved.length; i += 4) {
+          if (Math.abs(moved[i] - full[i]) + Math.abs(moved[i + 1] - full[i + 1]) +
+              Math.abs(moved[i + 2] - full[i + 2]) > 6) changed++
+        }
+        t.diagnostic(`${name} · ${changed}/${width * height} RGB pixels changed after orbit`)
+        assert.ok(changed > width * height * 0.01, `${name} did not respond to orbit`)
       }
       await device.queue.onSubmittedWorkDone()
       assert.deepEqual(errors, [])

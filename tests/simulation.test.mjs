@@ -1,6 +1,20 @@
+import './carrier.test.mjs'
+import './chant.test.mjs'
+import './synth.test.mjs'
+import './voice-rack.test.mjs'
+import './paused-audio.test.mjs'
+import './steel-pan.test.mjs'
+import './didgeridoo.test.mjs'
+import './spirit.test.mjs'
+import './tekher.test.mjs'
+import './rainmaker.test.mjs'
 import './rain-camera.test.mjs'
+import './manchester.test.mjs'
+import './light-edit.test.mjs'
+import './rock-impact.test.mjs'
 import './living-score.test.mjs'
 import './documentation.test.mjs'
+import './runner.test.mjs'
 import './parameters.test.mjs'
 import './release-audit.test.mjs'
 import './sharing.test.mjs'
@@ -8,7 +22,16 @@ import './pictures.test.mjs'
 import './photo.test.mjs'
 import './stability.test.mjs'
 import './webgpu-audit.test.mjs'
+import './scan-culling.test.mjs'
+import './texture-budget.test.mjs'
+import './video-filters.test.mjs'
+import './darkroom.test.mjs'
+import './saver.test.mjs'
+import './hall-programs.test.mjs'
+import './collections.test.mjs'
+import './neon.test.mjs'
 import './render-13.test.mjs'
+import './hemp.test.mjs'
 import './color.test.mjs'
 import './print-curve.test.mjs'
 import './paint-cycle.test.mjs'
@@ -16,7 +39,10 @@ import './break-score.test.mjs'
 import './probe.test.mjs'
 import './zone-effects.test.mjs'
 import './macro-sessions.test.mjs'
+import './decompression.test.mjs'
 import './cataract.test.mjs'
+import './rubber-duck.test.mjs'
+import './hard-floor.test.mjs'
 import './branches.test.mjs'
 import './web-worlds.test.mjs'
 import './syrup.test.mjs'
@@ -24,6 +50,14 @@ import './machines.test.mjs'
 import './foundry.test.mjs'
 import './basin.test.mjs'
 import './planetarium.test.mjs'
+import './orrery.test.mjs'
+import './alien-optics.test.mjs'
+import './alien-optics-gpu.test.mjs'
+import './skybox.test.mjs'
+import './aviary.test.mjs'
+import './mushikago.test.mjs'
+import './field-monitor.test.mjs'
+import './bash.test.mjs'
 import './terraces.test.mjs'
 import './forge.test.mjs'
 import './places.test.mjs'
@@ -33,9 +67,11 @@ import './pacing.test.mjs'
 import './device-budget.test.mjs'
 import './reconstruction.test.mjs'
 import './suspended.test.mjs'
+import './liquid-forms.test.mjs'
 import './lens-contacts.test.mjs'
 import './water-light.test.mjs'
 import './foam.test.mjs'
+import './impact-level.test.mjs'
 import './ribbon-edges.test.mjs'
 import './wet-patterns.test.mjs'
 import './monitor.test.mjs'
@@ -612,7 +648,7 @@ test('a PNG stores valid TIFF ImageDescription JSON and rejects a damaged chunk'
   assert.deepEqual(JSON.parse(await sceneFromPNG(tagged)), JSON.parse(text))
   bytes[70] ^= 1
   await assert.rejects(() => sceneFromPNG(new Blob([bytes])), /Damaged/)
-  await assert.rejects(() => sceneFromPNG(image), /No Cascade/)
+  await assert.rejects(() => sceneFromPNG(image), /No WaterfallSim/)
 })
 
 test('inverted rolled camera still picks its target and motion eases to rest', () => {
@@ -1014,7 +1050,7 @@ test('each shipped tour resolves every scene and respects its loop setting', () 
 })
 
 test('Electronica pulses on the beat without widening the plunge or pumping the flow', () => {
-  const { cues } = tours.find((t) => t.name === '100% Electronica')
+  const { cues } = tours.find((t) => t.name === '300% Electronica')
   assert.equal(new Set(cues.map((c) => cueSettings(c, s).audioSynthPattern)).size, cues.length)
   for (const c of cues) {
     const scene = cueSettings(c, s)

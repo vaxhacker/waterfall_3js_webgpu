@@ -1,3 +1,4 @@
+import { logarithmicDial } from '../sim/dials'
 import { numberField } from './number-field'
 import { LitElement, html, nothing } from 'lit'
 import { controls, type Parameter, type RouteRange } from '../sim/settings'
@@ -72,7 +73,7 @@ export class RouteRangeEditor extends LitElement {
               </div>
               <small
                 >${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
-                ${this.param === 'viscosity' ? 'logarithmic' : 'negative amount reverses'}</small
+                ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small
               >`
           : nothing
       }`

@@ -1,111 +1,70 @@
 :host {
-  --fader-length: clamp(96px, 16dvh, 168px);
-  --channel-color: color-mix(in srgb, var(--aqua) 40%, hsl(calc(177 + var(--channel, 0) * 52) 58% 72%));
-  gap: 6px;
-  min-width: 0;
-  padding: 5px 2px;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  text-align: center;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--desk-select, #030b0c) 28%, transparent);
-}
-:host(mix-strip) {
-  border-top: 2px solid var(--channel-color);
-  scroll-snap-align: start;
+  --fader-length:clamp(75px, 17dvh - 56px, 158px);
+  --hue:calc(173 + var(--channel, 0) * 41);
+  --accent:color-mix(in srgb,var(--aqua) 38%,hsl(var(--hue) 62% 72%));
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:25px 25px 28px 98px 14px auto 25px;
+  gap:2px;
+  padding:4px 4px 6px;
+  min-width:0;
+  align-items:center;
+  text-align:center;
+  background:linear-gradient(180deg,#fff1,transparent 44%),color-mix(in srgb,var(--desk-select,#071317) 30%,transparent);
+  border:var(--ui-stroke);
+  border-top:2px solid var(--accent);
+  border-radius:var(--ui-radius);
+  scroll-snap-align:start;
 }
 :host([selected]) {
-  border-color: var(--aqua);
-  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+  box-shadow:inset 0 0 0 1px var(--accent);
+  background:color-mix(in srgb,var(--accent) 13%,transparent);
 }
-button {
-  font-size: 11px;
-  padding: 0 1px;
-  min-height: 25px;
-  min-width: 0;
+:host([track=Master]) {
+  --accent:#ffc777;
+  background:color-mix(in srgb,var(--accent) 12%,transparent);
 }
-.name,
-.active {
-  border: 0;
-  letter-spacing: -0.035em;
-  min-height: 21px;
+:host([track=TapeA]), :host([track=TapeB]) {
+  --accent:color-mix(in srgb,#ed91ce 72%,var(--aqua));
 }
-.name {
-  font-size: 10px;
-  padding-inline: 0;
-  font-weight: 570;
+.owner {
+  padding:0 1px;
+  height:100%;
+  line-height:1.1;
+  font-size:12px;
+  font-weight:700;
+  color:inherit;
+  border:1px solid transparent;
 }
-.curve {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  font:
-    10px ui-monospace,
-    monospace;
+.owner:hover {border-color:var(--accent);}
+.owner[aria-pressed=true] {
+  color:var(--desk-pick-text,#071616);
+  background:var(--desk-pick,var(--accent));
 }
-.curve svg {
-  color: var(--channel-color);
+.head {display:grid;align-items:center;min-width:0;}
+.status, .return, strong {
+  color:var(--ui-muted);
+  font-size:11px;
+  line-height:1.2;
 }
-button[aria-pressed="true"],
-.active {
-  color: var(--aqua);
+.return,strong {color:var(--accent);font-weight:650;}
+.feeds {display:grid;align-self:start;gap:2px;grid-auto-rows:23px;}
+:host([track=Master]) .feeds {grid-auto-rows:auto;}
+.level {display:grid;grid-template-columns:1fr 10px;align-items:start;gap:2px;padding-inline:3px;}
+.gates {display:grid;grid-template-columns:1fr 1fr;gap:2px;}
+.gates button {
+  padding:0;
+  height:26px;
+  min-width:0;
+  border:var(--ui-stroke);
+  font:inherit;
+  font-size:11px;
+  font-weight:600;
+  line-height:1;
 }
-.wake,
-.active {
-  font-size: 10px;
-  min-height: 23px;
+.gates button:hover {border-color:var(--accent);}
+.gates button[aria-pressed=true] {background:#fbd477;color:#291c0c;}
+.gates .mute[aria-pressed=true] {background:#ffb2ae;color:#260604;}
+@media (max-height:650px) {
+  :host {--fader-length:76px;gap:2px;}
 }
-.level,
-.switches,
-.automation {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.level {
-  grid-template-columns: minmax(0, 1fr) 10px;
-  align-items: start;
-  margin: 3px 1px 0;
-}
-.switches {
-  grid-template-columns: 1fr 1fr;
-  font-weight: 650;
-}
-.mute[aria-pressed="true"] {
-  color: #350809;
-  background: #ff9299;
-}
-.solo[aria-pressed="true"] {
-  color: #2c1c07;
-  background: #ffca77;
-}
-audio-fader[muted] {
-  opacity: 0.58;
-}
-:host(channel-detail) {
-  text-align: left;
-  padding: 12px;
-  gap: 12px;
-}
-.automation {
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 16px 24px;
-  align-items: start;
-}
-.automation button {
-  min-height: 34px;
-  font-size: var(--ui-detail);
-}
-:host(tape-return-strip) {
-  scroll-snap-align: start;
-  border-top: 2px solid var(--tape);
-}
-:host(tape-return-strip) .curve, .speed { color: var(--tape); }
-.speed, .count {
-  display: grid;
-  place-items: center;
-  height: 23px;
-  font: 10px ui-monospace, monospace;
-}
-.count { color: var(--ui-muted); }

@@ -1,7 +1,7 @@
 /* Leave the search results accessible beside the mixer. On tablets and
    phones the console slides horizontally and folds to a single title bar. */
 @media (min-width: 1024px) {
-  flow-inspector ~ #mixer {
+  flow-inspector:not([floating]) ~ #mixer {
     --desk-reserve: calc(292px + var(--edge));
   }
 }
@@ -22,8 +22,7 @@
   .top {
     top: 16px;
   }
-  flow-inspector,
-  .reopen {
+  flow-inspector {
     top: 79px;
   }
   flow-inspector {
@@ -49,7 +48,10 @@
     max-height: calc(100dvh - 236px);
   }
 }
-@media (max-width: 1250px) {
+@media (max-width: 1210px) {
+  .top { gap: 4px; }
+}
+@media (max-width: 1670px) {
   .scene small { display: none; }
 }
 @media (max-width: 1090px) {
@@ -61,7 +63,7 @@
     font-size: 21px;
     gap: 6px;
   }
-  .brand svg {
+  .brand img {
     width: 36px;
   }
   .utilities button,
@@ -100,6 +102,7 @@
     --edge: 12px;
   }
   .studio-actions,
+  .utilities instrument-menu,
   .copy-image,
   .brand {
     display: none;
@@ -140,8 +143,7 @@
     justify-content: space-around;
     padding-bottom: 0;
   }
-  flow-inspector,
-  .reopen {
+  flow-inspector {
     top: 66px;
   }
   flow-inspector {
@@ -196,7 +198,7 @@
   .top {
     gap: 5px;
   }
-  .mobile-help svg {
+  .mobile-help img {
     width: 34px;
   }
   .utilities > button:first-of-type,
@@ -244,8 +246,7 @@
   flow-inspector {
     width: calc(100vw - 24px);
   }
-  .math-button,
-  .reopen {
+  .math-button {
     padding: 9px 12px;
   }
 }
@@ -262,6 +263,7 @@
   }
 }
 @media (max-width: 375px) {
+  :host { --edge: 8px; }
   .take-tour {
     width: 30px;
   }
@@ -307,12 +309,6 @@
     display: none;
   }
 }
-@media (max-width: 355px) {
-  .reopen span {
-    display: none;
-  }
-}
-
 /* Reserve the bottom strip while both scenes are under the fader. */
 @media (min-width: 811px) and (min-height: 551px) {
   flow-inspector:has(~ scene-crossfader) {
@@ -361,49 +357,51 @@
 }
 /* Uncover the full scene during Color picks and on compact screens.
    Keep the workspace mounted so hidden windows retain their state. */
-scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .reopen, .dock, flow-inspector, studio-window, scene-crossfader) {
+scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-inspector, studio-window, scene-crossfader) {
   visibility: hidden;
 }
-/* Clear the view while Original is held. A brief pause after release
-   gives the graded image time to register before the panel returns. */
-studio-window#color {
-  transition: opacity .22s ease .32s;
-}
-studio-window#color:has(color-console[comparing]) {
-  opacity: .055;
-  transition: opacity .09s;
-}
+/* Compare changes only the grade. Keep the editor under the pointer. */
 @media (max-width: 1000px) {
-  studio-window#color:has(color-console[watching]) {
-    --window-height: 54dvh;
-    top: calc(46dvh - 8px) !important;
-  }
-  :is(flow-inspector, .reopen, .top):has(~ studio-window#color color-console:is([watching], [comparing])),
-  studio-window#color:has(color-console:is([watching], [comparing])) ~ :is(.info, .corner, .dock) {
+  :is(flow-inspector, .top):has(~ studio-window#color color-console[watching]),
+  studio-window#color:has(color-console[watching]) ~ :is(.info, .corner, .dock) {
     visibility: hidden;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  studio-window#color, studio-window#color:has(color-console[comparing]) {
-    transition: none;
   }
 }
 /* Reserve enough text to distinguish the current scene at the widths
    where desktop tools return. Keep the source logo and every launcher. */
-@media (min-width: 811px) and (max-width: 976px) and (min-height: 551px) {
+@media (min-width: 811px) and (max-width: 1375px) and (min-height: 551px) {
   .brand { font-size: 0; gap: 0; }
+  .brand img { width: 34px; }
   .top { gap: 5px; }
   .chooser, .utilities { padding-inline: 4px; }
 }
-@media (max-width: 475px) {
+@media (max-width: 605px) {
   .chooser > .square { display: none; }
   .top { gap: 3px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 455px) {
   .tour-options span { display: none; }
 }
-@media (max-width: 363px) {
+@media (max-width: 399px) {
   :host { --edge: 7px; }
-  .mobile-help svg { width: 27px; }
+  .mobile-help img { width: 28px; }
+  .chooser, .utilities { padding-inline: 1px; }
+}
+@media (max-width: 448px) {
   .scene.cues b, .scene svg:last-child { display:none; }
+}
+
+@media (min-width: 811px) and (max-width: 920px) {
+  .utilities .copy-image { display:none; }
+  .utilities button { width: 26px; }
+  .utilities { gap: 1px; }
+}
+
+@media (max-width: 345px) {
+  .mobile-help img { width: 24px; }
+  .tour-options { padding-inline: 3px; }
+  .top { gap: 2px; }
+}
+@media (min-width: 661px) and (max-width: 720px) {
+  .utilities { gap: 0; padding-inline: 1px; }
 }

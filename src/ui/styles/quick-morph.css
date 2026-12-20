@@ -7,12 +7,6 @@ dialog {
   max-height: calc(100dvh - 24px);
   padding: 16px;
 }
-.row,
-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 strong {
   font-size: 16px;
@@ -31,10 +25,10 @@ canvas {
   border-radius: var(--ui-radius);
   background: #091215;
 }
-.row {
+preset-picker {
+  display: block;
   margin: 10px 0;
 }
-.row button,
 footer button {
   padding: 8px 4px;
   border: var(--ui-stroke);
@@ -47,13 +41,11 @@ select {
   padding: 8px;
   border-radius: var(--ui-radius);
 }
-.row button[aria-pressed='true'] {
-  border-color: var(--aqua);
-}
 label {
   font-size: var(--ui-detail);
   padding: 4px 0;
   display: grid;
+  align-items: center;
   grid-template-columns: 55px 1fr 46px;
   gap: 7px;
 }

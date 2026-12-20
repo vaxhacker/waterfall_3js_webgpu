@@ -1,230 +1,286 @@
-import { html, nothing } from 'lit'
-import {
-  anySolo,
-  clearSwitches,
-  mixKey,
-  mixerBuses,
-  mixerDefaults,
-  mixerPresets,
-  type MeterReader,
-  type SpectrumReader,
-  type Strip,
-} from '../sim/mixer'
+import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type MeterReader } from '../sim/mixer'
+import { resetReturn } from '../sim/return-design'
+import { resetTape, tapeReturns } from '../sim/tape-design'
+import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
-import { resetTape, tapeLane, tapeNames, tapeReturns, type TapeId } from '../sim/tape-design'
 import { emit, SettingsPanel, type Field } from './fields'
-import { soundSections, type SoundSection } from './audio'
-import { pathFor } from './paths'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
-import './recipes'
-import './stereo-meter'
-import './channel-tone'
+import { editors, mixerAddress, type Editor } from './mixer-address'
+import { soundPrograms } from './mix-programs'
+import './audio'
+import './preset-picker'
 import './master-compressor'
 import './tape'
 import './equalizer'
+import './reverb-device'
+import './echo-device'
+import './converter-device'
+import './limiter-device'
 import './mix-strip'
-import stripStyles from './styles/mixer-common.css'
+import './rack-device'
+import './device-power'
 import mixerSkin from './styles/mixer.css'
 
-type Section = 'Output EQ' | 'Bus glue' | 'Tape' | 'Channel' | 'Balances' | SoundSection
-const pages = ['Output EQ', 'Bus glue', 'Tape', ...soundSections, 'Balances'] as const
-const pageHelp: Record<(typeof pages)[number], string> = {
-  'Output EQ': 'Shape the full mix before playback and recording. Use Sound for input EQ.',
-  'Bus glue':
-    'Compress the stereo mix together. Follow its own level, an audio input or events in the scene.',
-  Tape: 'Warm up the entire mix with tape or send individual channels to two separate returns.',
-  Mixes: 'Load a mix while keeping the channel strips and master volume.',
-  Water: 'Balance the waterfall, recording and tide. Open Granular synth to play slices of live or recorded water.',
-  Voices: 'Mix the choir, birds, crickets, fire, drone and bells. Find shared effects here too.',
-  Chant: 'Choose a wordless melody and shape its vowel sounds and replies.',
-  Synth: 'Choose a bass and keyboard pattern and adjust the tone and note length.',
-  Carrier: 'Tune a pair of steady tones. A small pitch difference makes them pulse together.',
-  Rhythm: 'Set Audio tempo for the instruments. Program three rhythm rings and two bars of drums.',
-  Reverb: 'Choose a room or use the scene’s reflections. Raise Reverb mix to hear them.',
-  Balances: 'Load channel levels, pans and room sends, or reset the mixer switches.',
+const titles:Record<Editor,string>={
+  Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
+  Sound:'Tempo & tuning', Reverb:'Reverb', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
-
-/** One console owns output changes. The instrument rack and EQ are mounted
- * on demand. The strip controls and their meters stay in place. */
+/** Only the selected rack is mounted. Changing the view must not
+ * change signal routing, source power or any device setting. */
 export class SoundMixer extends SettingsPanel {
   static override properties = {
-    reader: { attribute: false },
-    audioState: {},
-    paused: { type: Boolean },
-    selection: { state: true },
-    spectrum: { attribute: false },
+    reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number },
-    panel: { state: true },
-    tapeId: { state: true },
-    beatClock: { attribute: false },
+    scene: {attribute:false}, base:{attribute:false},
+    track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
-  static override styles = [...super.styles, stripStyles, mixerSkin]
+  static override styles = [...super.styles, mixerSkin]
   declare reader?: MeterReader
   declare audioState?: FallsAudio['state']
   declare paused?: boolean
-  declare beatClock?: () => number
-  declare spectrum?: SpectrumReader
   declare sampleRate?: number
-  declare private selection: Strip | undefined
-  declare private panel: Section | undefined
-  declare private tapeId: TapeId
+  declare scene?: unknown
+  declare base?: Settings
+  declare private track: TrackId
+  declare private mapping: Parameter
+  declare private restore: Partial<Settings> | undefined
+  private audio?:FallsAudio
+  private width = 0
+  private readonly folded = new Set<string>()
+  private readonly scrollByTrack = new Map<TrackId,number>()
+  private selectionId=0
+  private readonly bankSize = new ResizeObserver(([entry]) => {
+    if (!entry || this.width === entry.contentRect.width) return
+    this.width = entry.contentRect.width
+    this.revealStrip()
+  })
 
-  constructor() {
+  constructor(){
     super()
-    this.panel = 'Output EQ'
-    this.tapeId = 'Tape'
-    this.addEventListener('select-tape', (e) => this.editTape((e as CustomEvent<TapeId>).detail))
+    this.track='Falls'
+    this.mapping='audioLevel'
     new PinController(this)
   }
 
-  private open(section: Section, strip?: Strip) {
-    this.selection = strip
-    this.panel = section
+  override connectedCallback(){
+    super.connectedCallback()
+    emit(this,'get-audio',(audio:FallsAudio)=>{this.audio=audio})
+    this.addEventListener('tune',this.beforeEdit)
+    this.bankSize.observe(this)
   }
 
-  private editTape(id: TapeId) {
-    this.tapeId = id
-    if (this.panel === 'Tape') return
-    this.open('Tape')
-    if (this.closest('studio-window'))
-      void this.updateComplete.then(() => {
-        this.renderRoot.querySelector('nav')?.scrollIntoView({ block: 'start' })
-      })
+  override disconnectedCallback(){
+    this.bankSize.disconnect()
+    this.removeEventListener('tune',this.beforeEdit)
+    super.disconnectedCallback()
   }
 
-  async reveal(field?: Field) {
-    if (!field) return true
-    const strip = mixerBuses.find(({ id }) => field.startsWith('audioMix' + id))
-    const part = pathFor(field).split(' › ')[1]
-    const lane = tapeLane(field)
-    if (lane) this.tapeId = lane
-    const section = strip ? 'Channel' : lane ? 'Tape' : (pages.find((x) => x === part) ?? 'Output EQ')
-    this.open(section, strip)
-    await this.updateComplete
-    if (strip) {
-      this.renderRoot
-        .querySelector('mix-strip[selected]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'center' })
-      const tone = this.renderRoot.querySelector<import('./channel-tone').ChannelTone>('channel-tone')
-      tone?.selectBand(field)
-    } else if (lane && lane !== 'Tape') {
-      const tape = this.renderRoot.querySelector<import('./tape').TapeStudio>('tape-studio')
-      await tape?.updateComplete
-      tape?.shadowRoot?.querySelector<import('./channel-tone').ChannelTone>('channel-tone')?.selectBand(field)
-    } else if (section === 'Output EQ') {
-      const eq = this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
-      eq?.selectBand(field)
+  protected override willUpdate(changed:PropertyValues<this>){
+    if(changed.has('scene'))this.restore=undefined
+  }
+
+  // Preset application has one scoped undo. Don't copy a modulated reading
+  // into the underlying scene or overwrite unrelated manual edits.
+  private readonly beforeEdit=(event:Event)=>{
+    const patch=(event as CustomEvent<Partial<Settings>>).detail
+    if(event.composedPath().some(el=>el instanceof HTMLElement && el.localName==='preset-picker')){
+      const base=this.base??this.settings
+      this.restore=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
+        .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
+    }else if(this.restore){
+      for(const key of Object.keys(patch)) if(Object.hasOwn(this.restore,key)){
+        this.restore=undefined
+        break
+      }
     }
-    return revealSetting(this, field)
   }
 
-  private balances() {
-    const s = this.settings
-    return html`
-      <small>Change the balance without replacing the instruments, effects, mutes or solos.</small>
-      <recipe-buttons grid subject="Channel balances" .recipes=${mixerPresets} .settings=${s}></recipe-buttons>
-      <div class="reset">
-        <button aria-description="Unmute all channels. Solo selections stay active."
-          ?disabled=${
-            !mixerBuses.some(({ id }) => s[mixKey(id, 'Mute')] >= 0.5) &&
-            s.audioTapeAMute < 0.5 &&
-            s.audioTapeBMute < 0.5
-          }
-          @click=${() => this.tune({ ...clearSwitches('Mute'), audioTapeAMute: 0, audioTapeBMute: 0 })}>Clear mutes</button>
-        <button aria-description="Reset channel levels, pans, all sends, tape returns, EQ, mutes and solos. Keep master tape and volume."
-          @click=${() => this.tune({ ...mixerDefaults, ...resetTape('TapeA'), ...resetTape('TapeB') })}>Reset mixer and switches</button>
+  // A resize can leave the selected strip outside the scrollable bank.
+  // Move just that bank, preserving the device scroll and pinned Master.
+  private revealStrip() {
+    if (this.track === 'Master') return
+    const strip = this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${this.track}"]`)
+    // On compact consoles the source group becomes display:contents.
+    const row = strip?.parentElement?.clientWidth ? strip.parentElement : strip?.parentElement?.parentElement
+    if (!row || !strip || row.scrollWidth <= row.clientWidth) return
+    const bounds = row.getBoundingClientRect()
+    const r = strip.getBoundingClientRect()
+    if (r.left < bounds.left || r.right > bounds.right)
+      row.scrollLeft += r.left - bounds.left + (r.width - bounds.width) / 2
+  }
+
+  private fold(device:Editor, collapsed:boolean) {
+    const key=this.track+device
+    if(collapsed)this.folded.add(key)
+    else this.folded.delete(key)
+    this.requestUpdate()
+  }
+
+  private async show(track:TrackId,device?:Editor){
+    const current=this.renderRoot.querySelector('.editor')
+    const changing=track!==this.track
+    if(changing && current) this.scrollByTrack.set(this.track,current.scrollTop)
+    this.track=track
+    if(device) this.fold(device,false)
+    const request=++this.selectionId
+    await this.updateComplete
+    // The children render at different depths. Wait until the whole rack has committed.
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+    if(!this.isConnected||request!==this.selectionId)return
+    this.revealStrip()
+    const panel=this.renderRoot.querySelector('.editor')
+    if(!panel)return
+    // Wait for the children in a newly attached Lit rack to size themselves.
+    // Do not start a second scroll over an explicit jump from search.
+    if(device){
+      const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
+      row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
+    } else if(changing) panel.scrollTop=this.scrollByTrack.get(track)??0
+  }
+  async reveal(field?:Field){
+    if(!field)return true
+    const hit=mixerAddress(field)
+    if(!hit)return false
+    await this.show(hit.track,hit.device)
+    const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
+    if(eq){await eq.updateComplete;eq.selectBand(field)}
+    const room=this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>('reverb-device')
+    if(room){await room.updateComplete;room.inspect(field)}
+    const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
+    if(echo){await echo.updateComplete;echo.inspect(field)}
+    return revealSetting(this,field)
+  }
+
+  private resetSwitches(field:'Solo'|'Mute'){
+    const patch=field==='Solo'?{audioTapeASolo:0,audioTapeBSolo:0}:{audioTapeAMute:0,audioTapeBMute:0}
+    this.tune({...clearSwitches(field),...patch})
+  }
+
+  private utility(patch:Partial<Settings>){
+    const base=this.base??this.settings
+    const before=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
+      .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
+    this.tune(patch)
+    this.restore=before
+  }
+  private restoreChannel(){
+    const id=this.track
+    if(id==='Master')return
+    const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
+    this.utility({...effects,...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+  }
+  private utilities(){
+    const id=this.track
+    if(id==='Master')return nothing
+    const name=trackName(id)
+    const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)):[]
+    return html`<div class="strip-tools">
+      ${sends.some(key=>this.settings[key]>-60)?html`<button
+        aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
+        @click=${()=>this.utility(Object.fromEntries(sends.map(key=>[key,-60])))}>Clear sends to ${name}</button>`:nothing}
+      <button @click=${this.restoreChannel} aria-label=${'Reset '+name+' strip'}
+        aria-description=${'Restore '+name+' fader, switches, effects, pan and outgoing sends. Keep the source and other channels.'}>
+        Reset strip</button>
+    </div>`
+  }
+  private header(){
+    const s=this.settings
+    const solo=anySolo(s)||s.audioTapeASolo>=.5||s.audioTapeBSolo>=.5
+    const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
+    return html`<header>
+      <preset-picker compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+      <div class="actions">
+        ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
+        <button type="button" class="solo" ?disabled=${!solo}
+          aria-description="Clear all source and return solos. Muted channels stay muted."
+          @click=${()=>this.resetSwitches('Solo')}>Clear solos</button>
+        <button type="button" ?disabled=${!muted}
+          aria-description="Unmute all sources and returns. Keep solos and levels."
+          @click=${()=>this.resetSwitches('Mute')}>Clear mutes</button>
+      </div>
+      <div class="routing">
+        <span>Map · ${controls[this.mapping][0]}</span>
+        ${this.routing(this.mapping)}
+      </div>
+    </header>`
+  }
+  private transport(){
+    const state=this.audioState??'off'
+    const hint=state==='off'?'Start audio. This disconnects an active microphone.':
+      state==='starting'?'Cancel audio startup.':state==='running'?
+      'Turn off playback. Keep the mix and all instrument settings.':'Resume interrupted playback.'
+    const label=this.paused?'Paused · Space to play':state==='starting'?'Starting…':
+      state==='running'?this.settings.audioLevel?'Stereo':'Level 0':
+      state==='off'?'Stereo':'Interrupted'
+    return html`<device-power slot="transport" small label="Audio" accessible="Master audio"
+        .enabled=${state==='running'||state==='starting'} .hint=${hint}
+        @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>
+      <div class="output" slot="summary">
+        <strong>${Math.round(this.settings.audioTempo)}<small>BPM</small></strong>
+        <span role="status">${label}</span>
+        ${this.sampleRate&&state==='running'?html`<small>${this.sampleRate/1000} kHz</small>`:nothing}
       </div>`
   }
-  private editor() {
-    const panel = this.panel
-    const s = this.settings
-    const selected = this.selection
-    if (panel === 'Channel' && selected)
-      return html`
-      <channel-tone .settings=${s} .strip=${selected} .pins=${this.pins}
-        .spectrum=${this.spectrum} .sampleRate=${this.sampleRate}></channel-tone>
-      <channel-detail role="group" aria-label=${selected.name + ' details'}
-        .strip=${selected} .settings=${s} .pins=${this.pins}></channel-detail>`
-    if (panel === 'Tape')
-      return html`<tape-studio .settings=${s} .sampleRate=${this.sampleRate} .spectrum=${this.spectrum} .pins=${this.pins} .lane=${this.tapeId}
-        .running=${this.audioState === 'running' && !this.paused}></tape-studio>`
-    if (panel === 'Bus glue')
-      return html`<master-compressor .settings=${s} .pins=${this.pins} .compactSliders=${this.compactSliders}></master-compressor>`
-    if (panel === 'Output EQ')
-      return html`<eq-studio bus="audio" floating .settings=${s} .pins=${this.pins}
-        .running=${this.audioState === 'running' && !this.paused} .sampleRate=${this.sampleRate}></eq-studio>`
-    if (panel === 'Balances') return this.balances()
-    if (panel)
-      return html`<sound-studio .panel=${panel} .settings=${s} .pins=${this.pins}
-      .enabled=${this.audioState === 'running'} .paused=${this.paused} .beatClock=${this.beatClock}></sound-studio>`
-    return nothing
+  private strip(id:TrackId,index=0){
+    return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
+      style=${'--channel:'+Math.floor(index/3)} .track=${id} .selected=${id===this.track}
+      .reader=${this.reader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
+      .paused=${this.paused} .playback=${this.audioState==='running'}>
+        ${id==='Master'?this.transport():nothing}
+    </mix-strip>`
   }
-  protected override render() {
-    const s = this.settings
-    const state = this.audioState ?? 'off'
-    const action =
-      state === 'off'
-        ? 'Enable audio'
-        : state === 'starting'
-          ? 'Cancel audio'
-          : state === 'running'
-            ? 'Mute audio'
-            : 'Resume audio'
-    const help =
-      state === 'off'
-        ? 'Start playback. This disconnects an active microphone.'
-        : state === 'starting'
-          ? 'Cancel startup before the scene begins playing sound.'
-          : state === 'running'
-            ? 'Stop playback and keep your mixer settings.'
-            : 'Restart sound after a pause or interruption.'
-    const selected = this.selection
-    const status = this.paused
-      ? 'Playback paused. Press Space to resume the scene and its sound.'
-      : state !== 'running' && state !== 'off'
-        ? 'Audio ' + state + '.'
-        : s.audioLevel === 0
-          ? 'Master volume is at zero.'
-          : ''
-    return html`
-      <div class="output">
-        <button aria-description=${help} @click=${() => emit(this, 'toggle-audio', null)}>${action}</button>
-        ${this.slider('audioLevel', 'Master')}
-        <stereo-meter bus="Master" label="Master" .reader=${this.reader}></stereo-meter>
+  private editor(device:Editor){
+    const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
+    switch(device){
+      case 'EQ':return html`<eq-studio bus="audio" floating .settings=${s} .track=${track}
+        .pins=${this.pins} .sampleRate=${this.sampleRate} .running=${running}></eq-studio>`
+      case 'Glue':return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${this.pins}></master-compressor>`
+      case 'Tape':return html`<tape-studio .settings=${s} .track=${track} .pins=${this.pins} .running=${running}></tape-studio>`
+      case 'Converter':return html`<converter-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}></converter-device>`
+      case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
+        @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
+      case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
+      case 'Reverb':return html`<reverb-device .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
+      case 'Source':
+      case 'Sound':return html`<sound-studio .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
+        .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
+    }
+  }
+  private rack(){
+    const name=trackName(this.track)
+    return editors(this.track).map((device,index)=>{
+      const title=device==='Source'?name:titles[device]
+      const folded=this.folded.has(this.track+device)
+      return html`<rack-device role="region" data-device=${device}
+        aria-label=${name+' · '+titles[device]} .heading=${title} .number=${index+1} .folded=${folded}
+        @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
+        ${this.editor(device)}
+      </rack-device>`
+    })
+  }
+  protected override render(){
+    return html`${this.header()}
+      <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}
+        @focus-eq=${(e:CustomEvent<TrackId>)=>this.show(e.detail,'EQ')}
+        @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
+        <div class="channels">
+          <div class="generators">${mixerBuses.map(({id},i)=>this.strip(id,i))}</div>
+          ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
+        </div>
+        ${this.strip('Master')}
       </div>
-      ${status ? html`<small role="status">${status}</small>` : nothing}
-      <div class="console" @select-strip=${(e: CustomEvent<Strip>) => {
-        if (selected === e.detail) this.open('Output EQ')
-        else this.open('Channel', e.detail)
-      }}>
-        ${mixerBuses.map(
-          (strip, i) => html`<mix-strip role="group" aria-label=${strip.name + ' channel'}
-          style=${'--channel:' + Math.floor(i / 3)}
-          .strip=${strip} .selected=${strip === selected} .reader=${this.reader} .settings=${s}></mix-strip>`,
-        )}
-        ${tapeReturns.map(
-          (id) => html`<tape-return-strip role="group" aria-label=${tapeNames[id] + ' channel'}
-          style=${'--tape:var(--tape-' + id.slice(-1).toLowerCase() + ')'} .lane=${id}
-          .selected=${this.panel === 'Tape' && this.tapeId === id} .reader=${this.reader}
-          .settings=${s}></tape-return-strip>`,
-        )}
+      <div class="rack">
+        <strong>${trackName(this.track)}</strong>
+        <span>Signal chain</span>
+        ${this.utilities()}
       </div>
-      <nav aria-label="Mixer sections">
-        ${pages.map(
-          (
-            k,
-          ) => html`<button data-section=${k} aria-description=${pageHelp[k]} aria-pressed=${this.panel === k}
-          @click=${() => {
-            if (this.panel === k) this.panel = undefined
-            else if (k === 'Tape') this.editTape('Tape')
-            else this.open(k)
-          }}>${k}</button>`,
-        )}
-        ${anySolo(s) || s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5 ? html`<button class="solo" aria-description="Hear all unmuted channels together." @click=${() => this.tune({ ...clearSwitches('Solo'), audioTapeASolo: 0, audioTapeBSolo: 0 })}>Clear solos</button>` : nothing}
-      </nav>
-      ${this.panel ? html`<section data-panel=${selected?.name ?? this.panel}>${this.editor()}</section>` : nothing}
-    `
+      <section class="editor" aria-label=${trackName(this.track)+' signal chain'}>
+        ${keyed(this.track,this.rack())}
+      </section>`
   }
 }
-customElements.define('sound-mixer', SoundMixer)
+customElements.define('sound-mixer',SoundMixer)

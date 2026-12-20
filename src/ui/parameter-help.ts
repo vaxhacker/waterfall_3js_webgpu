@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
 import { isChoice, isField, isSwitch, settingLabel } from './catalog'
 import type { Field } from './fields'
@@ -25,7 +26,9 @@ const groupNotes: Record<string, string> = {
   'Liquid mixer': 'Combine two liquids. Set their proportions, marbling and foam.',
   'Waterfall designer': 'Choose a shape, reverse the flow or adjust the width and twist of the falling sheet.',
   'Dye & flow prints': 'Follow three pigments through the river, over the lip and into the pool. Hold a print for Photo or send the ramp to Color.',
+  'Pool & shoreline': 'Choose a pool or a hard floor. Set the width of the basin and how the water reflects light.',
   'Upstream river': 'Add a river above the falls. Link its flow to the waterfall or set its speed separately.',
+  'Pressure & flight': 'Thin the air, change spray drag and estimate how far water can cool before it lands.',
   'Lip & envelope': 'Shape the edge the water spills over and the rhythm of each surge.',
   Hydrodynamics: 'Adjust turbulence, impact, waves and gravity. Gravity also affects thrown objects.',
   'Rock skipping': 'Choose a stone and a throw pattern. Use English to curve the throw sideways.',
@@ -88,7 +91,7 @@ const detailNotes: Record<string, string> = {
   'Arc geometry': 'Scale and aim the bows. Adjust the gap, outer rim and darker band between them.',
   'Drop spectrum': 'Adjust the size and variety of drops, then filter the resulting colors with a polarizer.',
   'Water & steam': 'Adjust how water cools the fire, how quickly the wood dries and how long steam lasts.',
-  'Other inputs': 'Use an audio file, Cascɐdè playback, a microphone or a loopback device.',
+  'Other inputs': `Use an audio file, ${brand.name} playback, a microphone or a loopback device.`,
   'External input compressor': 'Even out mic, tab or file levels before detection. Mix and water bypass this stage.',
   'Detector filters & response': 'Choose which frequencies and how much of each hit move the sliders.',
   'Input EQ': 'Choose which frequencies the sidechain hears. Playback and recording stay unchanged.',

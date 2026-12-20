@@ -1,11 +1,26 @@
 import { withLiquid } from '../sim/liquids'
-import { waterLight } from '../sim/water-light'
+import { liquidState, shareOf } from '../sim/liquid-mix'
+import type { Settings } from '../sim/settings'
+import { sprayAngle, waterLight } from '../sim/water-light'
 import type { ParameterBankSpec } from './parameter-bank'
+
+export function bowReading(settings: Settings) {
+  if (!settings.bowGain) return 'Raise Spray rainbow to light the droplets.'
+  const s = liquidState(settings)
+  if (!shareOf(s, 'Water') && !shareOf(s, 'Methane'))
+    return 'Choose Water or Methane for bows in the falling spray.'
+  const first = sprayAngle(s, 0, 1)
+  const second = s.bowEcho && sprayAngle(s, 0, 2)
+  const degrees = (a: number) => `${((a * 180) / Math.PI).toFixed(1)}°`
+  if (!first) return 'No primary bow at this optical index and angular scale.'
+  const echo = second ? ` · second ${degrees(second)}${second < first ? ' inside' : ''}` : ''
+  return `Green band · primary ${degrees(first)}${echo}`
+}
 
 export const lightBank: ParameterBankSpec = {
   title: 'light in water',
   fields: ['innerScatter', 'cellScale', 'veilThreads', 'thinRim'],
-  help: 'Choose a photo texture for depth and fine threads. For a rainbow, place a low sun behind the camera and aim across the spray.',
+  help: 'Look across the spray with a low sun behind you. Raise Rainbow mist for a continuous arc. With Orrery on, use its clock to move the main sun.',
   recipes: {
     Veil: { innerScatter: 0.49, thinRim: 1.3, cellScale: 0.52, veilThreads: 1.65 },
     Whitewater: { innerScatter: 1.54, thinRim: 0.63, cellScale: 1.26, veilThreads: 0.86 },
@@ -40,6 +55,7 @@ export const lightBank: ParameterBankSpec = {
     {
       title: 'Spray rainbows',
       open: true,
+      slot: 'bow-angle',
       fields: ['bowGain', 'bowVeil', 'bowWidth', 'bowChroma', 'bowEcho', 'bowMoon', 'sun', 'elevation'],
     },
     {

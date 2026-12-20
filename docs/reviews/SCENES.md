@@ -1,4 +1,4 @@
-# Cascɐdè • Scene comparisons
+# WaterfallSim • Scene comparisons
 
 [Release checklist](../release/ROADMAP.md) · [Review scores](JURY.md) · [Catalog](../CATALOG.md)
 

@@ -132,7 +132,12 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(keys.length, 94)
+  assert.equal(m.tapeKeys.length, 64)
+  assert.equal(new Set(keys).size, 64 + 2 * m.mixerBuses.length)
+  for (const { id } of m.mixerBuses) {
+    assert.ok(keys.includes(`audioMix${id}TapeA`))
+    assert.ok(keys.includes(`audioMix${id}TapeB`))
+  }
   const legacy = { ...m.defaults }
   let s = { ...m.defaults, audioTapeBypass: 0, audioTapeTubePre: 6.125, audioTapeBSpeed: 3.775, audioMixDrumsTapeA: -12.28 }
   for (const key of keys) {

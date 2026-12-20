@@ -155,16 +155,21 @@ test('a slow or partly frozen plunge weakens in place and follows the arriving p
     for (const [fallDirection, freeze] of [[1, 0], [0.2, 40], [-0.6, 70], [0, 0], [1, 100]]) {
       const state = { ...s, flow: 4, fallDirection, freeze }
       const steps = 4
-      for (let i = 0; i < steps; i++) sim.tick(state)
+      const discharges = []
+      for (let i = 0; i < steps; i++) {
+        sim.tick(state)
+        discharges.push(sim.transit.profile[15])
+      }
       device.log.uniforms.length = 0
       renderer.render(output, rig, sim, state, steps)
       const params = device.log.uniforms[0]
-      const count = m.solverSteps(state, params[0]) * steps
+      const substeps = m.solverSteps(state, params[0])
+      const count = substeps * steps
       for (let i = 0; i < count; i++) {
         const offset = 64 * i
         const elapsed = (count - 1 - i) * params[1]
         const phase = sim.transit.seconds - elapsed * fallDirection - m.fallTime(state)
-        const arrived = sim.transit.profile[15] * m.envelope(phase, state) / 10.5
+        const arrived = discharges[Math.floor(i / substeps)] * m.envelope(phase, state) / 10.5
         assert.ok(arrived > 0)
         close(params[offset + 5], arrived * Math.abs(fallDirection) * (1 - freeze / 100))
         close(params[offset + 10], Math.sqrt(arrived))

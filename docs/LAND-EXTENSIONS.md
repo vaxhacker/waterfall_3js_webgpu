@@ -63,7 +63,7 @@ Start with flooding off. Enable it only on a wet Floodplain and keep the mouth a
 
 For each cell, precompute the smallest rise that connects it to the channel. Compare possible paths by the highest barrier on each. This keeps isolated hollows dry until a bank overtops, following the connectivity check in the [USGS Saint Paul inundation study](https://pubs.usgs.gov/sir/2014/5079/pdf/sir2014-5079.pdf). Show the actual rise and flooded area while scrubbing. No rise can exceed the local drop below the pool.
 
-Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/sim/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](release/ROADMAP.md#14--living-environments), which also needs new collision and shoreline rules.
+Run the cycle on simulation time. Add a delayed pulse from active rain, drain under clear skies and hold snow until thaw. Respect [ice growth](../src/sim/environment.ts#L64-L87). Leave dark gravel and damp moss as water retreats. Reserve changes to mean pool level for [Flood Memory](release/ROADMAP.md#14--studio-and-living-environments), which also needs new collision and shoreline rules.
 
 ## Landscape and zone behavior
 

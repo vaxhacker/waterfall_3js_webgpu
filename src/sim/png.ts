@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 // PNG eXIf carries TIFF directly, without the JPEG APP1 preamble.
 // Store the portable ASCII JSON in IFD0 ImageDescription (0x010e).
 const encoder = new TextEncoder()
@@ -68,5 +69,5 @@ export async function sceneFromPNG(file: Blob) {
     }
     i = end + 4
   }
-  throw Error('No Cascade scene found in this PNG')
+  throw Error(`No ${brand.name} scene found in this PNG`)
 }

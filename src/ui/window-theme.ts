@@ -130,6 +130,10 @@ export function windowTokens(s: Settings) {
     'desk-motion': office ? 'var(--desk-bevel)' : '',
     'desk-title-size': office ? '16px' : '',
     'accent-angle': s.accentHue,
+    // An opaque surface is needed under sticky headings. Keep the user's
+    // transparency on the panel itself, paired with its intended ink.
+    'desk-paper': office ? silver : '',
+    'desk-heading': office ? 'hsl(var(--tint) 89%)' : '',
     'desk-panel': office
       ? silver
       : desktop

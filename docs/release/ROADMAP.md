@@ -1,4 +1,4 @@
-# Cascɐdè release plan
+# WaterfallSim release plan
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](../reviews/SCENES.md) · [Shipped features](../FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
 
@@ -10,8 +10,8 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | 1.1.4 | Music sensitivity, main toolbar and interaction fixes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) |
 | 1.2 | Water, optics, studio mixer, art and performance | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) |
 | 1.2.1 | Motion quality, macro banks, mixer and Photo | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) |
-| 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
-| 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
+| 1.3 | Surface zones, music visuals, two-world rendering and tours | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) |
+| 1.4 | [Modular studio, water and sound instruments, mixer and world simulation](STUDIO-CHECKLIST.md#feature-overview) | [Release checks](RELEASE-CHECKLIST.md#14--studio-instruments-water-and-world-simulation), mixed catalog review and automatic publication after verification |
 | Later | Twitch | [Feasibility and product plan](../TWITCH.md) only |
 
 ## 1.1.4 • Immediate fixes
@@ -56,7 +56,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Test a floating 15-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
 - [x] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
 - [x] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, simulated mic and tab permission outcomes. Physical devices still need checks.
-- [x] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
+- [x] Give 300% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
 - [x] Verify animated GIF and APNG handoff. Test whether an actual file survives a drag to another origin. Keep a reliable download fallback and describe Discord limitations.
 
 ### Scene and engineering review
@@ -116,7 +116,15 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Open the normal, editable introductory tour once on a first visit. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
 - [ ] Validate controls, sharing, GPU cost and tour loops in a production build. Verify Pages.
 
-## 1.4 • Living environments
+## 1.4 • Studio and living environments
+
+[Water rendering study](../../reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Implementation measurements](../reviews/RIVER-FLIGHT.md) · [Instrument design study](../../reports/VST%20instrument%20design%20through%20time.md)
+
+1. Integrate the shared studio windows and the first three instruments. Test the visible controls and actual output together.
+2. Finish the console, audio input, effects, material editing and remaining sound instruments. Confirm that saved scenes retain their signal paths and all controls remain accessible.
+3. Verify waterfall lighting, flow and contacts, then the extended environments below. Run the full tour, scene and performance checks on the resulting build.
+
+See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps describe work in the local build. Publication follows review.
 
 - [ ] Add Flood Memory. Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
 - [ ] Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.

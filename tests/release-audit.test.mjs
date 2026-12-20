@@ -187,7 +187,7 @@ test('a delayed scene file cannot overwrite the more recently selected JSON', as
   const studio = new SceneStudio()
   const field = { value: '' }
   studio.renderRoot = { querySelector: (selector) => selector === 'textarea' ? field : { open: true } }
-  const read = (name, text) => studio.read({ target: { files: [{ name, text }], value: name } })
+  const read = (name, text) => studio.read({ name, text, size: 128 })
   let complete
   const first = read('first.json', () => new Promise((resolve) => { complete = resolve }))
   await read('second.json', async () => '{"preset":"Golden Hour"}')

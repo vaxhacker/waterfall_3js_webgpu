@@ -1,17 +1,22 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { inkLanes, stillInks, type ReadInk } from '../sim/paint-cycle'
+import { guard } from 'lit/directives/guard.js'
+import { inkDefaults, inkLanes, stillInks, type ReadInk } from '../sim/paint-cycle'
 import { paintStudies } from '../sim/paint-studies'
 import { inkStrip } from '../sim/paint-strip'
 import type { GradeSettings } from '../sim/zones'
 import { SettingsPanel } from './fields'
+import { colorRoutes } from './color-routes'
+import { matchesRecipe } from './preset-picker'
 import './parameter-bank'
 import type { ParameterBankSpec } from './parameter-bank'
 import './settings-details'
 import stripStyles from './styles/ink-strip.css'
 import bankStyles from './styles/control-stack.css'
 
+const inkKeys = Object.keys(inkDefaults) as (keyof typeof inkDefaults)[]
 const bank: ParameterBankSpec = {
   title: 'cycling',
+  instant: true,
   recipes: paintStudies,
   fields: ['paletteIndexed', 'paletteSteps', 'paletteSlew', 'paletteSync'],
   groups: [
@@ -103,6 +108,14 @@ class PaletteCycling extends SettingsPanel {
   declare reader?: ReadInk
   protected override render() {
     const s = this.settings
+    // Moving a stop updates the swatches and may leave a recipe. Keep
+    // the cycling controls in place while their own inputs are unchanged.
+    const inputs = [
+      this.pins,
+      ...colorRoutes.map((key) => s[key]),
+      ...inkKeys.map((key) => s[key]),
+      ...paintStudies.map(({ patch }) => matchesRecipe(s, patch)),
+    ]
     return html`
     <ink-strip .settings=${s} .reader=${this.reader}></ink-strip>
     <small>${
@@ -114,7 +127,7 @@ class PaletteCycling extends SettingsPanel {
             (s.paletteSync ? 'beat.' : 'second.') +
             ' Equal ends stop a range. C takes priority over B, then A.'
     }</small>
-    <parameter-bank .settings=${s} .pins=${this.pins} .bank=${bank}></parameter-bank>`
+    ${guard(inputs, () => html`<parameter-bank .settings=${s} .pins=${this.pins} .bank=${bank}></parameter-bank>`)}`
   }
 }
 customElements.define('palette-cycling', PaletteCycling)

@@ -1,5 +1,4 @@
-import './zone-ring'
-import { zoneBank } from '../sim/zone-bank'
+import { logarithmicDial } from '../sim/dials'
 import { emit } from './events'
 export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -7,87 +6,31 @@ import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
 import './precise-value'
-import './route-range'
-import './chain-lane'
+import { ParameterRoutes } from './parameter-routes'
+export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
-import sliderStyles from './styles/slider.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
-import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations } from 'lit'
 import { advice } from './advice'
-import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { assignable, channels, type Channel } from '../sim/modulation'
-import { firstSceneLane, scoreSource } from '../sim/scene-signals'
+import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
+import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
-export const lfoColors: Record<Channel, string> = {
-  A: 'var(--aqua)',
-  B: '#ffb471',
-  C: '#c9a4ff',
-  D: '#ffe675',
-}
 export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 export type Field = SettingKey<number | string | boolean>
 
-export class FlowSlider extends LitElement {
-  static override properties = {
-    mask: { type: Number },
-    param: { type: String },
-    value: { type: Number },
-    label: {},
-    compact: { type: Boolean },
-    rotary: { type: Boolean, reflect: true },
-    mapping: { type: Boolean, reflect: true },
-    amounts: { attribute: false },
-    ranges: { attribute: false },
-    sources: { attribute: false },
-    editing: { state: true },
-  }
-  declare mask: number
-  declare param: Parameter
-  declare value: number
-  declare label: string | undefined
-  declare compact: boolean
+export class FlowSlider extends ParameterRoutes {
+  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean} }
   declare rotary: boolean
-  declare mapping: boolean
-  declare amounts?: Partial<Record<number, number>>
-  declare ranges?: Partial<Record<number, RouteRange>>
-  declare sources?: Settings
-  declare private editing: number
+  /** The same value in a second, point-of-use editor. Show existing routes,
+   * keep creation of new routes in the full parameter editor. */
+  declare direct?: boolean
   private drag?: RotaryDrag
-  private hold = 0
-  private held = false
 
-  private cancelHold() {
-    clearTimeout(this.hold)
-  }
-  protected override willUpdate(changed: PropertyValues<this>) {
-    // Lit can reuse this slider for another LFO channel or EQ band.
-    // Close the previous destination's editor before displaying the new one.
-    if (changed.get('param')) {
-      this.cancelHold()
-      this.held = false
-      this.mapping = false
-      this.editing = 0
-    }
-  }
-  override disconnectedCallback() {
-    this.cancelHold()
-    super.disconnectedCallback()
-  }
-  private async openAmount(bit: number) {
-    this.cancelHold()
-    this.editing = bit
-    await this.updateComplete
-    this.renderRoot.querySelector<HTMLInputElement>('.amount input')?.focus()
-  }
-  private closeAmount() {
-    this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus()
-    this.editing = 0
-  }
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
     const targets = macros(this.sources)[macroKeys.indexOf(this.param)]?.targets ?? []
@@ -96,118 +39,12 @@ export class FlowSlider extends LitElement {
     const summary = labels.length ? `Moves ${labels.join(', ')}${more}.` : 'No sliders assigned yet.'
     return `${summary} In Macros (K), use the sliders button beside this fader to edit assignments.`
   }
-  private routeButton(label: string, bit: number, channel?: Channel) {
-    const name = channel ? 'LFO ' + channel : 'Sidechain'
-    const color = channel ? lfoColors[channel] : '#fa91bc'
-    const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
-    const active = !!(this.mask & bit)
-    const edit = channel ? 'amount and range' : 'source, amount and range'
-    return html`<button
-      class=${channel ? '' : 'sidechain'}
-      style=${'--signal:' + color}
-      data-bit=${bit}
-      aria-label=${name + ' · ' + label}
-      aria-keyshortcuts="ArrowDown"
-      aria-expanded=${this.editing === bit}
-      aria-pressed=${active}
-      aria-description=${`Amount ${amount}%. Click to ${active ? 'disconnect' : 'connect'}. Hold or press ↓ to edit ${edit}.`}
-      @pointerdown=${(e: PointerEvent) => {
-        this.cancelHold()
-        this.held = false
-        if (e.button === 0 && e.isPrimary)
-          this.hold = window.setTimeout(() => {
-            this.held = true
-            void this.openAmount(bit)
-          }, 440)
-      }}
-      @pointerup=${this.cancelHold}
-      @pointerleave=${this.cancelHold}
-      @pointercancel=${this.cancelHold}
-      @contextmenu=${(e: Event) => {
-        e.preventDefault()
-        this.held = true
-        void this.openAmount(bit)
-      }}
-      @keydown=${(e: KeyboardEvent) => {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          e.stopPropagation()
-          void this.openAmount(bit)
-        }
-      }}
-      @click=${(e: MouseEvent) => {
-        this.cancelHold()
-        if (this.held && e.detail) return
-        this.editing = 0
-        emit(this, 'map-lfo', { key: this.param, bit })
-      }}
-    >
-      ${channel ?? '●'}
-    </button>`
-  }
-  private amountEditor(label: string) {
-    const bit = this.editing
-    const lane = this.sources?.chainLanes[this.param] ?? 0
-    const name = bit === 16 ? 'Sidechain' : 'LFO ' + channels[Math.log2(bit)]
-    const value = Math.round((this.amounts?.[bit] ?? 1) * 100)
-    return html`<div
-      class="amount"
-      @keydown=${(e: KeyboardEvent) => {
-        e.stopPropagation()
-        if (e.key === 'Escape' || e.key === 'Enter') {
-          e.preventDefault()
-          this.closeAmount()
-        }
-      }}
-    >
-      <div class="row">
-        <label for="amt">${name} amount <output>${value}%</output></label>
-        <button class="map" aria-label="Close amount" aria-description="Return to the source button and keep your edits."
-          @click=${this.closeAmount}>${icon('close', 14)}</button>
-      </div>
-      <input
-        id="amt"
-        type="range"
-        min="-100"
-        max="100"
-        step="1"
-        .value=${String(value)}
-        aria-description="Editing connects this route. Zero stops its effect and negative values reverse it. Escape closes the editor and keeps your changes."
-        aria-label=${name + ' amount · ' + label}
-        aria-valuetext=${value + '%'}
-        style="--fill:${(value + 100) / 2}%"
-        @input=${(e: Event) =>
-          emit(this, 'route-amount', {
-            key: this.param,
-            bit,
-            amount: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
-          })}
-      />
-      ${bit === 16
-        ? html`<chain-lane
-            .label=${label}
-            .lane=${this.sources?.chainLanes[this.param]}
-            @lane-change=${(e: CustomEvent<number>) =>
-              emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, lane: e.detail })}
-          ></chain-lane>`
-        : nothing}
-      <route-range
-        .param=${this.param}
-        .range=${this.ranges?.[bit]}
-        .mic=${bit === 16}
-        .depth=${bit !== 16 ? this.sources?.[`depth${channels[Math.log2(bit)]!}`]
-          : scoreSource(lane) ? 100 : lane >= firstSceneLane ? this.sources?.sceneDepth : this.sources?.chainDepth}
-        @edit-range=${(e: CustomEvent<RouteRange | null>) => emit(this, 'route-amount', { key: this.param, bit, amount: this.amounts?.[bit] ?? 1, range: e.detail })}
-      >
-      </route-range>
-    </div>`
-  }
-  static override styles = [focusStyles, sliderStyles, rotaryStyles]
+  static override styles = [...super.styles, rotaryStyles]
   protected override render() {
     const [name, min, max, step, unit] = controls[this.param]
     const label = this.label ?? name
     const value = this.value
-    const log = this.param === 'viscosity'
+    const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(step).split('.')[1]?.length ?? 0
     const display = value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
@@ -216,22 +53,17 @@ export class FlowSlider extends LitElement {
       const raw = log ? min * (max / min) ** (x / 1000) : x
       emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
     }
-    const mappable = assignable(this.param)
-    const bank = zoneBank(this.param)
+    const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
-    const routing =
-      !mappable || (this.compact && !this.mapping)
-        ? nothing
-        : html`<div class="channels ${this.compact ? 'routing' : ''}">
-            ${this.compact ? 'LFO' : nothing}
-            ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
-            ${this.routeButton(label, 16)}
-          </div>`
+    const routing = mappable && (this.rotary || !this.compact || this.mapping)
+      ? this.routeRow(label, this.rotary)
+      : nothing
     const description = this.sliderHint()
     const hint = this.rotary
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
       : description
     const input = html`<input
+        part="track"
         id="v"
         type="range"
         min=${log ? 0 : min}
@@ -255,7 +87,7 @@ export class FlowSlider extends LitElement {
         <label data-tip=${description} for="v"><span>${label}</span></label>
         <precise-value .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
-          !mappable
+          !mappable || this.rotary
             ? nothing
             : !this.compact
               ? routing
@@ -275,13 +107,12 @@ export class FlowSlider extends LitElement {
                   ${icon('math', 17)}
                 </button>`
         }
-        ${bank && this.sources ? html`<zone-ring .bank=${bank} .label=${label} .source=${this.sources}></zone-ring>` : nothing}
         <slot></slot>
       </div>
-      ${this.rotary ? html`<div class="rotor" style=${'--turn:' + pct * 270 + 'deg'}>
+      ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel"></span>${input}
       </div>` : input}
-      ${this.compact ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
+      ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }
 customElements.define('flow-slider', FlowSlider)
@@ -294,7 +125,7 @@ export class FlowSelect extends LitElement {
   declare options: readonly string[]
   static override styles = [focusStyles, selectStyles]
   private readonly option = (o: string) =>
-    html`<option value=${o} ?selected=${o === this.value}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
+    html`<option value=${o} .selected=${o === this.value}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
   private choices() {
     if (this.field !== 'theme') return this.options.map(this.option)
     const groups = new Map<string, string[]>()
@@ -366,11 +197,14 @@ export abstract class SettingsPanel extends LitElement {
     </button>`
   }
 
+  protected get directEdits(): boolean { return false }
+
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false) {
     return html`<flow-slider
       .param=${key}
       .label=${label}
       .rotary=${rotary}
+      .direct=${this.directEdits}
       .compact=${rotary || !!this.pins || !!this.compactSliders}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
@@ -381,6 +215,25 @@ export abstract class SettingsPanel extends LitElement {
     >`
   }
 
+  protected routing(key: Parameter, label = controls[key][0]) {
+    return html`<parameter-routes .param=${key} .label=${label} .sources=${this.settings}
+      .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
+      .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
+  }
+  /** A stepped numeric setting, with the same mapping and pin controls as
+   * its continuous counterpart. Selection applies the setting immediately. */
+  protected indexed(key: Parameter, label: string, options: readonly string[]) {
+    const selected = Math.round(this.settings[key])
+    return html`<div class="device-choice">
+      <label data-tip=${advice[key]}>${label}
+        <select aria-label=${label} aria-description=${advice[key]} data-setting=${key}
+          @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}>
+          ${options.map((name,i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
+        </select>
+      </label>
+      ${this.routing(key, label)}
+    </div>`
+  }
   protected dial(key: Parameter, label: string) {
     return this.slider(key, label, undefined, true)
   }

@@ -6,7 +6,10 @@ import { landscape, groundPlants } from './landscape'
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array) {
   const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch)
-  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
+  // Only geometry-key settings belong here. Changing flow or quality
+  // should not rebuild a landscape or miss the prepared ledges.
+  const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'
+  const terrain = new Terrain(vertices, solidCount, s.basin, s.depth, ledges)
   terrain.branches = branches
   const field = populate(s, terrain)
   const planted = groundPlants(vertices, roots, terrain, s)

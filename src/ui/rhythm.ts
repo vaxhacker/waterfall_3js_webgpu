@@ -1,146 +1,121 @@
-import { css, html } from 'lit'
-import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane } from '../sim/rhythm'
-import { SettingsPanel } from './fields'
+import { html } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { busAudible } from '../sim/mixer'
+import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
+import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
-import './recipes'
-import './break-editor'
+import slate from './agate-slate.webp'
+import styles from './styles/rhythm.css'
 
-class RhythmStudio extends SettingsPanel {
+const face = `--stone: url("${slate}")`
+const voices = percussion.map((name, i) => `${i} · ${name}`)
+const rhythmTip = 'Each pearl marks a strike. Different step counts let the rings slip past one another.'
+
+export class RhythmStudio extends InstrumentPanel {
   static override properties = { selected: { state: true }, clock: { attribute: false } }
+  static override styles = [...super.styles, styles]
+  // Mixer supplies a gated clock. Apps supply the shared clock and running state.
   declare clock?: () => number
   declare private selected: Lane
-  private resumeLevel = 62
+
   constructor() {
     super()
     this.selected = 1
   }
 
-  static override styles = [
-    ...super.styles,
-    css`
-      :host,
-      .track {
-        display: grid;
-        gap: 10px;
-        min-width: 0;
-      }
-      [hidden] {
-        display: none;
-      }
-      .rings {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px;
-      }
-      button {
-        padding: 5px 3px;
-        font-size: 12px;
-        border: var(--ui-stroke);
-        min-height: 34px;
-      }
-      button:hover,
-      [aria-pressed='true'] {
-        color: var(--ring, var(--aqua));
-        border-color: currentColor;
-      }
-      .rings span {
-        display: block;
-        font-variant-numeric: tabular-nums;
-      }
-      select {
-        width: 100%;
-        min-width: 0;
-        padding: 8px;
-        border: var(--ui-stroke);
-        border-radius: 9px;
-        background: #ffffff0d;
-      }
-      option {
-        background: hsl(var(--tint) 11%);
-      }
-    `,
-  ]
-
   private turn({ detail: { id, rotation } }: CustomEvent<Turn>) {
     this.selected = id
-    this.tune({ [laneKey(id, 'Rotation')]: rotation })
+    const key = laneKey(id, 'Rotation')
+    if (this.settings[key] !== rotation) this.tune({ [key]: rotation })
   }
-  private toggleRings() {
-    const { audioEuclid } = this.settings
-    if (audioEuclid) this.resumeLevel = audioEuclid
-    this.tune({ audioEuclid: audioEuclid ? 0 : this.resumeLevel })
+
+  private status(patterns: Pattern[], clock?: () => number) {
+    const s = this.settings
+    if (!s.audioEuclid) return 'Mix level at zero'
+    if (!clock) return 'Audio off or paused'
+    if (!s.audioLevel) return 'Master volume at zero'
+    if (!busAudible(s, 'Rings')) return s.audioMixRingsMute >= .5 ? 'Rings muted' : 'Another strip soloed'
+    if (!patterns.some(p => p.level && p.pulses)) return 'No active hits'
+    return 'Running'
+  }
+
+  private track({ id, instrument, steps, pulses, rotation, level }: Pattern) {
+    const key = laneKey(id, 'Voice')
+    const label = `Instrument on ring ${id}`
+    const ring = `Ring ${id}`
+    const timbre = 'Choose a percussion sound. An LFO can switch voices as the pattern runs.'
+    const count = Math.round(this.settings[laneKey(id, 'Pulses')])
+    const shift = Math.round(this.settings[laneKey(id, 'Rotation')])
+    const note = !level ? 'Level 0' : !pulses ? 'No hits'
+      : count > steps ? `${steps} max` : shift >= steps ? `Rot. ${rotation}` : `${pulses} / ${steps}`
+    const detail = `${pulses} strikes in ${steps} steps. Rotation ${rotation}. `
+      + (count > steps ? 'Steps cap the number of pulses. ' : '')
+      + (shift >= steps ? 'Rotation wraps around this ring. ' : '')
+      + (!level ? 'Raise Level to hear this ring.' : !pulses ? 'Raise Pulses to hear this ring.' : '')
+    return html`<div class="track" role="group" aria-label=${`${ring} · ${instrument}`}
+        style=${`--ring:${ringColors[id - 1]}`} ?data-active=${this.selected === id}
+        @focusin=${() => (this.selected = id)}>
+      <div class="voice">
+        <div class="title">
+          <label for=${`voice-${id}`} data-tip=${timbre}><i class="gem"></i>${ring}</label>
+          <span data-tip=${detail}>${note}</span>
+        </div>
+        <select id=${`voice-${id}`} data-setting=${key} aria-label=${label}
+            data-tip=${timbre} aria-description=${timbre}
+            @change=${(e: Event) => this.tune({ [key]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
+          ${voices.map((voice, i) => html`<option value=${i} .selected=${instrument === percussion[i]}>${voice}</option>`)}
+        </select>
+        ${this.routing(key, label)}
+      </div>
+      ${this.dial(laneKey(id, 'Steps'), 'Steps')}
+      ${this.dial(laneKey(id, 'Pulses'), 'Pulses')}
+      ${this.dial(laneKey(id, 'Rotation'), 'Rotation')}
+      ${this.dial(laneKey(id, 'Pitch'), 'Pitch')}
+      ${this.dial(laneKey(id, 'Level'), 'Level')}
+    </div>`
   }
 
   protected override render() {
     const s = this.settings
-    const patterns = lanes.map((id) => laneSettings(s, id))
-    return html`
-      <strong>Euclidean beats</strong>
-      <small
-        >Each ring spreads its strikes evenly. Different lengths make the rhythms slip past each other.</small
-      >
-      <recipe-buttons
-        grid
-        subject="Beat presets"
-        .recipes=${beatPresets}
-        .settings=${s}
-        hint="Load three rings, tempo, swing and drum level. Keep the other instruments and effects."
-      ></recipe-buttons>
-      <button aria-description="Toggle all three rings together. Classic drums keep their own level."
-        aria-pressed=${!!s.audioEuclid} @click=${this.toggleRings}>
-        ${s.audioEuclid ? 'Mute rings' : 'Play rings'}
-      </button>
-      <pulse-rings
-        .patterns=${patterns}
-        .selected=${this.selected}
-        .clock=${s.audioEuclid ? this.clock : undefined}
-        @focus-ring=${(e: CustomEvent<Lane>) => (this.selected = e.detail)}
-        @turn-ring=${this.turn}
-      ></pulse-rings>
-      <small>Drag a ring or focus it and press the arrow keys to rotate its first strike.</small>
-      <div class="rings" role="group" aria-label="Edit rhythm ring">
-        ${patterns.map(
-          ({ id, pulses, steps }, i) => html`
-            <button
-              aria-pressed=${id === this.selected}
-              aria-label=${'Ring ' + id + ' · ' + pulses + ' strikes in ' + steps + ' steps'}
-              aria-description="Edit this ring’s instrument, number of steps, timing and level."
-              @click=${() => (this.selected = id)}
-              style=${'--ring:' + ringColors[i]}
-            >
-              Ring ${id}<span>${pulses}/${steps}</span>
-            </button>
-          `,
-        )}
+    const patterns = lanes.map(id => laneSettings(s, id))
+    const clock = this.running === false || !s.audioEuclid ? undefined : this.clock ?? this.beatClock
+    const status = this.status(patterns, clock)
+    return html`<section aria-label="Agate · Euclidean beats" style=${face}>
+      <header>
+        <h3>Agate</h3>
+        <span data-tip=${rhythmTip}>Euclidean beats</span>
+      </header>
+      <div class="transport">
+        <preset-picker instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${s}
+          hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
+        ></preset-picker>
+        <span class="status" ?data-on=${status === 'Running'}>${status}</span>
       </div>
-      ${patterns.map(
-        ({ id, instrument }) => html`
-          <div class="track" ?hidden=${this.selected !== id}>
-            <select
-              aria-label=${'Instrument on ring ' + id}
-              aria-description="Change this ring’s percussion sound while keeping the rhythm."
-              @change=${(e: Event) => this.tune({ [laneKey(id, 'Voice')]: (e.target as HTMLSelectElement).selectedIndex })}
-            >
-              ${percussion.map((voice, i) => html`<option ?selected=${instrument === voice}>${i} · ${voice}</option>`)}
-            </select>
-            ${this.sliders(
-              laneKey(id, 'Voice'),
-              laneKey(id, 'Steps'),
-              laneKey(id, 'Pulses'),
-              laneKey(id, 'Rotation'),
-              laneKey(id, 'Pitch'),
-              laneKey(id, 'Level'),
-            )}
-          </div>
-        `,
-      )}
-      <strong>All rings</strong>
-      ${this.sliders('audioEuclid', 'audioHumanize', 'audioAccent', 'audioPanMotion', 'audioRhythmDecay')}
-      <strong>Shared clock</strong>
-      ${this.sliders('audioTempo', 'audioSwing')}
-      <break-editor data-panel="Drum patterns" .settings=${s} .pins=${this.pins}
-        .compactSliders=${this.compactSliders} .clock=${s.audioBeat?this.clock:undefined}></break-editor>
-    `
+      <div class="stage">
+        <pulse-rings .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}
+          .selected=${this.selected} .clock=${clock}
+          @focus-ring=${(e: CustomEvent<Lane>) => (this.selected = e.detail)}
+          @turn-ring=${this.turn}
+        ></pulse-rings>
+        <div class="hint" data-tip=${rhythmTip}>
+          <strong>Drag or use arrow keys to rotate</strong>
+          <span>Pearls show hits. Gold points to the first.</span>
+        </div>
+      </div>
+      ${patterns.map(p => this.track(p))}
+      <div class="track mix" role="group" aria-label="All rings">
+        <div class="clock" data-tip="Tempo and swing follow the shared Mixer clock. Each step is one sixteenth note.">
+          <strong>All rings</strong>
+          <span>${Math.round(s.audioTempo)} BPM</span>
+          <span>Swing ${Math.round(s.audioSwing)}%</span>
+        </div>
+        ${this.dial('audioEuclid', 'Mix level')}
+        ${this.dial('audioHumanize', 'Humanize')}
+        ${this.dial('audioAccent', 'Accent')}
+        ${this.dial('audioPanMotion', 'Pan motion')}
+        ${this.dial('audioRhythmDecay', 'Decay')}
+      </div>
+    </section>`
   }
 }
 customElements.define('rhythm-studio', RhythmStudio)

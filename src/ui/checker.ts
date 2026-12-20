@@ -1,8 +1,9 @@
 import { checker, checkerRecipes } from '../sim/checker'
+import type { Settings } from '../sim/settings'
 import type { ParameterBankSpec } from './parameter-bank'
-export const checkerBank: ParameterBankSpec = {
+export const checkerBank = {
   title: 'checkerball',
-  help: 'Try skipping a stone into the ball. Set Bounce height and Bounce travel to zero to let it float with the current.',
+  help: 'Set Bounce height and Bounce travel to zero for free motion.',
   recipes: checkerRecipes,
   base: checker.defaults,
   fields: ['checkerBall', 'checkerFloor', 'checkerHeight', 'checkerSpin', 'checkerHue'],
@@ -22,8 +23,20 @@ export const checkerBank: ParameterBankSpec = {
       ],
     },
     {
-      title: 'Wet checkerboard',
+      title: 'Checkerboard',
       fields: ['floorSize', 'floorHue', 'floorSpin', 'floorScroll', 'floorContrast'],
     },
   ],
+} satisfies ParameterBankSpec
+
+export function checkerControls(s: Settings): ParameterBankSpec {
+  const surface = s.hardFloor
+    ? 'The pattern sits on the hard floor under the water.'
+    : 'The pattern follows the water. For a solid surface, turn on Hard floor in Fluid → Pool & shoreline.'
+  return {
+    ...checkerBank,
+    help: s.checkerBall ? surface + ' ' + checkerBank.help : surface,
+    fields: s.checkerBall ? checkerBank.fields : ['checkerBall', 'checkerFloor'],
+    groups: checkerBank.groups.filter((_, i) => i ? s.checkerFloor : s.checkerBall),
+  }
 }

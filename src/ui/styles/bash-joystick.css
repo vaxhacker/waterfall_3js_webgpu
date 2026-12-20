@@ -1,0 +1,102 @@
+:host {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.gate {
+  position: relative;
+  width: min(96%, 151px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 4px;
+  background:
+    linear-gradient(#d4e2ee99,#d4e2ee99) center / 1px 100% no-repeat,
+    linear-gradient(#d4e2ee99,#d4e2ee99) center / 100% 1px no-repeat,
+    radial-gradient(#10161c, #10151a 48%, transparent 49%),
+    linear-gradient(90deg,#bad6f332 1px,transparent 1px) 50% 50% / 17% 68%,
+    linear-gradient(#bad6f332 1px,transparent 1px) 50% 50% / 68% 17%,
+    radial-gradient(ellipse,#252c34 10%,#191e25 92%);
+  box-shadow: inset 0 1px 5px #000a, 0 1px #a5b4c050;
+}
+.gate::before, .gate::after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 5%;
+  background: repeating-conic-gradient(#dcecff 0 1.1deg,transparent 1.1deg 9deg);
+  mask: radial-gradient(closest-side, transparent 94%, black 95% 99%, transparent);
+}
+.gate::after {
+  background: conic-gradient(#fff1, #b2dbff, #fff1, #b2dbff, #fff1);
+  mask: radial-gradient(closest-side, transparent 87%, black 88% 89%, transparent 90%);
+}
+.socket, .socket::before, .socket::after, .cap, .cap::before, .cap::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.socket {
+  z-index: 1;
+  inset: 17%;
+  background: conic-gradient(from 10deg,#89949a,#3f4548 11%,#cfced0 22%,#6c7079 28%,#3c434a 38%,#9ca5ac 53%,#555d62 68%,#d1dbe4 79%,#89949a);
+  box-shadow: 0 0 0 2px #090e13, inset 0 1px 1px #f3ffff, 0 4px 7px #0009;
+}
+.socket::before {
+  inset: 8%;
+  background:
+    linear-gradient(141deg,#151b2259 39%,#0e1319af 72%),
+    repeating-radial-gradient(circle,#242e37 0 2%,#65707f 5%,#080d11 10% 13%);
+  box-shadow: 0 1px 0 #fff8, 0 -1px #3a4349, inset 1px 2px 8px 3px #030509;
+}
+.socket::after {
+  inset: 26%;
+  background: radial-gradient(circle at 33% 24%, #99a2ae, #38424d 18%,#110f12 54%,#39434d 77%);
+  box-shadow: 1px 3px 4px 2px #020408;
+}
+.shaft {
+  z-index: 1;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: left center;
+  height: 12%;
+  border-radius: 9px;
+  background: linear-gradient(#191d21,#687582 13%,#f7fcfd 31%,#a6b2b8 43%,#3b444a 61%,#15171a 81%,#55616b);
+  box-shadow: 0 3px 5px #010407c9;
+}
+.cap {
+  z-index: 1;
+  aspect-ratio: 1;
+  transform: translate(-50%,-50%);
+  cursor: grab;
+  background:
+    radial-gradient(circle at 50% 32%,transparent 45%,#000a 62%,transparent 90%),
+    repeating-conic-gradient(#191f26 0 1deg,#39404a 2deg,#090c0e 3deg 6deg);
+  box-shadow: 1px 5px 4px 1px #000d, 3px 12px 16px 1px #020509af, inset 0 0 0 1px #050608;
+}
+.cap::before {
+  inset: -5% 2% 12%;
+  background:
+    radial-gradient(ellipse at 31% 15%,#dde8f591 0%,#cedbec17 17%,transparent 44%),
+    radial-gradient(circle at 47% 40%,#2a323a 49%,#111418 67%,#56626c 72%,#08090d 80%);
+  box-shadow: inset 0 1px 2px #eaf4fe86, 0 3px 3px #000;
+}
+.cap::after {
+  inset: 4% 11% 21%;
+  border: 2px solid #dba769;
+  box-shadow: inset 0 2px 3px #020409, 0 1px #060809, 0 -1px 1px #ebdbc4;
+  background:
+    radial-gradient(ellipse at 62% 75%,#9298a52b 25%,#090d13b3 86%),
+    repeating-radial-gradient(#192023 0 1px,#32373e 1px 2px);
+}
+.gate:active, .gate:active .cap { cursor: grabbing; }
+.gate:is(:hover,:focus-visible) .cap::after { border-color: #fff4c2; }
+@media (forced-colors: active) {
+  .gate, .cap, .socket { border: 1px solid CanvasText; }
+  .shaft { background: CanvasText; }
+  .cap { background: Highlight; forced-color-adjust: none; }
+}

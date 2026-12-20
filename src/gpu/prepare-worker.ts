@@ -18,7 +18,8 @@ self.onmessage = ({
   const packed = vertices.slice()
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, branches: terrain.branches, field },
-    { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer] },
+      heights: terrain.heights, face: terrain.face, branches: terrain.branches, field },
+    { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
+      ...(terrain.face ? [terrain.face.buffer] : [])] },
   )
 }

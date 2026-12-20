@@ -1,10 +1,25 @@
-# Cascɐdè release checklist
+# WaterfallSim release checklist
 
 [Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](../FEATURES.md) · [Controls and walkthrough](../GUIDE.md)
 
 This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](../FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
 [Release plan](ROADMAP.md) · [Current studio checklist](STUDIO-CHECKLIST.md)
+
+## 1.4 · Studio instruments, water and world simulation
+
+Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [scene-by-scene review](../reviews/CATALOG-14.md) for picture and music and the [test audit](../reviews/TEST-AUDIT-14.md) for failure cases.
+
+- [x] Check the six device profiles in Chrome, automatic recovery, compact texture allocation after failure, touch zoom and rotation.
+- [x] Compare 42 image, depth, reflection and shadow readbacks with visibility filtering enabled and disabled.
+- [x] Test the dropped duck, water-led transitions and video filters with real GPU output. Inspect high-detail stills and chart samples separately.
+- [x] Download and reopen a tour file in Chrome. Keep the previous draft if parsing fails.
+- [ ] Verify all instrument windows and the twenty mixer sources, including the path back from Return A.
+- [ ] Check all 455 catalog entries, 64 tours, parameter paths, tags, links and setting visibility.
+- [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.
+- [ ] Run independent final reviews of visuals, sound and playability. Retest fixes against the assembled build.
+- [ ] Publish the source and Pages, then retrieve the public page and verify its version and linked files.
+- [ ] Collect hands-on phone and laptop results and independent listening feedback on target devices.
 
 ## 1.2.1 • Performance controls and prints
 
@@ -33,7 +48,7 @@ The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric
 ### Editing studies
 
 - [x] Compare parameter discovery, side-by-side edits and mapping in a wider panel, tree, grouped editors, floating windows, graph and spreadsheet views.
-- [x] Plan a wide bottom timeline in Edit tour, with clips, crossfades, optional automation, zoom and compact layouts. Retain one source of truth for cue and timeline editing.
+- [x] Plan a wide bottom timeline in Edit tour, with scenes, crossfades, zoom and compact layouts. Retain one source of truth for cue and timeline editing.
 
 ### Play a scene
 
@@ -117,10 +132,11 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 
 ### Release checks for 1.3
 
-- [ ] Rebuild the scene catalog, check linked controls and images, and verify the documented first-run path.
-- [ ] Run the complete simulation and sound suites, TypeScript, lint, and a production build. Check the native WebGPU paths.
-- [ ] Exercise the production build in a browser, including devices with a low rendering ceiling, listen and recheck after each fix.
-- [ ] Push the release to main and Pages. Check the served files and app launch for both the normal and laptop URLs.
+- [x] Rebuilt the 430-scene catalog, checked linked controls and images, and verified the first run in Chrome with the opening tour.
+- [x] Passed 690 simulation checks and 59 browser audio checks, TypeScript, lint and the production build. Verified seven shader groups with Dawn.
+- [x] Exercised the production build in Chrome with normal and low rendering ceilings, including restart, notification, deferral and recovery.
+- [ ] Confirm on physical devices and with human listening. Browser audio measurements and generated test inputs cover signal behavior.
+- [x] Pushed [1.3.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50634458927). All 43 hosted files of build `1030e493d046bf5e` matched the tested build. Verified [normal](https://vaxhacker.github.io/waterfall_3js_webgpu/) and [laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) URLs.
 
 ### Capture and ship 1.2.1
 
@@ -279,7 +295,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 
 ## Design research
 
-- [x] Study an optional timing strip in **Tours → Edit tour**. Keep the cue list and player intact. Explore one automation lane at a time, with the existing LFO and sidechain controls. Implementation is deferred.
+- [x] Study an optional timing strip in **Tours → Edit tour**. Keep the cue list and player intact. Keep scene envelopes as a separate research question. Implementation is deferred.
 
 ## External checks and later work
 

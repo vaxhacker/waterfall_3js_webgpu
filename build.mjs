@@ -1,16 +1,17 @@
+import { brand, brandPage } from './build/identity.mjs'
 import { litStyles } from './build/styles.mjs'
+import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
-if (test && process.argv.includes('--smoke-only') && process.argv.includes('--interface'))
-  throw Error('Choose either --interface or --smoke-only. Omit both to run both suites.')
+if (test) checkTestSelection(process.argv.slice(2))
 if (test && process.argv.includes('--background')) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
-const pageHTML = (await readFile('public/index.html', 'utf8')).replace(
+const pageHTML = brandPage(await readFile('public/index.html', 'utf8')).replace(
   '<head>',
   `<head><meta name="app-version" content="${version}">`,
 )
@@ -49,7 +50,7 @@ if (balanceTest) {
   })
   await ctx.watch()
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
-  console.log(`Cascɐdè → http://127.0.0.1:${port}`)
+  console.log(`${brand.name} → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
   const html = pageHTML
@@ -148,7 +149,8 @@ if (balanceTest) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')
     await import('./tests/environmental.test.mjs')
-  } else if (test && process.argv.includes('--toolbar')) await import('./tests/toolbar.mjs')
+  } else if (test && process.argv.includes('--artwork')) await import('./build/artwork.mjs')
+  else if (test && process.argv.includes('--toolbar')) await import('./tests/toolbar.mjs')
   else if (test && process.argv.includes('--switch'))
     await import('./tests/scene-switch-browser.mjs')
   else if (test && process.argv.includes('--loop-transfer'))

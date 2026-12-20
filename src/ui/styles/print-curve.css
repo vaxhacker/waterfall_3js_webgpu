@@ -1,3 +1,9 @@
+.tone-setup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tone-setup preset-picker { flex: 1; }
 .chart {
   --color-curve: var(--aqua, #80ede3);
   --full: #f5c878;
@@ -30,11 +36,14 @@
 .legend .full::before {
   border-top-style: dashed;
 }
+.legend .live {
+  min-width: 118px;
+}
 .legend .live::before {
   border-top-width: 2px;
 }
 .plot {
-  height: clamp(118px, 21cqi, 193px);
+  height: clamp(118px, 18cqi, 136px);
   position: relative;
 }
 .plot svg {

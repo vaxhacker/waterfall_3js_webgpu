@@ -1,0 +1,27 @@
+# Input
+
+Open **Input** from the toolbar or press **O**. The Sound tab, settings search and a control’s sidechain mapping lead to the same window. **Mixer** owns generated sound and its playback controls.
+
+## Move only the spray
+
+1. In **Source**, choose **Audio file** and press **Test input**. Pick a local song. Watch Incoming, Detector and the small spray preview. For a quiet file, try **Test boost +18 dB**. The boost ends with the test.
+2. Press **Use this source** to keep the file looping silently. Existing input targets and Glue keys can respond immediately. **Stop test** or **Escape** releases an unused candidate. A test of the connected file leaves its playhead running.
+3. Choose **Add target → Spray**. Review the base and predicted peak, choose Combined or a band, and set the amount. **Add Spray connection** writes this one mapping. A negative amount reverses the movement. The live value includes all automation.
+4. Select the Spray row to edit its amount, range, scale or curve. The location link jumps to the original slider. Open the slider’s mapping controls and choose **Input ↗** to return.
+5. **Disconnect** releases the source and keeps the mappings. An absolute range can still hold an endpoint in silence. **Remove** detaches one mapping. **Reconnect previous** restores its saved lane and range. Adding a fresh connection replaces the dormant settings.
+
+## Sources and privacy
+
+- **Try example signal** runs a local synthetic rhythm. Tests use a separate detector and never apply a preset. Folding or closing Input ends a temporary test or pending request. A live connection continues until disconnected or stopped by its source.
+- **Tab audio** requires a playing browser tab with audio sharing enabled. Video tracks close immediately. Sound continues in the original tab.
+- **Mic or loopback** can list available names before connection. Connecting mutes generated playback. To resume playback, release the mic and enable audio in Mixer. A failed replacement keeps the previous live source.
+- **Mixer output** follows generated sound before Master Glue. **Water** follows the simulation even with audio off. Choose **Scene → Water pickup** for continuous flow and **Contacts** for impact sensitivity.
+- A file, device identity and permission stay local. External input audio never enters speakers or recordings through the simulator. Scenes and shared links store settings and routes.
+
+## Shape the response
+
+Incoming measures raw level with a resettable peak. External audio passes through **Input EQ**, **Compressor**, detector cuts and the envelope. Mixer output skips external compression. Water bypasses audio processing. In **Detector**, check trim and the noise floor first. The yellow mark shows the effective floor or trigger. Attack, hold and release smooth the response. Threshold ADSR adds a triggered envelope. Signed depth scales all input targets. Mixer Glue reads the positive envelope before depth.
+
+The three audio bands become Crest, Impact and Spray with Water. Impacts alone drive Combined and Impact. Independent **Scene** levels and triggers keep working with the input disconnected. Drum and grain sources follow their own clocks.
+
+In **Response**, choose a preset, review its scope and changed values, then press **Apply response**. **Quiet sound response** adjusts sensitivity and can add several mappings. Choose **Include picture** only when the listed visual changes are wanted. Undo and Redo follow the editable scene or A/B side across window changes, preserve later manual edits and never reopen a source.

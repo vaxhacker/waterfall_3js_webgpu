@@ -1,0 +1,81 @@
+import { html, LitElement, svg } from 'lit'
+import { tekher } from '../sim/tekher-design'
+import { emit } from './events'
+import { foundation } from './foundation'
+import styles from './styles/tekher-pad.css'
+
+const [, fmMin, fmMax] = tekher.controls.audioTekherFM
+const [, decayMin, decayMax] = tekher.controls.audioTekherDecay
+const hint = 'Drag right for more FM and up for longer decay. Arrow keys adjust each axis. Hold Shift for larger steps.'
+
+/** A schematic of a phase-modulated transient as its envelope closes.
+ * Only the four tone values redraw it. No rendering loop or audio tap. */
+export class TekherPad extends LitElement {
+  static override properties = {
+    fm: { type: Number }, decay: { type: Number }, bend: { type: Number }, snap: { type: Number },
+  }
+  static override styles = [...foundation, styles]
+  declare fm: number
+  declare decay: number
+  declare bend: number
+  declare snap: number
+
+  private setPoint(fm: number, decay: number) {
+    const audioTekherFM = Math.round(Math.max(fmMin, Math.min(fmMax, fm)))
+    const audioTekherDecay = Math.round(Math.max(decayMin, Math.min(decayMax, decay)))
+    if (audioTekherFM !== this.fm || audioTekherDecay !== this.decay)
+      emit(this, 'tune', { audioTekherFM, audioTekherDecay })
+  }
+  private point(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement
+    if (!el.hasPointerCapture(e.pointerId)) return
+    const box = el.getBoundingClientRect()
+    this.setPoint(fmMin + (fmMax - fmMin) * (e.clientX - box.left) / box.width,
+      decayMin + (decayMax - decayMin) * (box.bottom - e.clientY) / box.height)
+  }
+  private keys(e: KeyboardEvent) {
+    const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+    const dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown')
+    if (!dx && !dy) return
+    e.preventDefault()
+    e.stopPropagation()
+    const step = e.shiftKey ? 10 : 1
+    this.setPoint(this.fm + step * dx, this.decay + step * dy)
+  }
+
+  private ribbon(row: number, x: number, y: number) {
+    const t = row / 17
+    const env = Math.exp(-t * (2.45 - 1.95 * y))
+    const path = []
+    for (let i = 0; i <= 160; i++) {
+      const p = Math.PI * (i / 80 - 1)
+      const phase = p * (1.6 + 0.021 * this.bend * env)
+      const mod = Math.sin(p * 4 + t * 7) * 5.6 * x * env
+      const body = Math.sin(phase + mod + t * 2.4)
+      const tick = 0.0038 * this.snap * Math.sin(phase * 7.7) * env ** 3
+      const height = 42 * env * Math.cos(p / 2) ** 2 * (body + tick)
+      path.push(`${(i ? 'L' : 'M') + (i * 1.21 + 33 - 25 * t).toFixed(1)} ${(54 + 88 * t - height).toFixed(1)}`)
+    }
+    return svg`<path d=${path.join('')} stroke=${`color-mix(in srgb,var(--b) ${100 * t}%,var(--a))`} />`
+  }
+  protected override render() {
+    const x = (this.fm - fmMin) / (fmMax - fmMin)
+    const y = (this.decay - decayMin) / (decayMax - decayMin)
+    return html`<div role="group" tabindex="0" class="pad" aria-label="FM depth and decay"
+      data-tip=${hint} aria-description=${`${this.fm}% FM, ${this.decay} ms decay. ${hint}`}
+      style=${`--x:${x * 100}%; --y:${(1 - y) * 100}%`}
+      @pointerdown=${(e: PointerEvent) => {
+        if (!e.isPrimary || e.button !== 0) return
+        const target = e.currentTarget as HTMLElement
+        target.setPointerCapture(e.pointerId)
+        this.point(e)
+      }} @pointermove=${this.point} @keydown=${this.keys}>
+      <svg viewBox="0 0 234 169" preserveAspectRatio="none" aria-hidden="true">
+        ${Array.from({ length: 18 }, (_, i) => this.ribbon(i, x, y))}
+      </svg>
+      <span class="axis y">↑ Decay</span><span class="axis x">FM →</span>
+      <i></i>
+    </div>`
+  }
+}
+customElements.define('tekher-pad', TekherPad)

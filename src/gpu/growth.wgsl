@@ -28,6 +28,47 @@ fn leafPigment(angle:f32)->vec3f{
   let hue=.5+.5*cos(angle+vec3f(0.,-2.0944,2.0944));
   return hue*hue;
 }
+// Detailed hemp shares the original root, material and 32-byte stride.
+// Flower offsets shrink around each branch tip before the wind bends it.
+fn bractOffset(code:u32)->vec3f{
+  let packed=vec3u(code>>14u,code>>7u,code)&vec3u(127u);
+  return (vec3f(packed)-vec3f(64.,35.,64.))/vec3f(288.,240.,288.);
+}
+fn hempAxis(code:u32)->vec2f{
+  let turn=f32((code>>10u)&63u)*PI/32.;
+  return vec2f(cos(turn),sin(turn));
+}
+
+// Sample adjacent, offset slices of the grain atlas in object space so
+// that the markings wrap around the flower even on an edge-on fold.
+fn bractGrain(p:vec3f)->f32{
+  let cell=floor(p);
+  let f=fract(p);
+  let q=f*f*(3.-2.*f);
+  let stride=vec2f(113.,67.);
+  let uv=cell.xy+stride*cell.z+q.xy+.5;
+  return mix(noise(uv),noise(uv+stride),q.z);
+}
+// Fine pale grains converge to a broad, rough sheen with distance.
+fn flowerPigment(part:f32,fine:f32,blotch:f32,span:f32,photo:bool)->vec4f{
+  let ripe=smoothstep(.14,.93,g.hemp.y);
+  let sage=vec3f(.087,.198,.042)*g.hempTone.rgb;
+  if(part==2.){
+    let gold=mix(vec3f(.64,.44,.19),vec3f(.56,.129,.017),ripe);
+    let copper=mix(sage,gold,sat(g.hemp.w*.91));
+    return vec4f(copper*(.85+g.hemp.w*.61*(fine-.32)),0.);
+  }
+  let leaf=part==3.;
+  let pearl=1.-smoothstep(.0007,.0038,span);
+  let crystals=mix(.115,smoothstep(.59,.83,fine),pearl);
+  let pale=g.hemp.z*(.25+.75*ripe)*select(1.,.22,leaf);
+  let resin=sat(pale*(.065+.41*crystals+.097*smoothstep(.48,.91,blotch)));
+  let purple=sat(g.hempTone.w*1.47)*ripe*(1.-smoothstep(.26,.59,blotch));
+  let pigment=mix(sage,vec3f(.128,.019,.132),purple);
+  let base=select(pigment,sage*.76,leaf)*(.17+1.03*blotch+.59*fine);
+  let color=mix(base,vec3f(.49,.58,.455),resin*select(.39,1.,photo));
+  return vec4f(color,select(0.,resin,photo));
+}
 // Each site's pair of limits also clocks its sensor. Stem vertices store
 // the corresponding point on the preceding ring. A blade waits until that
 // ring has arrived, then unfolds about its petiole.
@@ -128,6 +169,39 @@ fn bladePigment(uv:vec3f,flower:bool,px:f32)->vec3f{
     blade=mix(blade,vec3f(.115,.066,.019),scar*visible*.86);
   }
   return mix(vec3f(.094,.138,.014),blade,smoothstep(.12,.24,t));
+}
+// A pale midrib feeds the smaller oblique veins of a fan leaf. Rushes
+// and bamboo have parallel veins. Remove each set of marks independently
+// as the pixel footprint grows, retaining the lighter tip and edges.
+fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
+  let t=uv.x;
+  let w=abs(uv.y);
+  let seed=uv.z;
+  if(seed<0.){
+    let joint=(1.-smoothstep(.0,.05+px.x,min(t,1.-t)))*(1.-smoothstep(.06,.26,px.x));
+    let wood=select(vec3f(.138,.207,.035),vec3f(.093,.144,.042),kind==11);
+    let grain=(1.-smoothstep(.06,.28,px.y))*(.39*(fine-.5)+.25*(blotch-.5));
+    return mix(wood,vec3f(.29,.26,.079),joint*.71)*(.98+grain);
+  }
+  let young=sat(.4+((seed-.8)*1.74+.72*(hash(round(seed*32768.))-.5))*g.living.z+.29*(blotch-.5));
+  let warmth=smoothstep(.21,1.,t);
+  var base=mix(vec3f(.023,.142,.038),vec3f(.144,.272,.041),young);
+  if(kind==8){
+    base=mix(vec3f(.088,.193,.036),vec3f(.215,.314,.073),young);
+    base=mix(base,vec3f(.45,.261,.076),g.grove.z);
+  }
+  if(kind==9){base=vec3f(.54,.392,.163);}
+  if(kind==11){base*=vec3f(.64,.93,1.29);}
+  let resolved=1.-smoothstep(.15,.93,px.y);
+  let rib=(1.-smoothstep(.012,.087+px.y*.48,w))*(1.-.71*t);
+  let margin=smoothstep(.73,.98,w);
+  let fan=kind==10;
+  let phase=select(4.7*w+.08*blotch,(t-.09*w-.03*w*w)*10.+.12*blotch+.17*sign(uv.y),fan);
+  let period=select(px.y*4.7,px.x*10.+1.5*px.y,fan);
+  let side=(1.-smoothstep(.012,.072+period*.24,abs(fract(phase)-.5)))*(1.-smoothstep(.13,.65,period));
+  let detail=resolved*(.39*(fine-.5)+.28*(blotch-.5)+.12*margin);
+  let fibers=resolved*(.74*rib+.25*side+.17*margin);
+  return base*(.81+.26*warmth+detail)+fibers*(base*.58+vec3f(.085,.078,.015));
 }
 struct Colonies {
   base:vec3f,

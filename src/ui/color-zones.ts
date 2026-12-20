@@ -1,32 +1,28 @@
-import { indicators } from './zone-ring'
-import { html, nothing } from 'lit'
-import { maskLooks, zonePatch, type Send } from '../sim/color-recipes'
+import './material-levels'
+import { levelKey } from '../sim/zone-bank'
+import type { Settings } from '../sim/settings'
+import type { Send } from '../sim/color-recipes'
+import { html } from 'lit'
+import { maskLooks } from '../sim/color-recipes'
 import { controls } from '../sim/settings'
-import { gradeKeys, resetGrade, zoneLabels, zones, type Zone } from '../sim/zones'
-import { emit } from './fields'
-import { ZonePanel } from './zone-panel'
-import { soloLevel } from '../sim/zone-bank'
-import { icon } from './icons'
+import { zoneLabels, zones, type Zone } from '../sim/zones'
+import { emit, SettingsPanel } from './fields'
+import './material-edit'
+import './preset-picker'
+import { hasGradeMask, materialState } from '../sim/material-edits'
 import shared from './styles/color-controls.css'
 import styles from './styles/color-zones.css'
 
-const sendNames = { Blend: 'All color', Eq: 'EQ', Palette: 'Palette' } as const
-const sends = Object.keys(sendNames) as Send[]
-const sendHelp: Record<Send, string> = {
-  Blend: 'Scale the entire grade on each material, including its local trims. Zero protects that material.',
-  Eq: 'Set how much of the eight hue bands and neutral correction reaches each material. Its palette send stays separate.',
-  Palette:
-    'Route the gradient to selected materials. The master Palette mix must be above zero to see the result.',
-}
 const maskHelp: Record<keyof typeof maskLooks, string> = {
   'Full range': 'Clear all three range limits and inversion while keeping the material faders in place.',
   'At the brink':
     'Focus on heights from 5.65 to 7.1 m, around the lip of the fall. Wetness and speed stay open.',
   'Wet surfaces': 'Select material at least 60% wet. Water and soaked stone qualify together.',
-  'Fast water': 'Select motion above 4 m/s with a 2 m/s feather. Use Water in Zones to exclude fast props.',
+  'Fast water': 'Select motion above 4 m/s with a 2 m/s feather. Use the material mix to exclude fast props.',
   'Near the pool':
     'Select the band half a metre above and below pool level. The feather extends another 65 cm.',
 }
+const banks = { Blend: 'Material mix', Eq: 'Color EQ strength', Palette: 'Palette strength' } as const
 const maskRows = [
   ['Height', 'gradeFloor', 'gradeCeiling', 'gradeHeightSoft', '#88daba'],
   ['Wetness', 'gradeDry', 'gradeWet', 'gradeWetSoft', '#70beff'],
@@ -44,108 +40,90 @@ type RangeDrag = {
 const rangeHelp =
   'Drag the nearer edge to set a limit. Hold Shift to move the range or Alt to adjust feather.'
 
-export class ColorZones extends ZonePanel {
-  static override properties = {
-    zone: {},
-    send: {},
-    masks: { type: Boolean },
-  }
+const maskPresets = Object.entries(maskLooks).map(([name, patch]) => ({
+  name,
+  patch,
+  description: maskHelp[name as keyof typeof maskLooks],
+}))
+
+export class ColorZones extends SettingsPanel {
+  static override properties = { bank: {}, zone: {}, masks: { type: Boolean }, base: { attribute: false } }
   static override styles = [...super.styles, shared, styles]
+  declare bank: Send
   declare zone: Zone
-  declare send: Send
   declare masks?: boolean
+  declare base?: Settings
   private drag: RangeDrag | undefined
 
   constructor() {
     super()
     this.zone = 'Sheet'
-    this.send = 'Blend'
+    this.bank = 'Blend'
+    this.compactSliders = true
   }
 
-  private channel(id: Zone) {
-    const key = `zone${id}${this.send}` as const
-    const s = this.settings
-    const value = s[key]
-    const active = id === this.zone
-    const [name, color] = indicators[id]
-    const select = () => emit(this, 'select-zone', id)
-    const label = zoneLabels[id]
-    const gain = this.send === 'Blend' ? 1 : s[`zone${id}Blend`] / 100
-    const drive = this.send === 'Palette' ? s.paletteAmount : this.send === 'Eq' ? s.eqMix : 100
-    const effective = s.gradeBypass ? 0 : (value * gain * drive * s.gradeMix) / 10000
-    return html`<div class="channel ${active ? 'active' : ''}"
-      style=${'--level:' + value + '%;--led:' + color}>
-      <button type="button" class="read" aria-label=${'Edit ' + label} aria-pressed=${active}
-        aria-description=${`Edit ${label.toLowerCase()} sends and local trims below. The ${sendNames[this.send]} fader is at ${value.toFixed(1)}%.`}
-        data-zone=${id} @click=${select}>${name}</button>
-      <div class="fader">
-        <div class="rail"></div><div class="throw"></div>
-        <input type="range" min="0" max="100" step=".1" .value=${String(value)}
-          aria-orientation="vertical" aria-label=${label + ' · ' + sendNames[this.send] + ' fader'}
-          aria-valuetext=${value.toFixed(1) + '%'}
-          aria-description=${`Set the ${sendNames[this.send]} level on ${label.toLowerCase()}. Double-click for full strength.`}
-          @pointerdown=${select} @focus=${select} @dblclick=${() => this.tune({ [key]: 100 })}
-          @input=${(e: Event) => this.tune({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
+  private selectZone(zone: Zone) {
+    if (zone !== this.zone) emit(this, 'select-zone', zone)
+  }
+  private matrix() {
+    const s = this.settings, bank = this.bank
+    return html`<section class="matrix" aria-label="Material levels">
+      <label class="bank">Levels
+        <select aria-label="Material fader source"
+          aria-description="Choose the set of seven levels to edit. Changing the selection leaves the scene unchanged."
+          @change=${(e: Event) => emit(this, 'select-bank', (e.currentTarget as HTMLSelectElement).value as Send)}>
+          ${Object.entries(banks).map(([id, label]) => html`<option value=${id} .selected=${bank === id}>${label}</option>`)}
+        </select>
+      </label>
+      <div class="faders" role="group" aria-label=${banks[bank] + ' by material'}>
+        ${zones.map((z) => {
+          const field = levelKey(bank, z)
+          const name = zoneLabels[z]
+          return html`<div class="fader" @dblclick=${(event: MouseEvent) => {
+            const input = event.composedPath()[0]
+            if (input instanceof HTMLInputElement && input.type === 'range') this.tune({ [field]: 100 })
+          }} @focusin=${() => this.selectZone(z)}
+            @pointerdown=${() => this.selectZone(z)}>
+            <label><input type="radio" name="material" data-zone=${z}
+              aria-label=${name} aria-description=${'Edit ' + name.toLowerCase() + ' without changing its color.'}
+              .checked=${this.zone === z} @change=${() => this.selectZone(z)}></label>
+            ${this.slider(field, name)}
+          </div>`
+        })}
       </div>
-      <output data-tip=${'After master levels · ' + effective.toFixed(1) + '%'}>
-        ${Math.round(value)}<span>%</span>
-      </output>
+      <material-levels commands .settings=${this.base ?? s} .bank=${bank}></material-levels>
+    </section>`
+  }
+  private strength() {
+    const s = this.settings, z = this.zone
+    const { weight, eq } = materialState(s, z)
+    const fraction = (value: number) => +value.toFixed(1) + '%'
+    const caption = 'Color mix × material mix × effect mix × material strength. Masks and pixel properties can reduce these limits.'
+    return html`<div class="strength" role="group" aria-label=${zoneLabels[z] + ' maximum strengths'} data-tip=${caption}>
+      <span>Max mix<b>${fraction(weight)}</b></span>
+      <span>Color EQ<b>${eq ? fraction(weight * s.eqMix * s[`zone${z}Eq`] / 10000) : 'Idle'}</b></span>
+      <span>Palette<b>${s.paletteAmount ? fraction(weight * s.paletteAmount * s[`zone${z}Palette`] / 10000) : 'Idle'}</b></span>
     </div>`
   }
-  private sendPanel() {
-    const id = this.zone
+  private materials() {
     const s = this.settings
-    const only = soloLevel(s, this.send) === id
-    const target = (selection: Parameters<typeof zonePatch>[1]) => {
-      this.memory.clearSolo()
-      this.tune(zonePatch(this.send, selection))
-    }
-    const off = (this.send === 'Eq' && !s.eqMix) || (this.send === 'Palette' && !s.paletteAmount)
-    return html`<div class="row">
-      <div class="row" role="group" aria-label="Zone fader source">
-        ${sends.map(
-          (send) => html`<button type="button" aria-pressed=${send === this.send}
-          aria-description=${sendHelp[send]} @click=${() => emit(this, 'select-send', send)}>${sendNames[send]}</button>`,
-        )}
-      </div>
-      <div class="row end" role="group" aria-label="Set zone levels">
-        ${this.transfers(this.send)}
-        <button type="button" aria-description="Raise all seven faders in this bank to 100%. Other banks keep their levels."
-          @click=${() => target('all')}>All</button>
-        <button type="button" aria-description="Raise the pool and river, falls and spray to 100%. Set the other four materials in this bank to zero."
-          @click=${() => target('water')}>${icon('droplet', 14)} Water</button>
-        <button type="button" aria-description="Set this bank to 100% on stone, structures and vegetation and zero elsewhere."
-          @click=${() => target('land')}>Land</button>
-        <button type="button" aria-description="Lower this bank to zero on every material. Raise individual faders to build a new selection."
-          @click=${() => target('none')}>None</button>
-      </div>
-    </div>
-    <div class="rack" role="group" aria-label=${sendNames[this.send] + ' by material'}>
-      ${zones.map((id) => this.channel(id))}
-    </div>
-    <div class="row">
-      <strong class="label" style=${'--led:' + indicators[id][1]}>${zoneLabels[id]}</strong>
-      <button type="button" aria-label=${'Only ' + zoneLabels[id] + ' · ' + sendNames[this.send]}
-        aria-pressed=${only} aria-description=${only ? 'Restore the previous levels, or all materials if no previous mix is stored.' : `Set ${sendNames[this.send]} to 100% on ${zoneLabels[id].toLowerCase()} and zero on the other six materials.`}
-        @click=${() => this.tune(this.memory.isolate(s, this.send, id))}>${only ? 'Restore' : 'Only here'}</button>
-      <button type="button" aria-description=${`Reset all three sends and remove hue, saturation and exposure trims on ${zoneLabels[id].toLowerCase()}.`}
-        @click=${() => this.tune(resetGrade(gradeKeys.filter((k) => k.startsWith('zone' + id))))}>
-        ${icon('reset', 14)} Reset zone
-      </button>
-      <slot name="preview"></slot>
-    </div>
-    ${off ? html`<output>${sendNames[this.send]} mix is at zero. Raise it below to see these changes.</output>` : nothing}
-    <div class="fields">
-      ${this.slider(`zone${id}Blend`, 'Blend')}
-      ${this.slider(`zone${id}Eq`, 'Color EQ')}
-      ${this.slider(`zone${id}Palette`, 'Palette')}
-      ${this.slider(`zone${id}Shift`, 'Hue shift')}
-      ${this.slider(`zone${id}Saturation`, 'Saturation')}
-      ${this.slider(`zone${id}Brightness`, 'Brightness')}
-    </div>
-    <small>Blend scales all three trims, EQ and palette together. Water includes the pool, river, falls, spray and rain. Land selects stone and vegetation.</small>`
+    const name = zoneLabels[this.zone]
+    return html`<div class="materials">
+      ${this.matrix()}
+      <section class="selected" aria-label=${name + ' color'}>
+        <label class="compact-select">Material
+          <select aria-label="Material" @change=${(e: Event) => this.selectZone((e.currentTarget as HTMLSelectElement).value as Zone)}>
+            ${zones.map((z) => html`<option value=${z} .selected=${this.zone === z}>${zoneLabels[z]}</option>`)}
+          </select>
+        </label>
+        <material-edit full .zone=${this.zone} .settings=${s} .base=${this.base} .pins=${this.pins}></material-edit>
+        ${this.strength()}
+        <div class="check"><slot name="preview"></slot>
+          <small>${hasGradeMask(s) ? 'Mask limits visible coverage.' : 'Amber marks matching pixels.'}</small>
+        </div>
+      </section>
+    </div>`
   }
-
   private adjustRange(e: PointerEvent, [, low, high, soft]: MaskRow) {
     if (e.type !== 'pointerdown' && !this.drag) return
     const chart = e.currentTarget as HTMLElement
@@ -224,22 +202,17 @@ export class ColorZones extends ZonePanel {
     </section>`
   }
   private maskPanel() {
-    return html`<div class="row">
-      ${Object.entries(maskLooks).map(
-        ([
-          name,
-          patch,
-        ]) => html`<button type="button" aria-description=${maskHelp[name as keyof typeof maskLooks]}
-        @click=${() => this.tune(patch)}>${name}</button>`,
-      )}
+    return html`<div class="mask-top">
+      <preset-picker instant subject="Mask" .recipes=${maskPresets} .settings=${this.base ?? this.settings}></preset-picker>
+      <slot name="preview"></slot>
     </div>
     <div class="ranges">${maskRows.map((row) => this.range(row))}</div>
-    <div class="row">${this.control('gradeInvert')}<slot name="preview"></slot></div>
+    <div class="row">${this.control('gradeInvert')}</div>
     <small>All three ranges apply together to the selected zones. Invert selects everything outside. The pool surface is near 0 m and the brink is near 6.5 m. Speed uses local motion estimates.</small>`
   }
 
   protected override render() {
-    return this.masks ? this.maskPanel() : this.sendPanel()
+    return this.masks ? this.maskPanel() : this.materials()
   }
 }
 customElements.define('color-zones', ColorZones)

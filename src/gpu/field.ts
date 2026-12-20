@@ -33,10 +33,12 @@ export const fieldKey = (s: Settings) =>
     s.foliage ? +hasVines(s) + 2 * +hasBranches(s) : -1,
     Math.round(s.terrainSeed),
     s.plantLayout,
+    s.foliage ? s.hempForm : '',
     formation(s),
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
     s.altar,
     ...foundryTerrain.map((key) => s[key]),
+    s.hallBypass,
     ...hallTerrain.map((key) => s[key]),
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
@@ -358,11 +360,13 @@ export function uploadScans(device: GPUDevice) {
 }
 
 // Queue writes precede submission of the entire command buffer. Keep the
-// full shadow list and both camera lists in nonoverlapping buffer ranges.
+// shadow list and both camera lists in nonoverlapping buffer ranges.
 const slotBytes = 64 * 512
 
 export class Field {
   private views: ScanView[] = []
+  private local?: GPUBuffer
+  private sun?: ScanView
   private readonly instances: GPUBuffer
   private draws: ReturnType<typeof populate>['draws'] = []
   constructor(
@@ -377,17 +381,50 @@ export class Field {
   update(s: Settings, terrain: Terrain, field = populate(s, terrain)) {
     const { draws, values } = field
     this.draws = draws
+    delete this.sun
+    if (!draws.length) this.releaseLocal()
     const bounds = placedBoxes(this.meshes.boxes, field)
     this.views = [new ScanView(field, bounds), new ScanView(field, bounds)]
     if (values.length) this.device.queue.writeBuffer(this.instances, 0, values)
   }
-  project(s: Settings, vp: Matrix4, mirror: boolean) {
+  // scanSun collapses a density-hidden plant to one point. Keep every
+  // off-camera caster, but skip these entirely degenerate instances.
+  shadows(s: Settings) {
+    const source = this.views[0]
+    if (!source || !this.draws.length || !s.foliage) return
+    this.sun ??= source.fork()
+    const packed = this.sun.update(s, undefined, false)
+    if (packed) this.device.queue.writeBuffer(this.instances, 0, packed)
+    this.draws = this.sun.draws
+  }
+  releaseLocal() {
+    if (!this.local) return
+    this.local.destroy()
+    delete this.local
+    this.views.length = 2
+  }
+  project(s: Settings, vp: Matrix4, mirror: boolean, face?: number) {
     if (!this.draws.length) return
-    const view = this.views[+mirror]!
-    const offset = (1 + Number(mirror)) * slotBytes
+    let view = this.views[+mirror]!
+    let buffer = this.instances
+    let offset = (1 + Number(mirror)) * slotBytes
+    if (face !== undefined) {
+      // A new probe records all six views in one command buffer. Later
+      // refreshes roll through one face at a time, reusing the same lists.
+      this.local ??= this.device.createBuffer({
+        label: 'Local reflection placements',
+        size: 6 * slotBytes,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      })
+      buffer = this.local
+      offset = face * slotBytes
+      const slot = 2 + face
+      this.views[slot] ??= view.fork()
+      view = this.views[slot]
+    }
     const packed = view.update(s, vp, mirror)
-    if (packed) this.device.queue.writeBuffer(this.instances, offset, packed)
-    return { draws: view.draws, offset }
+    if (packed) this.device.queue.writeBuffer(buffer, offset, packed)
+    return { draws: view.draws, buffer, offset }
   }
   draw(
     pass: GPURenderPassEncoder,
@@ -399,7 +436,7 @@ export class Field {
     if (!this.draws.length) return
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.meshes.vertices)
-    pass.setVertexBuffer(1, this.instances, projected?.offset ?? 0, slotBytes)
+    pass.setVertexBuffer(1, projected?.buffer ?? this.instances, projected?.offset ?? 0, slotBytes)
     pass.setIndexBuffer(this.meshes.indices, this.meshes.indexFormat)
     for (const d of projected?.draws ?? this.draws)
       if (d.instances && (d.plant ? foliage : !leavesOnly))
@@ -407,5 +444,6 @@ export class Field {
   }
   destroy() {
     this.instances.destroy()
+    this.local?.destroy()
   }
 }

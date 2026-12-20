@@ -66,6 +66,8 @@ const inspirations = new Map([
       'monochrome',
     ],
   ],
+  ['Future Sound of Manchester', ['Manchester', 'granular dub', 'FSOM', 'industrial', 'ambient', 'sampler']],
+  ['Neon Current', ['chillwave', 'synthwave', 'outrun', 'wire mountains', 'neon lines','Brin Eo','Perihelion']],
   ['Environments', ['FSOL', 'The Future Sound of London', 'Future Sound of London', 'ambient music']],
 ])
 

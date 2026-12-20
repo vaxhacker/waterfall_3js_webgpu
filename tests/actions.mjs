@@ -49,6 +49,20 @@ export async function checkActions(page) {
   assert.equal((await scene()).ball, 'Door')
   await page.mouse.click(680, 583)
   assert.equal(await app.evaluate((el) => el.lab.sim.bodies.some((b) => b.kind === 'Door')), true)
+  await button('Object settings').click()
+  await select.selectOption('Rubber duck')
+  await button('Close object settings').click()
+  assert.equal((await scene()).ball, 'Rubber duck')
+  await page.mouse.click(605, 566)
+  const duck = await app.evaluate(({ lab }) => {
+    const bodies = lab.sim.bodies.filter(b => b.kind === 'Rubber duck')
+    const toy = bodies[0]
+    return { count: bodies.length, radius: toy?.radius, expected: lab.settings.radius, pitch: toy?.pitch }
+  })
+  assert.equal(duck.count, 1)
+  assert.equal(duck.radius, duck.expected)
+  assert.ok(Number.isFinite(duck.pitch))
+  console.log('The Drop picker placed a single rubber duck with the selected radius')
   await press('6')
   assert.equal((await scene()).ball, 'Stick')
   assert.equal((await scene()).fire, false)
@@ -68,6 +82,9 @@ export async function checkActions(page) {
   await query.press('ArrowLeft')
   assert.equal(await index(),start)
   await query.press('Escape')
+  // A Quick list depends on the scene. The Fluid tab owns the flow slider
+  // even when a cue happens to use the default discharge.
+  await page.locator('flow-inspector').getByRole('button', { name: 'Fluid', exact: true }).click()
   await button('Orbit').click()
   await button('Choose a tour').click()
   await button('Slideshow').click()
@@ -141,8 +158,13 @@ export async function checkMusicWindow(page) {
     }
     Object.defineProperty(navigator, 'mediaDevices', { value: devices })
   })
-  await button('Tab audio').click()
-  await button('Whole track').click()
+  const side = page.locator('side-chain')
+  await side.getByLabel('Choose source',{exact:true}).selectOption('Tab')
+  await button('Share tab audio').click()
+  await page.waitForFunction(()=>document.querySelector('cascade-lab').lab.chain.mode==='Tab')
+  await side.getByRole('tab',{name:'Response'}).click()
+  await side.getByLabel('Response preset',{exact:true}).selectOption('Whole track')
+  await button('Apply response').click()
   const check = () =>
     app.evaluate(({ lab }) => ({ signal: lab.chain.value, scene: lab.settings.flow, flow: lab.live.flow }))
   const idle = await check()

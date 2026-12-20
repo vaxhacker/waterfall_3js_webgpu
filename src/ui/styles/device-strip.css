@@ -1,0 +1,21 @@
+:host { container-type:inline-size; display:block; min-width:0; }
+.header {
+  display: grid;
+  grid-template-columns: minmax(128px,auto) minmax(185px,1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.power {
+  display:grid;
+  gap:4px;
+  min-width:0;
+  justify-items:stretch;
+}
+::slotted(*) { min-width:0; }
+@container (width < 601px) {
+  .header { grid-template-columns:minmax(106px,auto) minmax(155px,1fr); gap:8px; }
+  ::slotted(:not([slot])) { grid-column:1 / -1; }
+}
+@container (width < 303px) {
+  .header { grid-template-columns:minmax(0,1fr); }
+}

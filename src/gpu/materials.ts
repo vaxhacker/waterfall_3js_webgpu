@@ -1,63 +1,13 @@
 import { horizons, type Settings } from '../sim/settings'
-import galaxy from '../materials/galaxy.webp'
+import { materialSides, type MaterialSide } from '../sim/texture-budget'
+import { compactGalaxy, compactLayers, galaxy, layers } from './material-files'
 import starter from '../materials/start.webp'
-import sky0 from '../materials/sky0.webp'
-import sky1 from '../materials/sky1.webp'
-import sky2 from '../materials/sky2.webp'
-import sky3 from '../materials/sky3.webp'
-import sky4 from '../materials/sky4.webp'
-import sky5 from '../materials/sky5.webp'
-import jupiterWest from '../materials/jovian-0.webp'
-import jupiterEast from '../materials/jovian-1.webp'
-import marsWest from '../materials/mars-map-0.webp'
-import marsEast from '../materials/mars-map-1.webp'
-import weather from '../materials/atmosphere.webp'
-import earth from '../materials/earth.webp'
-import cliff from '../materials/rock_face_02.webp'
-import cliffNormal from '../materials/rock_face_02-n.webp'
-import stone from '../materials/rock_moss_set_01.webp'
-import stoneNormal from '../materials/rock_moss_set_01-n.webp'
-import fern from '../materials/fern_02.webp'
-import willow from '../materials/shrub_02.webp'
-import sorrel from '../materials/shrub_03.webp'
-import west from '../materials/canopy-0.webp'
-import east from '../materials/canopy-1.webp'
-import color from '../materials/diff.webp'
-import normal from '../materials/nor_gl.webp'
-import arm from '../materials/arm.webp'
 
-const layers = [
-  color,
-  normal,
-  arm,
-  cliff,
-  cliffNormal,
-  stone,
-  stoneNormal,
-  fern,
-  willow,
-  sorrel,
-  west,
-  east,
-  earth,
-  sky0,
-  sky1,
-  sky2,
-  sky3,
-  sky4,
-  sky5,
-  jupiterWest,
-  jupiterEast,
-  marsWest,
-  marsEast,
-  weather,
-]
-
-export function atlas(device: GPUDevice) {
+export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
   return device.createTexture({
     label: 'Landscape materials and forest panorama',
-    size: [2048, 2048, layers.length],
-    mipLevelCount: 12,
+    size: [side, side, layers.length],
+    mipLevelCount: Math.log2(side) + 1,
     format: 'rgba8unorm',
     usage:
       GPUTextureUsage.TEXTURE_BINDING |
@@ -69,8 +19,7 @@ export function atlas(device: GPUDevice) {
 
 // The small atlas contains the same 24 layers as the full resolution maps.
 // At 256 square the first view needs just 1/64th of their base pixels.
-const baseLevel = 3
-const tile = 2048 >> baseLevel
+const tile = 256
 const terrainLayers = 12
 const streams = new WeakMap<GPUTexture, MaterialStream>()
 
@@ -78,7 +27,7 @@ export function streamedMaps(maps: GPUTexture) {
   return streams.get(maps)
 }
 
-async function decode(src: string, resize = false) {
+async function decode(src: string, side = 0) {
   const image = new Image()
   image.decoding = 'async'
   image.src = src
@@ -90,12 +39,23 @@ async function decode(src: string, resize = false) {
   } finally {
     clearTimeout(limit)
   }
-  return createImageBitmap(image, {
+  const resize = side > 0 && (image.naturalHeight !== side || image.naturalWidth !== side)
+  const bitmap = await createImageBitmap(image, {
     premultiplyAlpha: 'none',
-    ...(resize && image.naturalHeight !== 2048
-      ? { resizeHeight: 2048, resizeWidth: 2048, resizeQuality: 'high' }
+    ...(resize
+      ? { resizeHeight: side, resizeWidth: side, resizeQuality: 'high' }
       : {}),
   })
+  if (!resize || (bitmap.width === side && bitmap.height === side)) return bitmap
+  // Some browsers accept resize options without applying them. Copying a
+  // smaller rectangle of that bitmap would crop the texture at the corner.
+  bitmap.close()
+  const small = document.createElement('canvas')
+  small.width = small.height = side
+  const ctx = small.getContext('2d')
+  if (!ctx) throw Error('Cannot resize material')
+  ctx.drawImage(image, 0, 0, side, side)
+  return createImageBitmap(small, { premultiplyAlpha: 'none' })
 }
 
 // Downsample on the GPU. Each invocation covers four adjacent texels.
@@ -118,6 +78,8 @@ const mipCode = `
  }`
 
 export class MaterialStream {
+  private readonly starterLevel: number
+  private readonly compact: boolean
   private readonly pipeline: GPUComputePipeline
   private readonly pending = new Set<number>()
   private readonly requested = new Set<number>()
@@ -139,7 +101,9 @@ export class MaterialStream {
     readonly texture: GPUTexture,
     private readonly redraw: () => void,
   ) {
-    this.view = texture.createView({ baseMipLevel: baseLevel })
+    this.starterLevel = Math.log2(texture.width / tile)
+    this.compact = texture.width < 2048
+    this.view = texture.createView({ baseMipLevel: this.starterLevel })
     this.pipeline = device.createComputePipeline({
       layout: 'auto',
       compute: {
@@ -187,11 +151,11 @@ export class MaterialStream {
       for (let z = 0; z < layers.length; z++) {
         this.device.queue.copyExternalImageToTexture(
           { source: sheet, origin: [(z % 6) * tile, Math.floor(z / 6) * tile] },
-          { texture: this.texture, origin: [0, 0, z], mipLevel: baseLevel },
+          { texture: this.texture, origin: [0, 0, z], mipLevel: this.starterLevel },
           [tile, tile],
         )
       }
-      this.mipmaps(0, layers.length, baseLevel)
+      this.mipmaps(0, layers.length, this.starterLevel)
     } finally {
       sheet.close()
     }
@@ -218,14 +182,14 @@ export class MaterialStream {
   private async loadGalaxy() {
     this.loadingGalaxy = true
     try {
-      const image = await decode(galaxy)
+      const image = await decode(this.compact ? compactGalaxy : galaxy)
       try {
         if (this.stopped) return
         const texture = this.device.createTexture({
-          label: 'Milky Way 8K',
+          label: this.compact ? 'Milky Way 2K' : 'Milky Way 8K',
           size: [image.width, image.height],
           format: 'rgba8unorm',
-          mipLevelCount: 13,
+          mipLevelCount: Math.floor(Math.log2(image.width)) + 1,
           usage:
             GPUTextureUsage.TEXTURE_BINDING |
             GPUTextureUsage.STORAGE_BINDING |
@@ -250,8 +214,8 @@ export class MaterialStream {
     }
   }
   request(s: Settings) {
-    const planet = s.planet ? s.planetType : '',
-      moon = s.moon ? s.moonType : ''
+    const planet = (s.orreryEnabled ? s.orreryPlanetRadius : s.planet) ? s.planetType : '',
+      moon = (s.orreryEnabled ? s.orreryMoonRadius : s.moon) ? s.moonType : ''
     if (this.lastSky !== s.backdrop) {
       this.lastSky = s.backdrop
       const sky = horizons.indexOf(s.backdrop)
@@ -281,7 +245,8 @@ export class MaterialStream {
   // Let browser decodes overlap earlier GPU work. Keep at most three 16 MiB
   // layers in flight, including any uploads waiting for a busy GPU queue.
   private pump() {
-    while (!this.stopped && this.running < 3 && this.pending.size) {
+    const parallel = this.compact ? 1 : 3
+    while (!this.stopped && this.running < parallel && this.pending.size) {
       const index = this.pending.values().next().value!
       this.pending.delete(index)
       this.running++
@@ -293,13 +258,15 @@ export class MaterialStream {
   }
   private async step(index: number) {
     try {
-      const image = await decode(layers[index]!, true)
+      const source = this.compact ? compactLayers : layers
+      const side = this.texture.width
+      const image = await decode(source[index]!, side)
       try {
         if (this.stopped) return
         this.device.queue.copyExternalImageToTexture(
           { source: image },
           { texture: this.texture, origin: [0, 0, index] },
-          [2048, 2048],
+          [side, side],
         )
         this.mipmaps(index, 1, 0)
         this.mask |= 1 << index
@@ -333,10 +300,35 @@ export class MaterialStream {
   }
 }
 
-export async function loadRock(device: GPUDevice, redraw: () => void) {
-  const texture = atlas(device)
+// Catch a failed allocation before building any views or dispatching mips.
+// Never overlap the error scope with parallel scene setup.
+export async function allocateAtlas(device: GPUDevice, maximum: MaterialSide) {
+  for (const side of materialSides) {
+    if (side > maximum) continue
+    device.pushErrorScope('out-of-memory')
+    let texture: GPUTexture
+    let failure: GPUError | null
+    try {
+      texture = atlas(device, side)
+    } finally {
+      failure = await device.popErrorScope()
+    }
+    if (!failure) return texture
+    texture.destroy()
+  }
+  throw Error('The GPU could not allocate the smallest texture set. Close other graphics apps and reload.')
+}
+
+export async function loadRock(device: GPUDevice, redraw: () => void, side: MaterialSide = 2048) {
+  const texture = await allocateAtlas(device, side)
   const stream = new MaterialStream(device, texture, redraw)
   streams.set(texture, stream)
-  await stream.prepare()
-  return texture
+  try {
+    await stream.prepare()
+    return texture
+  } catch (error) {
+    stream.stop()
+    texture.destroy()
+    throw error
+  }
 }

@@ -1,0 +1,60 @@
+import { converter, converterKeys, type ConverterDesign } from './converter-design'
+import { converterKernel, type ConverterTables } from './converter-kernel'
+
+declare const sampleRate: number
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
+type Options = { processorOptions: { tables: ConverterTables, immediate: boolean } }
+type Descriptor = {
+  name: keyof ConverterDesign
+  minValue: number
+  maxValue: number
+  defaultValue: number
+  automationRate: 'k-rate'
+}
+declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
+
+function register(make: typeof converterKernel, name: string, descriptors: Descriptor[]) {
+  class Converter extends AudioWorkletProcessor {
+    static get parameterDescriptors() { return descriptors }
+    private readonly settings = {} as ConverterDesign
+    private readonly dsp: ReturnType<typeof make>
+    private active = true
+    private elapsed = 0
+    constructor({ processorOptions }: Options) {
+      super()
+      this.dsp = make(sampleRate, processorOptions.tables, processorOptions.immediate)
+      this.port.onmessage = () => { this.active = false }
+    }
+    process(
+      input: Float32Array[][], output: [[Float32Array, Float32Array]],
+      params: Record<keyof ConverterDesign, Float32Array>,
+    ) {
+      if (!this.active) return false
+      const l = input[0]?.[0]
+      if (!l) return true
+      for (let i = 0; i < descriptors.length; i++) {
+        const { name, defaultValue } = descriptors[i]!
+        this.settings[name] = params[name][0] ?? defaultValue
+      }
+      this.dsp.process(this.settings, l, input[0]?.[1] ?? l, output[0][0], output[0][1])
+      this.elapsed += l.length
+      if (this.elapsed >= sampleRate / 24) {
+        this.elapsed = 0
+        this.port.postMessage(this.dsp.meter)
+      }
+      return true
+    }
+  }
+  registerProcessor(name, Converter)
+}
+
+export const converterName = 'cascade-master-converter'
+export function converterSource() {
+  const descriptors: Descriptor[] = converterKeys.map((name) => ({
+    name, minValue: converter.controls[name][1], maxValue: converter.controls[name][2],
+    defaultValue: converter.defaults[name], automationRate: 'k-rate',
+  }))
+  return `(${register.toString()})(${converterKernel.toString()}, '${converterName}', ${JSON.stringify(descriptors)})`
+}

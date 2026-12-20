@@ -1,6 +1,6 @@
 # Find a sound with the equalizer
 
-Press **L** for **Mixer → Output EQ**. Enable audio and try **Wide banks**. Select **Side**, then **Solo Side** to hear the reflections. The steep fall on the left of the orange line shows how much low end the preset keeps out of the sides. Press **Esc**, then **Bypass** to compare the full mix with the original.
+Press **L** for Mixer. Click the small curve on any strip for that channel’s EQ. Use the curve on **Master** for the entire output. Enable audio and try **Wide banks**. Select **Side**, then **Solo Side** to hear the reflections. The steep fall on the left of the orange line shows how much low end the preset keeps out of the sides. Press **Esc**, then **Bypass** to compare the full mix with the original.
 
 ![Wide banks in the Mixer. The solid Side curve rises above a dashed Mid curve, with left and right waveforms and the spectrum behind them.](EQ.png)
 
@@ -19,7 +19,7 @@ Press **L** for **Mixer → Output EQ**. Enable audio and try **Wide banks**. Se
 
 ### Drive the detector
 
-Open **Sound → Audio input & sidechain → Input EQ**. Choose **Kick focus** to follow the beat, **Middle C** for a narrow note or **50 Hz hum** to reject mains noise. Solo changes detection only. External keys stay out of playback and recording. Water impacts bypass this EQ.
+Open **Input → Input EQ**. Choose **Kick focus** to follow the beat, **Middle C** for a narrow note or **50 Hz hum** to reject mains noise. Solo changes detection only. External keys stay out of playback and recording. Water impacts bypass this EQ.
 
 ### How we checked it
 

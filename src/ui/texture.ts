@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { prints, printRecipe, textureGroups, type StudioLook } from '../sim/textures'
 import { SettingsPanel } from './fields'
-import './recipes'
+import './preset-picker'
 import controlStack from './styles/control-stack.css'
 
 const printBanks = Object.fromEntries(
@@ -22,11 +22,11 @@ class TextureStudio extends SettingsPanel {
     if (!Object.hasOwn(prints, this.settings.look)) return nothing
     const look = this.settings.look as StudioLook
     return html`${look === 'Guild classic' ? html`<small>Play The Bell of Briarfall in Tours to explore the guild.</small>` : nothing}
-      <recipe-buttons
+      <preset-picker
         subject=${look + ' textures'}
         .recipes=${printBanks[look]}
         .settings=${this.settings}
-      ></recipe-buttons>
+      ></preset-picker>
       ${look === 'Comic ink' ? this.sliders('ink', 'hatching', 'inkLevels') : nothing}
       ${this.sliders(...textureGroups[look])}`
   }

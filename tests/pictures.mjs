@@ -64,9 +64,10 @@ export async function checkPictures(page) {
   assert.deepEqual(await snapshot(), before)
   await button('Load Signal Check').click()
   await button('Open audio input & sidechain').click()
-  await button('Tab audio').waitFor()
+  await page.locator('side-chain').getByLabel('Choose source',{exact:true}).waitFor()
   assert.equal(await app.evaluate((el) => el.lab.chain.mode), undefined)
-  assert.equal(await button('Signal check').getAttribute('aria-pressed'), 'true')
+  await page.locator('side-chain').getByRole('tab',{name:'Response'}).click()
+  await page.getByText('Detector · Quiet sound response').waitFor()
   console.log(
     'Rendered thumbnails, rapid search, reuse in tours and presets, untouched state and quiet visualizer passed',
     stats.colors,

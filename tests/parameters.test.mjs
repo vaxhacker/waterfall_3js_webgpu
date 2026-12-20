@@ -43,6 +43,21 @@ test('every control has a useful hint and can be found by its visible name and s
   }
 })
 
+test('the local hemp appearance and its material controls resolve through World search', () => {
+  for (const [query, key] of [
+    ['low screen of green', 'hempForm'],
+    ['Northern Lights', 'hempForm'],
+    ['cannabis buds', 'hempFlower'],
+    ['trichomes', 'hempResin'],
+    ['hemp fibers', 'hempFiber'],
+    ['leaflet width', 'hempWidth'],
+    ['hemp tint', 'hempTint'],
+  ]) {
+    assert.ok(searchSettings(query).slice(0, 3).includes(key), query)
+    assert.deepEqual(searchPaths(key), ['World › Vegetation & hemp'])
+  }
+})
+
 test('search distinguishes duplicate names by location and preserves audio aliases', () => {
   const firstFive = (text, key) => assert.ok(searchSettings(text).slice(0, 5).includes(key), text)
   firstFive('audio visualizer', 'chainDepth')

@@ -1,0 +1,26 @@
+// Each source feeds exactly one strip. The source controls are the existing
+// instruments' own macros. Changing a balance never overwrites their levels.
+export const mixerBuses = [
+  { id: 'Falls', name: 'Falls', sources: ['audioRoar', 'audioSpray', 'audioDrops'] },
+  { id: 'Field', name: 'Recording', sources: ['audioField'] },
+  { id: 'Birds', name: 'Birds', sources: ['audioCalls', 'audioBirdsong', 'audioMacaw'] },
+  { id: 'Crickets', name: 'Crickets', sources: ['audioCrickets'] },
+  { id: 'Grains', name: 'Grains', sources: ['audioGrains'] },
+  { id: 'Drone', name: 'Drone', sources: ['audioPad'] },
+  { id: 'Choir', name: 'Choir', sources: ['audioChoir'] },
+  { id: 'Bells', name: 'Bells', sources: ['audioBells', 'audioHammer'] },
+  { id: 'Metal', name: 'Metal', sources: ['audioNoise'] },
+  { id: 'Drums', name: 'Drums', sources: ['audioBeat', 'audioPulse'] },
+  { id: 'Rings', name: 'Rings', sources: ['audioEuclid'] },
+  { id: 'Chant', name: 'Chant', sources: ['audioChant'] },
+  { id: 'Synth', name: 'Synth', sources: ['audioSynth'] },
+  { id: 'Carrier', name: 'Carrier', sources: ['audioCarrier'] },
+  { id: 'Fire', name: 'Fire', sources: ['audioFlame', 'audioTimber', 'audioEmbers'] },
+  { id: 'Steel', name: 'Steel pan', sources: ['audioSteel'] },
+  { id: 'Didgeridoo', name: 'Didgeridoo', sources: ['audioDidgeridoo'] },
+  { id:'Spirit',name:'SP1R1TB0X',sources:['audioSpirit'] },
+  { id:'Tekher',name:'AW-TEKHER11',sources:['audioTekher'] },
+  { id:'Rainmaker',name:'Rainmaker',sources:['audioRainmaker'] },
+] as const
+export type Strip = (typeof mixerBuses)[number]
+export type Bus = Strip['id']

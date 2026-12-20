@@ -1,7 +1,7 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { riverFlow, riverProfiles, riverVelocity } from '../sim/environment'
 import { emit, SettingsPanel } from './fields'
-import './recipes'
+import './preset-picker'
 import controlStack from './styles/control-stack.css'
 import riverStyles from './styles/river.css'
 
@@ -22,13 +22,12 @@ export class RiverControls extends SettingsPanel {
     const s = this.settings
     return html`
       ${this.toggle('Upstream river', 'riverEnabled')}
-      <small>Choose a channel and move to the brink. The rest of your scene stays in place.</small>
-      <recipe-buttons
-        subject="River profiles"
+      <small>Applying a profile enables the river and links its flow to the waterfall. River view moves the camera.</small>
+      <preset-picker
+        subject="River"
         .recipes=${profiles}
         .settings=${s}
-        @recipe-applied=${this.upstream}
-      ></recipe-buttons>
+      ></preset-picker>
       <small class="reading"
         >${
           s.riverEnabled
@@ -36,7 +35,7 @@ export class RiverControls extends SettingsPanel {
             : 'Direct feed · no upstream channel'
         }</small
       >
-      <button class="replay" ?disabled=${!s.riverEnabled} @click=${this.upstream}>River view</button>
+      ${s.riverEnabled ? html`<button class="replay" @click=${this.upstream}>River view</button>
       ${this.toggle('Link to waterfall', 'riverLinked')}
       ${
         s.riverLinked
@@ -58,7 +57,7 @@ export class RiverControls extends SettingsPanel {
         'riverRiffles',
         'riverShear',
         'riverSilt',
-      )}
+      )}` : nothing}
     `
   }
 }

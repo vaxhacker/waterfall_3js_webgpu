@@ -1,3 +1,6 @@
+import { Vector3 } from 'three'
+import type { Body } from './dynamics'
+import { RibbonProfile, beadNoise, dripSlots, formDials, maxFlyingBeads } from './liquid-forms'
 import { riverAt, riverPoint } from './channel'
 import type { OrbResponse } from './sphere-contacts'
 import { defineDials } from './dials'
@@ -11,6 +14,7 @@ export const satellites = 64
 export const sphereLimit = primaries + satellites
 
 export const suspension = defineDials({
+  ...formDials,
   orbCount: [
     0,
     'Suspended spheres',
@@ -18,7 +22,7 @@ export const suspension = defineDials({
     primaries,
     1,
     '',
-    'Float a group of liquid lenses in front of the fall. Set to zero to remove the whole group.',
+    'Set the total number of floating forms. Ribbon count turns the first few into loops. Zero removes the group.',
   ],
   orbRadius: [
     0.82,
@@ -426,7 +430,7 @@ export const suspension = defineDials({
     0.85,
     0.001,
     '',
-    'Blur the reflected sky and soften the light strips.',
+    'Blur the reflected scene and soften the glints from studio lights.',
   ],
   orbTint: [
     0.36,
@@ -544,6 +548,24 @@ export const sphereRecipes = {
     orbDrift: 0.04,
     orbFilm: 0.5,
     orbShift: 150,
+  },
+  'Dripping mercury': {
+    orbCount: 3, orbSatellites: 5, orbRadius: 1.12, orbSpread: .54, orbY: 3.44,
+    orbWidth: 2.5, orbZ: 2, orbMirror: 1, orbRough: .052, orbRipple: .009, orbTint: .03,
+    orbDrip: 4.8, orbDripSites: 5, orbDripLength: 1.52, orbDripRadius: .076,
+    orbShimmer: .31, orbShimmerSize: .075, orbDripSpread: .67, orbDripVar: .47,
+  },
+  'Möbius · mercury': {
+    orbCount: 1, orbRibbons: 1, orbRadius: 1.95, orbY: 3.23, orbZ: 2,
+    orbMirror: 1, orbRough: .049, orbRipple: .009, orbTint: .015, orbFilm: .025,
+    orbElastic: .065, orbPulse: .028, orbBandWidth: .355, orbBandDepth: .32, orbBandTilt: 54,
+    orbBandPhase: 55, orbBandYaw: -28, orbDrip: 3.2, orbDripSites: 3, orbDripLength: 1.88,
+    orbDripRadius: .086, orbShimmer: .22, orbShimmerSize: .083, orbDripSpread: .56,
+  },
+  'Glass torus': {
+    orbCount: 1, orbRibbons: 1, orbRadius: 1.68, orbY: 3, orbZ: 2,
+    orbHalfTurns: 0, orbBandDepth: 1, orbBandWidth: .25, orbBandTilt: 42,
+    orbTint: .08, orbRipple: .012, orbDispersion: .026, orbDrip: 2, orbDripSites: 2,
   },
   Chrome: {
     orbCount: 5,
@@ -699,8 +721,8 @@ export function sphereAnchor(s: Settings, travel = 0) {
 // Each instance holds a center and equatorial radius, polar radius,
 // tint and phase, a link to a touching neighbor, and a surface impulse.
 export const sphereStride = 16
-export const headerLength = 20
-export const sphereFloats = headerLength + sphereLimit * sphereStride
+export const headerLength = 40
+export const sphereFloats = headerLength + (sphereLimit+dripSlots) * sphereStride
 export const shadeCount = 4
 
 export class SuspendedField {
@@ -708,8 +730,14 @@ export class SuspendedField {
   readonly shades = new Float32Array(4 + 4 * shadeCount)
   private readonly nearest = new Int16Array(sphereLimit)
   private readonly gaps = new Float32Array(sphereLimit)
+  private readonly second = new Float32Array(sphereLimit)
   private readonly casts = new Int16Array(shadeCount)
   count = 0
+  ribbons = 0
+  segments = 0
+  sides = 0
+  readonly profile = new RibbonProfile()
+  private readonly bead = new Vector3()
 
   update(
     s: Settings,
@@ -720,6 +748,7 @@ export class SuspendedField {
   ) {
     const primary = Math.max(0, Math.min(primaries, Math.round(s.orbCount)))
     this.shades.fill(0)
+    this.ribbons = Math.max(0,Math.min(primary, Math.round(s.orbRibbons)))
     if (!primary) {
       this.count = 0
       return
@@ -740,6 +769,12 @@ export class SuspendedField {
     const clock = s.orbRate * tau * time
     const pulse = s.orbTempo * tau * time
     const quality = preview ? 0 : s.quality === 'Low' ? 1 : s.quality === 'High' ? 2 : 3
+    const band = this.profile.update(s,time)
+    // An even number of sides closes an odd half twist exactly. Allocate
+    // a bounded number of triangles across a large collection of bands.
+    const scale=Math.sqrt(Math.max(1,this.ribbons/3))
+    this.segments=Math.max(48,Math.ceil([72,104,192,256][quality]!/scale))
+    this.sides=2*Math.max(7,Math.ceil([8,12,18,24][quality]!/scale))
     a.set([
       ior,
       mirror,
@@ -759,8 +794,13 @@ export class SuspendedField {
       quality,
       n,
       s.orbCaustic,
-      0,
-      0,
+      this.ribbons,
+      band.twist,
+      band.width, band.thickness, band.phase % tau, band.major,
+      band.ct, band.st, band.cy, band.sy,
+      this.segments, this.sides, s.orbShimmer, s.orbShimmerSize,
+      s.orbShimmerHz, 0, 0, 0,
+      0,0,0,0,
     ])
     this.casts.fill(-1)
     for (let i = 0; i < n; i++) {
@@ -804,7 +844,7 @@ export class SuspendedField {
         x += contact.offset.x
         y += contact.offset.y
         z += contact.offset.z
-        r = Math.cbrt(r * r * r + contact.volume)
+        r = Math.cbrt(r * r * r + contact.volume / (i<this.ribbons?band.volumeFraction:1))
         stretch += 0.18 * contact.wave * Math.sin(contact.age * 22)
       }
       const spring = Math.min(8, capillaryHz(s, r)) * tau * time
@@ -837,7 +877,7 @@ export class SuspendedField {
         a[k + 14] = contact.normal.z
         a[k + 15] = contact.wave * s.orbWaves
       }
-      if (i < primary && s.orbCaustic > 0) {
+      if (i >= this.ribbons && i < primary && s.orbCaustic > 0) {
         for (let j = 0; j < shadeCount; j++) {
           const id = this.casts[j]!
           if (id < 0 || a[id + 7]! < r) {
@@ -850,7 +890,7 @@ export class SuspendedField {
     }
     if (s.orbMerge > 0 && quality > 0 && n > 1) this.link(s.orbMerge)
     const shade = this.shades
-    shade.set([s.orbCaustic, mirror, Math.min(primary, shadeCount), ior])
+    shade.set([s.orbCaustic, mirror, Math.min(primary-this.ribbons, shadeCount), ior])
     for (let i = 0; i < shadeCount; i++) {
       const p = this.casts[i]!
       if (p < 0) break
@@ -862,13 +902,82 @@ export class SuspendedField {
     }
   }
 
+  /** Only the primary forms participate in the drip supply. Independent
+   * sites fill in parallel, sharing one rate rather than multiplying it. */
+  attach(i:number, bias:number, angle:number, point:Vector3) {
+    const a=this.data,k=headerLength+i*sphereStride
+    if(i<this.ribbons)this.profile.underside(bias,point)
+    else{
+      const radial=.67*bias
+      point.set(radial*Math.cos(angle),-Math.sqrt(1-radial*radial),radial*Math.sin(angle))
+    }
+    return point.set(a[k]!+point.x*a[k+3]!,a[k+1]!+point.y*a[k+4]!,a[k+2]!+point.z*a[k+3]!)
+  }
+
+  hanging(s:Settings,event:number,progress:number,point:Vector3) {
+    const i=(event-1)%Math.round(s.orbCount)
+    const spread=(beadNoise(s.orbSeed,event)*2-1)*s.orbDripSpread
+    this.attach(i,spread,event*2.39996323,point)
+    const k=headerLength+i*sphereStride
+    const radius=Math.min(this.data[k+7]!*.32,
+      s.orbDripRadius*(1+(beadNoise(s.orbSeed+1,event)*2-1)*s.orbDripVar)) * Math.cbrt(progress)
+    const stretch=1+s.orbDripLength*progress**3
+    point.y-=radius * (.66*progress+stretch-.43)
+    return radius
+  }
+
+  /** Rendering-only shapes go after the physical contact table. Keep
+   * subpixel necks off the flight list and never draw a detached drop
+   * twice (as a regular water particle and a suspended metal one). */
+  appendBeads(s:Settings, phase:number, bodies:readonly Body[], dt:number) {
+    let next=this.count
+    if(!next)return 0
+    if(s.orbDrip>0) {
+      const sites=Math.round(s.orbDripSites)
+      for(let j=1;j<=sites;j++){
+        const event=Math.floor(phase)+j
+        const progress=Math.max(0,1-(event-phase)/sites)
+        const point=this.bead
+        const r=this.hanging(s,event,progress,point)
+        if(r<.001)continue
+        const i=(event-1)%Math.round(s.orbCount)
+        const tint=this.data[headerLength+i*sphereStride+5]!
+        const stretch=s.orbDripLength*progress**3
+        const ratio=1+.23*Math.sin(Math.PI*progress)+.12*stretch
+        this.writeBead(next++,point.x,point.y,point.z,r/Math.sqrt(ratio),r*ratio,tint)
+        const neck=.6*r*(1-.91*progress**4)
+        const length=r*(.27+stretch+.25*progress)
+        this.writeBead(next++,point.x,point.y+length*.6,point.z,neck,length*.81,tint)
+      }
+    }
+    let flying=0
+    for(const b of bodies){
+      if(b.suspended===undefined||b.kind!=='drop')continue
+      if(flying===maxFlyingBeads)break
+      const ratio=1+.17*Math.exp(-b.age*5)*Math.cos(b.age*31)
+      this.writeBead(next++,b.p.x+b.v.x*dt,b.p.y+b.v.y*dt,b.p.z+b.v.z*dt,b.radius/Math.sqrt(ratio),b.radius*ratio,b.suspended)
+      flying++
+    }
+    this.count=next
+    this.data[16]=next
+    return flying
+  }
+
+  private writeBead(i:number,x:number,y:number,z:number,r:number,h:number,tint:number) {
+    const k=headerLength+i*sphereStride,a=this.data
+    a[k]=x;a[k+1]=y;a[k+2]=z;a[k+3]=r;a[k+4]=h;a[k+5]=tint;a[k+6]=0;a[k+7]=r
+    a.fill(0,k+8,k+sphereStride)
+  }
+
+
   // Form symmetric pairs. Each draw has at most two implicit surfaces.
   // No frame history or ordering dependency survives a scrub or recall.
   private link(strength: number) {
     const a = this.data
     this.nearest.fill(-1)
     this.gaps.fill(Infinity)
-    for (let i = 0; i < this.count; i++) {
+    this.second.fill(Infinity)
+    for (let i = this.ribbons; i < this.count; i++) {
       const p = headerLength + i * sphereStride
       for (let j = i + 1; j < this.count; j++) {
         const q = headerLength + j * sphereStride
@@ -885,14 +994,8 @@ export class SuspendedField {
         const gap = (distance - cut(p) - cut(q)) / r
         if (gap > strength || gap < -1.92) continue
         const cost = Math.abs(gap + 0.48)
-        if (cost < this.gaps[i]!) {
-          this.gaps[i] = cost
-          this.nearest[i] = j
-        }
-        if (cost < this.gaps[j]!) {
-          this.gaps[j] = cost
-          this.nearest[j] = i
-        }
+        this.consider(i, j, cost)
+        this.consider(j, i, cost)
       }
     }
     for (let i = 0; i < this.count; i++) {
@@ -900,10 +1003,24 @@ export class SuspendedField {
       if (j <= i || this.nearest[j] !== i) continue
       const p = headerLength + i * sphereStride
       const q = headerLength + j * sphereStride
-      const softness = strength * Math.min(a[p + 7]!, a[q + 7]!)
+      // A third drop can win by a fraction of a millimetre. Ease the neck
+      // to zero as the two costs meet, before it moves to the new partner.
+      // Costs are measured in radii of the smaller drop, independent of age.
+      const margin = Math.min(this.second[i]! - this.gaps[i]!, this.second[j]! - this.gaps[j]!)
+      const t = Math.min(1, margin / 0.16)
+      const softness = strength * Math.min(a[p + 7]!, a[q + 7]!) * t * t * (3 - 2 * t)
+      if (softness < 0.00001) continue
       a[p + 8] = j + 1
       a[p + 9] = softness
       a[q + 8] = -1
     }
+  }
+
+  private consider(i: number, j: number, cost: number) {
+    if (cost < this.gaps[i]!) {
+      this.second[i] = this.gaps[i]!
+      this.gaps[i] = cost
+      this.nearest[i] = j
+    } else if (cost < this.second[i]!) this.second[i] = cost
   }
 }

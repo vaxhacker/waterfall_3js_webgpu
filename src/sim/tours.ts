@@ -167,7 +167,7 @@ const programs: Tour[] = [
   showcase,
   { ...highlights(false), loop: true },
   {
-    name: '100% Electronica',
+    name: '300% Electronica',
     loop: true,
     cues: electronica.map(({ name, options }, i) => {
       // Three bars of the shot and a fourth to dissolve into the next scene.

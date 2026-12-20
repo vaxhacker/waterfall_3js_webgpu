@@ -12,7 +12,7 @@ import { rangeField } from './range-field'
 import { foundation } from './foundation'
 import controls from './styles/morph.css'
 import styles from './styles/match.css'
-import './recipes'
+import './preset-picker'
 
 type Point = [number, number, number]
 const base = Object.fromEntries(modeFields.Match.map((k) => [k, transitionDefaults[k]]))
@@ -88,11 +88,11 @@ export class MatchControls extends LitElement {
     ${v === 4 ? (['X', 'Y', 'Z'] as const).map((axis) => this.slider(a ? `matchA${axis}` : `matchB${axis}`, label + ' · ' + axis)) : nothing}`
   }
   protected override render() {
-    return html`<recipe-buttons subject="Match cuts" .recipes=${matchRecipes} .settings=${this.settings} .base=${base}
+    return html`<preset-picker subject="Match cuts" .recipes=${matchRecipes} .settings=${this.settings} .base=${base}
       @tune=${(e: CustomEvent<Partial<TransitionShape>>) => {
         e.stopPropagation()
         this.change(e.detail)
-      }}></recipe-buttons>
+      }}></preset-picker>
       ${this.point(!this.flipped)}
       ${this.point(this.flipped)}
       <p role="status">${this.message || 'Out of view or behind terrain, the cut softens to a dissolve.'}</p>

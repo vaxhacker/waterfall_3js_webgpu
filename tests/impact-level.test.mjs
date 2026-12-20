@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { Vector3 } from 'three'
+import { deviceForAudit, m } from './gpu-commands.mjs'
+
+const pulse = {
+  ...m.defaults, basin: 24, liquid: 'Water', liquidMix: 0, flow: 20, riverEnabled: false,
+  freeze: 0, fallSmoothing: 0, fallDelay: 1, pulse: 0, current: 0, whirlSpeed: 0, sideJets: 0, foamBreak: 0,
+}
+
+function arriving(s) {
+  const sim = new m.Simulation()
+  sim.tick({ ...s, flow: 0 })
+  for (let i = 0; i < 300 && sim.transit.profile[15] < 7; i++) sim.tick(s)
+  assert.ok(sim.transit.profile[15] >= 7 && sim.transit.profile[15] < 10)
+  assert.equal(sim.impacts.length, 0)
+  return sim
+}
+
+test('every wave substep uses the discharge arriving on its physics tick', () => {
+  const device = deviceForAudit()
+  const bed = device.createBuffer({ size: 256 * 256 * 4 })
+  for (const [side, travel, substeps] of [[128, 2, 1], [256, 2, 2], [512, 1.5, 3], [512, 2, 4]]) {
+    const grid = new m.WaveGrid(device, side, bed)
+    const s = { ...pulse, gravity: 25, travel, pulse: 51 }
+    assert.equal(m.solverSteps(s, side), substeps)
+    const sim = arriving(s)
+    const expected = []
+    // Cross a history wrap, then queue a full twenty-four-tick frame.
+    for (let i = 0; i < 240; i++) sim.tick(s)
+    for (let i = 0; i < 24; i++) {
+      const settings = { ...s, flow: (7 * i) % 24, fallDelay: i % 3 / 2 }
+      sim.tick(settings)
+      const feed = settings.flow
+      const q = feed + (sim.transit.profile[15] - feed) * settings.fallDelay
+      for (let j = 1; j <= substeps; j++) {
+        const phase = sim.transit.seconds - (1 - j / substeps) * m.STEP - m.fallTime(s)
+        expected.push(q * m.envelope(phase, s) / 10.5)
+      }
+    }
+    grid.advance(device.createCommandEncoder(), sim, s, 24)
+    const data = device.log.uniforms.at(-1)
+    assert.equal(data.length, expected.length * 64)
+    for (const [i, value] of expected.entries()) {
+      const message = `${side}² with ${substeps} substeps, dispatch ${i}`
+      assert.ok(Math.abs(data[i * 64 + 5] - value) < 1e-6, message)
+      assert.ok(Math.abs(data[i * 64 + 10] - Math.sqrt(value)) < 1e-6, message)
+    }
+    // A resumed snapshot has no pending GPU ticks. In particular, the
+    // last live batch must not be replayed into a replacement scene.
+    sim.transit.restore({ seconds: 0, cycles: 0, profile: Array(16).fill(10.5) })
+    grid.advance(device.createCommandEncoder(), sim, { ...s, pulse: 0 }, 4)
+    const restored = device.log.uniforms.at(-1)
+    for (let i = 0; i < substeps * 4; i++) assert.equal(restored[i * 64 + 5], 1)
+    grid.destroy()
+  }
+  bed.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+if (process.env.CASCADE_DAWN)
+  test('GPU impacts displace water without draining the pool', async (t) => {
+    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const gpu = create([])
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUShaderStage: globalThis.GPUShaderStage }
+    const B = globals.GPUBufferUsage
+    const n = 96
+    const center = (n * n + n) / 2
+    const s = { ...m.preset(m.presets.findIndex((p) => p.name === 'Nothing but Rings')), ball: 'Ball' }
+    const spacing = s.basin / n
+    try {
+      Object.assign(globalThis, { GPUBufferUsage: B, GPUShaderStage: globals.GPUShaderStage })
+      device.pushErrorScope('validation')
+      const bed = device.createBuffer({ size: 256 * 256 * 4, usage: B.STORAGE | B.COPY_DST })
+      const read = device.createBuffer({ size: 512 * 512 * 16, usage: B.MAP_READ | B.COPY_DST })
+      const grid = new m.WaveGrid(device, n, bed)
+      function step(sim, steps, reset, settings = s, target = grid) {
+        const cmd = device.createCommandEncoder()
+        if (reset) target.clear(cmd)
+        target.advance(cmd, sim, settings, steps)
+        device.queue.submit([cmd.finish()])
+      }
+      async function measure(tolerance, target = grid) {
+        const bytes = target.n * target.n * 16
+        const cmd = device.createCommandEncoder()
+        cmd.copyBufferToBuffer(target.current, 0, read, 0, bytes)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(globals.GPUMapMode.READ, 0, bytes)
+        const cells = new Float32Array(read.getMappedRange(0, bytes)).slice()
+        read.unmap()
+        assert.ok(cells.every(Number.isFinite))
+        let sum = 0,
+          water = 0,
+          high = 0,
+          low = 0
+        for (let i = 0; i < cells.length; i += 4) {
+          if (cells[i + 2] < 0) continue // Land has a negative foam sentinel.
+          sum += cells[i]
+          water++
+          high = Math.max(high, cells[i])
+          low = Math.min(low, cells[i])
+        }
+        const mean = sum / water
+        assert.ok(Math.abs(mean) < tolerance, `mean water height ${mean * 1000} mm`)
+        return { cells, high, low }
+      }
+
+      // Sample the first tick, before the ring travels. Only the outer edge
+      // has spatially varying damping that can bias the mean on this tick.
+      for (const { name, edge, bank, rain } of [
+        { name: 'centered strike' },
+        { name: 'small raindrop between four cells', rain: true },
+        { name: 'strike on a closed edge', edge: true },
+        { name: 'strike one cell from a solid bank', bank: true },
+      ]) {
+        await t.test(name, async () => {
+          const heights = new Float32Array(256 * 256).fill(-1)
+          if (bank) heights.fill(1, 129 * 256)
+          device.queue.writeBuffer(bed, 0, heights)
+          const sim = new m.Simulation()
+          sim.time = m.STEP
+          sim.impacts.push(
+            rain
+              ? { x: spacing / 2, z: spacing / 2, radius: 0.095, strength: 0.27 }
+              : { x: edge ? -s.basin / 2 : 0, z: 0, radius: 0.35, strength: 1.25 },
+          )
+          step(sim, 1, true)
+          const { cells, high } = await measure(edge ? 5e-8 : 1e-9)
+          if (bank) {
+            const rock = 4 * (center + n)
+            assert.equal(cells[rock + 2], -1)
+            assert.equal(cells[rock], 0)
+          }
+          if (edge) assert.equal(cells[4 * (center + n / 2 - 1)], 0, 'opposite edge stays still')
+          const hit = 4 * (edge ? center - n / 2 : center)
+          const depth = rain ? 0.0001 : 0.005
+          assert.ok(cells[hit] < -depth, `impact depth ${-cells[hit]} m`)
+          assert.ok(high > depth / 10, `raised rim ${high} m`)
+          assert.ok(cells[hit + 2] > 0, 'impact generated foam')
+        })
+      }
+
+      await t.test('impact timing and continuous outlets survive display frame grouping', async () => {
+        device.queue.writeBuffer(bed, 0, new Float32Array(256 * 256).fill(-1))
+        const settings = {
+          ...m.defaults, liquid: 'Water', liquidMix: 0, flow: 0, fallDelay: 0, freeze: 0, current: 2,
+          foamLife: 3, foamDrain: .62, basin: 24, riverEnabled: false, foamDrift: 1, whirlSpeed: 0,
+          foamBreak: 0, sideJets: 0, foamBurst: 1,
+        }
+        const run = async (batches, ticks, outlets) => {
+          const sim = new m.Simulation()
+          let end = 0
+          for (const k of batches) {
+            const start = end
+            end += k
+            sim.time = end * m.STEP
+            // Intentionally supply contacts out of order. A call just before
+            // dispatch that omits its time belongs to the latest fixed tick.
+            for (const tick of ticks)
+              if (tick > start && tick <= end) sim.impacts.push({
+                x: tick === 4 ? 0 : tick - 2, z: 0, radius: .21, strength: 1.25,
+                time: tick === 4 ? undefined : tick * m.STEP,
+              })
+            step(sim, k, start === 0, { ...settings, outfallCount: outlets, outfallFlow: 1.5 })
+            assert.equal(sim.impacts.length, 0)
+          }
+          const { cells } = await measure(.00001)
+          assert.ok(cells[4 * center] < -.001 && cells[4 * center + 2] > 0)
+          return cells
+        }
+        for (const [ticks, outlets] of [[[4], 0], [[4, 2, 1], 0], [[4, 3, 1], 8]]) {
+          const reference = await run([1, 1, 1, 1], ticks, outlets)
+          if (outlets) {
+            // Matching two grids without any outlet pressure would pass
+            // the timing check. Compare with the identical strikes alone.
+            const closed = await run([1, 1, 1, 1], ticks, 0)
+            // Four pairs in the default channel. Their y=0 crossings
+            // are near x = -3.4 and 2 m, four cells per metre.
+            for (let jet = 0; jet < outlets; jet++) {
+              const x = jet % 2 ? 2 : -3.4
+              const z = -0.27 + Math.floor(jet / 2) * 2.18
+              const at = 4 * (center + n * Math.round(z / 0.25) + Math.round(x / 0.25))
+              assert.ok(reference[at] < closed[at] - 0.0005, `outlet ${jet} pressure`)
+              assert.ok(reference[at + 2] > closed[at + 2] + 0.01, `outlet ${jet} foam`)
+            }
+          }
+          for (const batches of [[4], [2, 2], [3, 1], [1, 3]]) {
+            const actual = await run(batches, ticks, outlets)
+            for (let i = 0; i < actual.length; i++) {
+              assert.equal(actual[i], reference[i], `batches ${batches} outlet count ${outlets} sample ${i}`)
+            }
+          }
+        }
+      })
+
+      await t.test('a rising waterfall pulse reaches the same height, speed and foam across display rates', async () => {
+        device.queue.writeBuffer(bed, 0, new Float32Array(256 * 256).fill(-1))
+        const run = async (target, settings, batches) => {
+          const sim = arriving(settings)
+          let first = true
+          const initial = sim.transit.profile[15]
+          for (const k of batches) {
+            for (let i = 0; i < k; i++) sim.tick(settings)
+            step(sim, k, first, settings, target)
+            first = false
+          }
+          assert.ok(sim.transit.profile[15] > initial + 1)
+          const { cells, high } = await measure(0.001, target)
+          assert.ok(high > 0.001, `pulse must displace the surface on ${target.n}², got ${high} m`)
+          assert.ok(cells.some((v, i) => i % 4 === 2 && v > 0.1), 'pulse must entrain air')
+          return cells
+        }
+        for (const [side, settings] of [
+          [96, pulse],
+          [256, { ...pulse, gravity: 25, travel: 2 }],
+          [512, { ...pulse, gravity: 25, travel: 1.5 }],
+          [512, { ...pulse, gravity: 25, travel: 2 }],
+        ]) {
+          const target = new m.WaveGrid(device, side, bed)
+          const reference = await run(target, settings, [1, 1, 1, 1])
+          for (const batches of [[4], [2, 2], [3, 1], [1, 3]]) {
+            const actual = await run(target, settings, batches)
+            const mismatch = actual.findIndex((value, i) => value !== reference[i])
+            assert.equal(mismatch, -1, `${side}² batches ${batches}, first mismatch at sample ${mismatch}`)
+          }
+          target.destroy()
+        }
+        for (const patch of [{ flow: 0 }, { fallDirection: 0 }, { freeze: 100 }]) {
+          const sim = new m.Simulation()
+          const state = { ...pulse, ...patch }
+          for (let tick = 0; tick < 4; tick++) sim.tick(state)
+          step(sim, 4, true, state)
+          const { cells } = await measure(1e-9)
+          assert.ok(cells.every((v, i) => i % 4 === 3 || v === 0), JSON.stringify(patch))
+        }
+      })
+
+      // Short version of docs/reviews/IMPACT-LEVEL.md with the preset's
+      // actual terrain, drizzle, automatic skips and 30 Hz display cadence.
+      await t.test('repeated Ball drops in Nothing but Rings', async () => {
+        const sim = new m.Simulation()
+        sim.terrain = m.landscapes.read(s).terrain
+        device.queue.writeBuffer(bed, 0, sim.terrain.heights)
+        let strikes = 0
+        for (let frame = 0; frame < 150; frame++) {
+          const k = (frame - 12) / 6
+          if (Number.isInteger(k) && k >= 0 && k < 15)
+            sim.float(new Vector3(0.45 * Math.sin(2.3 * k), 0, 3.25 + 0.38 * Math.cos(3.1 * k)), s)
+          const steps = sim.advance(1 / 30, s)
+          strikes += sim.impacts.filter((hit) => hit.radius > s.radius && hit.strength > 1).length
+          step(sim, steps, frame === 0)
+        }
+        assert.ok(strikes >= 10, `only ${strikes} strong ball impacts`)
+        const { high, low } = await measure(0.0001)
+        assert.ok(high > 0.001 && low < -0.001, `wave range ${low} to ${high} m`)
+      })
+      const err = await device.popErrorScope()
+      assert.equal(err, null, err?.message)
+    } finally {
+      Object.assign(globalThis, saved)
+      device.destroy()
+    }
+  })

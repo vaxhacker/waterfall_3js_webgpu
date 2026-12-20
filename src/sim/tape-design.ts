@@ -5,7 +5,7 @@ export const tapeReturns = ['TapeA', 'TapeB'] as const
 export type TapeReturn = (typeof tapeReturns)[number]
 export type TapeId = 'Tape' | TapeReturn
 export const tapeIds = ['Tape', ...tapeReturns] as const
-export const tapeNames = { Tape: 'Master tape', TapeA: 'Tape return A', TapeB: 'Tape return B' }
+export const tapeNames = { Tape: 'Master tape', TapeA: 'Return A', TapeB: 'Return B' }
 export const tapeSpeeds = [1.875, 3.75, 7.5, 15, 30] as const
 
 // All three paths share this calibration. The insert has a dry blend.
@@ -139,7 +139,7 @@ const insert = {
     1,
     1,
     '',
-    'Set to 1 to hear the full mix without the master tape. The two tape returns keep their own settings.',
+    'Set to 1 to hear the full mix without the master tape. The two returns keep their own settings.',
   ],
 } as const
 const returnEQ = {} as Record<ToneField, Sheet[string]>
@@ -163,7 +163,7 @@ const aux = {
     100,
     1,
     '%',
-    'Move the whole tape return across the stereo field. Its room send follows the same pan.',
+    'Move the whole return across the stereo field. Its room send follows the same pan.',
   ],
   Room: [
     -60,
@@ -181,7 +181,7 @@ const aux = {
     1,
     1,
     '',
-    'Silence this tape return and its room send while keeping every source send. Mute overrides solo.',
+    'Silence this return and its room send while keeping every source send. Mute overrides solo.',
   ],
   Solo: [
     0,
@@ -190,7 +190,7 @@ const aux = {
     1,
     1,
     '',
-    'Hear only soloed tape returns and their room reflections. Channel mutes and solos still choose which sources feed them.',
+    'Hear only soloed returns and their room reflections. Channel mutes and solos still choose which sources feed them.',
   ],
 } as const
 

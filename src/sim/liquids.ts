@@ -1,4 +1,6 @@
-import { mercuryIndex } from './water-light'
+// Liquid mercury at 546.1 nm. Keep the stable Liquid metal identifier for old links.
+// https://opg.optica.org/josa/abstract.cfm?uri=josa-56-11-1539
+export const mercuryIndex = 1.485
 
 export const liquids = {
   Water: {

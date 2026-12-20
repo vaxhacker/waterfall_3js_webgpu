@@ -146,6 +146,31 @@ test('the preview lands the first automatic skip without moving the shot clock o
   assert.ok(sim.rings[3] > 0 && sim.rings[2] < sim.time && sim.rings[2] > sim.time - 1 / 3)
 })
 
+test('the ferryman’s toll marks the first stone of each group with a water tap', () => {
+  const s = preset(presets.findIndex((p) => p.name === 'The Ferryman’s Toll'))
+  assert.ok(s.autoSkip && s.audioEuclid && s.audioRing1Level)
+  assert.equal(s.audioRing1Pulses, 1)
+  assert.equal(s.audioSwing + s.audioHumanize + s.skipJitter, 0)
+  const step = 15 / s.audioTempo
+  const cycle = s.audioRing1Steps * step
+  assert.equal(cycle, s.skipInterval / s.timeScale)
+  const sim = new Simulation()
+  sim.terrain = prepare(s).terrain
+  const first = []
+  sim.waterInput = {
+    sampleWater() {},
+    impact(_, sensor, energy) {
+      if (sensor !== 'senseStone' || !energy) return
+      const time = sim.time / s.timeScale
+      first[Math.floor(time / cycle)] ??= time
+    },
+  }
+  for (let i = 0; i < 3; i++) {
+    while (sim.time < (i + 1) * s.skipInterval - STEP / 2) sim.tick(s)
+    assert.ok(Math.abs(first[i] - i * cycle - s.audioRing1Rotation * step) <= 0.02)
+  }
+})
+
 test('Nothing but Rings lands each first skip in view on the water tap', () => {
   const s = preset(presets.findIndex((p) => p.name === 'Nothing but Rings'))
   const sim = new Simulation()

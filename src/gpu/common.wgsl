@@ -52,7 +52,7 @@ struct Globals {
   game:vec4f, // raster lines, vertex snap, worn gold, low haze
   canopy:vec4f,leaf:vec4f,
   thermal:vec4f,vents:array<vec4f,48>,
-  wild:vec4f, alien:vec4f, inlet:vec4f, channel:vec4f,
+  wild:vec4f, alien:vec4f, inlet:vec4f, channel:vec4f, // length, rapids, sill draft, linked flow
   demo:vec4f, globe:vec4f, lensKit:vec4f, iris:vec4f, frost:vec4f,
   combustion:vec4f, plume:vec4f, horizon:vec4f,
   hydraulic:vec4f, resin:vec4f,
@@ -131,7 +131,9 @@ struct Globals {
   hall:vec4f,ceramic:vec4f,glaze:vec4f,tubes:vec4f,ballast:vec4f,
   tubeBody:vec4f,tubeSpread:vec4f,hallAir:vec4f,circuits:array<vec4f,24>,
   machinePlan:vec4f,machineSkin:vec4f,machineLight:vec4f,machineDrive:vec4f,
-  stars:array<vec4f,6>,
+  stars:array<vec4f,6>, // axis/power, color/radius, corona/local spill/distant spill/daylight
+  parhelia:array<vec4f,3>, // RGB azimuth offsets in radians and source elevation
+  bowStars:array<vec4f,2>, // companion bow axes after arc pan and tilt, visible spill
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
   carving:vec4f, // bone hue and saturation, iris hue and radiance
   maskOrigin:vec4f, // mouth position, jaw width
@@ -201,6 +203,25 @@ struct Globals {
   dyeTravel:vec4f, // river metres, jet metres, pool drift, fine eddies
   dyeScale:vec4f, // source station, lip width, nozzle width and mixing
   fallNotches:vec4f, // uneven spacing, pattern phase, fray, thin threads
+  rockLand:array<vec4f,3>, // pool xz, intercepted fraction and delayed impulse
+  rockTrace:array<vec4f,90>, // 3 upper jets x 5 lanes x 6 points
+  runoff:array<vec4f,4>, // delayed discharge beyond the first flight
+  hemp:vec4f, // leaflet width (0 for Classic), flowers, sheen, fiber contrast
+  hempTone:vec4f, // RGB leaf tint and plum in bract folds
+  dropShape:vec4f, // base ellipsoid length, taper, waist and lateral bend
+  dropWave:vec4f, // oscillation amplitude, angular frequency, profile enabled, spare
+  orrery:vec4f, // solar radius (0 for manual sky), power, daylight, pool tide
+  planetSun:vec4f, // incident light at planet, planet behind solar disc
+  moonSun:vec4f, // incident light at Moon, apparent host radius
+  sheetMirror:vec4f, // world position of the capture and local mixing factor
+  sheetFinish:vec4f, // reflected roughness, ripple strength, foam diffusion and gain
+  lampWater:vec4f, // transmission amount, optical density, forward bias, moving caustics
+  neon:vec4f, neonHue:vec4f, neonInk:vec4f, neonFlow:vec4f, neonRange:vec4f, neonSun:vec4f, neonPalm:vec4f,
+  bash:vec4f, // strip height, block scale, video bits and XOR mask
+  syncFault:vec4f, // playback timebase and delayed scan lines
+  jetFlight:vec4f, // effective crosswind, freeze onset, growth per flight and ice at impact
+  airOptics:vec4f, // total and warm vapour fractions, fusion/evaporation heat ratio, sun halo
+  airLens:vec4f, // angle, phase speed, cell diameter, boundary in film space
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, fixed mirror
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
@@ -210,6 +231,32 @@ struct Globals {
 @group(0) @binding(2) var linear: sampler;
 @group(0) @binding(3) var shadowDepth: texture_depth_2d;
 @group(0) @binding(4) var shadowFilter: sampler_comparison;
+@group(0) @binding(13) var<storage,read> floorField:array<vec4f>;
+// (elevation, depth, unit-width discharge X and Z). Interpolate the
+// same cell-centred field sampled for collisions by HardFloor.sample.
+fn floorSample(p:vec2f)->vec4f {
+  let n=i32(g.checkTone.y);
+  let uv=(p-vec2f(0.,g.pool.y))/g.pool.x+.5;
+  let q=clamp(uv*f32(n)-.5,vec2f(0.),vec2f(f32(n-1)));
+  let cell=min(vec2i(q),vec2i(n-2));
+  let index=cell.y*n+cell.x;
+  let f=q-vec2f(cell);
+  let a=mix(floorField[index],floorField[index+1],f.x);
+  let b=mix(floorField[index+n],floorField[index+n+1],f.x);
+  return mix(a,b,f.y);
+}
+fn floorLevel(p:vec2f)->f32 {
+  let cell=floorSample(p);
+  return cell.x+cell.y;
+}
+fn floorGradient(p:vec2f,water:f32)->vec2f {
+  let dx=g.pool.x/g.checkTone.y;
+  let d=vec2f(dx*.5,0.);
+  let plane=vec2f(1.,water);
+  let x=floorSample(p+d).xy-floorSample(p-d).xy;
+  let z=floorSample(p+d.yx).xy-floorSample(p-d.yx).xy;
+  return vec2f(dot(x,plane),dot(z,plane))/dx;
+}
 const PI = 3.14159265;
 const CONSOLE = 5.;
 const FANTASY = 6.;
@@ -270,10 +317,11 @@ fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
 // Free surface and its analytic world-space slopes. The same surface is
 // used at the wet line on stone, through the caustic pass and at contacts.
 fn whirlSurface(p:vec2f)->vec3f{
-  if(g.whirl.w==0.){return vec3f(0.);}
+  // This offset also reaches the wet shoreline and floating props.
+  if(g.whirl.w==0.){return vec3f(g.orrery.w,0.,0.);}
   let q=(p-g.whirl.xy)/g.whirl.z;
   let h=g.funnel.x*exp(-dot(q,q));
-  return vec3f(-h,2.*h*q/g.whirl.z);
+  return vec3f(g.orrery.w-h,2.*h*q/g.whirl.z);
 }
 fn poolSwell(p:vec2f)->vec3f {
   let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,0.74)
@@ -284,6 +332,11 @@ fn poolSwell(p:vec2f)->vec3f {
 }
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
+}
+// Liquid methane also makes a bow. Keep this optical fraction separate
+// from the water-specific foam, spray force and ice simulation.
+fn bowFluid()->f32 {
+  return (ingredientShare(0.)+ingredientShare(9.))*(1.-smoothstep(.04,.94,g.ice.x));
 }
 fn hash(x:f32)->f32 {
   var p=fract(vec3f(x)*vec3f(0.1031,0.1030,0.0973));
@@ -313,9 +366,14 @@ fn skyTint()->vec3f {
   if (g.scene.y==1.) {tint=vec3f(0.92,0.73,0.66);}
   if (g.scene.y==2.) {tint=vec3f(0.21,0.4,0.75);}
   if (g.scene.y==3.) {tint=vec3f(0.66,0.24,0.99);}
+  if(g.orrery.x>0.){
+    let twilight=smoothstep(-.18,.09,g.sun.y);
+    tint*=mix(vec3f(.025,.05,.12),vec3f(1.),twilight*(.075+.925*g.orrery.z));
+  }
   return canopyTint(tint);
 }
 fn solarColor()->vec3f {
+  if(g.orrery.x>0.&&g.scene.y==0.){return mix(vec3f(6.,1.94,.46),vec3f(6.4,5.43,3.67),smoothstep(-.05,.28,g.sun.y));}
   if (g.scene.y==1.) {return vec3f(6.,2.3,0.7);}
   if (g.scene.y==2.) {return vec3f(0.68,1.24,2.2);}
   if (g.scene.y==3.) {return vec3f(1.9,0.65,3.75);}
@@ -647,7 +705,7 @@ fn environment(dir:vec3f,rough:f32)->vec3f{
  return textureSampleLevel(radianceMap,linear,vec2f(uv.x,clamp(uv.y,limit,1.-limit)),level).rgb;
 }
 fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
-  let day=g.scene.y<2.;
+  let day=g.scene.y<2.&&(g.orrery.x==0.||g.sun.y>-.06);
   let sun=sat(dot(dir,g.sun.xyz));
   // A panorama completely replaces the procedural sky underneath it.
   // Keep the cloud mask only for flashes that also light the panorama.
@@ -710,15 +768,17 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
         let rotated=vec3f(dir.x*cos(angle)-dir.y*sin(angle),dir.x*sin(angle)+dir.y*cos(angle),dir.z);
         let uv=vec2f(fract(.5+(atan2(rotated.x,-rotated.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(rotated.y,-1.,1.))/PI+g.horizon.z,.002,.998));
         var dust=vec3f(.13,.13,.23)*pow(night,2.);
-        if(textureDimensions(milkyWay).x>=4096u){
-          let image=textureSampleLevel(milkyWay,linear,uv,.28+g.skyGrade.z+rough*8.).rgb;
+        if(textureDimensions(milkyWay).x>=2048u){
+          // Match the angular footprint of the 8K map on its 2K counterpart.
+          let bias=f32(13u-textureNumLevels(milkyWay));
+          let image=textureSampleLevel(milkyWay,linear,uv,max(0.,.28+g.skyGrade.z+rough*8.-bias)).rgb;
           dust=pow(max(vec3f(0.),image-.044),vec3f(2.32));
         }
         color+=dust*g.galaxy.x+g.galaxy.z*vec3f(.64,.11,.93)*pow(night,4.);
         if(g.horizon.x>=10.){
           let red=vec3f(1.,.012,.026);
           color=red*(dot(color,vec3f(.6,.93,.36))+.48*pow(night,3.))+vec3f(.029,.002,.034);
-          if(g.horizon.x==10.){
+          if(g.horizon.x==10.&&g.orrery.x==0.){
             let disk=length(dir-normalize(vec3f(-.16,.25,-1.)))/(.133*g.galaxy.w);
             color+=red*(exp(-abs(disk-1.)*5.)*(1.+1.5*night)+.056);
             color+=vec3f(2.,.8,.29)*exp(-abs(disk-1.)*85.);
@@ -735,22 +795,16 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
     let cone=pow(sat(dot(dir,normalize(vec3f(g.arcs.x,9.,-5.)-g.eye.xyz))),8.);
     color+=boltTint()*g.flash.x*g.flash.w*(.09+cloud*.37+cone*(.51+cloud*3.6));
   }
+  if(g.orrery.x>0.&&g.horizon.x>0.&&g.horizon.x<=6.){
+    color*=mix(vec3f(.016,.035,.09),vec3f(1.),smoothstep(-.16,.1,g.sun.y)*(.07+.93*g.orrery.z));
+  }
   color+=companionSky(dir);
   color=planetariumLight(dir,rough,color);
   color=planetariumSky(dir,rough,color);
   if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
   color=foundryClouds(dir,rough,color);
   if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
-    let theta=acos(clamp(dot(dir,g.sun.xyz),-1.,1.));
-    let width=max(.001,g.halo.w+rough*.24);
-    let offset=vec3f(.0,.008,.017)*g.iceLight.x;
-    let band=(theta-g.halo.z-offset)/width;
-    let halo=exp(-band*band*1.8);
-    let vertical=abs(asin(clamp(dir.y,-1.,1.))-asin(clamp(g.sun.y,-1.,1.)));
-    let dog=exp(-pow(vertical/g.iceLight.y,2.));
-    let h=distance(normalize(dir.xz+vec2f(1e-6)),normalize(g.sun.xz));
-    let column=exp(-h*65.-vertical*6.);
-    color+=solarColor()*g.droplet.w*(halo*(g.halo.y*.108+g.halo.x*dog*.94)+.38*column*g.iceLight.z+.056*g.iceLight.w*exp(-pow(abs(theta-.80285)/(width*1.25),2.)))/(1.+rough*23.);
+    color+=iceOptics(dir,rough);
   }
   if(modelView()){
     let level=round(sat(abs(dir.y)*1.77)*g.vrSky.w)/g.vrSky.w;
@@ -758,7 +812,10 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
     let zenith=select(wash*.28,wash.zyx*.05,dir.y<0.);
     color=mix(color,mix(.4+wash*.76,zenith,sqrt(level)),g.vrSky.y);
   }
-  return gradeTarget(color,g.skyTintGrade)+lightColor()*(pow(sun,8.)*0.21+pow(sun,170.)*1.7+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
+  // The striped disc stands in for the visible highlight, leaving sun illumination intact.
+  if(g.neon.x>0. || g.neonSun.x>0.){color=neonSky(color,dir);}
+  if(g.orrery.x>0.){return gradeTarget(color,g.skyTintGrade);}
+  return gradeTarget(color,g.skyTintGrade)+(1.-g.neonSun.x)*lightColor()*(g.airOptics.w*(pow(sun,8.)*0.21+pow(sun,170.)*1.7)+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
 }
 fn shadow(p:vec3f) -> f32 {
   if (g.detail.w==0.) {return 1.;}
@@ -917,4 +974,18 @@ fn checkerValue(q:vec2f)->f32{
 }
 fn checkerTint(h:f32)->vec3f{
  return clamp(3.*abs(2.*fract(h+vec3f(0.,.666667,.333333))-1.)-1.,vec3f(0.),vec3f(1.));
+}
+fn checkerBoard(p:vec2f)->vec3f{
+  let angle=g.checkGrid.z;
+  let rot=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
+  let coord=rot*(p+vec2f(0.,-g.eye.w*g.checkGrid.w))/g.checkGrid.x;
+  let tile=checkerValue(coord);
+  let ink=checkerTint(g.checkGrid.y)*.23+vec3f(.013);
+  return mix(ink,vec3f(.81,.87,.96),mix(.5,tile,g.checkTone.x));
+}
+fn checkerShadow(p:vec2f)->f32{
+  let center=g.checkBall.xz-g.checkBall.y*g.sun.xz/max(.48,g.sun.y);
+  let offset=p-mix(g.checkBall.xz,center,.31);
+  let radius=g.checkBall.w*(.89+.28*g.checkArc.y);
+  return 1.-.72*exp(-dot(offset,offset)/(radius*radius)-.55*g.checkArc.y);
 }

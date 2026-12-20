@@ -23,6 +23,22 @@ fn sprayLight(p:vec3f)->f32{
   return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)));
 }
 
+// Direct glints still see the sharp shadow. Bubbles intercept light
+// from a volume around the point, so use a wider receiver for diffuse
+// scattering. Four single samples keep the cost to one extra tent filter.
+// World-space offsets stay pinned through camera motion and shutter samples.
+fn sheetIrradiance(p:vec3f,sharp:f32,depth:f32,gas:f32,phase:f32)->f32{
+  let weight=sat(g.jetAir.x*(.32+.9*gas))*smoothstep(.01,.19,depth+.1*gas);
+  if(g.detail.w==0.||weight<.01){return sharp;}
+  let r=(.045+.41*gas+.23*depth)*(.83+.34*phase);
+  let a=vec3f(.78,.28,.18)*r;
+  let b=vec3f(-.34,.91,.14)*r;
+  let wide=.25*(sprayLight(p+a)+sprayLight(p-a)+sprayLight(p+b)+sprayLight(p-b));
+  // An aerated path admits fill from open sky even in the wall's umbra.
+  let diffuse=mix(.22*sharp+.78*wide,.61,.45*gas);
+  return mix(sharp,diffuse,weight);
+}
+
 // Broad forward scattering from a dense cloud, with a narrower lobe for
 // light transmitted through individual drops. Clamp the forward cosine
 // before the inverse power so looking directly into the sun stays finite.
@@ -38,9 +54,12 @@ fn photoSheet()->bool {return g.style.x==3.||g.style.x==4.;}
 // on both sides of the release row, including when the source is the short
 // feeder inside the rock. Distances are in metres, time in flight cycles.
 fn sillCurrent(x:f32,u:f32,d:f32,lane:f32,t:f32)->vec3f{
-  let weight=(1.-smoothstep(.05,1.32,d))*(1.-smoothstep(.028,.15,t))*smoothstep(0.,.35,g.fluid.x);
+  // A short feeder needs a deeper tuck behind the lip stone. Release
+  // it over a longer arc so the margin keeps falling as it clears.
+  let tuck=select(0.,openWater(),photoSheet()&&g.channel.x<=0.);
+  let weight=(1.-smoothstep(.05,1.32,d))*(1.-smoothstep(.028,.15+.16*tuck,t))*smoothstep(0.,.35,g.fluid.x);
   if(weight<=0.){return vec3f(0.);}
-  let bank=smoothstep(.345,.5,abs(u));
+  let bank=smoothstep(.345-.047*tuck,.5,abs(u));
   let bed=sillProfile(x);
   let cut=bed.x;
   let phase=lane-g.cascadePhase.y;
@@ -56,7 +75,7 @@ fn sillCurrent(x:f32,u:f32,d:f32,lane:f32,t:f32)->vec3f{
   // the stone, even on flat (non-volumetric) sheets.
   let edge=bank*(1.+.36*cut)*(roll+weight*g.sugar.w*(1.-g.ice.x));
   let moving=vec3f(side+.047*wave,(.054+.047*pressure)*rib+.078*wave,.091*rib+.042*wave);
-  return moving*roll-edge*vec3f(0.,.155,.107);
+  return moving*roll-edge*vec3f(0.,.155+.142*tuck,.107);
 }
 
 // Carry the roughness of the bed into the moving sheet. Use the integrated
@@ -71,6 +90,18 @@ fn crestPath(across:f32,t:f32,lane:f32,layer:f32,seed:f32)->vec3f{
   let rib=cut+.36*bulb;
   return vec3f(.047*lift*bulb, .093*lift*rib,
     .117*lift*rib+t*g.jetEdge.y*(.42*cut+.29*bulb));
+}
+
+// A broad pressure ridge with a narrower crest. In flight coordinates
+// the same parcel stretches vertically as it accelerates. Both interfaces
+// must move together, and their shading follows the same relief.
+fn waterRidge(x:f32,phase:f32)->vec3f{
+  let q=vec2f(1.51*x,5.26*phase)/max(.57,g.breakupFlow.w);
+  let p=floor(q)+.5+smoothstep(vec2f(0.),vec2f(1.),fract(q));
+  let roll=textureSampleLevel(grain,linear,p/512.,0.).rg-.5;
+  let curl=q*vec2f(2.47,1.94)+1.49*vec2f(roll.y,-roll.x);
+  let split=textureSampleLevel(grain,linear,curl/512.,0.).rg-.5;
+  return vec3f(.69*roll+.31*split,split.x);
 }
 
 // Air drag is linear over the short life of one spray particle. Solve
@@ -145,10 +176,14 @@ fn impactTongue(across:f32,cycle:f32,flow:f32)->vec2f{
 fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32)->vec3f{
   let power=plungePower(flow);
   let tongue=impactTongue(across,cycle,flow);
-  let head=smoothstep(.926-.104*tongue.x,1.006,t);
+  // Bend the arriving water in the last metre. Starting the full fan
+  // high above the pool folds adjacent strips across one another.
+  let wet=openWater();
+  let head=mix(smoothstep(.926-.104*tongue.x,1.006,t),smoothstep(.961-.045*tongue.x,1.,t),wet);
   let energy=g.jetSpray.z*head*power;
   let outer=smoothstep(.15,.5,abs(x));
-  var side=.24*tongue.y+outer*sign(x)*(.05+.26*tongue.x);
+  let lateral=outer*sign(x);
+  var side=mix(.24*tongue.y+lateral*(.05+.26*tongue.x),.045*tongue.y+lateral*(.11+.14*tongue.x),wet);
   if(g.fallRibbons.y>0.){
     // Flare about each ribbon's own centre. Bound lateral travel by
     // the spacing so a narrow pleat cannot fold across its neighbours.
@@ -159,7 +194,9 @@ fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32)->vec3f{
   }
   let axis=g.impactAxis.xy;
   let downstream=vec2f(-axis.y,axis.x);
-  let spread=axis*side*energy+downstream*head*plungeThrow(tongue,power);
+  // Land in the hollow of plungeSurface, just behind the raised roller.
+  let thrust=plungeThrow(tongue,power)*mix(1.,.78,wet);
+  let spread=axis*side*energy+downstream*head*thrust;
   // Both skins of the core stay together below the surface. The outer
   // filaments curl back up independently as they meet the displaced pool.
   var lift=.12*energy*tongue.y;

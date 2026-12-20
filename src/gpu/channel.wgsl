@@ -29,7 +29,7 @@ fn channelSection(d:f32)->vec3f {
   let bend=g.inlet.w*min(1.,span/12.)*(sin(5.*u)*smoothstep(.0,.3,u)-.41*head);
   let widen=smoothstep(0.,min(4.5,span*.51),d);
   let width=mix(3.9*g.cascade.y,g.inlet.x*(1.+.052*sin(d*1.45)+.033*sin(d*2.7)),widen);
-  let rise=g.streamBed.x*d+.11*smoothstep(0.,1.35,d);
+  let rise=(g.streamBed.x*d+.11)*smoothstep(0.,1.35,d);
   return vec3f(BRINK.x+bend,width*(.5-.21*head),BRINK.y+rise);
 }
 fn sillZ(x:f32,d:f32)->f32 {
@@ -75,7 +75,7 @@ fn sprayDistance(p:vec3f,fall:f32,feed:f32)->f32 {
   let speed=sqrt(feed/10.5);
   let reach=g.cascade.z*(1.48+.75*speed)*mix(1.,.52,sqrt(g.ice.x));
   let width=.5*g.jetSection.x*mix(.13+.87*speed,1.,g.ice.x)*(.94+fall*fall*g.cascadePhase.w);
-  let crosswind=(.19+.38*g.physics.y)*fall*fall;
+  let crosswind=(.19+.38*g.jetFlight.x)*fall*fall;
   let across=max(0.,abs(p.x-BRINK.x-crosswind)-width);
   let z=BRINK.z+crestAt(p.x).z+fall*reach;
   return length(vec2f(across,p.z-z));
@@ -99,6 +99,12 @@ fn bankRift(x:f32,z:f32)->f32 {
   return sin(z*2.13+x)*.06+.065*sin(x*1.74-z*.7);
 }
 
+// Metres of clear liquid under the surface. The CPU sets the same
+// projected core for contact, dye and the bed in both camera passes.
+fn channelDraft(d:f32)->f32 {
+  return mix(g.channel.z,g.inlet.y,smoothstep(0.,2.9,d));
+}
+
 // The reference channel has a 3 m half-width. Move both banks, their
 // boulders and vegetation with the same deformed water coordinates.
 fn riverBank(p:vec3f)->vec3f {
@@ -120,7 +126,7 @@ fn riverBank(p:vec3f)->vec3f {
   let margin=smoothstep(5.,15.,edge);
   let u=clamp((p.x-BRINK.x)/6.,-.5,.5);
   let x=mix(section.x+2.*u*section.y+sign(p.x-BRINK.x)*max(edge,0.)+siteCrest(u,d).x,p.x,margin);
-  let bed=mix(.1,g.inlet.y,smoothstep(0.,2.9,d));
+  let bed=channelDraft(d);
   let rift=bankRift(x,p.z);
   let toe=smoothstep(-.82,-.055,edge+rift);
   let rim=1.-smoothstep(.0,1.35,d);

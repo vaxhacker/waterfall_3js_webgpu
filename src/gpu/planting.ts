@@ -52,11 +52,12 @@ export function plantSite(
   species: Species,
   s?: Settings,
   attempts = 1,
-  avoid?: Site[],
+  avoid?: Pick<Site, 'x' | 'z'>[],
 ) {
   const footprint = Math.max(terrain.spacing, radius[species])
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
   const limit = siteLimit[species]
+  const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 : 0.31
   let best: Site | undefined
   let score = -Infinity
   for (let i = 0; i < attempts; i++) {
@@ -66,10 +67,10 @@ export function plantSite(
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
     if (y < 0.054 || y > limit) continue
-    if (s?.fire && Math.hypot(px - PIT.x, pz - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue
-    if (s?.altar && Math.abs(px + 0.52) < 2.19 && Math.abs(pz - 3.14) < 1.66) continue
-    if (avoid?.some((p) => (p.x - px) ** 2 + (p.z - pz) ** 2 < (species === 'palm' ? 0.73 : 0.31) ** 2))
-      continue
+    const foot = terrain.samplePosition(px, pz)
+    if (s?.fire && Math.hypot(foot.x - PIT.x, foot.z - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue
+    if (s?.altar && Math.abs(foot.x + 0.52) < 2.19 && Math.abs(foot.z - 3.14) < 1.66) continue
+    if (avoid?.some((p) => (p.x - foot.x) ** 2 + (p.z - foot.z) ** 2 < clearance ** 2)) continue
     let support = 0,
       variation = 0,
       dx = 0,
@@ -94,7 +95,7 @@ export function plantSite(
     const quality = 0.22 * support + 0.48 * preference - 0.4 * incline - 0.073 * variation - 0.86 * step
     if (quality > score) {
       score = quality
-      best = { x: px, y, z: pz, dx, dz }
+      best = { x: foot.x, y, z: foot.z, dx, dz }
       if (i === 0 && support === 8 && incline < 0.43) break
     }
   }

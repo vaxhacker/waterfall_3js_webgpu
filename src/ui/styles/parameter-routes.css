@@ -1,0 +1,122 @@
+.channels button {
+  font: 600 10px system-ui;
+  border: 1px solid #ffffff42;
+  border-radius: 5px;
+  flex: none;
+  height: 19px;
+  width: 19px;
+  cursor: pointer;
+  background: #0b141893;
+  color: #c5d5d8;
+  padding: 0;
+}
+.channels button[aria-pressed='true'] {
+  background: var(--signal);
+  border-color: var(--signal);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--signal) 45%, transparent);
+  color: #0b1514;
+}
+.channels button:hover {
+  border-color: white;
+}
+.channels .sidechain {
+  color: var(--signal);
+  font-size: 15px;
+  line-height: 1;
+}
+.channels button[aria-expanded='true'] {
+  outline: 1px solid var(--signal);
+  outline-offset: 1px;
+}
+.map {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-block: -3px;
+  padding: 0;
+  cursor: pointer;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--desk-mid, #abc0c3);
+}
+.map[aria-expanded='true'],
+.map:hover,
+.map.active {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+.map.active svg {
+  stroke-width: 3;
+}
+.routing {
+  margin-top: 5px;
+  gap: 6px;
+  color: var(--desk-mid, #bbcecf);
+  font-size: 12px;
+}
+.routing button {
+  flex: 1;
+  height: 29px;
+  font-size: 12px;
+}
+.routes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.letters {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+.letters button {
+  flex: 0 1 22px;
+  width: 20px;
+  height: 21px;
+  min-width: 0;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--signal) 62%, #f2f4ff);
+  background: transparent;
+  border-radius: 2px;
+}
+.letters .sidechain {
+  flex-basis: 24px;
+  font-size: 10px;
+}
+.amount {
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(318px, 100vw - 16px);
+  padding: 12px 14px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  color: var(--desk-field-ink, #e6f2f2);
+  background: var(--desk-field-bg, #12232e);
+  box-shadow: 0 13px 35px #0007;
+  font-size: var(--ui-detail, 12px);
+}
+.amount .row {
+  margin-bottom: 7px;
+}
+.channels .input-link, .amount .input-link {
+  width: auto;
+  font: inherit;
+  font-size: 11px;
+  color: var(--desk-field-ink, var(--aqua));
+  flex: 0 0 auto;
+  padding: 4px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.input-link:hover { text-decoration: underline; }

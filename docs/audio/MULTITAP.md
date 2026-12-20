@@ -1,0 +1,26 @@
+# Draw echoes on Return A
+
+Start with a short sound such as a bell or a snare. On its channel, raise **A Echo** to about −18 dB. Select **Return A → Echo** and choose **Skipping stones**. If Echo is off, turn it on to hear the four splashes. The preset keeps the bypass switch, tempo, sends, return fader, other processors and Stereo settings intact. The original sound still follows the source’s Dry fader.
+
+**Echo mode** chooses Stereo or Multitap. Both banks travel with the scene. Old scenes open in Stereo with their existing timing, filtering and feedback. Switching modes keeps edits in both banks. A preset immediately recalls just its own bank and selects that mode.
+
+## Shape the pattern
+
+Select a numbered stem to see its six dials. Choose a **Draw** lane and drag across the stems to edit that lane. On a narrow screen the two rows cover taps 1–8 and 9–16. A stroke stays on its starting row. Escape cancels a stroke. **Undo change** restores a finished stroke even after you visit another strip.
+
+Use ← and → to select a tap, ↑ and ↓ to change its value, or click a dial’s readout for exact entry. Each dial has independent A–D and SC assignments.
+
+- The filled stems show saved values. A white mark shows a different modulated value. The thin coral meters measure each tap’s output after tone and level.
+- The L/R strip predicts a center strike before filtering and tape. Amber traces the selected tap and its repeats within the displayed span. The Return A meter measures the actual post-fader result.
+- **Timing** shifts the first arrival by up to 20% of one grid step. **Swing** delays odd taps by up to half a step. The first tap is one step after the source on a straight grid.
+- **Spacing** sets the repeat period from one to eight grid steps. **Feedback** multiplies **Tap feedback**. With both at 50%, each repeat has 25% of the previous amplitude. The readout shows the effective gain and flags a cap when a long period would sustain the loop too long.
+- **Pan** leaves stereo intact at center and folds it to one side at either extreme. **Ping-pong** swaps the ears on each repeat. Pan a tap off center to hear the swap on mono input.
+- **Tone** filters a tap’s output once. At 18 kHz the filter is open. A zero level silences the tap. With every level at zero the whole bank retires.
+
+## Timing and resources
+
+At 120 BPM a sixteenth lasts 125 ms. Tap 3 arrives at 375 ms. With spacing 4 its next two echoes arrive at 875 and 1,375 ms. Sixteenth triplets divide each beat into six steps. Tempo, timing and spacing changes crossfade between fixed read positions over 12 ms.
+
+Each active cue shares one stereo input history among sixteen independent stereo feedback loops. At 48 kHz the delay buffers use 19.81 MiB per active cue. They cover the longest sixteenth at 40 BPM, including timing offsets. Closed sends, a bypassed Echo, a silent pattern and Stereo mode need no multitap bank after the outgoing fade. Multitap requires AudioWorklet. If it fails, the device reports the failure and the source’s direct signal remains available.
+
+Loop gain stays at or below 85% and falls further for long spacings to give at least 60 dB of decay over 12 seconds of recirculation. Simultaneous arrivals can still exceed full scale. A linked peak guard scales both channels together before the next processor. If the display reports an overload, reduce tap levels.

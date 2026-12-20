@@ -1,5 +1,6 @@
 import type { audioNodes } from './audio-nodes'
-import { chantLine, type ChantSettings } from './chant-score'
+import { chantLine, chantVowel, type ChantSettings } from './chant-score'
+import type { VoiceReading } from './voice'
 
 // Four parallel, moving vocal-tract resonances, in Hz. Use logarithmic
 // interpolation so a smooth control sweep sounds even across several octaves.
@@ -10,16 +11,37 @@ const vowels = [
   [535, 1810, 2470, 3300],
   [275, 2220, 2980, 3570],
 ] as const
+type Band = 0 | 1 | 2 | 3
+function resonance(value: number, index: Band) {
+  const t = Math.min(4, Math.max(0, value / 25))
+  const i = Math.floor(t)
+  const a = vowels[i] ?? vowels[0]
+  const b = vowels[i + 1] ?? a
+  return a[index] * (b[index] / a[index]) ** (t - i)
+}
 export function chantFormants(value: number) {
-  const t = value / 25
-  const i = Math.min(3, Math.floor(t))
-  const a = vowels[i]!,
-    b = vowels[i + 1]!
-  return a.map((hz, k) => hz * (b[k]! / hz) ** (t - i))
+  return ([0, 1, 2, 3] as const).map(index => resonance(value, index))
 }
 const transpose = (steps: number) => 2 ** (steps / 12)
 const cents = (amount: number) => transpose(amount / 100)
 type Syllable = ReturnType<typeof chantLine>['events'][number]
+interface Utterance {
+  line: number
+  note: number
+  at: number
+  end: number
+  pause: number
+  glide: number
+  shape: number
+  vowel: number
+}
+
+/** A note's phase runs from 0 to 1. During the subsequent breath the
+ * phase measures the rest instead, and note and vowel are absent. */
+export interface ChantReading extends VoiceReading {
+  line?: number
+  vowel?: number
+}
 
 export function createChant(
   nodes: ReturnType<typeof audioNodes>,
@@ -97,13 +119,29 @@ export function createChant(
     // The unfiltered body keeps the pitch audible when the first formant
     // falls between harmonics. Emphasise different vowels on the far side.
     throat.connect(filter('lowpass', 560)).connect(gain(0.32)).connect(vowel)
-    const formants = [4.5, 6.5, 8, 9].map((q) => {
+    function formant(index: Band, q: number) {
       const f = filter('bandpass', 900)
       f.Q.value = q
       const amp = gain(0)
       throat.connect(f).connect(amp).connect(vowel)
-      return { frequency: f.frequency, level: amp.gain }
-    })
+      return { index, frequency: f.frequency, level: amp.gain }
+    }
+    const formants = [formant(0, 4.5), formant(1, 6.5), formant(2, 8), formant(3, 9)] as const
+    function cancelVowels(now: number) {
+      for (const f of formants) f.frequency.cancelScheduledValues(now)
+    }
+    function articulate({ at, end, vowel, pause, glide }: Utterance, now: number) {
+      const relax = at + (end - at) * 0.71
+      for (const { index: i, frequency: f } of formants) {
+        const target = Math.min(ctx.sampleRate * 0.44, resonance(vowel, i) * (reply ? 1.053 : 0.978))
+        if (now < relax) f.setTargetAtTime(target, Math.max(now, at), now > at ? 0.016 : glide)
+        f.setTargetAtTime(
+          target * (i ? 0.985 : pause ? 0.78 : 0.95),
+          Math.max(now, relax),
+          now > relax ? 0.016 : glide * 1.27,
+        )
+      }
+    }
     function update(s: ChantSettings) {
       const size = Math.round(s.audioChantGroup)
       const harmony = 0.008 * s.audioChantHarmony
@@ -116,20 +154,22 @@ export function createChant(
       set(seat.pan, (reply ? 1 : -1) * s.audioChantWidth * 0.009)
       set(answer.gain, reply ? s.audioChantReply / 100 : 1)
       const bright = s.audioChantHarmonics / 100
-      set(formants[0]!.level, 1.9 - 0.32 * bright)
-      set(formants[1]!.level, 0.91 + 1.17 * bright)
-      set(formants[2]!.level, 0.21 + 2.39 * bright)
-      set(formants[3]!.level, 0.13 + 1.56 * bright)
+      set(formants[0].level, 1.9 - 0.32 * bright)
+      set(formants[1].level, 0.91 + 1.17 * bright)
+      set(formants[2].level, 0.21 + 2.39 * bright)
+      set(formants[3].level, 0.13 + 1.56 * bright)
     }
     function sing(
       s: ChantSettings,
       at: number,
       event: Syllable,
       harmony: number,
-      first: boolean,
+      line: number,
+      note: number,
       pause: number,
     ) {
-      const { duration, vowel, pitch: steps } = event
+      const { duration, shape, vowel, pitch: steps } = event
+      const first = note === 0
       const link = s.audioChantLegato / 100
       const turn = s.audioChantTurn / 100
       const glide = Math.min(0.009 + 0.058 * link, duration * 0.11)
@@ -147,19 +187,15 @@ export function createChant(
       pitch.gain.setTargetAtTime(ratio, at + duration * 0.14, glide * 0.62)
       pitch.gain.setTargetAtTime(ratio * cents((reply ? -54 : 68) * turn), at + duration * 0.64, glide)
       pitch.gain.setTargetAtTime(ratio * cents(pause ? -27 : 0), at + duration * 0.81, glide)
-      chantFormants(vowel).forEach((hz, i) => {
-        const limit = ctx.sampleRate * 0.44
-        const target = Math.min(limit, hz * (reply ? 1.053 : 0.978))
-        const f = formants[i]!.frequency
-        f.setTargetAtTime(target, at, glide)
-        f.setTargetAtTime(target * (i ? 0.985 : pause ? 0.78 : 0.95), at + duration * 0.71, glide * 1.27)
-      })
+      const utterance = { line, note, at, end, pause, glide, shape, vowel }
+      articulate(utterance, at)
       if (pause) {
         // An audible intake of breath fits completely inside the rest.
         const gap = Math.min(0.68, pause)
         inhale.gain.setTargetAtTime(0.72, end + gap * 0.12, gap * 0.21)
         inhale.gain.setTargetAtTime(0, end + gap * 0.56, gap * 0.09)
       }
+      return utterance
     }
     function reset() {
       const t = ctx.currentTime
@@ -174,16 +210,22 @@ export function createChant(
       gate.gain.setTargetAtTime(0, t, 0.016)
       inhale.gain.setTargetAtTime(0, t, 0.016)
     }
-    return { update, sing, reset }
+    return { update, sing, reset, articulate, cancelVowels, aperture: gate.gain }
   }
 
   const lead = group(false),
     answer = group(true)
+  // Keep only the active syllable and the audio clock's lookahead. Never
+  // restart a gate, pitch bend or inhalation when a vowel is dragged.
+  const queue: Utterance[] = []
   let line = 0,
     note = 0,
     next = 0,
-    style = -1
+    style = -1,
+    mouth = -1,
+    motion = -1
   function reset() {
+    queue.length = 0
     lead.reset()
     answer.reset()
     line = note = next = 0
@@ -194,6 +236,19 @@ export function createChant(
       reset()
       style = current
     }
+    if (mouth !== s.audioChantMouth || motion !== s.audioChantMotion) {
+      mouth = s.audioChantMouth
+      motion = s.audioChantMotion
+      const now = ctx.currentTime
+      lead.cancelVowels(now)
+      answer.cancelVowels(now)
+      for (const item of queue) {
+        if (item.end <= now) continue
+        item.vowel = chantVowel(s, item.shape)
+        const bank = item.line % 2 ? answer : lead
+        bank.articulate(item, now)
+      }
+    }
     set(root.offset, s.audioRoot * transpose(s.audioChantRegister), 0.064)
     set(master.gain, s.audioChant * 0.0051)
     lead.update(s)
@@ -201,13 +256,15 @@ export function createChant(
   }
   function schedule(s: ChantSettings, now: number, horizon: number) {
     if (!s.audioChant) return
+    while (queue[0] && queue[0].end + queue[0].pause <= ctx.currentTime) queue.shift()
     next = Math.max(next, now)
     while (next < horizon) {
       const { events, reply, harmony, pause } = chantLine(s, line)
-      const event = events[note]!
+      const event = events[note]
+      if (!event) return
       const last = note === events.length - 1
       const bank = reply ? answer : lead
-      bank.sing(s, next, event, harmony, note === 0, last ? pause : 0)
+      queue.push(bank.sing(s, next, event, harmony, line, note, last ? pause : 0))
       next += event.duration
       note++
       if (last) {
@@ -217,9 +274,25 @@ export function createChant(
       }
     }
   }
+  function read(): ChantReading | undefined {
+    const time = ctx.currentTime
+    for (const item of queue) {
+      if (time < item.at) return
+      if (time < item.end) {
+        const bank = item.line % 2 ? answer : lead
+        return {
+          time, line: item.line, note: item.note, vowel: item.vowel,
+          phase: (time - item.at) / (item.end - item.at), level: bank.aperture.value,
+        }
+      }
+      if (time < item.end + item.pause)
+        return { time, line: item.line, phase: (time - item.end) / item.pause, level: 0 }
+    }
+  }
   function stop() {
+    queue.length = 0
     set(master.gain, 0, 0.013)
     for (const source of running) source.stop(ctx.currentTime + 0.13)
   }
-  return { update, schedule, reset, stop }
+  return { update, schedule, read, reset, stop }
 }

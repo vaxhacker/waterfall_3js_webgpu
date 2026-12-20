@@ -1,3 +1,4 @@
+import {beadShape} from './drop-profile'
 import { suspension } from './suspended'
 import { framingKeys } from './framing'
 import { night, terminal } from './night-effects'
@@ -7,6 +8,7 @@ import { oilDefaults } from './oil'
 import { illuminationDefaults } from './illumination'
 import { skyDefaults } from './sky'
 import { splashDefaults } from './splash'
+import { insertDefaults } from './insert-design'
 import { audioDefaults, audioPresets } from './audio-design'
 import { effectKeys } from './zone-effects'
 import { gradeKeys, isGradeKey } from './zones'
@@ -21,6 +23,7 @@ import { pourDefaults } from './pour'
 import { mixtureDefaults } from './liquid-mix'
 import { cascadeDefaults } from './cascade'
 import { terraces } from './terraces'
+import { orreryDefaults } from './orrery'
 import { planetarium } from './planetarium'
 import { foundry } from './foundry'
 import { effluent } from './effluent'
@@ -44,7 +47,9 @@ import { idle } from './idle'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
 import { dyeDefaults } from './dye'
+import { flightControls } from './decompression'
 import { nappe } from './nappe'
+import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
@@ -75,7 +80,7 @@ const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
 const settings = keys(defaults)
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = keys(audioDefaults)
+const audio = [...keys(audioDefaults), ...keys(insertDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
@@ -102,6 +107,7 @@ export const lockGroups = {
     ...keys(stationDefaults),
     ...keys(terraces.defaults),
     ...keys(foundry.defaults),
+    'hallBypass',
     ...keys(liminal.defaults),
     ...keys(machines.defaults),
     ...keys(mask.defaults),
@@ -149,6 +155,7 @@ export const lockGroups = {
     'riverLength',
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
+    ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
     'flow',
@@ -165,6 +172,7 @@ export const lockGroups = {
     'dropMin',
     'dropMax',
     'dropBias',
+    ...keys(beadShape.defaults),
     'turbulence',
     'plunge',
     'foamLife',
@@ -216,6 +224,9 @@ export const lockGroups = {
     'mineral',
   ],
   Pool: [
+    'hardFloor',
+    'floorDrain',
+    'floorRelief',
     ...keys(splashDefaults),
     ...keys(rippleDefaults),
     ...keys(whirlDefaults),
@@ -245,6 +256,7 @@ export const lockGroups = {
   'Sky & weather': [
     ...keys(veil.defaults),
     ...keys(planetarium.defaults),
+    ...keys(orreryDefaults),
     ...keys(suns.defaults),
     ...keys(skyDefaults),
     'sky',
@@ -321,6 +333,7 @@ export const lockGroups = {
     'penumbra',
     'shadowFloor',
     'sunRadius',
+    'sunHalo',
     'sun',
     'elevation',
     'sunlight',
@@ -413,6 +426,12 @@ export const lockGroups = {
     'hemp',
     'hempHeight',
     'hempLeaf',
+    'hempForm',
+    'hempWidth',
+    'hempFlower',
+    'hempResin',
+    'hempFiber',
+    'hempTint',
     'sway',
     'leafFall',
     'leafTransmission',
@@ -494,6 +513,7 @@ export const lockGroups = {
     'grainSize',
     'grainColor',
     'bloomScatter',
+    'filmBypass',
     'filmRate',
     'contrast',
     'halation',
@@ -504,6 +524,7 @@ export const lockGroups = {
   Effects: [
     ...keys(idle.defaults),
     ...keys(checker.defaults),
+    'saverBypass',
     ...keys(saverDefaults),
     ...keys(night.defaults),
     ...keys(terminal.defaults),
@@ -523,6 +544,14 @@ export const lockGroups = {
     'blockLoss',
     'scramble',
     'glitchSeed',
+    'bashBypass',
+    'bashHeight',
+    'bashWidth',
+    'bashBits',
+    'bashFlip',
+    'bashTrail',
+    'bashJitter',
+    ...keys(neon.defaults),
     'filter',
     'filterMix',
     'pixel',
@@ -835,6 +864,10 @@ const fixed = new Set<keyof Settings>([
   ...gradeKeys,
   ...effectKeys,
   ...keys(closeFocus.defaults),
+  ...keys(neon.defaults),
+  'shimmerAir',
+  ...keys(orreryDefaults),
+  ...keys(flightControls.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,
@@ -1001,7 +1034,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices)) if (!isGradeKey(key)) Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (!isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (!Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)

@@ -39,10 +39,17 @@ fn bowPair(mu:f32)->vec3f{
  return one+g.bowTwo.w*two;
 }
 fn spraySpectrum(view:vec3f,visibility:f32)->vec3f{
- let gain=g.bowOne.w*openWater();
+ let gain=g.bowOne.w*bowFluid();
  if(gain<=.0001){return vec3f(0.);}
  let sun=solarColor()*g.droplet.w*visibility*smoothstep(0.,.1,g.sun.y);
  var l=sun*bowPair(dot(view,g.prismSource.xyz))*.42;
+ if(g.bowStars[0].w+g.bowStars[1].w>0.){
+   for(var i=0u;i<2u;i++){
+     let source=g.bowStars[i];
+     if(source.w<=0.){continue;}
+     l+=1.68*g.stars[3u*i+1u].rgb*source.w*bowPair(dot(view,source.xyz));
+   }
+ }
  if(g.bowTrim.y>0.&&g.bounce.x>0.&&g.moon.z>0.){
    let moon=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
    let arc=bowPair(dot(view,moon));
@@ -76,4 +83,45 @@ fn fixtureReflection(p:vec3f,ray:vec3f,rough:f32)->vec3f{
    sum+=tint*cone*energy*response;
  }
  return sum;
+}
+
+// The lamps illuminate the water volume independently of the visible
+// fixture, lens flare and aerial mist. Use the same liquid index as
+// fallsFS, including spatially stirred blends. Mercury is opaque.
+fn beamTransmission(liquid:f32)->f32{
+  if(liquid==0.||liquid==7.||liquid==9.){return 1.;}
+  if(liquid==1.||liquid==16.){return .64;}
+  if(liquid==3.||liquid==6.||liquid==15.){return .19;}
+  if(liquid==10.||liquid==13.||liquid==14.){return .11;}
+  return 0.;
+}
+
+fn backlitCurtain(p:vec3f,view:vec3f,air:f32,depth:f32,clump:f32,strands:f32,pixel:f32)->vec3f{
+  let focus=g.lampWater.z;
+  let contrast=g.lampWater.w*(1.-smoothstep(.04,.72,pixel));
+  let fold=max(.23,1.+contrast*((clump-.5)*1.25+(strands-.5)*1.15));
+  let span=clamp(depth*fold,.016,.76);
+  let tau=g.lampWater.y*(.93+6.28*air)*span;
+  let scattered=(1.-exp(-tau))*exp(-.53*tau);
+  let tint=exp(-span*g.tint.w*max(vec3f(.018),1.08-g.tint.rgb));
+  var sum=vec3f(0.);
+  for(var j=0u;j<3u;j++){
+    let src=g.lamps[j*3u];
+    if(src.w<=0.){continue;}
+    let aim=g.lamps[j*3u+1u];
+    let trim=g.lamps[j*3u+2u];
+    let diff=lampVector(j,p);
+    let d2=max(.0001,dot(diff,diff));
+    let incoming=-diff*inverseSqrt(d2);
+    let through=dot(incoming,view);
+    if(through<=0.){continue;}
+    let aperture=select(smoothstep(aim.w,aim.w+(1.-aim.w)*trim.w,dot(aim.xyz,incoming)),1.,aim.w<-.99999);
+    // Henyey–Greenstein forward lobe. The finite source radius
+    // broadens the phase function near the water and caps irradiance.
+    let range=d2+trim.z*trim.z;
+    let g0=focus*sqrt(d2/range);
+    let phase=(1.-g0*g0)/(12.56637*pow(max(.01,1.+g0*g0-2.*g0*through),1.5));
+    sum+=g.lampWhite[j].rgb*(src.w*aperture/range)*phase*smoothstep(0.,.36,through);
+  }
+  return g.lampWater.x*sum*scattered*tint*fold;
 }

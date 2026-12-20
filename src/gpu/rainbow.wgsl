@@ -23,13 +23,14 @@ fn prismColumn(dir:vec3f,stop:f32)->vec2f {
     density=mix(1.,smoothstep(.25,.73,billow+.19*(flecks-.5))*1.48,g.prismCenter.w);
   }
   let occlusion=.27+.73*shadow(p);
-  let water=openWater();
-  let mist=path*spray*water*density;
-  let coverage=mist*occlusion+rain*(.58+.42*density);
+  let mist=path*spray*bowFluid()*density;
+  // Only the primary owns the shadow map. A companion can illuminate
+  // the same droplets from the other side of a ridge.
+  let coverage=mist*vec2f(occlusion,1.)+rain*(.58+.42*density);
   // Near the front pool the opaque depth is the bed. Prevent an arc from
   // shining up through the water in grazing views.
   let air=smoothstep(-.18,.22,p.y);
-  return vec2f(1.-exp(-coverage*g.prismSource.w),air);
+  return (1.-exp(-coverage*g.prismSource.w))*air;
 }
 
 // Seven samples interpolate between the red, green and violet caustics.
@@ -113,17 +114,28 @@ fn prismPair(view:vec3f,axis:vec3f,tint:vec3f,strength:f32,pixel:f32)->vec4f {
   return vec4f((output*polar+vec3f(inside))*strength*tint,dark*smoothstep(0.,.62,strength));
 }
 
+fn companionPrisms(view:vec3f,pixel:f32)->vec4f {
+  var colors=vec4f(0.);
+  for(var i=0u;i<2u;i++){
+    let source=g.bowStars[i];
+    if(source.w<=0.){continue;}
+    colors+=prismPair(view,source.xyz,g.stars[3u*i+1u].rgb,source.w,pixel);
+  }
+  return colors;
+}
+
 fn mistPrism(c:vec3f,uv:vec2f)->vec3f{
   if(g.prismSource.w<=0.||g.bowOne.w<=0.){return c;}
   let power=g.droplet.w*smoothstep(0.,.115,g.sun.y);
   let lunar=select(0.,g.bounce.x*g.bowTrim.y*.72,g.moon.z>0.);
-  if(max(power,lunar)<=.0001){return c;}
+  let companions=g.bowStars[0].w+g.bowStars[1].w;
+  if(max(power,lunar)<=.0001&&companions<=.0001){return c;}
   let screenUV=passUV(uv);
   let dir=ray(screenUV);
   let surface=g.inv*vec4f(screenUV*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
   let stop=distance(surface.xyz/surface.w,g.eye.xyz);
   let column=prismColumn(dir,stop);
-  let weight=column.x*column.y;
+  let weight=select(column.x,column.y,companions>.0001);
   if(weight<.0001){return c;}
   let pixel=length(ray(passUV(uv+vec2f(0.,1./g.screen.y)))-dir);
   let tint=mix(vec3f(1.),solarColor()/5.4,.39);
@@ -131,6 +143,9 @@ fn mistPrism(c:vec3f,uv:vec2f)->vec3f{
   if(lunar>.0001){
     let moon=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
     colors+=prismPair(-dir,moon,vec3f(.58,.79,1.),lunar,pixel);
+  }
+  if(companions>.0001){
+    colors=colors*(column.x/weight)+companionPrisms(-dir,pixel);
   }
   let shade=1.-min(.64,weight*colors.w*sat(g.bowOne.w)*.64);
   let spectral=gradeLayer(colors.rgb,Z_SPRAY,g.prismCenter.y,1.,0.,uv*g.screen.xy);

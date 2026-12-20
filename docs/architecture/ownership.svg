@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="226" viewBox="0 0 900 226" role="img" aria-labelledby="title desc">
-  <title id="title">Cascɐdè runtime ownership</title>
+  <title id="title">WaterfallSim runtime ownership</title>
   <desc id="desc">CascadeLab owns Lab. Lab manages the frame loop, audio, detector and a Stage. Each Stage owns a CameraRig, a Simulation and a Renderer.</desc>
   <defs>
     <linearGradient id="deep" x2=".7" y2="1">

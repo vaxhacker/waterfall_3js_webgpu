@@ -31,14 +31,14 @@ kbd {
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: 4px;
 }
-@media (max-width: 1290px) {
+@media (max-width: 1730px) {
   kbd { display: none; }
 }
 @media (max-width: 1090px) {
   button { padding: 0 7px; font-size: var(--ui-detail); }
   svg { display: none; }
 }
-@media (max-width: 710px) {
+@media (max-width: 870px) {
   button { width: 34px; padding: 0; }
   svg { display: block; width: 21px; }
   span { display: none; }
@@ -54,8 +54,39 @@ kbd {
 @media (max-width: 1440px) {
   :host([kind='color']) kbd {display:none;}
 }
-@media (max-width: 1360px) {
+@media (max-width: 1520px) {
   :host([kind='color']) button { width: 34px; padding: 0; }
   :host([kind='color']) svg {display:block;width:22px;}
   :host([kind='color']) span {display:none;}
+}
+
+@media (max-width: 1600px) {
+  :host([kind='simulation']) kbd {display:none;}
+}
+@media (max-width: 1640px) {
+  :host([kind='simulation']) button { width: 34px; padding: 0; }
+  :host([kind='simulation']) svg {display:block; width:21px;}
+  :host([kind='simulation']) span {display:none;}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink { transition: fill 260ms linear; }
+  .level { transition: height 50ms linear, y 50ms linear; }
+}
+@media (max-width: 1210px) {
+  :host([kind='input']) button { width: 34px; padding: 0; }
+  :host([kind='input']) svg { display: block; width: 21px; }
+  :host([kind='input']) span { display: none; }
+}
+/* Preserve the title beside the five launchers as panels fold to icons. */
+@media (min-width: 1091px) and (max-width: 1730px) {
+  :host([kind]) button { padding-inline: 5px; gap: 5px; }
+  :host([kind]) svg { width: 19px; }
+}
+@media (max-width: 870px) {
+  :host([kind]) button { width: 29px; }
+  :host([kind]) svg { width: 18px; }
+}
+@media (max-width: 375px) {
+  :host([kind]) button { width: 25px; }
+  :host([kind]) svg { width: 16px; }
 }

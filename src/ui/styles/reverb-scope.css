@@ -1,0 +1,74 @@
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(54px, 1fr) auto auto;
+  gap: 5px;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 8px 12px;
+  color: #c2d5e0;
+  border: 2px solid #0a0d14;
+  border-radius: 5px;
+  background:
+    linear-gradient(157deg, #d5efff0b 0 32%, transparent 32.5%),
+    linear-gradient(#08151d, #091321);
+  box-shadow: inset 0 3px 8px #0009, 0 1px 1px #e9faff4d;
+  font: 12px/1.2 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+header,
+footer,
+.scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.impulse { color: #80f9da; }
+.extension { color: var(--amber); }
+b {
+  font-size: 14px;
+  font-weight: 600;
+  text-shadow: 0 0 10px color-mix(in srgb, currentColor 38%, transparent);
+}
+footer b { color: #ecf8ff; }
+.plot {
+  position: relative;
+  border: 1px solid #729db34a;
+  background:
+    linear-gradient(#afd6fd13 1px, transparent 1px) 0 0 / 100% calc(100% / 3),
+    linear-gradient(90deg, #afd6fd26 1px, transparent 1px) 0 0 / 25%,
+    linear-gradient(90deg, #afd6fd0b 1px, transparent 1px) 0 0 / 5%;
+}
+svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke: currentColor;
+}
+.fill {
+  fill: currentColor;
+  opacity: .18;
+  stroke: none;
+}
+.bars { opacity: .4; }
+.outline { fill: url(#shade); stroke-width: 1.5; }
+.reflection { color: #e5d0ff; stroke-width: 3; }
+.guide { stroke-width: 2; stroke-dasharray: 5 2; }
+.scale {
+  font-size: 10px;
+  color: #b3c4cf;
+}
+@container (width < 260px) {
+  header, footer { font-size: 11px; }
+  b { font-size: 12px; }
+}
+@media (forced-colors: active) {
+  .plot { border-color: CanvasText; }
+  .guide { stroke: Highlight; }
+}

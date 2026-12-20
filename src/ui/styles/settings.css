@@ -52,15 +52,42 @@ button.pin[aria-pressed='true'] svg {
   background: #e8eeee;
   border-radius: 50%;
 }
-[aria-pressed='true'] .switch {
+:is([aria-pressed='true'], [aria-checked='true']) .switch {
   justify-content: end;
   background: var(--aqua);
 }
-[aria-pressed='true'] .switch:before {
+:is([aria-pressed='true'], [aria-checked='true']) .switch:before {
   background: #142020;
 }
 small {
   font-size: var(--ui-detail);
   line-height: 1.55;
   color: var(--ui-muted);
+}
+
+.device-choice {
+  display:grid;
+  gap:4px;
+  align-self:center;
+  min-width:0;
+}
+.device-choice label {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  font-size:var(--ui-detail);
+  gap:5px;
+}
+.device-choice select {
+  appearance:auto;
+  font:inherit;
+  min-width:0;
+  flex:1 0 74px;
+  min-height:28px;
+  padding-inline:6px;
+  background:var(--desk-field-bg, #102127);
+  color:var(--desk-field-ink, #dbfbf8);
+  border:var(--ui-stroke);
+  border-radius:var(--ui-radius);
+  cursor:pointer;
 }

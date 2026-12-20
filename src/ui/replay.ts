@@ -1,3 +1,4 @@
+import { exportName } from '../brand'
 import './progress'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
@@ -183,7 +184,7 @@ export class InstantReplay extends LitElement {
       if (this.capture !== capture) return
       const result = capture.buffer.clip(capture.width, capture.height)
       if (!result) throw Error()
-      const clip = new MediaFile(result.file, `Cascɐdè-replay-${Date.now()}.webm`, result.seconds)
+      const clip = new MediaFile(result.file, exportName('webm', 'replay'), result.seconds)
       this.disarm()
       this.clearClip()
       this.clip = clip
@@ -266,7 +267,7 @@ export class InstantReplay extends LitElement {
             this.player!.playbackRate = this.speed
           }}
         >
-          ${[0.25, 0.5, 1].map((n) => html`<option ?selected=${n === this.speed} value=${n}>${n}×</option>`)}
+          ${[0.25, 0.5, 1].map((n) => html`<option .selected=${n === this.speed} value=${n}>${n}×</option>`)}
         </select>
       </div>
       <small

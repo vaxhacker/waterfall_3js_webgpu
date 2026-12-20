@@ -1,4 +1,8 @@
+import { neonTour } from './neon-tour'
+import { manchester } from './manchester'
 import { livingScore } from './living-score'
+import { prismsOfWinter } from './prisms-of-winter'
+import { hempForest } from './hemp-tour'
 import { reverseLabel } from './reverse-label'
 import { rainCamera } from './rain-camera'
 import { afterRain } from './rainbow-tour'
@@ -82,4 +86,8 @@ export const reels = [
   { name: 'The Rain Camera', scenes: rainCamera },
   { name: 'Reverse Label', scenes: reverseLabel },
   { name: 'Living Score', scenes: livingScore },
+  { name: 'Hemp Forest', scenes: hempForest },
+  { name: 'Prisms of Winter', scenes: prismsOfWinter },
+  { name: 'Neon Current', scenes: neonTour },
+  { name: 'Future Sound of Manchester', scenes: manchester },
 ]

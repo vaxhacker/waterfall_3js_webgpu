@@ -26,8 +26,9 @@ const { outputFiles } = await build({
    export * from './src/sim/industrial'
    export {sprayBank} from './src/ui/whitewater'
    export {millBank} from './src/ui/industrial'
-   export {idleBank} from './src/ui/idle'
-   export {nightBank,skyTerminalBank} from './src/ui/night'
+   export {saverLayers} from './src/ui/saver-layers'
+   export {saverPrograms,saverResets} from './src/sim/saver-programs'
+   export {skyTerminalBank} from './src/ui/night'
    export {webBank} from './src/ui/vr-world'
    export {airBank} from './src/ui/airjet'
    export {checkerBank} from './src/ui/checker'
@@ -68,12 +69,19 @@ for (const [bank, dials, pack, size] of [
   [m.orbitBank, m.orbits, m.orbitUniforms, 16],
   [m.checkerBank, m.checker, (s) => m.checkerUniforms(s, new Simulation().syncChecker(s)), 20],
   [m.webBank, m.webWorld, m.webWorldUniforms, 36],
-  [m.idleBank, m.idle, m.idleUniforms, 48],
   [
-    m.nightBank,
-    { controls: { ...m.saver.controls, ...m.night.controls }, advice: { ...m.saver.advice, ...m.night.advice } },
-    (s) => [...m.saverUniforms(s), ...m.nightUniforms(s)],
-    48,
+    {
+      title: 'Screen Saver Control',
+      fields: [],
+      groups: m.saverLayers,
+      recipes: { ...m.saverResets, ...Object.fromEntries(m.saverPrograms.map(item => [item.name, item.patch])) },
+    },
+    {
+      controls: { ...m.idle.controls, ...m.saver.controls, ...m.night.controls },
+      advice: { ...m.idle.advice, ...m.saver.advice, ...m.night.advice },
+    },
+    (s) => [...m.idleUniforms(s), ...m.saverUniforms(s), ...m.nightUniforms(s)],
+    96,
   ],
   [m.skyTerminalBank, m.terminal, m.nightUniforms, 28],
 ]) {

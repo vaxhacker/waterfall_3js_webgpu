@@ -9,7 +9,9 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { preset, presets, withLiquid } from './src/sim/settings'
       export { Simulation } from './src/sim/dynamics'
-      export { pickRiver, riverAt, riverPoint, riverCeiling } from './src/sim/channel'
+      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, stationVelocity } from './src/sim/channel'
+      export { jetSection } from './src/sim/nappe'
+      export { riverFlow } from './src/sim/discharge'
       export { whirlField, whirlAt } from './src/sim/whirlpool'
       export { grainRestitution } from './src/sim/sand'
       export { fieldKey } from './src/gpu/field'
@@ -35,6 +37,10 @@ const {
   riverAt,
   riverPoint,
   riverCeiling,
+  lipDraft,
+  stationVelocity,
+  jetSection,
+  riverFlow,
   whirlAt,
   whirlField,
   grainRestitution,
@@ -85,9 +91,9 @@ test('the river adds terrain once and reshapes it without rebuilding the pool on
   )
 })
 
-test('the moving river bed keeps ten centimetres of draft at the waterfall lip', () => {
+test('an independent river keeps its legacy ten centimetres of draft at the waterfall lip', () => {
   for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
-    const s = { ...scene, waterfallShape, fallStrength: 100 }
+    const s = { ...scene, riverLinked: false, waterfallShape, fallStrength: 100 }
     for (const u of [-0.31, 0, 0.31]) {
       const { x, y, z } = riverPoint(s, 0, u)
       const hit = riverAt(s, x, z)
@@ -457,4 +463,93 @@ test('bank, lip and head stay invertible at extreme widths, lengths and deflecti
               }
             }
           }
+})
+
+test('a wake remembers the distance already travelled through speed changes, stops and reversals', () => {
+  const s = { ...openRiver, riverShear: 0, meander: 0, riverVelocity: 3, riverLength: 18 }
+  const sim = new Simulation()
+  const w = sim.riverWakes
+  const step = (n, current) => {
+    for (let i = 0; i < n; i++) sim.tick({ ...s, riverVelocity: current })
+  }
+  const expected = (d) => {
+    const p = riverPoint(s, d, 0.22)
+    assert.ok(Math.hypot(w.data[0] - p.x, w.data[1] - p.z) < 2e-6, JSON.stringify([d, p, ...w.data.slice(0, 2)]))
+  }
+  w.hit(riverPoint(s, 6, 0.22), 0, 0.6)
+  step(60, 3)
+  expected(4.5)
+  step(60, 0)
+  expected(4.5)
+  step(30, -2)
+  expected(5)
+  assert.equal(w.data[2], 0)
+  assert.equal(w.data[3], Math.fround(.6))
+})
+
+test('curved river wakes follow the bank lane and keep independent state after a copy or ring wrap', () => {
+  const s = { ...openRiver, waterfallShape: 'Horseshoe', fallStrength: 100, meander: -1.4, riverVelocity: 1.5 }
+  const w = new Simulation().riverWakes
+  const c = new Simulation().riverWakes
+  const hit = (d, u) => w.hit(riverPoint(s, d, u), 0, .3)
+  hit(3.91, .34)
+  for (let i = 0; i < 65; i++) w.advance(s, i / 120, 1 / 120)
+  const a = riverAt(s, w.data[0], w.data[1])
+  assert.ok(a && a.d < 3.91 && Math.abs(a.u - .34) < 1e-6)
+  c.copy(w)
+  c.advance(s, .55, 1 / 120)
+  assert.notDeepEqual(c.data, w.data)
+  w.advance(s, .55, 1 / 120)
+  assert.deepEqual(c.data, w.data)
+  for (let i = 0; i < 8; i++) hit(4.8 + i, -.24)
+  w.advance(s, .56, 1 / 120)
+  const b = riverAt(s, w.data[0], w.data[1])
+  assert.ok(b && b.d > 11.76 && Math.abs(b.u + .24) < 1e-6)
+  w.clear()
+  assert.ok(w.data.every(x => !x))
+})
+
+test('linked flow accounts for bank drag, shoals and narrowing from the river to the lip', () => {
+  const lanes = 1024
+  let count = 0
+  for (const [index, { name }] of presets.entries()) {
+    const s = preset(index)
+    if (!s.riverEnabled || !s.riverLinked) continue
+    const q = riverFlow(s) * (1 - s.freeze / 100) * s.fallDirection
+    if (q === 0) continue
+    for (const d of [.73 * s.riverLength, Math.min(6, .5 * s.riverLength), 2, 1, 0]) {
+      let prev = riverPoint(s, d, -.5)
+      let flux = 0
+      for (let i = 0; i < lanes; i++) {
+        const u = (i + .5) / lanes - .5
+        const p = riverPoint(s, d, u)
+        const right = riverPoint(s, d, (i + 1) / lanes - .5)
+        const sample = riverAt(s, p.x, p.z)
+        assert.ok(sample && sample.height > sample.bed, name)
+        assert.ok(Math.abs(sample.vz - stationVelocity(s, d, u).vz) < 1e-5, name)
+        flux += (sample.height - sample.bed) * (sample.vz * (right.x - prev.x) - sample.vx * (right.z - prev.z))
+        prev = right
+      }
+      assert.ok(Math.abs(flux / q - 1) < 2e-5, JSON.stringify({ name, d, q, flux }))
+      count++
+    }
+  }
+  assert.ok(count >= 100)
+})
+
+test('a linked sill joins jet depth and launch speed, limiting excavation in extreme scenes', () => {
+  for (const waterfallShape of ['Natural', 'Horseshoe', 'Victoria']) {
+    const s = { ...scene, waterfallShape, fallStrength: 100 }
+    const p = riverPoint(s, 0, .43)
+    const launch = jetSection(s, 0)
+    const sample = riverAt(s, p.x, p.z)
+    assert.ok(Math.abs(p.y - sample.bed - launch.depth) < 1e-6)
+    assert.ok(Math.abs(sample.vz - launch.speed) < 1e-6)
+    assert.ok(Math.abs(stationVelocity({ ...s, fallDirection: -1 }, 0, .43).vz + launch.speed) < 1e-6)
+  }
+  assert.equal(lipDraft({ ...scene, flow: 0 }), .1)
+  const fast = {...scene, flow: 24, lip: .2, reach: .3, gravity: .5, riverWidth: 8, riverDepth: 2}
+  assert.equal(lipDraft(fast), 1.85)
+  assert.ok(Math.abs(stationVelocity(fast, 0, .4).vz) <= 32)
+  assert.equal(stationVelocity({ ...fast, freeze: 100 }, 0, .4).vz, 0)
 })

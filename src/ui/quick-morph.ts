@@ -1,7 +1,7 @@
 import dialogStyles from './styles/dialog.css'
 import quickMorphStyles from './styles/quick-morph.css'
 import { foundation } from './foundation'
-import { transitionDuration } from '../sim/transition'
+import { morphRecipes, transitionDefaults, transitionDuration } from '../sim/transition'
 import { html, LitElement, nothing } from 'lit'
 import { presets } from '../sim/settings'
 import {
@@ -14,18 +14,26 @@ import {
 import { action } from './shared'
 import { emit } from './fields'
 import type { Preview } from './browser'
-import './morph'
+import { morphBase } from './morph'
+import './preset-picker'
 
 export interface MorphRequest {
   index: number
   options: SlideOptions
 }
+const timed = (name: keyof typeof morphRecipes, mode: 'Soft morph' | 'Cascade morph', out: number, entrance: number) => ({
+  ...morphBase, ...morphRecipes[name], mode, out, in: entrance,
+})
 const recipes = {
-  Glass: { mode: 'Soft morph', out: 1.25, in: 1.25, warp: 0, feather: 95, swirl: 0 },
-  Surge: { mode: 'Cascade morph', out: 0.25, in: 0.55, warp: 62, feather: 34, swirl: 10 },
-  Whirlpool: { mode: 'Cascade morph', out: 1.1, in: 1.6, warp: 85, feather: 68, swirl: -85 },
-  Drift: { mode: 'Soft morph', out: 2.5, in: 4, warp: 17, feather: 98, swirl: 24 },
-} as const
+  Glass: timed('Glass', 'Soft morph', 1.25, 1.25),
+  Surge: timed('Surge', 'Cascade morph', 0.25, 0.55),
+  Whirlpool: timed('Whirlpool', 'Cascade morph', 1.1, 1.6),
+  Drift: timed('Drift', 'Soft morph', 2.5, 4),
+  'Liquid light': timed('Liquid light', 'Cascade morph', 1.35, 1.8),
+  'Foam cut': timed('Foam cut', 'Soft morph', 0.45, 0.65),
+  'Tidal glass': timed('Tidal glass', 'Soft morph', 2.1, 2.6),
+  'Prism rush': timed('Prism rush', 'Cascade morph', 0.7, 1.15),
+}
 
 export class QuickMorph extends LitElement {
   static override properties = { draft: { state: true } }
@@ -33,13 +41,11 @@ export class QuickMorph extends LitElement {
   private demo = defaultSlides
   private target = 0
   private stop: (() => void) | undefined
-  private active = ''
   private live = false
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
   }
-  private setOptions(patch: Partial<SlideOptions>, name = '') {
-    this.active = name
+  private setOptions(patch: Partial<SlideOptions>) {
     this.draft = { ...this.draft, ...patch, hold: 0 }
     const speed = Math.min(1, 3 / (this.draft.in + this.draft.out))
     this.demo = {
@@ -105,18 +111,15 @@ export class QuickMorph extends LitElement {
         ${action('close', 'Close quick morph', () => this.close())}
       </header>
       ${this.live ? html`<canvas width="320" height="180" aria-label="Morph preview"></canvas>` : nothing}
-      <div class="row">
-        ${Object.entries(recipes).map(
-          ([name, options]) =>
-            html`<button
-              aria-pressed=${name === this.active}
-              title=${`${options.mode} · ${options.out + options.in} seconds`}
-              @click=${() => this.setOptions(options, name)}
-            >
-              ${name}
-            </button>`,
-        )}
-      </div>
+      <preset-picker subject="Quick morph" compact instant
+        hint="Set the transition, timing and shape for this preview. Start morph takes it live."
+        .recipes=${recipes}
+        .settings=${{ ...transitionDefaults, ...draft }}
+        @tune=${(e: CustomEvent<Partial<SlideOptions>>) => {
+          e.stopPropagation()
+          this.setOptions(e.detail)
+        }}
+      ></preset-picker>
       <select
         aria-label="Quick transition"
         @change=${(e: Event) => this.setOptions({ mode: (e.target as HTMLSelectElement).value as Transition })}
@@ -141,7 +144,7 @@ export class QuickMorph extends LitElement {
             )
       }
       <morph-controls
-        expanded
+        quick expanded
         .options=${draft}
         @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.setOptions(e.detail)}
       ></morph-controls>

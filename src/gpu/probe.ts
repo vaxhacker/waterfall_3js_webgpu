@@ -73,10 +73,10 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   }
   if (id === 104)
     return {label: 'CRT monitor',detail: `${s.crtLines} lines · ${s.crtPower}× phosphor`}
-  if (id === 103) {
+  if (id === 103 || id === 110) {
     const { ior, mirror } = sphereOptics(s)
     return {
-      label: 'Suspended sphere',
+      label: id === 103 ? 'Suspended sphere' : Math.round(s.orbHalfTurns) % 2 ? 'Möbius band' : s.orbHalfTurns ? 'Twisted ribbon' : 'Liquid hoop',
       audio: 'Falls',
       detail: `IOR ${ior.toFixed(3)} · ${Math.round(mirror * 100)}% silver`,
       target: 'Water',
@@ -168,6 +168,7 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     51: 'Skipping stone',
     81: 'Ball',
     82: 'Oil drum',
+    83: 'Rubber duck',
     61: 'Flying toaster',
     62: 'Buttered toast',
   }
@@ -316,8 +317,11 @@ export class PixelProbe {
       const materials = masks ? readZoneWeights(new Uint8Array(buf, 20, 4), new Uint8Array(buf, 24, 4)) : undefined
       const p = world(z)
       // The pool composites over the opaque pass without writing depth.
-      const pool = valid && foam >= 0 && ((alpha > 1 && alpha <= 1.25) || distance < eye.distanceTo(p))
-      if (pool) surface.y += (wave * s.ripple) / 100
+      const film = s.hardFloor && valid ? sim.floor?.sample(surface.x, surface.z, 1) ?? 0 : 0
+      const pool = valid && foam >= 0 && (s.hardFloor
+        ? film >= 0.0001 && alpha >= 1 && alpha <= 1.25
+        : (alpha > 1 && alpha <= 1.25) || distance < eye.distanceTo(p))
+      if (pool && !s.hardFloor) surface.y += (wave * s.ripple) / 100
       const pos = pool ? surface : p
       // Resolve a picked nozzle against the same camera that supplied
       // the depth sample. Keep a little clearance for animated chop.
@@ -340,8 +344,13 @@ export class PixelProbe {
         detail = `${(body.radius * 200).toFixed(1)} cm · ${body.v.length().toFixed(2)} m/s`
       } else if (pool) {
         zone = 'Pool'
-        label = '≈ ' + s.liquid + ' · pool'
-        detail = `${velocity.toFixed(2)} m/s ↑ · ${Math.round(foam * 100)}% foam`
+        label = '≈ ' + s.liquid + (s.hardFloor ? ' · hard floor' : ' · pool')
+        detail = s.hardFloor
+          ? `${(film * 100).toFixed(2)} cm deep · ${s.floorDrain.toFixed(0)}% drains open`
+          : `${velocity.toFixed(2)} m/s ↑ · ${Math.round(foam * 100)}% foam`
+      } else if (s.hardFloor && tag === 91) {
+        label = '≈ ' + s.bed + ' · hard floor'
+        detail = 'Exposed floor'
       } else if (z >= 0.999999) {
         zone = 'Sky'
         label = 'Sky'

@@ -1,0 +1,7 @@
+:host {
+  display: block;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #0c1115, 0 1px 0 2px #bec8db73;
+}
+svg { display: block; width: 100%; }

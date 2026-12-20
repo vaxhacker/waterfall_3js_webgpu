@@ -1,16 +1,28 @@
 import { html, LitElement, svg } from 'lit'
 import { macroKeys } from '../sim/macro-dials'
-import { mixKey, mixerBuses, busAudible, type Bus } from '../sim/mixer'
-import { bands } from '../sim/zones'
+import { mixerBuses, type SpectrumReader } from '../sim/mixer'
+import type {ScopeReader} from '../gpu/color-scope'
+import {VisibleMeter} from './visible-meter'
 import type { Settings } from '../sim/settings'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import launchStyles from './styles/studio-launch.css'
 
-const channels: readonly Bus[] = ['Falls', 'Field', 'Grains', 'Drone', 'Bells', 'Drums', 'Synth']
+const fallbackColors = ['#444c59','#607885','#8aaabb','#c2d2db','#ecf5f9']
+const idleShape = [4,9,5,14,9,6,3]
 const labels = {
+  simulation: [
+    'Simulation',
+    'N',
+    'Show or hide Simulation. Drag its title to move it. Double-click to fold or expand. Press Home on the title to dock.',
+  ],
   macros: ['Macros', 'K', 'Move several settings with one of eight editable faders or play Macro Sessions.'],
-  color: ['Color', 'G', 'Edit eight hue bands, a palette and the print curve. Use zones and masks to target materials.'],
+  color: [
+    'Color',
+    'G',
+    'Edit eight hue bands, a palette and the print curve. Use zones and masks to target materials.',
+  ],
+  input: ['Input', 'O', 'Use sound or scene activity to move controls. Test a source silently and edit sidechain connections.'],
   mixer: ['Mixer', 'L', `Balance ${mixerBuses.length} channels, shape their tone and adjust the room sends.`],
 } as const
 
@@ -18,6 +30,8 @@ const labels = {
 export class StudioLaunch extends LitElement {
   static override properties = {
     kind: {},
+    spectrum:{attribute:false},
+    scope:{attribute:false},
     settings: { attribute: false },
     expanded: { type: Boolean },
   }
@@ -25,18 +39,66 @@ export class StudioLaunch extends LitElement {
   declare settings: Settings
   declare expanded: boolean
   declare kind: keyof typeof labels
+  declare spectrum?:SpectrumReader
+  declare scope?:ScopeReader
+  private swatches:readonly string[]=fallbackColors
+  private readonly bins = new Float32Array(7)
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
+  private retrieving=false
+  private retry=0
+  private readonly redraw=()=>this.requestUpdate()
+  private readonly meter = new VisibleMeter(this, 55, ()=>this.kind==='mixer' && !!this.spectrum && !this.motion.matches, ()=>{
+    if(!this.spectrum?.('Master',this.bins))this.bins.fill(0)
+    this.requestUpdate()
+  })
+  private readonly colors = new VisibleMeter(this, 325, ()=>this.kind==='color' && !!this.scope && !this.motion.matches, ()=>void this.readSwatches())
+  override connectedCallback(){
+    super.connectedCallback()
+    this.motion.addEventListener('change',this.redraw)
+  }
+  override disconnectedCallback(){
+    this.motion.removeEventListener('change',this.redraw)
+    super.disconnectedCallback()
+  }
+  // Use the same small GPU histogram as Color. Slow reads can't accumulate
+  // or trigger a top-level update, and the render loop never waits on us.
+  private async readSwatches(){
+    if(!this.scope || this.retrieving || performance.now()<this.retry)return
+    this.retrieving=true
+    const read=this.scope
+    try{
+      const sample=await read()
+      if(sample?.samples && read===this.scope && this.colors.shown && sample.swatches.some((v,i)=>v!==this.swatches[i])){
+        this.swatches=sample.swatches
+        this.requestUpdate()
+      }
+    } catch {
+      this.retry=performance.now()+5000
+    }finally{this.retrieving=false}
+  }
   private symbol() {
     const s = this.settings
-    if (this.kind === 'color') {
-      return bands.map(id => svg`<rect x=${1 + (id - 1) * 3.35} y=${2 + Math.abs(id - 4.5) * 0.7}
-        width="3" height=${13 - Math.abs(id - 4.5) * 1.4} rx="1.5"
-        fill=${'hsl(' + s[`eq${id}Center`] + ' 92% 62%)'} opacity=${s.gradeBypass || s[`eq${id}Bypass`] ? .45 : 1}/>`)
+    if (this.kind === 'input') {
+      return svg`<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 8h4l2-5 3 12 3-11 2 4h7m-3-3 3 3-3 3M26 2v13"/>
+      </g>`
     }
-    if (this.kind === 'mixer') {
-      return channels.map((id, i) => {
-        const ratio = busAudible(s, id) ? (s[mixKey(id, 'Dry')] + 60) / 66 : 0
-        const h = 1 + ratio * [8, 13, 7, 16, 12, 9, 5][i]!
-        return svg`<rect x=${1 + i * 3.9} y=${16 - h} width="2.55" height=${h} rx=".85" fill="currentColor"/>`
+    if (this.kind === 'simulation') {
+      return svg`<g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
+        <path d="M3 3h4m5 0h13M3 8.5h13m5 0h4M3 14h7m5 0h10"/>
+        <circle cx="9.5" cy="3" r="2"/><circle cx="18.5" cy="8.5" r="2"/><circle cx="12.5" cy="14" r="2"/>
+      </g>`
+    }
+    if (this.kind === 'color') {
+      const shades = this.scope && !this.motion.matches ? this.swatches : fallbackColors
+      return shades.map((value,i)=>svg`<rect class="ink" x=${.6+i*5.4} y=${2.2+Math.abs(i-2)*.95}
+        width="4.7" height=${12.6-Math.abs(i-2)*1.9} rx="1.25" fill=${value} stroke="currentColor" stroke-opacity=".52" stroke-width=".48"/>`)
+    }
+    if(this.kind==='mixer'){
+      const live=!!this.spectrum && !this.motion.matches && this.meter.shown
+      return idleShape.map((rest,i)=>{
+        const h = live ? Math.max(1.2,this.bins[i]!*15.25) : rest
+        return svg`<rect class="level" x=${1+i*3.9} y=${16-h} width="2.55" height=${h} rx=".85" fill="currentColor"/>`
       })
     }
     return macroKeys.map(

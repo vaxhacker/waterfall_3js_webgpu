@@ -1,3 +1,4 @@
+import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
 import { guard } from 'lit/directives/guard.js'
@@ -102,6 +103,7 @@ export class TourEditor extends LitElement {
   declare index: number
   declare settings?: Settings
   declare activeTour?: Tour
+  private fileRevision = 0
   private source: Tour | null = tours[0]!
   constructor() {
     super()
@@ -152,6 +154,7 @@ export class TourEditor extends LitElement {
   }
   private add(capture = false) {
     const item = cue(presets[this.index]!.name)
+    item.keepVolume = !capture
     if (capture && this.settings) item.settings = structuredClone(this.settings)
     this.updateDraft({ cues: [...this.draft.cues, item] })
     this.activeCue = this.draft.cues.length - 1
@@ -183,7 +186,7 @@ export class TourEditor extends LitElement {
         aria-label=${`${label} seconds ${i + 1}`}
         min=${key === 'hold' ? minHold(item) : 0}
         max=${key === 'hold' ? 180 : 10}
-        step=".1"
+        step=".01"
         .value=${String(item[key])}
         @change=${(e: Event) => this.edit(i, { [key]: (e.target as HTMLInputElement).valueAsNumber })}
     /></label>`
@@ -220,6 +223,15 @@ export class TourEditor extends LitElement {
       <div class="row">
         ${this.number(i, 'hold')}${item.mode === 'Cut' ? nothing : html`${this.number(i, 'out')}${this.number(i, 'in')}`}
       </div>
+      <label class="level">
+        Master volume
+        <select aria-label=${`Master volume on cue ${i+1}`}
+          aria-description="Keep the listener’s current volume or load the level saved with this scene. Channel balances always follow the scene."
+          @change=${(e:Event) => this.edit(i,{keepVolume:(e.currentTarget as HTMLSelectElement).value==='keep'})}>
+          <option value="keep" .selected=${!!item.keepVolume}>Keep current volume</option>
+          <option value="scene" .selected=${!item.keepVolume}>Use scene volume</option>
+        </select>
+      </label>
       <label class="wait">
         <input
           type="checkbox"
@@ -308,10 +320,26 @@ export class TourEditor extends LitElement {
       <div id="edit" ?hidden=${!this.editing}>${this.editing ? this.editor() : nothing}</div>
     `
   }
+  private async read(file: File) {
+    const revision = ++this.fileRevision
+    const { draft, json } = this
+    const current = () => this.isConnected && this.editing && this.fileRevision === revision &&
+      draft === this.draft && json === this.json
+    try {
+      const text = await readJSON(file)
+      if (!current()) return
+      const tour = parseTour(text)
+      this.replace(tour)
+      this.json = JSON.stringify(tour, null, 2)
+      this.message = 'Opened “' + tour.name + '”. Save keeps it in this browser.'
+    } catch (error) {
+      if (current()) this.message = 'Could not open tour. ' + String(error)
+    }
+  }
   private editor() {
     return html`<div class="row edit">
         <button
-          @click=${() => this.replace({ name: 'My tour', loop: true, cues: [cue(presets[this.index]!.name)] })}
+          @click=${() => this.replace({ name: 'My tour', loop: true, cues: [{...cue(presets[this.index]!.name),keepVolume:true}] })}
         >
           New
         </button>
@@ -335,7 +363,7 @@ export class TourEditor extends LitElement {
           @change=${() => this.updateDraft({openMacros: !this.draft.openMacros})}/>
         Open Macros on play
       </label>
-      ${this.message ? html`<div role="status">${this.message}</div>` : nothing}
+      <div class="tour-status" role="status" title=${this.message}>${this.message}</div>
       ${
         this.json === null
           ? nothing
@@ -345,7 +373,8 @@ export class TourEditor extends LitElement {
                 .value=${this.json}
                 @input=${(e: Event) => (this.json = (e.target as HTMLTextAreaElement).value)}
               ></textarea>
-              <div class="row">
+              <div class="transfer">
+                ${jsonFiles({ kind: 'tour', text: () => this.json ?? '', read: file => this.read(file) })}
                 <button
                   @click=${async () => {
                     try {

@@ -70,6 +70,23 @@ test('an authored starting view leaves manual movement free and zero restores au
   assert.equal(rig.radius, auto.radius)
 })
 
+test('the crane over The Gilded Shoal leaves headroom for the lip on the second pass', () => {
+  const s = preset(sceneIndex('The Gilded Shoal'))
+  const rig = new CameraRig()
+  const crest = new Vector3(-0.72, 6.48, -3.26)
+  const keys = new Set()
+  rig.frame(s)
+  // The first breath cycle does not coincide with the peak of the crane.
+  // The highest frame used to be clipped at about 55.5 seconds.
+  for (let frame = 0; frame <= 1200; frame++) {
+    const live = airState(modulate(s, frame / 20), frame / 20)
+    rig.advance(frame ? 1 / 20 : 0, live, keys)
+    rig.update(16 / 9, live.fov, 0, live)
+    const y = crest.clone().applyMatrix4(rig.vp).y
+    assert.ok(y > 0.46 && y < 0.96, 'Crest at ' + y + ' after ' + frame / 20 + ' s')
+  }
+})
+
 test('location shots keep the crest and plunge in view throughout the path', () => {
   for (const [tourName, duration] of [
     ['Twenty falls', 240],

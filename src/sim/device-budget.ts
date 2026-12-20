@@ -28,31 +28,60 @@ export const unrestricted: DeviceLimits = Object.freeze({
   shadows: true,
 })
 
+// Profiles are local ceilings. The lightest one preserves full-size DOM
+// controls while reconstructing a 640 × 360 picture from about 429 × 241.
+const reduced = {
+  ...unrestricted,
+  hdr: false,
+  trace: false,
+  ao: false,
+} as const
+
 export const deviceProfiles = {
+  'Ultra light': {
+    ...reduced,
+    edge: 640,
+    quality: 'Low',
+    fps: 24,
+    target: 24,
+    renderScale: 67,
+    sharpness: 25,
+    shadows: false,
+  },
   Battery: {
-    ...unrestricted,
+    ...reduced,
     edge: 960,
     quality: 'Low',
     fps: 24,
     target: 24,
-    hdr: false,
-    trace: false,
-    ao: false,
     shadows: false,
   },
   Laptop: {
-    ...unrestricted,
+    ...reduced,
     edge: 1280,
     quality: 'Low',
     fps: 30,
     target: 30,
-    hdr: false,
-    trace: false,
-    ao: false,
+  },
+  'Detail 30': {
+    ...reduced,
+    edge: 1920,
+    quality: 'High',
+    fps: 30,
+    target: 30,
+    renderScale: 67,
+    sharpness: 35,
   },
   Balanced: { ...unrestricted, edge: 1920, quality: 'High', fps: 60, target: 60, hdr: false },
   Unrestricted: unrestricted,
 } as const satisfies Record<string, DeviceLimits>
+
+export type DeviceProfile = keyof typeof deviceProfiles
+export const profileNames = Object.keys(deviceProfiles) as DeviceProfile[]
+
+export function profileName(limits: DeviceLimits) {
+  return profileNames.find((name) => sameLimits(deviceProfiles[name], limits)) ?? 'Custom'
+}
 
 export function sameLimits(a: DeviceLimits, b: DeviceLimits) {
   return (Object.keys(unrestricted) as (keyof DeviceLimits)[]).every((k) => a[k] === b[k])
@@ -97,16 +126,22 @@ export function loadLimits(): DeviceLimits | undefined {
 
 // An explicit lightweight start can only lower the user's previous budget.
 // It never persists without a local gesture, and never travels in scene links.
-export function laptopStart(s: DeviceLimits): DeviceLimits {
-  const laptop = deviceProfiles.Laptop
+export function laptopStart(s: DeviceLimits, mode: string | null = null) {
+  const profile = mode === 'ultra'
+    ? deviceProfiles['Ultra light']
+    : mode === 'detail'
+      ? deviceProfiles['Detail 30']
+      : deviceProfiles.Laptop
+  const belowScale = s.renderScale <= profile.renderScale
   return validateLimits({
-    ...laptop,
-    renderScale: s.renderScale,
-    sharpness: s.sharpness,
-    target: s.target && s.target < laptop.target ? s.target : laptop.target,
-    shadows: s.shadows,
-    edge: s.edge && s.edge < laptop.edge ? s.edge : laptop.edge,
-    fps: s.fps && s.fps < laptop.fps ? s.fps : laptop.fps,
+    ...profile,
+    quality: detail.indexOf(s.quality) < detail.indexOf(profile.quality) ? s.quality : profile.quality,
+    renderScale: belowScale ? s.renderScale : profile.renderScale,
+    sharpness: belowScale ? s.sharpness : profile.sharpness,
+    target: s.target && s.target < profile.target ? s.target : profile.target,
+    fps: s.fps && s.fps < profile.fps ? s.fps : profile.fps,
+    shadows: profile.shadows && s.shadows,
+    edge: s.edge && s.edge < profile.edge ? s.edge : profile.edge,
   })
 }
 

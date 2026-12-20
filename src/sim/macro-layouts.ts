@@ -591,7 +591,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'The Silent Bell': cast(
     ['guild', 'ore', 'spill', 'fan', 'vines', 'see', 'sun', 'amber'],
-    'duet', { guild: 'hall', ore: 'drone', vines: 'pluck', sun: 'bells' },
+    'duet', { guild: 'hall', ore: 'drone', vines: 'pluck', sun: 'weave' },
   ),
   'Foxglove Reach': cast(
     ['guild', 'ore', 'rapids', 'current', 'river', 'head', 'notches', 'shade'],
@@ -634,7 +634,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['skip', 'stonewake', 'guild', 'ore', 'pinch', 'fog', 'halos', 'amber'],
     'duet', { skip: 'bubbles', stonewake: 'bells', fog: 'distance' },
   ),
-  '100% Electronica': cast(
+  '300% Electronica': cast(
     ['pulse', 'patternlight', 'fan', 'palm', 'spill', 'fill', 'rim', 'chroma'],
     'syncopation', { pulse: 'sweep', patternlight: 'keys', fan: 'rings', palm: 'trails' },
   ),
@@ -947,7 +947,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'Three Measures of Chalk': cast(
     ['ribbons', 'spill', 'drift', 'crest', 'pool', 'shore', 'polish', 'liftblack'],
-    'duet', { ribbons: 'hall', spill: 'bells', drift: 'bubbles' },
+    'duet', { ribbons: 'hall', spill: 'rings', drift: 'bubbles' },
   ),
   'Red at a Distance': cast(
     ['moon', 'ice', 'frost', 'wirefall', 'crest', 'pool', 'stars', 'night'],
@@ -1242,7 +1242,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'The Other End': cast(
     ['hall', 'tiles', 'glaze', 'fault', 'tubes', 'ripples', 'longlight', 'cobalt'],
-    'nocturne', { hall: 'distance', tiles: 'choir', fault: 'pluck', tubes: 'bells' },
+    'nocturne', { hall: 'distance', tiles: 'choir', fault: 'pluck', tubes: 'transpose' },
   ),
   'The Singing Spine': cast(
     ['machinery', 'alloy', 'mirror', 'cords', 'wirefall', 'longlight', 'fog', 'key'],
@@ -1612,6 +1612,14 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['join', 'orbsize', 'lift', 'stretchorb', 'breathorb', 'prismorb', 'glassorb', 'gloworb'],
     'duet', { lift: 'rings', stretchorb: 'sweep', breathorb: 'scatter', prismorb: 'bells' },
   ),
+  'A Ribbon with One Side': cast(
+    ['edgespin', 'ribbonsail', 'lift', 'dewdrop', 'heavydrops', 'silverorb', 'silverdust', 'prismorb'],
+    'duet', { edgespin: 'sweep', lift: 'drone', dewdrop: 'scatter', heavydrops: 'pluck' },
+  ),
+  'Rain Made of Mirrors': cast(
+    ['orbsize', 'satellites', 'lift', 'silverorb', 'silverdust', 'dewdrop', 'heavydrops', 'gloworb'],
+    'orbit', { satellites: 'rings', lift: 'birds', silverdust: 'scatter', dewdrop: 'bubbles', heavydrops: 'pluck' },
+  ),
   'Nickel Orchard': cast(
     ['orbsize', 'satellites', 'join', 'silverorb', 'orbitdrop', 'lift', 'skin', 'breathorb'],
     'orbit', { satellites: 'pluck', silverorb: 'scatter', orbitdrop: 'sweep', lift: 'rings' },
@@ -1762,5 +1770,99 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Gold at the Outcrop': cast(
     ['seedwash', 'livingpigment', 'cellwall', 'airfall', 'air', 'rain', 'sun', 'amber'],
     'duet', { seedwash: 'decay', livingpigment: 'sweep', cellwall: 'strikes', air: 'keys', rain: 'birds' },
+  ),
+  'Cedar Bank Hemp': cast(
+    ['hemp', 'leaflets', 'bracts', 'flow', 'wind', 'sun', 'mist', 'glow'],
+    'breath', { hemp: 'choir', leaflets: 'focus', flow: 'surge', wind: 'weave', mist: 'distance' },
+  ),
+  'Canopy over Basalt': cast(
+    ['hemp', 'leaflets', 'bracts', 'shade', 'wind', 'focus', 'pollen', 'glow'],
+    'duet', { hemp: 'weave', bracts: 'transpose', shade: 'choir', wind: 'ebb', focus: 'hall' },
+  ),
+  'The Tall Stand': cast(
+    ['wind', 'hemp', 'leaflets', 'bracts', 'sun', 'white', 'focus', 'glow'],
+    'surge', { wind: 'weave', hemp: 'choir', bracts: 'focus', white: 'surge', focus: 'distance' },
+  ),
+  'Northern Lights in Bloom': cast(
+    ['bracts', 'leaflets', 'hemp', 'focus', 'wind', 'shade', 'sun', 'glow'],
+    'nocturne', { bracts: 'focus', leaflets: 'transpose', hemp: 'weave', focus: 'distance', wind: 'ebb' },
+  ),
+  'Indica in the Mist': cast(
+    ['leaflets', 'bracts', 'hemp', 'mist', 'wind', 'focus', 'shade', 'glow'],
+    'breath', { leaflets: 'weave', bracts: 'focus', mist: 'distance', wind: 'ebb', shade: 'choir' },
+  ),
+  'Sativa at Sundown': cast(
+    ['hemp', 'wind', 'bracts', 'leaflets', 'sun', 'mist', 'focus', 'glow'],
+    'duet', { hemp: 'choir', wind: 'weave', bracts: 'focus', sun: 'surge', focus: 'distance' },
+  ),
+  'Four False Suns': cast(
+    ['halo', 'arcs', 'second', 'sunlight2', 'ice', 'airfall', 'longlight', 'glow'],
+    'duet', { halo: 'bells', second: 'drone', ice: 'pluck', airfall: 'surge', longlight: 'trails' },
+  ),
+  'Amber Downpour': cast(
+    ['splitlight', 'doublearc', 'rayveil', 'glitter', 'flow', 'threads', 'comb', 'glow'],
+    'breath', { splitlight: 'bells', rayveil: 'scatter', flow: 'surge', comb: 'bubbles', doublearc: 'drone' },
+  ),
+  'The Crossing on Nysa': cast(
+    ['second', 'sunlight2', 'splitlight', 'doublearc', 'rayveil', 'threads', 'lacefall', 'longlight'],
+    'nocturne', { second: 'chant', sunlight2: 'drone', splitlight: 'transpose', rayveil: 'hall', lacefall: 'ebb' },
+  ),
+  'Midnight Spillway': cast(
+    ['neonRush', 'neonPeaks', 'neonGrid', 'neonInk', 'neonColors', 'neonSunset', 'flow', 'glow'],
+    'surge', { neonRush: 'decay', neonInk: 'keys', neonPeaks: 'drone', neonColors: 'transpose', flow: 'surge' },
+  ),
+  'Coast Road FM': cast(
+    ['neonSunset', 'neonRush', 'palm', 'neonPeaks', 'neonInk', 'neonColors', 'neonGrid', 'wirefall'],
+    'syncopation', { neonRush: 'accent', neonSunset: 'sweep', palm: 'drone', neonPeaks: 'weave', neonColors: 'trails' },
+  ),
+  'Sky Circuit': cast(
+    ['twist', 'neonGrid', 'neonRush', 'neonPeaks', 'neonInk', 'neonColors', 'wirefall', 'glow'],
+    'orbit', { twist: 'keys', neonGrid: 'rings', neonPeaks: 'drone', neonColors: 'scatter', wirefall: 'surge' },
+  ),
+  'Magnetic Coast': cast(
+    ['ghostline', 'mist', 'neonInk', 'neonRush', 'neonPeaks', 'neonColors', 'flow', 'glow'],
+    'negative', { ghostline: 'reverse', mist: 'distance', neonInk: 'attack', neonPeaks: 'drone', flow: 'surge' },
+  ),
+  'A Slower Signal': cast(
+    ['neonRush', 'flow', 'mist', 'neonInk', 'spray', 'neonColors', 'crest', 'glow'],
+    'nocturne', { neonRush: 'pluck', flow: 'ebb', mist: 'hall', neonInk: 'sweep', neonColors: 'drone' },
+  ),
+  'Brïn Éo': cast(
+    ['coldmirror', 'mist', 'lacefall', 'neonRush', 'neonInk', 'shade', 'crest', 'glow'],
+    'breath', { coldmirror: 'bells', mist: 'distance', lacefall: 'ebb', neonRush: 'weave', shade: 'drone' },
+  ),
+  'Fields of Perihelion': cast(
+    ['pollen', 'coldmirror', 'airfall', 'sun', 'mist', 'focus', 'crest', 'glow'],
+    'duet', { pollen: 'transpose', coldmirror: 'keys', airfall: 'surge', sun: 'bells', focus: 'drone' },
+  ),
+
+  // Future Sound of Manchester
+  'Rain at Lock 92': cast(
+    ['rain', 'spillway', 'separation', 'rainpool', 'beacon', 'fill', 'mist', 'glow'],
+    'nocturne', { rain: 'scatter', spillway: 'surge', separation: 'breaks', rainpool: 'bubbles', beacon: 'focus', fill: 'trails' },
+  ),
+  'Half the Windows in Ancoats': cast(
+    ['windows', 'beacon', 'chute', 'separation', 'key', 'longlight', 'fog', 'glow'],
+    'duet', { windows: 'keys', beacon: 'focus', chute: 'surge', separation: 'snare', key: 'sweep', longlight: 'trails' },
+  ),
+  'The Irwell Runs Red': cast(
+    ['inkfeed', 'inkweave', 'inkshift', 'inkpool', 'closeflow', 'fill', 'separation', 'glow'],
+    'syncopation', { inkfeed: 'surge', inkweave: 'breaks', inkshift: 'transpose', inkpool: 'weave', fill: 'sweep', separation: 'tape' },
+  ),
+  'Voices Under Deansgate': cast(
+    ['wave', 'glassedge', 'key', 'rim', 'lamps', 'trails', 'mist', 'glow'],
+    'breath', { wave: 'reverse', glassedge: 'focus', key: 'choir', rim: 'weave', lamps: 'trails', mist: 'ebb' },
+  ),
+  'Moss on the Spillway': cast(
+    ['moss', 'vines', 'separation', 'closeflow', 'shred', 'rim', 'reedlight', 'glow'],
+    'surge', { moss: 'sweep', vines: 'weave', separation: 'breaks', closeflow: 'surge', shred: 'pluck', rim: 'trails', reedlight: 'tape' },
+  ),
+  'The Drowned Moor': cast(
+    ['lunar', 'disc', 'closeflow', 'mist', 'fog', 'veil', 'longlight', 'glow'],
+    'orbit', { lunar: 'choir', disc: 'reverse', closeflow: 'ebb', mist: 'scatter', fog: 'trails', veil: 'focus', longlight: 'snare' },
+  ),
+  'Two Dawns at Longdendale': cast(
+    ['second', 'sunlight2', 'sunrim', 'separation', 'airfall', 'hazeair', 'longlight', 'glow'],
+    'duet', { second: 'keys', sunlight2: 'choir', sunrim: 'trails', separation: 'snare', airfall: 'surge', hazeair: 'weave', longlight: 'focus' },
   ),
 }

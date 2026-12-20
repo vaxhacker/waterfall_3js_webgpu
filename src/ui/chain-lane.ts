@@ -4,7 +4,7 @@ import { bassEdge, trebleEdge } from '../sim/music-bands'
 import { drumLanes } from '../sim/break-score'
 import { grainLanes } from '../sim/grain-score'
 import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
-import type { ChainLane } from '../sim/settings'
+import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { foundation } from './foundation'
 
@@ -24,11 +24,13 @@ const combined = ['Combined', 'Use the full detector. Water includes all enabled
  * disconnected the paired names explain what reconnecting will do. */
 class LaneSelector extends LitElement {
   static override properties = {
+    field:{},
     lane: { type: Number },
     label: {},
     compact: { type: Boolean },
     detector: { type: Boolean },
   }
+  declare field?: Parameter
   declare lane?: ChainLane | -1
   declare label: string
   declare compact: boolean
@@ -86,7 +88,7 @@ class LaneSelector extends LitElement {
       .selected=${live(lane === id)}>${name}</option>`
     return html`<label>
       ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
-      <select class=${this.lane ? 'split' : ''} aria-label=${this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
+      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
         aria-description=${hint} data-tip=${hint}
         @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
         @change=${(e: Event) => {

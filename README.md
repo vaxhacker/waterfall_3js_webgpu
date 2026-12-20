@@ -1,6 +1,8 @@
-# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> Cascɐdè
+# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtèrfɐllSim
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 430 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+*The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
+
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 455 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Studio ideas](docs/IDEAS.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -9,22 +11,39 @@
   </picture>
 </a>
 
-**Throw a stone. Freeze the splash. Fly through it.** Cascɐdè is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
+**Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
 
-Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-**On a laptop?** [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) to limit the first frame to Low detail and at most 1280 pixels on the long edge. Click the resolution in the lower left, then **Keep these limits**. [Adjust this device](docs/GUIDE.md#device-limits) for a 24 FPS battery profile or a custom ceiling.
+**Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
+
+[Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [60 timed sequences](docs/CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [64 timed sequences](docs/CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
-## Play a waterfall
+## Three new ways to see the falls
 
-Open [Living Score](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q) and press **L → Enable audio**. Follow the first new patch of green on the rock. New growth triggers a low note. In the next scene, leaves pluck the melody.
+| [Future Sound of Manchester](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1il8dp8) | [Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8) | [Prisms of Winter](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=621zfx) |
+| --- | --- | --- |
+| [![Amber windows over a blue industrial spillway](docs/studio/ancoats.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10j8qx8) | [![Sunset over palms and luminous ribbons of water](docs/studio/coast.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i6d1ui) | [![Two pairs of sundogs seen through bands of aurora](docs/studio/winter.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x6bspp) |
+| Follow the spillway upstream for four minutes. Grains cut beats from the waterfall at 96 BPM. | Bend lines around the landscape, then let them dissolve into [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) and [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0). | Move two suns, catch a methane double rainbow and watch a moon cross the sky. |
+
+**Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Open the arrow beside **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
+
+**Play with the picture.** Try **Apps → Darkroom → Silver falls** for a grainy black and white print. Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
+
+**Try a change while the scene runs.** Open **Apps → Droplets** and drag the outline. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
+
+**Try [Lunar Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
+
+## Hear the waterfall make music
+
+[Living Score](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q) is a nine-scene tour where water, leaves and pigment play the instruments. In the app, choose **Tours → Living Score → Play tour**, then **Mixer → Master → Audio**. In the opening scene, each new patch of green on the rock triggers a low synth note.
 
 [![Wet stone, growing leaves and drifting pigment across nine scenes](docs/media/score.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q)
 
@@ -58,11 +77,11 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Dis
 
 ## Mix the soundtrack
 
-[![Fifteen channels, two tape returns and the output EQ](renders/Mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+[![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
-Press **L** for the **Mixer**. Bring up the fire, solo the birds or put a narrow band of crickets in the distance. Turn a room send above a fader, then [pick a reflecting surface](docs/GUIDE.md#listen-to-the-banks) to hear its echo. Play [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) with sound on to hear the changes across five scenes. [Mixer guide](docs/GUIDE.md#mix-the-channels) · [Sound study](docs/audio/QA.md) · [Scene measurements](docs/audio/REVIEW.md) · [Tour transitions](docs/audio/TOURS.md)
+Press **L** for **Mixer**. On the right, turn on **Audio** in the Master strip. On any of the 20 sound channels, use **Source** to start the generator, **Mute** to silence it or **Solo** to hear it in isolation. Click the channel name to see its device rack. Click its [EQ curve](docs/audio/EQ.md) to go straight to the equalizer.
 
-Use [EQ](docs/audio/EQ.md) to isolate the sides of a stereo signal. Turn up a [tape send](docs/audio/TAPE.md) to hear it bend in pitch. Open [Grains](docs/audio/GRAINS.md) to cut short phrases from the waterfall you hear.
+Try a parallel effect in [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Raise **A** on a playing source, then select **Return A** to edit Echo. **B** feeds Return B's reverb. [Tape](docs/audio/TAPE.md) on the two returns can color the repeats or tail while the original stays clear.
 
 ## Color the river
 
@@ -107,7 +126,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
-- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Audio input & sidechain** for a playing tab, a microphone, a local track or water impacts.
+- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
@@ -144,21 +163,10 @@ A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compu
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-| [Documentation](docs/README.md) | Find |
-| --- | --- |
-| [Illustrated guide](docs/GUIDE.md) | Tools, camera, sound, controls and how to extend the simulator |
-| [Release plan](docs/release/ROADMAP.md) | Current work, what passed testing and what is live |
-| [Studio checklist](docs/release/STUDIO-CHECKLIST.md) | Current priorities, visual review and pending verification |
-| [All scenes and tours](docs/CATALOG.md) | Direct links, tour lengths and a viewing note for each shot |
-| [Performance study](docs/PERFORMANCE.md) | Frame timing, browser diagnostics, GPU timestamps and the Waterfall Sim score |
-| [Feature checklist](docs/FEATURES.md) · [Release checks](docs/release/RELEASE-CHECKLIST.md) | What shipped, what was tested and remaining hardware checks |
-| [Test audit](docs/TEST-AUDIT.md) | Original edge cases, regression checks and remaining test gaps |
-| [Architecture diagrams](docs/architecture/README.md) | Trace a stone skip, a control change, a tour handoff or an audio signal through the code |
-| [Before and after](docs/reviews/SCENES.md) · [Scene scores](docs/reviews/JURY.md) · [Skycity study](reports/Building%20a%20living%20sky%20city.md) | Compare water, light, props and composition for the revision pass |
-| [Art direction](docs/reviews/ART-DIRECTION.md) · [Attribution](public/THIRD-PARTY-NOTICES.txt) | Rendering techniques, measurements and asset credits |
+[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
 ## License
 
-Cascɐdè is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).
+WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).

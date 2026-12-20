@@ -1,4 +1,4 @@
-# Cascɐdè · A second look at all 413 scenes
+# WaterfallSim · A second look at all 413 scenes
 
 [Catalog](../CATALOG.md) · [Gallery](../../renders/Gallery.webp) · [Controls](../GUIDE.md#controls) · [Earlier review](JURY.md) · [Earlier comparisons](SCENES.md)
 
@@ -219,7 +219,7 @@ The shots to revisit are 144, 147, 168, 193, 217, 235, 277 and 404. The numbers 
 | # | Scene | Call | What to look for |
 | ---: | --- | --- | --- |
 | 151 | [The First Peal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ecz7s) | Keep | The bell-shaped spill under the returning arch closes the sequence. |
-| 152 | [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=77307a) | Study | The bright split in the middle still reads in the dense magenta grade. |
+| 152 | [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z3asz8) | Study | The bright split in the middle still reads in the dense magenta grade. |
 | 153 | [Dial-Up Paradise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1k1a08) | Study | The deliberately rough palm edges and washed highlights fit a faded screen. |
 | 154 | [Turbine House](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1231a74) | [Revised](art-pass/154.webp) | The four jets got lost below the windows. From water level the spillway fills the foreground and reflects the copper light. |
 | 155 | [Mint Condition](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xu2ccs) | Study | A mint ribbon sweeps across the dark wall and carries the flat color into the pool. |

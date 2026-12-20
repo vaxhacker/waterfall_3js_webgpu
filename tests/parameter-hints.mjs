@@ -9,12 +9,12 @@ export async function checkParameterHints(page, panel) {
   const tooltip = page.getByRole('tooltip')
   const open = button('Open audio input & sidechain')
   const sound = button('Sound')
-  await open.click()
+  await sound.click()
   assert.equal(await sound.getAttribute('aria-pressed'), 'true')
-  const source = button('Tab audio')
+  const source = open
   await source.hover()
   await tooltip.waitFor()
-  assert.match(await tooltip.innerText(), /Share tab audio/)
+  assert.match(await tooltip.innerText(), /microphone/)
   await source.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
 
@@ -23,11 +23,11 @@ export async function checkParameterHints(page, panel) {
     await find.fill(text)
     await open.waitFor()
   }
+  await panel.evaluate(el=>el.addEventListener('open-input',e=>{window.inputRequest = e.detail},{once:true}))
   await open.press('Enter')
-  assert.ok(await sound.evaluate((button) => button.matches(':focus')))
-  assert.equal(await find.inputValue(), '')
-  assert.equal(await sound.getAttribute('aria-pressed'), 'true')
-  assert.equal(await button('Favorites').getAttribute('aria-pressed'), 'false')
+  assert.equal(await page.evaluate(()=>window.inputRequest), null)
+  assert.equal(await find.inputValue(), 'Audio visualizer')
+  assert.ok(await open.evaluate(el=>el.matches(':focus')))
 
   await find.fill('Input trim')
   const gain = panel.getByRole('slider', { name: 'Input trim', exact: true })

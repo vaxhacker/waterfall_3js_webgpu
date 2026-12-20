@@ -26,9 +26,10 @@
   cursor: crosshair;
 }
 :host([studio]) .surface { height: var(--eq-height, 185px); }
-svg { display: block; width: 100%; height: 100%; }
+canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+svg { position: relative; display: block; width: 100%; height: 100%; }
 [hidden] { display: none; }
-.grid, .guide, .zero, polyline, .trace {
+.grid, .guide, .zero, polyline {
   vector-effect: non-scaling-stroke;
   fill: none;
   stroke: #c2dfed20;
@@ -38,14 +39,6 @@ svg { display: block; width: 100%; height: 100%; }
 polyline { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 polygon { fill: currentColor; opacity: .1; }
 .other { stroke: var(--reference); stroke-dasharray: 5 3; stroke-width: 1.65; opacity: .89; }
-.spectrum {
-  fill: url(#spectrum);
-  stroke: #b0f4ff61;
-  stroke-width: 1.2;
-  stroke-linejoin: round;
-}
-.trace:is(.left,.right) { stroke: #a3befe; stroke-opacity: .55; stroke-width: 1; }
-.trace.right { stroke: #fcbf92; stroke-opacity: .38; }
 .db, .scale { color: #b7cbd5; }
 .db {
   position: absolute;

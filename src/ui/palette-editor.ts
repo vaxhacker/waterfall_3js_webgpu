@@ -1,8 +1,9 @@
 import type { ReadInk } from '../sim/paint-cycle'
 import './palette-cycling'
+import './preset-picker'
 import { html, nothing } from 'lit'
-import type { ScopeReader } from '../gpu/color-scope'
-import { colorPalette, harmonies, parseHex, type Harmony } from '../sim/color'
+import type { ScopeFeed } from './color-scope'
+import { colorPalette, harmonies, type Harmony } from '../sim/color'
 import { paletteEdit, paletteFrom, paletteLooks, readPalette, writePalette } from '../sim/color-recipes'
 import {
   gradeKeys,
@@ -36,26 +37,29 @@ const lookHelp: Record<keyof typeof paletteLooks, string> = {
   Silver: 'Build a nearly monochrome ramp with a warm tint in the brightest tones.',
 }
 const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n * 10) / 10))
+const palettePresets = Object.entries(paletteLooks).map(([name, colors]) => ({
+  name,
+  patch: paletteFrom(colors)!,
+  description: lookHelp[name as keyof typeof paletteLooks],
+}))
+
 export class PaletteEditor extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
-    reader: { attribute: false },
+    feed: { attribute: false },
     inkReader: { attribute: false },
     stop: { type: Number },
-    sample: {},
     notice: { state: true },
     harmony: { state: true },
   }
   static override styles = [...super.styles, shared, styles]
   declare base?: GradeSettings
-  declare reader?: ScopeReader
+  declare feed?: ScopeFeed
   declare inkReader?: ReadInk
   declare stop: Stop
-  declare sample?: string
   declare private notice?: string
   declare private harmony: Harmony
   private timer = 0
-  private draft: string | undefined
   private move: { id: Stop; pointer: number; offset: number } | undefined
 
   constructor() {
@@ -80,7 +84,6 @@ export class PaletteEditor extends SettingsPanel {
   }
 
   setColor(hex: string) {
-    this.draft = undefined
     this.apply(palettePatch(this.stop, hex))
   }
 
@@ -99,7 +102,6 @@ export class PaletteEditor extends SettingsPanel {
 
   private selectStop(id: Stop) {
     if (id === this.stop) return
-    this.draft = undefined
     emit(this, 'select-stop', id)
   }
   private drag(e: PointerEvent) {
@@ -127,7 +129,7 @@ export class PaletteEditor extends SettingsPanel {
       e.preventDefault()
       this.tune({ [omit]: true })
       void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>('[data-select-stop="' + id + '"]')?.focus(),
+        this.renderRoot.querySelector<HTMLElement>('select[aria-label="Palette stop"]')?.focus(),
       )
       return
     }
@@ -141,15 +143,6 @@ export class PaletteEditor extends SettingsPanel {
     const start = this.settings.paletteReverse ? 100 : 0
     this.apply({ [key]: e.key === 'Home' ? start : e.key === 'End' ? 100 - start : clamp(p) })
   }
-  private input(e: Event) {
-    const field = e.currentTarget as HTMLInputElement
-    const hex = parseHex(field.value)
-    this.draft = undefined
-    if (hex) this.setColor(hex)
-    else this.message('Use three or six HEX digits.')
-    field.value = hex ?? paletteHex(this.settings, this.stop)
-  }
-
   private interchange() {
     const text = writePalette(this.base ?? this.settings)
     return html`<details class="exchange">
@@ -180,7 +173,7 @@ export class PaletteEditor extends SettingsPanel {
             }
           }}>${icon('copy', 15)} Copy</button>
         <button type="button" aria-description="Replace the gradient with the entered stops and set its direction to forward."
-          @click=${() => this.paste(this.renderRoot.querySelector<HTMLInputElement>('.values')!)}>Apply</button>
+          @click=${() => this.paste(this.renderRoot.querySelector<HTMLInputElement>('.values')!)}>Replace colors</button>
       </div>
       <small>Separate two to five HEX colors with commas. Add a percentage after each color to keep its position.</small>
     </details>`
@@ -199,25 +192,26 @@ export class PaletteEditor extends SettingsPanel {
   protected override render() {
     const s = this.settings
     const id = this.stop
-    const ink = paletteHex(s, id)
+    const colors = stops.map((stop) => paletteHex(s, stop))
+    const hex = (stop: Stop) => colors[stop - 1]!
+    const ink = hex(id)
     const omit = omission(id)
     const active = sortedStops(s)
     const angle = s.paletteReverse ? '270deg' : '90deg'
-    const gradient = active.map((i) => paletteHex(s, i) + ' ' + s[`palette${i}Position`] + '%').join(',')
+    const gradient = active.map((i) => hex(i) + ' ' + s[`palette${i}Position`] + '%').join(',')
     return html`
-      <div class="looks" role="group" aria-label="Palette recipes">
-        ${Object.entries(paletteLooks).map(
-          ([name, colors]) => html`
-          <button type="button" aria-label=${'Load ' + name + ' palette'}
-            aria-description=${lookHelp[name as keyof typeof paletteLooks]}
-            @click=${() => this.useColors(colors)}>
-            <i style=${'background:linear-gradient(90deg in srgb-linear,' + colors.join(',') + ')'}></i>${name}
-          </button>`,
-        )}
+      <div class="palette-setup">
+        <preset-picker instant subject="Palette" .settings=${this.base ?? s} .recipes=${palettePresets}
+          @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
+            e.stopPropagation()
+            this.apply(e.detail)
+          }}>
+        </preset-picker>
+        ${this.slider('paletteAmount')}
       </div>
       <div class="spectrum">
         <div class="meter">
-          <color-scope .light=${s.paletteAxis !== 'Hue'} .reader=${this.reader}></color-scope>
+          <color-scope .light=${s.paletteAxis !== 'Hue'} .feed=${this.feed}></color-scope>
           <span>${s.paletteAxis === 'Hue' ? 'Scene hue' : 'Scene light'}</span>
         </div>
         <div class="strip" style=${'--ramp:linear-gradient(' + angle + ' in srgb-linear,' + gradient + ')'}
@@ -231,80 +225,45 @@ export class PaletteEditor extends SettingsPanel {
             aria-label=${'Move stop ' + i + ' · ' + s[`palette${i}Position`].toFixed(1) + '%'}
             aria-description="Drag or use left and right arrows to set position. Hold Shift to adjust finely. Home and End move to the endpoints. Delete removes an interior stop."
             aria-pressed=${id === i}
-            style=${'left:' + (s.paletteReverse ? 100 - s[`palette${i}Position`] : s[`palette${i}Position`]) + '%;--ink:' + paletteHex(s, i)}
+            style=${'left:' + (s.paletteReverse ? 100 - s[`palette${i}Position`] : s[`palette${i}Position`]) + '%;--ink:' + hex(i)}
             @focus=${() => this.selectStop(i)}
             @click=${() => this.selectStop(i)}
             @keydown=${(e: KeyboardEvent) => this.nudge(e, i)}>${i}</button>`,
             )}
         </div>
       </div>
-      <div class="stops" role="group" aria-label="Palette stops">
-        ${stops.map(
-          (i) => html`<button type="button" aria-pressed=${id === i} data-select-stop=${i}
-          aria-label=${'Edit stop ' + i}
-          aria-description=${
-            included(s, i)
-              ? `Edit ${paletteHex(s, i).toUpperCase()} at ${s[`palette${i}Position`].toFixed(1)}%. Drag its numbered handle to move it.`
-              : 'This stop is outside the gradient. Edit its color or position to put it back.'
-          }
-          @click=${() => this.selectStop(i)}>
-          <i class=${included(s, i) ? '' : 'omitted'} style=${'background:' + paletteHex(s, i)}></i>
-          ${i}<span>${included(s, i) ? s[`palette${i}Position`].toFixed(1) + '%' : 'Off'}</span>
-        </button>`,
-        )}
-      </div>
       <div class="row">
-        <label for="swatch">Stop ${id}</label>
-        <input type="color" id="swatch" aria-label=${'Stop ' + id + ' color picker'}
-          aria-description="Choose a new color for this stop in the system picker. Its position stays fixed."
-          .value=${ink}
-          @input=${(e: Event) => this.setColor((e.currentTarget as HTMLInputElement).value)}/>
-        <input class="hex" type="text" spellcheck="false" autocomplete="off" maxlength="7"
-          aria-label=${'Stop ' + id + ' HEX'}
-          aria-description="Enter three or six HEX digits for this stop. Press Enter to apply or Escape to keep its current color."
-          .value=${this.draft ?? ink}
-          @input=${(e: Event) => {
-            this.draft = (e.currentTarget as HTMLInputElement).value
-          }}
-          @keydown=${(e: KeyboardEvent) => {
-            e.stopPropagation()
-            const input = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') {
-              input.value = ink
-              this.draft = undefined
-            }
-            if (e.key === 'Escape' || e.key === 'Enter') input.blur()
-          }} @change=${this.input}/>
-        ${
-          this.sample
-            ? html`<button type="button" aria-description=${`Use the last scene sample, ${this.sample.toUpperCase()}, as the color of stop ${id}.`}
-          @click=${() => this.setColor(this.sample!)}>
-          <i style=${'background:' + this.sample}></i> Use sample</button>`
-            : nothing
-        }
-        <button type="button" data-tip="Average the current scene in five luminance ranges. Hold Original to compare your grade with the source."
+        <select aria-label="Palette stop" @change=${(e: Event) => this.selectStop(+(e.currentTarget as HTMLSelectElement).value as Stop)}>
+          ${stops.map((i) => html`<option .value=${String(i)} .selected=${i === id}>
+            Stop ${i} · ${included(s, i) ? +s[`palette${i}Position`].toFixed(1) + '%' : 'Off'}
+          </option>`)}
+        </select>
+        <slot></slot>
+        <slot name="preview"></slot>
+      </div>
+      <color-plane .subject=${'Stop ' + id} .hue=${s[`palette${id}Hue`]}
+        .saturation=${s[`palette${id}Saturation`]} .lightness=${s[`palette${id}Lightness`]}
+        @edit-color=${(e: CustomEvent<ColorPoint>) => this.apply({
+          [`palette${id}Hue`]: e.detail.hue,
+          [`palette${id}Saturation`]: e.detail.saturation,
+          [`palette${id}Lightness`]: e.detail.lightness,
+        })}></color-plane>
+      <div class="row build">
+        <button type="button" data-tip="Average the current scene in five luminance ranges. Use the Hold to compare button to check your grade."
           @click=${this.extract}>${icon('scene', 16)} Use scene</button>
         <select aria-label="Harmony from this stop"
           aria-description="Choose how the companion hues relate to this stop. Build applies the chosen harmony."
           @change=${(e: Event) => {
             this.harmony = (e.currentTarget as HTMLSelectElement).value as Harmony
           }}>
-          ${Object.keys(harmonies).map((name) => html`<option ?selected=${this.harmony === name}>${name}</option>`)}
+          ${Object.keys(harmonies).map((name) => html`<option .selected=${this.harmony === name}>${name}</option>`)}
         </select>
         <button type="button" aria-label="Build harmony from this stop"
           aria-description=${`Use ${this.harmony.toLowerCase()} colors for all five stops. The center keeps ${ink.toUpperCase()}.`}
-          @click=${this.harmonyFromStop}>Build</button>
+          @click=${this.harmonyFromStop}>Build 5 stops</button>
       </div>
       ${this.notice ? html`<output role="status">${this.notice}</output>` : nothing}
-      <div class="picker">
-        <color-plane .hue=${s[`palette${id}Hue`]} .saturation=${s[`palette${id}Saturation`]}
-          .lightness=${s[`palette${id}Lightness`]}
-          @edit-color=${(e: CustomEvent<ColorPoint>) =>
-            this.apply({
-              [`palette${id}Saturation`]: e.detail.saturation,
-              [`palette${id}Lightness`]: e.detail.lightness,
-            })}></color-plane>
-        <div class="fields four" @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
+      <div class="fields four" @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
           e.stopPropagation()
           this.apply(e.detail)
         }}>
@@ -312,7 +271,6 @@ export class PaletteEditor extends SettingsPanel {
           ${this.slider(`palette${id}Hue`, 'Hue')}
           ${this.slider(`palette${id}Saturation`, 'Saturation')}
           ${this.slider(`palette${id}Lightness`, 'Lightness')}
-        </div>
       </div>
       <div class="row bar">
         ${this.control('paletteAxis')}${this.control('paletteReverse')}
@@ -325,7 +283,6 @@ export class PaletteEditor extends SettingsPanel {
       <div class="fields">
         ${this.slider('paletteContrast', 'Contrast')}${this.slider('palettePivot', 'Midpoint')}
         ${this.slider('paletteDetail', 'Keep light')}${this.slider('paletteNeutral', 'Neutrals')}
-        ${this.slider('paletteAmount')}
       </div>
       <div class="row manage">
         <span>${active.length} stops</span>

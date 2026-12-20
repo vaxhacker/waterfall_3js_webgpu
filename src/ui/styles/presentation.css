@@ -53,11 +53,11 @@
   opacity: 0.35;
   cursor: default;
 }
-.presenting ~ :is(flow-inspector, .dock, .reopen, .info, .corner),
+.presenting ~ :is(flow-inspector, .dock, .info, .corner),
 .presenting .studio-actions {
   display: none;
 }
-@media (max-width: 695px), (min-width: 811px) and (max-width: 957px) {
+@media (max-width: 755px), (min-width: 811px) and (max-width: 1010px) {
   .tour-actions .auto {
     width: 31px;
     padding: 0;
@@ -77,7 +77,7 @@
   }
 }
 
-@media (max-width: 532px) {
+@media (max-width: 570px) {
   .tour-actions:has(.stop) .tour-options span {
     display: none;
   }

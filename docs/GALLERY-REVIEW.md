@@ -36,6 +36,21 @@ Each tag selects a separate folder under `.cache/review-`. A PNG and a small JSO
 
 A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](PERFORMANCE.md) cover those separately.
 
+### Compare ice and frost
+
+[The Sundog Passage comparison](reviews/GLACIER.md) shows before and after frames and how to run the 18-shot material test. Use it after editing bank shading, material scale, ice uniforms or the camera.
+
+### Compare the ten video filters
+
+Use the same camera and fixed first frame for each format. The following example covers a daylight waterfall and a dark neon landscape. The first image in each series is the reference without a filter. A full-strength format here affects the display only. File encoding is a separate choice.
+
+```sh
+node tests/gallery-native.mjs --indices=0,441 --width=640 --quality=High --tag=formats --variations=filter:None,filter:JPEG,filter:GIF,filter:Interlaced,filter:BBS-ANSI,filter:CRT,filter:Game-Boy,filter:VHS,filter:Halftone,filter:DOS,filter:VGA
+node tests/video-filters.test.mjs
+```
+
+Set `CASCADE_DAWN` as above for both commands to include the GPU chart. The chart compares 2,048 samples per mode at zero, 35% and full strength, varies block size and advances time. It checks the palette limits, bypass and mix, and verifies that a stationary input stays still except in Interlaced and VHS.
+
 ## Read the evidence
 
 - Inspect both very dark frames and large white patches. A dark window can be intentional and a bright plunge can contain detailed layers. The statistics help locate candidates for a closer look.

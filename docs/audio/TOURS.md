@@ -1,4 +1,4 @@
-# Cascɐdè 1.2 · Tour transitions
+# WaterfallSim 1.2 · Tour transitions
 
 [Sound review](QA.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
@@ -22,7 +22,7 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [Signal orbit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=62f0px) | 6 | −13.33 | 1.44 | 2.28 | Memory Card Sea → Tunnel Vision |
 | [Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) | 9 | −14.22 | 1.59 | 2.73 | The Sunken Sun → Solar Disc |
 | [Showcase](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) | 7 | −12.14 | 2.46 | 5.49 | The Field Without Us → Grand Canyon · The Lost Spillway |
-| [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=77307a) | 9 | −10.95 | 1.53 | 3.48 | Dial-Up Paradise → Turbine House |
+| [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) | 9 | −10.95 | 1.53 | 3.48 | Dial-Up Paradise → Turbine House |
 | [The Bell of Briarfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=xtcg17) | 11 | −11.27 | 1.84 | 5.48 | Mooncap Grotto → The Frost Seal |
 | [Fractal Fever](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=bfygow) | 6 | −12.79 | — | — | — |
 | [Water study](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1ozg159) | 6 | −12.77 | 1.64 | 4.82 | Inside the Plume → At Grass Height |

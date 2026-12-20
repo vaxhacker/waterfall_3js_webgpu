@@ -186,11 +186,11 @@ export function revealUniforms(s: EffectSettings, pair?: Reveal) {
 // Only spatial effects need the visible coverage after every layer has
 // blended. A disabled effect keeps its saved sends but allocates nothing.
 type PostSettings = EffectSettings &
-  Record<Spatial, number> & { demo: string } & Pick<
+  Record<Spatial, number> & { demo: string; bashBypass?: boolean; filmBypass?: boolean } & Pick<
     GradeSettings,
     'gradeFloor' | 'gradeCeiling' | 'gradeDry' | 'gradeWet' | 'gradeSlow' | 'gradeFast' | 'gradeInvert'
   >
-function restricted(s: PostSettings) {
+export function restricted(s: PostSettings) {
   // Opening both ends covers every clamped signal, including swapped endpoints.
   return (
     s.gradeInvert ||
@@ -202,17 +202,30 @@ function restricted(s: PostSettings) {
 const banks = spatialEffects.map((fx) => zones.map((z) => sendKey(fx, z)))
 const maskKeys = spatialEffects.map(followKey)
 const inactive = new Float32Array(4 + 8 * spatialEffects.length)
+export function spatialActive(s: PostSettings, fx: Spatial) {
+  return !!s[fx] &&
+    (fx !== 'glitch' || !s.bashBypass) &&
+    (fx !== 'halation' || !s.filmBypass) &&
+    (fx !== 'demoMix' || s.demo !== 'Off') &&
+    ((fx !== 'orbitLens' && fx !== 'orbitLight') || !!s.julia)
+}
+
+/** Predict only the first missing attachment layout for the control being
+ * approached. A scene reveal takes its own path, outside the post effects. */
+export function coverageForEdit(s: PostSettings, key: string) {
+  const fx = effectFor(key) ? key : sendFor(key)
+  if (!fx || fx === 'reveal' || !spatialActive(s, fx)) return
+  const current = coverageUniforms(s)
+  if (key === followKey(fx)) return restricted(s) && !current[1] ? 'mask' : undefined
+  if (!current[0]) return 'zones'
+}
+
 export function coverageUniforms(s: PostSettings, skip = false) {
   if (skip) return inactive
   let result: Float32Array | undefined
   for (let i = 0; i < spatialEffects.length; i++) {
     const fx = spatialEffects[i]!
-    if (
-      !s[fx] ||
-      (fx === 'demoMix' && s.demo === 'Off') ||
-      ((fx === 'orbitLens' || fx === 'orbitLight') && !s.julia)
-    )
-      continue
+    if (!spatialActive(s, fx)) continue
     const bank = banks[i]!
     const follow = s[maskKeys[i]!] && restricted(s) ? s[maskKeys[i]!] / 100 : 0
     let changed = follow > 0

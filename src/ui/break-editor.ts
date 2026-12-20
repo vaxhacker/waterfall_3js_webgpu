@@ -1,84 +1,84 @@
-import { html, LitElement, svg } from 'lit'
-import { drumDials, drumLooks, drumScore, drumLanes, drumVoices, playBreak } from '../sim/break-score'
+import { html, nothing } from 'lit'
+import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
+import { busAudible } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { foundation } from './foundation'
-import './settings-details'
-import './recipes'
-import { VisibleMeter } from './visible-meter'
+import { InstrumentPanel } from './instrument-panel'
+import './break-roll'
+import './break-velocity'
 import styles from './styles/break-editor.css'
 
-class BreakRoll extends LitElement {
-  static override properties = { score: { attribute: false }, clock: { attribute: false } }
-  static override styles = [...foundation, styles]
-  declare score: Settings
-  declare clock?: () => number
-  private step = -1
-  constructor() {
-    super()
-    new VisibleMeter(
-      this,
-      32,
-      () => !!this.clock,
-      () => {
-        const next = this.clock?.() ?? -1
-        if (next === this.step) return
-        const previous = this.step
-        this.step = next
-        // The score stays fixed for two bars. Move only the playhead on a hit.
-        if (next >> 5 !== previous >> 5) this.requestUpdate()
-        else this.renderRoot.querySelector('.playhead')?.setAttribute('x', String(54 + 10 * (next % 32)))
-      },
-    )
-  }
-  protected override render() {
-    const s = this.score
-    const step = this.clock ? this.step : -1
-    const start = Math.max(0, step >> 5) * 32
-    const hits: ReturnType<typeof svg>[] = []
-    const counts = [0, 0, 0]
-    for (let i = 0; i < 32; i++) {
-      playBreak(s, start + i, (voice, fraction, level) => {
-        counts[voice]!++
-        const offset = 54 + 10 * i
-        const h = Math.min(14, Math.max(2, level * 14))
-        hits.push(
-          svg`<rect class=${'lane' + voice} x=${offset + 1 + fraction * 18} y=${19 + 19 * voice - h} width=${fraction ? 2 : 4} height=${h} opacity=${Math.min(1, 0.46 + level * 0.57)} rx="1"/>`,
-        )
-      })
-    }
-    const summary = drumLanes.map((lane, i) => lane.name + ' ' + counts[i]).join(', ')
-    return html`<svg viewBox="0 0 377 62" role="img"
-    aria-label=${drumScore(s).name + ' over two bars. ' + summary + '.'}
-    data-tip="Two bars. Taller bars are louder. Clusters are doubles and rolls. The vertical line marks the sounding step.">
-    ${drumVoices.map((i) => svg`<text x="6" y=${16 + 19 * i}>${drumLanes[i].name}</text>`)}
-    ${Array.from({ length: 8 }, (_, i) => svg`<rect x=${54 + 40 * i} width="39" y="3" height="56" fill="currentColor" opacity=${i === 0 || i === 4 ? 0.145 : 0.062}/>`)}
-    ${hits}
-    <rect class="playhead" x=${54 + 10 * (step % 32)} width="9" y="2" height="58" visibility=${step < 0 ? 'hidden' : 'visible'}/>
-  </svg>`
-  }
-}
-customElements.define('break-roll', BreakRoll)
+const patterns = drumScores.map(({ name }) => name)
+const emblem = html`<svg class="mark" viewBox="0 0 42 40" fill="currentColor" aria-hidden="true">
+  <path fill-rule="evenodd" d="M0 11L21 0l21 11v18L21 40 0 29zm8 5v8h6v-8zm10-7v22h6V9zm10 4v14h6V13z"/>
+</svg>`
 
-export class BreakEditor extends SettingsPanel {
-  static override properties = { clock: { attribute: false } }
+export class BreakEditor extends InstrumentPanel {
+  static override properties = { base: { attribute: false }, readTick: { attribute: false } }
   static override styles = [...super.styles, styles]
-  declare clock?: () => number
+  declare base?: Settings
+  declare readTick?: () => number | undefined
+
+  private status() {
+    const s = this.settings
+    if (!this.running) return 'Audio off or paused'
+    if (!s.audioLevel) return 'Master level at zero'
+    if (s.audioMixDrumsMute >= 0.5) return 'Drums muted'
+    if (!busAudible(s, 'Drums')) return 'Another strip soloed'
+    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
+    if (s.audioMixDrumsDry <= -60)
+      return Math.max(s.audioMixDrumsRoom, s.audioMixDrumsTapeA, s.audioMixDrumsTapeB) <= -60
+        ? 'Dry and sends off' : 'Dry off · check sends'
+    if (!s.audioBeat) return s.audioPulse ? 'Wood only · kit off' : 'Raise Drum level'
+    if (!s.audioBreakHats && !s.audioBreakKick && !s.audioBreakSnare) return 'Kit trims at zero'
+    if (drumVelocityKeys.every(k => !s[k])) return 'Kit velocities at zero'
+    return ''
+  }
+
   protected override render() {
     const s = this.settings
-    return html`
-    <strong>Drum patterns</strong>
-    <break-roll .score=${s} .clock=${this.clock}></break-roll>
-    <recipe-buttons grid subject="drum pattern" .settings=${s} .recipes=${drumLooks} .base=${drumDials.defaults}></recipe-buttons>
-    ${this.slider('audioBreakPattern', 'Pattern · ' + drumScore(s).name)}
-    ${this.sliders('audioBeat', 'audioBreaks')}
-    <small>Use Kick, Snare or Hi-hat on a pink dot to follow the rhythm, even with sound off.</small>
-    <settings-details heading="Breaks & fills">
-      ${this.sliders('audioBreakShift', 'audioBreakSeed', 'audioBreakGhost', 'audioBreakFall')}
-    </settings-details>
-    <settings-details heading="Kit balance">
-      ${this.sliders('audioBreakKick', 'audioBreakSnare', 'audioBreakHats', 'audioBreakRate', 'audioBreakDecay')}
-    </settings-details>`
+    if (!s) return nothing
+    const block = this.status()
+    return html`<div class="case">
+      <header>
+        <div class="brand">
+          ${emblem}<div><h2>RIVET</h2><span>Drum patterns</span></div>
+        </div>
+        <div class="clock" data-tip="Uses the shared audio tempo and swing. The display follows the sounding step.">
+          <strong>${s.audioTempo} BPM · ${s.audioSwing}% swing</strong>
+          <span class="status" role="status" ?data-ready=${!block}>${block || 'Clock running'}</span>
+        </div>
+        <preset-picker instant compact subject="Drum kit" .settings=${this.base ?? s}
+          .recipes=${drumLooks} .base=${drumDials.defaults}></preset-picker>
+        ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
+      </header>
+      <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
+        .readTick=${this.readTick}></break-roll>
+      <break-velocity .settings=${s} .base=${this.base} .pins=${this.pins}></break-velocity>
+      <section aria-label="Drum kit">
+        <div class="bank kit">
+          ${this.dial('audioBeat', 'Drum level')}
+          ${this.dial('audioBreakKick', 'Kick trim')}
+          ${this.dial('audioBreakSnare', 'Snare trim')}
+          ${this.dial('audioBreakHats', 'Hat trim')}
+          ${this.dial('audioBreakRate', 'Drum tuning')}
+          ${this.dial('audioBreakDecay', 'Drum decay')}
+        </div>
+        <div class="bank generator">
+          ${this.dial('audioBreakShift', 'Rotate rhythm')}
+          ${this.dial('audioBreaks', 'Glitch fills')}
+          ${this.dial('audioBreakSeed', 'Fill seed')}
+          ${this.dial('audioBreakGhost', 'Ghost notes')}
+          ${this.dial('audioBreakFall', 'Accent release')}
+          ${this.dial('audioPulse', 'Wood pulses')}
+        </div>
+      </section>
+      <footer>
+        <span>${!s.audioBreaks ? 'Fills off · raise Glitch fills to hear the seed.'
+          : !s.audioBreakPattern ? 'Classic has no ghosts. Try Side street.'
+            : 'Outlines mark possible fills. Clusters are rolls.'}</span>
+        <span>Wood repeats every 17 steps. Release shapes modulation.</span>
+      </footer>
+    </div>`
   }
 }
 customElements.define('break-editor', BreakEditor)

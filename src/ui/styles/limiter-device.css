@@ -1,0 +1,17 @@
+.chassis {
+  --metal: #4d4147;
+  --ring: #ffa18c;
+  --peak: #ffd47c;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 47%);
+  align-items: center;
+}
+.screen { padding: 14px; }
+.bank flow-slider:nth-child(2) { --ring: var(--peak); }
+.bank flow-slider:last-child { --ring: var(--aqua); }
+@container (width < 716px) {
+  .chassis { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 355px) {
+  .bank flow-slider:last-child { grid-column: 1 / -1; }
+  .screen { padding: 10px 7px; }
+}

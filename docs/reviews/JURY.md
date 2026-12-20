@@ -1,4 +1,4 @@
-# Cascɐdè • Original opening shots
+# WaterfallSim • Original opening shots
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Current catalog](../CATALOG.md) · [Side by side](SCENES.md) · [Changes since the review](../release/STUDIO-CHECKLIST.md)
 
@@ -95,7 +95,7 @@ Scores run in order from art direction to scene identity to physics and audio.
 | [Black Transit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gbtav7) | 4.9 · 5.2 · 5.5 | 5.20 | [No. 57](051–100.md#scene-57) |
 | [Static Bloom](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lojmuo) | 5.0 · 4.7 · 5.9 | 5.20 | [No. 156](151–200.md#scene-156) |
 | [Hotline 2400](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12o2qu4) | 5.1 · 5.1 · 5.6 | 5.27 | [No. 94](051–100.md#scene-94) |
-| [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=77307a) | 5.3 · 4.6 · 5.9 | 5.27 | [No. 152](151–200.md#scene-152) |
+| [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z3asz8) | 5.3 · 4.6 · 5.9 | 5.27 | [No. 152](151–200.md#scene-152) |
 | [The Last Chord](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=161t57q) | 5.3 · 4.3 · 6.3 | 5.30 | [No. 160](151–200.md#scene-160) |
 | [Caldera](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=niitcx) | 5.0 · 5.2 · 5.8 | 5.33 | [No. 21](001–050.md#scene-21) |
 | [Lunar Dub](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gf7z94) | 5.5 · 4.5 · 6.1 | 5.37 | [No. 159](151–200.md#scene-159) |

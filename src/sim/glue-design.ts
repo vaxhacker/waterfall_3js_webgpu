@@ -1,7 +1,11 @@
 import { defineDials } from './dials'
-import { detectorLanes } from './scene-signals'
+import { detectorLanes } from './scene-detectors'
 
+export const lookaheads = [0,1,10] as const
+export const aheadSeconds = (option = 0) => (lookaheads[Math.round(option)] ?? 0) / 1000
 export const glue = defineDials({
+  audioGlueLookahead: [0, 'Glue lookahead', 0, 2, 1, '',
+    'Off, 1 ms or 10 ms. Delay the sound so the detector can catch the attack. Parallel paths wait together. External envelopes include input latency.'],
   audioGlueMix: [0, 'Bus glue mix', 0, 100, 0.1, '%',
     'Mix the compressed stereo bus with the original. Zero bypasses all glue processing, including makeup.'],
   audioGlueSource: [0, 'Glue detector', 0, detectorLanes.length - 1, 1, '',
@@ -26,6 +30,8 @@ export const glue = defineDials({
     'Trim the compressed path. Keep this at zero when comparing with Match level.'],
   audioGlueMatch: [0, 'Match level', 0, 100, 1, '%',
     'Estimate lost power over one second and compensate by up to 6 dB before makeup. Toggle bypass to compare.'],
+  audioGlueBypass: [0, 'Glue bypass', 0, 1, 1, '',
+    'Pass through the original signal. Preserve the amount of compression, dry blend and detector.'],
 })
 export type GlueDesign = typeof glue.defaults
 export const glueKeys = Object.keys(glue.defaults) as (keyof GlueDesign)[]

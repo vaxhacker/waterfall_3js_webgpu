@@ -29,27 +29,6 @@ h2 {
 .glass > header > h2::after {
   display: none;
 }
-.handle {
-  display: flex;
-  flex: 1;
-  min-height: 34px;
-  min-width: 0;
-  gap: 9px;
-  align-items: center;
-  white-space: nowrap;
-  cursor: grab;
-  touch-action: none;
-}
-.handle:active {
-  cursor: grabbing;
-}
-.grip {
-  flex: none;
-  height: 18px;
-  width: 9px;
-  opacity: 0.85;
-  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) center / 5px 5px;
-}
 small {
   font-size: var(--ui-detail);
   font-weight: 450;
@@ -70,8 +49,23 @@ small {
 }
 :host(#mixer) {
   --window-width: min(1120px, 100vw - var(--desk-reserve, 0px) - 16px);
-  top: clamp(10px, 20vh, 152px);
+  top: clamp(8px, 100dvh - 1130px, 80px);
   left: clamp(8px, 100vw - var(--desk-reserve, 0px) - 1128px, min(8vw, 120px));
+}
+:host(#mixer) #content {
+  padding: 9px;
+}
+@media (height >= 790px) and (width >= 740px) {
+  :host(#mixer) section:has(#content:not([hidden])) {
+    height: min(1114px, 100dvh - 16px);
+  }
+  :host(#mixer) #content:not([hidden]) {
+    display: flex;
+    flex:1;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  ::slotted(sound-mixer) {flex:1;min-height:0;}
 }
 :host([front]) {
   z-index: 6;
@@ -80,4 +74,68 @@ small {
   --window-width: 778px;
   top: clamp(10px, 11vh, 102px);
   left: clamp(8px, 2vw, 36px);
+}
+
+/* The outer frame owns position and size. Only the selected tab's
+   contents scroll. Folding a window leaves just its title on screen. */
+:host(#color) section:has(#content:not([hidden])) {
+  height: min(660px, 100dvh - 120px);
+}
+:host(#color) #content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+::slotted(color-console) {
+  flex: 1;
+  min-height: 0;
+}
+@media (width <= 1000px) {
+  :host(#color) {
+    top: max(8px, min(23dvh, 100dvh - 420px));
+  }
+  :host(#color) section:has(#content:not([hidden])) {
+    height: clamp(min(412px, 100dvh - 16px), 75dvh, 660px);
+  }
+  :host(#color) #content {
+    padding: 8px;
+  }
+}
+
+:host(.instrument) {
+  --window-width: 918px;
+  top: clamp(8px, 100dvh - 670px, 88px);
+  left: clamp(8px, (100vw - 918px) / 2, 20vw);
+  --window-height: min(100dvh - 16px, max(654px, 100dvh - 108px));
+}
+:host(.instrument) #content {
+  padding: 6px;
+}
+::slotted(instrument-view) {
+  display: block;
+}
+
+:host(#input) {
+  --window-width: 694px;
+  top: clamp(8px, 100dvh - 742px, 86px);
+  left: clamp(8px, 100vw - 710px, 8vw);
+}
+:host(#input) section:has(#content:not([hidden])) {
+  height: min(730px, 100dvh - 16px);
+}
+:host(#input) #content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  padding: 10px 12px;
+}
+::slotted(side-chain) { flex: 1; min-height: 0; }
+@media (width < 460px) {
+  :host(#input) #content:not([hidden]) { padding: 6px; }
+}
+@media (height < 520px) {
+  :host(#input) #content:not([hidden]) { overflow: auto; }
+  ::slotted(side-chain) { flex: none; }
 }

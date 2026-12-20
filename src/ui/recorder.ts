@@ -1,3 +1,4 @@
+import { brand, exportName } from '../brand'
 import dialogStyles from './styles/dialog.css'
 import recorderStyles from './styles/recorder.css'
 import { foundation } from './foundation'
@@ -154,7 +155,7 @@ export class ClipRecorder extends LitElement {
             this.clearClip()
             const file = new Blob(chunks, { type: recorder.mimeType || format.type })
             const seconds = (performance.now() - start) / 1000
-            this.clip = new MediaFile(file, `Cascɐdè-${Date.now()}.${format.extension}`, seconds)
+            this.clip = new MediaFile(file, exportName(format.extension), seconds)
             this.message = `Clip ready · ${(file.size / 1e6).toFixed(2)} MB`
           } else this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
         }
@@ -233,14 +234,14 @@ export class ClipRecorder extends LitElement {
                     >Frame rate<select
                       @change=${(e: Event) => (this.fps = Number((e.target as HTMLSelectElement).value))}
                     >
-                      ${[24, 30, 50, 60].map((n) => html`<option ?selected=${this.fps === n} value=${n}>${n} fps</option>`)}
+                      ${[24, 30, 50, 60].map((n) => html`<option .selected=${this.fps === n} value=${n}>${n} fps</option>`)}
                     </select></label
                   >
                   <label
                     >Video bit rate<select
                       @change=${(e: Event) => (this.rate = Number((e.target as HTMLSelectElement).value))}
                     >
-                      ${[4, 8, 16, 32, 64, 100].map((n) => html`<option ?selected=${this.rate === n} value=${n}>${n} Mb/s</option>`)}
+                      ${[4, 8, 16, 32, 64, 100].map((n) => html`<option .selected=${this.rate === n} value=${n}>${n} Mb/s</option>`)}
                     </select></label
                   >
                   <label
@@ -251,7 +252,7 @@ export class ClipRecorder extends LitElement {
                       @change=${(e: Event) => (this.sound = (e.target as HTMLInputElement).checked)}
                   /></label>
                   <small
-                    >${this.lab?.audio.enabled ? 'Captures the full Cascɐdè mix.' : 'Enable audio before opening this panel to record sound.'}
+                    >${this.lab?.audio.enabled ? `Captures the full ${brand.name} mix.` : 'Enable audio before opening this panel to record sound.'}
                     Target size ≈ ${((this.duration * this.rate) / 8).toFixed(1)} MB. Keep this tab
                     visible.</small
                   >

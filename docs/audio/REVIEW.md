@@ -1,4 +1,4 @@
-# Cascɐdè 1.2 · Scene levels
+# WaterfallSim 1.2 · Scene levels
 
 [Sound review](QA.md) · [36 mixes](MIXES.md) · [55 tours](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
@@ -180,7 +180,7 @@ Each row covers a 12-second stereo render at 32 kHz with the master at 55%. **RM
 | No. | Scene | Mix | Earlier RMS | RMS | LUFS | dBTP | R−L | Range |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 151 | [The First Peal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ecz7s) | Revised | −33.00 | −26.41 | −23.5 | −12.9 | 0.61 | 8.45 |
-| 152 | [100% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=77307a) | Revised | −24.85 | −24.66 | −23.6 | −11.8 | 0.03 | 10.40 |
+| 152 | [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z3asz8) | Revised | −24.85 | −24.66 | −23.6 | −11.8 | 0.03 | 10.40 |
 | 153 | [Dial-Up Paradise](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1k1a08) | Revised | −24.54 | −26.90 | −24.9 | −11.5 | 0.00 | 6.97 |
 | 154 | [Turbine House](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1231a74) | Revised | −24.43 | −23.45 | −22.7 | −11.4 | 0.10 | 8.54 |
 | 155 | [Mint Condition](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xu2ccs) | Revised | −23.66 | −22.80 | −22.0 | −10.9 | 0.06 | 5.34 |

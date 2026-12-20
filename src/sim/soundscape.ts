@@ -79,6 +79,8 @@ const wood = new Map<number, readonly [number, number]>([
   [14, [0.75, 0.82]],
 ])
 
+export const woodPulse = (step: number) => wood.get(step % 17)
+
 export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
@@ -226,7 +228,7 @@ export function createSoundscape(
   // A brief burst of inharmonic FM gives the attack of a hollow log.
   // Let the modulation die well before the pitched body of the strike.
   function pulse(step: number, time: number, pitch: number) {
-    const hit = wood.get(step % 17)
+    const hit = woodPulse(step)
     if (!hit) return
     const [ratio, velocity] = hit
     const f = pitch * ratio

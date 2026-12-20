@@ -7,7 +7,6 @@ import {
   eqKey,
   eqModes,
   eqPoints,
-  eqPresets,
   filterChoices,
   hasGain,
   hasQ,
@@ -16,18 +15,19 @@ import {
   type EQLane,
   type EQScope,
   type EQSolo,
-  type Tuning,
 } from '../sim/equalizer'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import type { FallsAudio } from '../sim/sound'
 import { SettingsPanel, emit } from './fields'
-import { icon } from './icons'
+import { equalizerAddress } from './eq-address'
+import { trackName, type TrackId } from '../sim/insert-design'
+import './device-power'
+import './preset-picker'
 import { plotFrequencies, type PointEdit } from './eq-plot'
-import { matchesRecipe } from './recipes'
+import { matchesRecipe } from './preset-picker'
 import eqStyle from './styles/equalizer.css'
 
-const recipes = { audio: eqPresets('audio'), chain: eqPresets('chain') }
 const modeHelp = [
   'Use the first curve for both channels. Keep the second curve for later.',
   'Shape the center and stereo difference independently. Select Mid or Side to edit its curve.',
@@ -50,9 +50,8 @@ const shapeIcon = (type: number) => svg`<svg aria-hidden="true" width="20" heigh
 
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
-function preview(bus: EQBus, s: Settings, rate: number, lane: EQLane, monitor?: EQSolo) {
-  const keys = Object.keys(recipes[bus][0]!.patch) as (keyof Tuning<EQBus>)[]
-  const values = keys.map((key) => s[key])
+function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings: Settings, rate:number,lane:EQLane, monitor?:EQSolo) {
+  const {data:s, matches} = book.snapshot(settings)
   const split = Math.round(s[eqKey(bus, 'Mode')]) !== 0
   const points = eqPoints(bus, s, lane)
   const partner = eqPoints(bus, s, lane ? 0 : 1)
@@ -70,7 +69,7 @@ function preview(bus: EQBus, s: Settings, rate: number, lane: EQLane, monitor?: 
     other: (split || dormant) && !monitor ? response(lane ? 0 : 1) : undefined,
     matches(next: Settings, hz: number, index: EQLane, solo?: EQSolo) {
       return (
-        rate === hz && lane === index && solo === monitor && keys.every((key, i) => next[key] === values[i])
+        rate === hz && lane === index && solo === monitor && matches(next)
       )
     },
   }
@@ -82,7 +81,9 @@ const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
 
 export class Equalizer extends SettingsPanel {
   static override properties = {
+    linked: { type: Boolean },
     bus: {},
+    track: {},
     selected: { state: true },
     lane: { state: true },
     floating: { type: Boolean, reflect: true },
@@ -94,7 +95,9 @@ export class Equalizer extends SettingsPanel {
     frozen: { state: true },
     expanded: { state: true },
   }
+  declare linked?: boolean
   declare bus: EQBus
+  declare track:TrackId
   declare selected: number
   declare lane: EQLane
   declare floating?: boolean
@@ -122,6 +125,7 @@ export class Equalizer extends SettingsPanel {
   constructor() {
     super()
     this.bus = 'audio'
+    this.track = 'Master'
     this.selected = 0
     this.lane = 0
     this.fft = this.wave = true
@@ -169,11 +173,12 @@ export class Equalizer extends SettingsPanel {
   private get base() {
     return this.chain?.base?.() ?? this.settings
   }
+  private get book(){return equalizerAddress(this.bus,this.track)}
   private get mode() {
-    return Math.round(this.settings[eqKey(this.bus, 'Mode')])
+    return Math.round(this.settings[this.book.at('Mode')])
   }
   private get bypass() {
-    return this.settings[eqKey(this.bus, 'Bypass')] >= 0.5 || !this.settings[eqKey(this.bus, 'Mix')]
+    return this.settings[this.book.at('Bypass')] >= 0.5 || !this.settings[this.book.at('Mix')]
   }
   private release = () => {
     this.pressed = false
@@ -198,6 +203,13 @@ export class Equalizer extends SettingsPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     // A different scene can replace the active curve from outside this
     // editor. Do not undo the old scene into the new one.
+    if(changes.has('bus') || changes.has('track')){
+      this.stop()
+      this.lane=0
+      this.history.length=0
+      this.cursor=0
+      this.plot=undefined
+    }
     const expected = this.cursor ? this.history[this.cursor - 1]?.after : this.history[0]?.before
     if (changes.has('settings') && expected && !matchesRecipe(this.base, expected)) {
       this.history.length = 0
@@ -205,7 +217,7 @@ export class Equalizer extends SettingsPanel {
       this.release()
     }
     const view =
-      this.bus === 'chain' ? this.chain?.eqScope : this.running === false ? undefined : this.audio?.eqScope
+      this.bus === 'chain' ? this.chain?.eqScope : this.running === false ? undefined : this.track === 'Master' ? this.audio?.eqScope : this.audio?.insert(this.track)?.scope
     if (this.lastMode !== this.mode || this.view !== view || (this.monitor && this.bypass)) {
       this.stop()
       if (this.mode === 0 && this.lastMode > 0) this.lane = 0
@@ -222,13 +234,13 @@ export class Equalizer extends SettingsPanel {
   // Record only changed base values. A moving LFO must never become a saved
   // gain after Undo. Keep one history entry for the whole pointer gesture.
   private remember = (event: Event) => {
-    if (this.changing) return
+    if (this.changing || this.linked) return
     const base = this.base
     const patch = (event as CustomEvent<Patch>).detail
     const entry = this.gesture ?? { before: {}, after: {} }
     let edited = false
     for (const field of Object.keys(patch) as (keyof Settings)[]) {
-      if (!field.startsWith(this.bus + 'Eq') || patch[field] === base[field]) continue
+      if (!this.book.members.has(field) || patch[field] === base[field]) continue
       if (!(field in entry.before)) Object.assign(entry.before, { [field]: base[field] })
       Object.assign(entry.after, { [field]: patch[field] })
       edited = true
@@ -254,7 +266,7 @@ export class Equalizer extends SettingsPanel {
   private keys = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && this.monitor) this.stop()
     else {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (this.linked || (!event.ctrlKey && !event.metaKey)) return
       const key = event.key.toLowerCase()
       if (key !== 'z' && key !== 'y') return
       if (event.composedPath().some((node) => node instanceof HTMLInputElement && node.type !== 'range'))
@@ -267,7 +279,7 @@ export class Equalizer extends SettingsPanel {
   selectBand(field: string) {
     for (const lane of [0, 1] as const) {
       const index = bands.findIndex(({ id }) =>
-        bandFields.some((suffix) => field === eqKey(this.bus, `${bandID(lane, id)}${suffix}`)),
+        bandFields.some((suffix) => field === this.book.at(`${bandID(lane, id)}${suffix}`)),
       )
       if (index < 0) continue
       this.stop()
@@ -281,8 +293,8 @@ export class Equalizer extends SettingsPanel {
     const base = this.base
     for (const { id } of bands) {
       for (const field of bandFields) {
-        const a = eqKey(this.bus, `${bandID(this.lane, id)}${field}`)
-        const b = eqKey(this.bus, `${bandID(this.lane ? 0 : 1, id)}${field}`)
+        const a = this.book.at(`${bandID(this.lane, id)}${field}`)
+        const b = this.book.at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
         patch[b] = base[a]
         if (swap) patch[a] = base[b]
       }
@@ -293,16 +305,16 @@ export class Equalizer extends SettingsPanel {
   private edit({ detail }: CustomEvent<PointEdit>) {
     const { hz, gain, q, index } = detail
     const id = bandID(this.lane, bands[index]!.id)
-    const patch: Patch = { [eqKey(this.bus, `${id}On`)]: 1 }
-    const frequency = eqKey(this.bus, `${id}Hz`)
-    const level = eqKey(this.bus, `${id}Gain`)
+    const patch: Patch = { [this.book.at(`${id}On`)]: 1 }
+    const frequency = this.book.at(`${id}Hz`)
+    const level = this.book.at(`${id}Gain`)
     if (hz !== Math.round(this.settings[frequency])) patch[frequency] = hz
-    if (q !== undefined) patch[eqKey(this.bus, `${id}Q`)] = q
+    if (q !== undefined) patch[this.book.at(`${id}Q`)] = q
     else if (gain !== Math.round(this.settings[level] * 10) / 10) patch[level] = gain
     this.tune(patch)
   }
   private change(field: EQField, value: number) {
-    this.tune({ [eqKey(this.bus, field)]: value })
+    this.tune({ [this.book.at(field)]: value })
   }
   private async expand() {
     this.expanded = !this.expanded
@@ -314,119 +326,119 @@ export class Equalizer extends SettingsPanel {
     this.lane = index
   }
   private get name() {
-    return this.bus === 'chain' ? 'Input EQ' : 'Output EQ'
+    return this.bus==='chain'?'Input EQ':trackName(this.track)+' EQ'
   }
   private get laneName() {
     return modeNames[this.mode]![this.lane] ?? 'Side / Right'
   }
   private toolbar() {
-    const bank = recipes[this.bus]
-    const active = bank.findIndex(({ patch }) => matchesRecipe(this.base, patch))
-    const before = active < 0 ? bank.length - 1 : (active + bank.length - 1) % bank.length
-    const next = (active + 1) % bank.length
-    const apply = (index: number) => {
-      this.stop()
-      this.lane = 0
-      this.tune({ ...bank[index]!.patch })
-    }
-    const off = this.settings[eqKey(this.bus, 'Bypass')] >= 0.5
+    const at = this.book.at
+    const stereo = !this.mode && !this.lane
+    const other = modeNames[this.mode]![this.lane ? 0 : 1]
+    const monitor = this.monitor?.band !== undefined ? 'band' : this.monitor ? 'lane' : 'mix'
+    const presets = this.book.presets
     return html`<header>
-      <div class="presets row">
-        <button type="button" aria-label="Previous EQ preset"
-          aria-description=${'Apply ' + bank[before]!.name + '. ' + bank[before]!.description}
-          @click=${() => apply(before)}>${icon('left', 16)}</button>
-        <select aria-label=${this.name + ' preset'} aria-description=${bank[active]?.description ?? 'Select a complete EQ curve. Undo restores your previous settings.'}
-          @change=${(e: Event) => apply(Number((e.target as HTMLSelectElement).value))}>
-          <option value="-1" disabled ?selected=${active < 0}>Custom</option>
-          ${bank.map(({ name }, i) => html`<option value=${i} ?selected=${active === i}>${name}</option>`)}
-        </select>
-        <button type="button" aria-label="Next EQ preset"
-          aria-description=${'Apply ' + bank[next]!.name + '. ' + bank[next]!.description}
-          @click=${() => apply(next)}>${icon('right', 16)}</button>
+      <div class="title">
+        <device-power label="EQ" .field=${at('Bypass')} .enabled=${!this.bypass}
+          hint="Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend."
+          @power-change=${(e:CustomEvent<boolean>)=>{
+            if (!e.detail) this.stop()
+            this.tune({[at('Bypass')]:e.detail?0:1,...(e.detail&&!this.settings[at('Mix')]?{[at('Mix')]:100}:{})})
+          }}></device-power>
+        ${this.routing(at('Bypass'),'EQ bypass')}
       </div>
-      <div class="row modes" role="group" aria-label=${this.name + ' mode'}>
-        ${eqModes.map(
-          (name, i) => html`<button type="button"
-          aria-pressed=${this.mode === i} aria-description=${modeHelp[i]}
-          @click=${() => {
+      <preset-picker instant compact .subject=${this.name} .recipes=${presets} .settings=${this.base}
+        @recipe-applied=${()=>this.chooseLane(0)}></preset-picker>
+      <div class="field mode">
+        <label for="mode">Mode</label>
+        <select data-setting=${at('Mode')} id="mode" aria-label="EQ mode" aria-description=${modeHelp[this.mode]}
+          @change=${(e:Event)=>{
             this.chooseLane(0)
-            this.change('Mode', i)
-          }}>${name}</button>`,
-        )}
+            this.change('Mode',Number((e.currentTarget as HTMLSelectElement).value))
+          }}>${eqModes.map((name,i)=>html`<option value=${i} .selected=${i===this.mode}>${name}</option>`)}</select>
+        ${this.routing(at('Mode'),'EQ mode')}
       </div>
-      <div class="row actions">
-        <button type="button" aria-label="Undo EQ edit" ?disabled=${!this.cursor}
-          aria-description="Undo the last EQ change, including a drag or preset. Shortcut Ctrl or Command Z."
-          @click=${() => this.restore(false)}>Undo</button>
-        <button type="button" aria-label="Redo EQ edit" ?disabled=${this.cursor === this.history.length}
-          aria-description="Repeat the last undone EQ change. Shortcut Ctrl or Command Shift Z."
-          @click=${() => this.restore(true)}>Redo</button>
-        <button type="button" aria-label=${'Reset ' + this.name} aria-description="Return both curves and all EQ controls to Flat. Keep automation."
-          @click=${() => apply(0)}>Reset</button>
-        <button type="button" aria-label=${'Bypass ' + this.name} class="compare"
-          aria-description="Compare with the untouched signal. Keep the EQ settings and mix."
-          aria-pressed=${off} @click=${() => this.change('Bypass', off ? 0 : 1)}>Bypass</button>
-      </div>
-    </header>`
+      ${this.linked ? nothing : html`<div class="field history">
+        <span>History</span>
+        <div class="row">
+          <button type="button" aria-label="Undo EQ edit" ?disabled=${!this.cursor}
+            aria-description="Undo the last EQ edit, drag or preset. Use Ctrl or Command Z."
+            @click=${()=>this.restore(false)}>Undo</button>
+          <button type="button" aria-label="Redo EQ edit" ?disabled=${this.cursor === this.history.length}
+            aria-description="Restore an edit. Use Ctrl or Command Shift Z."
+            @click=${()=>this.restore(true)}>Redo</button>
+        </div>
+      </div>`}
+    </header>
+    <div class="strip">
+      ${stereo ? nothing : html`<label>Edit
+        <select aria-label="Edit curve" aria-description="Change the solid curve. The dashed curve shows the other channel."
+          @change=${(e:Event)=>this.chooseLane(Number((e.currentTarget as HTMLSelectElement).value) as EQLane)}>
+          ${(this.mode?modeNames[this.mode]!:['Stereo','Side / Right']).map((v,i)=>html`<option value=${i} .selected=${this.lane===i}>${v}</option>`)}
+        </select>
+      </label>`}
+      <label>${this.bus === 'chain' ? 'Isolate for detection' : 'Listen'}
+        <select aria-label="EQ monitor" ?disabled=${!this.view || this.bypass || (!this.mode&&this.lane)}
+          aria-description=${this.bus === 'chain' ? 'Isolate a band or curve for detection. Captured audio stays private.' : 'Solo this filter region or the edited curve on this strip. Press Escape to stop.'}
+          @change=${(e:Event)=>{
+            const value=(e.currentTarget as HTMLSelectElement).value
+            this.stop()
+            if(value!=='mix') this.solo(value==='band')
+          }}>
+          <option value="mix" .selected=${monitor==='mix'}>Full signal</option>
+          <option value="band" .selected=${monitor==='band'}>Solo band ${this.selected+1}</option>
+          ${this.mode?html`<option value="lane" .selected=${monitor==='lane'}>Solo ${this.laneName}</option>`:nothing}
+        </select>
+      </label>
+      ${this.mode ? html`<label>Curves
+        <select aria-label="Curve action" aria-description="Copy or swap the two curves once. Each curve keeps its own automation."
+          @change=${(e:Event)=>{
+            const input=e.currentTarget as HTMLSelectElement
+            if(input.value)this.exchange(input.value==='swap')
+            input.value=''
+          }}>
+          <option value="" selected disabled>Copy or swap…</option>
+          <option value="copy">Copy ${this.laneName} to ${other}</option><option value="swap">Swap curves</option>
+        </select>
+      </label>`:nothing}
+      <div class="spacer"></div>
+      ${this.displayTools()}
+    </div>`
   }
   private displayTools() {
-    const label = this.laneName
-    const laneReady = this.mode || this.lane
-    const solo = this.monitor?.band === undefined && !!this.monitor
-    const toggles = [
-      ['Spectrum', 'fft', 'Show the stronger ear in each frequency interval from −90 to 0 dB.'],
-      ['Wave', 'wave', 'Show the last 43 ms of both channels at double size.'],
-      [this.pre ? 'Pre' : 'Post', 'pre', 'Compare the signal entering the EQ with the signal leaving it.'],
-      ['Hold', 'frozen', 'Freeze both traces without stopping the sound or the detector.'],
-    ] as const
-    return html`<div class="scope row">
-      ${
-        laneReady
-          ? html`<div class="lanes row" role="group" aria-label="Edit curve">
-        ${(this.mode ? modeNames[this.mode]! : ['Stereo', 'Side / Right']).map(
-          (name, index) =>
-            html`<button type="button" aria-pressed=${this.lane === index}
-            aria-description=${'Edit ' + name + '. The dashed curve shows the other channel.'}
-            @click=${() => this.chooseLane(index as EQLane)}>${name}</button>`,
-        )}
-        <button type="button" class="solo" aria-label=${'Solo ' + label}
-          aria-pressed=${solo} ?disabled=${!this.view || this.bypass || !this.mode}
-          aria-description=${'Isolate the filtered ' + label + ' signal. Press Escape or click again to stop.'}
-          @click=${() => this.solo(false)}>Solo ${label}</button>
-      </div>`
-          : html`<strong>${this.name}</strong>`
-      }
-      <div class="traces row">
-        ${toggles.map(
-          ([label, key, tip]) => html`<button type="button"
-          aria-pressed=${this[key]} aria-description=${tip}
-          ?disabled=${key === 'frozen' && (!this.view || !(this.wave || this.fft))}
-          @click=${() => {
-            this[key] = !this[key]
-            if (key !== 'frozen') this.frozen = false
-          }}>${label}</button>`,
-        )}
-        ${
-          this.floating
-            ? html`<button type="button" class="expand"
-          aria-label=${this.expanded ? 'Compact EQ graph' : 'Expand EQ graph'}
-          aria-description="Switch between the compact mixer and a full-width EQ graph."
-          aria-pressed=${this.expanded} @click=${this.expand}>
-          ${icon(this.expanded ? 'collapse' : 'expand', 15)}</button>`
-            : nothing
-        }
-      </div>
-    </div>`
+    return html`<label>Display
+      <select aria-label="EQ traces" aria-description="Show the frequency spectrum, stereo waveform, or both behind the filters."
+        @change=${(e:Event)=>{
+          const key=(e.currentTarget as HTMLSelectElement).value
+          this.fft=key==='both'||key==='fft'
+          this.wave=key==='both'||key==='wave'
+          this.frozen=false
+        }}>
+        <option value="both" .selected=${this.fft&&this.wave}>Both</option>
+        <option value="fft" .selected=${this.fft&&!this.wave}>Spectrum</option>
+        <option value="wave" .selected=${this.wave&&!this.fft}>Waveform</option>
+        <option value="off" .selected=${!this.fft&&!this.wave}>Off</option>
+      </select>
+    </label>
+    <select aria-label="EQ trace position" aria-description="Choose the signal before or after filtering."
+      ?disabled=${!(this.fft||this.wave)}
+      @change=${(e:Event)=>{this.pre=(e.currentTarget as HTMLSelectElement).value==='pre'; this.frozen=false}}>
+      <option value="pre" .selected=${this.pre}>Pre EQ</option><option value="post" .selected=${!this.pre}>Post EQ</option>
+    </select>
+    <label><input type="checkbox" aria-label="Hold traces" aria-description="Freeze the picture while audio continues."
+      ?disabled=${!this.view||!(this.fft||this.wave)}
+      .checked=${this.frozen} @change=${(e:Event)=>{this.frozen=(e.currentTarget as HTMLInputElement).checked}}>Hold</label>
+    ${this.floating?html`<button type="button" aria-label=${this.expanded?'Compact EQ graph':'Expand EQ graph'}
+      aria-description="Resize the response graph in this editor." @click=${()=>this.expand()}>${this.expanded?'Compact':'Expand'}</button>`:nothing}`
   }
   private response() {
     const s = this.settings
     const lane = this.lane
     const rate = this.view?.sampleRate ?? this.sampleRate ?? 48000
     if (!this.plot?.matches(s, rate, lane, this.monitor))
-      this.plot = preview(this.bus, s, rate, lane, this.monitor)
+      this.plot = preview(this.bus, this.book, s, rate, lane, this.monitor)
     const { points, frequencies, curve, other } = this.plot
     return html`<div class="plot">
-      ${this.displayTools()}
       <eq-plot studio ?secondary=${lane === 1} .points=${points} .selected=${this.selected}
         .frequencies=${frequencies} .curve=${curve} .other=${other} .sampleRate=${rate}
         .scope=${this.view} .wave=${this.wave} .fft=${this.fft} .pre=${this.pre} .frozen=${this.frozen}
@@ -435,47 +447,30 @@ export class Equalizer extends SettingsPanel {
         @select-point=${(e: CustomEvent<number>) => {
           this.selected = e.detail
         }}></eq-plot>
-      <div class="bands" role="group" aria-label=${this.name + ' bands'}>
-        ${bands.map(({ name: label, id }, i) => {
-          const type = Math.round(s[eqKey(this.bus, `${bandID(lane, id)}Type`)])
-          const point = points[i]!
-          const state = point.active ? '' : 'Off · '
-          const tip = state + filterChoices[type]![0] + ' · ' + point.hz + ' Hz. Select to edit this band.'
-          return html`<button type="button" aria-label=${this.name + ' · ' + id + ' · ' + label}
-            aria-description=${tip} class=${state ? 'off' : ''}
-            aria-pressed=${this.selected === i} @click=${() => {
-              this.selected = i
-            }}>
-            ${id}${shapeIcon(type)}</button>`
-        })}
-      </div>
     </div>`
   }
   protected override render() {
+    const at=this.book.at
     const bus = this.bus
     const s = this.settings
     const band = bands[this.selected]!
     const id = bandID(this.lane, band.id)
-    const enabled = s[eqKey(bus, `${id}On`)] >= 0.5
-    const shape = Math.round(s[eqKey(bus, `${id}Type`)])
-    const [filter, type] = filterChoices[shape]!
+    const enabled = s[at(`${id}On`)] >= 0.5
+    const shape = Math.round(s[at(`${id}Type`)])
+    const [, type] = filterChoices[shape]!
     const dormant = this.lane && !this.mode
     const solo = this.monitor?.band !== undefined
-    const gain = this.slider(eqKey(bus, `${id}Gain`), band.name + ' gain')
-    const q = this.slider(eqKey(bus, `${id}Q`), band.name + ' Q')
-    const width = this.slider(eqKey(bus, 'Width'), 'Mid/Side width')
-    const partner = modeNames[this.mode]![this.lane ? 0 : 1]
     const limit = Math.round((this.view?.sampleRate ?? this.sampleRate ?? 48000) * 0.49)
-    const clipped = s[eqKey(bus, `${id}Hz`)] > limit
+    const clipped = s[at(`${id}Hz`)] > limit
     const status = dormant
       ? 'Second curve stored. Choose Mid/Side or Left/Right to use it.'
       : this.bypass
-        ? 'Dry signal · ' + (s[eqKey(bus, 'Mix')] ? 'EQ bypassed' : 'EQ mix at zero')
+        ? 'Dry signal · ' + (s[at('Mix')] ? 'EQ bypassed' : 'EQ mix at zero')
         : this.monitor
           ? (bus === 'chain' ? 'Detector' : 'Monitor') +
             ' solo · ' +
             this.laneName +
-            (solo ? ' · ' + band.name : '') +
+            (solo ? ' · Band ' + (this.selected+1) : '') +
             ' · Esc to end'
           : !this.view
             ? bus === 'chain'
@@ -486,90 +481,52 @@ export class Equalizer extends SettingsPanel {
               : this.frozen
                 ? 'Traces held · Audio continues'
                 : (this.pre ? 'Before EQ' : 'After EQ') + ' · ' + this.view.sampleRate / 1000 + ' kHz'
-    const preset = recipes[bus].find(({ patch }) => matchesRecipe(this.base, patch))
+    const index=this.selected+1
     return html`
-      ${!this.floating ? html`<small>Shape the signal driving the detector. Monitoring stays private to the input.</small>` : nothing}
       ${this.toolbar()}
       <section class=${this.expanded ? 'expanded' : ''}>
         ${this.response()}
-        <div class="controls selected">
-          <div class="row tools">
-            <strong>${band.id} · ${band.name}</strong>
-            <button type="button" aria-label=${'Enable band ' + band.id} aria-pressed=${enabled}
-              aria-description="Compare this band with the other bands still active. Keep its shape, frequency, gain and Q."
-              @click=${() => this.change(`${id}On`, enabled ? 0 : 1)}>${enabled ? 'On' : 'Off'}</button>
-            <button type="button" class="solo" aria-pressed=${solo} aria-label=${'Solo band ' + band.id}
-              ?disabled=${!this.view || this.bypass || !!dormant}
-              aria-description=${(bus === 'chain' ? 'Send only this region to detection.' : 'Hear the unboosted source around this band.') + ' Select another band to move solo. Press Escape to stop.'}
-              @click=${() => this.solo(true)}>Solo</button>
+        <div class="selected">
+          <div class="bar">
+            <label class="field">Band
+              <select aria-label="EQ band" aria-description="Select one of eight filters. Use the numbered points on the graph to drag frequency and gain."
+                @change=${(e:Event)=>{this.selected=Number((e.currentTarget as HTMLSelectElement).value)}}>
+                ${bands.map(({id},i)=>html`<option value=${i} .selected=${i===this.selected}>${i+1} · ${s[at(`${bandID(this.lane,id)}Hz`)]} Hz</option>`)}
+              </select>
+            </label>
+            <label class="field shape">Filter
+              <select data-setting=${at(`${id}Type`)} aria-label=${'Band '+index+' filter'} aria-description="Choose a bell, shelf, notch, band-pass or a gentle or steep cut."
+                @change=${(e:Event)=>this.change(`${id}Type`,Number((e.currentTarget as HTMLSelectElement).value))}>
+                ${filterChoices.map(([name],i)=>html`<option value=${i} .selected=${i===shape}>${name}</option>`)}
+              </select>
+              ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
+            </label>
+            <div class="field active">
+              <label><input data-setting=${at(`${id}On`)} aria-description="Include this band in the active filter curve." aria-label=${'Enable band '+index} type="checkbox" .checked=${enabled}
+                @change=${()=>this.change(`${id}On`, enabled?0:1)}>Active ${shapeIcon(shape)}</label>
+              ${this.routing(at(`${id}On`),'Band '+index+' enabled')}
+            </div>
           </div>
-          <div class="row shape">
-            ${shapeIcon(shape)}
-            <select aria-label=${'Band ' + band.id + ' filter'} aria-description="Choose a bell, shelf, notch, band-pass or a gentle or steep cut."
-              @change=${(e: Event) => this.change(`${id}Type`, Number((e.target as HTMLSelectElement).value))}>
-              ${filterChoices.map(([label], i) => html`<option value=${i} ?selected=${i === shape}>${label}</option>`)}
-            </select>
+          <div class="dials">
+            ${this.dial(at(`${id}Hz`),'Frequency')}
+            ${hasGain(type)?this.dial(at(`${id}Gain`),'Gain'):nothing}
+            ${hasQ(type)?this.dial(at(`${id}Q`),'Q'):nothing}
           </div>
-          ${this.slider(eqKey(bus, `${id}Hz`), band.name + ' frequency')}
-          ${hasGain(type) ? gain : nothing}
-          ${hasQ(type) ? q : nothing}
-          ${
-            !hasQ(type)
-              ? html`<small>Shelves have a fixed slope.</small>`
-              : !hasGain(type)
-                ? html`<small>Drag vertically to adjust Q.</small>`
-                : nothing
-          }
-        </div>
-        <div class="controls master">
-          ${this.slider(eqKey(bus, 'Trim'), 'EQ trim')}
-          ${this.slider(eqKey(bus, 'Mix'), 'EQ mix')}
-          ${this.mode === 1 ? width : nothing}
-          ${this.slider(eqKey(bus, 'LowCut'), 'EQ low cut')}
-          ${this.slider(eqKey(bus, 'HighCut'), 'EQ high cut')}
         </div>
       </section>
-      <div class="readout row">
-        <small role="status" class=${this.monitor || this.bypass ? 'monitoring' : ''}>${status}</small>
-        <small>Drag or use arrows. Shift for fine edits. Alt adjusts Q.</small>
+      <div class="readout">
+        <small role="status" class=${this.monitor || this.bypass?'monitoring':''}>${status}</small>
+        <small>Drag a point. Shift for fine edits. Alt adjusts Q.</small>
       </div>
-      <div class="drawers">
-        <details ?open=${!this.floating}>
-          <summary aria-description="Choose a complete curve for both lanes. Other instruments, routes and levels stay unchanged.">${this.name + ' presets'}</summary>
-          <small>${preset?.description ?? 'Custom curve. Use Undo to return to your previous settings.'}</small>
-          <recipe-buttons ?grid=${!this.floating} subject=${this.name + ' presets'} .recipes=${recipes[bus]} .settings=${this.base}
-            @recipe-applied=${() => {
-              this.stop()
-              this.lane = 0
-            }}></recipe-buttons>
-        </details>
-        <details>
-          <summary aria-description="Scale or invert the gains, make Q adaptive and automate the switches.">Scale, adaptive Q &amp; routing</summary>
-          ${
-            this.mode
-              ? html`<div class="row actions">
-            <button type="button" aria-description="Copy all eight selected-channel filters and their settings to the other curve."
-              @click=${() => this.exchange(false)}>Copy ${this.laneName} to ${partner}</button>
-            <button type="button" aria-description="Exchange the two curves while leaving their automation routes in place."
-              @click=${() => this.exchange(true)}>${icon('swap', 15)} Swap curves</button>
-          </div>`
-              : nothing
-          }
-          <div class="extra controls">
-            ${this.slider(eqKey(bus, 'Scale'), 'Gain scale')}
-            ${this.slider(eqKey(bus, 'Adaptive'), 'Adaptive Q')}
-            ${this.mode !== 1 ? width : nothing}
-            ${this.slider(eqKey(bus, 'Mode'), 'Mode · ' + eqModes[this.mode])}
-            ${this.slider(eqKey(bus, 'Bypass'), 'EQ bypass')}
-            ${this.slider(eqKey(bus, `${id}On`), band.name + ' enabled')}
-            ${this.slider(eqKey(bus, `${id}Type`), 'Shape · ' + filter)}
-            ${hasGain(type) ? nothing : gain}
-            ${hasQ(type) ? nothing : q}
-          </div>
-          <small>Width applies in Mid/Side. Shelves keep Q stored. Cuts, band-pass and notch keep gain stored.</small>
-        </details>
-      </div>
-    `
+      <div class="dials global">
+        ${this.dial(at('LowCut'),'Low cut')}
+        ${this.dial(at('HighCut'),'High cut')}
+        ${this.dial(at('Scale'),'Gain scale')}
+        ${this.dial(at('Adaptive'),'Adaptive Q')}
+        ${this.mode===1?this.dial(at('Width'),'M/S width'):nothing}
+        ${this.dial(at('Trim'),'Trim')}
+        ${this.dial(at('Mix'),'Mix')}
+      </div>`
   }
 }
 customElements.define('eq-studio', Equalizer)

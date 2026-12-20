@@ -1,0 +1,319 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { Triangle, Vector3 } from 'three'
+import { globalsLength, globalSpan, m, readGlobal, setup } from './gpu-commands.mjs'
+
+const trickle = { flow: 1.4, reach: 1.1, pulse: 0, quality: 'Ultra', reflection: 100 }
+const draw = (ctx, settings, steps = 1) => {
+  const { renderer, output, device, rig, sim } = ctx
+  device.log.draws.length = device.log.uniforms.length = 0
+  renderer.render(output, rig, sim, settings, steps)
+  const frames = device.log.uniforms.filter((u) => u.length === globalsLength)
+  const land = readGlobal(frames[0], 'rockLand')
+  const trace = readGlobal(frames[0], 'rockTrace')
+  assert.ok(land.every(Number.isFinite) && trace.every(Number.isFinite))
+  return { frames, land, trace }
+}
+function cleanup({ renderer, maps, output }) {
+  renderer.destroy()
+  output.destroy()
+  maps.destroy()
+}
+
+test('free outlets share one delayed rock landing with the waves, both cameras and every basin size', () => {
+  const ctx = setup(trickle)
+  const { s, device, renderer } = ctx
+  try {
+    let reference
+    for (const basin of [33, 24, 60]) {
+      const { land, trace, frames } = draw(ctx, { ...s, basin }, 2)
+      assert.equal(frames.length, 2)
+      assert.deepEqual(readGlobal(frames[1], 'rockTrace'), trace)
+      for (const shot of frames) assert.deepEqual(readGlobal(shot, 'rockLand'), land)
+      const params = device.log.uniforms[0]
+      for (let i = 0; i < params.length; i += 64) assert.deepEqual(Array.from(params.slice(i + 52, i + 64)), land)
+      assert.deepEqual(land, reference ?? land)
+      reference = land
+      for (let i = 0; i < 2; i++) {
+        const [x, z, captured, impulse] = land.slice(4 * i)
+        assert.ok(captured > .98 && captured <= 1)
+        assert.ok(impulse > 0 && impulse < captured * s.flow / 10.5)
+        assert.ok(renderer.terrain.at(x, z) <= 0, 'the new pressure reaches a wet cell')
+        const lane = 24 * (5 * i + 2)
+        const [X, Y, Z, t] = trace.slice(lane)
+        assert.ok(Math.abs(X - [-3.74, 1.94][i]) < .17 && Math.abs(Y - [2.91, 1.4][i]) < .15)
+        assert.ok(t > .65 && t < .92 && trace[lane + 11] > .07)
+        assert.ok(trace[lane + 22] > Z + .59 && Math.abs(trace[lane + 21]) < 1e-4)
+      }
+      // A change in throw must reuse both the bank and its projection.
+      const terrain = renderer.terrain
+      assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.33 }).land.every(v => !v))
+      assert.strictEqual(renderer.terrain, terrain)
+    }
+    assert.ok(!m.landscapes.read(s, true).terrain.face, 'thumbnails omit the projection')
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+test('rock diversion obeys the water share, direction, type of fall and ground', () => {
+  const ctx = setup(trickle)
+  const { s } = ctx
+  try {
+    const full = draw(ctx, s).land
+    for (const patch of [
+      { riverEnabled: true }, { region: 'Power station' },
+      { freeze: 100 }, { liquid: 'Honey' }, { liquid: 'Liquid metal' }, { space: 'Orbit' },
+      { hardFloor: true }, { flow: 0 }, { fallDirection: -1 }, { fallDirection: 0 },
+      { sideJets: 0 }, { fallGather: 100 }, { waterfallShape: 'Multnomah' },
+    ]) {
+      const { land, trace } = draw(ctx, { ...s, ...patch })
+      assert.ok(land.every(v => !v) && trace.every(v => !v), JSON.stringify(patch))
+    }
+    const half = draw(ctx, { ...s, liquidB: 'Oil', liquidMix: 50 }).land
+    assert.equal(half[2], full[2] / 2)
+    assert.equal(half[6], full[6] / 2)
+    assert.deepEqual(draw(ctx, { ...s, inverted: true, roll: 37 }).land, full)
+    const gravity = draw(ctx, { ...s, gravity: 1.62, jetLaunch: 50 })
+    assert.ok(gravity.land[2] + gravity.land[6] > 0)
+    const off = draw(ctx, { ...s, mist: 0, spray: 0, reflection: 0 }).land
+    assert.deepEqual(off, full)
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+test('Emerald Falls seats the left ribbon in Retro and holds contact across render budgets and texture styles', () => {
+  const index = m.presets.findIndex((scene) => scene.name === 'Emerald Falls')
+  const ctx = setup(m.preset(index))
+  try {
+    const { s, renderer } = ctx
+    assert.equal(s.look, 'Retro')
+    const base = draw(ctx, s)
+    assert.ok(base.land[2] > 0.75 && base.land[3] > 0)
+    assert.ok(base.land[6] > 0.9 && base.land[7] > 0)
+    const terrain = renderer.terrain
+    for (const slot of [0, 1]) {
+      const mid = (slot * 5 + 2) * 24
+      const [x, y, z, time] = base.trace.slice(mid)
+      assert.ok(y > 0.9 && y < 3.6 && time > 0.5 && time < 1)
+      assert.ok(Math.abs(x - [-3.86, 1.63][slot]) < 0.7)
+      assert.ok(base.trace[mid + 7] > 0.95 && base.trace[mid + 11] > 0)
+      assert.ok(base.trace[mid + 22] > z + 0.6)
+      assert.ok(terrain.at(base.land[4 * slot], base.land[4 * slot + 1]) <= 0)
+    }
+    for (const [look, quality] of [
+      ['Retro', 'Low'], ['Film', 'High'], ['Photorealistic', 'Low'], ['Ultra photorealistic', 'Ultra'],
+    ]) {
+      const other = draw(ctx, { ...s, look, quality })
+      assert.deepEqual(other.land, base.land)
+      assert.deepEqual(other.trace, base.trace)
+      assert.equal(terrain, renderer.terrain)
+    }
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+test('pressure from a split jet clears the shore across the throw controls', () => {
+  const ctx = setup(trickle)
+  const { s, renderer, sim } = ctx
+  try {
+    draw(ctx, s)
+    const { terrain, impact } = renderer
+    const counts = [0, 0, 0]
+    for (const flow of [.08, .45, 1.4, 2.8, 6.7, 10.5, 13.6, 16, 24]) {
+      const current = { ...s, flow }
+      sim.transit.clear()
+      sim.tick(current)
+      for (let i = 30; i <= 200; i++) {
+        current.reach = i / 100
+        impact.update(current, terrain, sim.transit, sim.transit.seconds)
+        for (let slot = 0; slot < 3; slot++) {
+          const [x, z, captured, power] = impact.land.subarray(4 * slot)
+          assert.ok(captured >= 0 && captured <= 1 && power >= 0 && power <= captured * flow / 10.5)
+          if (captured === 0) continue
+          counts[slot]++
+          assert.ok(power > 0 && terrain.at(x, z) <= 0, JSON.stringify({ flow, reach: current.reach, slot, x, z }))
+        }
+      }
+    }
+    assert.ok(counts.every(n => n > 0 && n < 9 * 171))
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+test('after cutoff the last diverted parcel outlives the main jet, survives save and drains', () => {
+  const ctx = setup({ ...trickle, fallSmoothing: 0, fallDelay: 1 })
+  const { s, sim, rig, device } = ctx
+  const dry = { ...s, flow: 0 }
+  try {
+    sim.tick(s)
+    const original = draw(ctx, s).land
+    sim.tick(dry)
+    assert.deepEqual(draw(ctx, dry).land, original)
+    assert.ok(draw(ctx, { ...dry, fallDelay: 0 }).land.every(x => !x))
+    while (sim.time < 1.52 * m.fallTime(s)) sim.tick(dry)
+    const residual = draw(ctx, dry).land
+    assert.ok(sim.transit.profile[15] < .003 && residual[7] > .02 && residual[7] < original[7])
+    const saved = m.sceneJSON(dry, rig, sim, 0)
+    const copy = new m.Simulation()
+    m.restoreScene(saved, new m.CameraRig(), copy)
+    assert.deepEqual(copy.transit.snapshot(), sim.transit.snapshot())
+    const legacy = JSON.parse(saved)
+    legacy.physics.transit.runoff[5] = -1
+    assert.throws(() => m.restoreScene(JSON.stringify(legacy), new m.CameraRig(), copy))
+    delete legacy.physics.transit.runoff
+    m.restoreScene(JSON.stringify(legacy), new m.CameraRig(), copy)
+    assert.ok(copy.transit.runoff.every(v => v === copy.transit.profile[15]))
+    while (sim.time < 4 * m.fallTime(s)) sim.tick(dry)
+    assert.ok(draw(ctx, dry).land.every(v => !v))
+    assert.ok(!device.log.draws.some(([name]) => name === 'fallsVS' || name === 'sprayVS'))
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+// A separate geometric check on the actual emitted vertices. No production
+// readback. The indicated two contacts are on untransformed bank triangles.
+if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and releases them into water', async () => {
+  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
+  const gpu = create([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  const ctx = setup(trickle)
+  const { renderer, s, sim } = ctx
+  const usage = globalThis.GPUBufferUsage, stages = globalThis.GPUShaderStage
+  try {
+    const errors = []
+    device.addEventListener('uncapturederror', e => errors.push(e.error.message))
+    for (let i = 0; i < 4; i++) sim.tick(s)
+    const { frames: [frame] } = draw(ctx, s, 4)
+    const shader = renderer.p.curtain.vertex.module.code.replace(/@vertex fn fallsVS[^{]+\{/, 'fn flight(id:u32,sourceIndex:u32)->Ribbon{')
+    const code = shader + `
+      @group(0) @binding(16) var<storage,read_write> vertices:array<vec4f>;
+      @compute @workgroup_size(32)
+      fn check(@builtin(global_invocation_id) id:vec3u){
+        let count=(1u+u32(g.detail.y))*(1u+u32(g.detail.y));
+        if(id.x>=2u*count){return;}
+        let p=flight(id.x%count,1u+id.x/count);
+        vertices[id.x]=vec4f(p.world,p.coords.z);
+      }`
+    const pipeline = await device.createComputePipelineAsync({
+      layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' },
+    })
+    const span = m.sheetGrid(s) + 1
+    const size = 2 * span ** 2 * 16
+    const uniform = device.createBuffer({ size: frame.byteLength, usage: B.UNIFORM | B.COPY_DST })
+    const pts = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const readback = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
+    const texture = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+    let seed = 31
+    const noise = Uint8Array.from({ length: 512 * 512 * 4 }, () => {
+      seed = Math.imul(seed, 1664525) + 1013904223
+      return seed >>> 24
+    })
+    device.queue.writeTexture({ texture }, noise, { bytesPerRow: 512 * 4 }, [512, 512])
+    const group = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniform } },
+        { binding: 1, resource: texture.createView() },
+        { binding: 2, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear' }) },
+        { binding: 13, resource: { buffer: device.createBuffer({ size: 16, usage: B.STORAGE }) } },
+        { binding: 16, resource: { buffer: pts } },
+      ],
+    })
+    async function measure(globals) {
+      device.queue.writeBuffer(uniform, 0, globals)
+      const encoder = device.createCommandEncoder()
+      const pass = encoder.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, group)
+      pass.dispatchWorkgroups(Math.ceil(2 * span ** 2 / 32))
+      pass.end()
+      encoder.copyBufferToBuffer(pts, 0, readback, 0, size)
+      device.queue.submit([encoder.finish()])
+      await readback.mapAsync(GPUMapMode.READ)
+      const data = new Float32Array(readback.getMappedRange()).slice()
+      readback.unmap()
+      assert.deepEqual(errors, [])
+      return data
+    }
+    const withRock = await measure(frame)
+    const control = frame.slice()
+    globalSpan(control, 'rockLand').fill(0)
+    const free = await measure(control)
+    const { vertices, solidCount, terrain } = m.landscapes.read(s)
+    const pt = new Vector3(), closest = new Vector3()
+    for (let side = 0; side < 2; side++) {
+      const x = [-3.74, 1.94][side], y = [2.91, 1.4][side]
+      const occupied = []
+      for (let k = 0; k < solidCount * 8; k += 24) {
+        if (vertices[k + 6] !== 0 || Math.abs(vertices[k] - x) > 1.3 ||
+            Math.abs(vertices[k + 1] - y) > 1.2 || Math.abs(vertices[k + 2] + 1.4) > 1.3) continue
+        occupied.push(new Triangle(...[0, 8, 16].map(d => new Vector3().fromArray(vertices, k + d))))
+      }
+      let touched = 0, clear = 0, buried = 0
+      for (let lane = 0; lane < span; lane++) {
+        let seated = false
+        for (let row = 0; row < span; row++) {
+          const i = (side * span * span + row * span + lane) * 4
+          if (withRock[i + 3] < .35) continue
+          pt.fromArray(withRock, i)
+          if (Math.abs(pt.y - y) < .35 && !seated)
+            seated = occupied.some(tri => tri.closestPointToPoint(pt, closest).distanceTo(pt) < .055)
+          if (withRock[i + 3] >= 1) {
+            if (terrain.at(pt.x, pt.z) <= 0) clear++
+            if (terrain.at(free[i], free[i + 2]) > 0) buried++
+            break
+          }
+        }
+        if (seated) touched++
+      }
+      assert.ok(touched >= .95 * span, `side ${side + 1} contacted ${touched}/${span}`)
+      assert.ok(clear >= .93 * span && buried >= .93 * span, `side ${side + 1} cleared ${clear} vs ${span-buried}`)
+    }
+    // Read the actual grid under each second plunge. The lower spring
+    // also feeds the left pool, so compare against the free-flight grid.
+    Object.assign(globalThis, { GPUBufferUsage: B, GPUShaderStage: globals.GPUShaderStage })
+    const bed = device.createBuffer({ size: terrain.heights.byteLength, usage: B.STORAGE | B.COPY_DST })
+    device.queue.writeBuffer(bed, 0, terrain.heights)
+    const grid = new m.WaveGrid(device, 256, bed)
+    const bytes = 256 * 256 * 16
+    const buffer = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
+    async function waves(landing) {
+      const cmd = device.createCommandEncoder()
+      grid.clear(cmd)
+      grid.advance(cmd, sim, s, 4, landing)
+      cmd.copyBufferToBuffer(grid.current, 0, buffer, 0, bytes)
+      device.queue.submit([cmd.finish()])
+      await buffer.mapAsync(GPUMapMode.READ)
+      const data = new Float32Array(buffer.getMappedRange()).slice()
+      buffer.unmap()
+      return data
+    }
+    const before = await waves()
+    const land = renderer.impact.land
+    const after = await waves(land)
+    for (const i of [0, 4]) {
+      let velocity = 0, foam = 0
+      for (let j = 0; j < terrain.heights.length; j++) {
+        const x = (j % 256 - 128) * terrain.spacing
+        const z = Math.floor(j / 256) * terrain.spacing - 12
+        if (terrain.heights[j] > 0 || Math.hypot(x - land[i], z - land[i + 1]) > .35) continue
+        velocity += Math.abs(after[j * 4 + 1]) - Math.abs(before[j * 4 + 1])
+        foam += after[j * 4 + 2] - before[j * 4 + 2]
+      }
+      assert.ok(velocity > .01 && foam > .05)
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    Object.assign(globalThis, { GPUBufferUsage: usage, GPUShaderStage: stages })
+    cleanup(ctx)
+    device.destroy()
+  }
+})

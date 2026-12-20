@@ -25,7 +25,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 3,2,Ember Grotto,Ember crackle,—,67,%,audioEmbers
 3,2,Ember Grotto,Low roar,78,61,%,audioRoar
 3,2,Ember Grotto,Fine spray,48,31,%,audioSpray
-3,2,Ember Grotto,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+3,2,Ember Grotto,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 3,2,Ember Grotto,Reverb mix,16,31,%,audioReverb
 3,2,Ember Grotto,Pre-delay,18,21,ms,audioPredelay
 3,2,Ember Grotto,Early reflections,0,23,%,audioEarly
@@ -78,7 +78,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 6,5,Red Maple Pass,Perch seed,271,841,,audioNatureSeed
 6,5,Red Maple Pass,Grain level,0,16,%,audioGrains
 6,5,Red Maple Pass,Grain length,180,81,ms,audioGrainSize
-6,5,Red Maple Pass,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+6,5,Red Maple Pass,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 6,5,Red Maple Pass,Reverb mix,16,23,%,audioReverb
 6,5,Red Maple Pass,Early reflections,0,19,%,audioEarly
 7,6,Ice Cathedral,Output EQ · Trim,0,1.9,dB,audioEqTrim
@@ -99,7 +99,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 7,6,Ice Cathedral,Root pitch,110,98,Hz,audioRoot
 7,6,Ice Cathedral,Glass bells,0,26,%,audioBells
 7,6,Ice Cathedral,Audio tempo,96,55,BPM,audioTempo
-7,6,Ice Cathedral,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+7,6,Ice Cathedral,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 7,6,Ice Cathedral,Reverb mix,16,49,%,audioReverb
 7,6,Ice Cathedral,Early reflections,0,26,%,audioEarly
 7,6,Ice Cathedral,Reverb low cut,0,141,Hz,audioLowCut
@@ -113,7 +113,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 8,7,Lantern Hollow,Spark spread,—,24,%,audioFireWidth
 8,7,Lantern Hollow,Low roar,78,69,%,audioRoar
 8,7,Lantern Hollow,Fine spray,48,27,%,audioSpray
-8,7,Lantern Hollow,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+8,7,Lantern Hollow,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 8,7,Lantern Hollow,Reverb mix,16,22,%,audioReverb
 8,7,Lantern Hollow,Early reflections,0,18,%,audioEarly
 9,8,Silver Meadow,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
@@ -150,7 +150,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 11,10,Sunken Keep,Fire activity,—,0.65,×,audioFireRate
 11,10,Sunken Keep,Spark spread,—,24,%,audioFireWidth
 11,10,Sunken Keep,Fine spray,48,31,%,audioSpray
-11,10,Sunken Keep,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+11,10,Sunken Keep,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 11,10,Sunken Keep,Reverb mix,16,34,%,audioReverb
 11,10,Sunken Keep,Pre-delay,18,48,ms,audioPredelay
 11,10,Sunken Keep,Early reflections,0,34,%,audioEarly
@@ -198,7 +198,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 15,14,Infinite Fold,Harmonic drone,0,27,%,audioPad
 15,14,Infinite Fold,Drift period,28,49,s,audioDrift
 15,14,Infinite Fold,Detune,6,11,ct,audioDetune
-15,14,Infinite Fold,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+15,14,Infinite Fold,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 15,14,Infinite Fold,Reverb mix,16,34,%,audioReverb
 15,14,Infinite Fold,Reverb width,100,73,%,audioWidth
 15,14,Infinite Fold,Reverb low cut,0,147,Hz,audioLowCut
@@ -219,7 +219,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 16,15,Saddle of Stars,Drift period,28,49,s,audioDrift
 16,15,Saddle of Stars,Root pitch,110,82,Hz,audioRoot
 16,15,Saddle of Stars,Detune,6,14,ct,audioDetune
-16,15,Saddle of Stars,Impulse response,Cascɐdè gorge (synth),Orbiting mirrors,,audioRoom
+16,15,Saddle of Stars,Impulse response,WaterfallSim gorge (synth),Orbiting mirrors,,audioRoom
 16,15,Saddle of Stars,Reverb mix,16,34,%,audioReverb
 16,15,Saddle of Stars,Reverb width,100,73,%,audioWidth
 16,15,Saddle of Stars,Reverb low cut,0,147,Hz,audioLowCut
@@ -256,7 +256,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 18,17,Lunar Tide,Detune,6,11,ct,audioDetune
 18,17,Lunar Tide,Audio tempo,96,56,BPM,audioTempo
 18,17,Lunar Tide,Dotted echo,0,22,%,audioEcho
-18,17,Lunar Tide,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+18,17,Lunar Tide,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 18,17,Lunar Tide,Reverb mix,16,34,%,audioReverb
 18,17,Lunar Tide,Reverb width,100,73,%,audioWidth
 18,17,Lunar Tide,Reverb low cut,0,147,Hz,audioLowCut
@@ -277,7 +277,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 19,18,Mercury Loop,Detune,6,17,ct,audioDetune
 19,18,Mercury Loop,Metallic noise,0,11,%,audioNoise
 19,18,Mercury Loop,Tone cutoff,9800,4640,Hz,audioCutoff
-19,18,Mercury Loop,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+19,18,Mercury Loop,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 19,18,Mercury Loop,Reverb mix,16,33,%,audioReverb
 19,18,Mercury Loop,Reverb low cut,0,134,Hz,audioLowCut
 19,18,Mercury Loop,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -300,7 +300,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 20,19,Event Horizon,Detune,6,11,ct,audioDetune
 20,19,Event Horizon,Audio tempo,96,51,BPM,audioTempo
 20,19,Event Horizon,Tone cutoff,9800,2910,Hz,audioCutoff
-20,19,Event Horizon,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+20,19,Event Horizon,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 20,19,Event Horizon,Reverb mix,16,34,%,audioReverb
 20,19,Event Horizon,Reverb width,100,73,%,audioWidth
 20,19,Event Horizon,Reverb low cut,0,147,Hz,audioLowCut
@@ -385,7 +385,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 25,24,Obsidian Forge,Audio tempo,96,55,BPM,audioTempo
 25,24,Obsidian Forge,Metallic noise,0,11,%,audioNoise
 25,24,Obsidian Forge,Tone cutoff,9800,3030,Hz,audioCutoff
-25,24,Obsidian Forge,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+25,24,Obsidian Forge,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 25,24,Obsidian Forge,Reverb mix,16,22,%,audioReverb
 25,24,Obsidian Forge,Reverb low cut,0,170,Hz,audioLowCut
 25,24,Obsidian Forge,Reverb cutoff,5500,2090,Hz,audioDamping
@@ -400,7 +400,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 26,25,Through the Ferns,Wildlife distance,22,16,%,audioNatureDistance
 26,25,Through the Ferns,Perch seed,271,995,,audioNatureSeed
 26,25,Through the Ferns,Fine spray,48,37,%,audioSpray
-26,25,Through the Ferns,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+26,25,Through the Ferns,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 26,25,Through the Ferns,Reverb mix,16,24,%,audioReverb
 27,26,Quiet Current,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 27,26,Quiet Current,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
@@ -459,7 +459,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 30,29,Rain in Stillness,Grains per second,18,11,,audioDensity
 31,30,Helical Spring,Fine spray,48,29,%,audioSpray
 31,30,Helical Spring,Stereo trails,0,36,%,audioOrbit
-31,30,Helical Spring,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+31,30,Helical Spring,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 31,30,Helical Spring,Reverb mix,16,24,%,audioReverb
 31,30,Helical Spring,Stereo offset,0,19,ms,audioStereoOffset
 31,30,Helical Spring,Early reflections,0,22,%,audioEarly
@@ -480,7 +480,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 33,32,Lissajous Falls,Fine spray,48,31,%,audioSpray
 33,32,Lissajous Falls,Wood pulses,0,19,%,audioPulse
 33,32,Lissajous Falls,Audio tempo,96,74,BPM,audioTempo
-33,32,Lissajous Falls,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+33,32,Lissajous Falls,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 33,32,Lissajous Falls,Reverb mix,16,31,%,audioReverb
 33,32,Lissajous Falls,Pre-delay,18,48,ms,audioPredelay
 33,32,Lissajous Falls,Early reflections,0,23,%,audioEarly
@@ -503,7 +503,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 34,33,Liquid Mandala,Audio tempo,96,82,BPM,audioTempo
 34,33,Liquid Mandala,Metallic noise,0,8,%,audioNoise
 34,33,Liquid Mandala,Tone cutoff,9800,4640,Hz,audioCutoff
-34,33,Liquid Mandala,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+34,33,Liquid Mandala,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 34,33,Liquid Mandala,Reverb mix,16,33,%,audioReverb
 34,33,Liquid Mandala,Reverb low cut,0,134,Hz,audioLowCut
 34,33,Liquid Mandala,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -539,7 +539,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 37,36,Negative Time,Detune,6,11,ct,audioDetune
 37,36,Negative Time,Audio tempo,96,65,BPM,audioTempo
 37,36,Negative Time,Dotted echo,0,43,%,audioEcho
-37,36,Negative Time,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+37,36,Negative Time,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 37,36,Negative Time,Reverb mix,16,34,%,audioReverb
 37,36,Negative Time,Reverb width,100,73,%,audioWidth
 37,36,Negative Time,Reverb low cut,0,147,Hz,audioLowCut
@@ -560,7 +560,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 38,37,Strange Attractor,Drift period,28,49,s,audioDrift
 38,37,Strange Attractor,Root pitch,110,131,Hz,audioRoot
 38,37,Strange Attractor,Detune,6,11,ct,audioDetune
-38,37,Strange Attractor,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+38,37,Strange Attractor,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 38,37,Strange Attractor,Reverb mix,16,34,%,audioReverb
 38,37,Strange Attractor,Reverb width,100,73,%,audioWidth
 38,37,Strange Attractor,Reverb low cut,0,147,Hz,audioLowCut
@@ -570,7 +570,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 39,38,The Sunken Forum,Call spacing,8,10,s,audioCallGap
 39,38,The Sunken Forum,Macaw calls,0,55,%,audioMacaw
 39,38,The Sunken Forum,Call chance,36,46,%,audioMacawChance
-39,38,The Sunken Forum,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+39,38,The Sunken Forum,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 39,38,The Sunken Forum,Reverb mix,16,31,%,audioReverb
 39,38,The Sunken Forum,Pre-delay,18,48,ms,audioPredelay
 39,38,The Sunken Forum,Early reflections,0,23,%,audioEarly
@@ -584,7 +584,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 40,39,Temple of Tides,Fine spray,48,31,%,audioSpray
 40,39,Temple of Tides,Tidal swell,21,37,%,audioSwell
 40,39,Temple of Tides,Wave period,7.8,14.6,s,audioCycle
-40,39,Temple of Tides,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+40,39,Temple of Tides,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 40,39,Temple of Tides,Reverb mix,16,37,%,audioReverb
 40,39,Temple of Tides,Pre-delay,18,48,ms,audioPredelay
 40,39,Temple of Tides,Early reflections,0,23,%,audioEarly
@@ -606,7 +606,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 41,40,Periapsis,Drift period,28,49,s,audioDrift
 41,40,Periapsis,Root pitch,110,82,Hz,audioRoot
 41,40,Periapsis,Detune,6,11,ct,audioDetune
-41,40,Periapsis,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+41,40,Periapsis,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 41,40,Periapsis,Reverb mix,16,34,%,audioReverb
 41,40,Periapsis,Reverb width,100,73,%,audioWidth
 41,40,Periapsis,Reverb low cut,0,147,Hz,audioLowCut
@@ -627,7 +627,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 42,41,Lunar Falls,Drift period,28,49,s,audioDrift
 42,41,Lunar Falls,Root pitch,110,98,Hz,audioRoot
 42,41,Lunar Falls,Detune,6,11,ct,audioDetune
-42,41,Lunar Falls,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+42,41,Lunar Falls,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 42,41,Lunar Falls,Reverb mix,16,34,%,audioReverb
 42,41,Lunar Falls,Reverb width,100,73,%,audioWidth
 42,41,Lunar Falls,Reverb low cut,0,147,Hz,audioLowCut
@@ -649,7 +649,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 43,42,Nix • Methane Sea,Root pitch,110,147,Hz,audioRoot
 43,42,Nix • Methane Sea,Detune,6,11,ct,audioDetune
 43,42,Nix • Methane Sea,Glass bells,0,26,%,audioBells
-43,42,Nix • Methane Sea,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+43,42,Nix • Methane Sea,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 43,42,Nix • Methane Sea,Reverb mix,16,34,%,audioReverb
 43,42,Nix • Methane Sea,Reverb width,100,73,%,audioWidth
 43,42,Nix • Methane Sea,Reverb low cut,0,147,Hz,audioLowCut
@@ -688,7 +688,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 47,46,Chain Reaction,Grain scatter,35,83,%,audioSpread
 47,46,Chain Reaction,Wood pulses,0,21,%,audioPulse
 47,46,Chain Reaction,Audio tempo,96,53,BPM,audioTempo
-47,46,Chain Reaction,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+47,46,Chain Reaction,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 47,46,Chain Reaction,Reverb mix,16,32,%,audioReverb
 47,46,Chain Reaction,Pre-delay,18,61,ms,audioPredelay
 47,46,Chain Reaction,Early reflections,0,31,%,audioEarly
@@ -722,7 +722,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 49,48,Neon Negative,Grain length,180,35,ms,audioGrainSize
 49,48,Neon Negative,Reverse grains,0,64,%,audioReverse
 49,48,Neon Negative,Metallic noise,0,6,%,audioNoise
-49,48,Neon Negative,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+49,48,Neon Negative,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 50,49,Scarlet Flyway,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 50,49,Scarlet Flyway,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
 50,49,Scarlet Flyway,Birdsong,0,9,%,audioBirdsong
@@ -784,7 +784,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 54,53,The Ninth Bath,Low roar,78,49,%,audioRoar
 54,53,The Ninth Bath,Fine spray,48,31,%,audioSpray
 54,53,The Ninth Bath,Bubble density,19,47,%,audioDrops
-54,53,The Ninth Bath,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+54,53,The Ninth Bath,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 54,53,The Ninth Bath,Reverb mix,16,28,%,audioReverb
 54,53,The Ninth Bath,Pre-delay,18,48,ms,audioPredelay
 54,53,The Ninth Bath,Early reflections,0,37,%,audioEarly
@@ -820,7 +820,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 56,55,Saffron Moon,Drift period,28,49,s,audioDrift
 56,55,Saffron Moon,Root pitch,110,87,Hz,audioRoot
 56,55,Saffron Moon,Detune,6,11,ct,audioDetune
-56,55,Saffron Moon,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+56,55,Saffron Moon,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 56,55,Saffron Moon,Reverb mix,16,34,%,audioReverb
 56,55,Saffron Moon,Reverb width,100,73,%,audioWidth
 56,55,Saffron Moon,Reverb low cut,0,147,Hz,audioLowCut
@@ -866,7 +866,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 58,57,Gravity Rose,Detune,6,11,ct,audioDetune
 58,57,Gravity Rose,Audio tempo,96,79,BPM,audioTempo
 58,57,Gravity Rose,Dotted echo,0,35,%,audioEcho
-58,57,Gravity Rose,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+58,57,Gravity Rose,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 58,57,Gravity Rose,Reverb mix,16,34,%,audioReverb
 58,57,Gravity Rose,Reverb width,100,73,%,audioWidth
 58,57,Gravity Rose,Reverb low cut,0,147,Hz,audioLowCut
@@ -897,7 +897,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 59,58,Terminal Velocity,Glitch fills,24,41,%,audioBreaks
 59,58,Terminal Velocity,Tone cutoff,9800,4790,Hz,audioCutoff
 59,58,Terminal Velocity,Dotted echo,0,37,%,audioEcho
-59,58,Terminal Velocity,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+59,58,Terminal Velocity,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 59,58,Terminal Velocity,Reverb mix,16,28,%,audioReverb
 59,58,Terminal Velocity,Reverb low cut,0,156,Hz,audioLowCut
 59,58,Terminal Velocity,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -916,7 +916,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 60,59,Mirror Test,Detune,6,17,ct,audioDetune
 60,59,Mirror Test,Metallic noise,0,4,%,audioNoise
 60,59,Mirror Test,Tone cutoff,9800,4640,Hz,audioCutoff
-60,59,Mirror Test,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+60,59,Mirror Test,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 60,59,Mirror Test,Reverb mix,16,33,%,audioReverb
 60,59,Mirror Test,Reverb low cut,0,134,Hz,audioLowCut
 60,59,Mirror Test,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -939,7 +939,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 61,60,Three Against Two,Audio tempo,96,92,BPM,audioTempo
 61,60,Three Against Two,Metallic noise,0,8,%,audioNoise
 61,60,Three Against Two,Tone cutoff,9800,4640,Hz,audioCutoff
-61,60,Three Against Two,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+61,60,Three Against Two,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 61,60,Three Against Two,Reverb mix,16,33,%,audioReverb
 61,60,Three Against Two,Reverb low cut,0,134,Hz,audioLowCut
 61,60,Three Against Two,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -991,7 +991,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 64,63,Beat Frequency,Harmonic drone,0,38,%,audioPad
 64,63,Beat Frequency,Drift period,28,49,s,audioDrift
 64,63,Beat Frequency,Detune,6,23,ct,audioDetune
-64,63,Beat Frequency,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+64,63,Beat Frequency,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 64,63,Beat Frequency,Reverb mix,16,34,%,audioReverb
 64,63,Beat Frequency,Reverb width,100,73,%,audioWidth
 64,63,Beat Frequency,Reverb low cut,0,147,Hz,audioLowCut
@@ -1053,7 +1053,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 67,66,Memory Card Sea,Glitch fills,24,41,%,audioBreaks
 67,66,Memory Card Sea,Tone cutoff,9800,4790,Hz,audioCutoff
 67,66,Memory Card Sea,Dotted echo,0,44,%,audioEcho
-67,66,Memory Card Sea,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+67,66,Memory Card Sea,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 67,66,Memory Card Sea,Reverb mix,16,28,%,audioReverb
 67,66,Memory Card Sea,Reverb low cut,0,156,Hz,audioLowCut
 67,66,Memory Card Sea,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1084,7 +1084,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 69,68,Tithe of Gold,Root pitch,110,98,Hz,audioRoot
 69,68,Tithe of Gold,Glass bells,0,39,%,audioBells
 69,68,Tithe of Gold,Audio tempo,96,54,BPM,audioTempo
-69,68,Tithe of Gold,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+69,68,Tithe of Gold,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 69,68,Tithe of Gold,Reverb mix,16,36,%,audioReverb
 69,68,Tithe of Gold,Pre-delay,18,48,ms,audioPredelay
 69,68,Tithe of Gold,Early reflections,0,23,%,audioEarly
@@ -1103,7 +1103,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 70,69,The Pale Choir,Vowel color,34,17,%,audioVowel
 70,69,The Pale Choir,Root pitch,110,82,Hz,audioRoot
 70,69,The Pale Choir,Tone cutoff,9800,5110,Hz,audioCutoff
-70,69,The Pale Choir,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+70,69,The Pale Choir,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 70,69,The Pale Choir,Reverb mix,16,39,%,audioReverb
 70,69,The Pale Choir,Reverb cutoff,5500,2450,Hz,audioDamping
 71,70,The Mercurial Well,Fire · Pan,—,-19,%,audioMixFirePan
@@ -1127,7 +1127,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 71,70,The Mercurial Well,Detune,6,17,ct,audioDetune
 71,70,The Mercurial Well,Metallic noise,0,8,%,audioNoise
 71,70,The Mercurial Well,Tone cutoff,9800,4640,Hz,audioCutoff
-71,70,The Mercurial Well,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+71,70,The Mercurial Well,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 71,70,The Mercurial Well,Reverb mix,16,33,%,audioReverb
 71,70,The Mercurial Well,Reverb low cut,0,134,Hz,audioLowCut
 71,70,The Mercurial Well,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -1142,7 +1142,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 72,71,Harvest of Cinders,Grain level,0,31,%,audioGrains
 72,71,Harvest of Cinders,Transpose,-7,-17,st,audioPitch
 72,71,Harvest of Cinders,Metallic noise,0,7,%,audioNoise
-72,71,Harvest of Cinders,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+72,71,Harvest of Cinders,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 72,71,Harvest of Cinders,Reverb mix,16,31,%,audioReverb
 72,71,Harvest of Cinders,Pre-delay,18,48,ms,audioPredelay
 72,71,Harvest of Cinders,Early reflections,0,23,%,audioEarly
@@ -1158,7 +1158,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 73,72,Jade Cathedral,Chirps per second,1.9,2.4,Hz,audioCricketRate
 73,72,Jade Cathedral,Wildlife distance,22,34,%,audioNatureDistance
 73,72,Jade Cathedral,Perch seed,271,429,,audioNatureSeed
-73,72,Jade Cathedral,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+73,72,Jade Cathedral,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 73,72,Jade Cathedral,Reverb mix,16,21,%,audioReverb
 73,72,Jade Cathedral,Early reflections,0,19,%,audioEarly
 74,73,A Fire in the Snow,Fire · Pan,—,-27,%,audioMixFirePan
@@ -1175,7 +1175,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 74,73,A Fire in the Snow,Grains per second,18,4,,audioDensity
 74,73,A Fire in the Snow,Transpose,-7,5,st,audioPitch
 74,73,A Fire in the Snow,Tone cutoff,9800,5110,Hz,audioCutoff
-74,73,A Fire in the Snow,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+74,73,A Fire in the Snow,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 74,73,A Fire in the Snow,Reverb mix,16,12,%,audioReverb
 74,73,A Fire in the Snow,Reverb cutoff,5500,2450,Hz,audioDamping
 75,74,Last Flight Out,Follow scene,100,71,%,audioResponse
@@ -1183,7 +1183,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 75,74,Last Flight Out,Fine spray,48,28,%,audioSpray
 75,74,Last Flight Out,Macaw calls,0,57,%,audioMacaw
 75,74,Last Flight Out,Call chance,36,68,%,audioMacawChance
-75,74,Last Flight Out,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+75,74,Last Flight Out,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 75,74,Last Flight Out,Reverb mix,16,19,%,audioReverb
 76,75,Storm Organ,Field recording,36,45,%,audioField
 76,75,Storm Organ,Low roar,78,74,%,audioRoar
@@ -1198,7 +1198,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 76,75,Storm Organ,Grain scatter,35,83,%,audioSpread
 76,75,Storm Organ,Harmonic drone,0,19,%,audioPad
 76,75,Storm Organ,Root pitch,110,82,Hz,audioRoot
-76,75,Storm Organ,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+76,75,Storm Organ,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 76,75,Storm Organ,Reverb mix,16,33,%,audioReverb
 76,75,Storm Organ,Reverb low cut,0,207,Hz,audioLowCut
 76,75,Storm Organ,Reverb cutoff,5500,3170,Hz,audioDamping
@@ -1206,7 +1206,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 77,76,Ruby Narrows,Bubble density,19,37,%,audioDrops
 77,76,Ruby Narrows,Grain level,0,26,%,audioGrains
 77,76,Ruby Narrows,Transpose,-7,-15,st,audioPitch
-77,76,Ruby Narrows,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+77,76,Ruby Narrows,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 77,76,Ruby Narrows,Reverb mix,16,23,%,audioReverb
 78,77,Furnace of Stars,Fire · Pan,—,-16,%,audioMixFirePan
 78,77,Furnace of Stars,Fire · Room send,—,-6,dB,audioMixFireRoom
@@ -1231,7 +1231,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 78,77,Furnace of Stars,Root pitch,110,82,Hz,audioRoot
 78,77,Furnace of Stars,Metallic noise,0,9,%,audioNoise
 78,77,Furnace of Stars,Tone cutoff,9800,3030,Hz,audioCutoff
-78,77,Furnace of Stars,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+78,77,Furnace of Stars,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 78,77,Furnace of Stars,Reverb cutoff,5500,2090,Hz,audioDamping
 79,78,Two Oceans,Follow scene,100,46,%,audioResponse
 79,78,Two Oceans,Field recording,36,13,%,audioField
@@ -1250,7 +1250,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 79,78,Two Oceans,Metallic noise,0,8,%,audioNoise
 79,78,Two Oceans,Tone cutoff,9800,4640,Hz,audioCutoff
 79,78,Two Oceans,Dotted echo,0,32,%,audioEcho
-79,78,Two Oceans,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+79,78,Two Oceans,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 79,78,Two Oceans,Reverb mix,16,33,%,audioReverb
 79,78,Two Oceans,Reverb low cut,0,134,Hz,audioLowCut
 79,78,Two Oceans,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -1277,7 +1277,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 80,79,Lotus Engine,Glitch fills,24,41,%,audioBreaks
 80,79,Lotus Engine,Tone cutoff,9800,4790,Hz,audioCutoff
 80,79,Lotus Engine,Dotted echo,0,37,%,audioEcho
-80,79,Lotus Engine,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+80,79,Lotus Engine,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 80,79,Lotus Engine,Reverb mix,16,28,%,audioReverb
 80,79,Lotus Engine,Reverb low cut,0,156,Hz,audioLowCut
 80,79,Lotus Engine,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1291,7 +1291,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 81,80,Rainforest A.M.,Cricket voices,5,2,,audioCricketCount
 81,80,Rainforest A.M.,Wildlife distance,22,21,%,audioNatureDistance
 81,80,Rainforest A.M.,Perch seed,271,324,,audioNatureSeed
-81,80,Rainforest A.M.,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+81,80,Rainforest A.M.,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 81,80,Rainforest A.M.,Reverb mix,16,23,%,audioReverb
 81,80,Rainforest A.M.,Early reflections,0,13,%,audioEarly
 82,81,Flood Stage,Field recording,36,53,%,audioField
@@ -1330,7 +1330,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 84,83,Under the Ice Shelf,Grains per second,18,4,,audioDensity
 84,83,Under the Ice Shelf,Transpose,-7,5,st,audioPitch
 84,83,Under the Ice Shelf,Tone cutoff,9800,5110,Hz,audioCutoff
-84,83,Under the Ice Shelf,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+84,83,Under the Ice Shelf,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 84,83,Under the Ice Shelf,Reverb mix,16,34,%,audioReverb
 84,83,Under the Ice Shelf,Early reflections,0,19,%,audioEarly
 84,83,Under the Ice Shelf,Reverb cutoff,5500,2450,Hz,audioDamping
@@ -1353,7 +1353,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 86,85,Sandstone Oasis,Perch seed,271,693,,audioNatureSeed
 86,85,Sandstone Oasis,Follow scene,100,67,%,audioResponse
 86,85,Sandstone Oasis,Low roar,78,61,%,audioRoar
-86,85,Sandstone Oasis,Impulse response,Cascɐdè gorge (synth),Pine clearing,,audioRoom
+86,85,Sandstone Oasis,Impulse response,WaterfallSim gorge (synth),Pine clearing,,audioRoom
 87,86,Steam in the Cedars,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 87,86,Steam in the Cedars,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
 87,86,Steam in the Cedars,Birdsong,0,46,%,audioBirdsong
@@ -1366,7 +1366,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 87,86,Steam in the Cedars,Follow scene,100,63,%,audioResponse
 87,86,Steam in the Cedars,Low roar,78,52,%,audioRoar
 87,86,Steam in the Cedars,Bubble density,19,42,%,audioDrops
-87,86,Steam in the Cedars,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+87,86,Steam in the Cedars,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 87,86,Steam in the Cedars,Reverb mix,16,23,%,audioReverb
 88,87,Camp at Blue Hour,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 88,87,Camp at Blue Hour,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
@@ -1399,7 +1399,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 89,88,Wish You Were Here,Fine spray,48,21,%,audioSpray
 89,88,Wish You Were Here,Grain level,0,19,%,audioGrains
 89,88,Wish You Were Here,Transpose,-7,-17,st,audioPitch
-89,88,Wish You Were Here,Impulse response,Cascɐdè gorge (synth),Far shore,,audioRoom
+89,88,Wish You Were Here,Impulse response,WaterfallSim gorge (synth),Far shore,,audioRoom
 89,88,Wish You Were Here,Reverb mix,16,26,%,audioReverb
 89,88,Wish You Were Here,Early reflections,0,24,%,audioEarly
 90,89,Missing Macaws,Fine spray,48,27,%,audioSpray
@@ -1434,7 +1434,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 91,90,Palette Thief,Glitch fills,24,41,%,audioBreaks
 91,90,Palette Thief,Tone cutoff,9800,4790,Hz,audioCutoff
 91,90,Palette Thief,Dotted echo,0,37,%,audioEcho
-91,90,Palette Thief,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+91,90,Palette Thief,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 91,90,Palette Thief,Reverb mix,16,28,%,audioReverb
 91,90,Palette Thief,Reverb low cut,0,156,Hz,audioLowCut
 91,90,Palette Thief,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1468,7 +1468,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 93,92,Four Shades of Moss,Glitch fills,24,41,%,audioBreaks
 93,92,Four Shades of Moss,Tone cutoff,9800,4790,Hz,audioCutoff
 93,92,Four Shades of Moss,Dotted echo,0,37,%,audioEcho
-93,92,Four Shades of Moss,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+93,92,Four Shades of Moss,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 93,92,Four Shades of Moss,Reverb mix,16,28,%,audioReverb
 93,92,Four Shades of Moss,Reverb low cut,0,156,Hz,audioLowCut
 93,92,Four Shades of Moss,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1499,7 +1499,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 94,93,Hotline 2400,Glitch fills,24,41,%,audioBreaks
 94,93,Hotline 2400,Tone cutoff,9800,4790,Hz,audioCutoff
 94,93,Hotline 2400,Dotted echo,0,29,%,audioEcho
-94,93,Hotline 2400,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+94,93,Hotline 2400,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 94,93,Hotline 2400,Reverb mix,16,28,%,audioReverb
 94,93,Hotline 2400,Reverb low cut,0,156,Hz,audioLowCut
 94,93,Hotline 2400,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1526,7 +1526,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 95,94,Tunnel Vision,Glitch fills,24,41,%,audioBreaks
 95,94,Tunnel Vision,Tone cutoff,9800,4790,Hz,audioCutoff
 95,94,Tunnel Vision,Dotted echo,0,37,%,audioEcho
-95,94,Tunnel Vision,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+95,94,Tunnel Vision,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 95,94,Tunnel Vision,Reverb mix,16,28,%,audioReverb
 95,94,Tunnel Vision,Reverb low cut,0,156,Hz,audioLowCut
 95,94,Tunnel Vision,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1545,7 +1545,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 96,95,The Mirror Gives Way,Detune,6,17,ct,audioDetune
 96,95,The Mirror Gives Way,Metallic noise,0,8,%,audioNoise
 96,95,The Mirror Gives Way,Tone cutoff,9800,4640,Hz,audioCutoff
-96,95,The Mirror Gives Way,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+96,95,The Mirror Gives Way,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 96,95,The Mirror Gives Way,Reverb mix,16,33,%,audioReverb
 96,95,The Mirror Gives Way,Reverb low cut,0,134,Hz,audioLowCut
 96,95,The Mirror Gives Way,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -1560,7 +1560,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 97,96,The Emerald Window,Wildlife distance,22,27,%,audioNatureDistance
 97,96,The Emerald Window,Perch seed,271,516,,audioNatureSeed
 97,96,The Emerald Window,Fine spray,48,39,%,audioSpray
-97,96,The Emerald Window,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+97,96,The Emerald Window,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 97,96,The Emerald Window,Early reflections,0,18,%,audioEarly
 98,97,Before the Plunge,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 98,97,Before the Plunge,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
@@ -1579,7 +1579,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 99,98,Scarlet in Profile,Grain level,0,16,%,audioGrains
 99,98,Scarlet in Profile,Macaw calls,0,77,%,audioMacaw
 99,98,Scarlet in Profile,Call chance,36,75,%,audioMacawChance
-99,98,Scarlet in Profile,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+99,98,Scarlet in Profile,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 99,98,Scarlet in Profile,Reverb mix,16,17,%,audioReverb
 100,99,Keeper of the Coals,Fire · Pan,—,-12,%,audioMixFirePan
 100,99,Keeper of the Coals,Fire · Room send,—,-6,dB,audioMixFireRoom
@@ -1597,7 +1597,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 101,100,The Sunken Sun,Fine spray,48,17,%,audioSpray
 101,100,The Sunken Sun,Grain level,0,23,%,audioGrains
 101,100,The Sunken Sun,Transpose,-7,-17,st,audioPitch
-101,100,The Sunken Sun,Impulse response,Cascɐdè gorge (synth),Far shore,,audioRoom
+101,100,The Sunken Sun,Impulse response,WaterfallSim gorge (synth),Far shore,,audioRoom
 101,100,The Sunken Sun,Reverb mix,16,28,%,audioReverb
 101,100,The Sunken Sun,Early reflections,0,21,%,audioEarly
 102,101,The River Stops,Follow scene,100,41,%,audioResponse
@@ -1611,7 +1611,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 102,101,The River Stops,Transpose,-7,5,st,audioPitch
 102,101,The River Stops,Reverse grains,0,78,%,audioReverse
 102,101,The River Stops,Tone cutoff,9800,5110,Hz,audioCutoff
-102,101,The River Stops,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+102,101,The River Stops,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 102,101,The River Stops,Reverb mix,16,26,%,audioReverb
 102,101,The River Stops,Reverb cutoff,5500,2450,Hz,audioDamping
 103,102,Porcelain Thread,Follow scene,100,31,%,audioResponse
@@ -1647,7 +1647,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 104,103,The Dreaming Reef,Drift period,28,49,s,audioDrift
 104,103,The Dreaming Reef,Root pitch,110,147,Hz,audioRoot
 104,103,The Dreaming Reef,Detune,6,11,ct,audioDetune
-104,103,The Dreaming Reef,Impulse response,Cascɐdè gorge (synth),Far shore,,audioRoom
+104,103,The Dreaming Reef,Impulse response,WaterfallSim gorge (synth),Far shore,,audioRoom
 104,103,The Dreaming Reef,Reverb mix,16,34,%,audioReverb
 104,103,The Dreaming Reef,Reverb width,100,73,%,audioWidth
 104,103,The Dreaming Reef,Reverb low cut,0,147,Hz,audioLowCut
@@ -1674,7 +1674,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 105,104,Glass Harmonica,Audio tempo,96,76,BPM,audioTempo
 105,104,Glass Harmonica,Metallic noise,0,8,%,audioNoise
 105,104,Glass Harmonica,Tone cutoff,9800,4640,Hz,audioCutoff
-105,104,Glass Harmonica,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+105,104,Glass Harmonica,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 105,104,Glass Harmonica,Reverb mix,16,33,%,audioReverb
 105,104,Glass Harmonica,Reverb low cut,0,134,Hz,audioLowCut
 105,104,Glass Harmonica,Reverb cutoff,5500,3190,Hz,audioDamping
@@ -1696,7 +1696,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 106,105,Exit Through Europa,Detune,6,11,ct,audioDetune
 106,105,Exit Through Europa,Audio tempo,96,97,BPM,audioTempo
 106,105,Exit Through Europa,Dotted echo,0,39,%,audioEcho
-106,105,Exit Through Europa,Impulse response,Cascɐdè gorge (synth),Ice tunnel,,audioRoom
+106,105,Exit Through Europa,Impulse response,WaterfallSim gorge (synth),Ice tunnel,,audioRoom
 106,105,Exit Through Europa,Reverb mix,16,34,%,audioReverb
 106,105,Exit Through Europa,Reverb width,100,73,%,audioWidth
 106,105,Exit Through Europa,Reverb low cut,0,147,Hz,audioLowCut
@@ -1711,7 +1711,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 107,106,Copper Mine,Low roar,78,44,%,audioRoar
 107,106,Copper Mine,Fine spray,48,31,%,audioSpray
 107,106,Copper Mine,Metallic noise,0,11,%,audioNoise
-107,106,Copper Mine,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+107,106,Copper Mine,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 107,106,Copper Mine,Reverb mix,16,31,%,audioReverb
 107,106,Copper Mine,Pre-delay,18,48,ms,audioPredelay
 107,106,Copper Mine,Early reflections,0,23,%,audioEarly
@@ -1762,7 +1762,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 109,108,Mycelium Engine,Glitch fills,24,41,%,audioBreaks
 109,108,Mycelium Engine,Tone cutoff,9800,4790,Hz,audioCutoff
 109,108,Mycelium Engine,Dotted echo,0,37,%,audioEcho
-109,108,Mycelium Engine,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+109,108,Mycelium Engine,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 109,108,Mycelium Engine,Reverb mix,16,28,%,audioReverb
 109,108,Mycelium Engine,Reverb low cut,0,156,Hz,audioLowCut
 109,108,Mycelium Engine,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1770,7 +1770,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 110,109,Time Is a River,Low roar,78,61,%,audioRoar
 110,109,Time Is a River,Tidal swell,21,36,%,audioSwell
 110,109,Time Is a River,Wave period,7.8,15.2,s,audioCycle
-110,109,Time Is a River,Impulse response,Cascɐdè gorge (synth),Pine clearing,,audioRoom
+110,109,Time Is a River,Impulse response,WaterfallSim gorge (synth),Pine clearing,,audioRoom
 110,109,Time Is a River,Reverb mix,16,19,%,audioReverb
 111,110,Solar Disc,Euclidean level,0,38,%,audioEuclid
 111,110,Solar Disc,Ring 1 · Pulses,4,3,,audioRing1Pulses
@@ -1807,7 +1807,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 112,111,Last Raster,Glitch fills,24,41,%,audioBreaks
 112,111,Last Raster,Tone cutoff,9800,4790,Hz,audioCutoff
 112,111,Last Raster,Dotted echo,0,37,%,audioEcho
-112,111,Last Raster,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+112,111,Last Raster,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 112,111,Last Raster,Reverb mix,16,28,%,audioReverb
 112,111,Last Raster,Reverb low cut,0,156,Hz,audioLowCut
 112,111,Last Raster,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1827,7 +1827,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 113,112,The Great Red Spot,Drift period,28,49,s,audioDrift
 113,112,The Great Red Spot,Root pitch,110,65,Hz,audioRoot
 113,112,The Great Red Spot,Detune,6,11,ct,audioDetune
-113,112,The Great Red Spot,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+113,112,The Great Red Spot,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 113,112,The Great Red Spot,Reverb mix,16,28,%,audioReverb
 113,112,The Great Red Spot,Reverb width,100,73,%,audioWidth
 113,112,The Great Red Spot,Reverb low cut,0,166,Hz,audioLowCut
@@ -1845,7 +1845,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 115,114,Four Stacks,Wood pulses,0,27,%,audioPulse
 115,114,Four Stacks,Audio tempo,96,79,BPM,audioTempo
 115,114,Four Stacks,Metallic noise,0,8,%,audioNoise
-115,114,Four Stacks,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+115,114,Four Stacks,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 115,114,Four Stacks,Reverb mix,16,26,%,audioReverb
 115,114,Four Stacks,Pre-delay,18,48,ms,audioPredelay
 115,114,Four Stacks,Early reflections,0,23,%,audioEarly
@@ -1877,7 +1877,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 116,115,Shift Change,Metallic noise,0,6,%,audioNoise
 116,115,Shift Change,Tone cutoff,9800,4790,Hz,audioCutoff
 116,115,Shift Change,Dotted echo,0,37,%,audioEcho
-116,115,Shift Change,Impulse response,Cascɐdè gorge (synth),Gated snare,,audioRoom
+116,115,Shift Change,Impulse response,WaterfallSim gorge (synth),Gated snare,,audioRoom
 116,115,Shift Change,Reverb mix,16,28,%,audioReverb
 116,115,Shift Change,Reverb low cut,0,156,Hz,audioLowCut
 116,115,Shift Change,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1917,7 +1917,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 119,118,C Drive,Glitch fills,24,41,%,audioBreaks
 119,118,C Drive,Tone cutoff,9800,4790,Hz,audioCutoff
 119,118,C Drive,Dotted echo,0,37,%,audioEcho
-119,118,C Drive,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+119,118,C Drive,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 119,118,C Drive,Reverb mix,16,18,%,audioReverb
 119,118,C Drive,Reverb low cut,0,156,Hz,audioLowCut
 119,118,C Drive,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1947,7 +1947,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 120,119,Mode 13h,Glitch fills,24,41,%,audioBreaks
 120,119,Mode 13h,Tone cutoff,9800,4790,Hz,audioCutoff
 120,119,Mode 13h,Dotted echo,0,52,%,audioEcho
-120,119,Mode 13h,Impulse response,Cascɐdè gorge (synth),Bright steel plate,,audioRoom
+120,119,Mode 13h,Impulse response,WaterfallSim gorge (synth),Bright steel plate,,audioRoom
 120,119,Mode 13h,Reverb mix,16,28,%,audioReverb
 120,119,Mode 13h,Reverb low cut,0,156,Hz,audioLowCut
 120,119,Mode 13h,Reverb cutoff,5500,3680,Hz,audioDamping
@@ -1965,7 +1965,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 121,120,Black Mass,Vowel color,34,12,%,audioVowel
 121,120,Black Mass,Harmonic drone,0,21,%,audioPad
 121,120,Black Mass,Root pitch,110,73,Hz,audioRoot
-121,120,Black Mass,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+121,120,Black Mass,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 121,120,Black Mass,Reverb mix,16,44,%,audioReverb
 121,120,Black Mass,Pre-delay,18,48,ms,audioPredelay
 121,120,Black Mass,Early reflections,0,23,%,audioEarly
@@ -1976,7 +1976,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 122,121,The Belfry,Fine spray,48,31,%,audioSpray
 122,121,The Belfry,Glass bells,0,46,%,audioBells
 122,121,The Belfry,Audio tempo,96,48,BPM,audioTempo
-122,121,The Belfry,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+122,121,The Belfry,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 122,121,The Belfry,Reverb mix,16,39,%,audioReverb
 122,121,The Belfry,Pre-delay,18,94,ms,audioPredelay
 122,121,The Belfry,Early reflections,0,23,%,audioEarly
@@ -1991,7 +1991,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 123,122,Moth Light,Follow scene,100,72,%,audioResponse
 123,122,Moth Light,Low roar,78,41,%,audioRoar
 123,122,Moth Light,Fine spray,48,15,%,audioSpray
-123,122,Moth Light,Impulse response,Cascɐdè gorge (synth),"Central Hall, York",,audioRoom
+123,122,Moth Light,Impulse response,WaterfallSim gorge (synth),"Central Hall, York",,audioRoom
 123,122,Moth Light,Reverb mix,16,24,%,audioReverb
 124,123,Blood Moon,Follow scene,100,39,%,audioResponse
 124,123,Blood Moon,Field recording,36,8,%,audioField
@@ -2012,7 +2012,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 124,123,Blood Moon,Root pitch,110,55,Hz,audioRoot
 124,123,Blood Moon,Detune,6,11,ct,audioDetune
 124,123,Blood Moon,Tone cutoff,9800,2800,Hz,audioCutoff
-124,123,Blood Moon,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+124,123,Blood Moon,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 124,123,Blood Moon,Reverb mix,16,34,%,audioReverb
 124,123,Blood Moon,Reverb width,100,73,%,audioWidth
 124,123,Blood Moon,Reverb low cut,0,147,Hz,audioLowCut
@@ -2020,7 +2020,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 125,124,Three Lanterns,Crickets,0,17,%,audioCrickets
 125,124,Three Lanterns,Wing tone,3750,2780,Hz,audioCricketHz
 125,124,Three Lanterns,Fine spray,48,31,%,audioSpray
-125,124,Three Lanterns,Impulse response,Cascɐdè gorge (synth),Sea cliffs,,audioRoom
+125,124,Three Lanterns,Impulse response,WaterfallSim gorge (synth),Sea cliffs,,audioRoom
 125,124,Three Lanterns,Reverb mix,16,25,%,audioReverb
 125,124,Three Lanterns,Pre-delay,18,27,ms,audioPredelay
 125,124,Three Lanterns,Early reflections,0,37,%,audioEarly
@@ -2056,7 +2056,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 127,126,Altar of Ice,Root pitch,110,98,Hz,audioRoot
 127,126,Altar of Ice,Audio tempo,96,59,BPM,audioTempo
 127,126,Altar of Ice,Tone cutoff,9800,5110,Hz,audioCutoff
-127,126,Altar of Ice,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+127,126,Altar of Ice,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 127,126,Altar of Ice,Reverb mix,16,41,%,audioReverb
 127,126,Altar of Ice,Reverb cutoff,5500,2450,Hz,audioDamping
 128,127,After Midnight,Field recording,36,31,%,audioField
@@ -2073,7 +2073,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 128,127,After Midnight,Wood pulses,0,33,%,audioPulse
 128,127,After Midnight,Audio tempo,96,78,BPM,audioTempo
 128,127,After Midnight,Metallic noise,0,6,%,audioNoise
-128,127,After Midnight,Impulse response,Cascɐdè gorge (synth),R1 Reactor Hall,,audioRoom
+128,127,After Midnight,Impulse response,WaterfallSim gorge (synth),R1 Reactor Hall,,audioRoom
 128,127,After Midnight,Reverb mix,16,28,%,audioReverb
 128,127,After Midnight,Reverb low cut,0,165,Hz,audioLowCut
 128,127,After Midnight,Reverb cutoff,5500,3170,Hz,audioDamping
@@ -2112,7 +2112,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 131,130,Palm Spring,Cricket voices,5,2,,audioCricketCount
 131,130,Palm Spring,Wildlife distance,22,34,%,audioNatureDistance
 131,130,Palm Spring,Perch seed,271,745,,audioNatureSeed
-131,130,Palm Spring,Impulse response,Cascɐdè gorge (synth),Far shore,,audioRoom
+131,130,Palm Spring,Impulse response,WaterfallSim gorge (synth),Far shore,,audioRoom
 131,130,Palm Spring,Reverb mix,16,22,%,audioReverb
 131,130,Palm Spring,Early reflections,0,17,%,audioEarly
 132,131,Bamboo Downpour,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
@@ -2152,7 +2152,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 133,132,Upland Switchback,Field recording,36,46,%,audioField
 133,132,Upland Switchback,Fine spray,48,34,%,audioSpray
 134,133,Under the Overhang,Fine spray,48,31,%,audioSpray
-134,133,Under the Overhang,Impulse response,Cascɐdè gorge (synth),Sea cliffs,,audioRoom
+134,133,Under the Overhang,Impulse response,WaterfallSim gorge (synth),Sea cliffs,,audioRoom
 134,133,Under the Overhang,Reverb mix,16,29,%,audioReverb
 134,133,Under the Overhang,Pre-delay,18,31,ms,audioPredelay
 134,133,Under the Overhang,Early reflections,0,38,%,audioEarly
@@ -2169,7 +2169,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 135,134,October Narrows,Pulses per chirp,4,6,,audioCricketPulses
 135,134,October Narrows,Wildlife distance,22,33,%,audioNatureDistance
 135,134,October Narrows,Perch seed,271,344,,audioNatureSeed
-135,134,October Narrows,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+135,134,October Narrows,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 135,134,October Narrows,Reverb mix,16,26,%,audioReverb
 135,134,October Narrows,Early reflections,0,23,%,audioEarly
 136,135,Blue Hour at the Spill,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
@@ -2185,7 +2185,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 136,135,Blue Hour at the Spill,Perch seed,271,513,,audioNatureSeed
 136,135,Blue Hour at the Spill,Field recording,36,43,%,audioField
 136,135,Blue Hour at the Spill,Fine spray,48,42,%,audioSpray
-136,135,Blue Hour at the Spill,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+136,135,Blue Hour at the Spill,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 137,136,Niagara · Horseshoe Falls,Field recording,87,82,%,audioField
 137,136,Niagara · Horseshoe Falls,Fine spray,63,58,%,audioSpray
 137,136,Niagara · Horseshoe Falls,Reverb mix,17,21,%,audioReverb
@@ -2194,7 +2194,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 138,137,Victoria Falls,Low roar,92,88,%,audioRoar
 138,137,Victoria Falls,Fine spray,63,46,%,audioSpray
 138,137,Victoria Falls,Wave period,11.2,10.8,s,audioCycle
-138,137,Victoria Falls,Impulse response,Cascɐdè gorge (synth),Sea cliffs,,audioRoom
+138,137,Victoria Falls,Impulse response,WaterfallSim gorge (synth),Sea cliffs,,audioRoom
 138,137,Victoria Falls,Reverb mix,17,21,%,audioReverb
 138,137,Victoria Falls,Reverb cutoff,3800,3510,Hz,audioDamping
 139,138,Multnomah Falls,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
@@ -2327,58 +2327,58 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 151,150,The First Peal,Glass bells,72,62,%,audioBells
 151,150,The First Peal,Bell spread,—,19,%,audioBellWidth
 151,150,The First Peal,Reverb mix,46,35,%,audioReverb
-152,151,100% Electronica,Synth level,0,71,%,audioSynth
-152,151,100% Electronica,Synth sequence,Orchard dub,Quay steps,,audioSynthPattern
-152,151,100% Electronica,Synth register,0,-12,st,audioSynthTune
-152,151,100% Electronica,Upper keys,56,88,%,audioSynthKeys
-152,151,100% Electronica,Filter peak,1650,1280,Hz,audioSynthTone
-152,151,100% Electronica,Filter sweep,62,76,%,audioSynthSweep
-152,151,100% Electronica,Filter resonance,4,6.6,dB,audioSynthPeak
-152,151,100% Electronica,Bass glide,28,42,ms,audioSynthGlide
-152,151,100% Electronica,Tape wow,4,8,ct,audioSynthWow
-152,151,100% Electronica,Key spread,58,43,%,audioSynthWidth
-152,151,100% Electronica,Output EQ · Low cut,0,32,Hz,audioEqLowCut
-152,151,100% Electronica,Output EQ · Warmth gain,0,-1.8,dB,audioEqBGain
-152,151,100% Electronica,Euclidean level,0,65,%,audioEuclid
-152,151,100% Electronica,Humanize,8,9,%,audioHumanize
-152,151,100% Electronica,Pan motion,43,24,%,audioPanMotion
-152,151,100% Electronica,Ring 1 · Level,83,93,%,audioRing1Level
-152,151,100% Electronica,Ring 2 · Transpose,0,-7,st,audioRing2Pitch
-152,151,100% Electronica,Ring 2 · Level,69,67,%,audioRing2Level
-152,151,100% Electronica,Ring 3 · Pulses,8,4,,audioRing3Pulses
-152,151,100% Electronica,Ring 3 · Transpose,0,-3,st,audioRing3Pitch
-152,151,100% Electronica,Ring 3 · Level,73,66,%,audioRing3Level
-152,151,100% Electronica,Follow scene,100,14,%,audioResponse
-152,151,100% Electronica,Field recording,36,26,%,audioField
-152,151,100% Electronica,Low roar,78,6,%,audioRoar
-152,151,100% Electronica,Fine spray,48,9,%,audioSpray
-152,151,100% Electronica,Bubble density,19,0,%,audioDrops
-152,151,100% Electronica,Tidal swell,21,41,%,audioSwell
-152,151,100% Electronica,Wave period,7.8,16.4,s,audioCycle
-152,151,100% Electronica,Grain level,0,24,%,audioGrains
-152,151,100% Electronica,Grain length,180,92,ms,audioGrainSize
-152,151,100% Electronica,Grains per second,18,19,,audioDensity
-152,151,100% Electronica,Transpose,-7,-13,st,audioPitch
-152,151,100% Electronica,Grain scatter,35,76,%,audioSpread
-152,151,100% Electronica,Reverse grains,0,47,%,audioReverse
-152,151,100% Electronica,Tuned grains,0,62,%,audioResonance
-152,151,100% Electronica,Stereo trails,0,54,%,audioOrbit
-152,151,100% Electronica,Drift period,28,39,s,audioDrift
-152,151,100% Electronica,Root pitch,110,98,Hz,audioRoot
-152,151,100% Electronica,Audio tempo,96,100,BPM,audioTempo
-152,151,100% Electronica,Swing,12,8,%,audioSwing
-152,151,100% Electronica,Overdrive,0,11,%,audioDrive
-152,151,100% Electronica,Tone cutoff,9800,5210,Hz,audioCutoff
-152,151,100% Electronica,Dotted echo,0,37,%,audioEcho
-152,151,100% Electronica,Impulse response,Cascɐdè gorge (synth),Digital concert hall,,audioRoom
-152,151,100% Electronica,Reverb mix,16,34,%,audioReverb
-152,151,100% Electronica,Beat pre-delay,0,3,×,audioDelayBeats
-152,151,100% Electronica,Diffusion,0,71,%,audioDiffusion
-152,151,100% Electronica,Tail extension,0,3.8,s,audioTail
-152,151,100% Electronica,Reverb low cut,0,186,Hz,audioLowCut
-152,151,100% Electronica,Reverb cutoff,5500,2950,Hz,audioDamping
-152,151,100% Electronica,Tail modulation,0,4.2,ms,audioWander
-152,151,100% Electronica,Modulation rate,0.31,0.24,Hz,audioWanderRate
+152,151,300% Electronica,Synth level,0,71,%,audioSynth
+152,151,300% Electronica,Synth sequence,Orchard dub,Quay steps,,audioSynthPattern
+152,151,300% Electronica,Synth register,0,-12,st,audioSynthTune
+152,151,300% Electronica,Upper keys,56,88,%,audioSynthKeys
+152,151,300% Electronica,Filter peak,1650,1280,Hz,audioSynthTone
+152,151,300% Electronica,Filter sweep,62,76,%,audioSynthSweep
+152,151,300% Electronica,Filter resonance,4,6.6,dB,audioSynthPeak
+152,151,300% Electronica,Bass glide,28,42,ms,audioSynthGlide
+152,151,300% Electronica,Tape wow,4,8,ct,audioSynthWow
+152,151,300% Electronica,Key spread,58,43,%,audioSynthWidth
+152,151,300% Electronica,Output EQ · Low cut,0,32,Hz,audioEqLowCut
+152,151,300% Electronica,Output EQ · Warmth gain,0,-1.8,dB,audioEqBGain
+152,151,300% Electronica,Euclidean level,0,65,%,audioEuclid
+152,151,300% Electronica,Humanize,8,9,%,audioHumanize
+152,151,300% Electronica,Pan motion,43,24,%,audioPanMotion
+152,151,300% Electronica,Ring 1 · Level,83,93,%,audioRing1Level
+152,151,300% Electronica,Ring 2 · Transpose,0,-7,st,audioRing2Pitch
+152,151,300% Electronica,Ring 2 · Level,69,67,%,audioRing2Level
+152,151,300% Electronica,Ring 3 · Pulses,8,4,,audioRing3Pulses
+152,151,300% Electronica,Ring 3 · Transpose,0,-3,st,audioRing3Pitch
+152,151,300% Electronica,Ring 3 · Level,73,66,%,audioRing3Level
+152,151,300% Electronica,Follow scene,100,14,%,audioResponse
+152,151,300% Electronica,Field recording,36,26,%,audioField
+152,151,300% Electronica,Low roar,78,6,%,audioRoar
+152,151,300% Electronica,Fine spray,48,9,%,audioSpray
+152,151,300% Electronica,Bubble density,19,0,%,audioDrops
+152,151,300% Electronica,Tidal swell,21,41,%,audioSwell
+152,151,300% Electronica,Wave period,7.8,16.4,s,audioCycle
+152,151,300% Electronica,Grain level,0,24,%,audioGrains
+152,151,300% Electronica,Grain length,180,92,ms,audioGrainSize
+152,151,300% Electronica,Grains per second,18,19,,audioDensity
+152,151,300% Electronica,Transpose,-7,-13,st,audioPitch
+152,151,300% Electronica,Grain scatter,35,76,%,audioSpread
+152,151,300% Electronica,Reverse grains,0,47,%,audioReverse
+152,151,300% Electronica,Tuned grains,0,62,%,audioResonance
+152,151,300% Electronica,Stereo trails,0,54,%,audioOrbit
+152,151,300% Electronica,Drift period,28,39,s,audioDrift
+152,151,300% Electronica,Root pitch,110,98,Hz,audioRoot
+152,151,300% Electronica,Audio tempo,96,100,BPM,audioTempo
+152,151,300% Electronica,Swing,12,8,%,audioSwing
+152,151,300% Electronica,Overdrive,0,11,%,audioDrive
+152,151,300% Electronica,Tone cutoff,9800,5210,Hz,audioCutoff
+152,151,300% Electronica,Dotted echo,0,37,%,audioEcho
+152,151,300% Electronica,Impulse response,WaterfallSim gorge (synth),Digital concert hall,,audioRoom
+152,151,300% Electronica,Reverb mix,16,34,%,audioReverb
+152,151,300% Electronica,Beat pre-delay,0,3,×,audioDelayBeats
+152,151,300% Electronica,Diffusion,0,71,%,audioDiffusion
+152,151,300% Electronica,Tail extension,0,3.8,s,audioTail
+152,151,300% Electronica,Reverb low cut,0,186,Hz,audioLowCut
+152,151,300% Electronica,Reverb cutoff,5500,2950,Hz,audioDamping
+152,151,300% Electronica,Tail modulation,0,4.2,ms,audioWander
+152,151,300% Electronica,Modulation rate,0.31,0.24,Hz,audioWanderRate
 153,152,Dial-Up Paradise,Synth level,0,73,%,audioSynth
 153,152,Dial-Up Paradise,Synth sequence,Orchard dub,Glass splice,,audioSynthPattern
 153,152,Dial-Up Paradise,Synth register,0,-12,st,audioSynthTune
@@ -2434,7 +2434,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 153,152,Dial-Up Paradise,Overdrive,0,11,%,audioDrive
 153,152,Dial-Up Paradise,Tone cutoff,9800,5180,Hz,audioCutoff
 153,152,Dial-Up Paradise,Dotted echo,0,39,%,audioEcho
-153,152,Dial-Up Paradise,Impulse response,Cascɐdè gorge (synth),Reverse gate,,audioRoom
+153,152,Dial-Up Paradise,Impulse response,WaterfallSim gorge (synth),Reverse gate,,audioRoom
 153,152,Dial-Up Paradise,Reverb mix,16,29,%,audioReverb
 153,152,Dial-Up Paradise,Pre-delay,18,0,ms,audioPredelay
 153,152,Dial-Up Paradise,Stereo offset,0,-17,ms,audioStereoOffset
@@ -2488,7 +2488,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 154,153,Turbine House,Overdrive,0,11,%,audioDrive
 154,153,Turbine House,Tone cutoff,9800,3870,Hz,audioCutoff
 154,153,Turbine House,Dotted echo,0,23,%,audioEcho
-154,153,Turbine House,Impulse response,Cascɐdè gorge (synth),Digital concert hall,,audioRoom
+154,153,Turbine House,Impulse response,WaterfallSim gorge (synth),Digital concert hall,,audioRoom
 154,153,Turbine House,Reverb mix,16,34,%,audioReverb
 154,153,Turbine House,Beat pre-delay,0,3,×,audioDelayBeats
 154,153,Turbine House,Diffusion,0,71,%,audioDiffusion
@@ -2546,7 +2546,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 155,154,Mint Condition,Overdrive,0,14,%,audioDrive
 155,154,Mint Condition,Tone cutoff,9800,4200,Hz,audioCutoff
 155,154,Mint Condition,Dotted echo,0,46,%,audioEcho
-155,154,Mint Condition,Impulse response,Cascɐdè gorge (synth),Damped plate,,audioRoom
+155,154,Mint Condition,Impulse response,WaterfallSim gorge (synth),Damped plate,,audioRoom
 155,154,Mint Condition,Reverb mix,16,32,%,audioReverb
 155,154,Mint Condition,Pre-delay,18,79,ms,audioPredelay
 155,154,Mint Condition,Tail extension,0,2.8,s,audioTail
@@ -2605,7 +2605,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 156,155,Static Bloom,Overdrive,0,11,%,audioDrive
 156,155,Static Bloom,Tone cutoff,9800,5030,Hz,audioCutoff
 156,155,Static Bloom,Dotted echo,0,31,%,audioEcho
-156,155,Static Bloom,Impulse response,Cascɐdè gorge (synth),Reverse gate,,audioRoom
+156,155,Static Bloom,Impulse response,WaterfallSim gorge (synth),Reverse gate,,audioRoom
 156,155,Static Bloom,Reverb mix,16,33,%,audioReverb
 156,155,Static Bloom,Pre-delay,18,0,ms,audioPredelay
 156,155,Static Bloom,Stereo offset,0,-17,ms,audioStereoOffset
@@ -2671,7 +2671,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 157,156,Sunset in Misprint,Overdrive,0,13,%,audioDrive
 157,156,Sunset in Misprint,Tone cutoff,9800,5490,Hz,audioCutoff
 157,156,Sunset in Misprint,Dotted echo,0,34,%,audioEcho
-157,156,Sunset in Misprint,Impulse response,Cascɐdè gorge (synth),Gated snare,,audioRoom
+157,156,Sunset in Misprint,Impulse response,WaterfallSim gorge (synth),Gated snare,,audioRoom
 157,156,Sunset in Misprint,Reverb mix,16,19,%,audioReverb
 157,156,Sunset in Misprint,Pre-delay,18,0,ms,audioPredelay
 157,156,Sunset in Misprint,Beat pre-delay,0,1,×,audioDelayBeats
@@ -2728,7 +2728,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 158,157,Bass Fissure,Overdrive,0,17,%,audioDrive
 158,157,Bass Fissure,Tone cutoff,9800,3340,Hz,audioCutoff
 158,157,Bass Fissure,Dotted echo,0,31,%,audioEcho
-158,157,Bass Fissure,Impulse response,Cascɐdè gorge (synth),Reverse gate,,audioRoom
+158,157,Bass Fissure,Impulse response,WaterfallSim gorge (synth),Reverse gate,,audioRoom
 158,157,Bass Fissure,Reverb mix,16,33,%,audioReverb
 158,157,Bass Fissure,Pre-delay,18,0,ms,audioPredelay
 158,157,Bass Fissure,Stereo offset,0,-17,ms,audioStereoOffset
@@ -2786,7 +2786,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 159,158,Lunar Dub,Overdrive,0,8,%,audioDrive
 159,158,Lunar Dub,Tone cutoff,9800,2870,Hz,audioCutoff
 159,158,Lunar Dub,Dotted echo,0,59,%,audioEcho
-159,158,Lunar Dub,Impulse response,Cascɐdè gorge (synth),Far shore,,audioRoom
+159,158,Lunar Dub,Impulse response,WaterfallSim gorge (synth),Far shore,,audioRoom
 159,158,Lunar Dub,Reverb mix,16,31,%,audioReverb
 159,158,Lunar Dub,Pre-delay,18,39,ms,audioPredelay
 159,158,Lunar Dub,Stereo offset,0,23,ms,audioStereoOffset
@@ -2848,7 +2848,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 160,159,The Last Chord,Overdrive,0,11,%,audioDrive
 160,159,The Last Chord,Tone cutoff,9800,3080,Hz,audioCutoff
 160,159,The Last Chord,Dotted echo,0,34,%,audioEcho
-160,159,The Last Chord,Impulse response,Cascɐdè gorge (synth),Cloud chamber,,audioRoom
+160,159,The Last Chord,Impulse response,WaterfallSim gorge (synth),Cloud chamber,,audioRoom
 160,159,The Last Chord,Reverb mix,16,42,%,audioReverb
 160,159,The Last Chord,Beat pre-delay,0,4,×,audioDelayBeats
 160,159,The Last Chord,Diffusion,0,78,%,audioDiffusion
@@ -2875,7 +2875,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 161,160,The Manta Garden,Root pitch,110,82,Hz,audioRoot
 161,160,The Manta Garden,Detune,6,11,ct,audioDetune
 161,160,The Manta Garden,Tone cutoff,9800,1480,Hz,audioCutoff
-161,160,The Manta Garden,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+161,160,The Manta Garden,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 161,160,The Manta Garden,Reverb mix,16,34,%,audioReverb
 161,160,The Manta Garden,Reverb width,100,73,%,audioWidth
 161,160,The Manta Garden,Reverb low cut,0,147,Hz,audioLowCut
@@ -2899,7 +2899,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 162,161,A Choir of Bells,Glass bells,0,33,%,audioBells
 162,161,A Choir of Bells,Audio tempo,96,53,BPM,audioTempo
 162,161,A Choir of Bells,Tone cutoff,9800,2350,Hz,audioCutoff
-162,161,A Choir of Bells,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+162,161,A Choir of Bells,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 162,161,A Choir of Bells,Reverb mix,16,34,%,audioReverb
 162,161,A Choir of Bells,Reverb width,100,73,%,audioWidth
 162,161,A Choir of Bells,Reverb low cut,0,147,Hz,audioLowCut
@@ -2924,7 +2924,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 163,162,The Gilded Shoal,Detune,6,11,ct,audioDetune
 163,162,The Gilded Shoal,Audio tempo,96,74,BPM,audioTempo
 163,162,The Gilded Shoal,Tone cutoff,9800,1890,Hz,audioCutoff
-163,162,The Gilded Shoal,Impulse response,Cascɐdè gorge (synth),Endless stair,,audioRoom
+163,162,The Gilded Shoal,Impulse response,WaterfallSim gorge (synth),Endless stair,,audioRoom
 163,162,The Gilded Shoal,Reverb mix,16,34,%,audioReverb
 163,162,The Gilded Shoal,Reverb width,100,73,%,audioWidth
 163,162,The Gilded Shoal,Reverb low cut,0,147,Hz,audioLowCut
@@ -2942,7 +2942,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 164,163,Liberty After Rain,Low roar,78,63,%,audioRoar
 164,163,Liberty After Rain,Grain level,0,19,%,audioGrains
 164,163,Liberty After Rain,Grain length,180,77,ms,audioGrainSize
-164,163,Liberty After Rain,Impulse response,Cascɐdè gorge (synth),Wheldrake Wood,,audioRoom
+164,163,Liberty After Rain,Impulse response,WaterfallSim gorge (synth),Wheldrake Wood,,audioRoom
 164,163,Liberty After Rain,Reverb mix,16,22,%,audioReverb
 165,164,Cubensis Cathedral,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
 165,164,Cubensis Cathedral,Crickets · Dry gain,0,4,dB,audioMixCricketsDry
@@ -2960,7 +2960,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 165,164,Cubensis Cathedral,Transpose,-7,-9,st,audioPitch
 165,164,Cubensis Cathedral,Breath choir,0,32,%,audioChoir
 165,164,Cubensis Cathedral,Root pitch,110,98,Hz,audioRoot
-165,164,Cubensis Cathedral,Impulse response,Cascɐdè gorge (synth),"First Baptist, Nashville",,audioRoom
+165,164,Cubensis Cathedral,Impulse response,WaterfallSim gorge (synth),"First Baptist, Nashville",,audioRoom
 165,164,Cubensis Cathedral,Reverb mix,16,29,%,audioReverb
 165,164,Cubensis Cathedral,Reverb low cut,0,161,Hz,audioLowCut
 166,165,Symbiotic Sea,Birds · Dry gain,0,2.5,dB,audioMixBirdsDry
@@ -3152,7 +3152,7 @@ Scene number,Preset ID,Scene,Control,Earlier,New,Unit,Setting
 185,184,Dettifoss,Fine spray,63,47,%,audioSpray
 185,184,Dettifoss,Wave period,11.2,8.4,s,audioCycle
 185,184,Dettifoss,Reverb cutoff,3800,3170,Hz,audioDamping
-186,185,Seljalandsfoss,Impulse response,Cascɐdè gorge (synth),Sea cliffs,,audioRoom
+186,185,Seljalandsfoss,Impulse response,WaterfallSim gorge (synth),Sea cliffs,,audioRoom
 186,185,Seljalandsfoss,Reverb mix,16,21,%,audioReverb
 186,185,Seljalandsfoss,Early reflections,0,21,%,audioEarly
 187,186,Gullfoss,Field recording,87,77,%,audioField

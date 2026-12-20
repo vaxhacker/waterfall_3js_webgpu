@@ -106,11 +106,11 @@ export const chantAdvice: Record<keyof Chant, string> = {
   audioChant: 'Blend the wordless voices. They follow the audio tempo and the common root pitch.',
   audioChantStyle: 'Choose a pair of original melodic phrases. The next cycle varies their inner notes.',
   audioChantRegister: 'Transpose the chant around the shared root pitch without moving its vocal resonances.',
-  audioChantPace: 'Multiply the audio tempo for the singers only. Higher values shorten the notes and rests.',
-  audioChantLegato: 'Connect the notes with a pitch glide and reduce the gaps between vowels.',
-  audioChantTurn: 'Bend up to a new pitch and add a small turn before the next note.',
+  audioChantPace: 'Multiply the tempo for the next syllables and rests. Higher values shorten them.',
+  audioChantLegato: 'Connect the next notes with a pitch glide and reduce the gaps between vowels.',
+  audioChantTurn: 'Bend up to each new pitch and add a small turn before the next note.',
   audioChantVibrato: 'Let each voice quiver independently by up to this many cents.',
-  audioChantMouth: 'Move the central vowel through oo, oh, ah, eh and ee.',
+  audioChantMouth: 'Reshape a sounding vowel through oo, oh, ah, eh and ee. Set Vowel movement to zero to hold it steady.',
   audioChantMotion: 'Let the melody reshape the vowels around the centre. Zero holds the same vowel.',
   audioChantBreath: 'Blend aspirated vowels and quiet inhalations during the gaps between phrases.',
   audioChantHarmonics:
@@ -178,21 +178,30 @@ export const chantPresets = {
   }),
 }
 
+// Preserve the unscaled shape, even at either end of the vowel range.
+// A live edit can then recover the contour of a held or queued syllable.
+export function chantVowel(s: ChantSettings, shape: number) {
+  return Math.min(100, Math.max(0, s.audioChantMouth + shape * (s.audioChantMotion / 100)))
+}
+
+export function chantStyle(s: ChantSettings): Style {
+  return chantStyles[Math.round(s.audioChantStyle)] ?? chantStyles[0]
+}
+
 // Keep the body of each line recognisable. On alternate passes the middle
 // turns approach different notes, while every opening and cadence stays put.
 export function chantLine(s: ChantSettings, index: number) {
-  const style: Style = chantStyles[Math.round(s.audioChantStyle)]!
+  const style = chantStyle(s)
   const reply = index % 2 === 1
   const [rest, ...notes] = style.lines[reply ? 1 : 0]
   const beat = 60 / (s.audioTempo * s.audioChantPace)
-  const motion = s.audioChantMotion / 100
-  const shift = [0, 2, 0, -2][Math.floor(index / 2) % 4]!
+  const shift = [0, 2, 0, -2][Math.floor(index / 2) % 4] ?? 0
   const offset = reply ? -shift : shift
   const events = notes.map(([step, beats, mouth], i) => {
     const middle = i === Math.floor(notes.length / 2) && style.companion !== 12
     const pitch = step + (middle ? offset : 0)
-    const vowel = Math.min(100, Math.max(0, s.audioChantMouth + (mouth - 46) * motion))
-    return { pitch, vowel, duration: beats * beat }
+    const shape = mouth - 46
+    return { pitch, shape, vowel: chantVowel(s, shape), duration: beats * beat }
   })
   return { reply, events, pause: rest * beat, harmony: style.companion }
 }

@@ -1,3 +1,4 @@
+import { sheetWind } from './decompression'
 import { echoKeys } from './environmental-design'
 import { riverFlow } from './discharge'
 import { reverbDelay } from './reverb-design'
@@ -50,7 +51,7 @@ function geometry(s: Settings, ground?: Ground) {
     scan = survey(ground)
     banks.set(ground, scan)
   }
-  const hall = s.hallBays > 0
+  const hall = !s.hallBypass && s.hallBays > 0
   const cave = s.region === 'Cavern'
   const open = s.region === 'Open highlands'
   const ledge = s.shelter === 'Deep cave' ? 0.38 : s.shelter === 'Rock shelter' ? 0.19 : 0
@@ -87,7 +88,7 @@ function geometry(s: Settings, ground?: Ground) {
 // Approximate broadband energy loss per encounter. These are voicing
 // choices for the rendered materials, not measured acoustic coefficients.
 function materialLoss(s: Settings) {
-  if (s.hallBays || s.cityWorks) return 0.074
+  if ((!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
   switch (s.bed) {
     case 'Sand':
     case 'Clay':
@@ -116,7 +117,7 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
   const slowness = mix(1 / air, 1 / 1480, wet)
   const [, , , stepped, , , , reach] = landingShape(s)
   const landing = mix(reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)), 3.02, stepped)
-  const x = limit(-0.53 + 0.38 * s.wind + s.audioSourceX, g.left + 0.1, g.right - 0.1)
+  const x = limit(-0.53 + 0.38 * sheetWind(s) + s.audioSourceX, g.left + 0.1, g.right - 0.1)
   const z = limit(landing - 3.14 + s.audioSourceZ, g.back + 0.1, g.front - 0.1)
   const floor = -wet * s.depth
   const ceiling = mix(g.height, 0, wet)

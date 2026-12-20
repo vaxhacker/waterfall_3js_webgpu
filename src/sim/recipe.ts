@@ -1,6 +1,17 @@
+import { audioDefaults } from './audio-design'
+import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
+
+/** A paused shot can keep its pixels during a strip or instrument edit.
+ * With a route present a drum or grain pattern could be driving the image.
+ * Only sound controls with an explicit owner can skip the draw. */
+export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
+  if (Object.keys(s.routes).length) return false
+  const keys = Object.keys(patch)
+  return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
+}
 
 /** Shared by the live editor and the preset-reproduction check. Changes
  * submitted explicitly in a recipe always win over selector defaults. */

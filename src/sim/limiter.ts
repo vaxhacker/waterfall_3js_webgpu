@@ -1,0 +1,108 @@
+import type { LimiterDesign } from './limiter-design'
+import { limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
+
+type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
+const modules = new WeakMap<BaseAudioContext, Promise<void>>()
+
+async function load(ctx: BaseAudioContext) {
+  const url = URL.createObjectURL(new Blob([limiterSource()], { type: 'text/javascript' }))
+  try {
+    await ctx.audioWorklet.addModule(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** This single processor follows Glue on the shared output. The fixed
+ * guard after it also protects capture while loading, bypassed or failed. */
+export function masterLimiter(source: AudioNode, guard: AudioNode) {
+  const ctx = source.context
+  source.connect(guard)
+  const reading: Reading = { state: 'loading', input: 0, left: 0, right: 0, reduction: 0 }
+  const previous: Partial<LimiterDesign> = {}
+  let node: AudioWorkletNode | undefined
+  let opening: Promise<void> | undefined
+  let frame: LimiterDesign | undefined
+  let active = false, closed = false, release = 0
+
+  function detach() {
+    if (!node) return
+    source.disconnect(node)
+    node.disconnect()
+    node.onprocessorerror = null
+    node.port.postMessage('close')
+    node.port.close()
+    node = undefined
+    reading.input = reading.left = reading.right = reading.reduction = 0
+  }
+  function fail() {
+    reading.state = 'unavailable'
+    detach()
+  }
+  function apply(initial: boolean) {
+    if (!node || !frame) return
+    const now = ctx.currentTime
+    for (const key of limiterKeys) {
+      const value = frame[key]
+      if (!initial && previous[key] === value) continue
+      const param = node.parameters.get(key)
+      if (!param) throw Error(`Missing limiter control ${key}`)
+      param.setValueAtTime(value, now)
+      previous[key] = value
+    }
+  }
+  async function start() {
+    try {
+      if (!modules.has(ctx)) modules.set(ctx, load(ctx))
+      await modules.get(ctx)
+      if (closed || !active || ctx.state === 'closed') return
+      node = new AudioWorkletNode(ctx, limiterName, {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCountMode: 'explicit', channelCount: 2,
+        processorOptions: { immediate: ctx.currentTime === 0 },
+      })
+      node.onprocessorerror = fail
+      node.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
+        if (e.target === node?.port) Object.assign(reading, e.data)
+      }
+      apply(true)
+      source.connect(node).connect(guard)
+      reading.state = 'active'
+    } catch {
+      fail()
+    } finally {
+      opening = undefined
+    }
+  }
+  function update(s: LimiterDesign) {
+    if (closed) return
+    frame = s
+    const on = s.audioLimiterBypass < 0.5
+    if (!on && active) release = ctx.currentTime + 0.14
+    active = on
+    if (reading.state === 'unavailable') return
+    if (!on && (!node || ctx.currentTime >= release)) return detach()
+    if (node) apply(false)
+    else if (!opening) {
+      reading.state = 'loading'
+      opening = start()
+    }
+  }
+  function retire() {
+    active = false
+    frame = undefined
+    detach()
+  }
+  return {
+    update,
+    get ready() { return opening },
+    get meter() { return active ? reading : undefined },
+    retire,
+    close() {
+      if (closed) return
+      closed = true
+      retire()
+      source.disconnect(guard)
+    },
+  }
+}

@@ -1,3 +1,4 @@
+import { airLoad, dragTravel } from './decompression'
 import { STEP } from './dynamics'
 import type { Settings } from './settings'
 
@@ -42,9 +43,9 @@ export class AirborneSpray {
   sample(s: Settings, pickup: (s: Settings, x: number, z: number) => number) {
     if (!s.spray || s.freeze === 100 || !s.fallDirection) this.count = 0
     if (!this.count) return 0
-    const beta = s.jetDrag * (0.7 + 2.3 * s.sprayGrain)
+    const beta = airLoad(s) * s.jetDrag * (0.7 + 2.3 * s.sprayGrain)
     const attenuation = Math.exp(-beta * STEP)
-    const travel = beta ? -Math.expm1(-beta * STEP) / beta : STEP
+    const travel = dragTravel(beta, STEP)
     const fall = beta > 1e-6 ? (STEP - travel) / beta : square(STEP) / 2
     let power = 0
     for (let i = this.count - 1; i >= 0; i--) {

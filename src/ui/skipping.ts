@@ -3,7 +3,7 @@ import { defaults } from '../sim/settings'
 import { skipDefaults, skipPatterns, skipRecipes } from '../sim/skipping'
 import { emit } from './fields'
 import { icon } from './icons'
-import { matchesRecipe } from './recipes'
+import { matchesRecipe } from './preset-picker'
 import './settings-details'
 import './skip-stone'
 import { ToolControls } from './tool-popover'
@@ -71,7 +71,7 @@ export class SkipControls extends ToolControls {
       </settings-details>
       ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
       <small>Choose a recipe to start throwing. Pause freezes the timer and the stones.</small>
-      <recipe-buttons grid subject="Rock skipping" .recipes=${patterns} .settings=${s}>
+      <preset-picker subject="Rock skipping" .recipes=${patterns} .settings=${s}>
         <button
           type="button"
           aria-label="Reset rock skipping"
@@ -80,7 +80,7 @@ export class SkipControls extends ToolControls {
         >
           ${icon('reset', 14)} Reset
         </button>
-      </recipe-buttons>
+      </preset-picker>
       ${active ? html`<small>${active.description}</small>` : nothing}
       ${this.select('Throw pattern', 'skipPattern', skipPatterns)}
       <settings-details heading="Timing">

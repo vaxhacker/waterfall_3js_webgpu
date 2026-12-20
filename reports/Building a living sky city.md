@@ -1,6 +1,6 @@
 # Let water shape a living Skycity
 
-Give each Cascɐdè district a job that viewers can recognize by following the water. At sunset, **Cloud Customs** inspects freight beside a sheltered canal and a single bright fall. At dawn, **Reservoir of Air** stores water above a pair of spillways as sunlight spills under the roof. Build the receiving pool first, with enough open water to see where each stream strikes, slows and turns. Then fit the city around that view, leaving a strip of sky beneath the structure to show what floats. One reusable set of piers, galleries, gates and shelters can serve both places.
+Give each WaterfallSim district a job that viewers can recognize by following the water. At sunset, **Cloud Customs** inspects freight beside a sheltered canal and a single bright fall. At dawn, **Reservoir of Air** stores water above a pair of spillways as sunlight spills under the roof. Build the receiving pool first, with enough open water to see where each stream strikes, slows and turns. Then fit the city around that view, leaving a strip of sky beneath the structure to show what floats. One reusable set of piers, galleries, gates and shelters can serve both places.
 
 ## A visible pool makes the whole city legible
 
@@ -32,4 +32,4 @@ Prototype two new controls. **Open span** sets the width in metres that bridges,
 
 ## Conclusion
 
-Make the first review a silent, grayscale navigation test. At **448 × 252**, pause on entry, at **7.25 seconds** and when the lift arrives. A viewer should be able to point to the destination of the cargo and trace each fall into its pool. Repeat on a narrow screen with neon off and at both ends of camera travel. These are proposed checks extending [Cascɐdè’s review method](../docs/reviews/ART-DIRECTION.md), pending validation in rendered frames.
+Make the first review a silent, grayscale navigation test. At **448 × 252**, pause on entry, at **7.25 seconds** and when the lift arrives. A viewer should be able to point to the destination of the cargo and trace each fall into its pool. Repeat on a narrow screen with neon off and at both ends of camera travel. These are proposed checks extending [WaterfallSim’s review method](../docs/reviews/ART-DIRECTION.md), pending validation in rendered frames.

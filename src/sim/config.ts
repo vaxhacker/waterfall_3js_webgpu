@@ -1,3 +1,5 @@
+import { brand } from '../brand'
+import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
@@ -8,7 +10,7 @@ import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
-import { horizonStyles, plantLayouts } from './scenery'
+import { hempForms, horizonStyles, plantLayouts } from './scenery'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
@@ -88,6 +90,7 @@ const choices = {
   backdrop: horizons,
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
+  hempForm: hempForms,
   look: looks,
   demo: demos,
   birdDetail: plumageLevels,
@@ -104,7 +107,10 @@ const choices = {
 type Choice = keyof typeof choices
 
 // Old scene files, tour cues and short links share the same title migration.
-export const previousTitles = new Map([['Somebody Left the Maze On', 'Somebody Left the Lights On']])
+export const previousTitles = new Map([
+  ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
+  ['100% Electronica', '300% Electronica'],
+])
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
   const name = previousTitles.get(title) ?? title
@@ -145,6 +151,27 @@ function readStone(value: unknown, settings: Settings): Stone {
     spin: number(rock.spin, controls.spin[1], controls.spin[2]),
   }
 }
+// In 1.3 a send to A or B went straight to tape. Preserve that path
+// for old sends, including silent ones opened by automation. Sparse links
+// written today save these switches even when equal to the scene default.
+function returnPower(values: Record<string, unknown>, current?: Settings) {
+  const power: Partial<Settings> = {}
+  if ('audioReturnEchoBypass' in values && 'audioReturnReverbBypass' in values) return power
+  function send(key: unknown) {
+    if (typeof key !== 'string' || !key.startsWith('audioMix')) return
+    if (key.endsWith('TapeA')) power.audioReturnEchoBypass = current?.audioReturnEchoBypass ?? 1
+    if (key.endsWith('TapeB')) power.audioReturnReverbBypass = current?.audioReturnReverbBypass ?? 1
+  }
+  for (const [key, value] of Object.entries(values)) if (typeof value === 'number' && value > -60) send(key)
+  if (values.routes && typeof values.routes === 'object') Object.keys(values.routes).forEach(send)
+  if (Array.isArray(values.macroMap)) {
+    for (const macro of values.macroMap) {
+      if (Array.isArray(macro?.targets)) for (const target of macro.targets) send(target?.key)
+    }
+  }
+  return power
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
 export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
@@ -152,11 +179,20 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   const base = preset(index)
   const values = activeFields(record(patch))
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
-  return { ...base, ...values }
+  // Presets can now opt into a solid floor. An existing saved patch
+  // predates the switch and should keep its water surface.
+  return { ...base, hardFloor: false, ...returnPower(values), ...values }
 }
 
 export function validateSettings(input: unknown): Settings {
-  const o: Record<string, unknown> = { ...motionDefaults, ...stoneDefaults, ...record(input) }
+  const values = record(input)
+  const o: Record<string, unknown> = {
+    bashBypass: defaults.bashBypass,
+    saverBypass: defaults.saverBypass,
+    hallBypass: defaults.hallBypass,
+    filmBypass: defaults.filmBypass,
+    ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
+  }
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o.celEra = o.look === 'Anime cel' ? 0 : 100
@@ -224,7 +260,7 @@ export function validateSettings(input: unknown): Settings {
       result[key] = { ...routes }
     } else if (Object.hasOwn(controls, key)) {
       const [, lo, hi] = controls[key as Parameter]
-      if (key === 'audioGlueSource' && !Number.isInteger(value)) throw Error('Invalid glue detector')
+      if (key.endsWith('GlueSource') && !Number.isInteger(value)) throw Error('Invalid glue detector')
       result[key] = number(value, lo, hi)
     } else {
       const options: readonly string[] | undefined = choices[key as Choice]
@@ -244,11 +280,12 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
 // exact values between slider steps as well as routes and display settings.
 export function presetPatch(index: number, settings: Settings): Partial<Settings> {
   const original = preset(index)
-  return Object.fromEntries(
+  const values = Object.fromEntries(
     (Object.keys(settings) as (keyof Settings)[])
-      .filter((k) => JSON.stringify(settings[k]) !== JSON.stringify(original[k]))
+      .filter((k) => (k === 'hardFloor' && original.hardFloor) || JSON.stringify(settings[k]) !== JSON.stringify(original[k]))
       .map((k) => [k, settings[k]]),
   )
+  return { ...returnPower(values, settings), ...values }
 }
 
 export function sceneJSON(
@@ -280,6 +317,7 @@ export function sceneJSON(
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
       transit: sim.transit.snapshot(),
+      floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
@@ -288,6 +326,7 @@ export function sceneJSON(
       skipSchedule: sim.skipSchedule.snapshot(),
       quench: sim.quench.snapshot(),
       sphereImpacts: sim.spheres.snapshot(),
+      dripPhase: sim.spheres.dripPhase || undefined,
       drumFires: sim.drumFires.snapshot(),
       wakes: sim.wakeSnapshot(),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
@@ -310,13 +349,12 @@ export function sceneJSON(
 }
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))
-  if (data.version !== 1) throw Error('Unsupported Cascade scene version')
+  if (data.version !== 1) throw Error(`Unsupported ${brand.name} scene version`)
 
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
   const settings = validateSettings({
-    ...motionDefaults,
     timeScale: number(physics.speed, 0.05, 2),
     ...record(data.settings),
   })
@@ -349,7 +387,11 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
             },
           }
         : {}),
+      ...(b.kind === 'Rubber duck'
+        ? { pitch: number(b.pitch ?? 0, -0.82, 0.82), pitchRate: number(b.pitchRate ?? 0, -50, 50) }
+        : {}),
       ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
+      ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
       ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
@@ -394,14 +436,27 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const transit = physics.transit == null ? null : record(physics.transit)
   if (transit && (!Array.isArray(transit.profile) || transit.profile.length !== 16))
     throw Error('Invalid discharge history')
+  const runoff = transit?.runoff
+  if (runoff !== undefined && (!Array.isArray(runoff) || runoff.length !== 16))
+    throw Error('Invalid runoff history')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
         cycles: number(transit.cycles, -1e8, 1e8),
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
+        ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)
+  const wet = physics.floor == null ? null : record(physics.floor)
+  const floor = wet && {
+    field: HardFloor.read(wet.field),
+    seed: number(wet.seed, 0, 0xffffffff),
+    outlet: number(wet.outlet, 0, controls.pourJets[2] + 1),
+    rain: number(wet.rain, 0, 1),
+    pour: number(wet.pour, 0, 1),
+  }
+  if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
   const airMotion = readAirMotion(physics.airMotion)
   const dye = readDye(physics.dye)
   const forge = physics.forge == null ? undefined : record(physics.forge)
@@ -410,6 +465,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const drums = readDrums(physics.drumFires)
   const quench = readQuench(physics.quench)
   const spheres=readOrbImpacts(physics.sphereImpacts)
+  const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
   if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
@@ -426,12 +482,16 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
+  if (floor && settings.hardFloor) {
+    floor.field.configure(settings)
+    sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
+  }
   sim.dye.restore(dye)
   sim.airMotion.restore(airMotion)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
-  sim.spheres.restore(spheres)
+  sim.spheres.restore(spheres,dripPhase)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
   sim.restoreBodies(bodies)

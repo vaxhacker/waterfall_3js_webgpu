@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  color: inherit;
+  text-align: center;
+}
+strong {
+  display: flex;
+  gap: .34em;
+  align-items: center;
+  justify-content: center;
+  font: 700 clamp(20px, 5.5vw, 27px) / 1.15 system-ui, sans-serif;
+  letter-spacing: -.045em;
+}
+img {
+  width: 1.65em;
+  height: auto;
+}
+small {
+  display: block;
+  max-width: 38ch;
+  margin: .65em auto 0;
+  color: var(--ui-muted, currentColor);
+  font-size: var(--ui-detail, 12px);
+  line-height: 1.42;
+  text-wrap: balance;
+}

@@ -57,6 +57,11 @@ export class MusicAudition {
   private current: Patch | undefined
   private previous: Picture = {}
   private picture: Picture = {}
+  // A read-only proposal can release the previous look without modifying
+  // the installed audition. Only Apply adopts the returned copy.
+  fork() {
+    return Object.assign(new MusicAudition(), this, { previous: { ...this.previous }, picture: { ...this.picture } }) as MusicAudition
+  }
   owns(s: Routing) {
     return (
       this.current?.routes === s.routes &&

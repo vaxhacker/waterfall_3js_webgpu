@@ -10,6 +10,11 @@
   box-shadow: 0 6px 30px #07151833;
   font-size: var(--ui-label);
 }
+brand-lockup {
+  margin-block: 0 14px;
+  padding-block-end: 12px;
+  border-bottom: var(--ui-stroke);
+}
 strong {
   display: flex;
   align-items: center;
@@ -54,7 +59,7 @@ button {
     overflow: auto;
     pointer-events: auto;
   }
-  small {
+  small, brand-lockup {
     display: none;
   }
 }

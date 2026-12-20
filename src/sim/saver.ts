@@ -147,7 +147,8 @@ export const saver = defineDials({
   ],
 })
 export const { defaults: saverDefaults, controls: saverControls, advice: saverAdvice } = saver
-export function saverUniforms(s: Settings) {
+export function saverUniforms(settings: Settings) {
+  const s = settings.saverBypass ? saverDefaults : settings
   return [
     s.toastScale,
     s.toastSpeed,
@@ -267,6 +268,10 @@ export const saverScenes = [
       audioPulse: 17,
       audioRoot: 98,
       audioTempo: 89,
+      audioBreakPattern: 1,
+      audioBreakRate: 1.16,
+      audioBreakDecay: 0.7,
+      audioBeat: 60,
     },
   },
   {
@@ -299,10 +304,15 @@ export const saverScenes = [
       theme: 'Lunar dust',
       filter: 'VGA',
       filterMix: 0.17,
-      audioBells: 19,
+      audioBells: 13,
       audioPlayhead: 71,
       audioGrains: 36,
       audioEarly: 12,
+      audioRoot: 82,
+      audioDrift: 64,
+      audioDetune: 8,
+      audioPad: 55,
+      audioEqTrim: -2,
     },
   },
   {
@@ -362,9 +372,11 @@ export const saverScenes = [
       rockHeight: 0.72,
       filter: 'None',
       audioRoar: 42,
-      audioSwell: 53,
+      audioSwell: 20,
       audioDrops: 41,
       audioCutoff: 1560,
+      audioDrift: 41,
+      audioCycle: 18,
     },
   },
   {
@@ -412,6 +424,7 @@ export const saverScenes = [
       audioMixGrainsAirHz: 3500,
       audioOrbit: 38,
       audioBellWidth: 33,
+      audioEqTrim: -1.2,
     },
   },
   {
@@ -504,6 +517,10 @@ export const saverScenes = [
       audioRoot: 147,
       audioField: 34,
       audioDrops: 59,
+      audioTempo: 60,
+      audioBells: 50,
+      audioEcho: 43,
+      audioBellWidth: 63,
     },
   },
   {
@@ -542,10 +559,12 @@ export const saverScenes = [
       theme: 'Orchid',
       filter: 'None',
       toastSeed: 24,
-      audioOrbit: 32,
+      audioOrbit: 55,
       audioGrains: 19,
       audioPitch: -12,
       audioGrainSize: 320,
+      audioPulse: 17,
+      audioTempo: 89,
     },
   },
 ] satisfies { name: string; description: string; note: string; options: Partial<Settings> }[]

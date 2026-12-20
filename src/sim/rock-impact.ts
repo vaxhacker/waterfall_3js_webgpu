@@ -1,0 +1,224 @@
+import { sheetWind } from './decompression'
+import { envelope, type CascadeTransit } from './cascade'
+import { designerUniforms } from './designer'
+import { shareOf } from './liquid-mix'
+import { fallTime, jetReach, LIP } from './nappe'
+import type { Settings } from './settings'
+import { faceHeight, type Terrain } from './terrain'
+
+// Same upper slots (x, breadth, height, z) as freeOutlet in landing.wgsl.
+// Slot 4 starts *inside* the left buttress. Let that spring keep its own
+// flight where it emerges below the rim.
+const upper = [
+  [-3.86, .78, 6.39, -3.25],
+  [1.63, .69, 6.32, -3.28],
+  [-2.42, .52, 6.43, -3.17],
+] as const
+const lanes = 5
+const knots = 6
+const step = 1 / 32 // in units of fallTime, so acceleration is 2 * LIP
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+const mix = (a: number, b: number, f: number) => a + (b - a) * f
+function smooth(lo: number, hi: number, n: number) {
+  const t = clamp((n - lo) / (hi - lo), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/** A few streamlines across each free jet. No per-pixel intersection
+ * loop, frame readback, or dependency on a previous camera or draw. */
+export class RockImpact {
+  // Per outlet: average pool x,z, intercepted fraction, remaining impulse.
+  readonly land = new Float32Array(upper.length * 4)
+  // Six points at equal time intervals per lane. The first three w
+  // channels are contact time, intercepted fraction and excess delay.
+  readonly trace = new Float32Array(upper.length * lanes * knots * 4)
+  private readonly trail = new Float32Array(49 * 3)
+  private readonly previous = new Float32Array(lanes * 4)
+  private readonly hits = new Float32Array(lanes * 4)
+  private readonly depths = new Float32Array(lanes)
+  active = false
+
+  update(s: Settings, terrain: Terrain, transit: CascadeTransit, seconds: number) {
+    this.land.fill(0)
+    this.trace.fill(0)
+    this.active = false
+    const face = terrain.face
+    // The ledge field belongs to the bank geometry. A material switch or a
+    // temporary quality reduction must not teleport a jet through its ledge.
+    // Gallery miniatures omit the field entirely and take this early out.
+    if (!face || s.hardFloor || s.space !== 'Gorge' || s.pattern !== 'None' ||
+        s.riverEnabled || s.region === 'Power station' || !s.sideJets || s.fallDirection <= 0 ||
+        (!transit.flowing(s, s.flow) && !transit.runoff.some(q => q * s.fallDelay > .001))) return
+    const shape = designerUniforms(s)
+    const blend = shape[0]
+    const liquid = shareOf(s, 'Water') * (1 - smooth(.04, .94, s.freeze / 100))
+    const fraction = liquid * (1 - smooth(.06, .55, blend * shape[11]))
+    if (!fraction) return
+    const flight = fallTime(s)
+    const reach = jetReach(s) * (1 - .48 * Math.sqrt(s.freeze / 100))
+    const at = (t: number) => {
+      const cell = Math.min(31, t * 15)
+      const a = Math.floor(cell)
+      const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
+      const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
+      return mix(s.flow, mix(q, r, cell - a), s.fallDelay) * envelope(seconds - t * flight, s)
+    }
+
+    for (let jet = 0; jet < upper.length; jet++) {
+      const [x0, width, height, z0] = upper[jet]!
+      // A cross-section of sculptFall. Evaluate shared terms once per
+      // flight station, leaving the moving fine relief on the GPU.
+      this.hits.fill(0)
+      this.depths.fill(0)
+      const count = 26
+      for (let row = 0; row <= count; row++) {
+        const t = .35 + row * .025
+        const flow = Math.sqrt(at(t) / 10.5)
+        const h = t * t
+        const span = width * s.lip * mix(.13 + .87 * flow, 1, s.freeze / 100) * (.94 + h * s.fallSpread)
+        const scale = Math.min(2.5, 1 + (shape[2] - 1) * smooth(0, shape[3], h)
+          + (shape[1] - shape[2]) * smooth(shape[3], 1, h))
+        const spread = smooth(0, .34, h)
+        const turn = Math.PI * 2 * shape[6] * h
+        const bend = 4 * h * (1 - h)
+        const center = -.72 + (.19 + .38 * sheetWind(s)) * h
+        const side = shape[8] * bend + shape[10] * Math.sin(2 * Math.PI * h)
+        // Half a skin spacing towards the two outer aerated layers.
+        const z = z0 + t * (1.48 + .75 * flow) * reach + .09 * liquid
+        const y = height * (1 - h)
+        for (let lane = 0; lane < lanes; lane++) {
+          const a = lane / (lanes - 1) - .5
+          const phase = 2 * Math.PI * (a + .5) * shape[4]
+          const fold = Math.sin(phase) * shape[5] * spread / (2 * Math.PI * shape[4])
+          const dx = x0 + .72 + a * span
+          const drift = (dx - (x0 + .72) * spread * shape[11] + span * fold) * scale
+          const bow = shape[9] * bend + width / 3.63 * shape[7] * spread * Math.cos(phase)
+          const px = center + mix(dx, side + drift * Math.cos(turn), blend)
+          const pz = z + blend * (bow + 1.36 * Math.tanh(.72 * drift * Math.sin(turn)))
+          const depth = faceHeight(face, px, pz - y) - y
+          const k = lane * 4, prev = this.previous
+          if (row && depth >= 0 && prev[k + 3]! < 0 && !this.hits[k + 3]) {
+            // Resolve the first crossing inside the coarse flight step.
+            let lo = 0, hi = 1
+            for (let j = 0; j < 6; j++) {
+              const f = .5 * (lo + hi)
+              const h = mix(prev[k + 1]!, y, f)
+              const rock = faceHeight(face, mix(prev[k]!, px, f), mix(prev[k + 2]!, pz, f) - h)
+              if (rock < h) lo = f
+              else hi = f
+            }
+            this.hits[k] = mix(prev[k]!, px, lo)
+            this.hits[k + 1] = mix(prev[k + 1]!, y, lo)
+            this.hits[k + 2] = mix(prev[k + 2]!, pz, lo)
+            this.hits[k + 3] = t - (1 - lo) * .025
+          }
+          prev[k] = px
+          prev[k + 1] = y
+          prev[k + 2] = pz
+          prev[k + 3] = depth
+          if (this.hits[k + 3]) this.depths[lane] = Math.max(depth, this.depths[lane]!)
+        }
+      }
+      const base = jet * 4
+      let captured = 0, x = 0, z = 0, power = 0
+      for (let lane = 0; lane < lanes; lane++) {
+        const i = (jet * lanes + lane) * knots * 4
+        const m = lane * 4
+        const hit = this.hits[m + 3]!
+        const y = this.hits[m + 1]!
+        const cover = hit ? fraction * smooth(.005, .077, this.depths[lane]!)
+          * smooth(.46, .85, y) * (1 - smooth(3.65, 4, y)) : 0
+        if (!cover) continue
+        const delay = this.drain(face, this.hits[m]!, y, this.hits[m + 2]!, hit,
+          lane / (lanes - 1) - .5, Math.sqrt(at(hit) / 10.5), i)
+        if (!delay) continue
+        this.trace[i + 7] = cover
+        // Trapezoid weights, including both sides of a partially wet jet.
+        const w = cover * (lane === 0 || lane === lanes - 1 ? .5 : 1) / (lanes - 1)
+        const end = i + (knots - 1) * 4
+        x += w * this.trace[end]!
+        z += w * this.trace[end + 2]!
+        captured += w
+        power += w * Math.sqrt(y / height) * at(1 + delay) / 10.5
+      }
+      if (captured > 0) {
+        this.active = true
+        this.land[base] = x / captured
+        this.land[base + 1] = z / captured
+        this.land[base + 2] = captured
+        this.land[base + 3] = power
+        this.seatPressure(terrain, base)
+      }
+    }
+  }
+
+  private seatPressure(terrain: Terrain, i: number) {
+    // Two threads can straddle a rock, putting their mean in a dry
+    // solver cell. Move the pressure centre to the nearest wet cell
+    // across or downstream within the spray fan. Never move the sheet.
+    const x = this.land[i]!, z = this.land[i + 1]!
+    if (terrain.at(x, z) <= 0) return
+    const step = terrain.spacing
+    const radius = Math.ceil(.65 / step)
+    let best = Infinity
+    for (let j = 0; j <= radius && j * j < best; j++) {
+      for (let k = -radius; k <= radius; k++) {
+        const d = j * j + k * k
+        if (d >= best || d > radius * radius || terrain.at(x + k * step, z + j * step) > 0) continue
+        best = d
+        this.land[i] = x + k * step
+        this.land[i + 1] = z + j * step
+      }
+    }
+    if (best === Infinity) this.land[i + 3] = 0
+  }
+
+  private drain(face: Float32Array, x: number, y: number, z: number, hit: number,
+    lane: number, speed: number, i: number) {
+    // For F = y - face(x,z-y), grad F = (-fx,1+fd,-fd).
+    const d = z - y
+    const nx = (faceHeight(face, x - .05, d) - faceHeight(face, x + .05, d)) * 10
+    const nz = (faceHeight(face, x, d - .05) - faceHeight(face, x, d + .05)) * 10
+    const ny = 1 - nz
+    const impulse = Math.max(0, 2 * LIP * hit * ny - 1.7 * nz) / (nx * nx + ny * ny + nz * nz)
+    // Lose the normal component on impact. Spread some of its momentum
+    // across the crown and keep the downhill component on steep faces.
+    let vy = clamp(impulse * ny - 2 * LIP * hit, -5, 0)
+    const vx = .49 * lane + clamp(impulse * nx * .1, -.145, .145)
+    const vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, 1.35, 3.5)
+    const trail = this.trail
+    let n = 0
+    const top = y
+    while (true) {
+      trail[3 * n] = x
+      trail[3 * n + 1] = y
+      trail[3 * n + 2] = z
+      if (y <= 0) break
+      if (n === 48) return 0
+      x += vx * step / (1 + step * n * 2.4)
+      z += vz * step
+      y += step * (vy - LIP * step)
+      vy -= 2 * LIP * step
+      const rise = faceHeight(face, x, z - y) + .041 - y
+      if (rise > 0) {
+        if (rise > .38 || y + rise > top + .26) return 0
+        y += rise
+        z += rise
+        vy = Math.min(.24, vy + rise / step)
+      }
+      n++
+    }
+    const last = trail[3 * n - 2]!
+    const duration = n - 1 + last / (last - y)
+    for (let j = 0; j < knots; j++) {
+      const p = duration * j / (knots - 1)
+      const a = Math.min(n - 1, Math.floor(p))
+      for (let k = 0; k < 3; k++)
+        this.trace[i + j * 4 + k] = mix(trail[3 * a + k]!, trail[3 * a + 3 + k]!, p - a)
+    }
+    const delay = clamp(hit + step * duration - 1, .001, 16 / 15)
+    this.trace[i + 3] = hit
+    this.trace[i + 11] = delay
+    return delay
+  }
+}

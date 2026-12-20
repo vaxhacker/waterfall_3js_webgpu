@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { branchMusic } from '../sim/branch-music'
 import type { Settings } from '../sim/settings'
 import { emit, SettingsPanel } from './fields'
-import { matchesRecipe } from './recipes'
+import { matchesRecipe } from './preset-picker'
 import styles from './styles/control-stack.css'
 
 function guidance(s: Settings, routed: boolean, occupied: boolean) {

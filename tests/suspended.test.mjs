@@ -9,6 +9,29 @@ const values = (s) => Object.fromEntries(keys.map((key) => [key, s[key]]))
 const approx = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} expected ${b} ±${e}`)
 const offset = (i) => m.headerLength + i * m.sphereStride
 
+test('drum accents move the floating lenses within their local optical ranges, including silent playback', () => {
+  for (const [name, limits] of [
+    ['Capacitor Beach', { orbGlow: 0.01, orbFilmDepth: 8 }],
+    ['Pocket Archipelago', { orbRefraction: 0.04 }],
+  ]) {
+    const s = m.preset(m.sceneIndex(name))
+    const keys = Object.keys(limits)
+    const moved = new Set()
+    // Read the same two bars from the audio clock and the simulation clock.
+    for (let tick = 0; tick < 32; tick += 0.25) {
+      const silent = m.modulate(s, (tick * 15) / s.audioTempo)
+      const playing = m.modulate(s, 0, { value: 0, readTick: () => tick })
+      for (const key of keys) {
+        approx(playing[key], silent[key])
+        const offset = silent[key] - s[key]
+        assert.ok(Math.abs(offset) <= limits[key], `${name} · ${key} moved by ${offset}`)
+        if (offset > 0) moved.add(key)
+      }
+    }
+    assert.deepEqual(moved, new Set(keys))
+  }
+})
+
 test('all suspended optics have a single public slider and every recipe can be rebuilt by hand', async () => {
   const bank = m.sphereBank
   assert.deepEqual([...bank.fields, ...bank.groups.flatMap((g) => g.fields)].sort(), keys.sort())
@@ -123,6 +146,24 @@ test('coalescence joins a touching pair only once and turns off for separation, 
   }
 })
 
+test('Nickel Orchard releases a bridge before the central drop changes partners', () => {
+  // Use the original recording distance for the exact historical handoff ticks.
+  const s = { ...m.preset(m.sceneIndex('Nickel Orchard')), orbWidth:3.7 }
+  const f = new m.SuspendedField()
+  const bridge = (frame) => {
+    f.update(s, frame / 60)
+    return [f.data[offset(0) + 8], f.data[offset(0) + 9]]
+  }
+  const left = bridge(0)
+  const right = bridge(60)
+  assert.ok(left[0] > 0 && right[0] > 0 && left[0] !== right[0])
+  assert.ok(left[1] > 0.5 && right[1] > 0.5)
+  // Scrub backward through the handoff. The old and new neck each span
+  // less than a centimetre on the two adjacent frames.
+  assert.ok(bridge(26)[1] < 0.01 && bridge(25)[1] < 0.01)
+  assert.deepEqual(bridge(0), left)
+})
+
 test('active groups reuse one buffer, reflect once, render over the pool and release their bindings', () => {
   const { device, renderer, sim, output, rig, s, maps } = setup({
     reflection: 80,
@@ -192,8 +233,8 @@ if (process.env.CASCADE_DAWN)
        let n=normalize(o+v*span.x);
        let internalRay=refract(v,n,1./1.333);
        let rear=sphereChord(n,internalRay,vec3f(0.),vec3f(1.));
-       let a=Globule(vec4f(-1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(2.,.8,0.,0.));
-       let b=Globule(vec4f(1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(-1.,0.,0.,0.));
+       let a=Globule(vec4f(-1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(2.,.8,0.,0.),vec4f(0.));
+       let b=Globule(vec4f(1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(-1.,0.,0.,0.),vec4f(0.));
        let neck=pairFirst(vec3f(0.,.54*x,3.),v,a,b,.07);
        sampleChord[id.x]=vec4f(span.y-span.x,e.y-e.x,rear.y,neck);
      }`,

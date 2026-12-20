@@ -1,0 +1,60 @@
+// The dispatcher in build.mjs, smokeTest and checkBalance all have early
+// returns. Fail before building if an earlier return would hide a selection.
+const dedicated = [
+  '--balance', '--audio', '--environmental', '--artwork', '--toolbar', '--switch',
+  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--showcase',
+]
+const smoke = [
+  '--welcome', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
+  '--optics', '--benchmark', '--pictures', '--desktop', '--crossfader', '--skins', '--links',
+  '--orrery', '--skybox', '--bash',
+  '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color',
+]
+const balance = ['--inputs', '--studio-controls', '--sound-tours', '--library', '--compare-old', '--handoff']
+const ui = ['--write-paths', '--color-performance', '--ui-performance']
+
+export function checkTestSelection(args) {
+  const flags = new Set(args)
+  const has = (flag) => flags.has(flag)
+  const exclusive = (selectors) => {
+    const active = selectors.filter(has)
+    if (active.length > 1) throw Error(`Run ${active.join(' and ')} separately`)
+    return active[0]
+  }
+  // --audio already runs the environmental suite. --photo and --sessions
+  // explicitly share one page. --library means audio only with --balance.
+  if (has('--audio')) flags.delete('--environmental')
+  if (has('--photo')) flags.delete('--sessions')
+  const suite = exclusive([...dedicated, '--interface', '--smoke-only'])
+  const isBalance = suite === '--balance'
+  const journey = exclusive(isBalance ? balance : smoke)
+  const runSmoke = !suite || suite === '--smoke-only'
+  const runUI = !suite || suite === '--interface'
+  const allowed = new Set(['--test', '--serve', '--background', '--browser-log', suite, journey])
+  const allow = (...names) => {
+    for (const name of names) allowed.add(name)
+  }
+  if (has('--background')) allow('--two-cores')
+  if (runUI) allow(...ui)
+  if (runSmoke) {
+    allow('--compact')
+    if (journey === '--capture') allow('--pin')
+    if (journey === '--pictures') allow('--preview-study')
+  }
+  if (!runSmoke && !isBalance && journey) throw Error(`Cannot run ${journey} with ${suite}`)
+  if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
+  if (suite === '--showcase') allow('--prewarm')
+  if (suite === '--startup') allow('--first-frame')
+  if (suite === '--switch') allow('--opening')
+  if (isBalance && !journey) allow('--dry')
+  if (isBalance && journey === '--library') allow('--listen', '--long-listen', '--resume', '--rate=44100')
+  if (isBalance && journey === '--sound-tours') allow('--listen', '--full', '--sensors')
+  for (const flag of flags) {
+    if (allowed.has(flag)) continue
+    if (suite === '--artwork' && /^--cover=.+/.test(flag)) continue
+    if (isBalance && journey === '--sound-tours' && /^--tour=.+/.test(flag)) continue
+    if ((suite === '--quality' || (isBalance && journey === '--library')) && /^--scenes=\d+(,\d+)*$/.test(flag))
+      continue
+    throw Error(`Unknown or inactive browser test option ${flag} for ${suite ?? 'the default suites'}`)
+  }
+}

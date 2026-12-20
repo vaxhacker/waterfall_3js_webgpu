@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 export const replaySeconds = 6
 export const replayFps = 30
 const byteLimit = 12 * 1024 * 1024
@@ -62,8 +63,8 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   const info = element(
     0x1549a966,
     element(0x2ad7b1, uint(1_000_000)), // 1 ms per tick
-    element(0x4d80, 'Cascade'),
-    element(0x5741, 'Cascade'),
+    element(0x4d80, brand.name),
+    element(0x5741, brand.name),
     element(0x4489, time),
   )
   const video = element(0xe0, element(0xb0, uint(width)), element(0xba, uint(height)))

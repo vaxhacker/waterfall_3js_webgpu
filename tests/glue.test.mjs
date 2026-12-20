@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'settings', 'glue-design', 'glue-processor', 'bus-glue', 'modulation',
-      'share', 'config', 'camera', 'dynamics', 'sidechain', 'environmental-design',
+      'settings', 'glue-design', 'glue-processor', 'insert-design', 'scene-signals', 'bus-glue', 'modulation',
+      'share', 'config', 'camera', 'dynamics', 'sidechain', 'environmental-design', 'audio-timing',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -59,6 +60,89 @@ test('linked Bus glue keeps the stereo image and follows ratio, range, knee, mak
   near(hit(0.1, amp(-26)).reduction, 3)
   near(processor({ audioGlueRatio: 1 })(0.2).l, 0.5)
   near(processor({ audioGlueMix: 0, audioGlueMakeup: 12 })(0.2).l, 0.5)
+  near(processor({ audioGlueBypass: 1, audioGlueMix: 64, audioGlueMakeup: 12 })(0.2).l, 0.5)
+})
+
+// Run the exact minified source sent to audioWorklet.addModule. Supply a
+// message port, separate program and key buses, and k-rate parameters.
+test('shipped Bus glue links both lookahead channels, follows external keys and retires cleanly', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    let Processor
+    const meters = []
+    runInNewContext(m.processorSource(), {
+      sampleRate: rate,
+      AudioWorkletProcessor: class {
+        port = { postMessage: (value) => meters.push({ ...value }) }
+      },
+      registerProcessor(name, implementation) {
+        assert.equal(name, m.processorName)
+        Processor = implementation
+      },
+    })
+    const descriptors = Processor.parameterDescriptors
+    assert.deepEqual(Array.from(descriptors, (d) => d.name).sort(), [...m.glueKeys, 'detector'].sort())
+    const params = {}
+    for (const { name, minValue, maxValue, defaultValue, automationRate } of descriptors) {
+      assert.equal(automationRate, 'k-rate')
+      assert.equal(defaultValue, name === 'detector' ? -1 : m.glue.defaults[name])
+      const value = patch[name] ?? defaultValue
+      assert.ok(minValue <= value && maxValue >= value, name)
+      params[name] = Float32Array.of(value)
+    }
+    const block = (value = 0) => new Float32Array(128).fill(value)
+    const left = block(0.25), right = block(-0.125)
+    const output = [block(), block()]
+    const processor = new Processor()
+    function render(key, reduction, gain) {
+      meters.length = 0
+      for (let i = 0; i < rate * 0.12; i += 128)
+        assert.equal(processor.process([[left, right], key], [output], params), true)
+      assert.ok(meters.length >= 2)
+      near(meters.at(-1).reduction, reduction)
+      // The hardware graph adds a unity dry path to the two corrections.
+      near(db((0.25 + output[0][127]) / 0.25), gain)
+      near(db((-0.125 + output[1][127]) / -0.125), gain)
+    }
+    render([block(), block()], 0, 0)
+    render([block(0.5), block()], (db(0.5) + 30) * 0.75, -(db(0.5) + 30) * 0.75)
+    render([block(), block(-1)], 22.5, -22.5)
+    params.audioGlueSource[0] = 1
+    params.audioGlueMakeup[0] = 6
+    params.audioGlueRange[0] = 0
+    render([block(1)], 0, 0) // Disconnected key bypasses makeup.
+    params.detector[0] = 0
+    render([block(1)], 0, 6) // Connected silence keeps makeup active.
+    params.audioGlueRange[0] = 36
+    params.detector[0] = 1
+    render([block()], 22.5, -16.5)
+    processor.port.onmessage()
+    assert.equal(processor.process([[left, right]], [output], params), false)
+  }
+})
+
+test('lookahead waits for the longest active insert in each parallel stage', () => {
+  const s = { ...m.defaults, audioGlueMix: 100, audioGlueLookahead: 2 }
+  assert.deepEqual(m.mixTiming(s), { sources: 0, returns: 0 }, 'the master is downstream')
+  for (const id of m.channelIds) {
+    const stage = id === 'TapeA' || id === 'TapeB' ? 'returns' : 'sources'
+    const key = 'audioFx' + id + 'Glue'
+    const active = { ...s, [key + 'Mix']: 1, [key + 'Lookahead']: 1 }
+    assert.equal(m.mixTiming(active)[stage], 0.001, id)
+    assert.equal(m.mixTiming({ ...active, [key + 'Bypass']: 1 })[stage], 0, id)
+    assert.equal(m.mixTiming({ ...active, [key + 'Mix']: 0 })[stage], 0, id)
+  }
+  const score = {
+    audioFxFallsGlueMix: 1, audioFxFallsGlueLookahead: 2,
+    audioFxFieldGlueMix: 100, audioFxFieldGlueLookahead: 1,
+    audioFxTapeAGlueMix: 30, audioFxTapeAGlueLookahead: 1,
+    audioFxTapeBGlueMix: 0, audioFxTapeBGlueLookahead: 2,
+  }
+  const high = m.mixTiming(score)
+  assert.deepEqual(high, { sources: 0.01, returns: 0.001 })
+  score.audioFxFallsGlueBypass = 1
+  score.audioFxTapeBGlueMix = 75
+  assert.deepEqual(m.mixTiming(score), { sources: 0.001, returns: 0.01 })
+  assert.deepEqual(m.mixTiming(score, high), { sources: 0.01, returns: 0.01 })
 })
 
 test('fixed attack and release follow their time constants while Auto remembers a sustained hit', () => {
@@ -151,4 +235,43 @@ test('a positive water key precedes visual depth and disconnect clears the detec
   near(chain.lane(1), -0.7 * chain.keyLevel(2))
   chain.disconnect()
   assert.equal(chain.keyLevel(2), undefined)
+})
+
+test('each track arms its own detector without a master compressor or a pink route', () => {
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    const s = { ...m.defaults, [keys.audioGlueMix]: 37 }
+    s[keys.audioGlueSource] = 2
+    assert.equal(m.usesSplitDetector(s), true, id)
+    assert.equal(m.sceneMask(s), 0)
+    for (const [index, sensor] of m.sceneSensors.entries()) {
+      for (const lane of [sensor.level,sensor.trigger]) {
+        s[keys.audioGlueSource] = m.detectorLanes.indexOf(lane)
+        assert.equal(m.usesSplitDetector(s), false)
+        assert.equal(m.sceneMask(s), 1 << index, id+' '+sensor.name)
+      }
+    }
+    s[keys.audioGlueBypass] = 1
+    assert.equal(m.sceneMask(s), 0)
+    s[keys.audioGlueSource] = 3
+    assert.equal(m.usesSplitDetector(s), false)
+    assert.equal(s[keys.audioGlueMix], 37)
+  }
+})
+
+test('independent keys on two strips and a return arm and retire only their own sensors',()=>{
+  const A=m.deviceKeys('Chant'), B=m.deviceKeys('Falls'), C=m.deviceKeys('TapeB')
+  const s={...m.defaults,[A.audioGlueMix]:60,[A.audioGlueSource]:m.detectorLanes.indexOf(12),
+      [B.audioGlueMix]:89,[B.audioGlueSource]:m.detectorLanes.indexOf(15),
+      [C.audioGlueMix]:20,[C.audioGlueSource]:m.detectorLanes.indexOf(29)}
+  const chain=new m.Sidechain(()=> assert.fail('sensing does not require audio permission'))
+  const sim=new m.Simulation()
+  chain.syncWater(sim,s)
+  assert.ok(chain.listens(12)&&chain.listens(15)&&chain.listens(29))
+  s[B.audioGlueBypass]=1
+  chain.syncWater(sim,s)
+  assert.ok(chain.listens(12)&&!chain.listens(15)&&chain.listens(29))
+  s[A.audioGlueMix]=s[C.audioGlueMix]=0
+  chain.syncWater(sim,s)
+  assert.equal(sim.waterInput,undefined)
 })

@@ -1,4 +1,4 @@
-# Cascɐdè 1.2 · Studio mixes
+# WaterfallSim 1.2 · Studio mixes
 
 [Sound review](QA.md) · [Sound archive](REVIEW.md) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
@@ -48,7 +48,7 @@ Abrasive noise keeps its metallic pulse. Its level fell from −13.17 to −22.3
 
 | Mix | Status | BPM | Keys or chant | Room | Earlier RMS | RMS | Peak | Earlier high | High |
 | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Falls | Retained | — | — | Cascɐdè gorge (synth) | −24.21 | −24.21 | −14.61 | −43.27 | −43.27 |
+| Falls | Retained | — | — | WaterfallSim gorge (synth) | −24.21 | −24.21 | −14.61 | −43.27 | −43.27 |
 | High tides | Retained | — | — | Central Hall, York | −24.49 | −24.49 | −13.53 | −40.63 | −40.63 |
 | Ambient drift | Retained | 52 | — | First Baptist, Nashville | −23.97 | −23.97 | −12.77 | −44.63 | −44.63 |
 | IDM | Revised | 154 | — | Wheldrake Wood | −20.89 | −22.60 | −10.96 | −36.92 | −40.02 |

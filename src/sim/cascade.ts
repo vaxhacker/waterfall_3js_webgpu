@@ -37,19 +37,30 @@ export function envelope(time: number, s: Settings) {
   return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
 }
 
-export type TransitSnapshot = { seconds: number; cycles: number; profile: number[] }
+export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[] }
+export const MAX_WAVE_STEPS = 128
 
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
  * the signed velocity and stays bounded even at extreme fall speeds. */
 export class CascadeTransit {
   readonly profile = new Float32Array(16)
+  // A second flight at the same pitch for water slowed by a ledge.
+  // Keep the original open boundary at station 15 for the main sheet.
+  readonly runoff = new Float32Array(16)
+  // A display frame can contain several physical ticks. Keep each tick's
+  // discharge until the wave solver consumes that batch. This is transient
+  // like the wave grid itself, never part of a save or a photo checkpoint.
+  private readonly arrivals = new Float64Array(MAX_WAVE_STEPS)
+  private ticks = 0
   private initialized = false
   seconds = 0
   cycles = 0
   clear() {
     this.initialized = false
+    this.ticks = 0
     this.seconds = this.cycles = 0
     this.profile.fill(0)
+    this.runoff.fill(0)
   }
   advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0) {
     if (!this.initialized) {
@@ -57,11 +68,21 @@ export class CascadeTransit {
       this.seconds = elapsed * s.fallDirection
       this.cycles = this.seconds / flight
       this.profile.fill(flow)
+      this.runoff.fill(flow)
       this.initialized = true
     }
     const speed = s.fallDirection
     this.seconds += dt * speed
     this.cycles += (dt * speed) / flight
+    this.transport(s, dt, flow, flight)
+    this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = flow + (this.profile[15]! - flow) * s.fallDelay
+  }
+  discharge(ticksAgo: number) {
+    if (ticksAgo >= this.ticks || ticksAgo >= MAX_WAVE_STEPS) return undefined
+    return this.arrivals[(this.ticks - 1 - ticksAgo) % MAX_WAVE_STEPS]
+  }
+  private transport(s: Settings, dt: number, flow: number, flight: number) {
+    const speed = s.fallDirection
     const q = this.profile
     const distance = (Math.abs(speed) * dt * (q.length - 1)) / flight
     if (!distance) return
@@ -75,6 +96,13 @@ export class CascadeTransit {
     // cell's incoming flux. A local extremum reverts to first-order upwind.
     // Walk in flow order so the old stencil fits in three scalar registers.
     for (let n=0; n<substeps; n++) {
+      const tail = this.runoff
+      if (speed > 0) {
+        for (let j = tail.length - 1; j >= 0; j--) {
+          const upstream = j ? tail[j - 1]! : q[15]!
+          tail[j] = tail[j]! + c * (upstream - tail[j]!)
+        }
+      }
       let previous = q[entry]!
       let incoming = previous
       for (let i=1; i<q.length; i++) {
@@ -91,6 +119,7 @@ export class CascadeTransit {
         incoming = outgoing
       }
       q[entry] = q[entry]! + (flow - q[entry]!) * amount
+      if (speed < 0) tail.fill(q[15]!)
     }
   }
   /** The tap may be closed while the last parcel is still in flight. Match
@@ -103,13 +132,16 @@ export class CascadeTransit {
   }
   snapshot(): TransitSnapshot | null {
     return this.initialized
-      ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile) }
+      ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
+          ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}) }
       : null
   }
   restore(value: TransitSnapshot | null) {
     this.clear()
     if (value) {
       this.profile.set(value.profile)
+      if (value.runoff) this.runoff.set(value.runoff)
+      else this.runoff.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
       this.initialized = true
@@ -118,7 +150,10 @@ export class CascadeTransit {
   uniforms(s: Settings, time: number, flow: number, flight: number, fraction = 0) {
     const shift = fraction * s.fallDirection
     const seconds = (this.initialized ? this.seconds : time * s.fallDirection) + shift
-    if (!this.initialized) this.profile.fill(flow)
+    if (!this.initialized) {
+      this.profile.fill(flow)
+      this.runoff.fill(flow)
+    }
     return [
       seconds,
       this.initialized ? this.cycles + shift / flight : seconds / flight,

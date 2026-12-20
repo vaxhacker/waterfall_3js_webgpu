@@ -3,37 +3,10 @@ import { grainLanes, grainSignal } from './grain-score'
 import { defineDials } from './dials'
 import type { Parameter, Settings } from './settings'
 
-// Lane IDs are serialized. Keep old pairs and append new ones beyond all
-// published sensors and score lanes. Channels and masks use row indices.
-export const sceneSensors = [
-  { name: 'Crest', level: 4, trigger: 11, tip: 'Water crossing the lip. Adjust At the lip to set its strength.' },
-  { name: 'Impact', level: 5, trigger: 12, tip: 'Plunge pressure and individual contacts. The contact sensitivities and pickup radius apply.' },
-  { name: 'Spray', level: 6, trigger: 13, tip: 'Airborne spray leaving the curtain and rising from the pool.' },
-  { name: 'Rain', level: 7, trigger: 14, tip: 'Follow rainfall or trigger from individual pool strikes. Includes drizzle and hail.' },
-  { name: 'Wind', level: 8, trigger: 15, tip: 'Crosswind strength shaped by the breeze and gusts at the scene origin.' },
-  { name: 'Lightning', level: 9, trigger: 16, tip: 'Follow the flash and afterglow, or catch each bolt as it strikes.' },
-  { name: 'Fire', level: 10, trigger: 17, tip: 'Follow the pit, hot stick and barrel fires. Water can cool and extinguish them.' },
-  { name: 'Pattern', level: 24, trigger: 25, tip: 'Follow wet pattern coverage or catch fresh growth on the rock. Enable Wet patterns in World.' },
-  { name: 'Branching', level: 26, trigger: 27, tip: 'Follow open forks or pluck a note when a side shoot opens. Try Rain bells in Growth & vines.' },
-  { name: 'Pigment', level: 28, trigger: 29, tip: 'Follow the concentration of dye reaching the pool. Each rising arrival can fire a trigger.' },
-] as const
-export const firstSceneLane = sceneSensors[0].level
-export type SceneLane = (typeof sceneSensors)[number]['level' | 'trigger']
+import { detectorLanes, sceneSensors, sensorIndex } from './scene-detectors'
+import {channelIds, deviceKeys, type Binding} from './insert-design'
+export * from './scene-detectors'
 
-const sensors = new Map<number, number>()
-for (const [index, sensor] of sceneSensors.entries()) {
-  sensors.set(sensor.level, index)
-  sensors.set(sensor.trigger, index)
-}
-export function sensorIndex(id: number) {
-  return sensors.get(id) ?? -1
-}
-export function isTrigger(id: number) {
-  return sceneSensors[sensorIndex(id)]?.trigger === id
-}
-// Glue detector is itself a mappable dial. Its persisted steps stay dense
-// (Self, Input, three input bands, physical sensors) across gaps for scores.
-export const detectorLanes = [-1, 0, 1, 2, 3, ...Array.from(sensors.keys()).sort((a, b) => a - b)]
 // Saved score lanes can sit between banks of physical sensors. Identify
 // them by ID so later sensors still use the scene detector and its depth.
 const parts = [
@@ -50,11 +23,31 @@ export function sensorLabel(id: number) {
   return sensor.name + (sensor.trigger === id ? ' trigger' : ' level')
 }
 
-type Surface = Pick<Settings, 'chainLanes' | 'routes' | 'audioGlueMix' | 'audioGlueSource'>
-/** Only a live pink route or a master key arms a scene sensor. */
+type DetectorFrame = Partial<Pick<Settings, Binding>>
+type Surface = Pick<Settings, 'chainLanes' | 'routes'> & DetectorFrame
+
+// Use the DSP addresses, including return inserts. Keep sensors alive for
+// a listening strip even if Master and every other route are switched off.
+const ports=[...channelIds,'Master' as const].map(deviceKeys)
+function glueMask(s: DetectorFrame, input: boolean) {
+  let mask=0
+  for(const port of ports) {
+    if((s[port.audioGlueMix]??0)<=0 || (s[port.audioGlueBypass]??0)>=.5) continue
+    const source=detectorLanes[Math.round(s[port.audioGlueSource]??0)] ?? -1
+    if(input){
+      if(source > 0 && source <= 3)return 1
+    }else{
+      const index=sensorIndex(source)
+      if(index>=0)mask |= 1<<index
+    }
+  }
+  return mask
+}
+export const usesSplitDetector=(s:DetectorFrame)=>!!glueMask(s,true)
+
+/** Only an active route or a live compressor key arms a scene sensor. */
 export function sceneMask(s: Surface) {
-  const key = s.audioGlueMix > 0 ? sensorIndex(detectorLanes[s.audioGlueSource]!) : -1
-  let mask = key >= 0 ? 1 << key : 0
+  let mask = glueMask(s,false)
   for (const target in s.chainLanes) {
     const param = target as Parameter
     const index = sensorIndex(s.chainLanes[param]!)

@@ -494,13 +494,24 @@ export function soloed(s: GradeSettings) {
 export const bandEnabled = (s: GradeSettings, id: Band, solo = soloed(s)) =>
   !s[`eq${id}Bypass`] && (!solo || s[`eq${id}Solo`])
 
-/** Keep this expression in sync with gradeWeight in zones.wgsl. */
+/** Bind the four controls once per trace. Keep the expression in sync
+ * with gradeWeight in zones.wgsl. */
+export function bandSampler(s: GradeSettings, id: Band) {
+  const center = s[`eq${id}Center`]
+  const width = s[`eq${id}Width`]
+  const feather = Math.max(0.00001, s[`eq${id}Feather`] / 100)
+  const q = s[`eq${id}Q`]
+  return (hue: number) => {
+    const arc = Math.abs(((hue - center + 540) % 360) - 180)
+    const edge = 1 - (2 * arc) / width
+    const t = Math.max(0, Math.min(1, edge / feather))
+    const w = t * t * (3 - 2 * t)
+    return w / (w + (1 - w) * q)
+  }
+}
+
 export function bandWeight(s: GradeSettings, id: Band, hue: number) {
-  const arc = Math.abs(((hue - s[`eq${id}Center`] + 540) % 360) - 180)
-  const edge = 1 - (2 * arc) / s[`eq${id}Width`]
-  const t = Math.max(0, Math.min(1, edge / Math.max(0.00001, s[`eq${id}Feather`] / 100)))
-  const w = t * t * (3 - 2 * t)
-  return w / (w + (1 - w) * s[`eq${id}Q`])
+  return bandSampler(s, id)(hue)
 }
 
 // Transient inspection tools never enter an exported scene, tour or preset.

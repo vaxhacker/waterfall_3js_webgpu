@@ -1,22 +1,26 @@
 import { type DeviceLimits, deviceProfiles, unrestricted } from './device-budget'
 
-// A 16K-capable texture does not establish that the adapter can draw a
-// moving waterfall at that size. Start below 1080p and earn larger targets
-// from the actual view. A manual profile always takes precedence.
+// Preserve the authored opening on hardware. At lower sustained frame rates
+// spend the pixel budget on contact, spray and ripples before dropping to Low.
+// Fit observes uncapped frames so a recovered GPU can earn a higher tier.
 const { Battery, Laptop, Balanced } = deviceProfiles
+const detail30 = deviceProfiles['Detail 30']
 export const fitSteps: readonly DeviceLimits[] = [
-  { ...Battery, edge: 640, fps: 0 },
+  { ...deviceProfiles['Ultra light'], fps: 0 },
   { ...Battery, fps: 0 },
   { ...Laptop, fps: 0 },
-  { ...Balanced, edge: 1600, fps: 0, trace: false, ao: false },
+  { ...detail30, fps: 0 },
+  { ...detail30, renderScale: 85, target: 60, fps: 0 },
   { ...Balanced, fps: 0, hdr: true },
   { ...unrestricted, edge: 2560, target: 60 },
   { ...unrestricted, edge: 3840, target: 60 },
 ]
 
-const hintKey = 'cascade.fit.v1'
+// v1 numbered different rungs. Ignore only that measurement, never a
+// manually saved profile. Start at a native 1080p ceiling on a new adapter.
+const hintKey = 'cascade.fit.v2'
 const hintLife = 7 * 86400_000
-const startStep = 3
+export const startStep = 5
 
 export function readFitHint(now = Date.now()): number | undefined {
   try {
@@ -65,6 +69,7 @@ export class AutoFit {
   private slow = 0
   private recoveryAfter = 0
   private recoveryDelay = 30_000
+  private lastPromotion = Number.NEGATIVE_INFINITY
   private recorded = -1
   private settled = false
   fps = 0
@@ -72,12 +77,15 @@ export class AutoFit {
   constructor(
     readonly software: boolean,
     hint?: number,
+    handheld = false,
   ) {
-    this.ceiling = software ? 1 : fitSteps.length - 1
+    // Start with full High detail on phones. Avoid promoting the output
+    // beyond 1080p just because a quiet scene briefly ran at 120 Hz.
+    this.ceiling = software ? 1 : handheld ? startStep : fitSteps.length - 1
     // Even previously fast machines can now be on battery or a different GPU.
     this.step = Math.min(
       this.ceiling,
-      hint !== undefined && Number.isInteger(hint) && hint >= 0 ? Math.min(hint, startStep + 1) : startStep,
+      hint !== undefined && Number.isInteger(hint) && hint >= 0 ? Math.min(hint, startStep) : startStep,
     )
   }
   get level() {
@@ -102,9 +110,18 @@ export class AutoFit {
   private move(next: number, now: number): FitUpdate {
     if (next === this.step) return
     if (next < this.step) {
+      // Several consecutive drops are one rescue. Penalize only a failed
+      // upgrade, otherwise an initial heavy scene can trap a recovered GPU
+      // at the bottom for minutes after switching away from that scene.
+      if (now - this.lastPromotion < 12_000) {
+        this.recoveryDelay = Math.min(300_000, this.recoveryDelay * 2)
+        this.lastPromotion = Number.NEGATIVE_INFINITY
+      } else if (now > this.recoveryAfter + 60_000) {
+        this.recoveryDelay = 30_000
+      }
       this.recoveryAfter = now + this.recoveryDelay
-      // Avoid a small repeating hitch if one tier proves just too costly.
-      this.recoveryDelay = Math.min(300_000, this.recoveryDelay * 2)
+    } else {
+      this.lastPromotion = now
     }
     this.step = next
     this.settled = false
@@ -156,8 +173,10 @@ export class AutoFit {
       tail <= 1400 / nextTarget &&
       scale >= 0.99 &&
       (!(gpuMs > 0) || gpuMs < 655 / nextTarget)
-    this.upgrades = headroom ? this.upgrades + 1 : 0
-    if (this.step < this.ceiling && now >= this.recoveryAfter && this.upgrades >= (this.settled ? 10 : 3)) {
+    // Require fresh measurements after cooling down. A long hidden tab or
+    // one cheap shot during the wait cannot immediately buy an upgrade.
+    this.upgrades = headroom && now >= this.recoveryAfter ? this.upgrades + 1 : 0
+    if (this.step < this.ceiling && this.upgrades >= (this.settled ? 10 : 3)) {
       return this.move(this.step + 1, now)
     }
     if ((this.windows >= 4 && !this.slow) || this.windows >= 6) {

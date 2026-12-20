@@ -52,6 +52,42 @@ export const whitewater = defineDials({
     '×',
     'Catch sky reflections and a narrow sun glint on the rounded faces.',
   ],
+  sheetLocal: [
+    0, 'Sheet reflections', 0, 1, 0.01, '',
+    'Reflect real banks, foliage, pool and lamps on the falling liquid. Zero uses the distant sky. Local reflections cost a small extra camera pass while flowing.',
+  ],
+  sheetBlur: [
+    .15, 'Reflection softness', 0, 1, .01, '',
+    'Soften local reflections on the sheet. A low value keeps rock edges readable at the lip. Fine spray still scatters light.',
+  ],
+  sheetRipple: [
+    .72, 'Reflection breakup', 0, 2, .01, '×',
+    'Break the reflected landscape into moving streaks along the stream. Low values keep the crest smooth. Requires Sheet reflections.',
+  ],
+  sheetHaze: [
+    .85, 'Bubble diffusion', 0, 1, .01, '',
+    'Scatter the local reflection as water takes in air. At zero you can follow the mirror farther into the plunge. Pure metal has no air fringe.',
+  ],
+  sheetLuster: [
+    1, 'Sheet reflection gain', 0, 3, .01, '×',
+    'Change the brightness of local reflections without changing the sun or pool. One retains the captured brightness and the liquid’s Fresnel response.',
+  ],
+  sheetBeam: [
+    0, 'Waterfall backlight', 0, 3, .01, '×',
+    'Let the existing Key, Fill and Rim lights shine through the moving sheet. Position a lamp upstream of the falling water and aim it toward the pool.',
+  ],
+  beamFog: [
+    1, 'Light diffusion in water', 0, 4, .01, '×',
+    'Scatter more of the incident beam from entrained bubbles and spray. Large values cloud the centre of thick ribbons.',
+  ],
+  beamFocus: [
+    .4, 'Forward light bias', 0, .86, .01, '',
+    'Concentrate scattered light around the direction of the lamp. With a light behind the waterfall, orbit to see its colour brighten and fade.',
+  ],
+  beamRibs: [
+    .84, 'Light through strands', 0, 2, .01, '×',
+    'Let moving folds and air pockets modulate the transmitted beam. Zero lights an even sheet, high values separate bright shafts and dark channels.',
+  ],
   fallThickness: [
     0.084,
     'Water thickness',
@@ -538,10 +574,17 @@ export const waterRecipes = {
     crestClarity: 0.93,
     crestRefract: 1.27,
     crestGlint: 1.17,
+    sheetLocal: .8,
+    sheetBlur: .07,
     fallThickness: 0.118,
     airPath: 1.33,
     fallGrain: 0.48,
     fallChunks: 0.48,
+  },
+  'Silver veil': {
+    sheetLocal: 1, sheetBlur: .04, sheetRipple: .42, sheetHaze: .64, sheetLuster: 1.8,
+    crestClarity: .96, crestGlint: 1.3, crestRefract: 1.1, airPath: 1.59,
+    fallChunks: .49, fallGrain: .36, fallLace: .51, fallThickness: .112,
   },
   Spindrift: {
     foamSort: 1.23,
@@ -716,6 +759,15 @@ export function traceCurtain(s: Settings, miniature = false) {
       0
   )
 }
+// Material selection follows the same two-liquid weights as fallsFS.
+// Keep the off path allocation free, including catalog thumbnails.
+export function localSheet(s: Settings, miniature: boolean, flowing: boolean) {
+  if (miniature || !flowing || s.sheetLocal <= 0 || s.freeze >= 100) return false
+  return shareOf(s, 'Water') + shareOf(s, 'Methane') + shareOf(s, 'Liquid metal') +
+    shareOf(s, 'Oil') + shareOf(s, 'Elmer’s Glue') + shareOf(s, 'Honey') +
+    shareOf(s, 'Molasses') + shareOf(s, 'Maple syrup') > 0
+}
+
 export function sheetUniforms(s: Settings, miniature = false) {
   return [
     s.crestRoll,

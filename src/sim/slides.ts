@@ -1,3 +1,4 @@
+import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
@@ -173,7 +174,8 @@ function interpolate(
       key === 'alienHue' ||
       key === 'seaHue' ||
       (max - min === 360 &&
-        (key.endsWith('Azimuth') ||
+        (key.startsWith('orrery') ||
+          key.endsWith('Azimuth') ||
           key.endsWith('Yaw') ||
           key === 'bearing' ||
           key === 'roll' ||
@@ -181,7 +183,7 @@ function interpolate(
           key === 'irisAngle'))
     const value = hue
       ? min + ((a - min + (((b - a + 540) % 360) - 180) * f + 360) % 360)
-      : key === 'viscosity' ||
+      : logarithmicDial(key) ||
           key === 'density' ||
           key === 'iso' ||
           key === 'lensMm' ||

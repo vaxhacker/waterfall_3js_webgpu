@@ -13,7 +13,7 @@ section.glass {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 14px 18px 18px;
-  background-color: hsl(var(--tint) 5% / 0.58);
+  background-color: var(--desk-paper, hsl(var(--tint) 5% / 0.58));
 }
 section.glass:has(tour-editor) {
   width: min(804px, 94vw);
@@ -25,8 +25,8 @@ section.glass:has(tour-editor) header {
   position: sticky;
   z-index: 2;
   top: 0;
-  border-radius: 11px;
-  background: hsl(var(--tint) 8% / 0.97);
+  border-radius: var(--desk-round, 11px);
+  background: var(--desk-heading, hsl(var(--tint) 8% / 0.97));
 }
 section.glass:has(tour-editor) .views button {
   min-height: 36px;
@@ -50,10 +50,11 @@ header {
 }
 .views {
   display: flex;
-  background: #06161977;
+  background: var(--desk-paper, #06161977);
   padding: 3px;
-  border-radius: 11px;
+  border-radius: var(--desk-round, 11px);
   flex: 1;
+  gap: 3px;
 }
 .views button {
   flex: 1;
@@ -62,12 +63,22 @@ header {
   font-size: 14px;
   gap: 6px;
   transition: none;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 2px solid transparent;
 }
 .views .showreel {
-  color: var(--aqua);
   padding-inline: 8px;
   flex: 1.35;
   white-space: nowrap;
+  margin-inline-end: 6px;
+  color: var(--desk-face, var(--aqua));
+  background: var(--desk-control, transparent);
+  box-shadow: var(--desk-motion, none);
+}
+.views button:not([aria-pressed="true"]):hover {
+  color: var(--desk-face, white);
+  background: var(--desk-select, var(--ui-hover));
 }
 .views .showreel small {
   font-size: 10px;
@@ -79,13 +90,23 @@ header {
   }
   .views button {
     font-size: 12px;
+    gap: 3px;
   }
   .views .showreel {
     padding-inline: 4px;
+    margin-inline-end: 0;
+  }
+}
+@media (max-width: 365px) {
+  .views .showreel {
+    flex: 1;
   }
 }
 .views [aria-pressed='true'] {
-  background: color-mix(in srgb, var(--aqua) 17%, transparent);
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 17%, transparent));
+  color: var(--desk-pick-text, inherit);
+  border-color: currentColor;
+  box-shadow: none;
 }
 .start {
   height: 38px;
@@ -96,7 +117,7 @@ header {
 }
 .start:hover {
   background: white;
-  color: var(--desk-inverse, #06241f);
+  color: #06241f;
 }
 label {
   margin-top: 12px;
@@ -172,7 +193,7 @@ p {
   border-radius: 5px;
   padding: 4px 8px;
   font-size: 11px;
-  color: var(--silver-ink, #e4fefa);
+  color: #e4fefa;
 }
 canvas {
   width: 100%;

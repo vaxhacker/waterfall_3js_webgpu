@@ -24,14 +24,13 @@
   font-family: ui-monospace, monospace;
   text-align: center;
 }
-:host([rotary]) > .row > .map,
 :host([rotary]) ::slotted(.pin) {
   grid-area: 2 / 1;
   align-self: end;
   margin: 0;
 }
 :host([rotary]) ::slotted(.pin) { grid-column: 3; }
-:host([rotary]) :is(.amount, .routing) {
+:host([rotary]) .letters {
   grid-column: 1 / -1;
   width: min(430px, 100%);
   box-sizing: border-box;

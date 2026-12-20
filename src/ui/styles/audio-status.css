@@ -1,0 +1,12 @@
+:host {display:block;}
+section { border-block:var(--ui-stroke); padding-block:10px; }
+header {display:flex; justify-content:space-between; align-items:baseline;}
+span {text-transform:capitalize;}
+dl {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 0;}
+dt,small,span {font-size:var(--ui-detail);color:var(--ui-muted);}
+dd {margin:4px 0 0;font-variant-numeric:tabular-nums;color:var(--aqua);}
+small {display:block;margin-top:6px;}
+@media(max-width:355px){
+  dl {grid-template-columns:1fr;}
+  dl > div {display:flex;align-items:baseline;justify-content:space-between;}
+}

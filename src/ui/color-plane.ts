@@ -1,48 +1,206 @@
-import { html, LitElement } from 'lit'
-import { emit } from './fields'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { Color, SRGBColorSpace } from 'three'
+import { parseHex } from '../sim/color'
+import { emit } from './events'
+import { foundation } from './foundation'
+import {
+  fromHsl, hueGuide, hueSlice, paintSlice, toHsl, toOKLCH, type OKLCH,
+} from './perceptual-color'
 import styles from './styles/color-plane.css'
+export type { ColorPoint } from './perceptual-color'
 
-export interface ColorPoint {
-  saturation: number
-  lightness: number
-}
+const limit = (value: number) => Math.min(1, Math.max(0, value))
+const guide = 'Right increases chroma up to the sRGB limit for this lightness and hue. Up increases lightness. Drag or use arrows. Shift + arrows adjusts finely.'
+const coordinates = {
+  l: ['Lightness', 'L %', 100, 0.1],
+  c: ['Chroma', 'C', 0.4, 0.001],
+  h: ['Hue', 'h °', 360, 0.1],
+} as const
 
-const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value * 10) / 10))
-
-/** The two HSL sliders beside this field provide its keyboard,
- * numeric, assistive technology and automation equivalents. */
+/** A single editable color. Only the display uses OKLCH. The same three
+ * scene controls receive all edits, so existing routes stay attached. */
 export class ColorPlane extends LitElement {
-  static override styles = styles
+  static override styles = [...foundation, styles]
   static override properties = {
+    subject: {},
     hue: { type: Number },
     saturation: { type: Number },
     lightness: { type: Number },
+    hueOnly: { type: Boolean, reflect: true, attribute: 'hue-only' },
+    notice: { state: true },
   }
+  declare subject: string
   declare hue: number
   declare saturation: number
   declare lightness: number
+  declare hueOnly?: boolean
+  declare private notice: string | undefined
+  private point: OKLCH = { l: 0, c: 0, h: 0 }
+  private ratio = 0
+  private active = ''
+  private draft: string | undefined
+  private frame?: ImageData
+  private drawn = -1
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    const rgb = fromHsl(this)
+    this.active = '#' + rgb.getHexString(SRGBColorSpace)
+    if (changes.has('subject')) {
+      this.draft = this.notice = undefined
+      this.ratio = 0
+      this.point.h = toOKLCH(fromHsl({hue: this.hue, saturation: 100, lightness: 50})).h
+    }
+    if (this.hueOnly) return
+    this.point = toOKLCH(rgb, this.point.h)
+    const max = hueSlice(this.point.h).extent(this.point.l)
+    // Preserve the horizontal position at black and white, where chroma
+    // is zero throughout the entire row. Keep the last hue on gray too.
+    if (max > 0) this.ratio = limit(this.point.c / max)
+  }
+  protected override updated() {
+    const canvas = this.renderRoot.querySelector('canvas')
+    const hue = Math.round(this.point.h * 10) / 10
+    if (!canvas || hue === this.drawn) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    this.drawn = hue
+    this.frame ??= ctx.createImageData(canvas.width, canvas.height)
+    paintSlice(this.frame, hue)
+    ctx.putImageData(this.frame, 0, 0)
+  }
+
+  private select(rgb: Color) {
+    const next = toHsl(rgb)
+    if (this.hueOnly && !next.saturation) {
+      this.notice = 'Gray has no hue.'
+      return
+    }
+    // Store the existing scene hue on achromatic colors. Rounding the
+    // displayed RGB to 8 bits here would cause drift during a long drag.
+    if (next.saturation < 0.00001) next.hue = this.hue
+    emit(this, 'edit-color', next)
+  }
+  private move(l: number, fraction: number, h = this.point.h) {
+    const slice = hueSlice(h)
+    this.notice = undefined
+    this.ratio = limit(fraction)
+    this.point.h = h
+    const light = limit(l)
+    this.select(slice.at(light, this.ratio * slice.extent(light)))
+    this.requestUpdate()
+  }
   private paint(event: PointerEvent) {
     const field = event.currentTarget as HTMLElement
     if (event.type === 'pointerdown') {
       if (event.button !== 0 || !event.isPrimary) return
       field.setPointerCapture(event.pointerId)
+      field.focus({ preventScroll: true })
     }
     if (!field.hasPointerCapture(event.pointerId)) return
     const rect = field.getBoundingClientRect()
-    const x = (100 * (event.clientX - rect.left)) / rect.width
-    const y = (100 * (rect.bottom - event.clientY)) / rect.height
-    const point: ColorPoint = {
-      saturation: event.shiftKey ? this.saturation : percent(x),
-      lightness: event.altKey ? this.lightness : percent(y),
-    }
-    emit(this, 'edit-color', point)
+    const x = (event.clientX - rect.left) / rect.width
+    const y = (rect.bottom - event.clientY) / rect.height
+    this.move(event.altKey ? this.point.l : y, event.shiftKey ? this.ratio : x)
+  }
+  private nudge(e: KeyboardEvent) {
+    const delta = e.shiftKey ? 0.001 : 0.01
+    const vertical = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
+    const horizontal = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!vertical && !horizontal && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    e.stopPropagation()
+    this.move(this.point.l + vertical * delta, e.key === 'Home' ? 0 : e.key === 'End' ? 1 : this.ratio + horizontal * delta)
   }
 
+  private coordinate(key: keyof OKLCH) {
+    const [name, unit, max, step] = coordinates[key]
+    const digits = key === 'c' ? 4 : 2
+    const value = ((key === 'l' ? 100 : 1) * this.point[key]).toFixed(digits)
+    return html`<label>${unit}<input type="number" min="0" max=${max} step=${step}
+      aria-label=${this.subject + ' OKLCH ' + name.toLowerCase()} .value=${value}
+      @keydown=${(e: KeyboardEvent) => this.key(e, value)}
+      @change=${(e: Event) => {
+        const input = e.currentTarget as HTMLInputElement
+        const n = input.valueAsNumber
+        if (Number.isFinite(n) && n >= 0 && n <= max) {
+          const point = { ...this.point, [key]: key === 'l' ? n / 100 : n }
+          const slice = hueSlice(point.h)
+          const cap = slice.extent(point.l)
+          this.notice = point.c > cap + 0.00001 ? 'Chroma limited to ' + cap.toFixed(4) : undefined
+          this.point.h = point.h
+          this.select(slice.at(point.l, Math.min(point.c, cap)))
+          this.requestUpdate()
+        } else this.notice = name + ' needs 0–' + max + '.'
+        input.value = value
+      }}></label>`
+  }
+  private key(e: KeyboardEvent, initial: string) {
+    e.stopPropagation()
+    const field = e.currentTarget as HTMLInputElement
+    if (e.key === 'Escape') {
+      field.value = initial
+      this.draft = undefined
+      this.notice = undefined
+    }
+    if (e.key === 'Enter' || e.key === 'Escape') field.blur()
+  }
+  private hex(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    this.notice = undefined
+    this.draft = input.value
+    const hex = parseHex(input.value)
+    const complete = hex && input.value.trim().replace(/^#/, '').length === 6
+    if (e.type === 'input' && !complete) return
+    if (hex && hex !== this.active) this.select(new Color(hex))
+    if (e.type === 'change') {
+      if (!hex) this.notice = 'Use 3 or 6 HEX digits.'
+      this.draft = undefined
+      input.value = this.active
+    }
+  }
+  private swatch() {
+    const hint = this.hueOnly ? 'Only hue is used.' : 'The color updates immediately.'
+    return html`<div class="swatch">
+      <input type="color" aria-label=${this.subject + ' color picker'} .value=${this.active}
+        aria-description=${'Choose a color in the system picker. ' + hint}
+        @input=${(e: Event) => {
+          this.notice = this.draft = undefined
+          this.select(new Color((e.currentTarget as HTMLInputElement).value))
+        }} />
+      <input type="text" autocomplete="off" spellcheck="false" maxlength="7"
+        aria-label=${this.subject + ' HEX'} .value=${this.draft ?? this.active}
+        aria-description=${'Type six HEX digits or press Enter for three. Escape cancels incomplete input. ' + hint}
+        @input=${this.hex} @change=${this.hex} @keydown=${(e: KeyboardEvent) => this.key(e, this.active)} />
+    </div>`
+  }
   protected override render() {
-    return html`<div aria-hidden="true" data-tip="Drag for saturation and lightness. Hold Shift to lock saturation or Alt to lock lightness."
-      style=${'--hue:' + this.hue + ';--sat:' + this.saturation + '%;--light:' + this.lightness + '%'}
-      @pointerdown=${this.paint} @pointermove=${this.paint}></div>`
+    if (this.hueOnly) return html`${this.swatch()}${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}`
+    const { l, c, h } = this.point
+    const cap = hueSlice(h).extent(l)
+    return html`<div class="picker" role="group" aria-label=${this.subject + ' perceptual color'}>
+      <div class="paint">
+        <div class="field" tabindex="0" role="slider" aria-label=${this.subject + ' chroma and lightness'}
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow=${(100 * this.ratio).toFixed(1)}
+          aria-valuetext=${'Chroma ' + c.toFixed(4) + ', lightness ' + (100 * l).toFixed(1) + '%'}
+          data-tip=${guide} aria-description=${guide}
+          style=${'--x:' + this.ratio * 100 + '%;--y:' + l * 100 + '%;--ink:' + this.active}
+          @pointerdown=${this.paint} @pointermove=${this.paint} @keydown=${this.nudge}>
+          <canvas width="384" height="192" aria-hidden="true"></canvas>
+        </div>
+        <input class="hues" type="range" min="0" max="360" step="0.1" .value=${String(h)}
+          style=${'--spectrum:linear-gradient(90deg,' + hueGuide + ')'}
+          aria-label=${this.subject + ' hue strip'} aria-valuetext=${h.toFixed(1) + '°'}
+          aria-description="Rotate the hue while keeping the current lightness and relative chroma."
+          @input=${(e: Event) => this.move(l, this.ratio, (e.currentTarget as HTMLInputElement).valueAsNumber)}/>
+      </div>
+      <div class="values">
+        ${this.swatch()}
+        <div class="numbers">${this.coordinate('l')}${this.coordinate('c')}${this.coordinate('h')}</div>
+        <small role="status" data-tip="The field runs from gray to the most vivid sRGB color at this lightness and hue.">
+          ${this.notice ?? ('OKLCH · sRGB · C ≤ ' + cap.toFixed(4))}
+        </small>
+      </div>
+    </div>`
   }
 }
 customElements.define('color-plane', ColorPlane)

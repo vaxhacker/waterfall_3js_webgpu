@@ -1,4 +1,5 @@
-import { glueKeys, type GlueDesign } from './glue-design'
+import { delayBank } from './audio-timing'
+import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
 import { processorName, processorSource, type GlueMeter } from './glue-processor'
 
 export type KeyReader = (source: number) => number | undefined
@@ -16,7 +17,7 @@ async function load(ctx: BaseAudioContext) {
 
 /** The dry signal already goes straight to the safety limiter. A single
  * optional insert adds a synchronized stereo correction on that same bus. */
-export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader) {
+export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader, detector?: AudioNode) {
   const ctx = source.context
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
@@ -30,6 +31,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
   function detach() {
     if (node) {
       source.disconnect(node)
+      detector?.disconnect(node)
       node.disconnect()
       node.port.postMessage('close')
       node.port.close()
@@ -45,11 +47,17 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
     detach()
   }
 
+  function blend(s:GlueDesign){
+    return s.audioGlueBypass >= .5 ? 0 : s.audioGlueMix
+  }
   function apply(s: GlueDesign, initial = false) {
     const now = ctx.currentTime
     const params = node!.parameters
     for (const key of glueKeys) {
-      const value = s[key]
+      // Ramp the audible mix to zero on bypass. A hard k-rate switch
+      // would click, and mutating the stored mix would lose the blend.
+      if(key==='audioGlueBypass') continue
+      const value = key==='audioGlueMix' ? blend(s) : s[key]
       if (!initial && value === last[key]) continue
       const param = params.get(key)!
       if (initial || key === 'audioGlueSource') param.setValueAtTime(value, now)
@@ -73,9 +81,9 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
     try {
       if (!modules.has(ctx)) modules.set(ctx, load(ctx))
       await modules.get(ctx)
-      if (closed || !frame?.audioGlueMix || ctx.state === 'closed') return
+      if (closed || !frame || !blend(frame) || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, processorName, {
-        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        numberOfInputs: detector ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit',
       })
       node.onprocessorerror = unavailable
@@ -83,6 +91,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
         if (e.target === node?.port) Object.assign(reading, e.data)
       }
       source.connect(node).connect(limiter)
+      detector?.connect(node,0,1)
       apply(frame, true)
     } catch {
       unavailable()
@@ -93,7 +102,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
 
   function update(s: GlueDesign) {
     if (closed || failed) return
-    const on = s.audioGlueMix > 0
+    const on = blend(s) > 0
     // A caller may reuse its live modulation frame. Compare the parameters
     // last sent to the processor, not the potentially mutated frame.
     if (!on && node && last.audioGlueMix) offSince = ctx.currentTime
@@ -118,10 +127,45 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader)
     update,
     retire,
     get ready() { return opening },
-    get meter() { return frame?.audioGlueMix ? reading : undefined },
+    get meter() { return frame && blend(frame) ? reading : undefined },
     close() {
       closed = true
       retire()
     },
+  }
+}
+
+/** A dry feed and its correction always use the identical program sample.
+ * When another strip requests more time, only the excess is added to the
+ * local detector. With no worklet the entire path passes cleanly through. */
+export function glueInsert(source: AudioNode, destination: AudioNode, read?: KeyReader){
+  const ctx = source.context
+  const program = delayBank(source)
+  const key = delayBank(source)
+  program.output.connect(destination)
+  const compressor = busGlue(program.output, destination, read, key.output)
+  return {
+    align(seconds:number) {
+      program.move(ctx.audioWorklet ? seconds : 0)
+    },
+    update(s:GlueDesign, wait?: number) {
+      const amount = ctx.audioWorklet && s.audioGlueMix > 0 && s.audioGlueBypass < .5
+        ? aheadSeconds(s.audioGlueLookahead) : 0
+      const total = ctx.audioWorklet ? wait ?? amount : 0
+      program.move(total)
+      // Round each dial independently so 1 ms always means the same
+      // number of samples at 44.1 kHz even next to a 10 ms neighbour.
+      key.move(Math.max(0, Math.round(total*ctx.sampleRate) - Math.round(amount*ctx.sampleRate))/ctx.sampleRate)
+      compressor.update(s)
+    },
+    get seconds(){return program.seconds},
+    get meter(){return compressor.meter},
+    get ready(){return compressor.ready},
+    retire: compressor.retire,
+    close(){
+      compressor.close()
+      program.close()
+      key.close()
+    }
   }
 }

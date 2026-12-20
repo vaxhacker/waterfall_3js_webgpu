@@ -273,6 +273,12 @@ export const reverseLabel: ReelScene[] = [
       paletteDither: 15,
       bloom: 24,
       ...signal('plastic', ['orbFilmDepth', 30, 0.06], ['orbGlow', 31, 0.04], ['rippleGlint', 32, 0.07]),
+      // The drum lanes open instantly. Keep the accents near the resting
+      // film and glow so a snare doesn't flash the whole silver surface.
+      routeRanges: {
+        orbFilmDepth: { 16: { min: 368, max: 480, scale: 1, curve: 1 } },
+        orbGlow: { 16: { min: 0.02, max: 0.24, scale: 1, curve: 1 } },
+      },
     },
     dissolve(12.8, 3.2),
     [...digital, 'palms', 'silver', 'chrome', 'color cycling'],
@@ -332,6 +338,7 @@ export const reverseLabel: ReelScene[] = [
       orbDispersion: 0.025,
       framePitch: 5.4,
       ...signal('crystal', ['orbRefraction', 30, 0.03], ['julia', 31, 0.05], ['rippleGlint', 32, 0.1]),
+      routeRanges: { orbRefraction: { 16: { min: 5.4, max: 6.6, scale: 1, curve: 1 } } },
     },
     dissolve(12.4, 3.4),
     [...digital, 'translucent', 'glass', 'fractals', 'refraction'],
@@ -551,6 +558,7 @@ export const reverseLabel: ReelScene[] = [
       waterfallFoam: 1.37,
       skyRise: 0.07,
       ...signal('close', ['foam', 30, 0.09], ['shafts', 31, 0.04], ['rippleGlint', 32, 0.05]),
+      audioEqTrim: -2.5,
     },
     dissolve(15.4, 3.1),
     [...receiver, 'sunrise', 'gorge', 'dawn'],

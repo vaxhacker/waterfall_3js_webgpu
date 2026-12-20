@@ -14,7 +14,8 @@ import previewStyles from './styles/tour-preview.css'
 // of long tours. Repeated bookends never consume two slots on a short tour.
 export class TourPreview extends LitElement {
   static override styles = [...foundation, previewStyles]
-  static override properties = { tour: { attribute: false } }
+  static override properties = { tour: { attribute: false }, preview: { type: Boolean } }
+  declare preview: boolean
   declare tour: Tour
   protected override render() {
     const { cues, name } = this.tour
@@ -22,7 +23,8 @@ export class TourPreview extends LitElement {
       i < 2 || i >= cues.length - 2 ? [{ scene, i, edited: !!settings }] : [],
     )
     return html`<header>
-        <strong>${name || 'Untitled tour'}</strong><span>${tourDuration(this.tour)}</span>
+        <strong title=${name || 'Untitled tour'}>${name || 'Untitled tour'}</strong>
+        <span>${this.preview ? 'Preview · ' : ''}${tourDuration(this.tour)}</span>
       </header>
       <div class="frames" data-count=${frames.length}>
         ${frames.map(
@@ -179,6 +181,7 @@ export class TourPicker extends LitElement {
       <div class="selected">
         <tour-preview
           id="tour-preview"
+          .preview=${!!this.hovered}
           role=${this.hovered ? 'tooltip' : 'group'}
           .tour=${this.hovered ?? this.draft}
         ></tour-preview>

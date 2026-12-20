@@ -1,0 +1,34 @@
+:host { display: inline-grid; min-width: 0; }
+button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  border: var(--ui-stroke);
+  background: var(--desk-button-surface, #fff1);
+  color: inherit;
+  white-space: nowrap;
+  border-radius: var(--ui-radius);
+  padding: 4px 9px;
+  min-height: 32px;
+  font: inherit;
+  font-size: var(--ui-label);
+}
+button[aria-checked="true"] {
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 13%, transparent));
+  border-color: var(--aqua);
+  color: var(--desk-pick-text, var(--aqua));
+}
+strong { min-width: 2em; font-variant: small-caps; }
+button:hover { border-color: currentColor; }
+svg { flex: none; }
+
+
+:host([small]), :host([label="Source"]) { width:100%; }
+:host([small]) button, :host([label="Source"]) button {
+  min-height:25px;
+  padding:2px 3px;
+  font-size:11px;
+  gap:3px;
+}
+:host([small]) svg, :host([label="Source"]) svg { width:11px; }

@@ -13,15 +13,23 @@ struct Suspension {
   finish:vec4f, // roughness, ripple, light, image distance
   film:vec4f, // dispersion, strength, thickness, quality
   counts:vec4f,
-  drops:array<Globule,96>,
+  profile:vec4f,
+  rotation:vec4f,
+  mesh:vec4f,
+  glints:vec4f,
+  probe:vec4f,
+  drops:array<Globule,240>,
 }
 @group(1) @binding(0) var imageBehind:texture_2d<f32>;
 @group(1) @binding(1) var<uniform> groupLens:Suspension;
+@group(1) @binding(2) var localWorld:texture_cube<f32>;
 
 struct OrbWindow {
   @builtin(position) clip:vec4f,
   @location(0) uv:vec2f,
   @location(1) @interpolate(flat) index:u32,
+  @location(2) point:vec3f,
+  @location(3) slope:vec3f,
 }
 struct OrbPixel {
   @location(0) color:vec4f,
@@ -34,9 +42,45 @@ fn orbBound(d:Globule)->f32 {return max(d.ball.w,d.form.x);}
 fn orbFlip()->vec3f {return vec3f(1.,1.-2.*g.detail.z,1.);}
 fn partner(d:Globule)->Globule{return groupLens.drops[u32(max(0.,d.link.x-1.))];}
 
+// The first N forms use a mesh. A half-turn shifts the closing section
+// by exactly half its sample count. Evaluate that column at u=0 to share
+// bit-identical positions and normals with the opening edge.
+fn ribbonRotate(point:vec3f)->vec3f {
+  let a=groupLens.rotation;
+  let d=point.y*a.y+point.z*a.x;
+  return vec3f(point.x*a.z+d*a.w,point.y*a.x-point.z*a.y,d*a.z-point.x*a.w);
+}
+fn ribbonVertex(id:u32,index:u32,d:Globule)->OrbWindow{
+  let loc=id%6u;
+  let steps=u32(groupLens.mesh.x);
+  let sides=u32(groupLens.mesh.y);
+  let col=(id/6u)/sides+select(0u,1u,loc==1u||loc==4u||loc==5u);
+  let row=(id/6u)%sides+select(0u,1u,loc==2u||loc==3u||loc==5u);
+  let twist=groupLens.counts.w;
+  let shift=select(0u,sides/2u,col==steps&&(u32(abs(twist)*2.)&1u)!=0u);
+  let u=f32(col%steps)*(2.*PI)/f32(steps);
+  let v=f32((row+shift)%sides)*(2.*PI)/f32(sides);
+  let widths=groupLens.profile.xy;
+  let xy=widths*vec2f(cos(v),sin(v));
+  let gxy=xy/(widths*widths);
+  let alpha=groupLens.profile.z+twist*u;
+  let c=cos(alpha);
+  let s=sin(alpha);
+  let radial=vec3f(cos(u),0.,sin(u));
+  let axis=vec3f(0.,1.,0.);
+  let radius=groupLens.profile.w+xy.x*c-xy.y*s;
+  let gradient=radial*(gxy.x*c-gxy.y*s)+axis*(gxy.x*s+gxy.y*c)
+              +vec3f(-radial.z,0.,radial.x)*(twist*(gxy.x*xy.y-gxy.y*xy.x)/radius);
+  let normal=normalize(ribbonRotate(gradient)/orbScale(d));
+  let p=d.ball.xyz+orbScale(d)*ribbonRotate(radial*radius+axis*(xy.x*s+xy.y*c));
+  return OrbWindow(g.vp*vec4f(p*orbFlip(),1.),vec2f(0.),index,p,normal);
+}
+
+
 @vertex fn sphereVS(@builtin(vertex_index) id:u32, @builtin(instance_index) index:u32)->OrbWindow {
   let d=groupLens.drops[index];
-  let empty=OrbWindow(vec4f(-2.,-2.,0.,1.),vec2f(0.),index);
+  if(index<u32(groupLens.counts.z)){return ribbonVertex(id,index,d);}
+  let empty=OrbWindow(vec4f(-2.,-2.,0.,1.),vec2f(0.),index,vec3f(0.),vec3f(0.));
   if(d.link.x<0.){return empty;}
   var c=d.ball.xyz;
   var r=orbBound(d);
@@ -65,7 +109,7 @@ fn partner(d:Globule)->Globule{return groupLens.drops[u32(max(0.,d.link.x-1.))];
   }
   let unit=vec2f(select(0.,1.,id==1u||id==4u||id==5u),select(0.,1.,id==2u||id==3u||id==5u));
   let ndc=mix(lo,hi,unit);
-  return OrbWindow(vec4f(ndc,0.,1.),ndc*vec2f(.5,-.5)+.5,index);
+  return OrbWindow(vec4f(ndc,0.,1.),ndc*vec2f(.5,-.5)+.5,index,vec3f(0.),vec3f(0.));
 }
 
 // Solve both intersections in the local metric. Projection to the line's
@@ -127,25 +171,57 @@ fn pairFirst(origin:vec3f, dir:vec3f, a:Globule, b:Globule, lower:f32)->f32{
   return -1.;
 }
 
-// The back buffer holds the scene before the lenses. Off-screen directions
-// and the reflected pass use the same filtered environment as the pool.
+// The reflected ray can cross many sky texels in one pixel, especially on
+// a small bead. Measure angles in direction space, across the longitude seam.
+fn orbCone(dir:vec3f)->f32{
+  let dx=dpdx(dir);
+  let dy=dpdy(dir);
+  return min(.35,g.sampling.x*sqrt(.5*(dot(dx,dx)+dot(dy,dy))));
+}
+fn orbSky(dir:vec3f,rough:f32,cone:f32)->vec3f{
+  let texels=cone*f32(textureDimensions(radianceMap).y)/PI;
+  return environment(dir,max(rough,log2(max(1.,texels))/7.));
+}
+// Limit each axis separately. Adjacent rays can leave through different
+// interfaces at a critical angle; never average across the whole scene.
+fn orbAxis(step:vec2f)->vec2f{
+  let span=max(.001,length(step));
+  return step*(.25*clamp(span-1.,0.,5.)/span);
+}
+fn orbTap(uv:vec2f,halfTexel:vec2f)->vec3f{
+  return textureSampleLevel(imageBehind,linear,clamp(uv,halfTexel,1.-halfTexel),0.).rgb;
+}
+// The back buffer has no mip chain. Integrate a locally minified image
+// with four bilinear samples aligned to the projected refraction footprint.
 fn orbView(p:vec3f,dir:vec3f,rough:f32)->vec3f{
-  let skyColor=environment(dir,rough);
+  let skyColor=orbSky(dir,rough,orbCone(dir));
   if(g.detail.z>0.){return skyColor;}
   let pr=g.vp*vec4f(p+dir*groupLens.finish.w,1.);
-  if(pr.w<=.07){return skyColor;}
-  let uv=pr.xy/pr.w*vec2f(.5,-.5)+.5;
+  let uv=pr.xy/max(.07,pr.w)*vec2f(.5,-.5)+.5;
+  let size=vec2f(textureDimensions(imageBehind));
+  let dx=orbAxis(dpdx(uv)*size*g.sampling.x)/size;
+  let dy=orbAxis(dpdy(uv)*size*g.sampling.x)/size;
   let edge=min(uv,1.-uv);
   let weight=smoothstep(0.,.068,min(edge.x,edge.y));
-  let sample=textureSampleLevel(imageBehind,linear,sat2Orb(uv),0.).rgb;
+  if(pr.w<=.07 || weight==0.){return skyColor;}
+  let halfTexel=.5/size;
+  if(groupLens.film.w<2. || (all(dx==vec2f(0.)) && all(dy==vec2f(0.)))){
+    return mix(skyColor,orbTap(uv,halfTexel),weight);
+  }
+  let sample=.25*(orbTap(uv+dx+dy,halfTexel)+orbTap(uv-dx-dy,halfTexel)
+                 +orbTap(uv+dx-dy,halfTexel)+orbTap(uv-dx+dy,halfTexel));
   return mix(skyColor,sample,weight);
 }
-fn sat2Orb(v:vec2f)->vec2f{return clamp(v,vec2f(.001),vec2f(.999));}
 
 // Trace the refracted ray through an ellipsoid. TIR at the far boundary
 // redirects the ray for one internal bounce before the environment fallback.
-fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
+struct OrbExit {origin:vec3f,direction:vec3f,path:f32,gain:f32}
+fn orbRay(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,ribbon:bool)->OrbExit{
   let inner=refract(dir,n,1./eta);
+  if(ribbon){
+    let thickness=2.*groupLens.profile.y*a.form.w/max(.12,abs(dot(inner,n)));
+    return OrbExit(p+inner*thickness,normalize(mix(dir,inner,.52)),thickness,1.);
+  }
   let b=partner(a);
   var lengthA=sphereChord(p,inner,a.ball.xyz,orbScale(a)).y;
   var lengthB=-1.;
@@ -179,31 +255,47 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
     outgoing=refract(bounce,-outward,eta);
     if(dot(outgoing,outgoing)<.1){outgoing=reflect(dir,n);weight=.38;}
   }
-  let clarity=exp(-groupLens.liquid.z*path*(1.04-coat));
-  let background=orbView(exit,outgoing,groupLens.finish.x);
-  return weight*mix(.088*coat,background,clarity);
+  return OrbExit(exit,outgoing,path,weight);
+}
+// Keep derivative-based filtering outside the shape-dependent branch.
+fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f,ribbon:bool)->vec3f{
+  let hit=orbRay(p,dir,n,eta,a,ribbon);
+  let clarity=exp(-groupLens.liquid.z*hit.path*(1.04-coat));
+  let background=orbView(hit.origin,hit.direction,groupLens.finish.x);
+  return hit.gain*mix(.088*coat,background,clarity);
+}
+
+fn localMirror(p:vec3f,rayDirection:vec3f,rough:f32,cone:f32)->vec3f{
+  let fallback=orbSky(rayDirection,rough,cone);
+  if(groupLens.probe.w<=0.){return fallback;}
+  let offset=p-groupLens.probe.xyz;
+  let light=reflectedScene(localWorld,offset,rayDirection,rough,cone);
+  return mix(fallback,light,groupLens.probe.w);
 }
 
 @fragment fn sphereFS(v:OrbWindow)->OrbPixel{
   let a=groupLens.drops[v.index];
   let flip=orbFlip();
   let eye=g.eye.xyz*flip;
-  let dir=ray(v.uv)*flip;
+  let ribbon=v.index<u32(groupLens.counts.z);
+  let dir=select(ray(v.uv)*flip,normalize(v.point-eye),ribbon);
   let b=partner(a);
   let span=sphereChord(eye,dir,a.ball.xyz,orbScale(a));
   var distanceTo=span.x;
   var interior=false;
-  if(a.link.x>0.){
+  if(ribbon){
+    distanceTo=distance(v.point,eye);
+  }else if(a.link.x>0.){
     distanceTo=pairFirst(eye,dir,a,b,.0001);
   }else if(distanceTo<.07){
     distanceTo=span.y;
     interior=true;
   }
   if(distanceTo<=0.||distanceTo>1e5){discard;}
-  let p=eye+dir*distanceTo;
+  let p=select(eye+dir*distanceTo,v.point,ribbon);
   let point=g.vp*vec4f(p*flip,1.);
   if(point.w<=.07||point.z>point.w||point.z<0.||p.y<-.002){discard;}
-  var n=ellipsoidNormal(p,a);
+  var n=normalize(select(ellipsoidNormal(p,a),v.slope,ribbon));
   var form=a.form;
   var impact=a.strike;
   var age=a.link.z;
@@ -215,13 +307,26 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   }
   if(interior || dot(n,dir)>0.){n=-n;}
   let ripple=groupLens.finish.y;
-  let rough=groupLens.finish.x;
+  var rough=groupLens.finish.x;
   let t=form.z+g.eye.w;
   let delta=sin(n.yzx*13.+n.zxy*7.+t*1.4+2.*sin(n.xyz*4.2-.72*t));
   let wave=delta+.36*sin(n.zxy*30.-n*21.-t*2.17+delta);
   let view=-dir;
   let incidence=sat(dot(n,view));
   n=normalize(n+(wave-n*dot(wave,n))*ripple*smoothstep(.04,.48,incidence));
+  if(groupLens.mesh.z>0.){
+    // Advect two bands in local metres. Attenuate unresolved ripples
+    // and transfer their variance to the specular lobe instead of
+    // sparkling randomly when the camera or the subject moves.
+    let q=(p-a.ball.xyz)*(2.*PI/groupLens.mesh.w);
+    let footprint=max(length(dpdx(q)),length(dpdy(q)))*g.sampling.x;
+    let power=groupLens.mesh.z;
+    let envelope=1.-smoothstep(1.,4.6,footprint);
+    let phase=2.*PI*groupLens.glints.x*g.eye.w+form.z;
+    let streak=cos(q*.76+q.zxy*.56+phase+delta*.42)+.34*sin(q.zxy*1.34-q.yzx*.78-phase*1.7);
+    n=normalize(n+(streak-n*dot(streak,n))*(.037*power*envelope*smoothstep(.06,.46,incidence)));
+    rough=sqrt(rough*rough+.019*power*power*(1.-envelope));
+  }
   if(impact.w>.0001){
     // Geodesic distance to the strike on the unit ellipsoid. Propagate a
     // short damped packet, then a much softer return from the far pole.
@@ -248,16 +353,21 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   let spec=mix(fresnel,metalPower(mu),metal);
   let r=vec3f(1.)+groupLens.film.y*cos(4.*PI*1.36*groupLens.film.z*
        (1.+.047*delta.x+.023*delta.z)*sqrt(.46+.54*mu*mu)/vec3f(650.,535.,451.));
-  let light=ggx(n,view,max(.052,rough),mix(f0*f0,.62,metal))*visibility;
-  let environmentLight=environment(specDirection,rough)+fixtureReflection(p,specDirection,rough);
+  let cone=orbCone(specDirection);
+  // GGX takes the square root of the lobe width; the lamps use it directly.
+  let gloss=max(rough,sqrt(.22*cone));
+  let lampWidth=sqrt(rough*rough+.25*cone*cone);
+  let light=ggx(n,view,max(.052,gloss),mix(f0*f0,.62,metal))*visibility;
+  let local=localMirror(p,specDirection,rough,cone);
+  let environmentLight=local+fixtureReflection(p,specDirection,lampWidth);
   let reflected=intensity*(r*environmentLight*spec+min(vec3f(17.),lightColor()*light));
   var color=reflected*mix(vec3f(1.),sqrt(dye),.81*metal);
   if(metal<1.){
-    var through=orbTransmit(p,dir,n,eta,a,dye);
+    var through=orbTransmit(p,dir,n,eta,a,dye,ribbon);
     if(groupLens.film.x>.00001 && g.detail.z==0.){
       let spread=groupLens.film.x;
-      let red=orbTransmit(p,dir,n,max(1.,eta-.39*spread),a,dye);
-      let blue=orbTransmit(p,dir,n,eta+.61*spread,a,dye);
+      let red=orbTransmit(p,dir,n,max(1.,eta-.39*spread),a,dye,ribbon);
+      let blue=orbTransmit(p,dir,n,eta+.61*spread,a,dye,ribbon);
       through=vec3f(red.r,through.g,blue.b);
     }
     color+=through*(1.-fresnel)*(1.-metal);
@@ -267,5 +377,5 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f)->vec3f{
   color+=fill*(1.-metal)+groupLens.hue.w*pigment*(.34+.88*grazing);
   color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
   let surface=atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
-  return OrbPixel(vec4f(gradeLayer(surface,Z_PROPS,p.y,1.,0.,v.clip.xy),103.),point.z/point.w,vec4f(0.,0.,0.,1.),vec4f(0.,0.,0.,1.));
+  return OrbPixel(vec4f(gradeLayer(surface,Z_PROPS,p.y,1.,0.,v.clip.xy),select(103.,110.,ribbon)),point.z/point.w,vec4f(0.,0.,0.,1.),vec4f(0.,0.,0.,1.));
 }

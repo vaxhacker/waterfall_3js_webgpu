@@ -59,13 +59,14 @@ a.brand:is(:hover, :focus-visible),
   justify-self: start;
   align-items: center;
   gap: 10px;
-  letter-spacing: -1.05px;
-  font-size: 26px;
+  letter-spacing: -0.9px;
+  font-size: clamp(18px, 1.6vw, 25px);
   font-weight: 650;
   filter: drop-shadow(0 1px 8px #0004);
 }
-.brand svg {
-  color: var(--aqua);
+.brand img, .mobile-help img {
+  height: auto;
+  max-width: 100%;
 }
 .preset {
   min-width: 0;
@@ -128,7 +129,7 @@ a.brand:is(:hover, :focus-visible),
   padding: 1px 5px;
   border-radius: 5px;
 }
-@media (max-width: 1250px) {
+@media (max-width: 1439px) {
   .tour-options small {
     display: none;
   }
@@ -183,17 +184,21 @@ a.brand:is(:hover, :focus-visible),
 .utilities button {
   width: 36px;
 }
-flow-inspector,
-.reopen {
+flow-inspector {
   position: absolute;
   top: 93px;
   right: var(--edge);
+}
+flow-inspector[floating] {
+  right: auto;
+}
+flow-inspector[front] {
+  z-index: 7;
 }
 flow-inspector {
   width: 292px;
   max-height: calc(100dvh - 182px);
 }
-.reopen,
 .math-button {
   padding: 12px 15px;
   border-radius: var(--desk-round, 12px);

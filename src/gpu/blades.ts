@@ -1,0 +1,110 @@
+import type { Finish, Point, Triangle } from './architecture'
+
+// The low 16 bits hold the blade's shade. The next two indicate the
+// left edge, midrib, right edge or stalk. A station is in twenty-fourths of
+// the length, shared by all blade profiles and both levels of detail.
+// The sign still identifies the upstream strip for riverBank().
+const profiles: { breadth: number; left: number; right: number }[][] = []
+const inverseLength = 1 / Math.hypot(0.45, 0.85)
+function profile(segments: number) {
+  profiles[segments] ??= Array.from({ length: segments }, (_, i) => {
+    const tip = i + 1 === segments
+    const t = (i + 1) / segments
+    const edge = Math.round(24 * t) << 18
+    const breadth = tip ? 0 : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
+    return { breadth, left: edge, right: edge + ((tip ? 1 : 2) << 16) }
+  })
+  return profiles[segments]
+}
+export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
+  const finish: Point = [0, 0, 0]
+  function blade(
+    root: Point,
+    angle: number,
+    length: number,
+    rise: number,
+    width: number,
+    mat: number,
+    shade: number,
+    droop = 0.2,
+    segments = 3,
+    detailed = false,
+  ) {
+    const c = Math.cos(angle),
+      d = Math.sin(angle)
+    const narrow = mat < 10
+    const stalk = mat >= 10 && mat < 11 && segments === 3
+    const twist = c * 0.56 - d * 0.29
+    const point = (t: number, side: number): Point => {
+      const run = length * t * (narrow ? 0.39 + 0.61 * t : 1)
+      const w = side * width
+      return [
+        root[0] + run * c - d * w,
+        root[1] + rise * t + droop * t * (1 - t) + w * twist * t,
+        root[2] + run * d + c * w,
+      ]
+    }
+    // All blade normals have the same inclination. Normalize once so
+    // rooting can apply the bend weight without measuring each corner.
+    const n: Point = [c * 0.45 * inverseLength, 0.85 * inverseLength, d * 0.45 * inverseLength]
+    // Detailed hemp can widen each leaflet independently in the vertex
+    // shader. Fit the turn (6 bits), half-width in 2 mm units (5 bits)
+    // and tone (5 bits) into the existing low word. The tip stays fixed.
+    const tone = detailed
+      ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) + Math.round(shade * 24)
+      : Math.round(shade * 32768)
+    const span = stalk ? 0.84 : narrow ? 0.52 : 0.12
+    const outline = profile(segments)
+    let left = point(0, -span),
+      right = point(0, span)
+    let a = detailed ? tone + (Math.round(width * span * 500) << 5) : tone,
+      b = a + (2 << 16)
+    for (let j = 0; j < segments; j++) {
+      const t = (j + 1) / segments
+      const { breadth: spanAt, left: l, right: r } = outline[j]!
+      const breadth = detailed && segments > 4 && j % 2 ? spanAt * 0.83 : spanAt
+      const nextRight = point(t, breadth)
+      finish[0] = a
+      finish[1] = b
+      const value = detailed ? tone + (Math.round(width * breadth * 500) << 5) : tone
+      finish[2] = value + r
+      tri(left, right, nextRight, mat, finish, n)
+      if (!breadth) break
+      const nextLeft = point(t, -breadth)
+      finish[1] = value + r
+      finish[2] = value + l
+      tri(left, nextRight, nextLeft, mat, finish, n)
+      left = nextLeft
+      right = nextRight
+      a = value + l
+      b = value + r
+    }
+  }
+  // The leaf joints sit at the rings of the moving stalk. A single tall
+  // triangle cannot follow the varying wind displacement at those joints.
+  function stem(root: Point, h: number, radius: number, mat: number, tiers: number, start: number) {
+    const sides = mat >= 11 ? (preview ? 4 : 7) : preview ? 3 : 4
+    const bottom = (3 << 16) + Math.round(0.87 * 32768)
+    const top = (24 << 18) + bottom
+    const lowerTone: Point = [bottom, top, bottom]
+    const upperTone: Point = [top, top, bottom]
+    const ring = (t: number) => {
+      const r = radius * (1 - 0.68 * t)
+      return Array.from({ length: sides }, (_, i): Point => {
+        const a = (2 * Math.PI * i) / sides
+        return [root[0] + r * Math.cos(a), root[1] + h * t, root[2] + r * Math.sin(a)]
+      })
+    }
+    let lower = ring(0)
+    for (let j = start > 0 ? 0 : 1; j <= tiers; j++) {
+      const upper = ring(start + (j / tiers) * (1 - start))
+      for (let i = 0; i < sides; i++) {
+        const k = (i + 1) % sides
+        tri(lower[i]!, upper[i]!, lower[k]!, mat, lowerTone, root)
+        tri(upper[i]!, upper[k]!, lower[k]!, mat, upperTone, root)
+      }
+      lower = upper
+    }
+  }
+  return { blade, stem }
+}

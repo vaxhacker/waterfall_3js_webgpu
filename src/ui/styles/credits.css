@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  text-align: center;
+  font: inherit;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+blockquote {
+  max-width: 34ch;
+  margin: 0 auto 16px;
+  font: italic 16px/1.45 Georgia, 'Times New Roman', serif;
+  text-wrap: balance;
+}
+p, small {
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+}
+dl {
+  margin: 14px 0;
+  padding-block: 16px;
+  border-block: var(--ui-stroke);
+}
+dt {
+  font-weight: 600;
+  font-size: var(--ui-label);
+  text-wrap: balance;
+}
+dd {
+  margin: 1px 0 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+}
+dd + dt {
+  margin-top: 13px;
+}

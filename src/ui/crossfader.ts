@@ -143,7 +143,7 @@ export class SceneCrossfader extends LitElement {
         mix.coverage
           ? html`<p>${mix.side} holds the camera. Move toward ${opposite(mix.side)} to reveal it.
         Select Keep mix to keep both scenes live. Copy URL saves the pair.</p>
-        <zone-sends inline .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
+        <zone-sends .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
           : html`
       <morph-controls .flipped=${mix.flipped} pair
         .options=${{ ...defaultSlides, ...mix.shape, mode: mix.mode }}

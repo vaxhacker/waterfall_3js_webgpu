@@ -1,0 +1,98 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+.picker {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 7px;
+}
+label {
+  grid-column: 1 / -1;
+  font-weight: 550;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  line-height: 1.25;
+}
+label::first-letter {
+  text-transform: uppercase;
+}
+button,
+select {
+  min-width: 0;
+  font: inherit;
+  font-size: var(--ui-label);
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: var(--ui-radius);
+  border: var(--ui-stroke);
+}
+select {
+  width: 100%;
+  background: var(--desk-field-bg, #0a1821);
+  color: var(--desk-field-ink, #e2eefa);
+}
+button {
+  background: var(--desk-button-surface, #fff1);
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:enabled {
+  border-color: var(--aqua);
+  color: var(--desk-field-ink, var(--aqua));
+}
+button:enabled:hover {
+  background: var(--desk-pick, var(--aqua));
+  color: var(--desk-pick-text, var(--ui-on-accent));
+}
+output {
+  display: block;
+  height: 2.8em;
+  overflow: hidden;
+  line-height: 1.4;
+  font-size: var(--ui-detail);
+  color: var(--aqua);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 380px) {
+  .picker {
+    grid-template-columns: minmax(0, auto) minmax(110px, 1fr) auto;
+  }
+  label {
+    grid-column: auto;
+  }
+  output {
+    height: 1.4em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+:host([compact]) output {
+  height: 1.4em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+::slotted(button) {
+  min-height: 32px;
+  margin-top: 4px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+}
+:host([instant]) .picker {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 248px) {
+  :host([instant]) .picker {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  :host([instant]) label {
+    grid-column: auto;
+  }
+}

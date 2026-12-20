@@ -12,7 +12,7 @@ export function createHintReview() {
   let genericPreset = 0
   function inspect(root, key = '') {
     if (!root) return
-    const host = root.host.localName
+    const host = root.host?.localName ?? root.localName
     for (const node of root.querySelectorAll(hintTargets)) {
       if (node.matches('input[type="file"][hidden]')) continue
       const { heading = '', message = '' } = controlHint(node) ?? {}

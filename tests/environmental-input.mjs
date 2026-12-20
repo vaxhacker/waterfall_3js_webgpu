@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 import { checkMusicResponse, checkMusicLevels } from './music-response.mjs'
-import { checkDetector, checkFile } from './sidechain-browser.mjs'
+import { checkDetector, checkFile, checkInputWorkflow } from './sidechain-browser.mjs'
 
 // Synthetic audio and a blank canvas exercise actual MediaStreamAudioSource,
 // EQ, compressor and follower nodes. Never call either browser capture API.
@@ -14,6 +14,8 @@ export async function checkTabInput() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/sidechain'
+        import './src/ui/studio-window'
+        import {updateWindowStyle} from './src/ui/window-theme'
         import { Sidechain } from './src/sim/sidechain'
         import { chainPresets, addChainRoutes } from './src/sim/sidechain-presets'
         import { kickTest } from './src/sim/music-looks'
@@ -23,14 +25,24 @@ export async function checkTabInput() {
         let settings = {...defaults, chainCompress:true, chainCompThreshold:-38,chainCompRatio:12, chainCompAttack:5}
         const c = window.source = new Sidechain(()=>undefined,()=>settings)
         const panel = document.createElement('side-chain')
-        panel.style.width='242px'
+        const desk = document.createElement('studio-window')
+        desk.id='input'
+        desk.heading='Input'
+        desk.subtitle='Hidden Sanctuary'
+        updateWindowStyle(desk.style,settings)
+        desk.append(panel)
+        window.desk = desk
+        window.panel = panel
+        window.changes = []
         panel.pins=[]
         panel.settings=settings
+        window.externalEdit = detail => { panel.settings = settings = { ...settings, ...detail } }
         panel.addEventListener('tune', ({ detail }) => {
-          panel.settings = settings = { ...settings, ...detail }
+          window.changes.push(Object.keys(detail))
+          window.externalEdit(detail)
         })
         panel.addEventListener('get-chain',({detail})=>detail(c))
-        document.body.append(panel)
+        document.body.append(desk)
         window.timer=setInterval(()=>c.tick(settings, .02),20)
       `,
     },
@@ -122,7 +134,14 @@ export async function checkTabInput() {
     await page.addScriptTag({ content: outputFiles[0].text })
     const side = page.locator('side-chain')
     const button = (name) => side.getByRole('button', { name, exact: true })
-    await side.locator('summary').filter({ hasText: 'Other inputs' }).press('Space')
+    const choose = mode => side.getByLabel('Choose source', {exact:true}).selectOption(mode)
+    const tab = name => side.getByRole('tab', {name,exact:true}).click()
+    const apply = async name => {
+      await tab('Response')
+      await side.getByLabel('Response preset', {exact:true}).selectOption({label:name})
+      await button('Apply response').click()
+      await tab('Source')
+    }
     const status = () =>
       page.evaluate(() => ({
         mode: window.source.mode ?? null,
@@ -137,10 +156,27 @@ export async function checkTabInput() {
       await page.evaluate((value) => {
         window.response = value
       }, response)
-      await button('Tab audio').press('Enter')
+      await choose('Tab')
+      await side.getByRole('button', {name:/Share tab audio$/}).press('Enter')
     }
     assert.deepEqual(await report(), { picker: [], mic: [], sinks: 0, sources: [], enumerations: 0 })
-    await button('Test quiet audio').click()
+    const settings = () => page.evaluate(()=>JSON.stringify(window.panel.settings))
+    const clean = await settings()
+    await page.setViewportSize({ width: 900, height: 810 })
+    await page.locator('#input').first().screenshot({ path: '.cache/input-source.png' })
+    await button('Try example signal').press('Enter')
+    await page.waitForFunction(() => window.source.test?.level > 0.05)
+    assert.equal(await settings(), clean)
+    assert.equal((await status()).mode, null)
+    assert.equal((await status()).value, 0)
+    assert.equal((await report()).picker.length,0)
+    assert.equal((await report()).mic.length,0)
+    await button('Stop test').press('Escape')
+    await page.waitForFunction(() => !window.source.test)
+    assert.equal((await status()).live,0)
+    assert.deepEqual(await page.evaluate(()=>window.changes),[])
+    await checkInputWorkflow(page,side)
+    await apply('Quiet sound response')
     const sensitivity = await side.evaluate(({ settings: s }) => [
       s.chainGain,
       s.routes.flow,
@@ -171,8 +207,16 @@ export async function checkTabInput() {
     await page.waitForFunction(() => window.source.level < 0.018)
     await changeLevel(10 ** (-65 / 20))
     await page.waitForFunction(() => window.source.level > 0.14 && window.source.level < 0.85)
-    assert.equal(await button('Signal check').getAttribute('aria-pressed'), 'true')
-    await button('Loud playback').click()
+    const snapshot = await settings()
+    await button('Test input').press('Enter')
+    await page.waitForFunction(()=>window.source.test?.level>0.1)
+    await button('Test boost +18 dB · Off').click()
+    assert.equal(await settings(),snapshot)
+    await page.locator('studio-window').screenshot({path:'.cache/input-test.png'})
+    await button('Stop test').click()
+    assert.equal(await settings(),snapshot)
+    assert.equal((await status()).mode,'Tab')
+    await apply('Loud playback')
     await page.waitForFunction(() => window.source.level < 0.06)
     await changeLevel(0.8)
     await page.waitForFunction(() => window.source.level > 0.11)
@@ -202,7 +246,9 @@ export async function checkTabInput() {
       assert.equal(state.live, 0)
     }
     await request('delay')
-    await button('Water impacts').click()
+    await button('Cancel request').click()
+    await choose('Water')
+    await button('Connect Water').click()
     await page.evaluate(() => {
       window.lastVideo = null
       window.grant()
@@ -215,15 +261,16 @@ export async function checkTabInput() {
     assert.equal(state.live, 0)
     assert.equal((await report()).mic.length, 0)
     await button('Disconnect input').click()
+    await choose('Mic')
     await button('List inputs').click()
     const select = side.getByRole('combobox', { name: 'Mic or loopback input' })
     await select.selectOption('loop')
     assert.equal((await report()).mic.length, 0)
-    assert.equal(await select.locator('option').count(), 2)
+    assert.equal(await select.locator('option').count(), 3)
     assert.equal(await side.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
-    await button('Use input').press('Enter')
+    await button('Connect mic').press('Enter')
     await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0)
-    assert.equal(await button('Julia glass').isVisible(), true)
+    assert.equal(await button('Test input').isVisible(), true)
     assert.equal((await report()).mic[0].audio.deviceId.exact, 'loop')
     assert.equal(await select.inputValue(), 'loop')
     await page.evaluate(() => {
@@ -231,16 +278,31 @@ export async function checkTabInput() {
       navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
     })
     await page.waitForFunction(() => window.source.inputs.length === 1)
-    await request('success')
+    const previous = await settings()
+    await request('cancel')
+    await page.waitForFunction(()=> !window.source.pending)
+    assert.equal((await status()).mode,'Mic')
+    assert.equal((await status()).live,1)
+    assert.match((await status()).message,/cancelled/)
+    assert.equal(await settings(),previous)
+    await page.evaluate(()=>window.response='success')
+    await button('Test before replacing').click()
+    await page.waitForFunction(()=>window.source.testing==='Tab' && window.source.test.level > 0)
+    assert.equal((await status()).mode,'Mic')
+    assert.equal((await status()).live,2)
+    assert.equal(await settings(),previous)
+    await button('Use this source').click()
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
+    assert.equal((await status()).live,1)
     await button('Disconnect input').click()
     await checkDetector(page)
     await checkMusicLevels(page)
+    await choose('File')
     await checkFile(page, side)
     const final = await report()
     assert.equal(final.sinks, 0)
     assert.equal(final.mic.length, 1)
-    assert.equal(final.picker.length, 6)
+    assert.equal(final.picker.length, 7)
     assert.deepEqual(final.sources, [['audio'], ['audio'], ['audio']])
     assert.equal((await status()).live, 0)
     assert.equal((await status()).audio, 'ended')
@@ -251,7 +313,7 @@ export async function checkTabInput() {
       return window.toneContext.close()
     })
     console.log(
-      'Tab and loopback checks passed. Six simulated screen pickers, one requested device, zero speaker connections.',
+      'Tab and loopback checks passed. Seven simulated screen pickers, one requested device, zero speaker connections.',
     )
   } finally {
     await browser.close()

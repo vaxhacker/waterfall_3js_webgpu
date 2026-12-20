@@ -47,7 +47,7 @@ color-scope {
 }
 .surface {
   position: relative;
-  height: clamp(122px, 21vh, 187px);
+  height: var(--plot-height, clamp(122px, 21vh, 187px));
   cursor: crosshair;
   touch-action: none;
 }

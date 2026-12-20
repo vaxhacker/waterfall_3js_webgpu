@@ -3,11 +3,13 @@ import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
+import { bankBlades } from './blades'
+import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
 import { outcrops } from './outcrops'
 import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
-import { IcosahedronGeometry, Vector3 } from 'three'
+import { IcosahedronGeometry } from 'three'
 import { station } from './station'
 import { terraceArchitecture } from './terraces'
 import { forgePit } from '../sim/forge'
@@ -30,14 +32,30 @@ interface Root {
   y: number
   z: number
 }
+
+// Scour only the crowns of the two projecting buttresses. Follow the
+// still-air axes and widths of freeOutlet(1/2) through the drop, with
+// one grass footprint of clearance. Leave the shoulders and pool planted.
+function outletCrown(x: number, y: number, z: number) {
+  if (x < 0) {
+    // The upper left jet meets the lower spring at the 2.64 m shelf.
+    return y > 2.2 && z > -2.7 && z < -1 && Math.abs(x + 3.86 - 0.19 * (1 - y / 6.39)) < 0.78 / 2 + 0.08
+  }
+  return y > 0.78 && y < 1.79 && z > -2.6 && z < -0.5 && Math.abs(x - 1.63 - 0.19 * (1 - y / 6.32)) < 0.69 / 2 + 0.08
+}
+
 export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings) {
+  const stalks: Root[] = []
+  const free = s && !s.riverEnabled && s.region !== 'Power station'
   let removed = 0,
     kept = 0,
     cursor = 0
   for (const root of roots) {
     const kind = Math.floor(data[root.start + 6]!)
     const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
-    const site = plantSite(terrain, root.x, root.z, species, s, species === 'grass' ? 1 : 25)
+    const site = species === 'grass'
+      ? plantSite(terrain, root.x, root.z, species, s)
+      : plantSite(terrain, root.x, root.z, species, s, 25, stalks)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
     if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
@@ -55,22 +73,37 @@ export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain
     const dy = base - root.y
     root.x += dx
     root.z += dz
+    const scoured = free && kind === 8 && outletCrown(root.x, site.y, root.z)
+    if (species !== 'grass') stalks.push(root)
     for (let i = root.start; i < root.end; i += 8) {
       const h = data[i + 1]! - root.y
-      data[i] = data[i]! + dx
-      data[i + 1] = data[i + 1]! + dy
-      data[i + 2] = data[i + 2]! + dz
-      if (kind === 10) {
+      // Neighboring rushes can share a rooted tuft. Ease the correction
+      // out along the blade so their tips keep the original irregular fan.
+      const shift = kind === 8 ? Math.max(0, 1 - h * 2.4) : 1
+      if (kind === 8 && h < 0.00001) {
+        // The anchor is buried 74 mm. End the visible sheath 10 mm
+        // inside the sampled face so it cannot hang under a thin ledge.
+        data[i] = root.x + (data[i]! + dx - root.x) * 0.32
+        data[i + 1] = site.y - 0.01
+        data[i + 2] = root.z + (data[i + 2]! + dz - root.z) * 0.32
+      } else {
+        data[i] = data[i]! + dx * shift
+        data[i + 1] = data[i + 1]! + dy
+        data[i + 2] = data[i + 2]! + dz * shift
+      }
+      if (kind === 10 || kind === 11) {
         data[i + 3] = root.x
         data[i + 4] = base
         data[i + 5] = root.z
       } else {
+        // Bit 23 is free above the blade station. Mark the entire group,
+        // including seed heads, so the outlet switch never rebuilds land.
+        if (scoured) data[i + 7] = data[i + 7]! + 8388608
         // Carry the bend weight in the length of each blade normal.
         // Its direction is restored in the vertex shader. This keeps the
         // position / normal / material stride shared with the rock mesh.
         const weight = 1 + Math.min(1, Math.max(0, (h - 0.06) * 0.96))
-        const scale = weight / Math.max(0.001, Math.hypot(data[i + 3]!, data[i + 4]!, data[i + 5]!))
-        for (let j = 3; j <= 5; j++) data[i + j] = data[i + j]! * scale
+        for (let j = 3; j <= 5; j++) data[i + j] = data[i + j]! * weight
       }
     }
     root.y = base
@@ -102,12 +135,36 @@ function rockTemplate(detail: number) {
     }
     indices[i] = index
   }
+  // The same three waves fracture every stone with a different phase s.
+  // Expand sin(a+s) cos(b+s) into (sin(a-b) + sin(a+b+2s)) / 2.
+  // Cache the coefficients of 1, cos(s), sin(s), cos(2s), sin(2s) so
+  // only the phase terms need evaluating for a new stone.
+  const waves = points.map(([x, y, z]) => {
+    const a = 5 * x + 3 * y, b = 4 * z
+    const c = 9 * y + 8 * z + 5 * x, d = 20 * x - 12 * y
+    return [
+      0.04 * Math.sin(a - b),
+      0.05 * Math.sin(c) + 0.025 * Math.cos(d),
+      0.05 * Math.cos(c) - 0.025 * Math.sin(d),
+      0.04 * Math.sin(a + b),
+      0.04 * Math.cos(a + b),
+    ] as const
+  })
   // Exponents are fixed by the small set of rock styles below. Keep the
   // unscaled coordinates in double precision until the final vertex write.
-  return { points, indices, shapes: new Map<number, Vertex[]>() }
+  return { points, indices, waves, shapes: new Map<number, Vertex[]>() }
+}
+// A continuous projection normal stops triplanar color and moss from
+// changing at every triangle. Keep the face normal for cut stone, vines
+// and the illustrated modes. Two 6-bit octahedral coordinates and 12 bits
+// of shade share one exact float32 integer in the existing vertex format.
+function rockFinish(x: number, y: number, z: number, tone: number) {
+  const scale = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z))
+  const u = z >= 0 ? x * scale : (1 - Math.abs(y) * scale) * (x < 0 ? -1 : 1)
+  const v = z >= 0 ? y * scale : (1 - Math.abs(x) * scale) * (y < 0 ? -1 : 1)
+  return (Math.round((1 + v) * 31.5) << 18) | (Math.round((1 + u) * 31.5) << 12) | tone
 }
 const templates = new Map<number, ReturnType<typeof rockTemplate>>()
-const bladeProfiles: number[][] = []
 
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
@@ -138,10 +195,34 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
-  const a = new Vector3(),
-    b = new Vector3(),
-    norm = new Vector3()
+  const finish: number[] = []
   let hempAnchor: Vertex = [0, 0, 0]
+  function reserve(size: number) {
+    if (cursor + size <= data.length) return
+    const larger = new Float32Array(Math.max(cursor + size, data.length * 2))
+    larger.set(data)
+    data = larger
+  }
+  function emit(v: Vertex, nx: number, ny: number, nz: number, mat: number, tone: number) {
+    data[cursor++] = v[0]
+    data[cursor++] = v[1]
+    data[cursor++] = v[2]
+    data[cursor++] = nx
+    data[cursor++] = ny
+    data[cursor++] = nz
+    data[cursor++] = mat
+    data[cursor++] = tone
+  }
+  // Calculate a face normal once, and keep each corner's own finish.
+  function flat(v: Vertex, w: Vertex, u: Vertex, mat: number, a: number, b: number, c: number) {
+    const x = w[0] - v[0], y = w[1] - v[1], z = w[2] - v[2]
+    const dx = u[0] - v[0], dy = u[1] - v[1], dz = u[2] - v[2]
+    const nx = y * dz - z * dy, ny = z * dx - x * dz, nz = x * dy - y * dx
+    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
+    emit(v, nx * scale, ny * scale, nz * scale, mat, a)
+    emit(w, nx * scale, ny * scale, nz * scale, mat, b)
+    emit(u, nx * scale, ny * scale, nz * scale, mat, c)
+  }
   function tri(
     v: Vertex,
     w: Vertex,
@@ -152,40 +233,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     nw?: Vertex,
     nu?: Vertex,
   ) {
-    if (mat >= 10 && mat < 11) norm.fromArray(hempAnchor)
-    else if (normal) norm.fromArray(normal)
-    else {
-      norm.fromArray(v)
-      a.fromArray(w).sub(norm)
-      b.fromArray(u).sub(norm)
-      norm.crossVectors(a, b).normalize()
-    }
-    if (cursor + 24 > data.length) {
-      const larger = new Float32Array(Math.max(24, data.length * 2))
-      larger.set(data)
-      data = larger
-    }
+    reserve(24)
     // The moving channel sits on a fixed rock foundation. Keep its
     // reference mesh out of the pool raster, and mark it for riverBank().
-    if (onRiver) {
-      if (mat === 0) mat = 0.01
-      if (typeof shade === 'number') shade = -shade
-    }
+    if (onRiver && mat === 0) mat = 0.01
+    const direction = onRiver ? -1 : 1
+    const a = direction * (typeof shade === 'number' ? shade : shade[0])
+    const b = direction * (typeof shade === 'number' ? shade : shade[1])
+    const c = direction * (typeof shade === 'number' ? shade : shade[2])
+    if (mat >= 10 && mat < 11) normal = hempAnchor
+    if (!normal) return flat(v, w, u, mat, a, b, c)
     // Optional smooth normals allow curved ornaments to share the static
     // batch without changing the original flat shading of cut stone.
-    for (let index = 0; index < 3; index++) {
-      const vertex = index === 0 ? v : index === 1 ? w : u
-      if (index === 1 && nw) norm.fromArray(nw)
-      if (index === 2 && nu) norm.fromArray(nu)
-      data[cursor++] = vertex[0]
-      data[cursor++] = vertex[1]
-      data[cursor++] = vertex[2]
-      data[cursor++] = norm.x
-      data[cursor++] = norm.y
-      data[cursor++] = norm.z
-      data[cursor++] = mat
-      data[cursor++] = typeof shade === 'number' ? shade : shade[index]!
-    }
+    nw ??= normal
+    nu ??= nw
+    emit(v, normal[0], normal[1], normal[2], mat, a)
+    emit(w, nw[0], nw[1], nw[2], mat, b)
+    emit(u, nu[0], nu[1], nu[2], mat, c)
   }
   function rock(
     x: number,
@@ -221,7 +285,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       template = rockTemplate(detail)
       templates.set(detail, template)
     }
-    const { points, indices, shapes } = template
+    const { points, indices, shapes, waves } = template
     let shape = shapes.get(k)
     if (!shape) {
       shape = points.map(([x, y, z]) => [power(x, k), power(y, k), power(z, k)])
@@ -229,12 +293,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
     const ca = Math.cos(tilt),
       sa = Math.sin(tilt)
+    const smooth = mat === 0 && !onRiver && !support && detail >= 2
+    const tone = Math.round(shade * 2048)
+    const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
       const [dx, dy, dz] = points[i]!
-      const noise =
-        Math.sin(5 * dx + 3 * dy + s) * Math.cos(4 * dz + s) * 0.08 +
-        0.05 * Math.sin(9 * dy + 8 * dz + 5 * dx + s) +
-        0.025 * Math.cos(20 * dx - 12 * dy + s)
+      const w = waves[i]!
+      const noise = w[0] + w[1] * cs + w[2] * ss + w[3] * cs2 + w[4] * ss2
       const l = 1 + noise
       const X = rx * shape[i]![0] * l,
         Y = ry * shape[i]![1] * l,
@@ -244,6 +309,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       p[0] = x + ca * X + sa * Y
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
+      if (smooth) {
+        // Gradient of the unbroken superellipsoid, inverse-transposed
+        // through the same shear and tilt as its weathered surface.
+        const nz = Z ? (dz * dz) / Z : 0
+        const nx = (X ? (dx * dx) / X : 0) - 0.09 * nz
+        const ny = Y ? (dy * dy) / Y : 0
+        finish[i] = rockFinish(ca * nx + sa * ny, ca * ny - sa * nx, nz, tone)
+      }
       if (support === 'sill') {
         // Wear a continuous channel into the overlapping cap stones.
         // Leave the underside fractured and the leading edge irregular.
@@ -267,8 +340,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         p[2] += (edge - p[2]) * t
       }
     }
-    for (let i = 0; i < indices.length; i += 3)
-      tri(deformed[indices[i]!]!, deformed[indices[i + 1]!]!, deformed[indices[i + 2]!]!, mat, shade)
+    reserve(indices.length * 8)
+    const material = onRiver && mat === 0 ? 0.01 : mat
+    const tint = onRiver ? -shade : shade
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i]!, b = indices[i + 1]!, c = indices[i + 2]!
+      flat(deformed[a]!, deformed[b]!, deformed[c]!, material,
+        smooth ? finish[a]! : tint, smooth ? finish[b]! : tint, smooth ? finish[c]! : tint)
+    }
   }
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
@@ -886,45 +965,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     return result()
   }
   // Fractional material IDs set the density threshold for a whole plant.
-  // Hemp vertices store their root in the normal slot to scale around the soil.
-  function blade(
-    root: Vertex,
-    angle: number,
-    length: number,
-    rise: number,
-    width: number,
-    mat: number,
-    shade: number,
-    droop = 0.2,
-    segments = 3,
-  ) {
-    const c = Math.cos(angle),
-      d = Math.sin(angle)
-    const point = (t: number, side: number): Vertex => [
-      root[0] + length * c * t - d * width * side,
-      root[1] + rise * t + droop * t * (1 - t),
-      root[2] + length * d * t + c * width * side,
-    ]
-    const n: Vertex = [c * 0.45, 0.85, d * 0.45]
-    // All blades with the same tessellation share the serrated outline.
-    bladeProfiles[segments] ??= Array.from({ length: segments }, (_, j) =>
-      j === segments - 1 ? 0 : Math.sin(((j + 1) / segments) * Math.PI) ** 0.74 * ((j + 1) % 2 ? 1 : 0.75),
-    )
-    const widths = bladeProfiles[segments]!
-    let left = point(0, -0.12),
-      right = point(0, 0.12)
-    for (let j = 0; j < segments; j++) {
-      const t = (j + 1) / segments,
-        w = widths[j]!
-      const nextRight = point(t, w)
-      tri(left, right, nextRight, mat, shade, n)
-      if (!w) break
-      const nextLeft = point(t, -w)
-      tri(left, nextRight, nextLeft, mat, shade, n)
-      left = nextLeft
-      right = nextRight
-    }
-  }
+  // Fans and bamboo store their root in the normal slot for live growth.
+  const { blade, stem } = bankBlades(tri, preview)
   if (s.riverEnabled && !s.cityBasin) {
     onRiver = true
     for (const side of [-1, 1]) {
@@ -940,20 +982,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           blade(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.021, mat, 0.81)
           for (let n = start; n < cursor; n += 8) {
             const h = data[n + 1]! - root[1]
-            const scale =
-              (1 + Math.max(0, h - 0.085)) /
-              Math.max(0.001, Math.hypot(data[n + 3]!, data[n + 4]!, data[n + 5]!))
+            const scale = 1 + Math.max(0, h - 0.085)
             for (let j = 3; j <= 5; j++) data[n + j] = data[n + j]! * scale
           }
         }
       }
     }
     onRiver = false
-  }
-  function stem(x: number, y: number, z: number, h: number, w: number, mat: number) {
-    const t: Vertex = [x, y + h, z]
-    tri([x - w, y, z], [x + w, y, z], t, mat, 0.8, [0, 0, 1])
-    tri([x, y, z - w], [x, y, z + w], t, mat, 0.8, [1, 0, 0])
   }
   // Independent streams keep the same colonies across preview and full
   // geometry even when the upper river has fewer triangles.
@@ -987,18 +1022,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
               r[1] + t * 0.245,
               r[2] + 0.1 * t * Math.sin(u),
             ]
-            blade(anchor, u, 0.019, 0.04, 0.0038, 9 + chance, shade, 0.01, 2)
+            blade(anchor, u, 0.1 / 7, 0.245 / 7, 0.0046, 9 + chance, shade, 0, 2)
             for (const side of [-1, 1])
               blade(
                 anchor,
                 off + side * 1.6,
                 len * 0.29 * (1 - t * 0.52),
                 rise * 0.32,
-                0.004,
+                0.0047,
                 9 + chance,
                 shade * (1 - 0.29 * t),
                 0.042,
-                3,
+                2,
               )
           }
         }
@@ -1022,17 +1057,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       for (let i = 0; i < 20; i++) {
         const z = rand() * 7 - 4.2,
           x = side * (3.71 + rand() * 1.58) - 0.73,
-          y = rand() * 4.65 + 2.13
-        if (area === 5) {
-          const start = cursor
-          stem(x, 0, z, y + 4, 0.086, 11.01)
-          for (let j = 0; j < 13; j++) {
-            const r: Vertex = [x, j * 0.67, z]
-            for (let l = 0; l < 8; l++)
-              blade(r, rand() * TAU, rand() * 0.7, rand() * 0.45, 0.054, 11.01, 0.81, 0.66)
+          h = rand() * 4.65 + 6.13
+        const start = cursor
+        stem([x, 0, z], h, 0.067, 11.01, 13, 0)
+        for (let j = 1; j <= 13; j++) {
+          const r: Vertex = [x, (j / 13) * h, z]
+          // Alternating sprays along the culm. Keep the random stream
+          // independent of the number of leaves on any one joint.
+          const turn = j * 3.46 + i * 2.4
+          for (let l = 0; l < 8; l++) {
+            const angle = turn + (rand() - 0.5) * 2.4 + (l > 5 ? Math.PI : 0)
+            const reach = 0.18 + rand() * 0.53
+            const lift = rand() * 0.52 - reach * 0.35
+            if (l < 4 + ((i * 7 + j * 3) % 5))
+              blade(r, angle, reach, lift, 0.023 + reach * 0.027, 11.01, 0.72 + reach * 0.4, 0.51, 4)
           }
-          roots.push({ start, end: cursor, x: bankPosition(s, x, z), y: 0, z })
         }
+        roots.push({ start, end: cursor, x: bankPosition(s, x, z), y: 0, z })
       }
     }
   }
@@ -1060,10 +1101,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       const h = i < 4 ? 1.55 + rand() * 0.35 : 0.92 + rand() * 0.89
       const start = cursor
       hempAnchor = [x, y, z]
-      stem(x, y, z, h, 0.015, mat)
+      if (s.hempForm !== 'Classic fans') {
+        hempPlant(s.hempForm, hempAnchor, mat, h, rand, tri, blade, preview)
+        roots.push({ x, y, z, start, end: cursor })
+        continue
+      }
+      const tiers = preview ? 16 : 28
+      stem(hempAnchor, h, 0.013, mat, tiers, 0.19)
       const offset = rand() * TAU
-      for (let j = 0; j < (preview ? 16 : 28); j++) {
-        const t = j / 28,
+      for (let j = 0; j < tiers; j++) {
+        const t = j / tiers,
           u = offset + j * 2.4
         const r: Vertex = [x, y + h * (0.19 + t * 0.81), z]
         const reach = 0.13 + (1 - t) * 0.31
@@ -1078,11 +1125,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
             u + k * 0.41,
             len * scale,
             len * scale * (t * 0.54 - 0.47),
-            0.025 * scale,
+            0.029 * scale,
             mat,
             0.54 + rand() * 0.53,
-            0.34,
-            preview ? 4 : 12,
+            0.25 + 0.2 * scale * len,
+            preview ? 4 : 8,
           )
         }
       }

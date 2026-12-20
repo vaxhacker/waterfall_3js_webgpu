@@ -1,10 +1,14 @@
 import './print-curve'
 import { isPrintKey } from '../sim/print-curve'
 import { isInkKey, type ReadInk } from '../sim/paint-cycle'
-import { html, nothing } from 'lit'
-import { colorHex, colorTargets, type ColorTarget } from '../sim/color'
+import { html, nothing, type PropertyValues } from 'lit'
+import { colorTargets, type ColorTarget } from '../sim/color'
 import './color'
+import './color-source'
+import type {ColorSource} from './color-source'
 import type { ColorStudio } from './color'
+import { ScopeFeed } from './color-scope'
+import type { ColorPoint } from './color-plane'
 import type { ScopeReader } from '../gpu/color-scope'
 import { bandLooks, maskKeys, paletteEdit, probeHue, probePalette, type Send } from '../sim/color-recipes'
 import {
@@ -14,7 +18,6 @@ import {
   gradeKeys,
   gradeSwitches,
   isGradeKey,
-  paletteHex,
   resetGrade,
   soloed,
   stops,
@@ -23,13 +26,13 @@ import {
   type Band,
   type GradeKey,
   type GradePreview,
-  type GradeSettings,
   type Stop,
   type Zone,
 } from '../sim/zones'
 import type { Settings } from '../sim/settings'
 import { advice } from './advice'
 import { axes, type Axis } from './color-plot'
+import { colorRoutes } from './color-routes'
 import './color-zones'
 import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
@@ -40,11 +43,12 @@ import { revealSetting } from './reveal'
 import shared from './styles/color-controls.css'
 import styles from './styles/color-console.css'
 
-import { sendFor, zoneNames, type ZoneEffect, type Coverage } from '../sim/zone-effects'
-import './zone-sends'
-import { ZoneMemory } from '../sim/zone-bank'
+import { eqHasEdits } from '../sim/material-edits'
+import { ColorHistory } from '../sim/color-history'
+import './studio-tabs'
+import './preset-picker'
 
-const pages = ['Color EQ', 'Palette', 'Tone', 'Zones', 'Effects', 'Mask', 'Tints'] as const
+const pages = ['Color EQ', 'Materials', 'Palette', 'Tone', 'Mask', 'Tints'] as const
 type Page = (typeof pages)[number]
 const pageHelp: Record<Page, string> = {
   'Color EQ':
@@ -52,13 +56,12 @@ const pageHelp: Record<Page, string> = {
   Tone: 'Adjust how the whole image rolls into black and white. The graph models neutral light before effects and display encoding.',
   Palette:
     'Build a gradient from the scene, a harmony or HEX colors. Map it to light, hue or a material property.',
-  Zones:
+  Materials:
     'Set separate EQ and palette strengths for seven materials. Select a material to trim its hue, saturation or brightness.',
-  Effects: 'Set the strength of light and refraction effects independently on each material.',
   Mask: 'Limit the grade by height, wetness and speed. All three ranges must match unless you invert the selection.',
-  Tints:
-    'Edit the scene’s source colors. Transfer a tint to a band or palette stop, or use a stop as a tint.',
+  Tints: 'Edit the original light and material tints. These stay active during Color bypass.',
 }
+const pageTabs = pages.map((id) => ({ id, help: pageHelp[id] }))
 const axisHelp: Record<Axis, string> = {
   Saturation: 'Drag a point up for richer color or down toward gray. The white curve sums the enabled bands.',
   Shift:
@@ -94,15 +97,13 @@ const stopFor = (key: GradeKey) => stops.find((n) => key.startsWith('palette' + 
 /** Stable search paths even when a master slider appears on several pages. */
 export function colorLocation(key: string) {
   if (isPrintKey(key)) return 'Color › Tone'
-  const effect = sendFor(key)
-  if (effect) return 'Color › Effects › ' + zoneNames[effect]
   const target = tintFor(key)
   if (target) return 'Color › Tints › ' + target
   if (!isGradeKey(key)) return
   const zone = zoneFor(key)
   const band = bandFor(key)
   const stop = stopFor(key)
-  if (zone) return 'Color › Zones › ' + zoneLabels[zone]
+  if (zone) return 'Color › Materials › ' + zoneLabels[zone]
   if (stop) return 'Color › Palette › Stop ' + stop
   if (band) return 'Color › Color EQ › Band ' + band
   if (maskKeys.includes(key)) return 'Color › Mask'
@@ -127,55 +128,57 @@ export class ColorConsole extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
     sample: {},
+    ramp: {attribute:false},
     reader: { attribute: false },
     inkReader: { attribute: false },
     inspectGrade: { attribute: false },
     concealed: { type: Boolean },
     page: { state: true },
-    effect: { state: true },
-    coverage: {},
+    sceneKey: {attribute:false},
     band: { state: true },
     tint: { state: true },
     neutral: { state: true },
     stop: { state: true },
     zone: { state: true },
-    send: { state: true },
+    bank: { state: true },
     axis: { state: true },
     watching: { type: Boolean, reflect: true },
     comparing: { type: Boolean, reflect: true },
     notice: { state: true },
   }
   declare base?: Settings
+  declare ramp?: readonly string[]
   declare sample?: string
   declare reader?: ScopeReader
   declare inkReader?: ReadInk
   declare inspectGrade?: (preview?: GradePreview) => void
   declare concealed?: boolean
   declare page: Page
-  declare effect: ZoneEffect
-  declare coverage?: Coverage
+  declare sceneKey?: number | string
   declare band: Band
   declare tint: ColorTarget
   declare neutral: boolean
   declare stop: Stop
   declare zone: Zone
-  declare send: Send
+  declare bank: Send
   declare axis: Axis
   declare private watching: boolean
   declare private comparing: boolean
   declare private notice?: string
+  private readonly feed = new ScopeFeed()
   private comparePointer = -1
   private previewKey = ''
   private noticeTimer = 0
-  private undo:
-    | {
-        origin: GradeSettings
-        before: Partial<GradeSettings>
-        after: GradeSettings
-        label: string
-      }
-    | undefined
-  private readonly zoneMemory = new ZoneMemory()
+  private readonly history = new ColorHistory()
+  private restoring = false
+  private readonly separate = () => this.history.separate()
+  private readonly record = (e: Event) => {
+    if (this.restoring) return
+    this.history.remember(this.base ?? this.settings, (e as CustomEvent<Partial<Settings>>).detail)
+    if (this.page !== 'Mask') this.clearPreview()
+    this.notice = ''
+    this.requestUpdate()
+  }
   private readonly observer = new IntersectionObserver((entries) => {
     if (!entries.at(-1)?.isIntersecting) this.clearPreview()
   })
@@ -183,14 +186,17 @@ export class ColorConsole extends SettingsPanel {
   constructor() {
     super()
     new PinController(this)
-    this.page = 'Color EQ'
-    this.effect = 'bloom'
-    this.band = 1
+    this.page = 'Materials'
+    this.compactSliders = true
+    this.band = 5
     this.tint = 'Water'
     this.stop = 3
     this.neutral = this.watching = this.comparing = false
     this.zone = 'Sheet'
-    this.send = 'Blend'
+    this.bank = 'Blend'
+    this.addEventListener('tune', this.record)
+    this.addEventListener('pointerdown', this.separate, true)
+    this.addEventListener('focusin', this.separate, true)
     this.axis = 'Saturation'
   }
 
@@ -218,18 +224,28 @@ export class ColorConsole extends SettingsPanel {
     if (this.comparing) return { kind: 'original' }
     if (!this.watching) return undefined
     if (this.page === 'Mask') return { kind: 'mask' }
-    if (this.page === 'Zones')
-      return this.send === 'Blend'
-        ? { kind: 'zone', zone: this.zone }
-        : { kind: this.send === 'Eq' ? 'eq' : 'palette' }
+    if (this.page === 'Materials') return { kind: 'zone', zone: this.zone }
     if (this.page === 'Palette') return { kind: 'palette' }
     return this.neutral ? { kind: 'neutral' } : { kind: 'band', band: this.band }
   }
-  protected override willUpdate() {
-    const authored = this.base ?? this.settings
-    const undo = this.undo
-    if (undo && authored !== undo.origin && gradeKeys.some((k) => authored[k] !== undo.after[k]))
-      this.undo = undefined
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    // Unrelated modulation supplies a fresh live frame while the authored
+    // scene stays put. Tints also read controls outside the grade.
+    if (changes.size !== 1 || !this.base || this.page === 'Tints') return true
+    const old = changes.get('settings')
+    return (
+      !old ||
+      colorRoutes.some((key) => old[key] !== this.settings[key]) ||
+      gradeKeys.some((key) => old[key] !== this.settings[key])
+    )
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('sceneKey')) {
+      this.clearPreview()
+      this.history.clear()
+      this.notice = ''
+    }
+    this.history.reconcile(this.base ?? this.settings)
   }
   protected override updated() {
     if (this.concealed || !this.isConnected) return this.clearPreview()
@@ -246,16 +262,18 @@ export class ColorConsole extends SettingsPanel {
     clearTimeout(this.noticeTimer)
     this.noticeTimer = window.setTimeout(() => (this.notice = ''), 3800)
   }
-  private replaceGrade(patch: Partial<GradeSettings>, label: string) {
-    const s = this.base ?? this.settings
-    const before = Object.fromEntries(gradeKeys.filter((k) => k in patch).map((k) => [k, s[k]]))
-    this.undo = { origin: s, before, after: { ...s, ...patch }, label }
-    this.tune(patch)
+  private restore() {
+    const patch = this.history.undo(this.base ?? this.settings)
+    if (!patch) return
+    this.clearPreview()
+    this.restoring = true
+    try { this.tune(patch) } finally { this.restoring = false }
+    this.message('Restored the last color edit.')
   }
   private reset() {
     this.clearPreview()
-    this.replaceGrade({ ...gradeDefaults }, 'Reset Color')
-    this.message('Color reset. Routes are intact.')
+    this.tune({ ...gradeDefaults })
+    this.message('Color reset. Tints and modulation routes are intact.')
   }
 
   private show(page: Page) {
@@ -273,12 +291,6 @@ export class ColorConsole extends SettingsPanel {
       this.show('Tone')
       return revealSetting(this, field)
     }
-    const effect = sendFor(field)
-    if (effect) {
-      this.effect = effect
-      this.show('Effects')
-      return revealSetting(this, field)
-    }
     const target = tintFor(field)
     if (target) {
       this.tint = target
@@ -291,8 +303,10 @@ export class ColorConsole extends SettingsPanel {
     const stop = stopFor(field)
     if (zone) {
       this.zone = zone
-      this.send = field.endsWith('Eq') ? 'Eq' : field.endsWith('Palette') ? 'Palette' : 'Blend'
-      this.show('Zones')
+      if (field.endsWith('Blend')) this.bank = 'Blend'
+      if (field.endsWith('Eq')) this.bank = 'Eq'
+      if (field.endsWith('Palette')) this.bank = 'Palette'
+      this.show('Materials')
     } else if (field.startsWith('palette')) {
       if (stop) this.stop = stop
       this.show('Palette')
@@ -312,17 +326,17 @@ export class ColorConsole extends SettingsPanel {
     const { hex, target } = transfer
     this.sample = hex
     if (transfer.stop) this.stop = transfer.stop
-    if (target === 'zone' || transfer.ramp) {
+    if (target === 'zone' || (target === 'stop' && transfer.ramp)) {
       const zone = target === 'zone' ? (transfer.zone ?? this.zone) : undefined
       const patch = probePalette(transfer.ramp ?? [hex], zone)
       if (!patch) return
       if (zone) {
         this.zone = zone
-        this.send = 'Palette'
       }
-      this.show(zone ? 'Zones' : 'Palette')
+      this.show('Palette')
       const edit = paletteEdit(this.base ?? this.settings, !!this.settings.routes.paletteAmount, patch)
-      this.replaceGrade(edit, 'the sample')
+      this.history.separate()
+      this.tune(edit)
       const name = transfer.ramp ? 'Five sampled colors' : hex.toUpperCase()
       this.message(
         zone ? name + ' → ' + zoneLabels[zone] + ' only · Palette sends replaced.' : name + ' → Palette',
@@ -354,36 +368,21 @@ export class ColorConsole extends SettingsPanel {
   }
 
   private sources() {
-    const tint = colorHex(this.settings, this.tint)
-    const stop = paletteHex(this.settings, this.stop)
-    return html`<div class="row transfers">
-      <button type="button" aria-description=${`Center band ${this.band} on the ${this.tint} tint. A gray tint opens Neutrals.`}
-        @click=${() => this.sendSwatch(tint, 'band')}>
-        <i style=${'background:' + tint}></i> ${this.tint} → Band ${this.band}
-      </button>
-      <button type="button" aria-description=${`Copy the ${this.tint} tint to stop ${this.stop} without moving it. This also restores an omitted stop.`}
-        @click=${() => this.sendSwatch(tint, 'stop')}>
-        <i style=${'background:' + tint}></i> ${this.tint} → Stop ${this.stop}
-      </button>
-      <button type="button" aria-description=${`Use stop ${this.stop} as the ${this.tint} tint. Adjust the tint amount below.`}
-        @click=${() => this.sendSwatch(stop, 'tint')}>
-        <i style=${'background:' + stop}></i> Stop ${this.stop} → ${this.tint}
-      </button>
-    </div>
-    <color-studio .settings=${this.settings} .pins=${this.pins} .sample=${this.sample} .target=${this.tint}
-      @select-tint=${(e: CustomEvent<ColorTarget>) => (this.tint = e.detail)}></color-studio>`
+    return html`<color-studio .settings=${this.settings} .pins=${this.pins} .sample=${this.sample} .ramp=${this.ramp} .target=${this.tint}
+      @select-tint=${(e: CustomEvent<ColorTarget>) => (this.tint = e.detail)}>${this.pick('tint')}</color-studio>`
   }
   private flag(key: Flag, label: string) {
     return html`<div class="flag">
-      <button type="button" aria-label=${gradeSwitches[key]} aria-pressed=${this.settings[key]}
+      <button type="button" role="switch" aria-label=${gradeSwitches[key]} aria-checked=${this.settings[key]}
         data-setting=${key} data-tip=${advice[key]} aria-description=${advice[key]}
-        @click=${() => this.tune({ [key]: !this.settings[key] })}>${label}</button>
+        @click=${() => this.tune({ [key]: !this.settings[key] })}><span class="switch" aria-hidden="true"></span>${label}</button>
       ${this.pin(key, gradeSwitches[key])}
     </div>`
   }
 
   private previewButton(label: string) {
     return html`<button slot="preview" type="button" class="preview" aria-pressed=${this.watching}
+      ?disabled=${this.page === 'Palette' && !this.settings.paletteAmount}
       aria-description=${maskHelp} data-tip=${maskHelp}
       @click=${async () => {
         this.watching = !this.watching
@@ -406,248 +405,225 @@ export class ColorConsole extends SettingsPanel {
     e.stopPropagation()
     this.comparing = e.type === 'keydown'
   }
-  get destination(): string {
-    if (this.page === 'Zones') return zoneLabels[this.zone] + ' only'
+  get destination() {
     if (this.page === 'Palette') return 'stop ' + this.stop
     if (this.page === 'Tints') return this.tint + ' tint'
     return 'band ' + this.band
   }
   get pickHint() {
-    return this.page === 'Zones'
-      ? this.destination + ' · Replaces palette'
-      : 'Click for ' + this.destination + ' · Drag for palette'
+    if (this.page === 'Palette') return 'Click for ' + this.destination + ' · Drag for a five-color palette'
+    return this.page === 'Tints'
+      ? 'Sample a new ' + this.destination
+      : 'Set the center of ' + this.destination + ' · Adjust the band to change the scene'
   }
+  private pickZone:Zone|undefined
+  get sampleZone(){return this.pickZone}
   focusPick() {
-    this.renderRoot.querySelector<HTMLElement>('.pick')?.focus({ preventScroll: true })
+    this.renderRoot.querySelector<ColorSource>('color-source')?.focusPick()
   }
-  private controls() {
-    const sample = this.sample
-    const pick: ColorPick =
-      this.page === 'Zones'
-        ? 'zone'
-        : this.page === 'Palette'
-          ? 'stop'
-          : this.page === 'Tints'
-            ? 'tint'
-            : 'band'
-    const destination = this.destination
-    const action =
-      pick === 'zone'
-        ? 'Click for one color or drag for a ramp. Replace the palette and send it to ' +
-          destination +
-          ', muting the six other palette sends. Undo in Color'
-        : 'Click to sample a color for ' + destination + ' or drag to replace the palette'
-    const pickHelp = action + '. Use arrows to aim, Enter to sample and Escape to cancel.'
-    const undo = this.undo
-    return html`<header>
-      <nav aria-label="Color sections">
-        ${pages.map(
-          (page) => html`<button type="button" data-page=${page} aria-description=${pageHelp[page]}
-          aria-pressed=${this.page === page} @click=${() => this.show(page)}>${page}</button>`,
-        )}
-      </nav>
-      <div class="row actions">
-        ${
-          this.page === 'Tone'
-            ? nothing
-            : html`<button type="button" class="pick"
-          aria-label=${'Sample scene for ' + destination}
-          aria-description=${pickHelp} data-tip=${pickHelp}
-          @click=${() => {
-            this.clearPreview()
-            emit(this, 'pick-color', pick)
-          }}>
-          ${icon('probe', 16)} ${sample ? html`<i style=${'background:' + sample}></i>` : 'Pick'}
-        </button>`
-        }
-        <button type="button" class="compare" aria-pressed=${this.comparing}
-          aria-label="Hold to compare original color"
-          data-tip="Hold to see the scene without the Color adjustments. Existing tints and film stay active."
-          aria-description="Hold the button or the space bar to compare. Let go to return to the grade."
-          @pointerdown=${this.beginCompare}
-          @lostpointercapture=${(e: PointerEvent) => {
-            if (e.pointerId === this.comparePointer) this.comparing = false
-          }}
-          @keydown=${this.keyCompare} @keyup=${this.keyCompare}
-          @blur=${() => (this.comparing = false)}>${icon('similar', 15)} Original</button>
-        ${this.flag('gradeBypass', 'Bypass')}
-        ${
-          undo
-            ? html`<button type="button" aria-description=${'Restore the color settings from just before ' + undo.label + '.'}
-              @click=${() => {
-                this.undo = undefined
-                this.tune(undo.before)
-                this.message('Restored color.')
-              }}>Undo</button>`
-            : html`<button type="button" class="reset" aria-label="Reset Color" data-tip="Reset bands, zones, mask, palette and tone curve. Keep tints and modulation routes."
-          @click=${this.reset}>${icon('reset', 15)}</button>`
-        }
-      </div>
-    </header>`
+  private pick(target: Exclude<ColorPick, 'zone'>) {
+    const help = this.pickHint + '. Aim with arrows, Enter to sample, Escape to cancel.'
+    return html`<color-source .settings=${this.settings} .target=${target}
+       .sample=${this.sample} .ramp=${this.ramp} .destination=${this.destination} .hint=${help}
+       @sample-color=${(e:CustomEvent<{target:ColorPick,zone?:Zone}>)=>{
+        this.clearPreview()
+        this.pickZone=e.detail.zone
+        emit(this,'pick-color',e.detail.target)
+       }}
+       @use-color=${(e:CustomEvent<ProbeTransfer>)=>{
+         this.clearPreview()
+         const value=e.detail
+         if(value.ramp || value.zone){
+           const patch=probePalette(value.ramp??[value.hex],value.zone)
+           if(patch){
+             this.history.separate()
+             this.tune(paletteEdit(this.base??this.settings,!!this.settings.routes.paletteAmount,patch))
+             this.message(value.zone?'Palette applied to '+zoneLabels[value.zone]+' only.':'Five stops replaced. Material levels preserved.')
+           }
+         }else void this.sendSwatch(value.hex,target)
+       }}
+    ></color-source>`
   }
 
-  private strip() {
-    const s = this.settings
-    const solo = soloed(s)
-    return html`<div class="bands" role="group" aria-label="Color bands">
-      ${bands.map((id) => {
-        const hue = s[`eq${id}Center`]
-        const enabled = bandEnabled(s, id, solo)
-        const status = s[`eq${id}Bypass`] ? 'Bypass' : s[`eq${id}Solo`] ? 'Solo' : ''
-        const changed =
-          s[`eq${id}Shift`] || s[`eq${id}Saturation`] || s[`eq${id}Vibrance`] || s[`eq${id}Brightness`]
-        return html`<button type="button" class=${enabled ? '' : 'muted'}
-          data-select-band=${id} style=${'--ink:' + bandColor(s, id)}
-          aria-label=${'Select band ' + id} aria-pressed=${!this.neutral && id === this.band}
-          aria-description=${`Edit the band at ${hue.toFixed(1)}° with a width of ${s[`eq${id}Width`].toFixed(1)}°. ${status || (changed ? 'Adjusted' : 'Flat')}.`}
-          @click=${() => this.selectBand(id)}>
-          <i class=${changed ? 'lit' : ''}></i>${id}<span>${status || Math.round(hue) + '°'}</span>
-        </button>`
-      })}
-      <button type="button" class="gray" aria-label="Neutrals"
-        aria-description="Set the saturation threshold separating gray from color. Tint or brighten whitewater and other neutrals here."
-        aria-pressed=${this.neutral}
-        @click=${() => (this.neutral = true)}><i></i>N<span>Gray</span></button>
+  private actions() {
+    const undo = html`<button type="button" class="end" ?disabled=${!this.history.canUndo}
+      aria-description="Restore the values from before the last Color adjustment."
+      @click=${this.restore}>Undo</button>`
+    if (this.page === 'Tints') return html`<div class="actions">
+      <small>Scene tints stay active during Color bypass.</small>${undo}
+    </div>`
+    return html`<div class="actions">
+      ${this.flag('gradeBypass', 'Bypass')}
+      <button type="button" class="compare" aria-pressed=${this.comparing}
+        aria-label="Hold to compare grade"
+        data-tip="Hold for the scene without Color grading. Tints and film stay active."
+        aria-description="Hold with a pointer or the space bar to see the scene without Color grading. Release to return."
+        @pointerdown=${this.beginCompare}
+        @lostpointercapture=${(e: PointerEvent) => {
+          if (e.pointerId === this.comparePointer) this.comparing = false
+        }}
+        @keydown=${this.keyCompare} @keyup=${this.keyCompare}
+        @blur=${() => (this.comparing = false)}>Hold to compare</button>
+      ${undo}
+      <button type="button" class="reset" aria-label="Reset Color"
+        aria-description="Clear Color EQ, materials, masks, palette and tone. Keep tints and modulation routes."
+        @click=${this.reset}>${icon('reset', 15)}<span>Reset Color</span></button>
     </div>`
   }
 
   private neutralPanel() {
-    return html`<div class="row">
-        <strong>Neutrals</strong>
-        ${this.previewButton('Show mask')}
-        <button type="button" class="end" aria-description="Remove neutral tint and exposure changes and restore the 8% saturation threshold."
-          @click=${() => this.tune(resetGrade(gradeKeys.filter((k) => k.startsWith('neutral'))))}>
-          ${icon('reset', 14)} Reset neutrals
-        </button>
-      </div>
-      <div class="fields four">${this.sliders('neutralCut', 'neutralBrightness', 'neutralHue', 'neutralTint')}</div>
-      <small>The threshold protects low saturation colors from the EQ. Neutral tint adds color to white and gray surfaces.</small>`
-  }
-  private bandPanel(id: Band) {
-    const sample = this.sample
-    return html`<div class="row band-tools">
-      <strong><i style=${'background:' + bandColor(this.settings, id)}></i>Band ${id}</strong>
-      ${this.flag(`eq${id}Solo`, 'Solo')}${this.flag(`eq${id}Bypass`, 'Bypass')}
-      ${this.previewButton('Show mask')}
-      ${
-        sample
-          ? html`<button type="button" aria-label=${'Move band ' + id + ' to sample'}
-        aria-description=${'Use ' + sample.toUpperCase() + ' as the source hue. A gray sample opens Neutrals.'}
-        @click=${() => this.receiveProbe(sample)}><i style=${'background:' + sample}></i> Use sample</button>`
-          : nothing
-      }
-      <button type="button" class="end" aria-label=${'Reset band ' + id}
-        aria-description=${`Restore band ${id} to its original center and 90° width. Clear its corrections, solo and bypass.`}
-        @click=${() => this.tune(resetGrade(gradeKeys.filter((k) => bandFor(k) === id)))}>
-        ${icon('reset', 14)} Reset band
-      </button>
+    return html`<div class="fields four">
+      ${this.sliders('neutralBrightness', 'neutralTint', 'neutralHue', 'neutralCut')}
     </div>
-    <div class="fields">
+    <small>Neutral tint colors whites, grays and spray. The threshold separates gray from colored pixels.</small>`
+  }
+
+  private bandPanel(id: Band) {
+    const hue = this.settings[`eq${id}Center`]
+    return html`<section class="band-strip" style="--ring:hsl(${hue} 91% 65%)" aria-label=${'Band ' + id + ' adjustments'}>
+      ${this.dial(`eq${id}Brightness`, 'Brightness')}
+      ${this.dial(`eq${id}Saturation`, 'Saturation')}
+      ${this.dial(`eq${id}Shift`, 'Hue shift')}
+      ${this.dial(`eq${id}Vibrance`, 'Vibrance')}
+    </section>
+    <div class="fields shaping">
       ${this.slider(`eq${id}Center`, 'Center')}
-      ${this.slider(`eq${id}Shift`, 'Hue shift')}
-      ${this.slider(`eq${id}Saturation`, 'Saturation')}
       ${this.slider(`eq${id}Width`, 'Width')}
       ${this.slider(`eq${id}Q`, 'Q')}
-      ${this.slider(`eq${id}Vibrance`, 'Vibrance')}
       ${this.slider(`eq${id}Feather`, 'Feather')}
-      ${this.slider(`eq${id}Amount`, 'Amount')}
-      ${this.slider(`eq${id}Brightness`, 'Brightness')}
+      ${this.slider(`eq${id}Amount`, 'Band amount')}
     </div>`
+  }
+  private selectBandControl() {
+    const s = this.settings
+    return html`<label class="band-choice">
+      <i style=${'background:' + (this.neutral ? '#ccc' : bandColor(s, this.band))}></i>
+      <select aria-label="Color band" aria-description="Select a hue range to edit. Neutrals controls grays and whitewater."
+        @change=${(e: Event) => {
+          const value = +(e.currentTarget as HTMLSelectElement).value
+          if (!value) this.neutral = true
+          else this.selectBand(value as Band)
+        }}>
+        ${bands.map((id) => html`<option value=${id} .selected=${!this.neutral && this.band === id}>
+          Band ${id} · ${+s[`eq${id}Center`].toFixed(1)}°${s[`eq${id}Solo`] ? ' · Solo' : s[`eq${id}Bypass`] ? ' · Off' : ''}
+        </option>`)}
+        <option value="0" .selected=${this.neutral}>Neutrals</option>
+      </select>
+    </label>`
   }
   private equalizer() {
     const s = this.settings
-    return html`<div class="row">
-      <div class="row axis" role="group" aria-label="Color plot response" data-tip=${scopeHelp}>
-        ${axes.map(
-          (axis) => html`<button type="button" aria-pressed=${axis === this.axis}
-          aria-description=${axisHelp[axis]} @click=${() => (this.axis = axis)}>${channels[axis]}</button>`,
-        )}
+    const id = this.band
+    return html`<div class="eq">
+      <div class="eq-top">
+        <label>Plot
+          <select aria-label="Plot response" data-tip=${axisHelp[this.axis]} aria-description=${scopeHelp}
+            @change=${(e: Event) => (this.axis = (e.currentTarget as HTMLSelectElement).value as Axis)}>
+            ${axes.map((axis) => html`<option .selected=${axis === this.axis} value=${axis}>${channels[axis]}</option>`)}
+          </select>
+        </label>
+        <preset-picker instant subject="Color EQ" .recipes=${bandLooks} .settings=${this.base ?? s}></preset-picker>
       </div>
-      <select class="end" aria-label="Load color EQ"
-        aria-description="Replace the eight bands, neutral correction and EQ mix. Flat clears those adjustments and keeps the zones and palette."
-        @change=${(e: Event) => {
-          const picker = e.currentTarget as HTMLSelectElement
-          this.tune({ ...bandLooks[picker.value as keyof typeof bandLooks] })
-          picker.selectedIndex = 0
-        }}>
-        <option disabled selected>EQ presets</option>
-        ${Object.keys(bandLooks).map((name) => html`<option>${name}</option>`)}
-      </select>
-    </div>
-    <color-plot .settings=${s} .selected=${this.neutral ? 0 : this.band}
-      .sampleHue=${this.sample ? probeHue(this.sample, s.neutralCut) : undefined}
-      .reader=${this.concealed || this.preview ? undefined : this.reader} .axis=${this.axis}
-      @select-band=${(e: CustomEvent<Band>) => this.selectBand(e.detail)}>
-    </color-plot>
-    ${this.strip()}
-    ${this.neutral ? this.neutralPanel() : this.bandPanel(this.band)}`
+      <color-plot .settings=${s} .selected=${this.neutral ? 0 : id}
+          .sampleHue=${this.sample ? probeHue(this.sample, s.neutralCut) : undefined}
+          .feed=${this.feed} .axis=${this.axis}
+          @select-band=${(e: CustomEvent<Band>) => this.selectBand(e.detail)}>
+        </color-plot>
+        <div class="row band-tools">
+          ${this.selectBandControl()}
+          ${!this.neutral ? html`${this.flag(`eq${id}Solo`, 'Solo')}${this.flag(`eq${id}Bypass`, 'Bypass')}` : nothing}
+          ${this.previewButton('Show mask')}
+          <label class="source-hue">${this.neutral ? 'Tint hue' : 'Source hue'}
+            <color-plane hue-only .subject=${this.neutral ? 'Neutral hue' : 'Band ' + id + ' source'}
+              .hue=${this.neutral ? s.neutralHue : s[`eq${id}Center`]} .saturation=${100} .lightness=${50}
+              @edit-color=${(e: CustomEvent<ColorPoint>) => {
+                const { hue } = e.detail
+                this.tune(this.neutral ? {
+                  neutralHue: hue,
+                  ...(!s.neutralTint && !s.routes.neutralTint ? { neutralTint: 25 } : {}),
+                } : { [`eq${id}Center`]: hue })
+              }}>
+            </color-plane>
+          </label>
+          ${this.pick('band')}
+          <button type="button" class="end" aria-label=${this.neutral ? 'Reset neutrals' : 'Reset band ' + id}
+            aria-description="Restore the selected range and remove its corrections."
+            @click=${() => this.tune(resetGrade(gradeKeys.filter((k) => this.neutral ? k.startsWith('neutral') : bandFor(k) === id)))}>
+            ${icon('reset', 14)} Reset ${this.neutral ? 'neutrals' : 'band'}
+          </button>
+        </div>
+        ${this.neutral ? this.neutralPanel() : this.bandPanel(id)}
+      ${this.slider('eqMix')}
+    </div>`
   }
-
   private help() {
     const s = this.settings
-    if (this.comparing) return 'Original · Release to restore the grade.'
-    if (this.watching) {
-      const selection = this.preview?.kind
-      if (selection === 'palette' && !s.paletteAmount) {
-        return 'Palette mix is at zero. Raise it to see this mask.'
-      }
-      if ((selection === 'eq' || selection === 'band' || selection === 'neutral') && !s.eqMix) {
-        return 'Color EQ mix is at zero. Raise it to see this mask.'
-      }
-      return maskHelp
-    }
+    if (this.comparing) return 'Viewing without Color grading. Release to see the grade again.'
+    if (this.watching) return maskHelp
     if (this.notice) return this.notice
-    if (s.gradeBypass) return 'Bypass is on. Turn it off to see your changes.'
-    if (!s.gradeMix) return 'Color mix is at zero. Raise it to see your changes.'
-    if (this.page === 'Tone') return !s.toneMix
-      ? 'Standard print. Drag a point, choose a curve or raise Curve mix to begin.'
-      : 'Applies across all zones. Drag a point to edit the full curve.'
+    if (this.page === 'Tints') return this.tint + ' tint changes the source color before grading.'
+    if (s.gradeBypass) return 'Bypass is on. Turn it off to see your edits.'
+    if (!s.gradeMix) return 'Color mix is zero. Raise it to see your edits.'
+    if (this.page === 'Tone') return s.toneMix ? 'This curve applies to the whole scene.' : 'Drag the curve or raise Curve mix to begin.'
     if (this.page === 'Color EQ') {
-      const y = channels[this.axis].toLowerCase()
-      return `Drag a point to set hue and ${y}. Drag an edge for width.`
-    }
-    if (this.page === 'Palette') return 'Drag stops or edit their values. Palette mix sets the strength.'
-    if (this.page === 'Zones') return 'Select a material to edit its mix, hue, saturation and brightness.'
-    return 'Drag a limit. Hold Shift to move the range or Alt to adjust feather.'
-  }
-
-  protected override render() {
-    const s = this.settings
-    if (this.page === 'Tone')
-      return html`${this.controls()}
-      <print-curve .settings=${s} .pins=${this.pins}></print-curve>
-      <div class="row bar">${this.slider('gradeMix')}
-        <small class="help" role="status">${this.help()}</small></div>`
-    if (this.page === 'Effects')
-      return html`${this.controls()}
-      <zone-sends .memory=${this.zoneMemory} .settings=${s} .pins=${this.pins} .effect=${this.effect} .mode=${this.coverage}
-        @select-effect=${(e: CustomEvent<ZoneEffect>) => (this.effect = e.detail)}></zone-sends>
-        <small class="help" role="status">${this.notice || 'Color bypass and Reset Color leave effect levels in place.'}</small>`
-    if (this.page === 'Tints')
-      return html`${this.controls()}${this.sources()}
-      <small class="help" role="status">${this.notice || 'These are scene tints. Original, Bypass and Reset Color leave tints in place.'}</small>`
-    return html`${this.controls()}
-      ${
-        this.page === 'Color EQ'
-          ? this.equalizer()
-          : this.page === 'Palette'
-            ? html`<palette-editor
-            .settings=${s} .pins=${this.pins} .base=${this.base} .stop=${this.stop}
-            .inkReader=${this.concealed || this.preview ? undefined : this.inkReader}
-            .sample=${this.sample} .reader=${this.concealed || this.preview ? undefined : this.reader}
-            @select-stop=${(e: CustomEvent<Stop>) => (this.stop = e.detail)}></palette-editor>`
-            : html`<color-zones .memory=${this.zoneMemory} .settings=${s} .pins=${this.pins} .zone=${this.zone}
-              .masks=${this.page === 'Mask'} .send=${this.send}
-              @select-zone=${(e: CustomEvent<Zone>) => (this.zone = e.detail)}
-              @select-send=${(e: CustomEvent<Send>) => (this.send = e.detail)}>
-              ${this.previewButton(this.page === 'Zones' && this.send === 'Blend' ? 'Show zone' : 'Show mask')}
-            </color-zones>`
+      if (!s.eqMix) return 'Color EQ mix is zero. Raise it to see these adjustments.'
+      if (!this.neutral) {
+        if (!bandEnabled(s, this.band, soloed(s))) return s[`eq${this.band}Bypass`]
+          ? 'This band is bypassed.' : 'Another band is soloed. Turn on Solo here to include this band.'
+        if (!s[`eq${this.band}Amount`]) return 'Raise Band amount to see changes to this band.'
       }
-      <footer class="fields">
-        ${this.slider('gradeMix')}${this.slider('eqMix')}
-        ${this.page === 'Palette' ? this.previewButton('Palette mask') : this.slider('paletteAmount')}
-      </footer>
-      <small class="help" role="status">${this.help()}</small>`
+      return this.neutral ? 'Edit whites and grays across the image.' : 'Drag a point up or down to change ' + channels[this.axis].toLowerCase() + '. Peaks show colors in the picture.'
+    }
+    if (this.page === 'Palette') {
+      if (!s.paletteAmount) return s.routes.paletteAmount
+        ? 'Modulation holds Palette mix at zero. Raise the signal to see edits.'
+        : 'Choosing a preset or editing a stop starts Palette mix at 70%.'
+      return 'Stop ' + this.stop + ' · Shared palette. Material levels control where it appears.'
+    }
+    if (this.page === 'Materials') {
+      if (this.bank === 'Eq' && !eqHasEdits(s)) return 'Color EQ is idle. Edit a band or neutral to see these levels.'
+      if (this.bank === 'Palette' && !s.paletteAmount) return 'Palette is idle. Raise Palette mix to see these levels.'
+      return zoneLabels[this.zone] + ' · ' + (this.bank === 'Blend' ? 'Material mix scales local edits, EQ and Palette.'
+        : this.bank === 'Eq' ? 'Levels scale the shared EQ.' : 'Levels scale the shared palette.')
+    }
+    return 'Drag an edge. Shift moves a range. Alt adjusts feathering.'
+  }
+  private view() {
+    const s = this.settings
+    if (this.page === 'Tints') return this.sources()
+    if (this.page === 'Tone') return html`<print-curve .base=${this.base} .settings=${s} .pins=${this.pins}></print-curve>`
+    if (this.page === 'Color EQ') return this.equalizer()
+    if (this.page === 'Palette')
+      return html`<palette-editor
+        .settings=${s} .pins=${this.pins} .base=${this.base} .stop=${this.stop}
+        .inkReader=${this.concealed || this.preview ? undefined : this.inkReader}
+        .feed=${this.feed}
+        @select-stop=${(e: CustomEvent<Stop>) => (this.stop = e.detail)}>
+        ${this.pick('stop')}
+        ${this.previewButton('Show mask')}
+      </palette-editor>`
+    return html`<color-zones .settings=${s} .pins=${this.pins} .zone=${this.zone}
+        .masks=${this.page === 'Mask'} .base=${this.base} .bank=${this.bank}
+        @select-bank=${(e: CustomEvent<Send>) => (this.bank = e.detail)}
+        @select-zone=${(e: CustomEvent<Zone>) => (this.zone = e.detail)}>
+        ${this.previewButton(this.page === 'Materials' ? 'Show material' : 'Show mask')}
+      </color-zones>`
+  }
+  protected override render() {
+    const mix = this.page !== 'Tints'
+    return html`<color-measurements .reader=${this.concealed || this.preview ? undefined : this.reader}
+      .feed=${this.feed} .sceneKey=${this.sceneKey}></color-measurements>
+    <studio-tabs label="Color sections" scrollable .tabs=${pageTabs}
+      .selected=${this.page} @change-view=${(e: CustomEvent<Page>) => this.show(e.detail)}>
+      ${this.view()}
+    </studio-tabs>
+    <footer>
+      <div class="global" data-page=${this.page}>
+        ${this.actions()}
+        ${mix ? this.slider('gradeMix') : nothing}
+      </div>
+      <small role="status" class="help" data-tip=${this.help()}>${this.help()}</small>
+    </footer>`
   }
 }
 customElements.define('color-console', ColorConsole)

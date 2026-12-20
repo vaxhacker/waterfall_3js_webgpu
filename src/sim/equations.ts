@@ -1,3 +1,5 @@
+import { orreryAt } from './orrery'
+import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
 import { capillaryHz, sphereOptics } from './suspended'
 import { branchBudget, branchDrying, branchMist, rainSoak } from './branches'
@@ -6,9 +8,10 @@ import { designerUniforms } from './designer'
 import { sheetGrid } from './whitewater'
 import { patternSide } from './wet-patterns'
 import { extensionLoss, reproduction, workingDistance } from './close-focus'
-import { sprayAngle, conductorFresnel, dispersion, fringeSpacing } from './water-light'
+import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from './water-light'
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
+import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
 import { fraction, shareOf } from './liquid-mix'
 import { lensExposure, angleOfView } from './lens'
 import { whirlField } from './whirlpool'
@@ -17,6 +20,7 @@ import { pourRate } from './pour'
 import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
+import { lipDraft, stationVelocity } from './channel'
 import { jetReach, jetSection } from './nappe'
 import {
   riverVelocity,
@@ -232,6 +236,15 @@ export function equations(
     riverVelocity(s),
     'm/s',
   )
+  if (s.riverEnabled) {
+    const release = stationVelocity(s, 0, 0)
+    falls('Sill draft', s.riverLinked ? 'h₀ = limit(q / v₀)' : 'h₀ = 0.10', lipDraft(s), 'm')
+    falls('Sill current', s.riverLinked ? 'v₀ = Q · thaw · direction / (B h₀)' : 'v₀ = vᵣ · thaw', release.vz, 'm/s')
+    if (s.riverLinked) {
+      const bend = stationVelocity(s, s.riverLength * .33, 0)
+      falls('Along the bend', 'u = √(vx² + vz²)', Math.hypot(bend.vx, bend.vz), 'm/s')
+    }
+  }
   if (s.dyeEnabled && s.riverEnabled) {
     const d = (s.riverLength * s.dyeStation) / 100
     falls('Dye source upstream', 'd = L p / 100', d, 'm')
@@ -265,19 +278,20 @@ export function equations(
     'mm',
   )
   falls('Pour budget', '560 Q (1 − A sin² πft)', pourRate(s, t), 'drops/s')
+  const orbit = s.orreryEnabled ? orreryAt(s,t) : undefined
   const lights = section('Lighting')
   lights(
     'Lunar contribution',
-    'P · sin²(r) · (1+cos φ cos δ)/2',
-    orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight),
+    orbit ? 'P · sin²(r) · phase · visibility' : 'P · sin²(r) · (1+cos φ cos δ)/2',
+    orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight),
   )
   lights(
     'Planet contribution',
-    'P · sin²(r) · (1+cos φ cos δ)/2',
-    orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
+    orbit ? 'P · sin²(r) · phase · visibility' : 'P · sin²(r) · (1+cos φ cos δ)/2',
+    orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
   )
   lights('Forward phase gain', '(1 + g) / (1 − g)²', (1 + s.lampScatter) / (1 - s.lampScatter) ** 2)
-  if (s.hallBays || s.keyBallast + s.fillBallast + s.rimBallast > 0) {
+  if ((!s.hallBypass && s.hallBays) || s.keyBallast + s.fillBallast + s.rimBallast > 0) {
     lights('Restart frequency', 'f = 1 / T', 1 / s.tubeFaultTime, 'Hz')
     lights('Dark interval', 'D = T · fraction', s.tubeFaultTime * s.tubeOut, 's')
     lights(
@@ -302,6 +316,22 @@ export function equations(
     lights(`${id} gain before cone`, 'P / (d²+r²)', s[`${id}Power`] / (distance ** 2 + s[`${id}Radius`] ** 2))
   }
   const optics = section('Optics')
+  const plate = (source: string, altitude: number) => {
+    const az = parhelionAzimuth(altitude, s.haloRadius)
+    if (s.sundogs && az !== undefined)
+      optics(source + ' sundog offset', 'Δaz = 2 asin(n′/2) − 60°', az, '°')
+  }
+  if ((orbit?.sunlight ?? s.sunlight) && (orbit || s.elevation >= 0))
+    plate('Sun', orbit?.star.altitude ?? s.elevation)
+  for (const id of ['B', 'C'] as const) {
+    if (!s[`sun${id}Power`]) continue
+    const source = companionAt(s, id, orbit)
+    const name = id === 'B' ? 'Second sun' : 'Third sun'
+    lights(name + ' bearing', 'atan2(x, −z)', source.azimuth, '°')
+    lights(name + ' altitude', 'asin(y)', source.altitude, '°')
+    lights(name + ' visible', 'horizon × (1 − eclipse)', source.daylight * 100, '%')
+    if (source.daylight && s[`sun${id}Spill`]) plate(name, source.altitude)
+  }
   if (s.paletteIndexed > 0 && s.paletteAmount > 0) {
     const last = Math.round(s.paletteSteps) - 1
     for (const id of ['A', 'B', 'C'] as const) {
@@ -327,8 +357,8 @@ export function equations(
     optics('Silver at normal incidence', '((n−1)² + κ²) / ((n+1)² + κ²)', reflectance(1), '%')
     optics('Silver at 60°', '(Rₛ + Rₚ) / 2', reflectance(0.5), '%')
   }
-  if (shareOf(s, 'Water') && s.bowGain) {
-    for (const [index, shift] of dispersion.entries()) {
+  if ((shareOf(s, 'Water') || shareOf(s, 'Methane')) && s.bowGain) {
+    for (const [index, shift] of sprayDispersion(s).entries()) {
       const primary = sprayAngle(s, shift, 1)
       const secondary = sprayAngle(s, shift, 2)
       const band = 'RGB'[index]
@@ -472,7 +502,18 @@ export function equations(
     optics('Tether stiffness per mass', 'k / m = (2πf)²', (2 * Math.PI * s.orbTether) ** 2, 's⁻²')
     optics('Tether damping per mass', 'c / m = 4πfζ', 4 * Math.PI * s.orbTether * s.orbSettle, 's⁻¹')
     optics('Captured volume decay', 'λ = ln(2) / t½', Math.LN2 / s.orbDrain, 's⁻¹')
-    optics('Resting sphere volume', 'V = 4πR³ / 3', (4 * Math.PI * s.orbRadius ** 3) / 3, 'm³')
+    if (s.orbRibbons < s.orbCount) optics('Resting sphere volume', 'V = 4πR³ / 3', (4 * Math.PI * s.orbRadius ** 3) / 3, 'm³')
+    if (s.orbRibbons > 0) {
+      const halfWidth = s.orbBandWidth * s.orbRadius
+      const major = s.orbRadius - halfWidth
+      const halfDepth = halfWidth * s.orbBandDepth
+      optics('Resting ribbon volume', 'V = 2π² (R − a) a b', 2 * Math.PI ** 2 * major * halfWidth * halfDepth, 'm³')
+      optics('Twist in one circuit', 'Δφ = π · half turns', Math.PI * Math.round(s.orbHalfTurns), 'rad')
+    }
+    if (s.orbDrip > 0) {
+      optics('Drop interval per site', 'Δt = sites / rate', Math.round(s.orbDripSites)/s.orbDrip, 's')
+      optics('Nominal drip supply', 'Q = rate · 4πr³ / 3', s.orbDrip * 4000 * Math.PI * s.orbDripRadius**3 / 3, 'L/s')
+    }
     optics('Capillary frequency', 'ν₂ = √(8σ / ρR³) / 2π', capillaryHz(s), 'Hz')
     optics(
       'Sphere rotation',
@@ -498,6 +539,18 @@ export function equations(
     optics('Focus rail', 'u + Δ + A sin(2πνt)', focusDistance(s, t) * 1000, 'mm')
   } else {
     optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')
+  }
+  heat('Air pressure', 'P', s.gasPressure, 'Pa')
+  heat('Air drag factor', 'ρ / ρ₀ ≈ P / P₀', airLoad(s), '×')
+  if (waterFilm(s)>0) {
+    const skin = filmPhase(s, fallTime(s))
+    heat('Saturation at the lip', 'pₛ(T) = 611.21 exp((18.678−T/234.5) T/(257.14+T))', saturation(s.jetTemp), 'Pa')
+    heat('Initial evaporation', 'J = α max(0,pₛ−P)/√(2πRᵥTₖ)', skin.initialFlux, 'kg/m²/s')
+    heat('Skin temperature at impact', 'T = T₀ + (Lᵥ/cₚ) ln(m/m₀) until 0 °C', skin.temperature,'°C')
+    heat('Skin vapour', 'Δm / m₀ = ∫ J dt / (ρh)',100*skin.vapour,'%')
+    heat('Skin ice', 'mᵢ L𝒻 = Δmᵥ Lᵥ at 0 °C',100*skin.ice,'%')
+    heat('Skin liquid', '1 − mᵢ/m₀ − mᵥ/m₀',100*skin.liquid,'%')
+    if (skin.onset !== null) heat('Freeze onset below lip', 'h = H(t₀ / τ)²', LIP*(skin.onset/fallTime(s))**2,'m')
   }
   heat('Ice thickness', '√(h₀² − 2κ Tₐ t / ρL)', 0.2 * s.freeze, 'cm')
   heat('Thaw factor', '1 − ice / 100', thaw)
@@ -596,8 +649,20 @@ export function equations(
   space('Fractal zoom', 'Z = zoom · 2ᵏ', s.juliaZoom * 2 ** s.orbitZoom, '×')
   space('Julia budget', '12 + 6 · octaves + extra', 12 + 6 * s.detailLayers + s.orbitBudget)
   space('Fractal weight', 'Σ .54 · .49ⁱ', (0.54 * (1 - 0.49 ** s.detailLayers)) / 0.51)
-  space('Planet azimuth', 'α₀ + t ω', s.longitude + t * s.orbitSpeed, '°')
-  space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
+  if (orbit) {
+    space('Orrery day', 'd₀ + t · rate', orbit.day, 'd')
+    space('Sun azimuth', 'atan2(x, −z)', orbit.star.azimuth, '°')
+    space('Sun elevation', 'asin(y)', orbit.star.altitude, '°')
+    space('Solar eclipse', '100 · covered area / solar area', 100 * orbit.hidden, '%')
+    space('Moon azimuth', 'atan2(x, −z)', orbit.moon.azimuth, '°')
+    space('Planet azimuth', 'atan2(x, −z)', orbit.planet.azimuth, '°')
+    space('Moon phase', '50 · (1 − m · s)', 100 * orbit.moon.phase, '%')
+    space('Lunar anomaly', 'E − e sin(E) = M', orbit.moonOrbit.E, 'rad')
+    space('Pool tide', 'A · (P₂(mᵧ) / ρ³ + 0.46 P₂(sᵧ)) / 1.46', orbit.tide, 'm')
+  } else {
+    space('Planet azimuth', 'α₀ + t ω', s.longitude + t * s.orbitSpeed, '°')
+    space('Moon azimuth', 'α₀ + t ω', s.moonX + t * s.moonSpeed, '°')
+  }
   space('Planet spin', 't · spin', t * s.rotation, '°')
   const lens = section('Lens & film')
   const toneMix = effectiveCurve(s)
@@ -628,8 +693,8 @@ export function equations(
   lens('Film frame', 'floor(t · fps)', Math.floor(t * s.filmRate))
   lens(
     'Grain amplitude',
-    '.36 grain √(ISO/100) + film bias',
-    ((0.36 * s.grain) / 100) * Math.sqrt(s.iso / 100) + (s.look === 'Film' ? 0.067 : 0),
+    (s.look === 'Film' ? '.42' : '.36') + ' · grain · √(ISO/100) · (1 − bypass)',
+    s.filmBypass ? 0 : (s.look === 'Film' ? 0.42 : 0.36) * (s.grain / 100) * Math.sqrt(s.iso / 100),
   )
   lens(
     'Blur radius at 2 m',

@@ -1,3 +1,4 @@
+import { brand, exportName } from '../brand'
 import { beginCopy } from './clipboard'
 import { tagPNG } from '../sim/png'
 
@@ -33,7 +34,7 @@ export async function copyImage(image: Blob | Promise<Blob>) {
 export class FrameCapture {
   private resolveFrame!: (image: Blob) => void
   private rejectFrame!: (reason: Error) => void
-  private fileName = 'Cascɐdè.png'
+  private fileName = `${brand.name}.png`
   private readonly data = new Promise<Blob>((resolve, reject) => {
     this.resolveFrame = resolve
     this.rejectFrame = reject
@@ -49,7 +50,7 @@ export class FrameCapture {
     try {
       const surface = this.clipboard ? pasteSurface(canvas) : canvas
       const json = this.clipboard ? undefined : scene()
-      this.fileName = `Cascɐdè-${surface.width}x${surface.height}-${Date.now()}.png`
+      this.fileName = exportName('png', `${surface.width}x${surface.height}`)
       surface.toBlob((blob) => {
         if (!blob) return this.cancel('The browser could not encode this resolution.')
         if (json === undefined) this.resolveFrame(blob)

@@ -1,0 +1,82 @@
+import { strict as assert } from 'node:assert'
+
+export const apps = {
+  metal: 'metal-studio',
+  drone: 'drone-studio',
+  choir: 'choir-studio',
+  bells: 'bells-studio',
+  falls: 'falls-studio',
+  fire: 'fire-studio',
+  synth: 'synth-studio',
+  chant: 'chant-studio',
+  grains: 'grain-studio',
+  drums: 'break-editor',
+  agate: 'rhythm-studio',
+  orrery: 'orrery-studio',
+  skybox: 'skybox-studio',
+  birds: 'aviary-studio',
+  crickets: 'mushikago-studio',
+  field: 'field-recorder',
+  saver: 'saver-studio',
+  hall: 'hall-studio',
+  darkroom: 'darkroom-studio',
+  bash: 'bash-studio',
+  steel: 'steel-pan',
+  carrier: 'carrier-studio',
+  didgeridoo: 'wind-drone',
+  spirit: 'spirit-studio',
+  tekher: 'tekher-studio',
+  rainmaker: 'rainmaker-studio',
+  droplets: 'droplet-studio',
+}
+
+export async function checkAppWindows(fixture, page) {
+  const menu = fixture.locator('.utilities instrument-menu select')
+  const state = () =>
+    fixture.evaluate((el) => ({
+      audio: el.lab.audio.enabled,
+      settings: JSON.stringify(el.lab.settings),
+      paused: el.lab.sim.paused,
+    }))
+  const initial = await state()
+  for (const [id, tag] of Object.entries(apps)) {
+    await menu.selectOption(id)
+    console.log('Checking Apps window', id)
+    const shell = fixture.locator('studio-window#' + id)
+    await shell.locator(tag).waitFor({ state: 'visible' })
+    assert.equal(await shell.getAttribute('front'), '')
+    assert.equal(await menu.inputValue(), '')
+    await page.mouse.move(1, 1)
+    await shell.screenshot({ path: '.cache/window-' + id + '.png' })
+    await shell.getByRole('button', { name: /^Fold / }).click()
+    assert.ok(await shell.locator(tag).isHidden())
+    await menu.selectOption(id)
+    await shell.locator(tag).waitFor({ state: 'visible' })
+    assert.equal(await shell.count(), 1)
+  }
+  assert.deepEqual(await state(), initial)
+  const droplets = fixture.locator('#droplets')
+  await droplets.locator('header h2').dblclick()
+  assert.ok(await droplets.locator('droplet-studio').isHidden())
+  await droplets.locator('header h2').dblclick()
+  await droplets.locator('droplet-studio').waitFor()
+  for (const id of Object.keys(apps).reverse()) {
+    const shell = fixture.locator('studio-window#' + id)
+    await shell
+      .getByRole('button', { name: /^Close / })
+      .first()
+      .click()
+    await shell.waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(await state(), initial)
+  await page.setViewportSize({ width: 375, height: 680 })
+  await fixture.getByRole('button', { name: 'Open controls', exact: true }).click()
+  await fixture.locator('.mobile-options instrument-menu select').selectOption('steel')
+  await fixture.locator('#steel steel-pan').waitFor()
+  assert.deepEqual(await state(), initial)
+  const box = await fixture.locator('#steel').boundingBox()
+  assert.ok(
+    box.x >= 0 && box.x + box.width <= 375 && box.y >= 0 && box.y + box.height <= 680,
+    JSON.stringify(box),
+  )
+}

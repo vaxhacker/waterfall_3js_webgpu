@@ -1,0 +1,21 @@
+.handle {
+  display: flex;
+  flex: 1;
+  min-height: 34px;
+  min-width: 0;
+  gap: 9px;
+  align-items: center;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+}
+.handle:active {
+  cursor: grabbing;
+}
+.grip {
+  flex: none;
+  height: 18px;
+  width: 9px;
+  opacity: 0.85;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) center / 5px 5px;
+}

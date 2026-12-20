@@ -1,20 +1,13 @@
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+h3 {
+  margin: 3px 0 0;
+  font-size: var(--ui-label);
+  font-weight: 600;
+  color: var(--desk-field-ink, var(--aqua));
 }
-button {
-  border: var(--ui-stroke);
-  border-radius: 8px;
-  flex: auto;
-  background: #ffffff0c;
-  color: inherit;
-  padding: 8px 6px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+h3:not(:first-of-type) {
+  border-top: var(--ui-stroke);
+  padding-top: 12px;
 }
-button:hover {
-  background: #ffffff18;
-  color: var(--aqua);
+[data-tail] {
+  height: 1px;
 }

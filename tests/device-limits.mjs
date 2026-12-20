@@ -2,10 +2,29 @@ import assert from 'node:assert/strict'
 
 export async function checkDeviceLimits(page) {
   const app = page.locator('cascade-lab')
-  const launch = page.getByRole('button', { name: 'Device limits', exact: true })
+  const launch = page.getByRole('button', { name: 'Performance', exact: true })
+  assert.equal(await page.getByRole('button', { name:/^Device limits/ }).count(),0)
+  assert.equal(await app.locator('.stats').evaluate(el=>el.matches('button,[role=button],a,[tabindex]')),false)
   const meter = page.locator('score-panel')
   const limits = meter.locator('device-limits')
-  const profile = (name) => limits.getByRole('button', { name, exact: true })
+  const profiles = limits.getByRole('combobox', { name: 'Performance profile' })
+  const selectProfile = name => profiles.selectOption({label:name})
+  const recheck = limits.getByRole('button',{name:'Recheck', exact:true})
+  const positions = () => limits.evaluate((element) => {
+    const root = element.shadowRoot
+    const frame = element.getRootNode()
+    return [frame.querySelector('dialog'), root.querySelector('select'), root.querySelector('summary'),
+      ...root.querySelectorAll('.choices select'), frame.querySelector('audio-status'),
+      frame.querySelector('select')].map(control => {
+      const {x,y,width,height}=control.getBoundingClientRect()
+      return {x,y,width,height}
+    })
+  })
+  const settle = () => limits.evaluate(async el=>{
+    await el.updateComplete
+    await document.fonts.ready
+    await new Promise(done => requestAnimationFrame(()=>requestAnimationFrame(done)))
+  })
   const option = (name) => limits.getByLabel(name, { exact: true })
   const check = async (limits, label) => {
     await page.waitForFunction(
@@ -33,16 +52,29 @@ export async function checkDeviceLimits(page) {
   }
   const close = async () => meter.getByRole('button', { name: 'Close performance' }).click()
   await open()
-  assert.equal(await profile('Recheck').getAttribute('aria-pressed'), 'true')
-  assert.equal(await profile('Unrestricted').getAttribute('aria-pressed'), 'false')
+  assert.equal(await profiles.inputValue(), 'Auto fit')
+  assert.equal(await recheck.count(), 1)
   assert.equal(await app.evaluate(({ lab }) => lab.fit.software), true)
   assert.equal(await option('Resolution cap').inputValue(), '960')
-  await profile('Laptop').click()
+  await settle()
+  const before = await positions()
+  for(const choice of ['Ultra light', 'Detail 30', 'Balanced','Unrestricted','Auto fit','Laptop']) {
+    await selectProfile(choice)
+    await settle()
+    assert.equal(await profiles.inputValue(), choice)
+    assert.deepEqual(await positions(), before, choice+' moved the performance controls')
+    if(choice==='Detail 30') {
+      assert.equal(await option('Render scale').inputValue(), '67')
+      assert.equal(await option('Quality cap').inputValue(), 'High')
+    }
+  }
+  console.log('Every profile keeps the dialog and its controls stationary')
   await check([1280, 'Low'], 'Laptop')
   assert.equal(await option('Frame cap').inputValue(), '30')
   assert.equal(await meter.getByLabel('Test resolution').inputValue(), 'Quick check')
   assert.equal(await meter.getByLabel('Test resolution').locator('option:disabled').count(), 2)
   await option('Resolution cap').selectOption('640')
+  assert.equal(await profiles.inputValue(), 'Custom')
   await option('Frame cap').selectOption('24')
   assert.equal(await option('Quality lock').inputValue(), '24')
   assert.equal(await option('Render scale').inputValue(), '100')
@@ -124,21 +156,29 @@ export async function checkDeviceLimits(page) {
   assert.equal(await option('Frame cap').inputValue(), '24')
   assert.equal(await option('Render scale').inputValue(), '67')
   assert.equal(await sharpness.inputValue(), '100')
-  await loaded(page.url().split('?')[0] + '?lite=1')
+  const base = page.url().split('?')[0].split('#')[0]
+  const saved = await app.evaluate(() => localStorage.getItem('cascade.device.v1'))
+  await loaded(base + '?lite=ultra')
+  await open()
+  assert.equal(await option('Render scale').inputValue(), '67')
+  assert.equal(await option('Frame cap').inputValue(), '24')
+  assert.equal(await app.evaluate(() => localStorage.getItem('cascade.device.v1')),saved)
+  assert.equal(await app.evaluate(({lab})=>lab.liteStart),true)
+  await loaded(base + '?lite=1')
   await open()
   assert.equal(await option('Frame cap').inputValue(), '24')
-  await profile('Unrestricted').click()
+  await selectProfile('Unrestricted')
   assert.ok(!page.url().includes('lite'))
   assert.equal(await option('Render scale').inputValue(), '100')
   assert.equal(await meter.getByLabel('Test resolution').locator('option:disabled').count(), 0)
-  await profile('Auto fit').click()
-  assert.equal(await profile('Recheck').getAttribute('aria-pressed'), 'true')
+  await selectProfile('Auto fit')
+  assert.equal(await profiles.inputValue(), 'Auto fit')
   assert.equal(await app.evaluate(() => localStorage.getItem('cascade.device.v1')), null)
-  await profile('Recheck').click()
+  await recheck.click()
   await check([960, 'Low'], 'Auto fit')
-  await profile('Balanced').click()
+  await selectProfile('Balanced')
   assert.equal(await option('Resolution cap').inputValue(), '1920')
-  await profile('Unrestricted').click()
+  await selectProfile('Unrestricted')
   await close()
   console.log(
     'Device caps, requested scene isolation, persistence, lightweight start and narrow layouts passed',

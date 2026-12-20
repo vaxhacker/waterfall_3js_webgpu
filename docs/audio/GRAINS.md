@@ -1,6 +1,6 @@
 # Play the waterfall
 
-Press **L** to open the Mixer. Turn on sound, choose **Water → Granular synth → Flood bells** and solo the **Grains** strip. The short chimes come from the waterfall. They keep playing when you lower the Falls fader.
+Press **L** to open the Mixer. Turn on **Audio** in Master. Select the **Grains** strip and choose **Flood bells** from **Live waterfall studies**. Then solo the strip. The same editor opens under **Apps → Grains**. The short chimes come from the waterfall. They keep playing when you lower the Falls fader.
 
 ## Catch one phrase
 

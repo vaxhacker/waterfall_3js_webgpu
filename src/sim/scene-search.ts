@@ -125,7 +125,14 @@ export function settingTags(s: Settings) {
     }
     if (s.autumn >= 50) add('autumn', 'fall colors')
     if (s.leafFall >= 15) add('falling leaves')
-    if (s.hemp >= 55) add('hemp', 'cannabis', 'marijuana')
+    if (s.hemp >= 55 || (s.hemp > 0 && s.hempForm !== 'Classic fans')) add('hemp', 'cannabis', 'marijuana')
+    if (s.hemp > 0 && s.hempForm !== 'Classic fans') {
+      add(s.hempForm)
+      if (s.hempFlower > 0) {
+        add('buds', 'flowers')
+        if (s.hempResin > 0) add('trichomes', 'resin')
+      }
+    }
     if (s.grass >= 60) add('grass', 'reeds')
     if (s.shrubs >= 70) add('foliage', 'ferns')
   }
@@ -145,10 +152,14 @@ export function settingTags(s: Settings) {
   if (s.sky === 'Moonlight') add('night', 'moonlit')
   if (s.sky === 'Sunset') add('dusk', 'evening')
   if (s.sky === 'Sunlight') add('daylight')
-  if (s.planet) add('planet', s.planetType)
-  if (s.planet && s.rings) add('rings')
-  if (s.moon) add('moon', s.moonType)
-  if (s.planet || s.moon || s.sky === 'Nebula' || s.region === 'Outer space') add('space', 'stars')
+  if (s.orreryEnabled) add('orrery', 'antikythera', 'orbits', 'planetary mechanics')
+  if (s.orreryEnabled && s.orreryTide && !s.hardFloor) add('tides')
+  const planet = s.orreryEnabled ? s.orreryPlanetRadius : s.planet
+  const moon = s.orreryEnabled ? s.orreryMoonRadius : s.moon
+  if (planet) add('planet', s.planetType)
+  if (planet && s.rings) add('rings')
+  if (moon) add('moon', s.moonType)
+  if (planet || moon || s.sky === 'Nebula' || s.region === 'Outer space') add('space', 'stars')
   if (s.gravity < 6) add('low gravity')
   if (s.sundogs) add('sundogs', 'sun dogs')
   if (s.sundogs || s.halo) add('halo')
@@ -226,7 +237,16 @@ export function settingTags(s: Settings) {
     if (s.orbitFold > 0.95 && s.orbitPlane > 0.95) add('burning ship')
     if (s.orbitCubic > 0) add('cubic')
   }
-  if (s.glitch) add('glitch')
+  if (s.glitch && !s.bashBypass) add('glitch', 'video damage', 'bash')
+  if (s.neonRidge || s.neonStone || s.neonFall || s.neonPool || s.neonSun || (s.palms && s.neonPalm))
+    add('neon contours', 'synthwave')
+  if (s.neonRidge) add('wireframe mountains')
+  if (s.neonFall && s.flow) add('waterfall lines')
+  if (s.neonPalm && s.foliage && s.palms) add('neon palms')
+  if (s.neonSun) add('striped sun')
+  if (s.shimmerAir) add('heat shimmer')
+  if (s.sheetLocal && s.flow) add('local reflections')
+  if (s.sheetBeam && s.flow && (s.keyPower || s.fillPower || s.rimPower)) add('backlight', 'backlit water')
   if (s.autoSkip) add('skipping stones', s.skipPattern)
   if (s.pourLocked) add('pour', s.nozzle)
   if (Object.keys(s.routes).length) add('lfo', 'modulation')
@@ -273,7 +293,7 @@ export function settingTags(s: Settings) {
     s.sky === 'Nebula'
   if (surreal) add('surreal', 'mind bending', 'abstract')
   else if (s.look === 'Ultra photorealistic' || s.look === 'Photorealistic') {
-    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && !s.glitch && s.filter === 'None')
+    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && (!s.glitch || s.bashBypass) && s.filter === 'None')
       add('realism', 'realistic', 'hyperrealistic', 'hyper realistic')
   }
   return tags
@@ -324,6 +344,7 @@ const aliases: Record<string, string[]> = {
   'The Seven Fields of Aphelion': ['Seven Fields of Aphelion', 'TSFOA', 'Maureen Boyle', 'Maux Boyle'],
   'Black Moth Super Rainbow': ['BMSR', 'Tobacco', 'Tom Fec'],
   Biosphere: ['Geir Jenssen'],
+  FSOL: ['Future Sound of London', 'The Future Sound of London'],
   'Paul Kirchner': ['Paul', 'Kirchner', 'Kirchener Paul', 'Kirchner Paul', 'Kirchener'],
   'H. R. Giger': ['Giger', 'HR Giger', 'H.R. Giger', 'Hans Ruedi Giger'],
   Mœbius: ['Moebius', 'Mobius'],

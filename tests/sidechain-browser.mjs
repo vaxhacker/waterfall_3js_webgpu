@@ -165,3 +165,202 @@ export async function checkFile(page, side) {
   await file.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
   await page.waitForFunction(() => !window.source.mode && window.source.message.includes('Could not open'))
 }
+
+// Run the first-use journey against real Lit controls, file chooser and a
+// decoding AudioContext. The file, tab and microphone are synthetic.
+export async function checkInputWorkflow(page, side) {
+  const button = name => side.getByRole('button', { name, exact: true })
+  const tab = name => side.getByRole('tab', { name, exact: true }).click()
+  const select = name => side.getByLabel(name, { exact: true })
+  const desk = page.locator('studio-window')
+  const scene = () => page.evaluate(() => window.panel.settings)
+  const midrange = active => page.waitForFunction(expected => {
+    const meter = window.panel.shadowRoot.querySelector('input-meter').shadowRoot
+      .querySelector('chain-meters')?.shadowRoot.querySelector('#Midrange')
+    return meter && (expected ? meter.value > 0.05 : meter.value < 0.015)
+  }, active, { timeout: 4000 })
+  const changed = (a,b) => Object.keys(a).filter(key => JSON.stringify(a[key]) !== JSON.stringify(b[key])).sort()
+  const original = await scene()
+  const test = async (name, filename) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(name).press('Enter')])
+    await chooser.setFiles({name:filename, mimeType:'audio/wav', buffer:toneFile()})
+    await page.waitForFunction(() => window.source.test?.level > 0.01)
+  }
+  const add = async () => {
+    await button('Add target').press('Enter')
+    const target = select('Target')
+    assert.ok(await target.evaluate(el => el.matches(':focus')))
+    await target.selectOption('spray')
+  }
+  const shot = name => desk.screenshot({path:'.cache/'+name+'.png'})
+  const layout = async (width, height, name) => {
+    await page.setViewportSize({width,height})
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    if (name) await shot('input-' + name)
+    const issues = await side.evaluate(el => {
+      const tabs = el.shadowRoot.querySelector('studio-tabs').shadowRoot
+      const elements = [window.desk,window.desk.shadowRoot.querySelector('#content'),el,
+        el.shadowRoot.querySelector('.live'),tabs.querySelector('#view'),...tabs.querySelectorAll('button')]
+      return elements.filter(element=>element.scrollWidth > element.clientWidth + 1)
+        .map(e=>[e.id || e.tagName, e.scrollWidth, e.clientWidth])
+    })
+    assert.deepEqual(issues,[], 'Horizontal overflow at ' + width + ' px, ' + name + ' — ' + JSON.stringify(issues))
+  }
+  await test('Test input','check.wav')
+  await layout(278,640,'278')
+  await layout(390,844,'390')
+  await layout(640,420,'short')
+  await layout(900,810)
+  assert.deepEqual(await scene(),original)
+  assert.deepEqual(await page.evaluate(() => [window.source.mode??null, window.source.value,
+    window.source.accent, window.source.keyLevel(1)??null]),[null,0,0,null])
+  await button('Use this source').click()
+  await page.waitForFunction(() => window.source.mode==='File' && window.source.level>0.01)
+  await midrange(true)
+  assert.deepEqual(await scene(),original)
+  await button('Test input').press('Space')
+  await page.waitForFunction(() => window.source.test?.level > 0.01)
+  const raw = side.getByRole('meter',{name:'Incoming level in dBFS'})
+  await page.waitForFunction(() => window.panel.shadowRoot.querySelector('input-meter')
+    .shadowRoot.querySelector('meter').value > -12)
+  assert.ok(Math.abs(await raw.evaluate(el=>el.value) + 9.03)<0.3)
+  await button('Stop test').press('Escape')
+  assert.ok(await button('Test input').evaluate(el=>el.matches(':focus')))
+  assert.deepEqual(await scene(),original)
+  await add()
+  assert.deepEqual(await scene(),original)
+  await layout(278,640,'add-small')
+  await layout(900,810,'add')
+  assert.equal(await button('Add Spray connection').evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return el.matches(':enabled') && el.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2) === el
+  }),true)
+  await button('Add Spray connection').press('Enter')
+  const linked = await scene()
+  assert.deepEqual(changed(original,linked),['routeAmounts','routes'])
+  assert.equal(linked.routes.spray,16)
+  assert.equal(Math.abs(linked.routeAmounts.spray[16]),0.4)
+  const movement = await page.evaluate(() => {
+    const before = window.panel.settings
+    const live = window.detector.liveSettings(before,{time:0,signalTime:0},window.source)
+    return [before.spray,live.spray,before.flow,live.flow]
+  })
+  assert.notEqual(movement[0], movement[1])
+  assert.equal(movement[2], movement[3])
+  await button('Edit Spray connection').click()
+  await select('Amount %').fill('-31')
+  await select('Amount %').press('Enter')
+  const edited = await scene()
+  assert.deepEqual(changed(linked,edited),['routeAmounts'])
+  assert.equal(edited.routeAmounts.spray[16],-0.31)
+  await select('Sidechain source · Spray').selectOption('3')
+  await side.getByRole('checkbox',{name:/Map range/}).check()
+  await select('Scale ×').fill('2')
+  await select('Scale ×').press('Enter')
+  await select('Curve').fill('1.6')
+  await select('Curve').press('Enter')
+  const ranged = await scene()
+  assert.equal(ranged.chainLanes.spray,3)
+  assert.equal(ranged.routeRanges.spray[16].curve,1.6)
+  await button('Remove Spray connection').click()
+  assert.equal(await button('Add target').evaluate(el=>el.matches(':focus')),true)
+  const detached = await scene()
+  assert.deepEqual(changed(ranged,detached),['routes'])
+  await add()
+  await side.getByRole('button',{name:/Reconnect previous/}).click()
+  assert.deepEqual(await scene(),ranged)
+  await button('Remove Spray connection').click()
+  await add()
+  await button('Add Spray connection').click()
+  assert.deepEqual(await scene(),linked)
+  for (const view of ['Source','Response','Input EQ','Compressor','Scene','Detector']) {
+    await tab(view)
+    await page.waitForFunction(visible=>!!window.source.lanes===visible,view==='Source')
+    await layout(278,640,view.toLowerCase().replace(' ','-')+'-small')
+    await layout(900,810,view === 'Source' ? 'linked' : view.toLowerCase().replace(' ','-'))
+  }
+  await button('Undo Add Spray').click()
+  assert.deepEqual(await scene(),detached)
+  await button('Redo Add Spray').click()
+  assert.deepEqual(await scene(),linked)
+  await tab('Source')
+  await test('Test before replacing','alternate.wav')
+  assert.equal(await page.evaluate(()=>window.source.label),'check.wav')
+  await desk.getByRole('button',{name:'Fold Input'}).click()
+  await page.waitForFunction(()=>!window.source.test && !window.source.lanes)
+  assert.deepEqual(await scene(),linked)
+  await desk.getByRole('button',{name:'Expand Input'}).click()
+  await page.waitForFunction(()=>!!window.source.lanes)
+  await page.waitForFunction(()=>window.contexts.filter(c=>c.state!=='closed').length===1)
+  await midrange(true)
+  await page.evaluate(()=>window.contexts.find(c=>c.state==='running').suspend())
+  await midrange(false)
+  await button('Resume input').click()
+  await midrange(true)
+  await page.waitForFunction(()=>window.contexts.some(c=>c.state==='running'))
+  // Selecting an undecodable replacement retains the original player and
+  // the same file position. No partial edit or clock change.
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace · Choose file').press('Enter')])
+  await chooser.setFiles({name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('bad')})
+  await page.waitForFunction(()=>!!window.source.error)
+  assert.equal(await page.evaluate(()=>window.source.label),'check.wav')
+  assert.deepEqual(await scene(),linked)
+  await button('Disconnect input').press('Enter')
+  assert.match(await button('Edit Spray connection').innerText(), /Waiting for input/)
+  assert.deepEqual(await scene(),linked)
+  await button('Undo Add Spray').click()
+  assert.deepEqual(await scene(),detached)
+  await page.evaluate(() => {
+    const s = window.panel.settings
+    window.externalEdit({
+      routes:{spray:1},routeAmounts:{spray:{...s.routeAmounts.spray,1:0.23}},
+    })
+    window.panel.owner = window.sceneA = {}
+  })
+  const dormant = await scene()
+  await add()
+  await button('Add Spray connection').click()
+  const mixed = await scene()
+  assert.equal(mixed.routes.spray,17)
+  assert.equal(mixed.routeAmounts.spray[1],0.23)
+  assert.equal(mixed.routeRanges.spray,undefined)
+  assert.equal(mixed.chainLanes.spray,undefined)
+  await page.evaluate(() => {
+    // A separate editor modifies oscillator B after the SC edit.
+    const s = window.panel.settings
+    window.externalEdit({
+      routes:{spray:19},routeAmounts:{spray:{...s.routeAmounts.spray,2:-0.8}},
+    })
+  })
+  await button('Undo Add Spray').click()
+  const preserved = await scene()
+  assert.equal(preserved.routes.spray,3)
+  assert.deepEqual(preserved.routeRanges,dormant.routeRanges)
+  assert.deepEqual(preserved.chainLanes,dormant.chainLanes)
+  assert.deepEqual(preserved.routeAmounts.spray,{1:0.23,2:-0.8,16:-0.31})
+  await tab('Response')
+  await select('Response preset').selectOption('Afterimage')
+  await button('Apply response').click()
+  await page.evaluate(() => {
+    window.externalEdit({trailTint:48})
+    window.desk.remove()
+    document.body.append(window.desk)
+  })
+  await button('Undo Afterimage').click()
+  const restored = await scene()
+  assert.equal(restored.trailTint,48)
+  assert.deepEqual(changed(preserved,restored),['trailTint'])
+  await page.evaluate(()=>window.panel.owner={})
+  assert.equal(await button('Undo').isDisabled(),true)
+  assert.equal(await select('Response preset').inputValue(),'')
+  await page.evaluate(()=>window.panel.owner=window.sceneA)
+  assert.equal(await button('Redo Afterimage').isEnabled(),true)
+  await tab('Source')
+  await page.evaluate(original=>{
+    window.externalEdit(original)
+    window.panel.owner={}
+    window.changes=[]
+  },original)
+  assert.deepEqual(await scene(),original)
+  console.log('Input workflow passed. File preview, single-target motion, exact edits, ranges, dormant routes, A/B history and later manual edits.')
+}

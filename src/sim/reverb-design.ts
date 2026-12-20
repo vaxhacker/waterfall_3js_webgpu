@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 import { areaReverb } from './environmental-design'
 
 // Indices are stored in scene files. Keep the original gorge and measured
@@ -43,7 +44,7 @@ function synth(
 export const rooms: Space[] = [
   {
     group: 'Original',
-    name: 'Cascɐdè gorge (synth)',
+    name: `${brand.name} gorge (synth)`,
     file: '',
     description: 'Four wall reflections over a soft two-second wash.',
   },
@@ -218,7 +219,7 @@ export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   ...areaReverb.advice,
   audioRoom:
     'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
-  audioReverb: 'Blend direct sound with room reflections. At 0% the room is silent. At 100% you hear only reflections.',
+  audioReverb: 'Blend direct sources with the shared Room reflections. Return A and Return B have independent wet faders.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
     'Delay reflections in 32nd notes at the audio tempo. Four gives an eighth note and six a dotted eighth.',

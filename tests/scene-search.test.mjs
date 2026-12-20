@@ -69,7 +69,7 @@ test('preset search combines words and exact tags across case, accents, punctuat
   assert.ok(names('#water-wheel #jetty').includes('The Mill Without a Key'))
   assert.ok(names('#growth #vines').includes('The Sunken Forum'))
   assert.ok(names('#growth #foxfire').includes('Cubensis Cathedral'))
-  assert.ok(names('#electronica #100bpm').includes('100% Electronica'))
+  assert.ok(names('#electronica #100bpm').includes('300% Electronica'))
   assert.ok(names('#reverse #plasma').includes('Negative Time'))
   assert.ok(!names('#fire').includes('Firefly Garden'))
   assert.ok(names('#blue-hour').includes('Ember Grotto'))
@@ -91,6 +91,10 @@ test('references and alternate spellings find the requested setting, location an
   assert.ok(names('Columbia River Gorge').includes('Multnomah Falls'))
   assert.ok(names("elmer's glue").includes('Porcelain Thread'))
   assert.ok(names('marijuana #cannabis').includes('Hemp Garden'))
+  assert.deepEqual(names('#hemp-forest #sativa'), ['Sativa at Sundown'])
+  assert.deepEqual(names('#hemp #indica'), ['Indica in the Mist'])
+  assert.deepEqual(names('#northern-lights #trichomes'), ['Northern Lights in Bloom'])
+  assert.equal(names('#hemp-forest #resin').length, 6)
   assert.ok(names('#water-wheel #forge').includes('The Drowned Forge'))
   assert.ok(names('classic #skybox').includes('Soft Reset'))
   assert.ok(names('nintendo 64').includes('Dial-Up Paradise'))
@@ -107,6 +111,10 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   for (const [query, title] of [
     ['#water-wheel #jetty', 'Disk Two'],
     ['F.S.O.L.', 'Environments'],
+    ['F.S.O.M.', 'Future Sound of Manchester'],
+    ['#Manchester #live-grains', 'Future Sound of Manchester'],
+    ['Brin Eo', 'Neon Current'],
+    ['Perihelion', 'Neon Current'],
     ['#future-sound-of-london', 'Environments'],
     ['#Julia', 'Fractal Fever'],
     ['Air 10000 Hz Legend', 'Reverse Label'],
@@ -129,6 +137,7 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   ])
     assert.equal(shows(query)[0], title, query)
   assert.ok(shows('After Dark').includes('Midnight desktop'))
+  assert.ok(shows('FSOL').includes('Future Sound of Manchester'))
   assert.ok(shows('#matrix').includes('After Hours'))
 })
 

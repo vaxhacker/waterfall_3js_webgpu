@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { FLOOR_SIDE } from './hard-floor'
 import type { Body } from './dynamics'
 import type { Settings } from './settings'
 import { Vector3 } from 'three'
@@ -11,7 +12,7 @@ export const checker = defineDials({
     2,
     0.01,
     'm',
-    'Place a bouncing checker sphere over the water. Zero removes the sphere and stops new impact rings.',
+    'Place a bouncing checker sphere in the scene. Zero removes the sphere and stops new impact rings.',
   ],
   checkerX: [-0.5, 'Checkerball X', -8, 8, 0.05, 'm', 'Set the center of the horizontal path.'],
   checkerZ: [
@@ -30,7 +31,7 @@ export const checker = defineDials({
     7,
     0.01,
     'm',
-    'Set the launch height. Restitution and drag reduce the next bounce. Set zero to let the ball float.',
+    'Set the launch height. Restitution and drag reduce the next bounce. Set zero to turn off the upward drive.',
   ],
   checkerReach: [
     2.12,
@@ -99,12 +100,12 @@ export const checker = defineDials({
   ],
   checkerFloor: [
     0,
-    'Checker floor',
+    'Checker pattern',
     0,
     1,
     0.01,
     '',
-    'Print a perspective checkerboard onto the surface. Water motion and reflection remain visible.',
+    'Print a checkerboard on water or on the solid surface beneath puddles when Hard floor is on.',
   ],
   floorSize: [
     0.83,
@@ -231,7 +232,7 @@ export function checkerUniforms(s: Settings, b?: Body, dt = 0, surface = 0) {
     (s.floorSpin * Math.PI) / 180,
     s.floorScroll,
     s.floorContrast,
-    0,
+    s.hardFloor ? FLOOR_SIDE : 0,
     0,
     0,
   ]

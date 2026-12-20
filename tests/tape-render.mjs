@@ -26,6 +26,7 @@ export async function checkTapeRender(page) {
     const clean = { Speed: 30, TubePre: 0, TubePost: 0, Saturation: 0, Bump: 0, Wow: 0, Flutter: 0 }
     const base = {
       ...defaults, ...tapePatch('TapeA', clean), ...tapePatch('TapeB', clean),
+      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1,
       audioTapeALevel: 0, audioTapeBLevel: 0, audioMixFallsRoom: -60,
     }
     const send = { audioMixFallsDry: -60, audioMixFallsTapeA: 0 }
@@ -94,6 +95,7 @@ export async function checkTapeRender(page) {
     const engine = new SoundMixer(ctx)
     const from = {
       ...defaults, macroMap: [], routes: {}, audioPad: 65, audioLevel: 54, audioResponse: 0, audioMixDroneSolo: 1,
+      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1,
       audioReverb: 0, audioTapeBypass: 0, audioTapeWow: 51,
     }
     const to = { ...from, audioTapeBypass: 1, audioMixDroneDry: -60, audioMixDroneTapeB: 0, audioTapeBLevel: -3 }

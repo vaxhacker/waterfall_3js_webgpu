@@ -3,7 +3,7 @@ import { shotFields, shots, shotTargets, type ShotKey, type ShotMove } from '../
 import { foundation } from './foundation'
 import { rangeField } from './range-field'
 import { emit } from './fields'
-import './recipes'
+import './preset-picker'
 import controls from './styles/morph.css'
 import styles from './styles/shot-controls.css'
 
@@ -50,11 +50,11 @@ export class ShotControls extends LitElement {
     const shot = this.move
     return html`<details>
       <summary>Camera move${shot ? ' · ' + shot.target : ''}</summary>
-      <recipe-buttons subject="Camera moves" .recipes=${recipes} .settings=${shot}
+      <preset-picker subject="Camera moves" .recipes=${recipes} .settings=${shot}
         @tune=${(e: CustomEvent<ShotMove>) => {
           e.stopPropagation()
           emit(this, 'edit-shot', e.detail)
-        }}></recipe-buttons>
+        }}></preset-picker>
       ${
         shot
           ? html`

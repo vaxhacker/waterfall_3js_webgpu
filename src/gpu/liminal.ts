@@ -119,7 +119,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
 }
 
 export function poolHall(s: Settings, tri: Triangle, preview = false) {
-  if (!s.hallBays) return
+  if (s.hallBypass || !s.hallBays) return
   const { face, block } = masonry(tri)
   const bays = Math.round(s.hallBays),
     span = s.hallLength,

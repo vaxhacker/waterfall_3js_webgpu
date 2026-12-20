@@ -94,6 +94,120 @@ test('Spatial sends pack the same seven materials per effect and skip inactive w
   assert.equal(m.coverageUniforms(active,true)[0],0)
 })
 
+test('Material edit hints use the same effect and mask gates as the rendered frame', () => {
+  const off = { ...ordinary, bloom: 0, halation: 0, julia: 0, orbitLens: 1, orbitLight: 1,
+    glitch: 0, demo: 'Off', demoMix: 1 }
+  const on = { ...off, bloom: 10, halation: 1, julia: 1, glitch: 1, demo: 'Tunnel' }
+  for (const key of ['reveal', 'sendRevealSky', 'revealMask', 'gradeMix', 'zoneSkyBlend', 'unknown'])
+    assert.equal(m.coverageForEdit(on, key), undefined)
+  for (const fx of m.spatialEffects) {
+    const send = m.sendKey(fx, 'Sky')
+    const mask = m.followKey(fx)
+    for (const key of [fx, send, mask])
+      assert.equal(m.coverageForEdit({ ...off, gradeSlow: 3 }, key), undefined, key)
+    assert.equal(m.coverageForEdit(on, fx), 'zones')
+    assert.equal(m.coverageForEdit(on, send), 'zones')
+    assert.equal(m.coverageForEdit(on, mask), undefined)
+    const routed = { ...on, sendBloomSheet: 40, gradeSlow: 3 }
+    assert.equal(m.coverageForEdit(routed, send), undefined)
+    assert.equal(m.coverageForEdit(routed, mask), 'mask')
+    assert.equal(m.coverageForEdit({ ...routed, maskBloom: 50 }, mask), undefined)
+  }
+})
+
+test('Approaching Bloom precompiles both requested layouts without changing the frame or allocating maps', async () => {
+  const { renderer, output, rig, sim, s, maps, device } = setup({ quality: 'High', bloom: 19 })
+  const sync = []
+  const queued = []
+  const create = device.createRenderPipeline
+  const prepare = device.createRenderPipelineAsync
+  device.createRenderPipeline = (spec) => { sync.push(spec); return create(spec) }
+  device.createRenderPipelineAsync = (spec) => { queued.push(spec); return prepare(spec) }
+  const draw = (settings) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, settings, 0)
+    return structuredClone(device.log.draws)
+  }
+  try {
+    draw(s) // The first draw also populates the shadow cache.
+    const baseline = draw(s)
+    const before = structuredClone(s)
+    const live = device.log.live
+    sync.length = 0
+    for (const key of ['reveal', 'maskBloom', 'julia', 'demoMix']) renderer.prepareZones(s, key)
+    assert.equal(queued.length, 0)
+    renderer.prepareZones(s, 'bloom')
+    const pending = queued.length
+    renderer.prepareZones(s, 'sendBloomSky')
+    await new Promise(setImmediate)
+    assert.ok(pending > 0)
+    assert.equal(queued.length, pending)
+    assert.ok(queued.every((spec) => spec.fragment.targets.length === 3))
+    assert.equal(renderer.masks, undefined)
+    assert.equal(device.log.live, live)
+    assert.deepEqual(s, before)
+    assert.deepEqual(draw(s), baseline)
+    const routed = { ...s, sendBloomSky: 0, gradeSlow: 5 }
+    assert.deepEqual(draw(routed), baseline)
+    assert.equal(device.log.live, live + 2)
+    queued.length = 0
+    renderer.prepareZones(routed, 'maskBloom')
+    await new Promise(setImmediate)
+    assert.equal(queued.length, pending)
+    assert.ok(queued.every((spec) => spec.fragment.targets.length === 4))
+    assert.equal(device.log.live, live + 2)
+    assert.deepEqual(draw({ ...routed, maskBloom: 40 }), baseline)
+    assert.equal(device.log.live, live + 3)
+    assert.deepEqual(draw(s), baseline)
+    assert.equal(device.log.live, live)
+    assert.equal(sync.length, 0, 'an already prepared zone pipeline blocked the draw')
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('Late or failed preparation cannot hold a draw or resurrect released targets', async () => {
+  for (const outcome of ['late', 'rejected', 'closed']) {
+    const { renderer, output, rig, sim, s, maps, device } = setup({ quality: 'High', bloom: 19 })
+    const pending = []
+    const sync = []
+    const create = device.createRenderPipeline
+    const draw = (settings) => renderer.render(output, rig, sim, settings, 0)
+    try {
+      draw(s)
+      device.createRenderPipeline = (spec) => { sync.push(spec); return create(spec) }
+      device.createRenderPipelineAsync = (spec) => new Promise((resolve, reject) => {
+        pending.push(() => outcome === 'rejected' ? reject(new Error('hint failed')) : resolve(create(spec)))
+      })
+      renderer.prepareZones(s, 'bloom')
+      assert.ok(pending.length > 0)
+      const routed = { ...s, sendBloomSky: 25 }
+      if (outcome === 'late') draw(routed)
+      if (outcome !== 'closed') {
+        for (const finish of pending) finish()
+        await new Promise(setImmediate)
+        draw(routed)
+        assert.equal(sync.length, pending.length)
+        assert.ok(renderer.masks)
+        draw(s)
+        assert.equal(renderer.masks, undefined)
+      }
+    } finally {
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+    if (outcome === 'closed') {
+      for (const finish of pending) finish()
+      await new Promise(setImmediate)
+    }
+    assert.equal(device.log.live, 0)
+  }
+})
+
 test('Probe recovers unassigned props and handles component roundoff at transparent boundaries',()=>{
   const empty=new Uint8Array(4)
   assert.deepEqual(m.readZoneWeights(empty,empty),[{zone:'Props',amount:1}])

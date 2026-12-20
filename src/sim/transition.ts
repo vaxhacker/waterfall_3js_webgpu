@@ -140,6 +140,18 @@ export const transitionFields = {
   waveScale: field('Ripple scale', 1, 0.2, 4, '×', 'Enlarge the waves at the moving seam.', 0.05),
   waveRate: field('Ripple speed', 1, -4, 4, '×', 'Reverse or accelerate the ripple field.', 0.05),
   bias: field('Blend bias', 0, -90, 90, '%', 'Positive values favour the arriving scene sooner.'),
+  waterReveal: field(
+    'Water reveal', 0, 0, 100, '%',
+    'Open the next scene in spray and bright falling water first. The banks follow the moving water.',
+  ),
+  edgeLight: field(
+    'Edge light', 0, 0, 100, '%',
+    'Catch light from both scenes on the moving boundary. The glow clears as the transition ends.',
+  ),
+  prism: field(
+    'Prism spread', 0, 0, 100, '%',
+    'Separate the arriving colors along the refracted edge. Strongest at high-contrast details, clear at both ends.',
+  ),
   stagger: field(
     'Lens delay',
     36,
@@ -151,7 +163,20 @@ export const transitionFields = {
 }
 export type TransitionKey = keyof typeof transitionFields
 export type TransitionShape = Record<TransitionKey, number>
-const morph = ['feather', 'warp', 'swirl', 'waveScale', 'waveRate', 'bias'] as const
+const morph = ['feather', 'warp', 'swirl', 'waveScale', 'waveRate', 'bias', 'waterReveal', 'edgeLight', 'prism'] as const
+
+// A shape recalls only the visible controls. A quick transition can also
+// carry a duration and mode, without changing timings in an existing tour.
+export const morphRecipes = {
+  Glass: { warp: 0, feather: 95, swirl: 0 },
+  Surge: { warp: 62, feather: 34, swirl: 10 },
+  Whirlpool: { warp: 85, feather: 68, swirl: -85 },
+  Drift: { warp: 17, feather: 98, swirl: 24 },
+  'Liquid light': { waterReveal: 85, edgeLight: 56, prism: 11, feather: 48, warp: 24, waveScale: 1.6, waveRate: 0.7 },
+  'Foam cut': { waterReveal: 100, edgeLight: 20, feather: 11, warp: 19, waveScale: 0.8, waveRate: 1.15 },
+  'Tidal glass': { waterReveal: 47, edgeLight: 32, feather: 87, warp: 12, swirl: -8, waveRate: -0.4, waveScale: 2.4 },
+  'Prism rush': { waterReveal: 61, edgeLight: 91, prism: 80, feather: 26, warp: 53, swirl: 28, waveScale: 1.25, waveRate: 1.5 },
+} satisfies Record<string, Partial<TransitionShape>>
 export const modeFields: Record<Transition, readonly TransitionKey[]> = {
   Match: [
     'matchFrom',
@@ -277,5 +302,5 @@ export function transitionUniforms(s?: TransitionShape, mode?: Transition) {
   if (mode === 'Bitshift') return [s.bitRows, s.bitSteps, s.bitShift / 100, s.bitLoss]
   if (mode === 'Ring mod') return [s.ringCount, s.ringCycles, s.ringBend / 100, s.ringColor / 100]
   if (mode === 'Cut') return [s.cutZoom / 100, s.cutFlash / 100, 0, 0]
-  return [s.waveScale, s.waveRate, s.bias / 100, 0]
+  return [s.waveScale, s.waveRate, s.bias / 100, (s.waterReveal ?? 0) / 100]
 }

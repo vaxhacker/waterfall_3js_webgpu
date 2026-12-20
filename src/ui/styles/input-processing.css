@@ -1,0 +1,10 @@
+.envelope {
+  width: 100%;
+  background: #0003;
+  border-radius: var(--ui-radius);
+}
+.envelope text {
+  font-size: 10px;
+  text-anchor: middle;
+  fill: currentColor;
+}

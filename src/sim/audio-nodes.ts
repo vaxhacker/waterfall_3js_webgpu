@@ -62,3 +62,22 @@ export function audioNodes(ctx: BaseAudioContext) {
   }
   return { ctx, set, gain, filter, oscillator, pan, track, stop }
 }
+
+export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
+  const buffer = ctx.createBuffer(2, ctx.sampleRate * (impulse ? 2 : 5), ctx.sampleRate)
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c)
+    let brown = 0
+    for (let i = 0; i < data.length; i++) {
+      const white = Math.random() * 2 - 1
+      brown = brown * 0.974 + white * 0.14
+      data[i] = impulse ? (brown + white) * Math.exp((-7 * i) / data.length) * 0.06 : brown + white * 0.28
+    }
+    if (impulse) {
+      // Early wall reflections, offset a little between the two ears.
+      for (const t of [0.027, 0.058, 0.094, 0.163])
+        data[Math.round((t + 0.002 * c) * ctx.sampleRate)] = 0.68 - t * 3
+    }
+  }
+  return buffer
+}

@@ -1,0 +1,56 @@
+:host {
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  font-size: var(--ui-label);
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+strong {
+  font-size: var(--ui-label);
+  font-weight: 640;
+  color: var(--aqua);
+}
+button:not(.pin) {
+  font-size: var(--ui-detail);
+  min-height: 27px;
+  padding: 3px 8px;
+  border: var(--ui-stroke);
+  background: var(--desk-button-surface, #fff1);
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+small,
+p {
+  font-size: var(--ui-detail);
+  line-height: 1.4;
+  margin: 0;
+  color: var(--ui-muted);
+}
+.dials {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.guidance {
+  min-height: 2.8em;
+  line-height: 1.4;
+}
+@container (min-width: 650px) {
+  .dials {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+}
+strong span { font-weight:400; color:var(--ui-muted); }
+.dials[aria-disabled="true"] { opacity:.5; }
+@media (max-height: 720px), (max-width: 747px) {
+  :host, .dials { gap: 2px; }
+  button:not(.pin) {min-height: 24px;}
+}

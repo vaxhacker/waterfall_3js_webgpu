@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { apps } from './app-windows.mjs'
+
+// Use one real sound graph in an isolated browser. No input or screen sharing.
+export async function checkSourceWindows(page) {
+  page.setDefaultTimeout(90000)
+  const root = page.locator('cascade-lab')
+  const menu = root.locator('.utilities instrument-menu select')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const app = (name) => root.locator('studio-window#' + name)
+  const state = () =>
+    root.evaluate((el) => ({
+      audio: el.lab.audio.enabled,
+      paused: el.lab.sim.paused,
+      settings: JSON.stringify(el.lab.settings),
+    }))
+  const strip = (id) => app('mixer').locator('mix-strip[track="' + id + '"] .owner')
+  const close = (name) =>
+    app(name)
+      .getByRole('button', { name: /^Close / })
+      .first()
+      .click()
+  const open = async (name) => {
+    await menu.selectOption(name)
+    await app(name).waitFor()
+    assert.equal(await menu.inputValue(), '')
+  }
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
+  const pausedEdits = await root.evaluate((app) => {
+    const { lab } = app
+    const original = lab.settings
+    const set = (detail) => app.change(new CustomEvent('tune', { detail }))
+    const results = []
+    for (let level = 4; level <= 96; level += 4) {
+      set({ audioRoar: level, audioMixFallsDry: -level / 4 })
+      results.push(
+        lab.settings.audioRoar === level && lab.settings.audioMixFallsDry === -level / 4 && !lab.dirty,
+      )
+    }
+    set({ audioRoar: original.audioRoar, audioMixFallsDry: original.audioMixFallsDry })
+    set({ bloom: original.bloom === 0 ? 0.1 : 0 })
+    const visualRedraw = lab.dirty
+    set({ bloom: original.bloom })
+    return { results, visualRedraw }
+  })
+  assert.ok(pausedEdits.results.every(Boolean), 'A sound edit dirtied the paused scene')
+  assert.ok(pausedEdits.visualRedraw, 'A visual edit failed to request a new frame')
+  console.log('24 paused instrument and strip edits updated the graph without scheduling GPU draws')
+  const sources = [
+    ['chant', 'Chant', 'audioChant'],
+    ['grains', 'Grains', 'audioGrains'],
+    ['falls', 'Falls', 'audioRoar'],
+    ['field', 'Field', 'audioField'],
+    ['birds', 'Birds', 'audioBirdsong'],
+    ['crickets', 'Crickets', 'audioCrickets'],
+    ['drone', 'Drone', 'audioPad'],
+    ['choir', 'Choir', 'audioChoir'],
+    ['bells', 'Bells', 'audioBells'],
+    ['metal', 'Metal', 'audioNoise'],
+    ['drums', 'Drums', 'audioBeat'],
+    ['agate', 'Rings', 'audioEuclid'],
+    ['synth', 'Synth', 'audioSynth'],
+    ['carrier', 'Carrier', 'audioCarrier'],
+    ['fire', 'Fire', 'audioFlame'],
+    ['steel', 'Steel', 'audioSteel'],
+    ['didgeridoo', 'Didgeridoo', 'audioDidgeridoo'],
+    ['spirit', 'Spirit', 'audioSpirit'],
+    ['tekher', 'Tekher', 'audioTekher'],
+    ['rainmaker', 'Rainmaker', 'audioRainmaker'],
+  ]
+  for (const [name, id, key] of sources) {
+    const before = await state()
+    await open(name)
+    const instrument = app(name).locator(apps[name])
+    await instrument.waitFor()
+    assert.deepEqual(await state(), before)
+    // Rotary controls wrap a range inside the shared slider element.
+    // Falls, Bells and Fire use vertical ranges with the same setting key.
+    const levels = instrument.locator('input[type=range]')
+    const target = await levels.evaluateAll(
+      (items, key) =>
+        items.findIndex((input) => (input.dataset.setting ?? input.getRootNode().host?.param) === key),
+      key,
+    )
+    assert.ok(target >= 0, 'Source level on ' + id)
+    await levels.nth(target).press('End')
+    assert.equal(await root.evaluate((el, key) => el.lab.settings[key], key), 100)
+    assert.equal((await state()).audio, false)
+    await close(name)
+    await button('Mixer').click()
+    await strip(id).click()
+    const read = () =>
+      app('mixer')
+        .locator(apps[name])
+        .evaluate((el, key) => el.settings[key], key)
+    assert.equal(await read(), 100)
+    await strip('TapeA').click()
+    await strip(id).click()
+    assert.equal(await read(), 100)
+    await close('mixer')
+    console.log(id, 'window and mixer have the same setting after Return A')
+  }
+  const power = app('mixer').getByRole('switch', { name: 'Master audio', exact: true })
+  await button('Mixer').click()
+  await power.click()
+  await close('mixer')
+  await button('Resume').click()
+  await page.waitForFunction(
+    () => document.querySelector('cascade-lab').lab.audio.state === 'running',
+    null,
+    { polling: 80 },
+  )
+  function audible(id) {
+    return page.waitForFunction(
+      (id) =>
+        document
+          .querySelector('cascade-lab')
+          .lab.audio.meterLevels(id)
+          .some((value) => value > 0.00001),
+      id,
+      { polling: 60 },
+    )
+  }
+  for (const [name, id] of sources) {
+    console.log('Checking live instrument:', id)
+    await audible(id)
+    await open(name)
+    await page.mouse.move(0, 0)
+    await app(name).locator(apps[name]).waitFor()
+    // The software adapter can take seconds per frame. Measure geometry
+    // and capture the compositor directly, without a scroll-into-view.
+    const rects = await app(name).evaluate(async (el) => {
+      const frames = []
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const { x, y, width, height } = el.getBoundingClientRect()
+        frames.push({ x, y, width, height })
+      }
+      return frames
+    })
+    console.log(name, 'live window geometry', JSON.stringify(rects))
+    const clip = rects.at(-1)
+    assert.ok(
+      rects
+        .slice(1)
+        .every((rect) => Math.abs(rect.height - clip.height) < 1 && Math.abs(rect.width - clip.width) < 1),
+    )
+    await page.screenshot({ clip, path: '.cache/live-' + name + '.png' })
+    await close(name)
+    await audible(id)
+    console.log(id, 'real graph produces signal with the editor closed')
+  }
+  await button('Pause').click()
+  await button('Mixer').click()
+  await power.click()
+  await close('mixer')
+  assert.equal((await state()).audio, false)
+}

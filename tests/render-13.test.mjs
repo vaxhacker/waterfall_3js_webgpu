@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Matrix4 } from 'three'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 function close({ renderer, maps, output, device }) {
   renderer.destroy()
@@ -79,6 +79,28 @@ test('every skipped triangle on a moving camera and its reflection lies beyond a
     }
   }
   assert.ok(omitted.every((n) => n > 0))
+})
+
+test('a paused outlet switch refreshes rush shadows and the mirror follows the same mask', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true, reflection: 100 })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (sideJets) => {
+    device.log.draws.length = device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, sideJets }, 0)
+    const frames = device.log.uniforms.filter((a) => a.length === globalsLength)
+    assert.equal(frames.length, 2)
+    for (const u of frames) assert.equal(readGlobal(u, 'plunging')[2], Number(!sideJets))
+    return device.log.draws.some(([vs]) => vs === 'scanSun')
+  }
+  try {
+    assert.ok(draw(0.57))
+    assert.ok(!draw(0.2))
+    assert.ok(draw(0))
+    assert.ok(!draw(0))
+    assert.ok(draw(0.57))
+  } finally {
+    close(state)
+  }
 })
 
 test('a moving sun, a scene cut and disabled shadows retire the fixed depth image', () => {

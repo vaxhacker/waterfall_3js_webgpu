@@ -125,7 +125,7 @@ export async function checkPhoto(page) {
   const event = page.waitForEvent('download')
   await save.click()
   const capture = await event
-  assert.match(capture.suggestedFilename(), new RegExp(`^Cascɐdè-${before.width}x${before.height}-.*png$`))
+  assert.match(capture.suggestedFilename(), new RegExp(`^WaterfallSim-${before.width}x${before.height}-.*png$`))
   await capture.saveAs('.cache/photo.png')
   const bytes = await readFile('.cache/photo.png')
   const data = []
@@ -167,7 +167,7 @@ export async function checkPhoto(page) {
   const quick = page.waitForEvent('download')
   await action('Save PNG (C)').click()
   await dialog.waitFor({ state: 'hidden' })
-  assert.match((await quick).suggestedFilename(), /^Cascɐdè-.*png$/)
+  assert.match((await quick).suggestedFilename(), /^WaterfallSim-.*png$/)
   await action('Resume').click()
   await page.waitForFunction(
     (start) => document.querySelector('cascade-lab').lab.sim.time > start,

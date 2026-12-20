@@ -1,0 +1,161 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  min-width: 0;
+  --ruler: 20px;
+}
+.screen {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  background:
+    linear-gradient(130deg, #d7eff907 16%, transparent 16.3% 50%, #d7eff906 50.2% 74%, transparent 74.3%),
+    linear-gradient(#10181c, #0b1316 60%, #10181e);
+  border-radius: 5px;
+  box-shadow: 0 -1px 0 2px #070b0e, 0 1px 1px 2px #bdc7c458, inset 0 2px 7px #0009;
+  padding: 4px 0 7px;
+}
+.row {
+  display: grid;
+  grid-template-columns: var(--legend) repeat(32, minmax(0, 1fr));
+  grid-auto-rows: 25px;
+}
+.ruler { grid-auto-rows: var(--ruler); }
+.ruler, .name {
+  font: 600 12px/1 var(--digits);
+  font-variant-numeric: tabular-nums;
+  color: #bdc4c4;
+}
+.pass, .beat, .name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.beat {
+  grid-column: span 4;
+  gap: 7px;
+  color: #e3e8e4;
+}
+.beat::before, .beat::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #aeb7b549;
+}
+.beat::before { margin-left: 4px; }
+.beat::after { margin-right: 4px; }
+.beat:nth-child(4n + 2) {
+  color: var(--white);
+  background: linear-gradient(90deg, var(--accent) 2px, #d9dfd414 2px, transparent);
+}
+.name {
+  justify-content: flex-start;
+  color: var(--tone);
+  gap: 6px;
+  padding-left: 8px;
+  font: 600 12px/1.3 var(--desk-font);
+  letter-spacing: .03em;
+}
+.name span { position: relative; }
+.name svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.meter {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  height: 2px;
+  width: 40px;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: currentColor;
+  box-shadow: 0 0 4px currentColor;
+}
+.lane0 { --tone: var(--kick); }
+.lane1 { --tone: var(--snare); }
+.lane2 { --tone: var(--hats); }
+.wood {
+  --tone: var(--wood);
+  grid-auto-rows: 16px;
+  padding-top: 2px;
+  border-top: 1px solid #cbb4913f;
+}
+.slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  margin-inline: 1px;
+  padding: 1px;
+  border-radius: 2px;
+  background: #b8cbdb0b;
+}
+.slot:nth-child(4n + 2) { background: #b8cbdb1a; }
+.slot:nth-child(16n + 2) { background: #b8cbdb26; box-shadow: -1px 0 #ebe8df6b; }
+.slot[data-fill]::after {
+  content: "";
+  position: absolute;
+  inset: 52% 14% 2px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 50%, transparent);
+  border-radius: 2px;
+}
+.slot i {
+  flex: 1;
+  border-radius: 2px;
+  background:
+    linear-gradient(to bottom, #fff4, transparent 3px, #0e101336),
+    var(--tone);
+  box-shadow: inset 0 1px 0 #ffffff45, 0 0 6px color-mix(in srgb, var(--tone) 13%, transparent);
+}
+.slot.accent i { box-shadow: inset 0 2px 0 #fff4ce; }
+.slot.ghost i { opacity: .72; }
+.slot i[data-quiet] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tone);
+  opacity: .5;
+}
+.wood[data-off] .slot i {
+  background: #b399fd12;
+  box-shadow: inset 0 0 0 1px #d3baff70;
+}
+.cursor {
+  position: absolute;
+  top: 5px;
+  bottom: 6px;
+  left: var(--legend);
+  width: calc((100% - var(--legend)) / 32);
+  background: #fffce625;
+  box-shadow: inset 2px 0 #fffde9ee;
+  pointer-events: none;
+}
+@container (width < 514px) {
+  .name { padding-left: 4px; }
+  .name svg { display: none; }
+  .pass, .beat { font-size: 11px; }
+  .beat { gap: 1px; }
+  .slot { margin-inline: .5px; padding-inline: .5px; }
+  .slot[data-fill]::after { inset-inline: 0; }
+}
+@container (width < 354px) {
+  .name { font-size: 11px; padding-left: 2px; }
+  .pass { font-size: 10px; }
+  .meter { width: 32px; }
+  .slot { padding-inline: 0; gap: .5px; }
+  .slot i { border-radius: 1px; }
+  .beat { gap: 0; }
+}
+@media (forced-colors: active) {
+  .slot i { background: CanvasText; }
+  .slot i[data-quiet], .wood[data-off] .slot i, .slot[data-fill]::after {
+    background: Canvas;
+    outline: 1px dashed CanvasText;
+  }
+  .meter { background: Highlight; }
+  .cursor { outline: 2px solid Highlight; }
+}

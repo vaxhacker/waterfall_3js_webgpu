@@ -13,14 +13,18 @@ export async function checkGlue() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/master-compressor'
-        import { busGlue } from './src/sim/bus-glue'
+        import { mixTiming } from './src/sim/audio-timing'
+        import { createMixer } from './src/sim/mixer'
+        import { audioNodes } from './src/sim/audio-nodes'
+        import { tapeRack } from './src/sim/tape'
+        import { busGlue, glueInsert } from './src/sim/bus-glue'
         import { glue, gluePresets } from './src/sim/glue-design'
         import { defaults } from './src/sim/settings'
         import { SoundMixer } from './src/sim/sound-morph'
         import { Sidechain } from './src/sim/sidechain'
         import { editMapping, modulate } from './src/sim/modulation'
         import { Simulation } from './src/sim/dynamics'
-        const state = window.glue = { busGlue, glue, gluePresets, defaults, SoundMixer, Sidechain, modulate, Simulation }
+        const state = window.glue = { busGlue, glueInsert, mixTiming, createMixer, audioNodes, tapeRack, glue, gluePresets, defaults, SoundMixer, Sidechain, modulate, Simulation }
         const panel = document.createElement('master-compressor')
         const c = state.chain = new Sidechain(() => undefined, () => panel.settings)
         const audio = state.audio = {}
@@ -53,29 +57,44 @@ export async function checkGlue() {
     await page.addScriptTag({ content: outputFiles[0].text })
     const panel = page.locator('master-compressor')
     const choose = (name) => panel.getByRole('button', { name, exact: true }).click()
+    const preset = async name => {
+      const before = await panel.evaluate(el=>el.settings)
+      await panel.locator('preset-picker select').selectOption({label:name})
+      assert.notDeepEqual(await panel.evaluate(el=>el.settings),before)
+      assert.equal(await panel.locator('preset-picker button').count(),0)
+    }
     const read = (key) => panel.evaluate(({ settings }, field) => settings[field], key)
-    await choose('Light touch')
-    assert.equal(await read('audioGlueMix'), 100)
-    assert.equal(await read('audioGlueRange'), 2)
-    await choose('Parallel lift')
-    await choose('Bypass bus glue')
-    assert.equal(await read('audioGlueMix'), 0)
-    await choose('Engage bus glue')
-    assert.equal(await read('audioGlueMix'), 34)
-    await choose('10:1')
-    await choose('Duck test')
-    assert.equal(await read('audioGlueSource'), 1)
+    const look = panel.getByLabel('Lookahead',{exact:true})
+    const power = panel.getByRole('switch',{name:'Glue',exact:true})
+    assert.equal(await look.inputValue(),'0')
+    await preset('Light touch')
+    assert.equal(await read('audioGlueMix'),100)
+    assert.equal(await read('audioGlueRange'),2)
+    await preset('Parallel lift')
+    await look.selectOption({label:'10 ms'})
+    await power.click()
+    assert.equal(await read('audioGlueBypass'),1)
+    assert.equal(await read('audioGlueMix'),34)
+    assert.equal(await read('audioGlueLookahead'),2)
+    await power.click()
+    assert.equal(await read('audioGlueBypass'),0)
+    assert.equal(await read('audioGlueMix'),34)
+    await look.selectOption({label:'1 ms'})
+    assert.equal(await read('audioGlueLookahead'),1)
+    await preset('Duck test')
+    assert.equal(await read('audioGlueLookahead'),0)
+    assert.equal(await read('audioGlueRatio'),10)
+    assert.equal(await read('audioGlueSource'),1)
     await page.evaluate(() => window.glue.chain.connect('Water'))
-    await choose('Spray')
-    assert.equal(await read('audioGlueSource'), 4)
     const key = panel.getByRole('combobox', { name: 'Bus glue key' })
-    await key.selectOption({ label: 'Impact trigger' })
-    assert.equal(await read('audioGlueSource'), 13)
-    await choose('Self')
-    assert.equal(await key.inputValue(), '-1')
-    await choose('Map LFO · Glue threshold')
-    await panel.getByRole('button', { name: 'Sidechain · Glue threshold', exact: true }).press('ArrowDown')
-    const lane = panel.getByRole('combobox', { name: 'Sidechain source · Glue threshold' })
+    await key.selectOption({label:'Spray'})
+    assert.equal(await read('audioGlueSource'),4)
+    await key.selectOption({label:'Impact trigger'})
+    assert.equal(await read('audioGlueSource'),13)
+    await key.selectOption({label:'Self'})
+    assert.equal(await key.inputValue(),'-1')
+    await panel.getByRole('button', { name:'Sidechain · Threshold',exact:true }).press('ArrowDown')
+    const lane = panel.getByRole('combobox', { name: 'Sidechain source · Threshold' })
     await lane.selectOption({ label: 'Crest' })
     assert.equal((await read('chainLanes')).audioGlueThreshold, 1)
     assert.equal((await read('routes')).audioGlueThreshold, 16)
@@ -83,6 +102,7 @@ export async function checkGlue() {
     await mkdir('.cache', { recursive: true })
     await panel.screenshot({ path: '.cache/bus-glue.png' })
     await choose('Close amount')
+    await (await import('./audio-timing.mjs')).checkAudioTiming(page)
     const result = await page.evaluate(async () => {
       const { busGlue, defaults, SoundMixer, Sidechain } = window.glue
       const rate = 48000

@@ -1,0 +1,91 @@
+import { tapKeys, type TapFrame } from './multitap-design'
+import { tapProcessor, tapSource, tapVoices } from './multitap-processor'
+
+const modules = new WeakMap<BaseAudioContext, Promise<void>>()
+const fields = ['audioTempo', ...tapKeys] as const
+
+async function install(ctx: BaseAudioContext) {
+  const url = URL.createObjectURL(new Blob([tapSource()], { type: 'text/javascript' }))
+  try {
+    await ctx.audioWorklet.addModule(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export interface TapReading {
+  state: 'loading' | 'active' | 'unavailable'
+  peaks: Float32Array
+}
+
+/** One wet branch per active cue. A failed processor leaves the original
+ * source and its other sends alone. No dry copy leaks onto Return A. */
+export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFrame) {
+  const ctx = input.context
+  const reading: TapReading = { state: 'loading', peaks: new Float32Array(17) }
+  let node: AudioWorkletNode | undefined
+  let pending = false, closed = false
+  const current = {} as TapFrame
+
+  function detach() {
+    if (!node) return
+    input.disconnect(node)
+    node.disconnect()
+    node.port.postMessage('close')
+    node.port.close()
+    node.onprocessorerror = null
+    node = undefined
+    reading.peaks.fill(0)
+  }
+  function unavailable() {
+    reading.state = 'unavailable'
+    detach()
+  }
+  function update(settings: TapFrame) {
+    let changed = false
+    for (const key of fields) {
+      if (current[key] === settings[key]) continue
+      changed = true
+      current[key] = settings[key]
+    }
+    if (changed && node) node.port.postMessage(tapVoices(current, ctx.sampleRate))
+  }
+  async function start() {
+    try {
+      if (!modules.has(ctx)) modules.set(ctx, install(ctx))
+      await modules.get(ctx)
+      if (closed || ctx.state === 'closed') return
+      node = new AudioWorkletNode(ctx, tapProcessor, {
+        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+        processorOptions: tapVoices(current, ctx.sampleRate),
+      })
+      node.onprocessorerror = unavailable
+      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        if (e.target !== node?.port) return
+        reading.peaks = e.data
+        pending = false
+      }
+      input.connect(node).connect(target)
+      reading.state = 'active'
+    } catch {
+      unavailable()
+    }
+  }
+  update(frame)
+  return {
+    update, ready: start(),
+    read() {
+      // Only the visible meter requests a snapshot. Bound the queue even
+      // when rendering has been suspended with the window still open.
+      if (node && !pending) {
+        pending = true
+        node.port.postMessage('read')
+      }
+      return reading
+    },
+    close() {
+      closed = true
+      detach()
+    },
+  }
+}

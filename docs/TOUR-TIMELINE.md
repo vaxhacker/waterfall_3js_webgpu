@@ -1,10 +1,12 @@
 # A wide timeline for Tours
 
-**Cascɐdè design study · December 2026** · Static mockups. No player changes.
+**WaterfallSim design study · December 2026** · Static mockups. No player changes.
 
-Keep the compact editor by default. Give **Tours → Edit tour** one new button, **Timeline**, beside JSON. It stretches the thumbnail strip across the bottom of the window. **Hide** returns to the compact strip with the same draft and selection.
+**The timeline arranges scenes.** Keep the compact editor as the default. In **Tours → Edit tour**, stretch the thumbnail strip across the bottom of the window. Show the playhead, scene order, holds and transitions. Pull a scene’s right edge to change Hold or select its striped join to shape the exit. Returning to the compact strip preserves the draft and selection.
 
-Scenes work like clips on one track. Width shows time. Pull a scene’s right edge to change Hold or select the striped join to shape its exit. Repeated scenes can move differently. To animate a single preset, make a one-scene tour. Keep the [picker](../renders/Player.webp), Play tour, Present, Slideshow and A/B mix unchanged.
+**Motion works today.** A scene can move its own sliders with LFOs, envelopes, sidechain input and macros. Try **Macro Sessions** to see two faders move at different rates. To save movement in a tour, tune a scene and choose **+ Current settings**. That preserves its settings and routes. Live inputs depend on the source at playback. [Guide to tour cues](GUIDE.md#build-a-tour).
+
+**One design question remains open.** A director might want mist to peak exactly five seconds into Victoria Falls. An optional envelope belonging to that one visit could do this. Keep the main timeline free of parameter lanes. The separate [envelope study](#optional-scene-envelope) explores this case. Neither editor is part of 1.4.
 
 [![The Edit tour panel sits above a wide dock with three waterfall scenes. The selected two-second Fade has a balance handle one quarter of the way across.](TOUR-TIMELINE.webp)](TOUR-TIMELINE.webp)
 
@@ -12,7 +14,7 @@ Scenes work like clips on one track. Width shows time. Pull a scene’s right ed
 
 ## Arrange three falls in 30 seconds
 
-Append a preset with **+ Scene** or a custom snapshot with **+ Current settings**. Drag the dots to an insertion line or use the existing up and down buttons. The scene takes its settings, wait, curves and exit with it. Later scenes move to close the gap.
+Append a preset with **+ Scene** or a custom snapshot with **+ Current settings**. Drag the dots to an insertion line or use the existing up and down buttons. The scene takes its settings, wait and exit with it. Later scenes move to close the gap.
 
 | Tour time | Hold | Transition after the hold |
 | --- | --- | --- |
@@ -24,11 +26,13 @@ Append a preset with **+ Scene** or a custom snapshot with **+ Current settings*
 
 **Rebalance a fade.** Undo, then drag the enlarged split to the middle. Out and In become 1 s each. Latourell still starts at 22 s. The split keeps the total fixed and each side within 0–10 s. The same fields time the two halves of a morph. Each join adds its length once. There are no implicit opening or closing fades.
 
-**Shorten a scene.** Pull Victoria’s right grip back to 6 s. Its 2 s join stays intact. The total becomes 26 s. Undo to try the curve below.
+**Shorten a scene.** Pull Victoria’s right grip back to 6 s. Its 2 s join stays intact. The total becomes 26 s.
 
-## Draw one slider at a time
+## Optional scene envelope
 
-Choose **Automation → Mist density**. Search every LFO destination by name, macro label and settings path. List automated controls first. Show one lane across the tour. Selecting a join replaces the lane with its split control. Switching lanes or pressing **Done** keeps every curve active.
+**Research only.** Open this editor on a selected scene if the user needs exact choreography. Keep one parameter in view, local time from zero to the end of that hold, and no new tracks on the tour. The earlier wide mockup below illustrates how one parameter could change across three scenes. It is a comparison for the design study.
+
+Select **Victoria Falls** and choose **Mist density** for its scene envelope. Keep the units and limits of the real slider. Preview its current value. Closing the editor should retain the points.
 
 [![One Mist density lane lines up with all three scenes. The selected diamond at 15 seconds is 5 seconds into Victoria. Its editable base is 120 percent.](TOUR-AUTOMATION.webp)](TOUR-AUTOMATION.webp)
 
@@ -57,19 +61,19 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 ## Navigation that works at any scale
 
-- **Fit tour** shows one pass. **− / +** zoom around the cursor. Scroll horizontally to pan the ruler, scenes and curve together. The four-minute *Twenty falls* gets 5 px/s here. Hide labels as space shrinks. Keep time to scale and offer Previous and Next buttons to select tiny scenes. Edit even a zero-length join through the preceding scene’s fields.
-- Tab reaches the strip, [time slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) and fields. Arrows select scenes on the strip and nudge time by 0.1 s on the ruler. Home and End reach the edges. Point arrows step through dense keys. Enter commits. Escape cancels a gesture, then closes the lane, then hides the dock and restores focus. Keep editor shortcuts local.
-- On phones keep the compact strip and list points for the selected scene. On short screens scroll the panel above the dock. Offer [alternatives to dragging](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) through buttons and fields. Aim for [44 px touch targets](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html). Respect reduced motion. Keep focus visible and announce the scene, time and units on commit.
+- **Fit tour** shows one pass. **− / +** zoom around the cursor. Scroll horizontally to pan the ruler and scenes together. The four-minute *Twenty falls* gets 5 px/s here. Hide labels as space shrinks. Keep time to scale and offer Previous and Next buttons to select tiny scenes. Edit even a zero-length join through the preceding scene’s fields.
+- Tab reaches the strip, [time slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) and fields. Arrows select scenes on the strip and nudge time by 0.1 s on the ruler. Home and End reach the edges. Enter commits. Escape cancels a gesture, then hides the dock and restores focus. Keep editor shortcuts local.
+- On phones keep the compact strip with the time fields for the selected scene. On short screens scroll the panel above the dock. Offer [alternatives to dragging](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) through buttons and fields. Aim for [44 px touch targets](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html). Respect reduced motion. Keep focus visible and announce the scene, time and units on commit.
 
 ## How the reference editors inform the design
 
 | Precedent | Decision for Tours |
 | --- | --- |
 | Ableton Live 12 [Arrangement View](https://www.ableton.com/en/live-manual/12/arrangement-view/) puts clips, zoom and fades on a common ruler. [Automation](https://www.ableton.com/en/live-manual/12/automation/) reveals individual parameters and normally moves envelopes with clips. | Share the zoom. Keep fades separate from lanes. Always move points with scenes. Overlapping clip ends would hide the time each join adds. |
-| [Live Concepts](https://www.ableton.com/en/live-manual/12/live-concepts/) separates absolute automation from relative modulation. Cubase Pro 15 can [show used parameters](https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/automation/automation_show_options_c.html) and [write during touch](https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/automation/automation_touch_c.html). | Separate Base and Live. Prioritize used lanes. Preserve Cascɐdè’s fader takeover through the end of the scene. |
+| [Live Concepts](https://www.ableton.com/en/live-manual/12/live-concepts/) separates absolute automation from relative modulation. Cubase Pro 15 can [show used parameters](https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/automation/automation_show_options_c.html) and [write during touch](https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/automation/automation_touch_c.html). | Separate Base and Live. Prioritize used lanes. Preserve WaterfallSim’s fader takeover through the end of the scene. |
 | Macromedia [Flash MX 2004, ch. 9, p. 163](https://www.manualslib.com/manual/389854/Macromedia-Flash-Mx-2004-Using-Flash.html) marks keys and intervening spans. [After Effects CS3, p. 205](https://www.adobe.com/support/documentation/archived_content/en/aftereffects/cs3/aftereffects_cs3_help.pdf#page=210) distinguishes incoming and outgoing interpolation. [Premiere Pro CS3, pp. 110–111](https://www.adobe.com/support/documentation/archived_content/en/premierepro/cs3/premierepro_cs3_help.pdf#page=116) describes ripple trims. | Draw sparse points with one outgoing shape. Resizing a generated scene shifts the rest of the tour and stretches its own changes proportionally. |
 
-## Delivery plan
+## Implementation considerations for a future release
 
 ### 1 · Test timing with ordinary tours
 
@@ -77,7 +81,7 @@ Start with timing alone. Keep [TourEditor](../src/ui/tours.ts) responsible for o
 
 Derive each start from the previous Hold plus [transitionDuration](../src/sim/transition.ts). Count the final exit only for a loop. Preserve fractional seconds. Cut is a line unless punch or flash adds Release. Hold spans 1–180 s, or 0–180 s for a nonzero morph. At zero, show an entrance marker, use the first value and retain later points for a future stretch. Test all six zero holds in *Fractal Fever*.
 
-### 2 · Protect saved curves
+### 2 · If a scene envelope is chosen, protect its saved curves
 
 Generate the picker from [numeric controls](../src/sim/settings.ts) filtered by [assignable](../src/sim/destinations.ts), including macro faders, LFO dials, detector, sound and UI. The December snapshot yielded 1,879 of 2,014 controls. [Settings paths](../src/ui/paths.ts) distinguished all 23 repeated [slider labels](../src/ui/catalog.ts), including **Mist opacity** under Waterfall mist and Rebound spray. Keep inactive lanes visible and explain Sync, listener volume protection or other prerequisites.
 
@@ -85,7 +89,7 @@ Store one optional lane per target per visit. Each point stores a fraction of Ho
 
 [Today’s parser](../src/sim/tours.ts) discards unknown cue fields. Wrap automated JSON in a versioned format older readers reject. Isolate its saved entries and [share links](../src/sim/share.ts). Keep plain tours and built-in IDs unchanged. Test equality, reload, oversized link fallback to JSON and invalid imports without losing a draft.
 
-### 3 · Verify playback
+### 3 · Playback checks for the envelope study
 
 Drive curves from [TourPlayer](../src/sim/tours.ts) elapsed Hold, independent of physics speed and tempo. Interpolate in slider units with logarithmic viscosity, shortest-path angle wrapping and steps for discrete choices. Wait and Present start held at zero. Show **30 s + wait** and mark the stop. **T** freezes curves while LFOs continue. During a join it takes effect on arrival. **Space** pauses both clocks.
 

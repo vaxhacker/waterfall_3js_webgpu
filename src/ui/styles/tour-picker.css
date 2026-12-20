@@ -17,7 +17,7 @@ label {
   align-items: center;
   gap: 8px;
   color: var(--ui-muted);
-  background: #02141961;
+  background: var(--desk-select, #02141961);
   border: var(--ui-stroke);
   border-radius: var(--ui-radius);
   padding: 0 10px;
@@ -52,8 +52,11 @@ input::placeholder {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #ffffff47 transparent;
-  padding-right: 4px;
+  scrollbar-color: var(--desk-mid, #ffffff47) transparent;
+  padding: 3px;
+  background: var(--desk-select, transparent);
+  box-shadow: var(--desk-motion, none);
+  border-radius: var(--ui-radius);
 }
 .choices button {
   display: flex;
@@ -64,15 +67,22 @@ input::placeholder {
   width: 100%;
   text-align: left;
   outline-offset: -3px;
+  transition: none;
 }
 .choices button + button {
   margin-top: 2px;
 }
-button[aria-selected='true'] {
-  background: color-mix(in srgb, var(--aqua) 10%, transparent);
-  border-color: color-mix(in srgb, var(--aqua) 44%, transparent);
-  color: var(--aqua);
+.choices button[aria-selected='false']:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+  color: var(--desk-face, white);
 }
+.choices button[aria-selected='true'] {
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 10%, transparent));
+  border-color: color-mix(in srgb, var(--aqua) 44%, transparent);
+  color: var(--desk-pick-text, var(--aqua));
+  outline-color: currentColor;
+}
+button[aria-selected="true"] small { color: var(--desk-pick-text, var(--ui-muted)); }
 .choices button div {
   flex: 1;
   min-width: 0;
@@ -94,7 +104,7 @@ small {
 scene-thumb {
   width: 60px;
   flex: none;
-  border-radius: 5px;
+  border-radius: var(--desk-round, 5px);
 }
 .selected {
   min-width: 0;

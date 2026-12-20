@@ -42,7 +42,7 @@ button {
 }
 button:where(:enabled):hover {
   background: var(--ui-hover);
-  color: white;
+  color: var(--desk-face, white);
 }
 [aria-pressed='true'] {
   color: var(--aqua);

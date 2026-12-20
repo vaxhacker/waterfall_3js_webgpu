@@ -1,3 +1,4 @@
+import { brand } from '../brand'
 import tipStyles from './styles/tip.css'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { controls, type Settings } from '../sim/settings'
@@ -48,7 +49,7 @@ const guidance: Record<string, string> = {
   Strength: 'Set how far the randomized values can move.',
   Tilt: 'Bias random values toward the low or high end of each range.',
   Shape: 'Higher values keep more of the random choices near the middle.',
-  'Scene JSON': 'Edit a scene snapshot, or import a Cascɐdè image or saved JSON file.',
+  'Scene JSON': `Edit a scene snapshot, or import a ${brand.name} image or saved JSON file.`,
   'Copy URL': 'Share the current settings and camera. Save JSON to include thrown objects.',
   'Save JSON': 'Download the scene, camera and physics state for later.',
   Apply: 'Restore the scene from the edited snapshot.',

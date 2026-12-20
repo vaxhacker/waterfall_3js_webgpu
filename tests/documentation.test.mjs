@@ -20,6 +20,23 @@ const headings = (text) =>
     ),
   )
 
+function hasAnchor(text, anchor) {
+  const lines = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(anchor)
+  if (!lines) {
+    if (headings(text).has(anchor)) return true
+    return Array.from(text.matchAll(/<a\s+(?:id|name)="([^"]+)"/gi), (m) => m[1]).includes(anchor)
+  }
+  const first = Number(lines[1])
+  const last = Number(lines[2] ?? lines[1])
+  return last >= first && last <= text.replace(/\n$/, '').split('\n').length
+}
+
+test('source line references stay within the linked document, alongside named headings', () => {
+  const sample = '# A heading\n\nA paragraph.\n<a id="group-04"></a>'
+  for (const name of ['a-heading', 'group-04', 'L1', 'L3', 'L1-L3']) assert.ok(hasAnchor(sample, name), name)
+  for (const name of ['missing', 'L0', 'L5', 'L3-L1', 'L2-L5']) assert.ok(!hasAnchor(sample, name), name)
+})
+
 test('documentation images, internal anchors and short links point to the current catalog', async () => {
   const catalog = await read('docs/CATALOG.md')
   const direct = new Set(links(catalog))
@@ -43,13 +60,13 @@ test('documentation images, internal anchors and short links point to the curren
       }
       const [path, anchor] = link.split('#')
       const file = path ? join(dirname(doc), decodeURIComponent(path)) : doc
-      const target = file + '#' + (anchor ?? '')
+      const target = `${file}#${anchor ?? ''}`
       if (checked.has(target)) continue
       checked.add(target)
       try {
         const item = await stat(file)
         if (item.isFile() && item.size === 0) missing.push(`${doc} → ${file}`)
-        if (anchor && file.endsWith('.md') && !headings(await read(file)).has(anchor))
+        if (anchor && (file.endsWith('.md') || /^L\d/.test(anchor)) && !hasAnchor(await read(file), anchor))
           missing.push(`${doc} → ${link}`)
       } catch {
         missing.push(`${doc} → ${link}`)

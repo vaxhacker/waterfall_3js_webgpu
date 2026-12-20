@@ -1,6 +1,6 @@
-# Cascɐdè feature checklist
+# WaterfallSim feature checklist
 
-Checked features are implemented. The notes identify the model used and the remaining limits. [Play Cascɐdè](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](../README.md) for controls and the quality budget.
+Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](../README.md) for controls and the quality budget.
 
 [Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
@@ -26,7 +26,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Mercury uses a complex refractive index that controls reflectivity from normal to grazing incidence. The old Liquid metal name and links continue to work.
 - [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
-- [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and seven operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
+- [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
 - [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
 - [x] [Architecture diagrams](architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
 
@@ -92,7 +92,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Texture studio** adds 52 sliders shared across five specialized panels and Material finish. Comic ink includes 19 controls counting the original three, four quick looks and adjustable misregistration, halftones, paper and line detail. [Eight additional surface treatments](../renders/Surfaces.webp).
 - [x] **Light & time** adds 18 sliders. A refracted grid projects additive ray footprints on the terrain, a floating-point history retains bright trails, and a feathered time lens replays local spray with a separate clock. Shutter and caustic targets are allocated on demand.
 - [x] **Probe** reads one display pixel, a depth sample and a wave cell asynchronously. Click to pin the readout. GPU tags distinguish vegetation, fungi, birds, bats, fish, rays, jellies and thrown objects. A tilde identifies inferred labels. [Probe screenshot](../renders/Probe.webp).
-- [x] **Tours** include Chasing daylight, Signal orbit, Fractal Fever, The Bell of Briarfall and [100% Electronica](../renders/Electronica.webp). Morph controls include feather, warp, swirl, zero hold and fractional holds. Transition previews use their own scene and clock.
+- [x] **Tours** include Chasing daylight, Signal orbit, Fractal Fever, The Bell of Briarfall and [300% Electronica](../renders/Electronica.webp). Morph controls include feather, warp, swirl, zero hold and fractional holds. Transition previews use their own scene and clock.
 - [x] **Scene links** use compressed, URL-safe Base64 in the fragment. The link includes settings deltas, clock, routes and camera. JSON and PNG also store live objects.
 - [x] **Startup and updates** use a rendered preview, small starter atlas, progressive material loading, GPU mipmaps and cached bind groups. The published build checks the release marker and offers reload or deferral, with scene and tour recovery. The wordmark links to the source.
 
@@ -139,7 +139,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Lightning** with Forked, Chain, Sheet, Florida and Crawler modes. Adjust intensity, interval, afterglow, fork count, channel width, reach, position, wander, color, sky flash and chain links. Reflection and lighting passes use the same strike clock.
 - [x] **Additional locations** with ancient ruins, outer space, a lunar surface, a frozen methane moon and geothermal mud flats. A planet and moon have separate angular positions, size, orbit rate, phase and surface styles. Rings, tilt, spin, stars, craters and atmosphere shape the view.
 - [x] **Optics** with adaptive depth blur, foreground foliage, bokeh highlight weighting and subtle configurable fractal detail.
-- [x] **Display effects** with None by default, JPEG, GIF, Interlaced, BBS ANSI, CRT, Game Boy, VHS and Halftone. Grain, ISO, cadence, stock-inspired color curves, contrast and halation stack with block corruption, channel split, tearing and a reseed button.
+- [x] **[Display effects](VIDEO.md)** with None by default, JPEG, GIF, Interlaced, BBS ANSI, CRT, Game Boy, VHS, DOS, VGA and Halftone. Grain, ISO, cadence, stock-inspired color curves, contrast and halation stack with block corruption, channel split, tearing and a reseed button.
 - [x] **HDR output** with capability checks, extended WebGPU canvas, adjustable highlight headroom, SDR fallback and SDR PNG capture.
 
 ## Simulation and interaction
@@ -152,7 +152,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
-- [x] **Buoyancy and ball choices** — use the arrow next to Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door or a crate. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
+- [x] **[Drop objects](GUIDE.md#drop-a-rubber-duck)**. Use the arrow next to Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door, a crate, an oil drum or a rubber duck with a self-righting hull. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
 - [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six speed presets and a continuous slider cover 0.05× to 2×. Period advances one 120 Hz tick.
 - [x] **Alternative spaces** — low-gravity floating rocks in Orbit, twisted geometry and circulating forces in Vortex, and mirrored periodic boundaries in Klein bottle mode. The latter changes the topology of the pool and trajectories, with a visual bend for the scene. It skips ordinary rock collision boundaries to allow wraparound.
@@ -187,7 +187,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](../src/sim/settings.ts).
 - [x] **Randomize** — seeded Coherent, Remix and All random modes, ten recipes, preview, reroll and fifteen groups of locks. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
-- [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a Cascɐdè PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
+- [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a WaterfallSim PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
 - [x] **Live parameters** — The Lit audit covers 2,014 settings and 1,879 modulation targets. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
 - [x] **Visible math** — editable wave number, phase offset, harmonic amplitude, spatial modulation, damping and travel. Live swell plot, envelope discharge, wave speed, Courant number, grid size, corrected fall time, reflectance, red-channel transmission and object counts.
 - [x] **Browser features** — pointer and touch controls, pinch zoom, keyboard shortcuts, fullscreen, optional sound design, clean PNG capture, WebM replay and video export and interface hiding.

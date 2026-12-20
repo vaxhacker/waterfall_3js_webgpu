@@ -1,6 +1,7 @@
 // Reuse the application's link encoder, metadata and duration calculation.
 // A generated index keeps the static GitHub catalog independent of WebGPU.
 import { build } from 'esbuild'
+import { brand } from './identity.mjs'
 import { macroGuide } from './macro-guide.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -50,7 +51,7 @@ function link(title, url) {
   return `[${cell(title)}](${url})`
 }
 const lines = [
-  '# Cascɐdè · Scene and tour index',
+  `# ${brand.name} · Scene and tour index`,
   '',
   `[Open the simulator](${playSite}) · [See the whole gallery](../renders/Gallery.webp) · [Controls](GUIDE.md#controls) · [Back to the README](../README.md)`,
   '',

@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+// Use the production-minified worklets, actual strip graph and a local
+// two-channel response with one known reflection per ear.
+export async function checkReturnRender(page) {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `
+        import { audioNodes } from './src/sim/audio-nodes'
+        import { createMixer } from './src/sim/mixer'
+        import { tapeRack } from './src/sim/tape'
+        import { audioDefaults as defaults } from './src/sim/audio-design'
+        import { SoundMixer } from './src/sim/sound-morph'
+        import { masterLimiter } from './src/sim/limiter'
+        window.returns = { audioNodes, createMixer, tapeRack, defaults, SoundMixer, masterLimiter }
+      `,
+      resolveDir: process.cwd(),
+    },
+    target: 'es2022', minify: true, bundle: true, write: false,
+  })
+  await page.addScriptTag({ content: outputFiles[0].text })
+  const report = await page.evaluate(async () => {
+    const { audioNodes, createMixer, tapeRack, defaults, SoundMixer, masterLimiter } = window.returns
+    const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    const rate = 48000
+    const at = 0.08 * rate
+    const base = {
+      ...defaults, audioTempo: 120, audioReturnEchoBeats: 4, audioReturnEchoMs: 0,
+      audioReturnEchoLowCut: 0, audioReturnEchoHighCut: 15000, audioReturnEchoCross: 100,
+      audioReturnEchoFeedback: 50, audioPredelay: 50, audioReverb: 0,
+      audioMixFallsRoom: -60, audioMixFallsDry: -60, audioTapeALevel: 0, audioTapeBLevel: 0,
+      audioMixFallsTapeA: 0, audioTapeAHeadBypass: 1, audioTapeBHeadBypass: 1,
+    }
+    async function render(patch, hz = 0, transitions = []) {
+      const ctx = new OfflineAudioContext(4, rate, rate)
+      const nodes = audioNodes(ctx)
+      const sum = nodes.gain(1), room = nodes.gain(1), eq = nodes.gain(1)
+      sum.connect(eq)
+      const capture = ctx.createChannelMerger(4)
+      for (const [i, stream] of [eq, room].entries()) {
+        const split = ctx.createChannelSplitter(2)
+        stream.connect(split)
+        for (let ear = 0; ear < 2; ear++) split.connect(capture, ear, 2 * i + ear)
+      }
+      capture.connect(ctx.destination)
+      const gorge = ctx.createBuffer(2, 2400, rate)
+      for (const ear of [0, 1]) gorge.getChannelData(ear)[480 + ear * 240] = 1
+      const rack = tapeRack(nodes, sum, eq, room, undefined, { gorge, rooms: new Map(), read: async () => gorge })
+      const mixer = createMixer(nodes, sum, room, eq, rack)
+      const emitter = ctx.createBufferSource()
+      const signal = ctx.createBuffer(2, rate, rate)
+      emitter.buffer = signal
+      const input = signal.getChannelData(0)
+      if (hz) {
+        for (let i = 0; i < rate; i++) input[i] = 0.12 * Math.sin(2 * Math.PI * i * hz / rate)
+        signal.getChannelData(1).set(input.map(v => -v))
+      } else input[at] = 0.3
+      emitter.connect(mixer.inputs.Falls)
+      emitter.start()
+      const s = { ...base, ...patch }
+      mixer.update(s)
+      await Promise.all([mixer.ready, rack.ready])
+      const changes = transitions.map(([time, values]) => ctx.suspend(time).then(async () => {
+        Object.assign(s, values)
+        mixer.update(s)
+        await Promise.all([mixer.ready, rack.ready])
+        return ctx.resume()
+      }))
+      const [pcm] = await Promise.all([ctx.startRendering(), ...changes])
+      const tracks = [0, 1, 2, 3].map(i => pcm.getChannelData(i))
+      const [l, r] = tracks
+      const section = (from, to = from + 0.01) => tracks.map(x => peak(x.subarray(from * rate, to * rate)))
+      const result = {
+        peak: tracks.map(peak), onset: tracks.map(x => x.findIndex(v => Math.abs(v) > 1e-6) - at),
+        first: section(0.33), second: section(0.58), third: section(0.83),
+        tail: section(0.85, 1), antiphase: peak(l.map((v, i) => v + r[i])),
+        jump: hz ? l.reduce((m, v, i) => Math.max(m, Math.abs(v - (l[i - 1] ?? 0))), 0) : 0,
+      }
+      mixer.close()
+      rack.close()
+      return result
+    }
+    const b = { audioMixFallsTapeA: -60, audioMixFallsTapeB: 0 }
+    const bypass = { audioReturnEchoBypass: 1 }
+    const parallel = {
+      ...bypass, audioFxTapeAGlueMix: 100, audioFxTapeAGlueLookahead: 2,
+      audioFxTapeAGlueThreshold: -56, audioFxTapeAGlueRatio: 10, audioFxTapeAGlueRange: 6,
+      audioFxTapeAGlueAttack: 0.1, audioFxTapeAGlueHPF: 0,
+    }
+    const echoes = await render({ audioTapeARoom: -6 })
+    const echoDeck = await render({ audioTapeAHeadBypass: 0 })
+    const echoChanged = await render({ audioReturnEchoBeats: 2, audioReturnEchoMs: 51, audioReturnEchoFeedback: 0 })
+    const reverb = await render({ ...b, audioTapeBRoom: -6 })
+    const reverbDeck = await render({ ...b, audioTapeBHeadBypass: 0 })
+    const reverbMuted = await render({ ...b, audioMixFallsMute: 1 })
+    const closed = await render({ ...b, audioReturnReverbBypass: 1 })
+    const off = await render(bypass)
+    const normal = await render({ ...bypass, audioMixFallsDry: 0 })
+    const glue = await render(parallel)
+    const eq = await render({ ...bypass, audioTapeAMid: -6, audioTapeAMidHz: 1000 }, 1000)
+    const muted = await render({ audioTapeAMute: 1 })
+    const hot = await render({
+      audioReturnEchoBeats: 0, audioReturnEchoMs: 0, audioReturnEchoCross: 0,
+      audioReturnEchoFeedback: 88, audioReturnEchoHighCut: 18000,
+    }, 200)
+    const bright = await render({ audioReturnEchoCross: 0, audioReturnEchoFeedback: 0 }, 5000)
+    const dull = await render({
+      audioReturnEchoCross: 0, audioReturnEchoFeedback: 0, audioReturnEchoHighCut: 550,
+    }, 5000)
+    const isolated = await render({ audioTapeBSolo: 1 })
+    const switched = await render({ audioReturnEchoCross: 0, audioReturnEchoFeedback: 0,
+      audioTapeATubePre: 0, audioTapeATubePost: 0, audioTapeASaturation: 0 }, 220, [
+      [0.39, { audioReturnEchoBeats: 2 }], [0.394, { audioReturnEchoBeats: 3 }],
+      [0.398, { audioReturnEchoBeats: 5 }], [0.49, { audioTapeAHeadBypass: 0 }],
+      [0.61, { audioTapeAHeadBypass: 1 }], [0.7, bypass], [0.89, bypass],
+    ])
+    async function limit(bypass) {
+      const ctx = new OfflineAudioContext(2, rate, rate)
+      const src = ctx.createBufferSource()
+      const buffer = ctx.createBuffer(2, rate, rate)
+      src.buffer = buffer
+      const l = buffer.getChannelData(0), r = buffer.getChannelData(1)
+      for (let i = 0; i < rate; i++) {
+        l[i] = i === at ? 0.75 : i > at ? 0.07 : 0
+        r[i] = -0.5 * l[i]
+      }
+      const stage = masterLimiter(src, ctx.destination)
+      const s = { ...defaults, audioLimiterBypass: 0, audioLimiterCeiling: -18, audioLimiterGain: 6 }
+      stage.update(s)
+      await stage.ready
+      if (stage.meter?.state !== 'active') throw Error('No limiter worklet')
+      src.start()
+      const edits = bypass ? [0.25, 0.6].map(time => ctx.suspend(time).then(() => {
+        s.audioLimiterBypass = 1
+        stage.update(s)
+        return ctx.resume()
+      })) : []
+      const [pcm] = await Promise.all([ctx.startRendering(), ...edits])
+      const left = pcm.getChannelData(0), right = pcm.getChannelData(1)
+      const result = {
+        peak: peak(left), onset: left.findIndex(x => x !== 0) - at,
+        stereoError: peak(left.map((x, i) => x + 2 * right[i])), end: left.at(-1),
+        maxJump: left.subarray(rate * 0.22).reduce((m, x, i, input) =>
+          Math.max(m, Math.abs(x - (input[i - 1] ?? x))), 0),
+      }
+      stage.close()
+      return result
+    }
+    const ctx = new OfflineAudioContext(2, rate, rate)
+    const engine = new SoundMixer(ctx)
+    const from = {
+      ...defaults, macroMap: [], routes: {}, audioResponse: 0, audioLevel: 95, audioPad: 100, audioMixDroneSolo: 1,
+      audioReverb: 0, audioGlueMix: 54, audioGlueLookahead: 2, audioLimiterBypass: 0,
+      audioLimiterCeiling: -26, audioLimiterGain: 12,
+    }
+    const to = {
+      ...from, audioMixDroneDry: -60, audioMixDroneRoom: -60, audioMixDroneTapeA: 0,
+      audioTapeAHeadBypass: 1, audioReturnEchoBeats: 1, audioTempo: 160,
+    }
+    const output = engine.output, key = engine.keyTap
+    engine.update(1, 1, from, 0)
+    await engine.ready
+    const changes = [0.29, 0.57, 0.74].map((time, i) => ctx.suspend(time).then(async () => {
+      if (!i) engine.jump(from, to)
+      if (i === 2) engine.silence()
+      else engine.update(1, 1, to, time)
+      await engine.ready
+      if (engine.output !== output || engine.keyTap !== key) throw Error('Unstable capture or Mix detector')
+      return ctx.resume()
+    }))
+    const [pcm] = await Promise.all([ctx.startRendering(), ...changes])
+    const signal = pcm.getChannelData(0)
+    const passage = {
+      peak: peak(signal), before: peak(signal.subarray(rate * 0.14, rate * 0.27)),
+      after: peak(signal.subarray(rate * 0.58, rate * 0.73)), muted: peak(signal.subarray(rate * 0.96)),
+    }
+    engine.close()
+    return { hot, bright, dull, echoes, echoDeck, echoChanged, reverb, reverbDeck, reverbMuted, closed, off, normal,
+      glue, eq, muted, isolated, switched, limited: await limit(false), released: await limit(true), passage }
+  })
+  const { echoes, echoDeck, echoChanged, reverb, reverbDeck, normal, glue, eq, switched, limited, released, passage } = report
+  const detail = JSON.stringify(report)
+  for (const item of [report.off, report.closed, report.muted, report.isolated, report.reverbMuted]) {
+    assert.deepEqual(item.peak, [0, 0, 0, 0], detail)
+  }
+  assert.ok(report.hot.peak.every(v => Number.isFinite(v) && v < 1) && report.hot.tail[0] > 0.3, detail)
+  assert.ok(report.bright.tail[0] > 0.1 && report.dull.tail[0] < 0.003, detail)
+  assert.equal(normal.onset[0], 0)
+  assert.ok(Math.abs(normal.peak[0] - 0.3) < 1e-6, detail)
+  assert.ok(Math.abs(echoes.onset[0] - 12000) <= 1, detail)
+  assert.ok(Math.abs(echoes.onset[1] - 24000) <= 1, detail)
+  assert.ok(echoes.first[0] > 0.1 && !echoes.first[1] && echoes.second[1] > 0.03 &&
+    echoes.second[0] < 1e-7 && echoes.third[0] > 0.01 && echoes.third[1] < 1e-7, detail)
+  assert.ok(Math.abs(echoes.first[2] / echoes.first[0] - 10 ** (-6 / 20)) < 1e-6, detail)
+  assert.ok(Math.abs(echoChanged.onset[0] - 8448) <= 1 && echoChanged.second[1] < 1e-7, detail)
+  assert.ok(echoDeck.onset[0] >= 12000 && echoDeck.peak[0] > 0.005, detail)
+  assert.ok(Math.abs(reverb.onset[0] - 2880) <= 1 && reverb.peak[0] > 1e-4, detail)
+  assert.ok(Math.abs(reverb.peak[2] / reverb.peak[0] - 10 ** (-6 / 20)) < 1e-6, detail)
+  assert.ok(reverbDeck.onset[0] >= 2880 && reverbDeck.peak[0] > 1e-4, detail)
+  assert.equal(glue.onset[0], 480, detail)
+  assert.ok(Math.abs(glue.peak[0] / normal.peak[0] - 10 ** (-6 / 20)) < 0.001, detail)
+  assert.ok(Math.abs(eq.tail[0] - 0.12 * 10 ** (-6 / 20)) < 0.0002 && eq.antiphase < 1e-6, detail)
+  assert.ok(switched.jump < 0.008 && switched.tail[0] < 0.00001 && switched.antiphase < 0.0001, detail)
+  assert.equal(limited.onset, 0)
+  assert.ok(Math.abs(limited.peak - 10 ** (-18 / 20)) < 1e-6 && limited.stereoError < 1e-7, detail)
+  assert.ok(Math.abs(released.end - 0.07) < 1e-7 && released.maxJump < 0.0005, detail)
+  assert.ok(passage.peak <= 10 ** (-26 / 20) + 1e-6 &&
+    passage.before > 0.01 && passage.after > 0.005 && passage.muted < 0.0001, detail)
+  console.log('Wet return onset frames', echoes.onset[0], reverb.onset[0], 'parallel Glue', glue.onset[0],
+    'limiter', limited.peak, 'transition', passage)
+}

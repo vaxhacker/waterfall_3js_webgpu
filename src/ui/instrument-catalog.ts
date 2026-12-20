@@ -1,0 +1,117 @@
+import type { Field } from './fields'
+import type { Settings } from '../sim/settings'
+import { sendFor, spatialActive } from '../sim/zone-effects'
+import { metalDials } from '../sim/metal-design'
+import { fireSound } from '../sim/fire-sound'
+import { orreryDefaults } from '../sim/orrery'
+import { rhythmControls } from '../sim/rhythm'
+import { drumDials, drumKeys } from '../sim/break-score'
+import { skyboxKeys } from '../sim/skybox-programs'
+import { saverKeys } from '../sim/saver-programs'
+import { hallKeys } from '../sim/hall-programs'
+import { darkroomKeys } from '../sim/darkroom-programs'
+import { bashKeys } from '../sim/bash-programs'
+import { mushikagoKeys } from '../sim/mushikago'
+import { grainKeys } from '../sim/grain-studies'
+import { chantControls } from '../sim/chant-score'
+import { aviaryKeys } from '../sim/aviary'
+import { dropletKeys } from '../sim/drop-programs'
+import { carrierControls } from '../sim/carrier'
+import { steelPan } from '../sim/steel-pan-design'
+import { rainmaker } from '../sim/rainmaker-design'
+import { tekher } from '../sim/tekher-design'
+import { spirit } from '../sim/spirit-design'
+import { didgeridoo } from '../sim/didgeridoo-design'
+import { synthControls } from '../sim/sequencer'
+import type { MonitoredVoice, VoiceId } from '../sim/voice'
+import type { Bus } from '../sim/strip-catalog'
+
+export interface InstrumentSpec {
+  title: string
+  group: 'Water' | 'Sky' | 'Video' | 'Sound'
+  bus?: Bus
+  voice?: VoiceId
+  monitor?: MonitoredVoice
+  keys: readonly string[]
+}
+
+/** Shared by Apps, parameter search and the source strip. Metadata does not
+ * depend on any custom element or live sound context. */
+export const instruments = {
+  orrery: { title: 'Orrery', group: 'Sky', keys: Object.keys(orreryDefaults) },
+  skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
+  saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
+  hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
+  darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
+  bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
+  fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
+  metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
+  drone: { title: 'Drone · Strata', group: 'Sound', bus: 'Drone', keys: ['audioPad','audioDrift','audioDetune'] },
+  choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
+  bells: { title: 'Bells · Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
+  falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
+  birds: { title: 'Birds · Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
+  grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
+  chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
+  synth: { title: 'Synth · Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
+  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField'] },
+  crickets: { title: 'Crickets · Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
+  droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
+  drums: {title:'Drums · Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
+  agate: {
+    title: 'Agate · Euclidean beats',
+    group: 'Sound',
+    bus: 'Rings',
+    keys: Object.keys(rhythmControls).filter(key=>!Object.hasOwn(drumDials.controls,key)),
+  },
+  carrier: {title:'Divine Moment of Truth',group:'Sound',bus:'Carrier',keys:Object.keys(carrierControls)},
+  steel: {
+    title: 'Steel pan',
+    group: 'Sound',
+    bus: 'Steel',
+    voice: 'Steel',
+    keys: Object.keys(steelPan.controls),
+  },
+  rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
+  tekher: {title:'AW-TEKHER11',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
+  spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
+  didgeridoo: {
+    title: 'Didgeridoo',
+    group: 'Sound',
+    bus: 'Didgeridoo',
+    voice: 'Didgeridoo',
+    keys: Object.keys(didgeridoo.controls),
+  },
+} as const satisfies Record<string, InstrumentSpec>
+export type InstrumentId = keyof typeof instruments
+export const instrumentIds = Object.keys(instruments) as InstrumentId[]
+export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
+const owners = new Map<Field, InstrumentId>()
+const sources = new Map<Bus, InstrumentId>()
+for (const id of instrumentIds) {
+  const spec: InstrumentSpec = instruments[id]
+  for (const key of spec.keys) owners.set(key as Field, id)
+  if (spec.bus) sources.set(spec.bus, id)
+}
+export const instrumentFor = (key: Field) => owners.get(key)
+export const instrumentOn = (bus: Bus) => sources.get(bus)
+
+/** Search may arrive before an effect is enabled. Lead to the one control
+ * that exposes its settings without silently changing the user's scene. */
+export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
+    return { focus: 'filter', hint: 'Choose a video format to edit strength and pixel size.' }
+  }
+  const fx = sendFor(key)
+  if (fx === 'glitch' && !spatialActive(s, fx)) {
+    return s.bashBypass
+      ? { focus: 'bashBypass', hint: 'Switch Distortion on to use material levels.' }
+      : { focus: 'glitch', hint: 'Raise the Corruption T-bar to use material levels.' }
+  }
+  if (fx === 'halation' && !spatialActive(s, fx)) {
+    return s.filmBypass
+      ? { focus: 'filmBypass', hint: 'Switch Film on to use halation.' }
+      : { focus: 'halation', hint: 'Raise Halation to use material levels.' }
+  }
+  return { focus: key }
+}

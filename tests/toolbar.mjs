@@ -16,7 +16,8 @@ const result = await build({
    import {defaults} from './src/sim/settings'
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
-     render(){return this.top(defaults)}
+     render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
+     help(){this.menu('help')}
      async setTour(mode){
        this.presenting=mode==='manual'
        this.welcoming=mode==='welcome'
@@ -37,7 +38,9 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await mkdir('.cache', { recursive: true })
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
-  page.setDefaultTimeout(4000)
+  // The background run shares a small CPU set. Capturing 27 overlapping
+  // instrument windows also composites their translucent glass and the scene.
+  page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 4000)
   const issues = []
   page.on('pageerror', (e) => {
     issues.push(e.message)
@@ -53,6 +56,9 @@ try {
       body: '<!doctype html><body style="margin:0;background:#11242c"><toolbar-fixture></toolbar-fixture></body>',
     }),
   )
+  for (const file of ['preview.webp', 'intro.webm']) {
+    await page.route(origin+file, route => route.fulfill({path: 'public/' + file}))
+  }
   await page.goto(origin)
   await page.addScriptTag({ content: result.outputFiles[0].text })
   const fixture = page.locator('toolbar-fixture')
@@ -60,9 +66,9 @@ try {
   let shortest = Infinity
   const widths = [
     320, 325, 345, 355, 356, 360, 363, 364, 375, 376, 390, 410, 411, 420, 421, 460, 475, 476, 480, 511, 512,
-    532, 533, 550, 570, 571, 630, 660, 661, 675, 676, 695, 696, 710, 711, 740, 810, 811, 820, 850, 851, 900,
-    957, 958, 965, 966, 976, 977, 1010, 1011, 1024, 1090, 1091, 1160, 1161, 1190, 1191, 1250, 1251, 1280,
-    1290, 1291, 1350, 1351, 1360, 1361, 1440, 1441, 1920,
+    532, 533, 550, 570, 571, 630, 660, 661, 675, 676, 695, 696, 710, 711, 740, 755, 756, 810, 811, 820, 850, 851, 900,
+    870, 871, 957, 958, 965, 966, 976, 977, 1010, 1011, 1024, 1090, 1091, 1160, 1161, 1190, 1191, 1210, 1211, 1250, 1251, 1280,
+    1290, 1291, 1350, 1351, 1360, 1361, 1439, 1440, 1441, 1480, 1481, 1580, 1581, 1600, 1601, 1920,
   ]
   for (const mode of ['tour', 'idle', 'manual', 'welcome']) {
     await fixture.evaluate((element, m) => element.setTour(m), mode)
@@ -86,6 +92,44 @@ try {
         })
     }
   }
+  await fixture.evaluate(el => el.setTour('idle'))
+  await page.setViewportSize({width:1440,height:820})
+  const source = fixture.getByRole('link', {name:'WaterfallSim source on GitHub'})
+  assert.equal(await source.innerText(), 'WɐtèrfɐllSim')
+  assert.equal(await source.locator('img').evaluate(img => img.complete && img.naturalWidth > 0),true)
+  await page.screenshot({path:'.cache/brand-head.png',clip:{x:0,y:0,width:1440,height:85}})
+  await fixture.evaluate(el=>el.help())
+  for (const width of [960,320]) {
+    await page.setViewportSize({width,height:750})
+    const link = fixture.getByRole('button',{name:'Credits',exact:true})
+    await link.click()
+    const credits = fixture.getByRole('dialog',{name:'Credits'})
+    await credits.getByText('Nuknuk X. Lollersons').waitFor()
+    assert.equal(await credits.locator('dt').count(),11)
+    const seal = credits.getByRole('img',{name:'The Waterfall Co.',exact:true})
+    assert.ok(await seal.isVisible())
+    assert.equal(await fixture.locator('company-seal').count(),1)
+    assert.equal(await credits.locator('blockquote').innerText(),
+      'The brightest and best in waterfall simulation technologies, today and tomorrow.')
+    assert.ok(await credits.evaluate(el=>el.scrollWidth<=el.clientWidth))
+    await page.screenshot({path:'.cache/brand-credits-'+width+'.png'})
+    await credits.getByRole('button',{name:'← Controls'}).click()
+    assert.ok(await link.evaluate(el=>el.matches(':focus')))
+    assert.equal(await fixture.locator('company-seal').count(),0)
+  }
+  await page.setViewportSize({ width: 1420, height: 810 })
+  await fixture.evaluate(async el => {
+    el.popup = null
+    el.full = true
+    el.requestUpdate()
+    await el.updateComplete
+    // Render the entire production window tree without starting a GPU.
+    const sheet = document.createElement('style')
+    sheet.textContent = '.loading{display:none}'
+    el.shadowRoot.append(sheet)
+  })
+  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+  await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
   console.log(JSON.stringify(failures))
   assert.deepEqual(issues, [])
   assert.equal(failures.length, 0)

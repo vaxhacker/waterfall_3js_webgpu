@@ -1,0 +1,274 @@
+import { html, LitElement, type PropertyValues } from 'lit'
+import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
+import { dropletKeys } from '../sim/drop-programs'
+import { liquidState } from '../sim/liquid-mix'
+import type { Settings } from '../sim/settings'
+import { DropOptics, DropSurface } from './drop-optics'
+import { foundation } from './foundation'
+import styles from './styles/drop-loupe.css'
+import { VisibleMeter } from './visible-meter'
+
+const stations = {
+  dropBend: { axis: 'x', y: -1, side: 0, direction: 1, tip: 'Drag sideways to bend both tips' },
+  dropTaper: { axis: 'y', y: 0, side: -1, direction: -1, tip: 'Taper the tail ↑ or nose ↓' },
+  dropWaist: { axis: 'x', y: 0, side: 1, direction: -1, tip: 'Drag left to pinch the waist' },
+  dropAspect: { axis: 'y', y: 1, side: 0, direction: 1, tip: 'Drag down to lengthen the drop' },
+} as const
+type Handle = keyof typeof stations
+const handles = Object.keys(stations) as Handle[]
+type Grab = { id: number; x: number; y: number; value: number; key?: Handle }
+const seeds = [.22, .81, .11, .5, .94, .67, .34]
+const opticalFields = [...dropletKeys, 'liquid', 'liquidB', 'liquidMix', 'mixBias',
+  'mixSurface', 'ior', 'absorption', 'tension'] as const
+const names = ['Fine', '17%', '33%', 'Median', '67%', '83%', 'Coarse']
+const quantile = (index: number) => index / (seeds.length - 1)
+const mm = (value: number) => `${value.toFixed(value < 1 ? 3 : 2)} mm`
+
+// Sample the two extrema through the simulation model. No camera pumping
+// as the profile changes phase. A zero rate keeps the seed's fixed phase.
+function bounds(s: Settings) {
+  return seeds.map((seed, i) => {
+    const at = (phase: number) => dropSample(s, quantile(i), s.dropHertz ? (phase - seed) / s.dropHertz : 0, 5, seed)
+    return { x: at(.75).x, y: at(.25).y }
+  })
+}
+
+/** One magnified reference bead and a contact strip on a common scale.
+ * Pick a different member without writing a setting or reseeding playback. */
+class DropLoupe extends LitElement {
+  static override properties = {
+    settings: { attribute: false },
+    readTime: { attribute: false },
+    running: { type: Boolean },
+    selected: { state: true },
+    hint: { state: true },
+  }
+  static override styles = [...foundation, styles]
+  declare settings: Settings
+  declare readTime?: () => number
+  declare running?: boolean
+  declare private selected: number
+  declare private hint: string | undefined
+  private grab?: Grab
+  private model!: Settings
+  private envelope!: ReturnType<typeof bounds>
+  private snapshot = ''
+  private hero!: DropSurface
+  private strip!: DropSurface
+  private glass!: HTMLElement
+  private series!: HTMLElement
+  private length!: HTMLElement
+  private scale!: HTMLElement
+  private readonly markers = new Map<Handle, HTMLElement>()
+  private readonly optics = new DropOptics()
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly resize = new ResizeObserver(() => this.refresh())
+  private dirty = true
+  private readonly meter = new VisibleMeter(this, 32, () => {
+    if (this.dirty) this.draw()
+    return !!(this.running && this.readTime && this.settings.dropPulse && this.settings.dropHertz && !this.reduced.matches)
+  }, () => this.draw())
+
+  constructor() {
+    super()
+    this.selected = 3
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+    this.reduced.addEventListener('change', this.changedMotion)
+    window.addEventListener('blur', this.release)
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.resize.disconnect()
+    this.reduced.removeEventListener('change', this.changedMotion)
+    window.removeEventListener('blur', this.release)
+    this.release()
+  }
+  private readonly changedMotion = () => {
+    this.dirty = true
+    this.requestUpdate()
+  }
+  protected override firstUpdated() {
+    const element = <T extends HTMLElement = HTMLElement>(selector: string) => {
+      const node = this.renderRoot.querySelector<T>(selector)
+      if (!node) throw new Error(`Missing droplet control ${selector}`)
+      return node
+    }
+    this.glass = element('.glass-bed')
+    this.series = element('.series')
+    this.length = element('.length')
+    this.scale = element('.scale')
+    this.hero = new DropSurface(element<HTMLCanvasElement>('.glass-bed canvas'))
+    this.strip = new DropSurface(element<HTMLCanvasElement>('.series canvas'))
+    for (const key of handles) this.markers.set(key, element(`[data-key="${key}"]`))
+  }
+  protected override willUpdate(changes: PropertyValues) {
+    if (changes.has('settings')) {
+      const snapshot = opticalFields.map(key => this.settings[key]).join('/')
+      if (snapshot !== this.snapshot) {
+        this.snapshot = snapshot
+        this.model = liquidState(this.settings)
+        this.envelope = bounds(this.model)
+        this.dirty = true
+      }
+    }
+    if (changes.has('running') || changes.has('readTime') || changes.has('selected'))
+      this.dirty = true
+  }
+  private refresh() {
+    this.dirty = true
+    if (this.meter.shown) this.draw()
+  }
+  private draw() {
+    if (!this.glass) return
+    const s = this.model, width = this.glass.clientWidth, height = this.glass.clientHeight
+    const sw = this.series.clientWidth, sh = this.series.clientHeight
+    if (!width || !height || !sw || !sh) return
+    this.dirty = false
+    const time = this.running && this.reduced.matches ? 0 : this.readTime?.() ?? 0
+    const samples = seeds.map((seed, i) => dropSample(s, quantile(i), time, 5, seed))
+    const chosen = samples[this.selected], extent = this.envelope[this.selected]
+    if (!chosen || !extent) return
+    const fit = (w: number, h: number, size: { x: number; y: number }) =>
+      Math.min(w / size.x, h / size.y)
+    const limit = fit(width / 2 - 23, height / 2 - 18, extent)
+    // Retain visible growth under the automatic magnifier.
+    const zoom = limit * (.55 + .45 / (1 + (limit / 13) ** 2))
+    const x = chosen.x * zoom, y = chosen.y * zoom
+    const cx = width / 2, cy = height / 2
+    this.optics.prepare(this.settings)
+    this.hero.begin(width, height)
+    this.optics.paint(this.hero, s, cx, cy, x, y)
+    this.hero.show()
+    this.length.textContent = mm(2 * chosen.y)
+    const unit = 10 ** Math.floor(Math.log10(76 / zoom))
+    const major = (5 * unit * zoom <= 76 ? 5 : 2 * unit * zoom <= 76 ? 2 : 1) * unit
+    this.scale.textContent = `${Number(major.toPrecision(2))} mm`
+    this.glass.style.setProperty('--interval', `${major * zoom}px`)
+    this.scale.style.width = `${major * zoom}px`
+    this.glass.style.setProperty('--span', `${x}px`)
+    this.glass.style.setProperty('--reach', `${y}px`)
+    for (const [key, marker] of this.markers) {
+      const { side, y: position } = stations[key]
+      const station = key === 'dropTaper' ? -.6 * s.dropTaper / 100 : position
+      const { offset, radius } = shapeAt(s, station)
+      const targetX = (offset + side * radius) * x
+      const targetY = y * station
+      // Keep opposite grip targets apart even on a thin filament or disk.
+      const handleX = side ? side * Math.max(20, side * targetX) : targetX
+      const handleY = side ? targetY : station * Math.max(42, y)
+      marker.style.left = `${100 * (cx + handleX) / width}%`
+      marker.style.top = `${100 * (cy + handleY) / height}%`
+      marker.style.setProperty('--reach-x', `${targetX - handleX}px`)
+      marker.style.setProperty('--reach-y', `${targetY - handleY}px`)
+    }
+    const spacing = sw / seeds.length
+    const common = Math.min(...this.envelope.map(size => fit(spacing / 2 - 3, sh / 2 - 4, size)))
+    this.strip.begin(sw, sh)
+    for (const [i, sample] of samples.entries())
+      this.optics.paint(this.strip, s, spacing * (i + .5), sh / 2, sample.x * common, sample.y * common)
+    this.strip.show()
+  }
+
+  private set(key: Handle, raw: number) {
+    const [, min, max, step] = beadShape.controls[key]
+    const value = Number(Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(2))
+    if (value !== this.settings[key])
+      this.dispatchEvent(new CustomEvent('profile-edit', { detail: { [key]: value } }))
+  }
+  private down(event: PointerEvent) {
+    if (!event.isPrimary || event.button || this.grab) return
+    const target = event.target as HTMLElement
+    const key = target.dataset.key as Handle | undefined
+    if (!key && !target.classList.contains('grab')) return
+    event.preventDefault()
+    if (key) target.focus({ preventScroll: true })
+    this.glass.setPointerCapture(event.pointerId)
+    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value: 0 }
+    if (key) {
+      this.grab.key = key
+      this.grab.value = this.settings[key]
+      this.hint = stations[key].tip
+    }
+  }
+  private move(event: PointerEvent) {
+    const grab = this.grab
+    if (grab?.id !== event.pointerId) return
+    const dx = event.clientX - grab.x, dy = event.clientY - grab.y
+    if (!grab.key) {
+      if (dx * dx + dy * dy < 9) return
+      grab.key = Math.abs(dx) > Math.abs(dy) ? 'dropBend' : 'dropAspect'
+      grab.value = this.settings[grab.key]
+      this.hint = stations[grab.key].tip
+    }
+    const { axis, direction } = stations[grab.key]
+    const [, min, max] = beadShape.controls[grab.key]
+    grab.x = event.clientX
+    grab.y = event.clientY
+    const delta = direction * (axis === 'x' ? dx : dy) * (max - min) / (event.shiftKey ? 900 : 147)
+    grab.value = Math.max(min, Math.min(max, grab.value + delta))
+    this.set(grab.key, grab.value)
+  }
+  private readonly release = () => {
+    delete this.grab
+    this.hint = undefined
+  }
+  private nudge(event: KeyboardEvent, key: Handle) {
+    const [, min, max, step] = beadShape.controls[key]
+    const direction = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1
+      : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? -1 : 0
+    if (!direction && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    event.stopPropagation()
+    this.set(key, direction ? this.settings[key] + direction * step * (event.shiftKey ? 10 : 1)
+      : event.key === 'Home' ? min : max)
+  }
+  private marker(key: Handle) {
+    const { axis, tip } = stations[key]
+    const [label, min, max, , unit] = beadShape.controls[key]
+    return html`<button type="button" class="handle" role="slider" data-key=${key}
+      aria-label=${`${label} handle`} aria-description=${`${tip}. Arrow keys adjust the value. Shift and arrows take larger steps.`}
+      aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.settings[key]}
+      aria-valuetext=${this.settings[key] + unit} aria-orientation=${axis === 'x' ? 'horizontal' : 'vertical'}
+      data-tip=${`${label}. ${tip}. Hold Shift for fine control.`}
+      @pointerenter=${() => { if (!this.grab) this.hint = tip }}
+      @pointerleave=${() => { if (!this.grab) this.hint = undefined }}
+      @focus=${() => { this.hint = tip }} @blur=${() => { this.hint = undefined }}
+      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}><i></i></button>`
+  }
+  protected override render() {
+    const samples = seeds.map((seed, i) => mm(dropSample(this.settings, quantile(i), 0, 5, seed).radius))
+    const status = this.running ? this.reduced.matches ? 'Still' : 'Live' : 'Paused'
+    return html`
+      <header>
+        <b>${names[this.selected]}</b>
+        <span data-tip="Sample radius after Scale, before stretching.">R ${samples[this.selected]}</span>
+        <span data-tip="Reference profile at 5 metres per second, before source scaling and lens effects.">5 m/s ↓</span>
+      </header>
+      <div class="glass-bed" @pointerdown=${this.down} @pointermove=${this.move}
+        @pointercancel=${this.release} @lostpointercapture=${this.release}>
+        <div class="caliper" aria-hidden="true"></div>
+        <canvas role="img" aria-label="Magnified droplet at 5 metres per second"
+          aria-description="Drag vertically to change length or sideways to bend. Use the four handles or the profile dials for keyboard control."></canvas>
+        <div class="grab" aria-hidden="true"></div>
+        ${handles.map(key => this.marker(key))}
+      </div>
+      <div class="readout"><span>Length <b class="length"></b></span><span class="scale"></span></div>
+      <div class="tip">${this.hint ?? 'Drag ↕ for length or ↔ for bend'}</div>
+      <div class="series" role="group" aria-label="Inspect sample by size">
+        <canvas aria-hidden="true"></canvas>
+        ${samples.map((radius, i) => {
+          const label = `${names[i]} · radius ${radius}`
+          return html`<button type="button" aria-label=${`Inspect ${label}`}
+            aria-pressed=${this.selected === i} data-tip=${`${label}. Magnify this sample. Keep the scene unchanged.`}
+            @click=${() => { this.selected = i }}></button>`
+        })}
+      </div>
+      <footer><span>${samples[0]}</span><span>${status}</span><span>${samples.at(-1)}</span></footer>
+    `
+  }
+}
+customElements.define('drop-loupe', DropLoupe)

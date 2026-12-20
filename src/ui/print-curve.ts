@@ -12,8 +12,9 @@ import {
   printLooks,
   type CurveAnchor,
 } from '../sim/print-curve'
+import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
-import './recipes'
+import './preset-picker'
 import shared from './styles/color-controls.css'
 import styles from './styles/print-curve.css'
 
@@ -32,6 +33,8 @@ const anchors = Object.keys(curveAnchors) as CurveAnchor[]
 /** Show the response to a neutral step wedge. The dashed preview and its
  * draggable nodes show the full curve even when the live mix is very low. */
 export class PrintCurve extends SettingsPanel {
+  static override properties = { base: { attribute: false } }
+  declare base?: Settings
   static override styles = [...SettingsPanel.styles, shared, styles]
   private drag?: { id: number; key: CurveAnchor; pad: HTMLElement; offset: number }
   private adjust(key: CurveAnchor, value: number) {
@@ -122,13 +125,15 @@ export class PrintCurve extends SettingsPanel {
   }
   protected override render() {
     const s = this.settings
-    return html`<recipe-buttons subject="Tone curve" .settings=${s} .recipes=${printLooks}>
+    return html`<div class="tone-setup">
+      <preset-picker instant subject="Tone curve" .settings=${this.base ?? s} .recipes=${printLooks}></preset-picker>
       <button @click=${() => this.tune(printDials.defaults)} data-tip="Return to the standard print and reset the curve alone.">Reset tone</button>
-    </recipe-buttons>
+    </div>
     ${guard([s.gradeMix, s.gradeBypass, ...printKeys.map((key) => s[key])], () => this.plot())}
-    <div class="fields">${this.slider('toneMix')}${this.slider('toneGrey')}${this.slider('toneSlope')}
-      ${this.slider('toneFloor')}${this.slider('toneToe')}${this.slider('toneShoulder')}</div>
-    <div class="fields four">${this.slider('toneWhite')}${this.slider('toneBleach')}</div>`
+    ${this.slider('toneMix')}
+    <div class="fields">${this.slider('toneGrey')}${this.slider('toneSlope')}
+      ${this.slider('toneFloor')}${this.slider('toneToe')}${this.slider('toneShoulder')}
+      ${this.slider('toneWhite')}${this.slider('toneBleach')}</div>`
   }
 }
 customElements.define('print-curve', PrintCurve)

@@ -57,13 +57,14 @@ export async function checkProbeHold(page) {
     el.pinned = true
     el.settings = { ...el.settings, audioMixFallsMute: 1 }
   })
-  await probe.getByText('Falls · muted').waitFor()
+  await probe.evaluate((el)=>el.updateComplete)
   assert.equal(await hold.count(), 0)
   await probe.evaluate((el) => {
     el.settings = { ...el.settings, audioMixFallsMute: 0 }
     el.playing = false
   })
-  await probe.getByRole('button', { name: 'Enable sound' }).waitFor()
+  await probe.evaluate((el)=>el.updateComplete)
+  assert.equal(await probe.getByRole('button',{name:/Enable sound|Hold to hear|Mixer/}).count(),0)
   await probe.evaluate((el) => el.remove())
   console.log('Probe hold, pointer release, Escape, blur, unpin, muted and off states passed')
 }

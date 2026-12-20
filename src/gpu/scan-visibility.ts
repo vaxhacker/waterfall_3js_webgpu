@@ -19,8 +19,9 @@ export function scanBoxes(scans: Scans) {
 // Use the actual float32 placements consumed by scanPoint. A sprout moves
 // between its root and at most 1 + 0.51 * 0.5 times its full size.
 export function placedBoxes(boxes: Map<number, Box3>, { draws, values }: Placements) {
-  const bounds: Box3[] = []
+  const bounds = []
   const root = new Vector3()
+  const half = new Vector3()
   const transform = new Matrix4()
   for (const { first, instances, start, plant } of draws) {
     const local = boxes.get(start)!
@@ -38,11 +39,30 @@ export function placedBoxes(boxes: Map<number, Box3>, { draws, values }: Placeme
         box.max.multiplyScalar(1.26)
         box.expandByPoint(root)
       }
-      // Give the shader margin at the frustum and mirror planes.
-      bounds.push(box.applyMatrix4(transform).expandByScalar(0.02))
+      // Keep the three half-axes. An axis-aligned world box can nearly
+      // double the apparent size of a tilted slab along a clip plane.
+      const center = box.getCenter(new Vector3()).applyMatrix4(transform)
+      box.getSize(half).multiplyScalar(0.5)
+      const x = new Vector3().setFromMatrixColumn(transform, 0).multiplyScalar(half.x)
+      const y = new Vector3().setFromMatrixColumn(transform, 1).multiplyScalar(half.y)
+      const z = new Vector3().setFromMatrixColumn(transform, 2).multiplyScalar(half.z)
+      const height = Math.abs(x.y) + Math.abs(y.y) + Math.abs(z.y)
+      bounds.push({ center, x, y, z, bottom: center.y - height, top: center.y + height })
     }
   }
   return bounds
+}
+
+type Bounds = ReturnType<typeof placedBoxes>[number]
+const padding = 0.02
+
+// Project the half-axes and the independent world-space wind allowance
+// onto the plane normal. Only a whole box on the far side can be rejected.
+function reaches(box: Bounds, n: Vector3, constant: number, margin: number) {
+  const d = n.dot(box.center) + constant
+  if (d >= 0) return true
+  const radius = Math.abs(n.dot(box.x)) + Math.abs(n.dot(box.y)) + Math.abs(n.dot(box.z))
+  return d + radius + margin * (Math.abs(n.x) + Math.abs(n.y) + Math.abs(n.z)) >= 0
 }
 
 // Upper bound in each axis of windBend, including flutter, the last
@@ -68,23 +88,40 @@ export class ScanView {
   private readonly selected: Uint16Array
   private readonly packed: Float32Array
   private readonly frustum = new Frustum()
-  private readonly test = new Box3()
+  private readonly horizontal = new Vector3()
   private readonly projection = new Matrix4()
   private previous?: { cull: boolean; mirror: boolean; margin: number; shrubs: number; foreground: number }
 
   constructor(
     private readonly source: Placements,
-    private readonly bounds: Box3[],
+    private readonly bounds: Bounds[],
   ) {
     this.draws = source.draws.map((d) => ({ ...d }))
     this.packed = new Float32Array(source.values.length)
     this.selected = new Uint16Array(source.values.length / 16)
   }
 
-  update(s: Settings, vp: Matrix4, mirror: boolean) {
-    const cull = linearProjection(s)
+  fork() {
+    return new ScanView(this.source, this.bounds)
+  }
+
+  private visible(box: Bounds, mirror: boolean, margin: number) {
+    if (mirror && box.top < -margin) return false
+    for (const { normal, constant } of this.frustum.planes) {
+      if (!reaches(box, normal, constant, margin)) return false
+      // scanFS discards submerged fragments. If a bank crosses the
+      // waterline, a hidden bottom corner alone cannot keep it visible.
+      if (mirror && box.bottom < margin && normal.y < 0 &&
+          !reaches(box, this.horizontal.copy(normal).setY(0), constant - normal.y * padding, margin))
+        return false
+    }
+    return true
+  }
+
+  update(s: Settings, vp: Matrix4 | undefined, mirror: boolean) {
+    const cull = !!vp && linearProjection(s)
     const { draws, values } = this.source
-    const { frustum, test, selected, packed } = this
+    const { frustum, selected, packed } = this
     const margin = s.foliage && cull ? plantMargin(s) : 0
     const shrubs = s.foliage ? Math.fround(s.shrubs / 100) : -1
     const foreground = s.foliage ? Math.fround(s.foreground) : -1
@@ -95,7 +132,11 @@ export class ScanView {
       last.margin === margin && last.shrubs === shrubs && last.foreground === foreground &&
       (!cull || this.projection.equals(vp))) return
     this.previous = { cull, mirror, margin, shrubs, foreground }
-    if (cull) frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)
+    if (cull) {
+      frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)
+      // clip() reflects world Y. Reflect each plane once instead of each box.
+      if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
+    }
     let count = 0
     let changed = false
     for (let d = 0; d < draws.length; d++) {
@@ -108,18 +149,7 @@ export class ScanView {
           const density = values[k + 13]!
           if (!s.foliage || Math.abs(density) > (density < 0 ? foreground : shrubs)) continue
         }
-        if (cull) {
-          test.copy(this.bounds[i]!)
-          if (plant) test.expandByScalar(margin)
-          if (mirror) {
-            // scanFS also discards everything strictly below water.
-            if (test.max.y < 0) continue
-            const y = test.max.y
-            test.max.y = -test.min.y
-            test.min.y = -y
-          }
-          if (!frustum.intersectsBox(test)) continue
-        }
+        if (cull && !this.visible(this.bounds[i]!, mirror, padding + (plant ? margin : 0))) continue
         if (selected[count] !== i + 1) {
           selected[count] = i + 1
           packed.set(values.subarray(k, k + 16), count * 16)

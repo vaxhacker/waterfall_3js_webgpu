@@ -3,7 +3,7 @@ section {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   overflow: hidden;
-  background-color: hsl(var(--tint) 5% / 0.33);
+  background-color: var(--desk-paper, hsl(var(--tint) 5% / 0.33));
 }
 header {
   display: flex;

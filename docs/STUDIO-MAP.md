@@ -1,0 +1,88 @@
+# WaterfallSim studio map
+
+**Choose a channel to see what makes its sound.** Click its name to open the rack or click the little EQ curve to jump to that device. The title above the rack names the channel. Scroll down the rack in signal order. Double-click a header to fold a device, or use its arrow with a keyboard or on a phone. Each channel remembers its own view.
+
+## What changes the scene?
+
+| Interaction | What happens |
+| --- | --- |
+| Open Apps, select a strip or unfold an editor | Changes the view. Audio stays as you left it. |
+| Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at 20%. |
+| Mute | Silences that strip and its sends. The source keeps its levels. |
+| Solo | Listen to an already active source. A silent or muted source stays silent. |
+| Set a device preset | Immediately recalls one device. The named owner and power state show where the change landed. |
+| Choose a Sound preset | Previews the scope of a mix-wide change. Apply commits that selection. This is the one broad transaction in the mixer. |
+| Change Master audio | Enables or disables playback. Generated music follows the scene, instruments and clock. Opening a rack never starts the audio context. |
+| Close a window | Keeps the sound, routing, colors and water settings. |
+
+## Four useful journeys
+
+**Get a chant into the mix.** Enable audio and make sure the simulation is playing. Select Chant and turn its Source on. Check that the channel is unmuted and no other channel is soloed. Now the source controls shape the voice. The tall fader sets direct level. Pan and the sends stay above it. Tempo, swing and root pitch live on Master.
+
+**Send a short pulse into space.** Start with a clearly audible sound such as a bell. Raise A Echo on that strip. The taps appear at the time shown on Return A. Raise B Reverb to hear the same source in the chosen room. The small Room knob is a shared send that bypasses the Return B channel processors. The room definition is edited once, on Return B.
+
+**Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
+
+**Find and compare an effect.** Click the curve on a source, either return or Master. Choose Mid/Side under Mode and Side under Edit curve. Drag a band while watching the analyzer. Use the EQ power switch to compare. This edits only that strip. Fold it and visit another channel. Click the original curve to return directly to its EQ.
+
+## Fixed signal chains
+
+| Rack | Processing from top to bottom | Destination |
+| --- | --- | --- |
+| Source | Instrument → Tape → EQ → Glue | Pan, then independent direct level, Room, A and B sends |
+| Return A | [Echo or Multitap](audio/MULTITAP.md) → Tape → EQ → Glue | Return level and pan into the mix, with optional shared Room send |
+| Return B | Reverb → Tape → EQ → Glue | Return level and pan into the mix, with optional shared Room send |
+| Master | Shared clock and sound settings, Tape → EQ → Glue → [Converter](audio/CONVERTER.md) → Limiter | Playback and recordings with audio |
+
+On wide mixers A, B and Master stay in view as you move between sources. On a narrow screen scroll the strip bank sideways. Master stays pinned. Glue can use a channel’s own signal or a separate detector. Its lookahead selector trades response time for advance warning of peaks. The output guard stays in place when the editable limiter is bypassed.
+
+## Which controls belong together?
+
+| Owner | Job |
+| --- | --- |
+| Simulation → Quick | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
+| Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
+| Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
+| Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
+| Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
+| Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
+| Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Drag the joystick and T-bar on the live picture. The distortion switch and video filter work independently. |
+| Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
+| Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
+| Apps → Orrery | Set celestial time, star direction, companion motion, eclipse and tide. Surface gravity is independent. |
+| Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
+| Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
+| Color | Edit scene-wide grade, material corrections, palette, tonal tints, mask and color EQ. |
+| Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
+| Macros | Move multiple scene controls together within the ranges of this scene’s assignments. |
+| Input | Test a microphone or an audio tab, set detector EQ and dynamics, then assign the incoming signal to controls. |
+| Mixer | Edit generative instruments, their effects, sends and output. Input permission stays in Input. |
+
+### Twenty sound sources
+
+The Apps menu and mixer can display the same instrument. Both use the same settings and sound engine. The strip owns level, output processing and sends. A separate window makes sense for a playable surface, a live diagram or a tool that is useful alongside a different channel.
+
+| Source | What to adjust first |
+| --- | --- |
+| Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
+| Recording | Apps → Field recorder. The dial sets loop level. The waveform follows playback and the two meters show dry peaks. |
+| Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
+| Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
+| Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
+| Drone | Pad level, drift and detune |
+| Choir | Vowel and level |
+| Bells | Strikes, hammer and width |
+| Metal | Resonant noise level |
+| Drums | Breaks and the hollow pulse |
+| Rings | Agate’s Euclidean rhythm, rotation and accents |
+| Chant | Vocal source, vowels and phrasing |
+| Synth | [Tiny Acid](audio/TINY-ACID.md) generates a bass pattern. Adjust slide, accent, rests and filter tone. |
+| Carrier | Divine Moment of Truth’s two pitches and beat offset |
+| Fire | Flame, timber, embers and crackle placement |
+| Steel pan | Strike a tuned note or raise the generative part |
+| Didgeridoo | Breath, register, drone and articulations |
+| SP1R1TB0X | Radio sweep, interference and noise |
+| AW-TEKHER11 | Interacting clocks, transients and feedback |
+| Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
+
+The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

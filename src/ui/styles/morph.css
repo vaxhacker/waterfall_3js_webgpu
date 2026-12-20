@@ -39,7 +39,7 @@ button {
 button:hover {
   color: var(--aqua);
 }
-recipe-buttons {
+preset-picker {
   display: block;
   margin: 6px 0 12px;
 }

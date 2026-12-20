@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict'
+
+// The interface fixture has no audio context. Feed meter values directly
+// while exercising the real Lit controls and their composed edit events.
+export async function checkReturnDevices(page) {
+  await page.evaluate(async () => {
+    const { defaults, palette, updateWindowStyle } = window.model
+    const host = document.createElement('main')
+    host.id = 'return-journey'
+    host.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(890px,100vw);max-height:100dvh;overflow:auto;z-index:500'
+    host.theme = theme => updateWindowStyle(host.style, { ...defaults, ...palette(theme), theme })
+    host.theme('Lagoon')
+    host.settings = {
+      ...defaults, audioLevel: 41, audioTapeALevel: -8, audioTapeBLevel: -11,
+      audioTapeASpeed: 7.5, audioMixFallsTapeB: -11, audioTapeAMid: 4, audioTapeABypass: 1,
+    }
+    host.show = async (tag, track) => {
+      const device = document.createElement(tag)
+      device.pins = []
+      device.running = device.enabled = true
+      device.settings = host.settings
+      if (track) device.track = track
+      host.replaceChildren(device)
+      host.scrollTop = 0
+      await device.updateComplete
+    }
+    host.writes = []
+    host.commands = []
+    host.addEventListener('get-audio', e => e.detail({
+      limiter: { state: 'active', reduction: 3.2, input: 0.45, left: 0.205, right: 0.12 },
+      meterLevels: () => [0.18, 0.29], tapeMeter: () => undefined,
+    }))
+    host.addEventListener('tune', ({ detail }) => {
+      host.writes.push(detail)
+      host.settings = host.firstElementChild.settings = { ...host.settings, ...detail }
+    })
+    for (const event of ['toggle-audio', 'map-lfo', 'pin-setting'])
+      host.addEventListener(event, ({ detail }) => host.commands.push([event, detail]))
+    document.body.append(host)
+    await host.show('echo-device')
+  })
+  const panel = page.locator('#return-journey')
+  const show = (name, track) => panel.evaluate((el, args) => el.show(...args), [name, track])
+  const read = key => panel.evaluate((el, field) => el.settings[field], key)
+  const writes = () => panel.evaluate(el => el.writes.length)
+  const last = () => panel.evaluate(el => el.writes.at(-1))
+  const role = (kind, name) => panel.getByRole(kind, { name, exact: true })
+  const power = name => role('switch', name)
+  const dial = name => role('slider', name)
+  async function load(subject, name, scope) {
+    const pick = role('combobox', `${subject} preset`)
+    const changes = await writes()
+    assert.equal(await role('button', `Apply ${subject} preset`).count(), 0)
+    await pick.selectOption({ label: name })
+    assert.equal(await writes(), changes + 1)
+    assert.equal(await pick.inputValue(), name)
+    assert.ok(Object.keys(await last()).every(key => key.startsWith(scope)))
+    await pick.selectOption({ label: name })
+    assert.equal(await writes(), changes + 1)
+  }
+  async function layout() {
+    const overflow = await panel.evaluate(async (el) => {
+      const device = el.firstElementChild
+      const result = []
+      for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
+        el.theme(theme)
+        for (const width of [1080, 900, 716, 650, 600, 410, 390, 354, 320, 303, 270, 242]) {
+          el.style.width = `${width}px`
+          const faces = device.shadowRoot.querySelectorAll('.chassis, .bank, .screen, .signal, .pattern, device-strip, flow-slider')
+          const origin = () => device.shadowRoot.querySelector('.bank').getBoundingClientRect().top
+          const top = origin()
+          for (const patch of [
+            { audioMixFallsTapeA: -14, audioLimiterBypass: 0, audioReturnEchoMs: 950, audioReturnEchoBeats: 12 },
+            { audioTapeBSolo: 1, audioLimiterBypass: 0, audioReturnEchoMs: 0, audioReturnEchoBeats: 0 },
+            {},
+          ]) {
+            device.settings = { ...el.settings, ...patch }
+            await device.updateComplete
+            for (const node of [device, ...faces]) {
+              if (node.scrollWidth > node.clientWidth + 1)
+                result.push([theme, width, node.param ?? node.className, node.clientWidth, node.scrollWidth])
+            }
+            if (Math.abs(origin() - top) > 1) result.push([theme, width, 'vertical shift', origin() - top])
+          }
+        }
+      }
+      el.style.width = 'min(890px,100vw)'
+      el.theme('Lagoon')
+      return result
+    })
+    assert.deepEqual(overflow, [])
+  }
+  try {
+    assert.equal(await writes(), 0)
+    assert.equal(await power('Echo').getAttribute('aria-checked'), 'true')
+    assert.match(await panel.locator('.status').innerText(), /send to A/)
+    await load('Return A Echo', 'Slapback', 'audioReturnEcho')
+    assert.equal(await read('audioReturnEchoMs'), 86)
+    assert.match(await role('status', 'Total echo time').innerText(), /86/)
+    await dial('Offset').press('ArrowRight')
+    assert.equal(await read('audioReturnEchoMs'), 87)
+    assert.equal(await role('combobox', 'Return A Echo preset').inputValue(), '')
+    await role('button', 'Edit value · Feedback').click()
+    await panel.getByLabel('Exact value · Feedback').fill('21.375')
+    await panel.getByLabel('Exact value · Feedback').press('Enter')
+    await role('button', 'LFO B · Feedback').click()
+    await role('button', 'Pin Bounce').click()
+    await power('Echo').press('Space')
+    assert.deepEqual(await last(), { audioReturnEchoBypass: 1 })
+    await power('Echo').click()
+    assert.equal(await read('audioReturnEchoFeedback'), 21.375)
+    assert.equal(await read('audioMixFallsTapeA'), -60)
+    await layout()
+
+    await show('tape-studio', 'TapeA')
+    await power('Tape').click()
+    assert.deepEqual(await last(), { audioTapeAHeadBypass: 1 })
+    assert.equal(await read('audioTapeABypass'), 1)
+    assert.equal(await read('audioTapeASpeed'), 7.5)
+    assert.equal(await read('audioTapeBHeadBypass'), 0)
+    await load('Return A tape', 'Pocket tape', 'audioTapeA')
+    assert.equal(await read('audioTapeAHeadBypass'), 0)
+    assert.equal(await read('audioTapeAMid'), 4)
+    assert.equal(await read('audioTapeALevel'), -8)
+    await show('reverb-device')
+    const space = await read('audioRoom')
+    await power('Reverb').click()
+    assert.deepEqual(await last(), { audioReturnReverbBypass: 1 })
+    assert.equal(await read('audioRoom'), space)
+    assert.match(await panel.locator('.signal').innerText(), /Bypassed/)
+    await load('Reverb', 'Studio plate', 'audio')
+    assert.equal(await read('audioReturnReverbBypass'), 0)
+    assert.equal(await read('audioMixFallsTapeB'), -11)
+    assert.equal(await read('audioTapeBLevel'), -11)
+
+    await show('limiter-device')
+    assert.equal(await power('Limiter').getAttribute('aria-checked'), 'false')
+    await load('Master limiter', 'Short strikes', 'audioLimiter')
+    assert.equal(await role('meter', 'Limiter gain reduction').getAttribute('aria-valuenow'), '3.2')
+    await dial('Ceiling').press('ArrowLeft')
+    assert.equal(await read('audioLimiterCeiling'), -12.1)
+    await power('Limiter').click()
+    assert.deepEqual(await last(), { audioLimiterBypass: 1 })
+    assert.equal(await read('audioLimiterCeiling'), -12.1)
+    assert.equal(await role('meter', 'Limiter gain reduction').getAttribute('aria-valuenow'), '0.0')
+    assert.equal(await read('audioLevel'), 41)
+    assert.equal(await read('audioGlueMix'), 0)
+    assert.deepEqual(await panel.evaluate(el => el.commands), [
+      ['map-lfo', { key: 'audioReturnEchoFeedback', bit: 2 }], ['pin-setting', 'audioReturnEchoCross'],
+    ])
+    await layout()
+    console.log('Echo, Reverb, Tape and Limiter power, presets, precise entry, meters and compact widths passed')
+  } finally {
+    await panel.evaluate(el => el.remove())
+  }
+}

@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
 
 // Exercise the same DSP and FFT tap as the UI. Opposite-polarity stereo
-// catches accidentally analysing a mono sum. The second half bypasses the
-// filters without silencing the room or disturbing the channel balance.
-export async function checkChannelTone(page, source) {
-  const report = await page.evaluate(async (source) => {
+// catches accidentally analysing a mono sum. Bypass the legacy filters,
+// then switch the running strip to a 1.4 Mid/Side curve. The side-only
+// 820 Hz tone must receive both the +5 dB bell and the width multiplier.
+export async function checkChannelTone(page, source, strips) {
+  const rates = [32000, 44100, 48000]
+  const report = await page.evaluate(async ({ source, rates }) => {
     const { channelPoints, toneCurve, mixKey, mixerDefaults, mixerBuses, audioNodes, createMixer } =
       await import('data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(source))))
     const frequencies = [60, 820, 8200]
     const results = []
-    for (const rate of [32000, 44100, 48000]) {
-      const samples = rate
+    for (const rate of rates) {
+      const samples = rate * 1.5
       for (const { id } of mixerBuses) {
         const ctx = new OfflineAudioContext(4, samples, rate)
         const nodes = audioNodes(ctx)
@@ -39,8 +41,11 @@ export async function checkChannelTone(page, source) {
         const l = data.getChannelData(0),
           r = data.getChannelData(1)
         for (let n = 0; n < samples; n++) {
-          for (const f of frequencies) l[n] += 0.035 * Math.sin((2 * Math.PI * n * f) / rate)
-          r[n] = -l[n]
+          for (const f of frequencies) {
+            const tone = 0.035 * Math.sin((2 * Math.PI * n * f) / rate)
+            l[n] += tone
+            r[n] += n < rate || f === 820 ? -tone : tone
+          }
         }
         const src = ctx.createBufferSource()
         src.buffer = data
@@ -50,15 +55,28 @@ export async function checkChannelTone(page, source) {
         desk.spectrum(id, values)
         src.start()
         const half = ctx.suspend(0.5)
+        const split = ctx.suspend(1)
         const rendering = ctx.startRendering()
         await half
         desk.spectrum(id, values)
         const height = Math.max(...values)
         desk.update({ ...setting, [mixKey(id, 'Bypass')]: 1 })
         await ctx.resume()
+        await split
+        desk.update({
+          ...mixerDefaults,
+          [mixKey(id, 'Room')]: -6,
+          ['audioFx' + id + 'EqMode']: 1,
+          ['audioFx' + id + 'EqWidth']: 122,
+          ['audioFx' + id + 'EqTrim']: -3,
+          ['audioFx' + id + 'EqSideCHz']: 820,
+          ['audioFx' + id + 'EqSideCGain']: 5,
+        })
+        await ctx.resume()
         const buffer = await rendering
         let error = 0,
-          flatError = 0
+          flatError = 0,
+          splitError = 0
         for (let out = 0; out < 4; out++) {
           const pcm = buffer.getChannelData(out)
           for (const [index, f] of frequencies.entries()) {
@@ -74,23 +92,31 @@ export async function checkChannelTone(page, source) {
             }
             error = Math.max(error, Math.abs(read(rate / 5) - expected[index]))
             flatError = Math.max(flatError, Math.abs(read(rate * 0.8)))
+            const target = -3 + (f === 820 ? 5 + 20 * Math.log10(1.22) : 0)
+            splitError = Math.max(splitError, Math.abs(read(rate * 1.3) - target))
           }
         }
-        results.push({ id, rate, error, flatError, height })
+        results.push({ id, rate, error, flatError, splitError, height })
       }
     }
     return results
-  }, source)
-  assert.equal(report.length, 45)
+  }, { source, rates })
+  assert.deepEqual(
+    report.map(({ rate, id }) => [rate, id]),
+    rates.flatMap((rate) => strips.map(({ id }) => [rate, id])),
+    'Every strip must render once at each sample rate',
+  )
   for (const test of report) {
-    assert.ok(test.error < 0.04 && test.flatError < 0.015, JSON.stringify(test))
+    assert.ok(test.error < 0.04 && test.flatError < 0.015 && test.splitError < 0.04, JSON.stringify(test))
     assert.ok(test.height > 0.12 && test.height <= 1, JSON.stringify(test))
   }
   const worst = (key) => Math.max(...report.map((entry) => entry[key])).toFixed(6)
   console.log(
-    `Channel EQ ${report.length / 3} strips × 3 rates × stereo dry and room · max error dB`,
+    `Channel EQ ${strips.length} strips × ${rates.length} rates × stereo dry and room · max error dB`,
     worst('error'),
     'bypass',
     worst('flatError'),
+    'Mid/Side',
+    worst('splitError'),
   )
 }

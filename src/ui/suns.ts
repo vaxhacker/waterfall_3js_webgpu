@@ -4,8 +4,18 @@ export const solarBank: ParameterBankSpec = {
   title: 'stellar systems',
   base: suns.defaults,
   recipes: sunRecipes,
-  help: 'Add light from up to two companions. The primary sun sets the shadow direction. Each disc follows its own bearing and altitude.',
-  fields: ['sunBPower', 'sunBAzimuth', 'sunBAlt', 'sunBSize', 'sunBHue', 'sunBTint', 'sunBHalo', 'sunBSpill'],
+  help: 'Each sun lights its own halo and spray bow. The main sun casts shadows. Tracking needs Orrery. At 1× the disc moves with the stars from its day-zero position.',
+  fields: [
+    'sunBPower',
+    'sunBAzimuth',
+    'sunBAlt',
+    'sunBSize',
+    'sunBHue',
+    'sunBTint',
+    'sunBHalo',
+    'sunBSpill',
+    'sunBTrack',
+  ],
   groups: [
     {
       title: 'Third star',
@@ -18,6 +28,7 @@ export const solarBank: ParameterBankSpec = {
         'sunCTint',
         'sunCHalo',
         'sunCSpill',
+        'sunCTrack',
       ],
     },
   ],

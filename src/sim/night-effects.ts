@@ -210,6 +210,7 @@ export const nightRecipes = {
   },
 } satisfies Record<string, Partial<Settings>>
 export function nightUniforms(s: Settings) {
+  const effects = s.saverBypass ? night.defaults : s
   const rad = Math.PI / 180
   return [
     s.codeHue * rad,
@@ -224,21 +225,21 @@ export function nightUniforms(s: Settings) {
     s.codeArc,
     s.codePulse,
     s.codeDream,
-    s.lattice,
-    s.tunnelDepth,
-    s.tunnelSides,
-    s.tunnelTwist,
-    s.ribbons,
-    s.ribbonBands,
-    s.ribbonSpread,
-    s.ribbonWidth,
-    s.aquarium,
-    s.tankSize,
-    s.tankShoals,
-    s.tankBubbles,
-    s.saverHue * rad,
-    s.saverRainbow,
-    s.saverSpin * rad,
-    s.saverOrigin,
+    effects.lattice,
+    effects.tunnelDepth,
+    effects.tunnelSides,
+    effects.tunnelTwist,
+    effects.ribbons,
+    effects.ribbonBands,
+    effects.ribbonSpread,
+    effects.ribbonWidth,
+    effects.aquarium,
+    effects.tankSize,
+    effects.tankShoals,
+    effects.tankBubbles,
+    effects.saverHue * rad,
+    effects.saverRainbow,
+    effects.saverSpin * rad,
+    effects.saverOrigin,
   ]
 }

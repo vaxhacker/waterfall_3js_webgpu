@@ -1,17 +1,17 @@
-import { stops, zoneLabels, zones, type Stop, type Zone } from '../sim/zones'
+import { stops, zoneLabels } from '../sim/zones'
 import { areas, measure, sources, type Area, type Source } from '../sim/eyedropper'
 import { ProbeAim, pinOffset, placeProbe } from './probe-aim'
 import './probe-loupe'
 import type { ColorPick, ProbeTransfer } from './color-console'
 import probeStyles from './styles/probe.css'
 import { foundation } from './foundation'
-import './color'
+import {beginCopy} from './clipboard'
+import './material-edit'
 import './performance-pad'
 import { mixKey, mixerBuses, type Bus } from '../sim/mixer'
 import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
 import type { Settings } from '../sim/settings'
-import { focusPatch } from '../sim/close-focus'
 import { emit } from './fields'
 import { icon } from './icons'
 
@@ -25,16 +25,18 @@ const areaHelp = 'Sample one pixel or average a square in linear light. Pixels b
 export class SceneProbe extends LitElement {
   static override properties = {
     reading: { attribute: false },
+    base: { attribute: false },
+    endpoint: {},
     pinned: { type: Boolean },
     sampling: { type: Boolean },
     dosing: { type: Boolean },
+    focusing: {type:Boolean},
     compact: { type: Boolean },
     destination: {},
     source: { state: true },
     area: { state: true },
     mark: { state: true },
-    zone: { state: true },
-    stop: { state: true },
+    copied: { state: true },
     settings: { attribute: false },
     listen: { attribute: false },
     playing: { type: Boolean },
@@ -42,15 +44,18 @@ export class SceneProbe extends LitElement {
   }
   declare reading: Reading | undefined
   declare pinned: boolean
+  declare base?: Settings
+  declare endpoint?: string
+  private original?: Settings
   declare sampling: boolean
   declare dosing: boolean
+  declare focusing: boolean
   declare compact: boolean
   declare destination: string
   declare source: Source
   declare area: Area
   declare private mark: number
-  declare private zone: Zone | ''
-  declare stop: Stop
+  declare private copied: string
   declare settings: Settings
   declare listen: (bus: Bus) => (() => void) | undefined
   declare playing: boolean
@@ -64,9 +69,8 @@ export class SceneProbe extends LitElement {
     super()
     this.source = 'Display'
     this.area = 1
-    this.stop = 3
     this.mark = -1
-    this.zone = ''
+    this.copied = ''
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -80,12 +84,13 @@ export class SceneProbe extends LitElement {
   protected override shouldUpdate(changed: Map<PropertyKey, unknown>) {
     // The main UI can publish live settings at 30 Hz. Hover only needs
     // the sampled pixels and choices, never the mixer and inspector.
-    return this.pinned || ['pinned', 'reading', 'area', 'source', 'sampling', 'dosing', 'compact', 'destination'].some(k => changed.has(k))
+    return this.pinned || ['pinned', 'reading', 'area', 'source', 'sampling', 'dosing', 'focusing', 'compact', 'destination'].some(k => changed.has(k))
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
-    if (changed.has('pinned') && this.pinned && this.reading) {
+    if ((changed.has('pinned') || changed.has('reading') || changed.has('endpoint')) && this.pinned && this.reading) {
+      this.original=this.base??this.settings
       this.mark = -1
-      this.zone = this.reading.from ? '' : this.reading.zone ?? 'Sheet'
+      this.copied = ''
     }
   }
   protected override updated(changed: Map<PropertyKey, unknown>) {
@@ -93,6 +98,13 @@ export class SceneProbe extends LitElement {
     if (this.returning && changed.has('reading') && this.reading) {
       this.removeAttribute('away')
       this.returning = false
+    }
+    if (this.pinned && this.reading && ['pinned', 'area', 'source', 'mark', 'reading'].some(key => changed.has(key))) {
+      this.copied = ''
+      const {hex,ramp} = this.selection(this.reading)
+      // Keep a sample for an explicit later use in Color. This is a read,
+      // never a scene edit or a command to open another window.
+      emit(this,'sample-ready',{hex,ramp})
     }
     if (changed.has('pinned') && this.pinned) {
       const focused = (this.getRootNode() as Document | ShadowRoot).activeElement
@@ -198,6 +210,8 @@ export class SceneProbe extends LitElement {
     return { hex, target, ...(ramp ? { ramp } : {}) }
   }
   private monitor(id: NonNullable<Reading['audio']>) {
+    // Listening is momentary. Starting audio or changing routing belongs in Mixer.
+    if(!this.playing||this.paused||!this.listen)return nothing
     const s = this.settings
     const channel = mixerBuses.find((strip) => strip.id === id)!
     const muted = s[mixKey(id, 'Mute')] >= 0.5
@@ -207,42 +221,30 @@ export class SceneProbe extends LitElement {
       'Hear the ' +
       channel.name +
       ' channel, including its effects. Other channels fade back in when you release. The mixer keeps your mutes and solos.'
-    const cause = muted ? 'muted' : silent ? 'sources at zero' : closed ? 'level and send closed' : ''
-    return html`<div class="listen">
-      ${
-        cause
-          ? html`<span>${channel.name} · ${cause}</span>`
-          : this.paused
-            ? html`<span>Resume to hear ${channel.name}</span>`
-            : !this.playing
-              ? html`<button type="button" aria-description="Enable the scene soundtrack so you can listen to ${channel.name} in isolation."
-          @click=${() => emit(this, 'start-sound', null)}>${icon('sound', 15)} Enable sound</button>`
-              : html`<performance-pad momentary .label=${'Hold to hear ' + channel.name} .hint=${hint} .preview=${() => this.listen(id)}></performance-pad>`
-      }
-      <button type="button" aria-label="Open ${channel.name} in Mixer" aria-description="Edit this channel in the Mixer."
-        @click=${() => emit(this, 'open-mixer', silent ? channel.sources[0] : mixKey(id, muted ? 'Mute' : 'Dry'))}>Mixer</button>
-    </div>`
+    if (muted || silent || closed) return nothing
+    return html`<performance-pad momentary .label=${'Hold to hear ' + channel.name} .hint=${hint} .preview=${() => this.listen(id)}></performance-pad>`
   }
   private choices() {
     return html`<div class="choices" role="group" aria-label="Sample source and area">
-      ${sources.map((name) => html`<button type="button" aria-pressed=${this.source === name}
-          data-tip=${sourceHelp[name]} aria-description=${sourceHelp[name]}
-          @click=${() => {
-            this.source = name
-            if (!this.pinned) emit(this, 'aim-focus', null)
-          }}>${name}</button>`)}
+      <select aria-label="Sample source" data-tip=${sourceHelp[this.source]} aria-description=${sourceHelp[this.source]}
+        @change=${(e:Event)=>{
+          this.source = (e.currentTarget as HTMLSelectElement).value as Source
+          if (!this.pinned) emit(this,'aim-focus',null)
+        }}>
+        ${sources.map(name=>html`<option .selected=${this.source===name}>${name}</option>`)}
+      </select>
       <select aria-label="Sample area" aria-description=${areaHelp} data-tip=${areaHelp}
         @change=${(e: Event) => {
           this.area = Number((e.currentTarget as HTMLSelectElement).value) as Area
           if (!this.pinned) emit(this, 'aim-focus', null)
         }}>
-        ${areas.map((n) => html`<option value=${n} ?selected=${this.area === n}>${areaName(n)}</option>`)}
+        ${areas.map((n) => html`<option value=${n} .selected=${this.area === n}>${areaName(n)}</option>`)}
       </select>
     </div>`
   }
   private closeButton(onPin = false) {
-    const label = this.dosing ? 'Cancel dye pick' : this.sampling ? 'Cancel color pick' : 'Close probe'
-    const hint = this.dosing ? 'Keep the existing dye source and pigments.' : this.sampling ? 'Return to Color and keep the previous sample.' : 'Leave the probe and restore the workspace.'
+    const label = this.focusing ? 'Cancel lens pick' : this.dosing ? 'Cancel dye pick' : this.sampling ? 'Cancel color pick' : 'Close probe'
+    const hint = this.focusing ? 'Return to Lens & bokeh without changing the shot.' : this.dosing ? 'Keep the existing dye source and pigments.' : this.sampling ? 'Return to Color and keep the previous sample.' : 'Leave the probe and restore the workspace.'
     return html`<button type="button" aria-label=${label}
       aria-keyshortcuts=${onPin ? nothing : 'Escape'} aria-description=${hint} data-tip=${hint}
       @click=${() => emit(this, 'cancel-pick', null)}>${icon('close', 15)}${onPin ? nothing : this.compact ? 'Close' : 'Esc'}</button>`
@@ -260,56 +262,38 @@ export class SceneProbe extends LitElement {
       <small>${this.sampling ? this.destination : 'Tap to pin · Hold to inspect · Drag for a ramp'}</small>
     </div>`
   }
-  private transfers(hex: string, ramp: string[] | undefined, index: number) {
-    const send = (transfer: ProbeTransfer) => emit(this, 'send-color', transfer)
-    const zone = this.zone
-    const destination = zone ? zoneLabels[zone] + ' only' : 'the current palette sends'
-    const replace = `Replace the palette with ${ramp ? 'five colors' : hex} and use it on ${destination}. ` +
-      (zone ? 'This sets the other six palette sends to zero. ' : '') + 'Undo in Color.'
-    return html`<div class="transfers">
-      ${ramp ? html`<div class="ramp" role="group" aria-label="Sampled ramp" style=${this.gradient(ramp)}>
+  private async copy(value:string, text:string){
+    try {
+      beginCopy()
+      await navigator.clipboard.writeText(value)
+      this.copied = text
+    } catch {
+      this.copied = value
+    }
+  }
+  private sampleTools(hex:string,ramp:string[]|undefined,index:number) {
+    return html`<div class="sample-tools">
+      <button type="button" aria-description="Copy the sampled color without changing any material."
+        @click=${()=>this.copy(hex,'HEX copied')}>Copy HEX</button>
+      ${ramp?html`<button type="button" aria-description="Copy five colors and their positions for the Palette editor."
+        @click=${()=>this.copy(ramp.map((color,i)=>color+' '+i*25+'%').join(', '),'Ramp copied')}>Copy ramp</button>`:nothing}
+      <output>${this.copied}</output>
+    </div>
+    ${ramp?html`<div class="ramp" role="group" aria-label="Sampled ramp" style=${this.gradient(ramp)}>
         ${ramp.map((color, i) => html`<button type="button" aria-pressed=${i === index}
           aria-label=${'Sample ' + (i + 1) + ' · ' + color}
-          aria-description="Inspect this mark and use it for a tint, stop or EQ band. The surface reading stays at the release point."
+          aria-description="Read this swatch. The surface stays at the end of the sample."
           @click=${() => this.mark = i}><i style=${'background:' + color}></i>${i + 1}</button>`)}
-      </div>` : nothing}
-      <div class="row">
-        <button type="button" aria-description="Center the selected Color EQ band on this sample. Gray samples open Neutrals."
-          @click=${() => send({ hex, target: 'band' })}>Send to Color EQ</button>
-        <select aria-label="Palette stop" aria-description="Choose one stop. Its existing position stays in place."
-          @change=${(e: Event) => this.stop = Number((e.currentTarget as HTMLSelectElement).value) as Stop}>
-          ${stops.map((id) => html`<option value=${id} ?selected=${id === this.stop}>Stop ${id}</option>`)}
-        </select>
-        <button type="button" aria-label=${'Set stop ' + this.stop} aria-description="Set the stop and restore it if omitted."
-          @click=${() => send({ hex, target: 'stop', stop: this.stop })}>Set</button>
-      </div>
-      <div class="row">
-        <select aria-label="Palette destination" aria-description="Choose the only material that will receive the new palette."
-          @change=${(e: Event) => this.zone = (e.currentTarget as HTMLSelectElement).value as Zone | ''}>
-          ${ramp ? html`<option value="" ?selected=${!zone}>Keep sends</option>` : nothing}
-          ${zones.map((id) => html`<option value=${id} ?selected=${id === zone}>${zoneLabels[id]}</option>`)}
-        </select>
-        <button type="button" aria-description=${replace} data-tip=${replace}
-          @click=${() => send({
-            hex, target: zone ? 'zone' : 'stop', ...(zone ? { zone } : {}), ...(ramp ? { ramp } : {}),
-          })}>${ramp ? 'Use ramp' : 'Tint zone'}</button>
-      </div>
-      <small>${zone ? 'Only this zone gets the new palette.' : 'Replaces palette and keeps sends.'} Undo in Color.</small>
-    </div>`
+      </div>`:nothing}`
   }
   private gradient(colors: readonly string[]) {
     return 'background:linear-gradient(90deg in srgb-linear,' + colors.join(',') + ')'
   }
-  private materials(p: Reading) {
-    const weights = p.materials ?? (p.zone ? [{ zone: p.zone, amount: 0 }] : [])
-    if (!weights.length) return nothing
-    return html`<div class="materials" role="group" aria-label="Effect coverage">
-      ${weights.slice(0, 2).map(({ zone, amount }) => html`<button class="focus"
-        type="button" data-tip=${p.materials ? 'Edit this material in Color. Coverage is measured before screen effects.' :
-          'Edit the estimated surface in Color. Transparent layers may reveal the object behind them.'}
-        @click=${() => emit(this, 'edit-zones', 'zone' + zone + 'Blend')}>
-        ${icon('layers', 14)} ${p.materials ? zoneLabels[zone] + ' · ' + Math.round(amount * 100) + '%' : '≈ ' + zoneLabels[zone]}
-      </button>`)}
+  private materials(p:Reading){
+    const weights=p.materials
+    if(!weights?.length) return nothing
+    return html`<div class="materials" data-tip="Material coverage at the pinned pixel, measured before screen effects.">
+      ${weights.slice(0,2).map(({zone,amount})=>zoneLabels[zone]+' '+Math.round(amount*100)+'%').join(' · ')}
     </div>`
   }
   protected override render() {
@@ -336,53 +320,30 @@ export class SceneProbe extends LitElement {
           aria-label="Pinned scene probe" @keydown=${this.pinKey}
         >
           <header>
-            <h2>${icon('probe', 17)}<span>${ramp ? 'Sampled ramp' : p.label}</span></h2>
-            <button type="button" aria-description="Return to the live probe. Press Escape again to close."
+            <h2>${icon('probe', 17)}<span>${ramp ? 'Sampled ramp' : p.label}</span><i class="compact-swatch" style="background:${hex}"></i></h2>
+            <button type="button" aria-keyshortcuts="Escape"
               @click=${() => emit(this, 'unpin', null)}>Unpin</button>
             ${this.closeButton(true)}
           </header>
           <article>
-            ${this.choices()}
             <div class="sample" role="status">${loupe}
               <div>${color}
-                <small>${pixel}${hdr}</small>
+                <small>Original · ${pixel}${hdr}</small>
                 ${sample ? html`<small data-tip="Linear RGB in multiples of reference white, before conversion to HEX.">
                   RGB · ${sample.rgb.map((v) => +v.toFixed(3)).join(' ')}
                 </small>` : nothing}
               </div>
             </div>
-            ${this.transfers(hex, ramp, index)}
+            ${p.zone?html`<material-edit .zone=${p.zone} .settings=${this.settings} .endpoint=${this.endpoint}
+              .base=${this.base} .original=${this.original} .coverage=${p.materials?.[0]?.amount} .height=${['Stone','Plants','Props'].includes(p.zone) && (!p.materials?.length || p.materials[0]!.amount>=.95) ? p.world?.[1] : undefined}></material-edit>`:nothing}
+            ${this.choices()}
+            ${this.sampleTools(hex,ramp,index)}
             <div class="detail">
               ${ramp ? html`<strong>End · ${p.label}</strong> · ${p.detail}` : html`<strong>${p.detail}</strong>`}<br/>${p.position}
             </div>
             ${this.materials(p)}
-            ${p.dye && !this.settings.dyeHold ? html`<button class="focus" type="button"
-              aria-description="Move the source here and release a pulse. If dye is off, start in Manual. Adjust the feed in Fluid."
-              @click=${() => emit(this, 'pick-dye', p.dye)}>Drop dye here</button>` : nothing}
-            ${
-              p.focalPlane === undefined
-                ? nothing
-                : html`<button
-                    class="focus"
-                    type="button"
-                    aria-description="Set focus to the probed surface and stop the focus pull. Transparent layers use an estimate."
-                    @click=${() => emit(this, 'tune', focusPatch(this.settings, p.focalPlane!))}
-                  >
-                    Focus here · ${p.focalPlane.toFixed(2)} m
-                  </button>`
-            }
-            ${
-              p.closeup
-                ? html`<button class="focus" type="button"
-              aria-description="Place a 100 mm lens at one eighth life size on the selected surface. Adjust Lens & bokeh to refine. Transparent surfaces use estimated depth."
-              @click=${() => {
-                emit(this, 'tune', p.closeup)
-                emit(this, 'unpin', null)
-              }}>Macro here · 1∶8</button>`
-                : nothing
-            }
             ${p.audio ? this.monitor(p.audio) : nothing}
-            <color-studio .settings=${this.settings} .sample=${{ ...p, hex }} .ramp=${ramp}></color-studio>
+
           </article>
         </section>`
     }

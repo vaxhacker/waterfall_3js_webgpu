@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { ScopeReader } from '../gpu/color-scope'
-import { bandEnabled, bands, bandWeight, soloed, type Band, type GradeSettings } from '../sim/zones'
+import type { ScopeFeed } from './color-scope'
+import { bandEnabled, bands, bandSampler, soloed, type Band, type GradeSettings } from '../sim/zones'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import './color-scope'
@@ -16,12 +16,14 @@ const unit = (name: Axis) => (name === 'Brightness' ? ' EV' : name === 'Shift' ?
 const at = (v: number) => 50 - 35 * limit(v, -1, 1)
 const tone = (h: number) => `hsl(${h} 93% 64%)`
 const hueAxis = [0, 60, 120, 180, 240, 300, 360]
+const grid = Array.from({ length: 361 }, (_, i) => i)
+const labels = grid.map((h) => h.toFixed(4))
 
 function contours(s: GradeSettings, shape: number[]) {
   // Include every peak and both shoulders even for a two-degree band
   // centered halfway between grid lines. The response follows the same
   // knots, including feathered edges that wrap around red.
-  const points = new Set(Array.from({ length: 361 }, (_, i) => i))
+  const points = new Set(grid)
   for (const id of bands) {
     const center = s[`eq${id}Center`]
     const radius = s[`eq${id}Width`] / 2
@@ -34,12 +36,18 @@ function contours(s: GradeSettings, shape: number[]) {
     }
   }
   const hues = [...points].sort((a, b) => a - b)
-  const x = hues.map((h) => h.toFixed(4))
+  const x = hues.map((h) => labels[h] ?? h.toFixed(4))
+  // Share horizontal path commands across the eight bands. Keep the
+  // intermediate vertices here so dash spacing on muted bands stays exact.
+  const horizontal = x.map((h) => 'H' + h)
   const traces = bands.map((id) => {
-    const weights = Float32Array.from(hues, (h) => bandWeight(s, id, h))
+    const sample = bandSampler(s, id)
+    const weights = new Float32Array(hues.length)
     const path = ['M0 100']
     for (let i = 0; i < weights.length; i++) {
-      path.push('L' + x[i] + ' ' + (100 - 67 * weights[i]!).toFixed(2))
+      weights[i] = sample(hues[i]!)
+      if (i && weights[i] === weights[i - 1]) path.push(horizontal[i]!)
+      else path.push('L' + x[i] + ' ' + (100 - 67 * weights[i]!).toFixed(2))
     }
     return { id, weights, path: path.join('') + 'L360 100Z' }
   })
@@ -61,14 +69,14 @@ export class ColorPlot extends LitElement {
     settings: { attribute: false },
     selected: { type: Number },
     axis: {},
-    reader: { attribute: false },
+    feed: { attribute: false },
     sampleHue: { type: Number },
   }
   static override styles = [...foundation, styles]
   declare settings: GradeSettings
   declare selected: Band | 0
   declare axis: Axis
-  declare reader?: ScopeReader
+  declare feed?: ScopeFeed
   declare sampleHue?: number
   private drag: Drag | undefined
   private geometry?: ReturnType<typeof contours>
@@ -153,21 +161,26 @@ export class ColorPlot extends LitElement {
     const cached = this.geometry
     if (!cached || shape.some((value, i) => value !== cached.shape[i])) this.geometry = contours(s, shape)
     const { x, traces } = this.geometry!
+    const mix = s.gradeBypass ? 0 : (s.eqMix * s.gradeMix) / 10000
     const sum = new Float32Array(x.length)
     const shapes = traces.map(({ id, weights, path }) => {
       const on = bandEnabled(s, id, solo)
       const amount = on ? s[`eq${id}Amount`] / 100 : 0
       const gain = s[`eq${id}${this.axis}`] / scale(this.axis)
-      if (gain && amount) {
+      if (mix && gain && amount) {
         for (let i = 0; i < weights.length; i++) sum[i] = sum[i]! + weights[i]! * gain * amount
       }
       const cls = on ? (id === this.selected ? 'band active' : 'band') : 'band muted'
       return svg`<path class=${cls} style=${'color:' + tone(s[`eq${id}Center`])}
         d=${path}/>`
     })
-    const mix = s.gradeBypass ? 0 : (s.eqMix * s.gradeMix) / 10000
-    const response = Array.from(sum, (v, j) => x[j] + ',' + at(v * mix).toFixed(2)).join(' ')
-    return svg`${shapes}<polyline class="response" points=${response}/>`
+    const response = []
+    for (let i = 0; i < sum.length; i++) {
+      // The solid sum only needs the endpoints of horizontal spans.
+      if (sum[i] === sum[i - 1] && sum[i] === sum[i + 1]) continue
+      response.push(x[i] + ',' + at(sum[i]! * mix).toFixed(2))
+    }
+    return svg`${shapes}<polyline class="response" points=${response.join(' ')}/>`
   }
   private handle(id: Band, solo: boolean) {
     const s = this.settings
@@ -225,7 +238,7 @@ export class ColorPlot extends LitElement {
     return html`<div class="display">
       <div class="legend">
         <span class="response-key"></span>${this.axis === 'Shift' ? 'Hue shift' : this.axis}
-        <color-scope .reader=${this.reader}></color-scope>
+        <color-scope .feed=${this.feed}></color-scope>
       </div>
       <div class="surface" @pointerdown=${this.dragBand} @pointermove=${this.dragBand}
         @lostpointercapture=${() => {

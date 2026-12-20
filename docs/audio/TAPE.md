@@ -1,19 +1,17 @@
 # Stereo tape
 
-Open **Mixer** with **L**, choose **Tape** and enable audio. Existing scenes start with the master bypassed and all tape sends off. Choosing a preset on **Master** engages that head at 100% mix. **Bypass** keeps the sound settings for comparison. Lower **Trim** on the louder version before judging.
+Open **Mixer** with **L**. Choose a strip by name and find **Tape** in the rack. Switch on **Audio** in Master. Choose a tape preset or turn on the power switch on the deck. The switch lets you compare the processed and original signals without losing the settings.
 
 * Try **Master · 30** for light peak rounding or **Studio · 15** for a more pronounced low end.
-* For drums, choose **Return A**, pick **Drum crush**, then tap **Drums** to send at −12 dB. Blend with **Return level**. The Drums source must be playing.
-* For a second layer, choose **Return B** and **Slow dub**. Send a sustained drone or bells. Raise the return’s **Room send** and the mixer’s **Reverb mix** for space.
+* For drums, raise send **A** to −12 dB on a playing **Drums** strip. On **Return A**, turn Echo off and choose **Drum crush** in Tape. Blend it with the Return A fader.
+* For a second layer, send a drone to **B**. Select **Return B**, try **Slow dub** on Tape and listen to the reverb tail. Turn off the return’s Reverb to hear just the tape.
 * **Sun faded** adds uneven pitch and worn spots. **Pocket tape** has the least treble and most noise.
 
 ## Routing
 
-The 15 source strips feed their direct, room, A and B paths after channel EQ and pan. Each tape send is independent of Dry gain. Use **Source sends** in a return or select a channel to type exact send levels. A send at −60 dB is off.
+Each of the 20 source strips has direct, Room, A and B paths. A and B sends are independent of the direct fader. Control them on the sending strip. **Mute** also silences the sends.
 
-Both tape returns are fully wet. Open **Return EQ** under either tape machine to edit its low and high shelves and a mid band with adjustable Q. The spectrum follows this return. Bypass keeps the curve for comparison. Flat resets only its EQ. Their room sends follow the return fader and pan. Neither return can feed a tape send. Solo a return to hear it and its room reflections alone. Source solos still select what reaches it. Mute wins over solo. **Clear solos** resets both kinds. A preset on a return changes its tape sound and keeps its routing.
-
-The master tape hears the combined direct, room and return paths before **Output EQ**. **Input EQ** in Sound shapes only the sidechain detector. It can influence tape through a modulation assignment. Output protection and **Bus glue** still apply to listening and recording. Each cue keeps its own tape state during a transition. The needles follow the leading cue.
+Each return carries the processed signal. Click the curve on its strip to edit the return EQ. The master tape hears the combined direct, room and return paths before the Master EQ. **Input → Input EQ** shapes only the sidechain detector. [Follow the full signal path](../STUDIO-MAP.md#fixed-signal-chains).
 
 ## Controls
 

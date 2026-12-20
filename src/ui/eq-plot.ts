@@ -2,9 +2,10 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './fields'
+import {SignalTraces} from './signal-traces'
 import style from './styles/eq-plot.css'
 
-export const plotFrequencies = Array.from({ length: 361 }, (_, i) => 20 * 1000 ** (i / 360))
+export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 const x = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
 const y = (gain: number) => 50 - limit(gain, -18, 18) * 2.4
@@ -17,7 +18,7 @@ export type PointEdit = { index: number; hz: number; gain: number; q?: number }
 type Drag = { id: number; index: number; u: number; v: number; point: TonePoint; absolute: boolean }
 
 /** One editing surface for channels, output and input. The live display
- * draws into three SVG paths without rerendering the sliders or the curve. */
+ * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
 class EqPlot extends LitElement {
   static override properties = {
     points: { attribute: false },
@@ -59,9 +60,10 @@ class EqPlot extends LitElement {
   private visible = false
   private observer: IntersectionObserver | undefined
   private reader: ReturnType<EQScope['open']> | undefined
-  private readonly bins = new Float32Array(180)
-  private readonly left = new Float32Array(320)
-  private readonly right = new Float32Array(320)
+  private traces: SignalTraces | undefined
+  private readonly bins = new Float32Array(512)
+  private readonly left = new Float32Array(768)
+  private readonly right = new Float32Array(768)
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   override connectedCallback() {
     super.connectedCallback()
@@ -78,6 +80,8 @@ class EqPlot extends LitElement {
     this.pointer = undefined
     this.visible = false
     this.follow()
+    this.traces?.disconnect()
+    this.traces=undefined
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
@@ -85,7 +89,7 @@ class EqPlot extends LitElement {
     this.follow()
   }
   private clear() {
-    for (const line of this.renderRoot.querySelectorAll('.trace')) line.removeAttribute('d')
+    this.traces?.paint()
   }
   private stop(retain = false) {
     clearTimeout(this.timer)
@@ -119,26 +123,10 @@ class EqPlot extends LitElement {
         )
       : this.bus && this.spectrum?.(this.bus, this.bins)
     if (ok) {
-      if (fft) {
-        let d = 'M4 97'
-        for (let i = 0; i < this.bins.length; i++)
-          d += 'L' + fixed(4 + (92 * (i + 0.5)) / this.bins.length) + ' ' + fixed(97 - 94 * this.bins[i]!)
-        this.renderRoot.querySelector('.spectrum')!.setAttribute('d', d + 'L96 97Z')
-      }
-      if (wave) {
-        for (const [i, samples] of [this.left, this.right].entries()) {
-          let d = ''
-          for (let n = 0; n < samples.length; n++)
-            d +=
-              (n ? 'L' : 'M') +
-              fixed(4 + (92 * n) / (samples.length - 1)) +
-              ' ' +
-              fixed(50 - 45 * limit(2 * samples[n]!, -1, 1))
-          this.renderRoot.querySelector(i ? '.right' : '.left')!.setAttribute('d', d)
-        }
-      }
+      this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
+      this.traces.paint(fft ? this.bins : undefined, wave ? this.left : undefined, wave? this.right : undefined)
     } else this.clear()
-    this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 50 : 80)
+    this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
   }
   private updatePoint(index: number, hz: number, gain: number, q?: number) {
     const detail: PointEdit = {
@@ -245,19 +233,11 @@ class EqPlot extends LitElement {
         this.pointer = undefined
         this.uninspect()
       }}>
+      <canvas aria-hidden="true"></canvas>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none"
         role="img" aria-label=${this.label + ' response preview from 20 Hz to 20 kHz'}>
-        <defs>
-          <linearGradient id="spectrum" x2="0" y2="1">
-            <stop stop-color="currentColor" stop-opacity=".53"/>
-            <stop offset="1" stop-color="currentColor" stop-opacity=".05"/>
-          </linearGradient>
-        </defs>
         <path class="grid" d=${ticks + 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96'}/>
         <path class="zero" d="M4 50H96"/>
-        <path class="trace spectrum" fill="url(#spectrum)" ?hidden=${this.studio && !this.fft}/>
-        <path class="trace left" ?hidden=${!this.wave}/>
-        <path class="trace right" ?hidden=${!this.wave}/>
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
         <polyline class="other" points=${this.other ? path(this.other) : ''}/>
         <path class="guide" d=${'M' + x(selected.hz) + ' 3V97'}/>
@@ -282,14 +262,14 @@ class EqPlot extends LitElement {
           (hasQ(type) ? ' · Q ' + q.toFixed(2) : '')
         return html`<button type="button"
           style=${'left:' + x(hz) + '%;top:' + y(position(point)) + '%'}
-          aria-label=${this.label + ' ' + label + ' · ' + text + (active === false ? ' · Off' : '')}
+          aria-label=${this.label + ' ' + (this.studio?'band ' + (index+1):label) + ' · ' + text + (active === false ? ' · Off' : '')}
           aria-pressed=${index === this.selected}
           aria-description=${desc}
           class=${active === false ? 'off' : ''}
           @focus=${() => emit(this, 'select-point', index)}
           @click=${() => emit(this, 'select-point', index)}
           @keydown=${(event: KeyboardEvent) => this.nudge(event, index)}
-          >${this.studio ? String.fromCharCode(65 + index) : nothing}</button>`
+          >${this.studio ? String(index + 1) : nothing}</button>`
       })}
     </div>
     <div class="scale" aria-hidden="true">${scale.map(

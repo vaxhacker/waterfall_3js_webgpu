@@ -3,9 +3,8 @@ import { dyePatch, dyeRamp, dyeRecipes, loadPigments, pigments, type Pigment } f
 import { riverVelocity } from '../sim/discharge'
 import { fallTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
-import { zoneLabels, zones, type Zone } from '../sim/zones'
 import { emit, SettingsPanel } from './fields'
-import './recipes'
+import './preset-picker'
 import './settings-details'
 import controlStack from './styles/control-stack.css'
 import dyeStyles from './styles/dye.css'
@@ -30,17 +29,9 @@ function reading(s: Settings) {
 
 class DyeControls extends SettingsPanel {
   static override styles = [...super.styles, controlStack, dyeStyles]
-  private zone: Zone | '' = ''
 
   private command(action: DyeAction) {
     emit(this, 'dye-action', action)
-  }
-  private send() {
-    const zone = this.zone
-    const ramp = dyeRamp(this.settings)
-    emit(this, 'send-color', {
-      hex: ramp[2], ramp, target: zone ? 'zone' : 'stop', ...(zone ? { zone } : {}),
-    })
   }
   private view(pool: boolean) {
     this.tune({
@@ -59,7 +50,7 @@ class DyeControls extends SettingsPanel {
     const dose = s.dyeEnabled && s.riverEnabled && !s.dyeHold && s.freeze < 100 && !!s.dyeDose
     return html`
       ${this.control('dyeEnabled')}
-      <recipe-buttons .recipes=${recipes} .settings=${s} subject="Dye recipes"></recipe-buttons>
+      <preset-picker .recipes=${recipes} .settings=${s} subject="Dye recipes"></preset-picker>
       <small class="reading">${reading(s)}</small>
       <div class="row">
         <button type="button" aria-description="Enable the upstream river and aim the manual camera at the source."
@@ -121,15 +112,6 @@ class DyeControls extends SettingsPanel {
         </div>
         ${this.control('dyeMask')}
         <i class="ramp" style=${`background:linear-gradient(90deg in srgb-linear,${ramp.join(',')})`}></i>
-        <div class="row">
-          <select aria-label="Dye ramp destination" aria-description="Keep palette sends or replace them with one selected destination."
-            @change=${(e: Event) => this.zone = (e.currentTarget as HTMLSelectElement).value as Zone | ''}>
-            <option value="">Keep sends</option>
-            ${zones.map(zone => html`<option value=${zone}>${zoneLabels[zone]} only</option>`)}
-          </select>
-          <button type="button" aria-description="Replace the five palette stops with this dye ramp. Undo in Color."
-            @click=${this.send}>Send to Color</button>
-        </div>
         <button type="button" class="replay" aria-description="Use the first, middle and last active palette colors for pigments A, B and C."
           @click=${() => this.tune(loadPigments(s))}>Use Color palette</button>
       </settings-details>

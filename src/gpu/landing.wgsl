@@ -89,7 +89,7 @@ fn landingPulse(x:f32,across:f32,t:f32)->vec2f{
 // Small independent jets have no fixed place on the main pressure band.
 // Translate their outlets into the same local frame, accounting for the
 // designer's gather and flare. Return pressure and its world-space slope.
-fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32)->vec3f {
+fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,3>)->vec3f {
   let strength=jets.x*(1.-smoothstep(.32,.87,jets.y*jets.w));
   let p=q*vec2f(radius,axis.z);
   if(strength<=0.||abs(p.y)>3.2||abs(p.x)>10.+radius){return vec3f(0.);}
@@ -106,8 +106,27 @@ fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32)->vec3f {
     let phase=t*(3.74+.36*f32(i))+2.83*f32(i);
     let d=(local-vec2f(.057*sin(phase),.09+.083*cos(phase)))/size;
     let gain=.58*strength*sqrt(jet.z/source.z)*(.86+.27*sin(1.62*phase));
-    let weight=gain*exp(-dot(d,d));
+    let captured=select(0.,land[min(i-1u,2u)].z,i<=3u);
+    let weight=gain*exp(-dot(d,d))*(1.-captured);
     sum+=weight*vec3f(1.,axes*(-2.*d/size));
+  }
+  return sum;
+}
+
+// The diverted share lands in world space, independently of the original
+// landing axis. Its residual pressure already includes delayed discharge
+// and the shorter second fall, even when the main curtain has run dry.
+fn rockPressure(p:vec2f,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,3>)->vec3f {
+  if(land[0].w+land[1].w+land[2].w<=0.||abs(p.x)>6.||abs(p.y)>4.){return vec3f(0.);}
+  let size=vec2f(.37,.19+.16*axis.z);
+  var sum=vec3f(0.);
+  for(var i=0u;i<3u;i++){
+    let local=p-land[i].xy;
+    if(land[i].w<=0.||abs(local.x)>3.*size.x){continue;}
+    let phase=t*(4.1+.36*f32(i))+2.83*f32(i+1u);
+    let d=(local-vec2f(.057*sin(phase),.083*cos(phase)))/size;
+    let gain=.58*jets.x*land[i].w*(.86+.27*sin(1.62*phase));
+    sum+=gain*exp(-dot(d,d))*vec3f(1.,-2.*d/size);
   }
   return sum;
 }

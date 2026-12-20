@@ -29,6 +29,7 @@ export const labelMix = {
   audioDamping: 5260,
   audioCutoff: 8950,
   audioEcho: 17,
+  audioReturnEchoBypass: 1,
   audioMixSynthTapeA: -14,
   audioTapeASpeed: 7.5,
   audioTapeASaturation: 38,
@@ -43,6 +44,7 @@ export const labelMix = {
 } satisfies Partial<AudioDesign>
 
 const rhythm = {
+  audioReturnReverbBypass: 1,
   audioMixDrumsTapeB: -12,
   audioTapeBSpeed: 15,
   audioTapeBSaturation: 48,

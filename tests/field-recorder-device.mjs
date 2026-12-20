@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+// Exercise the bundled recording and the actual filter, mixer and monitoring
+// chain. Offline rendering cannot unmute a listener or open an input device.
+async function renderWater(page, host) {
+  const { outputFiles } = await build({
+    entryPoints: ['src/sim/sound-studio.ts'], bundle: true,
+    write: false, format: 'esm', target: 'es2022', minify: true,
+  })
+  const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
+  const water = '**/audio/water.wav'
+  const file = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  await page.route(water, file)
+  try {
+    const takes = await host.evaluate(async (el, source) => {
+      const { createStudio } = await import(source)
+      const { defaults } = window.model
+      async function render(level, patch = {}) {
+        const rate = 32000, ctx = new OfflineAudioContext(2, rate * 2, rate)
+        const studio = createStudio(ctx)
+        try {
+          studio.update(17, 0, {
+            ...defaults, audioField: level, audioMixFieldSolo: 1, audioSwell: 0,
+            audioReverb: 0, audioResponse: 0, audioDrops: 0, ...patch,
+          }, 0)
+          const loading = studio.readField().state
+          await studio.ready
+          studio.meterLevels('Field')
+          const output = await ctx.startRendering()
+          const meters = [...studio.meterLevels('Field')]
+          const reading = studio.readField()
+          if (level === 50) {
+            el.reading = reading
+            el.levels = meters
+          }
+          // Let the initial noise crossfade settle before comparing levels.
+          const left = output.getChannelData(0), right = output.getChannelData(1)
+          let energy = 0, peak = 0
+          for (let i = rate * 1.5; i < left.length; i++) {
+            peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+            energy += left[i] ** 2 + right[i] ** 2
+          }
+          studio.silence()
+          return {
+            peak, rms: Math.sqrt(energy / rate), meters, loading,
+            state: reading.state, duration: reading.duration, position: reading.position,
+            silent: !studio.readField() && studio.meterLevels('Field').every(n => n === 0),
+          }
+        } finally { studio.close() }
+      }
+      const full = await render(100)
+      return { full, half: await render(50), off: await render(0), muted: await render(100, { audioMixFieldMute: 1 }) }
+    }, source)
+    const { full, half, off, muted } = takes
+    for (const take of Object.values(takes)) {
+      assert.equal(take.loading, 'loading')
+      assert.equal(take.state, 'loop')
+      assert.ok(Math.abs(take.duration - 18.50621875) < 1 / 32000)
+      assert.equal(take.position, 2)
+      assert.ok(take.silent)
+    }
+    assert.ok(full.rms > 0.01 && full.peak < 1)
+    assert.ok(full.rms > half.rms * 1.7 && full.rms < half.rms * 2.1)
+    assert.ok(full.meters.every((peak, ear) => peak > .01 && Math.abs(peak / half.meters[ear] - 2) < .01))
+    for (const take of [off, muted]) {
+      assert.equal(take.peak, 0)
+      assert.deepEqual(take.meters, [0, 0])
+    }
+    console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
+    return half.meters
+  } finally { await page.unroute(water, file) }
+}
+
+export async function checkFieldRecorder(page) {
+  const host = page.locator('#field-recorder-test')
+  await page.evaluate(() => {
+    const { defaults, applyPatch, palette, updateWindowStyle } = window.model
+    const el = document.createElement('field-recorder')
+    el.id = 'field-recorder-test'
+    el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(900px,100vw);max-height:100dvh;overflow:auto;z-index:500'
+    el.settings = { ...defaults }
+    el.pins = []
+    el.writes = []
+    el.signals = []
+    el.polls = 0
+    el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
+    el.theme('Lagoon')
+    el.addEventListener('tune', ({ detail }) => {
+      el.writes.push(detail)
+      el.settings = applyPatch(el.settings, detail)
+    })
+    for (const type of ['pin-setting', 'map-lfo', 'get-audio', 'toggle-audio', 'instrument-note', 'open-input'])
+      el.addEventListener(type, ({ detail }) => el.signals.push([type, detail]))
+    el.readField = () => { el.polls++; return el.reading }
+    el.meterLevels = id => { el.polls++; return id === 'Field' ? el.levels : [0, 0] }
+    document.body.append(el)
+  })
+  try {
+    const meters = await renderWater(page, host)
+    const status = () => host.locator('.status').textContent()
+    const patch = values => host.evaluate((el, values) => { el.settings = { ...el.settings, ...values } }, values)
+    const knob = host.getByRole('slider', { name: 'Field level', exact: true })
+    const value = () => host.evaluate(el => el.settings.audioField)
+    assert.match(await status(), /off or paused/)
+    assert.equal(await host.evaluate(el => el.polls), 0)
+    assert.deepEqual(await host.evaluate(el => el.writes), [])
+    assert.equal(await host.getByRole('slider').count(), 1)
+    await host.getByRole('button', { name: 'Edit value · Field level' }).click()
+    const input = host.getByLabel('Exact value · Field level')
+    await input.fill('50')
+    await input.press('Enter')
+    assert.equal(await value(), 50)
+    await host.evaluate(el => { el.running = true })
+    await host.locator('.trace').waitFor()
+    assert.match(await host.locator('.position').textContent(), /2\.0\s*\/\s*18\.5 s/)
+    for (const [ear, peak] of meters.entries()) {
+      const side = ear ? 'right' : 'left'
+      const rail = host.getByRole('meter', { name: `Recording dry ${side} peak` })
+      const db = (20 * Math.log10(peak)).toFixed(1)
+      await rail.and(host.locator(`[aria-valuenow="${db}"]`)).waitFor()
+    }
+    await knob.press('ArrowRight')
+    assert.equal(await value(), 51)
+    const box = await knob.boundingBox()
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 18, y - 20, { steps: 5 })
+    await page.mouse.up()
+    assert.ok(await value() > 65)
+    assert.ok(await host.evaluate(el => el.writes.length >= 5 && el.writes.every(w => Object.keys(w).join() === 'audioField')))
+    await knob.dblclick()
+    assert.equal(await value(), await page.evaluate(() => window.model.defaults.audioField))
+    for (const name of ['Pin Field level', 'LFO A · Field level', 'Sidechain · Field level'])
+      await host.getByRole('button', { name, exact: true }).click()
+    assert.deepEqual(await host.evaluate(el => el.signals), [
+      ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }], ['map-lfo', { key: 'audioField', bit: 16 }],
+    ])
+    await knob.press('Home')
+    assert.match(await status(), /Raise Field level/)
+    await patch({ audioField: 50, audioLevel: 0 })
+    assert.match(await status(), /Master/)
+    await patch({ audioLevel: 55, audioMixFieldMute: 1 })
+    assert.match(await status(), /muted/)
+    await patch({ audioMixFieldMute: 0, audioMixFallsSolo: 1 })
+    assert.match(await status(), /soloed/)
+    await patch({ audioMixFallsSolo: 0, audioMixFieldDry: -60, audioMixFieldRoom: -60 })
+    assert.match(await status(), /Dry and sends off/)
+    await patch({ audioMixFieldRoom: -5 })
+    assert.match(await status(), /check sends/)
+    await host.evaluate(el => { el.reading = { state: 'fallback' } })
+    await host.getByText('Recording unavailable').waitFor()
+    assert.equal(await host.locator('.trace').count(), 0)
+    await host.evaluate(el => { el.style.display = 'none' })
+    await page.waitForTimeout(120)
+    const polls = await host.evaluate(el => el.polls)
+    await page.waitForTimeout(150)
+    assert.equal(await host.evaluate(el => el.polls), polls)
+    const problems = await host.evaluate(async el => {
+      el.style.display = 'block'
+      el.style.maxHeight = 'none'
+      const bad = []
+      const field = el.shadowRoot.querySelector('flow-slider')
+      const screen = el.shadowRoot.querySelector('field-screen')
+      const dial = field.shadowRoot.querySelector('input')
+      for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
+        el.theme(theme)
+        for (const width of [940, 900, 790, 650, 575, 574, 420, 390, 370, 320, 270, 245]) {
+          el.style.width = `${width}px`
+          let previous
+          for (const level of [0, 100]) {
+            el.settings = { ...el.settings, audioField: level, audioMixFieldDry: 0, audioMixFieldMute: level ? 1 : 0 }
+            await el.updateComplete
+            await field.updateComplete
+            for (const target of [el, field, screen, ...el.shadowRoot.querySelectorAll('.case,header,footer,.gain')]) {
+              if (target.scrollWidth > target.clientWidth + 1) bad.push([theme, width, target.localName, 'overflow'])
+            }
+            const { x, y } = dial.getBoundingClientRect()
+            if (previous && (previous.x !== x || previous.y !== y)) bad.push([theme, width, 'moved'])
+            previous = { x, y }
+          }
+        }
+      }
+      return bad
+    })
+    assert.deepEqual(problems, [])
+    console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
+  } finally { await host.evaluate(el => el.remove()) }
+}

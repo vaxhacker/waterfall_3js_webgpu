@@ -6,12 +6,12 @@
 }
 .rows {
   display: grid;
-  gap: 2px;
+  gap: var(--stereo-gap, 2px);
 }
 .rail {
   position: relative;
-  height: 6px;
-  background: #081519;
+  height: var(--stereo-height, 6px);
+  background: var(--stereo-rail, #081519);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -53,6 +53,19 @@
 .db.hot {
   color: #ff8590;
 }
+.scale, .unit {
+  color: var(--ui-muted);
+  font: 11px/1 ui-monospace, monospace;
+  text-align: right;
+}
+.scale { position: relative; container-type: inline-size; height: 1em; }
+.scale span { position: absolute; }
+.scale span + span { transform: translateX(-50%); }
+@container (width < 187px) {
+  .scale span:first-child { display: none; }
+}
+.unit { grid-column: 2; }
+:host([graduated]) .db { font-size: 13px; }
 :host([compact]) {
   display: block;
 }

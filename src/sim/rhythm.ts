@@ -1,4 +1,4 @@
-import { drumDials } from './break-score'
+import { drumDials, drumVelocityKeys, type DrumVelocity } from './break-score'
 
 // Numeric voice IDs are saved in scenes. Append new instruments.
 export const percussion = [
@@ -145,6 +145,12 @@ export function euclideanHit(
   return (local * pulses) % steps < pulses
 }
 
+// Beat programs have always recalled tempo, swing and the original kit.
+// Keep that scope intact when a player has drawn a velocity contour in Drums.
+const beatDefaults = Object.fromEntries(
+  Object.entries(rhythmDefaults).filter(([key]) => !drumVelocityKeys.includes(key as DrumVelocity)),
+) as Omit<Rhythm, DrumVelocity>
+
 function beat(
   tempo: number,
   level: number,
@@ -156,7 +162,7 @@ function beat(
   drum = 0,
 ) {
   return {
-    ...rhythmDefaults,
+    ...beatDefaults,
     ...rings(...parts),
     audioTempo: tempo,
     audioSwing: swing,

@@ -1,0 +1,29 @@
+:host {
+  display: block;
+  flex: none;
+}
+select {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--ui-label);
+  font-weight: 650;
+  color: var(--desk-field-ink, var(--desk-text, var(--aqua)));
+  background: var(--desk-field-bg, color-mix(in srgb, var(--aqua) 12%, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: var(--desk-corner, 8px);
+  height: 34px;
+  padding: 0 4px;
+  width: 70px;
+  cursor: pointer;
+}
+option, optgroup {
+  color: var(--desk-field-ink, white);
+  background-color: var(--desk-field-bg, #151d1e);
+}
+select:hover { border-color: currentColor; }
+@media (max-width: 1300px) {
+  select { font-size: var(--ui-detail); padding: 0 1px; width: 59px; }
+}
+@media (max-width: 680px) {
+  select { font-size: 11px; width: 52px; }
+}

@@ -76,6 +76,19 @@ if (process.env.CASCADE_DAWN) {
             let spacing=(riverTravel(.001,0.)-atLip)*1000.;
             let crossing=(atLip-riverTravel(0.,.001))*1000.;
             points[3]=vec4f(spacing,crossing,g.inlet.z*g.physics.z,1.);
+          }else if(id.x>0u && g.ice.x==0.){
+            // Sample the real vertex entry and release the particle from
+            // that lane. Camera transforms must not enter its velocity.
+            let drop=detach(0u,x,free.coords.z,0.);
+            let wind=vec3f(2.,.1,0.);
+            let start=flyBead(drop,0.,wind,beadDrag(.0005));
+            let ballistic=flyBead(drop,.25,wind,0.);
+            let predicted=drop.p+.25*drop.velocity-vec3f(0.,g.physics.x*.03125,0.);
+            let still=DetachedBead(vec3f(0.),vec3f(0.));
+            let dust=flyBead(still,.25,wind,beadDrag(.0005));
+            let bead=flyBead(still,.25,wind,beadDrag(.01));
+            points[id.x*4u+3u]=vec4f(distance(warp(start.p),free.world),distance(start.velocity,drop.velocity),
+              distance(ballistic.p,predicted),dust.p.x-bead.p.x);
           }
         }`
       const pipeline = await device.createComputePipelineAsync({
@@ -95,6 +108,8 @@ if (process.env.CASCADE_DAWN) {
           { binding: 1, resource: grain.createView() },
           { binding: 2, resource: device.createSampler() },
           { binding: 10, resource: { buffer: outputBuffer } },
+          // fallsVS can also read the hard floor. It is off in these cases.
+          { binding: 13, resource: { buffer: device.createBuffer({ size: 16, usage: B.STORAGE }) } },
         ],
       })
       for (const [riverEnabled, waterfallShape, quality, n, fallDirection, freeze = 0, iceDrip = 1] of [
@@ -138,6 +153,12 @@ if (process.env.CASCADE_DAWN) {
           assert.ok(shift < 1e-6 && Math.abs(y - fy) < 0.15, where)
           assert.ok(Math.hypot(x - bx, z - bz) < 1e-4 && by <= y + 1e-5, where)
           if (i === 0 || i === n) assert.ok(Math.abs(y - by) < 1e-5, where)
+          if (!freeze && i) {
+            assert.ok(ix < 1e-4, 'detachment misses the surface by ' + ix + ' m, ' + where)
+            assert.ok(iy < 1e-4, 'release velocity discontinuity ' + iy + ' m/s, ' + where)
+            assert.ok(iz < 2e-5, 'free flight residual ' + iz + ' m, ' + where)
+            assert.ok(drip > .12, 'finer spray should drift farther in the same airflow, ' + where)
+          }
           if (freeze && i < 108) {
             assert.ok(Math.abs(ix) < 1e-4 && iy < 0 && iz < 0, where)
             widestDrop = Math.max(widestDrop, drip)

@@ -1,5 +1,7 @@
 import { defineDials } from './dials'
+import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
+export { mercuryIndex } from './liquids'
 
 export const waterLight = defineDials({
   innerScatter: [
@@ -45,7 +47,7 @@ export const waterLight = defineDials({
     6,
     0.01,
     '×',
-    'Turn toward the spray with your back to a low sun. Look about 42° from your shadow. Zero removes both bows.',
+    'Face away from a low sun. Look about 42° from your shadow in water or 49° in liquid methane. Zero removes all bows.',
   ],
   bowWidth: [
     0.53,
@@ -72,7 +74,7 @@ export const waterLight = defineDials({
     1,
     0.01,
     '',
-    'Light reflected twice inside a drop produces a larger, dimmer arc with the colors reversed.',
+    'Two internal reflections reverse the colors. This arc sits outside the main bow for water and inside it for methane.',
   ],
   bowMoon: [
     0,
@@ -189,7 +191,7 @@ export const waterLight = defineDials({
     22,
     0.05,
     '°',
-    'Move only the second bow. Zero keeps the angle for two internal reflections.',
+    'Move only the second bow. Zero keeps the angle for two internal reflections, inside the main bow for methane.',
   ],
   bowEchoWidth: [
     1.23,
@@ -198,7 +200,7 @@ export const waterLight = defineDials({
     4,
     0.01,
     '×',
-    'Spread the reversed spectrum of the outer arc independently of the first.',
+    'Spread the reversed spectrum of the second arc independently of the first.',
   ],
   bowTurn: [
     0,
@@ -225,7 +227,7 @@ export const waterLight = defineDials({
     1,
     0.01,
     '',
-    'Reduce light between the two arcs where fewer rays leave the drops.',
+    'Reduce light between the two arcs where fewer rays leave the drops. Methane has overlapping rays and no dark gap.',
   ],
   bowFill: [0.25, 'Inner glow', 0, 1, 0.01, '', 'Add the pale scattered light inside the first bow.'],
   bowIridescence: [
@@ -347,10 +349,6 @@ export const waterLight = defineDials({
   ],
 })
 
-// Liquid mercury at 546.1 nm. Keep the stable Liquid metal identifier for old links.
-// https://opg.optica.org/josa/abstract.cfm?uri=josa-56-11-1539
-export const mercuryIndex = 1.485
-
 /** Unpolarized Fresnel power for air → complex index η + iκ. */
 export function conductorFresnel(cosine: number, eta: number, k: number) {
   const c = Math.min(1, Math.abs(cosine))
@@ -378,6 +376,16 @@ export function bowAngle(ior: number, order: 1 | 2) {
 // The optical approximation uses three bands. Match the prism in rayVS.
 export const dispersion = [-0.0033, 0, 0.006] as const
 
+// Relative to the user's optical index, never a replacement for it.
+// Methane shifts approximate the 670, 583 and 400 nm entries at 90 K
+// in Martonchik & Orton, https://doi.org/10.1364/AO.33.008306
+export function sprayDispersion(s: Settings) {
+  const methane = shareOf(s, 'Methane')
+  return methane
+    ? [dispersion[0] + 0.0013 * methane, 0, dispersion[2] + 0.002 * methane] as const
+    : dispersion
+}
+
 const radians = Math.PI / 180
 export function sprayAngle(s: Settings, shift: number, order: 1 | 2) {
   const radius = bowAngle(s.ior + shift * s.bowChroma, order)
@@ -387,7 +395,7 @@ export function sprayAngle(s: Settings, shift: number, order: 1 | 2) {
 }
 
 function cone(s: Settings, order: 1 | 2) {
-  return dispersion.map((shift) => {
+  return sprayDispersion(s).map((shift) => {
     const a = sprayAngle(s, shift, order)
     // A cosine outside the unit interval turns off an unavailable ray.
     return a === undefined ? 4 : Math.cos(a)
@@ -398,13 +406,14 @@ function cone(s: Settings, order: 1 | 2) {
  * the small-angle Airy scaling with diameter at a representative wavelength. */
 export const fringeSpacing = (s: Settings) => 0.64 * (0.5 / s.bowDiameter) ** (2 / 3)
 
-export function bowSource(s: Settings) {
-  const az = (180 - s.sun - s.bowTurn) * radians
-  const altitude = (s.elevation - s.bowTilt) * radians
+type SkySource = { azimuth: number; altitude: number }
+export function bowSource(s: Settings, star?: SkySource) {
+  const az = (180 - (star?.azimuth ?? s.sun) - s.bowTurn) * radians
+  const altitude = ((star?.altitude ?? s.elevation) - s.bowTilt) * radians
   return [Math.sin(az) * Math.cos(altitude), Math.sin(altitude), Math.cos(az) * Math.cos(altitude)] as const
 }
 
-export function waterLightUniforms(s: Settings) {
+export function waterLightUniforms(s: Settings, star?: SkySource) {
   return [
     s.innerScatter,
     s.cellScale,
@@ -422,7 +431,7 @@ export function waterLightUniforms(s: Settings) {
     s.metalRough,
     s.metalReflect,
     s.metalNeck,
-    ...bowSource(s),
+    ...bowSource(s, star),
     s.bowVeil,
     s.bowX,
     s.bowLift,

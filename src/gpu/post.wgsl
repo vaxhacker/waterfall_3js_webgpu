@@ -116,81 +116,9 @@ fn printFilm(v:vec3f,p:vec2f)->vec3f{
   let grainPower=g.style.y*select(.36,.42,g.style.x==2.)*sqrt(g.film.y/100.);
   return result+mix(vec3f(grains.r),chroma,g.film.w)*grainPower*(1.-.6*sat(luma(result)));
 }
-fn displayFormat(c:vec3f,p:vec2f)->vec3f{
-  let mode=g.filterFx.x;
-  let size=g.filterFx.z;
-  let blocks=vec2f(size,size*select(1.,1.65,mode==4.));
-  let uv=(floor(p/blocks)+.5)*blocks/g.screen.xy;
-  let f=fract(p/blocks);
-  let tile=satColor(sampleHDR(uv));
-  var result=c;
-  let y=luma(c);
-  let dither=fract(dot(floor(p),vec2f(.75487766,.5698403)))-.5;
-  if(mode==1.){
-    let chroma=round((tile-luma(tile))*11.)/11.;
-    let ringing=(y-luma(tile))*.17*cos(f.x*18.85);
-    result=vec3f(round(y*28.)/28.+ringing-.04*step(f.x,.07))+chroma;
-  }else if(mode==2.){
-    let palette=vec3f(7.,7.,3.);
-    result=round(mix(c,tile,.58)*palette+dither*.85)/palette;
-  }else if(mode==3.){
-    let even=step(.5,fract((p.y+floor(g.eye.w*30.))*.5));
-    result=mix(c,tile,even*.46)*(1.-even*.36);
-  }else if(mode==4.){
-    // 5x5 bitmaps for space, dot, colon, plus, star, hash, full block.
-    let glyph=array<u32,7>(0u,4194304u,131200u,4336772u,11053866u,11512810u,33554431u);
-    let index=u32(clamp(round(luma(tile)*7.),0.,6.));
-    let bit=u32(floor(f.y*5.)*5.+floor(f.x*5.));
-    let ink=f32((glyph[index]>>bit)&1u);
-    let ansi=step(vec3f(max(.17,max(tile.r,max(tile.g,tile.b))*.72)),tile);
-    result=vec3f(.015,.027,.049)+ink*(ansi*.68+step(.5,luma(tile))*.32);
-  }else if(mode==5.){
-    let pitch=max(3.,size);
-    let mask=cos(2.*PI*(p.x/pitch+vec3f(0.,1./3.,2./3.)));
-    let lines=min(.5,g.game.x/g.screen.y);
-    let scan=.5+.5*cos(2.*PI*p.y*lines);
-    let depth=.31*(1.-smoothstep(.34,.5,lines))*(1.-.6*sat(y));
-    result=c*(1.+.13*mask)*(1.-depth*scan);
-  }else if(mode==6.){
-    result=array<vec3f,4>(vec3f(.043,.18,.15),vec3f(.19,.38,.2),vec3f(.52,.67,.086),vec3f(.74,.87,.29))[u32(round(sat(luma(tile))*3.))];
-  }else if(mode==7.){
-    let tick=floor(g.eye.w*30.)+g.signal.y;
-    let jitter=noise(vec2f(p.y*.17,tick))-.5;
-    let sampleAt=(p+vec2f(size*jitter*.64,0.))/g.screen.xy;
-    let shift=vec2f(size/g.screen.x,0.);
-    let signal=sampleHDR(sampleAt);
-    let bleed=.46*sampleHDR(sampleAt-shift*.24)+.33*sampleHDR(sampleAt-shift*.82)+.21*sampleHDR(sampleAt-shift*1.54);
-    result=vec3f(luma(signal)+jitter*.07)+(bleed-luma(bleed))*.9;
-  }else if(mode==8.){
-    result=mix(vec3f(.05,.02,.013),vec3f(.98,.91,.73),smoothstep(.58*(1.-luma(tile)),.63*(1.-luma(tile))+.04,length(f-.5)));
-  }
-  if(mode==9.||mode==10.){
-    let cells=min(vec2f(320.,200.),g.screen.xy/size);
-    let pix=floor(p/g.screen.xy*cells);
-    let source=satColor(sampleHDR((pix+.5)/cells));
-    let pattern=array<f32,16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-    let cell=vec2u(pix)%4u;
-    let grainCell=.13*((pattern[cell.y*4u+cell.x]+.5)/16.-.5);
-    let corrected=satColor(source+grainCell);
-    if(mode==9.){
-      var best=9.;
-      for(var j=0u;j<16u;j++){
-        let bit=vec3f(f32((j>>2u)&1u),f32((j>>1u)&1u),f32(j&1u));
-        let palette=select(bit*(2./3.)+f32(j>>3u)/3.,vec3f(.667,.333,0.),j==6u);
-        let dist=dot(palette-corrected,palette-corrected);
-        if(dist<best){best=dist;result=palette;}
-      }
-    }else{
-      result=round(corrected*5.)/5.;
-      let gray=vec3f(round(luma(corrected)*39.)/39.);
-      if(distance(gray,corrected)<distance(result,corrected)){result=gray;}
-    }
-  }
-  return mix(c,satColor(result),g.filterFx.y);
-}
 fn satColor(c:vec3f)->vec3f{return clamp(c,vec3f(0.),vec3f(1.));}
 struct Composite { exit:vec2f, enter:vec2f, weight:f32 }
-fn transitionUV(point:vec2f)->Composite{
+fn transitionUV(point:vec2f,printed:bool)->Composite{
   var uv=point;
   // Two independently simulated worlds. The moving seam follows a different
   // path at each column and keeps both endpoints free of lens displacement.
@@ -214,10 +142,35 @@ fn transitionUV(point:vec2f)->Composite{
     let front=smoothstep(seam-feather,seam+feather,(2.*k-1.)*edge);
     let dissolve=k-(1.-g.materials.y)*seam*(4.*k*(1.-k));
     blendWeight=mix(front,dissolve,softness);
+    if(g.passage.w>0. && t<1.){
+      let pos=passUV(point);
+      if(printed){
+        // The filtered pass has already tone-mapped and displaced the source.
+        // Use the exact weight saved before that displacement.
+        blendWeight=textureSampleLevel(hdr,linear,pos,0.).a;
+      }else{
+        // Only real coverage advances the wave. A bright sky stays dry.
+        let wet=textureSampleLevel(wetZones,linear,pos,0.).rgb;
+        let foam=smoothstep(.14,1.32,luma(textureSampleLevel(hdr,linear,pos,0.).rgb));
+        let lead=sat(wet.z+wet.y*(.59+.41*foam)+wet.x*(.08+.38*foam));
+        // Fan out from the crest, opening separate parts of the picture at
+        // different times. Feather controls how long they coexist locally.
+        let contour=(uv.y-.44)*select(.26,.45,cascade)+(abs(uv.x-.5)-.23)*.49+.37*water;
+        let centre=clamp(.66+contour-.46*lead,.035,.965);
+        let width=.045+.365*g.materials.y;
+        // A narrow front already eases each pixel. Keep its travel close
+        // to linear so scrubbing the first and last quarter still responds.
+        let travel=mix(t,eased,.25);
+        let arrival=travel+g.passage.z*travel*(1.-travel);
+        let keyed=smoothstep(centre-width,centre+width,mix(-width,1.+width,arrival));
+        blendWeight=mix(blendWeight,keyed,g.passage.w);
+      }
+    }
     let p=uv-.5;
     let spin=g.materials.w*vec2f(-p.y,p.x)*exp(-dot(p,p)*5.);
     let wave=vec2f(water,.24*sin(ripple.x*19.+motion*6.)+water)*select(.085,.21,cascade);
-    let field=(spin+wave*g.materials.z)*sin(PI*t);
+    let lens=4.*blendWeight*(1.-blendWeight);
+    let field=(spin+wave*g.materials.z*(1.+g.passage.w*lens*lens))*sin(PI*t);
     uv=clamp(uv+field*blendWeight,vec2f(.001),vec2f(.999));
     arrivalUV=clamp(arrivalUV-field*(1.-blendWeight),vec2f(.001),vec2f(.999));
   }
@@ -234,14 +187,37 @@ fn composite(unprinted:vec3f,blend:Composite)->vec4f{
     return vec4f(clamp(mix(g.passage.xyz,toned,v),vec3f(0.),outputSRGB(vec3f(ceiling))),1.);
   }
   if(blend.weight<=0.){return vec4f(color,1.);}
-  let other=textureSampleLevel(destination,linear,passUV(blend.enter),0.).rgb;
-  return vec4f(sqrt(mix(color*color,other*other,blend.weight)),1.);
+  let centre=passUV(blend.enter);
+  var other=textureSampleLevel(destination,linear,centre,0.).rgb;
+  if(blend.weight>=1.){return vec4f(other,1.);}
+  // Dispersion follows the refraction, with a radial component for a
+  // straight dissolve. Keep the two extra samples local to the overlap.
+  if(g.transition.z>0.){
+    let delta=blend.enter-blend.exit;
+    let ray=delta*inverseSqrt(.0016+dot(delta,delta));
+    let reach=4.*blend.weight*(1.-blend.weight);
+    let offset=(ray+(blend.enter-.5)*1.25)*g.photoUV.xy*(.014*g.transition.z*reach*reach);
+    other.r=textureSampleLevel(destination,linear,centre+offset,0.).r;
+    other.b=textureSampleLevel(destination,linear,centre-offset,0.).b;
+  }
+  let base=sqrt(mix(color*color,other*other,blend.weight));
+  if(g.transition.w<=0.){return vec4f(base,1.);}
+  // The band follows the overlap. Use the local contrast and two actual
+  // hues so matching shots stay quiet. Roll off into the display headroom.
+  let w=4.*blend.weight*(1.-blend.weight);
+  let band=w*w*w*w;
+  let separation=smoothstep(.03,.72,length(other-color));
+  let tint=max(color,other);
+  let ceiling=outputSRGB(vec3f(select(1.,g.flags.w,g.flags.z>0.)));
+  let energy=g.transition.w*separation*band*(.17+.68*band*band*band);
+  let light=(.14+.86*satColor(tint))*max(ceiling-base,vec3f(0.))*energy;
+  return vec4f(base+light,1.);
 }
 @fragment fn display(pixel:Quad)->@location(0) vec4f{
   let q=filmPixel(pixel);
   let c=sampleHDR(q.uv);
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
-  return composite(formatted,transitionUV(q.uv));
+  return composite(formatted,transitionUV(q.uv,true));
 }
 // The canvas carries extended sRGB. Headroom is a multiple of *linear*
 // reference white. A value of 2 encodes to ~1.353 on the float target.
@@ -309,7 +285,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     return vec4f(outputSRGB(satColor(sampleHDR(q.uv)*.54)),1.);
   }
   var uv=q.uv;
-  let blend=transitionUV(uv);
+  let blend=transitionUV(uv,false);
   uv=blend.exit;
   let fade=1.-g.transition.y;
   let radiusFromCenter=length((uv-.5)*vec2f(g.screen.x/g.screen.y,1.));
@@ -325,6 +301,20 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }
   if(g.timeLens.z>0.){
     uv=mix(uv,g.timeLens.xy+(uv-g.timeLens.xy)/g.lensTrim.x,lensMask(uv));
+  }
+  if(g.airLens.x>0.){
+    // Film coordinates keep the distortion fixed across photo tiles. Use
+    // the simulation clock so a pause freezes both the air and the water.
+    let aspect=g.screen.x/g.screen.y;
+    let ray=uv*vec2f(aspect,1.);
+    let h=smoothstep(g.airLens.w-.32,g.airLens.w+.04,uv.y);
+    let t=g.eye.w*g.airLens.y;
+    let cell=ray*vec2f(39.,17.)/g.airLens.z;
+    let drift=vec2f(.17*sin(1.5*t+cell.y),t);
+    let flow=noise(cell+drift)-.5;
+    let fine=noise(cell*1.91+drift*2.43+flow)-.5;
+    let offset=vec2f((flow+.41*fine)/aspect,.42*flow-fine);
+    uv=saturate(uv+offset*g.airLens.x*h*1.7);
   }
   // Gather once in the pre-warp frame so the effect cannot move its
   // own eligibility. Global scenes never sample a material map.
@@ -391,8 +381,16 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   var block=0.; var tear=0.; var loss=0.;
   if(damageLevel>0.){
     let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
-    let band=hash(floor(q.pos.y/19.)+clock*3.1);
-    block=noise(floor(q.pos.xy/(g.filterFx.z*5.))+clock*173.);
+    let band=hash(floor(q.pos.y/g.bash.x)+clock*3.1);
+    block=noise(floor(q.pos.xy/(g.filterFx.z*5.*g.bash.y))+clock*173.);
+    if(g.syncFault.x>0.){
+      // Continuous loss of horizontal sync, underneath hard digital cuts.
+      let y=q.uv.y;
+      let drift=g.eye.w*g.signal.x+.017*g.signal.y;
+      let roll=sin(17.*y-1.32*drift)+.36*sin(51.*y+.47*drift);
+      let hashNoise=hash(floor(q.pos.y)*11.+clock)-.5;
+      uv.x+=damageLevel*g.syncFault.x*(.058*roll+.007*hashNoise);
+    }
     tear=step(1.-damageLevel*.38,band)*g.damage.y;
     loss=step(1.-damageLevel*g.damage.w*.78,block);
     uv.x=fract(uv.x+damageLevel*((hash(band)-.5)*tear+loss*(block-.5)*.5));
@@ -498,8 +496,15 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}
   if(damageLevel>0.){
-    let shift=vec2f(g.damage.z*damageLevel*(.3+tear)/g.screen.x,0.);
-    c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),damageLevel);
+    if(g.damage.z>0.){
+      let shift=vec2f(g.damage.z*damageLevel*(.3+tear)/g.screen.x,0.);
+      c=mix(c,vec3f(sampleHDR(uv+shift).r,c.g,sampleHDR(uv-shift).b),damageLevel);
+    }
+    if(g.syncFault.y>0.){
+      let slip=vec2f((.003+g.syncFault.y*.028)*g.bash.y,0.);
+      let trail=.68*sampleHDR(uv-slip)+.32*sampleHDR(uv-2.23*slip);
+      c=mix(c,trail,.66*damageLevel*g.syncFault.y);
+    }
     c=mix(c,abs(c.brg-vec3f(block,.15,.3)),loss*damageLevel);
   }
   if(g.soap.y+g.plasma.y+g.desktop.x+g.saver.y>0.){
@@ -631,6 +636,14 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }
   if(drawing){c=studioFinish(c,uv,q.pos.xy);}
   var result=satColor(c)+select(paper.specular,vec3f(0.),drawing&&g.style.x==12.);
+  // Destructive video operations work on display codes after the
+  // sensor response. Preserve HDR values outside the wet signal.
+  if(damageLevel>0. && (g.bash.z<8. || g.bash.w>0.)){
+    let levels=exp2(g.bash.z)-1.;
+    let codes=round(satColor(result)*levels)/levels;
+    let negative=vec3u(round(codes*255.)) ^ vec3u(u32(g.bash.w));
+    result=mix(result,vec3f(negative)/255.,damageLevel);
+  }
   if(g.lens.z>0. && abs(q.uv.y-.5)>.394){result=vec3f(0.);}
   if(g.transition.x==1.){
     let shift=u32(round(fade*g.passage.w));
@@ -646,7 +659,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   if(g.transition.x==2. && g.flags.z>0.){
     result=clamp(result,vec3f(0.),outputSRGB(vec3f(g.flags.w)));
   }
-  if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,1.);}
+  if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,blend.weight);}
   return composite(result,blend);
 }
 

@@ -34,7 +34,6 @@ export class ColorStudio extends SettingsPanel {
   declare notice: string
   private timer = 0
   private copyText = ''
-  private draft: string | undefined
   constructor() {
     super()
     this.harmony = 'Analogous'
@@ -81,7 +80,6 @@ export class ColorStudio extends SettingsPanel {
     this.tune(patch)
   }
   setColor(hex: string) {
-    this.draft = undefined
     this.edit(colorPatch(this.target, hex))
   }
   private reset() {
@@ -101,17 +99,7 @@ export class ColorStudio extends SettingsPanel {
       tintMidtonesAmount: 12,
       tintHighlightsAmount: 18,
     })
-    this.message('Applied to shadows, midtones and highlights.')
   }
-  private inputHex(e: Event) {
-    const field = e.currentTarget as HTMLInputElement
-    const value = parseHex(field.value)
-    this.draft = undefined
-    if (value) this.setColor(value)
-    else this.message('Enter three or six hexadecimal digits.')
-    field.value = value ?? colorHex(this.settings, this.target)
-  }
-
   protected override render() {
     const s = this.settings,
       id = this.target
@@ -121,99 +109,53 @@ export class ColorStudio extends SettingsPanel {
     const active = colorHex(s, id)
     const sample = parseHex(typeof this.sample === 'string' ? this.sample : (this.sample?.hex ?? ''))
     const palette = this.harmony === 'Sampled ramp' ? this.ramp! : colorPalette(sample ?? active, this.harmony)
+    const strength = `tint${id}Amount` as const
+    const grade = ['Shadows', 'Midtones', 'Highlights'].includes(id)
+    const start = grade ? 20 : 55
     return html`
-      <div class="targets" role="group" aria-label="Tint destination">
-        ${colorTargets.map(
-          (target) =>
-            html`<button
-              aria-pressed=${target === id}
-              title=${target + ' · ' + s[`tint${target}Amount`].toFixed(1) + '% tint'}
-              @click=${() => {
-                this.target = target
-                emit(this, 'select-tint', target)
-              }}
-            >
-              <i
-                class=${s[`tint${target}Amount`] > 0 ? 'on' : ''}
-                style=${'--swatch:' + colorHex(s, target)}
-              ></i
-              >${target}
-            </button>`,
-        )}
+      <div class="targets">
+        <label for="target">Tint</label>
+        <select id="target" aria-label="Tint destination"
+          aria-description="Choose one scene tint to edit. Changing this selection leaves the scene alone."
+          @change=${(e: Event) => {
+            this.target = (e.currentTarget as HTMLSelectElement).value as ColorTarget
+            emit(this, 'select-tint', this.target)
+          }}>
+          ${colorTargets.map((target) => html`<option value=${target} .selected=${target === id}>
+            ${target} · ${+s[`tint${target}Amount`].toFixed(1)}%
+          </option>`)}
+        </select>
+        <slot></slot>
       </div>
-      ${
-        sample
-          ? html`<div class="sample">
-              <button aria-label=${'Apply sample to ' + id} @click=${() => this.setColor(sample)}>
-                <i style=${'--swatch:' + sample}></i>${sample.toUpperCase()} → ${id}
-              </button>
-              <button aria-label="Copy sample HEX" @click=${() => this.copy(sample)}>Copy HEX</button>
-            </div>`
-          : nothing
-      }
-      <div class="edit">
-        <input
-          type="color"
-          aria-label=${id + ' color picker'}
-          aria-description="Choose a tint with the system color picker. This turns the tint on if it was off."
-          .value=${active}
-          @input=${(e: Event) => this.setColor((e.currentTarget as HTMLInputElement).value)}
-        />
-        <input
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          maxlength="7"
-          aria-label=${id + ' HEX'}
-          aria-description="Enter a color such as #62EED8. Press Enter to apply or Escape to cancel."
-          .value=${this.draft ?? active}
-          @input=${(e: Event) => (this.draft = (e.currentTarget as HTMLInputElement).value)}
-          @change=${this.inputHex}
-          @keydown=${(e: KeyboardEvent) => {
-            e.stopPropagation()
-            const field = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') {
-              field.value = active
-              this.draft = undefined
-            }
-            if (e.key === 'Enter' || e.key === 'Escape') field.blur()
-          }}
-        />
+      <div class="tint-level">
+        ${this.slider(strength)}
         <button aria-label=${'Copy ' + id + ' HEX'} aria-description="Copy this six-digit color to the clipboard."
           @click=${() => this.copy(active)}>Copy HEX</button>
-        <button aria-label=${'Reset ' + id + ' color'} aria-description="Restore the original hue, saturation, lightness and amount for this tint only." @click=${this.reset}>
-          ${icon('reset', 15)}
+        <button aria-label=${'Reset ' + id + ' color'}
+          aria-description="Restore the original color and strength for this tint only." @click=${this.reset}>
+          ${icon('reset', 15)} Reset tint
         </button>
       </div>
-      ${
-        this.notice
-          ? html`<div role="status">
-              ${this.notice}
-              ${
-                this.copyText
-                  ? html`<input
-                      type="text"
-                      aria-label="HEX value to copy"
-                      readonly
-                      .value=${this.copyText}
-                      @blur=${() => (this.notice = '')}
-                    />`
-                  : nothing
-              }
-            </div>`
-          : nothing
-      }
-      <color-plane class="plane" .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
-        @edit-color=${(e: CustomEvent<ColorPoint>) => this.edit({ [sat]: e.detail.saturation, [light]: e.detail.lightness })}>
+      <small class="explain" role="status">${this.notice ||
+        (s[strength] ? id + (grade ? ' across the image' : ' in this scene') + ' · ' + +s[strength].toFixed(1) + '% tint.'
+          : s.routes[strength] ? 'Modulation is holding the ' + id + ' tint at zero.'
+          : 'Choosing a color turns on the ' + id + ' tint at ' + start + '%.')}
+        ${this.notice && this.copyText ? html`<input type="text" aria-label="HEX value to copy" readonly
+          .value=${this.copyText} @blur=${() => (this.notice = '')}/>` : nothing}
+      </small>
+      <color-plane .subject=${id} .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
+        @edit-color=${(e: CustomEvent<ColorPoint>) => this.edit({
+          [hue]: e.detail.hue, [sat]: e.detail.saturation, [light]: e.detail.lightness,
+        })}>
       </color-plane>
       <div class="palette">
-        ${sample ? 'Sample palette' : 'Tint palette'}
+        ${sample ? 'From sample' : 'Suggestions'} · ${id}
         <select
           aria-label="Palette harmony"
           @change=${(e: Event) => (this.harmony = (e.currentTarget as HTMLSelectElement).value as typeof this.harmony)}
         >
-          ${this.ramp ? html`<option ?selected=${this.harmony === 'Sampled ramp'}>Sampled ramp</option>` : nothing}
-          ${Object.keys(harmonies).map((name) => html`<option ?selected=${name === this.harmony}>${name}</option>`)}
+          ${this.ramp ? html`<option .selected=${this.harmony === 'Sampled ramp'}>Sampled ramp</option>` : nothing}
+          ${Object.keys(harmonies).map((name) => html`<option .selected=${name === this.harmony}>${name}</option>`)}
         </select>
       </div>
       <div class="swatches">
@@ -221,13 +163,12 @@ export class ColorStudio extends SettingsPanel {
           (hex) =>
             html`<button
               aria-label=${'Tint ' + id + ' ' + hex}
-              title=${hex}
+              title=${'Set ' + id + ' tint to ' + hex.toUpperCase()}
               style=${'--swatch:' + hex}
               @click=${() => this.setColor(hex)}
             ></button>`,
         )}
       </div>
-      ${this.sliders(`tint${id}Amount`)}
       <div
         class="sliders"
         @tune=${(e: CustomEvent<Partial<ColorSettings>>) => {
@@ -245,10 +186,10 @@ export class ColorStudio extends SettingsPanel {
           title="Use the first, middle and last swatches for shadows, midtones and highlights"
           @click=${() => this.grade(palette)}
         >
-          Grade scene
+          Tint shadows, midtones & highlights
         </button>
       </div>
-      <small class="help">Use Grade scene to tint shadows, midtones and highlights together.</small>
+      <small class="help">The first, middle and last suggestions set the three image tints together.</small>
     `
   }
 }

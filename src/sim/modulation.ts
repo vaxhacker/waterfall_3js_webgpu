@@ -1,4 +1,5 @@
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
+import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { applyAir, airState } from './environment'
@@ -156,7 +157,7 @@ function apply(
     const amounts = base.routeAmounts[key]
     const ranges = base.routeRanges[key]
     const [, min, max, step] = controls[key]
-    const logarithmic = key === 'viscosity'
+    const logarithmic = logarithmicDial(key)
     let delta = 0,
       mapped = 0,
       weight = 0

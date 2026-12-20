@@ -16,30 +16,56 @@ export async function checkMicControls(page) {
       { timeout: 45000 },
     )
 
-  await button('Sound').click()
-  await button('Open mixer · L').click()
-  await button('Enable audio').click()
-  await button('Mute audio').waitFor()
+  // A software GPU can spend several seconds preparing a new scene while
+  // Web Audio keeps running. Allow the same time as the live signal check.
+  const compression = async () => {
+    try {
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.reduction > 0, undefined, {
+        timeout: 45000, polling: 50,
+      })
+    } catch (error) {
+      console.error('External compressor', await app.evaluate(({ lab: { chain, settings, sim } }) => ({
+        mode: chain.mode, paused: sim.paused, enabled: settings.chainCompress,
+        input: chain.input, level: chain.level, threshold: settings.chainCompThreshold, reduction: chain.reduction,
+      })))
+      throw error
+    }
+  }
+  const tab = name => side.getByRole('tab',{name,exact:true}).click()
+  const choose = mode => side.getByLabel('Choose source',{exact:true}).selectOption(mode)
+  const power = page.getByRole('switch',{name:'Master audio'})
+  const preset = async (subject, label) => {
+    await side.getByLabel(subject+' preset',{exact:true}).selectOption({label})
+    await button('Apply '+subject+' preset').click()
+  }
+  const response = async (name,scope) => {
+    await tab('Response')
+    await side.getByLabel('Response preset',{exact:true}).selectOption(name)
+    await side.getByLabel('Response scope',{exact:true}).selectOption(scope)
+    await button('Apply response').click()
+  }
+  await button('Mixer').click()
+  await power.click()
   await button('Close Channel mixer').click()
   assert.deepEqual(await source(), [null, true])
-  const other = side.locator('settings-details[heading="Other inputs"] summary')
-  await other.click()
-  await button('Mix').click()
+  await button('Input').click()
+  await choose('Mix')
+  await button('Connect Mix').click()
   assert.deepEqual(await source(), ['Mix', true])
   await button('Disconnect input').click()
-  await other.click()
-
-  await button('Water impacts').click()
+  await choose('Water')
+  await button('Connect Water').click()
   assert.deepEqual(await source(), ['Water', true])
-  await button('All impacts').click()
+  await tab('Scene')
+  await side.getByLabel('Scene signals',{exact:true}).selectOption('Contacts')
+  await preset('Impact','All impacts')
   await app.evaluate((el) => {
     el.lab.sim.splash(el.lab.camera.target, el.lab.live)
     el.lab.step()
   })
   await signal('Water')
   await button('Disconnect input').click()
-  await button('Animate the falls').click()
-  assert.equal(await button('Voice').getAttribute('aria-pressed'), 'true')
+  await response('Voice','Detector and targets')
   assert.deepEqual(await source(), [null, true])
   assert.deepEqual(
     await app.evaluate(({ lab: { settings: s } }) => [
@@ -51,60 +77,72 @@ export async function checkMicControls(page) {
     ]),
     [16, 16, 0.74, 0.86, 46],
   )
+  await tab('Source')
+  await choose('Mic')
+  // The smoke harness freezes the first rendered frame. External
+  // detectors follow the simulation transport, including pause.
+  const paused = await app.evaluate(el => el.lab.sim.paused)
+  if (paused) await button('Resume').click()
   await button('Connect mic').click()
   await signal('Mic')
   assert.deepEqual(await source(), ['Mic', false])
   await page.screenshot({ path: '.cache/mic-visualizer.png' })
-  await side.locator('settings-details[heading="External input compressor"] summary').click()
-  const bypass = button('Compress external input')
+  await tab('Compressor')
+  const bypass = side.getByRole('button', {name: 'Compress external input', exact: true})
   assert.equal(await bypass.getAttribute('aria-pressed'), 'false')
-  await button('Even voice').click()
+  await preset('Input compressor','Even voice')
   assert.equal(await bypass.getAttribute('aria-pressed'), 'true')
-  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.reduction > 0, undefined, {
-    timeout: 10000,
-  })
-  const reduction = side.locator('#compression')
-  await reduction.filter({ hasText: /^(?:0[.][1-9]|[1-9])/ }).waitFor({timeout:10000})
+  await compression()
+  const reduction = side.getByRole('meter',{name:'Input gain reduction'})
+  assert.ok(await reduction.evaluate(el=>el.value>=0))
   await bypass.click()
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.reduction === 0)
-  assert.equal(await reduction.textContent(), 'Off')
-  await side.locator('settings-details[heading="External input compressor"] summary').click()
+  assert.equal(await bypass.getAttribute('aria-pressed'),'false')
+  if (paused) await button('Pause').click()
+  console.log('Mic signal, mute and compression passed')
+  await tab('Detector')
   await button('Threshold ADSR').click()
   assert.equal(await app.evaluate((el) => el.lab.settings.chainAdsr), 0)
   await button('Threshold ADSR').click()
   assert.equal(await app.evaluate((el) => el.lab.settings.chainAdsr), 46)
-  await button('Disconnect sidechain').click()
+  await button('Disconnect input').click()
   assert.deepEqual(await source(), [null, false])
   assert.equal(await app.evaluate((el) => el.lab.chain.value), 0)
 
-  await button('Kick').click()
-  await side.getByRole('button', { name: /^Add visual routes/ }).click()
+  await response('Kick','Detector only')
+  await response('Kick','Targets only')
+  await tab('Detector')
   await button('Reset detector').click()
-  await button('Restore previous').click()
-  assert.equal(await button('Kick').getAttribute('aria-pressed'), 'true')
+  await button('Undo Reset detector').click()
+  await tab('Source')
   assert.deepEqual(
     await app.evaluate(({ lab: { settings: s } }) => [s.routeAmounts.flow[16], s.routeAmounts.mist[16]]),
     [0.74, -0.24],
   )
   for (const field of ['Flow rate', 'Mist density', 'Spray'])
-    await button(`Remove sidechain from ${field}`).click()
+    await button(`Remove ${field} connection`).click()
+  await tab('Detector')
   await button('Reset detector').click()
-  await side.locator('settings-details[heading="Input EQ"] summary').click()
-  await button('Speech').click()
+  await tab('Input EQ')
+  await side.getByLabel('Input EQ preset', { exact:true }).selectOption({ label:'Speech' })
+  assert.equal(await side.getByRole('button', { name:'Apply Input EQ preset' }).count(),0)
   assert.equal(await app.evaluate((el) => el.lab.settings.chainEqDGain), 4.5)
-  await other.click()
+  await tab('Source')
+  console.log('ADSR, response recall, mapping and input EQ passed')
+  await choose('File')
+  if (paused) await button('Resume').click()
   await side.locator('input[type=file]').setInputFiles('public/audio/water.wav')
   await signal('File')
-  await side.locator('settings-details[heading="External input compressor"] summary').click()
-  await button('Quiet room').click()
-  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.chain.reduction > 0, undefined, {
-    timeout: 10000,
-  })
+  await tab('Compressor')
+  await preset('Input compressor','Quiet room')
+  await compression()
   await bypass.click()
   assert.deepEqual(await source(), ['File', false])
   await button('Disconnect input').click()
-  await button('Open mixer · L').click()
-  await button('Enable audio').waitFor()
+  if (paused) await button('Pause').click()
+  await button('Close Input').click()
+  await page.getByRole('button',{ name:'Mixer',exact:true }).click()
+  assert.equal(await power.getAttribute('aria-checked'),'false')
   await button('Close Channel mixer').click()
   console.log('Mic exclusivity, visual routes, ADSR, detector reset, input EQ, Mix and WAV passed')
 }

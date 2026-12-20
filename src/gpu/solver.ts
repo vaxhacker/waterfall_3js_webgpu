@@ -1,9 +1,11 @@
+import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
 import { shareOf } from '../sim/liquid-mix'
-import { jetImpacts } from '../sim/drains'
+import { ImpactSchedule } from './impact-schedule'
+import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
-import { envelope, fallTime, MAX_IMPACTS, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
+import { envelope, fallTime, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
 import foamState from './foam-state.wgsl'
@@ -14,8 +16,7 @@ import { landingShape } from '../sim/whitewater'
 const code = landingShader + foamState + waveShader
 
 const STRIDE = 256
-const STEP_FLOATS = 52 // Thirteen vec4s in waves.wgsl
-const MAX_STEPS = 128
+const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
 const kernels = new WeakMap<GPUDevice, { layout: GPUBindGroupLayout; pipeline: GPUComputePipeline }>()
@@ -47,7 +48,7 @@ function wavePipeline(device: GPUDevice) {
 export class WaveGrid {
   private readonly buffers: GPUBuffer[]
   private readonly hits: GPUBuffer
-  private readonly hitData = new Float32Array(MAX_IMPACTS * 4)
+  private readonly schedule = new ImpactSchedule(MAX_STEPS)
   private readonly params: GPUBuffer
   private readonly pipeline: GPUComputePipeline
   private readonly groups: GPUBindGroup[]
@@ -62,7 +63,7 @@ export class WaveGrid {
     this.buffers = [0, 1].map(() =>
       device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }),
     )
-    this.hits = device.createBuffer({ size: MAX_IMPACTS * 16, usage })
+    this.hits = device.createBuffer({ size: this.schedule.data.byteLength, usage })
     this.params = device.createBuffer({
       size: MAX_STEPS * STRIDE,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -92,7 +93,7 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number) {
+  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -100,27 +101,11 @@ export class WaveGrid {
     if (count > MAX_STEPS) throw new RangeError('Too many physics steps per frame')
     const courant = (waveSpeed(s) * dt * this.n) / s.basin
     const damping = 0.64 + Math.log10(1 + s.viscosity) * 1.8
-    if (s.outfallCount > 0) {
-      for (const source of jetImpacts(s, steps * STEP, sim.time)) {
-        if (sim.impacts.length >= MAX_IMPACTS) break
-        sim.impacts.push(source)
-      }
-    }
-    const nHits = sim.impacts.length
-    if (nHits) {
-      let offset = 0
-      for (const hit of sim.impacts) {
-        this.hitData[offset++] = hit.x
-        this.hitData[offset++] = hit.z
-        this.hitData[offset++] = hit.strength
-        this.hitData[offset++] = hit.radius
-      }
-      this.device.queue.writeBuffer(this.hits, 0, this.hitData, 0, offset)
-      sim.impacts.length = 0
-    }
+    const written = this.schedule.pack(sim, s, steps)
+    if (written) this.device.queue.writeBuffer(this.hits, 0, this.schedule.data, 0, written)
     const shape = designerUniforms(s)
     const feed = riverFlow(s)
-    const flow = (feed + (sim.transit.profile[15]! - feed) * s.fallDelay) / 10.5
+    const fallback = feed + (sim.transit.profile[15]! - feed) * s.fallDelay
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
     const vortex = whirlField(s)
@@ -134,8 +119,8 @@ export class WaveGrid {
       0,
       s.tension / 12500,
       spaces.indexOf(s.space),
-      nHits,
-      s.wind,
+      0,
+      sheetWind(s),
       0,
       s.freeze / 100,
       s.basin,
@@ -169,15 +154,24 @@ export class WaveGrid {
       vortex.speed,
       ...dividerUniforms(s),
     ])
+    if (land) {
+      this.values.set(land, 52)
+      for (let i = 55; i < STEP_FLOATS; i += 4) this.values[i] = this.values[i]! * motion
+    } else this.values.fill(0, 52, STEP_FLOATS)
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
+    let flow = 0
     for (let i = 0; i < count; i++) {
       const time = sim.time - (count - 1 - i) * dt
       const offset = (i * STRIDE) / 4
-      if (i) {
-        this.values.copyWithin(offset, 0, STEP_FLOATS)
-        this.values[offset + 8] = 0
-      }
+      if (i) this.values.copyWithin(offset, 0, STEP_FLOATS)
+      if (i % sub === 0) {
+        const tick = i / sub
+        this.values[offset + 8] = this.schedule.span(tick)
+        // Several integration substeps can share one arrival. Only the
+        // current controls are available for an unadvanced/restored scene.
+        flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
+      } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.

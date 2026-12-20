@@ -1,6 +1,15 @@
 import type { Settings } from './settings'
 
 export const plantLayouts = ['Wild bank', 'Waterside', 'Grove', 'Cultivated'] as const
+export const hempForms = [
+  'Classic fans',
+  'Regular hemp',
+  'Low screen of green',
+  'Tall stand',
+  'Northern Lights',
+  'Indica',
+  'Sativa',
+] as const
 export const horizonStyles = [
   'None',
   'Forest rim',
@@ -12,6 +21,12 @@ export const horizonStyles = [
 ] as const
 export const sceneryDefaults = {
   plantLayout: 'Wild bank',
+  hempForm: 'Classic fans',
+  hempWidth: 1,
+  hempFlower: 72,
+  hempResin: 1,
+  hempFiber: 1,
+  hempTint: 0,
   rootShade: 1,
   plantVariation: 0.54,
   horizonStyle: 'None',
@@ -33,6 +48,11 @@ export const sceneryDefaults = {
   biolumeFalloff: 1,
 } as const
 export const sceneryControls = {
+  hempWidth: ['Leaflet width', 0.5, 1.6, 0.01, '×'],
+  hempFlower: ['Flower fullness', 0, 100, 1, '%'],
+  hempResin: ['Trichome sheen', 0, 2, 0.01, '×'],
+  hempFiber: ['Fiber contrast', 0, 2, 0.01, '×'],
+  hempTint: ['Hemp tint', -100, 100, 1, '%'],
   rootShade: ['Root shade', 0, 2, 0.01, '×'],
   plantVariation: ['Growth variation', 0, 1, 0.01, ''],
   horizonHeight: ['Ridge height', 0.1, 2, 0.01, '×'],
@@ -53,6 +73,13 @@ export const sceneryControls = {
   biolumeFalloff: ['Glow falloff', 0.2, 3, 0.01, '×'],
 } as const
 export const sceneryAdvice: Record<keyof typeof sceneryDefaults, string> = {
+  hempForm:
+    'Change only the silhouette and palette of the hemp on the banks. Classic fans keep the original leaf-only mesh.',
+  hempWidth: 'Widen individual serrated leaflets on detailed hemp without moving their tips.',
+  hempFlower: 'On detailed hemp, move from bare tips through small buds to full flower clusters.',
+  hempResin: 'Catch the light on the tiny pale trichomes covering detailed hemp flowers.',
+  hempFiber: 'Bring out fine stalk ridges and copper threads among the flowers on detailed hemp.',
+  hempTint: 'Shift the detailed hemp palette toward gold on the left or plum on the right.',
   plantLayout:
     'Set the growing pattern along the banks. Waterside favours damp spots, Grove clusters clumps and Cultivated plants in rows.',
   rootShade:

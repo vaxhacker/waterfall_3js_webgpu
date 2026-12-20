@@ -13,6 +13,7 @@ export class PinController implements ReactiveController {
     this.host.pins = (event as CustomEvent<readonly Field[]>).detail
   }
   private readonly toggle = (event: Event) => {
+    event.stopPropagation()
     const key = (event as CustomEvent<Field>).detail
     const current = this.host.pins ?? []
     const pins = current.includes(key) ? current.filter((k) => k !== key) : [...current, key]

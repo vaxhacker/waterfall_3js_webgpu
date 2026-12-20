@@ -26,9 +26,11 @@ export function glueKernel(rate: number) {
     right: Float32Array,
     deltaL: Float32Array,
     deltaR: Float32Array,
+    detectorL:Float32Array = left,
+    detectorR:Float32Array = right,
   ) {
     const self = s.audioGlueSource === 0
-    const mix = self || external >= 0 ? s.audioGlueMix / 100 : 0
+    const mix = !(s.audioGlueBypass >= .5) && (self || external >= 0) ? s.audioGlueMix / 100 : 0
     const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
     const attack = coefficient(s.audioGlueAttack)
     const release = coefficient(s.audioGlueRelease)
@@ -45,10 +47,11 @@ export function glueKernel(rate: number) {
       const l = left[i]!, r = right[i]!
       // The filter only touches the detector. Link the two channels with
       // the louder instantaneous peak. Anti-phase material cannot vanish.
-      lowL += lowPass * (l - lowL)
-      lowR += lowPass * (r - lowR)
+      const keyL = detectorL[i]!, keyR = detectorR[i]!
+      lowL += lowPass * (keyL - lowL)
+      lowR += lowPass * (keyR - lowR)
       peak = self
-        ? Math.max(peak * peakFall, Math.abs(lowPass ? l - lowL : l), Math.abs(lowPass ? r - lowR : r))
+        ? Math.max(peak * peakFall, Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
         : Math.max(0, external)
       const over = Math.log(Math.max(1e-8, peak)) / db - s.audioGlueThreshold
       const excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
@@ -120,7 +123,9 @@ function register(make: typeof glueKernel, name: string, descriptors: Descriptor
         const key = descriptors[i]!.name as keyof GlueDesign
         this.settings[key] = params[key]![0]!
       }
-      this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!)
+      const key = input[1]
+      this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!,
+        key?.[0] ?? l, key?.[1] ?? key?.[0] ?? r ?? l)
       this.elapsed += l.length
       if (this.elapsed >= sampleRate / 20) {
         this.elapsed = 0

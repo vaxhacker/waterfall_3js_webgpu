@@ -1,0 +1,32 @@
+import type { audioNodes } from './audio-nodes'
+import type { AudioDesign } from './audio-design'
+
+/** A generative voice belongs to a scene deck, never to a window. The
+ * deck owns transport, tempo, gain staging and the final channel graph. */
+export type VoiceId = 'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit'
+/** A monitor can observe a generative source without accepting note input. */
+export type MonitoredVoice = VoiceId | 'Chant' | 'Synth'
+export type VoiceNodes = ReturnType<typeof audioNodes>
+export interface VoiceReading {
+  /** AudioContext time in seconds. Drawing code may sample this without starting playback. */
+  time: number
+  phase?: number
+  /** Index of the most recent note or impact. */
+  note?: number
+  level?: number
+  /** Optional coordinates in the voice's own units. */
+  points?: ReadonlyArray<readonly [number, number]>
+}
+export interface InstrumentVoice {
+  update(settings: AudioDesign, sceneTime: number): void
+  /** Schedule a sixteenth with the same swing and phase as the drums. */
+  pulse?(settings: AudioDesign, step: number, when: number, duration: number): void
+  schedule?(settings: AudioDesign, now: number, horizon: number): void
+  /** Optional direct performance, while playing. */
+  play?(note: number, velocity: number): void
+  read?(): VoiceReading | undefined
+  silence(): void
+  close(): void
+  readonly ready?: Promise<unknown> | undefined
+}
+export type VoiceBuilder = (nodes: VoiceNodes, destination: AudioNode) => InstrumentVoice

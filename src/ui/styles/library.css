@@ -46,7 +46,7 @@ section.glass {
   grid-template-rows: auto auto minmax(0, 1fr);
   overflow: hidden;
   border-radius: calc(var(--radius) + 5px);
-  background-color: hsl(var(--tint) 5% / 0.62);
+  background-color: var(--desk-paper, hsl(var(--tint) 5% / 0.62));
   box-shadow:
     0 22px 85px #0009,
     inset 0 1px #fff1;

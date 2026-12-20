@@ -109,7 +109,7 @@ export class MediaExport extends LitElement {
           this.settings = { ...this.settings, [key]: Number((event.target as HTMLSelectElement).value) }
         }}
       >
-        ${choices.map((n) => html`<option value=${n} ?selected=${this.settings[key] === n}>${n} ${suffix}</option>`)}
+        ${choices.map((n) => html`<option value=${n} .selected=${this.settings[key] === n}>${n} ${suffix}</option>`)}
       </select>
     </label>`
   }

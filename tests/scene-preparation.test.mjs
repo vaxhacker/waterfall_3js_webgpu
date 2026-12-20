@@ -7,8 +7,11 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { LandscapeCache } from './src/gpu/cache'
-      export { fieldKey } from './src/gpu/field'
+      export { fieldKey, populate } from './src/gpu/field'
+      export { landscape, groundPlants } from './src/gpu/landscape'
       export { prepare } from './src/gpu/preparation'
+      export { plantSite } from './src/gpu/planting'
+      export { Terrain } from './src/sim/terrain'
       export { preset, presets } from './src/sim/settings'
     `,
   },
@@ -19,10 +22,128 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
   write: false,
 })
-const { LandscapeCache, fieldKey, prepare, preset, presets } = await import(
+const { LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const rain = preset(presets.findIndex((p) => p.name === 'Rain on the Desktop'))
+
+test('a root at the edge of a raster cell stays on the supporting triangle', () => {
+  // The raster samples x=0 inside this ledge. A request just outside its
+  // edge still rounds to that height, with empty space directly below it.
+  const points = [[-2, -2], [0.002, -2], [0.002, 2], [-2, -2], [0.002, 2], [-2, 2]]
+  const data = new Float32Array(points.flatMap(([x, z]) => [x, 1 + x * 0.3 + z * 0.4, z, 0, 1, 0, 0, 1]))
+  for (const span of [24, 33, 48]) {
+    const terrain = new Terrain(data, 6, span)
+    const x = 0.34 * terrain.spacing
+    const site = plantSite(terrain, x, 0.01, 'grass')
+    assert.ok(site && site.x <= 0.002)
+    assert.ok(Math.abs(site.y - (1 + site.x * 0.3 + site.z * 0.4)) < 1e-6)
+  }
+})
+
+test('the two free outlet crowns spare the shoulders, pool and channel-fed scenes', () => {
+  const points = [[-6, -4], [4, -4], [4, 0], [-6, -4], [4, 0], [-6, 0]]
+  const s = preset(0)
+  for (const [x, y] of [[-3.75, 2.9], [1.8, 1.3], [-3.75, 0.4], [1.8, 0.4]]) {
+    const rock = new Float32Array(points.flatMap(([u, z]) => [u, y, z, 0, 1, 0, 0, 1]))
+    const terrain = new Terrain(rock, 6, s.basin)
+    const marked = (u, patch = {}) => {
+      const root = { x: u, y: 0, z: -1.7, start: 0, end: 8 }
+      const blade = new Float32Array([u, 0, root.z, 0, 1, 0, 8.2, 12345])
+      const v = groundPlants(blade, [root], terrain, { ...s, ...patch })
+      assert.equal(v.length, 8)
+      assert.equal(v[7] & 0x7fffff, 12345)
+      return v[7] >= (1 << 23)
+    }
+    assert.equal(marked(x), y > 1)
+    assert.ok(!marked(x - 0.68) && !marked(x + 0.68))
+    assert.ok(!marked(x, { riverEnabled: true }) && !marked(x, { region: 'Power station' }))
+  }
+})
+
+test('the outlet excludes entire rush groups, with roots at their usual depth', () => {
+  const s = preset(0)
+  const flag = 1 << 23
+  assert.equal(fieldKey(s), fieldKey({ ...s, sideJets: 0, wind: 1, freeze: 70, spray: 0, flow: 1.4 }))
+  for (const preview of [false, true]) {
+    const { vertices, solidCount, roots } = landscape(s, preview)
+    const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
+    populate(s, terrain)
+    const v = groundPlants(vertices, roots, terrain, s)
+    let cleared = 0, retained = 0, awns = 0
+    for (const { start, end, x, y, z } of roots) {
+      if (Math.floor(v[start + 6]) !== 8) continue
+      const marked = v[start + 7] >= flag
+      if (marked) {
+        cleared++
+        assert.ok(Math.abs(y - terrain.at(x, z) + 0.074) < 1e-5)
+        assert.ok(z > -2.75 && z < -0.45)
+        assert.ok((y > 2 && Math.abs(x + 3.75) < 0.55) || (y > 0.7 && Math.abs(x - 1.8) < 0.5))
+        for (let i = start; i < end; i += 8) {
+          if (Math.floor(v[i + 6]) === 9) awns++
+          assert.ok(v[i + 7] >= flag && ((v[i + 7] - flag) >> 18) <= 24)
+        }
+      } else {
+        if (y > 2.5 && z > -2.5 && z < -1.4) assert.ok(Math.abs(x + 3.75) > 0.31)
+        retained++
+      }
+    }
+    assert.ok(cleared && awns && retained > 10 * cleared)
+  }
+})
+
+test('bamboo leaf joints share their stalk height and buried growth origin', () => {
+  const scene = preset(presets.findIndex((p) => p.name === 'Bamboo Downpour'))
+  for (const preview of [true, false]) {
+    const { vertices: v, solidCount, terrain } = prepare(scene, preview)
+    const stalks = new Map()
+    for (let i = solidCount * 8; i < v.length; i += 8) {
+      if (Math.floor(v[i + 6]) !== 11) continue
+      const x = v[i + 3], y = v[i + 4], z = v[i + 5]
+      const key = `${x}/${z}`
+      if (!stalks.has(key)) {
+        assert.ok(Math.abs(terrain.at(x, z) - 0.074 - y) < 1e-6)
+        stalks.set(key, { y, rings: new Set(), joints: new Set() })
+      }
+      const stalk = stalks.get(key)
+      assert.equal(y, stalk.y)
+      const code = v[i + 7]
+      assert.ok(Number.isInteger(code) && code > 0 && code < 2 ** 24)
+      if (((code >> 16) & 3) === 3) stalk.rings.add(v[i + 1])
+      else if ((code >> 18) === 0) stalk.joints.add(v[i + 1])
+    }
+    assert.ok(stalks.size > 4)
+    for (const { rings, joints } of stalks.values()) {
+      assert.equal(joints.size, 13)
+      for (const y of joints) assert.ok(rings.has(y))
+    }
+  }
+})
+
+test('rock texture projection agrees across facets and moving river blades retain their sign', () => {
+  const scene = { ...preset(0), riverEnabled: true, foliage: true }
+  const { vertices: v, solidCount } = prepare(scene, true)
+  const shared = new Map()
+  let repeated = 0
+  for (let i = 0; i < solidCount * 8 && shared.size < 1200; i += 8) {
+    const finish = v[i + 7]
+    if (v[i + 6] !== 0 || finish <= 2) continue
+    assert.ok(Number.isInteger(finish) && finish < 2 ** 24)
+    const key = `${v[i]}/${v[i + 1]}/${v[i + 2]}`
+    if (shared.has(key)) {
+      assert.equal(finish, shared.get(key))
+      repeated++
+    } else shared.set(key, finish)
+  }
+  assert.ok(repeated > 100)
+  let upstream = 0
+  for (let i = solidCount * 8; i < v.length; i += 24) {
+    if (Math.floor(v[i + 6]) !== 8 || v[i + 7] >= 0) continue
+    assert.ok(v[i + 15] < 0 && v[i + 23] < 0)
+    upstream++
+  }
+  assert.ok(upstream > 0)
+})
 
 test('switching foliage preserves solid triangles, collision heights, and fixed architecture', () => {
   const off = { ...rain, foliage: false }

@@ -22,6 +22,9 @@ const {
   DeviceBudget,
   AutoFit,
   fitSteps,
+  startStep,
+  sceneSize,
+  profileName,
   readFitHint,
   saveFitHint,
   loadLimits,
@@ -157,13 +160,15 @@ test('Auto fit promotes a sustained fast scene, with or without GPU timestamps',
   for (const rate of [60, 90, 120, 144, 240]) {
     for (const ms of [3.2, 0]) {
       const { fit, events, draw } = exerciseFit()
-      assert.equal(fit.limits.edge, 1600)
+      assert.equal(fit.limits.edge, 1920)
+      assert.equal(fit.limits.renderScale, 100)
+      assert.equal(fit.limits.hdr, true)
       draw(18, rate, ms)
       assert.equal(fit.limits.edge, 3840)
       assert.equal(fit.limits.quality, 'Ultra')
       assert.deepEqual(
         events.map((e) => e.result),
-        ['resize', 'resize', 'resize', 'remember'],
+        ['resize', 'resize', 'remember'],
       )
       assert.equal(fit.fps, rate)
       assert.equal(fit.phase, 'Following')
@@ -172,9 +177,9 @@ test('Auto fit promotes a sustained fast scene, with or without GPU timestamps',
   }
   const { fit, draw } = exerciseFit()
   draw(16, 60, 15)
-  assert.equal(fit.limits.edge, 1600, 'do not spend a near-full GPU frame twice')
+  assert.equal(fit.level, startStep, 'do not spend a near-full GPU frame twice')
   draw(12, 60, 4, 0.7)
-  assert.equal(fit.limits.edge, 1600, 'do not fight an active resolution cut')
+  assert.equal(fit.level, startStep, 'do not fight an active resolution cut')
 })
 
 test('Auto fit recovers from sustained 10 FPS pressure and holds the lower tier instead of pumping', () => {
@@ -210,16 +215,16 @@ test('Auto fit ignores compiler hitches, previews, recording, pauses and interru
   draw(1, 60)
   delay(2.5)
   draw(0.5, 60)
-  assert.equal(fit.level, 3)
+  assert.equal(fit.level, startStep)
   fit.sample(-100)
   fit.sample(NaN)
   fit.sample(Infinity)
   draw(7, 60, 14)
-  assert.equal(fit.level, 3)
+  assert.equal(fit.level, startStep)
   assert.equal(fit.phase, 'Following')
   stop(1500)
   draw(0.5, 5, 15)
-  assert.equal(fit.level, 3)
+  assert.equal(fit.level, startStep)
 })
 
 test('Auto fit keeps tuning local and explicit Unrestricted overrides automatic selection', () => {
@@ -267,5 +272,53 @@ test('Auto fit keeps tuning local and explicit Unrestricted overrides automatic 
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
+  }
+})
+
+test('Ultra light and Detail 30 reduce only display work, including on a Retina display', () => {
+  for (const [mode, name, edge, target, width, height] of [
+    ['ultra', 'Ultra light', 640, 24, 429, 241],
+    ['detail', 'Detail 30', 1920, 30, 1286, 724],
+  ]) {
+    const limits = laptopStart(unrestricted, mode)
+    assert.deepEqual(limits, deviceProfiles[name])
+    assert.equal(profileName(limits), name)
+    assert.equal(limits.target, target)
+    assert.equal(limits.fps, target)
+    const output = frameSize({quality: limits.quality, size:'Auto'}, 1920, 1080, 2, 8192, 1, limits.edge)
+    assert.equal(output.width, edge)
+    assert.deepEqual(sceneSize(output.width, output.height, limits.renderScale), { width, height })
+    assert.deepEqual(laptopStart({...deviceProfiles['Ultra light'], renderScale: 50}, mode),
+      {...deviceProfiles['Ultra light'], renderScale: 50})
+    for (const entry of Object.values(deviceProfiles)) {
+      const x = laptopStart(entry, mode)
+      assert.ok(x.edge <= (entry.edge || Infinity))
+      assert.ok(x.renderScale <= entry.renderScale)
+      assert.ok(x.fps <= (entry.fps || Infinity))
+      assert.ok(x.target <= (entry.target || Infinity))
+      for(const field of ['hdr', 'trace', 'ao', 'shadows']) assert.ok(!x[field] || entry[field])
+    }
+  }
+  assert.equal(profileName({...unrestricted, sharpness: 18}), 'Custom')
+  assert.equal(profileName(laptopStart(unrestricted, 'garbage')), 'Laptop')
+})
+
+test('Auto starts at native High, keeps detailed water at 30, then rescues sustained slow frames', () => {
+  for (const ms of [0, 26]) {
+    const { fit, events, draw } = exerciseFit()
+    assert.deepEqual(fit.limits, { ...unrestricted, quality: 'High', edge: 1920, target: 60 })
+    draw(12, 30, ms)
+    assert.equal(fit.limits.quality, 'High')
+    assert.equal(fit.limits.shadows, true)
+    assert.equal(fit.limits.trace, false)
+    assert.equal(fit.limits.renderScale, 67)
+    assert.equal(fit.limits.target, 30)
+    draw(15, 30, ms)
+    assert.equal(events.filter(e=>e.result==='resize').length,2)
+    draw(12, 10, 98)
+    assert.equal(fit.level, 0)
+    assert.equal(fit.limits.renderScale, 67)
+    assert.equal(fit.limits.edge, 640)
+    assert.equal(fit.limits.shadows, false)
   }
 })

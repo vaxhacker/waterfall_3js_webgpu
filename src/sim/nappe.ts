@@ -1,3 +1,4 @@
+import { airLoad } from './decompression'
 import { defineDials } from './dials'
 import { riverFlow } from './discharge'
 import type { Settings } from './settings'
@@ -73,7 +74,7 @@ function spread(s: Settings) {
   // suppress fine breakup. These factors are artistic calibration, not a
   // universal correlation for mud, non-Newtonian liquids or freezing.
   const oh = s.viscosity * .001 / Math.sqrt(.01 * s.density * Math.max(1e-6,s.tension * .001))
-  return .001 * s.jetAir * Math.min(2.2, Math.sqrt(72 / Math.max(1,s.tension))) / (1 + 1.8*oh)
+  return .001 * airLoad(s) * s.jetAir * Math.min(2.2, Math.sqrt(72 / Math.max(1,s.tension))) / (1 + 1.8*oh)
 }
 
 /** A section at normalized flight time u. Conservation describes the
@@ -98,7 +99,7 @@ export function nappeUniforms(s: Settings) {
   return [
     outlet(s), LIP, spread(s), s.jetFeed,
     s.jetRibs,s.jetFold,s.jetTear,s.jetGlint,
-    s.jetScatter,s.jetGranules,s.jetDrag,s.jetTail,
+    s.jetScatter,s.jetGranules,s.jetDrag*airLoad(s),s.jetTail,
     s.jetVeil, s.jetBulk, s.jetToe, s.jetSun,
   ]
 }

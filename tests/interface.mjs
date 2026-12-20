@@ -19,16 +19,38 @@ const { outputFiles } = await build({
     contents: `
    import {createHintReview} from './tests/parameter-review.mjs'
    import {controlHint} from './src/ui/tip'
+   import './src/ui/identity'
    import './src/ui/inspector'
    import './src/ui/mixer'
+   import {mixerPath,editors} from './src/ui/mixer-address'
+   import {deviceKeys} from './src/sim/insert-design'
+   import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
    import './src/ui/studio-window'
+   import './src/ui/instrument-view'
+   import {revealSetting} from './src/ui/reveal'
+   import './src/ui/instrument-menu'
+   import {createSteelPan} from './src/sim/steel-pan'
+   import './src/ui/rainmaker'
+   import {createRainmaker} from './src/sim/rainmaker'
+   import './src/ui/tekher'
+   import {createTekher} from './src/sim/tekher'
+   import './src/ui/spirit'
+   import {createSpirit} from './src/sim/spirit'
+   import {createDidgeridoo} from './src/sim/didgeridoo'
+   import {createVoiceRack} from './src/sim/voice-rack'
    import './src/ui/studio-launch'
    import {updateWindowStyle} from './src/ui/window-theme'
+   import {colorTargets} from './src/sim/color'
    import {effects,effectKeys} from './src/sim/zone-effects'
    import {colorLocation} from './src/ui/color-console'
    import {bands, zones, stops, gradeKeys} from './src/sim/zones'
-   import {audioNodes} from './src/sim/audio-nodes'
+   import './src/ui/reverb-device'
+   import {areaResponse} from './src/sim/environmental-acoustics'
+   import {createStudio} from './src/sim/sound-studio'
+   import {createSequencer,synthPresets} from './src/sim/sequencer'
+    import {createChant} from './src/sim/chant'
+    import {audioNodes} from './src/sim/audio-nodes'
    import {createMixer} from './src/sim/mixer'
    import {tapeRack} from './src/sim/tape'
    import {createEqualizer} from './src/sim/equalizer'
@@ -46,9 +68,9 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={audioNodes,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import './src/ui/browser'
-   import {controls,defaults} from './src/sim/settings'
+   import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
    const inspector=document.querySelector('flow-inspector')
    inspector.settings={...defaults}
@@ -81,6 +103,10 @@ try {
   )
   await page.goto(origin)
   await page.addScriptTag({ content: outputFiles[0].text })
+  if (process.argv.includes('--color-performance')) {
+    const { profileColor } = await import('./color-performance.mjs')
+    await profileColor(page)
+  }
   if (process.argv.includes('--ui-performance')) {
     const { profileInterface } = await import('./ui-performance.mjs')
     console.log('Chrome', browser.version())
@@ -88,10 +114,25 @@ try {
   }
   page.setDefaultTimeout(5000)
   const inspector = page.locator('flow-inspector')
+  await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
+  await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   const button = (name) => inspector.getByRole('button', { name, exact: true })
   const find = inspector.getByLabel('Search settings', { exact: true })
   assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')
-  assert.equal(await inspector.locator('flow-slider,flow-select').count(), 6)
+  await inspector.getByText(/All settings are at their defaults/).waitFor()
+  await inspector.evaluate(el => el.settings = { ...el.settings, flow: 6.11, spray: .345 })
+  const quickList = inspector.locator('scene-recipe')
+  assert.equal(await quickList.locator('flow-slider').count(), 2)
+  assert.equal(await inspector.getByRole('button', {name:'Scene recipe'}).count(),0)
+  const quickFlow=quickList.getByRole('slider',{name:'Flow rate',exact:true})
+  await quickFlow.focus()
+  await quickFlow.evaluate(input=>{
+    input.value=String(window.model.defaults.flow)
+    input.dispatchEvent(new Event('input'))
+  })
+  await quickFlow.press('ArrowUp')
+  assert.ok(await inspector.evaluate(el=>el.settings.flow>window.model.defaults.flow))
+  await inspector.evaluate(el => el.settings = { ...window.model.defaults, flow:6.11, spray:.345 })
   // The slider shares compiled CSS across instances, while each shadow root
   // still inherits its scene color and provides a keyboard focus ring.
   const sliders = inspector.locator('flow-slider')
@@ -181,7 +222,7 @@ try {
     .evaluateAll((items) =>
       Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.textContent.trim()])),
     )
-  assert.match(paths.audioTempo, /Mixer › Rhythm › Shared clock/)
+  assert.match(paths.audioTempo, /Mixer › Master › Tempo & tuning/)
   assert.match(paths.tempo, /LFO › Sync to tempo/)
   await find.fill('mOoN styLe')
   await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
@@ -217,12 +258,47 @@ try {
       ),
     ),
   )
+  await (await import('./light-panel.mjs')).checkLightPanel(page)
+  await (await import('./reverb-device.mjs')).checkReverbDevice(page)
+  await (await import('./return-devices.mjs')).checkReturnDevices(page)
+  await (await import('./converter-device.mjs')).checkConverter(page)
+  await (await import('./multitap-render.mjs')).checkMultitapRender(page)
+  await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
+  await (await import('./carrier-device.mjs')).checkCarrier(page)
+  await (await import('./steel-pan-device.mjs')).checkSteelPan(page)
+  await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
+  await (await import('./tekher-device.mjs')).checkTekher(page)
+  await (await import('./spirit-device.mjs')).checkSpirit(page)
+  await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
+  await (await import('./droplets-device.mjs')).checkDroplets(page)
+  await (await import('./orrery-device.mjs')).checkOrrery(page)
+  await (await import('./skybox-device.mjs')).checkSkyboxDevice(page)
+  await (await import('./aviary-device.mjs')).checkAviary(page)
+  await (await import('./mushikago-device.mjs')).checkMushikago(page)
+  await (await import('./field-recorder-device.mjs')).checkFieldRecorder(page)
+  await (await import('./grain-device.mjs')).checkGrainDevice(page)
+  await (await import('./chant-device.mjs')).checkChant(page)
+  await (await import('./synth-device.mjs')).checkSynth(page)
+  await (await import('./metal-device.mjs')).checkMetal(page)
+  await (await import('./drone-device.mjs')).checkDrone(page)
+  await (await import('./choir-device.mjs')).checkChoir(page)
+  await (await import('./bells-device.mjs')).checkBells(page)
+  await (await import('./falls-device.mjs')).checkFalls(page)
+  await (await import('./fire-device.mjs')).checkFire(page)
+  await (await import('./saver-device.mjs')).checkSaver(page)
+  await (await import('./hall-device.mjs')).checkHall(page)
+  await (await import('./darkroom-device.mjs')).checkDarkroom(page)
+  await (await import('./bash-device.mjs')).checkBashDevice(page)
+  await (await import('./agate-device.mjs')).checkAgate(page)
+  await (await import('./break-device.mjs')).checkBreakDevice(page)
   await checkTapePanel(page)
+  await (await import('./pressure-panel.mjs')).checkFlightPressure(page)
   await checkParameterHints(page, inspector)
   await exerciseMacros(inspector)
   await checkProbeHold(page)
   await (await import('./probe-browser.mjs')).checkProbeControls(page)
   await checkColorConsole(page)
+  await (await import('./color-journeys.mjs')).checkColorTouch(browser, outputFiles[0].text)
   await checkEqPanel(page)
   const result = await page.evaluate(async () => {
     const seen = new Set(),
@@ -255,14 +331,13 @@ try {
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
         if (node.localName === 'lfo-rack' && key !== 'tempo') path.unshift('LFO ' + node.channel)
-        if (node.localName === 'side-chain')
-          path.unshift(node.shadowRoot.querySelector('.source-heading').textContent.trim())
-        if(node.localName==='sound-mixer'){
-          const strip=node.selection
-          const group=key==='audioLevel'?'Master':strip?'Channels › '+strip.name:node.panel
-          const trail=path.filter(label=>label!==strip?.name&&label!==node.panel)
-          return record(key, ['Mixer', group, ...new Set(trail)].join(' › '))
+        if (node.localName === 'side-chain') {
+          const page = node.view === 'Scene' ? 'Scene › ' + node.editor.processing.sensor : node.view
+          return record(key, 'Input › ' + page)
         }
+        if(node.localName==='sound-mixer') return record(key,window.model.mixerPath(key))
+        if(node.localName==='instrument-view') return record(key,'Apps › '+window.model.instruments[node.app].title)
+        if(node.localName==='zone-sends'&&node.effect==='reveal')return record(key,'A/B › Second scene')
         if (
           node.parentNode?.localName === 'section' ||
           node.parentNode?.host?.localName === 'rhythm-studio'
@@ -281,7 +356,7 @@ try {
         break
       }
       // Recipes list changed controls from any tab, not their home panels.
-      if (path.includes('Scene recipe')) return
+      if (top.localName === 'scene-recipe') return
       record(key, [inspector.tab, ...new Set(path)].join(' › '))
     }
     async function collect(start = root) {
@@ -302,21 +377,46 @@ try {
       for (const eq of fields('eq-studio')) {
         if (inspectedEQ.has(eq)) continue
         inspectedEQ.add(eq)
+        const previous=eq.settings
+        // Inspect every address under a mode that exposes both curves.
+        const at=eq.book.at
+        eq.settings={...previous,[at('Mode')]:1,
+          [at('AType')]:0,[at('FType')]:0,[at('SideAType')]:0,[at('SideFType')]:0}
+        await eq.updateComplete
+        const picker=eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {
-          eq.lane = lane
-          for (const band of eq.shadowRoot.querySelectorAll('.bands button')) {
-            band.click()
+          eq.lane=lane
+          for (const band of picker.options) {
+            picker.value=band.value
+            picker.dispatchEvent(new Event('change'))
             await eq.updateComplete
             await collect(eq.shadowRoot)
           }
         }
+        eq.settings=previous
         eq.selected = 0
         eq.lane = 0
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
+      for(const routes of fields('parameter-routes')){
+        const keys=routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
+        if(keys.length===5 && new Set([...keys].map(b=>b.dataset.bit)).size===5) mapped.add(routes.param)
+      }
+      // Rivet has one row of mapping controls that follows the selected beat.
+      for (const bank of fields('break-velocity')) {
+        for (const input of bank.shadowRoot.querySelectorAll('input[data-setting]')) {
+          input.dispatchEvent(new FocusEvent('focus'))
+          await bank.updateComplete
+          const routes = bank.shadowRoot.querySelector('parameter-routes')
+          await routes.updateComplete
+          if (routes.param === input.dataset.setting &&
+            routes.shadowRoot.querySelectorAll('.channels button[data-bit]').length === 5) mapped.add(routes.param)
+        }
+      }
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
+        if(window.schema.includes(picker.dataset.setting))seen.add(picker.dataset.setting)
         if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
           issues.push(picker.dataset.setting)
       }
@@ -367,6 +467,8 @@ try {
     await bank.updateComplete
     await collect(bank.shadowRoot)
     bank.remove()
+    inspector.settings={...inspector.settings,riverEnabled:true,demo:'Tunnel',demoMix:.5,julia:.5,orbitLight:.4,orbitLens:.3,
+      halation:.5,bloom:.4,glitch:.3,gradeFloor:0,gradeCeiling:8}
     for (const nav of root.querySelectorAll('nav button')) {
       nav.click()
       await collect()
@@ -380,6 +482,18 @@ try {
             await collect()
           }
         }
+        if (inspector.expanded === 'Pressure & flight') {
+          const prior = inspector.settings
+          inspector.settings = { ...prior, gasPressure: 100, liquid: 'Water', liquidMix: 0, freeze: 0 }
+          await collect()
+          inspector.settings = prior
+        }
+        if (inspector.expanded === 'Pool & shoreline' || inspector.expanded === 'Checkerball & floor') {
+          const prior = inspector.settings
+          inspector.settings = { ...prior, hardFloor: true, checkerBall: 1, checkerFloor: 1 }
+          await collect()
+          inspector.settings = prior
+        }
         if (inspector.expanded === 'Upstream river') {
           inspector.settings = { ...inspector.settings, riverLinked: false }
           await collect()
@@ -387,38 +501,94 @@ try {
         }
       }
     }
+    const input = document.createElement('side-chain')
+    input.settings = inspector.settings
+    const detector = new window.model.Sidechain(() => undefined, () => input.settings)
+    input.addEventListener('get-chain', e => e.detail(detector))
+    document.body.append(input)
+    await input.updateComplete
+    await collect(input.shadowRoot)
+    for (const field of ['chainDepth','chainCompAttack','chainEqDGain','sceneDepth','senseDrops','senseFalls']) {
+      await input.reveal(field)
+      await collect(input.shadowRoot)
+    }
+    input.remove()
     const mixer=document.createElement('sound-mixer')
-    mixer.settings=inspector.settings
+    mixer.settings={...inspector.settings,audioWander:10,audioArea:30}
     document.body.append(mixer)
     await mixer.updateComplete
     const consoleRoot=mixer.shadowRoot
+    await collect(consoleRoot)
     for (const strip of consoleRoot.querySelectorAll('mix-strip')) {
-      await strip.updateComplete
-      strip.shadowRoot.querySelector('.name').click()
+      const track=strip.track
+      strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      await collect(consoleRoot)
+      for(const device of window.model.editors(track)){
+        const row=consoleRoot.querySelector('rack-device[data-device="'+device+'"]')
+        if(!row||mixer.track!==track)issues.push('Wrong device '+track+' '+device)
+        else await collect(row)
+        if(device==='Echo'&&row){
+          // The second bank shares one set of dials between 16 taps.
+          const echo=row.querySelector('echo-device')
+          const original=echo.settings
+          echo.settings={...original,audioReturnEchoMode:1}
+          await echo.updateComplete
+          const ruler=echo.shadowRoot.querySelector('tap-ruler')
+          await ruler.updateComplete
+          for(const stem of ruler.shadowRoot.querySelectorAll('[data-tap]')){
+            stem.click()
+            await echo.updateComplete
+            await collect(echo.shadowRoot)
+          }
+          echo.settings=original
+          await echo.updateComplete
+        }
+      }
+      const controls=[...strip.shadowRoot.querySelectorAll('audio-fader')].map(el=>el.shadowRoot.querySelector('input'))
+      controls.push(...strip.shadowRoot.querySelectorAll('[data-setting]'))
+      for(const control of controls){
+        control.focus()
+        await mixer.updateComplete
+        const route=consoleRoot.querySelector('parameter-routes')
+        await route.updateComplete
+        if(route.param===control.dataset.setting && route.shadowRoot.querySelectorAll('.channels button[data-bit]').length===5)
+          mapped.add(route.param)
+      }
     }
-    for (const page of consoleRoot.querySelectorAll('button[data-section]')) {
-      page.click()
-      await mixer.updateComplete
-      await collect(consoleRoot)
-    }
-    // A single set of tape controls follows the chosen signal path.
-    await mixer.reveal('audioTapeSpeed')
-    const tape = consoleRoot.querySelector('tape-studio')
-    for (const button of tape.shadowRoot.querySelectorAll('[data-tape]')) {
-      button.click()
-      await mixer.updateComplete
-      await tape.updateComplete
-      await collect(consoleRoot)
-    }
-    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioTempo']){
+    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioTempo','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom']){
       if(!await mixer.reveal(key))issues.push('Jump to '+key)
     }
     mixer.remove()
+    for(const app of window.model.instrumentIds){
+      const view=document.createElement('instrument-view')
+      Object.assign(view,{app,settings:inspector.settings,playing:false,audible:false})
+      document.body.append(view)
+      await view.updateComplete
+      await collect(view.shadowRoot)
+      if (app === 'bash') {
+        // Format controls appear once a video format is selected.
+        view.settings = { ...inspector.settings, look: 'Photorealistic', filter: 'CRT' }
+        await view.updateComplete
+        await collect(view.shadowRoot)
+      }
+      view.remove()
+    }
+    for(const mode of ['through','zones']){
+      const sends=document.createElement('zone-sends')
+      Object.assign(sends,{mode,settings:inspector.settings})
+      document.body.append(sends)
+      await sends.updateComplete
+      await collect(sends.shadowRoot)
+      sends.remove()
+    }
     inspector.expanded = ''
     const grade = document.createElement('color-console')
-    grade.settings = grade.base = inspector.settings
+    // Exercise conditional editors with their own sources present, then
+    // test inactive-state guidance separately in color-browser.
+    grade.settings = grade.base = {...inspector.settings,
+      gradeMix:95, neutralTint:12, eqMix:60, toneMix:45,paletteAmount:60,paletteIndexed:47,
+      ...Object.fromEntries(window.model.bands.map(n=>['eq'+n+'Shift',8]))
+    }
     document.body.append(grade)
     const { bands, zones, stops, gradeKeys } = window.model
     async function collectColor(changes) {
@@ -426,14 +596,20 @@ try {
       await grade.updateComplete
       await collect(grade.shadowRoot)
     }
-    for (const band of bands) await collectColor({ band })
+    for (const tint of window.model.colorTargets) await collectColor({page:'Tints',tint})
+    for (const band of bands) await collectColor({ page:'Color EQ', band })
     await collectColor({ neutral: true })
     for (const stop of stops) await collectColor({ page: 'Palette', stop })
-    for (const zone of zones) await collectColor({ page: 'Zones', zone })
+    for (const zone of zones) {
+      for (const bank of ['Blend', 'Eq', 'Palette']) await collectColor({ page: 'Materials', zone, bank })
+    }
     await collectColor({ page: 'Tone' })
     await collectColor({ page: 'Mask' })
-    for (const effect of window.model.effects) await collectColor({page:'Effects',effect})
-    for (const key of [...gradeKeys,...window.model.effectKeys]) {
+    for (const key of window.model.effectKeys) {
+      if (!locations[key]) issues.push('Missing local effect path for '+key)
+      if (await grade.reveal(key)) issues.push('Global color claimed effect '+key)
+    }
+    for (const key of gradeKeys) {
       if (!locations[key]) issues.push('Missing Color path for ' + key)
       if (!await grade.reveal(key)) issues.push('Jump to ' + key)
     }
@@ -505,24 +681,24 @@ try {
   const chooser = (label) => page.getByLabel(label, { exact: true })
   // Re-enter the inspector from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
-  await chooser('Filter').scrollIntoViewIfNeeded()
-  await chooser('Filter').focus()
+  await chooser('Texture mode').scrollIntoViewIfNeeded()
+  await chooser('Texture mode').focus()
   const help = page.getByRole('tooltip')
   await help.waitFor({ timeout: 2500 })
-  assert.equal(await help.innerText(), await chooser('Filter').getAttribute('aria-description'))
-  await chooser('Filter').press('Escape')
+  assert.equal(await help.innerText(), await chooser('Texture mode').getAttribute('aria-description'))
+  await chooser('Texture mode').press('Escape')
   await help.waitFor({ state: 'hidden', timeout: 1000 })
-  await chooser('Filter').selectOption('JPEG')
-  await page.getByText(/shared block color/).waitFor()
+  // The display formats live in Apps → Glitch & Bash. That device's
+  // tests cover JPEG and the other format selections and their hints.
+  assert.equal(await chooser('Filter').count(), 0)
   await page.getByRole('button', { name: 'Interface glass' }).click()
   await chooser('Text mode').selectOption('PlayStation')
   await chooser('Window theme').selectOption('Aero glass')
   await button('Motion').click()
   await chooser('Camera path').selectOption('Drift')
   await button('Render').click()
-  await page.getByRole('button', { name: 'Glitch & bash' }).click()
-  await page.getByRole('button', { name: 'Bash image' }).click()
-  assert.ok(await page.evaluate(() => document.querySelector('flow-inspector').settings.glitch > 0))
+  assert.equal(await inspector.getByRole('button', { name: 'Glitch & bash' }).count(), 0)
+  assert.equal(await inspector.getByRole('button', { name: 'Bash image' }).count(), 0)
   await (await import('./settings-elements.mjs')).checkSettingsElements(page)
   const bg = (await readFile('public/preview.webp')).toString('base64')
   await page.addStyleTag({
@@ -822,7 +998,17 @@ try {
   await page.mouse.up()
   assert.equal(await quick.isVisible(), true)
   assert.equal(await page.evaluate(() => window.morphClicks), 1)
-  await quick.getByRole('button', { name: 'Whirlpool' }).click()
+  const morphBank = quick.getByLabel('Quick morph preset', {exact:true})
+  await morphBank.selectOption({label:'Liquid light'})
+  assert.equal(await quick.getByLabel('Water reveal', {exact:true}).inputValue(), '85')
+  assert.equal(await quick.getByLabel('Edge light', {exact:true}).inputValue(), '56')
+  assert.equal(await quick.getByLabel('Morph shape preset', {exact:true}).count(), 0)
+  await morphBank.selectOption({label:'Prism rush'})
+  assert.equal(await quick.getByLabel('Prism spread', {exact:true}).inputValue(), '80')
+  await morphBank.selectOption({label:'Whirlpool'})
+  assert.equal(await quick.getByLabel('Prism spread', {exact:true}).inputValue(), '0')
+  assert.equal(await quick.getByLabel('Water reveal', {exact:true}).inputValue(), '0')
+  assert.equal(await quick.getByLabel('Edge light', {exact:true}).inputValue(), '0')
   await quick.getByLabel('Warp').press('End')
   await quick.getByRole('button', { name: /Start morph/ }).click()
   const quickResult = await page.evaluate(() => window.quickResult)
@@ -932,7 +1118,7 @@ try {
     out: 10,
     hold: 0,
   })
-  await slides.getByText('Morph shape').click()
+  await slides.getByText('Morph shape', {exact: true}).click()
   await chooser('Swirl').press('End')
   assert.equal(await slides.evaluate((el) => el.options.swirl), 100)
   await slides.getByText('Iris', { exact: true }).hover()
@@ -1001,13 +1187,15 @@ try {
   await chooser('Hold seconds 2').fill('2.5')
   await chooser('Hold seconds 2').press('Tab')
   await slides.locator('shot-controls summary').click()
-  await slides.getByRole('button',{name:'Pool skim',exact:true}).click()
+  await chooser('Camera moves preset').selectOption('Pool skim')
+  await slides.getByRole('button', { name: 'Apply Camera moves preset', exact: true }).click()
   await chooser('Move · Ease').press('Home')
   await chooser('Move target').selectOption('Lip')
   await beat.click()
   await chooser('Transition 2').selectOption('Match')
   await slides.getByText('Match controls',{exact:true}).click()
-  await slides.getByRole('button',{name:'Horizon',exact:true}).click()
+  await chooser('Match cuts preset').selectOption('Horizon')
+  await slides.getByRole('button', { name: 'Apply Match cuts preset', exact: true }).click()
   const matched=slides.locator('match-controls')
   await matched.getByRole('button',{name:'Use probe · Arriving'}).click()
   assert.match(await matched.locator('p[role=status]').textContent(),/Pin a point/)
@@ -1038,6 +1226,26 @@ try {
   assert.equal(await slides.locator('tour-sequence button').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  const fileEvent = page.waitForEvent('download')
+  await slides.getByRole('button', {name:'Download JSON'}).click()
+  const tourFile = await fileEvent
+  assert.match(tourFile.suggestedFilename(), /WaterfallSim-tour-[0-9]+\.json$/)
+  const rawTour = await readFile(await tourFile.path())
+  assert.deepEqual(JSON.parse(rawTour.toString()), tour)
+  const fileSelector = page.waitForEvent('filechooser')
+  await slides.getByRole('button', {name:'Open JSON'}).click()
+  const fileInput = await fileSelector
+  const packedTour = (buffer) => ({name:'live.json',mimeType:'application/json',buffer})
+  await fileInput.setFiles(packedTour(Buffer.from('invalid')))
+  await slides.getByText(/Could not open tour/).waitFor()
+  assert.equal(await chooser('Tour name').inputValue(), 'My tour')
+  await chooser('Tour name').fill('A temporary edit')
+  await slides.locator('tour-editor input[type=file]').setInputFiles(packedTour(rawTour))
+  await slides.getByText(/Opened “My tour”/).waitFor()
+  assert.equal(await chooser('Tour name').inputValue(),'My tour')
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()),tour)
+  await page.setViewportSize({width:320,height:568})
+  assert.ok(await slides.locator('tour-editor .transfer').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
   await slides.getByRole('button', { name: 'Import tour' }).click()
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')

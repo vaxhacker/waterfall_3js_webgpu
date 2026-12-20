@@ -1,7 +1,7 @@
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
 import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
-import { horizonStyles, plantLayouts } from '../sim/scenery'
+import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import {
   themes,
   planetTypes,
@@ -46,6 +46,7 @@ import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { searchPaths } from './paths'
 import { stationControls } from '../sim/station'
+import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
 
@@ -62,6 +63,7 @@ export const choices = {
   backdrop: ['Skybox', horizons],
   horizonStyle: ['Distant terrain', horizonStyles],
   plantLayout: ['Planting pattern', plantLayouts],
+  hempForm: ['Hemp appearance', hempForms],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -95,6 +97,11 @@ export const choices = {
 
 export const switches = {
   ...gradeSwitches,
+  ...orrerySwitches,
+  bashBypass: 'Bypass Glitch & Bash',
+  saverBypass: 'Bypass Screensavers',
+  hallBypass: 'Bypass Liminal Spaces',
+  filmBypass: 'Bypass Darkroom',
   chainCompress: 'Compress external input',
   altar: 'Stone altar',
   fire: 'Campfire',
@@ -106,6 +113,7 @@ export const switches = {
   aa: 'Anti-aliasing · FXAA',
   ao: 'Ambient occlusion',
   shadows: 'Sun shadows',
+  hardFloor: 'Hard floor',
   pourLocked: 'Continuous pour',
   autoSkip: 'Auto-skip stones',
   dyeEnabled: 'Dye tracers',
@@ -177,6 +185,33 @@ function colorTerms(key: string) {
   return key === 'gradeMix' || key === 'gradeBypass' ? 'color master grade' : 'color mask'
 }
 const synonyms: Partial<Record<Field, string>> = {
+  sundogs: 'double sun dogs mock suns parhelia parhelion ice crystals',
+  sunBPower: 'double sun binary twin stars companion star',
+  sunBTrack: 'orrery sidereal motion binary companion drift',
+  sunCTrack: 'orrery sidereal motion companion drift',
+  bowGain: 'methane rainbow liquid droplets spray double bow',
+  backdrop: 'world digital sky',
+  skyYaw: 'world horizon panorama rotate',
+  skyRise: 'world horizon panorama',
+  skyPower: 'world horizon',
+  skyDrift: 'world horizon',
+  skyContrast: 'world horizon',
+  skySaturation: 'world horizon',
+  skyBlur: 'world horizon',
+  orreryEnabled: 'antikythera planetary clock astronomical mechanics celestial eclipse orbits',
+  orreryTide: 'ocean spring neap high low lunar waterline',
+  orreryShadow: 'lunar eclipse umbra penumbra',
+  orrerySun: 'sun solar eclipse transit',
+  orreryYear: 'orbit annual orbital period',
+  orreryTilt: 'season obliquity',
+  orreryHour: 'time longitude sunrise noon sunset',
+  orreryMoonMean: 'phase orbital position',
+  orreryPlanetMean: 'phase orbital position',
+  hempForm: 'cannabis marijuana weed forest canopy cultivar strain',
+  hempFlower: 'cannabis marijuana buds budding maturity flowers clusters',
+  hempResin: 'cannabis trichomes resin frost sparkle gloss',
+  hempFiber: 'hemp fibres fibers hairs pistils stalk',
+  hempTint: 'hemp foliage palette purple plum gold',
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -195,6 +230,14 @@ const synonyms: Partial<Record<Field, string>> = {
   ),
   theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop',
   look: 'Guild classic Briarfall',
+  gasPressure: 'vacuum gravity air drag Moon lunar spray freezing boiling decompression atmosphere',
+  jetTemp: 'pressure freeze evaporation ice water temperature cooling',
+  escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
+  skinDepth: 'pressure cold spray freezing ice exposed thickness',
+  hardFloor: 'solid dry ground collision bounce puddles checkerboard',
+  floorRelief: 'hard floor depression puddles',
+  floorDrain: 'hard floor drainage flooding runoff drain',
+  checkerFloor: 'checkerboard checker floor water pattern',
   skipShape: 'stone',
   skipColor: 'stone colour',
   size: 'device limits laptop macbook cap battery frame rate fps performance',
@@ -210,7 +253,17 @@ const synonyms: Partial<Record<Field, string>> = {
   senseContacts: 'water impacts sensors',
   audioLevel: 'sound master volume playback speakers',
   audioTempo: 'music tempo bpm',
+  audioConverterRate: 'sampler resampling downsample decimate clock frequency',
+  audioConverterBits: 'sampler bitcrusher bit crush resolution quantization',
+  audioConverterFold: 'aliasing anti alias low pass',
+  audioConverterImages: 'sample hold reconstruction',
   audioTapeSpeed: 'tape simulation simulator tape speed IPS cassette reel',
+  glitch: 'glitch bash display digital tear video effects bit crush',
+  neonFall: 'synthwave retro wave vaporwave outrun wireframe light lines neon waterfall',
+  neonRidge: 'synthwave chillwave neon wireframe skyline line mountain ridges',
+  neonSun: 'synthwave sunset miami striped outrun',
+  sheetLocal: 'waterfall material mirror liquid specular nearby trees lamps local reflections bank',
+  sheetBeam: 'lamp rim key fill rear glow stage light waterfall underwater lighting',
   audioTapeSaturation: 'tape distortion magnetic drive',
   audioTapeTubePre: 'preamp valve pre gain',
   audioTapeTubePost: 'valve post gain',
@@ -219,11 +272,14 @@ const synonyms: Partial<Record<Field, string>> = {
 // A section search should lead with a useful starting control. Exact labels
 // and full paths still take precedence, including scene-specific macro names.
 const startingControls: Partial<Record<Field, string[]>> = {
+  backdrop: ['skyyb0x1000', 'skybox1000', 'skybox 1000', 'panorama', 'stadium sky'],
+  orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],
   gradeMix: ['color', 'colour', 'color grading'],
   toneMix: ['tone', 'tone curve', 'print curve', 'curves', 'color tone'],
   gradeFloor: ['mask', 'color mask', 'colour mask'],
   paletteAmount: ['palette', 'color palette', 'colour palette'],
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
+  audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],
   audioGrains: ['grain', 'grains', 'granular', 'granular synth', 'grain synth', 'grain links'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],

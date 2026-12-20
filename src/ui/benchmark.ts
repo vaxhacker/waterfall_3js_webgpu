@@ -16,6 +16,7 @@ import {
   type FrameSample,
 } from '../sim/benchmark'
 import './device-limits'
+import './audio-status'
 import type { DeviceLimits } from '../sim/device-budget'
 import { preset, presets } from '../sim/settings'
 import { action } from './shared'
@@ -53,7 +54,6 @@ export class ScorePanel extends LitElement {
   declare status: string
   private progress = 0
   private previous = ''
-  private priorOffset = false
   private reduced = false
   private sections: Segment[] = []
   private tick = 0
@@ -134,7 +134,6 @@ export class ScorePanel extends LitElement {
     // Save both slots before the shell releases the second renderer.
     this.previous = lab.json()
     emit(this, 'begin-score', null)
-    this.priorOffset = lab.offset
     this.reduced = lab.camera.reducedMotion
     this.priorAudio = lab.audio.enabled
     if (this.priorAudio) {
@@ -146,7 +145,6 @@ export class ScorePanel extends LitElement {
     this.sections = []
     this.progress = 0
     this.moving = false
-    lab.offset = false
     lab.stats.enabled = true
     lab.stats.onFrame = this.frame
     const { width, height } = courses[this.mode]
@@ -212,7 +210,6 @@ export class ScorePanel extends LitElement {
     lab.stats.enabled = this.monitor
     lab.stats.reset()
     lab.recordSize = undefined
-    lab.offset = this.priorOffset
     lab.audio.enabled = this.priorAudio
     lab.camera.reducedMotion = this.reduced
     lab.applyScene(this.previous)
@@ -398,8 +395,10 @@ export class ScorePanel extends LitElement {
                     .temporary=${this.lab.liteStart}
                     @limits-change=${this.applyLimits}
                   ></device-limits>
+                  <audio-status .audio=${this.lab.audio} .paused=${this.lab.sim.paused}
+                    .timing=${this.dialog?.open ? this.lab.audio.timing : undefined}></audio-status>
                   <strong class="course">Waterfall Sim score</strong>
-                  ${!this.permitted('4K Ultra') ? html`<small>Only tests that fit your device limits are available. Choose Unrestricted for native-resolution scores.</small>` : nothing}
+                  <small>Quick check uses your current limits. Choose Unrestricted for native-resolution scores.</small>
                   <label
                     >Test resolution<select
                       @change=${(e: Event) => (this.mode = (e.target as HTMLSelectElement).value as Course)}

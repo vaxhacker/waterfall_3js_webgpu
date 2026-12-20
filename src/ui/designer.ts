@@ -1,5 +1,5 @@
 import { directionRecipes, cascadeDefaults } from '../sim/cascade'
-import './recipes'
+import './preset-picker'
 import { css, html, svg } from 'lit'
 import {
   designerDefaults,
@@ -127,7 +127,7 @@ export class WaterfallDesigner extends SettingsPanel {
     const s = this.settings
     const count = designerUniforms(s)[4]
     return html`
-      <recipe-buttons .recipes=${directionRecipes} .settings=${s} subject="flow direction"></recipe-buttons>
+      <preset-picker .recipes=${directionRecipes} .settings=${s} subject="flow direction"></preset-picker>
       ${this.sliders('fallDirection', 'fallSpread', 'fallSmoothing', 'fallDelay', 'fallFlutter')}
       <div class="shapes" role="group" data-setting="waterfallShape" aria-label="Waterfall shape">
         ${tiles.map(
@@ -145,7 +145,7 @@ export class WaterfallDesigner extends SettingsPanel {
       <small>${descriptions[s.waterfallShape]} Slider adjustments carry across shapes.</small>
       ${this.sliders('fallStrength', 'fallFlare', 'fallWaist', 'fallFocus')}
       <h4>Ribbons <small>${s.fallBands ? '' : 'Auto · '}${count}</small></h4>
-      <recipe-buttons .recipes=${ribbonRecipes} .settings=${s} subject="ribbon spacing"></recipe-buttons>
+      <preset-picker .recipes=${ribbonRecipes} .settings=${s} subject="ribbon spacing"></preset-picker>
       ${this.sliders('fallBands', 'fallGap', 'fallPleat', 'fallGather')}
       ${this.sliders('fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle')}
       <h4>Flight path</h4>

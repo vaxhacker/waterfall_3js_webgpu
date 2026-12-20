@@ -1,0 +1,20 @@
+:host {display:block;min-width:0;}
+button {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  width:100%;
+  height:28px;
+  padding:0 5px;
+  background:var(--desk-field-bg,#091218);
+  border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);
+  border-radius:var(--ui-radius);
+  color:var(--desk-field-ink,var(--accent));
+  font-size:11px;
+  font-weight:650;
+}
+button:hover {border-color:var(--accent);}
+svg {flex:1;min-width:0;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;}
+.grid {opacity:.2;stroke-width:1;}
+.side {stroke:#ee96aa;stroke-width:2.5;}
+.bypassed svg {opacity:.45;stroke-dasharray:3 2;}

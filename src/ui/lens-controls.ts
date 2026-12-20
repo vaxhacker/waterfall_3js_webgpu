@@ -1,9 +1,9 @@
 import { html } from 'lit'
 import { extensionLoss, macroKit, reproduction, workingDistance } from '../sim/close-focus'
 import { angleOfView, focalLength, irisKit, lensExposure, primeKit } from '../sim/lens'
-import { SettingsPanel } from './fields'
+import { emit, SettingsPanel } from './fields'
 import './settings-details'
-import './recipes'
+import './preset-picker'
 import stack from './styles/control-stack.css'
 
 const lenses = [
@@ -24,14 +24,18 @@ export class LensControls extends SettingsPanel {
         >${mm.toFixed(1)} mm · ${angleOfView(s).toFixed(1)}° vertical ·
         ƒ/${s.fStop.toFixed(2).replace(/0$/, '')}</output
       >
-      <recipe-buttons .recipes=${lenses} .settings=${s} subject="focal length"></recipe-buttons>
+      <preset-picker .recipes=${lenses} .settings=${s} subject="focal length"></preset-picker>
       ${this.slider('lensMm')}
       ${s.lensMm === 0 ? this.slider('fov') : html`<small>Choose Auto to set the field of view directly.</small>`}
       ${this.sliders('sensor', 'fStop', 'aperture')}
       ${m ? html`<small>Adjust Fine focus in the macro lens.</small>` : this.slider('focus')}
+      <button type="button" class="toggle" aria-description="Choose a surface in the scene to set the focal distance and stop focus travel."
+        @click=${()=>emit(this,'pick-lens','focus')}>Pick focus in scene</button>
       <settings-details heading="Macro lens" ?open=${m > 0}>
-        <small>Pin a surface with Probe and choose Macro here. These ratios move toward the current camera target.</small>
-        <recipe-buttons .recipes=${macroKit} .settings=${s} subject="macro lens"></recipe-buttons>
+        <button type="button" class="toggle" aria-description="Frame the picked surface at one eighth life size with a 100 mm lens."
+          @click=${()=>emit(this,'pick-lens','macro')}>Pick macro subject · 1∶8</button>
+        <small>These ratios move toward the current camera target.</small>
+        <preset-picker .recipes=${macroKit} .settings=${s} subject="macro lens"></preset-picker>
         ${this.slider('macroRatio')}
         ${
           m > 0
@@ -46,12 +50,12 @@ export class LensControls extends SettingsPanel {
         ${m ? this.slider('pullRate') : ''}
       </settings-details>
       <settings-details heading="Aperture & exposure">
-        <recipe-buttons .recipes=${irisKit} .settings=${s} subject="aperture"></recipe-buttons>
+        <preset-picker .recipes=${irisKit} .settings=${s} subject="aperture"></preset-picker>
         <small
           >Entrance pupil ${(mm / s.fStop).toFixed(1)} mm · 1/${Math.round(s.exposureTime)} s ·
-          ${lensExposure(s).toFixed(2)} EV before ISO.</small
+          ${lensExposure(s).toFixed(2)} EV before ISO. Set ISO and exposure in Darkroom.</small
         >
-        ${this.sliders('exposureLink', 'exposureTime', 'neutralDensity', 'exposure', 'iso')}
+        ${this.sliders('exposureLink', 'exposureTime', 'neutralDensity')}
       </settings-details>
       <settings-details heading="Bokeh & iris">
         ${this.sliders('bokeh', 'blades', 'roundIris', 'irisAngle', 'stretchLens')}

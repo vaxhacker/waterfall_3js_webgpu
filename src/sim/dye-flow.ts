@@ -137,7 +137,7 @@ export class DyeFlow {
     })
     // Leave space in a slow current for even the first section to reach
     // the pool. Short pulses still get an immediate leading section.
-    const speed = Math.abs(stationVelocity(s, d, u).vz)
+    const speed = Math.abs(stationVelocity(s, d, u).advance)
     const trip = d / Math.max(0.001, speed) + fallTime(s) / Math.max(0.001, Math.abs(s.fallDirection))
     this.wait = Math.min(1, Math.max(1 / 24, trip / (dyeLimit * 0.65)))
     this.feeding = true
@@ -216,7 +216,7 @@ export class DyeFlow {
           if (p.stage === 2) continue
           let left = dt
           if (p.stage === 0 && p.z < 0) {
-            const { vz } = stationVelocity(s, -p.z, p.x, speed)
+            const { advance: vz } = stationVelocity(s, -p.z, p.x, speed)
             const dz = vz * dt
             const turn = Math.sin(2.8 * p.z + 1.1 * time + 5 * p.x) + 0.57 * Math.sin(6.3 * p.z - 2 * time)
             p.x = f(bank(p.x + stirring * turn * dz * (1 - 4 * p.x * p.x)))
@@ -239,7 +239,7 @@ export class DyeFlow {
             } else {
               // A reversed jet can hand a parcel back only to an upstream
               // current. Opposed independent currents meet at the lip.
-              p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed).vz) * (next / rate) : next)
+              p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed).advance) * (next / rate) : next)
             }
           }
           if (p.stage === 1) drift(p, s, water, left, bed)

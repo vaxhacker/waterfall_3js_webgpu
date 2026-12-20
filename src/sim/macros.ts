@@ -1,3 +1,4 @@
+import { logarithmicDial } from './dials'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
 import { emptyLibrary,readLibrary } from './macro-library'
@@ -36,7 +37,7 @@ export function makeTarget(
   const home = base[key]
   const at = base[owner]
   const edge = (offset: number) =>
-    bounded(key, key === 'viscosity' ? home * (max / min) ** offset : home + (max - min) * offset)
+    bounded(key, logarithmicDial(key) ? home * (max / min) ** offset : home + (max - min) * offset)
   return { key, low: at === 0 ? home : edge(-span), high: at === 100 ? home : edge(span), home, at, curve }
 }
 
@@ -122,7 +123,7 @@ export function targetValue(target: MacroTarget, position: number) {
     const n = target.steps ?? 8
     u = Math.round(t * n) / n
   }
-  const logarithmic = scale === 'Log' || (scale === 'Auto' && key === 'viscosity')
+  const logarithmic = scale === 'Log' || (scale === 'Auto' && logarithmicDial(key))
   let value = home + (limit - home) * u
   if (logarithmic) {
     if (home * limit > 0) value = home * (limit / home) ** u

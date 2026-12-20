@@ -22,7 +22,13 @@ export async function checkProbeControls(page) {
     updateWindowStyle(probe.style, defaults)
     probe.settings = { ...defaults }
     probe.actions = []
-    probe.addEventListener('send-color', (e) => probe.actions.push(e.detail))
+    probe.addEventListener('sample-ready', (e) => probe.lastSample=e.detail)
+    for (const kind of ['tune','edit-zones','send-color','open-mixer','open-color']) {
+      probe.addEventListener(kind, e=>{
+        probe.actions.push([kind,e.detail])
+        if(kind==='tune') probe.settings = {...probe.settings,...e.detail}
+      })
+    }
     probe.addEventListener('aim-focus', () => canvas.focus())
     probe.addEventListener('unpin', () => {
       probe.pinned = false
@@ -137,16 +143,28 @@ export async function checkProbeControls(page) {
   await page.keyboard.press('-')
   await page.keyboard.press('z')
   assert.equal(await readout(), hex)
-  await button('Display').click()
+  await probe.getByLabel('Sample source',{exact:true}).selectOption('Display')
   assert.notEqual(await readout(), hex)
   assert.equal(await probe.getByLabel('Sample area').inputValue(), '3')
   await probe.getByLabel('Sample area').selectOption('5')
   assert.match(await pin.innerText(), /25 px/)
-  assert.equal(await probe.getByLabel('Palette destination').inputValue(), 'Plants')
-  await probe.getByLabel('Palette stop').selectOption('4')
-  const swatch = await readout()
-  await button('Set stop 4').click()
-  assert.deepEqual(await probe.evaluate((p) => p.actions.at(-1)), { hex: swatch, target: 'stop', stop: 4 })
+  assert.equal(await probe.locator('color-studio, [aria-label="Palette destination"],[aria-label="Tint destination"]').count(),0)
+  assert.deepEqual(await probe.evaluate(el=>el.actions),[])
+  const edit=probe.locator('material-edit')
+  assert.match(await edit.locator('strong').innerText(),/^Vegetation · entire scene/)
+  const level=edit.getByRole('slider',{name:'Brightness',exact:true})
+  await level.press('End')
+  assert.deepEqual(await probe.evaluate(el=>el.actions),[['tune',{zonePlantsBrightness:3}]])
+  assert.equal(await probe.evaluate(el=>el.settings.zoneSheetBrightness),0)
+  assert.equal(await probe.evaluate(el=>el.settings.paletteAmount),0)
+  await edit.getByRole('button',{name:'Restore Vegetation adjustments'}).click()
+  assert.deepEqual(await probe.evaluate(el=>el.actions.at(-1)),['tune',{zonePlantsBrightness:0,zonePlantsSaturation:0,zonePlantsShift:0,zonePlantsBlend:100}])
+  await probe.evaluate(el=>{el.settings={...el.settings, gradeBypass:true}})
+  await edit.getByText(/Color is bypassed/).waitFor()
+  assert.equal(await edit.locator('input[type=range]').count(),0)
+  await probe.evaluate(el=>{el.settings={...el.settings, gradeBypass:false}})
+  await level.waitFor()
+  await page.screenshot({path:'.cache/probe-vegetation.png'})
   await button('Unpin').click()
   await page.mouse.move(440, 178)
   await page.mouse.down()
@@ -168,19 +186,15 @@ export async function checkProbeControls(page) {
   assert.ok(await probe.locator('.track i').nth(1).evaluate((el) => el.classList.contains('selected')))
   assert.match(await pin.innerText(), /292, 107 px/)
   const mark = await readout()
-  assert.equal(await probe.getByLabel('Palette harmony').inputValue(), 'Sampled ramp')
-  await probe.getByLabel('Palette destination').selectOption('Props')
-  await button('Use ramp').click()
-  const result = await probe.evaluate((p) => p.actions.at(-1))
-  assert.equal(result.target, 'zone')
-  assert.equal(result.zone, 'Props')
+  const result = await probe.evaluate(el=>el.lastSample)
+  assert.deepEqual(await probe.evaluate(el=>el.actions.map(a=>a[0])),['tune','tune'])
   assert.equal(result.ramp.length, 5)
   assert.equal(result.hex, mark)
   assert.equal(result.ramp[1], mark)
   await page.screenshot({ path: '.cache/probe-ramp-pin.png' })
   const copied = await probe.evaluate(async (el) => {
     let data
-    const controller = el.shadowRoot.querySelector('color-studio')
+    const controller = el
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
       writeText: async (text) => { data = text },
@@ -213,12 +227,12 @@ export async function checkProbeControls(page) {
   await moving.waitFor()
   await page.screenshot({ path: '.cache/probe-compact.png' })
   assert.ok(await probe.locator('.tools').evaluate((el) => el.offsetHeight < 72))
-  await button('Scene').click()
+  await probe.getByLabel('Sample source',{exact:true}).selectOption('Scene')
   assert.ok(await page.locator('#aim-test').evaluate((el) => el.matches(':focus')))
   await page.keyboard.press('ArrowDown')
   await moving.waitFor()
   assert.match(await moving.innerText(), /Scene/)
-  await button('Display').click()
+  await probe.getByLabel('Sample source',{exact:true}).selectOption('Display')
   await probe.evaluate((el) => {
     el.setAttribute('sampling', '')
     el.destination = 'Stone & structures only · Replaces palette'
@@ -331,7 +345,8 @@ function installReference(root) {
       for (let x = 1; x < frame.width - 1; x++) {
         const a = frame.alpha(x, y)
         const label = (a >= 11 && a <= 37) || a === 95 ? 'Plants' :
-          a === 63 ? 'Props' : a > 0.1 && a < 0.999 ? 'Sheet' : ''
+          a === 63 ? 'Props' : a > 0.1 && a < 0.999 ? 'Sheet' :
+          a > 1 && a <= 1.25 && y / frame.height > 0.58 ? 'Pool' : ''
         if (!label) continue
         const u = Math.floor(rect.left + rect.width * (x + 0.5) / frame.width)
         const v = Math.floor(rect.top + rect.height * (y + 0.5) / frame.height)
@@ -339,8 +354,9 @@ function installReference(root) {
         // bright spray and specular reflections on the silhouette.
         const [r, g, b] = frame.color(x, y)
         const contrast = label === 'Plants' ? g - Math.max(r, b) : r - Math.max(g, b)
-        const colorPenalty = label === 'Sheet' ? 0 : 500 * Math.max(0, 0.6 - contrast / Math.max(0.05, r, g, b))
-        const score = colorPenalty + Math.hypot(u - innerWidth / 2, v - innerHeight / 2)
+        const colorPenalty = label === 'Sheet' || label === 'Pool' ? 0 : 500 * Math.max(0, 0.6 - contrast / Math.max(0.05, r, g, b))
+        const targetY = label === 'Pool' ? 0.81 : 0.5
+        const score = colorPenalty + Math.hypot(u - innerWidth / 2, v - innerHeight * targetY)
           + [frame.alpha(x - 1, y), frame.alpha(x + 1, y), frame.alpha(x, y - 1), frame.alpha(x, y + 1)]
             .filter((neighbor) => Math.round(neighbor) !== Math.round(a)).length * 200
         if (landmarks[label]?.score <= score || root.shadowRoot.elementFromPoint(u, v) !== canvas) continue
@@ -382,6 +398,12 @@ export async function checkLiveProbe(page) {
   const desk = app.locator('color-console')
   const button = (node, name) => node.getByRole('button', { name, exact: true })
   const act = (name) => button(probe, name).click()
+  const selectSource = (name) => probe.getByLabel('Sample source', { exact: true }).selectOption(name)
+  const source = desk.locator('color-source')
+  const sample = source.getByRole('button')
+  const palette = desk.getByRole('tab', { name: 'Palette', exact: true })
+  const destination = source.getByLabel('Palette destination')
+  const from = source.getByLabel('Color source')
   const last = async () => {
     const report = await page.evaluate(() => window.probeProof)
     assert.ok(!report.error, report.error)
@@ -392,7 +414,8 @@ export async function checkLiveProbe(page) {
     return frame
   }
   const pick = async () => {
-    await desk.locator('.pick').click()
+    await from.selectOption('image')
+    await sample.click()
     await probe.locator('.tools').waitFor()
   }
   const restored = async () => {
@@ -400,7 +423,7 @@ export async function checkLiveProbe(page) {
     await desk.waitFor()
   }
   const readout = () => probe.locator('.reading b').innerText()
-  const values = () => desk.locator('palette-editor .values').inputValue()
+  const values = () => desk.getByLabel('HEX palette stops').inputValue()
   const undo = () => button(desk, 'Undo').click()
   await app.evaluate(installReference)
   await page.waitForFunction(() => {
@@ -426,7 +449,7 @@ export async function checkLiveProbe(page) {
   assert.ok(await pin.isVisible(), 'a key in the pin changed the scene')
   const stationary = await page.evaluate(() => window.probeProof.calls)
   for (const source of ['Display', 'Scene']) {
-    await act(source)
+    await selectSource(source)
     const expected = first[source].colors
     for (const n of [1, 3, 5, 9]) {
       await probe.getByLabel('Sample area').selectOption(String(n))
@@ -441,7 +464,7 @@ export async function checkLiveProbe(page) {
   assert.notEqual(first.Scene.colors[1][0], first.Display.colors[1][0])
   const landmarks = await page.evaluate(() => window.probeProof.landmarks)
   console.log('Probe captured 640×400 Display and 429×268 Scene', first.Display.colors[1], first.Scene.colors[1], landmarks)
-  await act('Display')
+  await selectSource('Display')
   await probe.getByLabel('Sample area').selectOption('1')
   for (const zone of ['Plants', 'Props', 'Sheet']) {
     assert.ok(landmarks[zone], 'Missing a visible ' + zone + ' target')
@@ -457,7 +480,9 @@ export async function checkLiveProbe(page) {
     assert.equal(frame.zone, zone, frame.label)
     if (zone === 'Props') assert.equal(frame.label, 'Checkerball')
     assert.equal(await pin.locator('h2').innerText(), frame.label)
-    assert.equal(await probe.getByLabel('Palette destination').inputValue(), zone)
+    assert.equal(await probe.locator('material-edit').evaluate((el) => el.zone), zone)
+    assert.equal(await probe.locator('color-source, [aria-label="Palette destination"]').count(), 0)
+    assert.ok(!await desk.isVisible())
     assert.equal(await readout(), frame.Display.colors[1][0])
     if (zone === 'Plants') await page.screenshot({ path: '.cache/probe-live-plant.png' })
     console.log('Live material', zone, frame.label, await readout())
@@ -465,7 +490,10 @@ export async function checkLiveProbe(page) {
   await act('Unpin')
   await page.mouse.move(930, 236)
   await page.mouse.down()
-  await page.mouse.move(413, 685, { steps: 5 })
+  // The edge of the bank moves when a camera or rock preset changes.
+  // Finish on the water tag in the independently sampled scene texture.
+  const { u, v } = landmarks.Pool ?? { u: 674, v: 733 }
+  await page.mouse.move(u, v, { steps: 5 })
   await probe.locator('.preview').waitFor()
   await page.screenshot({ path: '.cache/probe-live-line.png' })
   await page.mouse.up()
@@ -475,13 +503,19 @@ export async function checkLiveProbe(page) {
   await probe.locator('.ramp button').nth(3).click()
   assert.equal(await readout(), reverse.Display.colors[1][3])
   await page.screenshot({ path: '.cache/probe-live-ramp.png' })
-  await probe.getByLabel('Palette stop').selectOption('4')
-  await act('Set stop 4')
-  await restored()
+  // The probe owns the reading. A palette edit must start in Color.
+  await act('Close probe')
+  await probe.waitFor({ state: 'detached' })
+  assert.ok(!await desk.isVisible())
+  await page.keyboard.press('g')
+  await palette.click()
+  await desk.getByLabel('Palette stop', { exact: true }).selectOption('4')
+  await from.selectOption('last')
+  await sample.click()
   assert.equal(await desk.getByLabel('Stop 4 HEX').inputValue(), reverse.Display.colors[1][3])
   const saved = await values()
   await pick()
-  await act('Scene')
+  await selectSource('Scene')
   await page.keyboard.press('=')
   await page.mouse.move(354, 119)
   await page.mouse.down()
@@ -495,8 +529,7 @@ export async function checkLiveProbe(page) {
   assert.equal(await values(), line.map((c, i) => c + ' ' + i * 25 + '%').join(', '))
   await undo()
   assert.equal(await values(), saved)
-  await desk.locator('[data-page="Zones"]').click()
-  await desk.locator('[data-zone="Plants"]').click()
+  await destination.selectOption('Plants')
   await pick()
   await probe.getByLabel('Sample area').selectOption('9')
   await page.mouse.click(0, 0)
@@ -540,7 +573,7 @@ export async function checkLiveProbe(page) {
   assert.ok(await probe.locator('.tools').isVisible())
   await page.keyboard.press('Escape')
   await restored()
-  assert.ok(await desk.locator('.pick').evaluate((el) => el.matches(':focus')))
+  assert.ok(await sample.evaluate((el) => el.matches(':focus')))
   await page.keyboard.press('Escape')
   await desk.waitFor({ state: 'detached' })
   const before = await page.evaluate(() => window.probeProof.calls)
@@ -557,9 +590,9 @@ export async function checkLiveProbe(page) {
   await page.setViewportSize({ width: 375, height: 680 })
   await page.keyboard.press('g')
   await desk.waitFor()
-  await desk.locator('[data-page="Zones"]').tap()
-  await desk.locator('[data-zone="Props"]').tap()
-  await desk.locator('.pick').focus()
+  await palette.tap()
+  await destination.selectOption('Props')
+  await sample.focus()
   await page.keyboard.press('p')
   await button(probe, 'Close probe').waitFor()
   assert.ok(await desk.isHidden())
@@ -570,12 +603,12 @@ export async function checkLiveProbe(page) {
   await page.screenshot({ path: '.cache/probe-live-phone.png' })
   await button(probe, 'Close probe').tap()
   await restored()
-  assert.equal(await desk.locator('[data-zone="Props"]').getAttribute('aria-pressed'), 'true')
-  assert.ok(await desk.locator('.pick').evaluate((el) => el.matches(':focus')))
-  await desk.locator('.pick').tap()
+  assert.equal(await destination.inputValue(), 'Props')
+  assert.ok(await sample.evaluate((el) => el.matches(':focus')))
+  await sample.tap()
   await button(probe, 'Cancel color pick').tap()
   await restored()
-  assert.ok(await desk.locator('.pick').evaluate((el) => el.matches(':focus')))
+  assert.ok(await sample.evaluate((el) => el.matches(':focus')))
   assert.ok(!await page.evaluate(() => window.probeProof.error))
   console.log('Touch pin, compact workspace restoration and keyboard focus passed')
 }

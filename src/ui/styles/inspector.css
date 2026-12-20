@@ -11,6 +11,9 @@ section {
   max-height: inherit;
   overflow: hidden;
 }
+:host([folded]) section > :not(header) {
+  display: none;
+}
 header {
   display: flex;
   align-items: center;

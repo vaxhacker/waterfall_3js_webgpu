@@ -1,0 +1,45 @@
+{
+  "version": 1, "preset": "Hidden Sanctuary",
+  "camera": {
+    "target": [1, 2, -1], "yaw": -0.25, "pitch": 0.125, "radius": 14,
+    "auto": false, "clock": 0, "arrival": 0
+  },
+  "physics": {
+    "time": 7, "speed": 1, "signalTime": 6, "riverTravel": 12, "paused": true,
+    "skips": 0, "bodies": [],
+    "hearth": {
+      "state": "Ready", "tip": [-0.42, 1.32, 5.7], "velocity": [0, 0, 0],
+      "remaining": 0, "destination": "Pool", "steamAt": [0, 0, 0],
+      "heat": 0, "steam": 0, "steamAge": 0, "wet": 0
+    }
+  },
+  "settings": {
+    "liquid": "Water", "viscosity": 1, "tension": 72, "ior": 1.333, "density": 997,
+    "absorption": 0.62, "look": "Ultra photorealistic", "region": "Cedar ravine",
+    "weather": "Clear", "ball": "Cork", "path": "Manual", "fire": false, "inverted": false,
+    "bars": false, "fluidity": 1, "lip": 1.25, "reach": 1.33, "breakup": 1.47, "attack": 0.6,
+    "hold": 1.45, "decay": 1.15, "pulse": 3, "beads": 1, "stretch": 1.1, "variance": 74,
+    "freeze": 0, "icicles": 1, "frost": 0, "translucency": 36, "rain": 58, "slant": 1.5,
+    "fallSpeed": 1, "flakes": 1, "fluff": 65, "lightning": 0, "sunlight": 1.26,
+    "firePower": 1.65, "flame": 1.5, "warmth": 1750, "flicker": 72, "embers": 64,
+    "smoke": 36, "steam": 105, "radius": 0.21, "dropHeight": 1.6, "bounce": 0.76,
+    "waveK": 2.55, "phase": 0, "harmonic": 0.2, "chaos": 0, "damping": 1, "shrubs": 95,
+    "grass": 41, "hemp": 13, "hempHeight": 1, "hempLeaf": 1, "sway": 0.85, "leafFall": 7,
+    "autumn": 19, "roll": 0, "focus": 13.3, "aperture": 29, "drift": 0.4, "smoothing": 0.12,
+    "grain": 2, "textureScale": 1, "flow": 13.6, "ripple": 82, "travel": 1, "vibrance": 114,
+    "foam": 82, "spray": 129, "gravity": 9.81, "wind": 0.3, "wetness": 98, "sun": 25,
+    "elevation": 31, "mist": 25, "exposure": -0.55, "bloom": 19, "shafts": 76,
+    "reflection": 116, "normal": 92, "force": 12, "spin": 25, "buoyancy": 1, "warp": 1,
+    "fov": 46, "discharge": 1, "bed": "Mossy basalt", "space": "Gorge", "sky": "Sunlight",
+    "size": "Auto", "quality": "High", "model": "Physical", "aa": true, "trace": true,
+    "ao": true, "shadows": true, "foliage": true,
+    "audioMixFallsBass": 4.5, "audioMixFallsBassHz": 170, "audioMixFallsMid": -7.5,
+    "audioMixFallsMidHz": 1147, "audioMixFallsMidQ": 1.25, "audioMixFallsAir": 2.25,
+    "audioMixFallsAirHz": 6200, "audioMixFieldAirHz": 6500, "audioMixFieldBypass": 1,
+    "audioMixChantTapeA": -4.25, "audioMixBirdsMute": 1, "audioTapeASpeed": 7.5,
+    "audioTapeBMid": 8, "audioLevel": 0,
+    "routes": { "audioMixFallsBass": 16 },
+    "routeAmounts": { "audioMixFallsBass": { "16": -0.4 } },
+    "chainLanes": { "audioMixFallsBass": 2 }
+  }
+}

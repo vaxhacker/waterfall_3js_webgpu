@@ -1,3 +1,5 @@
+import { brand } from '../brand'
+import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import { angleOfView } from '../sim/lens'
 import dialogStyles from './styles/dialog.css'
@@ -111,25 +113,13 @@ export class SceneStudio extends LitElement {
       this.status = 'Press Ctrl+C or ⌘C to copy the selection.'
     }
   }
-  private save() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([this.editor.value], { type: 'application/json' }))
-    a.download = 'Cascɐdè-' + Date.now() + '.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-  }
-  private async read(event: Event) {
-    const field = event.target as HTMLInputElement
-    const file = field.files?.[0]
-    if (!file) return
-    field.value = ''
+  private async read(file: File) {
     this.edited()
     const revision = this.revision
     const current = () => this.revision === revision && this.dialog.open
     try {
       const png = file.name.toLowerCase().endsWith('.png')
-      if (!png && file.size > 8 * 1024 * 1024) throw Error('Choose a JSON file under 8 MB.')
-      const data = png ? await sceneFromPNG(file) : await file.text()
+      const data = png ? await sceneFromPNG(file) : await readJSON(file)
       if (!current()) return
       this.editor.value = this.pretty(data)
       this.edited()
@@ -218,7 +208,7 @@ export class SceneStudio extends LitElement {
                   aria-label="Recipe"
                   @change=${(e: Event) => this.updateOptions({ recipe: (e.target as HTMLSelectElement).value as Recipe })}
                 >
-                  ${Object.keys(recipes).map((name) => html`<option ?selected=${name === recipe}>${name}</option>`)}
+                  ${Object.keys(recipes).map((name) => html`<option .selected=${name === recipe}>${name}</option>`)}
                 </select>
               </label>`
         }
@@ -280,7 +270,7 @@ export class SceneStudio extends LitElement {
             ?disabled=${locks.includes('Modulation')}
             @change=${(e: Event) => this.updateOptions({ motion: (e.target as HTMLSelectElement).value as (typeof motionModes)[number] })}
           >
-            ${motionModes.map((name) => html`<option value=${name} ?selected=${name === motion}>${name === 'Scene' ? 'Automatic' : name}</option>`)}
+            ${motionModes.map((name) => html`<option value=${name} .selected=${name === motion}>${name === 'Scene' ? 'Automatic' : name}</option>`)}
           </select>
         </label>
         <label
@@ -347,7 +337,7 @@ export class SceneStudio extends LitElement {
   }
   private json() {
     return html`<p>
-        Edit this snapshot or load a saved scene. Cascɐdè PNGs store the same data in EXIF. Restoring restarts
+        Edit this snapshot or load a saved scene. ${brand.name} PNGs store the same data in EXIF. Restoring restarts
         the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
       </p>
       <textarea
@@ -356,7 +346,6 @@ export class SceneStudio extends LitElement {
         spellcheck="false"
         autocapitalize="off"
       ></textarea>
-      <input type="file" accept=".json,.png" hidden @change=${this.read} />
       <div>
         <button @click=${this.copyLink}>Copy URL</button>
         <button @click=${this.copy}>Copy JSON</button>
@@ -369,8 +358,7 @@ export class SceneStudio extends LitElement {
         >
           Copy PNG
         </button>
-        <button @click=${this.save}>Save JSON</button>
-        <button @click=${() => this.renderRoot.querySelector('input')!.click()}>Open PNG / JSON</button>
+        ${jsonFiles({kind: 'scene', text: () => this.editor.value, read: file => this.read(file)})}
         <button class="primary" @click=${this.restore}>Apply</button>
       </div>
       ${this.link ? html`<input class="url" aria-label="Share URL" readonly .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}

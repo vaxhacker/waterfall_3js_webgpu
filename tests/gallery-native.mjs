@@ -35,9 +35,12 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream } from './src/gpu/materials'
+      export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+      export { landscapes } from './src/gpu/cache'
       export { Renderer } from './src/gpu/renderer'
       export { Stage } from './src/gpu/stage'
-      export { preset, presets, controls } from './src/sim/settings'
+      export { preset, presets, controls, filters } from './src/sim/settings'
       export { pngChunk, pngSignature } from './src/sim/png'
       export { liveSettings, advanceLive } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
@@ -98,6 +101,9 @@ async function materials(m, device) {
     )
   }
   source.mipmaps(0, m.layers.length, 0)
+  // The browser updates this bitset when each full layer finishes. This
+  // fixture uploads all layers directly and bypasses the network callbacks.
+  source.mask = 2 ** m.layers.length - 1
   source.view = atlas.createView()
   source.request = () => {}
   const sky = device.createTexture({
@@ -152,6 +158,12 @@ function png(m, rgba) {
 
 function bank(m, base, variation) {
   if (variation === 'base') return base
+  if (variation.startsWith('filter:')) {
+    const name = variation.slice('filter:'.length)
+    const filter = m.filters.find(format => format.replaceAll(' ', '-') === name)
+    assert.ok(filter, 'Unknown filter ' + name)
+    return { ...base, filter, filterMix: 1 }
+  }
   const edit = /^([a-zA-Z][a-zA-Z0-9]*):(-?\d+(?:\.\d+)?)$/.exec(variation)
   if (edit) {
     const [, key, n] = edit
@@ -254,6 +266,16 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (process.argv.includes('--compare-ice')) {
+      const { compareIce } = await import('./glacier-light.mjs')
+      const results = await compareIce(m, async (settings, label) => {
+        const capture = {}
+        await expose(m, device, renderer, output, readback, { ...settings, quality }, label, capture)
+        return capture.reference
+      })
+      await writeFile(join(dir, 'ice.json'), JSON.stringify({ width, height, quality, frames, results }, null, 2))
+      return
+    }
     for (const index of indices) {
       const comparison = {}
       for (const variant of variations) {
@@ -299,7 +321,10 @@ if (process.argv.includes('--list')) {
   const errors = []
   device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
   try {
-    await review(m, device, indices, variations)
+    if (process.argv.includes('--compare-scans')) {
+      const { compareScans } = await import('./compare-scans.mjs')
+      await compareScans(m, device, dir, await materials(m, device))
+    } else await review(m, device, indices, variations)
     await device.queue.onSubmittedWorkDone()
     assert.deepEqual(errors, [])
   } finally {

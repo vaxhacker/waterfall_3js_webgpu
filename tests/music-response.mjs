@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 
 export async function checkMusicResponse(page) {
   const bank = page.locator('music-response')
-  const choose = (name) => bank.getByRole('button', { name, exact: true }).click()
+  const side = page.locator('side-chain')
+  const tab = name => side.getByRole('tab',{name,exact:true}).click()
+  await tab('Response')
+  const choose = async name => {
+    const before = await read()
+    await bank.getByLabel('Response preset',{exact:true}).selectOption({label:name})
+    assert.deepEqual(await read(),before)
+    await bank.getByRole('button',{name:'Apply response',exact:true}).click()
+  }
+  const undo = () => side.getByRole('button',{name:/^Undo /}).click()
   const read = () =>
     page.locator('side-chain').evaluate(({ settings: s }) => ({
       routes: s.routes,
@@ -18,6 +27,23 @@ export async function checkMusicResponse(page) {
       level: s.audioLevel,
     }))
   const before = await read()
+  const settings = () => side.evaluate(el=>el.settings)
+  const base = await settings()
+  const scopes = ['Detector only','Targets only','Detector and targets']
+  for (const scope of scopes) {
+    await bank.getByLabel('Response preset',{exact:true}).selectOption('Afterimage')
+    await bank.getByLabel('Response scope',{exact:true}).selectOption(scope)
+    assert.deepEqual(await settings(),base)
+    await bank.getByRole('button',{name:'Apply response'}).click()
+    const updated = await settings()
+    const changed = Object.keys(updated).filter(k=>JSON.stringify(updated[k])!==JSON.stringify(base[k]))
+    const maps = ['routes','routeAmounts','routeRanges','chainLanes']
+    assert.equal(changed.some(key=>maps.includes(key)),scope!=='Detector only')
+    assert.equal(changed.some(key=>key.startsWith('chain')&&!maps.includes(key)),scope!=='Targets only')
+    assert.deepEqual(changed.filter(key=>!maps.includes(key)&&!key.startsWith('chain')),[])
+    await undo()
+    assert.deepEqual(await settings(),base)
+  }
   await choose('Whole track')
   const first = await read()
   assert.equal(first.adaptive, 100)
@@ -33,11 +59,11 @@ export async function checkMusicResponse(page) {
   assert.equal((await read()).routes.glitterGain & 16, 16)
   await choose('Long swells')
   assert.equal((await read()).routes.tintWaterAmount & 16, 16)
-  await choose('Undo music response')
+  for (let i=0;i<4;i++) await undo()
   assert.deepEqual(await read(), before)
   await choose('Kick test')
   assert.equal((await read()).lanes.ripple, 2)
-  await choose('Undo music response')
+  await undo()
   assert.deepEqual(await read(), before)
   await choose('Afterimage')
   const fractal = await read()
@@ -49,9 +75,12 @@ export async function checkMusicResponse(page) {
   assert.equal((await read()).shutter, before.shutter)
   await choose('Julia glass')
   assert.equal((await read()).glitter, before.glitter)
-  await choose('Undo music response')
+  await tab('Detector')
+  for (let i=0;i<3;i++) await undo()
+  await tab('Source')
   assert.deepEqual(await read(), before)
   assert.equal(await page.locator('chain-meters meter').count(), 3)
+  await side.getByRole('button',{name:'Edit Spray connection'}).click()
   const lane = page.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
   await lane.selectOption({ label: 'Treble' })
   assert.equal((await read()).lanes.spray, 3)
@@ -59,13 +88,16 @@ export async function checkMusicResponse(page) {
   await lane.selectOption({ label: 'Combined' })
   assert.deepEqual(await read(), before)
   assert.ok(await page.locator('side-chain').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await side.getByRole('button',{name:/Back to targets/}).click()
+  await tab('Response')
   await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
     window.played = [detail.name, detail.cues.length, detail.openMacros]
   }, { once: true }))
-  await choose('Play Music in Three Colours')
+  await bank.getByRole('button',{name:'Play Music in Three Colours'}).click()
   assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 8, true])
   assert.deepEqual(await read(), before)
-  await bank.screenshot({ path: '.cache/music-looks.png' })
+  await page.locator('studio-window').screenshot({ path: '.cache/music-looks.png' })
+  await tab('Source')
 }
 
 // Use the full browser graph. These fixtures run in parallel on the audio

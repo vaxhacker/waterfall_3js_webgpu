@@ -44,7 +44,7 @@ function line(id: string, segments: number, instances: SceneProp['instances']): 
 }
 
 // Order is also draw order. Opaque props write depth before emissive particles.
-export const sceneProps: readonly SceneProp[] = [
+const propCatalog: readonly SceneProp[] = [
   {
     id:'fluorescent',
     module:'cascade',
@@ -175,6 +175,14 @@ export const sceneProps: readonly SceneProp[] = [
     geometry: { vertices: 6 },
   },
 ]
+
+// The checkered ball shares a pipeline module with the retro effects but
+// belongs to the physics world. Its collisions and reflection stay intact.
+export const sceneProps: readonly SceneProp[] = propCatalog.map((prop) =>
+  prop.module === 'saver' && prop.id !== 'checkerball'
+    ? { ...prop, instances: (s: Settings) => s.saverBypass ? 0 : prop.instances(s) }
+    : prop,
+)
 
 export class PropPass {
   private readonly meshes = new Map<string, GPUBuffer>()

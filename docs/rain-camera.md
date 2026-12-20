@@ -43,4 +43,4 @@ The two warmest shots take a cue from how [Black Moth Super Rainbow blends the v
 
 [The Senja Recordings](https://biosphere.bandcamp.com/album/the-senja-recordings) and [Geir Jenssen’s recording at the edge of Stromboli](https://geirjenssen.bandcamp.com/album/stromboli) suggested moving the listener closer to the source. For the two exposures without keyboards, the same waterfall plays as a field recording, a granular instrument and a source of pitched echoes.
 
-All five keyboard parts are original. The scenes use Cascɐdè’s waterfall recording, synthesized voices and existing room responses. No artist recordings or photographs are included.
+All five keyboard parts are original. The scenes use WaterfallSim’s waterfall recording, synthesized voices and existing room responses. No artist recordings or photographs are included.

@@ -4,7 +4,9 @@ import type { Field, FlowSlider, FlowSelect } from './fields'
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump from search, never in the render loop. */
 export async function revealSetting(panel: LitElement, field: Field) {
-  const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | HTMLButtonElement | undefined> => {
+  type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
+  const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
+  const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
     await host.updateComplete
     if (!host.isConnected || !host.shadowRoot) return
     for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider')) {
@@ -15,7 +17,14 @@ export async function revealSetting(panel: LitElement, field: Field) {
     }
     for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
       if (item.dataset.setting !== field) continue
-      if (item instanceof HTMLButtonElement) return item
+      if (native(item)) return item
+      // Video controls have an exact-value editor alongside the joystick.
+      const value = item.querySelector<LitElement>('precise-value')
+      if (value) {
+        await value.updateComplete
+        const target = value.shadowRoot?.querySelector<Native>('input, button')
+        if (target) return target
+      }
       // Rock shapes, colors and waterfall profiles use a bank of tiles.
       const selected = item.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
       if (selected) return selected
@@ -36,10 +45,10 @@ export async function revealSetting(panel: LitElement, field: Field) {
     }
     el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host
   }
-  if (!(slider instanceof HTMLButtonElement)) await slider.updateComplete
+  if (!(native(slider))) await slider.updateComplete
   if (!slider.isConnected) return false
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
-  const target = slider instanceof HTMLButtonElement ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
+  const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
   target?.focus({ preventScroll: true })
   return true
 }

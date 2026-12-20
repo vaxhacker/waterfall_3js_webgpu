@@ -1,3 +1,21 @@
+// The off-camera image is a filtered radiance capture. Its alpha holds
+// inverse distance. Follow the smooth lip first, then distort the reflected
+// ray along moving filaments. Air pockets broaden and finally erase it.
+@group(1) @binding(1) var sheetWorld:texture_cube<f32>;
+
+fn sheetReflection(p:vec3f,skyRay:vec3f,wrinkle:vec3f,rough:f32,foam:f32,footprint:f32,fallback:vec3f)->vec3f {
+  if(g.sheetMirror.w<=0. || g.detail.z>0.){return fallback;}
+  let scatter=sat(foam*g.sheetFinish.z);
+  let weight=g.sheetMirror.w*(1.-scatter)*(1.-.76*scatter);
+  if(weight<.0005){return fallback;}
+  let bend=(g.sheetFinish.y-1.)*(1.-smoothstep(.06,.58,footprint));
+  let direction=normalize(skyRay+bend*wrinkle);
+  let blur=sat(rough+.58*g.sheetFinish.x+.4*scatter);
+  let cone=min(.23,.063*footprint+.021*scatter);
+  let local=reflectedScene(sheetWorld,p-g.sheetMirror.xyz,direction,blur,cone);
+  return mix(fallback,local*g.sheetFinish.w,weight);
+}
+
 // Coherent moving folds in a normalized falling coordinate. The normal
 // acceleration stretches them into long streaks near the bottom. Displace
 // before space warping so the reflected sheet follows the original.
@@ -29,7 +47,7 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f
  return mix(fallback,bg*absorption+g.tint.rgb*(1.-absorption),inside);
 }
 struct Cataract {color:vec3f,coverage:f32}
-fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f,speed:f32)->Cataract{
+fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f,speed:f32)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
@@ -56,7 +74,15 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
  let fres=schlick(f0,sat(abs(dot(n,view))));
  let glint=ggx(n,view,.089+.21*entrained+.12*mip,f0)*lightColor()*visibility;
- let reflected=environment(reflect(-view,n),.092+.27*entrained);
+ let ray=reflect(-view,n);
+ let roughness=.092+.27*entrained;
+ let wrinkle=vec3f(side,.2*(filament-.5),.17*turbulence)*(.78+.16*falling);
+ let bubbles=sat((.7*air+.49*entrained+.3*section.y)*(.34+.66*falling));
+ var reflected=sheetReflection(v.world,ray,wrinkle,roughness,bubbles,footprint,environment(ray,roughness));
+ if(g.sheetMirror.w>0. && g.detail.z==0.){
+    let rimLight=fixtureReflection(v.world,ray,roughness+.23*g.sheetFinish.x);
+    reflected+=rimLight*g.sheetMirror.w*(1.-bubbles*g.sheetFinish.z);
+ }
  let film=max(.17,1.26+1.18*flume-down*.96);
  let core=min(.68,section.x)*(.39+.67*bulge);
  let d=mix(g.breakup.x*film,core*g.breakup.x/.118,g.jetSection.w);
@@ -116,7 +142,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let absorption=exp(-depth*g.tint.w*max(vec3f(.04),1.14-g.tint.rgb));
  let albedo=mix(g.tint.rgb,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained)*g.whitewater.z));
  let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz));
- let diffuse=albedo*(skyTint()*(.72+.12*silver)+visibility*lightColor()*(.021+.073*billow));
+ let diffuse=albedo*(skyTint()*(.72+.12*silver)+scattered*lightColor()*(.021+.073*billow));
  let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);
  let fill=(1.-.48*mip)*.72;
  color=mix(color,radiant,opaque*fill);
@@ -126,7 +152,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let veil=sat(g.bubbleSkin.y*g.bubbleSkin.x*openWater()*g.bubbleFeed.x*g.fx.y);
  let pearl=smoothstep(.26,.83,.41*pocket+.34*filament+.26*eddy+.073*granules);
  let rimFoam=.12+.66*pearl+.22*billow;
- let froth=(skyTint()*(.56+.27*silver)+visibility*.063*lightColor())*
+ let froth=(skyTint()*(.56+.27*silver)+scattered*.063*lightColor())*
      (.41+.58*rimFoam+.13*entrained)*g.bubbleLight.z;
  color=mix(color,froth,veil*seam*rimFoam*(1.-.51*mip));
  // A longer, thinner cell wall follows the advected material coordinate.
@@ -135,18 +161,47 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let micro=thread(needleUV,footprint*9.23);
  let boundary=smoothstep(.55,.93,micro)*(.23+.77*silver);
  let threadsLight=g.scatterBody.z*start*(.32+.68*billow)*(1.-mip)*boundary;
- let diffuseEdge=.044*lightColor()*visibility+.46*skyTint();
+ let diffuseEdge=.044*lightColor()*scattered+.46*skyTint();
  color+=threadsLight*diffuseEdge*(.47+entrained)*g.whitewater.x;
  let through=sat(dot(-view,g.sun.xyz));
- let direct=visibility*(.041*pow(through,2.)+.59*pow(through,11.));
+ let direct=scattered*(.041*pow(through,2.)+.59*pow(through,11.));
  let thin=(.19+.72*fringe+.26*escape+.26*(1.-billow))*exp(-2.74*depth);
  color+=g.scatterBody.w*direct*thin*(.4+.6*silver)*absorption*lightColor()*g.whitewater.x;
+ // A crest carries thicker aerated water, while the hollow alongside
+ // it retains the colour of the clear core. Let the sun pick out the
+ // rolled face on the side facing the light.
+ let phase=(v.coords.y+g.cascadePhase.x)/g.physics.z-g.cascadePhase.y;
+ let ridge=waterRidge(v.source.y,phase);
+ let roll=sat(g.breakup.y*spray*(.73+.27*section.y));
+ let weight=roll*start*(1.-smoothstep(.86,1.,down));
+ let relief=.98*ridge.x+.31*ridge.z+.32*(filament-.5)+.26*(clump-.5);
+ let recess=g.breakupFlow.y*(1.-smoothstep(-.44,.04,relief));
+ let edgeLight=smoothstep(.04,.42,relief)*(.79+.38*scattered+.47*g.sun.x*ridge.y);
+ let veilShade=mix(vec3f(1.),vec3f(.25,.46,.52),sat(.78*recess));
+ color*=mix(vec3f(1.),veilShade*(.93+.47*edgeLight+.36*ridge.z),weight);
+ color+=weight*edgeLight*g.jetAir.y*(.22+.76*silver)*(.27*skyTint()+scattered*.04*lightColor());
+ // On the near side of a roll, fine entrained air rides just under
+ // the clear film. Integrate it out as the strands approach pixel size.
+ let detail=1.-smoothstep(.036,.15,footprint);
+ if(detail>0.){
+   let track=vec2f(v.source.y,phase)*vec2f(42.*g.striae.x,61.);
+   let trace=track+vec2f(1.94*ridge.y+.58*turbulence,1.71*ridge.z+.87*pocket);
+   let bead=textureSampleLevel(grain,linear,trace/512.,0.).rg;
+   let braid=textureSampleLevel(grain,linear,(trace*vec2f(2.28,3.14)+bead*1.46)/512.,0.).rg;
+   let filmGrain=mix(bead,braid,.49*detail);
+   let wet=detail*sat(g.breakup.w*g.jetAir.y)*(1.-g.ice.x)*(.29+.71*start);
+   let rimlet=smoothstep(.59,.91,filmGrain.x+.13*(filament-.5));
+   color*=1.+wet*(.56*filmGrain.y+.32*filmGrain.x-.49);
+   color+=wet*rimlet*(.71+.62*silver)*(.64*skyTint()+scattered*.09*lightColor())*g.whitewater.x;
+ }
  let tear=g.jetEdge.z*(.15+.85*escape)*(.36+.64*falling)*(1.-.56*mip);
  let holes=smoothstep(.17,.6,.48*pocket+.34*filament+.18*cells+.02);
  let threads=mix(1.,holes,sat(tear*(.3+fringe+v.layer*.18)));
  let rip=smoothstep(.18,.52,bulge+.35*(granules-.5));
  let coverage=mix(1.,rip,sat((.24+fringe)*falling*g.breakup.z*spray));
- return Cataract(color,coverage*threads);
+ let lace=sat(g.jetEdge.z*spray)*smoothstep(.15,.71,down)*fringe;
+ let broken=smoothstep(-.3,.23,relief+.41*(cells-.5));
+ return Cataract(color,coverage*threads*mix(1.,.08+.92*broken,lace));
 }
 
 // Round ribbons contract into separate ligaments. A travelling capillary
@@ -200,6 +255,8 @@ fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,c
    let visible=smoothstep(-.26,.35,dot(ray,-v))*smoothstep(.0,.076,min(edge.x,edge.y));
    incident=mix(incident,surface,visible*(1.-rough)*.91);
  }
+ let rolling=right*(clump-.5)+forward*(swirl-.5);
+ incident=sheetReflection(r.world,ray,.67*rolling,rough,0.,pixel,incident);
  return silverLight(n,v,rough,incident+fixtureReflection(r.world,ray,rough),visibility);
 }
 

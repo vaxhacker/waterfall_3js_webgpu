@@ -1,6 +1,6 @@
 # Living Score
 
-[Play all nine scenes](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q). Press **L** and choose **Enable audio**. Watch the first new leaf open and listen for a note. Cut the water at the source of a colored pulse and listen again. The grains and percussion keep time while the pigment notes fall silent.
+[Play all nine scenes](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q). Press **L** to open **Mixer** and switch on **Audio** in Master. In the first scene, new patches on the wet rock trigger Synth notes. In the next, listen as the leaves open. Cut the water at the source of a colored pulse and listen again. The grains and percussion keep time while the pigment notes fall silent.
 
 The first shot uses the splash of the waterfall to wake up a colony of cells on the rock. You can play any one shot for as long as you like. The scene files contain the same sources, sliders and pink-dot connections you can edit in the app.
 
@@ -31,6 +31,24 @@ The first shot uses the splash of the waterfall to wake up a colony of cells on 
 A scene follower runs from the simulation even when sound is off. Only playback needs **Enable audio**. No microphone or shared tab is required. Pausing stops the physical sources. Slow motion stretches their timing while the audio engine keeps playing.
 
 [Branches](BRANCHES.md) · [Dye and prints](DYE.md) · [Wet patterns](WET-PATTERNS.md) · [Live grains](audio/GRAINS.md) · [All scenes](CATALOG.md)
+
+## Build the tour by hand
+
+The local 1.4 editor exposes the full recipe. Under **Tours → Edit tour → New**, name the tour, leave **Loop** on and choose the first scene. Add the other eight with **+ Scene**. Set **Master volume** to keep the listener’s level on every cue. The named scenes supply their own instruments and mappings. A cue chooses timing and a transition. There is no audio track attached to the tour.
+
+| Scene | Hold (s) | Out (s) | In (s) | Transition | Warp | Feather | Swirl | Lens delay |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| Green Counterpoint | 16 | 1.60 | 1.60 | Soft morph | 6 | 100 | 0 | — |
+| The Bell in the Leaf | 15 | 1.70 | 1.70 | Soft morph | 6 | 100 | 0 | — |
+| The Blue Tributary | 13 | 1.26 | 1.54 | Cascade morph | 13 | 87 | 0 | 48 |
+| Carmine Returns | 14.4 | 1.44 | 1.76 | Cascade morph | 14 | 87 | 8 | 48 |
+| Porcelain Eddy | 14 | 1.80 | 1.80 | Soft morph | 6 | 100 | 0 | — |
+| The Violet Bank | 17 | 1.85 | 1.85 | Soft morph | 6 | 100 | 0 | — |
+| The Third Shift | 16.4 | 1.62 | 1.98 | Cascade morph | 9 | 87 | 0 | 48 |
+| A Scale of Ice | 15.6 | 1.70 | 1.70 | Soft morph | 6 | 100 | 0 | — |
+| Gold at the Outcrop | 18 | 2.00 | 2.00 | Soft morph | 6 | 100 | 0 | — |
+
+The [browser test](../tests/tour-rebuild.mjs) creates a new tour with the editor and compares the resulting playback instructions with all nine originals. The public 1.3 editor can play the tour, but it lacks some of the precise timing and level controls.
 
 ## How to check it
 

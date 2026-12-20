@@ -8,6 +8,8 @@ import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
+import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
+import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
@@ -23,6 +25,7 @@ import type { PhotoProof } from './sim/photo-proof'
 import { renderPhoto } from './gpu/photo'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
+import { materialSide, touchScreen } from './sim/texture-budget'
 import { loadRock, streamedMaps } from './gpu/materials'
 import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
@@ -77,7 +80,7 @@ export class Lab {
   recheck() {
     if(this.recordSize) return
     this.stopLiteStart()
-    this.fit = new AutoFit(this.pacer.software)
+    this.fit = new AutoFit(this.pacer.software, undefined, this.handheld)
     try {
       localStorage.removeItem(deviceLimitsKey)
       this.limitsSaved=true
@@ -188,7 +191,6 @@ export class Lab {
   }
   tool: Tool = 'Orbit'
   fps = 0
-  offset = true
   ready = false
   onStats = () => {}
   onLoading = (_step: number, _label: string) => {}
@@ -203,6 +205,20 @@ export class Lab {
   private format: GPUTextureFormat = 'bgra8unorm'
   private canExtend = false
   private readonly highRange = matchMedia('(dynamic-range: high)')
+  private readonly motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+  private motionPending = false
+  private syncMotion = () => {
+    // Keep all tiles of a frozen photo and all legs of a scored run consistent.
+    this.motionPending = !!(this.photoOpen || this.exposure || this.stats.onFrame)
+    if (this.motionPending) return
+    const reduced = this.motionPreference.matches
+    for (const stage of [this.stage, this.previewStage]) {
+      if (!stage) continue
+      stage.camera.reducedMotion = reduced
+      if (stage.arriving) stage.arriving.camera.reducedMotion = reduced
+    }
+    this.invalidate()
+  }
   get hdrAvailable() {
     return this.budget.limits.hdr && this.canExtend && this.highRange.matches
   }
@@ -222,7 +238,7 @@ export class Lab {
           device,
           format: 'rgba16float',
           colorSpace: 'srgb',
-          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
           alphaMode: 'opaque',
           toneMapping: { mode: 'extended' },
         })
@@ -235,7 +251,7 @@ export class Lab {
       context.configure({
         device,
         format: this.format,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
         alphaMode: 'opaque',
       })
     this.hdrActive = enabled
@@ -284,6 +300,48 @@ export class Lab {
     this.invalidate()
   }
   readonly readInk = () => this.renderer?.inkTurns
+  private readonly videoMonitors = new Set<VideoMonitor>()
+  readonly watchVideo: VideoFeed = canvas => {
+    // A folded studio window keeps its controls connected. Only borrow
+    // a presentation texture while its monitor is actually on screen.
+    const monitor = new VideoMonitor(canvas)
+    let visible = false
+    let attached = true
+    const sync = () => {
+      if (attached && visible && !document.hidden && canvas.isConnected && !this.disposed) {
+        this.videoMonitors.add(monitor)
+        this.dirty = true
+      } else {
+        monitor.close()
+        this.videoMonitors.delete(monitor)
+      }
+    }
+    const observer = new IntersectionObserver(entries => {
+      visible = !!entries.at(-1)?.isIntersecting
+      sync()
+    })
+    observer.observe(canvas)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      attached = false
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+      visible = false
+      sync()
+    }
+  }
+  private skyMonitor?: SkyMonitor
+  readonly watchSky: SkyFeed = (screen) => {
+    this.skyMonitor = screen
+    if (!this.disposed && !this.photoOpen) this.renderer?.paintSky(screen, this.camera, true)
+    return () => {
+      if (this.skyMonitor === screen) delete this.skyMonitor
+    }
+  }
+  prepareZones(key: string) {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    this.renderer?.prepareZones(this.budget.render(this.live), key)
+  }
   readonly readColorScope: ScopeReader = async () => {
     if (this.disposed || this.photoOpen || this.capture || this.gradePreview || this.obscured()) return
     const renderer = this.renderer
@@ -347,14 +405,19 @@ export class Lab {
   private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3; lens:boolean }
   private pointers = new Map<number, Vector3>()
   private pinch = 0
+  private handheld = false
 
   async start(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     const saved = loadLimits()
-    this.liteStart = new URL(location.href).searchParams.has('lite')
-    if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted))
+    this.handheld = touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
+      matchMedia('(hover: hover)').matches)
+    const lite = new URL(location.href).searchParams.get('lite')
+    this.liteStart = lite !== null
+    if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
     else if (saved) this.budgetFor(saved)
-    this.camera.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.syncMotion()
+    this.motionPreference.addEventListener('change', this.syncMotion)
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
     if (!adapter)
       throw new Error(
@@ -386,7 +449,7 @@ export class Lab {
     context.configure({
       device,
       format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
       alphaMode: 'opaque',
     })
     this.canExtend = !!context.getConfiguration?.()?.toneMapping
@@ -397,18 +460,19 @@ export class Lab {
       .filter(Boolean)
       .join(' · ')
     if (!this.liteStart && !saved) {
-      this.fit = new AutoFit(this.pacer.software, readFitHint())
+      this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld)
       this.budgetFor(this.fit.limits)
     }
     this.onLoading(3, 'Loading terrain and textures')
     // Count both parallel jobs in completion order, including cache hits.
+    const textureSize = materialSide(this.handheld, this.liteStart ? this.budget.limits : saved)
     let first = true
     const waitingFor = (label: string) => {
       if (first && !this.disposed) this.onLoading(4, label)
       first = false
     }
     const [maps, opening] = await Promise.all([
-      loadRock(device, () => this.invalidate()).then((atlas) => {
+      loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
         waitingFor('Loading terrain')
         return atlas
       }),
@@ -583,6 +647,7 @@ export class Lab {
     this.onError(reason)
   }
   dispose() {
+    this.motionPreference.removeEventListener('change', this.syncMotion)
     this.cancelPhoto()
     this.capture?.cancel()
     this.capture = undefined
@@ -592,6 +657,8 @@ export class Lab {
     this.previewStage?.destroy()
     this.stills?.dispose()
     this.spatial?.destroy()
+    for (const monitor of this.videoMonitors) monitor.close()
+    this.videoMonitors.clear()
     this.miniatures.dispose()
     if (this.maps) streamedMaps(this.maps)?.stop()
     this.stage.destroy()
@@ -728,6 +795,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.animate)
+    if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
     if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
@@ -820,9 +888,10 @@ export class Lab {
           }
           this.onStats()
         }
+        const refreshSky = this.dirty || this.sim.paused
         this.dirty = false
-        const offset = this.offset ? Math.min(0.24, 235 / canvas.clientWidth) : 0
-        this.camera.update(width / height, settings.fov, offset, settings, this.sim.terrain)
+        // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
+        this.camera.update(width / height, settings.fov, 0, settings, this.sim.terrain)
         const output = this.context!.getCurrentTexture()
         const live = this.live
         let sample: FrameSample | undefined
@@ -853,12 +922,16 @@ export class Lab {
           live,
           steps,
           dt,
-          offset,
+          0,
           this.recordSize || this.capture ? 1 : this.governor.incomingScale,
           display,
         )
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
+        if (this.videoMonitors.size && !this.obscured()) {
+          for (const monitor of this.videoMonitors) monitor.paint(this.device!, output, refreshSky)
+        }
+        if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshSky)
         if (logging) {
           sample = {
             atMs: performance.now(),

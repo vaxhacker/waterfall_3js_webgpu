@@ -1,15 +1,21 @@
+import { dropletRadius } from './drop-profile'
+export { dropletRadius } from './drop-profile'
+import { FLOOR_RIM, HardFloor } from './hard-floor'
 import { PatternPickup } from './wet-patterns'
 import { SphereContacts } from './sphere-contacts'
 import { ForgeDrive } from './forge'
 import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
+import { airLoad, dragTravel } from './decompression'
 import { jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
+import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { whirlAt, whirlField } from './whirlpool'
+import { poolTide } from './orrery'
 import { displacementLimit, poolDisplacement } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
@@ -30,10 +36,6 @@ export const MAX_BODIES = 4096
 export const MAX_IMPACTS = 32
 export const POOL = 24
 
-// Inverse-CDF sampling. Source factors keep skip mist finer than a poured jet.
-export function dropletRadius(s: Settings, quantile: number) {
-  return 0.001 * (s.dropMin + (s.dropMax - s.dropMin) * quantile ** s.dropBias)
-}
 export function fresnel(ior: number) {
   return ((ior - 1) / (ior + 1)) ** 2
 }
@@ -88,6 +90,7 @@ export const solidDensity = {
   Checkerball: 92,
   Ball: 750,
   'Oil drum': 425,
+  'Rubber duck': duckDensity,
 }
 type Kind = 'drop' | keyof typeof solidDensity
 export interface Body {
@@ -98,8 +101,12 @@ export interface Body {
   age: number
   skips: number
   angle: number
+  pitch?: number
+  pitchRate?: number
   heat?: number
   overBrink?: boolean
+  /** Originating suspended material hue offset for airborne droplets. */
+  suspended?: number
   stone?: Stone
   drive?: CheckerDrive
 }
@@ -109,6 +116,7 @@ export interface Body {
 export function halfHeight(b: Body, s: Settings) {
   if (b.kind === 'drop') return 0
   if (b.kind === 'stone') return b.radius * stoneProfiles[(b.stone ?? s).skipShape].half
+  if (b.kind === 'Rubber duck') return duckDraft(b)
   if (b.kind === 'Door') return b.radius * 0.093
   if (b.kind === 'Crate') return b.radius * 0.8
   if (b.kind === 'Oil drum') return b.radius * 1.4375
@@ -116,6 +124,8 @@ export function halfHeight(b: Body, s: Settings) {
   return b.radius
 }
 export interface Impact {
+  /** Fixed simulation time of the contact, in seconds. */
+  time?: number
   x: number
   z: number
   strength: number
@@ -204,6 +214,8 @@ export function collide(bodies: Body[], bounce: number, dt = 0) {
             }
             a.v.addScaledVector(axis, impulse * weight)
             b.v.addScaledVector(axis, -impulse * (1 - weight))
+            if (a.kind === 'Rubber duck') rockDuck(a, impulse * weight * (0.34 + axis.y))
+            if (b.kind === 'Rubber duck') rockDuck(b, impulse * (1 - weight) * (0.34 - axis.y))
           }
         }
     if (!bins.has(bucket)) bins.set(bucket, [])
@@ -249,7 +261,26 @@ export class Simulation {
   get fractionalTime() {
     return this.paused ? 0 : this.remainder
   }
-  private skipSpray(p: Vector3, v: Vector3, s: Settings) {
+  /** Withdraw once per ejection. Only emitted beads count against the
+   * budget. Preserve their relative sizes, including at a dry bank or
+   * when the particle pool is nearly full. The river has its own feed. */
+  private liftSpray(floor: HardFloor, p: Vector3, start: number) {
+    const end = this.bodies.length
+    if (end === start) return
+    let sum = 0
+    for (let i = start; i < end; ++i) sum += this.bodies[i]!.radius ** 3
+    const requested = (4 * Math.PI / 3) * sum
+    const removed = -floor.land(p.x, p.z, -requested, 0, 0, 0)
+    if (removed <= 0 || requested <= 0) {
+      this.bodies.length = start
+      return
+    }
+    const factor = Math.cbrt(removed / requested)
+    for (let i = start; i < end; ++i) this.bodies[i]!.radius *= factor
+  }
+
+  private skipSpray(p: Vector3, v: Vector3, s: Settings, floor?: HardFloor) {
+    const start = this.bodies.length
     const speed = Math.hypot(v.x, v.z)
     const dx = v.x / speed,
       dz = v.z / speed
@@ -276,14 +307,27 @@ export class Simulation {
         dropletRadius(s, this.random() ** 1.5) * 0.5 * s.splashSize,
       )
     }
+    if (floor) this.liftSpray(floor, p, start)
   }
   terrain?: Terrain
+  floor: HardFloor | undefined
+  syncFloor(s: Settings) {
+    if (!s.hardFloor) {
+      this.floor = undefined
+      return
+    }
+    this.floor ??= new HardFloor()
+    this.floor.configure(s, this.terrain)
+    return this.floor
+  }
   time = 0
   paused = false
   signalTime = 0
   readonly spheres = new SphereContacts()
   readonly patterns = new PatternPickup()
-  private readonly shed = (p:Vector3,v:Vector3,r:number) => this.emit('drop',p,v,r)
+  private readonly shed = (p:Vector3,v:Vector3,r:number,tint=0) => {
+    if(this.bodies.length<MAX_BODIES)this.bodies.push({kind:'drop',p,v,radius:r,age:0,angle:0,skips:0,suspended:tint})
+  }
   readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
   readonly transit = new CascadeTransit()
@@ -296,6 +340,26 @@ export class Simulation {
   private pourBudget = 0
   private seed = 32
 
+  // Continuous pours may still have hundreds of parcels in flight.
+  // Save their emission phase and the deterministic scatter sequence
+  // along with the floor so a file resumes at the same impact pattern.
+  floorSnapshot() {
+    if (!this.floor) return
+    return {
+      field: this.floor.snapshot(),
+      seed: this.seed,
+      outlet: this.outlet,
+      rain: this.rainBudget,
+      pour: this.pourBudget,
+    }
+  }
+  restoreFloor(floor: HardFloor, seed: number, outlet: number, rain: number, pour: number) {
+    this.floor = floor
+    this.seed = seed
+    this.outlet = outlet
+    this.rainBudget = rain
+    this.pourBudget = pour
+  }
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
     return this.seed / 4294967296
@@ -306,6 +370,7 @@ export class Simulation {
   forkForPhoto() {
     const out = new Simulation()
     if (this.terrain) out.terrain = this.terrain
+    out.floor = this.floor?.fork()
     out.budget = this.fractionalTime
     out.seed = this.seed
     out.time = this.time
@@ -331,7 +396,7 @@ export class Simulation {
     out.drumFires.restore(this.drumFires.snapshot())
     out.spheres.restore(this.spheres.responses.map(r => r && ({
       ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone(),
-    })))
+    })),this.spheres.dripPhase)
     for (const impact of this.impacts) out.impacts.push({ ...impact })
     out.restoreBodies(this.bodies.map(b => ({
       ...b, p:b.p.clone(), v:b.v.clone(),
@@ -344,6 +409,7 @@ export class Simulation {
   clear() {
     this.waterInput?.resetWater?.()
     this.bodies.length = this.impacts.length = 0
+    this.floor = undefined
     this.checker = undefined
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
     this.outlet = 0
@@ -371,6 +437,7 @@ export class Simulation {
   }
 
   poolLevel(s: Settings, x: number, z: number) {
+    if (s.hardFloor) return this.syncFloor(s)!.level(x, z)
     const funnel = s.whirlSpeed && whirlAt(s, whirlField(s), x, z)?.height
     return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings)
   }
@@ -380,7 +447,7 @@ export class Simulation {
   pickPool(ray: Ray, s: Settings) {
     if (ray.direction.y >= 0) return null
     const { origin, direction } = ray
-    const top = displacementLimit(s, this.time, this.rings) + 0.0001
+    const top = s.hardFloor ? FLOOR_RIM : displacementLimit(s, this.time, this.rings) + 0.0001
     const funnel = s.whirlSpeed ? whirlField(s).depth : 0
     const start = Math.max(0, (top - origin.y) / direction.y)
     const end = Math.min(160, (-top - funnel - origin.y) / direction.y)
@@ -464,7 +531,7 @@ export class Simulation {
   }
 
   private hit(p: Vector3, strength: number, radius: number) {
-    if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius })
+    if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius, time: this.time })
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
@@ -479,7 +546,7 @@ export class Simulation {
     const y = (pit ? Math.max(p.y, PIT.y) : p.y) + 0.04
     const flight =
       target && Math.sqrt((2 * (Math.max(0, target.y - y) + 0.75)) / s.gravity) + Math.sqrt(1.5 / s.gravity)
-    const travel = flight && -Math.expm1(-0.19 * flight) / 0.19
+    const travel = flight && dragTravel(0.19 * airLoad(s), flight)
     scale *= s.burstPower
     this.waterInput?.impact(s, 'senseSplash', scale * 0.92, p.x, p.z)
     if (!lens && s.burstWake > 0) {
@@ -586,6 +653,12 @@ export class Simulation {
       direction.clone().multiplyScalar(s.force * 0.55),
       s.radius,
     )
+    if (s.ball === 'Rubber duck') {
+      const body = this.bodies.at(-1)!
+      body.angle = direction.lengthSq() > 0.0001 ? Math.atan2(-direction.x, direction.z) : 0.68
+      body.pitch = 0.08
+      body.pitchRate = 0
+    }
     if (s.ball === 'Oil drum') this.bodies.at(-1)!.heat = s.barrelFlame > 0 ? 1 : 0
   }
 
@@ -604,21 +677,78 @@ export class Simulation {
     return steps
   }
 
+  // A droplet can shed a smaller bead on a fast, shallow impact.
+  // Reuse its body and keep exactly that fraction out of the film until
+  // the second landing. Decorative waterfall spray is already in the feed.
+  private floorDrop(s: Settings, floor: HardFloor, b: Body, surface: number) {
+    const { p, v, radius } = b
+    const speed = Math.max(0, -v.y)
+    const shallow = Math.max(0, 1 - floor.sample(p.x, p.z, 1) / (0.06 + radius * 2))
+    const release = speed > 1.6 && !b.skips && shallow && this.random() < s.spray * 0.006 * shallow
+    const retained = release ? 0.16 * shallow : 0
+    floor.land(p.x, p.z, (1 - retained) * 4 / 3 * Math.PI * radius ** 3, v.x, v.z, speed * 0.8)
+    if (!retained) return
+    const angle = 2 * Math.PI * this.random()
+    const impulse = Math.min(5, speed * (0.19 + 0.28 * this.random()))
+    b.radius *= Math.cbrt(retained)
+    b.skips++
+    v.set(0.46 * v.x + impulse * Math.cos(angle), impulse * (0.27 + this.random() * 0.54),
+      0.46 * v.z + impulse * Math.sin(angle))
+    p.y = Math.max(surface, floor.level(p.x, p.z)) + 0.003
+  }
+
+  private floorBounce(s: Settings, floor: HardFloor, b: Body) {
+    const { p, v, drive, kind } = b
+    const bed = floor.sample(p.x, p.z, 0)
+    const half = halfHeight(b, s)
+    if (p.y - half >= bed) return
+    const r = floor.spacing / 2
+    const normal = new Vector3(
+      floor.sample(p.x - r, p.z, 0) - floor.sample(p.x + r, p.z, 0),
+      2 * r,
+      floor.sample(p.x, p.z - r, 0) - floor.sample(p.x, p.z + r, 0),
+    ).normalize()
+    const speed = -v.dot(normal)
+    if (speed > 0) {
+      const [bounce, slip] = surfaceResponse[s.bed]
+      const depth = floor.sample(p.x, p.z, 1)
+      const shallow = Math.max(0, 1 - depth / (half * 2))
+      const driven = drive ? Math.sqrt(2 * s.gravity * s.checkerHeight * s.bounce) : 0
+      const rebound = speed > 2 * STEP * s.gravity ? speed * bounce * s.bounce : 0
+      // Only the checker has a drive. Its next launch is triggered by
+      // contact with the floor, even when a thin sheet lies over it.
+      v.addScaledVector(normal, speed).multiplyScalar(slip)
+      v.addScaledVector(normal, shallow * Math.max(driven, rebound))
+      if (drive) drive.compression = Math.max(drive.compression, Math.min(1, speed / 5))
+      if (speed > 0.5 && depth < 0.0001) {
+        const amount = speed * b.radius
+        this.waterInput?.impact(s, kind === 'stone' ? 'senseStone' : 'senseObjects', amount, p.x, p.z)
+      }
+      if (b === this.hearth.wood && speed < 0.3) this.hearth.state = 'Resting'
+    }
+    if (kind === 'Rubber duck') settleDuck(b, STEP)
+    b.overBrink = false
+    p.y = bed + halfHeight(b, s)
+  }
+
   tick(s: Settings) {
+    const floor = this.syncFloor(s)
     this.syncChecker(s)
     this.forge.advance(s, this.time, STEP)
     this.airMotion.advance(s, STEP, this.quench.burn, this.hearth.heat, this.time)
     // Integrate both water clocks from the same start so editing speed or
     // opening an old link cannot send the curtain back to time zero.
     const previousTravel = this.riverTravel
+    this.riverWakes.advance(s, this.time, STEP)
     this.riverTravel += STEP * riverVelocity(s)
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
     this.time += STEP
+    floor?.tick(s, this.transit, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
-      this.skip(new Vector3(x, 0, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
+      this.skip(new Vector3(x, floor?.level(x, z) ?? 0, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
     }
     const drag = Math.log10(1 + s.viscosity) / s.fluidity
     this.quench.tick(STEP, s)
@@ -632,13 +762,15 @@ export class Simulation {
       while (this.rainBudget >= 1) {
         this.rainBudget--
         const strike = new Vector3(this.random() * 10 - 5, 0, this.random() * 11 - 2)
+        floor?.land(strike.x, strike.z, 0.00003 * s.flakes, 0, 0, 1.5)
         this.hit(strike, hail ? 1.3 : 0.27, (hail ? 0.16 : 0.095) * s.flakes)
         this.waterInput?.impact(s, 'senseRain', hail ? 0.63 : 0.21, strike.x, strike.z)
       }
     }
     if (s.temperature > s.boilingPoint)
       vents(this.ventData, s, this.time, this.terrain, STEP, (x, z, r, v) => {
-        const origin = new Vector3(x, 0.012, z)
+        const start = this.bodies.length
+        const origin = new Vector3(x, (floor?.level(x, z) ?? 0) + 0.012, z)
         this.hit(origin, Math.min(3, r * v * 3), r * 1.25)
         for (let i = 0; i < (r * 44 * s.spray) / 100 && v > 0; i++) {
           const a = this.random() * Math.PI * 2
@@ -649,6 +781,7 @@ export class Simulation {
           ).multiplyScalar(v)
           this.emit('drop', origin.clone(), velocity, r * dropletRadius(s, this.random()) * 6)
         }
+        if (floor) this.liftSpray(floor, origin, start)
       })
     if (this.pourAt || s.pourLocked) {
       this.pourBudget += STEP * pourRate(s, this.time)
@@ -664,10 +797,14 @@ export class Simulation {
     // A released stick shares the solver but keeps its own saved state,
     // heat, shader and draw slot. It consumes no spray-buffer capacity.
     const stick = this.hearth.wood
+    const pressureLoad = airLoad(s)
     const first = this.hearth.moving ? -1 : 0
     const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
       this.bodies.length>0||this.hearth.moving,this.shed)
-    const band =
+    // Each tide is shared by every contact in this tick, including spray.
+    const tide = poolTide(s,this.time)
+    const oldTide = poolTide(s,this.time-STEP)
+    const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
     for (let i = this.bodies.length - 1; i >= first; i--) {
       const b = i < 0 ? stick : this.bodies[i]!
@@ -681,9 +818,9 @@ export class Simulation {
       b.age += STEP
       if (b.drive) steerChecker(s, b, STEP)
       v.y -= s.gravity * STEP
-      v.x += (s.wind - v.x) * STEP * (kind === 'drop' ? 0.19 : 0.012)
+      v.x += (s.wind - v.x) * STEP * pressureLoad * (kind === 'drop' ? 0.19 : 0.012)
       if (fan && p.y > 0) {
-        const delta = fanSpeed(s, fan, p.x, p.y, p.z) * STEP * (kind === 'drop' ? 0.54 : 0.044)
+        const delta = fanSpeed(s, fan, p.x, p.y, p.z) * STEP * pressureLoad * (kind === 'drop' ? 0.54 : 0.044)
         v.x += delta * fan.x
         v.y += delta * fan.y
         v.z += delta * fan.z
@@ -697,16 +834,33 @@ export class Simulation {
       const before = kind !== 'drop' && oldY > 4 && !b.overBrink ? riverAt(s, p.x, p.z, radius) : undefined
       const previous =
         before?.height ??
+        floor?.level(p.x, p.z) ??
         (vortex?.height ?? 0) +
-          (oldY <= oldHalf + band ? poolDisplacement(s, this.time - STEP, p.x, p.z, this.rings) : 0)
+          (oldY <= oldHalf + band ? poolDisplacement(s, this.time - STEP, p.x, p.z, this.rings, oldTide) : 0)
       if (kind !== 'drop') {
         const density = solidDensity[kind]
-        const depth = oldHalf + previous - p.y
+        const water = floor && !before ? floor.sample(p.x, p.z, 1) : Infinity
+        const depth = Math.min(water, oldHalf + previous - p.y)
         const dry = depth > 0 && !before && !wrapped && !b.overBrink && (this.terrain?.at(p.x, p.z) ?? 0) > 0
-        const fraction = dry ? 0 : Math.max(0, Math.min(1, depth / (2 * oldHalf)))
+        const submerged = dry ? 0 : Math.max(0, Math.min(1, depth / (2 * oldHalf)))
+        const sphere = kind !== 'stone' && kind !== 'Crate' && kind !== 'Door' && kind !== 'Oil drum'
+        const duck = kind === 'Rubber duck'
+        const cap = duck || (floor && !before && sphere)
+        const fraction = cap ? submerged ** 2 * (3 - 2 * submerged) : submerged
+        if (duck) {
+          let slope = 0
+          if (submerged && !before && !floor) {
+            const dx = -Math.sin(b.angle) * radius
+            const dz = Math.cos(b.angle) * radius
+            const bow = poolDisplacement(s, this.time - STEP, p.x + dx, p.z + dz, this.rings, oldTide)
+            const stern = poolDisplacement(s, this.time - STEP, p.x - dx, p.z - dz, this.rings, oldTide)
+            slope = Math.atan2(bow - stern, 2 * radius)
+          }
+          trimDuck(b, s, fraction, STEP, slope)
+        }
         v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density
         if (fraction > 0) {
-          const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : 0))
+          const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : duck ? 11 : 0))
           v.multiplyScalar(Math.exp(-resistance))
           if (before) {
             const response = 1 - Math.exp(-resistance)
@@ -717,14 +871,18 @@ export class Simulation {
             }
           } else {
             const response = 1 - Math.exp(-resistance)
+            if (floor) {
+              v.x += response * floor.sample(p.x, p.z, 2) / water
+              v.z += response * floor.sample(p.x, p.z, 3) / water
+            }
             v.x += response * (vortex?.vx ?? 0)
             v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * (1 - s.freeze / 100)) / 10.5)
           }
-          if (b.drive) reboundChecker(s, b, depth, incoming, STEP)
+          if (b.drive && water > 0.5 * oldHalf) reboundChecker(s, b, depth, incoming, STEP)
         }
-        if (!b.drive && b !== stick) b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
+        if (!b.drive && !duck && b !== stick) b.angle += STEP * (kind === 'stone' ? skipSpin(b.stone ?? s) : 0.6)
       }
-      const half = b.drive ? halfHeight(b, s) : oldHalf
+      const half = b.drive || kind === 'Rubber duck' ? halfHeight(b, s) : oldHalf
       p.addScaledVector(v, STEP)
       if (lenses) {
         const strength=this.spheres.collide(b,s,kind==='drop'?s.density:solidDensity[kind],oldX,oldY,oldZ,half,STEP,this.shed)
@@ -813,14 +971,17 @@ export class Simulation {
             v.multiplyScalar(slip)
             if (b.drive && !wall) b.drive.compression = Math.min(1, -speed / 5)
           }
+          if (!wall && kind === 'Rubber duck') settleDuck(b, STEP)
           if (!wall) p.y = height + halfHeight(b, s)
         }
       }
       const funnel = field && p.y <= half + band ? whirlAt(s, field, p.x, p.z)?.height : undefined
       const surface =
         river?.height ??
-        (funnel ?? 0) + (p.y <= half + band ? poolDisplacement(s, this.time, p.x, p.z, this.rings) : 0)
-      if (kind === 'Oil drum' && b.heat && p.y <= surface) {
+        floor?.level(p.x, p.z) ??
+        (funnel ?? 0) + (p.y <= half + band ? poolDisplacement(s, this.time, p.x, p.z, this.rings, tide) : 0)
+      const water = floor && !river ? floor.sample(p.x, p.z, 1) : Infinity
+      if (kind === 'Oil drum' && b.heat && p.y <= surface && water > 0.001) {
         if (s.barrelFlame > 0) this.drumFires.steam(new Vector3(p.x, surface + radius, p.z), b.heat)
         b.heat = 0
       }
@@ -828,11 +989,13 @@ export class Simulation {
         p.y > -s.depth - 0.2 &&
         p.y - half <= surface &&
         (river || b.overBrink || height <= 0) &&
-        (oldY - oldHalf >= previous || b.age === STEP) &&
+        (water >= 0.0001 || kind === 'drop') &&
+        (oldY - oldHalf >= previous || b.age === STEP || (floor && kind === 'drop')) &&
         (b !== stick || (this.hearth.state !== 'Floating' && v.y <= 0))
       ) {
         b.overBrink = false
         if (b === stick) this.hearth.immerse()
+        if (kind === 'Rubber duck' && v.y < -0.15) rockDuck(b, -v.y)
         const horizontal = Math.hypot(v.x, v.z)
         if (this.waterInput && v.y < 0) {
           const sensor = kind === 'stone' ? 'senseStone' : kind === 'drop' ? 'senseDrops' : 'senseObjects'
@@ -843,8 +1006,10 @@ export class Simulation {
           this.waterInput.impact(s, sensor, energy, p.x, p.z)
         }
         const rock = b.stone ?? s
+        if (floor && !river && kind !== 'drop' && v.y < -0.5)
+          floor.push(p.x, p.z, radius, -v.y * (b.drive ? s.checkerRipple : s.wake))
         const lift = kind === 'stone' ? skipLift(rock, horizontal, s.density) : 0
-        if (kind === 'stone' && v.y < 0 && horizontal > 2 && -v.y < lift && b.skips < 16) {
+        if (kind === 'stone' && water > half && v.y < 0 && horizontal > 2 && -v.y < lift && b.skips < 16) {
           const turn = (skipTurn(rock, radius, horizontal) * Math.PI) / 180
           if (turn) {
             const x = v.x,
@@ -857,7 +1022,7 @@ export class Simulation {
           v.multiplyScalar(Math.max(0.45, 0.92 - drag * 0.075))
           p.y = surface + half + 0.012
           this.skips = ++b.skips
-          this.skipSpray(new Vector3(p.x, surface, p.z), v, s)
+          this.skipSpray(new Vector3(p.x, surface, p.z), v, s, river ? undefined : floor)
         } else {
           if (kind === 'drop' && rebound > 0 && -v.y * rebound > 0.18 && b.skips < 3) {
             // A dry grain loses normal energy at each impact and scatters
@@ -880,6 +1045,11 @@ export class Simulation {
             this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4))
         }
       }
+      if (floor && !river && (b.overBrink || height <= 0) && p.y > -s.depth - 0.2) {
+        if (kind === 'drop') {
+          if (p.y <= surface) this.floorDrop(s, floor, b, surface)
+        } else this.floorBounce(s, floor, b)
+      }
       if (
         (kind === 'drop' && p.y <= surface) ||
         p.y < -s.depth - 0.2 ||
@@ -897,6 +1067,9 @@ export class Simulation {
     }
     if (this.hearth.moving) this.bodies.push(stick)
     collide(this.bodies, s.bounce, STEP)
+    // A pair resolution can push the lower body through a shallow bed.
+    if (floor) for (const b of this.bodies)
+      if (b.kind !== 'drop' && b.p.y < halfHeight(b, s)) this.floorBounce(s, floor, b)
     if (this.hearth.moving) this.bodies.pop()
     this.waterInput?.sampleWater(s, STEP, this)
   }
