@@ -1,14 +1,15 @@
 # Cascɐdè release plan
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Shipped features](FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
+[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Start light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) · [Scene review](STUDIO-CHECKLIST.md) · [Picture comparisons](docs/reviews/SCENES.md) · [Shipped features](FEATURES.md) · [Release evidence](RELEASE-CHECKLIST.md)
 
-Check **Help → Version** to identify the running build. A checked feature has passed its named check. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
+Check **Help → Version** to identify the running build. A checked feature has passed its named check. See the [review of 400 scenes](JURY.md) for the original measurements. Publication has a separate check in every release. The order below is the release schedule. A build advances after its tests pass. Hardware claims require a run on that hardware.
 
 | Release | Focus | Ship gate |
 | --- | --- | --- |
 | 1.1.3 | Device caps, macros, smoother A/B and scene changes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7af589a) |
 | 1.1.4 | Music sensitivity, main toolbar and interaction fixes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) |
 | 1.2 | Water, optics, studio mixer, art and performance | Matched renders, sound levels, release tests and automatic device fitting |
+| 1.2.1 | Motion quality and high-resolution Photo mode | Sampling, tile boundaries, cancellation and PNG recovery |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
 | 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
 | Later | Twitch | [Feasibility and product plan](docs/TWITCH.md) only |
@@ -26,26 +27,36 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
+### Verified in development
+
+- [x] Compare the new conductor reflectance in the shader to the CPU across 20,480 cases. Maximum power difference was 0.00000028 with software WebGPU. Verify the public mercury controls and both bow angles in Live Equations.
+- [x] Cast three refracted solar bands into the pool. Verify the single-ray fallback on Low, the disabled path and the color peaks on the GPU.
+- [x] Check the GPU layout at the boundaries between the planet, jet, Skycity and water optics. Revisit the five classic 3D scenes on widescreen and 4∶3 screens after a partial rebuild briefly clipped the pool.
+
+- [x] Check mesh limits, mixed liquids and pure syrup and metal. One skin replaces three for the pure pours, saving two thirds of the sheet geometry.
+- [x] Test nine scenes in **Inside the Drop** at two points in time. Check the active lens, manual focus, motion and zoomed Copy URL framing.
+- [x] Check the public controls and saved links for all 43 suspended-sphere settings. Compare 16,384 GPU measurements of ray chords, refraction and touching surfaces to analytical references.
+
 ### Fall, pool and lens
 
 - [x] Anchor the upper river, sheet and frozen roots to the same lip. Test flat, offset, curved, reversed and icy falls.
 - [x] Resolve the bank foam tab, separate contact pressure for split streams, roll the pool at impact and vary it with liquid properties. Inspect the remaining thin film edge on extreme pleats.
 - [x] Launch droplets from the actual tongues of water. Check wind, drag, sunlight and gravity over 262,144 GPU trajectories.
-- [ ] Give the sheet volume through the middle, increase backlit edge transmission, preserve darkness in deep water and protect the existing pool.
+- [x] Give the sheet volume through the middle, increase backlit edge transmission, preserve darkness in deep water and protect the existing pool.
 - [ ] Check solar caustics and moonbows with camera, light angle, spray density, rain and quality controls. Compare close passes and silhouette edges under motion.
 - [ ] Check universal object contact, stick, checkerball, rain and upstream impacts. Verify picking, fire, buoyancy, wakes, replay and save.
-- [ ] Add close-focus optics with working distance, magnification, lens extension and controllable focus travel. Photograph water, honey, maple syrup and molasses at macro scale.
-- [ ] Refine mercury as reflective liquid metal. Check that highlights, beads, density and flow remain distinct from stone, chrome and water.
+- [x] Add close-focus optics with working distance, magnification, lens extension and controllable focus travel. Photograph water, honey, maple syrup and molasses at macro scale.
+- [x] Refine mercury as reflective liquid metal. Check that highlights, beads, density and flow remain distinct from stone, chrome and water.
 - [ ] Add a family of suspended liquid lenses. Expose number, size distribution, movement, tension, coalescence, appearance, light and refraction. Build an original electronic sleeve-art tour.
 
 ### Sound and controls
 
 - [x] Give songbirds and crickets separate controls and mixer paths. Check the synthesized voices in browser audio renders.
 - [x] Test a floating 14-channel console with meters, gain, pan, mute, solo, sends and direct source activation.
-- [ ] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
+- [x] Add **Mixer** beside the other primary tools. Give the floating console a playable graphic EQ, theme-specific styling, keyboard access and narrow layouts.
 - [ ] Check uninterrupted audio across jumps, tours and A/B. Tame tonal peaks, excess roar and abrupt stereo and level changes. Verify area reverb, local water pickup, external compression, mic and tab permissions.
 - [ ] Give 100% Electronica its matching tempos, distinguish forests, birds, fires and alien scenes, and produce original dub techno, fractured electronic and noise studies.
-- [ ] Verify animated GIF and APNG handoff. Test whether an actual file survives a drag to another origin. Keep a reliable download fallback and describe Discord limitations.
+- [x] Verify animated GIF and APNG handoff. Test whether an actual file survives a drag to another origin. Keep a reliable download fallback and describe Discord limitations.
 
 ### Scene and engineering review
 
@@ -53,14 +64,23 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [ ] Publish scores and disagreements. Revisit the lowest-scoring scenes in motion and using a second angle. Track all named scenes in the [studio checklist](STUDIO-CHECKLIST.md).
 - [ ] Complete the Skycity, flooded rail, industrial, ink, low-poly and planetary passes. Protect the island, painting and close-up favorites.
 - [ ] Profile Rain on the Desktop, transitions, opening windows and the preset library. Limit live preview work and verify it cancels when closed.
-- [ ] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
+- [x] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
 - [ ] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
 - [ ] Publish source-linked architecture diagrams, test audit, frame studies, updated controls, gallery, license and release evidence. Verify Pages.
 
+## 1.2.1 • Image quality and Photo
+
+- [ ] Reduce spray flicker, glitter at grazing angles on wet stone, leaf shimmer and shadow artifacts at the waterline. Compare the same camera paths at multiple resolutions.
+- [ ] Add a separate Photo action. Freeze the shot, accumulate 8–32 subpixel exposures, show progress and allow cancellation.
+- [ ] Render very large pictures in tiles with overlap. Test seams against a full view, include scene settings in the PNG and restore playback and device limits.
+
 ## 1.3 • Zoned images, live music and tours
 
+- [ ] Trace dye from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
 - [ ] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
 - [ ] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
+- [ ] Refine any active zone by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
+- [ ] Split the existing environmental pickup into independently routable crest flow, impact energy and airborne spray. Use the sidechain controls and keep the combined pickup. Check muted operation, pausing, replay, impacts and gallery handoffs.
 - [ ] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
 - [ ] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.
 - [ ] Add independent bass, midrange and treble responses to the existing sidechain, live meters and editable mappings. Author external music presets with transparent Julia lenses, moving feedback trails and beat-responsive spray.
