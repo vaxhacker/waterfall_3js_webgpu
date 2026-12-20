@@ -9,12 +9,12 @@ fn turnHue(c:vec3f,a:f32)->vec3f{
 fn adventureGrid()->vec2f{
   return round(g.ega.x*vec2f(g.screen.x/g.screen.y*g.ega.y,1.));
 }
-fn celCoordinates(uv:vec2f)->vec2f{
+fn drawingCoordinates(uv:vec2f)->vec2f{
   if(g.style.x==12.){
     let grid=adventureGrid();
     return (floor(uv*grid)+.5)/grid;
   }
-  if(g.style.x>=13.&&g.style.x<=15.){
+  if(g.style.x>=CARTOON&&g.style.x<=ANIME){
     let frame=floor(g.eye.w*g.celFilm.x);
     let registration=vec2f(hash(frame+89.),hash(frame+6.))-.5;
     return uv+(registration*g.celLine.w+vec2f(g.celFilm.z,0.))/g.screen.xy;
@@ -65,8 +65,8 @@ fn adventure(c:vec3f,uv:vec2f)->vec3f{
  return mix(paint,select(start,other,t*g.ega.w>threshold),g.ega.z)/3.;
 }
 fn celPaint(c:vec3f,uv:vec2f,point:vec2f)->vec3f{
- let modern=g.style.x==15.;
- let saturday=g.style.x==13.;
+ let digital=g.celResponse.x;
+ let saturday=g.style.x==CARTOON;
  let gauge=max(1.,g.screen.y/1080.);
  let px=vec2f(g.celLine.y*gauge)/g.screen.xy;
  let cell=point/gauge;
@@ -87,7 +87,7 @@ fn celPaint(c:vec3f,uv:vec2f,point:vec2f)->vec3f{
  let shadow=1.-smoothstep(g.cel.y-.07,g.cel.y+.07,y);
  let chroma=(c-y)*g.cel.w*select(.9,1.4,saturday);
  var paint=max(vec3f(0.),vec3f(mix(snap,y,.14+far*g.celBack.x*.64))+chroma);
- paint=mix(paint,side*y*.87+paint*.63,shadow*select(.46,.81,modern));
+ paint=mix(paint,side*y*.87+paint*.63,shadow*g.celResponse.y);
  let high=smoothstep(.69,.91,y);
  paint+=high*bright*.17*g.celEdge.y;
  paint=mix(paint,vec3f(y)*.89+c*.12,g.celEdge.x*(.23+ed*.51));
@@ -99,13 +99,13 @@ fn celPaint(c:vec3f,uv:vec2f,point:vec2f)->vec3f{
  let tooth=(speck*.15+rough*.23)*g.celFilm.y;
  paint+=glare*(bright*.53+vec3f(.28,.34,.4));
  let coverage=sat(ed+line)*(1.-g.celBack.x*far*.64)*g.celLine.x;
- let pen=.011+ink*select(.084,.19,modern);
+ let pen=.011+ink*g.celResponse.z;
  paint=mix(paint,pen,coverage);
- paint+=(bright*.59+.41)*wrap*g.celBack.y*select(.36,.84,modern)*(.29+.71*y);
- if(modern){
-   paint+=vec3f(.018,.029,.069)*(1.-y)+vec3f(.21,.17,.13)*high*y;
- }else if(!saturday){
-   paint=paint*vec3f(.965,.959,.932)+vec3f(.019,.014,.023);
+ paint+=(bright*.59+.41)*wrap*g.celBack.y*g.celResponse.w*(.29+.71*y);
+ if(!saturday){
+   let warm=paint*vec3f(.965,.959,.932)+vec3f(.019,.014,.023);
+   let cool=paint+vec3f(.018,.029,.069)*(1.-y)+vec3f(.21,.17,.13)*high*y;
+   paint=mix(warm,cool,digital);
  }
  return mix(paint,vec3f(.21,.126,.078)+paint*vec3f(.86,.844,.79),g.celEdge.w)+tooth;
 }
@@ -166,14 +166,14 @@ fn wetFinish(c:vec3f,uv:vec2f,p:vec2f)->vec3f{
 }
 fn studioFinish(c:vec3f,uv:vec2f,point:vec2f)->vec3f{
  if(g.style.x==12.){return adventure(c,uv);}
- if(g.style.x<=15.){return celPaint(c,uv,point);}
- if(g.style.x==16.){return wetFinish(c,uv,point);}
+ if(g.style.x<=ANIME){return celPaint(c,uv,point);}
+ if(g.style.x==OILS){return wetFinish(c,uv,point);}
  let level=g.modeler.x;
  let solid=round(satColor(c)*level)/level;
  let ink=inkWheel(g.modeler.z+g.wire.z);
  let sd=silhouette(uv,1./g.screen.xy);
  let edge=smoothstep(.1,.33,length(sd));
- if(g.style.x==18.){
+ if(g.style.x==POLYGON){
     let paint=satColor(turnHue(solid,g.modeler.z)*1.37-.11);
     return mix(paint,ink*.09,edge*.86);
  }

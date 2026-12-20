@@ -207,7 +207,7 @@ try {
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
         if (node.localName === 'lfo-rack' && key !== 'tempo') path.unshift('LFO ' + node.channel)
-        if (node.localName === 'side-chain') path.unshift('Mic visualizer')
+        if (node.localName === 'side-chain') path.unshift('Audio visualizer')
         if (node.localName === 'sound-studio') path.unshift('Make sound')
         if (
           node.parentNode?.localName === 'section' ||
@@ -710,6 +710,12 @@ try {
     if (width === 390) await page.screenshot({ path: '.cache/tours-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
+  const loopButton = slides.getByRole('button', { name: 'Loop tour', exact: true })
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
+  await loopButton.click()
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
+  await loopButton.click()
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
   await edit.click()
   assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
   assert.equal(await slides.locator('select[aria-label^="Scene "]').count(), 1)
@@ -739,7 +745,7 @@ try {
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
   await slides.getByRole('button', { name: 'Import tour' }).click()
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')
-  assert.equal(await chooser('Loop').isChecked(), false)
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
   await page.setViewportSize({ width: 320, height: 568 })
   const overflow = await slides.locator('tour-editor').evaluate((el) =>
     [...el.shadowRoot.querySelectorAll('.cue,.row')]

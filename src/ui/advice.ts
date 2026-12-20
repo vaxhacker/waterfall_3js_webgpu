@@ -14,7 +14,7 @@ import { stationArt } from '../sim/transit-station'
 import { suns } from '../sim/suns'
 import { printmaking } from '../sim/printmaking'
 import { mask } from '../sim/mask'
-import { cel } from '../sim/cel'
+import { drawing } from '../sim/drawing'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { airjet } from '../sim/airjet'
@@ -96,7 +96,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...suns.advice,
   ...printmaking.advice,
   ...mask.advice,
-  ...cel.advice,
+  ...drawing.advice,
   ...syrup.advice,
   ...evergreen.advice,
   ...airjet.advice,

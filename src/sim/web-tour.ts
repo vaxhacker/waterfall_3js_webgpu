@@ -1,4 +1,4 @@
-import { celRecipes } from './cel'
+import { drawingRecipes } from './drawing'
 import type { ReelScene } from './reels'
 import { dissolve, shoot } from './shoot'
 import { webRecipes } from './vr-world'
@@ -7,7 +7,7 @@ import { webRecipes } from './vr-world'
 // ordinary photo lighting and survive snapshots, morphs and scene links.
 const world = shoot(
   {
-    ...celRecipes.Inventor,
+    ...drawingRecipes.Inventor,
     region: 'Open highlands',
     bed: 'Slate',
     sky: 'Sunlight',

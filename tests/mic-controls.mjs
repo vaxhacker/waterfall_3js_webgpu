@@ -20,7 +20,7 @@ export async function checkMicControls(page) {
   await button('Make sound').click()
   await button('Enable audio').click()
   await button('Mute audio').waitFor()
-  await button('Mic visualizer').click()
+  await button('Audio visualizer').click()
   assert.deepEqual(await source(), [null, true])
   const other = side.locator('settings-details[heading="Other inputs"] summary')
   await other.click()

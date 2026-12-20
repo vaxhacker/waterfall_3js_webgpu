@@ -1,3 +1,4 @@
+import { beginCopy } from './clipboard'
 import './link-button'
 import { guard } from 'lit/directives/guard.js'
 import toursStyles from './styles/tours.css'
@@ -57,6 +58,19 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
   </button>`
 }
 
+export function tourLoop(loop: boolean, toggle: () => void) {
+  return html`<button
+    class="loop icon"
+    type="button"
+    aria-label="Loop tour"
+    aria-pressed=${loop}
+    data-tip=${loop ? 'Repeat from the first scene. Turn off to stop after the final scene.' : 'Stop after the final scene. Turn on to repeat.'}
+    @click=${toggle}
+  >
+    ${icon('repeat', 16)}<span>Loop</span>
+  </button>`
+}
+
 function savedTours(): Tour[] {
   try {
     return tourShelf(localStorage.getItem(storageKey)).tours
@@ -100,7 +114,8 @@ export class TourEditor extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     const active = this.activeTour
     if (changes.has('activeTour') && active) {
-      const source = [...tours, ...this.saved].find((t) => sameTour(t, active))
+      if (changes.get('activeTour') && sameTour(this.draft, active)) return
+      const source = [...tours, ...this.saved].find((t) => sameTour({ ...t, loop: active.loop }, active))
       this.replace(active, source)
     }
   }
@@ -213,6 +228,13 @@ export class TourEditor extends LitElement {
       ></morph-controls>
     </div>`
   }
+  private toggleLoop = () => {
+    const loop = !this.draft.loop
+    const live = this.activeTour && sameTour(this.activeTour, this.draft)
+    this.draft = { ...this.draft, loop }
+    if (this.json !== null) this.json = JSON.stringify(this.draft, null, 2)
+    if (live) emit(this, 'tour-loop', loop)
+  }
   private actions() {
     return html`<div class="row actions">
         <button
@@ -228,6 +250,7 @@ export class TourEditor extends LitElement {
         >
           ${icon('slideshow', 17)}Present
         </button>
+        ${tourLoop(this.draft.loop, this.toggleLoop)}
         <library-link class="icon" .item=${this.draft}></library-link>
       </div>
       <p class="note">Play follows the timing. Present waits for you to advance.</p>
@@ -291,13 +314,6 @@ export class TourEditor extends LitElement {
           .value=${this.draft.name}
           @input=${(e: Event) => this.updateDraft({ name: (e.target as HTMLInputElement).value })}
         />
-        <label class="row icon"
-          ><input
-            type="checkbox"
-            .checked=${this.draft.loop}
-            @change=${() => this.updateDraft({ loop: !this.draft.loop })}
-          />Loop</label
-        >
       </div>
       ${this.message ? html`<div role="status">${this.message}</div>` : nothing}
       ${
@@ -313,6 +329,7 @@ export class TourEditor extends LitElement {
                 <button
                   @click=${async () => {
                     try {
+                      beginCopy()
                       await navigator.clipboard.writeText(this.json!)
                       this.message = 'Copied tour.'
                     } catch {

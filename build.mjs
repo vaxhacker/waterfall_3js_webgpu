@@ -143,6 +143,8 @@ if (develop) {
     await import('./tests/audio.test.mjs')
   } else if (test && process.argv.includes('--startup'))
     await (await import('./tests/startup.mjs')).startupTest()
+  else if (test && process.argv.includes('--tab-audio'))
+    await (await import('./tests/environmental-input.mjs')).checkTabInput()
   else if (test && process.argv.includes('--quality'))
     await (await import('./tests/quality.mjs')).qualityTest()
   else if (test && process.argv.includes('--showcase'))

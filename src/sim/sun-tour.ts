@@ -61,6 +61,7 @@ export const binaryLight = [
       galaxyGain: 1.71,
       fallSpread: 0.28,
       sunBPower: 1.64,
+      sunBAlt: 26.5,
       sunBSize: 3.82,
       sunBSpill: 1.31,
       sunBTint: 0.96,

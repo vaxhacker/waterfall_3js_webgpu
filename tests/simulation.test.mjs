@@ -1,4 +1,5 @@
 import './documentation.test.mjs'
+import './sharing.test.mjs'
 import './cataract.test.mjs'
 import './syrup.test.mjs'
 import './machines.test.mjs'
@@ -226,6 +227,16 @@ const {
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const s = defaults
 const close = (a, b, epsilon = 1e-6) => assert.ok(Math.abs(a - b) < epsilon, `${a} != ${b}`)
+
+test('factory scenes keep an audible master when the river is still', () => {
+  for (const [i, scene] of presets.entries()) {
+    const s = preset(i)
+    assert.ok(s.audioLevel > 0 && (s.flow > 0 || s.audioResponse < 100), scene.name)
+  }
+  const mud = preset(presets.findIndex(p => p.name === 'Boiling Mud Flats'))
+  assert.equal(mud.flow, 0)
+  assert.ok(mud.audioDrops > 0 && mud.audioGrains > 0)
+})
 
 test('all preset values fit the slider domains and reset does not mutate defaults', () => {
   for (const i of presets.keys()) {

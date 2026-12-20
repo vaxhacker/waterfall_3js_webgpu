@@ -6,7 +6,7 @@ import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { showcase, highlights } from './show'
 import { validateSettings } from './config'
-import { initialClock, motionDefaults, presets, preset, type Settings } from './settings'
+import { initialClock, presets, preset, type Settings } from './settings'
 import { SceneOrder, minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
@@ -147,7 +147,7 @@ export const tours: Tour[] = [
     ],
   },
   showcase,
-  highlights(false),
+  { ...highlights(false), loop: true },
   {
     name: '100% Electronica',
     loop: true,
@@ -640,7 +640,7 @@ export function parseTour(source: string): Tour {
       ...(c.wait !== undefined ? { wait: c.wait } : {}),
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
-      ...(c.settings ? { settings: validateSettings({ ...motionDefaults, ...c.settings }) } : {}),
+      ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
   })
   return { name: data.name.trim(), loop: data.loop, cues }
@@ -688,11 +688,20 @@ export class TourPlayer {
   private elapsed = 0
   private waiting: boolean
   private leaving = false
+  private forced = false
+  private wrapping = false
   constructor(
-    readonly tour: Tour,
+    public tour: Tour,
     public manual = false,
   ) {
     this.waiting = !!this.current.wait
+  }
+  setLoop(loop: boolean) {
+    if (loop === this.tour.loop) return
+    // A wrap already rendering owns both endpoints. Finish its transition
+    // before honoring the new stop point on the next lap.
+    this.wrapping = this.leaving && this.index === this.tour.cues.length - 1 && !loop
+    this.tour = { ...this.tour, loop }
   }
   get position() {
     return this.index
@@ -701,7 +710,7 @@ export class TourPlayer {
     return this.tour.cues[this.index]!
   }
   get next() {
-    return this.tour.cues[this.index + 1] ?? (this.tour.loop ? this.tour.cues[0] : undefined)
+    return this.tour.cues[this.index + 1] ?? (this.tour.loop || this.wrapping ? this.tour.cues[0] : undefined)
   }
   get held() {
     return this.manual || this.waiting
@@ -728,16 +737,23 @@ export class TourPlayer {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
     this.index = index
     this.elapsed = 0
-    this.leaving = false
+    this.wrapping = this.leaving = this.forced = false
     this.waiting = !!this.current.wait
     return true
   }
   advance() {
-    if (this.next) this.seek((this.index + 1) % this.tour.cues.length)
+    if (!this.next) return
+    // When an exit ends between frames, the remainder already belongs to
+    // the next cue. Explicit jumps and held scenes still start at zero.
+    const carry = this.forced
+      ? 0
+      : Math.max(0, this.elapsed - this.current.hold - transitionDuration(this.current))
+    this.seek((this.index + 1) % this.tour.cues.length)
+    if (!this.held) this.elapsed = carry
   }
   depart() {
     if (this.leaving || !this.next) return
-    this.leaving = true
+    this.leaving = this.forced = true
     this.waiting = false
     this.elapsed = this.current.hold
   }
@@ -747,8 +763,8 @@ export class TourPlayer {
     if (!this.leaving && this.held) return
     this.elapsed += dt
     if (this.leaving) return dt
-    if (this.elapsed < this.current.hold) return
+    if (this.elapsed + 1e-10 < this.current.hold) return
     this.leaving = true
-    return Math.min(dt, this.elapsed - this.current.hold)
+    return Math.max(0, this.elapsed - this.current.hold)
   }
 }

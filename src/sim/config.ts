@@ -127,6 +127,11 @@ function readStone(value: unknown, settings: Settings): Stone {
 }
 export function validateSettings(input: unknown): Settings {
   const o: Record<string, unknown> = { ...motionDefaults, ...stoneDefaults, ...record(input) }
+  // Both historical looks map to opposite ends of the same continuous finish.
+  if (o.look === 'Anime cel' || o.look === 'Modern anime') {
+    o.celEra = o.look === 'Anime cel' ? 0 : 100
+    o.look = 'Anime'
+  }
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]

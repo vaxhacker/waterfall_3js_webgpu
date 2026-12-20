@@ -1,3 +1,4 @@
+import { beginCopy } from './clipboard'
 import './progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, minLoopSeconds } from '../sim/animated'
@@ -84,6 +85,7 @@ export class MediaExport extends LitElement {
         message = `This browser cannot copy that format. ${fallback}`
       } else {
         const file = asset.file.type === type ? asset.file : asset.file.slice(0, asset.file.size, type)
+        beginCopy()
         await navigator.clipboard.write([new ClipboardItem({ [type]: file })])
         message = `Copied ${label} to the clipboard.`
       }

@@ -93,6 +93,7 @@
     --edge: 12px;
   }
   .studio-actions,
+  .copy-image,
   .brand {
     display: none;
   }

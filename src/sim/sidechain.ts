@@ -1,3 +1,4 @@
+import { tabAudio, tabFailure } from './sidechain-capture'
 import { compressor, compressorDefaults, inputCompressor } from './input-compressor'
 import type { Settings } from './settings'
 import { GateEnvelope } from './sidechain-envelope'
@@ -271,7 +272,7 @@ function analysisGraph(source: AudioNode, size: number, settings: ChainSettings,
   }
 }
 
-type Source = 'Mic' | 'File' | 'Mix' | 'Water'
+type Source = 'Mic' | 'Tab' | 'File' | 'Mix' | 'Water'
 export class Sidechain extends EventTarget implements WaterInput {
   private power = 0
   private peak = 0
@@ -297,6 +298,30 @@ export class Sidechain extends EventTarget implements WaterInput {
   private graph: ReturnType<typeof analysisGraph> | undefined
   private buffer = new Float32Array(2048)
   private follower = new ChainFollower()
+  inputs: { id: string; label: string }[] = []
+  device = ''
+  deviceMessage = ''
+  private readonly refreshDevices = () => void this.listInputs()
+  // Enumerating already-authorized names does not request capture. The
+  // browser may omit labels until the first microphone grant.
+  async listInputs() {
+    const id = this.serial
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices()
+      if (id !== this.serial) return
+      this.inputs = list
+        .filter((item) => item.kind === 'audioinput' && item.deviceId && item.label)
+        .map(({ deviceId, label }) => ({ id: deviceId, label }))
+      this.deviceMessage = this.inputs.length
+        ? ''
+        : 'No named inputs yet. Choose Connect mic to request access.'
+    } catch {
+      if (id !== this.serial) return
+      this.inputs = []
+      this.deviceMessage = 'Input names are unavailable. Try a secure browser page with microphone access.'
+    }
+    this.dispatchEvent(new Event('devices'))
+  }
   mode: Source | undefined
   message = ''
   value = 0
@@ -325,6 +350,10 @@ export class Sidechain extends EventTarget implements WaterInput {
   disconnect() {
     ++this.serial
     this.power = this.peak = 0
+    if (this.mode === 'Mic')
+      navigator.mediaDevices?.removeEventListener?.('devicechange', this.refreshDevices)
+    this.inputs = []
+    this.device = this.deviceMessage = ''
     for (const track of this.media?.getTracks() ?? []) track.stop()
     this.graph?.disconnect()
     if (this.owned) void this.owned.close()
@@ -334,7 +363,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.value = 0
     this.notify('')
   }
-  async connect(mode: Source, file?: File) {
+  async connect(mode: Source, file?: File, device = '') {
     this.disconnect()
     if (mode === 'Water') {
       this.mode = mode
@@ -355,9 +384,26 @@ export class Sidechain extends EventTarget implements WaterInput {
         return
       }
     }
+    if (
+      mode === 'Tab' &&
+      (globalThis.isSecureContext === false ||
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getDisplayMedia)
+    ) {
+      this.notify(
+        'Tab sharing needs HTTPS or localhost and a browser that supports screen sharing. You can also choose a loopback input.',
+      )
+      return
+    }
     const id = this.serial
     this.mode = mode
-    this.notify(mode === 'Mic' ? 'Waiting for the microphone. Choose Allow if prompted.' : 'Connecting…')
+    this.notify(
+      mode === 'Mic'
+        ? 'Waiting for the microphone. Choose Allow if prompted.'
+        : mode === 'Tab'
+          ? 'Choose a tab and enable Share tab audio in the browser picker.'
+          : 'Connecting…',
+    )
     try {
       let source: AudioNode
       if (mode === 'Mix') {
@@ -371,23 +417,52 @@ export class Sidechain extends EventTarget implements WaterInput {
       } else {
         const ctx = new AudioContext()
         this.owned = ctx
-        await ctx.resume()
-        if (id !== this.serial) return
-        if (mode === 'Mic') {
-          const media = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          })
+        if (mode === 'Mic' || mode === 'Tab') {
+          // Start the audio clock and picker together, before any await
+          // can consume the transient activation of the button press.
+          const ready = ctx.resume().then(
+            () => true,
+            () => false,
+          )
+          const api = navigator.mediaDevices
+          const media = await (mode === 'Tab'
+            ? tabAudio(api)
+            : api.getUserMedia({
+                audio: {
+                  echoCancellation: false,
+                  noiseSuppression: false,
+                  autoGainControl: false,
+                  ...(device ? { deviceId: { exact: device } } : {}),
+                },
+              }))
           if (id !== this.serial) {
             for (const track of media.getTracks()) track.stop()
             return
           }
           this.media = media
           for (const track of media.getTracks())
-            track.addEventListener('ended', () => {
-              if (id === this.serial) this.disconnect()
-            })
+            track.addEventListener(
+              'ended',
+              () => {
+                if (id !== this.serial) return
+                this.disconnect()
+                this.notify(mode === 'Tab' ? 'Tab sharing ended.' : 'Audio input disconnected.')
+              },
+              { once: true },
+            )
+          if (!(await ready)) throw Error('Audio clock unavailable')
+          if (id !== this.serial) return
+          if (!media.getTracks().length || media.getTracks().some((track) => track.readyState === 'ended'))
+            throw Error('Input disconnected')
           source = ctx.createMediaStreamSource(media)
+          if (mode === 'Mic' && typeof api.enumerateDevices === 'function') {
+            this.device = device || media.getTracks()[0]?.getSettings?.().deviceId || ''
+            api.addEventListener?.('devicechange', this.refreshDevices)
+            this.refreshDevices()
+          }
         } else {
+          await ctx.resume()
+          if (id !== this.serial) return
           if (!file) throw Error('Missing audio file')
           const buffer = await ctx.decodeAudioData(await file.arrayBuffer())
           if (id !== this.serial) return
@@ -399,11 +474,25 @@ export class Sidechain extends EventTarget implements WaterInput {
         }
       }
       this.graph = analysisGraph(source, this.buffer.length, this.base?.() ?? chainDefaults, mode !== 'Mix')
-      this.notify(mode === 'File' && file ? file.name : mode === 'Mix' ? 'Cascɐdè mix' : 'Microphone active')
+      this.notify(
+        mode === 'File' && file
+          ? file.name
+          : mode === 'Mix'
+            ? 'Cascɐdè mix'
+            : mode === 'Tab'
+              ? 'Tab audio active'
+              : 'Microphone active',
+      )
     } catch (error) {
       if (id !== this.serial) return
       this.disconnect()
-      this.notify(mode === 'Mic' ? micFailure(error) : 'Could not open this source.')
+      this.notify(
+        mode === 'Mic'
+          ? micFailure(error)
+          : mode === 'Tab'
+            ? tabFailure(error)
+            : 'Could not open this source.',
+      )
     }
   }
   tick(s: ChainSettings, dt: number) {

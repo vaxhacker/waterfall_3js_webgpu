@@ -51,7 +51,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Paper Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=12sr82s) | 3 min 5 s | 7 | The Big Drip | Platform Zero |
 | [The Black Index](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=c5xkff) | 2 min 21 s | 5 | Water for Bones | Neon Mycelium |
 | [The Quiet Brush](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=3121ck) | 2 min 14 s | 4 | Snow Above Stillwater | A Place for the Mist |
-| [Light Through Cels](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=3yus5b) | 2 min 33 s | 6 | Parrot Patrol | Tide at Daybreak |
+| [Light in Transit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1inaott) | 2 min 33 s | 6 | Parrot Patrol | Tide at Daybreak |
 | [Disk Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=140cx1i) | 2 min 20 s | 6 | The Mill Without a Key | After the Test Card |
 | [Headwaters](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur) | 2 min 13 s | 6 | The Last Bend | Ice in the Blue Hour |
 | [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) | 1 min 39 s | 4 | First Draw | Blackstrap Nocturne |
@@ -60,11 +60,12 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Idle Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4) | 3 min 14 s | 8 | Please Move the Mouse | Nobody at the Terminal |
 | [Julia After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe) | 1 min 35 s | 5 | A Vein of Glass | Three Mouths of the River |
 | [Second Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=knkw0d) | 2 min 3 s | 5 | Flood Control Room | Tile Works at Dawn |
+| [Sound into Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4rvi) | 2 min | 6 | Signal Check | Hot Master |
 | [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) | 6 min | 8 | Rainforest A.M. | The Late Train |
 
 ## Scenes
 
-Use Find in your browser to search 394 scenes across 56 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 400 scenes across 57 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -393,7 +394,7 @@ Use Find in your browser to search 394 scenes across 56 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 197 | [Grand Canyon · The Lost Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dnjdkq) | Water | Ultra photorealistic | A second arm of the Colorado cuts across a red limestone bench. The western light reaches deep into the bend. |
 | 198 | [Sahara · The Green Return](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1db0crk) | Water | Ultra photorealistic | Water spills from the high desert into a sheltered oasis. The last sunlight passes through palm fronds above the pool. |
-| 199 | [Giza · Nile Above the Stars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rld9p2) | Water | Ultra photorealistic | A high Nile floods the plateau. A band of amber light separates the wet stone courses from the dark river. |
+| 199 | [Giza · Nile Above the Stars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rld9p2) | Water | Ultra photorealistic | In this imagined Giza, a lost canal pours through a breach between two stone markers. Moonlight picks out the edges of the pyramids. |
 | 200 | [Death Valley · Badwater Break](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1kx660q) | Water | Ultra photorealistic | Fresh water descends in a pale fringe. Under it, a rose-colored lake has left shelves of salt on the rock. |
 | 201 | [Everest · The White Stair](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uif14d) | Water | Ultra photorealistic | At sunrise, a seam opens in the ice. Water slips between the icicles and disappears into a low bank of cloud. |
 | 202 | [Valles Marineris · First Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16sc4u7) | Water | Ultra photorealistic | The first rain darkens the iron-rich canyon. Under Martian gravity, spray travels in long arcs across the basin. |
@@ -644,16 +645,16 @@ Use Find in your browser to search 394 scenes across 56 collections. Numbers mat
 | 342 | [The Last Warm Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j1u5jh) | Water | Wet-on-wet oils | A stripe of copper runs down the pool between the dark banks. Follow it back to the sun. |
 | 343 | [A Place for the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3sn3fk) | Water | Wet-on-wet oils | Mist softens the foot of each ridge. A single warm light holds its place in all that blue. |
 
-### Light Through Cels
+### Light in Transit
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 344 | [Parrot Patrol](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lgc8c5) | Water | 80s cartoon | Scarlet wings cut across a turquoise cove. The birds fly faster than the painted clouds can move. |
 | 345 | [The Bronze Giant](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gun3mp) | Water | 80s cartoon | The giant watches the stream with turquoise eyes. Stone steps climb the hillside behind its cheeks. |
-| 346 | [Redline at Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s07c3m) | Water | Anime cel | A red trolley runs out across the ice. Far above the rails a planet turns under its rings. |
-| 347 | [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6) | Water | Anime cel | A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light. |
-| 348 | [The Ghost Line](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10yplr7) | Water | Modern anime | Lit windows race across a gap in the skyline. The light from the viaduct runs in ribbons down the water. |
-| 349 | [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) | Water | Modern anime | The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray. |
+| 346 | [Redline at Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s07c3m) | Water | Anime | A red trolley runs out across the ice. Far above the rails a planet turns under its rings. |
+| 347 | [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6) | Water | Anime | A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light. |
+| 348 | [The Ghost Line](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10yplr7) | Water | Anime | Lit windows race across a gap in the skyline. The light from the viaduct runs in ribbons down the water. |
+| 349 | [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) | Water | Anime | The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray. |
 
 ### Disk Two
 
@@ -739,3 +740,14 @@ Use Find in your browser to search 394 scenes across 56 collections. Numbers mat
 | 392 | [Acid Test No. 5](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5naxc) | Toxic waste | Ultra photorealistic | The black bands repeat at the edge of every sheet. A yellow-green discharge mixes with oil below the drains. |
 | 393 | [Chromium Test Chamber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2xcq6p) | Liquid metal | Ultra photorealistic | A pink fog machine fires from the left. Watch its color come and go along the brushed grain. |
 | 394 | [Tile Works at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hxaei2) | Water | Ultra photorealistic | Blue porcelain runs all the way down to the waterline. Listen for the last of the pumps winding down. |
+
+### Sound into Light
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 395 | [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) | Water | Ultra photorealistic | Open Sound → Audio visualizer and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
+| 396 | [A Voice in the Ferns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
+| 397 | [Below the Kick](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
+| 398 | [Pinprick Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |
+| 399 | [The Colour of a Chord](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16x477g) | Water | Ultra photorealistic | Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops. |
+| 400 | [Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i) | Water | Ultra photorealistic | Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents. |

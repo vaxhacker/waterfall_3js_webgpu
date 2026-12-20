@@ -5,11 +5,15 @@ import { mkdir } from 'node:fs/promises'
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
+  const paste = process.argv.includes('--paste')
+  if (paste && process.platform !== 'linux') throw Error('Cross-tab paste requires isolated headless Linux')
   const controlsOnly = process.argv.includes('--controls')
   const browser = await chromium.launch({
     channel: 'chrome',
     headless: true,
+    ...(paste ? { env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '' } } : {}),
     args: [
+      ...(paste ? ['--ozone-platform=headless'] : []),
       ...(process.argv.includes('--studio')
         ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
         : []),
@@ -50,6 +54,7 @@ export async function smokeTest(url) {
     const skins = process.argv.includes('--skins')
     const links = process.argv.includes('--links')
     const compact =
+      paste ||
       links ||
       skins ||
       crossfader ||
@@ -77,6 +82,11 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (paste) {
+      await (await import('./paste.mjs')).pasteTest(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (links) {
       await (await import('./links.mjs')).linksTest(page)
       assert.deepEqual(errors, [])
@@ -130,6 +140,13 @@ export async function smokeTest(url) {
       await button('Resume tour').waitFor()
       await page.keyboard.press('End')
       await page.locator('.scene span').filter({ hasText: 'Butter Beyond Orion' }).waitFor()
+      const loop = button('Loop tour')
+      assert.equal(await loop.getAttribute('aria-pressed'), 'true')
+      await loop.click()
+      assert.equal(await loop.getAttribute('aria-pressed'), 'false')
+      assert.equal(await button('Next cue').isDisabled(), true)
+      await loop.click()
+      assert.equal(await button('Next cue').isEnabled(), true)
       await button('Previous cue').click()
       await page.locator('.scene span').filter({ hasText: 'The Night Watchman' }).waitFor()
       await page.getByLabel('Go to cue').selectOption({ index: 3 })

@@ -1,4 +1,5 @@
 import { css, html, nothing } from 'lit'
+import { signalCheck } from '../sim/visualizer'
 import { compressorRecipes } from '../sim/input-compressor'
 import { destination } from '../sim/modulation'
 import {
@@ -22,7 +23,7 @@ import './parameter-bank'
 import type { ParameterBankSpec } from './parameter-bank'
 const compressionBank: ParameterBankSpec = {
   title: 'external input compression',
-  help: 'Mic or file → input EQ → compressor → detector filters → follower and ADSR. Mix and Water bypass the compressor. Selecting a recipe switches it on.',
+  help: 'Mic, tab or file → input EQ → compressor → detector filters → follower and ADSR. Mix and Water bypass the compressor. Selecting a recipe switches it on.',
   base: { chainCompress: true },
   recipes: compressorRecipes,
   fields: [
@@ -79,6 +80,19 @@ class SideChain extends SettingsPanel {
         padding: 7px;
         min-height: 34px;
         font-size: var(--ui-detail);
+      }
+      .device {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+        font-size: var(--ui-detail);
+      }
+      .device select {
+        width: 100%;
+        min-width: 0;
+        min-height: 34px;
+        appearance: auto;
+        padding: 5px;
       }
       .row button:disabled {
         opacity: 0.55;
@@ -156,6 +170,7 @@ class SideChain extends SettingsPanel {
       this.chain = chain
     })
     this.chain?.addEventListener('status', this.refresh)
+    this.chain?.addEventListener('devices', this.refresh)
     this.refresh()
   }
 
@@ -163,6 +178,7 @@ class SideChain extends SettingsPanel {
     super.disconnectedCallback()
     clearInterval(this.timer)
     this.chain?.removeEventListener('status', this.refresh)
+    this.chain?.removeEventListener('devices', this.refresh)
   }
 
   private refresh = () => {
@@ -233,6 +249,7 @@ class SideChain extends SettingsPanel {
     const s = this.settings
     const threshold = s.chainAdsr ? Math.max(s.chainGate, s.chainThreshold) : s.chainGate
     const labels = this.routeLabels(voicePreset)
+    const testing = matchesRecipe(this.base, signalCheck.patch)
     return html`<section>
       <div class="row" role="group" aria-label="Sidechain input">
         <strong>Sidechain</strong>
@@ -248,6 +265,14 @@ class SideChain extends SettingsPanel {
               </button>`
         }
         <button
+          aria-pressed=${c?.mode === 'Tab'}
+          aria-describedby="share-help"
+          aria-description="Choose a playing browser tab and enable Share tab audio. Only the audio drives the detector."
+          @click=${() => c?.connect('Tab')}
+        >
+          Tab audio
+        </button>
+        <button
           aria-pressed=${c?.mode === 'Water'}
           @click=${() => c?.connect('Water')}
           aria-description="Follow water contacts without a microphone. Works with or without audio playback."
@@ -256,11 +281,14 @@ class SideChain extends SettingsPanel {
         </button>
         ${c?.mode ? html`<button @click=${() => c.disconnect()}>Disconnect input</button>` : nothing}
       </div>
-      ${
+      <small id="share-help">
+         For music or video, choose the playing tab and enable Share tab audio. Video stops immediately. Audio stays on this device.
+       </small>
+       ${
         c?.message
           ? html`<output>${c.message}</output>`
           : html`<small
-              >Choose Allow if prompted. Connecting mutes playback. Your mic stays local and silent.</small
+              >Connecting a microphone mutes generated sound. Tab audio works alongside playback.</small
             >`
       }
       <div>
@@ -276,28 +304,37 @@ class SideChain extends SettingsPanel {
         <div class="reading"><span>Signal</span><span id="phase">0.0%</span></div>
         <meter id="signal" aria-label="Sidechain level" min="0" max="1" value="0"></meter>
       </div>
-      <button class="suggestions" aria-label="Animate the falls" @click=${this.animateFalls}>
+      <button class="suggestions" aria-label="Animate the falls" @click=${() => this.routePreset(voicePreset)}>
         Animate the falls
         <small>Voice preset · ${labels.join(' · ') || 'Keep current routes'}</small>
       </button>
+      <button
+        class="suggestions"
+        aria-label="Test quiet audio"
+        aria-description="Apply the Signal check detector with sensitive flow, spray, water hue and bloom routes. Keep existing connections."
+        aria-pressed=${testing && !this.routeLabels(signalCheck).length}
+        @click=${() => this.routePreset(signalCheck)}
+      >
+        Test quiet audio
+        <small>Signal check · ${testing ? 'Lower Input trim if the meter stays full.' : 'See even a faint sound.'}</small>
+      </button>
       <route-list sidechain .routes=${this.base.routes} .amounts=${this.base.routeAmounts}></route-list>
       <small>
-        ${c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : 'Speak to move the water.'} To add a route, open
+        ${c?.mode === 'Water' ? 'Try Splash, Pour or Skip.' : c?.mode === 'Tab' ? 'Play the shared tab to move the water.' : c?.mode === 'Mic' ? 'Speak to move the water.' : 'Watch the Signal meter as sound plays.'} To add a route, open
         the waveform beside a slider and tap the pink dot. Hold the dot or press ↓ to set its amount. Tap a
         route to remove it.
       </small>
     </section>`
   }
 
-  private animateFalls() {
-    this.remember(voicePreset.patch)
-    this.tune({ ...voicePreset.patch, ...addChainRoutes(this.base, voicePreset) })
+  private routePreset(recipe: ChainPreset) {
+    this.remember(recipe.patch)
+    this.tune({ ...recipe.patch, ...addChainRoutes(this.base, recipe) })
   }
 
   private otherInputs() {
     const c = this.chain
     return html`<settings-details heading="Other inputs">
-      <small>Replace the mic with a silent local file or follow the internal mix when audio is on.</small>
       <div class="row">
         <input
           type="file"
@@ -318,6 +355,45 @@ class SideChain extends SettingsPanel {
         </button>
         <button @click=${() => c?.connect('Mix')} aria-pressed=${c?.mode === 'Mix'}>Mix</button>
       </div>
+      <small>Audio file runs silently. Mix follows Cascɐdè playback.</small>
+      <small id="input-help">
+        For desktop apps, choose a loopback device if your system provides one. Device names need microphone
+        access. Use input mutes Cascɐdè playback.
+      </small>
+      ${
+        c?.inputs.length
+          ? html`<label class="device">
+            Mic or loopback input
+            <select id="device" aria-describedby="input-help">
+              ${c.inputs.map(
+                ({ id, label }) => html`<option .value=${id} ?selected=${c.device === id}>${label}</option>`,
+              )}
+            </select>
+          </label>`
+          : nothing
+      }
+      <div class="row">
+        <button
+          aria-description="Show inputs already allowed by your browser. This does not start capture."
+          @click=${() => c?.listInputs()}
+        >
+          List inputs
+        </button>
+        ${
+          c?.inputs.length
+            ? html`<button
+              aria-description="Mute generated audio and request access to the selected input."
+              @click=${() => {
+                const id = this.renderRoot.querySelector<HTMLSelectElement>('#device')?.value
+                if (id) void c.connect('Mic', undefined, id)
+              }}
+            >
+              Use input
+            </button>`
+            : nothing
+        }
+      </div>
+      ${c?.deviceMessage ? html`<output>${c.deviceMessage}</output>` : nothing}
     </settings-details>`
   }
 

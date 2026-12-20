@@ -1,6 +1,6 @@
 # <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> Cascɐdè
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 394 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 400 scenes](CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](GUIDE.md#controls) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -15,10 +15,10 @@ Use a desktop browser with WebGPU and hardware acceleration. Sound starts off. S
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Click to return. The **Tours** menu also has [51 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Click to return. The **Tours** menu also has [52 timed sequences](CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
-4. **Press J → Copy URL** to share your camera and settings. **C** saves a PNG with the scene inside it. **Shift+C** copies the image.
+4. **Press J → Copy URL** to share your camera and settings. **C** saves a full-resolution PNG with the scene inside it. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
 ## Follow a drop
 
@@ -57,7 +57,8 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
-- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Mic visualizer** for a microphone, local track or water impacts. Microphone input requires permission and can run silently.
+- **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Sound → Audio visualizer** for a playing tab, a microphone, a local track or water impacts.
+- **Try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
 ## After dark
@@ -90,6 +91,7 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 | Read | Find |
 | --- | --- |
 | [Illustrated guide](GUIDE.md) | Tools, camera, sound, controls and how to extend the simulator |
+| [Studio checklist](STUDIO-CHECKLIST.md) | Current priorities, visual review and pending verification |
 | [All scenes and tours](CATALOG.md) | Direct links, tour lengths and a viewing note for each shot |
 | [Performance study](PERFORMANCE.md) | Frame timing, browser diagnostics, GPU timestamps and the Waterfall Sim score |
 | [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md) | What shipped, what was tested and remaining hardware checks |

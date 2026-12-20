@@ -4,6 +4,21 @@
 
 This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
+[Current studio checklist](STUDIO-CHECKLIST.md)
+
+## Maintenance updates
+
+- [x] Keep Boiling Mud Flats audible at zero flow using existing bubble, grain and response controls. Require an open output path in every factory scene.
+- [x] Connect tab audio to the existing sidechain. Check quiet audio, cancellation, no-audio selections, disconnect, device changes and a stale grant in Chrome using synthetic streams.
+- [x] Render all six [audio visualizers](renders/Audio-visualizers.webp) at rest and under modulation. Verify a −72 dBFS test signal moves Signal Check and silence closes the detector.
+- [x] Align Saturn’s pole and ring plane across 1,500 consecutive frames. Separate the solar elevations in Double Exposure and refocus Silver Meadow.
+- [x] Check 400 scene links and 52 tour links for uniqueness. Keep the six new presets at the end of the library.
+- [x] **1.1.1** Reproduce an unstable reverb return before the master limiter. Isolate the delay loop and test wet impulses at 44.1 and 48 kHz over three decay settings. Verify [the published patch](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/6d09463) against all 44 hosted files.
+- [x] **1.1.2** Copy an image after copying a URL. Verify a second Chrome tab receives one PNG and no text using the toolbar, Scene JSON, Shift+C and Ctrl+C. Keep the full-size restorable file on **C**. Exercise clipboard refusal, retry and ordinary text selection. Discord desktop and the operating system clipboard remain untested.
+- [x] Put Loop in the tour picker and player, keep it on for all built-in tours, and allow a single pass. Keep the dedicated one-minute Showcase separate.
+- [x] Retain 80s cartoon and merge the two Anime finishes into a single slider. Preserve the existing scene, A/B and tour links. Check 18 texture modes, 1,696 numeric controls and 1,583 modulation targets.
+- [x] Separate the flooded floor surfaces in Platform Zero and check the same moving camera with reflections turned on and off.
+
 ## Release 1.1 at a glance
 
 - [x] Rebuild the [catalog](CATALOG.md) with 394 scenes, 51 tours and 351 cues. Generate 445 distinct short links and check each ID against the app.

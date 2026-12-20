@@ -1,4 +1,39 @@
+import { beginCopy } from './clipboard'
 import { tagPNG } from '../sim/png'
+
+// A paste target can re-encode the pixels. Keep even an uncompressed, noisy
+// RGBA frame near 8 MB and preserve the source aspect ratio in either direction.
+export function pasteSize(width: number, height: number) {
+  const scale = Math.min(1, Math.sqrt((1920 * 1080) / (width * height)), 4096 / Math.max(width, height))
+  return {
+    width: Math.max(1, Math.floor(width * scale)),
+    height: Math.max(1, Math.floor(height * scale)),
+  }
+}
+
+function pasteSurface(source: HTMLCanvasElement) {
+  const { width, height } = pasteSize(source.width, source.height)
+  if (source.width === width && source.height === height) return source
+  // Copy in the presentation task, before the WebGPU surface is recycled.
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { alpha: false })
+  if (!ctx) throw Error('Could not prepare this image.')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(source, 0, 0, width, height)
+  return canvas
+}
+
+export async function copyImage(image: Blob | Promise<Blob>) {
+  try {
+    const current = beginCopy()
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
+    return current() ? 'copied' : 'superseded'
+  } catch {
+    return 'blocked'
+  }
+}
 
 /** The next presented frame is requested in SDR even when the display is HDR.
  * Register the clipboard write synchronously to preserve the user activation. */
@@ -10,44 +45,43 @@ export class FrameCapture {
     this.resolveFrame = resolve
     this.rejectFrame = reject
   })
-  private copy?: Promise<boolean>
-  constructor(clipboard = false) {
-    if (clipboard) {
-      try {
-        const item = new ClipboardItem({ 'image/png': this.data })
-        this.copy = navigator.clipboard.write([item]).then(
-          () => true,
-          () => false,
-        )
-      } catch {
-        this.copy = Promise.resolve(false)
-      }
-    }
+  private readonly copy?: ReturnType<typeof copyImage>
+  constructor(readonly clipboard = false) {
+    if (clipboard) this.copy = copyImage(this.data)
   }
   cancel(message = 'The frame could not be captured.') {
     this.rejectFrame(new Error(message))
   }
-  encode(canvas: HTMLCanvasElement, scene: string) {
-    this.fileName = `Cascɐdè-${canvas.width}x${canvas.height}-${Date.now()}.png`
+  encode(canvas: HTMLCanvasElement, scene: () => string) {
     try {
-      canvas.toBlob((blob) => {
+      const surface = this.clipboard ? pasteSurface(canvas) : canvas
+      const json = this.clipboard ? undefined : scene()
+      this.fileName = `Cascɐdè-${surface.width}x${surface.height}-${Date.now()}.png`
+      surface.toBlob((blob) => {
         if (!blob) return this.cancel('The browser could not encode this resolution.')
-        void tagPNG(blob, scene).then(this.resolveFrame, this.rejectFrame)
+        if (json === undefined) this.resolveFrame(blob)
+        else void tagPNG(blob, json).then(this.resolveFrame, this.rejectFrame)
       }, 'image/png')
     } catch {
       this.cancel()
     }
   }
-  async finish() {
+  async finish(blocked: (file: File) => void) {
     try {
       const blob = await this.data
-      if (this.copy && (await this.copy)) return 'PNG copied to the clipboard.'
+      if (this.copy) {
+        const status = await this.copy
+        if (status === 'superseded') return 'Newer copy selected'
+        if (status === 'copied') return 'PNG copied · Paste in chat'
+        blocked(new File([blob], this.fileName, { type: 'image/png' }))
+        return 'Clipboard unavailable · Use the image preview'
+      }
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
       link.download = this.fileName
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-      return this.copy ? 'Clipboard unavailable. Saved a PNG file instead.' : 'PNG saved.'
+      return 'PNG saved · Shift+C to copy'
     } catch (error) {
       return error instanceof Error ? error.message : 'Could not save this frame.'
     }

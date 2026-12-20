@@ -33,7 +33,9 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
   function grounded(x: number, top: number, z: number, w: number, d: number, finish: number) {
     block(x, (top - depth) / 2, z, w, top + depth, d, finish, true)
   }
-  grounded(axis, -s.depth, middle, extent * 2 + 0.2, length + 0.2, tile)
+  // Seat the tile's recessed contact cap on the basin floor. Coplanar
+  // tile and rock faces otherwise flash through the moving water.
+  grounded(axis, -s.depth + 0.014, middle, extent * 2 + 0.2, length + 0.2, tile)
   if (s.hallBack) {
     if (!s.riverEnabled) {
       grounded(axis, 6.36, start - 1.22, extent * 2, 2.37, tile)

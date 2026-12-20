@@ -88,6 +88,8 @@ export class Lab {
   beforeRender = (_elapsed: number) => {}
   needsLiveReadout = () => false
   onNotice = (_message: string) => {}
+  onCopyBlocked = (_file: File) => {}
+  private exporting = false
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
   private canExtend = false
@@ -367,11 +369,16 @@ export class Lab {
     this.dirty = true
   }
   async snapshot(clipboard = false) {
-    if (this.capture || this.disposed) return 'A capture is already in progress.'
+    if (this.exporting || this.disposed) return 'A capture is already in progress.'
+    this.exporting = true
     const request = new FrameCapture(clipboard)
     this.capture = request
     this.invalidate()
-    const message = await request.finish()
+    if (clipboard) this.onNotice('Preparing PNG…')
+    const message = await request.finish((file) => {
+      if (!this.disposed) this.onCopyBlocked(file)
+    })
+    this.exporting = false
     if (!this.disposed) this.onNotice(message)
     return message
   }
@@ -431,7 +438,7 @@ export class Lab {
         settings = this.live
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
-      const adaptive = settings.size === 'Auto' && !this.capture ? this.governor.scale : 1
+      const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
       const autoScale =
         settings.quality === 'Low'
           ? Math.min(1, 1100 / Math.max(canvas.clientWidth, canvas.clientHeight))
@@ -544,7 +551,7 @@ export class Lab {
         if (this.capture) {
           const capture = this.capture
           this.capture = undefined
-          capture.encode(canvas, this.json())
+          capture.encode(canvas, () => this.json())
         }
       } else if (logging) this.stats.suspend()
       if (this.audio.enabled)

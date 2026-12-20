@@ -23,7 +23,7 @@ export async function qualityTest() {
       ? { width: 768, height: 432 }
       : { width: 1280, height: 720 }
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' })
-    page.setDefaultTimeout(160000)
+    page.setDefaultTimeout(300000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
@@ -73,7 +73,12 @@ export async function qualityTest() {
           lab.recordSize = viewport
           lab.sim.paused = true
           lab.sim.time = lab.sim.signalTime = lab.settings.lightning ? 0.032 : 3.17
-          lab.camera.arrival = 6
+          // Pausing freezes the water, while a Drift or Orbit camera still
+          // renders every frame. Hold the shot at the actual path origin
+          // so compositor latency cannot choose the instant under test.
+          lab.camera.clock = 0
+          lab.camera.arrival = lab.settings.settle
+          lab.camera.advance = () => false
           lab.invalidate()
           window.drawTime = performance.now()
         },

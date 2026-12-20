@@ -1,3 +1,4 @@
+import { beginCopy } from './clipboard'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { playSite, presetURL, tourURL } from '../sim/share'
 import type { Tour } from '../sim/tours'
@@ -32,12 +33,13 @@ export class LibraryLink extends LitElement {
   }
   private async copy() {
     this.clear()
+    const current = beginCopy()
     const item = this.item
     const base = location.protocol === 'file:' ? playSite : location.href
     let url = ''
     try {
       url = typeof item === 'number' ? presetURL(item, base) : await tourURL(item, base)
-      if (!this.isConnected || item !== this.item) return
+      if (!current() || !this.isConnected || item !== this.item) return
       await navigator.clipboard.writeText(url)
       if (!this.isConnected || item !== this.item) return
       this.result = 'Link copied'

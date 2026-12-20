@@ -27,7 +27,7 @@ import { stationArt } from './transit-station'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
-import { cel } from './cel'
+import { drawing } from './drawing'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { airjet } from './airjet'
@@ -447,7 +447,7 @@ export const lockGroups = {
   ],
   Textures: [
     ...keys(printmaking.defaults),
-    ...keys(cel.defaults),
+    ...keys(drawing.defaults),
     ...keys(textureDefaults),
     'look',
     'textureScale',

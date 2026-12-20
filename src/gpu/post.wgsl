@@ -296,7 +296,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     uv.x=fract(uv.x+g.damage.x*((hash(band)-.5)*tear+loss*(block-.5)*.5));
     uv.y=fract(uv.y+loss*(band-.5)*.38);
   }
-  if(drawing){uv=celCoordinates(uv);}
+  if(drawing){uv=drawingCoordinates(uv);}
   if(g.style.x==CONSOLE){uv=(floor(uv*raster())+.5)/raster();}
   if(g.style.x==7.){
     let cells=g.screen.xy/max(1.,g.screen.y/420.);
@@ -309,7 +309,7 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     uv=(floor(uv*dims)+.5)/dims;
   }
   var c=sampleHDR(uv);
-  if(drawing&&g.style.x==16.){c=wetPigment(uv,c);}
+  if(drawing&&g.style.x==OILS){c=wetPigment(uv,c);}
   if(g.style.x==N64){
     let dx=vec2f(g.screen.y/(g.screen.x*g.cartridge.w),0.);
     c=mix(c,(sampleHDR(uv-dx)+sampleHDR(uv+dx))*.5,g.cartridge.z*.47);

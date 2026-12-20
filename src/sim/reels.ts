@@ -1,3 +1,4 @@
+import { soundIntoLight } from './visualizer-tour'
 import { terracedFalls } from './terrace-tour'
 import { orbitTour } from './orbit-tour'
 import { foundryTour } from './foundry-tour'
@@ -8,7 +9,7 @@ import { binaryLight } from './sun-tour'
 import { inkCurrent } from './ink-tours'
 import { blackIndex } from './ink-tours'
 import { quietBrush } from './brush-tour'
-import { celTour } from './cel-tour'
+import { lightTour } from './light-tour'
 import { retroTour } from './retro-tour'
 import { headwaters } from './water-tour'
 import { sugarHouse } from './sugar-tour'
@@ -63,7 +64,7 @@ export const reels = [
   { name: 'Paper Current', scenes: inkCurrent, guests: [ticketTour[0]!] },
   { name: 'The Black Index', scenes: blackIndex },
   { name: 'The Quiet Brush', scenes: quietBrush },
-  { name: 'Light Through Cels', scenes: celTour },
+  { name: 'Light in Transit', scenes: lightTour },
   { name: 'Disk Two', scenes: retroTour },
   { name: 'Headwaters', scenes: headwaters },
   { name: 'Sugar House', scenes: sugarHouse },
@@ -72,4 +73,5 @@ export const reels = [
   { name: 'Idle Time', scenes: idleTour },
   { name: 'Julia After Rain', scenes: juliaStudy },
   { name: 'Second Shift', scenes: secondShift },
+  { name: 'Sound into Light', scenes: soundIntoLight },
 ]

@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/tours'
+      export { highlights } from './src/sim/show'
       export * from './src/sim/transition'
       export { present } from './src/ui/present'
       export { transitions, SlideTrack } from './src/sim/slides'
@@ -22,10 +23,12 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  highlights,
   galleryTour,
   cue,
   cueSettings,
   parseTour,
+  tourShelf,
   preset,
   saverScenes,
   sceneIndex,
@@ -264,4 +267,64 @@ test('generated slideshows use the tour player, starting here and visiting each 
     p.seek(tour.cues.length - 1)
     assert.equal(p.next.scene, one)
   }
+})
+
+test('Showcase ends at the declared minute within one frame at every refresh rate', () => {
+  for (const fps of [10, 24, 30, 60, 90, 144]) {
+    const player = new TourPlayer(highlights(true))
+    const track = new SlideTrack()
+    let frame = 0
+    for (; frame <= 61 * fps;) {
+      frame++
+      const dt = player.tick(1 / fps)
+      if (dt === undefined) continue
+      if (!player.next) break
+      const result = track.advance(
+        dt,
+        sceneIndex(player.current.scene),
+        player.current.settings,
+        { ...player.current, hold: 0 },
+        sceneIndex(player.next.scene),
+        player.next.settings,
+      )
+      if (result.complete) player.advance()
+    }
+    assert.ok(Math.abs(frame / fps - 60) < 1 / fps + 1e-8, `${frame} frames at ${fps} Hz`)
+  }
+})
+
+test('malformed settings are preserved on the shelf even when the payload is falsy', () => {
+  for (const settings of [null, false, 0, '', [], {}]) {
+    const broken = { ...example, cues: [{ ...example.cues[0], settings }] }
+    assert.throws(() => parseTour(JSON.stringify(broken)))
+    const shelf = tourShelf(JSON.stringify([broken, example]))
+    assert.deepEqual(shelf.unavailable, [broken])
+    assert.deepEqual(shelf.tours, [example])
+  }
+})
+
+test('tour loop toggles preserve the dwell clock and never edit the library or cut off a return', () => {
+  assert.ok(tours.every((t) => t.loop))
+  const library = tours[0]
+  const copy = structuredClone(library)
+  const player = new TourPlayer(library)
+  player.seek(library.cues.length - 1)
+  player.tick(0.6)
+  const remaining = player.holdRemaining
+  player.setLoop(false)
+  assert.equal(player.holdRemaining, remaining)
+  assert.equal(player.next, undefined)
+  assert.equal(player.remaining, remaining)
+  assert.equal(parseTour(JSON.stringify(player.tour)).loop, false)
+  player.setLoop(true)
+  assert.equal(player.next, library.cues[0])
+  player.depart()
+  player.tick(0.1)
+  player.setLoop(false)
+  assert.equal(player.next, library.cues[0])
+  player.advance()
+  assert.equal(player.position, 0)
+  player.seek(library.cues.length - 1)
+  assert.equal(player.next, undefined)
+  assert.deepEqual(library, copy)
 })

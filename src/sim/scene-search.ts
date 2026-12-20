@@ -240,7 +240,7 @@ export function settingTags(s: Settings) {
   if (s.audioBells) add('bells')
   if (s.look === 'PlayStation') add('ps1', 'psx')
   if (s.look === 'N64') add('Nintendo 64', 'Nintendo64')
-  if (s.look === 'Comic ink') add('comic', 'comic book', 'cartoon')
+  if (s.look === 'Comic ink') add('comic', 'comic book')
   if (s.look === 'Voxel') add('voxels', 'blocky')
   if (['Retro', 'PlayStation', 'N64', 'Guild classic'].includes(s.look)) add('retro')
   const surreal =

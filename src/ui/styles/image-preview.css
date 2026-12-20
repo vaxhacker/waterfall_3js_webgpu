@@ -1,0 +1,18 @@
+img {
+  display: block;
+  width: 100%;
+  max-height: 46dvh;
+  object-fit: contain;
+  border-radius: var(--radius, 8px);
+  user-select: auto;
+  pointer-events: auto;
+  -webkit-touch-callout: default;
+}
+a {
+  color: var(--aqua);
+  font-size: var(--ui-label);
+  text-underline-offset: 3px;
+}
+footer {
+  flex-wrap: wrap;
+}

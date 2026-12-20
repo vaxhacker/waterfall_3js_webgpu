@@ -160,6 +160,7 @@ a.brand:is(:hover, :focus-visible),
   color: var(--silver-ink, #aac5c5);
   margin-left: 3px;
 }
+.copy-image,
 .studio-actions {
   display: flex;
   align-items: center;
@@ -235,4 +236,14 @@ canvas.probing {
   .chooser:has(.mix-launch) > .square {
     display: none;
   }
+}
+.capture-status {
+  position: absolute;
+  left: 50%;
+  bottom: var(--edge);
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  font-size: var(--ui-label);
+  text-align: center;
+  pointer-events: none;
 }

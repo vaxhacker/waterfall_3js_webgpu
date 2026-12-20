@@ -34,7 +34,7 @@ import {
 } from './sim/tours'
 import { defaultSlides, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
-import { cueChooser, tourHold } from './ui/tours'
+import { cueChooser, tourHold, tourLoop } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { Lab } from './lab'
 import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
@@ -49,6 +49,8 @@ import './ui/math'
 import './ui/browser'
 import { randomScene, type Shuffle } from './sim/config'
 import './ui/studio'
+import './ui/image-preview'
+import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
 const hints: Record<Tool, string> = {
@@ -79,7 +81,7 @@ const help = [
   ['Show equations', 'M'],
   ['Probe pixel and surface', 'P'],
   ['Capture PNG', 'C'],
-  ['Copy PNG', 'Shift C'],
+  ['Copy PNG', 'Shift C · Ctrl/⌘ C'],
   ['Record / stop video', 'V'],
   ['Showcase · Instant replay', 'F · U'],
   ['Hide or show controls', 'H'],
@@ -123,6 +125,9 @@ export class CascadeLab extends LitElement {
     this.lab.keys.clear()
     this.recorder.open(this.lab, this.canvas)
     this.requestUpdate()
+  }
+  private get imagePreview() {
+    return this.renderRoot.querySelector<ImagePreview>('image-preview')!
   }
   private get studio() {
     return this.renderRoot.querySelector<SceneStudio>('scene-studio')!
@@ -255,6 +260,16 @@ export class CascadeLab extends LitElement {
     }
     const dest = position + direction
     this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
+  }
+  private loopTour = () => {
+    const player = this.tour
+    if (!player) return
+    player.setLoop(!player.tour.loop)
+    if (!player.next) {
+      this.upcoming = undefined
+      this.lab.stage.cancel()
+    }
+    this.requestUpdate()
   }
   private holdTour = () => {
     this.tour?.toggleHold()
@@ -389,7 +404,7 @@ export class CascadeLab extends LitElement {
         mix.running &&
         !this.popup &&
         !document.hidden &&
-        !this.studio.shadowRoot?.querySelector('dialog[open]') &&
+        !this.imagePreview.opened && !this.studio.shadowRoot?.querySelector('dialog[open]') &&
         mix.advance(Math.min(dt, 0.2))
       )
         this.syncMix()
@@ -399,7 +414,7 @@ export class CascadeLab extends LitElement {
       (!this.tour && this.destination === null) ||
       this.popup ||
       this.lab.sim.paused ||
-      document.hidden ||
+      document.hidden || this.imagePreview.opened ||
       this.studio.shadowRoot?.querySelector('dialog[open]')
     )
       return
@@ -486,7 +501,7 @@ export class CascadeLab extends LitElement {
     if (player.departing) return
     const shuffle = !!this.options.shuffle
     if (shuffle !== (player.tour.name === 'Shuffled gallery')) {
-      this.tour = new TourPlayer(galleryTour(this.index, this.options), player.held)
+      this.tour = new TourPlayer({ ...galleryTour(this.index, this.options), loop: player.tour.loop }, player.held)
     } else {
       const { shuffle: _, ...exit } = this.options
       player.tour.cues = player.tour.cues.map(({ scene }) => ({ ...exit, scene }))
@@ -600,6 +615,7 @@ export class CascadeLab extends LitElement {
       this.math ||
       !!this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.showsLfo
     this.lab.onNotice = (message) => this.hint(message)
+    this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message) => {
       console.error(message)
       this.error = message
@@ -810,10 +826,23 @@ export class CascadeLab extends LitElement {
     }
   }
   private key = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (this.score.busy) return
-    if (this.showcasing && !e.repeat) return this.endShowcase(e)
+    if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.score.busy) return
     const target = e.composedPath()[0]
+    const command = e.ctrlKey || e.metaKey
+    const copy = e.key.toLowerCase() === 'c' && (command ? !e.shiftKey : e.shiftKey)
+    if (copy && this.lab.ready) {
+      // Preserve native copy in fields, editors and any selected text. Ctrl+Shift+C
+      // remains available to browser developer tools.
+      if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ||
+          (target instanceof HTMLInputElement && target.type !== 'range') ||
+          (target instanceof HTMLElement && target.isContentEditable) ||
+          (command && document.getSelection()?.isCollapsed === false)) return
+      e.preventDefault()
+      if (!e.repeat) void this.lab.snapshot(true)
+      return
+    }
+    if (command) return
+    if (this.showcasing && !e.repeat) return this.endShowcase(e)
     if ((this.popup === 'presets' || this.popup === 'slides') && e.key === 'Escape') {
       e.preventDefault()
       this.menu(null)
@@ -928,7 +957,7 @@ export class CascadeLab extends LitElement {
         this.showMath()
         break
       case 'c':
-        if (!e.repeat) void this.lab.snapshot(e.shiftKey)
+        if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
         break
       case '.':
         this.lab.step()
@@ -1026,6 +1055,7 @@ export class CascadeLab extends LitElement {
           }
           <div class="tour-actions">
             ${tour ? tourHold(tour, this.holdTour) : nothing}
+            ${tour ? tourLoop(tour.tour.loop, this.loopTour) : nothing}
             <button
               class=${tour ? 'stop' : 'take-tour'}
               aria-label=${tourAction}
@@ -1050,6 +1080,7 @@ export class CascadeLab extends LitElement {
       <div class="glass utilities">
         <div class="studio-actions">${this.sceneButtons()}<span class="line"></span></div>
         ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : 'Enable waterfall audio', this.sound)}
+        <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         ${action('camera', 'Save PNG (C)', () => this.lab.snapshot())}
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
         ${
@@ -1094,7 +1125,7 @@ export class CascadeLab extends LitElement {
           : '')
     return html`<div class="glass dock" role="toolbar" aria-label="Interaction tools">
       ${
-        tool === 'Stick'
+        tool === 'Stick' && !this.message
           ? html`<div class="hint wood">
               <span>${sim.paused ? 'Paused' : sim.hearth.state} · ${Math.round(100 * sim.hearth.heat)}%</span>
               ${this.lab.settings.fire ? html`<button @click=${() => this.stick('Fire')}>Toss into fire</button>` : nothing}
@@ -1287,6 +1318,7 @@ export class CascadeLab extends LitElement {
         ?concealed=${this.hiddenUI || this.presenting || !!this.popup}
         @armed-change=${() => this.requestUpdate()}
       ></instant-replay>
+      <image-preview></image-preview>
       <scene-studio
         .settings=${this.lab.settings}
         .index=${this.lab.index}
@@ -1349,7 +1381,7 @@ export class CascadeLab extends LitElement {
             gallery: this.slideshow,
             options: this.options,
           })}
-        .busy=${() => !lab.ready || this.showcasing || !!lab.chain.mode || !!this.popup || this.score.busy || this.recorder.busy || this.replay.busy || !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
+        .busy=${() => !lab.ready || this.showcasing || !!lab.chain.mode || !!this.popup || this.score.busy || this.recorder.busy || this.replay.busy || this.imagePreview.opened || !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
       ></release-notice>
       ${
         this.error || !lab.ready
@@ -1365,7 +1397,8 @@ export class CascadeLab extends LitElement {
           : this.hiddenUI
             ? html`<button class="glass show-ui square" aria-label="Show controls" @click=${this.hide}>
                 ${icon('eye')}
-              </button>`
+              </button>
+              ${this.message ? html`<div class="glass capture-status" role="status">${this.message}</div>` : nothing}`
             : html`
                 ${this.top()}
                 ${
@@ -1383,6 +1416,7 @@ export class CascadeLab extends LitElement {
                           this.tourMenu = e.detail
                           this.requestUpdate()
                         }}
+                        @tour-loop=${this.loopTour}
                         @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                         @present-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail, true)}
                         @toggle-slides=${() => {

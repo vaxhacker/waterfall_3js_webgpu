@@ -1,3 +1,4 @@
+import { beginCopy } from './clipboard'
 import colorStyles from './styles/color.css'
 import { html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
@@ -58,6 +59,7 @@ export class ColorStudio extends SettingsPanel {
   }
   private async copy(hex: string) {
     try {
+      beginCopy()
       await navigator.clipboard.writeText(hex)
       this.message('Copied ' + hex.toUpperCase())
     } catch {

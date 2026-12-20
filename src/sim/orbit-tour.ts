@@ -396,6 +396,7 @@ export const orbitTour = [
       fillColor: 0.78,
       exposure: -0.35,
       ambient: 1.19,
+      // Ring opening and pole tilt share an angular range and follow one oscillator.
       routes: { ringPitch: 1, earthTilt: 1, glitterGain: 2 },
     },
     dissolve(27, 5),

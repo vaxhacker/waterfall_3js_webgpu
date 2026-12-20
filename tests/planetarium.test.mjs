@@ -131,3 +131,31 @@ test('camera drift keeps each planet in view throughout its shot', () => {
     }
   }
 })
+
+test('Saturn and its rings precess together continuously for an entire 25-second cycle', () => {
+  const s = preset(presets.findIndex(({ name }) => name === 'Saturn · Between the Rings'))
+  const initial = modulate(s, 0).earthTilt
+  let previous = initial
+  let extent = 0
+  let changes = 0
+  const frames = 60 / s.rateA
+  assert.equal(frames, 1500)
+  for (let i = 1; i <= frames; i++) {
+    const { ringPitch, earthTilt } = modulate(s, i / 60)
+    assert.ok(Math.abs(ringPitch - earthTilt) < 0.001, 'equator and rings follow the same axis')
+    assert.ok(Math.abs(earthTilt - previous) < 0.03, 'no one-degree stalls or jumps')
+    if (earthTilt !== previous) changes++
+    extent = Math.max(extent, Math.abs(earthTilt - initial))
+    previous = earthTilt
+  }
+  assert.ok(extent > 5)
+  assert.ok(changes > 1490)
+  assert.ok(Math.abs(previous - initial) < 0.00001)
+})
+
+test('Double Exposure separates the stars vertically while preserving the view', () => {
+  const s = preset(presets.findIndex(({ name }) => name === 'Double Exposure'))
+  assert.ok(s.sunBPower > 0)
+  assert.ok(s.sunBAlt - s.elevation > s.sunBSize + s.sunRadius)
+  assert.equal(s.frameRadius, 16.4)
+})

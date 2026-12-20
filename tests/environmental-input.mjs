@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { chromium } from 'playwright-core'
+import { litStyles } from '../build/styles.mjs'
+
+// Synthetic audio and a blank canvas exercise actual MediaStreamAudioSource,
+// EQ, compressor and follower nodes. Never call either browser capture API.
+export async function checkTabInput() {
+  const { outputFiles } = await build({
+    plugins: [litStyles],
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import './src/ui/sidechain'
+        import { Sidechain } from './src/sim/sidechain'
+        import { defaults } from './src/sim/settings'
+        let settings = {...defaults, chainCompress:true, chainCompThreshold:-38,chainCompRatio:12, chainCompAttack:5}
+        const c = window.source = new Sidechain(()=>undefined,()=>settings)
+        const panel = document.createElement('side-chain')
+        panel.style.width='242px'
+        panel.pins=[]
+        panel.settings=settings
+        panel.addEventListener('tune', ({ detail }) => {
+          panel.settings = settings = { ...settings, ...detail }
+        })
+        panel.addEventListener('get-chain',({detail})=>detail(c))
+        document.body.append(panel)
+        window.timer=setInterval(()=>c.tick(settings, .02),20)
+      `,
+    },
+    bundle: true,
+    write: false,
+    target: 'es2022',
+  })
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 800 } })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.setDefaultTimeout(20000)
+    await page.route('**/*', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><body style="background:#142630;--aqua:#63ead6">',
+      }),
+    )
+    await page.goto('https://cascade.test/')
+    await page.evaluate(() => {
+      const api = new EventTarget()
+      Object.defineProperty(navigator, 'mediaDevices', { value: api })
+      const Native = AudioContext
+      const report = { picker: [], mic: [], sinks: 0, sources: [], enumerations: 0 }
+      window.report = report
+      const contexts = []
+      window.contexts = contexts
+      const real = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function (target, ...args) {
+        if (target instanceof AudioDestinationNode) report.sinks++
+        return real.call(this, target, ...args)
+      }
+      window.AudioContext = class extends Native {
+        constructor() {
+          super()
+          contexts.push(this)
+        }
+        createMediaStreamSource(stream) {
+          report.sources.push(stream.getTracks().map((t) => t.kind))
+          return super.createMediaStreamSource(stream)
+        }
+      }
+      window.plugs = [
+        { kind: 'audioinput', label: 'Desk microphone', deviceId: 'desk' },
+        { kind: 'audiooutput', label: 'Speaker', deviceId: 'out' },
+        {
+          kind: 'audioinput',
+          label: 'Virtual loopback for desktop audio and music applications',
+          deviceId: 'loop',
+        },
+        { kind: 'videoinput', label: 'Webcam', deviceId: 'video' },
+      ]
+      api.enumerateDevices = async () => {
+        report.enumerations++
+        return window.plugs
+      }
+      async function tone() {
+        window.toneContext ??= new Native()
+        const ctx = window.toneContext
+        await ctx.resume()
+        const oscillator = ctx.createOscillator()
+        const sink = ctx.createMediaStreamDestination()
+        window.toneGain = ctx.createGain()
+        oscillator.connect(window.toneGain).connect(sink)
+        oscillator.start()
+        const [audio] = sink.stream.getAudioTracks()
+        window.lastAudio = audio
+        return audio
+      }
+      api.getUserMedia = async (opts) => {
+        report.mic.push(opts)
+        const audio = await tone()
+        audio.getSettings = () => ({ deviceId: opts.audio.deviceId?.exact ?? 'desk' })
+        return new MediaStream([audio])
+      }
+      api.getDisplayMedia = async (opts) => {
+        report.picker.push(opts)
+        const response = window.response
+        if (response === 'cancel') throw new DOMException('cancelled', 'NotAllowedError')
+        if (response === 'delay') await new Promise((resolve) => (window.grant = resolve))
+        const canvas = document.createElement('canvas')
+        const [video] = canvas.captureStream(0).getVideoTracks()
+        video.getSettings = () => ({ displaySurface: response === 'window' ? 'window' : 'browser' })
+        window.lastVideo = video
+        return new MediaStream(response === 'silent' ? [video] : [video, await tone()])
+      }
+    })
+    await page.addScriptTag({ content: outputFiles[0].text })
+    const side = page.locator('side-chain')
+    const button = (name) => side.getByRole('button', { name, exact: true })
+    await side.locator('summary').filter({ hasText: 'Other inputs' }).press('Space')
+    const status = () =>
+      page.evaluate(() => ({
+        mode: window.source.mode ?? null,
+        message: window.source.message,
+        value: window.source.value,
+        video: window.lastVideo?.readyState ?? null,
+        audio: window.lastAudio?.readyState ?? null,
+        live: window.contexts.filter((c) => c.state !== 'closed').length,
+      }))
+    const report = () => page.evaluate(() => window.report)
+    const request = async (response) => {
+      await page.evaluate((value) => {
+        window.response = value
+      }, response)
+      await button('Tab audio').press('Enter')
+    }
+    assert.deepEqual(await report(), { picker: [], mic: [], sinks: 0, sources: [], enumerations: 0 })
+    await button('Test quiet audio').click()
+    const sensitivity = await side.evaluate(({ settings: s }) => [
+      s.chainGain,
+      s.routes.flow,
+      s.routes.spray,
+      s.routeAmounts.flow[16],
+    ])
+    assert.deepEqual(sensitivity, [38, 16, 16, 0.68])
+    assert.equal((await report()).picker.length, 0)
+    await request('success')
+    await page.waitForFunction(() => window.source.level > 0 && window.source.reduction > 1)
+    let state = await status()
+    assert.equal(state.mode, 'Tab')
+    assert.equal(state.video, 'ended')
+    assert.equal(state.audio, 'live')
+    assert.equal(state.live, 1)
+    const { picker, mic, sources } = await report()
+    assert.equal(picker.length, 1)
+    assert.equal(picker[0].video.displaySurface, 'browser')
+    assert.equal(picker[0].audio.suppressLocalAudioPlayback, false)
+    assert.deepEqual(mic, [])
+    assert.deepEqual(sources, [['audio']])
+    // Feed a real Web Audio sine through MediaStream capture into the panel.
+    const changeLevel = (amplitude) =>
+      page.evaluate((v) => {
+        window.toneGain.gain.value = v
+      }, amplitude)
+    await changeLevel(0)
+    await page.waitForFunction(() => window.source.level < 0.018)
+    await changeLevel(10 ** (-65 / 20))
+    await page.waitForFunction(() => window.source.level > 0.14 && window.source.level < 0.85)
+    assert.equal(await button('Signal check').getAttribute('aria-pressed'), 'true')
+    await button('Loud playback').click()
+    await page.waitForFunction(() => window.source.level < 0.06)
+    await changeLevel(0.8)
+    await page.waitForFunction(() => window.source.level > 0.11)
+    assert.equal((await report()).picker.length, 1)
+    await page.evaluate(() => window.lastAudio.dispatchEvent(new Event('ended')))
+    state = await status()
+    assert.deepEqual(state, {
+      mode: null,
+      message: 'Tab sharing ended.',
+      value: 0,
+      video: 'ended',
+      audio: 'ended',
+      live: 0,
+    })
+    for (const [code, notice] of [
+      ['silent', /No tab audio/],
+      ['cancel', /cancelled or blocked/],
+      ['window', /Choose a browser tab/],
+    ]) {
+      await request(code)
+      await page.waitForFunction(() => !window.source.mode)
+      state = await status()
+      assert.match(state.message, notice)
+      assert.equal(state.video, 'ended')
+      assert.equal(state.audio, 'ended')
+      assert.equal(state.live, 0)
+    }
+    await request('delay')
+    await button('Water impacts').click()
+    await page.evaluate(() => {
+      window.lastVideo = null
+      window.grant()
+    })
+    await page.waitForFunction(
+      () => window.lastVideo?.readyState === 'ended' && window.lastAudio.readyState === 'ended',
+    )
+    state = await status()
+    assert.equal(state.mode, 'Water')
+    assert.equal(state.live, 0)
+    assert.equal((await report()).mic.length, 0)
+    await button('Disconnect input').click()
+    await button('List inputs').click()
+    const select = side.getByRole('combobox', { name: 'Mic or loopback input' })
+    await select.selectOption('loop')
+    assert.equal((await report()).mic.length, 0)
+    assert.equal(await select.locator('option').count(), 2)
+    assert.equal(await side.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+    await button('Use input').press('Enter')
+    await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0)
+    assert.equal((await report()).mic[0].audio.deviceId.exact, 'loop')
+    assert.equal(await select.inputValue(), 'loop')
+    await page.evaluate(() => {
+      window.plugs = window.plugs.slice(2)
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
+    })
+    await page.waitForFunction(() => window.source.inputs.length === 1)
+    await request('success')
+    await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
+    await button('Disconnect input').click()
+    const final = await report()
+    assert.equal(final.sinks, 0)
+    assert.equal(final.mic.length, 1)
+    assert.equal(final.picker.length, 6)
+    assert.deepEqual(final.sources, [['audio'], ['audio'], ['audio']])
+    assert.equal((await status()).live, 0)
+    assert.equal((await status()).audio, 'ended')
+    assert.equal((await status()).value, 0)
+    assert.deepEqual(errors, [])
+    await page.evaluate(() => {
+      clearInterval(window.timer)
+      return window.toneContext.close()
+    })
+    console.log(
+      'Tab and loopback checks passed. Six simulated screen pickers, one requested device, zero speaker connections.',
+    )
+  } finally {
+    await browser.close()
+  }
+}

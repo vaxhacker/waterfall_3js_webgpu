@@ -16,14 +16,12 @@ export async function linksTest(page) {
           const blob = await item.getType('image/png')
           const data = await blob.arrayBuffer()
           const image = await createImageBitmap(blob)
-          const length = new DataView(data).getUint32(33)
           const decode = (start, size) => new TextDecoder().decode(new Uint8Array(data, start, size))
           window.capture = {
             type: blob.type,
             width: image.width,
             height: image.height,
             tag: decode(37, 4),
-            scene: JSON.parse(decode(67, length - 27)).preset,
           }
           image.close()
         },
@@ -55,10 +53,15 @@ export async function linksTest(page) {
   await page.waitForFunction(() => window.capture)
   const snap = await page.evaluate(() => window.capture)
   assert.equal(snap.type, 'image/png')
-  assert.equal(snap.scene, 'A Fire in the Snow')
-  assert.equal(snap.tag, 'eXIf')
+  assert.notEqual(snap.tag, 'eXIf')
   assert.ok(snap.width > 0 && snap.height > 0)
-  console.log('Preset URL and PNG clipboard with scene metadata passed', snap.width, snap.height)
+  const original = page.waitForEvent('download')
+  await page.keyboard.press('c')
+  const file = await original
+  const png = await (await import('node:fs/promises')).readFile(await file.path())
+  assert.equal(png.toString('ascii', 37, 41), 'eXIf')
+  assert.equal(JSON.parse(png.toString('utf8', 67, 40 + png.readUInt32BE(33))).preset, 'A Fire in the Snow')
+  console.log('Preset URL, clean PNG copy and restorable original passed', snap.width, snap.height)
   await button('Fluid').click()
   await button('Upstream river').click()
   await button('Alpine run').click()

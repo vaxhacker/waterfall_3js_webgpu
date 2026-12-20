@@ -2,9 +2,9 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to find 394 scenes in 56 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to find 400 scenes in 57 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
 
-[Gallery of all 394 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
+[Gallery of all 400 scenes](renders/Gallery.webp) · [Full opening view](renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](RELEASE-CHECKLIST.md)
 
 **Press F** or open **Tours → Showcase** for a minute of continuous playback. Click, scroll or press a key to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
 
@@ -78,6 +78,8 @@ The hosted edition checks for a new release once a minute while visible. A notif
 ## Give someone a tour
 
 Click the play triangle to start [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl). Choose **Tours** to compare the other shows. Select **Play tour** for automatic timing or **Present** to advance manually. Move with ← and → or Page Up and Page Down. Home and End jump to the first and last cue. **T** holds or resumes a tour. Esc leaves presentation.
+
+**Loop** is on by default for built-in tours. Use it beside **Play tour** or click the repeat icon next to **Hold** while watching. Turning it off keeps the current cue and stops on the last scene. A return transition already underway will finish. The separate **F** showcase still runs once for a minute.
 
 [![Choose a tour and preview its first and last shots](renders/Player.webp)](CATALOG.md#tours)
 
@@ -214,7 +216,7 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all four channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
 - Enable a channel’s envelope to set attack, decay, sustain level, sustain time and release. Loop it or press **Retrigger** for a one-shot. The envelope controls signal strength.
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
-- Of the 1,695 numeric sliders, 1,582 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
+- Of the 1,696 numeric sliders, 1,583 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
 **Live math** opens on a six-reading overview. Its 13 topic tabs hold all 174 readings. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
 
@@ -224,14 +226,40 @@ Under **Sound → Make sound**, enable audio at a low level. Choose a patch in *
 
 Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.
 
-### Route a microphone or water impacts
+### Route audio and water impacts
 
-Open **Sound → Mic visualizer**. This bank can run with the sound generator silent.
+Open **Sound → Audio visualizer**. This bank works with the sound generator silent.
+
+#### Play music from another tab
+
+1. Open [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399) and start music or a video in a second tab. Open **Quick → Open audio visualizer**.
+2. Select **Tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. Cascɐdè immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
+3. Watch the Signal meter and the waterfall. At rest it is turquoise. Quiet sounds bring out blue spray, and loud ones turn it violet. If it stays full, choose **Loud playback** or reduce **Input trim**. This does not affect the listening volume.
+4. Choose **Disconnect input** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
+
+Use a secure page in a desktop browser that offers tab audio. If there is no audio checkbox or you need a desktop app, use **Other inputs → List inputs**, select a loopback device supplied by the operating system or interface, then choose **Use input**. A loopback sends a copy of an output into an input. The browser can ask for microphone permission for that device. The tab button captures one shared tab and never requests the full desktop mix.
+
+#### Pick a response
+
+The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. You can also connect the pink dot on any supported slider.
+
+| Scene | Detector | Try |
+| --- | --- | --- |
+| Signal Check | Signal check | A very quiet passage. Input trim starts at +38 dB. |
+| A Voice in the Ferns | Soft speech | Speak softly. Words clear mist from the leaves. |
+| Below the Kick | Sub pressure | Play a bass line from 27 to 114 Hz to swell the flow. |
+| Pinprick Rain | Needle drops | Snap your fingers to throw gold flecks into the air. |
+| The Colour of a Chord | Slow colour | Hold one note and watch the colour linger. |
+| Hot Master | Loud playback | Use a loud, compressed track with a clear beat. |
+
+![Signal Check, Below the Kick and Pinprick Rain with zero input on the left and a high detector output on the right](renders/Audio-visualizers.webp)
+
+#### Other sources
 
 1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
 2. For a quiet demo, choose **Water impacts**. Use **Water pickup** to weight droplets, stones, splashes, other objects or rain. Narrow the pickup radius and position it where the stone should land.
 3. Tap the pink dot on a slider such as Flow rate or Spray. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
-4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
+4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
 ### Build the soundtrack
 
@@ -272,7 +300,7 @@ The rows below compare the same view under **Retro, Medieval, Film**, then **Pho
 
 [![Oils, cel colors, DOS adventure, checkerboard, fine pen lines, scratchboard, neon ink and transit graphics](renders/Print.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=12sr82s)
 
-The [illustration guide](ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** contains tools for DOS adventure, 1980s cartoons, older and modern cel shading, wet-on-wet paint, early CGI and SGI-style 3D.
+The [illustration guide](ART-DIRECTION.md) connects each visual reference to an original scene and editable effects. **Render → Monochrome & ink** includes plate colors and fluorescent highlights. **Animation, oils & VRML** includes DOS adventure, 80s cartoon, Anime, wet-on-wet paint, early CGI and SGI-style 3D. For [Light in Transit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1inaott), try **Cartoon & anime → Anime · cel to digital**. Slide from warm ink to cooler shadows and bright rims. Scenes saved with either older Anime mode open at the matching end of the slider.
 
 [![Five original early-web scenes with primitives, temple, windmill, towers and spacecraft](renders/Wire.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3)
 
@@ -431,7 +459,9 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 - Press **V** to record a longer clip. Choose 1–300 seconds, 24, 30, 50 or 60 fps, bitrate and an available WebM or MP4 encoder. Include the simulation’s audio if it is enabled. Stop, preview and choose **Save video**. Video captures the SDR canvas without menus. Turn off replay before recording.
 
 - For short loops, choose **Create GIF** or **Create animated PNG** in the export panel. Adjust the clip length, frame rate and dimensions. Animated PNG preserves frame colors. GIF uses a palette. If the browser rejects a clipboard format, use the file download.
-- **Shift+C** copies a still. Use **C** to keep a local original with EXIF intact. Clipboard and chat services can remove the scene data.
+- **Shift+C** or the copy icon beside the camera copies a still for chat. **Ctrl+C** or **⌘C** also works over the scene. Text selections keep their normal copy behavior.
+- In Discord, wait for **PNG copied** before switching to chat and pasting. You can also use **J → Copy PNG**. **Copy URL** and **Copy JSON** put text on the clipboard. A blocked copy opens a preview you can drag, right-click, or save.
+- Clipboard images omit scene data and fit within 2,073,600 pixels, the area of a 1920 × 1080 frame. The original aspect ratio is preserved. Use **C** or the camera button to save the full resolution and the settings needed to reopen it.
 - For a restorable scene, keep the PNG or JSON. Video exports contain the rendered frames.
 
 ## Controls
@@ -451,7 +481,7 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 | [ / ] | Previous / next preset |
 | P | Toggle the pixel and surface probe |
 | / | Open the A/B scene crossfader |
-| Shift + C | Copy the current PNG |
+| Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
 | F / U / V | Showcase / instant replay / video recorder |
 | T / Page Up / Page Down | Hold or resume a tour / previous cue / next cue |
 | M / H / C | Live math / toggle controls / save a PNG |
@@ -531,6 +561,8 @@ npm run catalog -- --check
 npm run build
 npm run test:browser
 ```
+
+Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
 

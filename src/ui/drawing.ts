@@ -1,14 +1,15 @@
-import { cel, celRecipes } from '../sim/cel'
+import { drawing, drawingRecipes } from '../sim/drawing'
 import type { ParameterBankSpec } from './parameter-bank'
-export const celBank: ParameterBankSpec = {
+export const drawingBank: ParameterBankSpec = {
   title: 'drawing style',
-  base: cel.defaults,
-  recipes: celRecipes,
+  base: drawing.defaults,
+  recipes: drawingRecipes,
   help: 'Choose a recipe to change texture. Open a group to fine-tune that look. Switching texture keeps your adjustments.',
   groups: [
     {
-      title: 'Animation paint',
+      title: 'Cartoon & anime',
       fields: [
+        'celEra',
         'celSteps',
         'celShadow',
         'celSoft',

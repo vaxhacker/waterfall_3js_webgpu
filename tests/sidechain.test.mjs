@@ -10,7 +10,10 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation } from './src/sim/dynamics'
-      export { defaults } from './src/sim/settings'
+      export { defaults, presets, preset } from './src/sim/settings'
+      export { compressorRecipes } from './src/sim/input-compressor'
+      export { visualizers } from './src/sim/visualizer'
+      export { soundIntoLight } from './src/sim/visualizer-tour'
       export { modulate, liveSettings } from './src/sim/modulation'
       export { airState } from './src/sim/environment'
     `,
@@ -40,6 +43,11 @@ const {
   chainDefaults,
   chainPresets,
   defaults,
+  presets,
+  preset,
+  visualizers,
+  compressorRecipes,
+  soundIntoLight,
   detectorDefaults,
   devices,
   follow,
@@ -638,4 +646,46 @@ test('contact source sees real drops, skip stones, props, splash and rain once a
   assert.equal(ticks, 15)
   for (const k of ['senseDrops', 'senseStone', 'senseObjects', 'senseSplash', 'senseRain'])
     assert.ok(hits.includes(k), k)
+})
+
+test('Signal check reveals −72 dBFS audio, rejects the floor and comes back to rest', () => {
+  const { patch } = recipe('Signal check')
+  const f = new ChainFollower()
+  const input = (db, count) => {
+    const rms = 10 ** (db / 20)
+    for (let i = 0; i < count; i++) f.sample(patch, rms, rms * Math.SQRT2, 1 / 60)
+    return f.level
+  }
+  assert.equal(input(-90, 60), 0)
+  const faint = input(-72, 12)
+  assert.ok(faint > 0.17 && faint < 0.29, faint)
+  const quiet = input(-54, 12)
+  assert.ok(quiet > faint * 2 && quiet < 0.75, quiet)
+  assert.ok(input(-30, 4) > 0.99)
+  assert.ok(input(-Infinity, 180) < 0.00001)
+})
+
+test('Sound into Light scenes move visible controls on the detector without choosing an input', () => {
+  const labels = [...chainPresets.map((p) => p.name), ...Object.keys(compressorRecipes)]
+  assert.equal(new Set(labels).size, labels.length, 'every visible recipe has a distinct name')
+  assert.equal(visualizers.length, 6)
+  assert.equal(soundIntoLight.length, visualizers.length)
+  for (const [index, scene] of soundIntoLight.entries()) {
+    const s = preset(presets.findIndex(({ name }) => name === scene.name))
+    const { patch, suggestions } = visualizers[index]
+    const f = new ChainFollower()
+    for (const [k, v] of Object.entries(patch)) assert.equal(s[k], v, scene.name + ' ' + k)
+    const value = f.sample(s, 0.06, 0.18, 0.12) * (s.chainDepth / 100)
+    assert.ok(value > 0, scene.name)
+    const quiet = modulate(s, 0, 0)
+    const loud = modulate(s, 0, value)
+    for (const [key, amount] of Object.entries(suggestions)) {
+      assert.equal(s.routes[key], 16)
+      assert.equal(s.routeAmounts[key][16], amount)
+      assert.ok((loud[key] - quiet[key]) * amount > 0, scene.name + ' ' + key)
+    }
+    assert.equal(loud.audioLevel, s.audioLevel)
+    assert.equal(new Sidechain(() => undefined).mode, undefined)
+    assert.deepEqual(validateSettings(s), s)
+  }
 })

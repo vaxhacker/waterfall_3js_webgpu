@@ -1,4 +1,4 @@
-import { celRecipes } from './cel'
+import { drawingRecipes } from './drawing'
 import type { ReelScene } from './reels'
 import { cascade, dissolve, shoot } from './shoot'
 
@@ -54,7 +54,7 @@ export const retroTour: ReelScene[] = [
     'The miller has gone. The wheel still turns, and somebody has lit the lamps along the pier.',
     'Cloister at dusk',
     {
-      ...celRecipes['EGA quest'],
+      ...drawingRecipes['EGA quest'],
       terrainSeed: 447,
       theme: 'Windows 3.1',
       sky: 'Sunlight',
@@ -117,7 +117,7 @@ export const retroTour: ReelScene[] = [
     'The little inspection station has one customer. Jupiter is still waiting for clearance.',
     'Stone radio',
     {
-      ...celRecipes['EGA quest'],
+      ...drawingRecipes['EGA quest'],
       terrainSeed: 974,
       theme: 'PC/GEOS',
       region: 'Frozen moon',
@@ -189,7 +189,7 @@ export const retroTour: ReelScene[] = [
     'The two shells of the orrery frame a tiny sun. Watch the rings turn against the bands of violet sky.',
     'Signal garden',
     {
-      ...celRecipes.Inventor,
+      ...drawingRecipes.Inventor,
       terrainSeed: 864,
       theme: 'Windows NT 4.0',
       bed: 'Obsidian',
@@ -248,7 +248,7 @@ export const retroTour: ReelScene[] = [
     'A luminous mesh climbs the steps of a pyramid. Its lines break up in the ripples of a green pool.',
     'Tape dub',
     {
-      ...celRecipes.Inventor,
+      ...drawingRecipes.Inventor,
       terrainSeed: 386,
       theme: 'Mac OS 8',
       region: 'Pyramids',
@@ -295,7 +295,7 @@ export const retroTour: ReelScene[] = [
     'The camera banks into a canyon of color. Neon signs pulse above the spillway.',
     'Split horizon',
     {
-      ...celRecipes['Polygon pop'],
+      ...drawingRecipes['Polygon pop'],
       terrainSeed: 615,
       theme: 'Atari ST',
       cityTowers: 26,
@@ -360,7 +360,7 @@ export const retroTour: ReelScene[] = [
     'A spinning ball skips across a checkerboard. The pattern turns with the ball and stays put under the water.',
     'IDM',
     {
-      ...celRecipes['Polygon pop'],
+      ...drawingRecipes['Polygon pop'],
       terrainSeed: 677,
       theme: 'Amiga Workbench',
       opening: 3,

@@ -4,13 +4,21 @@ import type { Settings } from './settings'
 export const drawingLooks = [
   'DOS adventure',
   '80s cartoon',
-  'Anime cel',
-  'Modern anime',
+  'Anime',
   'Wet-on-wet oils',
   'SGI VRML',
   '80s CGI',
 ] as const
-export const cel = defineDials({
+export const drawing = defineDials({
+  celEra: [
+    52,
+    'Anime · cel to digital',
+    0,
+    100,
+    1,
+    '%',
+    'In Anime, slide from warm painted cels with dense ink to cool shadows, colored lines and luminous edges. The other paint controls stay independent.',
+  ],
   celSteps: [
     4,
     'Cel shadow levels',
@@ -396,7 +404,7 @@ export const cel = defineDials({
     'Lock the projection of model vertices to a 320-line grid.',
   ],
 })
-export const celRecipes: Record<string, Partial<Settings>> = {
+export const drawingRecipes: Record<string, Partial<Settings>> = {
   'EGA quest': { look: 'DOS adventure' },
   'Saturday morning': {
     look: '80s cartoon',
@@ -410,7 +418,8 @@ export const celRecipes: Record<string, Partial<Settings>> = {
     celSat: 1.38,
   },
   'Cel negative': {
-    look: 'Anime cel',
+    look: 'Anime',
+    celEra: 0,
     celSteps: 4,
     celLine: 0.88,
     celRate: 8,
@@ -422,7 +431,8 @@ export const celRecipes: Record<string, Partial<Settings>> = {
     celLightHue: 44,
   },
   'Night train': {
-    look: 'Modern anime',
+    look: 'Anime',
+    celEra: 100,
     celLightHue: 194,
     celShadeHue: 264,
     celHue: 233,
@@ -464,8 +474,9 @@ export const celRecipes: Record<string, Partial<Settings>> = {
     vrFog: 0.09,
   },
 }
-export function celUniforms(s: Settings) {
+export function drawingUniforms(s: Settings) {
   const rad = Math.PI / 180
+  const digital = s.look === 'Anime' ? s.celEra / 100 : 0
   return [
     s.celSteps,
     s.celShadow,
@@ -487,6 +498,11 @@ export function celUniforms(s: Settings) {
     s.celPunch,
     s.celLightHue * rad,
     s.celPrint,
+    // Digital mix, shadow tint, line reflectance and rim strength.
+    digital,
+    0.46 + 0.35 * digital,
+    0.084 + 0.106 * digital,
+    0.36 + 0.48 * digital,
     s.egaLines,
     s.egaAspect,
     s.egaMix,

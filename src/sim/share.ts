@@ -84,7 +84,8 @@ export async function tourURL(tour: Tour, base = playSite) {
 }
 export async function readTour(hash: string): Promise<Tour> {
   if (hash.startsWith('#t=')) {
-    const tour = tours.find((t) => entryCode(t.name) === hash.slice(3))
+    const code = hash === '#t=3yus5b' ? entryCode('Light in Transit') : hash.slice(3)
+    const tour = tours.find((t) => entryCode(t.name) === code)
     if (!tour) throw invalid()
     return tour
   }
@@ -159,13 +160,17 @@ export async function readShare(hash: string) {
   const index = presets.findIndex((p) => p.name === name)
   const rig = new CameraRig(),
     sim = new Simulation()
-  const scene = JSON.parse(sceneJSON(patched(index, patch), rig, sim, index))
+  const settings = patched(index, patch)
+  const scene = JSON.parse(sceneJSON(settings, rig, sim, index))
   const json = JSON.stringify({
     ...scene,
     crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
     camera,
     physics: { ...scene.physics, time, signalTime, riverTravel, paused, transit: transit ?? null, airMotion },
   })
-  restoreScene(json, rig, sim)
+  const restored = restoreScene(json, rig, sim)
+  if (settings.look !== restored.settings.look) {
+    return JSON.stringify({ ...JSON.parse(json), settings: restored.settings })
+  }
   return json
 }

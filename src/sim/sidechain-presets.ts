@@ -1,3 +1,4 @@
+import { visualizers } from './visualizer'
 import type { Parameter, Settings } from './settings'
 import type { ChainDesign } from './sidechain'
 
@@ -35,6 +36,7 @@ export const voicePreset: ChainPreset = {
 // A preset changes only the detector. The suggested connections take a
 // separate action, so auditioning another response keeps the same destinations.
 export const chainPresets: readonly ChainPreset[] = [
+  ...visualizers,
   {
     name: 'Kick',
     description: 'Catch the thump of the bass drum while steady bass notes recede.',

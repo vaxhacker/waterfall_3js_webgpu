@@ -1,3 +1,4 @@
+import { beginCopy } from './clipboard'
 import { angleOfView } from '../sim/lens'
 import dialogStyles from './styles/dialog.css'
 import studioStyles from './styles/studio.css'
@@ -60,26 +61,31 @@ export class SceneStudio extends LitElement {
     return JSON.stringify(scene, null, scene.physics?.bodies?.length > 100 ? 0 : 2)
   }
   private async copyLink() {
+    const current = beginCopy()
     let url: string
     try {
       url = await shareURL(this.editor.value, location.protocol === 'file:' ? playSite : location.href)
     } catch {
+      if (!current()) return
       this.status = 'Check the scene JSON before sharing.'
       return
     }
+    if (!current() || !this.dialog.open) return
     this.link = url
     this.requestUpdate()
     try {
       await navigator.clipboard.writeText(url)
-      this.status = 'Scene URL copied.'
+      if (current()) this.status = 'Scene URL copied.'
     } catch {
       await this.updateComplete
+      if (!current()) return
       this.renderRoot.querySelector<HTMLInputElement>('.url')?.select()
       this.status = 'Press Ctrl+C or ⌘C to copy the link.'
     }
   }
   private link = ''
   private async copy() {
+    beginCopy()
     try {
       await navigator.clipboard.writeText(this.editor.value)
       this.status = 'Scene copied.'
@@ -339,8 +345,9 @@ export class SceneStudio extends LitElement {
         <button @click=${this.copyLink}>Copy URL</button>
         <button @click=${this.copy}>Copy JSON</button>
         <button
-          title="Copy the rendered image (Shift+C). Use Save PNG to keep embedded scene data."
+          title="Copy just the picture for chat (Shift+C). Use C to save the full size with scene data."
           @click=${async () => {
+            this.status = 'Preparing PNG…'
             this.status = await this.copyFrame()
           }}
         >

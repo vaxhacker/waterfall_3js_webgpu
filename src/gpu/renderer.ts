@@ -80,13 +80,13 @@ import { stationArtUniforms } from '../sim/transit-station'
 import stationArtShader from './transit-station.wgsl'
 import { sunsUniforms } from '../sim/suns'
 import sunsShader from './suns.wgsl'
-import celShader from './cel.wgsl'
-import { drawingLooks } from '../sim/cel'
+import drawingShader from './drawing.wgsl'
+import { drawingLooks } from '../sim/drawing'
 import printShader from './printmaking.wgsl'
 import { printmakingUniforms } from '../sim/printmaking'
 import { maskUniforms } from '../sim/mask'
 import maskShader from './mask.wgsl'
-import { celUniforms } from '../sim/cel'
+import { drawingUniforms } from '../sim/drawing'
 import { syrupUniforms } from '../sim/syrup'
 import { evergreenUniforms } from '../sim/evergreen'
 import { airjetUniforms } from '../sim/airjet'
@@ -229,7 +229,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     return kitchen
   }
   const surface = shader('Refraction', landingShader + pool),
-    grade = shader('Optics', illumination + desktop + idleShader + printShader + celShader + post)
+    grade = shader('Optics', illumination + desktop + idleShader + printShader + drawingShader + post)
   function pipeline(
     module: GPUShaderModule,
     vs: string,
@@ -1377,7 +1377,7 @@ export class Renderer {
         ...sunsUniforms(s),
         ...printmakingUniforms(s),
         ...maskUniforms(s),
-        ...celUniforms(s),
+        ...drawingUniforms(s),
         ...syrupUniforms(s),
         ...sheetUniforms(s, this.miniature),
         ...evergreenUniforms(s),

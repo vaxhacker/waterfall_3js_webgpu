@@ -127,7 +127,8 @@ struct Globals {
   stars:array<vec4f,6>,
   mono:vec4f,monoCurve:vec4f,monoColor:vec4f,engrave:vec4f,engraver:vec4f,cut:vec4f,plates:vec4f,offsetInk:vec4f,glowInk:vec4f,inkBreak:vec4f,diagram:vec4f,engraved:vec4f,
   carving:vec4f,patina:vec4f,
-  cel:vec4f,celLine:vec4f,celFilm:vec4f,celBack:vec4f,celEdge:vec4f,ega:vec4f,adventure:vec4f,brush:vec4f,knife:vec4f,canvas:vec4f,workstation:vec4f,wire:vec4f,vrSky:vec4f,modeler:vec4f,
+  cel:vec4f,celLine:vec4f,celFilm:vec4f,celBack:vec4f,celEdge:vec4f,celResponse:vec4f,
+  ega:vec4f,adventure:vec4f,brush:vec4f,knife:vec4f,canvas:vec4f,workstation:vec4f,wire:vec4f,vrSky:vec4f,modeler:vec4f,
   syrup:vec4f,coiling:vec4f,sugar:vec4f,
   brinkLight:vec4f,breakup:vec4f,breakupFlow:vec4f,raft:vec4f,rebound:vec4f,
   fir:vec4f,cone:vec4f,needles:vec4f,
@@ -151,7 +152,10 @@ const FANTASY = 6.;
 const N64 = 9.;
 const GUILD = 10.;
 const PULSE = 11.;
-const VRML = 17.;
+const CARTOON = 13.;
+const ANIME = 14.;
+const OILS = 15.;
+const VRML = 16.;
 fn syrupPhase(id:f32)->f32{return select(0.,1.,id==1.||id==15.||id==16.);}
 // Green optical depth per reference cell. The red and blue bands
 // approximate amber pigments. Maple transmission is independent of drag.
@@ -178,7 +182,7 @@ fn syrupBend(t:f32,seed:f32)->vec2f{
   return g.sugar.w*(vec2f(.21,.12)*g.syrup.w*wave*t+radius*vec2f(cos(coil),sin(coil)));
 }
 fn isEffluent(id:f32)->bool{return id==13.||id==14.;}
-const POLYGON = 18.;
+const POLYGON = 17.;
 fn modelView()->bool{return g.style.x==VRML||g.style.x==POLYGON;}
 fn raster()->vec2f {
   let height=min(g.screen.y,g.game.x);

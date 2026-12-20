@@ -17,7 +17,7 @@ import { transitBank } from './transit-station'
 import { solarBank } from './suns'
 import { printBank } from './printmaking'
 import { maskBank } from './mask'
-import { celBank } from './cel'
+import { drawingBank } from './drawing'
 import { syrupBank } from './syrup'
 import { pineBank } from './evergreen'
 import { airBank } from './airjet'
@@ -82,7 +82,7 @@ const tabHelp = {
   World: 'Set the landscape, sky, weather, plants, animals and lights.',
   Motion: 'Choose a camera path and animate the wind, leaves and waves.',
   LFO: 'Design four repeating signals. Use the wave button beside a slider to connect one.',
-  Sound: 'Make sound or use the microphone to animate the scene in silence.',
+  Sound: 'Make sound or use a tab, microphone, audio file or water impacts to animate the scene.',
   Render: 'Adjust materials, color, lens, film effects, quality and the interface theme.',
 }
 const oilBase = { liquid: 'Oil' } as const
@@ -192,6 +192,19 @@ export class FlowInspector extends SettingsPanel {
     if (this.query.trim() || this.favorites) return this.renderResults()
     if (this.tab === 'Quick')
       return html`
+        ${
+          Object.values((this.base ?? this.settings).routes).some((mask) => mask & 16)
+            ? html`<button
+                class="replay"
+                aria-description="This scene follows an input. Choose tab audio, a microphone, a file or the simulation."
+                @click=${() => {
+                  this.tab = 'Sound'
+                  this.micPanel = true
+                  this.search()
+                }}
+              >Open audio visualizer</button>`
+            : nothing
+        }
         ${this.control('liquid')} ${this.sliders('flow', 'spray')} ${this.control('sky')}
         ${this.sliders('mist', 'timeScale')}
         ${this.group('Scene recipe', () => html`<scene-recipe .settings=${this.base ?? this.settings} .pins=${this.pins}></scene-recipe>`)}
@@ -210,12 +223,12 @@ export class FlowInspector extends SettingsPanel {
           </button>
           <button
             aria-pressed=${this.micPanel}
-            aria-description="Open the silent sidechain. Connect mic to request access."
+            aria-description="Choose tab audio, a microphone, a file or a signal from the simulation."
             @click=${() => {
               this.micPanel = true
             }}
           >
-            Mic visualizer
+            Audio visualizer
           </button>
         </div>
         ${
@@ -373,7 +386,7 @@ export class FlowInspector extends SettingsPanel {
       ${this.control('look')} ${this.settings.look === 'Voxel' ? this.sliders('blockSize') : ''}
       ${['Medieval', 'Comic ink', 'N64', 'Pulse', 'Guild classic'].includes(this.settings.look) ? html`<texture-studio .settings=${this.settings} .pins=${this.pins}></texture-studio>` : ''}
       ${this.group('Monochrome & ink', () => html`<parameter-bank .bank=${printBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-      ${this.group('Animation, oils & VRML', () => html`<parameter-bank .bank=${celBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+      ${this.group('Animation, oils & VRML', () => html`<parameter-bank .bank=${drawingBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Color studio', () => html`<color-studio .settings=${this.settings} .pins=${this.pins}></color-studio>`)}
       ${this.group('Light & time', () => html`<optical-controls .settings=${this.settings} .pins=${this.pins}></optical-controls>`)}
       ${this.group('Material finish', () => this.sliders('surfaceHue', 'surfaceColor', 'surfaceContrast', 'surfaceFinish', 'textureScale', 'relief', 'microDetail'))}

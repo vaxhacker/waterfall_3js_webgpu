@@ -1,4 +1,4 @@
-import { celRecipes } from './cel'
+import { drawingRecipes } from './drawing'
 import type { ReelScene } from './reels'
 import { cascade, dissolve, shoot } from './shoot'
 
@@ -41,17 +41,18 @@ const draw = shoot(
     celTooth: 0.17,
     celInkBleed: 0.07,
   },
-  ['Light Through Cels', 'cel animation', 'animated background', 'illustration'],
+  ['Light in Transit', 'animation', 'painted backgrounds', 'illustration'],
 )
 
-export const celTour: ReelScene[] = [
+export const lightTour: ReelScene[] = [
   draw(
     'Parrot Patrol',
     'I · Saturday morning',
     'Scarlet wings cut across a turquoise cove. The birds fly faster than the painted clouds can move.',
     'Poolside VHS',
     {
-      ...celRecipes['Saturday morning'],
+      ...drawingRecipes['Saturday morning'],
+      fallThickness: 0.148,
       terrainSeed: 216,
       theme: 'Lagoon',
       backdrop: 'Open fields',
@@ -119,7 +120,8 @@ export const celTour: ReelScene[] = [
     'The giant watches the stream with turquoise eyes. Stone steps climb the hillside behind its cheeks.',
     'Amber circuit',
     {
-      ...celRecipes['Saturday morning'],
+      ...drawingRecipes['Saturday morning'],
+      fallThickness: 0.162,
       terrainSeed: 508,
       theme: 'Amber',
       sky: 'Sunset',
@@ -199,7 +201,7 @@ export const celTour: ReelScene[] = [
     'A red trolley runs out across the ice. Far above the rails a planet turns under its rings.',
     'Split horizon',
     {
-      ...celRecipes['Cel negative'],
+      ...drawingRecipes['Cel negative'],
       terrainSeed: 109,
       theme: 'Orchid',
       region: 'Frozen moon',
@@ -274,7 +276,7 @@ export const celTour: ReelScene[] = [
       tintStoneAmount: 22,
     },
     dissolve(23, 4),
-    ['1990s', '90s anime', 'anime cel', 'OVA', 'science fiction', 'space', 'trolley'],
+    ['1990s', '90s anime', 'traditional cel', 'OVA', 'science fiction', 'space', 'trolley'],
   ),
   draw(
     'A Lantern in the Rain',
@@ -282,7 +284,8 @@ export const celTour: ReelScene[] = [
     'A little lantern burns at the water’s edge. In the reeds, fireflies answer with a much smaller light.',
     'River lanterns',
     {
-      ...celRecipes['Cel negative'],
+      ...drawingRecipes['Cel negative'],
+      fallThickness: 0.147,
       terrainSeed: 425,
       theme: 'Canopy',
       region: 'Bamboo grove',
@@ -350,7 +353,7 @@ export const celTour: ReelScene[] = [
       tintWaterAmount: 28,
     },
     dissolve(23, 4),
-    ['1990s', '90s anime', 'anime cel', 'rain', 'lantern', 'fireflies'],
+    ['1990s', '90s anime', 'traditional cel', 'rain', 'lantern', 'fireflies'],
   ),
   draw(
     'The Ghost Line',
@@ -358,7 +361,7 @@ export const celTour: ReelScene[] = [
     'Lit windows race across a gap in the skyline. The light from the viaduct runs in ribbons down the water.',
     'Night relay',
     {
-      ...celRecipes['Night train'],
+      ...drawingRecipes['Night train'],
       terrainSeed: 775,
       theme: 'Liquid neon',
       sky: 'Moonlight',
@@ -421,7 +424,7 @@ export const celTour: ReelScene[] = [
       fillColor: 0.98,
     },
     dissolve(24, 4),
-    ['modern anime', 'city lights', 'sky train', 'neon', 'moon'],
+    ['anime', 'digital', 'city lights', 'sky train', 'neon', 'moon'],
   ),
   draw(
     'Tide at Daybreak',
@@ -429,7 +432,7 @@ export const celTour: ReelScene[] = [
     'The lighthouse keeps its last watch as sunlight reaches the pool. Gold flecks spin through the spray.',
     'Returning light',
     {
-      ...celRecipes['Night train'],
+      ...drawingRecipes['Night train'],
       terrainSeed: 176,
       theme: 'Aero glass',
       sky: 'Sunset',
@@ -499,6 +502,6 @@ export const celTour: ReelScene[] = [
       bloom: 17,
     },
     dissolve(26, 5),
-    ['modern anime', 'sunrise', 'lens flare', 'lighthouse', 'gold'],
+    ['anime', 'digital', 'sunrise', 'lens flare', 'lighthouse', 'gold'],
   ),
 ]
