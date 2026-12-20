@@ -8,7 +8,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | --- | --- | --- |
 | 1.1.3 | Device caps, macros, smoother A/B and scene changes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7af589a) |
 | 1.1.4 | Music sensitivity, main toolbar and interaction fixes | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ec30700) |
-| 1.2 | Water, optics, studio mixer, art and performance | Matched renders, sound levels, release tests and automatic device fitting |
+| 1.2 | Water, optics, studio mixer, art and performance | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) |
 | 1.2.1 | Motion quality and high-resolution Photo mode | Sampling, tile boundaries, cancellation and PNG recovery |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | Test the shared controls on both sides of A/B, hard timing bounds and reversible edits |
 | 1.4 | Weather, underwater camera and remaining scene studies | Long runs, physical continuity and cost at laptop limits |
@@ -29,7 +29,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 [Technical audit](docs/TEST-AUDIT.md) · [Audio measurements](docs/audio/QA.md) · [Tour playback](docs/audio/TOURS.md) · [Architecture](docs/architecture/README.md)
 
-### Verified in development
+### Verified in 1.2.0
 
 - [x] Compare the new conductor reflectance in the shader to the CPU across 20,480 cases. Maximum power difference was 0.00000028 with software WebGPU. Verify the public mercury controls and both bow angles in Live Equations.
 - [x] Cast three refracted solar bands into the pool. Verify the single-ray fallback on Low, the disabled path and the color peaks on the GPU.
@@ -68,7 +68,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Add automatic device tuning, conservative startup, timing samples after warmup, stable resolution changes, saved manual overrides, and **Recheck**. Honor Battery, Laptop, Balanced and Unrestricted.
 - [x] Confirm native bypass and one spatial pass across A/B reversals with preserved simulation buffers. Test 50% reconstruction on an HDR ramp, fine impulse, diagonal edge and constant fields.
 - [x] Compare native and lower-resolution WebGPU rendering with edge reconstruction and sharpening. Check leaves, spray, contrast, motion, UI clarity and output size. Keep the native path.
-- [ ] Publish source-linked architecture diagrams, test audit, frame studies, updated controls, gallery, license and release evidence. Verify Pages.
+- [x] Publish architecture diagrams, the test audit, frame studies, controls, gallery, license and release evidence. [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949) passed. All 43 hosted files, the root and the light start matched build `93e2d4a1fd45b23a`.
 
 ## 1.2.1 • Image quality and Photo
 

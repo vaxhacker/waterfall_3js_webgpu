@@ -99,7 +99,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 
 [Julia After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe) uses the fractal controls directly. Start in [A Vein of Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gibyr), open **Render → Julia set**, and move the trap width, rotation and light. The demoscene selector can stay off.
 
-[![Mystify lines, Qix, a city of lit windows, tesseracts, soap bubbles and interference patterns](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
+[![An aquarium, a ringed planet, a city of lit windows, tesseracts, soap bubbles and interference patterns](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
 
 [Idle Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4) runs eight screensaver studies. [Worlds on a Wire](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3) visits the early 3D web. [Disk Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=140cx1i) goes back to adventure games, checkerboards and early CGI. Finish with the slow sound design of [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) or the [Committees of Manitoba](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1q35x5v).
 

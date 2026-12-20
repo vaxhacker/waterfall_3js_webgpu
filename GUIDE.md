@@ -404,7 +404,7 @@ Use **Render** to stack these stages. Color and display effects stay out of the 
 
 [![Eight desktop experiments with colour cycles and tesseracts](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
 
-Try **World → Classic screensavers** to combine lines, thin-film bubbles, interference, flying toasters and a projected four-dimensional cube. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
+Try **World → Classic screensavers** to combine tesseracts, thin-film bubbles, interference, flying toasters and star trails. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
 
 | Windows 3.11 | Amiga Workbench | Mac OS X Aqua |
 | --- | --- | --- |

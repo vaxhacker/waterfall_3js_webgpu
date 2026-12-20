@@ -6,7 +6,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Maintenance
 
-- [x] **1.2 candidate**. Run the [independent regression audit](docs/TEST-AUDIT.md) and [sound review](docs/audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](docs/TEST-AUDIT.md) and [sound review](docs/audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
 
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 

@@ -15,7 +15,7 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 - [x] [Compare native rendering](PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
 - [x] [Document scene state, rendering and audio](docs/architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
 - [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](docs/audio/QA.md) explains the measurement method.
-- [ ] Run the final build and check the deployed site against its file list.
+- [x] Publish [1.2.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) and [Pages build](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949). Cold start, update deferral and reload recovery passed in Chrome. The release matched all 43 files and both entry URLs, including the lightweight start.
 
 ## Maintenance updates
 
