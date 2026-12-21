@@ -1,9 +1,10 @@
 import { closeFocus, extensionLoss, reproduction } from './close-focus'
-import type { Settings } from './settings'
+import type { Parameter, Settings } from './settings'
 
 export const lensDefaults = {
   ...closeFocus.defaults,
   lensMm: 0,
+  followFocus: false,
   exposureLink: 0,
   exposureTime: 125,
   neutralDensity: 0,
@@ -17,6 +18,8 @@ export const lensControls = {
 } as const
 export const lensAdvice = {
   ...closeFocus.advice,
+  followFocus:
+    'Keep the camera target sharp through zooms and dolly moves. Passing spray cannot steal focus. Manual restores the saved distance and sweep.',
   lensMm:
     'Pick a physical focal length or set zero to return to the field of view dial. Longer lenses magnify the center of the shot.',
   exposureLink:
@@ -26,6 +29,31 @@ export const lensAdvice = {
   neutralDensity:
     'Darken the image with a neutral density filter. Each stop halves the light without changing the depth of field.',
 }
+export const lensKeys = [
+  'fStop', 'lensMm', 'focus', 'followFocus', 'fov', 'sensor', 'aperture', 'bokeh',
+  'blades', 'roundIris', 'irisAngle', 'stretchLens', 'tiltFocus', 'focusPull', 'pullRate',
+  'exposureTime', 'exposureLink', 'neutralDensity', 'macroRatio', 'macroRail', 'macroFocus',
+  'macroStack', 'macroSweep', 'macroVignette', 'macroComp',
+] as const satisfies readonly (keyof Settings)[]
+
+const framing = ['frameRadius','frameX','frameY','frameZ','frameYaw','framePitch'] as const
+
+/** Restore one deck's optics without replacing the scene, simulation, mix or
+ * unrelated mappings. A lingering lens LFO can otherwise re-zoom on the next tick. */
+export function resetCameraSettings(s: Settings, authored: Settings): Settings {
+  const result: Settings = { ...s, routes:{...s.routes},routeAmounts:{...s.routeAmounts},routeRanges:{...s.routeRanges}, path:'Manual', roll:0, inverted:false }
+  function copy<K extends keyof Settings>(key: K) { result[key] = authored[key] }
+  for(const key of [...lensKeys, ...framing]) copy(key)
+  const targets: Parameter[] = [...lensKeys.filter(key => key !== 'followFocus'), 'roll']
+  for(const bank of ['routes', 'routeAmounts', 'routeRanges'] as const) {
+    for(const key of targets){
+      delete result[bank][key]
+      if(key !== 'roll' && authored[bank][key] !== undefined) Object.assign(result[bank], {[key]: authored[bank][key]})
+    }
+  }
+  return result
+}
+
 type Lens = Pick<Settings, 'sensor' | 'lensMm' | 'fov'>
 export function focalLength(s: Lens) {
   return s.lensMm > 0 ? s.lensMm : s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
@@ -41,13 +69,13 @@ export function lensExposure(s: Settings) {
   const loss = s.macroRatio ? extensionLoss(s, focalLength(s)) * (1 - s.macroComp / 100) : 0
   return s.exposure - s.neutralDensity - loss + (stops * s.exposureLink) / 100
 }
-export const primeKit = [14, 20, 24, 28, 35, 50, 58, 85, 100, 135, 150, 200, 300, 400].map((lensMm) => ({
-  name: lensMm + ' mm',
+export const primeKit = [14, 20, 24, 28, 35, 50, 55, 58, 85, 100, 135, 150, 200, 300, 400].map((lensMm) => ({
+  name: `${lensMm} mm`,
   patch: { lensMm },
   description: `Set a ${lensMm} mm ${lensMm < 35 ? 'wide-angle' : lensMm < 70 ? 'standard' : 'telephoto'} lens. Keep the current sensor, focus and iris.`,
 }))
-export const irisKit = [0.95, 1.4, 1.8, 2, 2.8, 4, 5.6, 8, 11, 16, 22].map((fStop) => ({
-  name: 'ƒ/' + fStop,
+export const irisKit = [0.95, 1.2, 1.4, 1.8, 2, 2.8, 4, 5.6, 8, 11, 16, 22].map((fStop) => ({
+  name: `ƒ/${fStop}`,
   patch: { fStop },
   description:
     'Set the aperture to f/' +

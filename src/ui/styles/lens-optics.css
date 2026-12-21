@@ -1,0 +1,87 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+.optics {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 100%;
+}
+.front {
+  width: min(100%, 242px);
+  margin: auto;
+  border-radius: 50%;
+  box-shadow: 1px 8px 12px -3px #020304c2;
+}
+svg { display: block; width: 100%; }
+figure {
+  margin: 0;
+  min-width: 0;
+  color: #dce7e1;
+  font: 12px/1.2 Arial, sans-serif;
+  background:
+    linear-gradient(147deg, #777d7060 0%, transparent 23%),
+    radial-gradient(ellipse, #243736 0%, #101817 90%);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #070907, 0 1px 0 2px #686862, 0 -1px 0 2px #151511,
+    inset 0 1px 6px 1px #000c;
+}
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px;
+  padding: 9px 11px 4px;
+  color: #b8cdc5;
+}
+figcaption b {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  color: #fcf3d8;
+}
+.section {
+  max-height: 158px;
+}
+.readings {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 4px 3px 9px;
+  text-align: center;
+}
+output {
+  color: #b7c8c1;
+  font-size: 11px;
+  border-left: 1px solid #68797570;
+}
+output:first-child { border: 0; }
+output b {
+  display: block;
+  padding-top: 2px;
+  color: #ffd098;
+  font: 600 clamp(12px, 2.45cqi, 15px)/1.1 ui-monospace, monospace;
+  white-space: nowrap;
+}
+output:first-child b { color: #93e5dc; }
+output:last-child b { color: #ffe3bc; }
+@container (width < 540px) {
+  .optics { gap: 6px; }
+  figcaption { padding: 7px 7px 2px; font-size: 11px; }
+  figcaption b { font-size: 10px; letter-spacing: .06em; }
+  .readings { padding-bottom: 6px; }
+}
+@container (width < 445px) {
+  .optics { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .front { width: min(87%, 220px); }
+  .section { max-height: 150px; }
+}
+@media (forced-colors: active) {
+  svg { forced-color-adjust: none; }
+  figure { border: 1px solid CanvasText; }
+}

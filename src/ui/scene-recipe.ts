@@ -6,7 +6,7 @@ import { pathFor } from './paths'
 import controlStack from './styles/control-stack.css'
 import styles from './styles/scene-recipe.css'
 
-const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer', 'Sound', 'LFO']
+const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer', 'Sound', 'Apps']
 const section = (field: EditableKey) => pathFor(field).split(' › ')[0] ?? 'Simulation'
 const chunk = 16
 

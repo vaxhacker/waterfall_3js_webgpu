@@ -70,7 +70,9 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
 
 test('Skybox search has one owner per control and preserves existing World keywords', () => {
   const app = 'Apps › SKYYB0X1000'
-  const keys = [...skyKeys, ...iceKeys, ...galaxyKeys, ...companionKeys, ...digitalKeys]
+  const keys = [...imageKeys, 'sky', ...airKeys, ...iceKeys, ...galaxyKeys, ...digitalKeys]
+  for (const key of [...sunKeys.slice(1), ...companionKeys])
+    assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)),['orrery'], key)
   assert.deepEqual([...m.skyboxKeys].sort(), keys.sort())
   for (const key of m.skyboxKeys) {
     const owners = Object.values(m.instruments).filter((spec) => spec.keys.includes(key))

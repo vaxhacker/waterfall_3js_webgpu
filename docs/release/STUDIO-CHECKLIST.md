@@ -6,6 +6,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Current 1.4 preview review
 
+- [ ] Орбита in Apps under System. Move tempo, swing and tuning off Master. Master keeps sound processing. Show BPM as a reading.
+- [ ] Return A Echo. A compact tape delay head panel in the style of PSP Audioware, with a live timing view.
+- [ ] Return B Reverb. 1980s Lexicon-style cream remote, red LED register, tactile fader bank. Check with live impulses and tails.
+- [ ] Inspect every dropdown for meaningful previews. Reuse choices, hover and keyboard previews, commit only by selection.
+
+
 - [ ] Publish the tested preview, verify the Pages version and check the fresh and returning paths.
 - [ ] Performance opens on graphics, with tests separate. Honor manual choices, recover from a slow start and recognize faster desktops.
 - [ ] Put the loop pattern and selectable range directly on A/B. Preserve travel, delay, direction, tight ranges and round trips.
@@ -14,7 +20,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Share the rack with Apps, with a collapsible horizontal strip and a compact mixer. Keep one digital meter per strip.
 - [ ] Clock and Tuning with Soviet space program Nixies, a Dangerous Music style mastering limiter with calibrated reduction and four Eurorack LFO panels with linked scopes.
 - [ ] Textures with an early Reaktor panel, live material preview and useful controls for each mode.
-- [ ] Review Droplets using direct manipulation, immediate scale feedback and contextual visibility.
+- [x] Droplets. Label the four direct shape handles, double-click each to reset, show their current values, link dials to the loupe, make inactive controls visibly dormant. Passed Chrome interaction checks and 39 layout combinations.
 - [ ] K0LORS in Apps, adjacent Mixer and Input, and desktop display settings checked against live windows.
 - [ ] Match manual positions when starting the Orrery. Check dual suns, independent moons, reef and lunar scenes.
 - [ ] LENS focus modes, Growroom foliage, pond frogs, rock contact stability, laminar flow and spray shaping.
@@ -77,8 +83,19 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Give EQ and Echo original studio hardware finishes after the PSP Audioware study. Use the same gestures for related controls.
 - [ ] Reverb as a 1980s remote with small faders. Glue as a mastering compressor. Clock and tuning as a Soviet Nixie clock.
 - [ ] Give Field Recorder visible loop endpoints, draggable region, forward, reverse and alternating playback, attack, release and seam crossfade. Playback stays opt-in.
-- [ ] Give Tiny Acid a punk hazard faceplate. Refine Divine Moment of Truth with restrained optical patterning. Give Spirit Box an occult radio dial and Fire a signal-driven flame.
-- [ ] Test every color parameter against actual rendering. Replace percentage groups and clipboard shortcuts with direct edits on a selected material. Show live coverage while setting limits.
+- [ ] Tiny Acid. Model the physical controls on the Behringer TD‑3 family. Keep the existing generative sound, tactile tuning, cutoff, resonance, envelope, decay, accent and pattern controls.
+- [ ] Divine Moment of Truth. Psychedelic optical geometry that responds to the actual carrier and modulation. Preserve controls and routes.
+- [ ] SP1R1TB0X. An original occult field receiver with a functional scan scale and live interference display. Verify on its own and in Mixer.
+- [ ] Fire. Show a live signal-driven flame in the instrument.
+- [ ] K0LORS. **Remove the Mask page, range masks, coverage controls, percentage groups, and copy/paste shortcuts from editing.** Preserve old scenes safely. One material at a time. Wax crayon palette with custom color, immediate feedback and stable restore.
+- [ ] Verify rendered pixels for Water, Sky and isolated material restoration. Check palette, EQ, touch and all themes independently.
+- [ ] Shared graphical Equalizer. Remove the Parametric label and any duplicate EQ selectors. One high-resolution live graph in the rack for every strip including Master. Direct bands, solo, Mid/Side, a compact preset menu, active signal and trim.
+- [ ] Previews in Add effect and useful visual dropdowns. Hover and key navigation must never make changes, start playback, or enable audio. Keep ordinary technical selectors simple.
+- [ ] Design previews for Shape, Profile, Waterfall, Ribbons, Direction and Nozzle. Use the sheet model, measurement lines and live wireframe. Commit only an explicit choice.
+- [ ] R and Reset view in LENS restore scene framing, optics and focus. Shift+R gives a wide view even in a macro scene. Preserve non-camera edits and modulations.
+- [x] Display the same package version in the initial loader, upgraded loader and Help. Verified before and after application startup in Chrome.
+- [ ] Plum Receiver. Rebalance and review fresh audio and the handoff from Pocketful of Sun through to Maple After Rain.
+
 - [ ] Audit quiet, blocked and ineffective controls across audio, simulation and rendering. Record evidence and gaps per subsystem.
 - [ ] Laminar jets, breakup depth, intermittent flow and shaped spray with shared travel time and gravity.
 

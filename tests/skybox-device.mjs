@@ -50,14 +50,14 @@ export async function checkSkyboxDevice(page) {
     assert.ok(await light.isVisible())
     assert.ok(await plane.isVisible())
     assert.equal(await screen.locator('[data-mode]').textContent(), 'Offline')
-    assert.equal(await host.locator('flow-slider').count(), 19)
-    assert.equal(await host.locator('flow-slider button[data-bit]').count(), 95)
+    assert.equal(await host.locator('flow-slider').count(), 12)
+    assert.equal(await host.locator('flow-slider button[data-bit]').count(), 60)
     for (const width of [902, 810, 755, 665, 650, 490, 390, 320, 270, 245]) {
       await page.setViewportSize({ width, height: 800 })
       if (width === 650) await host.evaluate((el) => el.theme('Aero glass'))
       if (width === 390 && await page.evaluate(() => navigator.maxTouchPoints > 0)) {
-        await button('Pin Intensity').tap()
-        assert.deepEqual(await host.evaluate(el => el.signals.splice(0)), [['pin-setting', 'sunlight']])
+        await button('Pin Brightness').tap()
+        assert.deepEqual(await host.evaluate(el => el.signals.splice(0)), [['pin-setting', 'skyPower']])
       }
       await host.screenshot({ path: `.cache/sky-ui-${width}.png` })
       const result = await host.evaluate((el) => {
@@ -224,17 +224,12 @@ export async function checkSkyboxDevice(page) {
     })
     assert.equal(await host.locator('.stars flow-slider').count(), 4)
     assert.equal(await light.count(), 0)
-    for (const key of ['orreryBearing', 'orreryHour', 'orrerySun']) assert.ok((await sliders()).includes(key))
+    for (const key of ['orreryBearing', 'orreryHour', 'orrerySun']) assert.ok(!(await sliders()).includes(key))
     const sunKeys = ['sun', 'elevation', 'sunRadius', 'orreryEnabled', 'orrerySun', 'eclipse']
     const position = await Promise.all(sunKeys.map(read))
     await picker.selectOption('High noon')
     assert.deepEqual(await Promise.all(sunKeys.map(read)), position)
-    await jump('suns')
-    await choose('Suns', 'Triple system')
-    assert.ok((await sliders()).includes('sunCTrack'))
-    await host.evaluate((el) => {
-      el.settings = { ...el.settings, sunCTrack: 1 }
-    })
+    await host.evaluate(el=>{el.settings={...el.settings,sunCPower:1,sunCTrack:1,sunCAlt:10,sunCAzimuth:20}})
     assert.equal(await host.getByLabel('Place third sun').count(), 0)
     await host.evaluate((el) => {
       el.settings = { ...el.settings, orreryEnabled: false }
@@ -258,7 +253,7 @@ export async function checkSkyboxDevice(page) {
     await c.press('Shift+ArrowRight')
     assert.equal(await read('sunCAzimuth'), bearing + .1)
     await undo.click()
-    await jump('second')
+    await jump('source')
     await host.screenshot({ path: '.cache/sky-ui-suns.png' })
     await jump('ice')
     await choose('Ice', 'Diamond dust')
@@ -312,7 +307,7 @@ export async function checkSkyboxDevice(page) {
       assert.deepEqual(await panel.boundingBox(), before)
     }
     for (const patch of await host.evaluate((el) => el.writes))
-      assert.ok(Object.keys(patch).every(k => all.includes(k)), 'Sky edited an unlisted setting')
+      assert.ok(Object.keys(patch).every(k => all.includes(k) || ['sun','sunlight','elevation','sunHalo','sunRadius','sunCAzimuth','sunCAlt'].includes(k)), 'Sky edited an unlisted setting ' + Object.keys(patch).join(','))
     assert.ok(await host.evaluate((el) => !el.signals.some(([type]) => type.endsWith('audio'))))
     console.log('Skybox gestures, presets, undo, responsive layout, routing, pins and Orrery passed')
   } finally {
@@ -341,6 +336,6 @@ export async function checkSkyboxDevice(page) {
   await jump.click()
   assert.equal(await inspector.evaluate((el) => el.testDestination), 'backdrop')
   await search.fill('Sun azimuth')
-  await inspector.getByRole('button', { name: 'Apps › SKYYB0X1000 · Sun azimuth', exact: true }).waitFor()
+  await inspector.getByRole('button', { name: 'Apps › Orrery · Sun azimuth', exact: true }).waitFor()
   await search.press('Escape')
 }

@@ -67,6 +67,25 @@
   margin: 12px auto 0;
   font-size: clamp(12px, 1.05vw, 16px);
 }
+.boot .launch-version {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .85em;
+  margin-top: 9px;
+  color: #c2ecdf;
+  font: 500 12px/1.25 ui-monospace, monospace;
+  letter-spacing: .045em;
+  text-shadow: 0 1px 3px #00151f;
+}
+.boot .launch-version::before,
+.boot .launch-version::after {
+  content: '';
+  width: min(15%, 36px);
+  height: 1px;
+  background: currentColor;
+  opacity: .35;
+}
 .boot [slot=download] {
   position: relative;
   overflow: hidden;

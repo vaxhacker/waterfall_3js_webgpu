@@ -125,11 +125,12 @@ export function railDistance(s: Settings, mm: number, wide: number, zoom: number
 
 export function focusPatch(s: Settings, meters: number): Partial<Settings> {
   const focus = Math.min(35, Math.max(0.5, meters))
-  if (!s.macroRatio) return { focus, focusPull: 0 }
+  if (!s.macroRatio) return { focus, focusPull: 0, followFocus: false }
   const mm = s.lensMm || s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
   const aim = (meters - focus) / macroAmount(s) + focus
   return {
     focus,
+    followFocus: false,
     focusPull: 0,
     macroSweep: 0,
     macroFocus: Math.max(-600, Math.min(600, (aim - workingDistance(s, mm)) * 1000)),
@@ -175,6 +176,7 @@ export function macroPatch(
     breath: 0,
     aperture: 55,
     fStop: 8,
+    followFocus: false,
     focusPull: 0,
     focus: Math.max(0.5, Math.min(35, distance)),
   }

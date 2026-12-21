@@ -24,24 +24,14 @@ export async function checkOrreryBrowser(page) {
   await shell.screenshot({ path: '.cache/orrery-window.png' })
   assert.equal(await shell.getAttribute('front'), '')
   const inspector = root.locator('flow-inspector')
-  for (const [label, group] of [
-    ['Sky & sunlight', 'Sky & sunlight'],
-    ['Moon style', 'Planets & moons'],
-    ['Planet style', 'Planets & moons'],
-    ['Planetarium', 'Planetarium'],
-    ['Celestial light', 'Celestial light'],
-  ]) {
-    await button('Open ' + label).click()
-    await inspector.waitFor()
-    await inspector
-      .getByRole('button', { name: group, exact: true })
-      .and(inspector.locator('[aria-expanded=true]'))
-      .waitFor()
-    assert.equal(await inspector.getAttribute('front'), '')
-    await open()
+  const body=app.getByLabel('Body',{exact:true})
+  for(const name of ['sun','B','C','lunar','planet','moon']){
+    await body.selectOption(name)
+    assert.equal(await body.inputValue(),name)
+    assert.deepEqual(await state(),initial)
   }
-  assert.deepEqual(await state(), initial)
-  await button('Open Sky & sunlight').click()
+  if (!await inspector.isVisible()) await root.getByRole('button',{name:'Simulation',exact:true}).click()
+  if (await inspector.getByLabel('Search settings',{exact:true}).isHidden()) await inspector.locator('header').first().dblclick()
   const search = inspector.getByLabel('Search settings', { exact: true })
   await search.fill('antikythera')
   const path = inspector.getByRole('button', { name: 'Apps › Orrery · Orrery', exact: true })

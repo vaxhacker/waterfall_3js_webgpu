@@ -38,6 +38,21 @@ export class SceneCrossfader extends LitElement {
   declare private expanded: boolean
   declare notice?: string
 
+  // The direct loop controls wrap on a narrow screen. Reserve the actual
+  // height of this transport before positioning the neighbouring readouts.
+  private readonly heightObserver = new ResizeObserver(entries => {
+    const height = entries[0]?.borderBoxSize[0]?.blockSize
+    if(height && this.isConnected) emit(this, 'mix-height', Math.ceil(height))
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.heightObserver.observe(this)
+  }
+  override disconnectedCallback() {
+    this.heightObserver.disconnect()
+    super.disconnectedCallback()
+  }
+
   private changed(replace?: 'active') {
     this.requestUpdate()
     emit(this, 'crossfade', replace)

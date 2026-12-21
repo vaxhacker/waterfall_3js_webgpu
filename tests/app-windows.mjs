@@ -2,8 +2,11 @@ import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
+  orbita:'clock-studio',
+  textures:'texture-studio',
   designer:'waterfall-designer',
   spectra:'spectra-scope',
+  lfo:'lfo-rack',
   interface: 'interface-studio',
   metal: 'metal-studio',
   drone: 'drone-studio',
@@ -23,6 +26,7 @@ export const apps = {
   field: 'field-recorder',
   saver: 'saver-studio',
   hall: 'hall-studio',
+  lens: 'lens-controls',
   darkroom: 'darkroom-studio',
   bash: 'bash-studio',
   steel: 'steel-pan',
@@ -55,7 +59,7 @@ export async function checkAppWindows(fixture, page) {
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
     await page.mouse.move(1, 1)
     await shell.screenshot({ path: '.cache/window-' + id + '.png' })
-    await shell.getByRole('button', { name: /^Fold / }).click()
+    await shell.getByRole('button', { name: /^Fold / }).first().click()
     assert.ok(await shell.locator(tag).isHidden())
     await menu.choose(id)
     await shell.locator(tag).waitFor({ state: 'visible' })

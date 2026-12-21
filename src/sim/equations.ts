@@ -102,6 +102,7 @@ export function equations(
   skips = 0,
   signalTime = t,
   audioTick?: number,
+  targetDistance?: number,
 ) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
@@ -545,6 +546,10 @@ export function equations(
     optics('Lens extension', 'e = f m', mm * ratio, 'mm')
     optics('Effective aperture', 'N′ = N(1 + m)', s.fStop * (1 + ratio))
     optics('Extension loss', 'ΔEV = 2 log₂(1 + m)', extensionLoss(s, mm), 'EV')
+  }
+  if (s.followFocus && targetDistance !== undefined) {
+    optics('Follow waterfall', '|eye − target|', focusDistance(s, t, targetDistance), 'm')
+  } else if (s.macroRatio) {
     optics('Focus rail', 'u + Δ + A sin(2πνt)', focusDistance(s, t) * 1000, 'mm')
   } else {
     optics('Focus pull', 'D + A sin(2πνt)', focusDistance(s, t), 'm')

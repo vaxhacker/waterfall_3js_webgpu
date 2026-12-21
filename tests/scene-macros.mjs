@@ -304,8 +304,14 @@ export async function exerciseMacros(inspector) {
   await inspector.evaluate((panel) => {
     panel.settings = { ...panel.settings, routes: { macro1: 17 } }
   })
-  await sidebar('LFO').click()
-  await sidebar('Unmap A from Macro 1 · Flood tide').waitFor()
+  await inspector.evaluate(panel => {
+    const view = document.createElement('instrument-view')
+    Object.assign(view, { app: 'lfo', settings: panel.settings, id: 'macro-links' })
+    document.body.append(view)
+  })
+  const links = inspector.page().locator('#macro-links')
+  await links.getByRole('button', { name: 'Unmap A from Macro 1 · Flood tide' }).waitFor()
+  await links.evaluate(view => view.remove())
   await sidebar('Sound').click()
   await inspector.evaluate(el => {
     el.addEventListener('open-input', () => {

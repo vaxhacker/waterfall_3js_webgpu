@@ -62,6 +62,7 @@ const { outputFiles } = await build({
       'sim/bash-programs',
       'sim/water-light',
       'sim/suns',
+      'sim/veil',
       'ui/suns',
       'sim/orrery',
       'sim/orrery-programs',

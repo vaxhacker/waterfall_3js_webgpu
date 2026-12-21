@@ -1,4 +1,4 @@
-import { focusPlane } from './close-focus'
+import { focusPlane, macroAmount } from './close-focus'
 import { focalLength } from './lens'
 import { riverFlow, riverVelocity } from './discharge'
 import { mixtureProperties } from './liquid-mix'
@@ -70,8 +70,15 @@ export function iceThickness(s: Settings, t: number) {
     ),
   )
 }
-export function focusDistance(s: Settings, t: number) {
-  return focusPlane(s, focalLength(s), t)
+export function focusDistance(s: Settings, t: number, targetDistance?: number) {
+  const mm = focalLength(s)
+  if (s.followFocus && targetDistance !== undefined && Number.isFinite(targetDistance)) {
+    // Match the near limit in the post pass. The pivot is stable even when
+    // transparent droplets or foreground leaves cross the centre of the shot.
+    const near = 0.5 + (Math.max(0.071, (mm + 1) / 1000) - 0.5) * macroAmount(s)
+    return Math.max(near, targetDistance)
+  }
+  return focusPlane(s, mm, t)
 }
 export { focalLength }
 export function airState(s: Settings, t: number) {

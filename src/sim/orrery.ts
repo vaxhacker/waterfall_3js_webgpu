@@ -4,6 +4,10 @@ import type { Settings } from './settings'
 // Positions are measured on an invented day zero. Signs and units match
 // the visible controls. All three clocks advance from simulation seconds.
 export const orrery = defineDials({
+  orreryLunarTrack: [
+    1, 'Great moon tracking', -2, 2, 0.01, '×',
+    'Turn the large Moonfall disc with the observer. Zero fixes it to the horizon. Negative reverses it.',
+  ],
   orreryDay: [
     0,
     'Orrery day',
@@ -432,13 +436,19 @@ export function manualSky(s: Settings, seconds:number) {
   }
 }
 
-export function matchCurrentSky(s: Settings, seconds:number): Orrery {
+export function matchCurrentSky(s: Settings, seconds:number): Orrery & Pick<Settings, 'sunBTrack' | 'sunCTrack'> {
   const {star,moon,planet} = manualSky(s,seconds)
-  const clock = s.orreryRate || orreryDefaults.orreryRate
-  const day = s.orreryDay+seconds*clock
+  // Orbit begins at this frame. Zero the model day at the handoff so
+  // the companion suns and large moon also start at their visible angles.
+  const maxRate = 365 / Math.max(1, Math.abs(seconds))
+  const clock = clamp(s.orreryRate || orreryDefaults.orreryRate,-maxRate,maxRate)
+  const day = 0
   const patch = {
-    ...orreryDefaults, orreryEnabled:true, orreryPhaseLock:true, orreryDay:s.orreryDay,
-    orreryRate:clock, orreryTilt:s.orreryTilt, orrerySpin:s.orrerySpin, orreryYear:s.orreryYear,
+    ...orreryDefaults, orreryEnabled:true, orreryPhaseLock:true, orreryDay:-seconds*clock,
+    sunBTrack:s.sunBPower && !s.sunBTrack ? 1 : s.sunBTrack,
+    sunCTrack:s.sunCPower && !s.sunCTrack ? 1 : s.sunCTrack,
+    orreryLunarTrack:s.orreryLunarTrack,
+    orreryRate:clock, orreryTilt:s.orreryTilt, orrerySpin:s.orrerySpin||orreryDefaults.orrerySpin, orreryYear:s.orreryYear,
     orreryMoonPeriod:s.orreryMoonPeriod, orreryPlanetPeriod:s.orreryPlanetPeriod,
     orreryLatitude:0, orreryBearing:wrapDegrees(star.azimuth-90),
     orrerySeason:advance(0,-day/s.orreryYear),

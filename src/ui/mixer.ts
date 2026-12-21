@@ -30,7 +30,7 @@ import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  Sound:'Tempo & tuning', Reverb:'Reverb', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  Sound:'Master sound', Reverb:'Reverb', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */

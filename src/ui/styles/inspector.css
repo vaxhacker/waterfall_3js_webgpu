@@ -89,7 +89,7 @@ nav {
   border-bottom: 1px solid #ffffff1c;
 }
 nav button {
-  grid-column: span 3;
+  grid-column: span 4;
   min-height: 30px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -97,16 +97,13 @@ nav button {
   font-size: var(--ui-detail);
   font-weight: 550;
 }
-nav button:nth-child(n + 5) {
-  grid-column: span 4;
-}
 nav button[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--aqua) 32%, transparent);
   background: color-mix(in srgb, var(--aqua) 14%, transparent);
 }
 @container (min-width: 370px) {
   nav {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   nav button:nth-child(n) {
     grid-column: auto;

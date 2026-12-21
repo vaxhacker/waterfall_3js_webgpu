@@ -352,7 +352,7 @@ export class Equalizer extends SettingsPanel {
           <path d="M17 4H24C35 4 34 21 22 21H14C4 21 5 4 17 4ZM14 21H22C35 21 30 40 19 40H11C0 40 2 21 14 21Z"/>
           <path d="M2 11H23M13 31H34" stroke-width="3"/>
         </svg>
-        <div>Equalizer<span>Parametric</span></div>
+        <div>Equalizer<span>Spectrum</span></div>
       </div>
       <div class="power">
         <device-power ?data-on=${!this.bypass} label="EQ" .field=${at('Bypass')} .enabled=${!this.bypass}

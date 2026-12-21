@@ -49,6 +49,7 @@ import { stationControls } from '../sim/station'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
+import { textureTerms } from '../sim/texture-programs'
 
 // Share control definitions across tabs, search results and pinned settings.
 export const choices = {
@@ -103,6 +104,7 @@ export const switches = {
   hallBypass: 'Bypass Liminal Spaces',
   resortEnabled: 'Swimming pool',
   filmBypass: 'Bypass Darkroom',
+  followFocus: 'Follow waterfall',
   chainCompress: 'Compress external input',
   altar: 'Stone altar',
   fire: 'Campfire',
@@ -188,6 +190,11 @@ function colorTerms(key: string) {
 const synonyms: Partial<Record<Field, string>> = {
   sun: 'sky sunlight azimuth lens flare spray rainbows sun azimuth',
   elevation: 'sky sunlight lens flare spray rainbows',
+  followFocus: 'autofocus automatic focus af tracking target lock follow waterfall',
+  focus: 'manual focus distance pick once',
+  lensMm: 'camera zoom prime wide angle telephoto',
+  fStop: 'iris aperture f stop diaphragm',
+  aperture: 'depth of field defocus dof blur',
   sundogs: 'double sun dogs mock suns parhelia parhelion ice crystals',
   sunBPower: 'double sun binary twin stars companion star',
   sunBTrack: 'orrery sidereal motion binary companion drift',
@@ -232,7 +239,8 @@ const synonyms: Partial<Record<Field, string>> = {
     ]),
   ),
   theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop',
-  look: 'Guild classic Briarfall',
+  ...textureTerms,
+  look: 'Guild classic Briarfall drawing style animation oils VRML shading',
   gasPressure: 'vacuum gravity air drag Moon lunar spray freezing boiling decompression atmosphere',
   jetTemp: 'pressure freeze evaporation ice water temperature cooling',
   escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
@@ -275,6 +283,10 @@ const synonyms: Partial<Record<Field, string>> = {
 // A section search should lead with a useful starting control. Exact labels
 // and full paths still take precedence, including scene-specific macro names.
 const startingControls: Partial<Record<Field, string[]>> = {
+  look: ['textures', 'texture', 'material finish', 'drawing style'],
+  lensMm: ['lens', 'camera lens', 'focal length'],
+  followFocus: ['autofocus', 'auto focus', 'follow waterfall', 'af'],
+  focus: ['pick once', 'manual focus'],
   backdrop: ['skyyb0x1000', 'skybox1000', 'skybox 1000', 'panorama', 'stadium sky'],
   orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],
   gradeMix: ['color', 'colour', 'color grading'],

@@ -11,11 +11,15 @@ const galaxy = ['stars', 'galaxyGain', 'galaxyTilt', 'nebula', 'eclipse'] as con
 const digital = Object.keys(terminal.controls) as (keyof typeof terminal.controls)[]
 const companions = Object.keys(suns.controls) as (keyof typeof suns.controls)[]
 
-export const skyboxKeys = [
+const skyFields = [
   ...picture, ...optics, ...galaxy, ...digital, ...companions,
 ] as const satisfies readonly (keyof Settings)[]
-export type SkyboxKey = typeof skyboxKeys[number]
-const keys = new Set<string>(skyboxKeys)
+export type SkyboxKey = typeof skyFields[number]
+// The panorama and search can resolve solar gestures. Only the Orrery
+// presents solar controls, so every setting has a single home.
+const solarFields = new Set<SkyboxKey>(['sunlight','sun','elevation','sunRadius','sunHalo',...companions])
+export const skyboxKeys = skyFields.filter(key => !solarFields.has(key))
+const keys = new Set<string>(skyFields)
 const owns = (key: string): key is SkyboxKey => keys.has(key)
 
 // Mirror common.wgsl:skyRadiance. A daylit woodland samples a split

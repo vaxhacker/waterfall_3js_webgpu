@@ -782,7 +782,7 @@ Use Find in your browser to search 455 scenes across 65 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 408 | [Milkweed at Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcirii) | Water | Ultra photorealistic | A bright third opens one note at a time. A second, quieter call comes from the other bank. |
 | 409 | [Pocketful of Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j8h0e1) | Water | Ultra photorealistic | A warm ring opens over a divided fall. The bass slides up an octave while the shaker slips between the kicks. |
-| 410 | [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4) | Water | Ultra photorealistic | The upper note hangs in place for three chords. A different beat keeps slipping behind the violet bend in the water. |
+| 410 | [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4) | Water | Ultra photorealistic | The upper note hangs in place for three chords. A quiet wooden pulse follows the violet bend in the water. |
 | 411 | [Rain on Both Sides](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mlrpm3) | Water | Ultra photorealistic | A hanging drop catches a second view of the ledge. The keys lean left while a breath opens on the right. |
 | 412 | [The Sky Is in the Pool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c97y01) | Water | Ultra photorealistic | A breath hangs above the pool for one beat before the high keys arrive. |
 | 413 | [The Listening Tube](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z6n0m9) | Water | Ultra photorealistic | The keyboard gives way to three small sounds. Two of them move across the stereo field before the low drum catches up. |

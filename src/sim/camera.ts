@@ -178,6 +178,12 @@ export class CameraRig {
     this.framedDistance = this.viewDistance = this.radius
   }
 
+  /** The optical axis passes through the orbit target, even on a dolly or macro rail.
+   * Use the final eye position, including the minimum height above the pool. */
+  get targetDistance() {
+    return this.camera.position.distanceTo(this.target)
+  }
+
   orbitBy(x: number, y: number) {
     this.pending.x += x
     this.pending.y += y

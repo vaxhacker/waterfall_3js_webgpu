@@ -69,6 +69,9 @@ const { outputFiles } = await build({
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    window.model={channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {oscillator,frequency,retune} from './src/sim/modulation'
+   Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -114,6 +117,7 @@ try {
   }
   page.setDefaultTimeout(5000)
   const inspector = page.locator('flow-inspector')
+  await (await import('./lfo-device.mjs')).checkLfoStudio(page)
   await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   const button = (name) => inspector.getByRole('button', { name, exact: true })
@@ -222,8 +226,8 @@ try {
     .evaluateAll((items) =>
       Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.textContent.trim()])),
     )
-  assert.match(paths.audioTempo, /Mixer › Master › Tempo & tuning/)
-  assert.match(paths.tempo, /LFO › Sync to tempo/)
+  assert.match(paths.audioTempo, /Apps › Орбита/)
+  assert.match(paths.tempo, /Apps › LFO Studio/)
   await find.fill('mOoN styLe')
   await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
   await button('Pin Moon style').click()
@@ -319,7 +323,9 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
+  await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
+  await (await import('./texture-device.mjs')).checkTextureDevice(page)
   await (await import('./agate-device.mjs')).checkAgate(page)
   await (await import('./break-device.mjs')).checkBreakDevice(page)
   await checkTapePanel(page)
@@ -361,7 +367,6 @@ try {
         if (node.parentNode === root.querySelector('article')) top = node
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
-        if (node.localName === 'lfo-rack' && key !== 'tempo') path.unshift('LFO ' + node.channel)
         if (node.localName === 'side-chain') {
           const page = node.view === 'Scene' ? 'Scene › ' + node.editor.processing.sensor : node.view
           return record(key, 'Input › ' + page)
@@ -609,6 +614,20 @@ try {
         await collect(view.shadowRoot)
         inspector.settings = saved
       }
+      if (app === 'lfo') {
+        const rack = view.shadowRoot.querySelector('lfo-rack')
+        view.settings = {
+          ...inspector.settings, envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true,
+          syncA: true, syncB: true, syncC: true, syncD: true,
+        }
+        await view.updateComplete
+        for (const button of rack.shadowRoot.querySelectorAll('.bank button')) {
+          button.click()
+          await collect(view.shadowRoot)
+          if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
+            issues.push('LFO ' + rack.channel)
+        }
+      }
       if (app === 'designer') {
         const device = view.shadowRoot.querySelector('waterfall-designer')
         for (const tab of device.shadowRoot.querySelectorAll('[role="tab"]')) {
@@ -628,11 +647,51 @@ try {
           }
         }
       }
+      if (app === 'orrery') {
+        const device = view.shadowRoot.querySelector('orrery-studio')
+        for (const orreryEnabled of [false,true]) {
+          view.settings = {...inspector.settings,orreryEnabled,orreryPhaseLock:true}
+          await view.updateComplete
+          for (const selected of ['sun','B','C','planet','moon','lunar']) {
+            device.selected = selected
+            await device.updateComplete
+            const groups=device.shadowRoot.querySelector('[aria-label="Surface controls"]')
+            if (!groups) await collect(view.shadowRoot)
+            else for (const opt of groups.options) {
+              device.group = opt.value
+              await device.updateComplete
+              await collect(view.shadowRoot)
+            }
+          }
+        }
+      }
+      if (app === 'skybox') {
+        const saved=inspector.settings
+        for (const backdrop of ['Matrix rain','Red eclipse','Sunset clouds']) {
+          view.settings={...inspector.settings, backdrop, orreryEnabled:false, sunlight:1, aerialHaze:1, hazeClouds:1,codeGlow:1, codeDensity:1, sundogs:1,galaxyGain:1}
+          inspector.settings=view.settings
+          await view.updateComplete
+          await collect(view.shadowRoot)
+        }
+        inspector.settings=saved
+      }
       if (app === 'bash') {
         // Format controls appear once a video format is selected.
         view.settings = { ...inspector.settings, look: 'Photorealistic', filter: 'CRT' }
         await view.updateComplete
         await collect(view.shadowRoot)
+      }
+      if (app === 'textures') {
+        // Capture mode-specific controls in their owning window.
+        const saved = inspector.settings
+        const editor = view.shadowRoot.querySelector('texture-studio')
+        const modes = editor.shadowRoot.querySelector('flow-select').options
+        for (const look of modes) {
+          view.settings = inspector.settings = { ...saved, look }
+          await view.updateComplete
+          await collect(view.shadowRoot)
+        }
+        inspector.settings = saved
       }
       view.remove()
     }
@@ -678,34 +737,15 @@ try {
     }
     grade.remove()
     for (const patch of [
-      { tab: 'LFO', envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true },
-      { tab: 'LFO', syncA: true, syncB: true, syncC: true, syncD: true },
       { tab: 'Fluid', liquid: 'Magma' },
       { tab: 'Fluid', liquid: 'Kool-Aid' },
       { tab: 'World', space: 'Vortex' },
-      { tab: 'Render', look: 'PlayStation' },
-      { tab: 'Render', look: 'Voxel' },
-      { tab: 'Render', look: 'Comic ink' },
-      { tab: 'Render', look: 'N64' },
-      { tab: 'Render', look: 'Pulse' },
-      { tab: 'Render', look: 'Guild classic' },
-      { tab: 'Render', look: 'Medieval' },
-      { tab: 'Render', look: 'Elden Ring' },
       { tab: 'Render', filter: 'BBS ANSI', hdr: true },
     ]) {
       const { tab, ...settings } = patch
       inspector.tab = tab
       inspector.settings = { ...inspector.settings, ...settings }
       await collect()
-      if (tab === 'LFO') {
-        const rack = root.querySelector('lfo-rack')
-        for (const button of rack.shadowRoot.querySelectorAll('.bank button')) {
-          button.click()
-          await collect()
-          if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
-            issues.push('LFO ' + rack.channel)
-        }
-      }
     }
     return {
       issues,
@@ -744,12 +784,13 @@ try {
   const chooser = (label) => page.getByLabel(label, { exact: true })
   // Re-enter the inspector from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
-  await chooser('Texture mode').scrollIntoViewIfNeeded()
-  await chooser('Texture mode').focus()
+  assert.equal(await chooser('Texture mode').count(), 0)
+  await chooser('Shading view').scrollIntoViewIfNeeded()
+  await chooser('Shading view').focus()
   const help = page.getByRole('tooltip')
   await help.waitFor({ timeout: 2500 })
-  assert.equal(await help.innerText(), await chooser('Texture mode').getAttribute('aria-description'))
-  await chooser('Texture mode').press('Escape')
+  assert.equal(await help.innerText(), await chooser('Shading view').getAttribute('aria-description'))
+  await chooser('Shading view').press('Escape')
   await help.waitFor({ state: 'hidden', timeout: 1000 })
   // The display formats live in Apps → Glitch & Bash. That device's
   // tests cover JPEG and the other format selections and their hints.

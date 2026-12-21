@@ -20,7 +20,9 @@ import './skybox'
 import './saver-studio'
 import './hall-studio'
 import './resort-studio'
+import './lens-controls'
 import './darkroom-studio'
+import './texture'
 import './bash'
 import './metal-studio'
 import './drone-studio'
@@ -34,6 +36,8 @@ import './field-recorder'
 import './chant-studio'
 import './synth-studio'
 import './designer'
+import './clock-studio'
+import './lfo'
 import './spectra-scope'
 import type { DesignTransit } from './designer-flow'
 import './grain-studio'
@@ -46,6 +50,8 @@ import './sankyoku'
 import './carrier-studio'
 
 const elements = {
+  lfo: literal`lfo-rack`,
+  orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
@@ -54,7 +60,9 @@ const elements = {
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
   resort: literal`resort-studio`,
+  lens: literal`lens-controls`,
   darkroom: literal`darkroom-studio`,
+  textures: literal`texture-studio`,
   bash: literal`bash-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
@@ -90,6 +98,7 @@ export class InstrumentView extends SettingsPanel {
     playing: { type: Boolean },
     audible: { type: Boolean },
     readTime: { attribute: false },
+    readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
@@ -104,6 +113,7 @@ export class InstrumentView extends SettingsPanel {
   declare playing: boolean
   declare audible: boolean
   declare readTime: () => number
+  declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
@@ -145,6 +155,10 @@ export class InstrumentView extends SettingsPanel {
   }
   private instrument() {
     const tag = elements[this.app]
+    if (this.app === 'lfo') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
+    if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
+      .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
@@ -153,7 +167,10 @@ export class InstrumentView extends SettingsPanel {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
+      .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
+    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`

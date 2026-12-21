@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict'
+
+export async function checkTextureDevice(page) {
+  await page.evaluate(() => {
+    const { defaults, applyPatch, editMapping, palette, updateWindowStyle } = window.model
+    const view = document.createElement('instrument-view')
+    Object.assign(view, { app: 'textures', standalone: true, playing: false, id: 'texture-test' })
+    view.style.cssText = 'display:block;position:absolute;top:0;left:0;width:900px;z-index:500'
+    view.theme = name => updateWindowStyle(view.style, { ...defaults, ...palette(name), theme: name })
+    view.theme('Lagoon')
+    view.base = view.settings = { ...defaults, gravity: 6.7, brushKnife: .23 }
+    view.events = []
+    for (const name of ['tune', 'map-lfo', 'route-amount', 'get-audio', 'toggle-audio']) {
+      view.addEventListener(name, ({ detail }) => {
+        view.events.push([name, detail])
+        if (name === 'map-lfo') {
+          const { key, bit } = detail
+          const routes = {...view.base.routes, [key]:(view.base.routes[key] ?? 0) ^ bit}
+          view.settings = view.base = {...view.base, routes}
+        } else if (name === 'route-amount') {
+          view.settings = view.base = {...view.base, ...editMapping(view.base, detail)}
+        } else if (name === 'tune') {
+          view.settings = view.base = applyPatch(view.base, detail)
+        }
+      })
+    }
+    document.body.append(view)
+  })
+  const host = page.locator('#texture-test')
+  const editor = host.locator('texture-studio')
+  const button = name => editor.getByRole('button', {name, exact:true})
+  const slider = name => editor.getByRole('slider', {name, exact:true})
+  const choose = name => editor.getByRole('combobox', {name, exact:true})
+  const mode = choose('Texture mode')
+  const preset = choose('Texture preset')
+  const read = key => host.evaluate((el, key) => el.base[key], key)
+  const draws = () => editor.locator('texture-sample canvas').evaluateAll(nodes => nodes.map(canvas => canvas.toDataURL()))
+  const state = () => host.evaluate(el => el.events.length)
+  try {
+    await mode.waitFor()
+    assert.equal(await state(), 0)
+    assert.equal(await editor.locator('button[aria-label^="Apply"]').count(), 0)
+    assert.equal(await editor.locator('texture-sample').count(), 2)
+    for (const key of ['look','textureScale','surfaceHue','microDetail']) {
+      const focus = await host.evaluate(async (el, key) => {
+        if (!await window.model.revealSetting(el, key)) return
+        const field = el.shadowRoot.querySelector('texture-studio').shadowRoot.activeElement
+        return field.param ?? field.field
+      }, key)
+      assert.equal(focus, key)
+    }
+    assert.equal(await state(), 0, 'Focus must leave the scene alone')
+    const original = await draws()
+    const profile = editor.getByRole('group', {name:'Surface profile'})
+    const pad = await profile.boundingBox()
+    const x = pad.x + pad.width * .65, y = pad.y + pad.height * .72
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    assert.equal(await state(), 0, 'Grab away from the crosshair must not snap to the press')
+    await page.mouse.move(x + .1 * pad.width, y - .12 * pad.height)
+    assert.equal(await read('textureScale'), 1.3)
+    assert.ok(await read('relief') > 1.2)
+    await page.mouse.move(x + pad.width, y - pad.height * .7)
+    await page.mouse.up()
+    assert.equal(await read('textureScale'), 3)
+    assert.equal(await read('relief'), 2)
+    await profile.dblclick()
+    assert.equal(await read('textureScale'), 1)
+    assert.equal(await read('relief'), 1)
+    await profile.press('ArrowLeft')
+    await profile.press('ArrowUp')
+    assert.equal(await read('textureScale'), .95)
+    assert.equal(await read('relief'), 1.01)
+    await profile.press('Home')
+    const client = await page.context().newCDPSession(page)
+    try {
+      const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+      await touch('touchStart', [{ x, y }])
+      assert.equal(await read('textureScale'), 1)
+      await touch('touchMove', [{ x: x - 25, y: y - 30 }])
+      await touch('touchEnd', [])
+      assert.ok(await read('textureScale') < 1)
+      assert.ok(await read('relief') > 1)
+      await profile.press('Home')
+    } finally {
+      await client.detach()
+    }
+    const scale = slider('Texture scale')
+    const box = await scale.boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y - 10)
+    assert.ok(await read('textureScale') > 1)
+    assert.notEqual((await draws())[0], original[0])
+    await page.mouse.up()
+    await scale.dblclick()
+    assert.equal(await read('textureScale'), 1)
+    await slider('Surface relief').press('ArrowRight')
+    assert.equal(await read('relief'), 1.01)
+    await slider('Surface relief').dblclick()
+    await button('Edit value · Material hue').click()
+    const exact = editor.getByLabel('Exact value · Material hue', {exact:true})
+    await exact.fill('127')
+    await exact.press('Enter')
+    assert.equal(await read('surfaceHue'), 127)
+    assert.notEqual((await draws())[1], original[1])
+    await slider('Material hue').dblclick()
+    assert.ok((await draws()).every((drawing, i) => drawing === original[i]))
+    await button('Pin Texture scale').click()
+    await button('Unpin Texture scale').click()
+    await button('LFO A · Texture scale').click()
+    await button('Sidechain · Texture scale').press('ArrowDown')
+    const amount = editor.getByLabel('Sidechain amount · Texture scale', {exact:true})
+    await amount.press('Home')
+    await amount.press('Escape')
+    assert.equal((await read('routes')).textureScale, 17)
+    assert.equal((await read('routeAmounts')).textureScale[16], -1)
+    const location = await scale.boundingBox()
+    await host.evaluate(el => { el.settings = { ...el.base, textureScale: 1.75 } })
+    assert.equal(await scale.inputValue(), '1')
+    assert.deepEqual(await scale.boundingBox(), location)
+    assert.match(await editor.getByLabel('Live Texture scale').innerText(), /1\.75/)
+    assert.notEqual((await draws())[0], original[0])
+    await host.evaluate(el => { el.settings = el.base })
+
+    const all = new Set()
+    const options = await mode.evaluate(el => Array.from(el.options, option => option.value))
+    for (const look of options) {
+      await mode.selectOption(look)
+      const fields = await editor.locator('flow-slider').evaluateAll(sliders => sliders.map(el => el.param))
+      assert.equal(new Set(fields).size, fields.length)
+      for (const key of fields) all.add(key)
+      assert.equal(await editor.locator('button[data-bit]').count(), 5 * fields.length, `${look} routes`)
+      assert.equal(fields.includes('celEra'), look === 'Anime')
+      assert.equal(fields.includes('blockSize'), look === 'Voxel')
+    }
+    const catalog = await page.evaluate(() => window.model.instruments.textures.keys)
+    assert.deepEqual([...all, 'look'].sort(), [...catalog].sort())
+    await preset.selectOption('Risograph')
+    assert.equal(await mode.inputValue(), 'Comic ink')
+    assert.equal(await read('misprint'), 3)
+    const count = await state()
+    await preset.selectOption('Risograph')
+    assert.equal(await state(), count)
+    await slider('Plate offset').press('ArrowUp')
+    assert.equal(await preset.inputValue(), '')
+    await slider('Halftone').press('Home')
+    assert.equal(await slider('Dot spacing').count(), 0)
+    await slider('Halftone').press('End')
+    assert.equal(await slider('Dot spacing').count(), 1)
+    await preset.selectOption('Midnight cel')
+    assert.equal(await mode.inputValue(), 'Anime')
+    assert.equal(await read('celEra'), 100)
+    await mode.selectOption('Comic ink')
+    assert.equal(await read('misprint'), 3.1)
+    assert.equal(await read('brushKnife'), .23)
+    assert.equal(await read('gravity'), 6.7)
+    assert.equal((await read('routes')).textureScale, 17)
+
+    for (const width of [900, 880, 765, 650, 555, 468, 390, 320, 270, 245]) {
+      const result = await host.evaluate(async (view, width) => {
+        view.style.width = `${width}px`
+        view.theme(width <= 650 ? 'Windows 3.11' : 'Lagoon')
+        const panel = view.shadowRoot.querySelector('texture-studio')
+        const root = panel.shadowRoot
+        const failures = []
+        let height = 0
+        for (const look of ['Ultra photorealistic','Elden Ring','Pulse','Anime','Comic ink','N64']) {
+          view.settings = view.base = {...view.base, look}
+          await view.updateComplete
+          await panel.updateComplete
+          const dials = [...root.querySelectorAll('flow-slider')]
+          await Promise.all(dials.map(dial => dial.updateComplete))
+          for (const el of [panel, ...root.querySelectorAll('article,header,section,figure,flow-slider,.dial,.controls')]) {
+            if (el.scrollWidth > el.clientWidth + 1) failures.push(`${look} overflow ${el.param ?? el.localName}`)
+          }
+          for (const dial of dials) {
+            const knob = dial.shadowRoot.querySelector('[part=knob]').getBoundingClientRect()
+            const pin = dial.querySelector('.pin').getBoundingClientRect()
+            if (pin.left < knob.right) failures.push(`${look} pin ${dial.param}`)
+          }
+          if (look === 'Ultra photorealistic' || look === 'Pulse') height = Math.max(height, panel.offsetHeight)
+        }
+        return { failures, height }
+      }, width)
+      assert.deepEqual(result.failures, [], `${width}px`)
+      if (width === 900) assert.ok(result.height <= 620, `${result.height}px`)
+    }
+
+    await host.evaluate(el => {
+      el.counts = { start:0, stop:0 }
+      el.watchVideo = () => {
+        el.counts.start++
+        return () => { el.counts.stop++ }
+      }
+    })
+    await editor.getByRole('img', {name:'Rendered scene'}).waitFor()
+    await mode.selectOption('N64')
+    await slider('Texture grid').press('End')
+    assert.equal(await read('n64Size'), 128)
+    assert.deepEqual(await host.evaluate(el => el.counts), {start:1, stop:0})
+    await host.evaluate(el => { el.watchVideo = undefined })
+    await editor.getByRole('img', {name:'Shaded material sample'}).waitFor()
+    assert.deepEqual(await host.evaluate(el => el.counts), {start:1, stop:1})
+    assert.equal(await host.evaluate(el => el.events.some(([name]) => name.includes('audio'))), false)
+    console.log('Textures modes, presets, input, routing, preview and responsive layout passed')
+  } finally {
+    await host.evaluate(el => el.remove())
+  }
+}

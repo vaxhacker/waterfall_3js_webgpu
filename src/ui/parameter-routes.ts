@@ -77,7 +77,7 @@ export class ParameterRoutes extends LitElement {
     this.editing = 0
     super.disconnectedCallback()
   }
-  private async openAmount(bit: number) {
+  async openAmount(bit: number) {
     this.cancelHold()
     this.editing = bit
     await this.updateComplete
@@ -111,6 +111,7 @@ export class ParameterRoutes extends LitElement {
     return html`<button
       class=${channel ? '' : 'sidechain'}
       style=${'--signal:' + color}
+      part=${active ? 'socket connected' : 'socket'}
       data-bit=${bit}
       aria-label=${name + ' · ' + label}
       aria-keyshortcuts="ArrowDown"
@@ -222,7 +223,7 @@ export class ParameterRoutes extends LitElement {
       }}>Input ↗</button>`
   }
   protected routeRow(label: string, inline = false) {
-    return html`<div class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
+    return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
       ${!inline && this.compact ? 'LFO' : nothing}
       ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
       ${this.routeButton(label, 16, undefined, inline)}

@@ -140,6 +140,9 @@ export class ScorePanel extends LitElement {
     this.syncMonitor()
     this.requestUpdate()
   }
+  showWidget() {
+    if(!this.monitor && !this.running) this.watch()
+  }
   private watch = () => {
     this.monitor = !this.monitor
     if (this.monitor) this.dialog?.close()
@@ -408,6 +411,16 @@ export class ScorePanel extends LitElement {
         <button class="command" @click=${this.trace}>Download trace</button>
       </div>
     </section>`
+  }
+  widgetPreview() {
+    const lab=this.lab
+    if(!lab) return nothing
+    const report=lab.stats.snapshot(performance.now(),lab.sim.paused)
+    return html`<div class="widget-preview">
+      <b>${Math.round(lab.fps || report.fps || 0)} FPS</b>
+      <pace-plot .data=${report.samples} .end=${report.end} .span=${plotWindowMs}></pace-plot>
+      <small>${lab.adapterLabel} · ${Math.round(lab.live.tempo)} BPM</small>
+    </div>`
   }
   private overlay() {
     const governor = this.lab.governor

@@ -23,7 +23,7 @@ const otherSources:readonly [RegExp,Bus][]=[
 
 /** Link the name in search to the same owner the console opens. */
 export function mixerAddress(key:string):MixerAddress | undefined {
-  if(!key.startsWith('audio'))return
+  if(!key.startsWith('audio') || ['audioTempo','audioSwing','audioRoot'].includes(key))return
   const insert=insertOwners.get(key)
   if(insert)return{track:insert.id,device:insert.device}
   const strip=mixerOwners.get(key)
@@ -56,5 +56,5 @@ export function mixerAddress(key:string):MixerAddress | undefined {
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
-  return item ? ['Mixer',trackName(item.track),item.device==='Sound'?'Tempo & tuning':item.device].filter(Boolean).join(' › ') : undefined
+  return item ? ['Mixer',trackName(item.track),item.device==='Sound'?'Master sound':item.device].filter(Boolean).join(' › ') : undefined
 }

@@ -1,10 +1,17 @@
-import { html } from 'lit'
-import { extensionLoss, macroKit, reproduction, workingDistance } from '../sim/close-focus'
-import { angleOfView, focalLength, irisKit, lensExposure, primeKit } from '../sim/lens'
-import { emit, SettingsPanel } from './fields'
-import './settings-details'
-import './preset-picker'
-import stack from './styles/control-stack.css'
+import { html, nothing } from 'lit'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../sim/close-focus'
+import { focusDistance } from '../sim/environment'
+import { angleOfView, focalLength, irisKit, lensExposure, primeKit, type lensKeys } from '../sim/lens'
+import { controls, textureIds, type Settings } from '../sim/settings'
+import { advice } from './advice'
+import { emit } from './fields'
+import { InstrumentPanel } from './instrument-panel'
+import { distanceText } from './lens-optics'
+import { LensRing, type Ring } from './lens-ring'
+import { displayValue } from './parameter-help'
+import { VisibleMeter } from './visible-meter'
+import styles from './styles/lens.css'
 
 const lenses = [
   {
@@ -14,56 +21,245 @@ const lenses = [
   },
   ...primeKit,
 ]
-export class LensControls extends SettingsPanel {
-  static override styles = [...super.styles, stack]
+type Dial = Exclude<typeof lensKeys[number], 'followFocus'>
+const manualHint = 'Use the saved focus distance and sweep. A focus ring adjustment also selects Manual.'
+const pickHint = 'Pick a surface in the scene to set manual focus once and stop focus travel. Escape cancels.'
+const macroHint = 'Pick a new camera target for a 100 mm macro shot at 1∶8, ƒ/8 with 55% lens blur. Escape cancels.'
+const adjustFocus = ['focus', 'focusPull', 'macroFocus', 'macroSweep'] as const
+
+function valueText(key: Dial, x: number) {
+  if (key === 'lensMm' && !x) return 'Auto'
+  if (key === 'exposureTime') return `1/${Math.round(x)} s`
+  const value = Number(x.toFixed(key === 'macroRatio' ? 3 : 2))
+  return key === 'fStop' ? `ƒ/${value}` : displayValue(key, value)
+}
+
+export class LensControls extends InstrumentPanel {
+  static override properties = {
+    live: { attribute: false },
+    watchVideo: { attribute: false },
+    readTime: { attribute: false },
+    readTargetDistance: { attribute: false },
+  }
+  static override styles = [...super.styles, styles]
+  declare live?: Settings
+  declare watchVideo?: VideoFeed
+  declare readTime?: () => number
+  declare readTargetDistance?: () => number
+  private feed: VideoFeed | undefined
+  private release: (() => void) | undefined
+  private readonly ring = new LensRing()
+  private get actual() { return this.live ?? this.settings }
+
+  constructor() {
+    super()
+    // Camera movement continues on paused frames. Refresh only while a
+    // sweep or a follow operation can change the measured plane.
+    new VisibleMeter(this, 48, () => {
+      const s = this.actual
+      return !!s && (s.followFocus || !!(this.running && (s.macroRatio ? s.macroSweep : s.focusPull)))
+    }, () => {
+      const s = this.actual
+      const next = this.distance(s)
+      if (distanceText(next) !== distanceText(this.lastDistance)) this.requestUpdate()
+    })
+  }
+
+  private lastDistance = 0
+  private distance(s: Settings) {
+    return focusDistance(s, this.readTime?.() ?? 0, s.followFocus ? this.readTargetDistance?.() : undefined)
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.release?.()
+    this.release = this.feed = undefined
+    super.disconnectedCallback()
+  }
+  protected override updated() {
+    const next = this.settings ? this.watchVideo : undefined
+    if (!this.isConnected || next === this.feed) return
+    this.release?.()
+    this.feed = next
+    const canvas = this.renderRoot.querySelector('canvas')
+    this.release = canvas && next ? next(canvas) : undefined
+  }
+
+  /** A manual edit selects its physical control. Presets retain the fields
+   * outside their own bank, including focus tracking. */
+  private edit(event: CustomEvent<Partial<Settings>>) {
+    const patch = event.detail
+    if (Object.keys(patch).length !== 1) return
+    if (patch.fov !== undefined && this.settings.lensMm) {
+      event.stopPropagation()
+      this.tune({ ...patch, lensMm: 0 })
+    } else if (this.settings.followFocus && adjustFocus.some(key => key in patch)) {
+      event.stopPropagation()
+      this.tune({ ...patch, followFocus: false })
+    }
+  }
+
+  private focusMode(followFocus: boolean) {
+    if (this.settings.followFocus !== followFocus) this.tune({ followFocus })
+  }
+
+  private finder(s: Settings) {
+    const follow = this.settings.followFocus
+    const description = 'Final scene with the current lens. The centre mark shows the optical axis.'
+    return html`<section class="finder" aria-label="Viewfinder">
+      <div class="screen" data-tip=${description}>
+        <canvas width="640" height="360" role="img" aria-label="Scene output" ?hidden=${!this.watchVideo}></canvas>
+        ${this.watchVideo ? html`<svg viewBox="0 0 320 180" aria-hidden="true">
+          <g fill="none" stroke="#f8f8e5" opacity=".84">
+            <path d="M12 24V11H27 M293 11H308V24 M12 156V169H27M293 169H308V156"/>
+            <path d="M138 83V76H148M172 76H182V83M138 97V104H148M172 104H182V97"/>
+            <path d="M153 90h14M160 83v14" stroke=${s.followFocus ? '#7cffa7' : '#ffce98'} stroke-width="1.4"/>
+          </g>
+        </svg>` : html`<span>Scene preview unavailable</span>`}
+      </div>
+      <output class="meter" aria-live="off">
+        <b>${s.followFocus ? 'AF' : 'MF'} ${distanceText(this.lastDistance)}</b>
+        <span>${valueText('exposureTime', s.exposureTime)}</span>
+        <span data-tip="Lens exposure including neutral density and extension loss, before ISO gain.">${lensExposure(s).toFixed(2)} EV</span>
+      </output>
+      <div class="modes" role="group" aria-label="Focus">
+        <button type="button" aria-pressed=${!follow} aria-description=${manualHint}
+          @click=${() => this.focusMode(false)}>Manual</button>
+        <button type="button" data-setting="followFocus" aria-label="Follow waterfall"
+          aria-pressed=${follow} aria-description=${advice.followFocus}
+          @click=${() => this.focusMode(true)}>Follow waterfall</button>
+        <button class="pick" type="button" aria-description=${pickHint}
+          @click=${() => emit(this, 'pick-lens', 'focus')}>Pick once</button>
+        ${this.pin('followFocus', 'Follow waterfall')}
+      </div>
+    </section>`
+  }
+
+  private exact(key: Dial, base = this.settings[key]) {
+    const label = controls[key][0]
+    return html`<precise-value .param=${key} .value=${base}
+      .text=${valueText(key, base)} .label=${label}></precise-value>`
+  }
+
+  private barrel(key: Ring, title: string) {
+    const s = this.actual
+    const base = this.settings[key]
+    const follows = (key === 'focus' || key === 'macroFocus') && s.followFocus
+    // A manual takeover starts at the visible plane, even if the saved
+    // manual distance predates a zoom. Cancelling restores the stored value.
+    const tracked = follows ? focusPatch(s, this.lastDistance)[key] : undefined
+    const value = tracked ?? (key === 'lensMm' ? focalLength(s) : s[key])
+    const note = follows ? 'Adjusting this ring selects Manual. ' : ''
+    const label = controls[key][0]
+    return html`<div class="barrel" data-ring=${key}>
+      <div class="plate">
+        <label for=${key} data-tip=${note + advice[key]}>${title}</label>
+        ${this.exact(key, tracked ?? base)}
+        ${this.routing(key, label)}
+      </div>
+      ${this.ring.render(key, base, value, valueText(key, tracked ?? base), note, follows)}
+    </div>`
+  }
+
+  private trim(key: Dial, title: string, inactive = '') {
+    const [label, min, max, step] = controls[key]
+    const live = this.actual[key]
+    const value = this.settings[key]
+    const hint = inactive ? `${inactive} ${advice[key]}` : advice[key]
+    const text = valueText(key, value)
+    const changed = live !== value
+    const readout = changed ? `${text} · Live ${valueText(key, live)}` : text
+    return html`<div class="trim" ?data-inactive=${!!inactive}>
+      <div class="legend"><label for=${key} data-tip=${hint}>${title}</label>${this.exact(key)}</div>
+      <div class="rail" style="--level:${100 * (live - min) / (max - min)}%">
+        <input type="range" data-setting=${key} aria-label=${label} id=${key}
+          aria-valuetext=${readout} aria-description=${hint} data-tip=${hint}
+          min=${min} max=${max} step=${step} .value=${String(value)}
+          @input=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        ${changed ? html`<i aria-hidden="true"></i>` : nothing}
+      </div>
+      ${this.routing(key, label)}
+    </div>`
+  }
+
   protected override render() {
-    const s = this.settings
+    if (!this.settings) return nothing
+    const s = this.actual
     const mm = focalLength(s)
     const m = reproduction(s, mm)
-    return html` <output aria-live="off"
-        >${mm.toFixed(1)} mm · ${angleOfView(s).toFixed(1)}° vertical ·
-        ƒ/${s.fStop.toFixed(2).replace(/0$/, '')}</output
-      >
-      <preset-picker .recipes=${lenses} .settings=${s} subject="focal length"></preset-picker>
-      ${this.slider('lensMm')}
-      ${s.lensMm === 0 ? this.slider('fov') : html`<small>Choose Auto to set the field of view directly.</small>`}
-      ${this.sliders('sensor', 'fStop', 'aperture')}
-      ${m ? html`<small>Adjust Fine focus in the macro lens.</small>` : this.slider('focus')}
-      <button type="button" class="toggle" aria-description="Choose a surface in the scene to set the focal distance and stop focus travel."
-        @click=${()=>emit(this,'pick-lens','focus')}>Pick focus in scene</button>
-      <settings-details heading="Macro lens" ?open=${m > 0}>
-        <button type="button" class="toggle" aria-description="Frame the picked surface at one eighth life size with a 100 mm lens."
-          @click=${()=>emit(this,'pick-lens','macro')}>Pick macro subject · 1∶8</button>
-        <small>These ratios move toward the current camera target.</small>
-        <preset-picker .recipes=${macroKit} .settings=${s} subject="macro lens"></preset-picker>
-        ${this.slider('macroRatio')}
-        ${
-          m > 0
-            ? html`<output aria-live="off">
-          ${(1000 * workingDistance(s, mm)).toFixed(1)} mm working distance ·
-          ${(mm * m).toFixed(1)} mm extension · ƒ/${(s.fStop * (1 + m)).toFixed(1)} effective ·
-          ${(s.sensor / m).toFixed(1)} mm frame height at focus · ${extensionLoss(s, mm).toFixed(2)} EV loss
-        </output>`
-            : ''
-        }
-        ${this.sliders('macroRail', 'macroFocus', 'macroStack', 'macroSweep', 'macroVignette', 'macroComp')}
-        ${m ? this.slider('pullRate') : ''}
-      </settings-details>
-      <settings-details heading="Aperture & exposure">
-        <preset-picker .recipes=${irisKit} .settings=${s} subject="aperture"></preset-picker>
-        <small
-          >Entrance pupil ${(mm / s.fStop).toFixed(1)} mm · 1/${Math.round(s.exposureTime)} s ·
-          ${lensExposure(s).toFixed(2)} EV before ISO. Set ISO and exposure in Darkroom.</small
-        >
-        ${this.sliders('exposureLink', 'exposureTime', 'neutralDensity')}
-      </settings-details>
-      <settings-details heading="Bokeh & iris">
-        ${this.sliders('bokeh', 'blades', 'roundIris', 'irisAngle', 'stretchLens')}
-      </settings-details>
-      <settings-details heading="Focus pull">
-        ${this.slider('tiltFocus')}
-        ${m ? html`<small>Use Focus travel in the macro lens for millimetre adjustments.</small>` : this.sliders('focusPull', 'pullRate')}
-      </settings-details>`
+    this.lastDistance = this.distance(s)
+    const close = !!this.settings.macroRatio
+    const blur = textureIds.indexOf(s.look) < 2 ? `${s.look} bypasses blur.` : !s.aperture ? 'Lens blur is at zero.' : ''
+    const macro = m ? '' : 'Macro is off.'
+    const manual = s.followFocus ? 'Adjusting this control selects Manual.' : ''
+    const locked = this.settings.lensMm ? 'Adjusting the field of view selects Auto.' : ''
+    const compensation = extensionLoss(s, mm)
+    return html`<article aria-label="LENS" @tune=${this.edit}>
+      <header>
+        <div class="camera-home">
+          <h2><i></i>LENS</h2>
+          <button type="button" aria-keyshortcuts="R Shift+R"
+            aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
+            @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>
+        </div>
+        <preset-picker instant compact .recipes=${lenses} .settings=${this.settings} subject="Focal length"></preset-picker>
+        <preset-picker instant compact .recipes=${irisKit} .settings=${this.settings} subject="Aperture"></preset-picker>
+        <preset-picker instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
+      </header>
+      <div class="bench">
+        <lens-optics .mm=${mm} .sensor=${s.sensor} .focusPlane=${this.lastDistance} .view=${angleOfView(s)}
+          .stop=${s.fStop} .count=${s.blades} .round=${s.roundIris} .angle=${s.irisAngle}></lens-optics>
+        ${this.finder(s)}
+      </div>
+      <div class="rings">
+        ${this.barrel('fStop', 'Aperture')}
+        ${this.barrel('lensMm', 'Focal length')}
+        ${this.barrel(close ? 'macroFocus' : 'focus', close ? 'Fine focus' : 'Focus')}
+      </div>
+      <div class="banks">
+        <section class="iris">
+          <h3>Iris &amp; bokeh <small>${blur || valueText('fStop', s.fStop)}</small></h3>
+          ${this.trim('aperture', 'Lens blur')}
+          ${this.trim('bokeh', 'Highlights', blur)}
+          ${this.trim('blades', 'Blades', blur)}
+          ${this.trim('roundIris', 'Rounding', blur)}
+          ${this.trim('irisAngle', 'Rotation', blur)}
+          ${this.trim('stretchLens', 'Squeeze', blur)}
+          ${this.trim('macroVignette', 'Cat-eye', macro || blur)}
+          ${this.trim('macroStack', 'Sharp depth', macro || blur)}
+        </section>
+        <section class="exposure">
+          <h3>View &amp; exposure <small>${s.lensMm ? valueText('lensMm', s.lensMm) : 'Auto'}</small></h3>
+          ${this.trim('sensor', 'Sensor')}
+          ${this.trim('fov', 'View angle', locked)}
+          ${this.trim('exposureLink', 'Link iris')}
+          ${this.trim('exposureTime', 'Shutter', s.exposureLink ? '' : 'Link iris is at zero.')}
+          ${this.trim('neutralDensity', 'ND filter')}
+          ${this.trim('macroComp', 'Compensate', macro)}
+          <output class="report" aria-live="off">
+            ${m ? html`<span>${(1000 * workingDistance(s, mm)).toFixed(1)} mm working distance · ${(mm * m).toFixed(1)} mm extension</span>
+              <span>ƒ/${(s.fStop * (1 + m)).toFixed(1)} effective · ${(s.sensor / m).toFixed(1)} mm field · ${compensation.toFixed(2)} EV loss</span>`
+              : html`<span>${s.exposureLink ? `Iris & shutter linked ${Math.round(s.exposureLink)}%` : 'Iris & shutter unlinked'}</span>
+                <span>${s.lensMm ? 'View angle selects Auto' : `Auto · ${mm.toFixed(1)} mm focal length`}</span>`}
+          </output>
+        </section>
+        <section class="focus">
+          <h3>Focus &amp; macro <small>${m ? `${m.toFixed(3)}×` : 'Macro off'}</small></h3>
+          ${this.trim('tiltFocus', 'Tilt', blur)}
+          ${this.trim('pullRate', 'Rack rate', !s.focusPull && !s.macroSweep ? 'Focus sweep and travel are both at zero.' : '')}
+          ${this.trim('focusPull', 'Sweep', m ? 'Macro uses Travel.' : manual)}
+          ${this.trim('macroRatio', 'Macro')}
+          ${this.trim('macroRail', 'Rail', macro)}
+          ${close ? this.trim('focus', 'Wide focus', 'Macro uses Fine focus.') : this.trim('macroFocus', 'Fine focus', macro)}
+          ${this.trim('macroSweep', 'Travel', macro || manual)}
+          <button type="button" class="pick macro" aria-description=${macroHint}
+            @click=${() => emit(this, 'pick-lens', 'macro')}>Pick macro · 1∶8</button>
+        </section>
+      </div>
+    </article>`
   }
 }
 customElements.define('lens-controls', LensControls)

@@ -45,23 +45,31 @@ export async function checkOrrery(page) {
   const reads = () => host.evaluate((el) => el.reads)
   try {
     await compass.locator('svg').waitFor()
-    const controls = await host
-      .locator('flow-slider')
-      .evaluateAll((items) => items.map((el) => el.param).sort())
-    assert.deepEqual(
-      controls,
-      await page.evaluate(() =>
-        Object.keys(window.model.controls)
-          .filter((k) => k.startsWith('orrery'))
-          .sort(),
-      ),
-    )
-    assert.equal(await writes(), 0)
-    assert.equal(await read('orreryEnabled'), false)
-    assert.equal(await status(), 'Preview')
+    const motion = host.getByRole('combobox',{name:'Motion',exact:true})
+    const body = host.getByRole('combobox',{name:'Body',exact:true})
+    const select = key=>body.selectOption(key)
+    const params = () => host.locator('flow-slider').evaluateAll(el=>el.map(d=>d.param))
+    assert.equal(await writes(),0)
+    assert.equal(await read('orreryEnabled'),false)
+    assert.equal(await status(),'Manual')
     assert.equal(await button('Apply Orbit preset').count(), 0)
-    await button('Orrery').click()
-    assert.equal(await read('orreryEnabled'), true)
+    const manual = {planet:'longitude',moon:'moonX',B:'sunBAzimuth',C:'sunCAzimuth',lunar:'lunarAzimuth',sun:'sun'}
+    for(const [id,key] of Object.entries(manual)){
+      await select(id)
+      assert.ok((await params()).includes(key),id)
+      assert.equal(await writes(),0)
+    }
+    await motion.selectOption('Orbit')
+    assert.equal(await read('orreryEnabled'),true)
+    assert.equal(await read('orreryPhaseLock'),true)
+    const controls = new Set()
+    for(const id of Object.keys(manual)){
+      await select(id)
+      for(const key of await params()) if(key.startsWith('orrery')) controls.add(key)
+    }
+    assert.deepEqual([...controls].sort(), await page.evaluate(()=>Object.keys(window.model.controls).filter(k=>k.startsWith('orrery')).sort()))
+    assert.equal(await writes(),1)
+    await select('moon')
     for (const width of [902, 810, 755, 652, 490, 390, 320, 270, 245]) {
       await page.setViewportSize({ width, height: 800 })
       if (width === 652) await host.evaluate((el) => el.theme('Aero glass'))
@@ -83,16 +91,9 @@ export async function checkOrrery(page) {
       if (width === 902) assert.ok(result[1] < 716)
     }
     await page.setViewportSize(size)
-    for (const label of ['Sky & sunlight', 'Planetarium', 'Celestial light', 'Moon style', 'Planet style'])
-      await button('Open ' + label).click()
     assert.equal(await writes(), 1)
-    assert.deepEqual(await host.evaluate((el) => el.signals.map(([, key]) => key)), [
-      'sunlight',
-      'worldPower',
-      'moonLight',
-      'moonType',
-      'planetType',
-    ])
+    assert.deepEqual(await host.evaluate(el=>el.signals),[])
+    await exact('North',48)
     const turn = compass.getByRole('slider', { name: 'Turn sky compass' })
     await turn.press('ArrowRight')
     assert.equal(await read('orreryBearing'), 48.1)
@@ -120,7 +121,9 @@ export async function checkOrrery(page) {
     assert.equal(await read('orreryMoonPeriod'), 0.1)
     await moonPeriod.press('End')
     assert.equal(await read('orreryMoonPeriod'), 400)
+    await select('sun')
     await exact('Year length', 365.256363)
+    await select('moon')
     assert.equal(await read('orreryYear'), 365.256363)
     await exact('Spin', 1.00274)
     await button('Pin Moon angle').click()
@@ -149,17 +152,19 @@ export async function checkOrrery(page) {
     await button('New').click()
     assert.equal(await read('orreryMoonNode'), 0)
     await picker.selectOption('Titan clock')
-    assert.ok(await button('New').isDisabled())
+    assert.equal(await button('New').count(),0)
     await picker.selectOption('Copper moon')
     assert.match(await compass.locator('.event').textContent(), /Lunar shadow/)
+    await select('planet')
     await button('Solar orbit').click()
+    await select('moon')
     assert.equal(await read('orrerySolar'), true)
     assert.equal(await read('moonType'), 'Earth')
     assert.equal(await read('planetType'), 'Saturn')
     assert.equal(await read('gravity'), 1.62)
     assert.ok(
       await host.evaluate((el) =>
-        el.writes.every((patch) => Object.keys(patch).every((k) => k.startsWith('orrery'))),
+        el.writes.every((patch) => Object.keys(patch).every((k) => k.startsWith('orrery') || k==='sunBTrack' || k==='sunCTrack')),
       ),
     )
     await host.evaluate((el) => {
@@ -183,7 +188,7 @@ export async function checkOrrery(page) {
     })
     await compass.getByText('Reverse', { exact: true }).waitFor()
     assert.equal(await host.locator('.dial > output').textContent(), '→ 109.3°')
-    assert.equal(await host.locator('.rail > output').textContent(), '→ 0.13m')
+    assert.equal(await host.locator('.rail > output').textContent(),'→ 0.13m')
     assert.equal(await read('orreryMoonMean'), 46)
     if (process.env.ORRERY_CAPTURE) await host.screenshot({ path: '.cache/orrery-mapped.png' })
     await host.evaluate((el) => {
@@ -194,7 +199,7 @@ export async function checkOrrery(page) {
     await page.waitForTimeout(196)
     assert.equal(await reads(), hidden)
     assert.ok(await host.evaluate((el) => !el.signals.some(([name]) => name.endsWith('audio'))))
-    console.log('Orrery controls, instant programs, geometry, routing, links and meter passed')
+    console.log('Orrery manual and orbital controls, instant programs, geometry, routing and meter passed')
   } finally {
     await host.evaluate((el) => el.remove())
     await page.setViewportSize(size)

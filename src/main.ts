@@ -58,6 +58,7 @@ import { cueChooser, tourHold, tourLoop } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { Lab } from './lab'
+import { resetCameraSettings } from './sim/lens'
 import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
@@ -104,7 +105,8 @@ const help = [
   ['Pause or resume', 'Space'],
   ['Step 1/120 second', '.'],
   ['Freeze and orbit droplets', 'B'],
-  ['Reset camera', 'R'],
+  ['Reset camera and lens', 'R'],
+  ['Wide view of the falls', 'Shift + R'],
   ['Previous or next scene', '← → · [  ]'],
   ['A/B scene crossfader', '/'],
   ['Previous or next tour cue', '← → · PgUp PgDn'],
@@ -235,7 +237,9 @@ export class CascadeLab extends LitElement {
   private lastColor: string | undefined
   private foreground: StudioId | InstrumentId = 'macros'
   private apps = new Set<InstrumentId>()
+  private readonly readSignalTime = () => this.lab.sim.signalTime
   private readonly readSimTime = () => this.lab.sim.time
+  private readonly readTargetDistance = () => this.lab.camera.targetDistance
   private readonly readTransit = () => this.lab.sim.transit
   private pinned = false
   private pinnedScene = -1
@@ -953,9 +957,7 @@ export class CascadeLab extends LitElement {
         launch.label = label
       }
     }
-    this.lab.needsLiveReadout = () =>
-      this.math ||
-      !!this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.showsLfo
+    this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message) => {
@@ -1092,19 +1094,24 @@ export class CascadeLab extends LitElement {
 
   private readonly previewInstrument = (id: AppId) => {
     const lab=this.lab
+    if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
     return html`<instrument-view .app=${id} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${this.readSimTime} .readTransit=${this.readTransit}
-      .settings=${lab.live} .base=${this.editable}></instrument-view>`
+      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+      .readTargetDistance=${this.readTargetDistance} .settings=${lab.live} .base=${this.editable}></instrument-view>`
   }
 
   private appMenu() {
     return html`<instrument-menu .open=${this.apps} .colorOpen=${this.colorOpen}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
       @open-instrument=${(e: CustomEvent<AppId>) => {
-        if (e.detail === 'color') {
+        if(e.detail === 'widget'){
+          this.menu(null)
+          this.hiddenUI=false
+          this.score.showWidget()
+        } else if (e.detail === 'color') {
           this.menu(null)
           this.hiddenUI = false
           void this.showColor()
@@ -1124,10 +1131,14 @@ export class CascadeLab extends LitElement {
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
+      const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
+      if (motor && await motor.reveal(field)) return
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
       if (designer && await designer.reveal(field)) return
       const { focus, hint } = instrumentEntry(field, this.lab.settings)
-      if (await revealSetting(view, focus) && hint) this.hint(hint)
+      const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
+      const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
+      if (found && hint) this.hint(hint)
     }
   }
   private async sectionFromInstrument(event: CustomEvent<Field>) {
@@ -1355,8 +1366,10 @@ export class CascadeLab extends LitElement {
       this.lab.camera.auto ? 'Frozen orbit · B to stop · R to recenter' : 'Orbit stopped · Space to resume',
     )
   }
-  private home() {
-    this.setEdited({ ...this.editable, path: 'Manual', roll: 0, inverted: false })
+  private home(wide = false) {
+    const index = this.lab.crossfader?.active.index ?? this.index
+    const framing = wide ? defaults : preset(index)
+    this.setEdited(resetCameraSettings(this.editable, framing))
     this.lab.camera.frame(this.editable)
     this.updateLayout()
   }
@@ -1559,7 +1572,7 @@ export class CascadeLab extends LitElement {
         this.bullet()
         break
       case 'r':
-        this.home()
+        this.home(e.shiftKey)
         break
       case 'h':
         this.hide()
@@ -2121,7 +2134,6 @@ export class CascadeLab extends LitElement {
                   this.panel
                     ? html`<flow-inspector id="simulation" ?front=${this.panelFront}
                         @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
-                        @pick-lens=${this.beginLensPick}
                         @open-color=${this.openColor}
                         @open-apps=${this.instrumentFromSearch}
                         @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
@@ -2153,7 +2165,6 @@ export class CascadeLab extends LitElement {
                           this.requestUpdate()
                         }}
                         @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
-                        .time=${sim.signalTime}
                         .paused=${sim.paused}
                         .settings=${lab.crossfader || lab.settings.liquidMix || live.liquidMix ? modulate(this.editable, sim.signalTime, lab.chain) : live}
                         @map-lfo=${this.mapLFO}
@@ -2258,14 +2269,15 @@ export class CascadeLab extends LitElement {
                     <instrument-view standalone .app=${id} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
-                      .audible=${lab.audio.state === 'running'} .readTime=${this.readSimTime} .readTransit=${this.readTransit}
+                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${instrumentSettings} .base=${this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
                 <aside class="info">
-                  ${this.math ? html`<live-math .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  ${this.math ? html`<live-math .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"
@@ -2321,6 +2333,7 @@ export class CascadeLab extends LitElement {
                         .mix=${lab.crossfader} .live=${lab.crossfader.coverage ? live : undefined}
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}
+                        @mix-height=${(e:CustomEvent<number>) => this.style.setProperty('--mix-height', e.detail+'px')}
                         @crossfade=${(e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)}
                         @choose-endpoint=${(e: CustomEvent<Side>) => {
                           this.mixPicker = e.detail

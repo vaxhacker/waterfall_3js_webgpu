@@ -11,7 +11,6 @@ for (const [path, keys] of Object.entries(settingLocations)) {
 // Give controls with several homes a single memorable route. Describe
 // prerequisites for controls available only with a particular material.
 const primary: Partial<Record<Field, string>> = {
-  tempo: 'LFO › Sync to tempo',
   sun: 'World › Sky & sunlight',
   elevation: 'World › Sky & sunlight',
   magmaHeat: 'Fluid › Magma',

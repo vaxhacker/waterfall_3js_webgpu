@@ -7,7 +7,7 @@ const dedicated = [
 const smoke = [
   '--welcome', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
   '--optics', '--benchmark', '--pictures', '--desktop', '--crossfader', '--skins', '--links',
-  '--orrery', '--skybox', '--bash',
+  '--orrery', '--skybox', '--bash', '--textures',
   '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color',
 ]
 const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-tours', '--library', '--compare-old', '--handoff']

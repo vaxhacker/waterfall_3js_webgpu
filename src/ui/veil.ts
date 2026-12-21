@@ -3,28 +3,11 @@ import type { ParameterBankSpec } from './parameter-bank'
 
 export const veilBank: ParameterBankSpec = {
   title: 'moonfall',
-  help: 'Raise the moon, hang a canopy or suspend crystals over the pool. Each layer fades out at zero. The recipes change only these three layers.',
+  help: 'Hang a canopy or suspend crystals over the pool. Presets also set the Great Moon in Orrery.',
   recipes: veilRecipes,
   base: veil.defaults,
-  fields: ['lunarRadius', 'veilDensity', 'shardCount'],
+  fields: ['veilDensity', 'shardCount'],
   groups: [
-    {
-      title: 'Great moon',
-      open: true,
-      fields: [
-        'lunarAzimuth',
-        'lunarElevation',
-        'lunarPhase',
-        'lunarRoll',
-        'lunarRelief',
-        'lunarHue',
-        'lunarPower',
-        'lunarHalo',
-        'lunarAsh',
-        'lunarCloud',
-        'lunarSpill',
-      ],
-    },
     {
       title: 'Silk canopy',
       fields: [

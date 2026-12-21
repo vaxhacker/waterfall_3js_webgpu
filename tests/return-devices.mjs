@@ -20,10 +20,12 @@ export async function checkReturnDevices(page) {
       device.running = device.enabled = true
       device.settings = host.settings
       if (track) device.track = track
+      if (tag === 'clock-studio') device.audio = { readStep: () => host.step }
       host.replaceChildren(device)
       host.scrollTop = 0
       await device.updateComplete
     }
+    host.step = 0
     host.writes = []
     host.commands = []
     host.addEventListener('get-audio', e => e.detail({
@@ -66,8 +68,8 @@ export async function checkReturnDevices(page) {
         el.theme(theme)
         for (const width of [1080, 900, 716, 650, 600, 410, 390, 354, 320, 303, 270, 242]) {
           el.style.width = `${width}px`
-          const faces = device.shadowRoot.querySelectorAll('.chassis, .bank, .screen, .signal, .pattern, device-strip, flow-slider')
-          const origin = () => device.shadowRoot.querySelector('.bank').getBoundingClientRect().top
+          const faces = device.shadowRoot.querySelectorAll('.chassis, .bank, .screen, .signal, .pattern, .master, .instruments, .counter, .controls, device-strip, flow-slider')
+          const origin = () => device.shadowRoot.querySelector('.bank, .time, .shared').getBoundingClientRect().top
           const top = origin()
           for (const patch of [
             { audioMixFallsTapeA: -14, audioLimiterBypass: 0, audioReturnEchoMs: 950, audioReturnEchoBeats: 12 },
@@ -138,19 +140,59 @@ export async function checkReturnDevices(page) {
     assert.equal(await power('Limiter').getAttribute('aria-checked'), 'false')
     await load('Master limiter', 'Short strikes', 'audioLimiter')
     assert.equal(await role('meter', 'Limiter gain reduction').getAttribute('aria-valuenow'), '3.2')
+    for (const [name, db] of [['driven input', '-6.9'], ['left output', '-13.8'], ['right output', '-18.4']])
+      assert.equal(await role('meter', `Limiter ${name}`).getAttribute('aria-valuenow'), db)
     await dial('Ceiling').press('ArrowLeft')
     assert.equal(await read('audioLimiterCeiling'), -12.1)
+    assert.equal(await role('combobox', 'Master limiter preset').inputValue(), '')
+    assert.ok(Math.abs(await panel.locator('.peaks').evaluate(node =>
+      parseFloat(node.style.getPropertyValue('--ceiling'))) - 100 * (48 - 12.1) / 66) < .01)
     await power('Limiter').click()
     assert.deepEqual(await last(), { audioLimiterBypass: 1 })
     assert.equal(await read('audioLimiterCeiling'), -12.1)
     assert.equal(await role('meter', 'Limiter gain reduction').getAttribute('aria-valuenow'), '0.0')
+    assert.equal(await role('meter', 'Limiter left output').getAttribute('aria-valuetext'), '−∞ dBFS')
+    assert.equal(await panel.locator('limiter-gauge [role=status]').textContent(), 'Bypassed')
     assert.equal(await read('audioLevel'), 41)
     assert.equal(await read('audioGlueMix'), 0)
     assert.deepEqual(await panel.evaluate(el => el.commands), [
       ['map-lfo', { key: 'audioReturnEchoFeedback', bit: 2 }], ['pin-setting', 'audioReturnEchoCross'],
     ])
     await layout()
-    console.log('Echo, Reverb, Tape and Limiter power, presets, precise entry, meters and compact widths passed')
+    const prior = await writes()
+    await show('sound-studio', 'Master')
+    assert.equal(await writes(), prior)
+    assert.deepEqual(await panel.locator('flow-slider').evaluateAll(items => items.map(el => el.param)),
+      ['audioResponse', 'audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit'])
+    assert.equal(await panel.locator('flow-slider .letters button').count(), 25)
+    await layout()
+    await show('clock-studio')
+    assert.equal(await writes(), prior)
+    assert.deepEqual(await panel.locator('flow-slider').evaluateAll(items=>items.map(el=>el.param)), ['audioTempo','audioSwing','audioRoot'])
+    assert.equal(await panel.locator('flow-slider .letters button').count(), 15)
+    const readout = name => role('img', name).waitFor()
+    await dial('Audio tempo').press('End')
+    assert.deepEqual(await last(), { audioTempo: 200 })
+    await readout('Audio tempo 200 BPM · 300 ms per beat')
+    await dial('Swing').press('Home')
+    assert.deepEqual(await last(), { audioSwing: 0 })
+    await readout('Swing 0%')
+    await role('button', 'Edit value · Root pitch').click()
+    await panel.getByLabel('Exact value · Root pitch').fill('220')
+    await panel.getByLabel('Exact value · Root pitch').press('Enter')
+    assert.deepEqual(await last(), { audioRoot: 220 })
+    await readout('Root pitch 220 Hz · A3')
+    await role('button', 'Sidechain · Swing').click()
+    await role('button', 'Pin Audio tempo').click()
+    assert.deepEqual(await panel.evaluate(el => el.commands.slice(-2)), [
+      ['map-lfo', { key: 'audioSwing', bit: 16 }], ['pin-setting', 'audioTempo'],
+    ])
+    await panel.evaluate(el => { el.step = 27 })
+    await panel.getByText('Step 12', { exact: true }).waitFor()
+    await panel.evaluate(el => { el.firstElementChild.paused = true })
+    await panel.getByText('Paused', { exact: true }).waitFor()
+    await layout()
+    console.log('Clock, Echo, Reverb, Tape and Limiter controls, readouts, routing and compact widths passed')
   } finally {
     await panel.evaluate(el => el.remove())
   }

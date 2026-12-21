@@ -257,7 +257,7 @@ export const rainCamera: ReelScene[] = [
   {
     name: 'Plum Receiver',
     description: 'III · A bent signal at sundown',
-    note: 'The upper note hangs in place for three chords. A different beat keeps slipping behind the violet bend in the water.',
+    note: 'The upper note hangs in place for three chords. A quiet wooden pulse follows the violet bend in the water.',
     tags: [moth, 'lo-fi', 'psychedelic', 'Ambient Swim'],
     options: {
       ...camera,
@@ -335,7 +335,11 @@ export const rainCamera: ReelScene[] = [
         lampMist: phrase, audioSynthTone: phrase,
         fillHue: tide, audioOrbit: tide,
       },
-      routeAmounts: { juliaZoom: { 1: 0.41 }, fillHue: { 8: -0.53 }, audioSynthTone: { 4: 0.74 } },
+      routeAmounts: {
+        juliaZoom: { 1: 0.41 }, fillHue: { 8: -0.53 },
+        audioSynthTone: { 4: 0.12 }, audioSynthWow: { 2: 0.36 },
+        audioVowel: { 1: 0.21 }, audioOrbit: { 8: 0.22 },
+      },
     },
     exit: dissolve(6, 19, 5, 25),
   },

@@ -43,6 +43,14 @@ test('every control has a useful hint and can be found by its visible name and s
   }
 })
 
+test('camera and focus searches resolve to LENS', () => {
+  for (const [query, key] of [['camera lens', 'lensMm'], ['autofocus', 'followFocus'],
+    ['manual focus', 'focus'], ['pick once', 'focus'], ['depth of field', 'aperture'], ['iris blades', 'blades']]) {
+    assert.equal(searchSettings(query)[0], key, query)
+    assert.deepEqual(searchPaths(key), ['Apps › LENS'])
+  }
+})
+
 test('the local hemp appearance and its material controls resolve through World search', () => {
   for (const [query, key] of [
     ['low screen of green', 'hempForm'],

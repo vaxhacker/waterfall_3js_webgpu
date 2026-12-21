@@ -84,7 +84,7 @@ export class FlowSlider extends ParameterRoutes {
         @dblclick=${this.rotary ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row">
-        <label data-tip=${description} for="v"><span>${label}</span></label>
+        <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
         <precise-value .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
@@ -110,7 +110,7 @@ export class FlowSlider extends ParameterRoutes {
         <slot></slot>
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
-        <span class="wheel"></span>${input}
+        <span class="wheel" part="wheel"></span>${input}
       </div>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }

@@ -1,18 +1,20 @@
+import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
-import type { Settings } from '../sim/settings'
+import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
-import { orreryDefaults } from '../sim/orrery'
+import { orreryKeys } from './sky-bodies'
 import { rhythmControls } from '../sim/rhythm'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry, skyboxKeys } from '../sim/skybox-programs'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
+import { lensKeys } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { bashKeys } from '../sim/bash-programs'
 import { mushikagoKeys } from '../sim/mushikago'
@@ -33,7 +35,7 @@ import type { Bus } from '../sim/strip-catalog'
 
 export interface InstrumentSpec {
   title: string
-  group: 'Water' | 'Sky' | 'Video' | 'Sound' | 'Interface'
+  group: 'Water' | 'Sky' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
   bus?: Bus
   voice?: VoiceId
   monitor?: MonitoredVoice
@@ -43,14 +45,23 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
+  lfo: {
+    title: 'LFO Studio',
+    group: 'Modulation',
+    keys: ['tempo', ...channels.flatMap(id =>
+      ['shape', 'envelope', 'loop', 'sync', ...Object.keys(lfoDials)].map(key => key + id))],
+  },
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
-  orrery: { title: 'Orrery', group: 'Sky', keys: Object.keys(orreryDefaults) },
+  orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
   hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
+  lens: { title: 'LENS', group: 'Video', keys: lensKeys },
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
+  textures: { title: 'Textures', group: 'Video', keys: textureKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
@@ -111,6 +122,13 @@ export const instrumentOn = (bus: Bus) => sources.get(bus)
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  for (const id of channels) {
+    if (key === 'division' + id && !s[`sync${id}`])
+      return { focus: `sync${id}`, hint: 'Switch on Sync to edit beats per cycle.' }
+    if (key === 'rate' + id && s[`sync${id}`])
+      return { focus: `sync${id}`, hint: 'Switch off Sync to edit the free rate.' }
+  }
+  if (instrumentFor(key) === 'textures' && key !== 'look') return textureEntry(key as Parameter, s)
   const sky = skyboxEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {

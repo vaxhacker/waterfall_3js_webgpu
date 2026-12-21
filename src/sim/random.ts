@@ -473,6 +473,7 @@ export const lockGroups = {
     'zoomRise',
     'roll',
     'focus',
+    'followFocus',
     'aperture',
     'drift',
     'smoothing',
@@ -1044,7 +1045,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices)) if (!isGradeKey(key)) Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (key !== 'resortEnabled' && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (key !== 'resortEnabled' && key !== 'followFocus' && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)

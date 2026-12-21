@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+
+/** Use the production signal clock and mapping functions. No generator,
+ * camera, audio graph, or graphics adapter is needed to exercise the rack. */
+export async function checkLfoStudio(page) {
+  const viewport = page.viewportSize()
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const shell = page.locator('studio-window#lfo')
+  const view = shell.locator('instrument-view')
+  const rack = view.locator('lfo-rack')
+  const button = (name, host = rack) => host.getByRole('button', { name, exact: true })
+  const slider = (name, host = rack) => host.getByRole('slider', { name, exact: true })
+  const voice = id => rack.locator(`[data-voice="${id}"]`)
+  const state = key => view.evaluate((el, key) => el.base[key], key)
+  const trace = voice('A').locator('.scope .trace')
+  const screen = () => trace.getAttribute('d')
+  await page.setViewportSize({ width: 1240, height: 820 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => {
+    const { defaults, modulate, applyPatch, retune, editMapping, updateWindowStyle } = window.model
+    const shell = document.createElement('studio-window')
+    Object.assign(shell, { id: 'lfo', className: 'instrument', heading: 'LFO Studio' })
+    updateWindowStyle(shell.style, defaults)
+    const view = document.createElement('instrument-view')
+    Object.assign(view, {
+      standalone: true, app: 'lfo', seconds: 1.625,
+      readTime: () => view.seconds, playing: false, audible: false, edits: [],
+    })
+    view.renderAt = (time, base = view.base) => {
+      view.seconds = time
+      view.base = base
+      view.settings = modulate(base, time)
+    }
+    const apply = patch => {
+      view.edits.push(patch)
+      view.renderAt(view.seconds, retune(view.base, applyPatch(view.base, patch), view.seconds))
+    }
+    view.addEventListener('tune', e => apply(e.detail))
+    view.addEventListener('map-lfo', ({ detail: { key, bit } }) => {
+      const routes = { ...view.base.routes }
+      const mask = (routes[key] ?? 0) ^ bit
+      if (mask) routes[key] = mask
+      else delete routes[key]
+      apply({ routes })
+    })
+    view.addEventListener('route-amount', e => apply(editMapping(view.base, e.detail)))
+    view.renderAt(view.seconds, { ...defaults })
+    shell.append(view)
+    document.body.append(shell)
+  })
+  try {
+    await rack.waitFor()
+    assert.equal(await rack.locator('.scope:visible').count(), 4)
+    assert.equal(await view.evaluate(el => el.edits.length), 0)
+    const layout = async () => rack.evaluate(el => {
+      const root = el.shadowRoot
+      const patch = root.querySelector('lfo-patch').shadowRoot
+      const items = [el, ...root.querySelectorAll('.voice, .stages, .rate, .env, .env-head, header, .readout, .knob'),
+        ...patch.querySelectorAll('.rail, .route, .values, .jacks, .patch')]
+      return {
+        overflow: items.filter(node => node.clientWidth + 1 < node.scrollWidth)
+          .map(node => (node.className || node.localName) + ' ' + node.clientWidth + '/' + node.scrollWidth),
+        width: el.clientWidth, height: el.clientHeight,
+      }
+    })
+    const bounds = await layout()
+    assert.ok(bounds.height <= 620, JSON.stringify(bounds))
+    assert.deepEqual(bounds.overflow, [])
+    await shell.screenshot({ path: '.cache/lfo-desktop.png' })
+
+    // Navigation can reveal a hidden envelope stage but cannot power it.
+    const focused = await rack.evaluate(async el => {
+      const found = await el.reveal('attackC')
+      const jump = window.model.instrumentEntry('divisionD', el.settings)
+      return [found, el.shadowRoot.activeElement?.param, jump.focus]
+    })
+    assert.deepEqual(focused, [true, 'attackC', 'syncD'])
+    assert.equal(await state('envelopeC'), false)
+    assert.equal(await view.evaluate(el => el.edits.length), 0)
+    await button('LFO C · ADSR envelope').click()
+    await button('LFO C · Loop envelope').click()
+    await view.evaluate(el => { el.seconds = 3 })
+    await button('Retrigger LFO C').click()
+    assert.equal((await state('lfoClock')).triggers[2], 3)
+    await slider('Attack').press('ArrowUp')
+    assert.equal(await state('attackC'), 0.41)
+    await button('LFO A · Sync to tempo').click()
+    await slider('Beats per cycle').press('End')
+    assert.equal(await state('divisionA'), 32)
+    await button('LFO A · Sync to tempo').click()
+    assert.equal(await state('rateA'), 0.25)
+    const dial = slider('Rate', voice('A'))
+    const rect = await dial.boundingBox()
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(rect.x + rect.width / 2, rect.y, { steps: 4 })
+    await page.mouse.up()
+    assert.ok(await state('rateA') > 1)
+    await button('Edit value · Rate', voice('A')).click()
+    await rack.getByLabel('Exact value · Rate').fill('0.625')
+    await rack.getByLabel('Exact value · Rate').press('Enter')
+    assert.equal(await state('rateA'), 0.625)
+    await button('Pin Rate', voice('A')).click()
+    assert.ok(await view.evaluate(el => el.pins.includes('rateA')))
+    await button('Unpin Rate', voice('A')).click()
+    for (const [id, shape] of Object.entries({ A: 'Square', B: 'Smooth random', C: 'Hold', D: 'Saw' })) {
+      await rack.getByLabel('LFO ' + id + ' · Waveform', { exact: true }).selectOption(shape)
+      assert.equal(await state('shape' + id), shape)
+    }
+    // An unconnected jack must survive a long press without toggling.
+    const sidechain = button('Sidechain · Attack')
+    await sidechain.hover()
+    await page.mouse.down()
+    await slider('Sidechain amount · Attack').waitFor()
+    await page.mouse.up()
+    assert.deepEqual(await state('routes'), {})
+    await button('Edit LFO B envelope').click()
+    await slider('Sidechain amount · Attack').waitFor({ state: 'detached' })
+    assert.equal(await button('Sidechain · Attack').getAttribute('aria-expanded'), 'false')
+
+    const patch = rack.locator('lfo-patch')
+    const select = async (name, search) => {
+      await button('Choose destination · ' + name).click()
+      const field = patch.getByRole('combobox', { name: 'Find a destination' })
+      await field.fill(search)
+      await field.press('Enter')
+    }
+    await select('Flow rate', 'LFO B Rate')
+    assert.deepEqual(await state('routes'), {})
+    await button('LFO A · LFO B · Rate').click()
+    assert.equal((await state('routes')).rateB, 1)
+    await button('LFO C · Phase', voice('A')).click()
+    assert.equal((await state('routes')).phaseA, 4)
+    await select('LFO B · Rate', 'Flow rate')
+    await button('LFO A · Flow rate').press('ArrowDown')
+    const amount = slider('LFO A amount · Flow rate')
+    await amount.evaluate(el => {
+      el.value = '-34'
+      el.dispatchEvent(new Event('input'))
+    })
+    await patch.locator('route-range').getByRole('checkbox').check()
+    await amount.press('Escape')
+    assert.equal((await state('routeAmounts')).flow[1], -0.34)
+    assert.ok((await state('routeRanges')).flow[1])
+    const route = button('Unmap A from Flow rate')
+    assert.match(await route.getAttribute('aria-description'), /-34%.*disconnect/)
+    assert.match(await button('Edit A to Flow rate').innerText(), /-34%/)
+    for (const letter of 'CD') await button('LFO ' + letter + ' · Flow rate').click()
+    assert.equal(await patch.locator('.cords g').count(), 3)
+    await shell.screenshot({ path: '.cache/lfo-connected.png' })
+    await button('Edit A to LFO B · Rate').click()
+    await slider('LFO A amount · LFO B · Rate').press('ArrowLeft')
+    await slider('LFO A amount · LFO B · Rate').press('Escape')
+    assert.equal((await state('routeAmounts')).rateB[1], .99)
+    await route.click()
+    assert.equal((await state('routes')).flow, 12)
+
+    const before = await screen()
+    await view.evaluate(el => el.renderAt(3.4))
+    assert.notEqual(before, await screen())
+    const expected = await view.evaluate(el => [...'ABCD'].map(id =>
+      window.model.oscillator(el.settings, id, el.seconds) * el.settings['depth' + id]))
+    const output = await rack.locator('.readout span').allTextContents()
+    assert.deepEqual(output.map(parseFloat), expected.map(value => Number(value.toFixed(1))))
+
+    for (const width of [810, 660, 500, 390, 320, 278]) {
+      await page.setViewportSize({ width, height: 760 })
+      await shell.evaluate(el => {
+        const { defaults, palette, updateWindowStyle } = window.model
+        updateWindowStyle(el.style, { ...defaults, ...palette('Amiga Workbench') })
+      })
+      const result = await layout()
+      assert.deepEqual(result.overflow, [], JSON.stringify(result))
+      assert.equal(await rack.locator('.scope:visible').count(), 4)
+      if (width === 390) {
+        await button('Edit LFO D').click()
+        assert.ok(await slider('Depth', voice('D')).isVisible())
+        await shell.screenshot({ path: '.cache/lfo-phone.png' })
+      }
+    }
+    await button('Clear all mappings').click()
+    for (const key of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) assert.deepEqual(await state(key), {})
+
+    // A visible unpatched rack reads the supplied clock. Pausing, reducing
+    // motion, and hiding the window must not leave a free-running animation.
+    await page.setViewportSize({ width: 1240, height: 820 })
+    await view.evaluate(el => {
+      el.renderAt(4, { ...window.model.defaults })
+      el.playing = true
+    })
+    const start = await screen()
+    await view.evaluate(el => { el.seconds = 4.8 })
+    await page.waitForFunction(previous => document.querySelector('#lfo instrument-view').shadowRoot
+      .querySelector('lfo-rack').shadowRoot.querySelector('.scope .trace').getAttribute('d') !== previous, start)
+    await view.evaluate(el => { el.playing = false })
+    const paused = await screen()
+    await view.evaluate(el => { el.seconds = 5.1 })
+    await page.waitForTimeout(120)
+    assert.equal(await screen(), paused)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await view.evaluate(el => { el.playing = true })
+    await rack.locator('.scope circle').first().waitFor({ state: 'detached' })
+    const still = await screen()
+    await view.evaluate(el => { el.seconds = 5.5 })
+    await page.waitForTimeout(120)
+    assert.equal(await screen(), still)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await button('Fold LFO Studio', shell).click()
+    await page.waitForTimeout(100)
+    const hidden = await screen()
+    await view.evaluate(el => { el.seconds = 6 })
+    await page.waitForTimeout(120)
+    assert.equal(await screen(), hidden)
+    console.log('LFO Studio · four scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
+  } finally {
+    await shell.evaluate(el => el.remove())
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+  }
+}

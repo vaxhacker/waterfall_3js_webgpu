@@ -45,10 +45,8 @@ const groupNotes: Record<string, string> = {
   'Fill light': 'Lighten the shadows left by the main lamp. Adjust position, brightness and color.',
   'Rim light': 'Position a lamp behind the subject to highlight its edges.',
   'Starting view': 'Set a view distance above zero to choose the opening camera position.',
-  'Animation, oils & VRML': 'Explore cartoon shading, wet paint and early computer graphics.',
   'Interface glass': 'Choose a window theme, tint, transparency and tooltip size or delay.',
   'Color studio': 'Tint individual materials or grade shadows, midtones and highlights together.',
-  'Lens & bokeh': 'Set the field of view, depth of field and shape of blurred highlights.',
   'Glitch & bash': 'Distort the displayed image with tears, blocks and color shifts.',
 }
 const detailNotes: Record<string, string> = {
@@ -112,7 +110,6 @@ const detailNotes: Record<string, string> = {
   'Pattern music': 'Pair a pattern with a score. Let growth drive the notes and use the music to color and feed the rock.',
   'Grain links': 'Connect the burst envelope and pitch to the picture. Let the waterfall move a grain control in return.',
   'Area acoustics': 'Mix reflections from the scene with the chosen room. Raise Reverb mix to hear them.',
-  'Aperture & exposure': 'Link brightness to the aperture and adjust shutter speed, ISO or neutral density.',
 }
 
 export function sectionHint(title: string, kind: 'group' | 'details') {

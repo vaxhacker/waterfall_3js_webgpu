@@ -3,7 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { airPrograms, icePrograms, skyboxEntry, skyboxPrograms } from '../sim/skybox-programs'
 import { codeRecipes, terminal } from '../sim/night-effects'
-import { parhelionAzimuth, sunRecipes, suns } from '../sim/suns'
+import { parhelionAzimuth } from '../sim/suns'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import { InstrumentPanel } from './instrument-panel'
 import { icon } from './icons'
@@ -16,14 +16,6 @@ type Dial = readonly [Parameter, string]
 type Edit = { before: Partial<Settings>; after: Partial<Settings> }
 const preserveOrbits = ['sun', 'elevation', 'sunRadius', 'eclipse'] as const
 
-const primary: Dial[] = [
-  ['sunlight', 'Intensity'], ['sun', 'Azimuth'], ['elevation', 'Elevation'],
-  ['sunRadius', 'Radius'], ['sunHalo', 'Corona'],
-]
-const orbit: Dial[] = [
-  ['sunlight', 'Intensity'], ['orreryBearing', 'North'], ['orreryHour', 'Meridian'],
-  ['orrerySun', 'Radius'], ['sunHalo', 'Corona'],
-]
 const panorama: Dial[] = [['skyYaw', 'Rotation'], ['skyRise', 'Horizon'], ['skyDrift', 'Drift']]
 const picture: Dial[] = [
   ['skyPower', 'Brightness'], ['skyContrast', 'Contrast'], ['skySaturation', 'Saturation'], ['skyBlur', 'Softness'],
@@ -48,14 +40,6 @@ const ice: Dial[] = [
 const crystals: Dial[] = [
   ['parhelion', 'Height'], ['haloRadius', 'Angle'], ['haloWidth', 'Width'], ['dispersion', 'Spectrum'],
 ]
-const lights: Dial[] = [['sunBPower', 'Second sun'], ['sunCPower', 'Third sun']]
-const companion = (id: 'B' | 'C'): Dial[] => [
-  [`sun${id}Azimuth`, 'Bearing'], [`sun${id}Alt`, 'Altitude'], [`sun${id}Size`, 'Radius'],
-  [`sun${id}Halo`, 'Corona'], [`sun${id}Spill`, 'Spill'], [`sun${id}Tint`, 'Saturation'],
-  [`sun${id}Hue`, 'Hue'], [`sun${id}Track`, 'Tracking'],
-]
-const second = companion('B')
-const third = companion('C')
 const bankHelp = 'Move to a group of controls without changing the sky. Tab enters that group.'
 const undoHint = 'Restore the settings from before your last sky adjustment or preset.'
 const skyHint = 'Sets the backdrop, light, picture and haze immediately, including the active star field or terminal. Keeps orbits, extra suns, ice optics and mappings.'
@@ -166,10 +150,8 @@ export class SkyboxStudio extends InstrumentPanel {
       if (visible.length) rows.push({ id, title, sections: visible })
     }
     const pan = active(panorama)
-    add('source', pan.length ? 'Sun & panorama' : 'Sun', {
-      id: 'sun', title: s.orreryEnabled ? 'Sun · Orrery' : 'Sun', dials: active(s.orreryEnabled ? orbit : primary),
-      reading: !live.sunlight ? 'Off' : '',
-    }, { id: 'pan', title: pan.length === 2 ? 'Cloud drift' : 'Panorama', dials: pan })
+    rows.push({id:'source',title:pan.length ? 'Panorama & digital' : 'Digital sky',
+      sections: pan.length ? [{id:'pan',title:pan.length===2 ? 'Cloud drift' : 'Panorama', dials:pan}] : []})
     const chart = active(galaxy)
     const grade = active(picture)
     if (chart.length === 1) grade.push(...chart)
@@ -186,9 +168,6 @@ export class SkyboxStudio extends InstrumentPanel {
     if (scattering.length) add('ice', 'Sundogs & halos',
       { id: 'ice', title: 'Sundogs & halos', dials: scattering, reading },
       { id: 'crystals', title: 'Ice crystals', dials: active(crystals) })
-    add('suns', 'Suns & digital', { id: 'suns', title: 'Multiple suns', dials: lights })
-    add('second', 'Second sun', { id: 'second', title: 'Second sun', dials: active(second) })
-    add('third', 'Third sun', { id: 'third', title: 'Third sun', dials: active(third) })
     return rows
   }
 
@@ -226,9 +205,7 @@ export class SkyboxStudio extends InstrumentPanel {
   }
   private programs() {
     return html`<div class="presets">
-      <h3>Presets</h3>
-      <preset-picker instant compact subject="Suns" .settings=${this.settings} .recipes=${sunRecipes}
-        .base=${suns.defaults} hint="Replace the second and third suns and their tracking."></preset-picker>
+      <h3>Digital sky</h3>
       <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .recipes=${codeRecipes}
         .base=${terminal.defaults} hint="Choose a digital backdrop and set the terminal controls."></preset-picker>
     </div>`
@@ -260,7 +237,7 @@ export class SkyboxStudio extends InstrumentPanel {
       <div class="rack" @focusin=${this.follow} @scroll=${this.follow}>
         ${repeat(rows, row => row.id, row => html`<div class="row" id=${row.id}>
           ${repeat(row.sections, section => section.id, section => this.section(section))}
-          ${row.id === 'suns' ? this.programs() : nothing}
+          ${row.id === 'source' ? this.programs() : nothing}
         </div>`)}
       </div>
     </div>`

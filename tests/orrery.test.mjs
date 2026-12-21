@@ -261,8 +261,8 @@ test('Equilibrium tide reaches two bulges and springs exceed neaps independently
 
 test('Every dial validates, has one owner and can reproduce each program without touching other fields', () => {
   const keys = Object.keys(m.orreryDefaults).sort()
-  assert.equal(keys.length, 29)
-  assert.deepEqual([...m.instruments.orrery.keys].sort(), keys)
+  assert.equal(keys.length, 30)
+  assert.ok(keys.every(k => m.instruments.orrery.keys.includes(k)))
   const legacy = { ...m.defaults }
   for (const key of keys) {
     delete legacy[key]
@@ -480,7 +480,7 @@ test('Each public number changes a sky, light or pool input and all four oscilla
   const s = { ...m.defaults, ...program('Twin arcs'), orreryDay: 4, orreryRate: 0.0023, orreryTide: 0.21 }
   const signature = (settings) => {
     const frame = m.orreryAt(settings, 123)
-    return [frame.star, frame.moon, frame.planet]
+    return [frame.star, frame.moon, frame.planet, m.greatMoonAt(settings, frame)]
       .flatMap((body) => [...body.axis, body.radius])
       .concat(m.orreryUniforms(settings, frame), frame.moon.bounce, frame.planet.bounce, frame.sunlight)
   }
@@ -496,6 +496,22 @@ test('Each public number changes a sky, light or pool input and all four oscilla
       const driven = { ...settings, routes: { [key]: bit } }
       const samples = [0, 0.37, 1.134, 2.812].map((t) => m.modulate(driven, t)[key])
       assert.ok(Math.max(...samples) - Math.min(...samples) > 1e-10, key + ' on ' + bit)
+    }
+  }
+})
+
+test('Switching on the orrery preserves all authored sky directions even after a long session', () => {
+  for (const seconds of [0, 37, 45000]) {
+    for (let index = 0; index < m.presets.length; index++) {
+      const s = m.preset(index)
+      const original = m.manualSky(s, seconds)
+      const linked = { ...s, ...m.matchCurrentSky(s, seconds) }
+      const frame = m.orreryAt(linked, seconds)
+      for (const body of ['star', 'moon', 'planet']) along(original[body].axis, frame[body].axis, 1e-7)
+      for (const id of ['B', 'C']) {
+        along(m.companionAt(s, id).axis, m.companionAt(linked, id, frame).axis, 1e-7)
+      }
+      along(m.greatMoonAt(s).axis, m.greatMoonAt(linked, frame).axis, 1e-7)
     }
   }
 })

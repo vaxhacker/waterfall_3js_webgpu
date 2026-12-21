@@ -1,3 +1,4 @@
+import { distantStar, type OrreryFrame } from './orrery'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -384,12 +385,16 @@ export const veilRecipes = {
   Clear: {},
 } satisfies Record<string, Partial<Settings>>
 
-export function veilUniforms(s: Settings) {
+export function greatMoonAt(s: Settings, frame?: OrreryFrame) {
+  return distantStar(s,s.lunarAzimuth,s.lunarElevation,s.lunarRadius,s.orreryLunarTrack,frame)
+}
+export function veilUniforms(s: Settings, frame?: OrreryFrame) {
+  const moon = frame && s.lunarRadius ? greatMoonAt(s,frame) : undefined
   const rad = Math.PI / 180
   return [
     s.lunarRadius * rad,
-    s.lunarAzimuth * rad,
-    s.lunarElevation * rad,
+    (moon?.azimuth ?? s.lunarAzimuth) * rad,
+    (moon?.altitude ?? s.lunarElevation) * rad,
     s.lunarPhase * rad,
     s.lunarHue * rad,
     s.lunarPower,

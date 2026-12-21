@@ -309,54 +309,42 @@
     display: none;
   }
 }
-/* Reserve the bottom strip while both scenes are under the fader. */
+/* The open A/B strip grows with the loop range, delay and type size. */
+:host {
+  --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
+}
 @media (min-width: 811px) and (min-height: 551px) {
   flow-inspector:has(~ scene-crossfader) {
-    max-height: calc(100dvh - 236px);
+    max-height: calc(100dvh - var(--mix-space) - 113px);
   }
   @media (max-width: 1439px) {
     .info:has(~ scene-crossfader) {
-      bottom: calc(var(--edge) + 112px);
+      bottom: var(--mix-space);
     }
     .info:has(~ scene-crossfader) live-math {
-      max-height: calc(100dvh - 326px);
+      max-height: calc(100dvh - var(--mix-space) - 202px);
     }
   }
   @media (max-width: 1160px) {
     scene-crossfader ~ .corner {
-      bottom: calc(var(--edge) + 112px);
+      bottom: var(--mix-space);
     }
     flow-inspector:has(~ scene-crossfader) {
-      max-height: calc(100dvh - 276px);
+      max-height: calc(100dvh - var(--mix-space) - 160px);
     }
   }
 }
 @media (max-width: 810px), (max-height: 550px) {
   flow-inspector:has(~ scene-crossfader) {
-    max-height: calc(100dvh - 208px);
+    max-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
   }
   .info:has(~ scene-crossfader) live-math {
-    max-height: calc(100dvh - 262px);
-  }
-}
-@media (max-width: 514px) {
-  flow-inspector:has(~ scene-crossfader) {
-    max-height: calc(100dvh - 256px);
-  }
-  .info:has(~ scene-crossfader) live-math {
-    max-height: calc(100dvh - 304px);
+    max-height: max(40px, calc(100dvh - var(--mix-space) - 122px));
   }
 }
 .disconnect:has(~ scene-crossfader) {
-  bottom: calc(var(--edge) + 118px);
+  bottom: var(--mix-space);
 }
-@media (max-width: 514px) {
-  .disconnect:has(~ scene-crossfader) {
-    bottom: calc(var(--edge) + 164px);
-  }
-}
-/* Uncover the full scene during Color picks and on compact screens.
-   Keep the workspace mounted so hidden windows retain their state. */
 scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-inspector, studio-window, scene-crossfader) {
   visibility: hidden;
 }

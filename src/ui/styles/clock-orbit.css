@@ -1,0 +1,48 @@
+:host {
+  display: block;
+  min-width: 0;
+  text-align: center;
+  font: bold 11px/1.2 Arial, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+figure {
+  margin: 0;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+}
+svg {
+  display: block;
+  width: var(--orbit-size, 100px);
+  max-width: 100%;
+  overflow: visible;
+  background: linear-gradient(155deg, #faf6df, #65665f 55%, #282d2b);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #223b3a, 0 3px 4px #1026289e, 0 -1px 0 2px #e5dfc4;
+}
+text {
+  font: bold 11px Arial, sans-serif;
+  text-anchor: middle;
+}
+figcaption {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+figcaption::before {
+  content: "";
+  display: inline-block;
+  margin-right: 6px;
+  width: 7px;
+  height: 7px;
+  background: radial-gradient(circle at 35% 30%, #fffba3, #57402d 24%, #321917 66%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #122828, 0 1px 1px 1px #fff8;
+}
+figcaption[data-live]::before {
+  background: radial-gradient(circle at 35% 35%, #ffffc2 20%, #ff8613 45%, #df3e08);
+  box-shadow: 0 0 0 1px #70320e, 0 0 4px 2px #ff7336;
+}
+@media (forced-colors: active) {
+  svg { forced-color-adjust: none; }
+}

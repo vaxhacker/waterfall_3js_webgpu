@@ -92,6 +92,7 @@ export async function smokeTest(url) {
     const orrery = process.argv.includes('--orrery')
     const skybox = process.argv.includes('--skybox')
     const bash = process.argv.includes('--bash')
+    const textures = process.argv.includes('--textures')
     const bench = process.argv.includes('--benchmark')
     const pictures = process.argv.includes('--pictures')
     const desktop = process.argv.includes('--desktop')
@@ -123,6 +124,7 @@ export async function smokeTest(url) {
       library ||
       orrery ||
       skybox ||
+      textures ||
       bash ||
       optics ||
       tour ||
@@ -146,6 +148,11 @@ export async function smokeTest(url) {
       .waitFor()
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    if (textures) {
+      await (await import('./texture-browser.mjs')).checkTextureBrowser(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (bash) {
       await (await import('./bash-browser.mjs')).checkBashBrowser(page)
       assert.deepEqual(errors, [])
@@ -495,8 +502,11 @@ export async function smokeTest(url) {
       await button('Off').click()
       await button('Probe').click()
       await button('Light & time').click()
+      const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
+      await apps.choose('textures')
       await page.getByLabel('Texture mode', { exact: true }).selectOption('Comic ink')
-      await button('Risograph').click()
+      await page.getByLabel('Texture preset', { exact: true }).selectOption('Risograph')
+      await button('Close Textures').click()
       await button('Object settings').click()
       await page.getByLabel('Drop object', { exact: true }).selectOption('Door')
       await button('Close object settings').click()
@@ -561,7 +571,7 @@ export async function smokeTest(url) {
       await button('Take a tour').waitFor()
       console.log('Playable tour started and stopped')
       await button('Pause').click()
-      await button('Render').click()
+      const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
       for (const [title, look] of [
         ['Kiln Run', 'PlayStation'],
         ['Tithe of Gold', 'Elden Ring'],
@@ -572,7 +582,9 @@ export async function smokeTest(url) {
         await search.press('Enter')
         await page.locator('preset-browser').waitFor({ state: 'detached', timeout: 5000 })
         await page.locator('.scene').getByText(title, { exact: true }).waitFor()
+        await apps.choose('textures')
         assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), look)
+        await button('Close Textures').click()
       }
       await button('Close Simulation').click()
       for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
@@ -637,9 +649,11 @@ export async function smokeTest(url) {
       await button('LFO B · Flow rate').click()
       await button('LFO C · Flow rate').click()
       await button('LFO D · Flow rate').click()
-      await button('LFO').click()
-      assert.equal(await page.locator('.maplist button').count(), 4)
+      const { launcher } = await import('./app-launcher.mjs')
+      await launcher(page.locator('cascade-lab')).choose('lfo')
+      assert.equal(await page.locator('lfo-rack .maplist .route').count(), 4)
       await button('Clear all mappings').click()
+      await button('Close LFO Studio').click()
       await button('Fluid').click()
       assert.equal(await button('Stop slideshow').count(), 0)
       await page.locator('.scene').click()
@@ -721,7 +735,9 @@ export async function smokeTest(url) {
     await launcher(page.locator('cascade-lab')).choose('interface')
     await page.getByLabel('Window theme', { exact: true }).selectOption('Aero glass')
     await button('Close UI Settings').click()
+    await launcher(page.locator('cascade-lab')).choose('textures')
     assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), 'Ultra photorealistic')
+    await button('Close Textures').click()
     console.log('Display filters and UI theme passed')
     await button('Motion').click()
     await page.getByLabel('Camera path', { exact: true }).selectOption('Drift')

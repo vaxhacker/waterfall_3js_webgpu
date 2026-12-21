@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  position: relative;
+  background:
+    radial-gradient(circle, currentColor .68px, transparent .88px) center / 7px 7px,
+    radial-gradient(ellipse at center, #08232d, #010608);
+  color: #24a8c349;
+}
+:host([shaded]) {
+  color: #ffad4d45;
+  background-color: #110d07;
+  background-image:
+    radial-gradient(circle, currentColor .68px, transparent .88px),
+    radial-gradient(ellipse at center, #2e170b, #080301);
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+.profile {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.profile:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: -3px;
+}
+.profile i {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: #021c256b;
+  box-shadow: 0 0 0 1px #000b, 0 0 9px #0d1114;
+  pointer-events: none;
+}
+.profile:is(:hover, :focus-visible) i { color: #ffb463; }
+.profile i::before, .profile i::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -6px;
+  width: 25px;
+  height: 1px;
+  background: currentColor;
+}
+.profile i::after { transform: rotate(90deg); }
+:host::after, :host::before {
+  position: absolute;
+  content: '';
+  inset: 6% 4%;
+  pointer-events: none;
+}
+:host::after {
+  --tick: linear-gradient(currentColor, currentColor);
+  background:
+    var(--tick) left top, var(--tick) right top,
+    var(--tick) left bottom, var(--tick) right bottom,
+    var(--tick) left top, var(--tick) right top,
+    var(--tick) left bottom, var(--tick) right bottom;
+  background-size:
+    1px 8px, 1px 8px, 1px 8px, 1px 8px,
+    8px 1px, 8px 1px, 8px 1px, 8px 1px;
+  background-repeat: no-repeat;
+  color: #b3e2ea78;
+}
+:host::before {
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3.125%) top center / 100% 3px,
+    repeating-linear-gradient(currentColor 0 1px, transparent 1px 6.25%) left center / 3px 100%;
+  background-repeat: no-repeat;
+}

@@ -156,3 +156,28 @@ footer span:nth-child(2) { color: var(--aqua); }
   z-index: -1;
   pointer-events: none;
 }
+
+.handle span {
+  position: absolute;
+  font: 550 11px/17px var(--desk-font);
+  color: #c1e1ea;
+  border-radius: 3px;
+  background: #051621cf;
+  white-space: nowrap;
+  padding: 0 3px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+.handle[data-key="dropBend"] span { left: 100%; }
+.handle[data-key="dropAspect"] span { right: 100%; }
+.handle[data-key="dropWaist"] span { top: 100%; right: 0; }
+.handle[data-key="dropTaper"] span { bottom: 100%; left: 0; }
+.handle[data-active] span, .tip b { color: var(--brass); }
+.handle[data-active]::before {
+  border-color: var(--brass);
+  box-shadow: 0 0 12px #ffb565cc;
+}
+.series button[data-active] { border-bottom: 2px solid var(--brass); }
+@container (width < 260px) {
+  .handle span { font-size: 10px; }
+}

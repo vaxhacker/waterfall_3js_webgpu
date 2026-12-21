@@ -1197,6 +1197,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hallBypass: boolean
     resortEnabled: boolean
     filmBypass: boolean
+    followFocus: boolean
     planetType: (typeof planetTypes)[number]
     moonType: (typeof moonTypes)[number]
     boltType: (typeof boltTypes)[number]

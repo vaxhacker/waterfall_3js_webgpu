@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+
+export async function checkLens(page) {
+  await page.evaluate(() => {
+    const { defaults, applyPatch } = window.model
+    const view = document.createElement('instrument-view')
+    view.id = 'lens-test'
+    view.style.cssText = 'display:block;position:fixed;inset:0 auto auto 0;width:902px;max-height:100dvh;overflow:auto;z-index:500'
+    view.target = 8.625
+    view.subscriptions = []
+    view.writes = []
+    view.actions = []
+    Object.assign(view, {
+      app: 'lens', playing: false, settings: { ...defaults, gravity: 2.33 },
+      readTargetDistance: () => view.target, readTime: () => 0,
+      watchVideo: () => {
+        view.subscriptions.push('start')
+        return () => view.subscriptions.push('stop')
+      },
+    })
+    view.addEventListener('tune', ({ detail }) => {
+      view.writes.push(detail)
+      view.settings = applyPatch(view.settings, detail)
+    })
+    for (const name of ['pick-lens', 'map-lfo', 'get-audio', 'toggle-audio'])
+      view.addEventListener(name, ({ detail }) => view.actions.push([name, detail]))
+    document.body.append(view)
+  })
+  const view = page.locator('#lens-test')
+  const host = view.locator('lens-controls')
+  const button = (name) => host.getByRole('button', { name, exact: true })
+  const slider = (name) => host.getByRole('slider', { name, exact: true })
+  const read = (key) => view.evaluate((el, key) => el.settings[key], key)
+  const writes = () => view.evaluate(el => el.writes.length)
+  const last = () => view.evaluate(el => el.writes.at(-1))
+  const leaf = host.locator('.leaf').first()
+  const pupil = () => leaf.getAttribute('d')
+  const rays = () => host.locator('.ray').first().getAttribute('points')
+  const focal = host.getByLabel('Focal length preset', { exact: true })
+  const iris = host.getByLabel('Aperture preset', { exact: true })
+  try {
+    await focal.waitFor()
+    assert.equal(await writes(), 0)
+    assert.equal(await host.locator('input[type=range][data-setting]').count(), 24)
+    assert.equal(await host.locator('button[data-bit]').count(), 120)
+    assert.equal(await host.locator('button[aria-label^="Pin "]').count(), 25)
+    assert.equal(await host.locator('.leaf').count(), 8)
+    assert.equal(await host.locator('.element').count(), 7)
+    assert.equal(await focal.inputValue(), 'Auto')
+    const shape = await pupil()
+    const path = await rays()
+    await focal.selectOption('50 mm')
+    await focal.selectOption('50 mm')
+    assert.equal(await writes(), 1)
+    assert.deepEqual(await last(), { lensMm: 50 })
+    await iris.selectOption('ƒ/1.4')
+    await page.waitForFunction(() => {
+      const host = document.querySelector('#lens-test').shadowRoot.querySelector('lens-controls')
+      return host.shadowRoot.querySelector('lens-optics').opening === 0.5
+    })
+    assert.notEqual(await pupil(), shape)
+    assert.notEqual(await rays(), path)
+    await slider('Iris blades').press('ArrowDown')
+    assert.equal(await host.locator('.leaf').count(), 7)
+    await slider('Field of view').press('ArrowUp')
+    assert.deepEqual(await last(), { fov: 49, lensMm: 0 })
+    assert.equal(await focal.inputValue(), 'Auto')
+    await button('Edit value · Aperture · f-number').click()
+    const exact = host.getByLabel('Exact value · Aperture · f-number')
+    await exact.fill('2.75')
+    await exact.press('Enter')
+    assert.equal(await read('fStop'), 2.75)
+    assert.equal(await iris.inputValue(), '')
+    await button('Follow waterfall').click()
+    await button('Follow waterfall').click()
+    assert.deepEqual(await last(), { followFocus: true })
+    await host.getByText('AF 8.63 m', { exact: true }).waitFor()
+    await view.evaluate(el => { el.target = 11.25 })
+    await host.getByText('AF 11.25 m', { exact: true }).waitFor()
+    const beforePick = await writes()
+    await button('Pick once').click()
+    await button('Pick macro · 1∶8').click()
+    assert.equal(await writes(), beforePick)
+    await button('Manual').click()
+    assert.deepEqual(await last(), { followFocus: false })
+    assert.equal(await read('focus'), 14)
+    await button('Follow waterfall').click()
+    await slider('Focus distance').press('Home')
+    assert.deepEqual(await last(), { focus: 0.5, followFocus: false })
+    await button('LFO A · Focus distance').click()
+    await button('Sidechain · Aperture · f-number').click()
+    assert.deepEqual(await view.evaluate(el => el.actions), [
+      ['pick-lens', 'focus'], ['pick-lens', 'macro'],
+      ['map-lfo', { key: 'focus', bit: 1 }], ['map-lfo', { key: 'fStop', bit: 16 }],
+    ])
+
+    const barrel = slider('Focal length')
+    await barrel.scrollIntoViewIfNeeded()
+    const bounds = await barrel.boundingBox()
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
+    const before = await writes()
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 42, y, { steps: 5 })
+    assert.ok(await writes() >= before + 4)
+    assert.ok(await read('lensMm') > 27)
+    await page.mouse.up()
+    assert.deepEqual(await barrel.boundingBox(), bounds)
+    await button('Follow waterfall').click()
+    const focusBox = await slider('Focus distance').boundingBox()
+    const focusX = focusBox.x + focusBox.width / 2
+    const focusY = focusBox.y + focusBox.height / 2
+    await page.mouse.move(focusX, focusY)
+    await page.mouse.down()
+    await page.mouse.move(focusX + 15, focusY)
+    assert.equal(await read('followFocus'), false)
+    assert.ok(await read('focus') > 11.25)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('focus'), 0.5)
+    assert.equal(await read('followFocus'), true)
+    await host.getByLabel('Macro lens preset', { exact: true }).selectOption('1∶4')
+    assert.equal(await read('macroRatio'), 0.25)
+    assert.equal(await read('followFocus'), true)
+    await button('Manual').click()
+    await slider('Fine focus').press('ArrowUp')
+    assert.equal(await read('macroFocus'), 0.1)
+    assert.equal(await read('gravity'), 2.33)
+    const reachable = await view.evaluate(async el => {
+      const results = []
+      for (const key of window.model.instruments.lens.keys)
+        if (!await window.model.revealSetting(el, key)) results.push(key)
+      return results
+    })
+    assert.deepEqual(reachable, [])
+    await checkLayout(host)
+    await view.evaluate(el => { el.watchVideo = undefined })
+    await host.getByText('Scene preview unavailable').waitFor()
+    assert.deepEqual(await view.evaluate(el => el.subscriptions), ['start', 'stop'])
+    console.log('LENS presets, optical diagrams, AF, picking, routing and layout passed')
+  } finally {
+    await view.evaluate(el => el.remove())
+  }
+}
+
+async function checkLayout(host) {
+  const issues = await host.evaluate(async el => {
+    const { controls, defaults, updateWindowStyle, palette } = window.model
+    const view = el.getRootNode().host
+    const errors = []
+    const fields = [...el.shadowRoot.querySelectorAll('input[data-setting]')].map(n => n.dataset.setting)
+    const boxes = [el, ...el.shadowRoot.querySelectorAll('article, header, .bench, .finder, .modes, .meter, .plate, .banks, section, .trim, .legend, parameter-routes, preset-picker')]
+    for (const [i, theme] of [[1, defaults.theme], [2, 'Mac OS X Aqua']]) {
+      view.settings = { ...defaults, ...Object.fromEntries(fields.map(key => [key, controls[key][i]])) }
+      updateWindowStyle(view.style, { ...defaults, ...palette(theme), theme })
+      await view.updateComplete
+      await el.updateComplete
+      for (const width of [902, 901, 850, 838, 837, 770, 769, 650, 560, 559, 390, 328, 327, 290, 270, 245]) {
+        view.style.width = `${width}px`
+        for (const box of boxes) {
+          if (box.clientWidth && box.scrollWidth > box.clientWidth + 1)
+            errors.push([theme, width, box.className || box.localName, box.clientWidth, box.scrollWidth])
+        }
+      }
+    }
+    return errors.slice(0, 12)
+  })
+  assert.deepEqual(issues, [])
+}

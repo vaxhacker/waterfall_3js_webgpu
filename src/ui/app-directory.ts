@@ -1,16 +1,22 @@
 import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 
-export type AppId = InstrumentId | 'color'
-export const appDirectory = {...instruments, color: { title: 'K0LORS', group: 'Image' }}
-const appIds: readonly AppId[] = [...instrumentIds, 'color']
+export type AppId = InstrumentId | 'color' | 'widget'
+export const appDirectory = {...instruments, widget: {title:'Widget',group:'System'}, color: { title: 'K0LORS', group: 'Image' }}
+const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget']
 
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
-  color:['kolors color colors colour grading palette tints hue eq materials mask tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
+  orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
+  widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
+  color:['kolors color colors colour grading palette tints hue eq materials tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
   designer: [
     'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
+  ],
+  lfo: [
+    'oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync',
+    'M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5',
   ],
   spectra: [
     'signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels',
@@ -29,8 +35,16 @@ const entries = {
   skybox: ['sky landscape sunset galaxy', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
   hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
   saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
+  textures: [
+    'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic',
+    'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
+  ],
+  lens: [
+    'camera lens bokeh iris aperture f stop autofocus auto focus follow waterfall pick macro prime optical blur zoom',
+    'M2 6h20v14H2zM7 6l2-3h6l2 3M17 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0M10 13a2 2 0 0 1 2-2M19 9h.5',
+  ],
   darkroom: [
-    'camera film grain print photo bokeh',
+    'camera film grain print photo',
     'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 4l5 8m6-6-6 10m7-1H9m6 5L9 10M4 17l6-10M4 9h10',
   ],
   bash: ['glitch filters jpeg video vhs distortion', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
@@ -84,8 +98,8 @@ const entries = {
 const columns = [
   [
     ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'skybox', 'hall']],
-    ['Image', ['color','darkroom', 'bash', 'saver']],
-    ['Rhythm', ['drums', 'agate', 'tekher']],
+    ['Image', ['color', 'lens', 'textures', 'darkroom', 'bash', 'saver']],
+    ['Rhythm', ['lfo', 'drums', 'agate', 'tekher']],
   ],
   [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
@@ -94,7 +108,7 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
-    ['System',['interface']],
+    ['System',['orbita','widget','interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

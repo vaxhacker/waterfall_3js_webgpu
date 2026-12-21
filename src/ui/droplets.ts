@@ -1,6 +1,7 @@
 import { html, svg } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
-import { dropPrograms } from '../sim/drop-programs'
+import { controls } from '../sim/settings'
+import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
 import { fraction, mixtureProperties } from '../sim/liquid-mix'
 import { SettingsPanel } from './fields'
 import './preset-picker'
@@ -18,21 +19,32 @@ export class DropletStudio extends SettingsPanel {
   static override properties = {
     readTime: { attribute: false },
     running: { type: Boolean },
+    activeDial: {state: true},
   }
   static override styles = [...super.styles, styles]
   declare readTime?: () => number
   declare running?: boolean
+
+  declare private activeDial: typeof dropletKeys[number] | undefined
+
+  private knob(key: typeof dropletKeys[number], label: string, idle?: string) {
+    const show = () => { this.activeDial = idle ? undefined : key }
+    const clear = () => { if (this.activeDial === key) this.activeDial = undefined }
+    return html`<div class="control" data-control=${key} ?data-idle=${!!idle}
+      @pointerenter=${show} @pointerleave=${clear} @focusin=${show} @focusout=${clear}>
+      <div ?inert=${!!idle}>${this.dial(key, label)}</div>
+      ${idle ? html`<span class="inactive" data-tip=${controls[key][0] + ' · ' + idle}>${label}<i>${idle}</i></span>` : ''}
+    </div>`
+  }
 
   protected override render() {
     const s = this.settings
     const w = fraction(s)
     const material = w === 1 ? s.liquidB : w ? `${s.liquid} + ${s.liquidB}` : s.liquid
     const index = (w ? mixtureProperties(s) : s).ior.toFixed(3)
-    const uniform = s.dropMin === s.dropMax
-    const motion = !s.dropPulse ? 'Raise pulse to use rate'
-      : !s.dropHertz ? 'Rate at zero holds phase' : 'Cycles per simulation second'
-    const strain = !s.variance ? 'Raise variation to use stretch'
-      : !s.stretch ? 'Stretch off' : 'Stretch varies with speed'
+    const uniform = s.dropMin === s.dropMax && !s.routes.dropMin && !s.routes.dropMax
+    const fixed = !s.dropPulse && !s.routes.dropPulse
+    const rigid = !s.variance && !s.routes.variance
     return html`
       <div class="instrument">
         <header>
@@ -42,31 +54,29 @@ export class DropletStudio extends SettingsPanel {
           </div>
           <div class="program">
             <preset-picker instant compact subject="Droplet" .recipes=${dropPrograms} .settings=${s}></preset-picker>
-            <small>Sets all 12 dials. Keeps the liquid.</small>
+
           </div>
         </header>
         <div class="bench">
-          <drop-loupe .settings=${s} .readTime=${this.readTime} .running=${this.running}
+          <drop-loupe .settings=${s} .activeDial=${this.activeDial} .readTime=${this.readTime} .running=${this.running}
             @profile-edit=${(e: CustomEvent<Partial<DropProfile>>) => this.tune(e.detail)}></drop-loupe>
           <section class="shape" aria-label="Profile">
             <h3>Profile</h3>
-            ${this.dial('dropAspect', 'Length')}${this.dial('dropTaper', 'Taper')}
-            ${this.dial('dropWaist', 'Waist')}${this.dial('dropBend', 'Bend')}
+            ${this.knob('dropAspect', 'Length')}${this.knob('dropTaper', 'Taper')}
+            ${this.knob('dropWaist', 'Waist')}${this.knob('dropBend', 'Bend')}
           </section>
           <section class="sizes" aria-label="Size distribution">
-            <h3 ?data-idle=${uniform}>${uniform ? 'Bias idle · equal radii' : 'Distribution'}</h3>
-            ${this.dial('dropMin', 'Fine radius')}${this.dial('dropMax', 'Coarse radius')}
-            ${this.dial('dropBias', 'Size bias')}${this.dial('beads', 'Scale')}
+            <h3>Distribution</h3>
+            ${this.knob('dropMin', 'Fine radius')}${this.knob('dropMax', 'Coarse radius')}
+            ${this.knob('dropBias', 'Size bias', uniform ? 'Equal radii' : undefined)}${this.knob('beads', 'Scale')}
           </section>
           <section class="motion" aria-label="Oscillation">
             <h3>Oscillation</h3>
-            ${this.dial('dropPulse', 'Pulse')}${this.dial('dropHertz', 'Rate')}
-            <small ?data-idle=${!s.dropPulse || !s.dropHertz}>${motion}</small>
+            ${this.knob('dropPulse', 'Pulse')}${this.knob('dropHertz', 'Rate', fixed ? 'Pulse off' : undefined)}
           </section>
           <section class="flight" aria-label="In flight">
             <h3>In flight</h3>
-            ${this.dial('stretch', 'Stretch')}${this.dial('variance', 'Variation')}
-            <small ?data-idle=${!s.variance || !s.stretch}>${strain}</small>
+            ${this.knob('variance', 'Variation')}${this.knob('stretch', 'Stretch', rigid ? 'Variation off' : undefined)}
           </section>
         </div>
       </div>

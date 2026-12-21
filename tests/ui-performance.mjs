@@ -38,23 +38,20 @@ export async function profileInterface(page) {
       25,
       10,
     )
-    const tick = async () => {
-      panel.time += 0.04
-      await panel.updateComplete
-    }
-    await measure('World clock tick', tick, 25, 25)
-    panel.tab = 'LFO'
-    await panel.updateComplete
-    const rack = panel.shadowRoot.querySelector('lfo-rack')
+    const rack = document.createElement('lfo-rack')
+    Object.assign(rack, { settings: panel.settings, pins: panel.pins, time: 0, style: 'width:902px' })
+    document.body.prepend(rack)
+    await rack.updateComplete
     await measure(
       'LFO clock tick',
       async () => {
-        await tick()
+        rack.time += 0.04
         await rack.updateComplete
       },
       25,
       10,
     )
+    rack.remove()
     panel.tab = 'Quick'
     panel.settings = { ...window.model.defaults }
     panel.expanded = ''

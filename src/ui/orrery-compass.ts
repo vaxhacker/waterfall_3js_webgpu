@@ -1,5 +1,7 @@
+import { companionAt } from '../sim/suns'
+import { greatMoonAt } from '../sim/veil'
 import { LitElement, html, svg } from 'lit'
-import { orreryAt, wrapDegrees, type OrreryFrame } from '../sim/orrery'
+import { orreryAt, manualSky, wrapDegrees, type OrreryFrame } from '../sim/orrery'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
@@ -96,7 +98,7 @@ function hand(angle: number, radius: number, color: string, hidden: boolean, sym
 
 // Orthographic terminator. With the illuminated limb on the right,
 // the signed horizontal radius of the second half-ellipse is cos α.
-function moonFace(frame: OrreryFrame) {
+function moonFace(frame: OrreryFrame | ReturnType<typeof manualSky>) {
   const { moon, star } = frame
   const a = moon.azimuth * deg,
     e = moon.altitude * deg
@@ -118,11 +120,17 @@ const compassHint =
 export class OrreryCompass extends LitElement {
   static override properties = {
     settings: { attribute: false },
-    running: { type: Boolean },
+    bearingKey: {}, running: { type: Boolean },
     readTime: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
+  declare bearingKey: 'sun'|'moonX'|'longitude'|'lunarAzimuth'|'sunBAzimuth'|'sunCAzimuth'
+  private get reference() { return this.settings.orreryEnabled ? 'orreryBearing' : (this.bearingKey ?? 'sun') }
+  private get bearing() { return this.settings[this.reference] }
+  private turn(value:number) {
+    if (value!==this.bearing) emit(this,'tune',{[this.reference]:value})
+  }
   declare running?: boolean
   declare readTime?: () => number
   private grab?: { id: number; angle: number; bearing: number }
@@ -131,7 +139,7 @@ export class OrreryCompass extends LitElement {
     new VisibleMeter(
       this,
       80,
-      () => !!this.running && this.settings.orreryEnabled && !!this.settings.orreryRate,
+      () => !!this.running && (this.settings.orreryEnabled ? !!this.settings.orreryRate : !!(this.settings.orbitSpeed || this.settings.moonSpeed)),
     )
   }
 
@@ -149,7 +157,7 @@ export class OrreryCompass extends LitElement {
     const angle = this.angle(e)
     if (angle === undefined) return
     el.setPointerCapture(e.pointerId)
-    this.grab = { id: e.pointerId, angle, bearing: this.settings.orreryBearing }
+    this.grab = { id: e.pointerId, angle, bearing: this.bearing }
   }
   private move(e: PointerEvent) {
     const grab = this.grab
@@ -159,7 +167,7 @@ export class OrreryCompass extends LitElement {
     grab.bearing = wrapDegrees(grab.bearing + wrapDegrees(angle - grab.angle) * (e.shiftKey ? 0.1 : 1))
     grab.angle = angle
     const value = Number(grab.bearing.toFixed(1))
-    if (value !== this.settings.orreryBearing) emit(this, 'tune', { orreryBearing: value })
+    this.turn(value)
   }
   private release() {
     delete this.grab
@@ -171,11 +179,19 @@ export class OrreryCompass extends LitElement {
 
   protected override render() {
     const s = this.settings
-    const f = orreryAt(s, s.orreryEnabled ? (this.readTime?.() ?? 0) : 0)
+    const seconds = this.readTime?.() ?? 0
+    const frame = s.orreryEnabled ? orreryAt(s,seconds) : undefined
+    const f = frame ?? manualSky(s,seconds)
+    const extra = [
+      ...(s.sunBPower ? [{...companionAt(s,'B',frame), label:'Sun B', color:'#ff9e60'}] : []),
+      ...(s.sunCPower ? [{...companionAt(s,'C',frame), label:'Sun C', color:'#adcaff'}] : []),
+      ...(s.lunarRadius ? [{...greatMoonAt(s,frame), label:'Great moon', color:'#ffcded'}] : []),
+    ]
+    const hint = frame ? compassHint : 'Drag the rim to turn the selected body. Shift for fine movement.'
     const { star, moon, planet, meridian } = f
     const inactive = (body: typeof star) => !body.radius || body.altitude < -body.radius
     const mode = !s.orreryEnabled
-      ? 'Preview'
+      ? 'Manual'
       : !this.running
         ? 'Paused'
         : !s.orreryRate
@@ -194,7 +210,7 @@ export class OrreryCompass extends LitElement {
       <div class="wheel">
         <svg viewBox="-173 -173 346 346" aria-hidden="true">
           ${plate}
-          <g transform=${rotate(s.orreryBearing)}>
+          <g transform=${rotate(frame ? s.orreryBearing : 0)}>
             <path d="M0 -167L-6 -151L0 -154L6 -151Z" fill="#8fe8dc" stroke="#142c28"/>
           </g>
           <g transform=${rotate(meridian)}>
@@ -213,12 +229,13 @@ export class OrreryCompass extends LitElement {
           ${hand(star.azimuth, 122, '#ffcb6a', inactive(star), 'star')}
           ${hand(planet.azimuth, 81, '#75e4cc', inactive(planet), 'planet')}
           ${hand(moon.azimuth, 102, '#ecf0fa', inactive(moon), 'moon')}
+          ${extra.map((body,index)=>hand(body.azimuth,49+index*17,body.color,inactive(body),body.label==='Great moon'?'moon':'star'))}
           ${moonFace(f)}
         </svg>
-        <input type="range" min="-180" max="180" step=".1" .value=${String(s.orreryBearing)}
-          aria-label="Turn sky compass" aria-valuetext=${s.orreryBearing.toFixed(1) + '° north bearing'}
-          data-tip=${compassHint} aria-description=${compassHint}
-          @input=${(e: Event) => emit(this, 'tune', { orreryBearing: (e.currentTarget as HTMLInputElement).valueAsNumber })}
+        <input type="range" min="-180" max="180" step=".1" .value=${String(this.bearing)}
+          aria-label="Turn sky compass" aria-valuetext=${this.bearing.toFixed(1) + (frame ? '° north bearing' : '° azimuth')}
+          data-tip=${hint} aria-description=${hint}
+          @input=${(e: Event) => this.turn((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${this.start} @pointermove=${this.move}
           @lostpointercapture=${this.release} @pointercancel=${this.release}/>
       </div>
@@ -227,14 +244,15 @@ export class OrreryCompass extends LitElement {
           ? 'Solar eclipse ' + (100 * f.hidden).toFixed(1) + '%'
           : f.eclipse > 0
             ? 'Lunar shadow ≈ ' + Math.round(f.eclipse * 100) + '%'
-            : 'Drag compass to turn north'
+            : (frame ? 'North ' + signed(s.orreryBearing) + '°' : 'Azimuth ' + signed(this.bearing) + '°')
       }</div>
       <table aria-label="Sky positions">
         <thead><tr><th scope="col">Body</th><th scope="col">Azimuth</th><th scope="col">Altitude</th><th scope="col">Lit face</th></tr></thead>
         <tbody>
           ${row(star, 'Sun', 1 - f.hidden, '#ffcb6a')}
-          ${row(moon, 'Moon', moon.phase, '#ecf0fa')}
-          ${row(planet, 'Planet', planet.phase, '#75e4cc')}
+          ${moon.radius ? row(moon,'Moon',moon.phase,'#ecf0fa') : ''}
+          ${planet.radius ? row(planet,s.planetType,planet.phase,'#75e4cc') : ''}
+          ${extra.map(body=>row(body,body.label,body.daylight,body.color))}
         </tbody>
       </table>
     `

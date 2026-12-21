@@ -158,6 +158,8 @@ export class SceneProbe extends LitElement {
     if (this.pinned && !this.returning && e.type !== 'pointerdown') return
     const point = this.aim.pointer(e)
     if (point === undefined) return
+    // A lens pick uses just the endpoint, even when a finger slides to refine it.
+    if (this.focusing && point?.from) delete point.from
     // Keep the loupe mounted across panels but wait for a fresh reading.
     // Never flash the previous pixel at the new cursor location.
     if (!point || this.pinned) this.setAttribute('away', '')
@@ -184,10 +186,10 @@ export class SceneProbe extends LitElement {
   key(e: KeyboardEvent, canvas: HTMLCanvasElement) {
     if (this.pinned || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
     const key = e.key
-    if (!this.adjust(e)) {
+    if (this.focusing || !this.adjust(e)) {
       if (key === 'Enter' && e.repeat) return
-      const grid = this.reading?.image?.[this.source][0] ?? canvas
-      const point = this.aim.key(key, e.shiftKey, grid)
+      const grid = this.reading?.image?.[this.focusing ? 'Scene' : this.source][0] ?? canvas
+      const point = this.aim.key(key, e.shiftKey && !(this.focusing && key === 'Enter'), grid)
       if (!point) return
       this.returning = this.hasAttribute('away')
       this.place()
@@ -250,14 +252,14 @@ export class SceneProbe extends LitElement {
   }
   private closeButton(onPin = false) {
     const label = this.focusing ? 'Cancel lens pick' : this.dosing ? 'Cancel dye pick' : this.sampling ? 'Cancel color pick' : 'Close probe'
-    const hint = this.focusing ? 'Return to Lens & bokeh without changing the shot.' : this.dosing ? 'Keep the existing dye source and pigments.' : this.sampling ? 'Return to Color and keep the previous sample.' : 'Leave the probe and restore the workspace.'
+    const hint = this.focusing ? 'Return to LENS without changing the shot.' : this.dosing ? 'Keep the existing dye source and pigments.' : this.sampling ? 'Return to Color and keep the previous sample.' : 'Leave the probe and restore the workspace.'
     return html`<button type="button" aria-label=${label}
       aria-keyshortcuts=${onPin ? nothing : 'Escape'} aria-description=${hint} data-tip=${hint}
       @click=${() => emit(this, 'cancel-pick', null)}>${icon('close', 15)}${onPin ? nothing : this.compact ? 'Close' : 'Esc'}</button>`
   }
   private toolbar() {
     return html`<div class="glass tools">
-      ${this.choices()}
+      ${this.focusing ? html`<strong class="choices">${this.destination}</strong>` : this.choices()}
       <button type="button" aria-label="Move sampling controls" data-tip="Move these controls to the opposite edge."
         @click=${() => {
           this.toggleAttribute('lower')
@@ -265,7 +267,7 @@ export class SceneProbe extends LitElement {
           emit(this, 'aim-focus', null)
         }}>${icon('up', 16)}${icon('down', 16)}</button>
       ${this.closeButton()}
-      <small>${this.sampling ? this.destination : 'Tap to pin · Hold to inspect · Drag for a ramp'}</small>
+      ${this.focusing ? nothing : html`<small>${this.sampling ? this.destination : 'Tap to pin · Hold to inspect · Drag for a ramp'}</small>`}
     </div>`
   }
   private async copy(value:string, text:string){
@@ -310,6 +312,22 @@ export class SceneProbe extends LitElement {
         style=${ramp ? 'background:' + ramp[i] : ''}></i>`)}
     </div>`
     if (!p) return html`${toolbar}${track()}`
+    if (this.focusing) {
+      const tile = p.image?.Scene[0]
+      const m = p.focalPlane
+      const distance = m === undefined ? 'No surface' : m < 1 ? `${(1000 * m).toFixed(1)} mm` : `${m.toFixed(3)} m`
+      const hint = this.aim.keyboard ? 'Arrows aim · Enter picks' : this.aim.touching ? 'Slide · Lift to pick' : 'Click to pick'
+      return html`${toolbar}<div class="marker aim" aria-hidden="true"></div>
+        <section class="moving" aria-label="Focus probe" aria-live=${this.aim.keyboard ? 'polite' : 'off'}>
+          ${tile ? html`<probe-loupe .tile=${tile} .area=${1}></probe-loupe>` : nothing}
+          <div class="values">
+            <div class="reading"><b>${distance}</b></div>
+            <strong>${p.label}</strong>
+            <small>${tile ? `${tile.x}, ${tile.y} px` : p.position}</small>
+            <span>${m === undefined ? 'Aim at a nearer surface' : hint}</span>
+          </div>
+        </section>`
+    }
     const { hex, tile, sample, ramp, index } = this.selection(p)
     const loupe = tile ? html`<probe-loupe .tile=${tile} .area=${this.area}></probe-loupe>` : nothing
     const pixel = tile ? `${tile.x}, ${tile.y} px` : p.position

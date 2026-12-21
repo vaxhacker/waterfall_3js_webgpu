@@ -1,34 +1,145 @@
-import { html, nothing } from 'lit'
-import { prints, printRecipe, textureGroups, type StudioLook } from '../sim/textures'
-import { SettingsPanel } from './fields'
-import './preset-picker'
-import controlStack from './styles/control-stack.css'
+import { html, nothing, type PropertyValues } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { controls, type Parameter, type Settings } from '../sim/settings'
+import { textureDials, texturePrograms } from '../sim/texture-programs'
+import { InstrumentPanel } from './instrument-panel'
+import { displayValue } from './parameter-help'
+import { materialStrip } from './texture-sample'
+import styles from './styles/texture.css'
 
-const printBanks = Object.fromEntries(
-  (Object.keys(prints) as StudioLook[]).map((look) => [
-    look,
-    Object.entries(prints[look]).map(([name, patch]) => ({
-      name,
-      patch: printRecipe(look, patch),
-      description: `Apply ${name} to ${look}. Keep the camera and scene.`,
-    })),
-  ]),
-)
+const mark = html`<svg viewBox="0 0 36 32" width="33" height="30" aria-hidden="true">
+  <path d="M1 9 15 1l8 4-14 8zm10 5 14-8 9 5-14 8z" fill="#49d4f1"/>
+  <path d="M1 13 20 23l14-8v4l-14 8L1 17z" fill="#fd9a51"/>
+  <path d="M1 21 20 31l14-8" stroke="currentColor" stroke-width="1.6" fill="none"/>
+</svg>`
 
-class TextureStudio extends SettingsPanel {
-  static override styles = [...super.styles, controlStack]
+export class TextureStudio extends InstrumentPanel {
+  static override styles = [...super.styles, styles]
+  static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
+  declare watchVideo?: VideoFeed
+  declare live?: Settings
+  private feed: VideoFeed | undefined
+  private release: (() => void) | undefined
+  private displayed: Parameter[] = []
+  private drag?: { id: number; look: Settings['look']; layout: ReturnType<typeof textureDials> }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.requestUpdate()
+  }
+
+  override disconnectedCallback() {
+    delete this.drag
+    this.release?.()
+    this.release = this.feed = undefined
+    super.disconnectedCallback()
+  }
+
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    // The stage feed paints independently of Lit. Don't rebuild controls
+    // on every frame of an unrelated modulation.
+    const old = changed.get('live')
+    const live = this.live
+    return changed.size !== 1 || !old || !live || old.look !== live.look || old.bed !== live.bed ||
+      this.displayed.some(key => old[key] !== live[key])
+  }
+
+  protected override updated() {
+    if (!this.isConnected || this.feed === this.watchVideo) return
+    this.release?.()
+    this.feed = this.watchVideo
+    const canvas = this.renderRoot.querySelector('canvas')
+    this.release = canvas && this.feed ? this.feed(canvas) : undefined
+  }
+
+  // Zero can hide several children. Defer their removal until the captured
+  // gesture has finished, so the knob being turned stays under the pointer.
+  private holdLayout(e: PointerEvent) {
+    const input = e.composedPath()[0]
+    if (!e.isPrimary || e.button !== 0 || !(input instanceof HTMLInputElement) || input.type !== 'range') return
+    this.drag = { id: e.pointerId, look: this.settings.look, layout: textureDials(this.settings) }
+  }
+
+  private releaseLayout(e: PointerEvent) {
+    if (this.drag?.id !== e.pointerId) return
+    delete this.drag
+    this.requestUpdate()
+  }
+
+  private revealFocus(e: FocusEvent) {
+    const path = e.composedPath()
+    const target = path[0]
+    if (!(target instanceof HTMLElement) || !target.matches(':focus-visible') ||
+      path.some(node => node instanceof HTMLElement && node.hasAttribute('popover'))) return
+    const displays = this.renderRoot.querySelector('.displays')
+    if (displays && getComputedStyle(displays).position === 'sticky' &&
+        target.getBoundingClientRect().top < displays.getBoundingClientRect().bottom)
+      target.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }
+
+  private knob(key: Parameter) {
+    const [label, min, max, step] = controls[key]
+    const live = this.live?.[key] ?? this.settings[key]
+    const mapped = this.settings.routes[key] || live !== this.settings[key]
+    const digits = String(step).split('.')[1]?.length ?? 0
+    const turn = (live - min) / (max - min) * 270
+    return html`<div class="dial" style=${`--live:${turn}deg`} ?data-mapped=${!!mapped}>
+      ${this.dial(key, label)}
+      <output aria-live="off" aria-label=${`Live ${label}`}>
+        ${mapped ? `→ ${displayValue(key, Number(live.toFixed(digits)))}` : nothing}
+      </output>
+    </div>`
+  }
+
+  private bank(title: string, dials: readonly Parameter[], kind: string) {
+    return html`<section aria-label=${title} class=${kind}
+      style=${`--count:${dials.length}`}>
+      <h3>${title}</h3>
+      <div class="controls">${repeat(dials, key => key, key => this.knob(key))}</div>
+    </section>`
+  }
 
   protected override render() {
-    if (!Object.hasOwn(prints, this.settings.look)) return nothing
-    const look = this.settings.look as StudioLook
-    return html`${look === 'Guild classic' ? html`<small>Play The Bell of Briarfall in Tours to explore the guild.</small>` : nothing}
-      <preset-picker
-        subject=${look + ' textures'}
-        .recipes=${printBanks[look]}
-        .settings=${this.settings}
-      ></preset-picker>
-      ${look === 'Comic ink' ? this.sliders('ink', 'hatching', 'inkLevels') : nothing}
-      ${this.sliders(...textureGroups[look])}`
+    const s = this.settings
+    if (!s) return nothing
+    const live = this.live ?? s
+    const { finish, mode } = this.drag?.look === s.look ? this.drag.layout : textureDials(s)
+    this.displayed = [...finish, ...mode]
+    const stage = !!this.watchVideo
+    return html`<article>
+      <div class="displays">
+        <header>
+          <h2>${mark}Textures</h2>
+          ${this.control('look')}
+          <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
+          ${materialStrip(live)}
+        </header>
+        <figure class="surface">
+          <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>
+          <div class="glass-tube">
+            <texture-sample .settings=${live} .scale=${s.textureScale} .relief=${s.relief}></texture-sample>
+          </div>
+        </figure>
+        <figure class="result" data-tip=${stage
+          ? 'The rendered scene including lighting, shading and camera effects.'
+          : 'No scene feed. This reference applies your material finish to an ochre surface.'}>
+          <figcaption>${stage ? 'Scene output' : 'Material sample'}
+            <span>${stage ? this.running ? 'Live' : 'Paused' : 'Ochre'}</span>
+          </figcaption>
+          <div class="glass-tube">
+            ${stage ? html`<canvas width="640" height="360" role="img" aria-label="Rendered scene"></canvas>`
+              : html`<texture-sample shaded .settings=${live}></texture-sample>`}
+          </div>
+        </figure>
+      </div>
+      <div class="panel" ?data-short=${mode.length > 0 && mode.length <= 3}
+        @focusin=${this.revealFocus} @pointerdown=${this.holdLayout}
+        @lostpointercapture=${this.releaseLayout} @pointercancel=${this.releaseLayout} @pointerup=${this.releaseLayout}>
+        ${this.bank('Material finish', finish, 'material')}
+        ${mode.length ? this.bank(s.look, mode, 'mode') : nothing}
+      </div>
+    </article>`
   }
 }
 customElements.define('texture-studio', TextureStudio)

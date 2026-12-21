@@ -2,7 +2,6 @@ import { regionalWeather } from '../sim/regional-weather'
 import { materialSends } from './zone-sends'
 import { WindowMotion } from './window-motion'
 import './control-path'
-import './lens-controls'
 import './pressure'
 import './liquid-mixer'
 import './scene-recipe'
@@ -14,14 +13,11 @@ import { beamRecipes, lensRecipes } from '../sim/illumination'
 import { whirlRecipes } from '../sim/whirlpool'
 import { reliefCredit } from '../sim/reliefs'
 import { terraceBank } from './terraces'
-import { planetariumBank } from './planetarium'
 import { foundryBank } from './foundry'
 import { effluentBank } from './effluent'
 import { machineBank } from './machines'
-import { solarBank } from './suns'
 import { printBank } from './printmaking'
 import { maskBank } from './mask'
-import { drawingBank } from './drawing'
 import { neonBank } from './neon'
 import { syrupBank } from './syrup'
 import { pineBank } from './evergreen'
@@ -45,13 +41,11 @@ import inspectorStyles from './styles/inspector.css'
 import { steamKeys } from '../sim/steam'
 import './motes'
 import './fire'
-import { skyTerminalBank } from './night'
 import './preset-picker'
 import { oilRecipes } from '../sim/oil'
 import './splash'
 import './color'
 import './optics'
-import './texture'
 import './pour'
 import './river'
 import './dye'
@@ -59,7 +53,6 @@ import './skipping'
 import './sidechain'
 import { fluorescentBank, lampBanks } from './lighting'
 import './light-placement'
-import './lfo'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Settings } from '../sim/settings'
@@ -72,21 +65,19 @@ import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
 import { action } from './shared'
 
-const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'LFO', 'Sound', 'Render'] as const
+const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'] as const
 const tabHelp = {
   Quick: 'Edit this scene’s non-default settings and mapped controls in one list.',
   Fluid: 'Shape the falls, adjust the current and ripples, or trace the flow with dye. Set up pouring and skipping stones here.',
   World: 'Set the landscape, sky, weather, plants, animals and lights. Find Wet patterns and branching vines here.',
   Motion: 'Choose a camera path and animate the wind, leaves and waves.',
-  LFO: 'Use a low-frequency oscillator to move a slider in a repeating pattern. Connect it with the wave button.',
   Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
-  Render: 'Adjust materials, the lens, and quality. Find themes and tooltips in UI Settings.',
+  Render: 'Adjust print effects, lens flare and quality.',
 }
 const oilBase = { liquid: 'Oil' } as const
 const pageSize = 20
 export class FlowInspector extends SettingsPanel {
   static override properties = {
-    time: { type: Number },
     paused: { type: Boolean },
     base: { attribute: false },
     scene: {},
@@ -97,7 +88,6 @@ export class FlowInspector extends SettingsPanel {
     expanded: { state: true },
     folded: {type:Boolean,reflect:true},
   }
-  declare time: number
   declare paused: boolean
   declare base?: Settings
   declare scene?: string
@@ -220,12 +210,6 @@ export class FlowInspector extends SettingsPanel {
           : nothing
       }`
   }
-  get showsLfo() {
-    return this.tab === 'LFO' && !this.favorites && !this.query.trim()
-  }
-  protected override shouldUpdate(changes: Map<PropertyKey, unknown>) {
-    return changes.size !== 1 || !changes.has('time') || this.showsLfo
-  }
   // Avoid creating every collapsed slider and pin on each live settings update.
   private group(label: string, fields: () => unknown) {
     const open = this.expanded === label
@@ -243,11 +227,6 @@ export class FlowInspector extends SettingsPanel {
         ${label} ${icon(open ? 'up' : 'down', 16)}</button
       >${open ? fields() : ''}`
   }
-  private orreryLink() {
-    return html`<button class="replay" @click=${()=>emit(this,'open-instrument','orrery')}
-      aria-description="Open the orbital clock, sky compass and eclipse controls without changing this scene.">Open Orrery ↗</button>
-      ${this.settings.orreryEnabled ? html`<small>Orrery sets positions, phases and sizes. Switch it off to use the manual values below.</small>` : ''}`
-  }
   private renderTab() {
     if (this.query.trim() || this.favorites) return this.renderResults()
     if (this.tab === 'Quick')
@@ -260,8 +239,6 @@ export class FlowInspector extends SettingsPanel {
         <button class="replay" aria-description="Open generated audio channels, effects and playback settings." @click=${() => emit(this, 'open-mixer', null)}>Open Mixer ↗</button>
         <small>Generate and balance the sounds you hear.</small>
       `
-    if (this.tab === 'LFO')
-      return html`<lfo-rack .settings=${this.settings} .pins=${this.pins} .time=${this.time}></lfo-rack>`
     if (this.tab === 'Motion')
       return html` ${this.control('path')}
         ${this.sliders('timeScale', 'intro', 'settle', 'breath', 'breathPeriod')}
@@ -335,18 +312,11 @@ export class FlowInspector extends SettingsPanel {
       `
     if (this.tab === 'World')
       return html`
-        ${this.control('region')} ${this.control('backdrop')}
+        ${this.control('region')}
         ${this.group('Moonfall', () => html`<parameter-bank .bank=${veilBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Digital sky', () => html`<parameter-bank .bank=${skyTerminalBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Checkerball & floor', () => html`<parameter-bank .bank=${checkerControls(this.settings)} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Particles & fog', () => html`<mote-controls .settings=${this.settings} .pins=${this.pins}></mote-controls>`)}
-        ${this.group('Stars & eclipses', () => this.sliders('galaxyGain', 'galaxyTilt', 'nebula', 'eclipse', 'stars'))}
-        ${this.group('Sundogs & halos', () => html`
-          <small>Face a low sun. Add another in Multiple suns for a second pair. At 22°, sundogs fade when the sun climbs above 60°.</small>
-          ${this.sliders('sundogs', 'halo', 'haloRadius', 'haloWidth', 'dispersion', 'parhelion', 'pillar', 'outerArc')}
-        `)}
         ${this.group('Distant terrain', () => html`${this.control('horizonStyle')}${this.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}`)}
-        ${this.group('Horizon', () => this.sliders('skyYaw', 'skyRise', 'skyPower', 'skyDrift', 'skyContrast', 'skySaturation', 'skyBlur'))}
         ${this.control('bed')}${this.control('space')}
         ${!['Gorge', 'Orbit'].includes(this.settings.space) ? this.sliders('warp') : ''}
         ${this.sliders('gravity', 'wind')}
@@ -357,7 +327,6 @@ export class FlowInspector extends SettingsPanel {
           <small>${reliefCredit(this.settings) || 'Museum reliefs fit the Roof comb temple, Corbelled gateway, Ballcourt walls, Ancient ruins and Pyramids.'}</small>
         `)}
         ${this.group('Cloud Terraces', () => html`<parameter-bank .bank=${terraceBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Planetarium', () => html`${this.settings.orreryEnabled ? this.orreryLink() : ''}<parameter-bank .bank=${planetariumBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Neon Runoff', () => html`<parameter-bank .bank=${foundryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Machine garden', () => html`<parameter-bank .bank=${machineBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Spillway mask', () => html`<parameter-bank .bank=${maskBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
@@ -390,7 +359,6 @@ export class FlowInspector extends SettingsPanel {
         )}
         ${this.group('Altar & bats', () => html`${this.control('altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
         ${this.group('Macaw flock', () => html`${this.control('birdDetail')}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
-        ${this.group('Planets & moons', () => html`${this.orreryLink()}${this.settings.orreryEnabled ? '' : html`<small>Set an angular radius above zero to show each body.</small>`}${this.control('planetType')}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'earthLongitude', 'earthTilt', 'earthClouds', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.control('moonType')}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'craters', 'haze')}`)}
         ${this.group('Lightning', () => html`<small>Includes bright flashes. Set intensity to zero to disable.</small>${this.control('boltType')}${this.sliders('lightning', 'boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
         ${this.group('Weather & storms', () => html`
           <preset-picker subject="Weather" instant .settings=${this.settings} .recipes=${regionalWeather}
@@ -424,21 +392,13 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Fluorescent circuits', () => html`
           <parameter-bank .bank=${fluorescentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
         `)}
-        ${this.group('Stone and shadows', () => this.sliders('relief', 'microDetail', 'penumbra'))}
-        ${this.group('Multiple suns', () => html`<parameter-bank .bank=${solarBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Celestial light', () => html`${this.settings.orreryEnabled ? this.orreryLink() : ''}${this.sliders('moonLight', 'planetLight', 'starlight', 'ambient', 'shadowFloor', 'sunRadius', 'sunHalo')}`)}
-        ${this.group('Sky & sunlight', () => html`${this.orreryLink()}${this.control('sky')}${this.sliders('sun', 'elevation', 'sunlight')}`)}
+        ${this.slider('penumbra')}
+        ${this.group('Celestial light', () => this.sliders('starlight', 'ambient', 'shadowFloor', 'haze'))}
       `
     return html`
-      ${this.control('look')} ${this.settings.look === 'Voxel' ? this.sliders('blockSize') : ''}
-      ${['Medieval', 'Comic ink', 'N64', 'Pulse', 'Guild classic'].includes(this.settings.look) ? html`<texture-studio .settings=${this.settings} .pins=${this.pins}></texture-studio>` : ''}
       ${this.group('Monochrome & ink', () => html`<parameter-bank .bank=${printBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-      ${this.group('Animation, oils & VRML', () => html`<parameter-bank .bank=${drawingBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Neon contours', () => html`<parameter-bank .bank=${neonBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Light & time', () => html`<optical-controls .settings=${this.settings} .pins=${this.pins}></optical-controls>`)}
-      ${this.group('Material finish', () => this.sliders('surfaceHue', 'surfaceColor', 'surfaceContrast', 'surfaceFinish', 'textureScale', 'relief', 'microDetail'))}
-      ${this.settings.look === 'PlayStation' ? html`<small>Low-resolution textures, 15-bit color and snapped geometry.</small>${this.sliders('rasterLines', 'vertexSnap', 'dither')}` : ''}
-      ${this.settings.look === 'Elden Ring' ? html`<small>Tarnished stone, amber foliage and low-lying mist.</small>${this.sliders('gilding', 'veil')}` : ''}
       ${this.group('Demoscene', () => html`${this.control('demo')}${this.settings.demo !== 'Off' ? html`${this.slider('demoMix')}${materialSends('demoMix', this)}${this.settings.demoMix ? this.sliders('demoRate', 'demoScale', 'demoFolds') : nothing}` : nothing}`)}
       ${this.group(
         'Lens flare',
@@ -449,18 +409,17 @@ export class FlowInspector extends SettingsPanel {
             subject="lens flare"
           ></preset-picker>
           <small>Frame the sun or a lamp in the shot. Rocks and branches can hide the source.</small>
-          ${this.sliders('flare', 'lampFlare', 'sun', 'elevation', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris', 'blades')}
+          ${this.sliders('flare', 'lampFlare', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris')}
         `,
       )}
       ${this.group('Translucency & glow', () => this.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'biolumeFalloff'))}
-      ${this.group('Lens & bokeh', () => html`<lens-controls .settings=${this.settings} .pins=${this.pins}></lens-controls>`)}
       ${this.control('hdr')}${this.settings.hdr ? this.sliders('highlights') : ''} ${this.control('size')}
       ${['8K', '16K'].includes(this.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : ''}
       ${this.control('quality')}
       ${this.group('Julia set', () => html`<parameter-bank .bank=${orbitBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Fractal detail', () => this.sliders('detailGain', 'detailScale', 'detailDrift', 'detailLayers'))}
       ${this.group('Motion detail', () => html`<parameter-bank .bank=${stabilityBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-      ${this.group('Light & texture', () => html`${this.slider('bloom')}${materialSends('bloom',this)}${this.sliders('shafts', 'textureScale')}`)}
+      ${this.group('Light & texture', () => html`${this.slider('bloom')}${materialSends('bloom',this)}${this.slider('shafts')}`)}
       ${this.control('model')} ${this.control('trace')}${this.control('aa')}
       ${this.control('ao')}${this.control('shadows')}
     `

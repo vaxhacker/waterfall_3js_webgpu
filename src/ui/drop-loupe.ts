@@ -2,7 +2,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
 import { dropletKeys } from '../sim/drop-programs'
 import { liquidState } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
 import { DropOptics, DropSurface } from './drop-optics'
 import { foundation } from './foundation'
 import styles from './styles/drop-loupe.css'
@@ -15,6 +15,7 @@ const stations = {
   dropAspect: { axis: 'y', y: 1, side: 0, direction: 1, tip: 'Drag down to lengthen the drop' },
 } as const
 type Handle = keyof typeof stations
+const labels = {dropBend: 'Bend', dropTaper: 'Taper', dropWaist: 'Waist', dropAspect: 'Length'} as const
 const handles = Object.keys(stations) as Handle[]
 type Grab = { id: number; x: number; y: number; value: number; key?: Handle }
 const seeds = [.22, .81, .11, .5, .94, .67, .34]
@@ -42,13 +43,15 @@ class DropLoupe extends LitElement {
     running: { type: Boolean },
     selected: { state: true },
     hint: { state: true },
+    activeDial: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
   declare readTime?: () => number
   declare running?: boolean
   declare private selected: number
-  declare private hint: string | undefined
+  declare private hint: Handle | undefined
+  declare activeDial: typeof dropletKeys[number] | undefined
   private grab?: Grab
   private model!: Settings
   private envelope!: ReturnType<typeof bounds>
@@ -182,16 +185,18 @@ class DropLoupe extends LitElement {
   private down(event: PointerEvent) {
     if (!event.isPrimary || event.button || this.grab) return
     const target = event.target as HTMLElement
-    const key = target.dataset.key as Handle | undefined
+    const marker = target.closest<HTMLElement>('.handle')
+    const key = marker?.dataset.key as Handle | undefined
     if (!key && !target.classList.contains('grab')) return
     event.preventDefault()
-    if (key) target.focus({ preventScroll: true })
-    this.glass.setPointerCapture(event.pointerId)
+    if (key) marker?.focus({ preventScroll: true })
+    const owner = marker ?? this.glass
+    owner.setPointerCapture(event.pointerId)
     this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value: 0 }
     if (key) {
       this.grab.key = key
       this.grab.value = this.settings[key]
-      this.hint = stations[key].tip
+      this.hint = key
     }
   }
   private move(event: PointerEvent) {
@@ -202,7 +207,7 @@ class DropLoupe extends LitElement {
       if (dx * dx + dy * dy < 9) return
       grab.key = Math.abs(dx) > Math.abs(dy) ? 'dropBend' : 'dropAspect'
       grab.value = this.settings[grab.key]
-      this.hint = stations[grab.key].tip
+      this.hint = grab.key
     }
     const { axis, direction } = stations[grab.key]
     const [, min, max] = beadShape.controls[grab.key]
@@ -230,18 +235,23 @@ class DropLoupe extends LitElement {
     const { axis, tip } = stations[key]
     const [label, min, max, , unit] = beadShape.controls[key]
     return html`<button type="button" class="handle" role="slider" data-key=${key}
+      ?data-active=${(this.hint ?? this.activeDial) === key}
       aria-label=${`${label} handle`} aria-description=${`${tip}. Arrow keys adjust the value. Shift and arrows take larger steps.`}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.settings[key]}
       aria-valuetext=${this.settings[key] + unit} aria-orientation=${axis === 'x' ? 'horizontal' : 'vertical'}
-      data-tip=${`${label}. ${tip}. Hold Shift for fine control.`}
-      @pointerenter=${() => { if (!this.grab) this.hint = tip }}
+      data-tip=${`${label}. ${tip}. Shift for fine control. Double-click resets ${labels[key].toLowerCase()}.`}
+      @pointerenter=${() => { if (!this.grab) this.hint = key }}
       @pointerleave=${() => { if (!this.grab) this.hint = undefined }}
-      @focus=${() => { this.hint = tip }} @blur=${() => { this.hint = undefined }}
-      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}><i></i></button>`
+      @focus=${() => { this.hint = key }} @blur=${() => { this.hint = undefined }}
+      @dblclick=${(event:MouseEvent) => { event.stopPropagation(); this.set(key,beadShape.defaults[key]) }}
+      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}><i></i>
+      <span aria-hidden="true">${labels[key]} ${axis === 'x'? '↔' : '↕'}</span></button>`
   }
   protected override render() {
     const samples = seeds.map((seed, i) => mm(dropSample(this.settings, quantile(i), 0, 5, seed).radius))
-    const status = this.running ? this.reduced.matches ? 'Still' : 'Live' : 'Paused'
+    const active = this.hint ?? this.activeDial
+    const live = this.running ? this.reduced.matches ? 'Still' : 'Live' : 'Paused'
+    const status = !this.settings.dropPulse ? 'Still' : !this.settings.dropHertz ? 'Fixed phase' : live
     return html`
       <header>
         <b>${names[this.selected]}</b>
@@ -257,13 +267,13 @@ class DropLoupe extends LitElement {
         ${handles.map(key => this.marker(key))}
       </div>
       <div class="readout"><span>Length <b class="length"></b></span><span class="scale"></span></div>
-      <div class="tip">${this.hint ?? 'Drag ↕ for length or ↔ for bend'}</div>
+      <div class="tip">${active ? html`<span>${controls[active][0]} <b>${this.settings[active].toFixed(controls[active][3] >= 1 ? 0 : 2)}${controls[active][4]}</b></span>` : 'Size samples'}</div>
       <div class="series" role="group" aria-label="Inspect sample by size">
         <canvas aria-hidden="true"></canvas>
         ${samples.map((radius, i) => {
           const label = `${names[i]} · radius ${radius}`
           return html`<button type="button" aria-label=${`Inspect ${label}`}
-            aria-pressed=${this.selected === i} data-tip=${`${label}. Magnify this sample. Keep the scene unchanged.`}
+            aria-pressed=${this.selected === i} ?data-active=${active === 'dropMin' && i === 0 || active === 'dropMax' && i === seeds.length-1 || active === 'dropBias' && i > 0 && i < seeds.length-1} data-tip=${`${label}. Magnify this sample. Keep the scene unchanged.`}
             @click=${() => { this.selected = i }}></button>`
         })}
       </div>

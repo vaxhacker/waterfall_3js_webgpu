@@ -92,10 +92,19 @@ export async function checkDroplets(page) {
     assert.ok(await pixels() === original)
     assert.equal(await writes(), 0)
 
+    assert.equal(await dial('Rate').count(), 0)
+    assert.match(await host.locator('.motion').innerText(), /Pulse off/)
+    await dial('Pulse').press('End')
+    assert.equal(await dial('Rate').count(), 1)
+    await dial('Pulse').press('Home')
+    await handle('dropTaper').press('End')
+    await handle('dropTaper').dblclick()
+    assert.equal(await read('dropTaper'), 0)
+    const initialWrites = await writes()
     await picker.focus()
     await picker.press('Escape')
     assert.equal(await picker.inputValue(), 'Falls')
-    assert.equal(await writes(), 0)
+    assert.equal(await writes(), initialWrites)
     const programs = await picker.locator('option:not([value=""])').allTextContents()
     assert.equal(programs.length, 8)
     for (const name of [...programs.slice(1), 'Falls']) {
@@ -141,10 +150,9 @@ export async function checkDroplets(page) {
       ['map-lfo', { key: 'stretch', bit: 16 }],
     ])
     await dial('Variation').press('Home')
-    assert.match(await host.locator('.flight').innerText(), /Raise variation/)
+    assert.match(await host.locator('.flight').innerText(), /Variation off/)
+    assert.equal(await dial('Stretch').count(), 0)
     const frozen = await pixels()
-    await dial('Stretch').press('End')
-    assert.ok(await pixels() === frozen)
     await dial('Variation').press('End')
     assert.ok(await pixels() !== frozen)
     await button('Edit value · Length').click()
@@ -165,7 +173,7 @@ export async function checkDroplets(page) {
       if (label !== 'Pulse') await dial(label).dblclick()
     }
     await dial('Rate').press('Home')
-    assert.match(await host.locator('.motion').innerText(), /holds phase/)
+    assert.match(await loupe.locator('footer').innerText(), /Fixed phase/)
     await host.evaluate(el => { el.running = true })
     await idle()
     await dial('Rate').dblclick()
@@ -196,9 +204,12 @@ export async function checkDroplets(page) {
         el.theme(theme)
         for (const width of [900, 860, 750, 688, 650, 646, 640, 562, 455, 390, 320, 270, 245]) {
           el.style.width = `${width}px`
-          const box = selector => el.shadowRoot.querySelector('.program '+selector).getBoundingClientRect()
-          if (box('preset-picker').bottom > box('small').top)
-            failures.push([theme, width, 'Preset overlaps its description'])
+          const glass = el.shadowRoot.querySelector('drop-loupe').shadowRoot
+          const frame = glass.querySelector('.glass-bed').getBoundingClientRect()
+          for (const label of glass.querySelectorAll('.handle span')) {
+            const rect = label.getBoundingClientRect()
+            if (rect.left < frame.left || rect.right > frame.right) failures.push([theme,width,label.innerText])
+          }
           for (const item of [el, ...el.shadowRoot.querySelectorAll('drop-loupe, section, flow-slider, header, preset-picker')])
             if (item.scrollWidth > item.clientWidth + 1)
               failures.push([theme, width, item.param ?? item.localName, item.scrollWidth, item.clientWidth])
