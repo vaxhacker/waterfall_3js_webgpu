@@ -284,7 +284,26 @@ https://www.nasa.gov/wp-content/uploads/2015/03/Apollo-11_Day-07-Highlights.mp3
 34:42–39:52  audio/apollo/cabin.mp3    Cabin routine
 41:34–46:02  audio/apollo/coast.mp3    Homeward coast
 
+NASA, Apollo 8 Mission Audio · Christmas Eve, December 24, 1968
+https://www.nasa.gov/specials/apollo50th/audio.html
+https://www.nasa.gov/wp-content/uploads/static/apollo50th/audio/ap8_xmas_eve.mp3
+00:00–01:55.60  audio/apollo/genesis.mp3  Lunar orbit broadcast excerpt
+William Anders, Jim Lovell and Frank Borman read Genesis 1:1–10 and
+send a Christmas greeting. Source transcript and speaker credits at
+https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo8_xmas.html
+
 NASA generally permits credited, factual, educational and informational use
 of its own content in simulations under its media guidelines. Media rights
 are separate from the software license. Commercial use of identifiable voices
 may require additional publicity or privacy clearances.
+
+SCRIPTURE · Old Testament voice excerpts
+24 excerpts edited from LibriVox readings of the King James Version.
+Michael Armenta · Genesis 1 and Amos 9
+TriciaG · Amos 9
+Andrew White · Psalms 42–43
+Michael Packard · Ecclesiastes 1–3
+Recordings and source texts are in the public domain in the United States.
+Rights outside the US can vary. See the source catalog and cut sheet.
+https://librivox.org/pages/public-domain/
+https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/docs/audio/SCRIPTURE.md
