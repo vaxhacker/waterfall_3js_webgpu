@@ -555,6 +555,7 @@ export class CascadeLab extends LitElement {
     const { lab, originalScene } = this
     const mix = lab.crossfader
     if (!mix) return
+    const original = this.inputScene
     if (action === 'keep') {
       mix.stop()
       this.mixCollapsed = true
@@ -564,7 +565,7 @@ export class CascadeLab extends LitElement {
       // removing either deck, just as we would for an imported scene.
       try {
         lab.applyScene(originalScene, () => this.resetTrack())
-        this.loadedScenes.carry(mix.slot('A'), this.inputScene)
+        this.inputScene = original
       } catch {
         this.hint('The original scene could not be restored. Your mix is still open.')
         return
@@ -574,7 +575,7 @@ export class CascadeLab extends LitElement {
       if (action === 'cancel') {
         lab.index = mix.slot('A').index
         lab.settings = mix.slot('A').settings
-        this.loadedScenes.carry(mix.slot('A'), this.inputScene)
+        this.inputScene = original
         lab.clear()
       }
       lab.invalidate()
@@ -625,7 +626,10 @@ export class CascadeLab extends LitElement {
   private resetTrack() {
     this.lab.audio.cancelTransition()
     if (this.lab.crossfader) {
-      this.loadedScenes.carry(this.lab.crossfader.active, this.inputScene)
+      // The side being edited goes on alone.
+      const scene = {}
+      this.loadedScenes.carry(this.sceneOwner, scene)
+      this.inputScene = scene
       this.lab.stage.cancel()
       this.lab.crossfader = undefined
       this.originalScene = undefined
@@ -2037,6 +2041,8 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
+    // Look at every scene as it arrives, also while Watershed is closed.
+    const loaded = this.loadedScene
     // Inline dock editors sit above the desktop and share its controls.
     // Only full-screen pickers and Help need to hide the other windows.
     const cover = this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
@@ -2242,7 +2248,7 @@ export class CascadeLab extends LitElement {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'watershed'}
                     .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side : presets[this.index]?.name}
                     @dismiss=${this.toggleWatershed} ?hidden=${cover}>
-                    <settings-explorer .base=${this.editable} .origin=${this.loadedScene}
+                    <settings-explorer .base=${this.editable} .origin=${loaded}
                       .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
                       .floodMonitor=${sim} .paused=${sim.paused}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}

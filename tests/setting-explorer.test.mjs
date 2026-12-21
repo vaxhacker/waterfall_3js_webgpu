@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { settingLocations } from './src/ui/setting-locations'
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
+      export { LoadedScenes } from './src/ui/loaded-scenes'
       export { openBodies, treeTrail } from './src/ui/tree-view'
     `,
     resolveDir: process.cwd(),
@@ -226,4 +227,23 @@ test('two tabs do not lose each other’s tags', () => {
   store.data.clear()
   here.receive(null)
   assert.deepEqual([heard, here.all()], [2, []])
+})
+
+test('a scene is remembered as it loaded, by side, and HDR the display refused is no edit', () => {
+  let hdr = true
+  const loaded = new m.LoadedScenes(() => hdr)
+  const [a, b, later] = [{}, {}, {}]
+  const first = { ...preset(0), hdr: true }
+  const origin = loaded.of(a, first)
+  assert.notEqual(origin, first)
+  assert.equal(loaded.of(a, { ...first, flow: 9 }), origin, 'edits do not move it, and it stays one object')
+  assert.equal(loaded.of(b, preset(3)).flow, preset(3).flow, 'the other side has its own')
+  assert.equal(loaded.of(a, { ...first, hdr: false }).hdr, true, 'switching HDR off is an edit')
+  hdr = false
+  assert.equal(loaded.of(a, { ...first, hdr: false, flow: 9 }).hdr, false)
+  assert.deepEqual(m.sceneChanges(loaded.of(a, first), { ...first, hdr: false, flow: 9 }), ['flow'])
+  loaded.carry(a, later)
+  assert.equal(loaded.of(later, preset(5)).flow, first.flow)
+  loaded.set(later, preset(5))
+  assert.equal(loaded.of(later, first).flow, preset(5).flow)
 })
