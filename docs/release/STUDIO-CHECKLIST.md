@@ -4,7 +4,7 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 19 · in review
+## Preview 19 · published
 
 - [x] [Sens0R](../audio/SENSOR.md) owns the ten independent signals, contacts and the continuous Water pickup. Check Rain → Spray with another route present, the phone layout, external capture replacement and the shared input detector.
 - [x] [Darkroom](../reviews/DARKROOM-19.md) has twelve illustrated stocks, fifteen print presets and a whole-print wet/dry control. Check 876 swatches on WebGPU, both endpoints and intermediate mixes.
@@ -12,7 +12,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Keep the last stock reachable in the shared picker at 245, 375 and 720 px. Regenerate search paths. Check 6,852 controls and 6,704 mappings.
 - [x] TypeScript, lint at error level, catalog and production build passed. Node passed 511, 448 and 87 tests with two GPU-only skips. Software Dawn passed all 21 suites.
 - [x] Chrome passed all 125 audio tests, 328 toolbar layouts, interface controls, replay playback and a compact WebGPU run through microphone, file, Water, ADSR, EQ and Mix. The test used simulated mic capture.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 686f08d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/686f08d) on [Pages 2c3e5fa](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2c3e5fa). The public URL served Preview 19, build `fc90a0ec5428943f`. All 95 hosted files matched the release byte for byte.
 
 ## Preview 18 · published
 
