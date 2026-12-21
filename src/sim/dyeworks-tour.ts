@@ -1,7 +1,8 @@
 import type { ReelCue } from './reels'
 import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
 import { withLiquid } from './liquids'
+import { dissolve, shoot } from './shoot'
+import type { ShotMove } from './shot'
 
 // One bolt of cloth goes through a dye works. It arrives white with a single
 // stitch in it, is marbled, printed by the sun, folded like candy and pulled
@@ -9,7 +10,8 @@ import { withLiquid } from './liquids'
 // The whole reel runs at 100 BPM. A beat is 0.6 s, so stitches (0.3 s),
 // folds (1.2 s) and combs (1.2 s) are set directly in seconds.
 const bpm = 100
-const bar = 240 / bpm
+// A beat is six tenths of a second, so whole tenths are exact.
+const bars = (n: number) => Math.round(n * 2400 / bpm) / 10
 
 const dyed = shoot(
   {
@@ -188,7 +190,7 @@ export const scenes = [
       routes: { fogOpacity: 1, mist: 1, audioChoir: 4, audioVowel: 4 },
       routeAmounts: { fogOpacity: { 1: 0.4 }, mist: { 1: 0.4 }, audioChoir: { 4: 0.4 }, audioVowel: { 4: 0.5 } },
     },
-    dissolve(6 * bar, 2 * bar),
+    dissolve(bars(7), bars(1)),
     ['ink landscape', 'near monochrome', 'shakuhachi', 'koto'],
   ),
   dyed(
@@ -306,7 +308,7 @@ export const scenes = [
       routes: { dyeAcross: 1, audioEuclid: 4, audioGrains: 4 },
       routeAmounts: { dyeAcross: { 1: 0.6 }, audioEuclid: { 4: 0.4 }, audioGrains: { 4: -0.5 } },
     },
-    dissolve(6 * bar, 2 * bar, 20),
+    dissolve(bars(7), bars(1), 20),
     ['marbled paper', 'river', 'koto', 'shamisen'],
   ),
   dyed(
@@ -414,7 +416,7 @@ export const scenes = [
       routes: { patternGlow: 1, audioVowel: 4, audioChoir: 4 },
       routeAmounts: { patternGlow: { 1: 0.8 }, audioVowel: { 4: 0.6 }, audioChoir: { 4: 0.4 } },
     },
-    dissolve(6 * bar, 2 * bar),
+    dissolve(bars(7), bars(1)),
     ['cyanotype', 'photogram', 'bamboo', 'wet patterns', 'shakuhachi'],
   ),
   dyed(
@@ -544,7 +546,7 @@ export const scenes = [
       routes: { dyeSweep: 1, audioSteelBloom: 4 },
       routeAmounts: { dyeSweep: { 1: 0.5 }, audioSteelBloom: { 4: 0.7 } },
     },
-    dissolve(6 * bar, 2 * bar),
+    dissolve(bars(7), bars(1)),
     ['poured paint', 'glue', 'steel pan', 'tile'],
   ),
   dyed(
@@ -664,15 +666,266 @@ export const scenes = [
       routes: { neonRadius: 8, misprint: 2, palmSway: 1, audioChantMouth: 4 },
       routeAmounts: { neonRadius: { 8: -0.07 }, misprint: { 2: 1 }, palmSway: { 1: 0.5 }, audioChantMouth: { 4: 0.5 } },
     },
-    dissolve(6 * bar, 2 * bar),
+    dissolve(bars(7), bars(1)),
     ['screen print', 'halftone', 'palms', 'steel pan', 'festival'],
   ),
 ]
 
+// Three separations of the same poster. The screens stay put and only the
+// inks change, so the cuts land in register.
+const mintInks: Partial<Settings> = {
+  hazeHue: 166,
+  zonePlantsCrayonHue: 262,
+  zonePlantsCrayonSaturation: 76,
+  zonePoolCrayonHue: 48,
+  zonePoolCrayonSaturation: 96,
+  zonePoolCrayonLightness: 54,
+}
+const duskInks: Partial<Settings> = {
+  hazeHue: 268,
+  neonSunHue: 46,
+  neonPeak: 46,
+  zoneStoneCrayonHue: 222,
+  zoneStoneCrayonSaturation: 82,
+  zoneStoneCrayonLightness: 42,
+  zonePlantsCrayonHue: 330,
+  zonePlantsCrayonLightness: 52,
+  zonePoolCrayonHue: 330,
+  zonePoolCrayonSaturation: 80,
+  zonePoolCrayonLightness: 60,
+}
+
+// The bed of the stitched river, so marbling can run down the same road.
+const road: Partial<Settings> = {
+  region: 'Basalt needles',
+  terrainSeed: 4,
+  horizonStyle: 'Tropical karst',
+  horizonDepth: 1.2,
+  horizonHeight: 2,
+  sun: 20,
+  elevation: 24,
+  groundFog: 120,
+  fogOpacity: 0.45,
+  fogRadius: 11,
+  fogZ: 1,
+  gravity: 5,
+  lip: 0.62,
+  riverWidth: 3,
+  riverGrade: 0.14,
+  meander: 2.2,
+  dyeAcross: 0,
+  dyeStation: 80,
+  dyeWidth: 1.4,
+  frameX: -0.72,
+  frameY: 6.4,
+  frameZ: -4,
+  frameYaw: 10,
+  framePitch: 24,
+  frameRadius: 16,
+  fov: 52,
+}
+
+const move = (
+  target: ShotMove['target'],
+  strength: number,
+  push: number,
+  yaw: number,
+  tilt: number,
+  finish = 100,
+): ShotMove => ({ target, strength, across: 0, push, yaw, tilt, ease: 70, start: 0, finish })
+
+// Each cue starts its own note clock. Every hold and exit is a whole number
+// of bars, so the next scene always enters on a downbeat, and the bars a
+// scene spends arriving plus its hold make a four or eight bar phrase.
 export const cues: ReelCue[] = [
-  { scene: 'One Red Stitch', ...dissolve(6 * bar, 2 * bar) },
-  { scene: 'Endpapers for a Flood', ...dissolve(6 * bar, 2 * bar) },
-  { scene: 'Rinse Until Blue', ...dissolve(6 * bar, 2 * bar) },
-  { scene: 'Ribbon Candy, Still Warm', ...dissolve(6 * bar, 2 * bar) },
-  { scene: 'Halftone Holiday', ...dissolve(6 * bar, 2 * bar) },
+  {
+    // White cloth, one thread, one flute.
+    scene: 'One Red Stitch',
+    ...dissolve(bars(6), bars(1)),
+    shot: move('View', 0, 12, -12, -5),
+    patch: {
+      frameY: 2,
+      frameZ: 0.2,
+      frameYaw: 8,
+      framePitch: 17,
+      frameRadius: 8.5,
+      fov: 46,
+      audioChoir: 12,
+      audioRing1Level: 56,
+      audioSankyokuKotoPulses: 0,
+    },
+  },
+  {
+    // The thread turns out to be a whole road. The move ends in the exact
+    // framing of the next cue, and the falling water changes first, so the
+    // white cloth seems to take the dye before the rock turns green.
+    scene: 'One Red Stitch',
+    ...dissolve(bars(7), bars(2)),
+    waterReveal: 100,
+    feather: 30,
+    warp: 10,
+    edgeLight: 16,
+    waveScale: 1.6,
+    shot: move('View', 0, 20, 0, 0, 90),
+    patch: { frameRadius: 20 },
+  },
+  {
+    scene: 'Endpapers for a Flood',
+    mode: 'Wipe',
+    hold: bars(6),
+    out: bars(0.5),
+    in: bars(0.5),
+    // The comb.
+    wipeAngle: 90,
+    wipeSlats: 18,
+    wipeEdge: 20,
+    shot: move('Lip', 60, 34, -14, 10),
+    patch: { ...road, audioRing1Pulses: 0, audioRing3Pulses: 0 },
+  },
+  {
+    scene: 'Endpapers for a Flood',
+    mode: 'Fade',
+    hold: bars(7),
+    out: bars(1),
+    in: bars(1),
+    // Down into the blue bath.
+    fadeHue: 212,
+    fadeTint: 100,
+    fadeLight: 24,
+    fadeBlur: 8,
+    shot: move('Lip', 35, 28, 8, -5),
+  },
+  {
+    scene: 'Rinse Until Blue',
+    mode: 'Match',
+    hold: bars(6),
+    out: bars(0.5),
+    in: bars(0.5),
+    matchFrom: 2,
+    matchTo: 2,
+    matchY: 48,
+    matchBlend: 52,
+    matchPause: 40,
+    matchZoom: 88,
+    shot: move('Veil', 30, 24, 8, 0),
+  },
+  {
+    // Another sheet from the same bath, with a pulse under it.
+    scene: 'Rinse Until Blue',
+    mode: 'Match',
+    hold: bars(3),
+    out: bars(0.5),
+    in: bars(0.5),
+    // Water becomes sugar in the same place on screen.
+    matchFrom: 2,
+    matchTo: 2,
+    matchY: 48,
+    matchBlend: 40,
+    matchPause: 40,
+    matchZoom: 88,
+    shot: move('Veil', 40, 22, -10, 2),
+    patch: {
+      frameX: -0.4,
+      frameY: 3.4,
+      frameZ: -0.4,
+      frameYaw: 30,
+      framePitch: 8,
+      frameRadius: 8,
+      fov: 52,
+      birds: 6,
+      audioRing2Voice: 1,
+      audioRing2Pulses: 4,
+      audioRing2Rotation: 0,
+      audioRing2Level: 72,
+    },
+  },
+  {
+    scene: 'Ribbon Candy, Still Warm',
+    mode: 'Cut',
+    hold: bars(7),
+    out: 0,
+    in: 0,
+    cutZoom: 14,
+    cutRelease: 0.6,
+    shot: move('Pool', 30, 16, -18, 6),
+  },
+  {
+    // Same kitchen, new paint, and the pan in double time.
+    scene: 'Ribbon Candy, Still Warm',
+    mode: 'Iris',
+    hold: bars(4),
+    out: bars(0.5),
+    in: bars(0.5),
+    // Close and reopen on the spot where the sun is about to be.
+    irisX: 56,
+    irisY: 30,
+    irisEdge: 0,
+    shot: move('View', 0, -16, 16, 4),
+    patch: {
+      zoneStoneCrayonHue: 168,
+      zoneStoneCrayonSaturation: 46,
+      zoneStoneCrayonLightness: 66,
+      dyeAHue: 352,
+      dyeALightness: 48,
+      dyeCHue: 268,
+      dyeCLightness: 50,
+      frameY: 1.2,
+      frameZ: 0.4,
+      frameYaw: -22,
+      framePitch: 32,
+      frameRadius: 8,
+      audioSteelHits: 9,
+    },
+  },
+  {
+    // The band plays the poster in before anyone sings.
+    scene: 'Halftone Holiday',
+    mode: 'Cut',
+    hold: bars(7),
+    out: 0,
+    in: 0,
+    shot: move('View', 0, 18, 0, 0, 90),
+    patch: { drift: 0.05, frameRadius: 22, audioChant: 0 },
+  },
+  {
+    scene: 'Halftone Holiday',
+    mode: 'Cut',
+    hold: bars(2),
+    out: 0,
+    in: 0,
+    patch: { ...mintInks, drift: 0.05, audioSteelHits: 9 },
+  },
+  {
+    scene: 'Halftone Holiday',
+    mode: 'Fade',
+    hold: bars(4),
+    out: bars(1),
+    in: bars(1),
+    // Bleach the sheet back to white cloth.
+    fadeLight: 92,
+    fadeColor: 0,
+    fadeBlur: 6,
+    shot: move('View', 0, -10, 0, 0),
+    patch: { ...duskInks, drift: 0.05, audioSteelHits: 9 },
+  },
+  {
+    // Home, with every colour on the thread. The pan stays on as an echo.
+    scene: 'One Red Stitch',
+    ...dissolve(bars(6), bars(2)),
+    shot: move('Veil', 60, 38, -6, -6),
+    patch: {
+      frameRadius: 14,
+      dyeInterval: 0.6,
+      dyeDuration: 0.36,
+      dyeDose: 3,
+      dyeSplit: 100,
+      ...pigments([332, 92, 52], [44, 96, 54], [214, 90, 46]),
+      audioSteel: 44,
+      audioSteelHits: 3,
+      audioSteelReach: 4,
+      audioSteelRing: 2.2,
+      audioSteelMallet: 20,
+      audioMixSteelTapeB: -4,
+    },
+  },
 ]
