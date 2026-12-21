@@ -18,7 +18,7 @@ li {
   min-height: var(--row);
   /* Rows step in a little. Bodies never do, so controls keep their width. */
   padding: 4px 8px 4px calc(4px + 13px * var(--level));
-  border-top: 1px solid #ffffff14;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
   border-radius: 0;
   font-size: var(--ui-label);
   cursor: pointer;
@@ -36,7 +36,7 @@ li:focus-visible > .row {
   outline-offset: -2px;
 }
 li[aria-expanded='true'] > .row {
-  color: var(--desk-field-ink, var(--aqua));
+  color: var(--aqua);
   font-weight: 600;
 }
 .twist {

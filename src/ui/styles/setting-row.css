@@ -16,7 +16,7 @@ s {
 }
 b {
   font-weight: 600;
-  color: var(--desk-field-ink, var(--aqua));
+  color: var(--aqua);
 }
 .change button {
   flex: none;

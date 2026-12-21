@@ -111,6 +111,7 @@ export class SettingsExplorer extends SettingsPanel {
   private tabs: readonly StudioTab<ExplorerView>[] = []
   /** What the marks last showed. */
   private drawn: readonly unknown[] = []
+  /** The marks that opened the tag editor. A macro's name comes from them. */
   private opener: SettingMarks | undefined
 
   constructor() {
@@ -355,7 +356,7 @@ export class SettingsExplorer extends SettingsPanel {
         }}>
         <div class="view">${this.content()}</div>
       </studio-tabs>
-      ${tagging ? html`<tag-editor .subject=${settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
+      ${tagging ? html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
         .known=${tags.all().map(({ name }) => name)}
         @add-tag=${(e: CustomEvent<string>) => tags.add(tagging, e.detail)}
         @remove-tag=${(e: CustomEvent<string>) => tags.remove(tagging, e.detail)}

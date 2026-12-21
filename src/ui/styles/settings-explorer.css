@@ -21,7 +21,7 @@ search-field {
   gap: 6px;
   padding-inline: 10px;
   color: var(--ui-muted);
-  border: 1px solid #ffffff24;
+  border: var(--ui-stroke);
   font-size: var(--ui-detail);
   font-weight: 550;
 }

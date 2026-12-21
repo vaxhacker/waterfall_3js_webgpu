@@ -45,7 +45,7 @@ button {
 }
 .sure {
   border: 1px solid currentColor;
-  color: var(--desk-field-ink, #ffb4a3);
+  color: var(--desk-text, #ffb4a3);
 }
 @media (pointer: coarse) {
   input {
