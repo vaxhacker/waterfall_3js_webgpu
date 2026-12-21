@@ -43,6 +43,7 @@ import { broward } from './broward'
 import type { Settings } from './settings'
 import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
+import { broadcastCues, broadcastScenes } from './broadcast-tour'
 
 export interface ReelScene {
   name: string
@@ -110,4 +111,5 @@ export const reels: Reel[] = [
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
+  { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
 ]
