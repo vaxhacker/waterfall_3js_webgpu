@@ -238,7 +238,7 @@ export const scenes = [
   dyed(
     'Endpapers for a Flood',
     'Open highlands · Marbled river',
-    'Stand in the river and look over the brink. A comb draws blue, red and gold through ivory water, one pass for every koto phrase, and the marbling slides past your feet into green mist. Koto and shamisen trade quick, woody figures.',
+    'Stand in the river while a comb draws blue, red and gold through the ivory water, one pass for every phrase of the koto. The marbling slides past your feet into green mist, and a shamisen plucks the off-beats.',
     'Falls',
     {
       region: 'Open highlands',
@@ -361,7 +361,7 @@ export const scenes = [
   dyed(
     'Rinse Until Blue',
     'Bamboo grove · Sun print',
-    'Everything the sun missed stays white. Bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone, and a slow flock crosses, one bird to a beat, once for every two phrases of the flute.',
+    'Everything the sun missed stays white: bamboo, falling water and a slow flock that crosses at one bird to a beat. Lace creeps over the wet stone while a flute plays long phrases with a koto behind it.',
     'Falls',
     {
       region: 'Bamboo grove',
@@ -606,7 +606,7 @@ export const scenes = [
   dyed(
     'Halftone Holiday',
     'Redwall canyon · Screen print',
-    'A flat red sun sits behind the lip and jumps on every beat. Palms, cliffs and pool are printed in solid inks with dots in the shade. Steel pan, festival drums and a singing group share the tune.',
+    'A flat red sun jumps on every beat behind palms, cliffs and a pool printed in solid inks. Steel pan, festival drums and a singing group share the tune.',
     'Falls',
     {
       region: 'Redwall canyon',
