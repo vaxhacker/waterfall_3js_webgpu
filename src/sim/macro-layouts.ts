@@ -1909,4 +1909,24 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+  'Silver Before Breakfast': cast(
+    ['cords', 'mirror', 'pinch', 'key', 'longlight', 'fog', 'horizon', 'glow'],
+    'orbit', { cords: 'keys', mirror: 'bells', longlight: 'drone', fog: 'distance' },
+  ),
+  'Where the Pennies Went': cast(
+    ['cords', 'fan', 'mirror', 'key', 'pool', 'sun', 'stone', 'glow'],
+    'syncopation', { cords: 'attack', fan: 'snare', mirror: 'bells', sun: 'drone' },
+  ),
+  'Nine Tons on the One': cast(
+    ['hammer', 'bellows', 'headrace', 'casting', 'head', 'rim', 'film', 'glow'],
+    'syncopation', { hammer: 'hammer', bellows: 'fire', headrace: 'snare', rim: 'accent' },
+  ),
+  'The Mountain Clears Its Throat': cast(
+    ['lava', 'crust', 'boil', 'vents', 'ash', 'head', 'horizon', 'glow'],
+    'surge', { lava: 'fire', crust: 'strikes', ash: 'vowels', head: 'surge' },
+  ),
+  'The Blue Part of the Flame': cast(
+    ['lava', 'crust', 'wave', 'vapor', 'key', 'fog', 'night', 'glow'],
+    'breath', { lava: 'fire', wave: 'rings', vapor: 'bubbles', night: 'distance' },
+  ),
 }
