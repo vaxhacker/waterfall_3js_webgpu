@@ -22,10 +22,11 @@ export const scenes: ReelScene[] = [
     'Falls',
     {
       region: 'Redwall canyon', bed: 'Sandstone', backdrop: 'Sunset clouds', sky: 'Sunset',
-      sun: 14, elevation: 10, sunRadius: 1.6, sunlight: 1.4, ambient: 0.8, shafts: 60, skyYaw: 90, skyPower: 0.35, skySaturation: 1.2,
+      sun: 14, elevation: 10, sunRadius: 1.6, sunlight: 1.4, ambient: 0.8, shafts: 60, skyYaw: 90, skyPower: 0.28, skySaturation: 1.2,
+      tintSkyHue: 16, tintSkySaturation: 80, tintSkyLightness: 46, tintSkyAmount: 40,
       haze: 0.5, aerialHaze: 0.2, hazeHue: 24, hazeAltitude: 24, shimmerAir: 1.6, wetness: 12, mist: 30,
-      frameX: 0.4, frameY: 2.9, frameZ: 0, frameRadius: 12.5, frameYaw: -6, framePitch: -2, fov: 70,
-      waterfallShape: 'Curtain', fallBands: 1, lip: 1.6, fallSmoothing: 0.4, clearWater: 0.4,
+      frameX: 0.4, frameY: 3.1, frameZ: -1.5, frameRadius: 12.5, frameYaw: -6, framePitch: -2, fov: 70,
+      waterfallShape: 'Curtain', fallBands: 1, lip: 1.6, fallSmoothing: 0.4, clearWater: 0.25,
       tintWaterHue: 22, tintWaterSaturation: 62, tintWaterLightness: 34, tintWaterAmount: 84,
       tintShadowsHue: 282, tintShadowsSaturation: 46, tintShadowsLightness: 22, tintShadowsAmount: 30,
       floodEnabled: true, floodBase: 0, floodPulse: 80, floodPeriod: 24, floodHold: 20,
@@ -73,8 +74,10 @@ export const scenes: ReelScene[] = [
       region: 'Open highlands', bed: 'Slate', backdrop: 'Sunset clouds', sky: 'Sunlight',
       skyYaw: 180, skyDrift: 0.5, skyPower: 0.17, skyContrast: 2, skySaturation: 0.5, sun: 150, elevation: 16, sunlight: 2.5, ambient: 0.5,
       haze: 0.5, aerialHaze: 0.8, hazeHue: 34, hazeAltitude: 9, hazeClouds: 1.7,
-      frameX: 0.6, frameY: 3.2, frameZ: 0, frameRadius: 13, frameYaw: 34, framePitch: -8, fov: 62,
+      frameX: -0.5, frameY: 3.3, frameZ: 0, frameRadius: 13, frameYaw: 30, framePitch: -8, fov: 62,
       opening: 2.4, rockHeight: 0.6, foliage: true, grass: 100, shrubs: 0, hemp: 0, grassFlex: 1.8, sway: 1.6, windScale: 9, bearing: 0,
+      // Long slow waves through the grass, never a shiver.
+      breeze: 0.5, flutter: 0,
       waterfallShape: 'Curtain', fallBands: 1, flow: 12, mist: 60,
       tintWaterHue: 214, tintWaterSaturation: 26, tintWaterLightness: 20, tintWaterAmount: 88, clearWater: 0.4, bowGain: 0,
       tintPlantsHue: 24, tintPlantsSaturation: 46, tintPlantsLightness: 54, tintPlantsAmount: 66, leafTransmission: 1.4, leafScatter: 0.7,
@@ -155,7 +158,7 @@ export const scenes: ReelScene[] = [
     'Stone, then light, then light again in reverse.',
     'Falls',
     {
-      region: 'Sea arch', bed: 'Slate', backdrop: 'Sunset clouds', sky: 'Sunset',
+      region: 'Sea arch', bed: 'Mossy basalt', backdrop: 'Sunset clouds', sky: 'Sunset',
       skyYaw: 180, skyPower: 0.17, skyContrast: 1.9, skySaturation: 0.5, sun: 178, elevation: 12, sunlight: 1.8, ambient: 0.5,
       haze: 0.5, aerialHaze: 0.6, hazeHue: 208, hazeAltitude: 12, hazeClouds: 1.6,
       frameX: 0, frameY: 5.6, frameZ: -2, frameRadius: 18, frameYaw: 2, framePitch: -6, fov: 70,
@@ -167,31 +170,32 @@ export const scenes: ReelScene[] = [
       bowRain: 0, bowVeil: 2, bowZ: -14, bowDepth: 8, bowSpan: 60, bowHeight: 35, bowLift: 10, bowPatch: 0.05,
       // As the rain thins the sun comes through, and the choir opens with the bow.
       shapeA: 'Sine', syncA: true, divisionA: 32, phaseA: 300, depthA: 100,
-      routes: { sunlight: 1, bowGain: 1, rain: 1, skyPower: 1, audioChoir: 1, audioVowel: 1, audioPad: 1, audioSynth: 1, audioSynthTone: 1 },
+      routes: { sunlight: 1, bowGain: 1, rain: 1, skyPower: 1, audioChoir: 1, audioVowel: 1, audioPad: 1, audioSynth: 1, audioSynthTone: 1, audioSpray: 1 },
       routeRanges: {
         sunlight: { 1: { min: 0.9, max: 2.5, scale: 1, curve: 1 } },
         bowGain: { 1: { min: 0.6, max: 2.2, scale: 1, curve: 1 } },
         rain: { 1: { min: 12, max: 62, scale: 1, curve: 1 } },
         skyPower: { 1: { min: 0.13, max: 0.22, scale: 1, curve: 1 } },
         audioChoir: { 1: { min: 20, max: 84, scale: 1, curve: 1 } },
-        audioVowel: { 1: { min: 18, max: 72, scale: 1, curve: 1 } },
-        audioPad: { 1: { min: 16, max: 62, scale: 1, curve: 1 } },
+        audioVowel: { 1: { min: 14, max: 88, scale: 1, curve: 1 } },
+        audioPad: { 1: { min: 16, max: 56, scale: 1, curve: 1 } },
         audioSynth: { 1: { min: 26, max: 48, scale: 1, curve: 1 } },
-        audioSynthTone: { 1: { min: 1200, max: 4200, scale: 1, curve: 1.3 } },
+        audioSynthTone: { 1: { min: 1200, max: 7200, scale: 1, curve: 1.6 } },
+        audioSpray: { 1: { min: 10, max: 46, scale: 1, curve: 1.4 } },
       },
       routeAmounts: { rain: { 1: -1 } },
-      audioRoot: 98, audioResponse: 40, audioField: 26, audioFieldTake: 3, audioRoar: 18, audioSpray: 16, audioDrops: 12, audioSwell: 30, audioCycle: 12,
+      audioRoot: 98, audioResponse: 40, audioField: 34, audioFieldTake: 4, audioRoar: 18, audioSpray: 24, audioDrops: 12, audioSwell: 30, audioCycle: 12,
       audioPad: 40, audioDrift: 24, audioDetune: 7,
       audioChoir: 40, audioVowel: 46,
       audioBells: 64, audioBellWidth: 80, audioMixBellsDry: 2, audioMixBellsTapeA: -13,
       audioSynth: 38, audioSynthPattern: 4, audioSynthTone: 1900, audioSynthSweep: 18, audioSynthKeys: 90, audioSynthLength: 1.15,
       audioSynthGlide: 130, audioSynthWidth: 88, audioSynthWow: 14, audioSynthFM: 3, audioSynthPeak: 1.7, audioMixSynthTapeA: -18,
-      audioBeat: 42, audioMixDrumsDry: 4, audioBreakPattern: 6, audioBreakHats: 40, audioBreakDecay: 1.3,
+      audioBeat: 62, audioMixDrumsDry: 4, audioBreakPattern: 8, audioBreakRate: 0.84, audioBreakHats: 74, audioBreakDecay: 1.3,
       audioEuclid: 66, audioHumanize: 18, audioPanMotion: 74, audioMixRingsDry: 4, audioMixRingsTapeA: -15,
       audioRing1Voice: 7, audioRing1Steps: 16, audioRing1Pulses: 5, audioRing1Level: 56,
       audioRing2Voice: 9, audioRing2Steps: 11, audioRing2Pulses: 3, audioRing2Level: 30,
       audioRing3Voice: 5, audioRing3Steps: 16, audioRing3Pulses: 8, audioRing3Level: 34,
-      audioRoom: 19, audioTapeBLevel: -1.6, audioLowCut: 120, audioDamping: 6200,
+      audioRoom: 19, audioTapeBLevel: -1.6, audioLowCut: 120, audioDamping: 10000,
     },
     dissolve(24),
     ['rainbow', 'double rainbow', 'sea arch', 'release', 'morning'],
@@ -239,49 +243,103 @@ export const scenes: ReelScene[] = [
   ),
 ]
 
+// Ten shots, 80 BPM. An incoming scene starts its own clock when a blend
+// begins, on a cut, or at the swap of a fade. Every hold is measured from
+// there, so each change falls on a bar line and both decks share a downbeat.
 export const cues: ReelCue[] = [
-  // Heat first, with the surge held back.
+  // Heat. One thread of water, and crickets.
   {
-    scene: 'The Glass Is Falling', hold: 12, mode: 'Match', out: 1.5, in: 1.5, matchFrom: 0, matchTo: 0, matchBlend: 0,
-    shot: { target: 'View', strength: 24, across: 0, push: 18, yaw: -4, tilt: 0, ease: 80, start: 0, finish: 100 },
-    patch: { floodEnabled: false, depthA: 0 },
+    scene: 'The Glass Is Falling', hold: 12, mode: 'Match', out: 1.5, in: 1.5,
+    matchFrom: 0, matchTo: 0, matchY: 62, matchZoom: 40, matchBlend: 0,
+    shot: { target: 'Veil', strength: 22, across: 0, push: 20, yaw: 5, tilt: 0, ease: 80, start: 0, finish: 100 },
+    patch: { floodEnabled: false, syncA: false, rateA: 0.01, phaseA: 0, audioSynth: 40 },
   },
+  // The surge, from the bank. The camera gives ground as the pool comes up.
   {
-    scene: 'The Glass Is Falling', hold: 15, mode: 'Cascade morph', out: 1.5, in: 1.5, feather: 60, warp: 34, waterReveal: 85, edgeLight: 40, stagger: 48,
-    shot: { target: 'Pool', strength: 49, across: 8, push: 24, yaw: -4, tilt: 4, ease: 70, start: 0, finish: 100 },
+    scene: 'The Glass Is Falling', hold: 9, mode: 'Cascade morph', out: 1.5, in: 1.5,
+    feather: 58, warp: 38, waterReveal: 88, edgeLight: 34, stagger: 44,
+    shot: { target: 'View', strength: 0, across: 0, push: -16, yaw: -6, tilt: 0, ease: 60, start: 10, finish: 100 },
+    patch: { phaseA: 25, audioMixFallsDry: -1.5, frameX: 0.2, frameY: 1.9, frameRadius: 8.5, frameYaw: 10, framePitch: -2, fov: 66 },
   },
+  // The front arrives over the grass.
   {
-    scene: 'The Field Leans In', hold: 18, mode: 'Cut', out: 1.5, in: 1.5, cutZoom: 20, cutFlash: 70, cutRelease: 0.6,
-    shot: { target: 'View', strength: 0, across: 0, push: 14, yaw: 12, tilt: 0, ease: 80, start: 0, finish: 100 },
+    scene: 'The Field Leans In', hold: 15, mode: 'Cut', out: 1.5, in: 1.5, cutZoom: 18, cutFlash: 0, cutRelease: 1,
+    shot: { target: 'View', strength: 0, across: 0, push: 3, yaw: 5, tilt: 1, ease: 80, start: 0, finish: 100 },
   },
+  // Full gale: the fall itself blows sideways, and the drums come in under it.
   {
-    scene: 'Thunder on Three', hold: 18, mode: 'Match', out: 1.5, in: 1.5, matchFrom: 0, matchTo: 0, matchBlend: 0,
-    shot: { target: 'View', strength: 30, across: 0, push: 26, yaw: 0, tilt: 0, ease: 60, start: 0, finish: 100 },
+    scene: 'The Field Leans In', hold: 11, mode: 'Cut', out: 1.5, in: 1.5, cutZoom: 0, cutFlash: 68, cutRelease: 1,
+    shot: { target: 'Impact', strength: 26, across: 0, push: 18, yaw: 8, tilt: 2, ease: 70, start: 0, finish: 100 },
+    patch: {
+      stormHold: 18, stormPhase: 25, divisionA: 32, phaseA: 330, phaseB: 330, rain: 100,
+      frameX: 0, frameY: 3.4, frameZ: -1, frameRadius: 9, frameYaw: -24, framePitch: -10, fov: 64,
+      audioBeat: 46, audioMixDrumsDry: 2, audioBreakPattern: 4, audioBreakRate: 0.65, audioBreakDecay: 1.7, audioBreaks: 12,
+    },
   },
+  // Cut on the first bolt. The next three land on every other bar.
   {
-    scene: 'Thunder on Three', hold: 12, mode: 'Fade', out: 1.5, in: 1.5, fadeLight: 97, fadeTint: 9, fadeHue: 201, fadeColor: 19, fadeBlur: 24,
-    shot: { target: 'Impact', strength: 60, across: -20, push: 40, yaw: -8, tilt: 2, ease: 60, start: 0, finish: 100 },
+    scene: 'Thunder on Three', hold: 17, mode: 'Cut', out: 1.5, in: 1.5, cutZoom: 26, cutFlash: 34, cutRelease: 1,
+    shot: { target: 'View', strength: 0, across: 0, push: 22, yaw: 0, tilt: 0, ease: 60, start: 0, finish: 100 },
   },
-  // Rain, but no bow yet.
+  // Under it now. A bolt every bar, and a reply on every three.
   {
-    scene: 'The Second Arch', hold: 9, mode: 'Soft morph', out: 3, in: 3, feather: 100, warp: 0,
-    shot: { target: 'View', strength: 0, across: 0, push: 8, yaw: 0, tilt: 0, ease: 80, start: 0, finish: 100 },
-    patch: { bowGain: 0, sunlight: 0.4, ambient: 0.7 },
+    scene: 'Thunder on Three', hold: 11, mode: 'Fade', out: 3, in: 3,
+    fadeLight: 97, fadeTint: 9, fadeHue: 201, fadeColor: 19, fadeBlur: 24, fadeInEase: 0.66, fadeOutEase: 0.82,
+    shot: { target: 'View', strength: 0, across: 0, push: 10, yaw: 9, tilt: 3, ease: 70, start: 0, finish: 100 },
+    patch: {
+      boltType: 'Florida', boltRate: 3, boltSpread: 6, branches: 12, rain: 100,
+      frameX: 1, frameY: 5, frameZ: -2, frameRadius: 11, frameYaw: -6, framePitch: -6, fov: 66,
+      divisionA: 4, phaseA: 180, audioRing1Steps: 16, audioRing1Rotation: 8, audioRing3Level: 30, audioBeat: 70, audioChoir: 48,
+    },
   },
+  // Still raining. The sun finds a gap, and the bow is drawn with the choir.
   {
-    scene: 'The Second Arch', hold: 21, mode: 'Match', out: 1.5, in: 1.5, matchFrom: 2, matchTo: 2, matchBlend: 40, matchY: 48,
-    shot: { target: 'View', strength: 0, across: 0, push: 10, yaw: 6, tilt: 0, ease: 80, start: 0, finish: 100 },
+    scene: 'The Second Arch', hold: 12, mode: 'Match', out: 1.5, in: 1.5,
+    matchFrom: 2, matchTo: 2, matchY: 50, matchZoom: 60, matchBlend: 45,
+    shot: { target: 'View', strength: 0, across: 0, push: 10, yaw: -4, tilt: 0, ease: 80, start: 0, finish: 100 },
+    patch: {
+      phaseA: 270, audioBeat: 0, audioEuclid: 0,
+      routeRanges: {
+        sunlight: { 1: { min: 0.3, max: 2.5, scale: 1, curve: 1 } },
+        bowGain: { 1: { min: 0, max: 2.4, scale: 1, curve: 1.2 } },
+        rain: { 1: { min: 12, max: 90, scale: 1, curve: 1 } },
+        skyPower: { 1: { min: 0.11, max: 0.22, scale: 1, curve: 1 } },
+        audioChoir: { 1: { min: 14, max: 88, scale: 1, curve: 1 } },
+        audioVowel: { 1: { min: 14, max: 88, scale: 1, curve: 1 } },
+        audioPad: { 1: { min: 20, max: 62, scale: 1, curve: 1 } },
+        audioSynth: { 1: { min: 22, max: 50, scale: 1, curve: 1 } },
+        audioSynthTone: { 1: { min: 900, max: 7200, scale: 1, curve: 1.6 } },
+        audioSpray: { 1: { min: 6, max: 48, scale: 1, curve: 1.4 } },
+      },
+    },
   },
+  // Through the stone, where the bow falls into the water. The backbeat
+  // returns on three, where the thunder was.
   {
-    scene: 'The Second Arch', hold: 12, mode: 'Match', out: 1.5, in: 1.5, matchFrom: 1, matchTo: 1, matchBlend: 30, matchY: 34,
-    shot: { target: 'Veil', strength: 60, across: 14, push: 44, yaw: -10, tilt: 3, ease: 70, start: 0, finish: 100 },
+    scene: 'The Second Arch', hold: 12, mode: 'Match', out: 1.5, in: 1.5,
+    matchFrom: 1, matchTo: 1, matchY: 32, matchZoom: 80, matchBlend: 34,
+    shot: { target: 'Veil', strength: 24, across: 0, push: 14, yaw: -8, tilt: 2, ease: 70, start: 0, finish: 100 },
+    patch: { syncA: false, rateA: 0.02, phaseA: 40, frameX: -0.4, frameY: 4.2, frameZ: -3, frameRadius: 9.5, frameYaw: 20, framePitch: -8, fov: 66, audioRoar: 26, audioBells: 74, audioBeat: 72, audioMixDroneDry: -3 },
   },
+  // Noon. The terrace starts dry and the sky spreads over it.
   {
-    scene: 'Sky Left on the Floor', hold: 24, mode: 'Soft morph', out: 1.5, in: 1.5, feather: 100, warp: 6,
-    shot: { target: 'View', strength: 20, across: 0, push: 20, yaw: 8, tilt: 0, ease: 80, start: 0, finish: 100 },
+    scene: 'Sky Left on the Floor', hold: 21, mode: 'Match', out: 1.5, in: 1.5,
+    matchFrom: 2, matchTo: 2, matchY: 46, matchZoom: 100, matchBlend: 40,
+    shot: { target: 'View', strength: 0, across: 0, push: 14, yaw: 0, tilt: 0, ease: 80, start: 0, finish: 100 },
   },
+  // By evening it has dried. A thread of water and crickets, ready to go round.
   {
-    scene: 'Sky Left on the Floor', hold: 15, mode: 'Fade', out: 3, in: 3, fadeLight: 72, fadeTint: 68, fadeHue: 26, fadeColor: 154, fadeBlur: 18,
-    shot: { target: 'Pool', strength: 60, across: 10, push: 30, yaw: -10, tilt: 0, ease: 80, start: 0, finish: 100 },
+    scene: 'Sky Left on the Floor', hold: 12, mode: 'Match', out: 3, in: 3,
+    matchFrom: 2, matchTo: 2, matchY: 48, matchZoom: 88, matchPause: 40, matchBlend: 52,
+    shot: { target: 'Veil', strength: 18, across: 0, push: 16, yaw: 6, tilt: 0, ease: 80, start: 0, finish: 100 },
+    patch: {
+      flow: 1.4, lip: 0.4, floorDrain: 60,
+      // The canyon's own sun, so the last thread of water can cut to the first.
+      backdrop: 'Sunset clouds', sky: 'Sunset', skyYaw: 90, skyPower: 0.4, sun: 14, elevation: 10, sunRadius: 1.6, sunlight: 1.5, shafts: 60,
+      haze: 0.6, aerialHaze: 0.2, hazeHue: 24, tintSkyAmount: 0, shimmerAir: 2,
+      frameY: 2, frameRadius: 18, frameYaw: -10, framePitch: 4, fov: 52,
+      routes: {}, audioSynth: 33, audioSynthTone: 1300, audioPad: 18, audioField: 30, audioBirdsong: 60, audioEuclid: 40,
+      audioCrickets: 74, audioMixCricketsDry: 6, audioCricketHz: 3950, audioCricketCount: 9, audioCricketRate: 1.33, audioCricketPulses: 6,
+    },
   },
 ]
