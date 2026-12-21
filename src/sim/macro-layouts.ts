@@ -1973,4 +1973,24 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['flies', 'vines', 'threads', 'fog', 'pool', 'moss', 'night', 'glow'],
     'orbit', { flies: 'crickets', vines: 'choir', threads: 'surge', fog: 'distance', pool: 'bubbles' },
   ),
+  'The Thaw Hasn’t Decided': cast(
+    ['icesignal', 'ice', 'focus', 'slow', 'sun', 'dewdrop', 'dusk', 'glow'],
+    'breath', { icesignal: 'bells', ice: 'rings', focus: 'hall', slow: 'ebb' },
+  ),
+  'The Only Warm Thing': cast(
+    ['orbsize', 'glassorb', 'prismorb', 'gloworb', 'fan', 'snow', 'pool', 'glow'],
+    'negative', { orbsize: 'vowels', glassorb: 'hall', prismorb: 'decay', snow: 'ebb' },
+  ),
+  'One Thousandth of a Second': cast(
+    ['twist', 'orbsize', 'satellites', 'join', 'ring', 'glassorb', 'rim', 'glow'],
+    'nocturne', { twist: 'focus', satellites: 'rings', join: 'distance', ring: 'weave' },
+  ),
+  'Turn the Glass Over': cast(
+    ['pinch', 'twist', 'icesignal', 'flow', 'sun', 'horizon', 'mist', 'glow'],
+    'orbit', { pinch: 'reverse', twist: 'choir', icesignal: 'bells', mist: 'hall' },
+  ),
+  'What the Ice Was Keeping': cast(
+    ['flow', 'orbsize', 'glassorb', 'splitlight', 'silverorb', 'kick', 'see', 'glow'],
+    'surge', { flow: 'surge', orbsize: 'pluck', splitlight: 'bells', kick: 'bubbles', see: 'rings' },
+  ),
 }

@@ -1,3 +1,4 @@
+import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
@@ -116,4 +117,5 @@ export const reels: Reel[] = [
   { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
   { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
   { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
+  { name: 'Between Two Seconds', scenes: heldWater, cues: betweenTwoSeconds },
 ]

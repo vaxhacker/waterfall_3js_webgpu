@@ -508,4 +508,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'Macaws Hold Court': ['Order in the canopy', 1, 2, 3, -4, 6, 5, -7, 8],
   'Autumn Takes the Floor': ['Minutes of the leaves', 1, 2, 5, -4, 3, 6, -7, 8],
   'The Grid Came Back Green': ['Lights on at the works', 1, 2, -4, 3, 6, 5, -7, 8],
+  'The Thaw Hasn’t Decided': ['One drop at a time', 2, -1, 3, 6, -4, 5, 7, 8],
+  'The Only Warm Thing': ['A red minute', 1, 4, -3, 6, 2, -7, 5, 8],
+  'One Thousandth of a Second': ['Held between ticks', -3, 1, 5, -4, 2, 7, 6, 8],
+  'Turn the Glass Over': ['Sand runs both ways', 1, -2, 6, 4, -7, 3, 5, 8],
+  'What the Ice Was Keeping': ['Everything at once', 4, 1, -6, 2, 5, 3, -7, 8],
 }
