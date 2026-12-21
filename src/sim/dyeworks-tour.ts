@@ -74,7 +74,7 @@ export const scenes = [
   dyed(
     'One Red Stitch',
     'Basalt needles · A running stitch',
-    'Red dye leaves the lip in short pulses, one every eighth note, and runs down the pale fall like a running stitch. A bamboo flute and a koto answer each other across long rests.',
+    'A white river winds down out of pale grey peaks with one red thread in it, a stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests.',
     'Falls',
     {
       region: 'Basalt needles',
@@ -119,6 +119,9 @@ export const scenes = [
       grass: 16,
       hemp: 0,
       riverEnabled: true,
+      // Set the river's own pace, so the thread is whole when the scene opens.
+      riverLinked: false,
+      riverVelocity: 3.4,
       riverWidth: 3,
       riverLength: 20,
       riverGrade: 0.14,
@@ -130,7 +133,7 @@ export const scenes = [
       dyeInterval: 0.3,
       dyeDuration: 0.17,
       dyeLead: 8,
-      dyeStation: 62,
+      dyeStation: 98,
       dyeWidth: 0.5,
       dyeDose: 2.6,
       dyeSplit: 0,
@@ -140,8 +143,8 @@ export const scenes = [
       dyeVeins: 0,
       ...pigments([4, 96, 46], [4, 96, 46], [4, 96, 46]),
       frameX: -0.72,
-      frameY: 6.4,
-      frameZ: -4,
+      frameY: 6.48,
+      frameZ: -3.34,
       frameYaw: 10,
       framePitch: 24,
       frameRadius: 16,
@@ -196,7 +199,7 @@ export const scenes = [
   dyed(
     'Endpapers for a Flood',
     'Open highlands · Marbled river',
-    'The river is a sheet of ivory paper. A nozzle combs indigo, vermilion and gold across it every two beats, and the marbling folds over the lip and opens in the pool. Koto and shamisen trade quick, woody figures.',
+    'Stand in the river and look over the brink. A comb draws blue, red and gold through ivory water every two beats, and the marbling slides past your feet into green mist. Koto and shamisen trade quick, woody figures.',
     'Falls',
     {
       region: 'Open highlands',
@@ -240,17 +243,17 @@ export const scenes = [
       dyeLead: 8,
       dyePaper: 100,
       dyeOpacity: 98,
-      dyeWidth: 1.5,
+      dyeWidth: 1.52,
       dyeDose: 2.4,
       dyeSplit: 92,
       dyeVeins: 90,
       dyeStir: 88,
       dyeMix: 4,
       dyeDecay: 28,
-      dyeSweep: 38,
+      dyeSweep: 41,
       dyePeriod: 1.2,
       dyeStation: 66,
-      dyeAcross: 16,
+      dyeAcross: 6,
       ...pigments([224, 90, 38], [8, 88, 48], [42, 92, 60]),
       // Stand in the river and look downstream to the brink.
       frameX: -0.9,
@@ -306,7 +309,7 @@ export const scenes = [
       audioResonance: 82,
       audioGrainQ: 38,
       routes: { dyeAcross: 1, audioEuclid: 4, audioGrains: 4 },
-      routeAmounts: { dyeAcross: { 1: 0.6 }, audioEuclid: { 4: 0.4 }, audioGrains: { 4: -0.5 } },
+      routeAmounts: { dyeAcross: { 1: 0.15 }, audioEuclid: { 4: 0.4 }, audioGrains: { 4: -0.5 } },
     },
     dissolve(bars(7), bars(1), 20),
     ['marbled paper', 'river', 'koto', 'shamisen'],
@@ -314,7 +317,7 @@ export const scenes = [
   dyed(
     'Rinse Until Blue',
     'Bamboo grove · Sun print',
-    'Everything the sun missed stays white. Bamboo, grass and water sit pale on Prussian blue while a lace of rings spreads across the wet stone. A flute leads over soft voices and a rainstick.',
+    'Everything the sun missed stays white. Birds, bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone. A flute leads over soft voices and a rainstick.',
     'Falls',
     {
       region: 'Bamboo grove',
@@ -422,10 +425,10 @@ export const scenes = [
   dyed(
     'Ribbon Candy, Still Warm',
     'Tiled bath-house · Pulled candy',
-    'Magenta, white and cobalt pour side by side and fold through the white basin, one bend every two beats. Steel pan plays over shamisen, wood and water taps.',
+    'Magenta, white and cobalt cords pour side by side and fold through a white basin, one bend every two beats. Steel pan plays over shamisen, wood and water taps.',
     'Falls',
     {
-      region: 'Open highlands',
+      region: 'Cavern',
       bed: 'Glazed tile',
       backdrop: 'Open fields',
       foliage: false,
@@ -547,12 +550,12 @@ export const scenes = [
       routeAmounts: { dyeSweep: { 1: 0.5 }, audioSteelBloom: { 4: 0.7 } },
     },
     dissolve(bars(7), bars(1)),
-    ['poured paint', 'glue', 'steel pan', 'tile'],
+    ['pulled candy', 'syrup', 'steel pan', 'tile'],
   ),
   dyed(
     'Halftone Holiday',
     'Redwall canyon · Screen print',
-    'A flat pink sun sits behind the lip, printed in four inks with dots in the shade. Palms swing in front of magenta cliffs. Steel pan, festival drums and a singing group share the tune.',
+    'A flat red sun sits behind the lip and jumps on every beat. Palms, cliffs and pool are printed in solid inks with dots in the shade. Steel pan, festival drums and a singing group share the tune.',
     'Falls',
     {
       region: 'Redwall canyon',
@@ -717,11 +720,11 @@ const road: Partial<Settings> = {
   dyeStation: 80,
   dyeWidth: 1.4,
   frameX: -0.72,
-  frameY: 6.4,
-  frameZ: -4,
+  frameY: 6.48,
+  frameZ: -3.34,
   frameYaw: 10,
   framePitch: 24,
-  frameRadius: 16,
+  frameRadius: 19,
   fov: 52,
 }
 
@@ -739,56 +742,58 @@ const move = (
 // scene spends arriving plus its hold make a four or eight bar phrase.
 export const cues: ReelCue[] = [
   {
-    // White cloth, one thread, one flute.
+    // White cloth, one thread, one flute. The camera backs away until the
+    // thread turns out to be a road. Each move in this part ends where the
+    // next cue starts, so only the music and the colour change.
     scene: 'One Red Stitch',
     ...dissolve(bars(6), bars(1)),
-    shot: move('View', 0, 12, -12, -5),
+    shot: { ...move('Lip', 100, -110, 2, 7), start: 12 },
     patch: {
-      frameY: 2,
-      frameZ: 0.2,
+      frameX: -0.49,
+      frameY: 1.88,
+      frameZ: -0.53,
       frameYaw: 8,
       framePitch: 17,
-      frameRadius: 8.5,
-      fov: 46,
+      frameRadius: 8.1,
       audioChoir: 12,
       audioRing1Level: 56,
       audioSankyokuKotoPulses: 0,
     },
   },
   {
-    // The thread turns out to be a whole road. The move ends in the exact
-    // framing of the next cue, and the falling water changes first, so the
-    // white cloth seems to take the dye before the rock turns green.
+    // The falling water changes first, so the cloth takes the dye before
+    // the rock turns green.
     scene: 'One Red Stitch',
-    ...dissolve(bars(7), bars(2)),
+    ...dissolve(bars(5), bars(2)),
     waterReveal: 100,
     feather: 30,
     warp: 10,
     edgeLight: 16,
     waveScale: 1.6,
-    shot: move('View', 0, 20, 0, 0, 90),
-    patch: { frameRadius: 20 },
+    shot: move('View', 0, -12, 0, 0),
+    patch: { frameRadius: 17 },
   },
   {
     scene: 'Endpapers for a Flood',
     mode: 'Wipe',
-    hold: bars(6),
-    out: bars(0.5),
-    in: bars(0.5),
+    hold: bars(5.5),
+    out: bars(0.25),
+    in: bars(0.25),
     // The comb.
     wipeAngle: 90,
     wipeSlats: 18,
     wipeEdge: 20,
-    shot: move('Lip', 60, 34, -14, 10),
+    shot: move('Lip', 60, 42, -14, 10),
     patch: { ...road, audioRing1Pulses: 0, audioRing3Pulses: 0 },
   },
   {
     scene: 'Endpapers for a Flood',
     mode: 'Fade',
-    hold: bars(7),
+    hold: bars(5),
     out: bars(1),
     in: bars(1),
     // Down into the blue bath.
+    fadeCurve: 0.6,
     fadeHue: 212,
     fadeTint: 100,
     fadeLight: 24,
@@ -798,7 +803,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Rinse Until Blue',
     mode: 'Match',
-    hold: bars(6),
+    hold: bars(5),
     out: bars(0.5),
     in: bars(0.5),
     matchFrom: 2,
@@ -820,8 +825,8 @@ export const cues: ReelCue[] = [
     matchFrom: 2,
     matchTo: 2,
     matchY: 48,
-    matchBlend: 40,
-    matchPause: 40,
+    matchBlend: 8,
+    matchPause: 30,
     matchZoom: 88,
     shot: move('Veil', 40, 22, -10, 2),
     patch: {
@@ -853,12 +858,12 @@ export const cues: ReelCue[] = [
     // Same kitchen, new paint, and the pan in double time.
     scene: 'Ribbon Candy, Still Warm',
     mode: 'Iris',
-    hold: bars(4),
+    hold: bars(3),
     out: bars(0.5),
     in: bars(0.5),
     // Close and reopen on the spot where the sun is about to be.
-    irisX: 56,
-    irisY: 30,
+    irisX: 50,
+    irisY: 31,
     irisEdge: 0,
     shot: move('View', 0, -16, 16, 4),
     patch: {
@@ -912,14 +917,16 @@ export const cues: ReelCue[] = [
     // Home, with every colour on the thread. The pan stays on as an echo.
     scene: 'One Red Stitch',
     ...dissolve(bars(6), bars(2)),
-    shot: move('Veil', 60, 38, -6, -6),
+    shot: move('Pool', 75, 42, -2, -7, 95),
     patch: {
       frameRadius: 14,
+      eq5Saturation: 0,
+      dyeWidth: 0.8,
       dyeInterval: 0.6,
       dyeDuration: 0.36,
       dyeDose: 3,
       dyeSplit: 100,
-      ...pigments([332, 92, 52], [44, 96, 54], [214, 90, 46]),
+      ...pigments([332, 92, 52], [42, 98, 52], [214, 94, 46]),
       audioSteel: 44,
       audioSteelHits: 3,
       audioSteelReach: 4,
