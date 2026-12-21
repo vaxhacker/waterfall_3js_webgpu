@@ -4,13 +4,15 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 16 · integration
+## Preview 16 · published
 
 - [x] Check [tour layouts and reflection comparisons](../reviews/PREVIEW-16.md), including 320 px, the high-contrast Acid Test theme, fresh entry, held openings, saved tours and recovery from retired modes.
 - [x] Verify the on-demand radio, wet-street soundscape, long reverb and bar entry in Chrome. Measure all four new field loops in stereo.
 - [x] Check PHiLTER power and monitor against native and browser readbacks. Make the two display devices show examples of the same scene.
 - [x] Run the Node tests in smaller processes to release cached application modules between groups. Check all static imports, timing bounds and scene reconstructions.
-- [ ] Recheck the final combined source and deploy. Confirm public release, recordings and license notices.
+- [x] Verified [source bfdd3d3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bfdd3d3) on [Pages 2bcd3ce](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2bcd3ce). All 95 public files matched the production build byte for byte, including the 16 recordings and both license files. The regular site served `1.4.0-preview.16` with build `99ffc252cd9a0823`.
+- [x] TypeScript, project lint, catalog generation and production build passed. The three Node groups passed 499, 443 and 87 checks. The native GPU run covered the two readback checks skipped by Node and passed all 20 suites. Chrome passed 122 audio checks, 328 toolbar layouts and two complete six-stop tour laps. Graphics testing used software adapters.
+- [x] The compact browser checks reached both animated previews, four LFO mappings, frozen orbit and PNG download. The remaining end-to-end sequence needs a selector update for the Liquid control and a fresh run.
 - [ ] Finish the [three open scene review groups](../reviews/CATALOG-14.md) and apply only tested revisions in a follow-up.
 
 ## Preview 15 · published
@@ -67,7 +69,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Add LENS interchangeable optical profiles and filters with bypass.
 - [x] Separate PHiLTER from Glitch & Bash. Illustrate choices in Textures and across devices where it helps compare results.
 - [ ] Measure menu placement, control reach, contrast, scrolling and live preview cost. Include Atari ST, narrow and high DPI layouts.
-- [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water. Add optional factory roof workers.
+- [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water.
 - [x] Add four stereo water clips to Field recorder with independent loop markers and fades. Preserve the original Flowing water and the sample in Grains.
 - [ ] Refine Droplets, Steel pan and the forecast app. Keep the documented follow-up release boundaries.
 
@@ -84,29 +86,29 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] TypeScript, lint, catalog, production build, 978 core checks and 107 Chrome audio tests passed. Two native-only tests were skipped by the core runner. Chrome enumerated 5,665 controls and 5,517 expected routes without omissions.
 - [ ] Finish the scene review and repeat the hardware checks listed below.
 
-## Channel strips and inserts · next preview
+## Channel strips and inserts · verification
 
-- [ ] Give every audio channel a built-in analog strip. Use one signal path and one set of values, with the same reusable Lit strip in Mixer and Apps. Volume, pan, mute, solo, sends and the digital meter stay in sync both ways.
-- [ ] Order the stack as instrument, linked channel strip, then movable effects. Collapse the strip from its header. Keep the compact Mixer available for balancing while Apps are open.
-- [ ] Offer an illustrated analog model dropdown with audible curves, practical quick tone controls and a transparent default. Leave the draggable spectrum EQ with band mute, solo and M/S available as a separate Add effect choice. Empty strips must not open a full EQ automatically.
+- [x] Give every audio channel a built-in analog strip. Use one signal path and one set of values, with the same reusable Lit strip in Mixer and Apps. Volume, pan, mute, solo, sends and the digital meter stay in sync both ways.
+- [x] Order the stack as instrument, linked channel strip, then movable effects. Collapse the strip from its header. Keep the compact Mixer available for balancing while Apps are open.
+- [x] Offer an illustrated analog model dropdown with audible curves, practical quick tone controls and a transparent default. Leave the draggable spectrum EQ with band mute, solo and M/S available as a separate Add effect choice. Empty strips must not open a full EQ automatically.
 - [ ] Verify gain, frequency response, levels, bypass, CPU cost and persistence per channel, including shared-source apps, silent playback, compact widths, browser zoom and keyboard control.
-- [ ] Add the same Reverb processor as an insert anywhere on source strips (including Aviary), returns and Master. Each instance has its own mix, bypass, acoustics, time, presets and routing. Keep the shared Return B and the safety limiter.
+- [x] Add the same Reverb processor as an insert anywhere on source strips (including Aviary), returns and Master. Each instance has its own mix, bypass, acoustics, time, presets and routing. Keep the shared Return B and the safety limiter.
 - [ ] Benchmark opening, editing, stacking and folding windows, scene transitions, GPU startup and long frames. Check CPU and GPU timing independently.
 
 - [ ] Independent review of carrier pitch, intervals, harmonic motion, gain, measuring and bypass semantics. Check realistic hardware-inspired processing without claiming circuit-accurate emulation.
-- [ ] Give the Divine Moment of Truth flower direct pitch and overtone control. Keep root and fifth attraction gentle, beat offset stable and pitch ribbon free.
+- [x] Give the Divine Moment of Truth flower direct pitch and overtone control. Keep root and fifth attraction gentle, beat offset stable and pitch ribbon free.
 - [ ] Check Atari ST buttons in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
 - [ ] Compare 1.3.0 to 1.4 preview 13 on matched hardware, scenes and render budgets, including desktop interface and app overhead.
 
-- [ ] **∞** · original atmospheric drum and bass sound presets, visual scenes and a tour. Keep the fast broken rhythm, half-time bass and free air moving independently. Search by infinity, Big Bud and drum and bass. All settings editable.
-- [ ] Occasional factory workers on the roof, off by default. Check grounded feet, railings, natural gait, distance and disappearance behind buildings.
+- [x] **∞** · original atmospheric drum and bass sound presets, visual scenes and a tour. Keep the fast broken rhythm, half-time bass and free air moving independently. Search by infinity, Big Bud and drum and bass. All settings editable.
+- [x] Occasional factory workers on the roof, off by default. Check grounded feet, railings, natural gait, distance and disappearance behind buildings.
 
-## Next preview work
+## App checks and follow-up work
 
-- [ ] Show each processor face in Add effect before insertion. Keep previewing silent and selection explicit.
-- [ ] Give Textures a pictured comparison for every mode. Put video filters in PHiLTER, glitch processing in Glitch & Bash and film stock in Darkroom.
-- [ ] Show camera lens profiles, distortion and physical filter choices in LENS with an optical bypass and safe framing reset.
-- [ ] Add DITT0, one local text note per scene. Keep the editor bound to the loaded scene.
+- [x] Show each processor face in Add effect before insertion. Keep previewing silent and selection explicit.
+- [x] Give Textures a pictured comparison for every mode. Put video filters in PHiLTER, glitch processing in Glitch & Bash and film stock in Darkroom.
+- [x] Show camera lens profiles, distortion and physical filter choices in LENS with an optical bypass and safe framing reset.
+- [x] Add DITT0, one local text note per scene. Keep the editor bound to the loaded scene.
 - [ ] Measure window and app overhead. Check the Widget preview, Windows themes, Orrery, rack resizing and Droplets drag targets.
 - [ ] Give Brïn Éo long phrases that carry between scenes. Expand field recordings, revisit Steel Pan, and check the sound of every remaining catalog entry.
 - [ ] Build the local forecast view with pressure, fronts, long weather cycles and fictional city names.
