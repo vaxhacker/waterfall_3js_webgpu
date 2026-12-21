@@ -127,6 +127,39 @@ function mountains(c: Ink) {
   ridge([349, 370, 359, 415, 421, 434, 449, 454, 463, 459, 448, 438, 400, 395, 382, 370, 352], '#101934', '#584674', 34)
 }
 
+// Print ice-fed ribbons into the mountain plate before taking the lake
+// reflection. Keep the interactive sky and the waterline readouts clear.
+function cataract(c: Ink, x: number, y: number, w: number, drift: number) {
+  const rand = random(x)
+  const height = shore - y
+  c.save()
+  c.translate(x, y)
+  const glow = c.createLinearGradient(0, 0, 0, height)
+  glow.addColorStop(0, '#fbcbbe')
+  glow.addColorStop(.32, '#babdf0')
+  glow.addColorStop(.84, '#6987c6')
+  glow.addColorStop(1, '#e4d4dc')
+  c.strokeStyle = glow
+  for (let i = 0; i < w * 1.5; i++) {
+    const dx = (rand() - .5) * w
+    const lip = dx * .72
+    c.globalAlpha = .16 + rand() * .48
+    c.lineWidth = .4 + rand() * 1.4
+    c.beginPath()
+    c.moveTo(lip, rand() * 6)
+    c.bezierCurveTo(lip, height * .48, dx + drift * .6, height * .61,
+      dx * 1.7 + drift, height - rand() * 3)
+    c.stroke()
+  }
+  c.fillStyle = glow
+  for (let i = 0; i < 75; i++) {
+    c.globalAlpha = rand() * .45
+    const u = rand() - .5
+    c.fillRect(u * w * 3 + drift, height - (1 - Math.abs(u)) * rand() * 11, 1 + rand() * 4, 1.7)
+  }
+  c.restore()
+}
+
 function lake(c: Ink) {
   const rand = random(787)
   // Sample each reflected strip above the waterline. Keep the horizon
@@ -195,5 +228,8 @@ export function paintFjord(canvas: HTMLCanvasElement) {
   c.scale(1.5, 1.5)
   sky(c)
   mountains(c)
+  cataract(c, 126, 368, 25, 17)
+  cataract(c, 149, 374, 8, 13)
+  cataract(c, 707, 384, 18, -8)
   lake(c)
 }

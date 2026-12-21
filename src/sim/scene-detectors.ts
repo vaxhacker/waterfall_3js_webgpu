@@ -4,7 +4,7 @@ export const sceneSensors = [
   { name: 'Crest', level: 4, trigger: 11, tip: 'Water crossing the lip. Adjust At the lip to set its strength.' },
   { name: 'Impact', level: 5, trigger: 12, tip: 'Plunge pressure and individual contacts. The contact sensitivities and pickup radius apply.' },
   { name: 'Spray', level: 6, trigger: 13, tip: 'Airborne spray leaving the curtain and rising from the pool.' },
-  { name: 'Rain', level: 7, trigger: 14, tip: 'Follow rainfall or trigger from individual pool strikes. Includes drizzle and hail.' },
+  { name: 'Rain', level: 7, trigger: 14, tip: 'Follow precipitation or trigger from individual pool strikes. Snow produces softer impacts than rain and hail.' },
   { name: 'Wind', level: 8, trigger: 15, tip: 'Crosswind strength shaped by the breeze and gusts at the scene origin.' },
   { name: 'Lightning', level: 9, trigger: 16, tip: 'Follow the flash and afterglow, or catch each bolt as it strikes.' },
   { name: 'Fire', level: 10, trigger: 17, tip: 'Follow the pit, hot stick and barrel fires. Water can cool and extinguish them.' },

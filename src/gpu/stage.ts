@@ -8,7 +8,7 @@ import { Simulation } from '../sim/dynamics'
 import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
 import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { landscapes } from './cache'
 import type { Renderer } from './renderer'
 import type { LandscapeData } from './preparation'
@@ -204,7 +204,7 @@ export class Stage {
    * modulation and captured parameter values stay at shutter release. */
   private expose(s: Settings, motion: NonNullable<Exposure['offset']['motion']>) {
     if (motion.first || !this.shutter) this.shutter = this.sim.forkForPhoto()
-    const steps = this.shutter.advance(motion.elapsed, {...s, timeScale:1})
+    const steps = this.shutter.advance(motion.elapsed, Object.assign(draftFrame(s), { timeScale: 1 }))
     return { sim:this.shutter, steps }
   }
   releasePhoto() {
@@ -218,12 +218,11 @@ export class Stage {
   private exposureSettings(s: Settings, film?: Exposure) {
     const active = this.budget.render(s)
     if (!film) return active
-    return {
-      ...active,
+    return Object.assign(draftFrame(active), {
       quality: film.detail === 'Ultra' ? 'Ultra' as const : active.quality,
       // Multiple rays per pixel supply their own anti-aliasing.
       aa: film.plan.samples === 1 && active.aa,
-    }
+    })
   }
   draw(
     destination: GPUTexture,

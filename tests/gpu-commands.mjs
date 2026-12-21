@@ -54,6 +54,8 @@ const { outputFiles } = await build({
       'sim/effect-chains',
       'sim/nozzle',
       'sim/regional-weather',
+      'sim/forecast-cycle',
+      'sim/air-motion',
       'sim/weather-input',
       'sim/macros',
       'sim/macro-presets',

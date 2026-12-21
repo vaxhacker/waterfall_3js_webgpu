@@ -35,8 +35,10 @@ const fixed = '"Lucida Console", "DejaVu Sans Mono", monospace'
 const sans = 'Tahoma, Arial, sans-serif'
 const system = '"Segoe UI", Arial, sans-serif'
 
-function desktopType({chrome, group}: Desktop) {
+function desktopType({chrome, group}: Desktop, name: Settings['theme']) {
+  if (name === 'Windows Me' || name === 'Windows 2000') return sans
   switch (chrome) {
+    case 'dos':
     case 'workbench':
     case 'gem': return fixed
     case 'system':
@@ -51,22 +53,54 @@ function desktopType({chrome, group}: Desktop) {
   }
 }
 
+// The two highlights of a raised button run along its top and left. A
+// recessed list has the darker line one pixel *inside* the shadow. Draw the
+// edges separately so even a 1x panel has no blurred corners or half pixels.
+function classicEdges(depth: number, win3: boolean) {
+  const pair = (size: number, top: string, base: string) =>
+    `inset ${size}px ${size}px ${top},inset -${size}px -${size}px ${base}`
+  const line = 'inset 0 0 0 1px #000'
+  if (!depth) return { raised: line, sunken: line }
+  if (win3) return { raised: line + ',' + pair(depth+1,'#fff','#808080'), sunken: line }
+  const raised = pair(1,'#fff','#000')
+  const sunken = pair(1,'#808080','#fff')
+  if (depth === 1) return { raised, sunken }
+  return {
+    raised: raised + ',' + pair(depth,'var(--desk-paper)','#808080'),
+    sunken: sunken + ',' + pair(depth,'#000','var(--desk-paper)'),
+  }
+}
+
 // Keep the glass fill, paper under sticky controls, and caption independent.
 // In particular a white field must never inherit the panel's light lettering.
 function desktopTokens(s: Settings, d: Desktop) {
   const c = d.chrome
+  const dos = c === 'dos'
   const workbench = c === 'workbench'
   const mac = d.group === 'Macintosh'
   const flat = c === 'gem' || c === 'geos' || c === 'win1' || c === 'win2' || c === 'system'
   const classic = c === 'classic' || c === 'motif' || c === 'win3' || c === 'platinum'
+  const windows = c === 'win3' || c === 'classic'
+  const tahoma = s.theme === 'Windows Me' || s.theme === 'Windows 2000'
   const smooth = c === 'aqua' || c === 'brushed' || c === 'luna' || c === 'aero'
   const dark = d.paper < 50
   const mono = (c === 'system' || c === 'gem' || c === 'geos') && s.accentHue === d.glass[1]
   const text = dark ? '#fff' : '#090a0d'
-  const accent = mono ? '#000' : `hsl(${s.accentHue} ${dark ? '100% 77%' : '94% 18%'})`
-  const inverse = dark ? '#07111a' : '#fff'
-  const field = workbench ? '#0055aa' : dark ? '#17191c' : '#fff'
-  const fieldInk = dark && !workbench ? '#fff' : '#070709'
+  const original = s.accentHue === d.glass[1]
+  const accent = mono ? '#000'
+    : dos && original ? '#55ffff'
+    : windows && original && d.glass[2] === 0 ? '#000080'
+    : tahoma && original ? '#0a246a'
+    : `hsl(${s.accentHue} ${dark ? '100% 77%' : '94% 18%'})`
+  const inverse = dos ? '#000' : dark ? '#07111a' : '#fff'
+  const list = !original ? accent
+    : c === 'win3' ? d.bar
+    : c === 'luna' ? s.theme === 'Windows XP' ? '#316ac5' : '#50632c'
+    : c === 'aero' ? 'linear-gradient(#e6f5fc,#c4e6fc)'
+    : c === 'metro' || (c === 'fluent' && !dark) ? '#0067b8'
+    : accent
+  const field = dos ? '#000' : workbench ? '#0055aa' : dark ? '#17191c' : '#fff'
+  const fieldInk = dos ? '#fff' : dark && !workbench ? '#fff' : '#070709'
   const edge = s.desktopRelief + 'px'
   const limit = Math.min(100, d.paper + (32 - s.desktopShade) * (dark ? .10 : .14))
   const tint = `hsl(var(--tint) ${limit}% / var(--opacity))`
@@ -80,7 +114,9 @@ function desktopTokens(s: Settings, d: Desktop) {
     : c === 'brushed'
       ? 'repeating-linear-gradient(0deg,#fff2 0 1px,#0001 1px 2px,transparent 2px 3px),'
       : ''
-  const surface = dark ? 'linear-gradient(#515157,#38383d)'
+  const surface = windows ? 'linear-gradient(var(--desk-paper),var(--desk-paper))'
+    : c === 'metro' || c === 'fluent' ? dark ? 'linear-gradient(#393d48,#363a45)' : 'linear-gradient(#ededed,#ededed)'
+    : dark ? 'linear-gradient(#515157,#38383d)'
     : c === 'luna' ? 'linear-gradient(#fff,#f4f3ee 80%,#d4d0c8)'
     : c === 'aqua' || c === 'brushed' ? 'linear-gradient(#fff,#eee 42%,#ccc 52%,#fafafa)'
     : c === 'aero' ? 'linear-gradient(#fff,#e2ebf4 49%,#c7d6e3 51%,#eff9ff)'
@@ -91,36 +127,44 @@ function desktopTokens(s: Settings, d: Desktop) {
   const outline = `inset 0 0 0 1px ${flat ? '#000' : '#0008'}`
   const relief = (hi: string, lo: string) =>
     `${outline},inset ${edge} ${edge} 0 ${hi},inset -${edge} -${edge} 0 ${lo}`
-  const raised = relief(light, shade)
-  const sunken = relief(shade, light)
-  const frame = c === 'win3'
+  const { raised, sunken } = dos
+    ? { raised: `${edge} ${edge} #000`, sunken: 'none' }
+    : windows ? classicEdges(s.desktopRelief,c === 'win3')
+    : { raised: relief(light, shade), sunken: relief(shade, light) }
+  const frame = dos
+    ? `5px 6px #000a, inset 0 0 0 2px ${paper}, inset 0 0 0 3px rgb(255 255 255 / var(--rim))`
+    : c === 'win3'
     ? `${rim},0 0 0 4px ${paper},0 0 0 5px #000,6px 6px 0 5px #0006`
     : c === 'luna' ? `0 0 0 3px ${s.theme === 'Windows XP' ? '#0046d5' : '#637232'},1px 5px 14px #0006`
-    : c === 'classic' || c === 'motif' ? `-1px -1px #fff,1px 1px #808080,2px 2px #000,${raised}`
+    : c === 'classic' ? `-1px -1px ${paper},1px 1px #808080,2px 2px #000,${raised}`
+    : c === 'motif' ? `-1px -1px #fff,1px 1px #808080,2px 2px #000,${raised}`
     : flat || workbench ? `${rim},2px 2px 0 ${trim}`
     : `${rim},0 4px 17px #0005,inset 0 1px 0 #ffffff4d`
   return {
     'desk-chrome': c,
+    'desk-name': s.theme,
     'desk-badge': badge,
-    'desk-font': desktopType(d),
+    'desk-font': desktopType(d, s.theme),
     'desk-style': dark ? 'dark' : 'light',
     'desk-face': text,
     'desk-mid': dark ? '#e4edf8' : '#35383e',
     'desk-color': accent,
     'desk-inverse': inverse,
     'desk-ink': inverse,
-    'desk-text': accent,
+    'desk-text': dos && original ? d.ink : accent,
     'desk-pick': workbench ? '#fff' : accent,
     'desk-pick-text': inverse,
+    'desk-list': list,
+    'desk-list-ink': c === 'aero' && original ? '#091423' : c === 'win3' && original ? d.ink : inverse,
     'desk-select': workbench ? '#001e58' : field,
-    'desk-button-surface': workbench ? '#fff' : surface,
-    'desk-control': workbench ? 'linear-gradient(#fff,#fff)' : surface,
+    'desk-button-surface': dos ? field : workbench ? '#fff' : surface,
+    'desk-control': dos ? 'none' : workbench ? 'linear-gradient(#fff,#fff)' : surface,
     'desk-field-ink': fieldInk,
     'desk-field-bg': workbench ? '#fff' : field,
     'desk-title-weight': c === 'aero' || c === 'fluent' ? 400 : 700,
     'desk-title-size': c === 'luna' ? '16px' : '15px',
     'desk-head-ink': d.ink,
-    'desk-head-fill': `inset 0 -1px 0 ${trim}`,
+    'desk-head-fill': dos ? 'none' : c === 'classic' || c === 'luna' ? 'none' : `inset 0 -1px 0 ${trim}`,
     'desk-highlight': 'none',
     'desk-round': smooth ? '4px' : 'var(--radius)',
     'desk-card': flat ? '0 1px 0 #fff,0 2px 0 #111' : 'none',
@@ -130,7 +174,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-heading': paper,
     'desk-panel-color': paper,
     'desk-panel': `${pattern}${shine},${tint}`,
-    'desk-bar': d.bar,
+    'desk-bar': dos ? tint : d.bar,
     'desk-stripe': d.stripes && c !== 'aqua'
       ? `repeating-linear-gradient(${c === 'platinum' ? '#777 0 1px,#fff 1px 2px' : d.ink + ' 0 1px'},transparent 1px ${pitch})`
       : 'none',
@@ -140,8 +184,8 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-field': sunken,
     'desk-button': raised,
     'desk-corner': smooth ? 'min(4px,var(--radius))' : 'var(--radius)',
-    'desk-track': '7px',
-    'desk-thumb': flat || classic ? '11px' : '15px',
+    'desk-track': dos ? '10px' : '7px',
+    'desk-thumb': dos ? '8px' : flat || classic ? '11px' : '15px',
     'desk-open': `window-reveal ${s.desktopOpen}ms steps(4,end)`,
   }
 }
@@ -152,7 +196,7 @@ export function windowTokens(s: Settings) {
   const face = s.lettering === 'Match texture' ? s.look : s.lettering
   const type = face === 'PlayStation' ? '"Courier New",monospace'
     : face === 'Elden Ring' ? 'Georgia,"Times New Roman",serif'
-    : desktop ? desktopType(desktop) : 'inherit'
+    : desktop ? desktopType(desktop, s.theme) : 'inherit'
   const accent = `hsl(${s.accentHue} ${desktop ? '100% 72%' : '83% 68%'})`
   return {
     display: type,
@@ -160,6 +204,7 @@ export function windowTokens(s: Settings) {
     'title-shadow': face === 'PlayStation' ? '1px 2px 0 #12116d'
       : face === 'Elden Ring' ? '0 1px 3px #170d01,0 0 10px #ffca6c66'
       : desktop?.chrome === 'luna' ? '1px 1px 1px #0008'
+      : s.theme === 'Windows Me' || s.theme === 'Windows 2000' ? '0 1px 2px #0009'
       : desktop?.chrome === 'aero' ? '0 0 4px white,0 0 7px white' : 'none',
     'window-accent': accent,
     aqua: accent,

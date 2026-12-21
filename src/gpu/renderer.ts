@@ -55,8 +55,8 @@ import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
-import { precipitationCount } from '../sim/weather-input'
-import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance } from '../sim/environment'
+import { precipitationCount, surfaceWater } from '../sim/weather-input'
+import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { PropPass, sceneProps, type SceneProp } from './props'
@@ -1532,6 +1532,7 @@ export class Renderer {
     display?: DisplayPass,
     layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
   ) {
+    s = weatherFrame(s, sim.time, sim.airMotion)
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
     const { device, p } = this
@@ -1882,7 +1883,7 @@ export class Renderer {
         s.fallSpeed,
         s.flakes,
         s.fluff / 100,
-        s.lightning / 100,
+        surfaceWater(s, sim.airMotion.moisture),
         s.leafFall / 100,
         s.shrubs / 100,
         s.grass / 100,

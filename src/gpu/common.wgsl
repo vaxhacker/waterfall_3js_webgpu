@@ -20,7 +20,7 @@ struct Globals {
   droplet:vec4f,    // size, stretch, variation, daylight
   ice:vec4f,        // fraction, icicles, frost, transmission
   storm:vec4f,      // type, rate, slant, speed
-  weather:vec4f,    // size, fluff, lightning, leaves
+  weather:vec4f,    // size, fluff, surface water, leaves
   forest:vec4f,     // shrubs, grass, hemp, sway
   grove:vec4f,      // height, spread, autumn, vegetation
   math:vec4f,       // k, phase, harmonics, modulation

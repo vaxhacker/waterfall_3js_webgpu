@@ -1,3 +1,4 @@
+import { cycleKeys } from './forecast-cycle'
 import type { Settings } from './settings'
 
 /** Weather snapshots are patches on existing physical and rendering controls.
@@ -17,7 +18,8 @@ export const forecastKeys = [
   'weather', 'rain', 'slant', 'fallSpeed', 'flakes', 'fluff',
   'wind', 'gust', 'gustPeriod', 'breeze', 'mistDrift',
   'mist', 'haze', 'wetness', 'lightning',
-] as const satisfies readonly (keyof RegionalWeather['patch'])[]
+  ...cycleKeys,
+] as const satisfies readonly (keyof Settings)[]
 
 const precipitation = (
   weather: Shower['weather'],

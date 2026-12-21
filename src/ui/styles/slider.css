@@ -88,8 +88,58 @@ input::-moz-range-thumb {
   }
   input::-moz-range-thumb { box-shadow: var(--desk-bevel); }
 }
-@container style(--control-chrome: classic) or style(--control-chrome: win3) or
-           style(--control-chrome: gem) or style(--control-chrome: geos) or style(--control-chrome: motif) {
+/* Keep the native hit area. Only the stock track uses block cells. */
+@container style(--control-chrome: dos) {
+  input {
+    --track: repeating-linear-gradient(90deg, transparent 0 7px, var(--desk-paper) 7px 8px),
+      linear-gradient(90deg, var(--desk-pick) var(--fill), #000 var(--fill));
+  }
+  input::-webkit-slider-thumb {
+    background: var(--desk-head-ink);
+    box-shadow: 0 0 0 1px black;
+    height: 16px;
+    margin-top: -3px;
+  }
+  input::-moz-range-thumb {
+    background: var(--desk-head-ink);
+    box-shadow: 0 0 0 1px black;
+    height: 16px;
+  }
+  output { color: var(--desk-head-ink); }
+}
+@container style(--control-chrome: classic) or style(--control-chrome: win3) {
+  input::-webkit-slider-thumb {
+    height: 19px;
+    width: 13px;
+    margin-top: -6px;
+    background: var(--desk-paper);
+    box-shadow: var(--desk-bevel),0 0 0 1px #0006;
+  }
+  input::-moz-range-thumb {
+    width: 13px;
+    height: 19px;
+    background: var(--desk-paper);
+    box-shadow: var(--desk-bevel),0 0 0 1px #0006;
+    border: 0;
+  }
+  input:focus-visible { outline: 1px dotted var(--desk-face); outline-offset: 1px; }
+}
+@container style(--control-chrome: win3) {
+  input::-webkit-slider-thumb {
+    width: 17px;
+    background: linear-gradient(90deg, transparent 7px,#808080 7px 8px,white 8px 9px,transparent 9px),var(--desk-paper);
+  }
+}
+@container style(--control-chrome: gem) {
+  input::-webkit-slider-thumb {
+    height: 17px;
+    width: 13px;
+    margin-top: -5px;
+    background: #fff;
+    box-shadow: inset 0 0 0 2px #000;
+  }
+}
+@container style(--control-chrome: geos) or style(--control-chrome: motif) {
   input::-webkit-slider-thumb {
     height: 18px;
     margin-top: -5px;
@@ -115,7 +165,7 @@ input::-moz-range-thumb {
     box-shadow: inset 0 0 0 3px var(--desk-paper),0 0 0 1px var(--desk-face);
   }
 }
-@container style(--control-chrome: luna) or style(--control-chrome: aero) {
+@container style(--control-chrome: luna) {
   input::-webkit-slider-thumb {
     width: 12px;
     height: 16px;
@@ -123,5 +173,30 @@ input::-moz-range-thumb {
     border-radius: 2px;
     background: linear-gradient(#87c563 0 3px,#fff 3px,#f3f0e2 13px,#87c563 13px);
     box-shadow: 0 0 0 1px #204679;
+  }
+}
+@container style(--control-chrome: aero) {
+  input::-webkit-slider-thumb {
+    width: 13px;
+    height: 19px;
+    margin-top: -6px;
+    border-radius: 2px;
+    background: linear-gradient(#fff,#e8f2f9 49%,#bcd3e3 50%,#e5f1fc);
+    box-shadow: inset 0 0 0 1px #526373,inset 0 0 0 2px #fff9;
+  }
+  input:is(:hover,:focus-visible)::-webkit-slider-thumb {
+    background: linear-gradient(#def7ff,#b8e6fb 49%,#5fbeec 50%,#9dddf8);
+  }
+}
+@container style(--control-chrome: metro) or style(--control-chrome: fluent) {
+  @container style(--control-scheme: light) {
+    input::-webkit-slider-thumb {
+      height: 19px;
+      width: 9px;
+      margin-top: -6px;
+      border-radius: var(--radius);
+      background: var(--desk-list);
+      box-shadow: none;
+    }
   }
 }

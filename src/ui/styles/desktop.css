@@ -144,6 +144,25 @@
     clip-path: polygon(32% 0,68% 0,68% 50%,100% 50%,50% 100%,0 50%,32% 50%);
   }
 }
+@container style(--desk-chrome: win3) {
+  .glass > header:has(.handle) {
+    --gadget-inset: 0;
+    min-height: 36px;
+    padding: 0;
+    gap: 0;
+  }
+  .glass > header:has(h2) button.square {
+    height: 36px;
+    width: 36px;
+  }
+  .glass > header button.square:not([aria-expanded])::after {
+    width: 17px;
+    height: 3px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #000,1px 1px #000,2px 2px #000;
+  }
+  .glass > header .handle .app-icon { display: none; }
+}
 
 @container style(--desk-chrome: workbench) or style(--desk-chrome: geos) or
            style(--desk-chrome: gem) or style(--desk-chrome: system) or style(--desk-chrome: platinum) {
@@ -182,16 +201,21 @@
     opacity: 1;
     background: var(--desk-badge) center/contain no-repeat;
   }
+  .glass > header .handle .app-icon { display: none; }
 }
 @container style(--desk-chrome: classic) {
-  .glass > header:has(h2) {
+  .glass > header:has(.handle) {
     --gadget: var(--desk-paper);
-    --gadget-inset: 6px 2px;
-    margin: 2px 2px 0;
-    min-height: 40px;
-    padding-inline: 3px;
+    --gadget-inset: 5px 2px;
+    margin: 3px;
+    min-height: 36px;
+    padding: 0 3px;
+    gap: 0;
   }
+  .glass > header:has(h2) button.square > svg { stroke-width: 3.5; }
   .glass > header button.square[aria-expanded='true'] svg { transform: translateY(5px); }
+  .glass > header:has(h2) + #content { border-top-color: transparent; }
+  .glass > header:has(h2) button.square:active > svg { translate: 1px 1px; }
 }
 @container style(--desk-chrome: luna) {
   .glass:has(> header h2) { border-radius: var(--radius) var(--radius) min(2px,var(--radius)) min(2px,var(--radius)); }
@@ -235,7 +259,7 @@
     --gadget-inset: 0;
     --gadget-radius: 0;
   }
-  .glass > header:has(h2) button.square:last-child { order: 0; }
+  .glass > header:has(h2) button.square { order: 0; width: 38px; }
   .glass > header:has(h2) button.square svg { stroke-width: 1.5; }
   .glass > header:has(h2) button.square:not([aria-expanded]):hover {
     --gadget: #c42b1c;

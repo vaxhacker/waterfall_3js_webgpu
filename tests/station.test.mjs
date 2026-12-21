@@ -169,6 +169,54 @@ test('the gallery and outdoor light sources coincide with the glazing and lamp m
   }
 })
 
+test('the six conductors span their actual mounts and share one mesh in both views', () => {
+  const scene = { ...defaults, region: 'Power station' }
+  const item = sceneProps.find(({ id }) => id === 'switchgear')
+  assert.ok(item.transparent)
+  const { vertices, indices } = item.geometry.generate()
+  assert.ok(vertices.every(Number.isFinite))
+  assert.equal(vertices.length, 6 * 13 * 2 * 8)
+  assert.equal(indices.length, 6 * 12 * 6)
+  assert.ok(indices.every(i => i < vertices.length / 8))
+  for (const riverEnabled of [false, true]) {
+    const terminals = []
+    station({ ...scene, riverEnabled }, (a, b, c, kind, finish) => {
+      if (kind === 6 && (finish === 3 || finish === 9)) terminals.push(a, b, c)
+    })
+    for (let lead = 0; lead < 6; lead++) {
+      const start = lead * 13 * 16
+      const end = start + 12 * 16
+      const midpoint = start + 6 * 16
+      assert.ok(vertices[midpoint + 1] < (vertices[start + 1] + vertices[end + 1]) / 2 - 0.32)
+      for (const offset of [start, end]) {
+        const [x, y, z] = vertices.slice(offset, offset + 3)
+        const mount = offset === start ? 0.31 : 0.14
+        assert.ok(terminals.some(p => Math.hypot(x-p[0], y-p[1], z-p[2]) < mount))
+      }
+    }
+  }
+  let uploads = 0, draws = 0
+  const props = new PropPass(() => item.id, data => {
+    uploads++
+    return { size: data.byteLength, destroy() {} }
+  }, [item])
+  const pass = {
+    setPipeline() {}, setVertexBuffer() {}, setIndexBuffer() {},
+    drawIndexed(n, count) {
+      draws++
+      assert.equal(n, indices.length)
+      assert.equal(count, 1)
+    },
+  }
+  props.draw(pass, defaults, 0)
+  props.draw(pass, { ...scene, citySluice: 1 }, 0)
+  assert.equal(uploads, 0)
+  props.draw(pass, scene, 0)
+  props.draw(pass, scene, 0, true)
+  assert.deepEqual([uploads, draws], [2, 2])
+  props.destroy()
+})
+
 test('roof crew is opt-in at the station and absent on excavated sites', () => {
   assert.equal(defaults.roofWorkers, 0)
   for (const [i, { name }] of presets.entries())

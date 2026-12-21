@@ -158,8 +158,15 @@ test('rain follows the actual precipitation budget while only pool contacts fire
   assert.ok(hits > 24 && hits <= 30)
   s.weather = 'Snow'
   tick(120)
+  near(chain.lane(7), m.rainStrikes(s, 1) / 170)
+  assert.ok(chain.lane(7) > 0 && chain.lane(7) < .12)
+  assert.equal(chain.scene.trigger(14).count, hits, 'soft flakes fall below the default strike threshold')
+  s.sceneThreshold = -30
+  tick(120)
+  assert.ok(chain.scene.trigger(14).count > hits)
+  s.weather = 'Clear'
+  tick(120)
   near(chain.lane(7), 0)
-  assert.equal(chain.scene.trigger(14).count, hits)
   assert.equal(chain.pickup, undefined)
 })
 

@@ -33,6 +33,42 @@ const brick = 1,
   winding = 15,
   shutter = 16
 
+// Both wings have three leads sagging from the masonry to the porcelain
+// bushings. The works roof stays at the same level above both intakes.
+const worksRoof = stationHalls(false)[2].top + 0.22
+function switchTerminals(side: number, i: number) {
+  return {
+    x: stationX + side * (wingOffset + 1.71),
+    post: stationX + side * 9.115,
+    z: -9.23 - i * 0.91,
+    high: 10.75 + 0.08 * i,
+    low: worksRoof + 1.16,
+  }
+}
+
+// Two edges share a centre and the tangent of the same parabola. The
+// camera expands each pair just enough to cover the pixel footprint.
+export function stationConductors() {
+  const vertices: number[] = []
+  const indices: number[] = []
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const { x, post, high, low, z } = switchTerminals(side, i)
+      const sag = 4 * (0.33 + 0.09 * i)
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12
+        const y = high + (low - high) * t - sag * t * (1 - t)
+        const dy = low - high - sag * (1 - 2 * t)
+        const first = vertices.length / 8
+        for (const edge of [-1, 1])
+          vertices.push(post + (x - post) * t, y, z, x - post, dy, 0, 0.022, edge)
+        if (k) indices.push(first - 2, first, first - 1, first - 1, first, first + 1)
+      }
+    }
+  }
+  return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }
+}
+
 export function station(s: Settings, tri: Triangle) {
   const bed = -s.depth - 0.4
   const crest = LIP - (s.riverEnabled ? 0.15 : 0.01)
@@ -118,18 +154,13 @@ export function station(s: Settings, tri: Triangle) {
       face(ring(i, y, z), ring(i, top, end), ring(i + 1, top, end), ring(i + 1, y, z), finish)
   }
 
-  // Three porcelain bushings on each switch house. With both supports
-  // fixed, a shallow parabola gives the sag of each short conductor.
-  function switchgear(wing: number, side: number) {
-    const x = wing + side * 1.71
-    const post = cx + side * 9.115
-    const base = works.top + 0.22
+  function switchgear(side: number) {
+    const { x, post } = switchTerminals(side, 0)
+    const base = worksRoof
     block(x, 0.39, -11.48, -8.79, base, base + 0.39, iron)
     block(x, 0.45, -11.54, -8.73, base + 0.39, base + 0.46, brass)
     for (let i = 0; i < 3; i++) {
-      const z = -9.23 - i * 0.91
-      const high = 10.75 + 0.08 * i
-      const low = base + 1.16
+      const { z, high, low } = switchTerminals(side, i)
       block(post, 0.29, z - 0.087, z + 0.087, high - 0.13, high + 0.05, iron)
       pipe(x, base + 0.46, low, z, z, 0.065, iron)
       for (let j = 0; j < 4; j++) {
@@ -148,20 +179,6 @@ export function station(s: Settings, tri: Triangle) {
         )
       }
       block(x, 0.091, z - 0.083, z + 0.083, low - 0.077, low + 0.044, brass)
-      function cable(t: number, j: number): Point {
-        const angle = j * Math.PI * 0.5
-        const sag = 4 * t * (1 - t) * (0.33 + 0.09 * i)
-        return [
-          post + (x - post) * t,
-          high + (low - high) * t - sag + 0.022 * Math.sin(angle),
-          z + 0.022 * Math.cos(angle),
-        ]
-      }
-      for (let k = 0; k < 12; k++) {
-        const a = k / 12,
-          b = (k + 1) / 12
-        for (let j = 0; j < 4; j++) face(cable(a, j), cable(b, j), cable(b, j + 1), cable(a, j + 1), iron)
-      }
     }
   }
 
@@ -469,7 +486,7 @@ export function station(s: Settings, tri: Triangle) {
     }
     hall(wing, works, side)
     for (let j = 0; j < 3; j++) roofLight(wing, -12.93 - j * 2.208, 1.917, works.top + 0.22)
-    switchgear(wing, side)
+    switchgear(side)
     for (const rear of [false, true]) {
       const x = cx + side * (rear ? 5.61 : 7.54),
         z = rear ? -17.32 : -10.24
@@ -485,7 +502,7 @@ export function station(s: Settings, tri: Triangle) {
         [
           [0, 1.04, concrete],
           [0.138, 1.04, brass],
-          [0.188, 0.942, iron],
+          [0.188, 0.942, crown],
           [0.37, 0.942, crown],
           [0.428, 0.982, crown],
           [0.49, 0.982, concrete],

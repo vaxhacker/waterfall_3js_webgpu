@@ -1,39 +1,107 @@
-import { precipitationDrift } from './weather-input'
+import { liquidFraction, precipitationDrift, rainStrikes } from './weather-input'
 import { fireDynamics } from './environment'
 import type { Settings } from './settings'
 
+// Only the first 16 doubles go to the GPU. A weather history also
+// carries two surface fractions, the partial strike and its scatter seed.
 const count = 16
+const initialSeed = 32
 export function readAirMotion(value: unknown) {
   if (value == null) return
-  if (
-    !Array.isArray(value) ||
-    value.length !== count ||
-    !value.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e10)
-  )
+  if (value instanceof Float64Array) value = Array.from(value)
+  if (!Array.isArray(value) || (value.length !== count && value.length !== count + 4))
     throw Error('Invalid atmospheric motion')
+  for (let i = 0; i < count; i++) {
+    if (!Number.isFinite(value[i]) || Math.abs(value[i]) > 1e10) throw Error('Invalid atmospheric motion')
+  }
+  if (value.length > count) {
+    const [snow, moisture, partial, seed] = value.slice(count)
+    if (![snow, moisture, partial].every(v => Number.isFinite(v) && v >= 0 && v <= 1)
+      || partial >= 1 || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
+      throw Error('Invalid weather history')
+  }
   return value as number[]
 }
+
+// Discard a vanishing dry tail so a cleared scene returns to the idle
+// path. The cap represents saturation with excess water draining away.
+const fraction = (value: number) => value < 1e-7 ? 0 : Math.min(1, value)
 
 // Integrate rates, never multiply the newest wind or flame height by the
 // age of the scene. This matters in long shows with automated controls.
 export class AirMotion {
   private readonly phase = new Float64Array(count)
   private started = false
+  snow = 0
+  moisture = 0
+  partial = 0
+  private seed = initialSeed
   clear() {
     this.started = false
     this.phase.fill(0)
+    this.snow = this.moisture = this.partial = 0
+    this.seed = initialSeed
   }
   snapshot() {
-    return this.started ? Array.from(this.phase) : undefined
+    if (!this.started) return
+    const values = Array.from(this.phase)
+    if (this.snow || this.moisture || this.partial || this.seed !== initialSeed)
+      values.push(this.snow, this.moisture, this.partial, this.seed)
+    return values
   }
-  restore(value: readonly number[] | undefined) {
+  restore(value: readonly number[] | Float64Array | undefined) {
     this.clear()
     if (value) {
-      this.phase.set(value)
+      this.phase.set(value.slice(0, count))
+      this.snow = value[count] ?? 0
+      this.moisture = value[count + 1] ?? 0
+      this.partial = value[count + 2] ?? 0
+      this.seed = value[count + 3] ?? initialSeed
       this.started = true
     }
   }
+  // Weather owns its own repeatable sequence. Pouring or throwing objects
+  // cannot change where the next flake or drop strikes.
+  scatter() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 4294967296
+  }
+  private deposit(s: Settings, dt: number) {
+    const hits = rainStrikes(s, 1)
+    if (!hits && !this.snow && !this.moisture) return
+    const warm = Math.max(0, s.airTemp)
+    // A deep, fluffy flake covers more area. Around freezing, wet
+    // flakes partly melt on contact. Above 2 °C none can stick.
+    const frozen = 1 - liquidFraction(s)
+    const size = Math.min(2, s.flakes)
+    const liquid = hits / 170 * (1 - frozen) * size
+    const settling = s.snowCover ? hits * frozen * size * (.5 + .005 * s.fluff) / 760 : 0
+    const thaw = warm / 115 + liquid / 36
+    // A cold pack recedes slowly even without thaw. Only meltwater
+    // feeds the surface film, never the fraction lost to sublimation.
+    const loss = thaw + .001
+    const snowRate = settling + loss
+    const equilibrium = settling / snowRate
+    const surplus = this.snow - equilibrium
+    const snowDecay = Math.exp(-snowRate * dt)
+    this.snow = fraction(equilibrium + surplus * snowDecay)
+
+    // Integrate dW/dt = rain (1 − W) + melt S(t) − evaporation W.
+    // S(t) approaches its equilibrium exponentially. Integrate that
+    // term too, so early meltwater has time to dry during a long step.
+    const rain = liquid / 8
+    const melt = 1.5 * thaw * s.snowCover / 100
+    const wetRate = rain + .012 + .0018 * warm + .004 * Math.abs(s.wind)
+    const wetDecay = Math.exp(-wetRate * dt)
+    const overlap = Math.abs(wetRate - snowRate) < 1e-9
+      ? dt * wetDecay : (snowDecay - wetDecay) / (wetRate - snowRate)
+    this.moisture = fraction(this.moisture * wetDecay
+      + (rain + melt * equilibrium) * (1 - wetDecay) / wetRate + melt * surplus * overlap)
+  }
   advance(s: Settings, dt: number, burn: number, tip: number, elapsed = 0) {
+    // Legacy links may start late. Reconstruct the animation phase only.
+    // Today's weather says nothing about the missing deposition history.
+    if (dt > 0) this.deposit(s, dt)
     if (!this.started) dt += elapsed
     if (dt <= 0) return
     this.started = true
@@ -63,7 +131,7 @@ export class AirMotion {
     // Legacy saves and scene previews may start at a nonzero time.
     if (!this.started && time > 0) {
       const initial = new AirMotion()
-      initial.advance(s, time, burn, tip)
+      initial.advance(s, 0, burn, tip, time)
       return initial.phase
     }
     return this.phase

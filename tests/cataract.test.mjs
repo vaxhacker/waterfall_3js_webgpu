@@ -190,7 +190,11 @@ test('snow, smoke, fluctuating flames and sparks only travel one step after a la
   const ref = new m.AirMotion()
   ref.advance(b, STEP, 0.85, 0.73)
   const phase = first.snapshot()
-  for (const [i, rate] of ref.snapshot().entries()) close(phase[i] - old[i], rate, 1e-8)
+  // Only the original 16 GPU motion channels integrate rates. Settled
+  // snow and moisture in the save tail are bounded surface fractions.
+  const rates = ref.uniforms(b, STEP, .85, .73)
+  assert.equal(rates.length, 16)
+  for (const [i, rate] of rates.entries()) close(phase[i] - old[i], rate, 1e-8)
   close(phase[0] - old[0], 18 * STEP)
   assert.ok(phase.every(Number.isFinite))
   assert.throws(() => m.readAirMotion([0]))

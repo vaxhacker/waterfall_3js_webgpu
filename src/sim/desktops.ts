@@ -2,7 +2,7 @@
 // lightness is separate so a blue title bar can sit above a warm dialog.
 type Glass = readonly [number, number, number, number, number, number, number, number]
 type Chrome =
-  | 'workbench' | 'gem' | 'geos' | 'motif'
+  | 'dos' | 'workbench' | 'gem' | 'geos' | 'motif'
   | 'win1' | 'win2' | 'win3' | 'classic' | 'luna' | 'aero' | 'metro' | 'fluent'
   | 'system' | 'platinum' | 'aqua' | 'brushed' | 'dark'
 type Era = 'Early desktops' | 'Windows' | 'Macintosh'
@@ -16,6 +16,8 @@ const mac = desktop.bind(null, 'Macintosh')
 const black = '#000'
 const white = '#fff'
 const navy = '#000080'
+// The 16-colour palette uses #c0c0c0. Rounding to 75% loses a step.
+const gray = 192 / 255 * 100
 const silver = [220, 240, 0, 0, 100, 100, 0, 0] as const
 const monochrome = [210, 215, 0, 0, 100, 100, 0, 0] as const
 const platinum = 'linear-gradient(#efefef,#d9d9d9 3px,#ccc 90%,#aaa)'
@@ -29,17 +31,17 @@ export const desktops = {
   'Windows 1.0': win([186, 235, 0, 0, 100, 100, 0, 0], 'win1', 100, '#0000aa', white),
   'Windows 2.0': win([227, 240, 0, 0, 100, 100, 0, 0], 'win2', 100, black, white),
   'Windows 3.0': win(silver, 'win3', 76, '#000080', white),
-  'Windows 3.1': win(silver, 'win3', 75, navy, white),
-  'Windows 3.11': win(silver, 'win3', 75, navy, white),
+  'Windows 3.1': win(silver, 'win3', gray, navy, white),
+  'Windows 3.11': win(silver, 'win3', gray, navy, white),
   'Windows 3.11 Rainy Day': win([204, 215, 24, 0, 100, 100, 0, 0], 'win3', 75, '#40566d', white),
   'Windows 3.11 Hot Dog': win([60, 0, 100, 0, 100, 100, 0, 0], 'win3', 56, '#a00000', '#ffff00'),
   'Windows 3.11 Ocean': win([180, 189, 31, 0, 100, 100, 0, 0], 'win3', 76, '#005b61', white),
   'Windows NT 3.51': win([182, 186, 11, 0, 100, 100, 0, 0], 'win3', 76, '#004f58', white),
-  'Windows 95': win(silver, 'classic', 75, navy, white),
-  'Windows NT 4.0': win(silver, 'classic', 75, navy, white),
-  'Windows 98': win(silver, 'classic', 75, 'linear-gradient(90deg,#000080,#1084d0)', white),
+  'Windows 95': win(silver, 'classic', gray, navy, white),
+  'Windows NT 4.0': win(silver, 'classic', gray, navy, white),
+  'Windows 98': win(silver, 'classic', gray, 'linear-gradient(90deg,#000080,#1084d0)', white),
   'Windows 2000': win([45, 224, 9, 0, 100, 100, 0, 0], 'classic', 83, 'linear-gradient(90deg,#0a246a,#a6caf0)', white),
-  'Windows Me': win([44, 211, 7, 0, 100, 100, 0, 0], 'classic', 81, 'linear-gradient(90deg,#000080,#168ac8)', white),
+  'Windows Me': win([44, 211, 7, 0, 100, 100, 0, 0], 'classic', 81, 'linear-gradient(90deg,#0a246a 12%,#a6caf0)', white),
   'Windows XP': win(
     [51, 219, 34, 0, 100, 100, 0, 8], 'luna', 89,
     'linear-gradient(#0055e5,#599dff 6%,#1b70f5 15%,#0058e7 43%,#0758e5 86%,#003cad)', white,
@@ -68,6 +70,8 @@ export const desktops = {
   'Mac OS X Brushed': mac([215, 214, 1, 16, 87, 100, 0, 9], 'brushed', 77,
     'linear-gradient(#ededed8c,transparent)', '#111'),
   'macOS Dark': mac([237, 210, 6, 5, 25, 91, 23, 12], 'dark', 17, 'linear-gradient(#424246,#37373b)', white),
+  // Keep existing theme ordinals stable in earlier URLs. The picker groups by era.
+  'DOS ASCII': early([240, 180, 100, 0, 100, 100, 0, 0], 'dos', 100 / 3, '#0000aa', '#ffff55'),
 } as const
 export type DesktopName = keyof typeof desktops
 export type Desktop = (typeof desktops)[DesktopName]

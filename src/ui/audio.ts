@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import type { Bus } from '../sim/mixer'
@@ -38,9 +39,12 @@ export class SoundStudio extends SettingsPanel {
       </div></div>
     </section>`
     const apps = instrumentsOn(id)
+    // Keep each source mounted, including its transport and authored
+    // settings. Only the selected source needs each modulation sample.
     const editor = (app: InstrumentId, hidden = false) =>
-      html`<instrument-view id=${app} ?hidden=${hidden} .app=${app} .base=${this.base}
-        .audio=${this.audio} .settings=${s} .playing=${!this.paused} .audible=${this.enabled}></instrument-view>`
+      guard([app, hidden, this.audio, this.enabled, this.paused, this.base, hidden ? this.base ?? s : s], () =>
+        html`<instrument-view id=${app} ?hidden=${hidden} .app=${app} .base=${this.base}
+          .audio=${this.audio} .settings=${s} .playing=${!this.paused} .audible=${this.enabled}></instrument-view>`)
     if (apps.length === 1) return editor(apps[0]!)
     const selected = this.selected && apps.includes(this.selected) ? this.selected : apps[0]
     return html`<div class="sources" role="group" aria-label=${id + ' instruments'}>

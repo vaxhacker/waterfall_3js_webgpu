@@ -447,11 +447,12 @@ test('stick follows gravity, heats, lifts, quenches once and steam fades', () =>
   assert.equal(sim.impacts.length, 1)
 })
 
-test('precipitation disturbs the surface and snow leaves it alone', () => {
-  for (const weather of ['Clear', 'Rain', 'Sideways rain', 'Snow', 'Hail', 'Drizzle']) {
+test('precipitation disturbs the surface, with softer impulses from snow', () => {
+  for (const weather of ['Clear', 'Rain', 'Sideways rain', 'Snow', 'Blizzard', 'Hail', 'Drizzle']) {
     const sim = new Simulation()
     sim.advance(0.1, { ...s, weather, rain: 100 })
-    assert.equal(sim.impacts.length > 0, !['Clear', 'Snow'].includes(weather))
+    assert.equal(sim.impacts.length > 0, weather !== 'Clear')
+    if (weather === 'Snow' || weather === 'Blizzard') assert.ok(sim.impacts.every(hit => hit.strength > 0 && hit.strength < .27))
   }
 })
 

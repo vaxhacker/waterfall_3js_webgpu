@@ -19,6 +19,8 @@ interface Comparison {
   params: Float32Array<ArrayBuffer>
 }
 
+export type DisplayBounds = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
+
 function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fragment: string, hdr: boolean, compare: boolean) {
   const context = canvas.getContext('webgpu')
   if (!context) throw Error(`${label} needs a WebGPU canvas`)
@@ -47,7 +49,8 @@ export class InstrumentDisplay {
     private readonly fragment: string,
   ) {}
 
-  draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean, view?: Comparison) {
+  draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean, view?: Comparison,
+    bounds?: DisplayBounds) {
     const {canvas, label} = this
     if (width !== canvas.width) canvas.width = width
     if (height !== canvas.height) canvas.height = height
@@ -85,6 +88,10 @@ export class InstrumentDisplay {
     })
     output.setPipeline(pipeline)
     output.setBindGroup(0,group)
+    if (bounds) {
+      const { left, top, right, bottom } = bounds
+      output.setScissorRect(left, top, right - left, bottom - top)
+    }
     output.draw(3)
     output.end()
     device.queue.submit([cmd.finish()])

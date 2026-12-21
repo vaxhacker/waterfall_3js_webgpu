@@ -16,7 +16,11 @@ const {
 } = process.env
 const [base, ...scenes] = process.argv.slice(2)
 if (!base || !CASCADE_DAWN) throw Error('Set CASCADE_DAWN and pass the baseline source directory, then optional scene numbers')
+// An array repeats the same camera path for each patch on both builds.
+// Keep pipelines and decoded materials warm across the effects sweep.
 const overrides = JSON.parse(PATCH)
+const variants = Array.isArray(overrides) ? overrides : [overrides]
+assert.ok(variants.length && variants.every(s => s && typeof s === 'object' && !Array.isArray(s)))
 if (photo) assert.ok(+STEP === 0 && +FRAMES + +WARMUP < 8, 'Photo takes eight frozen samples')
 const width = Number(WIDTH), height = Math.round(width * 9 / 16)
 const frames = Number(FRAMES), warmup = Number(WARMUP), steps = Number(STEP)
@@ -42,6 +46,8 @@ Object.assign(globalThis, globals)
 const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
 const adapter = await gpu.requestAdapter()
 const device = await adapter.requestDevice({ requiredFeatures: timed ? ['timestamp-query'] : [] })
+// Hold native binding owners through the last frame readback.
+const owners = [gpu, adapter]
 const errors = []
 device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
 console.log(adapter.info.description, { width, height, frames, warmup, steps, photo, timed, historical, overrides, fullAtlas: !!CASCADE_MAPS })
@@ -86,7 +92,7 @@ const players = builds.map((m) => ({
   renderer: new m.Renderer(device, 'rgba8unorm', maps, m.preset(+scenes[0])),
 }))
 
-function load({ m, renderer, rig, output }, index) {
+function load({ m, renderer, rig, output }, index, patch) {
   const sim = new m.Simulation()
   sim.time = sim.signalTime = 3.17
   const native = m.liveSettings(m.preset(index), sim)
@@ -94,7 +100,7 @@ function load({ m, renderer, rig, output }, index) {
   // Compare shared controls in the new preset's framing for history.
   const standard = historical ? builds[1].liveSettings(builds[1].preset(index), sim) : native
   const common = Object.fromEntries(Object.entries(standard).filter(([key]) => key in native))
-  const s = { ...native, ...common, quality: 'High', ...overrides }
+  const s = { ...native, ...common, quality: 'High', ...patch }
   const batch = Symbol()
   // Force a 2x2 interleaved grid within the small run size. This
   // exercises the exact Photo camera and shared reflection for eight rays.
@@ -162,10 +168,10 @@ function images({ output, renderer }) {
   }
 }
 try {
-  for (const id of scenes) {
+  for (const id of scenes) for (const patch of variants) {
     const name = builds[0].presets[id].name
     assert.equal(builds[1].presets[id].name, name)
-    const draw = players.map((player) => load(player, +id))
+    const draw = players.map((player) => load(player, +id, patch))
     const ms = [[], []], startup = [[], []], timestamps = [[], []]
     let readbacks = 0
     for (let frame = 0; frame <= frames + warmup; frame++) {
@@ -212,7 +218,7 @@ try {
     }
     const [before, after] = ms.map((row) => Math.round(row.reduce((total, x) => total + x, 0)))
     const gpuMedianMs = study ? timestamps.map(medianTimes) : undefined
-    console.log(JSON.stringify({ name, readbacks, before, after, ratio: +(after / before).toFixed(3), ms, startup, gpuMedianMs }))
+    console.log(JSON.stringify({ name, ...(variants.length > 1 && { patch }), readbacks, before, after, ratio: +(after / before).toFixed(3), ms, startup, gpuMedianMs }))
   }
 } finally {
   study?.destroy()
@@ -223,4 +229,5 @@ try {
   }
   maps.destroy()
   device.destroy()
+  owners.length = 0
 }

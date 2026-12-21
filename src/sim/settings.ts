@@ -4,6 +4,7 @@ import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
+import { carryForecast, cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
@@ -317,6 +318,7 @@ export const motionDefaults = {
   ...oilDefaults,
   ...skyDefaults,
   ...illuminationDefaults,
+  ...cycleDefaults,
   ...diveDefaults,
   ...frameDefaults,
   ...sceneryDefaults,
@@ -760,6 +762,7 @@ export const controls = {
   ...oilControls,
   ...skyControls,
   ...illuminationControls,
+  ...schedule.controls,
   ...diveDials.controls,
   ...frameControls,
   ...sceneryControls,
@@ -1270,6 +1273,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     altarMark: AltarMark
     altarStone: AltarStone
     fire: boolean
+    weatherCycle: boolean
     diveEnabled: boolean
     diveLoop: boolean
     inverted: boolean
@@ -1404,6 +1408,7 @@ export function draftFrame(source: Settings): Settings {
   if (Object.isFrozen(source)) return copySettings(source)
   const frame = Object.create(source) as Settings
   frames.add(frame)
+  carryForecast(source, frame)
   return frame
 }
 
@@ -1412,6 +1417,7 @@ export function copySettings(source: Settings) {
   let base = source
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
   for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
+  carryForecast(source, result as Settings)
   return result as Settings
 }
 

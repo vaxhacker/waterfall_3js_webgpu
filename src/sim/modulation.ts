@@ -1,3 +1,4 @@
+import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
@@ -335,21 +336,23 @@ export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
 
 // Only the freshly sampled settings belong to this frame. Reuse them for
 // ice and mixture adjustments without mutating the editable scene.
-export function liveSettings(base: Settings, sim: { signalTime: number; time: number }, input: ChainSignal = 0) {
+type Clock = Pick<Simulation, 'signalTime' | 'time'> & Partial<Pick<Simulation, 'airMotion'>>
+export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
   const state = modulate(base, sim.signalTime, input)
-  return state === base ? airState(base, sim.time) : applyAir(state, sim.time)
+  return state === base ? airState(base, sim.time, sim.airMotion) : applyAir(state, sim.time, sim.airMotion)
 }
 
 // The public liveSettings API returns an enumerable scene for editors,
 // serialization and capture. A draw only needs a read-through view.
-export function renderSettings(base: Settings, sim: { signalTime: number; time: number }, input: ChainSignal = 0) {
+export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim.time)
-  return applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time)
+  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
+  return applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time, sim.airMotion)
 }
 
-function frameAir(source: Settings, time: number) {
-  return source.iceHours || source.iceGrowth || source.liquidMix ? applyAir(draftFrame(source), time) : source
+function frameAir(source: Settings, sim: Clock) {
+  return source.iceHours || source.iceGrowth || source.liquidMix || weatherActive(source, sim.airMotion)
+    ? applyAir(draftFrame(source), sim.time, sim.airMotion) : source
 }
 
 /** Integrate modulated settings on the control grid, including partial
@@ -381,7 +384,7 @@ export function advanceLive(
     if (Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
     else {
       frame = sample(base, t, keys, detector, frame ?? draftFrame(base))
-      steps += sim.advance(dt, frameAir(frame, sim.time))
+      steps += sim.advance(dt, frameAir(frame, sim))
     }
   }
   // Complete the last control interval with the detector that actually

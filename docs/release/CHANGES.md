@@ -2,6 +2,14 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.26 · Weather over the whole valley
+
+- Local Forecast follows the simulation clock. Shape the build, peak, clearing and quiet interval of a storm. Snow collects and thaws on the ground and affects the water.
+- Look for thicker frozen falls in First Snow, steadier water beside rocks and less sparkle on distant ridges and factory ladders. The canopy and shoreline frogs have new detail.
+- Stacked Apps share a smaller glass pass. Covered meters stop sampling, and moving a channel meter no longer repaints the full Mixer.
+- Field Recorder shows the actual waveform of each take in its recording list. Mixer channels have handwritten tape labels. Look for small waterfalls on the Walker House, Rainmaker, Sankyoku and SCENE.EXE panels.
+- Choose DOS ASCII in UI Settings for a blue text desktop with double borders and character meters. Windows themes have updated controls and contrast.
+
 ## 1.4.0-preview.25 · Mixing picture and sound
 
 - Mixer and SCENE.EXE share the blurred background. Hidden displays stop sampling the scene and covered meters stop reading audio. Mixer and Apps use the same channel strip after the instrument.

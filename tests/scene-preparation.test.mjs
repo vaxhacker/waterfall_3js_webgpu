@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { fieldKey, populate } from './src/gpu/field'
       export { landscape, groundPlants } from './src/gpu/landscape'
       export { prepare } from './src/gpu/preparation'
+      export { altarForms } from './src/sim/altar'
       export { plantSite } from './src/gpu/planting'
       export { Terrain } from './src/sim/terrain'
       export { preset, presets } from './src/sim/settings'
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
   write: false,
 })
-const { LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain } = await import(
+const { LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain, altarForms } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const rain = preset(presets.findIndex((p) => p.name === 'Rain on the Desktop'))
@@ -199,5 +200,22 @@ test('rapid selection coalesces in-flight landscape jobs, then releases waits af
     else globalThis.Worker = worker
     if (document === undefined) delete globalThis.document
     else globalThis.document = document
+  }
+})
+
+test('Decorative roots respect the shared altar footing, even on perfectly plantable terrain', () => {
+  const area = [[-6,-4],[4,-4],[4,8],[-6,-4],[4,8],[-6,8]]
+  const terrain = new Terrain(new Float32Array(area.flatMap(([x,z]) => [x,.34,z,0,1,0,0,1])), 6, 32)
+  const open = { ...preset(0), fire: false, altar: false }
+  for (const type of ['grass', 'hemp', 'fern', 'palm', 'shrub', 'bamboo', 'fungus']) {
+    for (const [x,z] of [[-.52,3.14],[-1.81,2.19],[.77,4.09]]) {
+      assert.ok(plantSite(terrain, x, z, type, open), type)
+      for (const altarForm of altarForms) {
+        const site = { ...open, altar: true, altarForm }
+        assert.equal(plantSite(terrain, x, z, type, site), undefined)
+        const moved = plantSite(terrain, x, z, type, site, 25)
+        if (moved) assert.ok(Math.abs(moved.x + .52) >= 2.19 || Math.abs(moved.z - 3.14) >= 1.66)
+      }
+    }
   }
 })

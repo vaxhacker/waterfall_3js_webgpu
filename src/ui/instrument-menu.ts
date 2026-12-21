@@ -16,6 +16,25 @@ import meterStyles from './styles/menu-meters.css'
 import styles from './styles/instrument-menu.css'
 
 /** The launcher owns navigation only. All sound state belongs to the deck. */
+// Text mode's empty preview occupies the same footprint as the live panel.
+const falls = html`<pre class="ascii">
+                  ·              ░░░░░░░              ·
+          ░                   ░▒▒▒▒▒▒▒▒▒▒░
+             ░░           ░░░▒▓▓▓▓▓▓▓▓▓▓▓▓▒
+                       ░░░░░░░░░░░░▓▓▓▓▓▓▓▓░   ░░░░░░░
+              ▄███▄    ░▒▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▒
+       ▄█▄  ▄███▓███▄ ▄▄<b>══════════╗</b>▒▒▒▒▓▓▓▓▓▓▓▄
+      ▄███▄  ▒██▓██▒▓██<b>┊ │┊│┊││   ║</b>▓▓▒░░░░░░▄██▄   ▄
+     ▄█████▄ ▓▓▒░██▄██▓<b>│╎│ ║ │╎│  ║</b>████▓▒  ▄████▄ ▄█▄
+    ▀▀▀██▀▀▀ ▀▀▄██▓▒██<b>╎│┊│ ː ║ │  ╎│</b>▓▓███▄  ▓██▓ ▄███▄
+     ▄▄███▓▓▓██▓▓▒▄██▓<b>││ ║┊╎ │┊║   ╚╗</b>▒▒███▓▄ ▐▌ ▀▀▀█▀▀▀
+   ▄██▓▒▒░░░░▓██▓██▓▓▒<b>│┊ ║ │ │ ╚═╗  ╚╗</b>░░▒▓████▓▒▄▄▄██▄▄
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀<b>░▒▓▒▓▒░░▒▓▓▒░▒▒▒▓▓▒░▒▒░</b>▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ──────   ───────<b>───≈≈──≈≈≈≈───≈≈────</b>────     ──────
+          ──────   ───  ──────────────     ─────
+              ───         ─────        ───
+</pre>`
+
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
@@ -244,7 +263,7 @@ export class InstrumentMenu extends LitElement {
       ${
         ids.length && this.preview
           ? html`<div class="preview" aria-hidden="true">
-        ${this.shown && ids.includes(this.shown) ? html`<app-preview .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}></app-preview>` : nothing}
+        ${this.shown && ids.includes(this.shown) ? html`<app-preview .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}></app-preview>` : falls}
       </div>`
           : nothing
       }

@@ -104,7 +104,7 @@ export class SceneSensors {
       impact?.sample(s, dt, gain, threshold, 2 * pool.scene, strike)
       spray?.sample(s, dt, gain, threshold, 2 * air.scene, 0)
     }
-    // Rain is a bed for the follower and discrete real strikes for the
+    // All precipitation feeds the follower and discrete real strikes feed the
     // trigger. A rain setting under a clear sky produces neither.
     rain?.sample(s, dt, gain, threshold, rainStrikes(s, 1) / 170, this.rainHit, false)
     this.rainHit = 0

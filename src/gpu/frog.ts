@@ -39,8 +39,8 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
 // Build each eye in a frame facing out and slightly up. Use the same
 // frame to carve the recess, roll in the lid and close the cornea.
-const eyeCenter = new Vector3(0.197, 0.395, 0.289)
-const eyeAxis = new Vector3(0.72, 0.228, 0.655).normalize()
+const eyeCenter = new Vector3(0.187, 0.386, 0.283)
+const eyeAxis = new Vector3(0.74, 0.202, 0.65).normalize()
 const eyeRight = new Vector3(0, 1, 0).cross(eyeAxis).normalize()
 const eyeUp = eyeAxis.clone().cross(eyeRight)
 
@@ -52,7 +52,7 @@ function trunk(t: number, a: number) {
   const head = clamp((z - 0.02) / 0.102)
   const c = Math.cos(a), s = -Math.sin(a)
   // Full, flat jaw with the widest ring at the lip and a softer chin.
-  const lip = 0.224 + 0.068 * z + 0.048 * z * z + 0.014 * bell((z - 0.12) / 0.09)
+  const lip = 0.224 + 0.068 * z + 0.048 * z * z + 0.021 * bell((z - 0.127) / 0.084) - 0.006 * bell((z - 0.338) / 0.105)
   const center = (top + bottom) * 0.5 * (1 - head) + lip * head
   const h = c * (1 + 0.226 * s * s * head)
   let y = center + h * (h > 0 ? top - center : center - bottom)
@@ -64,16 +64,24 @@ function trunk(t: number, a: number) {
   const brow = orbit * bell((Math.abs(s) - 0.696) / 0.32)
   const fold = bell((Math.abs(s) - 0.637) / 0.111)
   const ridge = 0.016 * fold * bell((z + 0.073) / 0.369)
-  y += dorsal * (0.123 * brow + ridge - 0.011 * bell(s / 0.21) * bell((z + 0.127) / 0.26))
+  y += dorsal * (0.108 * brow + ridge - 0.011 * bell(s / 0.21) * bell((z + 0.127) / 0.26))
   x += s * dorsal * (0.036 * orbit + ridge * 0.83)
   // Paired nasal humps forward of the canthus.
   y += dorsal * 0.012 * bell((Math.abs(x) - 0.098) / 0.033) * bell((z - 0.442) / 0.034)
+  // The nares indent the nasal bosses. A low annular fold surrounds
+  // the slightly recessed tympanum behind each eye.
+  const nostril = Math.hypot((Math.abs(x) - 0.096) * 0.94, (z - 0.448) * 1.42)
+  y -= 0.009 * dorsal * bell(nostril / 0.014)
+  const drum = Math.hypot((z - 0.114) * 1.06, (y - 0.292) * 0.99)
+  x += s * (0.007 * bell((drum - 0.052) / 0.012) - 0.004 * bell(drum / 0.039))
   const p = new Vector3(Math.abs(x), y, z)
   if (z > 0.1 && y > 0.25) {
     const d = p.clone().sub(eyeCenter)
-    const r2 = (d.dot(eyeRight) / 0.08) ** 2 + (d.dot(eyeUp) / 0.061) ** 2
-    const recess = clamp(2.16 - r2) * clamp(1 + d.dot(eyeAxis) * 18)
-    p.addScaledVector(eyeAxis, -0.019 * recess)
+    const r2 = (d.dot(eyeRight) / 0.072) ** 2 + (d.dot(eyeUp) / 0.054) ** 2
+    // Clamp the cheek behind the lower lid rather than cutting a
+    // constant depth. Oblique facets on a coarse head can be much higher.
+    const recess = clamp(3.04 - r2) * Math.max(0, d.dot(eyeAxis) + 0.014)
+    p.addScaledVector(eyeAxis, -recess)
   }
   p.x *= Math.sign(x)
   return p
@@ -125,7 +133,7 @@ export function frog(level: number) {
     // dome and the folded lids share its perimeter and look out laterally.
     const rim = (a: number, [w, h, depth]: Point3) => {
       const u = Math.cos(a) * side, v = Math.sin(a)
-      const curve = v * (1 - 0.137 * u * u) + 0.038 * u
+      const curve = v * (1 - 0.203 * u * u) + 0.047 * u
       const p = eyeCenter.clone().addScaledVector(eyeAxis, depth)
         .addScaledVector(eyeRight, w * u).addScaledVector(eyeUp, h * curve)
       p.y -= 4.9 * Math.min(0, depth) ** 2
@@ -133,15 +141,21 @@ export function frog(level: number) {
       return p
     }
     const lid = [
-      [0.078, 0.061, -0.125], [0.118, 0.096, -0.078], [0.12, 0.104, -0.044],
-      [0.107, 0.088, -0.009], [0.096, 0.078, 0.011],
-      [0.086, 0.067, 0.018], [0.08, 0.061, 0.01],
+      [0.078, 0.061, -0.125], [0.111, 0.095, -0.078], [0.114, 0.096, -0.044],
+      [0.103, 0.081, -0.013], [0.091, 0.069, 0.011],
+      [0.08, 0.061, 0.019], [0.072, 0.054, 0.01],
     ] as const
     const segments = 12 + 12 * level
-    loft(1, lid.length - 1, segments, (_, a, i) => rim(a, lid[i] ?? lid[0]), 'open')
+    loft(1, lid.length - 1, segments, (_, a, i) => {
+      const p = rim(a, lid[i] ?? lid[0])
+      // A raised upper rim shades the cornea, but its inner edge is
+      // welded to the dome at every detail level.
+      if (i === 3 || i === 4) p.y += 0.009 * Math.max(0, Math.sin(a))
+      return p
+    }, 'open')
     loft(2, 3 + 2 * level, segments, (t, a) => {
       const r = 1 - t
-      return rim(a, [r * 0.08, r * 0.061, 0.01 + 0.032 * (1 - r * r)])
+      return rim(a, [r * 0.072, r * 0.054, 0.01 + 0.026 * (1 - r * r)])
     }, 'front')
 
     // The joint centers double as pivots during a hop (frogVS).
@@ -173,10 +187,10 @@ export function frog(level: number) {
     const ankle: Point3 = [0.418, 0.03, -0.17]
     const elbow: Point3 = [0.324, 0.163, 0.051]
     const wrist: Point3 = [0.302, 0.033, 0.255]
-    limb(3, hip, knee, 0.087, 0.068, 0.044, 0.04, 0.021, 1.13)
-    limb(4, knee, heel, 0.064, 0.037, 0.021, 0.005, 0.053, 0.99)
+    limb(3, hip, knee, 0.087, 0.071, 0.048, 0.041, 0.021, 1.09)
+    limb(4, knee, heel, 0.067, 0.038, 0.022, 0.006, 0.051, 0.99)
     limb(5, heel, ankle, 0.032, 0.025, 0.002, -0.005, -0.018, 0.89)
-    limb(7, [0.185, 0.178, 0.113], elbow, 0.069, 0.047, 0.003, -0.004, 0)
+    limb(7, [0.185, 0.178, 0.113], elbow, 0.074, 0.049, 0.007, -0.004, 0)
     limb(8, elbow, wrist, 0.046, 0.028, 0.017, -0.016, 0.018, 0.97)
     for (const fore of [true, false]) {
       const palm = fore ? wrist : ankle
@@ -210,15 +224,15 @@ export function frog(level: number) {
           return finger(t).addScaledVector(transverse, r * Math.cos(a)).addScaledVector(up, r * 0.675 * Math.sin(a))
         }, 'front')
         if (!fore) {
-          const tip = finger(0.76)
+          const tip = finger(0.68)
           if (previous) {
             const joint = at(palm)
-            const notch = previous.clone().lerp(tip, 0.5).lerp(joint, 0.3)
+            const notch = previous.clone().lerp(tip, 0.5).lerp(joint, 0.24)
             notch.y = 0.009
             const web = new BufferGeometry().setFromPoints([joint, previous, notch, tip])
             web.setIndex(side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])
             web.computeVertexNormals()
-            kit.add(web, ink)
+            kit.add(web, ink, 0.5)
           }
           previous = tip
         }

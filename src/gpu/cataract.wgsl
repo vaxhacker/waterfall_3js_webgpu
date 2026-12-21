@@ -46,8 +46,22 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f
  let absorption=exp(-distance*g.tint.w*max(vec3f(.02),1.06-g.tint.rgb));
  return mix(fallback,bg*absorption+g.tint.rgb*(1.-absorption),inside);
 }
+
+// Liquid distance in metres and the fraction of background surviving
+// bubble scattering. The surface film contributes even on a short chord.
+// Extinction per metre is calibrated to the rendered sheet. Hand the
+// clear path to the plume when the impact fan opens.
+fn corePath(down:f32,chord:f32,voids:f32,air:f32,entrained:f32,lane:f32)->vec2f{
+ let distance=chord*(1.-.55*voids);
+ let extinction=1.06*air+2.38*entrained+13.7*voids;
+ let gas=(.26*air+chord*extinction)*(.17+1.91*lane);
+ return vec2f(distance,exp(-gas)*(1.-smoothstep(.73,.93,down)));
+}
+
 struct Cataract {color:vec3f,coverage:f32}
-fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,faceNormal:vec3f,speed:f32)->Cataract{
+fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
+            scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,
+            faceNormal:vec3f,speed:f32,thickness:f32,discharge:f32)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
@@ -85,12 +99,37 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  }
  let film=max(.17,1.26+1.18*flume-down*.96);
  let core=min(.68,section.x)*(.39+.67*bulge);
- let d=mix(g.breakup.x*film,core*g.breakup.x/.118,g.jetSection.w);
+ let nominal=mix(g.breakup.x*film,core*g.breakup.x/.118,g.jetSection.w);
+ // A resolved main jet has two interfaces. Its optical depth follows
+ // their separation, discounting part of the expanded bubble envelope.
+ // Small discharges and films on the rocks retain the thin-film model.
+ let volume=smoothstep(2.,6.,discharge)*smoothstep(.03,.22,thickness);
+ let bulk=volume*openWater()*sat(1.6*g.jetSection.w)*(1.-clearJetAt(down));
+ let resolved=select(0.,bulk,v.source.x<.5&&g.reveal.x!=1.);
+ let chord=sectionChord(v.coords.x)*thickness*sqrt(g.breakup.x/.118);
+ // Coarse pockets are carried into the impact fan. Smaller folds shear
+ // along the lane clock, so the same roll acquires fine white threads.
+ let phase=(v.coords.y+g.cascadePhase.x)/g.physics.z-g.cascadePhase.y;
+ let ridge=waterRidge(v.source.y,phase);
+ var run=.5;
+ if(resolved>0.){
+   let size=max(.62,sqrt(g.breakupFlow.w));
+   let comb=vec2f(v.source.y*14.6*g.striae.x,phase*3.18)/size;
+   let curl=vec2f(.72*ridge.y+.39*twist+.11*clump,.41*ridge.x+.13*pocket);
+   run=thread(comb+curl,footprint*3.1/size);
+ }
+ let pockets=.55*(v.tongue-.5)+.32*ridge.x+.71*(run-.5)+.13*(filament-.5);
+ let lane=smoothstep(-.24,.24,pockets*g.entrain.y*(1.-.78*mip));
+ let optics=corePath(down,chord*(.89+.28*bulge),section.y,air,entrained,lane);
+ // Only the two faces of the water volume enclose this full path.
+ let sheet=select(0.,resolved,v.layer<.5);
+ let d=mix(nominal,optics.x,sheet);
  let base=mix(g.tint.rgb*skyTint()*.28,old,.49);
  var color=old;
- if(upper>.001){
+ let clearFilm=upper*g.brinkLight.y*(1.04-air*.75);
+ let strength=sat(mix(clearFilm,g.brinkLight.y*optics.y,sheet));
+ if(upper>.001 || (sheet>0.&&strength>.005)){
     let clear=transmittedSheet(v.world,view,n,d,base);
-    let strength=sat(upper*g.brinkLight.y*(1.04-air*.75));
     color=mix(color,mix(clear,reflected,fres),strength);
  }
  // Expose only clear paths through the sheet. The reflection and
@@ -137,28 +176,33 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let cosine=max(.36,abs(dot(n,view)));
  let depth=clamp(d*(.65+.73*pocket)*(1.-.64*fringe)/cosine,.001,.92);
  let start=smoothstep(.025,.48,down+.1*(bulge-.5));
- let tau=depth*density*(1.36+6.82*section.y+4.1*entrained)*(.56+.8*billow)*start*g.whitewater.y;
+ // Air-rich lanes scatter light sooner. Adjacent clear lanes retain
+ // the colour of the transmitting core through the steeper descent.
+ let body=resolved*(lane-.5)*sat(g.whitewater.z*g.fx.y);
+ let tau=depth*density*(1.36+6.82*section.y+4.1*entrained)*(.56+.8*billow)*start*g.whitewater.y*(1.+1.57*body);
  let opaque=1.-exp(-tau);
  let absorption=exp(-depth*g.tint.w*max(vec3f(.04),1.14-g.tint.rgb));
- let albedo=mix(g.tint.rgb,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained)*g.whitewater.z));
- let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz));
+ let albedo=mix(g.tint.rgb,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained+.56*body)*g.whitewater.z));
+ let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz))+(.19+.32*falling)*body;
  let diffuse=albedo*(skyTint()*(.72+.12*silver)+scattered*lightColor()*(.021+.073*billow));
  let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);
  let fill=(1.-.48*mip)*.72;
  color=mix(color,radiant,opaque*fill);
  // The longest air seams descend with the moving material coordinate.
  // Split the foot into uneven lobes before it disappears into the pool.
- let seam=smoothstep(.58,.96,down+.173*(billow-.5)+.17*(eddy-.5));
+ let seam=smoothstep(.58,.96,down+.173*(billow-.5)+.17*(eddy-.5)+.16*body);
  let veil=sat(g.bubbleSkin.y*g.bubbleSkin.x*openWater()*g.bubbleFeed.x*g.fx.y);
  let pearl=smoothstep(.26,.83,.41*pocket+.34*filament+.26*eddy+.073*granules);
  let rimFoam=.12+.66*pearl+.22*billow;
  let froth=(skyTint()*(.56+.27*silver)+scattered*.063*lightColor())*
      (.41+.58*rimFoam+.13*entrained)*g.bubbleLight.z;
  color=mix(color,froth,veil*seam*rimFoam*(1.-.51*mip));
- // A longer, thinner cell wall follows the advected material coordinate.
- // The footprint suppresses subpixel streaks under animated zoom.
+ // The resolved core reuses the filtered thread that placed the air.
+ // Crossfade the two samples only where the volume becomes a thin film.
+ // Blending UVs here would make a pulse slide sideways across the jet.
  let needleUV=vec2f(face.x+twist*.43+.11*eddy,face.y+.18*pocket)*vec2f(28.6,1.38);
- let micro=thread(needleUV,footprint*9.23);
+ var micro=run;
+ if(resolved<1.){micro=mix(thread(needleUV,footprint*9.23),run,resolved);}
  let boundary=smoothstep(.55,.93,micro)*(.23+.77*silver);
  let threadsLight=g.scatterBody.z*start*(.32+.68*billow)*(1.-mip)*boundary;
  let diffuseEdge=.044*lightColor()*scattered+.46*skyTint();
@@ -170,8 +214,6 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  // A crest carries thicker aerated water, while the hollow alongside
  // it retains the colour of the clear core. Let the sun pick out the
  // rolled face on the side facing the light.
- let phase=(v.coords.y+g.cascadePhase.x)/g.physics.z-g.cascadePhase.y;
- let ridge=waterRidge(v.source.y,phase);
  let roll=sat(g.breakup.y*spray*(.73+.27*section.y));
  let weight=roll*start*(1.-smoothstep(.86,1.,down));
  let relief=.98*ridge.x+.31*ridge.z+.32*(filament-.5)+.26*(clump-.5);

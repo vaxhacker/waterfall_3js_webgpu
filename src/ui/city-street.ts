@@ -190,6 +190,19 @@ export function paintStreet(canvas: HTMLCanvasElement) {
   sign(p, 463, 87, amber, 'HOTEL', 8)
   sign(p, 544, 10, ice, '24H', 16, true)
   sign(p, 609, 65, rose, 'COFFEE', 14)
+  // Neon waterfall over the diner. The wet street picks it up with the shop signs.
+  p.save()
+  p.translate(652, 33)
+  bloom(p, 0, 0, 48, 34, ice, .32)
+  p.lineCap = 'round'
+  p.strokeStyle = amber
+  p.lineWidth = 2.2
+  p.beginPath()
+  p.arc(7, -5, 11, Math.PI * .45, Math.PI * 1.49, true)
+  p.stroke()
+  p.strokeStyle = ice
+  p.stroke(new Path2D('M-27 -10H-12Q-6 -10 -5 3T4 17M-26 -4H-15Q-11 -4 -10 5T-4 16M-10 -15Q-1 -15 0 -2T11 12M-19 17H-9M7 17H22M-9 22H11'))
+  p.restore()
   for (let n = 0; n < 15; n++) {
     const x = 464 + n * 5
     box(p, '#04081a', x, 107, 1.4, 45)

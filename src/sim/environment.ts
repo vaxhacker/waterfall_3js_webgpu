@@ -1,8 +1,9 @@
+import { applyForecast, forecastSample, weatherActive, type WeatherSurface } from './forecast-cycle'
 import { focusPlane, macroAmount } from './close-focus'
 import { focalLength } from './lens'
 import { riverFlow, riverVelocity } from './discharge'
 import { mixtureProperties } from './liquid-mix'
-import { copySettings, type Settings } from './settings'
+import { copySettings, draftFrame, type Settings } from './settings'
 
 export { riverFlow, riverVelocity }
 
@@ -81,11 +82,25 @@ export function focusDistance(s: Settings, t: number, targetDistance?: number) {
   return focusPlane(s, mm, t)
 }
 export { focalLength }
-export function airState(s: Settings, t: number) {
-  return s.iceHours || s.iceGrowth || s.liquidMix ? applyAir(copySettings(s), t) : s
+// The station can advance its readout between host updates. Preserve
+// the latest physical surface sample until the simulation supplies another.
+export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface) {
+  const previous = forecastSample(s)
+  surface ??= previous
+  if (previous) {
+    if (previous.time === time && previous.snow === surface?.snow && previous.moisture === surface.moisture) return s
+  } else if (!weatherActive(s, surface)) return s
+  const frame = draftFrame(s)
+  applyForecast(frame, time, surface)
+  return frame
+}
+
+export function airState(s: Settings, t: number, surface?: WeatherSurface) {
+  return s.iceHours || s.iceGrowth || s.liquidMix || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
 }
 // Only call on a private frame copy.
-export function applyAir(s: Settings, t: number) {
+export function applyAir(s: Settings, t: number, surface?: WeatherSurface) {
+  applyForecast(s, t, surface)
   if (s.iceHours || s.iceGrowth) s.freeze = 500 * iceThickness(s, t)
   if (s.liquidMix) Object.assign(s, mixtureProperties(s))
   return s

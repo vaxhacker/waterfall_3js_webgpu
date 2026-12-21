@@ -164,6 +164,12 @@ export function lacquerScene(canvas: HTMLCanvasElement) {
   path(pen, 'M0 80L56 59Q85 48 132 46L167 33L178 35L202 26L209 29L221 27L276 50L301 48L322 56L380 43L404 46Q454 22 500 16V114H0Z',
     gild(pen, 0, 13, 0, 69, '#cd9758', '#745239', '#281a19', '#14131b'), '#b68747', 0.56)
   path(pen, 'M159 40L202 26L194 33L217 28L236 36L220 35L230 41L209 35L200 43L203 35L178 45L190 35Z', '#efc377')
+  // The gold thread falls between the crane and mountain on the upper lacquer rail.
+  path(pen, 'M236 51L259 40H279L293 49L303 48L332 55L286 62H216Z', '#382629')
+  path(pen, 'M257 40L285 40L282 42Q281 50 294 57L245 55Q259 52 257 41Z',
+    gild(pen, 250, 0, 292, 0, '#aa7842', '#f6d68f', '#fff1b4', '#d99b50', '#70473c'))
+  path(pen, 'M256 40H283M263 41Q264 51 256 55M271 40Q270 47 269 50M277 42Q277 48 283 54', null, '#8d542d', .9)
+  path(pen, 'M238 56Q244 51 251 53Q261 49 269 53Q285 51 299 57H240Z', '#ecbc72')
   const hill = 'M-4 48Q69 65 127 58Q197 48 235 56Q289 68 352 58Q462 32 516 50'
   for (let i = 0; i < 9; i++) {
     path(pen, hill, null, '#ffcd7735', 0.67)

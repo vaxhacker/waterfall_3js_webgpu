@@ -23,7 +23,6 @@ class StudioGlass extends LitElement {
   private unwatch?: () => void
   private unsubscribe?: () => void
   private monitor?: GlassMonitor
-  private raster = ''
   private shape = ''
 
   override connectedCallback() {
@@ -65,18 +64,19 @@ class StudioGlass extends LitElement {
     this.monitor.close()
     delete this.monitor
     this.removeAttribute('active')
-    this.raster = ''
   }
 
-  private readonly layout = (boxes: readonly DOMRect[], blur: number, radius: number) => {
-    if (!boxes.length || !this.watch || blur < 8) {
+  private readonly layout = (windows: readonly DOMRect[], blur: number, radius: number) => {
+    const vw = innerWidth, vh = innerHeight
+    const boxes = windows.filter(b => b.right > 0 && b.left < vw && b.bottom > 0 && b.top < vh)
+    if (!vw || !vh || !boxes.length || !this.watch || blur < 8) {
       this.stop()
       return
     }
     this.toggleAttribute('layered', boxes.some((box, i) => boxes.slice(i+1).some(other =>
       other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)))
-    const width = Math.max(1, Math.round(2 * innerWidth / blur))
-    const height = Math.max(1, Math.round(2 * innerHeight / blur))
+    const width = Math.max(1, Math.round(2 * vw / blur))
+    const height = Math.max(1, Math.round(2 * vh / blur))
     // A stack often fits within the mixer. Keep this common case on
     // the compositor's native rounded-rectangle clip without a path mask.
     const bounds = boxes.filter((box, i) => !boxes.some((other, j) => i !== j &&
@@ -84,19 +84,24 @@ class StudioGlass extends LitElement {
       (i < j || other.width > box.width || other.height > box.height)))
     const single = bounds.length === 1 ? bounds[0] : undefined
     const shape = single
-      ? `inset(${single.top}px ${innerWidth-single.right}px ${innerHeight-single.bottom}px ${single.left}px round ${radius}px)`
+      ? `inset(${single.top}px ${vw-single.right}px ${vh-single.bottom}px ${single.left}px round ${radius}px)`
       : `path("${bounds.map(box => windowOutline(box, radius)).join('')}")`
     if (shape !== this.shape) {
       this.shape = shape
       this.style.clipPath = shape
     }
-    const raster = width + 'x' + height
-    if (this.raster === raster) return bounds
-    this.raster = raster
-    this.unsubscribe?.()
     this.monitor ??= new GlassMonitor(this.renderRoot.querySelector('canvas')!, ok => this.toggleAttribute('active', ok))
-    this.monitor.resize(width, height)
+    // Preserve the original sample grid, even on a fractional CSS edge.
+    const x = width / vw, y = height / vh
+    const refresh = this.monitor.resize(width, height, {
+      left: Math.min(...bounds.map(b => b.left)) * x,
+      top: Math.min(...bounds.map(b => b.top)) * y,
+      right: Math.max(...bounds.map(b => b.right)) * x,
+      bottom: Math.max(...bounds.map(b => b.bottom)) * y,
+    })
+    if (!refresh) return bounds
     // Re-register to request a single fresh frame even while paused.
+    this.unsubscribe?.()
     this.unsubscribe = this.watch(this.monitor)
     return bounds
   }

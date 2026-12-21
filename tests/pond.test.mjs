@@ -87,6 +87,50 @@ test('Sites stay in open water and do not move as populations change', () => {
   assert.ok(layout.uniforms(life, dry, 0).slice(24, -24).every(x => x === 0))
 })
 
+test('tiny pads reserve enough room for the widest frog, even beside a rock', () => {
+  const layout = new PondLayout()
+  const s = { ...life, pondX: 0, pondZ: 4, lilyDiameter: 16, lilyPads: 48, lilyBlooms: 10, frogs: 6, frogLength: 32 }
+  const terrain = {
+    spacing: .05,
+    at(x, z) { return Math.hypot(x - .2, z - 4) < .06 ? 1 : -1 },
+  }
+  const sites = layout.uniforms(s, terrain, 0).slice(24, -24)
+  const still = new PondLayout().uniforms({ ...s, frogLength: 5, frogs: 0 }, terrain, 0)
+  assert.deepEqual(sites, still.slice(24, -24), 'control edits must leave the pond in place')
+  for (let i = 0; i < 12; i++) {
+    const [x, z, radius] = sites.slice(4 * i)
+    assert.ok(radius > 0, 'room for both perches')
+    assert.ok(Math.hypot(x - .2, z - 4) > .23)
+    for (let j = 48; j < 58; j++) {
+      const [u, v, r] = sites.slice(4 * j)
+      if (r) assert.ok(Math.hypot(x - u, z - v) > .23 + r)
+    }
+  }
+  assert.equal(m.identify(48, s).label, 'Frog')
+  assert.equal(m.zoneForTag(48), 'Props')
+})
+
+test('landing holds the launch heading while the forefeet take the weight', () => {
+  const layout = new PondLayout()
+  const terrain = { spacing: .094, at: () => -2 }
+  const sample = time => layout.uniforms(life, terrain, time).slice(-24, -20)
+  let landed = 0, previous = sample(0)
+  for (let i = 1; i <= 2400; i++) {
+    const time = i / 120
+    const now = sample(time)
+    if (now[3] && previous[2] !== 0) {
+      const turn = angle => Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)))
+      assert.ok(turn(now[1] - previous[1]) < 1e-5)
+      assert.ok(turn(sample(time + .1)[1] - now[1]) < 1e-5)
+      assert.equal(now[0], now[3] < 0 ? 1 : 0)
+      assert.equal(Math.abs(now[2]), 0)
+      landed++
+    }
+    previous = now
+  }
+  assert.ok(landed >= 2)
+})
+
 test('Long and twisted falls leave an open plunge pool', () => {
   const layout = new PondLayout()
   const terrain = { spacing: 0.094, at: () => -2 }

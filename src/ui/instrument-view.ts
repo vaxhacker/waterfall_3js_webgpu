@@ -56,7 +56,6 @@ import './designer'
 import './clock-studio'
 import './lfo'
 import './spectra-scope'
-import type { AirMotion } from '../sim/air-motion'
 import type { DesignTransit } from './designer-flow'
 import './grain-studio'
 import './steel-pan'
@@ -140,7 +139,6 @@ export class InstrumentView extends AudioPanel {
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     readBeamClock: { attribute: false },
-    airMotion: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
   }
@@ -160,7 +158,6 @@ export class InstrumentView extends AudioPanel {
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
   declare readBeamClock?: BeamClock
-  declare airMotion?: AirMotion
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
 
@@ -214,7 +211,7 @@ export class InstrumentView extends AudioPanel {
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
-      .airMotion=${this.airMotion} .pins=${this.pins}></local-forecast>`
+      .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

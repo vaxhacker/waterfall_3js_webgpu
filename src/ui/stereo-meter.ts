@@ -6,6 +6,29 @@ import { VisibleMeter } from './visible-meter'
 
 const floor = -60
 const channels = [0, 1] as const
+// A strip scrolled into view or a newly selected rack should paint on
+// the same frame as the rest of the console. Separate periods preserve
+// the usual slower sampling at a partially covered edge.
+const clocks = new Map<number, { timer: number; bank: EventTarget; count: number }>()
+function sampleTogether(tick: () => void, delay: number) {
+  let clock = clocks.get(delay)
+  if (!clock) {
+    const bank = new EventTarget()
+    const timer = window.setInterval(() => bank.dispatchEvent(new Event('sample')), delay)
+    clock = { timer, bank, count: 0 }
+    clocks.set(delay, clock)
+  }
+  clock.count++
+  clock.bank.addEventListener('sample', tick)
+  return () => {
+    clock.bank.removeEventListener('sample', tick)
+    if (--clock.count === 0) {
+      window.clearInterval(clock.timer)
+      clocks.delete(delay)
+    }
+  }
+}
+
 const percent = (db: number) => (100 * (db - floor)) / (6 - floor)
 const scale = html`<div class="scale" aria-hidden="true">
   ${[-60, -48, -36, -24, -12, 0].map(db =>
@@ -29,7 +52,6 @@ export class StereoMeter extends LitElement {
   private levels: [number, number] = [floor, floor]
   private holds: [number, number] = [floor, floor]
   private until: [number, number] = [0, 0]
-  private rows!: HTMLElement
   private rails: { rail: HTMLElement, fill: HTMLElement, hold: HTMLElement }[] = []
   private readout: HTMLElement | null = null
 
@@ -37,12 +59,11 @@ export class StereoMeter extends LitElement {
   constructor() {
     super()
     new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()),
-      () => this.rows.removeAttribute('data-active'))
+      () => this.removeAttribute('data-active'), sampleTogether)
   }
   protected override firstUpdated() {
     const element = requiredElements(this.renderRoot)
-    this.rows = element('.rows')
-    this.rails = Array.from(this.rows.querySelectorAll<HTMLElement>('.rail'), rail => ({
+    this.rails = Array.from(element('.rows').querySelectorAll<HTMLElement>('.rail'), rail => ({
       rail, fill: element('.fill', rail), hold: element('.hold', rail),
     }))
   }
@@ -87,7 +108,7 @@ export class StereoMeter extends LitElement {
     const peak = Math.max(this.holds[0], this.holds[1])
     // Keep the small layer through the peak's decay. Silent and hidden
     // strips release it even while the rest of the console is running.
-    if (this.vertical) this.rows.toggleAttribute('data-active', peak > floor)
+    this.toggleAttribute('data-active', peak > floor)
     if (this.readout) {
       const text = peak <= floor ? '−∞' : peak.toFixed(1)
       if (this.readout.textContent !== text) this.readout.textContent = text

@@ -511,12 +511,12 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
+  sim.airMotion.restore(airMotion)
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)
     sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
   }
   sim.dye.restore(dye)
-  sim.airMotion.restore(airMotion)
   sim.floodMemory.restore(settings.floodEnabled && !settings.hardFloor ? floodMemory : undefined)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)

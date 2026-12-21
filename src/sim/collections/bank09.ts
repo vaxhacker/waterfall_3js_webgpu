@@ -310,14 +310,15 @@ export const bank09 = {
 
   // Hemp Forest. One 73 Hz root at 64 BPM follows the six plant portraits.
   'Cedar Bank Hemp': {
-    frameY: 3.16, frameRadius: 4.19, focus: 3.68, panArc: 1.73, hempFlower: 37, hempFiber: 1.21,
+    frameY: 2.94, frameRadius: 4.67, frameYaw: -12, focus: 4.08, aperture: 3, panArc: 1.73,
+    hempFlower: 37, hempFiber: 1.21,
     hempWidth: 1.11, leafTransmission: 1.44, shafts: 34, mist: 36, skyPower: 0.84,
     audioBirdsong: 71, audioNatureDistance: 11, audioSongReply: 78, audioCalls: 29, audioCallGap: 8.3,
     audioField: 34, audioMixFieldPan: -17, audioRoar: 17, audioSpray: 14, audioGrains: 16,
     audioDensity: 7, audioGrainSize: 299, audioEcho: 16, audioSwell: 46,
   },
   'Canopy over Basalt': {
-    frameRadius: 3.91, framePitch: 55.2, focus: 3.58, tintStoneHue: 198, tintStoneSaturation: 21,
+    frameRadius: 3.3, framePitch: 57, focus: 2.99, aperture: 2, tintStoneHue: 198, tintStoneSaturation: 21,
     tintStoneLightness: 22, tintStoneAmount: 58, wetness: 94, hempTint: 11, leafScatter: 0.43,
     hempWidth: 1.16, sun: -48, elevation: 40,
     audioField: 32, audioGrains: 24, audioGrainSize: 112, audioGrainRise: 19, audioDensity: 7,
@@ -325,8 +326,8 @@ export const bank09 = {
     audioSynthWow: 11, audioSynthTone: 1940, audioPad: 18, audioCycle: 7.5, audioEcho: 19,
   },
   'The Tall Stand': {
-    frameRadius: 5.95, frameY: 3.76, frameYaw: 2.4, framePitch: -8.7, focus: 5.51, aperture: 4,
-    sun: -48, elevation: 36, skyPower: 0.73, shafts: 48,
+    frameRadius: 6.86, frameY: 3.46, frameYaw: 2.4, framePitch: -8.7, focus: 6.55, aperture: 4,
+    sun: -53, elevation: 36, skyPower: 0.73, shafts: 48,
     hempFiber: 1.74, hempWidth: 1.09, leafTransmission: 1.1, hempFlex: 1.12, breeze: 0.58,
     audioField: 29, audioMixFieldPan: 18, audioRoar: 26, audioChoir: 58, audioVowel: 47,
     audioDrift: 23, audioGrainSize: 550, audioGrainRise: 82, audioDensity: 6, audioReverse: 68,
@@ -334,7 +335,7 @@ export const bank09 = {
   },
   'Northern Lights in Bloom': {
     hempTint: 39, hempResin: 1.43, hempFiber: 1.72, leafTransmission: 1.14, hempFlex: 0.33,
-    sun: -21, elevation: 20, skyPower: 0.82, frameY: 3.68, frameRadius: 1.03, focus: 1, aperture: 6, breeze: 0.34,
+    sun: -21, elevation: 20, skyPower: 0.82, frameY: 3.68, frameRadius: 1.03, focus: 0.97, aperture: 4, breeze: 0.34,
     audioEuclid: 72, audioRing1Level: 89, audioRing2Level: 81, audioPanMotion: 74, audioRhythmDecay: 1.9,
     audioMixRingsDry: 3.2, audioField: 24, audioSpray: 7, audioGrainRise: 77, audioGrainSize: 563,
     audioCycle: 7.5, audioSwell: 39, audioEcho: 13, audioHumanize: 4,
@@ -342,13 +343,14 @@ export const bank09 = {
   'Indica in the Mist': {
     shrubs: 0, hempWidth: 1.14, hempResin: 1.37, hempTint: 17, leafScatter: 0.69, ambient: 1.21,
     fogHeight: 2.25, fogOpacity: 0.17, fogSpeed: 0.39, mist: 83, frameYaw: 19.6,
-    frameRadius: 2.16, framePitch: 19, frameY: 2.77, focus: 2.01,
+    frameRadius: 2.47, framePitch: 19, frameY: 2.77, focus: 2.23, aperture: 2,
     audioGrainSize: 582, audioGrainRise: 85, audioGrainHold: 9, audioDensity: 8, audioReverse: 82,
     audioGrains: 31, audioPad: 31, audioField: 39, audioTapeBLevel: 3.3, audioPredelay: 92,
     audioVowel: 13, audioChoir: 47, audioDrift: 46, audioSwell: 66, audioCycle: 13,
   },
   'Sativa at Sundown': {
-    sun: 18, elevation: 17, skyPower: 0.78, ambient: 1.22, shafts: 43, hempTint: -13, hempWidth: 1.08,
+    frameY: 3.96, frameRadius: 3.52, focus: 3.23, aperture: 3,
+    sun: 42, elevation: 19, skyPower: 0.78, ambient: 1.22, shafts: 43, hempTint: -13, hempWidth: 1.08,
     leafTransmission: 1.51, breeze: 0.41, normal: 41, mist: 38,
     audioCrickets: 65, audioCricketCount: 6, audioNatureDistance: 14,
     audioMixCricketsDry: 3.4, audioMixFieldPan: 18, audioField: 31, audioSpray: 12, audioGrains: 17,

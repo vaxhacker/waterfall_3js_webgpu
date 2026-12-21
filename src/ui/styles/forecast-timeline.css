@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  font: 600 13px/1.2 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+}
+.head, .offset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.head { margin-bottom: 4px; }
+.phase, .next { text-shadow: 1px 1px #050831; }
+.phase { color: var(--gold); font-size: 16px; }
+.offset { margin-inline-start: auto; gap: 5px; }
+.plot {
+  position: relative;
+  background:
+    repeating-linear-gradient(90deg, #91bced42 0 1px, transparent 1px 12.5%),
+    linear-gradient(transparent 49%, #d0edff44 50%, transparent 51%), #081843;
+  box-shadow: inset 0 0 0 1px #7596cf;
+}
+.plot svg { display: block; width: 100%; height: 64px; }
+[data-idle-cycle] svg { opacity: .52; }
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 64px;
+  background: white;
+  box-shadow: 0 0 0 1px #081339, 1px 1px 3px #07152f;
+}
+input::-moz-range-thumb {
+  width: 4px;
+  height: 62px;
+  background: white;
+  border: 1px solid #081339;
+  border-radius: 0;
+}
+.axis {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font-size: 12px;
+  color: #d1e5ff;
+  margin-top: 3px;
+}
+.axis span:not(:first-child,:last-child) { grid-column: span 2; text-align: center; }
+.axis span:last-child { text-align: right; }
+@container (width < 560px) {
+  .offset { width: 100%; justify-content: end; }
+  .offset precise-value { margin-right: auto; }
+  .phase { font-size: 14px; }
+  .head { justify-content: space-between; }
+}
+@container (width < 380px) {
+  .axis { grid-template-columns: 1fr 1fr 1fr; }
+  .axis span:nth-child(even) { display: none; }
+  .axis span:nth-child(3) { grid-column: span 1; }
+}
+@container (width < 290px) {
+  .head { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .offset { justify-content: start; }
+}
+@media (forced-colors: active) {
+  input { appearance: auto; }
+}

@@ -431,17 +431,19 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.demo.x>0.&&demoLevel>0.&&g.demo.x!=3.){
     let aspect=vec2f(g.screen.x/g.screen.y,1.);
     let center=(uv-.5)*aspect;
-    let r=max(.001,length(center));
-    let angle=atan2(center.y,center.x+.00001);
     var sampleAt=uv;
-    if(g.demo.x==1.){
-      let a=angle+.21*sin(2.*angle+phase)+phase*.25;
-      let depth=-log(r)*g.demo.w+phase;
-      sampleAt=vec2f(a*g.globe.x/(2.*PI),depth*.76+.27*sin(3.*a+phase));
-    }else if(g.demo.x==2.){
-      let slice=2.*PI/g.globe.x;
-      let a=abs(fract((angle+phase*.27)/slice+.5)-.5)*slice+phase*.18;
-      sampleAt=.5+r*g.demo.w*vec2f(sin(a),-cos(a))/aspect;
+    if(g.demo.x==1.||g.demo.x==2.){
+      let r=max(.001,length(center));
+      let angle=atan2(center.y,center.x+.00001);
+      if(g.demo.x==1.){
+        let a=angle+.21*sin(2.*angle+phase)+phase*.25;
+        let depth=-log(r)*g.demo.w+phase;
+        sampleAt=vec2f(a*g.globe.x/(2.*PI),depth*.76+.27*sin(3.*a+phase));
+      }else{
+        let slice=2.*PI/g.globe.x;
+        let a=abs(fract((angle+phase*.27)/slice+.5)-.5)*slice+phase*.18;
+        sampleAt=.5+r*g.demo.w*vec2f(sin(a),-cos(a))/aspect;
+      }
     }else{
       let p=center*11.*g.demo.w;
       sampleAt+=.061*vec2f(sin(phase*2.+p.y+cos(p.x-phase)),sin(p.x+.8*cos(p.y+phase)-phase));
@@ -686,10 +688,11 @@ fn sampleObjective(film:vec2f)->vec3f{
     c=mix(c,graded,0.75);
   }
 
-  if(g.demo.x==3.){
+  if(g.demo.x==3. && demoLevel>0.){
     for(var i=0.;i<6.;i+=1.){
       let y=.5+.39*sin(phase*1.8+i*1.6+.62*sin(uv.x*5.*g.demo.w+phase+i));
       let k=sat(1.-abs(y-uv.y)*22./g.demo.w);
+      if(k==0.){continue;}
       let hue=.54+.46*cos(i*2.+phase+vec3f(0.,2.,4.));
       c=mix(c,hue*(.33+.98*k)+pow(k,8.)*.82,k*demoLevel);
     }

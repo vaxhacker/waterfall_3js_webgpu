@@ -15,23 +15,28 @@ fn bayPower(id:f32)->vec3f{
   return lamp*(g.drops.w*on*gain);
 }
 
-// Pixel coverage of a finite-width straight strip. Even a narrow mullion
-// removes the right fraction of light as the camera draws back.
-fn stationStrip(d:f32,width:f32,px:f32)->f32{
-  let lo=max(-width*.5,d-px*.5);
-  let hi=min(width*.5,d+px*.5);
-  return sat((hi-lo)/px);
-}
-fn stationGrid(q:f32,pitch:f32,width:f32,px:f32)->f32{
-  let d=(fract(q/pitch+.5)-.5)*pitch;
-  let line=stationStrip(d,width,px);
-  return mix(line,sat(width/pitch),smoothstep(.54,1.,px/pitch));
-}
-
 // A box sample of a very fine wire still jumps between pixels. Integrate
 // a smooth kernel across its two edges, conserving its width at any phase.
 fn stationWire(d:f32,width:f32,px:f32)->f32{
   return smoothstep(-px,px,d+.5*width)-smoothstep(-px,px,d-.5*width);
+}
+
+// Include the neighbouring bar when a filter spans both sides of a
+// narrow slot. Past Nyquist keep the blocked fraction at every phase.
+fn stationGrid(q:f32,pitch:f32,width:f32,px:f32)->f32{
+  let d=(fract(q/pitch+.5)-.5)*pitch;
+  let line=stationWire(d,width,px)+stationWire(pitch-abs(d),width,px);
+  let unresolved=smoothstep(.29,.5,px/pitch);
+  return mix(line,sat(width/pitch),unresolved);
+}
+
+fn stationPixel(center:vec3f)->f32{
+  let forward=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
+  let up=vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y);
+  let depth=dot(center,forward)+g.vp[3].w;
+  // Reject the off-axis film shift before measuring the focal length.
+  let focal=.5*g.screen.y*length(cross(up,forward))/g.photoUV.y;
+  return depth/max(1.,focal);
 }
 
 // All the vertices of a ladder use the same projected scale. Recess the
@@ -42,12 +47,7 @@ fn stationRecess(p:vec3f)->f32{
   let front=p.z> -14.;
   let x=g.stationSite.x+sign(p.x-g.stationSite.x)*select(5.61,7.54,front);
   let center=vec3f(x,.5*(11.61+g.stationSite.z),select(-17.32,-10.24,front)+.8);
-  let forward=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
-  let up=vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y);
-  let depth=dot(center,forward)+g.vp[3].w;
-  // Reject the off-axis film shift before measuring the focal length.
-  let focal=.5*g.screen.y*length(cross(up,forward))/g.photoUV.y;
-  return smoothstep(.005,.014,depth/max(1.,focal));
+  return smoothstep(.005,.014,stationPixel(center));
 }
 
 // The rung count, half-pitch at each end and stringer centres match the
@@ -140,9 +140,9 @@ fn turbineRoom(b:StationBay,eye:vec3f,px:f32,haze:f32)->vec3f{
   let a=pendant/vec2f(.32,.24);
   let pool=exp(-dot(a,a));
   let lampWidth=.091+.125*rhythm;
-  let cap=stationStrip(pendant.y-.052,.093,px)*stationStrip(pendant.x,lampWidth+.087-.79*pendant.y,px);
-  let lead=stationStrip(pendant.x,.019,px)*smoothstep(.08,.1,pendant.y);
-  let bulb=stationStrip(pendant.x,lampWidth+.086,px)*stationStrip(pendant.y+.012,.036,px);
+  let cap=stationWire(pendant.y-.052,.093,px)*stationWire(pendant.x,max(0.,lampWidth+.087-.79*pendant.y),px);
+  let lead=stationWire(pendant.x,.019,px)*smoothstep(.08,.1,pendant.y);
+  let bulb=stationWire(pendant.x,lampWidth+.086,px)*stationWire(pendant.y+.012,.036,px);
   let cone=smoothstep(-.18,.16,-pendant.y*.67-abs(pendant.x)+.09);
   let penumbra=cone*exp(-1.58*abs(pendant.y));
   radiance+=(pool*.83+2.45*penumbra)*(.74+.52*texture);
@@ -153,10 +153,10 @@ fn turbineRoom(b:StationBay,eye:vec3f,px:f32,haze:f32)->vec3f{
   let near=b.pos+.072*depth*slope;
   let q=vec2f(near.x+2.07*rhythm,near.y/height);
   let girder=near.y-.42*height;
-  let rail=max(stationStrip(girder,.057,px),stationStrip(girder-.216,.026,px));
+  let rail=max(stationWire(girder,.057,px),stationWire(girder-.216,.026,px));
   let pipe=stationGrid(q.x,1.2,.072,px);
   let brace=abs(fract(q.x/.54)-.5)*.432;
-  let tie=stationStrip(girder-brace,.028,px);
+  let tie=stationWire(girder-brace,.028,px);
   let body=vec2f((fract(q.x/.92)-.5)*.92,near.y-.12);
   let radius=.18+.26*rhythm;
   let rim=length(body);
@@ -170,12 +170,12 @@ fn turbineRoom(b:StationBay,eye:vec3f,px:f32,haze:f32)->vec3f{
   let diffuse=mix(radiance,vapor,haze*.78);
   // Catch the pendant in the rolled steel rims, the hub and the raised
   // edge of each relay cabinet. Keep the faces in silhouette.
-  let pilot=stationGrid(body.x,.084,.019,px)*stationStrip(near.y-(boxHeight-.083),.017,px);
-  let vents=stationGrid(near.y,.041,.009,px)*stationStrip(near.y-.19,.123,px);
-  let trim=stationStrip(near.y-boxHeight+.01,.022,px)+.6*stationStrip(abs(body.x)-.267,.018,px);
+  let pilot=stationGrid(body.x,.084,.019,px)*stationWire(near.y-(boxHeight-.083),.017,px);
+  let vents=stationGrid(near.y,.041,.009,px)*stationWire(near.y-.19,.123,px);
+  let trim=stationWire(near.y-boxHeight+.01,.022,px)+.6*stationWire(abs(body.x)-.267,.018,px);
   let lights=panel*(.45*pilot+.064*vents+.099*trim);
-  let dial=stationStrip(rim-.83*radius,.018,px)+stationStrip(rim-.33*radius,.027,px);
-  let dialRim=stationStrip(rim-radius+.012,.023,px);
+  let dial=stationWire(rim-.83*radius,.018,px)+stationWire(rim-.33*radius,.027,px);
+  let dialRim=stationWire(rim-radius+.012,.023,px);
   let wheel=housing*(.084*dial+.21*dialRim)*sat(.55+1.8*body.y);
   let indicators=select(wheel,lights,cabinet)*(1.-.71*haze);
   return (power*diffuse+sqrt(power)*bulb*6.8*(1.-haze*.81))*structure+sqrt(power)*indicators;
@@ -194,21 +194,28 @@ fn stationWindow(b:StationBay,eye:vec3f,px:f32,wet:f32)->vec3f{
   let up=stationGrid(u,stepX,sash,px);
   let across=stationGrid(b.pos.y,stepY,sash,px)*step(b.pos.y,spring+stepY*.51);
   let pane=vec2f(u/stepX,b.pos.y/stepY);
-  let transom=stationStrip(b.pos.y-spring,1.63*sash,px);
+  let transom=stationWire(b.pos.y-spring,1.63*sash,px);
   let bars=max(transom,1.-(1.-up)*(1.-across));
   let perimeter=min(radius-abs(b.pos.x),min(b.pos.y,height-rise*pow(abs(b.pos.x/radius),2.)-b.pos.y));
   let occlusion=.47+.53*smoothstep(.0,.092,perimeter);
   let seed=dot(floor(pane),vec2f(53.74,21.85))+b.id*7.6;
-  let paneSeed=hash(seed);
-  let tracks=fbm(vec2f(b.pos.x*22.,b.pos.y*1.46)+b.id);
-  let ledge=smoothstep(.73,1.,abs(fract(pane.y)-.5)*2.);
-  let grime=.12*paneSeed+.54*tracks+.16*noise(b.pos*126.)+.18*ledge;
+  // Dust flecks disappear before the rain trails. Keep broad streaks
+  // visible after their fine edges and the individual panes fall away.
+  let resolved=1.-smoothstep(.029,.136,px);
+  let paneSeed=mix(.5,hash(seed),resolved);
+  let tracks=mix(fbm(vec2f(b.pos.x*22.,b.pos.y*1.46)+b.id),.5,smoothstep(.011,.049,px));
+  let grit=mix(noise(b.pos*126.),.5,smoothstep(.002,.009,px));
+  let ledge=stationGrid(b.pos.y,stepY,stepY*.136,px);
+  let grime=.12*paneSeed+.54*tracks+.16*grit+.18*ledge;
   let haze=sat(g.stationGlass.y*(.46+grime*.94)+wet*.12*grime);
   let paneNormal=normalize(b.outward+b.right*(.093*(paneSeed-.5)+.052*(tracks-.5))+
-                          vec3f(0.,.075*(hash(seed+.96)-.5),0.));
+                          vec3f(0.,.075*(hash(seed+.96)-.5)*resolved,0.));
   let fresnel=schlick(.054,dot(paneNormal,eye));
   let dir=reflect(-eye,paneNormal);
-  let sky=environment(dir,.064+.28*haze)+skyTint()*g.ambient.x*(.16+.23*sat(dir.y));
+  // Cool skylight in the rolled glass still picks out the sash and the
+  // changing pane angles when the room behind it is unlit.
+  let dome=skyTint()*g.ambient.x*vec3f(.57,.92,1.26)*(.36+.42*smoothstep(-.16,.2,dir.y));
+  let sky=environment(dir,.064+.28*haze)+dome;
   let reflected=sat(fresnel*g.stationGlass.z*(.74+.61*wet+.96*grime));
   let room=turbineRoom(b,eye,px,haze);
   let transmission=(1.-reflected)*(.81+.37*paneSeed-.57*grime)*occlusion;
@@ -302,7 +309,7 @@ fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,span:vec2f,w
     let resolve=1.-smoothstep(.021,.089,px);
     let mortar=max(stationWire(distance.x,.009,px),stationWire(distance.y,.009,px));
     let tone=.42+.23*(blotch-.45)+.86*resolve*(fired-.44);
-    color=mix(vec3f(.102,.039,.026),vec3f(.327,.129,.055),tone);
+    color=mix(vec3f(.114,.054,.035),vec3f(.31,.139,.074),tone);
     color=mix(color,vec3f(.19,.151,.104),mix(.14,mortar,resolve));
     color*=1.-.41*stain+.39*grain;
     bevel=sign(joint)*(1.-smoothstep(vec2f(0.),vec2f(.014),distance))*.34*resolve;
@@ -373,14 +380,17 @@ fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,span:vec2f,w
     let central=p.y>12.;
     let center=select(select(pos.x,pos.y,abs(n.x)>.7),p.x-g.stationSite.x,central);
     let height=p.y-select(10.39,12.19,central);
-    let slot=1.-stationGrid(center,select(.4,.187,central),select(.033,.081,central),px);
+    // Narrow slots in the chimney plinths sit behind the stepped brick
+    // fins. Their louvres block some light even at full load.
+    let slot=select(stationGrid(center,.4,.159,px),1.-stationGrid(center,.187,.081,px),central);
     let air=stationGrid(height,.169,.053,span.y);
     let open=smoothstep(-px,px,height);
     let light=select(.73*stackLamp(p),.41*bayPower(37.),central);
     color=mix(vec3f(.018,.023,.025),vec3f(.132,.083,.052),air);
     let pool=exp(-1.54*abs(height-.18))*(.58+streak*.71);
     let beam=open*(.43+pool)*(1.-.91*stationWire(height-.54,.031,span.y));
-    glow=light*slot*(beam+.16*pool*(1.-air));
+    let shade=select(.54*(1.-.58*air),.83,central);
+    glow=light*slot*shade*(beam+.16*pool*(1.-air));
     rough=.48;
   }else if(finish==14){
     // The taller lanterns sit above the central hall. The two roofs of
@@ -446,11 +456,17 @@ fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,span:vec2f,w
         color*=1.-.92*stationLadder(p,eye,pos,y,run,span);
       }
       glow=wash*color;
+    }else if(y<0.){
+      // A dark bracketed course directly under the pale base collar.
+      let supports=stationGrid(angle,2.*PI/24.,.093,px/length(pos));
+      let collar=smoothstep(-.19-px,-.19+px,y);
+      color*=mix(.045+.23*supports,.96,collar);
+      glow=wash*color+(.012+.19*collar)*lamp;
     }else{
       let bead=stationWire(cap-.676,.067,span.y)+stationWire(cap-.326,.067,span.y);
-      let foot=1.-smoothstep(-.07,.05,y);
-      color*=.69+.21*bead;
-      glow=wash*color+.34*bead*lamp+.47*foot*lamp;
+      let shade=stationWire(cap-.74,.061,span.y)+stationWire(cap-.39,.061,span.y);
+      color*=1.+.27*bead-.59*shade;
+      glow=wash*color+.071*bead*lamp;
     }
     let dx=pos.x-.33*sign((p.x-g.stationSite.x)*pos.y);
     glow+=vec3f(.32,.006,.001)*g.stationYard.z*exp(-8.*abs(cap-.3)-22.*dx*dx);

@@ -148,14 +148,20 @@ fn fallingDepth(t:f32,section:vec2f,feed:f32)->f32{
   return min(.94,(.048+water+shell)*trim*g.jetSpray.y)*wet;
 }
 
+// The two interfaces meet at the margins. Use the same chord when
+// measuring the optical path through the contracted sheet.
+fn sectionChord(x:f32)->f32{
+  let radius=smoothstep(.32,.5,abs(x));
+  return sqrt(max(0.,1.-radius*radius));
+}
+
 // At the brink the free surface faces up. As the vertical speed grows,
 // rotate the cross-section with the tangent of the falling stream. Taper
 // the very last strip to a common seam at both sides of the volume.
 fn depthOffset(t:f32,x:f32,feed:f32,back:bool,throwDistance:f32)->vec3f{
   let section=waterSection(t,feed);
   let h=fallingDepth(t,section,feed);
-  let radius=smoothstep(.32,.5,abs(x));
-  let chord=sqrt(max(0.,1.-radius*radius));
+  let chord=sectionChord(x);
   let outward=normalize(vec3f(0.,max(.01,throwDistance),2.*g.jetSection.y*t));
   let raise=.23*smoothstep(.12,.72,t);
   // At release the top skin must start on channelSurface, independently
@@ -173,9 +179,8 @@ fn impactTongue(across:f32,cycle:f32,flow:f32)->vec2f{
 
 // Layer-specific lobes just above the pool. Bigger fingers throw out
 // farther. New lobes arrive with the moving sheet, independent of frame rate.
-fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32)->vec3f{
+fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32,tongue:vec2f)->vec3f{
   let power=plungePower(flow);
-  let tongue=impactTongue(across,cycle,flow);
   // Bend the arriving water in the last metre. Starting the full fan
   // high above the pool folds adjacent strips across one another.
   let wet=openWater();

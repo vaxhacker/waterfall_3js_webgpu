@@ -1,12 +1,17 @@
 import { watchMeter } from './window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
+function poll(tick: () => void, delay: number) {
+  const timer = window.setInterval(tick, delay)
+  return () => window.clearInterval(timer)
+}
+
 /** A meter owns the refresh, so its editor, controls and focus stay stable.
  * Stop polling on collapse, scroll out of view, tab hide or disconnect. */
 export class VisibleMeter implements ReactiveController {
   private unwatch: (() => void) | undefined
   private visible = false
-  private timer = 0
+  private timer: (() => void) | undefined
   private cadence = 0
   private fraction = 1
   constructor(
@@ -15,6 +20,7 @@ export class VisibleMeter implements ReactiveController {
     private readonly active: () => boolean,
     private readonly tick: () => void = () => host.requestUpdate(),
     private readonly release?: () => void,
+    private readonly schedule = poll,
   ) {
     host.addController(this)
   }
@@ -45,13 +51,13 @@ export class VisibleMeter implements ReactiveController {
     // another pane. Direct input, audio and the scene use their own clocks.
     const interval = Math.max(this.interval, this.fraction < .18 ? 200 : this.fraction < .48 ? 80 : 0)
     if (this.timer && (!running || interval !== this.cadence)) {
-      window.clearInterval(this.timer)
-      this.timer = 0
+      this.timer()
+      this.timer = undefined
       if (!running) this.release?.()
     }
     if (running && !this.timer) {
       this.cadence = interval
-      this.timer = window.setInterval(this.tick, interval)
+      this.timer = this.schedule(this.tick, interval)
     }
   }
 }

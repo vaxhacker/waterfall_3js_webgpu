@@ -1,9 +1,9 @@
+import { weatherFrame } from '../sim/environment'
 import { html, LitElement, nothing, svg } from 'lit'
-import type { AirMotion } from '../sim/air-motion'
+import { guard } from 'lit/directives/guard.js'
 import type { Settings } from '../sim/settings'
 import { gustAtOrigin, precipitationCount, precipitationDrift, precipitationSpeed, rainStrikes } from '../sim/weather-input'
 import { requiredElements } from './required-element'
-import { ForecastSky } from './forecast-sky'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/forecast-screen.css'
@@ -32,7 +32,7 @@ function symbol(s: Settings, count: number) {
     ${count ? [0, 1, 2, 3, 4].map(i => {
       const x = 20 + i * 13, y = 55 + i % 2 * 10
       if (pellets) return snow
-        ? svg`<path d=${`M${x} ${y - 5}v10m-4-7.5 8 5m-8 0 8-5`} stroke="white" stroke-width="2"/>`
+        ? svg`<path d=${`M${x} ${y - 5}v10m-4-7.5 8 5m-8 0 8-5`} stroke="white" stroke-width=${1.4 + s.fluff / 75}/>`
         : svg`<circle cx=${x} cy=${y} r="4" fill="#c0ebff" stroke="white"/>`
       const drop = s.weather === 'Drizzle' ? 4 : 10
       return svg`<path d=${`M${x} ${y - 5}l${slant} ${drop}`} stroke="#69edff" stroke-width="4" stroke-linecap="round"/>`
@@ -43,98 +43,117 @@ function symbol(s: Settings, count: number) {
 
 const velocity = (value: number) => `${value > 0 ? '→ ' : value < 0 ? '← ' : ''}${Math.abs(value).toFixed(2)} m/s`
 const two = (n: number) => String(n).padStart(2, '0')
-const clock = (t: number) => `${two(Math.floor(t / 60))}:${two(Math.floor(t) % 60)}`
+const clock = (t: number) => `${t >= 3600 ? Math.floor(t / 3600) + 'h ' : ""}${two(Math.floor(t / 60) % 60)}:${two(Math.floor(t) % 60)}`
 
-/** A station graphic on the simulation clock. All motion and meter updates
- * live here so the controls never move or rerender on a gust. */
+// The studio sits over the playing scene. Only the instrument readings
+// are needed here, without another scene render or a second weather layer.
 class ForecastScreen extends LitElement {
   static override properties = {
     settings: { attribute: false },
     station: {},
+    sceneName: {},
     running: { type: Boolean },
     readTime: { attribute: false },
-    airMotion: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
   declare station?: string
+  declare sceneName?: string
   declare running?: boolean
   declare readTime?: () => number
-  declare airMotion?: AirMotion
-  private dirty = true
-  private sky!: ForecastSky
   private time!: HTMLElement
   private wind!: HTMLElement
   private gust!: HTMLElement
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.refresh())
-  private readonly meter = new VisibleMeter(this, 40, () => {
-    if (this.dirty) this.draw()
-    return !!this.running && !!this.readTime && !this.reduced.matches
-  }, () => this.draw())
+  private lastReading = -Infinity
+  private readonly meter = new VisibleMeter(this, 125, () => {
+    this.draw()
+    return !!this.running && !!this.readTime &&
+      (!this.reduced.matches || (this.settings.weatherCycle && this.settings.weather !== 'Clear'))
+  }, () => {
+    // Keep the storm countdown current in reduced motion without sweeping.
+    if (this.reduced.matches && performance.now() - this.lastReading < 1000) return
+    // During a storm, resample the whole bulletin on this local clock.
+    // The editor and its peak controls do not need the same polling rate.
+    if (this.settings.weatherCycle && this.settings.weather !== 'Clear') this.requestUpdate()
+    else this.draw()
+  })
+  private readonly refresh = () => this.requestUpdate()
 
   override connectedCallback() {
     super.connectedCallback()
-    this.resize.observe(this)
     this.reduced.addEventListener('change', this.refresh)
-    this.dirty = true
+    this.requestUpdate()
   }
   override disconnectedCallback() {
-    super.disconnectedCallback()
-    this.resize.disconnect()
     this.reduced.removeEventListener('change', this.refresh)
-  }
-  protected override willUpdate() {
-    this.dirty = true
+    super.disconnectedCallback()
   }
   protected override firstUpdated() {
     const element = requiredElements(this.renderRoot)
-    this.sky = new ForecastSky(element('canvas'))
     this.time = element('time')
     this.wind = element('.wind')
     this.gust = element('.gust')
-  }
-  private readonly refresh = () => {
-    this.dirty = true
-    if (this.meter.shown) this.requestUpdate()
+    if (this.meter.shown) this.draw()
   }
   private draw() {
-    if (!this.sky) return
-    this.dirty = false
-    const s = this.settings, time = this.readTime?.() ?? 0
+    this.lastReading = performance.now()
+    if (!this.time) return
+    const time = this.readTime?.() ?? 0
+    const s = weatherFrame(this.settings, time)
     const gust = gustAtOrigin(s, time)
-    const wind = s.wind * gust
     const put = (field: HTMLElement, text: string) => {
       if (field.textContent !== text) field.textContent = text
     }
-    put(this.wind, velocity(wind))
+    put(this.wind, velocity(s.wind * gust))
     put(this.gust, `${gust.toFixed(2)}×`)
     put(this.time, clock(time))
-    this.sky.draw(s, time, wind, this.airMotion, this.reduced.matches)
   }
   protected override render() {
-    const s = this.settings, count = precipitationCount(s)
+    const s = this.settings.weatherCycle && this.meter.shown && this.readTime
+      ? weatherFrame(this.settings, this.readTime()) : this.settings
+    const count = precipitationCount(s)
     const name = this.station?.split(' · ')[0] ?? s.region
+    const place = this.sceneName || s.region
     const type = s.weather === 'Clear' ? 'Clear' : count ? s.weather : 'Dry'
     return html`
+      <header>
+        <svg class="emblem" viewBox="0 0 92 72" aria-hidden="true">
+          <defs>
+            <linearGradient id="water" x2="0" y2="1">
+              <stop stop-color="#fff"/><stop offset=".52" stop-color="#55dfff"/><stop offset="1" stop-color="#1472ff"/>
+            </linearGradient>
+            <clipPath id="frame"><rect x="5" y="5" width="82" height="62" rx="10"/></clipPath>
+          </defs>
+          <g clip-path="url(#frame)">
+            <circle cx="58" cy="24" r="14" fill="#ffcf47"/>
+            <path d="M-2 33 17 17 33 28 48 24 55 37 68 33 79 20 98 32V70H-2Z" fill="#0c1255"/>
+            <path d="M0 27H41Q56 26 56 37T65 48H84L95 68H7V48H19L26 33H0Z" fill="url(#water)"/>
+            <path d="M0 30H31C36 37 28 47 25 52L23 64H0ZM41 29Q51 29 51 38T56 52H49T44 46Z" fill="#1f50ca"/>
+            <path d="M0 28H36Q43 28 41 42T36 57M45 28Q53 30 53 41T61 52H89M34 32Q34 40 28 50M6 61H68M51 65H86"
+              fill="none" stroke="#f2ffff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M2 57H15Q17 47 24 54 31 44 38 53 45 48 48 55 54 51 57 57H74" fill="#defbff"/>
+          </g>
+        </svg>
+        <div class="title"><h1>Local Forecast</h1><div title=${place}>${place}</div></div>
+        <div class="clock" data-tip="Elapsed simulation time.">
+          <time></time><span>${this.running ? 'Scene' : 'Paused'}</span>
+        </div>
+      </header>
       <div class="broadcast">
         <div class="bulletin">
           <h2>Current Conditions</h2>
-          <div class="place" title=${name}>${name}</div>
           <div class="weather">
-            ${symbol(s, count)}
-            <div><strong>${type}</strong>
-              <span data-tip="Number of falling particles across the full scene.">${count
+            ${guard([s.weather, !!count, s.lightning > 0, s.fluff, s.slant], () => symbol(s, count))}
+            <div class="reading">
+              <strong>${type}</strong>
+              <span class="place" title=${name}>${name}</span>
+              <span class="count" data-tip="Number of falling particles across the scene.">${count
                 ? `${count.toLocaleString('en-US')} particles` : s.weather === 'Clear' ? 'No precipitation' : 'Intensity 0%'}</span>
             </div>
           </div>
         </div>
-        <div class="panorama">
-          <canvas role="img" aria-label=${`${name}, ${type}. Windsock shows crosswind.${s.lightning ? ' Lightning enabled.' : ''}`}></canvas>
-          <span class="clock" data-tip="Elapsed simulation time in minutes and seconds.">
-            ${this.running ? 'Scene' : 'Paused'} <time></time>
-          </span>
-        </div>
+        <slot></slot>
       </div>
       <dl>
         <div data-tip="Crosswind at the scene origin, including the current gust."><dt>Wind now</dt><dd class="wind"></dd></div>
@@ -148,7 +167,7 @@ class ForecastScreen extends LitElement {
           </div>` : html`
           <div><dt>Mist</dt><dd>${Math.round(s.mist)}%</dd></div>
           <div><dt>Wetness</dt><dd>${Math.round(s.wetness)}%</dd></div>`}
-        <div data-tip="Expected impacts per second from rain or hail, using the pool simulation.">
+        <div data-tip="Expected pool impacts per second. Snow falls more slowly and lands more softly than rain or hail.">
           <dt>Pool hits</dt><dd>${Number(rainStrikes(s, 1).toFixed(1))}/s</dd>
         </div>
       </dl>`

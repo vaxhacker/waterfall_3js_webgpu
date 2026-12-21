@@ -1,6 +1,7 @@
 // Run this group in its own Node process so bundled scenes, geometry and
 // module caches are released before the next suite starts.
 import './weather-regions.test.mjs'
+import './forecast-cycle.test.mjs'
 import './weather-field.test.mjs'
 import './flood.test.mjs'
 import './designer.test.mjs'
@@ -50,6 +51,7 @@ import './lens-contacts.test.mjs'
 import './water-light.test.mjs'
 import './foam.test.mjs'
 import './pond.test.mjs'
+import './frog-landing.test.mjs'
 import './impact-level.test.mjs'
 import './mercury-impact.test.mjs'
 import './ribbon-edges.test.mjs'

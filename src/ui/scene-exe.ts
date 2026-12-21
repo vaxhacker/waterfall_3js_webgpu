@@ -23,8 +23,11 @@ const badge = html`<svg width="79" height="55" viewBox="0 0 79 55" aria-hidden="
     <rect x="9" width="63" height="49"/>
     ${[18, 22, 26, 30, 34, 38].map((y, i) => svg`<rect x="9" y=${y} width="64" height=${1 + i * .37} fill="#251349"/>`)}
   </g>
-  <path d="M1 52 23 24 34 36 49 15 78 52Z" fill="#1e1455" stroke="#74efff" stroke-width="2"/>
+  <path d="M1 52 23 24 30 32H43L51 15 78 52Z" fill="#1e1455" stroke="#74efff" stroke-width="2"/>
   <path d="M1 52 30 46 23 24 16 49 30 46 34 36 48 50 49 15 68 50 59 29 48 50 30 46 23 24M8 43 28 39M40 29 57 34 73 46M33 39 48 34 60 46 78 52" fill="none" stroke="#bc6ffd"/>
+  <path d="M29 32H43Q40 44 51 50L63 55H10L22 49Q33 43 29 32Z" fill="#331272"/>
+  <path d="M27 32H44M28 35H42M28 39H42M26 44H44M22 49H50M13 54H60" stroke="#e675ff" fill="none"/>
+  <path d="M28 32Q31 50 12 54M33 32Q35 47 27 54M38 32Q37 47 42 54M43 32Q40 50 59 54" stroke="#82faff" stroke-width="1.4" fill="none"/>
 </svg>`
 
 export class SceneExe extends PostPanel {

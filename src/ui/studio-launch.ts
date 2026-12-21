@@ -69,6 +69,9 @@ export class StudioLaunch extends LitElement {
       this.strength = Math.max(...this.bins)
       this.requestUpdate()
     },
+    // Coverage can stop the clock without a Lit render. Retire the
+    // spectrum's small compositor layer when the button disappears.
+    () => { if (this.isConnected && !this.meter.shown) this.requestUpdate() },
   )
   override connectedCallback() {
     super.connectedCallback()

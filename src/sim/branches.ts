@@ -1,5 +1,6 @@
-import { gustAtOrigin, rainStrikes } from './weather-input'
+import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
 import { riverFlow } from './discharge'
+import { forecastSample } from './forecast-cycle'
 import { growthAt } from './growth'
 import { hasMacroRoute } from './macro-dials'
 import type { Simulation } from './dynamics'
@@ -165,7 +166,10 @@ export function waterAffinity(x: number, y: number, z: number) {
 }
 
 export function rainSoak(s: Settings) {
-  return s.branchPulse * clamp(rainStrikes(s, 1) / 96)
+  // Dry snow collects on the canopy. Thaw reaches the soil through
+  // the same retained wetness used for rock and masonry shading.
+  const liquid = liquidFraction(s)
+  return s.branchPulse * clamp(rainStrikes(s, 1) * liquid / 96)
 }
 
 export function branchMist(s: Settings) {
@@ -215,6 +219,7 @@ export function branchFrame(s: Settings, sim: Clock, frame: Float32Array) {
   const dry = branchDrying(s, sim.time)
   const mist = branchMist(s)
   const rain = rainSoak(s)
+  const retained = forecastSample(s)?.moisture ?? 0
   const limit = Math.min(branchBudget(s), sites.length)
   for (let i = 0; i < limit; i++) {
     const p = sites[i]!
@@ -230,7 +235,7 @@ export function branchFrame(s: Settings, sim: Clock, frame: Float32Array) {
     const progress = smooth(clamp((age - delay) / (1 - width)))
     const exposure = sy > 0 ? clamp(s.sunlight * (p.nx * sx + p.ny * sy + p.nz * sz)) : 0
     const damp = waterAffinity(p.x, p.y, p.z) * (0.44 + 0.56 * mist)
-    const water = clamp(s.wetness * 0.01 * (0.53 + 0.72 * damp) - 0.23 * exposure - dry)
+    const water = clamp(s.wetness * 0.01 * (0.53 + 0.72 * damp + .47 * retained) - 0.23 * exposure - dry)
     const pulse = rain + (s.branchPulse ? s.branchPulse * soak(p, s, sim.time, sim.rings) : 0)
     const supply = s.branchForks * (1 - s.branchThirst * (1 - water) + pulse)
     frame[2 * i] = (p.depth + 0.9) * Math.min(s.vineReach, progress)

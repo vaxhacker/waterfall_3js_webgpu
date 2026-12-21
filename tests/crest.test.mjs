@@ -60,6 +60,15 @@ if (process.env.CASCADE_DAWN) {
           let back=sampleCrest(underside,select(5u,1u,g.plunging.z>0.));
           let free=sampleCrest(top+n+1u,0u);
           let x=outer.coords.x;
+          // Sample the complete flight with the same constants as the
+          // rendered crest. Compare two lanes at one liquid depth.
+          let t=f32(id.x)/f32(n);
+          let section=waterSection(t,10.5);
+          let chord=sectionChord(x)*fallingDepth(t,section,10.5);
+          let clear=corePath(t,chord,section.y,.65*t,.83*t,0.);
+          let foam=corePath(t,chord,section.y,.65*t,.83*t,1.);
+          let deeper=corePath(t,2.*chord,section.y,.65*t,.83*t,0.);
+          points[(n+1u)*4u+id.x]=vec4f(clear,foam.y,deeper.y);
           points[id.x*4u]=vec4f(outer.world,outer.coords.z);
           points[id.x*4u+1u]=vec4f(back.world,length(depthOffset(0.,x,10.5,false,2.)));
           points[id.x*4u+2u]=vec4f(free.world,free.coords.z);
@@ -71,6 +80,12 @@ if (process.env.CASCADE_DAWN) {
             let drip=17u*12u*6u;
             let diameter=distance(sampleIce(drip,id.x).p,sampleIce(drip+36u,id.x).p);
             points[id.x*4u+3u]=vec4f(sampleIce(18u,id.x).p-water,diameter);
+          }else if(g.ice.x>0. && id.x<108u){
+            // Measure both axes of the fifth ring, below the bend.
+            let k=5u*72u;
+            let width=distance(sampleIce(k,id.x).p,sampleIce(k+36u,id.x).p);
+            let depth=distance(sampleIce(k+18u,id.x).p,sampleIce(k+54u,id.x).p);
+            points[id.x*4u+3u]=vec4f(width,depth,sampleIce(k,id.x).info.z,0.);
           }else if(id.x==0u && river){
             let atLip=riverTravel(0.,0.);
             let spacing=(riverTravel(.001,0.)-atLip)*1000.;
@@ -95,7 +110,7 @@ if (process.env.CASCADE_DAWN) {
         layout: 'auto',
         compute: { module: device.createShaderModule({ code }), entryPoint: 'checkCrest' },
       })
-      const bytes = 16 * 4 * 153
+      const bytes = 16 * 5 * 153
       const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
       const outputBuffer = device.createBuffer({ size: bytes, usage: B.STORAGE | B.COPY_SRC })
       const readback = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
@@ -120,10 +135,12 @@ if (process.env.CASCADE_DAWN) {
         [true, 'Curtain', 'High', 88, 1, 62, 1],
         [true, 'Victoria', 'High', 88, 0],
         [false, 'Natural', 'Ultra', 152, 1],
+        [false, 'Curtain', 'Ultra', 152, 1, 52, 0],
         [false, 'Corkscrew', 'High', 88, -1],
       ]) {
         const state = { ...s, riverEnabled, waterfallShape, quality, fallDirection, freeze, iceDrip, jetBulk: 2.4 }
         if (riverEnabled && fallDirection === 1) Object.assign(state, { riverLinked: false, riverVelocity: 5 })
+        if (freeze && !riverEnabled) Object.assign(state, { icicles: 1.95, iceRidge: 2.04 })
         audit.log.uniforms.length = 0
         renderer.render(output, rig, sim, state, 0)
         device.queue.writeBuffer(globalsBuffer, 0, audit.log.uniforms.find((u) => u.length === globalsLength))
@@ -145,10 +162,17 @@ if (process.env.CASCADE_DAWN) {
             assert.ok(Math.abs(crossing / travel - 1) < 0.02, 'match speeds through the turn')
           }
         }
-        let widestDrop = 0
+        let widestDrop = 0, shoulders = 0
         for (let i = 0; i <= n; i++) {
           const [x, y, z, t, bx, by, bz, shift, , fy, , ft, ix, iy, iz, drip] = out.subarray(16 * i, 16 * i + 16)
           const where = JSON.stringify({ riverEnabled, waterfallShape, quality, i, x, y, z, bx, by, bz, shift, fy })
+          const [depth, clear, foam, deeper] = out.subarray(16 * (n + 1) + 4 * i)
+          assert.ok(depth >= 0 && depth <= 0.941 && clear <= 1, where)
+          assert.ok(foam >= 0 && foam <= clear && deeper >= 0 && deeper <= clear, where)
+          if (i === 0 || i === n) assert.equal(depth, 0, 'the two edges pinch closed')
+          if (i === 0) assert.equal(clear, 1, 'the clear head admits the background')
+          if (i === n / 2) assert.ok(depth > 0 && clear > foam && clear > deeper, 'air and path length reduce transmission')
+          if (i === n) assert.equal(clear, 0, 'the plunge plume takes over at impact')
           assert.ok(t === 0 && ft > 0 && ft < 0.1, where)
           assert.ok(shift < 1e-6 && Math.abs(y - fy) < 0.15, where)
           assert.ok(Math.hypot(x - bx, z - bz) < 1e-4 && by <= y + 1e-5, where)
@@ -159,11 +183,14 @@ if (process.env.CASCADE_DAWN) {
             assert.ok(iz < 2e-5, 'free flight residual ' + iz + ' m, ' + where)
             assert.ok(drip > .12, 'finer spray should drift farther in the same airflow, ' + where)
           }
-          if (freeze && i < 108) {
+          if (freeze && !riverEnabled && i < 108) {
+            if (iz > 2 && ix > .26 && iy > 1.18 * ix) shoulders++
+          } else if (freeze && i < 108) {
             assert.ok(Math.abs(ix) < 1e-4 && iy < 0 && iz < 0, where)
             widestDrop = Math.max(widestDrop, drip)
           }
         }
+        if (freeze && !riverEnabled) assert.ok(shoulders >= 6, 'broad shoulders have depth behind the crest')
         if (freeze === 100 || !iceDrip) assert.equal(widestDrop, 0, 'dry tips shed no geometry')
         else if (freeze) assert.ok(widestDrop > 0, 'partially frozen tips can still drip')
         readback.unmap()

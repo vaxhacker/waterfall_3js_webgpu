@@ -15,7 +15,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-[See the new macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
+[Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 

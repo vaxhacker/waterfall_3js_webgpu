@@ -115,6 +115,29 @@ export async function inspectDesktopInk(fixture, page) {
     ['apps', menu.trigger],
   ]
   const themeName = 'Atari ST'
+  const editor = [
+    ['caption',panel.locator('h2 .handle').first()],
+    ['group',panel.locator('#display')],
+    ['theme',theme],
+    ['value',panel.getByRole('button',{name:'Edit value · Glass hue',exact:true})],
+    ['label',panel.locator('.colors flow-slider label').first()],
+    ['sample',panel.locator('.sample input')],
+  ]
+  const nativeLists = await page.evaluate(() =>
+    CSS.supports('appearance: base-select') && CSS.supports('selector(select::picker(select))'),
+  )
+  const check = ['DOS ASCII','Windows 3.11','Windows 98','Windows Me','Windows XP','Windows 7','Windows 11',themeName]
+  for (const name of check) {
+    await theme.selectOption(name)
+    await page.mouse.move(1,1)
+    await read('Display ' + name,editor)
+    if (!nativeLists) continue
+    await theme.click()
+    await page.mouse.move(1,1)
+    await read('List ' + name,[['choice',theme.locator('option:checked')]])
+    await page.keyboard.press('Escape')
+    assert.equal(await theme.inputValue(),name)
+  }
   await theme.selectOption(themeName)
   await page.mouse.move(1, 1)
   assert.ok(await restore.isDisabled())

@@ -3,6 +3,30 @@ fn plungeRing(delta:vec2f,feed:f32,t:f32)->f32{
   let impact=length(delta*vec2f(1.17,g.impactAxis.z));
   return g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
 }
+// A frog presses a trough behind an expanding crest. Both pool vertices
+// and the floating leaf sample the height and its analytic xz gradient.
+// Keep the pulse broad enough for the current water grid. It never uses
+// a pour or tap slot and has no history to reconstruct after a seek.
+fn frogLanding(d:vec2f,body:f32,pulse:f32,pad:bool)->vec3f{
+  let age=(1.-pulse)*1.08;
+  let speed=(.835+.8*body)*sqrt(g.physics.x/9.81);
+  let radius=speed*age;
+  let width=max(.184+.25*body,1.68*g.pool.x/g.detail.x);
+  let core=.001296;
+  let r2=dot(d,d)+core;
+  if(r2>=(radius+width)*(radius+width)){return vec3f(0.);}
+  let r=sqrt(r2);
+  let u=(r-radius)/width;
+  let bell=max(0.,1.-u*u);
+  // Differentiate -0.5 * |d|^2 * bell^4 radially and divide by
+  // |d|. The annulus displaces zero net volume on an open surface.
+  // A rounded 36 mm core keeps its normal finite at the impact site.
+  let strength=select(.101,.079,pad)*body*smoothstep(0.,.061,age)*pulse*pulse/(1.+4.*radius/width);
+  let v=dot(d,d)/(r*width);
+  let height=bell*(4.*v*u-bell);
+  let slope=4.*(bell*(v+u*(3.+core/r2))-6.*v*u*u)/(r*width);
+  return vec3f(height,slope*d)*(strength*bell*bell);
+}
 fn impactWakes(coord:vec2f,t:f32)->vec3f{
   var wake=vec3f(0.);
   for(var j=0;j<8;j++){
@@ -21,6 +45,16 @@ fn impactWakes(coord:vec2f,t:f32)->vec3f{
       let height=sin(phase)+echo*sin(phase*.53-2.*age);
       let slopeAt=k*(cos(phase)+.53*echo*cos(phase*.53-2.*age))-6.8*g.wakeWave.x*path*height;
       wake+=vec3f(height,slopeAt*d*vec2f(1./g.wakeWave.z,1.)/radius)*magnitude;
+    }
+  }
+  if(g.pondLife.z>0.){
+    for(var i=0u;i<u32(g.pondLife.z);i++){
+      let pulse=g.pondLeaps[i].w;
+      if(pulse==0.){continue;}
+      let site=select(i,i+6u,pulse<0.);
+      let root=g.pondSites[site];
+      let body=frogLength(g.pondSites[i].w);
+      wake+=frogLanding(coord-root.xy,body,abs(pulse),site<u32(g.pondLife.x))*(1.-g.ice.x);
     }
   }
   return wake;

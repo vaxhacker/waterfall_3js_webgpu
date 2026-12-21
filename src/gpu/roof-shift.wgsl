@@ -205,3 +205,36 @@ fn roofContact(point:vec3f)->f32{
   }
   return gradeSample(vec4f(atmospheric(p,c),41.),Z_PROPS,p.y,0.,v.info.z,v.pos.xy);
 }
+
+// A conductor is often less than a pixel across. Keep a narrow fringe
+// around each edge for coverage against the sky and the distant ridge.
+struct ConductorPoint {
+  @builtin(position) pos:vec4f,
+  @location(0) world:vec3f,
+  @location(1) side:vec3f,
+  @location(2) size:vec2f,
+}
+@vertex fn conductorVS(v:Geometry)->ConductorPoint{
+  let p=warp(v.p);
+  let view=normalize(scenePoint(g.eye.xyz)-p);
+  let axis=cross(view,v.n);
+  let side=axis/max(length(axis),.00001);
+  let pixel=max(.0001,stationPixel(scenePoint(p)));
+  let distance=v.kind.y*(v.kind.x+1.4*pixel);
+  return ConductorPoint(clip(p+side*distance),p,side,vec2f(distance,v.kind.x));
+}
+@fragment fn conductorFS(v:ConductorPoint)->ZonePixel{
+  let p=v.world;
+  let d=v.size.x;
+  let pixel=max(.0001,length(vec2f(dpdx(d),dpdy(d)))*g.sampling.x);
+  let coverage=stationWire(d,2.*v.size.y,pixel*1.12);
+  let view=normalize(scenePoint(g.eye.xyz)-p);
+  let edge=clamp(d/max(v.size.y,pixel),-.96,.96);
+  let n=normalize(v.side*edge+view*sqrt(1.-edge*edge));
+  let steel=vec3f(.052,.075,.086);
+  let sun=lightColor()*shadow(p);
+  let light=skyTint()*g.ambient.x*(.2+.16*n.y)+sun*.31*sat(dot(n,g.sun.xyz));
+  let c=steel*light+sun*.21*ggx(n,view,.56,.044)+rig(p,n,view,steel,.56);
+  let color=atmospheric(p,gradeTarget(c,g.stoneGrade));
+  return gradeSample(vec4f(color,coverage),Z_STONE,p.y,0.,0.,v.pos.xy);
+}

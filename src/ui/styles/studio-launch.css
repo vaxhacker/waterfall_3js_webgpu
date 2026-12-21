@@ -60,6 +60,8 @@ kbd {
   :host([kind='simulation']) span {display:none;}
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Updating the spectrum must not repaint the entire glass toolbar. */
+  :host([kind='mixer']) button[style*='--studio-light'] svg { will-change: transform; }
   .level { transition: clip-path 50ms linear; }
 }
 @media (max-width: 1210px) {

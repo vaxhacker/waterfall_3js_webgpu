@@ -1,0 +1,105 @@
+/* Text mode is window chrome, independent of the image filter. The
+   horizontal rules stretch by whole character cells at any panel width. */
+@container style(--desk-chrome: dos) {
+  .glass {
+    --ui-hover: #0006;
+    --ui-muted: var(--desk-pick);
+    --ui-stroke: 1px solid var(--desk-pick);
+    border-color: rgb(255 255 255 / var(--rim));
+    letter-spacing: 0;
+  }
+
+  .glass > header:has(> h2) {
+    --gadget: transparent;
+    --gadget-ink: var(--desk-head-ink);
+    --gadget-shadow: none;
+    background: transparent;
+    padding-inline: 7px;
+  }
+
+  .glass > header .handle {
+    font-family: var(--desk-font);
+    font-weight: bold;
+    text-shadow: none;
+    color: var(--desk-head-ink);
+  }
+
+  .glass > header .handle::before,
+  .glass > header .handle::after {
+    content: '';
+    flex: 1 1 0;
+    height: 4px;
+    border-block: 1px solid var(--desk-face);
+  }
+
+  .glass > header .handle small {
+    color: var(--desk-pick);
+    font-weight: 400;
+    font-family: inherit;
+  }
+
+  .glass > header .handle slot {
+    font-variant-caps: normal;
+  }
+
+  /* Brackets replace only the two frame icons. Keep their full touch area,
+     accessible names and original keyboard/drag behaviour. */
+  .glass > header:has(h2) button.square:is([aria-expanded], [aria-label^="Close "]) {
+    --mark: '[x]';
+    color: var(--desk-head-ink);
+  }
+
+  .glass > header:has(h2) button.square[aria-expanded=true] { --mark: '[-]'; }
+  .glass > header:has(h2) button.square[aria-expanded=false] { --mark: '[+]'; }
+  .glass > header:has(h2) button.square:is([aria-expanded], [aria-label^="Close "]) > svg { display: none; }
+  .glass > header:has(h2) button.square:is([aria-expanded], [aria-label^="Close "])::before {
+    content: var(--mark);
+    display: grid;
+    place-items: center;
+    inset: 5px 0;
+    font: bold 15px/1 var(--desk-font);
+  }
+
+  .glass > header:has(h2) button.square:is([aria-expanded], [aria-label^="Close "]):is(:hover,:focus-visible)::before {
+    background: var(--desk-pick);
+    color: var(--desk-pick-text);
+    outline: 0;
+    filter: none;
+  }
+
+  .glass > header .handle:focus-visible {
+    outline: 1px dashed var(--desk-head-ink);
+    outline-offset: -1px;
+  }
+
+  .glass > nav button {
+    border-radius: var(--desk-corner);
+    transition: none;
+  }
+
+  .glass > nav button[aria-pressed=true] {
+    color: var(--desk-pick-text);
+    background: var(--desk-pick);
+    box-shadow: none;
+  }
+
+  .glass :is(.search, .favorites, .replay) {
+    border-radius: var(--desk-corner);
+    border: 1px solid transparent;
+    background-color: var(--desk-select);
+    color: var(--desk-face);
+  }
+
+  .glass .search:focus-within { border-color: var(--desk-pick); }
+  .glass input[type=search]::placeholder { color: #ccc; font-size: 11px; }
+  .glass :is(.favorites, .replay):enabled:is(:hover, [aria-pressed=true]) {
+    background-color: var(--desk-pick);
+    color: var(--desk-pick-text);
+  }
+}
+
+@media (forced-colors: active) {
+  @container style(--desk-chrome: dos) {
+    .glass > header:has(h2) button.square::before { color: ButtonText; }
+  }
+}

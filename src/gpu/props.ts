@@ -1,5 +1,6 @@
 import type { Simulation } from '../sim/dynamics'
 import { stationRoof } from '../sim/station'
+import { stationConductors } from './station'
 import { roofAccess, roofWorker } from './roof-shift'
 import {monitor} from './monitor'
 import { fixtures } from '../sim/lighting'
@@ -212,6 +213,15 @@ const propCatalog: readonly SceneProp[] = [
     submerged: true,
     instances: (s) => (s.aquarium > 0 ? 3 * Math.round(s.tankShoals) : 0),
     geometry: { vertices: 6 * 20 * (20 + 5 * 3) },
+  },
+  {
+    id: 'switchgear',
+    module: 'landscape',
+    vertex: 'conductorVS',
+    fragment: 'conductorFS',
+    transparent: true,
+    instances: s => stationRoof(s) ? 1 : 0,
+    geometry: { generate: stationConductors },
   },
   {
     id: 'aerator',

@@ -31,6 +31,7 @@ function measure(panel) {
     }
   }
   const sample = root.querySelector('studio-window')
+  check(root.querySelector('.sample input'),'sample text')
   const display = root.querySelector('.screen').getBoundingClientRect()
   const preview = sample.getBoundingClientRect()
   if (preview.left < display.left || preview.top < display.top || preview.right > display.right || preview.bottom > display.bottom)
@@ -55,14 +56,55 @@ function measure(panel) {
       same(a,b,selector,[...paint,'fontFamily','fontWeight','fontSize'])
       if (selector.startsWith('button')) same(a,b,selector,paint,'::before')
     }
-    same(root.querySelector('flow-select').shadowRoot.querySelector('select'),
-      root.querySelector('.sample input'),'input',paint)
+    const picker = root.querySelector('flow-select').shadowRoot
+    same(picker.querySelector('select'),root.querySelector('.sample input'),'input',paint)
+    same(picker.querySelector('.input svg:last-child'),root.querySelector('.sample .input svg'),'arrow',paint)
+    same(picker.querySelector('.input svg:last-child path'),root.querySelector('.sample .input path'),
+      'arrow shape',['d','stroke','fill'])
     same(root.querySelector('.heading .command'),root.querySelector('.sample .command'),'button',paint)
     check(active.shadowRoot.querySelector('#content'),'window body')
   }
   return {
     name:panel.settings.theme, width:panel.clientWidth, height:panel.offsetHeight,
     overflow:panel.scrollWidth-panel.clientWidth, controls:fields.length, problems,
+  }
+}
+
+// A theme preview must not replace the select or steal focus halfway
+// through an edit. Check the actual open list, including the top layer.
+async function checkList(page, theme, folder) {
+  const custom = await page.evaluate(() =>
+    CSS.supports('appearance: base-select') && CSS.supports('selector(select::picker(select))'),
+  )
+  if (!custom) return
+  await theme.selectOption('Windows 95')
+  await theme.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await theme.inputValue(),'Windows 95')
+  await page.keyboard.press('Enter')
+  assert.equal(await theme.inputValue(),'Windows 98')
+  assert.equal(await theme.evaluate(el => el.matches(':focus')),true)
+  for (const [width,height,name] of [[1024,565,'Windows 3.11'],[568,320,'Windows Me'],[270,620,'Atari ST']]) {
+    await page.setViewportSize({width,height})
+    await theme.selectOption(name)
+    await theme.click()
+    const problems = await theme.evaluate(el => {
+      if (!el.matches(':open')) return ['list closed']
+      const selected = el.selectedOptions[0]
+      const row = selected.getBoundingClientRect()
+      const minimum = matchMedia('(pointer:coarse)').matches ? 44 : 24
+      if (row.height < minimum || row.left < 0 || row.right > innerWidth || row.top < 0 || row.bottom > innerHeight)
+        return [selected.value,row.toJSON()]
+      return Array.from(el.options).filter(o => o.scrollWidth > o.clientWidth + 1 ||
+        getComputedStyle(o,'::before').backgroundImage === 'none').map(o => o.value)
+    })
+    assert.deepEqual(problems,[],name)
+    if (folder) await page.screenshot({path:folder+'/list-'+width+'.png'})
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    assert.equal(await theme.inputValue(),name)
+    assert.equal(await theme.evaluate(el => el.matches(':focus')),true)
   }
 }
 
@@ -84,6 +126,9 @@ export async function checkDisplay(fixture, page, proof = false) {
   })
   const initial = await read()
   await menu.trigger.click()
+  await menu.search.fill('Display properties')
+  await menu.dialog.locator('[data-app=interface]').waitFor()
+  await menu.search.clear()
   await menu.dialog.locator('[data-app=interface]').hover()
   const tile = menu.dialog.locator('interface-studio')
   await tile.waitFor()
@@ -98,10 +143,11 @@ export async function checkDisplay(fixture, page, proof = false) {
   const slider = name => panel.getByRole('slider',{name,exact:true})
   const names = await theme.locator('option').allTextContents()
   assert.ok(names.length >= 44)
+  if (proof) await panel.locator('#display').click()
   await page.mouse.move(1,1)
 
   const measurements = [preview]
-  const widths = proof ? [[1440,820],[1024,565],[390,740],[270,620]] : [[1024,565],[270,620]]
+  const widths = proof ? [[1440,820],[1024,565],[390,740],[568,320],[270,620]] : [[1024,565],[270,620]]
   for (const [width,height] of widths) {
     await page.setViewportSize({width,height})
     for (const [i,name] of names.entries()) {
@@ -130,6 +176,7 @@ export async function checkDisplay(fixture, page, proof = false) {
   if (proof) await writeFile(folder+'/measurements.json',JSON.stringify(measurements,null,2))
   const failures = measurements.filter(r=>r.problems.length)
   assert.deepEqual(failures.slice(0,3),[])
+  await checkList(page,theme,proof && folder)
   await page.setViewportSize({width:1440,height:820})
   await theme.selectOption('Windows XP')
   const restore = button('Restore palette')

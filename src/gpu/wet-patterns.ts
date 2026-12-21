@@ -1,5 +1,6 @@
 import { STEP, type Simulation } from '../sim/dynamics'
-import { weatherTypes, type Settings } from '../sim/settings'
+import type { Settings } from '../sim/settings'
+import { surfaceWater } from '../sim/weather-input'
 import { visiblePatterns, type PatternPickup } from '../sim/wet-patterns'
 import type { WaveGrid } from './solver'
 import foamState from './foam-state.wgsl'
@@ -178,7 +179,6 @@ export class WetFilm {
     this.fraction -= whole
     const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8)
     if (plant || pairs) {
-      const weather = weatherTypes.indexOf(s.weather)
       const v = this.values
       v[0] = s.patternDiffuse
       v[1] = s.patternSpread
@@ -187,7 +187,7 @@ export class WetFilm {
       v[4] = s.basin
       v[5] = grid.n
       v[6] = s.wetness / 100
-      v[7] = weather > 0 && weather < 5 ? s.rain / 100 : 0
+      v[7] = surfaceWater(s, sim.airMotion.moisture)
       v[8] = seed
       v[9] = s.patternPulse / 100
       v[10] = s.patternWet / 100

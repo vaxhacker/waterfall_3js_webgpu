@@ -1035,7 +1035,6 @@ export class CascadeLab extends LitElement {
     return html`<instrument-view .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
-      .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
   }
 
@@ -2256,7 +2255,6 @@ export class CascadeLab extends LitElement {
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
-                      .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
                       .rig=${id === 'grip' || id === 'beamz' ? lab.camera : undefined} .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100

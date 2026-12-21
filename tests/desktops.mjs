@@ -85,6 +85,7 @@ export async function verifyDesktops(page) {
       [
         'Amiga Workbench',
         'Atari ST',
+        'DOS ASCII',
         'GEOS 64',
         'Windows 3.1',
         'Windows 3.11',
@@ -98,7 +99,7 @@ export async function verifyDesktops(page) {
       ].includes(theme)
     ) {
       await panel.screenshot({ path: `.cache/desktop/${theme}.png` })
-      if (['Windows 3.11', 'Windows 95', 'Amiga Workbench', 'Lagoon'].includes(theme))
+      if (['Windows 3.11', 'Windows 95', 'Amiga Workbench', 'Lagoon', 'DOS ASCII'].includes(theme))
         await page.screenshot({ path: `.cache/desktop/screen-${theme}.png` })
     }
   }

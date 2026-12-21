@@ -31,6 +31,7 @@ export class RockImpact {
   readonly land = new Float32Array(upper.length * 4)
   // Six points at equal time intervals per lane. The first three w
   // channels are contact time, intercepted fraction and excess delay.
+  // The other three fit the stone between this lane and the next.
   readonly trace = new Float32Array(upper.length * lanes * knots * 4)
   private readonly trail = new Float32Array(49 * 3)
   private readonly previous = new Float32Array(lanes * 4)
@@ -139,6 +140,19 @@ export class RockImpact {
           lane / (lanes - 1) - .5, Math.sqrt(discharge(hit) * mean / 10.5), i)
         if (!delay) continue
         this.trace[i + 7] = cover
+        // Adjacent paths can land on opposite sides of a projecting facet.
+        // Record the intervening ridge at quarter intervals, in the same
+        // oblique projection as the collision field. Ignore dry neighbours.
+        const left = i - knots * 4
+        if (lane && this.trace[left + 7]) {
+          for (let k = 1; k <= 3; k++) {
+            const t = k * .25
+            const px = mix(this.trace[left]!, this.trace[i]!, t)
+            const py = mix(this.trace[left + 1]!, y, t)
+            const pz = mix(this.trace[left + 2]!, this.trace[i + 2]!, t)
+            this.trace[left + 11 + k * 4] = clamp(faceHeight(face, px, pz - py) - py, 0, .26)
+          }
+        }
         // Trapezoid weights, including both sides of a partially wet jet.
         const w = cover * (lane === 0 || lane === lanes - 1 ? .5 : 1) / (lanes - 1)
         const end = i + (knots - 1) * 4

@@ -46,10 +46,29 @@ function valley(c: Ink, w: number, h: number) {
   ridge('#47706b', '72L220 21L265 44L291 40L340 72L365 59L405 92L457 67L472 71L526 41L575 61L622 17L757 69L860 50')
   ridge('#29534f', '46L144 16L200 62L252 48L301 78L355 82L450 146L627 49L667 56L710 31L783 54L860 11')
   ridge('#153c3a', '4L80 22L93 18L137 59L171 58L220 78L250 200H609L640 96L666 81L698 76L757 28L798 38L860 10')
-  c.fillStyle = wash(c, 70, 218, '#ffdda244', '#b7e3cebb', '#bbfdf100')
-  for (const [u, v] of [[137, 59], [164, 59], [213, 78], [669, 81], [686, 80], [754, 40]] as const) {
-    for (let i = 0; i < 4; i++) c.fillRect(u + i * 4.7, v + i * 1.5, i === 0 ? 4 : 1.5, 142)
+  // Steep fluted walls and overlapping sheets catch the rising sun.
+  const curtain = (x: number, y: number, wide: number) => {
+    c.save()
+    c.translate(x, y)
+    c.scale(wide / 48, (210 - y) / 150)
+    c.fillStyle = '#143b39'
+    c.fill(new Path2D('M-32 150V23L-15 7L-6 0H50L58 22L84 116V150Z'))
+    c.fillStyle = wash(c, 0, 150, '#a1bda4', '#537f76', '#5ba09c', '#fdedba')
+    c.fill(new Path2D('M0 0H49Q45 44 51 75T66 149H-15Q5 88 0 0'))
+    c.strokeStyle = '#e1fff1aa'
+    c.lineWidth = 1.3
+    c.stroke(new Path2D('M-6 0H54M2 3Q6 75 0 112M10 43Q12 105 6 138M19 3Q20 32 18 53M30 3L34 135M44 13Q42 81 53 129'))
+    c.fillStyle = '#19443c88'
+    c.fill(new Path2D('M5 2H12L7 55M23 2H28L26 103M45 38Q49 106 55 135L45 102Z'))
+    c.fillStyle = '#e1efc4c0'
+    c.fill(new Path2D('M-34 150Q-25 141 -14 144Q-12 133 2 141Q16 130 22 139Q37 124 47 140Q67 132 71 144Q82 136 96 150Z'))
+    c.restore()
   }
+  curtain(144, 59, 57)
+  curtain(211, 78, 18)
+  curtain(636, 94, 23)
+  curtain(676, 81, 33)
+  curtain(752, 40, 18)
   c.fillStyle = wash(c, 158, 245, '#afcdb800', '#e4d2a58a', '#183739')
   c.fillRect(0, 158, 860, 95)
   c.fillStyle = wash(c, 210, 260, '#498782', '#0b3838', '#051b20')

@@ -171,6 +171,22 @@ export async function checkRack(page) {
     const state = () => mixer.evaluate((el) => el.settings.effectChains)
     const before = await state()
     await checkStripUpdates(mixer)
+    const labels = await mixer.locator('.console mix-strip .owner').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const art = button.querySelector('svg')
+        return {
+          name: button.getAttribute('aria-label'),
+          fits: !!art && art.getBoundingClientRect().width <= button.clientWidth + 0.5,
+          ink: art?.querySelector('path')?.getTotalLength() ?? 0,
+        }
+      }),
+    )
+    assert.ok(labels.length > 20)
+    assert.equal(new Set(labels.map(({name}) => name)).size, labels.length)
+    for (const {name, fits, ink} of labels) {
+      assert.match(name, /^Select .+ channel$/)
+      assert.ok(fits && ink > 25, name)
+    }
     const insert = mixer.locator('rack-device[data-device=Reverb] reverb-device')
     const fixed = mixer.locator('rack-device[data-device=ReturnReverb] reverb-device')
     const read = (key) => mixer.evaluate((el, k) => el.settings[k], key)

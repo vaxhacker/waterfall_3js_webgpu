@@ -11,20 +11,27 @@ const leaf = html`<svg viewBox="0 0 72 76" fill="none" aria-hidden="true">
 </svg>`
 
 // Individually cut silhouettes keep the tree line legible even in a small window.
-const trees = [[14,74,36], [27,74,54], [41,73,47], [61,74,25], [78,75,35], [94,76,42],
-  [197,76,32], [209,76,52], [224,76,45], [245,75,64], [262,75,44], [277,75,30]] as const
-const woodcut = html`<svg class="woodcut" viewBox="0 0 292 92" aria-hidden="true" fill="none" stroke="currentColor">
-  <circle cx="95" cy="32" r="20" fill="#e2924b" stroke="none"/>
+const trees = [[15,74,40],[29,75,61],[43,74,45],[56,74,33],[68,51,34],[82,43,27],[92,40,19],
+  [155,51,23],[180,62,43],[196,69,34],[263,74,56],[276,76,40]] as const
+const woodcut = html`<svg class="woodcut" viewBox="0 0 292 92" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
+  <circle cx="121" cy="29" r="21" fill="#e88c40" stroke="none"/>
   <g stroke="#954119" opacity=".8">
-    ${Array.from({length: 9}, (_, i) => svg`<path d="M96 7v-5" transform=${`rotate(${i*19 - 76} 95 32)`}/>`)}
-    <path d="M39 19H84M68 23h37m-49 4h28m-33-12h16M179 13h46m-53 5h33m-23 5h55"/>
+    ${Array.from({length: 15}, (_, i) => svg`<path d="M121 6V${i%2 ? 3 : 0}" transform=${`rotate(${i*12 - 84} 121 29)`}/>`)}
+    <path d="M42 10h22m14 3h19M38 21h65m-13-4h22M141 21h55m-17-7h22m-48 2h13m28 9h32m10-6h26"/>
   </g>
-  <path d="M2 52L37 37 45 39 78 29 105 44 132 33 165 44 191 33 212 37 236 26 289 55V76H2Z" fill="#edcc91"/>
-  ${[0, 3, 6, 10].map(i => svg`<path transform=${`translate(0 ${i})`} stroke-width=".8"
-    d="M36 50L76 34 105 46 127 39M179 48L191 40 210 44 236 30 275 55"/>`)}
-  <path fill="#76906e" d="M8 56Q81 37 137 60T285 52V71H8Z"/>
-  <path d="M6 63Q84 45 114 62M187 65Q242 58 277 65M37 60L63 59M56 54L87 55" stroke="#fff1c8"/>
-  <path fill="#fff1ce" d="M4 71Q55 59 128 67T284 69L268 78H20Z"/>
+  <path d="M8 51L44 36 63 39 90 25 134 32 163 24 203 43 262 33 285 52V75H8Z" fill="#edcc91"/>
+  <g fill="#76906e">
+    <path d="M26 59L70 38H102L110 29H143L148 34H169L175 46L216 59H275V74H28Z"/>
+    <path d="M35 63L67 49H88V44H102L86 75H37Z"/>
+    <path d="M152 53L171 51V46L197 52V69H155Z"/>
+  </g>
+  <path stroke="#fff1c8" d="M71 46h14m-2-4h15M55 55h28m-13 4h9m72-20h14m-12 6h11m-7 10h12M48 68h28"/>
+  <path fill="currentColor" d="M70 70L78 57 84 56 87 49 96 47 98 37 107 30H145L144 43 152 44 156 58 163 53 172 59 183 57 198 74Z"/>
+  <path d="M17 73Q53 68 84 73H169L217 67 277 74 218 81 120 87 40 80Z" stroke="none" fill="#94b69a"/>
+  <path d="M67 73Q77 64 88 68Q98 63 100 49L102 35Q103 28 111 28H136Q142 28 142 36L144 53Q145 61 152 64Q157 60 163 67Q176 66 180 73Z" fill="#fff3ce"/>
+  <path stroke="#236354" stroke-width="1.5" d="M113 28Q106 28 106 36T101 60M111 39L110 55 105 64M118 28Q115 29 115 38L114 49M122 41L122 60M126 43V56M130 31Q132 43 132 52L135 66M137 37Q137 57 142 60M108 68Q99 62 92 71M151 70Q144 62 136 70"/>
+  <path stroke="#fff1c8" d="M96 50L91 52 90 59 85 60M84 64l8-2M149 50l1 8m11 2l5 4m-57-32h9m16 2h4M91 74h47m10 2h19"/>
+  <g transform="translate(99 8)scale(.88)">
   <g fill="#faf1d4" stroke-width="1.5">
     <path d="M106 71V49L126 35H169L185 49V71Z"/>
     <path d="M154 35V22H161V35M153 22H162"/>
@@ -34,9 +41,10 @@ const woodcut = html`<svg class="woodcut" viewBox="0 0 292 92" aria-hidden="true
   <path d="M149 54H183V69H149Z" fill="currentColor"/>
   <path stroke="#f8c477" stroke-width="4" d="M155 58v6m6-6v6m10-6v6m6-6v6"/>
   <path d="M119 45h9m-8 2h7m-20 8h6m-6 4h6m-6 4h6m-6 4h6m14-12h17m-17 4h17m-17 4h17m-17 4h17M135 54V69M146 49h39m-41-2h38m-41-2h38m-41-2h38m-41-2h38m-41-2h38m-41-2h38M156 20C147 17 159 10 140 11Q123 13 117 6M161 19C173 6 140 9 138 4"/>
+  </g>
   ${trees.map(([x,y,h]) => svg`<path transform=${`translate(${x} ${y})scale(${h/60})`} fill="currentColor"
     d="M0-60L-8-37-4-39-12-23-6-25-16-8-3-10-2 0H2L3-10 16-8 6-25 12-23 4-39 8-37Z"/>`)}
-  <path d="M8 75H284M28 78H127M44 82H115M160 78H258M185 82H239M61 86H160M147 73C113 79 180 80 167 87M132 73Q108 78 128 79"/>
+  <path d="M8 75H73M170 74H284M25 78H90M44 82H87M127 79H258M187 82H239M61 86H113M92 75C128 80 37 80 134 83M157 74Q179 77 142 77M137 86h48m-70-6h-13m18 9h38"/>
 </svg>`
 
 const samples = recipeSwatches(syrups)

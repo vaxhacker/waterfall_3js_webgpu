@@ -217,3 +217,36 @@ button[data-illustrated] svg:first-child {
   :host([frames]) #picker.with-preview { grid-template-rows: minmax(0,1fr); }
   :host([frames]) app-preview { display: none; }
 }
+
+/* Recorded peaks belong in the row, leaving the closed trigger compact. */
+:host([waveforms]) #picker {
+  inline-size: min(330px, 100dvw - 12px);
+  border-radius: 4px;
+  box-shadow: 0 10px 23px #0007;
+}
+:host([waveforms]) [role=option] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 6px;
+  min-height: 50px;
+  font: 600 14px/1.15 Arial, sans-serif;
+  border-radius: 2px;
+}
+:host([waveforms]) [role=option] svg {
+  color: #8ed7b2;
+  background: linear-gradient(transparent 48%,#9feeb13d 48% 52%,transparent 52%), #091611;
+  border-inline: 1px solid #c4f9bc55;
+  width: 100%;
+  max-width: none;
+  height: 32px;
+  padding-block: 1px;
+}
+:host([waveforms]) [role=option][aria-selected=true] {
+  color: #ffca77;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:host([waveforms]) [role=option][aria-selected=true] svg { color: currentColor; }
+@media (forced-colors: active) {
+  :host([waveforms]) [role=option] svg { color: CanvasText; }
+}

@@ -113,6 +113,7 @@ export const choices = {
 
 export const switches = {
   ...gradeSwitches,
+  weatherCycle: 'Repeat storm',
   ...diveSwitches,
   ...orrerySwitches,
   philterBypass: 'Bypass PHiLTER',
@@ -301,7 +302,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ),
   roofWorkers: 'power station substation factory mill rooftop workers people walking crew',
   roofInterval: 'power station substation factory mill rooftop workers walking crew cadence',
-  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop',
+  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop DOS ASCII ANSI BBS VGA text mode terminal',
   ...textureTerms,
   filter: 'PHiLTER video format JPEG GIF Interlaced BBS ANSI CRT Game Boy VHS Halftone DOS VGA',
   look: 'Guild classic Briarfall drawing style animation oils VRML shading',
@@ -393,6 +394,9 @@ const startingControls: Partial<Record<Field, string[]>> = {
   hemp: ['hemp', 'cannabis'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
+  weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],
+  snowCover: ['snowfall', 'settling', 'accumulation', 'snow depth'],
+  stormPhase: ['storm timing', 'forecast offset', 'seek weather'],
   diveEnabled: ['dive', 'waterline camera', 'underwater camera', 'submerge', 'camera dive'],
   diveHeight: ['dive height', 'scrub height', 'camera depth', 'height above water'],
   diveBubbles: ['underwater bubbles', 'dive bubbles'],

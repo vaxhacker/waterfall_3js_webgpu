@@ -74,6 +74,11 @@ export function hempUniforms(s: Settings) {
 
 const turn = Math.PI * 2
 const spiral = 2.399963
+const section = (sides: number) => Array.from({ length: sides }, (_, j) => {
+  const theta = turn * j / sides
+  return { theta, c: Math.cos(theta), s: Math.sin(theta) }
+})
+const stemRings = { 3: section(3), 6: section(6) }
 const step = (p: Point, angle: number, reach: number, rise: number): Point =>
   [p[0] + Math.cos(angle) * reach, p[1] + rise, p[2] + Math.sin(angle) * reach]
 
@@ -108,27 +113,33 @@ function flower(
   for (let i = 0; i <= layers; i++) {
     const t = i / layers
     const pos = centre(t)
-    const band = radius * Math.sin(Math.PI * t) ** 0.4 *
-      (1.02 - 0.51 * t + 0.082 * Math.sin(18 * t + angle) + 0.025 * Math.sin(32 * t - angle))
+    const band = radius * Math.sin(Math.PI * t) ** 0.51 *
+      (0.91 - 0.36 * t + 0.055 * Math.sin(18 * t + angle) + 0.033 * Math.sin(32 * t - angle))
     const ring: Point[] = []
     const raised: number[] = []
     for (let j = 0; j < sides; j++) {
       const a = angle + turn * (j + 0.36 * i + 0.136 * Math.sin(i * 4.72 + j * 1.92)) / sides
-      const curl = 0.099 * Math.cos(1.98 * a + 8 * t) + 0.076 * Math.sin(a * 3.34 + i * 1.13)
+      const curl = 0.093 * Math.cos(1.98 * a + 8 * t) + 0.062 * Math.sin(a * 3.34 + i * 1.13)
       const shoulder = (i + 2 * j) % 3 === 0
       const rise = (0.24 * Math.sin(7.1 * a + i) + (shoulder ? 0.15 : -0.04)) * length / layers
-      const p = i === 0 || i === layers ? pos : step(pos, a, band * ((shoulder ? 1.126 : 0.96) + curl), rise)
+      const p = i === 0 || i === layers ? pos : step(pos, a, band * ((shoulder ? 1.07 : 0.9) + curl), rise)
       ring.push(p)
-      raised.push(i === layers ? 1 : +(i > 0 && (shoulder || curl > 0.13)))
-      if (shoulder && !preview && i > 1 && i < layers) {
-        const reach = (0.018 + 0.096 * radius) * (1.11 - 0.27 * t)
-        filament(p, a, reach, 1)
-        if (central && j < 3 && i % 2 === 0) filament(p, a, reach * 0.78, -1)
-      }
+      raised.push(i === layers ? 1 : +(i > 0 && ((preview && shoulder) || curl > 0.13)))
     }
     if (i) for (let j = 0; j < sides; j++) {
       const k = (j + 1) % sides
-      if (i > 1) face(last[j]!, last[k]!, ring[j]!, shades[j], shades[k], raised[j])
+      if (!preview && i > 1 && i < layers && (i + 2 * j) % 3 === 0) {
+        // Split a single face around a lifted point. Its neighbours keep
+        // their exact shared edges as the cluster opens in the shader.
+        const a = angle + turn * (j + 0.36 * i + 0.21 * Math.sin(1.97 * j + i)) / sides
+        const crest = step(ring[j]!, a, radius * (0.117 + 0.058 * Math.cos(5 * a)), length * 0.015)
+        face(last[j]!, last[k]!, crest, shades[j], shades[k], 1)
+        face(last[k]!, ring[j]!, crest, shades[k], raised[j], 1)
+        face(ring[j]!, last[j]!, crest, raised[j], shades[j], 1)
+        const reach = (0.012 + 0.097 * radius) * (1.08 - 0.2 * t)
+        filament(crest, a, reach, i % 2 ? -1 : 1)
+        if (central && j < 3 && i % 2 === 0) filament(crest, a, reach * 0.78, -1)
+      } else if (i > 1) face(last[j]!, last[k]!, ring[j]!, shades[j], shades[k], raised[j])
       if (i < layers) face(last[k]!, ring[k]!, ring[j]!, shades[k], raised[k], raised[j])
     }
     last = ring
@@ -147,8 +158,8 @@ function flower(
     return (7 << 21) | (x << 14) | (y << 7) | z
   }
   function smallLeaf(root: Point, a: number, t: number) {
-    const l = (0.148 + 0.026 * Math.sin(2.6 * a)) * (1 - t * 0.5)
-    const rise = -0.06 + 0.33 * Math.cos(2.45 * a) + 0.79 * t
+    const l = (0.143 + 0.031 * Math.sin(2.6 * a)) * (1 - t * 0.48)
+    const rise = 0.13 + 0.32 * Math.cos(2.45 * a) + 0.73 * t
     const roll = 0.12 * Math.sin(a * 6.1)
     const angle = a + 0.3 * Math.sin(4 * a)
     const arc = (u: number) => step(root, a + (angle - a) * u, l * u, l * (rise + 0.48 * (1 - u)) * u)
@@ -172,21 +183,19 @@ function flower(
     }
   }
   function filament(fold: Point, a: number, scale: number, hand: number) {
-    const theta = a + hand * (0.74 + 0.42 * Math.sin(2.3 * a))
-    const length = scale * (0.82 + 0.36 * Math.sin(a * 6.13 + hand))
-    const bend = 0.4 * Math.cos(2.9 * a)
-    const p = step(fold, theta, length * 0.39, length * 0.48)
-    const q = step(p, theta + hand * 0.36, length * 0.34, length * (0.34 + 0.53 * bend))
-    const end = step(q, theta + hand * 0.81, length * 0.29, length * (0.17 + bend))
+    // Reinvest the two innermost triangles of each filament in its
+    // supporting bract. Vary the bend and roll to catch edge light.
+    const theta = a + hand * (0.64 + 0.52 * Math.sin(2.3 * a))
+    const length = scale * (0.84 + 0.31 * Math.sin(a * 6.13 + hand))
+    const bend = 0.6 * Math.cos(2.9 * a)
+    const p = step(fold, theta, length * 0.56, length * 0.6)
+    const end = step(p, theta + hand * 0.91, length * 0.57, length * (0.46 + bend))
     const side = theta + Math.PI / 2
-    const start = step(fold, side, 0.00191, 0)
-    const b = step(p, side, 0.00157, 0)
-    const c = step(q, side + hand * 0.36, 0.00109, 0.00031)
+    const start = step(fold, side, 0.0023, 0)
+    const b = step(p, side + hand * 0.54, 0.00141, 0.00037)
     face(fold, start, b, 2)
     face(fold, b, p, 2)
-    face(p, b, c, 2)
-    face(p, c, q, 2)
-    face(q, c, end, 2)
+    face(p, b, end, 2)
   }
   const count = preview ? 3 : central ? 22 : 7
   for (let i = 0; i < count; i++) {
@@ -207,28 +216,51 @@ export function hempPlant(
   const tierCount = 8
 
   // Tube rings meet the moving branch joints exactly, including preview.
-  function stalk(joints: Point[], width: number, sides: number, petiole?: number) {
+  function stalk(joints: Point[], width: number, sides: 3 | 6, petiole?: number) {
+    const main = joints[0] === root
+    const taper = petiole === undefined ? 0.74 : 0.36
     let last: Point[] = []
-    const code = (i: number, j: number) =>
-      (Math.round(24 * i / (joints.length - 1)) << 18) + (3 << 16) +
-      ((Math.round(64 * j / sides) & 63) << 10) + 21
+    let codes: number[] = []
     for (let i = 0; i < joints.length; i++) {
-      const taper = petiole === undefined ? 0.74 : 0.36
-      const r = width * (1 - taper * i / (joints.length - 1))
-      const ring = Array.from({ length: sides }, (_, j) => {
-        const theta = turn * j / sides
-        // A flat petiole disappears edge-on and leaves a floating fan.
-        if (petiole !== undefined)
-          return step(joints[i]!, petiole + Math.PI / 2, r * Math.cos(theta), r * Math.sin(theta))
+      const station = i / (joints.length - 1)
+      const before = joints[Math.max(0, i - 1)]!
+      const after = joints[Math.min(i + 1, joints.length - 1)]!
+      const dx = after[0] - before[0], dy = after[1] - before[1], dz = after[2] - before[2]
+      const rise = petiole === undefined ? 0 : dy / Math.hypot(dx, dz)
+      const base = main && i === 1
+      const r = width * (main && i === 2 ? 1.08 : 1 - taper * station)
+      const shade = main && i < 2 ? 16 : 21
+      const code = (Math.round(24 * station) << 18) | (3 << 16) | shade
+      const next: number[] = []
+      const ring = stemRings[sides].map(({ theta, c, s }, j) => {
+        // The five width bits are free on stems. Store the elevation
+        // of the normal perpendicular to this joint's actual tangent.
+        if (petiole !== undefined) {
+          // Opposite ends of the same short tube share a tangent.
+          if (i) next.push(codes[j]! | code)
+          else {
+            const azimuth = petiole + Math.atan2(c, -s * rise)
+            const elevation = 16 + Math.round(15 * s / Math.sqrt(1 + s * s * rise * rise))
+            next.push(code | ((Math.round(64 * azimuth / turn) & 63) << 10) | (elevation << 5))
+          }
+          return step(joints[i]!, petiole + Math.PI / 2, r * c, r * s)
+        }
+        const slope = base ? 0.48 : -(c * dx + s * dz) / Math.max(0.0001, dy)
+        const elevation = 16 + Math.round(15 * slope / Math.sqrt(1 + slope * slope))
+        next.push(code | (Math.round(64 * j / sides) << 10) | (elevation << 5))
+        if (base) {
+          const lobe = Math.cos(3 * theta + phase) + 0.37 * Math.sin(theta + phase)
+          return step(joints[i]!, theta, width * (1.86 + 0.62 * lobe), -0.008 * lobe)
+        }
         return step(joints[i]!, theta, r, 0)
       })
       if (i) for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides
-        const a = code(i - 1, j), b = code(i, j), c = code(i - 1, k)
-        tri(last[j]!, ring[j]!, last[k]!, mat, [a, b, c])
-        tri(ring[j]!, ring[k]!, last[k]!, mat, [b, code(i, k), c])
+        tri(last[j]!, ring[j]!, last[k]!, mat, [codes[j]!, next[j]!, codes[k]!])
+        tri(ring[j]!, ring[k]!, last[k]!, mat, [next[j]!, next[k]!, codes[k]!])
       }
       last = ring
+      codes = next
     }
   }
 
@@ -253,7 +285,9 @@ export function hempPlant(
       const segments = preview || side || fraction === 1 ? 4 : k === 0 ? 8 : 6
       const pitch = incline * Math.cos(turn) + lean * Math.sin(turn) - 0.11 * fraction
       const width = shape.width * ratio ** 0.79 * (side || t >= 0.83 ? 0.82 : 1)
-      blade(palm, a + turn, l, l * pitch, width, mat, 1, 0.6 * l, segments, true)
+      const axis = a + turn
+      const bow = 0.6 + 0.16 * Math.sin(2 * axis)
+      blade(palm, axis, l, l * pitch, width, mat, 1, bow * l, segments, true)
     }
   }
 
@@ -264,7 +298,11 @@ export function hempPlant(
     const joint = step(root, phase + t * 1.5, level * level * 0.057, level * height)
     trunk.push(joint)
   }
-  stalk(trunk, 0.016, preview ? 3 : 6)
+  // The bank contact sits 74 mm above the shared anchor. Spread a
+  // scalloped collar there and close it back into the buried stalk.
+  const collar: Point = [root[0], root[1] + 0.075, root[2]]
+  const neck: Point = [root[0], root[1] + Math.min(0.124, height * shape.start * 0.84), root[2]]
+  stalk([root, collar, neck, ...trunk.slice(1)], 0.016, preview ? 3 : 6)
   for (let i = 0; i < tierCount; i++)
     fan(trunk[i + 1]!, phase + spiral * i, i / tierCount, false)
   fan(trunk[tierCount]!, phase + 0.94, 0.76, true)

@@ -41,13 +41,13 @@ fn pondContact(p:vec2f,pixel:f32)->vec4f{
       result.z=max(result.z,.49*(1.-smoothstep(.05,1.3,dot(d,d)/(radius*radius))));
     }
   }
-  // An expanding crest leaves each landing site. This is a local normal
-  // response and never spends one of the eight simulation wake slots.
-  for(var i=0u;i<u32(g.pondLife.z);i++){
+  // The landing itself is in impactWakes. Only unsupported frogs
+  // need the fine meniscus pass, starting with the first missing leaf.
+  for(var i=u32(max(0.,g.pondLife.x-6.));i<u32(g.pondLife.z);i++){
     let trip=g.pondLeaps[i];
     // Without a supporting leaf the head parts the floating film.
     // A small wave from the throat runs through the meniscus.
-    if(i+6u>=u32(g.pondLife.x)&&abs(trip.z)<.056){
+    if(abs(trip.z)<.056){
       let site=mix(g.pondSites[i],g.pondSites[i+6u],trip.x);
       let afloat=select(trip.x,1.,i>=u32(g.pondLife.x));
       let delta=p-site.xy;
@@ -66,20 +66,6 @@ fn pondContact(p:vec2f,pixel:f32)->vec4f{
         result=vec4f(result.xy+offset,max(result.z,.42*waterline),max(result.w,4.8*waterline));
       }
     }
-    let pulse=trip.w;
-    if(pulse==0.){continue;}
-    let age=1.-abs(pulse);
-    let site=select(i,i+6u,pulse<0.);
-    let root=g.pondSites[site];
-    let d=p-root.xy;
-    let r=max(.001,length(d));
-    let advance=age*(.91+.88*g.pondFrog.x);
-    let path=r-advance;
-    let amplitude=abs(pulse)*smoothstep(.0,.054,age)*(.41+g.pondFrog.x)*g.waves.x;
-    let shape=cos(47.*path)*exp(-64.*path*path);
-    let slope=.37*amplitude*shape*(1.-smoothstep(.022,.12,pixel));
-    result.x+=slope*d.x/r;
-    result.y+=slope*d.y/r;
   }
   return result;
 }

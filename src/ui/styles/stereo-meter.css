@@ -96,9 +96,10 @@
   box-sizing: border-box;
   box-shadow: 0 1px 0 #fff3, 0 -1px 0 #141517;
 }
-/* One small surface per sounding stereo pair. A level change should
-   not force a raster of the surrounding faders and their shadows. */
-:host([vertical]) .rows[data-active] { will-change: transform; }
+/* Keep each sounding pair on a small surface. Horizontal meters also
+   update the adjacent dB readout, which shares the same surface. */
+:host([vertical][data-active]) .rows,
+:host([data-active]:not([vertical])) { will-change: transform; }
 :host([vertical]) .rail {
   width: 5px;
   height: auto;

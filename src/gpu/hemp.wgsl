@@ -40,7 +40,8 @@ fn fanThreshold(lod:f32)->f32{
 
 fn fanNormal(code:u32,t:f32)->vec3f{
   let arm=hempAxis(code);
-  let slope=(f32(code&31u)-16.)/15.+.6*(1.-2.*t);
+  let bow=.6+.32*arm.x*arm.y;
+  let slope=(f32(code&31u)-16.)/15.+bow*(1.-2.*t);
   let roll=dot(arm,vec2f(.38,-.23))*t/g.hemp.x;
   let tilt=(arm*slope+vec2f(-arm.y,arm.x)*roll)*g.grove.x/g.grove.y;
   return normalize(vec3f(-tilt.x,1.,-tilt.y));
@@ -64,21 +65,24 @@ fn fanSurface(leaf:vec3f,scan:vec4f,normal:vec3f,across:vec3f,face:vec3f,view:ve
   let softness=min(.26,exp2(lod)/210.);
   let rib=(1.-smoothstep(.004,thickness+softness,abs(w)))*thickness/(thickness+.47*softness);
   let vein=max(rib,smoothstep(.55,.91,scan.x));
-  let fold=clamp(w*7.,-1.,1.)*(.16+.14*fract(leaf.z));
-  let ripple=(scan.yz-.5)*vec2f(.96,1.03);
+  let fold=clamp(w*7.,-1.,1.)*(.21+.16*fract(leaf.z))*(1.-.56*t*t);
+  let ripple=(scan.yz-.5)*vec2f(1.24,1.36);
   let wax=normalize(blade+across*(fold+mirror*ripple.y)+along*ripple.x);
   let above=dot(wax,view)>0.;
   let n=select(-wax,wax,above);
   let fresh=sat(.31+.22*t+(fract(leaf.z)-.5)*g.living.z*1.69);
-  var pigment=mix(vec3f(.019,.119,.019),vec3f(.098,.228,.029),fresh);
+  var pigment=mix(vec3f(.012,.091,.021),vec3f(.119,.244,.025),fresh);
   let filtered=smoothstep(3.,6.,lod);
   let juice=(1.+(scan.x-.48)*1.93+.29*vein)*(.71+.29*smoothstep(.012,.34,t));
   pigment*=juice*(1.+.17*t+.23*abs(w));
-  pigment+=vec3f(.102,.067,.009)*vein;
+  pigment+=vec3f(.119,.096,.019)*vein;
   pigment*=.96+.047*sin(t*17.+11.*fract(leaf.z));
-  pigment*=select(vec3f(1.12,1.08,1.22),vec3f(1.),above);
+  pigment*=select(vec3f(1.22,1.14,1.32),vec3f(1.),above);
   let rough=.48-.21*wet+.12*filtered+.08*vein;
-  return FanSurface(n,pigment,rough,(1.13-.63*vein)*(.74+.27*t));
+  // The thin tissue between ribs and the serrated margins transmit
+  // more sunlight. Keep the pale central vein dense when backlit.
+  let tissue=(1.13-.83*vein)*(.68+.49*t+.23*abs(w));
+  return FanSurface(n,pigment,rough,tissue);
 }
 
 // Depth-only pass with the leaf sheet in the regular scan texture slot.
@@ -105,8 +109,8 @@ struct HempLight {
   }
 }
 
-// Project in the original shoot space. Weight by the actual face rather
-// than its painted normal so a folded bract never stretches a thread.
+// Project in the original shoot space. Blend over a rounded normal
+// biased toward each fold to keep the fine threads continuous.
 // Keep the coarsest mode to a single tap on the dominant projection.
 fn bractTile(p:vec3f,sheet:vec3f,pixel:f32)->vec3f{
   let weights=sheet*sheet;
@@ -126,21 +130,22 @@ fn bractTile(p:vec3f,sheet:vec3f,pixel:f32)->vec3f{
   // The same tiny round heads gradually integrate into a satin bloom
   // as soon as their diameter approaches the pixel footprint.
   let visible=1.-smoothstep(.00046,.0028,footprint);
-  let pearls=smoothstep(.6,.85,bractGrain(p*1490.));
-  return vec3f(relief.rg,mix(relief.b,.45*relief.b+.32*pearls,visible));
+  if(visible==0.||g.hemp.z==0.){return relief;}
+  let pearls=smoothstep(.61,.91,bractGrain(p*1140.));
+  return vec3f(relief.rg,mix(relief.b,.65*relief.b+.46*pearls,visible));
 }
 
 fn bloomPigment(skin:vec3f,variation:f32)->vec4f{
   let ripe=smoothstep(.11,.95,g.hemp.y);
-  let dark=vec3f(.059,.126,.018)*g.hempTone.rgb;
-  let light=vec3f(.162,.287,.042)*g.hempTone.rgb;
-  let violet=sat(1.42*g.hempTone.w*ripe)*(1.-smoothstep(.31,.74,variation));
-  let purple=mix(vec3f(.083,.017,.057),vec3f(.261,.086,.199),skin.r);
+  let dark=vec3f(.027,.072,.013)*g.hempTone.rgb;
+  let light=vec3f(.145,.286,.049)*g.hempTone.rgb;
+  let violet=sat(1.51*g.hempTone.w*ripe)*(1.-smoothstep(.37,.77,variation));
+  let purple=mix(vec3f(.042,.009,.051),vec3f(.23,.062,.208),skin.r);
   let bract=mix(mix(dark,light,skin.r),purple,violet);
-  let gold=mix(vec3f(.64,.53,.28),vec3f(.92,.257,.027),ripe);
-  let silk=mix(bract,gold,sat(g.hemp.w*1.24*skin.g));
+  let gold=mix(vec3f(.64,.53,.28),vec3f(1.,.23,.015),ripe);
+  let silk=mix(bract,gold,sat(g.hemp.w*1.45*skin.g));
   let dew=g.hemp.z*(.31+.69*ripe);
-  let resin=sat(dew*(.014+.044*skin.r+.86*skin.b));
-  let flesh=mix(silk,vec3f(.65,.68,.54),resin);
-  return vec4f(flesh*(.48+.87*skin.r+.25*variation),resin);
+  let resin=sat(dew*(.013+.041*skin.r+skin.b*(.36+.72*skin.b)));
+  let flesh=mix(silk,vec3f(.76,.82,.68),resin);
+  return vec4f(flesh*(.66+.52*skin.r+.21*variation),resin);
 }

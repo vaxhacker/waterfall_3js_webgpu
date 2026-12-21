@@ -177,6 +177,94 @@ test('after cutoff the last diverted parcel outlives the main jet, survives save
   }
 })
 
+test('Last Light follows the projecting ridge between two wet lanes without extending a dry lane', () => {
+  const ctx = setup({ ...m.preset(12), quality: 'High' })
+  try {
+    const { trace } = draw(ctx, ctx.s)
+    const face = ctx.renderer.terrain.face
+    let rise = 0, dry = 0
+    for (let lane = 0; lane < 4; lane++) {
+      const left = 24 * lane, right = left + 24
+      for (let k = 1; k <= 3; k++) {
+        const height = trace[left + 11 + 4 * k]
+        if (!trace[left + 7] || !trace[right + 7]) {
+          assert.equal(height, 0)
+          dry++
+          continue
+        }
+        const point = new Vector3().fromArray(trace, left).lerp(new Vector3().fromArray(trace, right), k / 4)
+        const { x, y, z } = point
+        const ridge = m.faceHeight(face, x, z - y)
+        assert.ok(height >= 0 && height <= .261)
+        assert.ok(y + height >= ridge - .003)
+        rise = Math.max(rise, height)
+      }
+    }
+    assert.ok(dry > 0 && rise > .15)
+    // The spare channels must reset when a lane runs dry.
+    assert.ok(draw(ctx, { ...ctx.s, sideJets: 0 }).trace.every(v => v === 0))
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+// Follow the real tessellation at the point of contact. The stored path alone
+// cannot detect a sheet that cuts into the stone between two wet paths.
+async function checkContactMotion(measure) {
+  for (const index of [12, 27, 11]) {
+    const ctx = setup({ ...m.preset(index), quality: 'High' })
+    const { s, renderer, sim, rig } = ctx
+    const detector = new m.Sidechain(() => undefined)
+    const keys = new Set()
+    const span = m.sheetGrid(s) + 1
+    const contacts = Array.from({ length: span }, () => [])
+    let buried = 0, samples = 0
+    try {
+      renderer.syncTerrain(s, sim)
+      for (let step = 0; step <= 195; step++) {
+        const live = m.liveSettings(s, sim, detector)
+        detector.syncWater(sim, live)
+        rig.advance(1 / 30, live, keys)
+        const ticks = m.advanceLive(sim, 1 / 30, s, live, detector)
+        if (step % 15) continue
+        rig.update(16 / 9, live.fov, 0, live, renderer.terrain)
+        const { frames, trace } = draw(ctx, live, ticks)
+        const water = await measure(frames[0])
+        for (let k = 0; k < span; k++) {
+          const lane = 4 * k / (span - 1)
+          const j = Math.min(3, Math.floor(lane)), start = 24 * j, u = lane - j
+          const lo = (1 - u) * trace[start + 7], hi = u * trace[start + 31]
+          if (lo + hi < .5) continue
+          const t = (lo * trace[start + 3] + hi * trace[start + 27]) / (lo + hi)
+          // Intersect the two rows straddling arrival in the actual mesh.
+          let b = 4 * k
+          while (b < 4 * span ** 2 && water[b + 3] < t) b += 4 * span
+          const a = b - 4 * span
+          assert.ok(a >= 0 && b < 4 * span ** 2 && t > .5)
+          const f = (t - water[a + 3]) / (water[b + 3] - water[a + 3])
+          const point = new Vector3().fromArray(water, a).lerp(new Vector3().fromArray(water, b), f)
+          const { x, y, z } = point
+          if (m.faceHeight(renderer.terrain.face, x, z - y) > y + .04) buried++
+          contacts[k].push(point)
+          samples++
+        }
+      }
+      const active = contacts.filter(c => c.length)
+      const drift = key => Math.max(...active.map(c => {
+        const values = c.map(p => p[key])
+        return Math.max(...values) - Math.min(...values)
+      }))
+      const name = m.presets[index].name
+      assert.ok(active.length > span * .55 && active.every(c => c.length === 14), name)
+      assert.ok(buried < .09 * samples, `${name} buried ${buried} of ${samples} contacts`)
+      assert.ok(drift('x') < .04 && drift('y') < .014 && drift('z') < .07, `${name} slips on the rock`)
+    } finally {
+      detector.disconnect()
+      cleanup(ctx)
+    }
+  }
+}
+
 // A separate geometric check on the actual emitted vertices. No production
 // readback. The indicated two contacts are on untransformed bank triangles.
 if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and releases them into water', async () => {
@@ -189,6 +277,9 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
   // The asynchronous worker and the grid share an adapter in this test.
   // Keep resources alive through the final readback, then close them in
   // dependency order before the Node worker exits.
+  // The native binding owns the queue worker through its root GPU. Keep the
+  // root and adapter reachable during scene changes and their allocations.
+  const roots = [gpu, adapter]
   const resources = []
   const track = resource => {
     resources.push(resource)
@@ -221,19 +312,14 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
     const pts = track(device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC }))
     const readback = track(device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST }))
     const texture = track(device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST }))
-    let seed = 31
-    const noise = Uint8Array.from({ length: 512 * 512 * 4 }, () => {
-      seed = Math.imul(seed, 1664525) + 1013904223
-      return seed >>> 24
-    })
-    device.queue.writeTexture({ texture }, noise, { bytesPerRow: 512 * 4 }, [512, 512])
+    device.queue.writeTexture({ texture }, m.filmGrain(), { bytesPerRow: 512 * 4 }, [512, 512])
     const group = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: uniform } },
         { binding: 1, resource: texture.createView() },
         { binding: 2, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear' }) },
-        { binding: 13, resource: { buffer: device.createBuffer({ size: 16, usage: B.STORAGE }) } },
+        { binding: 13, resource: { buffer: track(device.createBuffer({ size: 16, usage: B.STORAGE })) } },
         { binding: 16, resource: { buffer: pts } },
       ],
     })
@@ -287,6 +373,7 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
       assert.ok(touched >= .95 * span, `side ${side + 1} contacted ${touched}/${span}`)
       assert.ok(clear >= .93 * span && buried >= .93 * span, `side ${side + 1} cleared ${clear} vs ${span-buried}`)
     }
+    await checkContactMotion(measure)
     // Read the actual grid under each second plunge. The lower spring
     // also feeds the left pool, so compare against the free-flight grid.
     Object.assign(globalThis, { GPUBufferUsage: B, GPUShaderStage: globals.GPUShaderStage })
@@ -331,6 +418,7 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
       const lost = device.lost
       device.destroy()
       await lost
+      roots.length = 0
     }
   }
 })

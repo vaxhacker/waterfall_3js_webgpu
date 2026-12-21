@@ -8,10 +8,22 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
-- [ ] **Local Forecast.** Link storm patterns and timing to the scene clock, show the waterfall and check contact, accumulation, temperature, plants, water, sound, sensors, camera coverage and continuity after a save.
-- [ ] **Water and landscape.** Match the falling strands to the crest and impact. Inspect First Snow, The Pale Choir, Last Light, Wind Through Reeds, Amber Thread, Four Stacks, the canopy and frogs from multiple angles. Compare image quality and frame cost at high and low settings.
-- [ ] **Desktop themes.** Review Windows-style chrome, contrast and controls across window sizes. Protect Atari, Amiga and Mac layouts.
+- [ ] **HEADWORKS.** Build a modern Dutch water-control desk with English labels. Route upstream storage, gate release, in-flight volume, downstream depth and outlet discharge into the existing simulation. Check conservation, dry spells, spill, save, replay, modulated flow and the disabled baseline.
+- [ ] **Liquid Love.** Replace the record sleeve with a 500 mL graduated beaker. Meter two additions into a 100 mL base. Check all four phases, bias, viscosity curve, probe, live picture, new blend presets and older links.
+- [ ] **SCRIPTURE.** Use documented public-domain spoken phrases from Amos, Genesis and other readings. Test random gaps, stereo spread, envelope-shaped stereo delays, source level, effects, silence and offline files.
+- [ ] **APOLLO.** Add a separate, opt-in Apollo 8 Genesis recording and index the six cues without changing Apollo 11 rotation or existing sound settings.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
+
+## Preview 26 · in review
+
+[Panel-by-panel review, timings and captures](../reviews/FACEPLATES-26.md)
+
+- [x] **Local Forecast.** Link weather patterns to scene time, show the waterfall and check accumulation, temperature, plant water, contacts, sensors and restore. Check a two-hour snow schedule.
+- [x] **Water and landscape.** Match strands to the crest and impact. Check First Snow, The Pale Choir, Last Light, Wind Through Reeds, Emerald Falls, Amber Thread, Four Stacks, the canopy and frogs.
+- [x] **Window rendering.** Measure both stack orders with an active effect. Isolate repainting meters, release covered readers and bound the shared blur. Check the 64-tap result against the full pass at 12 window positions and formats.
+- [x] **Desktop themes.** Review Windows controls, restore text contrast and add DOS ASCII. Check all 45 themes in wide and narrow layouts.
+- [x] **Console and Apps.** Check the 56 app faces, effects and returns for suitable waterfall art. Add a woodcut in Walker House and handwritten tape labels on the Mixer. Draw each field recording from its own waveform in the menu.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 25 · published
 

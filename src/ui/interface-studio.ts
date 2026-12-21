@@ -20,7 +20,7 @@ export class InterfaceStudio extends SettingsPanel {
     this.compactSliders = true
   }
 
-  // The sample is a real window over the app's poster. Only its contents
+  // The sample is a real window over the display backdrop. Only its contents
   // are illustrative. Never remount a working control to replay the reveal.
   private monitor() {
     const s = this.settings
@@ -29,7 +29,10 @@ export class InterfaceStudio extends SettingsPanel {
         ${keyed(s.theme + ' ' + (this.base ?? s).desktopOpen, html`
           <studio-window heading="Sample">
             <div class="sample">
-              <input readonly value="Aa Bb 123" aria-label="Sample text">
+              <div class="input">
+                <input readonly value="Aa Bb 123" aria-label="Sample text">
+                ${icon('down',16)}
+              </div>
               <button class="command" type="button">OK</button>
             </div>
           </studio-window>`)}
@@ -52,7 +55,7 @@ export class InterfaceStudio extends SettingsPanel {
     return html`<div class="layout">
       <section class="display" aria-labelledby="display">
         <div class="heading">
-          <h3 id="display">Display</h3>
+          <h3 id="display">${desktop?.group === 'Windows' ? 'Display properties' : 'Display'}</h3>
           <span>${custom ? 'Custom' : desktop?.group ?? 'Glass'}</span>
         </div>
         ${this.monitor()}

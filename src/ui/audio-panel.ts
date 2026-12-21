@@ -34,14 +34,23 @@ for (const track of [...channelIds, 'Master'] as const) {
 }
 for (const instrument of Object.values<InstrumentSpec>(instruments)) {
   if (!instrument.bus) continue
-  for (const key of instrument.keys) {
-    if (key.startsWith('audio' + instrument.bus)) local.set(key, instrument.bus)
-  }
+  // Brin and City share Drone, and Apollo shares Field. Their voice
+  // dials still belong to the corresponding strip.
+  const strip = `audio${instrument.bus}`
+  const voice = instrument.voice && `audio${instrument.voice}`
+  for (const key of instrument.keys)
+    if (key.startsWith(strip) || (voice && key.startsWith(voice))) local.set(key, instrument.bus)
 }
 function affected(before: Settings, after: Settings) {
   const tracks = new Set<TrackId>()
   for (const key of inputs) {
     if (before[key] === after[key]) continue
+    // Instruments show whether the output is silent. The Master strip
+    // alone displays the actual volume between nonzero positions.
+    if (key === 'audioLevel' && before.audioLevel > 0 && after.audioLevel > 0) {
+      tracks.add('Master')
+      continue
+    }
     const owner = local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
     if (!owner || key.endsWith('Solo')) return undefined
     tracks.add(owner)
@@ -49,14 +58,17 @@ function affected(before: Settings, after: Settings) {
   return tracks
 }
 
-// The mixer and open apps receive the same pair of sampled scenes in
-// one Lit batch. Release both references before the next turn.
-let sample: { before: Settings; after: Settings; tracks: ReturnType<typeof affected> } | undefined
+// All open sound editors see the same live and authored pairs in a Lit
+// batch. Keep both comparisons until the next microtask so alternating
+// between them never scans the entire insert bank once per window.
+const samples: { before: Settings; after: Settings; tracks: ReturnType<typeof affected> }[] = []
 function soundChanged(before: Settings | undefined, after: Settings, view: TrackId | 'Mixer') {
   if (!before) return true
-  if (sample?.before !== before || sample.after !== after) {
-    if (!sample) queueMicrotask(() => { sample = undefined })
+  let sample = samples.find(pair => pair.before === before && pair.after === after)
+  if (!sample) {
+    if (!samples.length) queueMicrotask(() => { samples.length = 0 })
     sample = { before, after, tracks: affected(before, after) }
+    samples.push(sample)
   }
   const { tracks } = sample
   return !tracks || (view === 'Mixer' ? tracks.size > 0 : tracks.has(view))
@@ -83,12 +95,12 @@ export abstract class AudioPanel extends SettingsPanel {
     if (!this.hasUpdated || !changed.has('settings') || !this.base || !this.audioView) return true
     const before = changed.get('settings')
     if (changed.size === 1) return soundChanged(before, this.settings, this.audioView)
-    // A visual edit replaces both snapshots. A routed control may have
+    // An edit replaces both snapshots. A routed control may have
     // the same live value after a genuine edit, so check the base as well.
-    if (changed.size !== 2 || !changed.has('base') || this.audioView !== 'Mixer') return true
-    if (soundChanged(before, this.settings, 'Mixer')) return true
+    if (changed.size !== 2 || !changed.has('base')) return true
+    if (soundChanged(before, this.settings, this.audioView)) return true
     const old = changed.get('base')
-    if (soundChanged(old, this.base, 'Mixer')) return true
+    if (soundChanged(old, this.base, this.audioView)) return true
     copyParkedLevels(old, this.base)
     return false
   }

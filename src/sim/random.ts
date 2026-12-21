@@ -1,3 +1,4 @@
+import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
 import { suspension } from './suspended'
@@ -305,6 +306,7 @@ export const lockGroups = {
     'craters',
     'haze',
     'weather',
+    ...cycleKeys,
     'boltType',
     'boltRate',
     'flashDuration',

@@ -95,6 +95,11 @@ const panorama = svg`<svg class="panorama" aria-hidden="true" viewBox="0 0 900 1
     33 6 40-9 20-23 25-8 35-17 42 35V109H0Z" fill="#c85f73"/>
   <path d="M0 34l78 29 47-2 38 14 98 3 61-12 13 8 27-7 44-13 18 8 20 2 36 19
     28-6 31 10 83-7 53-14 109-4 116-46V116H0Z" fill="#784969"/>
+  <path fill="#563e64" d="M337 82L378 58L390 56L403 43H435L449 61H466L505 92H337Z"/>
+  <path fill="#41c4c8" d="M401 44H432Q427 61 441 64L443 73L452 85H390L401 67L407 62Z"/>
+  <path fill="#fff2cd" d="M398 44H424L423 57L428 63H406L414 60L412 46H407L410 60ZM403 65H435L429 67L438 80H396Z"/>
+  <path fill="#2a96ad" d="M415 45H419V58ZM436 68L441 81H436ZM408 67H414L404 79Z"/>
+  <path fill="#ffe7b4" d="M383 84Q392 73 400 80Q414 72 430 79Q438 71 457 83Z"/>
   <g fill="#196673">
     <use href="#palm" transform="translate(375 61) scale(.32)"/>
     <use href="#palm" transform="translate(391 68) scale(.28)"/>

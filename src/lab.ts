@@ -10,6 +10,7 @@ import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
+import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
@@ -842,6 +843,7 @@ export class Lab {
       const canvas = this.canvas!,
         device = this.device!,
         settings = renderSettings(this.settings, this.sim, this.chain)
+      let audible = settings
       this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
@@ -896,6 +898,13 @@ export class Lab {
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         const live = renderSettings(this.settings, this.sim, this.chain)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
+        // Sensor levels and triggers now include every completed weather
+        // step. Deliver the same routed sample that this frame displays.
+        if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
+          audible = live
+          if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
+            this.chain.observeArea(live, this.sim, this.camera.camera)
+        }
         const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
         const renderer = this.renderer!
@@ -986,15 +995,15 @@ export class Lab {
       } else if (logging) this.stats.suspend()
       if (this.audio.enabled)
         this.audio.update(
-          riverFlow(settings) * (1 - settings.freeze / 100),
+          riverFlow(audible) * (1 - audible.freeze / 100),
           this.camera.radius,
           this.sim.paused,
-          settings,
+          audible,
           this.sim.time,
           this.chain.area,
           this.crossfader,
-          this.sim.forge.sound(settings, this.sim.time),
-          diveAudio(settings, this.camera.dive),
+          this.sim.forge.sound(audible, this.sim.time),
+          diveAudio(audible, this.camera.dive),
         )
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {

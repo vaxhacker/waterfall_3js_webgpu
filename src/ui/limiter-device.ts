@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { brand } from '../brand'
 import { limiter, limiterPresets } from '../sim/limiter-design'
 import { OutputDevice } from './output-device'
 import './device-power'
@@ -7,10 +8,11 @@ import './limiter-gauge'
 import styles from './styles/limiter-device.css'
 
 const stamp = html`<div class="seal" aria-hidden="true">
-  <b>Cascade</b>
+  <b>${brand.wordmark}</b>
   <svg viewBox="0 0 100 67">
-    <path d="M9 61L44 6H59L24 61ZM35 61L64 15L72 27L50 61ZM61 61L77 36L93 61Z"/>
-    <path d="M6 34H29M54 34H94" stroke="currentColor" stroke-width="3"/>
+    <path d="M4 5H28C69 5 42 51 76 51H60C38 51 52 13 26 13H4ZM4 18H26C45 18 36 52 52 52H38C26 52 39 26 24 26H4Z"/>
+    <circle cx="72" cy="18" r="13"/>
+    <path d="M26 57H96M8 57H20M18 63H60M67 63H78" stroke="currentColor" stroke-width="3"/>
   </svg>
   <b>Limiter</b>
 </div>`

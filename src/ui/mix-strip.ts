@@ -4,6 +4,7 @@ import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip 
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import type { Parameter, Settings } from '../sim/settings'
+import { tapeLabel } from './track-lettering'
 import { returnStatus } from './return-status'
 import { emit, SettingsPanel } from './fields'
 import type { AudioFader } from './audio-fader'
@@ -24,11 +25,15 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
 // power-off levels with that object, outside the serialised scene, so a
 // different window can restore all sources on a shared bus.
 const parked = new WeakMap<Settings, Map<Bus, Partial<Settings>>>()
-// A purely visual edit may skip the entire mixer. A linked window
-// opened after that edit must still be able to restore the sources.
+// Another window may skip the edit that turned a source back on.
+// Carry only levels that are still parked, just as keepLevels does
+// for a mounted strip. A later manual fade to zero starts fresh.
 export function copyParkedLevels(before: Settings | undefined, after: Settings) {
   const bank = before && parked.get(before)
-  if (bank && !parked.has(after)) parked.set(after, new Map(bank))
+  if (!bank || parked.has(after)) return
+  for (const [id, levels] of bank) {
+    if (!strips.get(id)?.sources.some(key => after[key] > 0)) remember(after, id, levels)
+  }
 }
 
 function remember(base: Settings, id: Bus, levels: Partial<Settings>) {
@@ -157,7 +162,7 @@ export class MixStrip extends SettingsPanel {
     const on=strip?.sources.some(k=>base[k]>0)
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
-        @click=${()=>emit(this,'select-track',id)}>${name}</button>`}
+        @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
       ${this.horizontal ? html`<div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
           :'Restore the source levels or start at 20%. Master audio, mute and solo stay unchanged.'}

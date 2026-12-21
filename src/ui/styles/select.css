@@ -51,6 +51,11 @@ select:hover {
 
 /* The arrow stays part of the one native select, including its hit area. */
 @container style(--control-scheme: light) or style(--control-scheme: dark) {
+  select, input[readonly] {
+    border: 0;
+    padding-inline: 9px 36px;
+    font: 14px/1.25 var(--desk-font);
+  }
   .input svg:last-child {
     box-sizing: border-box;
     right: 3px;
@@ -66,14 +71,66 @@ select:hover {
 @container style(--control-chrome: win1) or style(--control-chrome: win2) or
            style(--control-chrome: win3) or style(--control-chrome: classic) or style(--control-chrome: motif) {
   .input svg:last-child { background: var(--desk-paper); }
-  .input svg:last-child path { d: path('M4 8h16l-8 9Z'); stroke: none; fill: currentColor; }
+  .input svg:last-child path { d: path('M4 9h16l-8 8Z'); stroke: none; fill: currentColor; }
+  select:focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -4px;
+  }
+  select:is(:active, :open) + svg:last-child { box-shadow: var(--desk-field); padding-top: 7px; }
+}
+@container style(--control-chrome: win3) {
+  .input svg:last-child { right: 0; height: 100%; width: 33px; }
+  .input svg:last-child path {
+    d: path('M9 5h6v7h5l-8 8-8-8h5Z');
+  }
+}
+@container style(--control-chrome: classic) {
+  .input svg:last-child { right: 2px; height: calc(100% - 4px); }
+}
+@container style(--control-chrome: gem) {
+  .input svg:last-child { background: #fff; color: #000; box-shadow: none; }
+  .input svg:last-child path { d: path('M3 7h18L12 18Z'); stroke: none; fill: currentColor; }
+  select, input[readonly] { box-shadow: inset 0 0 0 2px #000; }
 }
 @container style(--control-chrome: luna) {
-  .input svg:last-child {
-    color: #132e6e;
-    background: linear-gradient(130deg,#eef4fc,#abc7f4);
-    box-shadow: inset 0 0 0 1px #a0bde9;
+  select, input[readonly] {
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--list-line,#7f9db9);
   }
+  .input svg:last-child {
+    border-radius: 2px;
+    color: #132e6e;
+    background: linear-gradient(130deg,#e6edff,#86acf3);
+    box-shadow: inset 0 0 0 1px #83a7e6,inset 1px 1px 1px 1px #fffe;
+  }
+  select:is(:hover,:focus-visible,:open) + svg:last-child {
+    background: linear-gradient(130deg,#fff1d6,#ffbe66);
+    box-shadow: inset 0 0 0 1px #d88c21;
+  }
+}
+@container style(--desk-name: Windows XP Olive) and style(--control-chrome: luna) {
+  .input { --list-line: #a4ad89; }
+  .input svg:last-child {
+    background: linear-gradient(130deg,#efefdd,#b2b98e);
+    box-shadow: inset 0 0 0 1px #999e7e,inset 1px 1px 1px 1px white;
+    color: #354027;
+  }
+}
+@container style(--control-chrome: aero) or style(--control-chrome: fluent) or style(--control-chrome: metro) {
+  .input svg:last-child { box-shadow: none; background: transparent; }
+  select, input[readonly] { box-shadow: inset 0 0 0 1px var(--desk-mid); }
+}
+@container style(--control-chrome: aero) {
+  select, input[readonly] {
+    background: var(--desk-button-surface);
+    box-shadow: inset 0 0 0 1px #707070, inset 0 0 0 2px #fffe;
+    border-radius: 3px;
+  }
+  select:is(:hover,:focus-visible,:open) {
+    background: linear-gradient(#eaf6fd,#d7eefb 49%,#bee6fd 51%,#a7d9f4);
+    box-shadow: inset 0 0 0 1px #3c7fb1, inset 0 0 0 2px white;
+  }
+  .input svg:last-child path { d: path('M5 10h14l-7 6Z'); stroke: none; fill: currentColor; }
 }
 @container style(--control-chrome: aqua) or style(--control-chrome: brushed) {
   .input svg:last-child {
@@ -81,4 +138,102 @@ select:hover {
     color: #061731;
     background: linear-gradient(#97c9ff,#eafaff 14%,#7ab5fb 47%,#3586ea 50%,#a1e0ff);
   }
+}
+
+/* Keep the native select, its type-ahead and the operating system fallback.
+   The instrument palettes and illustrated liquid menu keep their own popup. */
+.input:has(> select[data-themes]) { --display-list: on; }
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @container style(--control-scheme: light) or style(--control-scheme: dark) or style(--display-list: on) {
+    select:not([data-swatches]), select:not([data-swatches])::picker(select) {
+      appearance: base-select;
+    }
+    select:not([data-swatches]) {
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    select:not([data-swatches])::picker-icon { display: none; }
+    select:not([data-swatches])::picker(select) {
+      box-sizing: border-box;
+      min-width: min(100vw - 8px,max(anchor-size(width),210px));
+      max-width: calc(100vw - 8px);
+      /* Keep an open list on one side of its 40px field in landscape. */
+      max-height: min(50dvh - 24px,420px);
+      margin-block: 1px;
+      border: 1px solid var(--desk-mid,#53707a);
+      border-radius: var(--desk-corner,8px);
+      box-shadow: 0 5px 15px #0004;
+      color: var(--desk-field-ink,#f5fffc);
+      background: var(--desk-field-bg,hsl(var(--tint,194 44%) 11%));
+      padding: 2px;
+      scroll-padding-block: 12px;
+      overscroll-behavior: contain;
+    }
+    select[data-themes]::picker(select) {
+      min-width: min(100vw - 8px,max(anchor-size(width),238px));
+    }
+    select:not([data-swatches]) optgroup {
+      background: var(--desk-paper,#213139);
+      color: var(--desk-face,#d8e9ec);
+      font: 600 13px/1.6 var(--desk-font,system-ui);
+    }
+    select:not([data-swatches]) option:not([hidden]) {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 29px;
+      padding: 3px 7px;
+      font: 14px/1.25 var(--desk-font,system-ui);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    select[data-themes] option::before {
+      content: '';
+      flex: 0 0 26px;
+      height: 18px;
+      background: var(--option-window);
+      border-radius: var(--option-radius);
+      box-shadow: inset 0 0 0 1px #0008,0 0 0 1px #fff8;
+    }
+    select:not([data-swatches]) option::checkmark { order: 1; margin-inline-start: auto; }
+    select:not([data-swatches]) option:is(:checked,:focus-visible,:hover):enabled {
+      background: var(--desk-list,var(--desk-pick,var(--aqua)));
+      color: var(--desk-list-ink,var(--desk-pick-text,#071e25));
+    }
+    select:not([data-swatches]) option:is(:focus-visible,:hover):enabled {
+      outline: 1px dotted currentColor;
+      outline-offset: -2px;
+    }
+    @media (pointer: coarse) {
+      select:not([data-swatches]) option:not([hidden]) { min-height: 44px; }
+    }
+  }
+  @container style(--control-chrome: win3) or style(--control-chrome: classic) or
+             style(--control-chrome: gem) or style(--control-chrome: luna) {
+    select:not([data-swatches])::picker(select) {
+      border-radius: 0;
+      border-color: #000;
+      box-shadow: none;
+      padding: 0;
+      margin-block: 0;
+    }
+  }
+  @container style(--control-chrome: win3) or style(--control-chrome: classic) {
+    select:not([data-swatches])::picker(select) {
+      scrollbar-gutter: stable;
+      scrollbar-color: #767676 var(--desk-paper);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .input select:not([data-swatches]) {
+    appearance: auto;
+    border: 1px solid ButtonText;
+  }
+  .input select:not([data-swatches]) + svg { display: none; }
 }

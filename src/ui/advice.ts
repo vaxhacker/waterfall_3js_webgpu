@@ -5,6 +5,7 @@ import { lensAdvice } from '../sim/lens'
 import { mixtureAdvice } from '../sim/liquid-mix'
 import { nozzle } from '../sim/nozzle'
 import { cascadeAdvice } from '../sim/cascade'
+import { cycleHelp } from '../sim/forecast-cycle'
 import { diveAdvice } from '../sim/dive-design'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
@@ -104,6 +105,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...saverAdvice,
   ...oilAdvice,
   ...skyAdvice,
+  ...cycleHelp,
   ...diveAdvice,
   ...frameAdvice,
   ...sceneryAdvice,

@@ -93,13 +93,37 @@ function settle(s: Settings, terrain: Terrain, data: Float32Array, jet: ReturnTy
     }
     return true
   }
-  function clear(x: number, z: number, r: number) {
+  // Preserve the body envelope even under the smallest leaf. Reserve
+  // all six pairs independently of the population and length controls
+  // so a live edit cannot move the other frogs, blossoms or pads.
+  const reserve = .234 // 32 cm × 1.10 individual scale × .66 to the toes
+  const footprint = (i: number, r: number) => i < 2 * homes ? Math.max(reserve, r) : r
+  const cell = terrain.spacing
+  const cells = Math.ceil(reserve / cell)
+  function perch(x: number, z: number) {
+    // A rock can hide between the spokes of the leaf outline. Visit
+    // every terrain cell the smaller, solid footprint might touch.
+    const sample = terrain.samplePosition?.(x, z) ?? { x, z }
+    for (let a = -cells; a <= cells; a++) {
+      const u = sample.x + a * cell
+      const dx = Math.max(0, Math.abs(u - x) - cell * .5)
+      if (dx > reserve) continue
+      for (let b = -cells; b <= cells; b++) {
+        const v = sample.z + b * cell
+        const dz = Math.max(0, Math.abs(v - z) - cell * .5)
+        if (dx * dx + dz * dz <= reserve * reserve && terrain.at(u, v) > -.038) return false
+      }
+    }
+    return true
+  }
+  function clear(i: number, x: number, z: number, radius: number) {
+    const r = footprint(i, radius)
     for (let j = 0; j < roots.length; j += 4) {
       const other = roots[j + 2]!
-      if (other && (x - roots[j]!) ** 2 + (z - roots[j + 1]!) ** 2 < (r + other) ** 2)
+      if (other && (x - roots[j]!) ** 2 + (z - roots[j + 1]!) ** 2 < (r + footprint(j / 4, other)) ** 2)
         return false
     }
-    return open(x, z, 1.04 * r + clearance)
+    return open(x, z, 1.04 * r + clearance) && (i >= 2 * homes || perch(x, z))
   }
   function add(i: number) {
     const main = i < homes
@@ -117,15 +141,22 @@ function settle(s: Settings, terrain: Terrain, data: Float32Array, jet: ReturnTy
     const x = main ? s.pondX + reach * Math.sin(angle) : roots[cluster]!
     const z = main ? s.pondZ + 0.74 * reach * Math.cos(angle) : roots[cluster + 1]!
     if (!main && !parent) return
-    const margin = (parent + radius) * (pair ? 1.14 : 1.02 + 0.32 * random())
-    const n = pair ? 18 : 56
+    const margin = (Math.max(parent, reserve) + footprint(i, radius)) * (pair ? 1.14 : 1.02 + 0.32 * random())
+    const n = pair ? 24 : 56
     for (let k = 0; k < n; k++) {
       const a = angle + k * step
       const r = main ? k * 0.064 : margin * (1 + k * (pair ? 0.016 : 0.046))
       const u = x + Math.sin(a) * r, v = z + Math.cos(a) * r
-      if (!clear(u, v, radius)) continue
+      if (!clear(i, u, v, radius)) continue
       // A stone in the middle of an otherwise open pair can obstruct a hop.
-      if (pair && !open((u + x) / 2, (v + z) / 2, 0.12)) continue
+      if (pair) {
+        if (!open((u + x) / 2, (v + z) / 2, .12)) continue
+        let blocked = false
+        const steps = Math.ceil(r / .19)
+        for (let j = 1; j < steps && !blocked; j++)
+          blocked = !perch(x + (u - x) * j / steps, z + (v - z) * j / steps)
+        if (blocked) continue
+      }
       roots.set([u, v, radius, seed], i * 4)
       return
     }
@@ -168,7 +199,7 @@ function leap(s: Settings, time: number, i: number, data: Float32Array) {
     const facing = away ? -still + 1.15 : still
     // Finish turning after landing. At the wrap this starts from the
     // previous take-off azimuth, even when the frog crosses ±pi.
-    yaw = turnToward(facing, direction + Math.PI, 1 - age / 0.58)
+    yaw = turnToward(facing, direction + Math.PI, 1 - (age - 0.115) / 0.465)
     yaw = turnToward(yaw, direction, 1 - remaining / 0.38)
     t = away ? 1 - u : u
     height = sign * 4 * u * (1 - u) * rise

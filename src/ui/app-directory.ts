@@ -28,7 +28,7 @@ const entries = {
     'signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels',
     'M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9',
   ],
-  interface:['window theme glass appearance desktop user interface opacity font lettering tooltips amiga windows macintosh','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
+  interface:['window theme glass appearance desktop display properties user interface opacity font lettering tooltips amiga atari st windows macintosh','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
   resort: [
     'swimming pools basin mosaic baths industrial',
     'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',

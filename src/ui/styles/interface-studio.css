@@ -7,6 +7,7 @@
   --gap: clamp(10px, 2cqi, 20px);
   --input-width: 6ch;
   --control-chrome: var(--desk-chrome); --control-scheme: var(--desk-style);
+  --display-list: on;
   --rule: color-mix(in srgb, currentColor 27%, transparent);
   display: grid;
   grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
@@ -141,12 +142,17 @@ studio-window {
   display: flex;
   align-items: center;
   gap: 10px;
+  /* Balance the one-pixel content rule and center the preview on whole
+     CSS pixels. Luna's bright top gradient is only a few pixels high. */
+  padding-top: 1px;
 }
+.sample .input { min-width: 0; margin: 0; flex: 1; }
+.sample .input svg:last-child { max-height: 26px; width: 23px; padding: 3px; }
 .sample input {
   min-width: 0;
   height: 30px;
-  padding: 0 7px;
-  font: 600 15px var(--display,system-ui);
+  padding: 0 27px 0 6px;
+  font: 600 13px var(--display,system-ui);
   font-variant-caps: var(--caps,normal);
 }
 tip-surface {
@@ -181,6 +187,102 @@ tip-surface {
   .monitor { --wallpaper: repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/2px 2px; }
 }
 @container style(--desk-chrome: win3) { .monitor { --wallpaper: #008383; } }
+/* A tiled, two-tone desktop and a vented CRT. 3.1 and Workgroups
+   share their caption controls and use the same 16-colour palette. */
+@container style(--desk-name: Windows 3.11) {
+  .monitor {
+    --wallpaper:
+      repeating-linear-gradient(45deg,#005f63 0 1px,transparent 1px 6px),
+      repeating-linear-gradient(-45deg,#42a7a7 0 1px,#008080 1px 6px);
+  }
+}
+@container style(--desk-name: Windows Me) or style(--desk-name: Windows 2000) {
+  .monitor { --wallpaper: #3a6ea5; }
+}
+@container style(--desk-chrome: win3) or style(--desk-chrome: classic) {
+  .lamp::before {
+    content: '';
+    position: absolute;
+    height: 5px;
+    width: 39px;
+    bottom: -1px;
+    right: 15px;
+    background: repeating-linear-gradient(90deg,#554f49 0 1px,#ede8db 1px 2px,transparent 2px 4px);
+  }
+  .command {
+    color: #000;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .command:disabled { opacity: .68; text-shadow: 1px 1px #fff; }
+  .command:hover:enabled {
+    color: #000;
+    background: var(--desk-paper);
+    outline: 1px solid;
+  }
+  .command:enabled:focus-visible {
+    outline: 1px dotted;
+    outline-offset: -5px;
+  }
+}
+@container style(--desk-chrome: win3) {
+  .command { border-radius: 3px; box-shadow: var(--desk-bevel),0 0 0 1px #000; }
+}
+
+/* Recessed group boxes with real heading text in the break. The edge
+   stops on each side of its label, including on a translucent custom face. */
+@container style(--desk-chrome: win3) or style(--desk-chrome: classic) or
+           style(--desk-chrome: luna) or style(--desk-chrome: aero) {
+  .layout {
+    --gap: 12px;
+    --rule: #808080;
+    --edge-light: #fffe;
+    --indent: 11px;
+    --title-height: 24px;
+    padding-inline: 5px;
+  }
+  .layout section {
+    position: relative;
+    padding: 0 var(--indent) 10px;
+    border: 0;
+  }
+  section:has(.heading) { --title-height: 30px; }
+  section::before {
+    position: absolute;
+    content: '';
+    inset: calc(var(--title-height) / 2) 0 0;
+    border: 1px solid var(--rule);
+    border-top: 0;
+    box-shadow: 1px 1px var(--edge-light),inset 1px 0 var(--edge-light);
+    pointer-events: none;
+  }
+  .controls { gap: 11px; }
+  h3, .heading {
+    gap: 6px;
+    min-height: var(--title-height);
+  }
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin-left: calc(-1 * var(--indent));
+  }
+  h3::before, h3::after, .heading::after {
+    content: '';
+    box-shadow: 0 1px var(--edge-light);
+    border-top: 1px solid var(--rule);
+    margin-top: 1px;
+  }
+  h3::before, .heading::after { width: calc(var(--indent) - 3px); }
+  section > h3, .heading { margin-right: calc(-1 * var(--indent)); }
+}
+@container style(--desk-chrome: win3) {
+  .layout { --rule: #161616; --edge-light: transparent; }
+}
+@container style(--desk-chrome: luna) or style(--desk-chrome: aero) {
+  .layout { --rule: #8393a461; --edge-light: #ffffffe3; }
+  h3 { color: var(--desk-color); font-weight: 500; }
+  section::before { border-radius: 0 0 5px 5px; }
+}
 
 @container (width < 800px) {
   .layout { grid-template-columns: minmax(0,1fr); }
@@ -189,14 +291,14 @@ tip-surface {
     grid-template-rows: auto auto;
     align-items: center;
     border: 0;
-    padding: 0;
+    padding-right: 0;
   }
   .display .heading { grid-column: 1/-1; }
   .monitor { grid-row: span 2; }
   .screen { height: 140px; }
 }
-@container (width < 540px) {
-  .layout { padding: 4px; }
+@container (width < 510px) {
+  .layout { padding: 4px; --indent: 8px; }
   .display, .pair, .effects .pair { grid-template-columns: minmax(0,1fr); }
   .monitor { grid-row: auto; }
 }
@@ -207,11 +309,19 @@ tip-surface {
   .command { padding-inline: 7px; font-size:11px; }
   .command svg { display: none; }
   .sample { gap: 5px; }
-  .sample input { padding-inline: 4px; font-size: 13px; }
+  .sample input { padding-left: 4px; font-size: 12px; }
+}
+@container (width < 350px) {
+  .sample .command { min-width: 35px; padding-inline: 4px; }
+  studio-window { width: min(232px, 100% - 18px); }
 }
 @media (height <= 600px) {
   .layout { padding-block: 2px; gap: 8px var(--gap); }
   section, .pair { row-gap: 5px; }
   .controls { gap: 9px; }
   .screen { height: 146px; }
+  .layout section { padding-bottom: 4px; }
+}
+@media (height <= 420px) {
+  .screen { height: 128px; }
 }

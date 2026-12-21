@@ -17,8 +17,25 @@ export function precipitationSpeed(s: Settings) {
   return base * s.fallSpeed * Math.sqrt(s.gravity / 9.81)
 }
 
-/** Expected impacts on the pool during this step. The scene sensor and
- * the contact generator use the very same rain budget. */
+export function snowing(s: Settings) {
+  return s.weather === 'Snow' || s.weather === 'Blizzard'
+}
+
+// The same melt fraction feeds floor contacts, soil and the wetness film.
+export function liquidFraction(s: Settings) {
+  return snowing(s) ? Math.min(1, Math.max(0, s.airTemp / 2)) : 1
+}
+
+/** Exposed rocks, colour masks and wet-pattern growth see the same
+ * water film. Lingering water does not create particles or new strikes. */
+export function surfaceWater(s: Settings, retained: number) {
+  const falling = s.weather === 'Clear' ? 0 : s.rain / 100 * liquidFraction(s)
+  return Math.max(retained, falling)
+}
+
+/** Expected impacts on the pool during this step. The scene sensor,
+ * forecast and contact generator use one budget. Scale the snow field
+ * by its slower vertical speed and the blizzard's denser particle count. */
 export function rainStrikes(s: Settings, dt: number) {
   switch (s.weather) {
     case 'Drizzle':
@@ -26,6 +43,9 @@ export function rainStrikes(s: Settings, dt: number) {
     case 'Sideways rain':
     case 'Hail':
       return dt * s.rain * s.fallSpeed * Math.sqrt(s.gravity / 9.81) * (s.weather === 'Drizzle' ? 0.34 : 1.7)
+    case 'Snow':
+    case 'Blizzard':
+      return dt * s.rain * (1.7 / 8.7) * precipitationSpeed(s) * (s.weather === 'Blizzard' ? 28000 / 12500 : 1)
     default:
       return 0
   }

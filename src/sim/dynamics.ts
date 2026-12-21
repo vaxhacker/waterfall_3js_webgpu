@@ -23,7 +23,8 @@ import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
 import { pourDrop, pourRate } from './pour'
-import { rainStrikes, riverFlow, riverVelocity } from './environment'
+import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
+import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
 import type { Terrain } from './terrain'
 import { defaults, type Settings } from './settings'
@@ -231,7 +232,6 @@ export class Simulation {
   readonly skipSchedule = new SkipSchedule()
   readonly ventData = new Float32Array(48 * 4)
   waterInput?: WaterInput
-  private rainBudget = 0
   readonly bodies: Body[] = []
   private checker: Body | undefined
   readonly impacts: Impact[] = []
@@ -354,7 +354,7 @@ export class Simulation {
       field: this.floor.snapshot(),
       seed: this.seed,
       outlet: this.outlet,
-      rain: this.rainBudget,
+      rain: this.airMotion.partial,
       pour: this.pourBudget,
     }
   }
@@ -362,7 +362,7 @@ export class Simulation {
     this.floor = floor
     this.seed = seed
     this.outlet = outlet
-    this.rainBudget = rain
+    this.airMotion.partial = rain
     this.pourBudget = pour
   }
   private random() {
@@ -386,7 +386,6 @@ export class Simulation {
     out.skips = this.skips
     out.pourAt = this.pourAt?.clone() ?? null
     out.outlet = this.outlet
-    out.rainBudget = this.rainBudget
     out.pourBudget = this.pourBudget
     out.ventData.set(this.ventData)
     out.rings.set(this.rings)
@@ -438,7 +437,6 @@ export class Simulation {
     this.hearth.reset()
     this.quench.restore()
     this.skipSchedule.restore()
-    this.rainBudget = 0
   }
 
   restoreBodies(bodies: Body[]) {
@@ -746,6 +744,7 @@ export class Simulation {
   }
 
   tick(s: Settings) {
+    s = weatherFrame(s, this.time, this.airMotion)
     const floor = this.syncFloor(s)
     this.syncChecker(s)
     this.forge.advance(s, this.time, STEP)
@@ -782,14 +781,18 @@ export class Simulation {
     this.quench.transfer(s)
     const rain = rainStrikes(s, STEP)
     if (rain > 0) {
-      const hail = s.weather === 'Hail'
-      this.rainBudget += rain
-      while (this.rainBudget >= 1) {
-        this.rainBudget--
-        const strike = new Vector3(this.random() * 10 - 5, 0, this.random() * 11 - 2)
-        floor?.land(strike.x, strike.z, 0.00003 * s.flakes, 0, 0, 1.5)
-        this.hit(strike, hail ? 1.3 : 0.27, (hail ? 0.16 : 0.095) * s.flakes)
-        this.waterInput?.impact(s, 'senseRain', hail ? 0.63 : 0.21, strike.x, strike.z)
+      const hail = s.weather === 'Hail', snow = snowing(s)
+      const air = this.airMotion
+      air.partial += rain
+      while (air.partial >= 1) {
+        air.partial--
+        const strike = new Vector3(air.scatter() * 10 - 5, 0, air.scatter() * 11 - 2)
+        // Powder on a cold floor stays in the snow pack. Warm flakes
+        // release less liquid than drops, with much weaker impulses.
+        const liquid = snow ? .2 * liquidFraction(s) : 1
+        if (floor && liquid) floor.land(strike.x, strike.z, .00003 * s.flakes * liquid, 0, 0, snow ? .16 : 1.5)
+        this.hit(strike, hail ? 1.3 : snow ? .045 : .27, (hail ? .16 : snow ? .045 : .095) * s.flakes)
+        this.waterInput?.impact(s, 'senseRain', hail ? .63 : snow ? .055 : .21, strike.x, strike.z)
       }
     }
     if (s.temperature > s.boilingPoint)

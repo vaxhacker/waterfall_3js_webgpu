@@ -46,7 +46,7 @@ test('regional presets affect air and water, persist in scene data and leave unr
     assert.deepEqual(s, { ...base, ...patch }, name)
     assert.equal(
       m.rainStrikes(s, 1) > 0,
-      ['Rain', 'Sideways rain', 'Drizzle', 'Hail'].includes(s.weather),
+      s.weather !== 'Clear',
       name,
     )
     assert.ok(Number.isFinite(m.gustAtOrigin(s, 12.4)), name)
@@ -70,7 +70,7 @@ test('every scene accepts a regional weather change without a camera, theme, sou
 })
 
 test('the station reads the rendered weather field and the current motion rates', () => {
-  assert.deepEqual([...m.forecastKeys].sort(), weather.filter(k => k !== 'veil').sort())
+  assert.deepEqual([...m.forecastKeys].sort(), [...weather.filter(k => k !== 'veil'), ...m.cycleKeys].sort())
   for (const mode of m.weatherTypes) {
     const s = { ...m.defaults, weather: mode, rain: 63, slant: -3, gravity: 9.81 / 4, fallSpeed: 2 }
     const snow = mode === 'Snow' || mode === 'Blizzard'

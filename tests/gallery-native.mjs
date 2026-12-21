@@ -254,6 +254,7 @@ async function expose(m, device, renderer, output, readback, base, label, compar
   const keys = new Set()
   const dt = 1 / 30
   camera.frame(base)
+  if (comparison.cameraLead) camera.advance(comparison.cameraLead, base, keys)
   renderer.clear()
   for (let i = 0; i < frames; i++) {
     const s = m.liveSettings(base, sim, detector)
@@ -384,6 +385,17 @@ async function review(m, device, indices, variations) {
         return capture.reference
       }, width, height)
       await writeFile(join(dir, 'altar.json'), JSON.stringify({ width, height, quality, results }, null, 2))
+      return
+    }
+    if (process.argv.includes('--compare-alpine')) {
+      const { compareAlpine } = await import('./alpine-light.mjs')
+      assert.ok(!cameraMargin && frames === 1, 'Alpine comparisons use the full frame and a fixed water phase')
+      const results = await compareAlpine(m, width, height, async (settings, label, cameraLead) => {
+        const capture = { cameraLead }
+        await expose(m, device, renderer, output, readback, { ...settings, quality }, label, capture)
+        return capture.reference
+      })
+      await writeFile(join(dir, 'alpine.json'), JSON.stringify({ width, height, quality, results }, null, 2))
       return
     }
     if (process.argv.includes('--compare-ice')) {

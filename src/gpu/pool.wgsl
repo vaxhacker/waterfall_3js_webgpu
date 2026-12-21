@@ -496,7 +496,10 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let falling=water>0.&&filmAlpha>0.&&filmAlpha<.999;
   // A thin film is close to the floor everywhere. Reserve the bank foam
   // and wall-normal response for actual vertical obstacles in the water.
-  var gap=select(thickness,max(thickness,2.45),falling || (hard && filmAlpha==91.));
+  // A swimming frog already parts the film through pondContact. Its
+  // submerged legs are visible through refraction and do not make bank foam.
+  let frog=g.pondLife.z>0.&&filmAlpha==48.;
+  var gap=select(thickness,max(thickness,2.45),falling || frog || (hard && filmAlpha==91.));
   let shore=exp(-gap*3.);
   var wall=bank;
   if(water>0.&&gap<.75){
@@ -511,7 +514,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Capillary rise turns the normal toward open water. At the join,
   // the reflected image and transmitted bed meet the true silhouette.
   let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
-  let contact=water*(1.-smoothstep(.0,.105,gap));
+  let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog)));
   let t=mix(g.eye.w,1.61*g.cascadePhase.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.

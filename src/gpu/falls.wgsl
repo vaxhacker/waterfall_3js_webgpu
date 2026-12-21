@@ -8,6 +8,7 @@ struct Ribbon {
   @location(3) feed:f32, // metres upstream, then negative flight time. Other skins carry -1.
   @location(4) source:vec2f, // original stream index and unbent texture coordinate
   @location(5) ledge:vec2f, // extra travel time and local impact foam
+  @location(6) tongue:f32, // moving impact lobe of the arriving parcel
 }
 fn stream(i:u32)->vec4f {
   if(g.channel.x>0. || g.style.w==12.){
@@ -221,6 +222,7 @@ struct SheetPoint {
   clock:f32,
   source:vec2f,
   lag:vec2f,
+  tongue:f32,
 }
 // The mesh and detached water sample this exact pre-warp path. History
 // counts full flights since sampling, independent of display frame rate.
@@ -355,16 +357,21 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   let source=vec2f(f32(instance%5u),select(p.x,s.x+stripe,resolved));
   if(g.fallShape.x>0. && fall>0.){p=sculptFall(p,s,x,fall,width);}
   if(g.fallShape.x>0.){p=siteFlight(p,x,t,flow);}
+  var tongue=vec2f(.5,0.);
   if(resolved){
     let water=ingredientShare(0.)*(1.-frozen);
     if(slot==0u && layer==0. && g.jetSpray.y>0.){
       p+=water*depthOffset(fall,x,feed,back,projection);
     }
-    if(fall>.79){
-      // The pool and its spray use the arrival time of this parcel.
-      // Leave the high-frequency streak drift out of the impact fan.
+    // The coarse air lanes share the impact fan's parcel clock. Carry
+    // one value per vertex so the fan, spray and sheet follow the same
+    // lobes without two more texture reads per transparent fragment.
+    if(fall>.79 || slot==0u){
       let released=fall+history-g.cascadePhase.y;
-      p+=water*impactFan(x,stripe,released,fall,layer,flow)*select(.56,1.,slot==0u);
+      tongue=impactTongue(stripe,released,flow);
+      if(fall>.79){
+        p+=water*impactFan(x,stripe,released,fall,layer,flow,tongue)*select(.56,1.,slot==0u);
+      }
     }
   }
   if(ingredientShare(2.)>0.&&t>0.){
@@ -424,8 +431,15 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
       let left=select(runoffPoint(route,max(1u,j)-1u),2.*a-b,j==0u);
       let right=select(runoffPoint(route,min(5u,j+2u)),2.*b-a,j==4u);
       var path=mix(a,b,r)+.5*r*(1.-r)*mix(2.*a-left-b,2.*b-a-right,r);
-      // Roll onto the stone at the incoming slope. Carry only a thin
-      // skin around the bend, then let the filaments separate again.
+      // Fit the lip between the five paths. Moving along (0,1,1)
+      // retains the projected point (x,z-y). Rejoin the free spray
+      // by the second runoff interval and keep its arrival unchanged.
+      let n=route.base;
+      let ridge=vec3f(g.rockTrace[n+3u].w,g.rockTrace[n+4u].w,g.rockTrace[n+5u].w);
+      let weights=max(vec3f(0.),1.-abs(4.*route.f-vec3f(1.,2.,3.)));
+      let lift=dot(weights,ridge)*(1.-smoothstep(0.,.4,time));
+      path+=vec3f(0.,lift,lift);
+      // Carry a thin skin around the bend before the filaments separate.
       let before=min(0.,elapsed);
       path+=vec3f(0.,-s.z*before*(fall+route.hit.w),before*projection);
       let later=smoothstep(.08,.73,time);
@@ -433,14 +447,17 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
       let splash=sin(PI*sat((time-.035)*3.2))*(.37+.63*layer)*g.jetSpray.z;
       let seat=1.-smoothstep(.005,.11,time);
       path.x+=(.016+.19*later)*grain*(pulses+.54*jet)+.23*x*splash;
-      path.y+=.033-.027*seat+.019*layer+.052*grain*pulses+.069*splash-.28*smoothstep(1.,1.044,fall);
+      path.y+=.033-.022*seat+.019*layer+.052*grain*pulses*(1.-.76*seat)+.069*splash-.28*smoothstep(1.,1.044,fall);
       path.z+=.029-.016*seat+(.022+.065*later)*layer+(.041+.31*later)*grain*jet;
       let captured=route.weight*smoothstep(-approachTime,0.,elapsed);
-      p=mix(p,path,captured);
+      // Even a partially wetted lane adheres at the bend. Preserve its
+      // volume and flight delay, releasing it over the first interval.
+      let grip=captured+.83*captured*(1.-captured)*(1.-smoothstep(.0,.2,time));
+      p=mix(p,path,grip);
       deflection=vec2f(time*route.lag,1.-smoothstep(.0,.21,time))*captured;
     }
   }
-  return SheetPoint(p,clock,source,deflection);
+  return SheetPoint(p,clock,source,deflection,tongue.x);
 }
 
 @vertex fn fallsVS(@builtin(vertex_index) id:u32,@builtin(instance_index) sourceIndex:u32)->Ribbon{
@@ -459,7 +476,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   // The scattering sheets are redundant behind a continuous viscous
   // surface. Keep one connected layer so the wet lip cannot draw twice.
   if((g.sugar.w>=1.||ingredientShare(2.)>=1.)&&layer>.5){
-    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec2f(0.));
+    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec2f(0.),.5);
   }
   let x=uv.x-0.5;
   // One row exactly on the crest, shared by both halves of the same mesh.
@@ -473,7 +490,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     let lane=inletTravel(d);
     let track=BRINK.x+3.9*x*g.cascade.y;
     let water=warp(channelSurface(x,d)+sillCurrent(track,x,d,lane,0.));
-    return Ribbon(clip(water),water,vec3f(x,lane*g.physics.z-g.cascadePhase.x,0.),0.,d,vec2f(0.,track),vec2f(0.));
+    return Ribbon(clip(water),water,vec3f(x,lane*g.physics.z-g.cascadePhase.x,0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
@@ -482,7 +499,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   let p=warp(sheet.p);
   let fall=max(0.,t);
   // The primary draw alone owns the surface through the turn.
-  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.physics.z,fall),layer,select(-1.,-fall,instance==0u),sheet.source,sheet.lag);
+  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.physics.z,fall),layer,select(-1.,-fall,instance==0u),sheet.source,sheet.lag,sheet.tongue);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 // Advect along the channel, so ripples turn with the banks. Use integrated
@@ -934,7 +951,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         let scatter=.024+.3*pow(sat(dot(-v,g.sun.xyz)),5.);
         let path=opticalDepth*(1.4-.64*abs(mu));
         color+=lightColor()*scatter*path*exp(-path)*g.whitewater.x*(.24+.76*s);
-        let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,section,faceNormal,speed);
+        let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,
+                           section,faceNormal,speed,thickness,discharge);
         color=sheet.color;
         if(r.ledge.y>0.){
           let burst=r.ledge.y*sat(g.fx.y*g.whitewater.z)*smoothstep(.11,.83,.5*swirl+.3*strands+.2*bubble);
@@ -1303,7 +1321,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     let tongue=impactTongue(stripe,released,flow);
     let power=plungePower(flow)*rebound;
     let strength=.57+.79*tongue.x;
-    let fan=impactFan(x,stripe,released,1.,0.,flow)*select(.56,1.,lane==0u);
+    let fan=impactFan(x,stripe,released,1.,0.,flow,tongue)*select(.56,1.,lane==0u);
     let swell=.15*power*sqrt(g.hydraulic.y)*g.waves.x;
     p+=(1.-g.ice.x)*(fan+vec3f(.14*forward.x,swell,.14*forward.y));
     if(lane==0u&&ingredientShare(2.)>0.){
@@ -2174,6 +2192,7 @@ struct Solid {
  let core=(.045+.122*b)*g.frost.x*cover*sqrt(g.ice.x);
  let width=core*(1.+1.23*mass);
  let shelf=smoothstep(.49,.91,cluster);
+ let mantle=smoothstep(.09,.28,width)*smoothstep(.06,.48,mass);
  // Freeze the ribs into the surface. Different diameters change the
  // spacing of the bulges down each taper, even at full coverage.
  let relief=.08*sin((22.+9.*b)*t+seed)+.06*sin((9.+6.*a)*t+seed);
@@ -2184,12 +2203,23 @@ struct Solid {
  let collar=1.+.32*mass*(1.-smoothstep(.0,.38,t));
  var radius=width*(.011+taper)*ridges*collar;
  // Bury the first ring, then round the stone before hanging vertically.
- let turn=smoothstep(0.,.17,t);
+ let turn=smoothstep(0.,.17+.045*mantle,t);
  let projection=.168+.28*b+.104*sin(11.*across)+mass*(.52+.69*g.cascade.z);
  let depth=mix(-.06-width*(1.2+.46*shelf+.6*mass),projection,turn);
  let height=select(.118-.26*turn*(1.-turn),.048,river)+.034*(1.-cluster)+lengthIce*t*mix(.13,1.,turn);
  let bow=width*t*(1.-t)*sin(8.*t+seed);
  var p=root+vec3f(.16*t*(a-.5)+bow,-height,depth+.08*t*t+.018*sin(6.*t+seed)*t);
+ // A broad deposit hangs from its frozen underside. Flatten the
+ // inner shoulder against the shelf while the exposed lobes build up.
+ if(mantle>0.&&t<1.){
+   let skirtDepth=mantle*smoothstep(0.,.0625,t)*(1.-smoothstep(.52,.98,t));
+   let knuckle=skirtDepth*(1.-smoothstep(.12,.43,t));
+   let wave=sin(12.*t+seed)+.6*sin(5.*t+9.*b);
+   radius*=1.+.12*skirtDepth*wave+.082*knuckle;
+   p.z+=skirtDepth*(radius*(.21*direction.z+.51*min(0.,direction.z))+.059*wave);
+   p.y+=knuckle*min(.119,.46*radius)*direction.z;
+   p.x+=skirtDepth*.047*sin(t*12.+seed*2.);
+ }
  // Drips have their own radius. A dry tip should leave no loose facets.
  if(ring>=16u){
    let age=fract(g.eye.w*(.31+.63*c)*g.frost.z+seed);
@@ -2220,7 +2250,12 @@ struct Solid {
  let fluteDetail=1.-smoothstep(.01,.13,arc);
  let grainDetail=1.-smoothstep(.016,.079,pixel);
  let grain=(striae-.5)*1.28*grainDetail+.23*flutes*fluteDetail;
- let n=normalize(face+vec3f(face.z*grain,.086*(cut-.5)+cracks*.16,-face.x*grain));
+ // Round the wide flutes between facets without rounding the silhouette.
+ let packed=smoothstep(.045,.29,v.info.y);
+ let radial=vec3f(cos(phase),0.,sin(phase));
+ let contour=radial*length(face.xz)+vec3f(0.,face.y,0.);
+ let rounded=normalize(mix(face,contour,.62*packed*sat(dot(contour,face))));
+ let n=normalize(rounded+vec3f(rounded.z*grain,.086*(cut-.5)+cracks*.16,-rounded.x*grain));
  let mu=sat(dot(n,view));
  let sun=shadow(v.p);
  let fres=schlick(.018,mu);
@@ -2230,22 +2265,25 @@ struct Solid {
  let prismatic=environment(refract(-view,n,1./1.31),.16);
  let bands=.5+.5*sin(spatial.y*34.+6.*striae+v.info.x*24.);
  let frost=smoothstep(.39,.76,striae+.06*bands*grainDetail);
- let packed=smoothstep(.045,.29,v.info.y);
  let air=sat(g.frost.y*(cracks*.79+frost*.57+.09*bands*bands*grainDetail+.21*packed)+g.ice.z*.15);
  let scattered=blue*vec3f(.12,.36,.52)+vec3f(.08,.24,.32)*(1.-blue)*(.44+.56*packed);
  let ice=mix(scattered,vec3f(.77,.95,1.),air);
  let diffuse=ice*(skyTint()*(.26+.33*mu)+sun*lightColor()*(.038+.2*sat(dot(n,g.sun.xyz))));
- let rough=.066+air*.18+.1*(1.-fluteDetail);
+ // Trapped air and fresh snow broaden the highlight across a shoulder.
+ let cap=packed*g.ice.z*(1.-smoothstep(.08,.39,v.uv.y))*sat(.36+.94*n.y+.54*(striae-.5));
+ let gloss=.066+air*.18+.1*(1.-fluteDetail);
+ let rough=sqrt(gloss*gloss+.023*packed+.11*cap);
  let glint=ggx(n,view,rough,.018)*sun*lightColor();
  let scatter=blue*(prismatic*.43+vec3f(.043,.092,.159))*g.ice.w*(1.-air);
  let fractureLight=vec3f(.56,.84,1.)*cracks*(.21+.38*sun);
  let reflection=environment(reflect(-view,n),rough*.83);
- let body=diffuse+scatter+fractureLight;
+ let body=(diffuse+scatter)*(1.+.55*packed*(.78*flutes+.22*(striae-.5))*fluteDetail)+fractureLight;
  // Narrow strands sit deeper in the cluster. They recover the sky as
  // the surrounding tapers recede toward the tips.
  let occlusion=.41+.59*smoothstep(.06,.86,v.info.x+.18*(striae-.5)+.47*v.uv.y);
  let bounce=rig(v.p,n,view,ice,rough)+fireLight(v.p,n,view,ice,rough);
  let color=(mix(body,reflection,.057+fres*.89)+bounce)*occlusion+glint;
- return gradeSample(vec4f(atmospheric(v.p,color),1.-.72*g.ice.w*(1.-fres)*(1.-air)),
+ let skin=mix(color,skyTint()*vec3f(.68,.85,.96)*(.73+.32*striae),cap);
+ return gradeSample(vec4f(atmospheric(v.p,skin),1.-.72*g.ice.w*(1.-fres)*(1.-air)*(1.-cap)),
    Z_SHEET,v.p.y,1.,0.,v.pos.xy);
 }

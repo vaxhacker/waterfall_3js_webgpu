@@ -56,26 +56,59 @@
 }
 :host([selected])::after { background: #ffcb80; }
 
+/* Cut the paper only. The button and its focus ring are still rectangular. */
 .owner {
+  --tilt: -1.2deg;
+  position: relative;
   grid-area: name;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
   height: 100%;
-  padding: 0 2px;
-  line-height: 1.1;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #211e19;
-  background: linear-gradient(165deg, #fff3, transparent), var(--label);
-  border: 1px solid #1c1a18;
-  border-radius: 2px;
-  box-shadow: inset 0 1px #fffffff0, inset 0 -1px #3b291845, 0 1px #0008;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: bold 12px/1.1 sans-serif;
+  color: #132434;
 }
-.owner[aria-pressed=true] {
-  color: #211307;
-  background: linear-gradient(#ffbf79, #ff983b);
-  box-shadow: inset 0 1px 2px #74340477;
+:host(:nth-child(3n)) .owner { --tilt: .9deg; }
+:host(:nth-child(3n + 1)) .owner { --tilt: -.35deg; }
+.owner::before {
+  content: "";
+  position: absolute;
+  inset: 1px -2px;
+  transform: rotate(var(--tilt));
+  background:
+    repeating-linear-gradient(93deg, transparent 0 2px, #48311e0b 3px, transparent 4px 6px),
+    repeating-linear-gradient(178deg, #fff1 0 1px, #3319000b 1px 2px, transparent 3px 5px),
+    linear-gradient(107deg, #e8d5af44, #fffff853 8%, transparent 40%, #fff2 96%, #43220022),
+    var(--label);
+  box-shadow: inset 0 1px #fff9, inset 0 -1px #43240030;
+  clip-path: polygon(0 3%, 99% 0, 98% 15%, 100% 24%, 98% 45%, 99% 52%, 97.5% 58%, 99% 78%,
+    98% 86%, 100% 98%, 1% 100%, 2% 82%, 0 76%, 1.8% 57%, 1% 42%, 2.3% 27%, 0 23%, 1% 18%);
 }
-.owner[aria-pressed=false]:hover { color: black; background: #fff3d8; }
-.owner[aria-pressed=true]:hover { color: #211307; background: #ffbf79; }
+.owner svg {
+  position: relative;
+  max-width: 95%;
+  pointer-events: none;
+  transform: rotate(calc(var(--tilt) - .6deg));
+}
+.owner[aria-pressed=true] { --label: #ffae5b; color: #23180f; }
+.owner[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10% 2px;
+  height: 2px;
+  background: #882b16;
+  border-radius: 50%;
+  transform: rotate(var(--tilt));
+}
+.owner:hover::before { background-color: #fff6ce; }
+@media (forced-colors: active) {
+  .owner::before { display: none; }
+  .owner[aria-pressed=true] { outline: 2px solid Highlight; }
+}
 .head { grid-area: power; display: grid; align-items: center; min-width: 0; }
 :host(:not([horizontal])) .head { grid-area: status; }
 :host(:not([horizontal])) .status {

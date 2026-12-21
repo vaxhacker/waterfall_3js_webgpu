@@ -74,6 +74,7 @@
   transform: scaleX(.8);
   text-shadow: 0 1px #4d1a09;
 }
+.seal b:first-child { font-size: clamp(11px, 3.2cqi, 15px); text-transform: none; }
 .seal b:last-child { letter-spacing: .08em; }
 .switches { gap: 5px; }
 device-power {

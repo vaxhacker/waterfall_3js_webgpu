@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { checkStudioGlass } from './studio-window-glass.mjs'
+import { checkMixerRefresh } from './mixer-refresh.mjs'
 import { launcher } from './app-launcher.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
@@ -303,6 +304,7 @@ try {
     stack = await checkStack(app, page, appearance)
     opaque = await checkGlass(app, page, appearance)
     stack.menu = await checkMenuGlass(app, page, menu)
+    await checkMixerRefresh(app)
     stack.glass = await checkStudioGlass(bundle.outputFiles[0].text)
   } else await app.evaluate((el) => el.lab.audio.close())
   assert.deepEqual(errors, [])

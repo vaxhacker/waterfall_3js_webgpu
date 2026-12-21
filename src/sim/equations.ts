@@ -651,7 +651,7 @@ export function equations(
     wind('Branching site limit', 'N', branchBudget(s), 'sites')
     wind('Spray reaching the bank', 'min(1, flow × spray / 820) × thawed fraction', 100 * branchMist(s), '%')
     wind('Air drying', '9% × wind fraction + 7% × warmth', 100 * branchDrying(s, t), '%')
-    wind('Rain contribution', 'response × min(1, strikes / 96)', 100 * rainSoak(s), '%')
+    wind('Rain contribution', 'response × min(1, liquid strikes / 96)', 100 * rainSoak(s), '%')
     wind('Dry side shoots', 'forks × (1 − thirst)', 100 * s.branchForks * (1 - s.branchThirst), '%')
   }
   const flock = section('Flock')

@@ -18,7 +18,7 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
-import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
+import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
@@ -121,6 +121,19 @@ export class FlowSlider extends ParameterRoutes {
 }
 customElements.define('flow-slider', FlowSlider)
 
+// Label and value stay plain text. Browsers with native customizable lists
+// can paint the actual caption, paper and accent beside each theme name.
+const windowSamples = new Map<string, string>(themes.map(name => {
+  const desktop = desktopFor(name)
+  const {glassTint, glassSaturation, accentHue, roundness} = palette(name)
+  const face = `hsl(${glassTint} ${glassSaturation}% ${desktop?.paper ?? 12}%)`
+  const bar = desktop?.bar ?? `hsl(${accentHue} 83% 68%)`
+  const ink = (desktop?.paper ?? 12) < 50 ? '#fffa' : '#000a'
+  const chip = `linear-gradient(${ink},${ink}) 4px 11px/12px 2px no-repeat,` +
+    `linear-gradient(transparent 6px,${face} 6px),${bar}`
+  return [name, `--option-window:${chip};--option-radius:${Math.round(roundness / 3)}px`]
+}))
+
 export class FlowSelect extends LitElement {
   static override properties = { label: {}, field: {}, value: {}, options: { attribute: false } }
   declare label: string
@@ -131,8 +144,10 @@ export class FlowSelect extends LitElement {
   private get swatches() {
     return this.field === 'liquid' || this.field === 'liquidB' ? liquidSwatches : undefined
   }
-  private readonly option = (o: string) =>
-    html`<option value=${o} .selected=${o === this.value} style=${this.swatches?.[o] ?? nothing}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
+  private readonly option = (o: string) => {
+    const paint = this.field === 'theme' ? windowSamples.get(o) : this.swatches?.[o]
+    return html`<option value=${o} .selected=${o === this.value} style=${paint ?? nothing}>${this.swatches && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
+  }
   private choices() {
     if (this.field !== 'theme') return this.options.map(this.option)
     const groups = new Map<string, string[]>()
@@ -153,7 +168,7 @@ export class FlowSelect extends LitElement {
       </div>
       <div class="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
-        <select ?data-swatches=${!!this.swatches}
+        <select ?data-swatches=${!!this.swatches} ?data-themes=${this.field === 'theme'}
           id="v"
           aria-label=${this.label}
           aria-description=${advice[this.field]}

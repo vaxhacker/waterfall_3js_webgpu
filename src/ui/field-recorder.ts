@@ -3,10 +3,16 @@ import { fieldRecordings, fieldRegion } from '../sim/field-design'
 import type { FieldReader } from '../sim/field-monitor'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
+import { advice } from './advice'
+import { recordingTrace } from './recording-trace'
+import type { FaceChoice } from './face-picker'
+import './face-picker'
 import './field-screen'
 import styles from './styles/field-recorder.css'
 
-const titles = fieldRecordings.map(take => take.name)
+const recordings = fieldRecordings.map(({ file, name }, index): FaceChoice => ({
+  id: String(index), label: name, sample: recordingTrace(file),
+}))
 const water = 'Tidal swell and Wave period on the Falls strip also shape the level and brightness of this loop.'
 
 /** Playback of the scene's water recording. No input devices or transport. */
@@ -68,7 +74,16 @@ export class FieldRecorder extends InstrumentPanel {
       <field-screen .readField=${this.running ? this.readField : undefined}
         .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
         <div class="gain" slot="gain">${this.dial('audioField', 'Field level')}</div>
-        <div class="pick" slot="pick">${this.indexed('audioFieldTake', 'Recording', titles)}</div>
+        <div class="pick device-choice" slot="pick">
+          <div class="take">
+            <span data-tip=${advice.audioFieldTake}>Recording</span>
+            <face-picker waveforms label="Recording" setting="audioFieldTake"
+              .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(Math.round(s.audioFieldTake))}
+              @choose=${(e: CustomEvent<string>) => this.tune({ audioFieldTake: Number(e.detail) })}>
+            </face-picker>
+          </div>
+          ${this.routing('audioFieldTake', 'Recording')}
+        </div>
       </field-screen>
       <footer>
         <details>

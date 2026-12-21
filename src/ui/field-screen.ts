@@ -2,7 +2,7 @@ import { LitElement, html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
 import { emit } from './fields'
-import previews from './field-previews.json'
+import { recordingTrace, waveform } from './recording-trace'
 import type { FieldReader, FieldReading } from '../sim/field-monitor'
 import type { MeterReader } from '../sim/mixer'
 import { VisibleMeter } from './visible-meter'
@@ -15,28 +15,6 @@ const fields = { start: 'audioFieldIn', end: 'audioFieldOut', attack: 'audioFiel
 const labels = { start: 'Loop in', end: 'Loop out', attack: 'Fade in', release: 'Fade out' }
 type Handle = keyof FieldRegion
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)))
-
-function preview(file: string) {
-  const bins = atob(previews[file as keyof typeof previews])
-  const peaks = new Float32Array(bins.length * 2)
-  for (let i = 0; i < bins.length; i++) {
-    const value = bins.charCodeAt(i) / 255
-    peaks[2*i] = -value
-    peaks[2*i+1] = value
-  }
-  return waveform(peaks, 'preview')
-}
-
-function waveform(peaks: Float32Array, style = 'trace') {
-  const width = peaks.length / 2
-  const y = (i: number) => Math.round(50 - 50 * (peaks[i] ?? 0))
-  let path = 'M0 50'
-  for (let i = 0; i < width; i++) path += `L${i} ${y(i * 2 + 1)}`
-  for (let i = width - 1; i >= 0; i--) path += `L${i} ${y(i * 2)}`
-  return html`<svg class=${style} viewBox=${`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true">
-    <path fill="currentColor" d=${`${path}Z`}/>
-  </svg>`
-}
 
 /** The source clock is local to the display. Animated meters never
  * invalidate the editor, move the knob or change an in-progress edit. */
@@ -194,7 +172,7 @@ class FieldScreen extends LitElement {
         @lostpointercapture=${(e: PointerEvent) => { if (e.pointerId === this.drag?.id) this.cancel() }}
         @focusout=${this.cancel}>
         ${loop ? guard([loop.peaks], () => waveform(loop.peaks)) :
-          noise ? '' : guard([take.file], () => preview(take.file))}
+          noise ? '' : guard([take.file], () => recordingTrace(take.file))}
         ${guard([start, end, attack, release], () => this.envelope())}
         ${loop ? html`<i style=${`transform:translateX(${position}%)`}></i>` : ''}
       </div>

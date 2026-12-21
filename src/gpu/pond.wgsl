@@ -6,8 +6,15 @@ fn pondGrid(index:u32,columns:u32,rows:u32)->vec2f{
   return vec2f(f32(index/(rows+1u))/f32(columns),f32(index%(rows+1u))/f32(rows));
 }
 
+fn pondView(p:vec3f)->vec3f{
+  return normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-p);
+}
+
 fn pondLight(p:vec3f,normal:vec3f,paint:vec3f,rough:f32,ao:f32,transmit:f32)->vec3f{
-  let v=normalize(g.eye.xyz-p);
+  return pondLightAt(p,normal,paint,rough,ao,transmit,normalize(g.eye.xyz-p));
+}
+
+fn pondLightAt(p:vec3f,normal:vec3f,paint:vec3f,rough:f32,ao:f32,transmit:f32,v:vec3f)->vec3f{
   let n=normal*select(-1.,1.,dot(normal,v)>=0.);
   let facing=dot(n,g.sun.xyz);
   let mu=sat(dot(n,v));
@@ -50,6 +57,10 @@ fn padSize(theta:f32,phase:f32)->f32{
   return 1.+.027*sin(theta*3.+phase)+.026*cos(theta*5.-phase)+.009*sin(theta*11.+phase*4.);
 }
 
+fn padGap(seed:f32,r:f32)->f32{
+  return .016+(.028+.16*seed)*r+.213*pow(r,14.);
+}
+
 fn padBend(theta:f32,phase:f32,tuck:f32,r:f32)->f32{
   let ridges=.54*sin(theta*3.+phase)+.36*sin(theta*5.-phase)+.1*sin(12.*theta);
   let curl=g.pondLeaf.y*(.48+.52*sin(17.*phase)*sin(17.*phase));
@@ -79,7 +90,7 @@ struct Pad {
   let turn=pondTurn(rotation);
   // The sinus reaches nearly to the petiole. Flare both lobes outwards
   // where the blade rounds the ends of the cleft.
-  let gap=.016+(.028+.16*seed)*r+.213*pow(r,14.);
+  let gap=padGap(seed,r);
   let theta=(2.*u-1.)*(PI-gap);
   let radial=vec2f(sin(theta),cos(theta));
   let size=padSize(theta,phase);

@@ -5,7 +5,7 @@ import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
 import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import { busAudible, mixKey, type MeterReader } from '../sim/mixer'
 import { sourceIcon } from './app-activity'
 import './mix-strip'
 import { returnStatus } from './return-status'
@@ -103,29 +103,36 @@ export class EffectRack {
     </mix-strip>`
   }
 
-  // A sampled scene carries every strip. Only invalidate this insert for
-  // its own dials, the shared route editor or a change to its signal path.
-  // A base edit always propagates, including links, presets and undo.
+  // Compare both sets of dials. Edits on other strips replace the whole
+  // authored scene, and a route can mask a genuine edit on this device.
   private insert(track: TrackId, device: RackEffect, enabled: boolean | 'preview', rate?: number, paused = false) {
-    const { settings: s, base } = this.host
+    const { settings, base } = this.host
     const pins = enabled === 'preview' ? undefined : this.host.pins
     const render = () => this.face(track, device, enabled === true, rate, paused, pins)
     // Return tape uses its own wet-only head instead of the insert addresses.
     if (!base || (device === 'Tape' && isReturn(track))) return render()
+    // A folded device retains its controls, while its header continues
+    // to meter independently. Refresh the live dials on the reveal tick.
+    const folded = enabled !== 'preview' && this.folded.has(track + device)
+    const s = folded ? base : settings
     const keys = deviceKeys(track)
-    const values = device === 'Converter'
-      ? converterKeys.map(key => s[key])
-      : fields[device].map(key => s[keys[key]])
+    const dials = device === 'Converter' ? converterKeys : fields[device].map(key => keys[key])
+    // Converter binds its controls to the authored settings and shows
+    // separate live readouts. Other effects bind their controls directly.
+    const source = device === 'Converter' ? base : s
+    const path = device === 'Tape' || device === 'Reverb' || device === 'BLKH0LE'
     return guard([
-      track, device, enabled, rate, paused, base, pins,
-      s.routes, s.routeAmounts, s.routeRanges, s.chainLanes,
-      s.depthA, s.depthB, s.depthC, s.depthD, s.chainDepth, s.sceneDepth,
+      track, device, enabled, rate, paused, pins, folded,
+      source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
+      source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       device === 'Glue' && s.senseFalls,
       device === 'Reverb' && s.audioTempo,
       (device === 'BLKH0LE' || device === 'Reverb') && !!s.audioLevel,
-      (device === 'Tape' || device === 'Reverb') && track !== 'Master' &&
-        (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
-      ...values,
+      path && track !== 'Master' && (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
+      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
+      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) &&
+        Math.max(s[mixKey(track, 'Dry')], s[mixKey(track, 'TapeA')], s[mixKey(track, 'TapeB')]) <= -60,
+      ...dials.map(key => s[key]), ...dials.map(key => base[key]),
     ], render)
   }
   private face(track: TrackId, device: RackEffect, enabled: boolean, sampleRate: number | undefined,

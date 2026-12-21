@@ -3,143 +3,166 @@
   min-width: 0;
   position: relative;
   container-type: inline-size;
-  --shade: 2px 2px #01062d;
-  font-family: var(--desk-font);
-  background: #05124c;
   isolation: isolate;
+  color: #fff;
+  background: #121850;
+  font: 600 15px/1.15 var(--desk-font);
+  --shade: 2px 2px #02051d;
 }
-.broadcast {
-  display: grid;
-  grid-template-columns: clamp(235px, 31%, 300px) minmax(0, 1fr);
-  min-height: clamp(168px, 20cqi, 204px);
-}
-.bulletin {
+header {
   position: relative;
-  z-index: 1;
-  padding: 12px 12px 8px clamp(12px, 2.1cqi, 23px);
-  background:
-    linear-gradient(116deg, #1f5cc2, transparent 62%),
-    linear-gradient(#0d46ad, #081b69);
+  isolation: isolate;
   display: grid;
-  align-content: center;
-  gap: 5px;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: clamp(8px, 1.7cqi, 18px);
+  align-items: center;
+  padding: 7px 4%;
+  background: linear-gradient(#161848,#251c51);
   text-shadow: var(--shade);
-  border-right: 2px solid #7fbbf4;
 }
-.bulletin::before, .panorama::after {
+header::before {
   content: "";
   position: absolute;
+  inset: 7px 15% 0 0;
+  clip-path: polygon(0 0,100% 0,calc(100% - 50px) 100%,0 100%);
+  background: linear-gradient(#f69a33, #b6531f 42%, #522932 95%);
+  box-shadow: inset 0 1px #ffe8a3;
+  z-index: -1;
+}
+.emblem {
+  width: clamp(60px, 9cqi, 86px);
+  border-radius: 16% / 22%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#141b88,#143acc 60%,#889bff);
+  box-shadow: inset 0 0 0 2px #e2e3ff, inset 0 0 0 4px #9495da, 3px 4px #060528;
+  margin-block: -3px -10px;
   z-index: 1;
-  inset: 0;
-  background: repeating-linear-gradient(#01042612 0 1px, transparent 1px 3px);
-  pointer-events: none;
 }
-h2 {
-  font: italic 700 clamp(18px, 2.45cqi, 24px)/1.16 var(--desk-font);
-  letter-spacing: -.04em;
-  margin: 0;
-  color: var(--gold);
+.symbol {
+  width: 88%;
+  filter: drop-shadow(2px 2px #060822);
 }
-.place {
-  font-size: clamp(23px, 3.6cqi, 36px);
-  font-weight: 800;
-  letter-spacing: -.05em;
+h1, h2, dl, dd { margin: 0; }
+h1, h2, .place { color: var(--gold); }
+h1 {
+  font: 800 clamp(23px, 3.8cqi, 34px)/1 var(--desk-font);
+  letter-spacing: -.045em;
+  color: #fff499;
+  -webkit-text-stroke: .35px #462312;
+  text-shadow: 2px 2px #07040f, 3px 3px #050218;
+  white-space: nowrap;
+}
+.title div, .place {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.2;
+  font-size: clamp(13px, 1.85cqi, 17px);
+}
+.title div { margin-top: 2px; }
+.clock {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: .035em;
+}
+time {
+  display: block;
+  color: white;
+  font-size: clamp(16px, 2.35cqi, 21px);
+  font-weight: 800;
+}
+.broadcast {
+  display: grid;
+  grid-template-columns: clamp(213px, 31%, 287px) minmax(0,1fr);
+  padding: 5px 2.5% 8px;
+  background: linear-gradient(#272055, #663530 62%, #d77128);
+}
+.bulletin, slot {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  gap: 10px;
+  padding: 9px clamp(10px,1.5cqi,16px);
+  background: linear-gradient(#293e80, #172960 35%, #152252);
+  box-shadow: inset 0 0 0 1px #859adc, inset 1px 3px 11px #5275ba;
+}
+.bulletin {
+  text-shadow: var(--shade);
+  letter-spacing: -.01em;
+}
+h2 {
+  font: bold clamp(17px, 2.35cqi, 22px)/1 var(--desk-font);
+  letter-spacing: -.035em;
 }
 .weather {
   display: flex;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
-  margin-left: -6px;
+  gap: 10px;
 }
-.symbol {
-  width: clamp(69px, 10cqi, 102px);
-  flex: none;
-  filter: drop-shadow(2px 3px 0 #04073f9c);
+.reading { display: grid; min-width: 0; gap: 3px; }
+.symbol { width: clamp(47px, 8cqi, 73px); flex: none; }
+.weather strong {
+  font-size: clamp(18px, 2.45cqi, 24px);
+  letter-spacing: -.035em;
 }
-.weather strong { font-size: clamp(17px, 2cqi, 22px); line-height: 1.02; }
-.weather span { display: block; color: #b5efff; font-size: 13px; margin-top: 4px; }
-.panorama { position: relative; overflow: hidden; }
-canvas { position: absolute; width: 100%; height: 100%; inset: 0; }
-.clock {
-  position: absolute;
-  top: 9px;
-  right: 11px;
-  padding: 3px 8px;
-  background: #050d4088;
-  text-shadow: 1px 1px #020928;
-  font-weight: bold;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-time { padding-left: 4px; color: #fff0b7; }
+.weather .count { font-size: 12px; color: #cce2ff; }
 dl {
-  border-block: 1px solid #88d9ff;
-  margin: 0;
-  background: linear-gradient(180deg,#102874,#070e42);
+  background: linear-gradient(#172b65, #203774);
+  text-shadow: 1px 1px #040829;
   display: grid;
-  grid-template-columns: 1.3fr .9fr 1.3fr 1fr 1fr;
+  grid-template-columns: repeat(5,auto);
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px 0;
+  border-top: 1px solid #a4bbeb;
+  font-size: clamp(13px, 1.95cqi, 18px);
 }
-dl div {
-  padding: 5px 5px 6px;
-  display: grid;
-  align-content: center;
-  justify-content: center;
-  justify-items: center;
-  gap: 1px;
-  position: relative;
-  text-shadow: 1px 1px #02082f;
+dl div { text-align: center; }
+dl div + div { border-left: 1px solid #fff5; }
+dt { color: #cce3ff; font-size: 12px; margin-bottom: 2px; }
+dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@container (max-width: 670px) {
+  header { padding: 7px 10px; }
+  .emblem { width: 53px; }
+  .broadcast { grid-template-columns: minmax(0,1fr); padding: 4px 2% 5px; }
+  .bulletin { display: block; padding: 3px 9px; }
+  h2 { display: none; }
+  .weather { gap: 7px; }
+  .symbol { width: 43px; }
+  .reading { display: flex; align-items: center; gap: 8px; flex: 1; }
+  .weather strong { font-size: 16px; white-space: nowrap; }
+  .count { margin-left: auto; white-space: nowrap; }
+  slot { padding: 6px 8px; }
 }
-dl div + div::before {
-  content: "";
-  position: absolute;
-  inset: 8px auto 8px 0;
-  width: 1px;
-  background: #6388cfaa;
-}
-dt { color: #a3e7ff; font-weight: 700; font-size: 12px; }
-dd {
-  margin: 0;
-  font-weight: 700;
-  font-size: clamp(13px, 1.9cqi, 17px);
-  line-height: 1.12;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-dd.wind { color: var(--gold); }
-@container (width < 580px) {
-  .broadcast { grid-template-columns: minmax(0, 1fr); }
-  .bulletin {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    padding: 5px 9px;
-    border: none;
-    gap: 2px 8px;
-  }
-  .place { font-size: clamp(18px, 5.7cqi, 26px); }
-  h2 { font-size: clamp(12px, 4.2cqi, 20px); white-space: nowrap; }
-  .weather { grid-area: 1 / 2 / 3; gap: 2px; margin: 0; }
-  .weather span { font-size: 12px; }
-  .symbol { width: clamp(48px, 16cqi, 72px); }
-  .panorama { height: clamp(130px, 42cqi, 185px); }
-  dl { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@container (max-width: 485px) {
+  dl { grid-template-columns: repeat(6,minmax(0,1fr)); }
   dl div { grid-column: span 2; }
-  dl div:nth-child(1), dl div:nth-child(2) { grid-column: span 3; background: #17408d; }
-  dl div:nth-child(3)::before { display: none; }
-}
-@container (width < 360px) {
-  .weather { max-width: max(104px, 40cqi); }
-  .weather strong { font-size: 14px; }
-  .weather span { display: none; }
-  .symbol { width: 38px; }
-  dl { grid-template-columns: 1.22fr 1fr .91fr; }
-  dl div { grid-column: auto; padding-inline: 2px; }
-  dl div:nth-child(1) { grid-column: span 2; }
-  dl div:nth-child(2) { grid-column: auto; }
-  dt { font-size: 11px; }
+  dl div:nth-child(-n+2) { grid-column: span 3; }
+  dl div:nth-child(3) { border-left: 0; }
+  dt { font-size: 11px; margin: 0; }
   dd { font-size: 12px; }
+}
+@container (max-width: 379px) {
+  header { padding-inline: 7px; gap: 6px; }
+  .emblem { width: 45px; }
+  h1 { font-size: clamp(16px, 6.25cqi, 21px); }
+  .clock { font-size: 10px; }
+  header::before { right: 18%; }
+  .broadcast { padding-inline: 4px; }
+  .title div { font-size: 12px; }
+  .count { display: none; }
+}
+@container (max-width: 289px) {
+  .emblem { width: 35px; }
+  h1 { font-size: 15px; }
+  time { font-size: 13px; }
+  dd { font-size: 11px; }
+  .title div { font-size: 11px; }
+  .reading { gap: 5px; }
+}
+@media (forced-colors: active) {
+  header, .bulletin, h1 { text-shadow: none; }
 }

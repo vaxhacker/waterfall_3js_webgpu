@@ -132,6 +132,47 @@ test('each canopy keeps the same sites, density runs and root anchors within the
   }
 })
 
+test('each detailed stand has a grounded collar and petiole normals perpendicular to the shoot', () => {
+  const tour = m.tours.find(({ name }) => name === 'Hemp Forest')
+  for (const { scene } of tour.cues) {
+    const { vertices: v, terrain, hemp } = m.landscapes.read(m.preset(m.sceneIndex(scene)), false)
+    assert.ok(hemp.length > 0, scene)
+    for (const { first, end } of hemp) {
+      const [x, y, z] = v.subarray(first * 8 + 3, first * 8 + 6)
+      const bank = terrain.at(x, z)
+      assert.ok(Math.abs(bank - y - 0.074) < 1e-6, scene)
+      // Intersect the first two rings with the bank plane at the root.
+      // They must flare past the stem on both sides of the sample.
+      const collarEnd = first * 8 + 2 * 6 * 2 * 24 // two rings, six sides, two triangles per side
+      let quadrants = 0, petioles = 0
+      for (let i = first * 8; i < end * 8; i += 24) {
+        const code = v[i + 7]
+        if (code >= (1 << 23) || ((code >> 16) & 3) !== 3) continue
+        if (i < collarEnd) {
+          for (const j of [i, i + 8, i + 16]) {
+            const k = j === i + 16 ? i : j + 8
+            const t = (bank - v[j + 1]) / (v[k + 1] - v[j + 1])
+            if (!(t >= 0 && t <= 1)) continue
+            const dx = v[j] + t * (v[k] - v[j]) - x
+            const dz = v[j + 2] + t * (v[k + 2] - v[j + 2]) - z
+            if (Math.hypot(dx, dz) > 0.017) quadrants |= 1 << (Number(dx > 0) + 2 * Number(dz > 0))
+          }
+        }
+        // Only the short fan stems run base to tip in one segment.
+        if ((code >> 18) !== 0 || (v[i + 15] >> 18) !== 24) continue
+        const angle = ((code >> 10) & 63) * Math.PI / 32
+        const up = (((code >> 5) & 31) - 16) / 15
+        const dx = v[i + 8] - v[i], dy = v[i + 9] - v[i + 1], dz = v[i + 10] - v[i + 2]
+        const dot = Math.sqrt(1 - up * up) * (Math.cos(angle) * dx + Math.sin(angle) * dz) + up * dy
+        assert.ok(Math.abs(dot) < 0.08 * Math.hypot(dx, dy, dz), scene)
+        petioles++
+      }
+      assert.equal(quadrants, 15, scene)
+      assert.ok(petioles > 0, scene)
+    }
+  }
+})
+
 test('live flower and width controls update shadows, while tint, fibers and trichomes reuse them', () => {
   const { s, renderer, device, output, rig, sim, maps } = setup({
     ...garden, hempForm: 'Northern Lights', quality: 'High', reflection: 100, shadows: true,

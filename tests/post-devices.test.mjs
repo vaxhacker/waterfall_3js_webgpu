@@ -82,6 +82,39 @@ test('active LFO and sidechain cannot cross bypass or leave coverage enabled for
   assert.equal(m.instrumentEntry('sendOrbitLightProps', { ...base, orbitLight: 0 }).focus, 'orbitLight')
 })
 
+test('Demoscene modes share the ordinary finish pass and only routed effects allocate coverage', () => {
+  const { renderer, device: { log }, rig, sim, output, maps, s } = setup()
+  const draw = (patch = {}) => {
+    log.draws.length = log.uniforms.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    const frame = log.uniforms.find(data => data.length === globalsLength)
+    assert.equal(readGlobal(frame, 'post')[0], +s.aa)
+    return log.draws.slice()
+  }
+  try {
+    draw() // Warm the shadow map.
+    const ordinary = draw()
+    const initial = log.live
+    assert.equal(ordinary.filter(([, pass]) => pass === 'finish').length, 1)
+    for (const demo of m.demos) {
+      assert.deepEqual(draw({ demo, demoMix: 1 }), ordinary)
+      assert.equal(log.live, initial)
+    }
+    const routed = { demo: 'Copper bars', demoMix: .7, sendDemoMixSheet: 0 }
+    assert.deepEqual(draw(routed), ordinary)
+    assert.equal(log.live, initial + 2)
+    for (const dry of [{ demoMix: 0 }, { demoBypass: true }]) {
+      assert.deepEqual(draw({ ...routed, ...dry }), ordinary)
+      assert.equal(log.live, initial)
+    }
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(log.live, 0)
+})
+
 test('screen drags account for scene rotation, zoom, transport time and dial limits', () => {
   const s = { ...base, orbitX: 0, orbitY: 0, juliaZoom: 1, orbitZoom: 0, detailDrift: 0, orbitTurn: 0 }
   assert.deepEqual(m.dragScreen(s, true, 0, .5, 0), { orbitX: -1.3, orbitY: 0 })

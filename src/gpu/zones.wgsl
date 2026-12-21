@@ -49,7 +49,7 @@ fn gradePalette(t:f32)->vec3f{
   return a.rgb;
 }
 fn gradeRain(height:f32)->f32{
-  return g.fx.x*max(select(0.,g.storm.y,g.storm.x>0. && g.storm.x<5.),1.-smoothstep(.08,1.94,height));
+  return g.fx.x*max(g.weather.z,1.-smoothstep(.08,1.94,height));
 }
 
 // The fader is applied at each light source, before alpha compositing.

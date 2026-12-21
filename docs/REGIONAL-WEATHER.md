@@ -2,14 +2,22 @@
 
 Open **Apps → Local Forecast** and choose a **Weather preset**. The change is immediate. Use the same waterfall to compare fine rain on the pool, wind pushing through leaves, low mist around stone and snow moving past the lens.
 
-[![Miamist under a cloudburst with the wind and rain controls below the current conditions](studio/local-forecast.webp)](studio/local-phone.webp)
+[![Local Forecast with a ten-minute storm curve and the current waterfall](reviews/studio-26/forecast.png)](reviews/FACEPLATES-26.md)
 
-- Compare **Miamist · Sea breeze** with **Miamist · Cloudburst**. Drag **Crosswind** through zero and watch the windsock. **Side drift** angles the rain independently of the plants.
+## Make a front pass through
+
+**Passing shower** repeats every 45 seconds. **Overnight snow** stretches to two hours. Pick one of the eight **Weather cycles** or turn on **Repeat storm** for your own weather. Build, Peak, Clear and Dry interval set the lengths of each stage. Drag across the time graph to set the cycle offset. The arrow keys also adjust it. The forecast runs on simulation time.
+
+Set cold air and **Settled snow** above zero to grow a layer over the static snow already in a scene. Warming the air leaves moisture that can outlast the flakes. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
+
+## Try regional conditions
+
+- Compare **Miamist · Sea breeze** with **Miamist · Cloudburst**. Drag **Crosswind** through zero and watch the measured wind change sign. **Side drift** angles the rain independently of the plants.
 - Choose **Sapporoa · Snow squall** for blowing snow. Adjust **Snow fluffiness** and **Particle size**. Change **Weather** to **Clear** to stop precipitation and keep the wind.
-- The strip below the skyline shows the current wind and gust, the motion of the precipitation and the rate of impacts on the pool. Pausing the scene stops the clock.
+- The strip below the graph shows wind, gust, mist, wetness and the rate of impacts on the pool. Pausing the scene stops the clock.
 - Each preset begins with lightning off. **Lightning** sets strike intensity here. **Simulation → World → Lightning** sets the pattern, timing, position and afterglow.
 
-[![Snow squall in Sapporoa](studio/local-squall.webp)](studio/local-squall.webp)
+[![Blowing snow between pines](reviews/studio-26/323-whiteout.png)](reviews/studio-26/323-whiteout.png)
 
 [Compare a wide view before and after the field change](reviews/START-24.md#follow-the-flakes). The same weather now reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
 

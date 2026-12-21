@@ -39,13 +39,46 @@ export async function checkStudioGlass(source) {
       el.errors = []
       device.addEventListener('uncapturederror', event => el.errors.push(event.error.message))
       const data = new Uint32Array(1440 * 900)
-      const ctx = canvas.getContext('2d')
       canvas.width = 1440
       canvas.height = 900
       for (let row = 0; row < 900; row++) data.fill(0xffffffff, row * 1440 + 720, (row + 1) * 1440)
       device.queue.writeTexture({ texture }, data, { bytesPerRow: 1440 * 4 }, [1440, 900])
-      ctx.fillStyle = '#a000ff'
-      ctx.fillRect(0, 0, 1440, 900)
+      const ctx = canvas.getContext('webgpu')
+      const format = navigator.gpu.getPreferredCanvasFormat()
+      ctx.configure({
+        device, format, alphaMode: 'opaque',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+      })
+      const module = device.createShaderModule({ code: `
+        struct Point { @builtin(position) pos: vec4f, @location(0) phase: f32 }
+        @vertex fn v(@builtin(vertex_index) i:u32, @builtin(instance_index) tick:u32) -> Point {
+          let xy = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+          return Point(vec4f(2. * xy - 1., 0., 1.), f32(tick) * .025);
+        }
+        @fragment fn f(p:Point) -> @location(0) vec4f {
+          let stripe = step(.5, fract((p.pos.x + p.pos.y) / 60. + p.phase));
+          let rgb = vec3f(fract(p.phase), p.pos.y / 900., fract(p.pos.x / 1440. + p.phase));
+          return vec4f(mix(rgb, vec3f(.67), stripe), 1.);
+        }` })
+      const pipeline = await device.createRenderPipelineAsync({
+        layout: 'auto', vertex: { module, entryPoint: 'v' }, fragment: { module, entryPoint: 'f', targets: [{ format }] },
+      })
+      let tick = 0
+      const stage = moving => {
+        const target = ctx.getCurrentTexture()
+        const cmd = device.createCommandEncoder()
+        const pass = cmd.beginRenderPass({ colorAttachments: [{
+          view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [160/255, 0, 1, 1],
+        }] })
+        if (moving) {
+          pass.setPipeline(pipeline)
+          pass.draw(3, 1, 0, tick++)
+        }
+        pass.end()
+        device.queue.submit([cmd.finish()])
+        return target
+      }
+      stage(false)
       lab.settings = { ...lab.settings, demo: 'Tunnel', demoBypass: false, demoMix: .7 }
       el.meterReads = 0
       const read = lab.audio.meterLevels
@@ -57,8 +90,9 @@ export async function checkStudioGlass(source) {
       lab.audio.update(4, 12, false, lab.live, 0)
       lab.ready = true
       const draw = (now) => {
-        lab.glass?.paint(device, texture, now, false)
-        for (const screen of lab.videoMonitors) screen.paint(device, texture, false)
+        const source = el.motion ? stage(true) : texture
+        lab.glass?.paint(device, source, now, false)
+        for (const screen of lab.videoMonitors) screen.paint(device, source, false)
         el.frostFrame = requestAnimationFrame(draw)
       }
       el.frostFrame = requestAnimationFrame(draw)
@@ -86,20 +120,35 @@ export async function checkStudioGlass(source) {
       el.shadowRoot.append(style)
       return el.shadowRoot.querySelector('canvas').width
     })
-    const image = await page.screenshot()
-    const pixels = await app.evaluate(async (el, url) => {
+    const sample = async () => page.evaluate(async url => {
       const image = new Image()
       image.src = url
       await image.decode()
       const pen = new OffscreenCanvas(image.width, image.height).getContext('2d')
       pen.drawImage(image, 0, 0)
-      el.shadowRoot.querySelector('#sample').remove()
-      return [50, 440, 705, 720, 735, 1010].map(x => [...pen.getImageData(x, 450, 1, 1).data])
-    }, 'data:image/png;base64,' + image.toString('base64'))
-    const [outside, black, left, middle, right, white] = pixels
+      return [50, 440, 705, 720, 735, 1010, 1425].map(x => [...pen.getImageData(x, 450, 1, 1).data])
+    }, 'data:image/png;base64,' + (await page.screenshot()).toString('base64'))
+    const pixels = await sample()
+    const [outside, black, left, middle, right, white, far] = pixels
     assert.ok(outside[2] > 249 && outside[1] < 5 && outside[0] > 150, JSON.stringify(pixels))
     assert.ok(black[0] < 4 && white[0] > 250 && middle[0] > 99 && middle[0] < 157, JSON.stringify(pixels))
     assert.ok(left[0] > 10 && left[0] < middle[0] && right[0] > middle[0] && right[0] < 245, JSON.stringify(pixels))
+    assert.deepEqual(far, outside)
+    // The bright right edge was outside the sampled rectangle. Jump into
+    // that gap, then return to the original stack without resizing the stage.
+    const demo = app.locator('studio-window#demo')
+    const place = async left => {
+      await demo.evaluate((el, x) => { el.style.left = x }, left)
+      await page.waitForFunction(x => {
+        const host = document.querySelector('window-fixture')
+        const clip = host.lab.glass?.painted
+        return clip && (x ? clip.right === 137 : clip.right < 137)
+      }, left)
+    }
+    await place('520px')
+    assert.deepEqual((await sample()).at(-1), white)
+    await place('')
+    await app.evaluate(el => el.shadowRoot.querySelector('#sample').remove())
 
     const timing = await pairedWindows(app)
     console.log('SCENE.EXE over Mixer, shared glass and FPS', timing.map(({ shared, fps }) => [shared, fps]))
@@ -114,7 +163,6 @@ export async function checkStudioGlass(source) {
     })
     await raise('mixer')
     await expectFeed(0)
-    const demo = app.locator('studio-window#demo')
     assert.ok(await demo.evaluate(el => el.hasAttribute('covered')))
     // The shared camera sample covers the entire toolbar button here.
     // A routed value still advances while its window has no visible face.
@@ -124,6 +172,7 @@ export async function checkStudioGlass(source) {
       const host = document.querySelector('window-fixture')
       const launch = host.shadowRoot.querySelector('studio-launch[kind=mixer]')
       if (launch.meter.shown) throw Error('Reading a fully covered spectrum')
+      if (getComputedStyle(launch.shadowRoot.querySelector('svg')).willChange !== 'auto') throw Error('Covered spectrum layer')
       const { lab } = host
       const before = display.source.demoScale
       for (let i = 0; i < 4 && lab.live.demoScale === before; ++i) lab.sim.signalTime += .37
@@ -154,8 +203,10 @@ export async function checkStudioGlass(source) {
     assert.equal(await app.evaluate(el => el.shadowRoot.querySelector('canvas').width), original)
     await app.evaluate(el => { el.style.setProperty('--opacity', '.35') })
     await expectFeed(1, false)
-    await page.waitForFunction(() => document.querySelector('window-fixture')
-      .shadowRoot.querySelector('studio-launch[kind=mixer]').meter.shown)
+    await page.waitForFunction(() => {
+      const launch = document.querySelector('window-fixture').shadowRoot.querySelector('studio-launch[kind=mixer]')
+      return launch.meter.shown && getComputedStyle(launch.shadowRoot.querySelector('svg')).willChange === 'transform'
+    })
     await app.evaluate(el => { el.style.setProperty('--opacity', '.76') })
     await expectFeed(1)
     await app.evaluate(el => {
@@ -176,14 +227,14 @@ export async function checkStudioGlass(source) {
 }
 
 // Hold the window geometry and all device settings constant. Alternate
-// which renderer supplies the blur. A moving canvas also exercises normal
-// backdrop composition. The GPU texture in the monitor is a reference card.
+// which renderer supplies the blur. Both monitors sample the same moving
+// WebGPU presentation texture within its lifetime, as in Lab.animate.
 async function pairedWindows(app) {
   return app.evaluate(async el => {
-    const { lab, canvas } = el
+    const { lab } = el
+    el.motion = true
     const glass = el.shadowRoot.querySelector('studio-glass')
     const clock = () => new Promise(requestAnimationFrame)
-    const ctx = canvas.getContext('2d')
     const passes = []
     const watch = lab.watchGlass
     for (const shared of [false, true, true, false]) {
@@ -203,10 +254,6 @@ async function pairedWindows(app) {
         const at = await clock()
         if (i >= 0) times.push(at - last)
         last = at
-        ctx.fillStyle = 'hsl(' + (at / 15) + ' 94% 50%)'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.fillStyle = '#aaa'
-        for (let x = 0; x < canvas.width; x += 60) ctx.fillRect(x + (at / 15) % 60, 0, 30, canvas.height)
         if (i % 2 === 0) {
           lab.sim.signalTime += 1 / 30
           lab.sim.time += 1 / 30
@@ -222,6 +269,7 @@ async function pairedWindows(app) {
       const fps = 1000 * times.length / times.reduce((a, b) => a + b, 0)
       passes.push({ shared, fps: +fps.toFixed(2), reads: el.meterReads - initial, times })
     }
+    el.motion = false
     lab.watchGlass = watch
     el.requestUpdate()
     await el.updateComplete
