@@ -889,8 +889,8 @@ export const regrowthScenes: ReelScene[] = [
   ),
 ]
 
-// Ten shots across one day. Every hold and join lasts whole bars, and the
-// roots spell I, IV, I, ii, V before the last shot comes home to D.
+// Ten shots across one day. Each cue names its way out, every shot changes on
+// a bar, and the roots spell I, IV, I, ii, V before the last one comes home.
 const wide = { target: 'View', strength: 0, across: 0, ease: 100, start: 0, finish: 100 } as const
 export const regrowthCues: ReelCue[] = [
   // Opening time. Bare tile, then twenty seconds of growth during the push.
@@ -916,10 +916,11 @@ export const regrowthCues: ReelCue[] = [
     ...cascade(6 * bar, bar, 18),
     shot: { ...wide, push: -4, yaw: 16, tilt: 4 },
   },
+  // Cut on the flock. The hold gives its last beat to the cut's release.
   {
     scene: 'Macaws Hold Court',
     mode: 'Cut',
-    hold: 6 * bar,
+    hold: 6 * bar - 0.75,
     in: 0,
     out: 0,
     cutZoom: 14,
