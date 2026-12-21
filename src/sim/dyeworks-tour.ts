@@ -867,7 +867,7 @@ export const cues: ReelCue[] = [
     fadeBlur: 8,
     // The camera sinks close to the surface, so the river slows down for it.
     shot: move('Lip', 35, 28, 8, -5),
-    patch: { riverVelocity: 0.6 },
+    patch: { riverVelocity: 0.5 },
   },
   {
     scene: 'Rinse Until Blue',
