@@ -1,5 +1,5 @@
 import type { ReelCue } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { dissolve, shoot } from './shoot'
 
 // One city night at a steady 128 BPM. Five places, five kinds of light:
 // sodium, fluorescent tube, stage red, brass lamplight and daybreak.
@@ -460,12 +460,12 @@ export const scenes = [
       zoneSheetCrayonHue: 2,
       zoneSheetCrayonSaturation: 100,
       zoneSheetCrayonLightness: 34,
-      zonePoolSaturation: -80,
+      zonePoolSaturation: -25,
       tintWaterHue: 356,
       tintWaterSaturation: 70,
       tintWaterLightness: 60,
-      tintWaterAmount: 70,
-      foam: 20,
+      tintWaterAmount: 30,
+      foam: 8,
       spray: 16,
       mist: 14,
       reflection: 130,
@@ -546,6 +546,11 @@ export const scenes = [
       orbRate: 0.02,
       orbElastic: 0,
       orbRipple: 0.6,
+      clearWater: 4,
+      normal: 6,
+      ripple: 4,
+      swell: 0,
+      zonePoolBrightness: 0.3,
       frameX: -0.72,
       frameY: 2,
       frameZ: 0,
@@ -871,7 +876,7 @@ export const scenes = [
       bed: 'Formwork concrete',
       sky: 'Moonlight',
       backdrop: 'Spruit sunrise',
-      skyYaw: -20,
+      skyYaw: 60,
       skyPower: 1,
       opening: 2.95,
       rockWidth: 0.67,
@@ -1088,7 +1093,15 @@ export const cues: ReelCue[] = [
   {
     scene: sodium,
     shot: { ...move, target: 'Lip', strength: 26, push: 17, yaw: -4 },
-    ...dissolve(6 * bar, 2 * bar),
+    mode: 'Match',
+    hold: 6 * bar,
+    out: bar,
+    in: bar,
+    matchFrom: 1,
+    matchTo: 1,
+    matchY: 33,
+    matchZoom: 60,
+    matchBlend: 40,
   },
   // Down at the water with the door standing open.
   {
@@ -1128,11 +1141,26 @@ export const cues: ReelCue[] = [
     cutFlash: 34,
     cutRelease: 0.45,
   },
-  // First drop.
+  // First drop. Then the room swings round while the ball stays put.
   {
     scene: basement,
     shot: { ...move, target: 'Lip', strength: 24, push: 17, tilt: -3 },
-    ...dissolve(6 * bar - 0.45, 2 * bar, 14),
+    mode: 'Match',
+    hold: 6 * bar - 0.45,
+    out: bar,
+    in: bar,
+    matchFrom: 4,
+    matchAX: -0.72,
+    matchAY: 3.7,
+    matchAZ: 3.2,
+    matchTo: 4,
+    matchBX: -0.72,
+    matchBY: 3.7,
+    matchBZ: 3.2,
+    matchX: 52,
+    matchY: 38,
+    matchZoom: 80,
+    matchBlend: 46,
   },
   // Under the ball, with the acid line wide open. The ball becomes the
   // lamp of the lighthouse.
@@ -1170,11 +1198,18 @@ export const cues: ReelCue[] = [
     matchPause: 24,
     matchBlend: 46,
   },
-  // Breakdown. The harbour keeps time by itself.
+  // Breakdown. The harbour keeps time by itself until the picture closes
+  // on the lamp.
   {
     scene: pier,
     shot: { ...move, yaw: -12, push: 9, tilt: -2 },
-    ...cascade(6 * bar, 2 * bar, 30, -9),
+    mode: 'Iris',
+    hold: 5 * bar,
+    out: bar,
+    in: bar,
+    irisX: 42,
+    irisY: 18,
+    irisEdge: 14,
   },
   // Up at the lantern the lamp turns twice as fast and crosses the lens.
   // A snare roll and a rising tone climb with it.
@@ -1236,7 +1271,7 @@ export const cues: ReelCue[] = [
     },
     shot: { ...move, push: 12, yaw: -18, tilt: 2 },
     mode: 'Cut',
-    hold: 6 * bar,
+    hold: 7 * bar,
     in: 0,
     out: 0,
     cutZoom: 30,
@@ -1309,13 +1344,14 @@ export const cues: ReelCue[] = [
       audioMixRingsTapeB: -6,
       audioReturnEchoFeedback: 72,
       audioReturnEchoLowCut: 60,
-      audioCarrier: 40,
+      audioCarrier: 32,
       audioCarrierHz: 110,
       audioCarrierBlend: 100,
-      audioMixCarrierDry: -3,
-      audioRoar: 40,
-      audioSpray: 30,
-      audioDrops: 24,
+      audioMixCarrierDry: -5,
+      audioRoar: 23,
+      audioSpray: 14,
+      audioDrops: 18,
+      audioEqWidth: 104,
       routes: {},
       chainLanes: {},
     },
@@ -1375,7 +1411,15 @@ export const cues: ReelCue[] = [
   {
     scene: train,
     shot: { ...move, target: 'Lip', strength: 22, push: 10, yaw: 7 },
-    ...dissolve(6 * bar, 2 * bar, -10),
+    mode: 'Match',
+    hold: 6 * bar,
+    out: bar,
+    in: bar,
+    matchFrom: 1,
+    matchTo: 1,
+    matchY: 36,
+    matchZoom: 70,
+    matchBlend: 42,
   },
   // Once the train has gone, pull back to the first camera position. The
   // far kick belongs to the next night, which falls when the tour loops.
@@ -1389,6 +1433,8 @@ export const cues: ReelCue[] = [
       frameYaw: -15,
       frameRadius: 12.15,
       fov: 56,
+      sunBAzimuth: 36,
+      sunBAlt: 7,
       fillPower: 0,
       routes: {},
       audioMixRingsPan: 0,
@@ -1405,6 +1451,6 @@ export const cues: ReelCue[] = [
       audioMixRingsAirHz: 500,
     },
     shot: { ...move, push: -40, yaw: 15, tilt: -5, ease: 100 },
-    ...dissolve(6 * bar, 2 * bar, 5),
+    ...dissolve(6 * bar, 2 * bar),
   },
 ]
