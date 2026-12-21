@@ -1920,8 +1920,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { skip: 'strikes', fan: 'breaks', ripples: 'bubbles', chute: 'surge' },
   ),
   'The Wheel Strikes Twelve': cast(
-    ['white', 'see', 'fog', 'wind', 'shade', 'flare', 'sun', 'glow'],
-    'duet', { white: 'rings', see: 'bubbles', fog: 'hall', wind: 'drone' },
+    ['wheel', 'see', 'fog', 'wind', 'shade', 'flare', 'sun', 'glow'],
+    'duet', { wheel: 'rings', see: 'bubbles', fog: 'hall', wind: 'drone' },
   ),
   'Each Skip a Lantern': cast(
     ['skip', 'stonewake', 'ringskip', 'pool', 'pinch', 'night', 'haze', 'glow'],

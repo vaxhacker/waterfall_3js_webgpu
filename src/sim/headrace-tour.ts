@@ -25,6 +25,11 @@ const shift = shoot(
     drift: 0.1,
     push: 0.03,
     fallFlutter: 0.5,
+    // A morph slides every setting. Sharing the slab rate and the ring hue keeps
+    // the pool from strobing, and the lantern rings amber, as they fade.
+    sputterHz: 1.6,
+    sputterDrift: 0,
+    skipHue: 36,
   },
   ['Opus 5.6', 'The Water Clocks In', 'clockwork', 'water power', 'polyrhythm'],
 )
@@ -207,9 +212,7 @@ export const headraceScenes: ReelScene[] = [
       flow: 15,
       laminar: 60,
       sputter: 100,
-      sputterHz: 1.6,
       sputterDuty: 42,
-      sputterDrift: 0,
       // 0.47 s is three sixteenths: the stones leave 3, 3, 3, 3, 4 apart.
       autoSkip: true,
       skipPattern: 'Sweep',
@@ -233,8 +236,8 @@ export const headraceScenes: ReelScene[] = [
       skipCycle: -0.07,
       skipBands: 1,
       rippleSize: 2.4,
-      rippleGlint: 1.4,
-      rippleBands: 2.4,
+      rippleGlint: 0.7,
+      rippleBands: 3,
       rippleDecay: 3,
       rippleFoam: 0,
       ripple: 34,
@@ -310,13 +313,13 @@ export const headraceScenes: ReelScene[] = [
     ['swimming pool', 'noon', 'stone skipping', 'Riveria', 'steel pan'],
   ),
 
-  // The wheel has twelve spokes. Eight turns a minute puts one upright on every
-  // beat, and the sun sits right above the hub, so each spoke blinks it. Flute,
-  // drum, shamisen and koto cut the same turn into 3, 4, 5 and 7.
+  // The wheel has 24 paddles and twelve spokes. Four turns a minute sends a paddle
+  // past on every beat and a spoke across the sun on every second one. Flute, drum,
+  // shamisen and koto cut each half turn, twelve paddles, into 3, 4, 5 and 7.
   shift(
     'The Wheel Strikes Twelve',
     'Bamboo mill · Twelve-spoke clock',
-    'Twelve spokes cross the sun, one on every beat. Flute, drum, shamisen and koto divide the same turn into three, four, five and seven, and they only land together when the wheel comes round.',
+    'The wheel pulls one paddle through the water on every beat. Flute, drum, shamisen and koto divide each run of twelve into three, four, five and seven, and they only land together when the next twelve begins.',
     'Falls',
     {
       ...square('D', 24, 0),
@@ -329,7 +332,7 @@ export const headraceScenes: ReelScene[] = [
       tideYaw: 3,
       tideDraft: 0.16,
       tideSpray: 100,
-      tideDrive: 8,
+      tideDrive: 4,
       verdigris: 0.55,
       sky: 'Sunlight',
       backdrop: 'Alpine valley',
@@ -352,8 +355,8 @@ export const headraceScenes: ReelScene[] = [
       framePitch: -8,
       frameYaw: -3,
       fov: 57,
-      // C and B flat, one turn each. The chord moves when all four players meet,
-      // and the koto steps forward on the second turn.
+      // C and B flat, twelve beats each. The chord moves when all four players meet,
+      // and the koto then fills its rests and plays the second twelve in double time.
       audioRoot: 131,
       audioSankyoku: 92,
       audioSankyokuCycle: 12,
@@ -366,11 +369,10 @@ export const headraceScenes: ReelScene[] = [
       audioSankyokuRing: 2.2,
       audioSankyokuKotoMix: 76,
       audioSankyokuKotoPulses: 14,
-      audioSankyokuKotoRests: 2,
+      audioSankyokuKotoRests: 7,
       audioSankyokuKotoAccents: 7,
-      audioSankyokuShamisenPulses: 10,
-      audioSankyokuShamisenRests: 3,
-      audioSankyokuShamisenAccents: 5,
+      audioSankyokuShamisenPulses: 5,
+      audioSankyokuShamisenMix: 82,
       audioSankyokuFlutePulses: 3,
       audioSankyokuFluteMix: 62,
       audioSankyokuDrumPulses: 4,
@@ -378,7 +380,7 @@ export const headraceScenes: ReelScene[] = [
       audioSankyokuDrumMix: 78,
       audioPad: 28,
       audioMixSankyokuDry: 3,
-      // A water tap for each spoke, a wooden rim for each paddle.
+      // A water tap for each paddle and a wooden rim at twice the pace.
       audioEuclid: 60,
       audioRing1Voice: 9,
       audioRing1Steps: 16,
@@ -404,9 +406,9 @@ export const headraceScenes: ReelScene[] = [
       audioDrops: 22,
       audioRoom: 2,
       audioTapeBLevel: -7,
-      routes: { audioRoot: 8, audioSankyokuKotoMix: 8, audioTekher: 8 },
-      routeAmounts: { audioSankyokuKotoMix: { 8: -0.22 }, audioTekher: { 8: -0.12 } },
-      routeRanges: { audioRoot: { 8: ends(117, 131) } },
+      routes: { audioRoot: 8, audioSankyokuKotoRests: 8, audioTekher: 8 },
+      routeAmounts: { audioTekher: { 8: -0.12 } },
+      routeRanges: { audioRoot: { 8: ends(117, 131) }, audioSankyokuKotoRests: { 8: ends(0, 7) } },
     },
     handover(6),
     ['water wheel', 'bamboo', 'mist', 'sun rays', 'polymeter', 'koto'],
@@ -464,7 +466,6 @@ export const headraceScenes: ReelScene[] = [
       skipColor: 'Quartz',
       wake: 2,
       skipGlow: 6,
-      skipHue: 36,
       // Hold the starting hue still, so only the age of a ring turns it.
       skipCycle: -0.07,
       skipBands: 1,
@@ -690,7 +691,8 @@ const half = bar / 2
 // One day, from dry rock to an open spillway. The roots fall by fifths through
 // the five shifts and climb back by fifths over the loop: F, C, G, D.
 export const headraceCues: ReelCue[] = [
-  // Held back. Bare rock, a full reservoir and only the clock.
+  // Held back. Bare rock, a full reservoir and only the clock. The move ends on
+  // the next cue's opening frame, so one long take seems to flood by itself.
   {
     scene: 'Flood by Appointment',
     mode: 'Match',
@@ -704,9 +706,8 @@ export const headraceCues: ReelCue[] = [
     patch: {
       ...byHand(0),
       routeRanges: {},
-      frameRadius: 17,
-      frameY: 4.4,
-      framePitch: -5,
+      frameRadius: 17.1,
+      framePitch: -5.3,
       frameYaw: 8,
       audioRoot: 131,
       audioBeat: 0,
@@ -717,7 +718,7 @@ export const headraceCues: ReelCue[] = [
       audioTekher: 66,
       audioTekherRoll: 62,
     },
-    shot: { target: 'Lip', strength: 45, across: 0, push: 24, yaw: 0, tilt: 0, ease: 70, start: 0, finish: 100 },
+    shot: { target: 'View', strength: 0, across: 0, push: 24, yaw: -29, tilt: -3, ease: 70, start: 0, finish: 100 },
   },
   // First water. The match takes one dry bar, and the flood lands as it ends.
   {
@@ -742,13 +743,14 @@ export const headraceCues: ReelCue[] = [
     irisEdge: 14,
     shot: { target: 'Pool', strength: 40, across: 0, push: 26, yaw: 0, tilt: 0, ease: 50, start: 0, finish: 100 },
   },
-  // Two turns of the wheel, then three cuts on three downbeats.
+  // One turn of the wheel, then three cuts on three downbeats.
   {
     scene: 'The Wheel Strikes Twelve',
     ...cut(5.5 * bar, 24),
     shot: { target: 'View', strength: 0, across: 0, push: 7, yaw: 5, tilt: 0, ease: 60, start: 0, finish: 100 },
   },
-  // Surge. Everything the reservoir holds, seen from the side.
+  // Surge. Everything the reservoir holds, seen from the side. This close, torn
+  // edges would flicker against the dark rock, so the water falls as one smooth wall.
   {
     scene: 'Flood by Appointment',
     ...cut(4 * bar - tail, 18),
@@ -757,9 +759,15 @@ export const headraceCues: ReelCue[] = [
       phaseC: 0,
       phaseD: 0,
       flow: 24,
-      frameRadius: 9.5,
+      jetTear: 0,
+      fallLace: 0,
+      fallBells: 0,
+      fallChunks: 0.2,
+      airPockets: 0.2,
+      threadSoftness: 2.5,
+      frameRadius: 10.5,
       frameY: 3.2,
-      framePitch: -10,
+      framePitch: -6,
       frameYaw: -34,
       fov: 60,
       audioBeat: 74,
@@ -770,9 +778,9 @@ export const headraceCues: ReelCue[] = [
       routes: { audioRoot: 12 },
       routeAmounts: { audioRoot: { 4: 0.5, 8: 0.5 } },
     },
-    shot: { target: 'Impact', strength: 40, across: 0, push: 18, yaw: 14, tilt: 0, ease: 30, start: 0, finish: 100 },
+    shot: { target: 'Impact', strength: 40, across: 0, push: 12, yaw: 14, tilt: 0, ease: 30, start: 0, finish: 100 },
   },
-  // One turn at the hub, with the canyon's drums still running.
+  // Twelve paddles' worth of time at the hub, with the canyon's drums still running.
   {
     scene: 'The Wheel Strikes Twelve',
     ...cut(3 * bar - tail, 18),
@@ -790,9 +798,10 @@ export const headraceCues: ReelCue[] = [
       audioTekher: 60,
       audioTekherFills: 40,
     },
-    shot: { target: 'View', strength: 0, across: 0, push: -22, yaw: -12, tilt: 0, ease: 40, start: 0, finish: 100 },
+    shot: { target: 'View', strength: 0, across: 0, push: -14, yaw: -12, tilt: 0, ease: 40, start: 0, finish: 100 },
   },
-  // The lanes from above, five stones fanned across them.
+  // The lanes from above, five stones fanned across them. The wall drops a slab on
+  // every second beat, so its foam stays out of the rings.
   {
     scene: 'Swimming Lessons for Stones',
     mode: 'Cascade morph',
@@ -803,6 +812,8 @@ export const headraceCues: ReelCue[] = [
     warp: 10,
     patch: {
       phaseD: 0,
+      sputterHz: 0.8,
+      sputterDuty: 21,
       skipPattern: 'Fan',
       skipSpread: 24,
       skipWidth: 1,
@@ -822,6 +833,7 @@ export const headraceCues: ReelCue[] = [
     hold: 5 * bar,
     in: bar,
     out: bar,
+    patch: { sputterHz: 0.8 },
     shot: { target: 'Pool', strength: 35, across: 0, push: 28, yaw: 8, tilt: 0, ease: 80, start: 0, finish: 100 },
   },
   // Night shift. Start on the first notch and take the stairs up to the cut.
