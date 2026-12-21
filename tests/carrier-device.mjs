@@ -135,6 +135,8 @@ export async function checkCarrier(page) {
     await preset.focus()
     await preset.press('Escape')
     assert.equal(await preset.inputValue(), 'Pure carrier')
+    assert.equal(await host.locator('.partials i').count(), 0)
+    const unison = await host.locator('carrier-scope .flower').first().getAttribute('transform')
     assert.equal(await count(), 0)
     const names = (await preset.locator('option').allTextContents()).slice(1)
     assert.equal(names.length, 7)
@@ -161,6 +163,12 @@ export async function checkCarrier(page) {
     await preset.selectOption({ label: 'Slow ascent' })
     assert.equal(await read('audioCarrier'), 1)
     assert.equal(await preset.inputValue(), 'Slow ascent')
+    assert.notEqual(await host.locator('carrier-scope .flower').first().getAttribute('transform'), unison)
+    assert.equal(await host.locator('carrier-scope .harmonics').first().getAttribute('opacity'), '0.27')
+    // At 440 Hz partials 2–5, 7 and 8 fit the scale. The sixth is absent.
+    const marks = await host.locator('.partials.first i').evaluateAll(dots => dots.map(dot =>
+      Math.round(45 * 80 ** (Number.parseFloat(dot.style.left) / 100))))
+    assert.deepEqual(marks, [880, 1320, 1760, 2200, 3080, 3520])
     assert.match(await status.innerText(), /off or paused/i)
     await button('Pin Spread').click()
     await button('LFO C · Sweep').click()

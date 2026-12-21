@@ -179,10 +179,18 @@ export async function crossfaderTest(page) {
     const span=await region.evaluate(el=>[el.from,el.to])
     assert.deepEqual(span,[from,to])
   }
+  assert.equal(await region.getByRole('spinbutton').count(), 0)
+  assert.equal(await fader.locator('ab-slider span-slider[compact]').count(), 1)
   const trim=async (edge,value)=>{
-    const field=region.getByRole('spinbutton',{name:'Loop '+edge+' in percent'})
-    await field.fill(value)
-    await field.press('Enter')
+    const handle=region.getByRole('slider',{name:'Loop '+edge,exact:true})
+    let delta=Math.round(Number(value)*10-Number(await handle.getAttribute('aria-valuenow'))*10)
+    for(const [step,key] of [[50,'Page'],[10,'Shift+Arrow'],[1,'Arrow']]){
+      const suffix=step===50 ? (delta<0?'Down':'Up') : (delta<0?'Left':'Right')
+      while(Math.abs(delta)>=step){
+        await handle.press(key+suffix)
+        delta-=step*Math.sign(delta)
+      }
+    }
   }
   await trim('start','37.5')
   await trim('end','42.5')
@@ -228,7 +236,7 @@ export async function crossfaderTest(page) {
   assert.equal((await state()).running, true)
   const p=await app.evaluate(({lab})=>lab.crossfader.position)
   assert.ok(p>=0.499 && p<=0.5)
-  console.log('A/B trimming, moving and drawing a range, 0.1% keyboard and numeric precision, loop start and delay passed')
+  console.log('A/B trimming, moving and drawing a range, 0.1% keyboard precision, loop start and delay passed')
   await position(42)
   assert.equal((await state()).running, false)
   await frame()

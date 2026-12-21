@@ -430,6 +430,7 @@ export class ScorePanel extends LitElement {
         ${action('close', 'Hide performance monitor', this.watch)}
       </header>
       ${this.readings()}
+      <audio-status compact .audio=${this.lab.audio} .timing=${this.lab.audio?.timing}></audio-status>
       ${governor.target ? html`<small>Target ${governor.target} FPS · Next blend ${Math.round(governor.incomingScale * 100)}%</small>` : nothing}
       <footer>
         <button class="command" @click=${this.trace}>Download trace</button>

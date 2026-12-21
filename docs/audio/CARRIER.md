@@ -11,7 +11,7 @@ This window plays the original [Carrier pair](../../src/sim/carrier.ts). Opening
 
 ## Play the ribbon
 
-Touch a pitch or slide horizontally. The marks are a semitone apart, with every A labeled. The ribbon tunes continuously between marks. Drag up to widen the beat offset or down to narrow it. Start on the glowing marker to bend only the offset. **Escape** restores both values during a drag.
+Touch a pitch or slide horizontally. The marks are a semitone apart, with every A labeled. The ribbon tunes continuously between marks. The gold diamond gives Tone II’s position. With Overtone up, the two rows of dots mark upper partials within the playable range. Their brightness follows the harmonic weights and the Overtone control. Drag up to widen the beat offset or down to narrow it. Start on the glowing marker to bend only the offset. **Escape** restores both values during a drag.
 
 With the ribbon focused, **Left** and **Right** move by a semitone. Hold **Shift** to move by 0.1 Hz. **Up** and **Down** adjust the beat by 0.1 Hz. **Home** and **End** reach 45 and 3600 Hz. Select a dial value for exact entry. Double-click a dial to restore its default.
 
@@ -21,22 +21,24 @@ With the ribbon focused, **Left** and **Right** move by a semitone. Hold **Shift
 
 The two frequencies are targets before glide and sweep. The middle reading gives the time between alignments of the two waves. The ribbon shades Tone I’s sweep and prints its full endpoints even when they extend past the playable scale.
 
-Two sevenfold flowers preview tuning, spacing and overtones. Their rotation illustrates beating up to two cycles per second for legibility. The preview does not track oscillator phase. The outer arcs show the **measured** left and right peaks on Carrier’s dry channel before Master, from −60 to +6 dBFS. Room and tape sends can remain audible with Dry off. Hiding the display, pausing or choosing reduced motion stops polling.
+Two sevenfold flowers preview tuning, spacing and overtones. Their angle follows Pitch with Glide during live edits. Sweep changes the radius. Spread separates the flowers and Overtone brings out the inner loops. Their rotation illustrates beating up to two cycles per second for legibility. The preview does not track oscillator phase. The outer arcs show the **measured** left and right peaks on Carrier’s dry channel before Master, from −60 to +6 dBFS. Room and tape sends can remain audible with Dry off. Hiding the display, pausing or choosing reduced motion stops polling.
 
 ## Recall a tone
 
-**Apply** changes seven tuning controls and preserves Level, including zero. It leaves all other voices, sends and automation routes intact. The four original scene mixes remain separate.
+Choosing a **Carrier preset** changes seven tuning controls and preserves Level, including zero. It leaves all other voices, sends and automation routes intact. The four original scene mixes remain separate.
 
 | Carrier preset | Matching mix | Tone I | Offset |
 | --- | --- | ---: | ---: |
 | Pure carrier | — | 220 Hz | 0 Hz |
 | Slow ascent | Divine Moment of Truth | 440 Hz | 1.7 Hz |
-| Prism pair | Prism tide | 329.6 Hz | 5.3 Hz |
-| Low mirror | Folded halo | 98 Hz | 0.7 Hz |
+| Prism pair | — | 329.6 Hz | 5.3 Hz |
+| Prism tide | Prism tide | 329.6 Hz | 5.3 Hz |
+| Low mirror | — | 98 Hz | 0.7 Hz |
+| Folded halo | Folded halo | 98 Hz | 0.7 Hz |
 | Clear return | Clear return | 220 Hz | 0.4 Hz |
 
 ## Verification
 
-[Unit checks](../../tests/carrier.test.mjs) cover the five distinct tunings, the original scene link, exact values, silence and routes after a save, ribbon limits and keyboard edits. [Browser checks](../../tests/carrier-device.mjs) exercise the controls, idle and reduced-motion behavior, three themes, 245–930 px panels and a 48 kHz stereo offline render. The browser test feeds known peaks to the display and renders the actual sound separately.
+[Unit checks](../../tests/carrier.test.mjs) cover the seven distinct tunings, the original scene link, exact values, silence and routes after a save, ribbon limits and keyboard edits. [Browser checks](../../tests/carrier-device.mjs) exercise the controls, idle and reduced-motion behavior, three themes, 245–930 px panels and a 48 kHz stereo offline render. The browser test feeds known peaks to the display and renders the actual sound separately.
 
-The local Chrome run measured 220 and 225 Hz before a live edit and 440 and 445 Hz afterward. With a 12-semitone sweep and four-second period, the pair kept the 5 Hz separation at both extremes. The highest absolute sample across the five tunings and two full-level stress cases was 0.113 before mixer processing. Level zero and the end of the stop fade both produced digital silence.
+The local Chrome run measured 220 and 225 Hz before a live edit and 440 and 445 Hz afterward. With a 12-semitone sweep and four-second period, the pair kept the 5 Hz separation at both extremes. The highest absolute sample across the seven tunings and two full-level stress cases was 0.113 before mixer processing. Level zero and the end of the stop fade both produced digital silence.

@@ -54,12 +54,14 @@ fn pondContact(p:vec2f,pixel:f32)->vec4f{
       let body=g.pondFrog.x;
       if(site.z>0.&&afloat>0.&&dot(delta,delta)<body*body*2.89){
         let forward=vec2f(sin(trip.y),cos(trip.y));
-        let d=vec2f(dot(delta,vec2f(forward.y,-forward.x)),dot(delta,forward));
-        let r=length(d*vec2f(1.36,.93))/body;
+        let seed=g.pondSites[i].w;
+        let d=vec2f(dot(delta,vec2f(forward.y,-forward.x)),dot(delta,forward))/frogLength(seed);
+        let r=length((d-vec2f(0.,.059))*vec2f(1.77,.957));
         let strength=afloat*(1.-smoothstep(0.,.056,abs(trip.z)));
-        let waterline=strength*(1.-smoothstep(.28,.77,r));
-        let wave=sin(14.*r-7.*g.eye.w)*exp(-2.7*r)*g.pondFrog.z;
-        let bend=waterline*.066+.18*strength*wave*(1.-smoothstep(1.,1.58,r));
+        let waterline=strength*(1.-smoothstep(.32,.654,r));
+        let lip=1.-smoothstep(.0,.102,abs(r-.419));
+        let wave=sin(19.*r-(8.1+2.7*seed)*g.eye.w-2.*PI*seed)*exp(-2.7*r)*g.pondFrog.z;
+        let bend=strength*(.115*lip+.15*wave*(1.-smoothstep(.88,1.52,r)));
         let offset=delta*bend/max(.001,length(delta));
         result=vec4f(result.xy+offset,max(result.z,.42*waterline),max(result.w,4.8*waterline));
       }

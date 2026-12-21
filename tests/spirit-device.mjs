@@ -22,7 +22,10 @@ async function renderRadio(page) {
       }
       const frame = voice.read()
       voice.close()
+      const spectrum = frame?.spectrum
       return { peak, rms: Math.sqrt(energy / (left.length * 2)), stereo, cost,
+        loudestBand: spectrum?.indexOf(Math.max(...spectrum)),
+        bins: spectrum?.length, floor: spectrum && Math.max(...spectrum),
         frequency: frame?.points[0][0], reduction: frame?.points[0][1], left }
     }
 
@@ -89,6 +92,7 @@ async function renderRadio(page) {
       silence: quiet(0.21, 0.24) && quiet(0.52, 0.57) && quiet(0.9, 1),
       resume: !quiet(0.32, 0.38) && !quiet(0.68, 0.73),
       center: count(atCenter.left), edge: count(edge.left), off: off.peak, tuned: atCenter.frequency,
+      centerBand: atCenter.loudestBand, edgeBand: edge.loudestBand, offSpectrum: off.floor,
       ratio: edge.rms / atCenter.rms, fast: fast.frequency, compressed: compressed.reduction }
   })
   const { base } = result
@@ -104,6 +108,8 @@ async function renderRadio(page) {
   assert.ok(Math.abs(base.frequency - result.fast) < 1)
   assert.ok(result.compressed < base.reduction - 5)
   assert.ok(Math.abs(result.center - 440) < 4 && Math.abs(result.edge - 520) < 4)
+  assert.equal(base.bins, 80)
+  assert.deepEqual([result.centerBand, result.edgeBand, result.offSpectrum], [4, 5, -90])
   assert.ok(Math.abs(result.ratio - 0.5) < 0.04 && result.off < 1e-6)
   console.log(`SP1R1TB0X at 48 kHz, RMS ${base.rms.toFixed(4)}, peak ${base.peak.toFixed(4)}, ${base.cost.toFixed(1)} ms to render 1 s offline`)
 }
@@ -211,11 +217,13 @@ export async function checkSpirit(page) {
       el.reads = 0
       el.readVoice = () => {
         el.reads++
-        return { time: 1, level: 0.01, points: [[el.reads < 2 ? 6110 : 6130, -2.7]] }
+        return { time: 1, level: 0.01, spectrum: [-90, -80, -30], points: [[el.reads < 2 ? 6110 : 6130, -2.7]] }
       }
     })
     await host.locator('[data-crossing]').waitFor()
     assert.match(await status(), /6130.0/)
+    assert.equal(await host.locator('.station').count(), 8)
+    assert.equal(await host.locator('.spectrum').getAttribute('d'), 'M1.5 90v-10.0M2.5 90v-60.0')
     assert.equal(await host.locator('.power').textContent(), '-40.0')
     assert.equal(await host.locator('.reduction').textContent(), '2.7')
     await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -4,31 +4,40 @@
   container-type: inline-size;
 }
 .case {
-  --ice: color-mix(in srgb, var(--window-accent, #71ede9) 40%, #88e9ff);
-  --gold: #ffce8e;
+  --ice: color-mix(in srgb, var(--window-accent, #a8fee9) 15%, #91f3ff);
+  --gold: #ffca8b;
   --aqua: var(--ice);
   --desk-mid: #b8b0c9;
   --desk-style: dark;
   --silver-ink: #e5ddf3;
   --desk-button-surface: #ffffff0e;
-  --desk-field-bg: #111021;
+  --desk-field-bg: #110e22;
   --desk-field-ink: #fff2e6;
   --desk-pick: var(--aqua);
   --desk-pick-text: #0e0d19;
-  --desk-ruler: 1px solid #9987bf66;
+  --desk-ruler: 1px solid #a186bd9e;
+  --desk-corner: 5px;
   --knob: clamp(52px, 8cqi, 75px);
   color-scheme: dark;
-  color: #f0e9ef;
+  color: #f4edfe;
+  text-shadow: 0 1px 2px #090616;
   min-width: 0;
-  padding: 14px clamp(12px, 2cqi, 24px) 16px;
-  border-radius: max(var(--ui-radius), 5px);
+  padding: 13px clamp(12px, 2cqi, 24px) 16px;
+  border-radius: 12px;
   border: 1px solid #050610;
   background:
-    repeating-linear-gradient(118deg, transparent 0 2px, #dfcbff03 2px 3px),
-    linear-gradient(100deg, #19192735 8%, #8a71cd19 54%, #c890660c 89%),
-    radial-gradient(ellipse at 50% -20%, #47405f 10%, transparent 67%),
-    linear-gradient(#242137, #12101f);
-  box-shadow: inset 0 1px 1px #fff4, inset 0 0 0 4px #0003, inset 0 0 0 5px #ffd7a226, inset 0 -4px 3px #0003;
+    repeating-linear-gradient(124deg, transparent 0 1px, #e8cfff05 1px 2px),
+    radial-gradient(ellipse at 5% 44%, #08677840, transparent 45%),
+    radial-gradient(ellipse at 95% 44%, #ad315237, transparent 42%),
+    radial-gradient(ellipse at 50% -8%, #8040cf31, transparent 64%),
+    linear-gradient(165deg, #322648, #181331 40%, #140d24 74%, #201132);
+  box-shadow:
+    inset 0 2px 1px #eedaff51,
+    inset 0 -3px 3px #03020a88,
+    inset 0 0 0 4px #0b09206e,
+    inset 0 0 0 5px #b39bc67a,
+    inset 0 0 0 7px #200f31,
+    inset 0 0 0 8px #cd8eee27;
 }
 header, .signature {
   display: flex;
@@ -38,38 +47,39 @@ header, .signature {
 }
 header {
   justify-content: space-between;
-  padding: 0 4px 10px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid #e2c3a83d;
+  padding: 0 5px 10px;
+  margin-bottom: 5px;
+  background: linear-gradient(90deg, transparent, #8bdaf270, #f4ade8ab, #f9b58370, transparent) bottom/100% 1px no-repeat;
 }
 .signature {
   color: var(--gold);
   line-height: 1.2;
 }
 .signature svg {
-  width: 45px;
-  height: 45px;
+  width: 51px;
+  height: 51px;
   fill: none;
   stroke: currentColor;
   stroke-width: .85;
 }
 .signature span {
   font: 600 11px/1.25 system-ui,sans-serif;
-  letter-spacing: .14em;
+  letter-spacing: .16em;
+  color: #d8b5fb;
 }
 h3 {
-  color: #fff3de;
-  font: 400 clamp(21px, 3.3cqi, 32px)/1.1 Georgia, 'Times New Roman', serif;
+  color: #fff4eb;
+  font: 400 clamp(21px, 3.56cqi, 34px)/1.1 Georgia, 'Times New Roman', serif;
   letter-spacing: -.02em;
   margin: 2px 0 0;
 }
-h3 em { color: var(--gold); }
-preset-picker { width: min(50%, 450px); }
+h3 em { color: #ffc99c; }
+preset-picker { width: min(45%, 370px); }
 .console {
   display: grid;
   grid-template-areas: 'tuning scope motion' 'ribbon ribbon ribbon';
-  grid-template-columns: minmax(0,1fr) minmax(220px,39%) minmax(0,1fr);
-  gap: 12px 10px;
+  grid-template-columns: minmax(0,1fr) minmax(220px,42%) minmax(0,1fr);
+  gap: 5px 7px;
 }
 carrier-scope { grid-area: scope; }
 .bank {
@@ -78,6 +88,23 @@ carrier-scope { grid-area: scope; }
   gap: 10px 4px;
   min-width: 0;
   align-content: space-evenly;
+  position: relative;
+  isolation: isolate;
+}
+.inlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: .8;
+  opacity: .12;
+  pointer-events: none;
+  z-index: -1;
+}
+.motion .inlay {
+  transform: scaleX(-1);
 }
 .tuning { grid-area: tuning; --ring: var(--ice); }
 .motion { grid-area: motion; --ring: var(--gold); }
@@ -98,16 +125,39 @@ h4::before, h4::after {
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, transparent, currentColor);
-  opacity: .43;
+  opacity: .6;
 }
 h4::after { transform: scaleX(-1); }
 .bank flow-slider { --aqua: var(--ring); }
-.bank flow-slider:nth-of-type(n+3) { padding-top: 10px; border-top: 1px solid #f7d9ed1a; }
+/* The glass cap is transparent to the shared range input and focus ring. */
+.bank flow-slider::part(knob) {
+  background: conic-gradient(from -135deg, var(--ring) 0 var(--turn), #aaa3c769 var(--turn) 270deg, transparent 270deg);
+  box-shadow: 0 0 0 2px #0d0a16, 0 0 0 3px #d3a6bf47, 0 6px 9px #07051490;
+}
+.bank flow-slider::part(knob)::after {
+  --glass: color-mix(in srgb, var(--ring) 32%, #332555);
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse, #fff7, transparent 68%) 38% 16% / 55% 21% no-repeat,
+    radial-gradient(circle, transparent 43%, #fff2 47%, #0c0619b3 49%, transparent 52%),
+    radial-gradient(circle, #211a42 0 10%, transparent 23%),
+    conic-gradient(from calc(var(--turn) - 139deg), #fff9eb 0 4deg, var(--ring) 5deg 8deg, transparent 9deg) center / 83% 83% no-repeat,
+    radial-gradient(circle at 50% 69%, var(--glass), transparent 43%),
+    radial-gradient(circle, #26103b 5%, #17122c 35%, var(--glass) 44%, #120d25 50%, transparent 52%),
+    radial-gradient(circle, transparent 56%, #191024 58%, transparent 62%),
+    conic-gradient(from 7deg, #cfaca0, #503954 10%, #d7bbc0 22%, #453344 30%, #241830 42%, #bc8d8e 58%, #4e405e 71%, #fff0cc 88%, #cfaca0);
+  box-shadow: 0 4px 6px #090519c2, inset 0 1px 1px #ffedc070, inset 0 -4px 4px #0b031699;
+}
+.bank flow-slider:nth-of-type(n+3) { padding-top: 10px; }
 .ribbon {
   grid-area: ribbon;
   min-width: 0;
-  padding-top: 9px;
-  border-top: 1px solid #efd0bf33;
+  padding-top: 7px;
+  background: linear-gradient(90deg, transparent, #8bdaf270, #f4ade8ab, #f9b58370, transparent) top/100% 1px no-repeat;
 }
 .caption {
   display: flex;
@@ -122,8 +172,10 @@ h4::after { transform: scaleX(-1); }
 .caption b { color: var(--ice); margin-left: 5px; }
 .caption b+b { color: var(--gold); }
 .neck {
-  background: linear-gradient(#080810, #141226 73%, #191925);
-  box-shadow: inset 0 0 0 1px #040408, inset 0 3px 5px #0008, 0 1px 0 #e4bef044;
+  background:
+    linear-gradient(90deg,#36819824,#a444de29,#cf7c6d23),
+    linear-gradient(#090615,#17112b 48%,#0a0817);
+  box-shadow: inset 0 0 0 1px #040408, inset 0 3px 5px #0008, 0 1px 0 #e4bef044, inset 0 0 0 2px #b696d040;
   border-radius: 6px;
   padding: 0 18px;
   margin-top: 5px;
@@ -160,6 +212,29 @@ h4::after { transform: scaleX(-1); }
 .span {
   background: linear-gradient(#ffc37f08, #ffc37f55);
   box-shadow: inset 0 -1px 0 var(--gold);
+}
+.partials, .offset {
+  position: absolute;
+  inset-inline: 0;
+  top: 10px;
+  color: var(--ice);
+}
+.partials.second { top: 17px; color: var(--gold); }
+.partials i, .offset {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateX(-50%);
+  box-shadow: 0 0 4px currentColor;
+}
+.offset {
+  top: 27px;
+  border-radius: 0;
+  color: var(--gold);
+  transform: translateX(-50%) rotate(45deg);
+  z-index: 1;
 }
 .cursor {
   position: absolute;
@@ -204,7 +279,7 @@ h4::after { transform: scaleX(-1); }
     gap: 12px 4px;
   }
   .bank { display: contents; }
-  h4 { display: none; }
+  h4, .inlay { display: none; }
   .bank flow-slider:nth-of-type(n+3) { padding-top: 0; border: none; }
   .tuning flow-slider:nth-of-type(1) { grid-area: pitch; }
   .tuning flow-slider:nth-of-type(2) { grid-area: beat; }
@@ -217,7 +292,7 @@ h4::after { transform: scaleX(-1); }
   carrier-scope { height: 252px; }
 }
 @container (width < 546px) {
-  header { display: grid; grid-template-columns: minmax(0,1fr); padding-bottom: 0; }
+  header { display: grid; grid-template-columns: minmax(0,1fr); padding-bottom: 7px; gap: 7px; }
   preset-picker { width: 100%; }
   .signature { justify-content: center; }
 }
@@ -256,4 +331,8 @@ h4::after { transform: scaleX(-1); }
   .signature { text-align: center; }
   h3 { font-size: 19px; }
   .case { --knob: 45px; }
+}
+
+@media (forced-colors: active) {
+  .bank flow-slider::part(knob)::after { display: none; }
 }

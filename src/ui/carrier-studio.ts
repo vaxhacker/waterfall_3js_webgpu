@@ -1,20 +1,27 @@
-import { html, svg } from 'lit'
-import { carrierDepth, type Carrier } from '../sim/carrier'
+import { html, nothing } from 'lit'
+import { brand } from '../brand'
+import { carrierControls, carrierDepth, carrierPartials, type Carrier } from '../sim/carrier'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { emit } from './fields'
 import { InstrumentPanel } from './instrument-panel'
 import { carrierRecipes, marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'
+import { emblem, inlay } from './carrier-optics'
 import './carrier-scope'
 import styles from './styles/carrier.css'
 
-const emblem = html`<svg viewBox="-20 -20 40 40" aria-hidden="true">
-  <circle r="18"/>
-  ${Array.from({ length: 7 }, (_, i) => svg`<ellipse rx="6" ry="15" transform=${`rotate(${i * 180 / 7})`} />`)}
-  <path d="M0 -7L2 -2L7 0L2 2L0 7L-2 2L-7 0L-2-2Z" fill="currentColor"/>
-</svg>`
 const scale = marks.map(({ left, label }) => html`<span class=${label ? 'octave' : ''} style=${`left:${left}`}>${label}</span>`)
-const ribbonTip = 'Touch a pitch and slide left or right. Drag up or down to bend the beat offset. Left and right arrows move one semitone, or 0.1 Hz with Shift. Up and down adjust the beat by 0.1 Hz. Escape cancels a drag.'
+const ribbonTip = 'Touch a pitch and slide left or right. Drag up or down to bend the beat offset. Left and right arrows move one semitone, or 0.1 Hz with Shift. Up and down adjust the beat by 0.1 Hz. Escape cancels a drag. The gold marker shows Tone II. The two rows of dots show their upper partials.'
 const sweepTip = 'The band spans Tone I’s sweep. The second tone always stays above it by the beat offset. Period controls the sweep when its depth is above zero.'
+
+const harmonics = carrierPartials.map((gain, multiple) => ({ gain, multiple })).filter(({ gain, multiple }) => multiple > 1 && gain)
+const upper = carrierControls.audioCarrierHz[2]
+function overtones(hz: number, blend: number) {
+  return harmonics.map(({ gain, multiple }) => {
+    const pitch = hz * multiple
+    if (!blend || pitch > upper) return nothing
+    return html`<i style=${`left:${100 * position(pitch)}%;opacity:${Math.sqrt(gain * blend / 100)}`}></i>`
+  })
+}
 
 type Pitch = Pick<Carrier, 'audioCarrierHz' | 'audioCarrierOffset'>
 type Drag = { id: number, target: HTMLElement, start: Pitch, x: number, y: number, grabbed: boolean }
@@ -106,6 +113,7 @@ export class CarrierStudio extends InstrumentPanel {
   private ribbon() {
     const s = this.settings
     const hz = s.audioCarrierHz
+    const second = hz + s.audioCarrierOffset
     const { centre, amount } = carrierDepth(s.audioCarrierSweep)
     const low = hz * (centre - amount), high = hz * (centre + amount)
     const span = amount ? `Sweep ${low.toFixed(1)}–${high.toFixed(1)} Hz` : 'Raise Sweep to use Period'
@@ -123,6 +131,9 @@ export class CarrierStudio extends InstrumentPanel {
           @keydown=${this.key} @blur=${this.finish}>
           <div class="ruler" aria-hidden="true">${scale}</div>
           <div class="span" style=${`left:${100 * position(low)}%;right:${100 * (1 - position(high))}%`}></div>
+          <div class="partials first" aria-hidden="true">${overtones(hz, s.audioCarrierBlend)}</div>
+          <div class="partials second" aria-hidden="true">${overtones(second, s.audioCarrierBlend)}</div>
+          ${s.audioCarrierOffset && second <= upper ? html`<span class="offset" style=${`left:${100 * position(second)}%`}></span>` : nothing}
           <div class="cursor" style=${`left:${100 * position(hz)}%`}>${noteName(hz)}</div>
         </div>
       </div>
@@ -134,7 +145,7 @@ export class CarrierStudio extends InstrumentPanel {
     return html`<section class="case" aria-label="Divine Moment of Truth">
       <header>
         <div class="signature">${emblem}<div>
-          <span>WɐtèrfɐllSim</span>
+          <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
         <preset-picker instant compact subject="Carrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
@@ -142,6 +153,7 @@ export class CarrierStudio extends InstrumentPanel {
       <div class="console">
         <carrier-scope .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>
         <div class="bank tuning">
+          ${inlay}
           <h4>Tuning</h4>
           ${this.dial('audioCarrierHz', 'Pitch')}
           ${this.dial('audioCarrierOffset', 'Beat offset')}
@@ -149,6 +161,7 @@ export class CarrierStudio extends InstrumentPanel {
           ${this.dial('audioCarrierWidth', 'Spread')}
         </div>
         <div class="bank motion">
+          ${inlay}
           <h4>Motion & tone</h4>
           ${this.dial('audioCarrierSweep', 'Sweep')}
           ${this.dial('audioCarrierCycle', 'Period')}

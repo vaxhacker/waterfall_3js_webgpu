@@ -24,11 +24,13 @@ const clip = (value: number, low = 0, high = ticks) => Math.min(high, Math.max(l
 export class SpanSlider extends LitElement {
   static override styles = [...foundation, spanSlider]
   static override properties = {
+    compact: { type: Boolean, reflect: true },
     label: {},
     from: { type: Number },
     to: { type: Number },
     position: { type: Number },
   }
+  declare compact: boolean
   declare label: string
   declare from: number
   declare to: number
@@ -126,7 +128,7 @@ export class SpanSlider extends LitElement {
     >%</label>`
   }
   protected override render() {
-    return html`<div class="values">${this.field('from')}<span>${this.label} range</span>${this.field('to')}</div>
+    return html`${this.compact ? null : html`<div class="values">${this.field('from')}<span>${this.label} range</span>${this.field('to')}</div>`}
     <div class="track" style=${`--from:${percent(this.from)}%;--to:${percent(this.to)}%`}
       title="Drag the ends to trim, the middle to move or Shift-drag to draw. Double-click to reset."
       @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.release}

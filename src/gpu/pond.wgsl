@@ -36,13 +36,33 @@ fn padLevel(r:f32,radius:f32,load:vec2f)->f32{
   return .0046+radius*(.019+.014*smoothstep(.05,.36,r)-weight*(1.-.95*r));
 }
 
+// Use the same leaf shape for the blade and its rider's feet. Curl is
+// negligible in the center and rises as the sixth power toward the edge.
+fn padRotation(phase:f32)->f32{
+  return phase*13.+.048*sin(1.17*g.eye.w+phase);
+}
+
+fn padExtent(phase:f32)->vec2f{
+  return vec2f(.92+.09*sin(phase*4.),1.+.04*cos(phase*7.));
+}
+
+fn padSize(theta:f32,phase:f32)->f32{
+  return 1.+.027*sin(theta*3.+phase)+.026*cos(theta*5.-phase)+.009*sin(theta*11.+phase*4.);
+}
+
+fn padBend(theta:f32,phase:f32,tuck:f32,r:f32)->f32{
+  let ridges=.54*sin(theta*3.+phase)+.36*sin(theta*5.-phase)+.1*sin(12.*theta);
+  let curl=g.pondLeaf.y*(.48+.52*sin(17.*phase)*sin(17.*phase));
+  return curl*(.057+.051*ridges+.083*tuck)*pow(r,6.);
+}
+
 struct Pad {
   @builtin(position) pos:vec4f,
   @location(0) p:vec3f,
   @location(1) normal:vec3f,
   @location(2) local:vec4f, // flat leaf coords, radius, polar angle
-  @location(3) info:vec4f, // seed, orientation, side wall, physical radius
-  @location(4) cargo:vec3f, // frog weight, relative direction, sunlit displacement
+  @location(3) info:vec4f, // seed, orientation, side wall, frog weight
+  @location(4) cargo:vec4f, // frog coordinates, sunlit displacement
 }
 
 @vertex fn padVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Pad{
@@ -55,23 +75,21 @@ struct Pad {
   let edge=select(0.,1.,j==rows);
   let seed=root.w;
   let phase=seed*2.*PI;
-  let rotation=phase*13.+.048*sin(1.17*g.eye.w+phase);
+  let rotation=padRotation(phase);
   let turn=pondTurn(rotation);
   // The sinus reaches nearly to the petiole. Flare both lobes outwards
   // where the blade rounds the ends of the cleft.
   let gap=.016+(.028+.16*seed)*r+.213*pow(r,14.);
   let theta=(2.*u-1.)*(PI-gap);
   let radial=vec2f(sin(theta),cos(theta));
-  let size=1.+.027*sin(theta*3.+phase)+.026*cos(theta*5.-phase)+.009*sin(theta*11.+phase*4.);
+  let size=padSize(theta,phase);
   let tuck=smoothstep(2.45,PI,abs(theta));
-  let extent=vec2f(.92+.09*sin(phase*4.),1.+.04*cos(phase*7.));
+  let extent=padExtent(phase);
   var local=vec2f(0.,-.154)+r*(radial*size*extent+vec2f(0.,.157+.157*tuck));
   let world=turn*local;
   let xz=root.xy+world*root.z;
   let swell=floatingSurface(xz);
-  let ridges=.54*sin(theta*3.+phase)+.36*sin(theta*5.-phase)+.1*sin(12.*theta);
-  let curl=g.pondLeaf.y*(.48+.52*sin(17.*phase)*sin(17.*phase));
-  let bend=curl*(.057+.051*ridges+.083*tuck)*pow(r,6.);
+  let bend=padBend(theta,phase,tuck,r);
   let load=padLoad(i);
   let y=padLevel(r,root.z,load)+root.z*(bend-.011*edge);
   let p=warp(vec3f(xz.x,swell.x+y,xz.y));
@@ -79,18 +97,20 @@ struct Pad {
   let n=normalize(vec3f(-slope.x,1.,-slope.y));
   let wall=vec3f(world.x,.18,world.y);
   let norm=normalize(mix(n,wall,edge));
-  var frog=vec3f(0.);
+  var frog=vec4f(0.);
   if(load.x>0.){
-    let yaw=g.pondLeaps[i%6u].y;
-    let offset=g.sun.xz*.18/max(.36,g.sun.y);
-    let fromBody=pondTurn(-yaw)*world*root.z/g.pondFrog.x;
-    let fromShadow=fromBody+pondTurn(-yaw)*offset;
-    // Keep the projected shadow fixed in the light's direction.
-    frog=vec3f(load.x,mix(fromBody,fromShadow,.24));
+    let trip=g.pondLeaps[i%6u];
+    let home=g.pondSites[i%6u];
+    let away=g.pondSites[i%6u+6u];
+    let toLocal=pondTurn(-trip.y);
+    let rider=mix(home.xy,away.xy,trip.x)-root.xy;
+    let fromBody=toLocal*(world*root.z-rider)/frogLength(home.w);
+    let offset=toLocal*g.sun.xz*.161/max(.44,g.sun.y);
+    frog=vec4f(fromBody,fromBody+offset);
   }
   var pos=clip(p);
   if(root.z<=0.){pos=vec4f(2.,2.,2.,1.);}
-  return Pad(pos,p,norm,vec4f(local,r,theta),vec4f(seed,rotation,edge,root.z),frog);
+  return Pad(pos,p,norm,vec4f(local,r,theta),vec4f(seed,rotation,edge,load.x),frog);
 }
 
 fn veinWidth(distance:f32,width:f32,pixel:f32)->f32{
@@ -110,6 +130,29 @@ fn padDew(q:vec2f,pixel:f32,seed:f32)->vec4f{
   let keep=smoothstep(.0,.15,g.pondLeaf.w-pattern.w)*(1.-smoothstep(.45,2.,pitch));
   let mask=(1.-smoothstep(1.-pitch,1.+pitch,r))*keep;
   return vec4f(d,mask,keep*exp(-2.3*dot(d-vec2f(.14,.48),d-vec2f(.14,.48))));
+}
+
+// At macro distances the free tips shade the pad independently. Each
+// short segment runs from a knuckle to the flattened end of the digit.
+fn toeShadow(d:vec2f,base:f32,tip:vec2f)->f32{
+  let q=d-vec2f(base,0.);
+  let v=q-tip*clamp(dot(q,tip)/dot(tip,tip),.0,.95);
+  return dot(v,v);
+}
+
+fn frogFeet(p:vec2f)->f32{
+  var distance2=1.;
+  if(p.y>.214&&p.y<.47&&p.x>.13&&p.x<.50){
+    let d=p-vec2f(.302,.255);
+    distance2=min(min(toeShadow(d,-.0275,vec2f(-.085,.065)),toeShadow(d,-.009,vec2f(-.025,.144))),
+                  min(toeShadow(d,.009,vec2f(.077,.16)),toeShadow(d,.0275,vec2f(.121,.046))));
+  }else if(p.y>-.22&&p.y<.049&&p.x>.3&&p.x<.63){
+    let d=p-vec2f(.418,-.17);
+    distance2=min(toeShadow(d,-.0275,vec2f(-.04,.096)),
+                  min(min(toeShadow(d,-.014,vec2f(-.004,.145)),toeShadow(d,.0,vec2f(.065,.178))),
+                      min(toeShadow(d,.014,vec2f(.151,.144)),toeShadow(d,.0275,vec2f(.129,.028)))));
+  }
+  return 1.-smoothstep(.000046,.00094,distance2);
 }
 
 @fragment fn padFS(v:Pad)->ZonePixel{
@@ -169,14 +212,26 @@ fn padDew(q:vec2f,pixel:f32,seed:f32)->vec4f{
   n=normalize(mix(n,vec3f(cap.x,sqrt(max(.04,1.-dot(cap,cap))),cap.y),cover));
   rough=mix(rough,.116,cover);
   paint*=1.-.34*bead.w-.17*cover;
-  let frog=v.cargo.yz;
-  let body=length(frog*vec2f(2.63,1.95));
-  let foot=length((abs(frog)-vec2f(.325,.29))*vec2f(8.3,5.7));
-  let occlusion=max(1.-smoothstep(.68,1.52,body),.68*(1.-smoothstep(.44,1.61,foot)));
-  let ao=1.-.82*v.cargo.x*occlusion;
-  let lit=pondLight(v.p,n,paint,rough,ao,.055)+cover*(skyTint()*.09+paint*.33);
+  var ao=1.;
+  if(v.info.w>0.){
+    // Occlusion stays under both haunches, wrists and the webbed feet.
+    // Only the broader cast shadow follows the azimuth of the sun.
+    let frog=vec2f(abs(v.cargo.x),v.cargo.y);
+    let chest=length(frog*vec2f(3.43,2.01));
+    let thigh=length((frog-vec2f(.249,-.22))*vec2f(5.98,3.62));
+    let arm=length((frog-vec2f(.309,.246))*vec2f(11.2,5.91));
+    let foot=length((frog-vec2f(.409,-.194))*vec2f(10.6,4.45));
+    let torso=1.-smoothstep(.48,1.38,min(chest,thigh));
+    let feet=1.-smoothstep(.36,1.34,min(arm,foot));
+    var digits=0.;
+    if(px<.026){digits=frogFeet(frog)*(1.-smoothstep(.009,.026,px));}
+    let thrown=1.-smoothstep(.64,1.34,length(v.cargo.zw*vec2f(2.89,1.87)));
+    ao-=v.info.w*(max(.59*torso,.56*feet)+.21*thrown*smoothstep(.0,.27,g.sun.y));
+    ao*=1.-.348*v.info.w*digits;
+  }
+  let lit=pondLight(v.p,n,paint,rough,ao,.055)+ao*cover*(skyTint()*.09+paint*.33);
   let glint=cover*pow(sat(dot(n,normalize(view+vec3f(-.48,.84,.23)))),47.);
-  let color=gradeTarget(lit+skyTint()*glint,g.plantGrade);
+  let color=gradeTarget(lit+skyTint()*glint*ao,g.plantGrade);
   return gradeSample(vec4f(atmospheric(v.p,color),38.),Z_PLANTS,v.p.y,1.,0.,v.pos.xy);
 }
 

@@ -10,3 +10,7 @@ small {display:block;margin-top:6px;}
   dl {grid-template-columns:1fr;}
   dl > div {display:flex;align-items:baseline;justify-content:space-between;}
 }
+
+:host([compact]) { display: contents; }
+.latency { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.latency span { white-space: nowrap; text-transform: none; font-size: 11px; }

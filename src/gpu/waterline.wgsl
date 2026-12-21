@@ -31,3 +31,8 @@ fn pondHue(angle:f32)->vec3f{
   let rgb=clamp(bands-1.,vec3f(0.),vec3f(1.));
   return rgb*rgb;
 }
+
+// Per-individual size is shared by the mesh, pad shadow and meniscus.
+fn frogLength(seed:f32)->f32{
+  return g.pondFrog.x*(.91+.19*hash(35.*seed));
+}

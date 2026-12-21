@@ -11,8 +11,9 @@ function format(seconds: number | undefined) {
 class AudioStatus extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    audio: { attribute:false }, timing: { attribute:false }, paused: { type:Boolean },
+    compact: { type:Boolean }, audio: { attribute:false }, timing: { attribute:false }, paused: { type:Boolean },
   }
+  declare compact: boolean
   declare audio: FallsAudio
   declare timing: FallsAudio['timing']
   declare paused: boolean
@@ -20,8 +21,18 @@ class AudioStatus extends LitElement {
   protected override render() {
     const t = this.timing
     const state = this.paused && t ? 'Paused' : this.audio?.state ?? 'off'
+    const drops = t && 'underruns' in t && typeof t.underruns === 'number' ? t.underruns : undefined
+    const gaps = drops === undefined ? nothing : html`<span data-tip="Playback interruptions reported by the browser since the audio context started.">Dropouts ${drops}</span>`
+    if (this.compact) {
+      if (!t) return nothing
+      return html`<div class="latency" aria-label="Audio latency">
+        <span data-tip="Audio device output latency. Excludes input, processing and DSP lookahead.">Output ${format(t.output)}</span>
+        <span data-tip="Browser processing latency.">Processing ${format(t.base)}</span>
+        ${gaps}
+      </div>`
+    }
     return html`<section aria-label="Audio performance">
-      <header><strong>Audio</strong>
+      <header><strong>Audio</strong>${gaps}
         <span>${state}${t ? ' · '+ (t.rate/1000) + ' kHz' : ''}</span></header>
       ${t ? html`<dl>
         <div data-tip="Browser estimate for moving sound out of the Web Audio graph.">

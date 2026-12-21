@@ -595,7 +595,7 @@ try {
           mapped.add(route.param)
       }
     }
-    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioTempo','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom']){
+    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioResponse','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom']){
       if(!await mixer.reveal(key))issues.push('Jump to '+key)
     }
     mixer.remove()

@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import './span-slider'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import slider from './styles/ab-slider.css'
@@ -57,7 +58,8 @@ export class ABSlider extends LitElement {
         <b>A</b> ${100 - b}%
       </button>
       <div class="rail">
-      ${this.range ? html`<div class="region" aria-hidden="true"><i style=${`left:${this.range.from / 10}%;right:${100 - this.range.to / 10}%`}></i></div>` : null}
+        ${this.range ? html`<span-slider compact label="Loop" .position=${this.position}
+          .from=${this.range.from} .to=${this.range.to}></span-slider>` : null}
         <input
           type="range"
           aria-label="Scene crossfader"

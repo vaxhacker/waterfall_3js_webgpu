@@ -11,7 +11,6 @@ import type { ABSlider } from './ab-slider'
 import './ab-slider'
 import { sweepPatterns, type SweepPattern } from '../sim/sweep'
 import type { Span } from './span-slider'
-import './span-slider'
 import './thumbnail'
 import './morph'
 import crossfader from './styles/crossfader.css'
@@ -112,13 +111,7 @@ export class SceneCrossfader extends LitElement {
       </label>
       ${
         mix.loop
-          ? html`<span-slider label="Loop" .position=${mix.position} .from=${mix.sweep.from} .to=${mix.sweep.to}
-        @span-change=${(event: CustomEvent<Span>) => {
-          mix.sweep = { ...mix.sweep, ...event.detail }
-          this.changed()
-        }}
-      ></span-slider>
-      <div class="delay">
+          ? html`<div class="delay">
         ${rangeField({
           label: 'Delay',
           name: 'Loop delay',
@@ -242,6 +235,10 @@ export class SceneCrossfader extends LitElement {
       <ab-slider
         .position=${mix.dial}
         .range=${mix.loop ? mix.sweep : undefined}
+        @span-change=${(event: CustomEvent<Span>) => {
+          mix.sweep = { ...mix.sweep, ...event.detail }
+          this.changed()
+        }}
         @scrub=${(e: CustomEvent<number>) => mix.follow(e.detail)}
         .a=${this.name('A')}
         .b=${this.name('B')}

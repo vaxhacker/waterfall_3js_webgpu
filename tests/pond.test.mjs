@@ -157,6 +157,37 @@ test('The frog mesh has its own eyes, limb joints and toes at every detail level
   }
 })
 
+test('Both corneas meet their lids and all four feet rest on a common plane', () => {
+  for (let level = 0; level <= 2; level++) {
+    const { vertices, indices } = frog(level)
+    const lid = new Set()
+    const rim = [0, 0]
+    const soles = [Infinity, Infinity, Infinity, Infinity]
+    for (let i = 0; i < vertices.length; i += 8) {
+      const [x, y, z, , , , part] = vertices.subarray(i, i + 8)
+      const side = Number(x > 0)
+      if (part === 1) lid.add([x, y, z].join())
+      if (part === 6 || part === 9) {
+        const foot = side + (part === 9 ? 2 : 0)
+        soles[foot] = Math.min(soles[foot], y)
+      }
+    }
+    for (let i = 0; i < vertices.length; i += 8) {
+      if (vertices[i + 6] !== 2) continue
+      const [x, y, z] = vertices.subarray(i, i + 3)
+      if (lid.has([x, y, z].join())) rim[Number(x > 0)]++
+    }
+    assert.ok(rim[0] >= 12 && rim[0] === rim[1])
+    assert.ok(soles.every(y => y >= 0 && y <= 0.004))
+    // A triangle spanning two rigid parts would stretch across the hinge.
+    for (let i = 0; i < indices.length; i += 3) {
+      const part = vertices[indices[i] * 8 + 6]
+      assert.equal(vertices[indices[i + 1] * 8 + 6], part)
+      assert.equal(vertices[indices[i + 2] * 8 + 6], part)
+    }
+  }
+})
+
 test('Blade, whorl and stalk indices stay inside their grids and improve with quality', () => {
   const grid = (indices, parts) => {
     let offset = 0, first = 0

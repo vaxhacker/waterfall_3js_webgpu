@@ -76,6 +76,10 @@ export function carrierDepth(steps: number) {
   return { centre: 1 + (high - low) * 0.5, amount: (high + low) * 0.5 }
 }
 
+// The ribbon and the oscillator use the same harmonic series. Index zero
+// is the DC component. The sixth harmonic is deliberately absent.
+export const carrierPartials = [0, 1, 0.32, 0.64, 0.16, 0.35, 0, 0.17, 0.08, 0.1] as const
+
 export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, initial: Carrier) {
   const { ctx, gain, set, pan, oscillator } = nodes
   const master = gain(0)
@@ -88,10 +92,7 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
   const motion = oscillator(1 / initial.audioCarrierCycle)
   motion.connect(depth).connect(sweep.gain)
   pitch.connect(sweep)
-  const wave = ctx.createPeriodicWave(
-    new Float32Array(10),
-    new Float32Array([0, 1, 0.32, 0.64, 0.16, 0.35, 0, 0.17, 0.08, 0.1]),
-  )
+  const wave = ctx.createPeriodicWave(new Float32Array(carrierPartials.length), new Float32Array(carrierPartials))
   const pair = [-1, 1].map((side) => {
     const pure = oscillator(0),
       rich = oscillator(0)

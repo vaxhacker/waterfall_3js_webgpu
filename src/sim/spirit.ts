@@ -1,6 +1,11 @@
 import { stereoAnalysers } from './audio-nodes'
 import { bandSpan, bandStart, beacons, foldBand, reception, swellGain } from './spirit-design'
-import type { VoiceBuilder } from './voice'
+import type { VoiceBuilder, VoiceReading } from './voice'
+
+export interface SpiritReading extends VoiceReading {
+  /** Peak dBFS per 100 Hz band, from DC to 8 kHz. Reused on the next read. */
+  spectrum?: Float32Array
+}
 
 /** Independent continuous noise and contact noise. Sparse impulses seed
  * clusters of progressively quieter sparks. Their clocks run at different
@@ -142,6 +147,11 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
   const output = scale(curve(trim, x => 0.31 * Math.tanh(x * 3.35)), 0)
   output.connect(destination)
   const meter = stereoAnalysers(ctx, output)
+  // Reuse the two RMS taps. Compute spectra only when the visible receiver
+  // requests a reading, after measuring each ear in the time domain.
+  const spectrum = new Float32Array(80)
+  const binWidth = ctx.sampleRate / meter.samples.length
+  for (const ear of meter.meters) ear.smoothingTimeConstant = .45
   let active = false, closed = false, initialized = false
   function adjust(param: AudioParam, value: number) {
     if (initialized) set(param, value, 0.014)
@@ -184,16 +194,24 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
       initialized = true
       set(output.gain, s.audioSpirit / 100, 0.017)
     },
-    read() {
+    read(): SpiritReading | undefined {
       if (!active) return
       dial.getFloatTimeDomainData(position)
       const tuned = bandStart + (((position.at(-1) ?? 0) + 1) / 2) * bandSpan
       let energy = 0
+      spectrum.fill(-90)
       for (const ear of meter.meters) {
         ear.getFloatTimeDomainData(meter.samples)
         for (let i = meter.start; i < meter.samples.length; i++) energy += (meter.samples[i] ?? 0) ** 2
+        ear.getFloatFrequencyData(meter.samples)
+        for (let i = 0; i < ear.frequencyBinCount; i++) {
+          const band = Math.floor(i * binWidth / 100)
+          if (band >= spectrum.length) break
+          spectrum[band] = Math.max(spectrum[band] ?? -90, meter.samples[i] ?? -90)
+        }
       }
       return {
+        spectrum,
         time: ctx.currentTime,
         phase: (tuned - bandStart) / bandSpan,
         points: [[tuned, compressor.reduction]],
