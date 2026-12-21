@@ -1909,4 +1909,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+
+  // A House Without a Roof
+  'The Low Ceiling of Morning': cast(
+    ['belts', 'rings', 'moon', 'flow', 'sun', 'fog', 'hazeair', 'glow'],
+    'breath', { belts: 'choir', rings: 'keys', moon: 'rings', flow: 'surge', fog: 'distance' },
+  ),
+  'Compass and Straightedge': cast(
+    ['halo', 'arcs', 'sun', 'fan', 'longlight', 'stone', 'hazeair', 'glow'],
+    'duet', { halo: 'keys', arcs: 'bells', fan: 'surge', longlight: 'hall', stone: 'strikes' },
+  ),
+  'The Gate Keeps Its Appointment': cast(
+    ['fill', 'flare', 'hazeair', 'chute', 'longlight', 'night', 'mist', 'glow'],
+    'negative', { fill: 'crickets', flare: 'sweep', hazeair: 'choir', chute: 'ebb', night: 'vowels', mist: 'answers' },
+  ),
+  'The Other Half of the Arch': cast(
+    ['limb', 'planet', 'stars', 'wirefall', 'longlight', 'rim', 'mono', 'glow'],
+    'nocturne', { limb: 'chant', planet: 'choir', wirefall: 'ebb', longlight: 'distance', rim: 'accent' },
+  ),
+  'Fan Vault, Unfinished': cast(
+    ['twist', 'cosmic', 'key', 'head', 'warp', 'longlight', 'lamps', 'glow'],
+    'orbit', { twist: 'attack', cosmic: 'choir', key: 'rings', head: 'surge', warp: 'hall', lamps: 'chant' },
+  ),
 }
