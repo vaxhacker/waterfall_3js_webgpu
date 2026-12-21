@@ -63,6 +63,9 @@ header {
 .search input::placeholder {
   color: var(--desk-mid, #b3c6c8);
 }
+@container style(--desk-chrome: news) {
+  .search input::placeholder { font: 13px Helvetica, Arial, sans-serif; }
+}
 .search input::-webkit-search-cancel-button {
   appearance: none;
 }

@@ -1327,6 +1327,7 @@ try {
   await morphBank.selectOption({ label: 'Liquid light' })
   assert.equal(await quick.getByLabel('Water reveal', { exact: true }).inputValue(), '85')
   assert.equal(await quick.getByLabel('Edge light', { exact: true }).inputValue(), '56')
+  assert.equal(await quick.locator('morpheus-device').count(), 0)
   assert.equal(await quick.getByLabel('Morph shape preset', { exact: true }).count(), 0)
   await morphBank.selectOption({ label: 'Prism rush' })
   assert.equal(await quick.getByLabel('Prism spread', { exact: true }).inputValue(), '80')

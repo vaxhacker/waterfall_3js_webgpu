@@ -49,6 +49,12 @@ Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends ov
 
 [Take a 14-second dip](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) · [Watch air enter the pool](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNUctuwjAQ_JVqz25kQmiRj1RUHKv20AfisEk2iVUTW2ubCiH-vYoNtPLBmpHnsestbHTb0nj3hmMTIvIRxAlafaD1iLWhFlTgSCJRG9L9EEDdy-KxzNQaPYGSGaxiXRvyoGZSCugY9_SKrY4eVFUsLswn_iRBAi86NMMf_Ejei_n1KShZzJYX9JWDBXQW909kDKh5KaAxhPyOgRhUWVQCsPaWXdB2nOTlgwBD2D3jJJAC0BGHyLk1a-cMgaqWArxjPIKSZ3GCgNxTALXNdVKLKXwn4Hjp727V-f-MGIMF1aHxNHWzzXdOZdYHNLdVgTqBY9szeZ_thusmsc93sLEZpg9IZuezkOkktPsFC6OHdA) · [Explore the controls](reviews/WATERLINE-23.md)
 
+### Shape the pool separately
+
+Leave **Apps → Waterfall Designer** open beside **Simulation → Fluid → Pool & shoreline**. Turn off **Hard floor** for a natural basin. **Pool span** extends the water toward the camera. **Bank opening** sets how far the sides spread, and **Start of widening** sets where they spread. The Designer’s **Flow rate**, **Lip width** and **Lip projection** shape the falling water.
+
+For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
+
 ### Raise the pool and drain it
 
 Open [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
@@ -81,7 +87,7 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 ### Design your own fall
 
-**Fluid → Waterfall designer** has 13 starting profiles. Pick Split fan, dial up the ribbon count, pull the waist above the halfway point and add a slow twist. The profile controls the sheet and spray, while the landing width also affects pool forcing. Set Shape mix to zero to compare with an unshaped flow. The bridge and columns belong to the selected site.
+**Apps → Waterfall Designer → Profile** has 13 starting shapes. Pick Split fan, dial up the ribbon count, pull the waist above the halfway point and add a slow twist. The profile controls the sheet and spray, while the landing width also affects pool forcing. Set Shape mix to zero to compare with an unshaped flow. The bridge and columns belong to the selected site.
 
 ![Nine waterfall shapes compared under the same camera and light](../renders/Designer.webp)
 
@@ -128,7 +134,7 @@ Turn on **Live tiles** for moving previews on the cards themselves. Visible, non
 
 In **Edit tour**, select a stop to set how long it lasts. **Hold** controls time on the shot. **Out** and **In** control the two halves of its transition. Add a scene by name or use **+ Current settings** to save the changes you made to a scene.
 
-Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and tour editor share the same transition controls. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
+Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and tour editor share transition settings. The editor adds [Morpheus](reviews/MORPHEUS-31.md#shape-one-transition) for the selected soft or cascade morph. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
 
 ### Finding a scene by feel
 
@@ -138,7 +144,7 @@ Use the star on a card to save a favorite. The star beside Filters shows your fa
 
 ### Drop a rubber duck
 
-Open the arrow on **Drop** and choose **Rubber duck**. Click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
+Select **Drop** on the bottom bar and choose **Rubber duck**. Click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
 
 ![A rubber duck floating in the pool with the waterfall reflected behind it](../renders/Rubber-duck.png)
 
@@ -246,6 +252,8 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 ![All nine Electronica presets, including a pulse cascade, bright palms and glowing factory windows](../renders/Electronica.webp)
 
 ### Build a tour
+
+For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
 Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag to audition on release. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
 
@@ -564,7 +572,9 @@ Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, th
 | --- | --- | --- |
 | [![Blue caption bar and grey beveled controls](../renders/Win311.png)](../renders/Win311.png) | [![Blue work surface with orange accents](../renders/Workbench.png)](../renders/Workbench.png) | [![Rounded silver buttons with a glossy top edge](../renders/Aqua.png)](../renders/Aqua.png) |
 
-In **Render → Interface glass**, set **Window theme** to Windows 3.11. For a different palette, try Rainy Day, Hot Dog or Ocean. Open **Classic desktop effects** and set **Gadget bevel** to 2 px, then compare **Window opening** at 0 and 200 ms. Choose Amiga Workbench to see **Title stripe pitch** in action. Reduced motion skips the window animation.
+Open **Apps → UI Settings → Window theme**. The [Workstations gallery](reviews/WORKSTATIONS-30.md) opens CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX on the same waterfall. Use **Copy URL** to save your own combination.
+
+For a classic PC desktop, set **Window theme** to Windows 3.11. For a different palette, try Rainy Day, Hot Dog or Ocean. Open **Classic desktop effects** and set **Gadget bevel** to 2 px, then compare **Window opening** at 0 and 200 ms. Choose Amiga Workbench to see **Title stripe pitch** in action. Reduced motion skips the window animation.
 
 [![Green curls above a blue curtain](../renders/Glass-vein.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe)
 
@@ -583,9 +593,13 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 ## Throw, pour and skip
 
-- Open the arrow beside **Splash** for six patterns and 13 controls. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
-- The arrow beside **Pour** opens a nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
-- The arrow beside **Drop** opens **Objects**. Pick a stick, door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
+Choose a tool along the bottom to select it and open its controls. Select it again to fold the panel. Your first gesture on the water uses the tool. **1–5** select Orbit, Pour, Splash, Skip and Drop directly. **7** toggles the Loupe. Pause and Step act immediately.
+
+[The four launch displays](reviews/MORPHEUS-31.md#play-the-water) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
+
+- Open **Splash** and choose a pattern. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
+- **Pour** opens the nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
+- **Drop** opens **Objects**. Pick a stick, door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
 - **Fluid → Rock skipping** has five throw recipes. Still pond launches a single low stone on a timer. Try Counterpoint for crossing paths, then Prism storm for shifting rings. Adjust the interval, timing jitter, grouping, arc, spread and glow. Pause also stops the schedule.
 
 ![Prism storm throwing luminous rings across the pool beside a Fractal Fever view](../renders/Remix.webp)
@@ -612,7 +626,11 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://vaxhacker.gith
 
 ## Creatures, particles and sky
 
-**World → Particles & fog** includes embers, ash, insects, pollen, mist and river fog. In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
+Open **Simulation → World → Particles & fog**. Choose **River fog** and press **Apply**. Add **Plunge cloud** the same way. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays.
+
+For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. In **Pollen & insects**, set **Firefly glow** to zero for dark gnats.
+
+In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
 
 [Velvet Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=108qpk6) · [The Red Sacrament](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lkzutr) · [Three Winters](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qxub89) · [The Glass Observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vaoio) · [The Manta Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1h5rr84) · [Cubensis Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fdpmzr)
 

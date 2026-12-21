@@ -1,11 +1,20 @@
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
+import { noteReserve } from './note-output'
 import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
 
 export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode) {
   const { ctx, gain, pan, filter, set } = nodes
   const master = gain(0)
   master.connect(mix)
+  // Pan after summing all the layers. A hit with stereo noise must keep
+  // the stereo panning law, including while its mono tone rings out.
+  type Layer = { amp: GainNode; band: BiquadFilterNode | undefined }
+  const hit = noteReserve(ctx, (_: Pattern['instrument']) => {
+    const bus = gain(1), place = pan(0)
+    bus.connect(place).connect(master)
+    return { bus, place, layers: [] as Layer[] }
+  })
 
   function play(s: AudioDesign, part: Pattern, step: number, scheduled: number) {
     const human = s.audioHumanize / 100
@@ -13,18 +22,33 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
     const accent = step % 4 === 0 || step % part.steps === part.rotation ? 1 : 1 - s.audioAccent * 0.0056
     const level = part.level * 0.01 * accent * (1 - Math.random() * 0.34 * human)
     const position = Math.sin(step * 2.39996 + part.id * 3.4) * (part.instrument === 'Kick' ? 0.18 : 0.9)
-    const bus = gain(level)
-    bus.connect(pan(position * s.audioPanMotion * 0.01)).connect(master)
+    const lane = hit(part.instrument, time)
+    const { bus, place, layers } = lane.path
+    bus.gain.value = level
+    place.pan.value = position * s.audioPanMotion * 0.01
+    let layer = 0
     const pitch = 2 ** (part.pitch / 12)
     const hz = (f: number) => Math.min(f * pitch, ctx.sampleRate * 0.45)
     const duration = s.audioRhythmDecay
 
-    function envelope(start: number, end: number, amount: number, rise: number) {
-      const amp = gain(0)
+    function envelope(start: number, end: number, amount: number, rise: number, band?: BiquadFilterNode) {
+      // Reserve through the last delayed layer and the decay of its
+      // high-pass filter. Filter history never enters the next hit.
+      lane.until = Math.max(lane.until, end + (band ? 0.06 : 0))
+      let voice = layers[layer]
+      if (!voice) {
+        voice = { amp: gain(0), band }
+        voice.amp.connect(bus)
+        layers.push(voice)
+      } else {
+        voice.band?.disconnect(voice.amp)
+        voice.band = band
+      }
+      layer++
+      const { amp } = voice
       amp.gain.setValueAtTime(0, start)
       amp.gain.linearRampToValueAtTime(amount, start + Math.min((end - start) * 0.35, rise))
       amp.gain.exponentialRampToValueAtTime(0.0001, end)
-      amp.connect(bus)
       return amp
     }
     function tone(from: number, to: number, length: number, amount: number, bend = 0.048, offset = 0) {
@@ -42,7 +66,8 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
         end = start + length * duration
       const src = ctx.createBufferSource()
       src.buffer = noise
-      src.connect(filter('highpass', hz(cutoff))).connect(envelope(start, end, amount, rise))
+      const band = filter('highpass', hz(cutoff))
+      src.connect(band).connect(envelope(start, end, amount, rise, band))
       src.start(start, Math.random() * (noise.duration - (end - start)))
       src.stop(end)
     }

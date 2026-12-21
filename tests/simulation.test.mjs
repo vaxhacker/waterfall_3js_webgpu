@@ -22,6 +22,7 @@ const { outputFiles } = await build({
     export * from './src/gpu/cache'
     export * from './src/sim/sky'
     export * from './src/sim/splash'
+    export { adjustFlight, axes, spraySample, skipProfile, descent } from './src/ui/tool-flight'
     export * from './src/sim/life'
     export * from './src/sim/ripples'
     export { laneSettings } from './src/sim/rhythm'
@@ -95,6 +96,7 @@ const {
   frameStats,
   constellations,
   splashRecipes,
+  adjustFlight, axes, spraySample, skipProfile, descent,
   skyUniforms,
   lifeUniforms,
   habitats,
@@ -1778,4 +1780,63 @@ test('signed waterfall transport integrates cycles, reverses linked currents and
   assert.equal(feed.profile[15], 5)
   for (let i = 0; i < 500; i++) feed.advance(down, STEP, 20, 1)
   close(feed.profile[15], 20, 0.001)
+})
+
+test('flight displays follow the first live emission without advancing the simulation', () => {
+  const source = new Vector3(0, 0, 3)
+  for (const pour of [true,false]) {
+    const examples = pour ? nozzles.map(nozzle => ({nozzle})) : Object.values(splashRecipes)
+    for (const recipe of examples) {
+      const scene = Object.freeze({...s, ...recipe, spray:100, pourSpin:1.1, pourTilt:35})
+      const sim = new Simulation()
+      const rays = spraySample(scene, pour)
+      assert.deepEqual(spraySample(scene,pour), rays)
+      assert.equal(sim.bodies.length, 0)
+      if (pour) sim.beginPour(source, scene)
+      else sim.splash(source, scene)
+      assert.ok(sim.bodies.length > 0 && rays.length > 0)
+      for (const [i, body] of sim.bodies.slice(0,rays.length).entries()) {
+        assert.deepEqual(body.v.toArray(), rays[i].v.toArray())
+        assert.equal(body.radius, rays[i].radius)
+      }
+      for (const ray of rays) {
+        assert.ok(Number.isFinite(ray.time) && ray.time >= 0 && ray.apex >= 0)
+        const end = ray.position.y + ray.time * (ray.v.y - scene.gravity * ray.time / 2)
+        if (ray.position.y >= 0) assert.ok(Math.abs(end) < 1e-8)
+      }
+    }
+  }
+  assert.equal(spraySample({...s,spray:0},false).length,0)
+  assert.equal(descent(4,0,8),1)
+})
+
+test('flight pads clamp to the actual sliders, including reverse steering and fine keyboard edits', () => {
+  for (const [kind,[horizontal,vertical]] of Object.entries(axes)) {
+    for (const key of [horizontal,vertical]) {
+      const [,min,max,step] = controls[key]
+      const lo = adjustFlight(s,kind,-5,-5)
+      const hi = adjustFlight(s,kind,5,5)
+      assert.equal(lo[key], min)
+      assert.equal(hi[key], max)
+      const test = {...s,[key]:min}
+      const result = adjustFlight(test,kind,key===horizontal ? .1 : 0,key===vertical ? .1 : 0,true)
+      assert.deepEqual(Object.keys(result),[key])
+      assert.ok(Math.abs(result[key] - min - step) < 1e-8)
+    }
+    assert.deepEqual(adjustFlight(s,kind,0,0),{[horizontal]:s[horizontal],[vertical]:s[vertical]})
+  }
+})
+
+test('skip display respects gravity, lift, spin and mirrored English', () => {
+  const launch = { ...s, skipShape:'Disc', force:15, spin:32, skipHeight:.18, skipEnglish:72 }
+  const right = skipProfile(launch)
+  const left = skipProfile({...launch,skipEnglish:-launch.skipEnglish})
+  assert.ok(right.length > 1 && right.length <= 8 && right[1].dz > 0)
+  for (const [index, arc] of right.entries()) {
+    assert.equal(arc.dx,left[index].dx)
+    assert.ok(Math.abs(arc.dz+left[index].dz) < 1e-9)
+  }
+  assert.ok(skipProfile({...launch,spin:0}).every(({dz})=>dz===0))
+  assert.ok(skipProfile({...launch,gravity:1})[0].time > right[0].time)
+  assert.equal(skipProfile({...launch,force:2}).length,1)
 })

@@ -313,7 +313,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ),
   roofWorkers: 'power station substation factory mill rooftop workers people walking crew',
   roofInterval: 'power station substation factory mill rooftop workers walking crew cadence',
-  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop DOS ASCII ANSI BBS VGA text mode terminal',
+  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop DOS ASCII ANSI BBS VGA text mode terminal UNIX workstations CDE dtwm Solaris Sun OpenWindows Open Look NeWS Motif mwm NeXTSTEP SGI IRIX Indigo Magic 4Dwm',
   ...textureTerms,
   filter: 'PHiLTER video format JPEG GIF Interlaced BBS ANSI CRT Game Boy VHS Halftone DOS VGA',
   look: 'Guild classic Briarfall drawing style animation oils VRML shading',

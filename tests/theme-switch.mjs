@@ -41,6 +41,7 @@ export async function themeTest() {
       const panel = document.querySelector('flow-inspector')
       const style = document.querySelector('main').style
       const frame = () => new Promise(requestAnimationFrame)
+      const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']
       const themes = [
         'Lagoon',
         'Windows 3.11',
@@ -50,6 +51,7 @@ export async function themeTest() {
         'Windows 95',
         'Mac OS X Aqua',
         'macOS Dark',
+        ...workstations,
       ]
       const base = preset(0)
       const states = themes.map((theme) => ({ ...base, ...palette(theme), theme, desktopOpen: 160 }))
@@ -99,12 +101,28 @@ export async function themeTest() {
         .querySelector('section')
         .getAnimations()
         .some((a) => a.animationName === 'window-reveal')
-      return { restarts, revealed, marks }
+      // Every position of the Bevel slider must change a real control,
+      // without moving that control out from under the pointer.
+      const bevels = {}
+      for (const s of states.filter(s => workstations.includes(s.theme))) {
+        const shadows = new Set(), sizes = new Set()
+        for (let depth = 0; depth <= 4; depth++) {
+          await attach({ ...s, desktopRelief: depth })
+          const key = panel.shadowRoot.querySelector('nav button[aria-pressed=false]')
+          shadows.add(getComputedStyle(key).boxShadow)
+          sizes.add([key.offsetLeft, key.offsetTop, key.offsetWidth, key.offsetHeight].join(','))
+        }
+        bevels[s.theme] = { shadows: shadows.size, sizes: sizes.size }
+      }
+      return { restarts, revealed, marks, bevels }
     })
     console.log('Window switches', JSON.stringify(result))
     assert.deepEqual(errors, [])
     assert.equal(result.restarts, 0, 'Changing theme restarted the open window animation')
     assert.equal(result.revealed, true)
+    assert.equal(Object.keys(result.bevels).length, 6)
+    for (const [name, counts] of Object.entries(result.bevels))
+      assert.deepEqual(counts, { shadows: 5, sizes: 1 }, name)
 
     // A touch that starts before the old desktop wipe reached the edge
     // used to hit the shell, losing both contacts on the first pinch.

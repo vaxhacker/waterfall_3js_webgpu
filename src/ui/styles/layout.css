@@ -183,17 +183,11 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .dock {
     max-width: 100vw;
   }
-  /* Put each settings button below its tool so both have a full-width hit area. */
   .tool-pair {
     display: flex;
     flex-direction: column;
     width: clamp(32px, calc((100vw - 142px) / 6), 55px);
     gap: 1px;
-  }
-  .nozzle {
-    width: 100%;
-    height: 25px;
-    border-radius: 7px;
   }
   .wood {
     white-space: nowrap;
@@ -237,10 +231,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
     min-width: 42px;
     gap: 2px;
     font-size: var(--ui-detail);
-  }
-  .speed .rates {
-    left: auto;
-    right: 0;
   }
   .transport {
     gap: 1px;

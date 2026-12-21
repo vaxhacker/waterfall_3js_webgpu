@@ -1,5 +1,6 @@
 :host {
   display: block;
+  flex: none;
   width: var(--orb-size, 40px);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -16,7 +17,7 @@
   --lake: #1741a7;
   --stream: #59efff;
   --spray: #fff;
-  width: calc(var(--orb-size, 40px) - 4px);
+  width: calc(var(--orb-size, 40px) - 3px);
   border-radius: 0;
   box-shadow: 0 0 0 1px #111;
 }
@@ -44,6 +45,14 @@
   --stream: #000;
   --lake: #fff;
   --edge: #000;
+}
+:host([finish='workstation']) {
+  --sky: var(--tile-sky);
+  --sun: var(--tile-sun);
+  --ridge: var(--tile-ridge);
+  --cliff: var(--tile-cliff);
+  --stream: var(--tile-water);
+  --lake: var(--tile-lake);
 }
 :host([finish='flat']) {
   --sky: #20acda;

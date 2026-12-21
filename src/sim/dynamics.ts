@@ -25,6 +25,8 @@ import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
 import { pourDrop, pourRate } from './pour'
+import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
+import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
 import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
@@ -346,7 +348,7 @@ export class Simulation {
   private budget = 0
   private outlet = 0
   private pourBudget = 0
-  private seed = 32
+  private seed = initialDropSeed
 
   // Continuous pours may still have hundreds of parcels in flight.
   // Save their emission phase and the deterministic scatter sequence
@@ -369,8 +371,8 @@ export class Simulation {
     this.pourBudget = pour
   }
   private random() {
-    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
-    return this.seed / 4294967296
+    this.seed = nextDropSeed(this.seed)
+    return sampleValue(this.seed)
   }
 
   /** A private exposure starts at the exact live pose. Never clone the
@@ -426,7 +428,7 @@ export class Simulation {
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
     this.outlet = 0
     this.pourAt = null
-    this.seed = 32
+    this.seed = initialDropSeed
     this.riverWakes.clear()
     this.transit.clear()
     this.works.clear()
@@ -576,25 +578,13 @@ export class Simulation {
       this.ring(p, scale * s.burstWake)
       if (p.y < 5) this.hit(p, 4 * scale * s.burstWake, 0.35 * scale * s.burstRadius)
     }
-    const cohesion = 1 + s.tension / 400 + Math.log10(1 + s.viscosity) * 0.25
+    const cohesion = burstCohesion(s)
     const count = Math.min(
       MAX_BODIES - this.bodies.length,
       (820 * scale * s.spray * s.burstDrops) / 85 / cohesion,
     )
     for (let i = 0; i < count; i++) {
-      const sector = this.random()
-      const turn = s.burstJets
-        ? ((i % s.burstJets) + 0.5 + (sector - 0.5) * s.burstNoise) / s.burstJets
-        : sector
-      const radial = this.random() ** 1.6
-      const a = ((s.burstYaw + (turn - 0.5) * s.burstArc + s.burstSpin * radial) * Math.PI) / 180
-      const r =
-        ((0.12 + radial + (1 - radial) * s.burstRing) * s.burstReach * s.force * 0.4 * scale) / cohesion
-      const v = new Vector3(
-        Math.cos(a) * r,
-        ((0.15 + this.random()) * s.force * 0.85 * scale * s.burstLift) / cohesion,
-        Math.sin(a) * r,
-      )
+      const v = burstVelocity(s, scale, cohesion, i, this.random(), this.random(), this.random())
       v.addScaledVector(direction, s.force * scale * 0.45 * s.burstToss)
       if (target && flight && travel) {
         v.set(
@@ -607,7 +597,7 @@ export class Simulation {
         'drop',
         target ? new Vector3(p.x, y, p.z) : new Vector3(p.x + v.x * 0.04, y, p.z + v.z * 0.04),
         v,
-        dropletRadius(s, target ? this.random() : this.random() ** 2) * 1.07 * s.splashSize * cohesion,
+        splashRadius(s, cohesion, this.random(), !!target),
       )
     }
   }
@@ -637,7 +627,7 @@ export class Simulation {
         'drop',
         position,
         velocity,
-        Math.min(0.3, dropletRadius(s, Math.sqrt(sample())) * 3.6 * s.pourSize),
+        pourRadius(s, sample()),
       )
     }
   }

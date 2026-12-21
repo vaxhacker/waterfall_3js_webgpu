@@ -1,11 +1,13 @@
 // Glass values have the same order as every user palette. The paper
 // lightness is separate so a blue title bar can sit above a warm dialog.
 type Glass = readonly [number, number, number, number, number, number, number, number]
+export type Workstation = 'cde' | 'openlook' | 'news' | 'mwm' | 'nextstep' | 'irix'
 type Chrome =
+  | Workstation
   | 'dos' | 'workbench' | 'gem' | 'geos' | 'motif'
   | 'win1' | 'win2' | 'win3' | 'classic' | 'luna' | 'aero' | 'metro' | 'fluent'
   | 'system' | 'platinum' | 'aqua' | 'brushed' | 'dark'
-type Era = 'Early desktops' | 'Windows' | 'Macintosh'
+type Era = 'Early desktops' | 'Windows' | 'Macintosh' | 'Workstations'
 
 const desktop = (
   group: Era, glass: Glass, chrome: Chrome, paper: number, bar: string, ink: string, stripes = false,
@@ -13,6 +15,8 @@ const desktop = (
 const early = desktop.bind(null, 'Early desktops')
 const win = desktop.bind(null, 'Windows')
 const mac = desktop.bind(null, 'Macintosh')
+const workstation = (glass: Glass, chrome: Workstation, paper: number, bar: string, ink: string) =>
+  desktop('Workstations', glass, chrome, paper, bar, ink)
 const black = '#000'
 const white = '#fff'
 const navy = '#000080'
@@ -72,6 +76,14 @@ export const desktops = {
   'macOS Dark': mac([237, 210, 6, 5, 25, 91, 23, 12], 'dark', 17, 'linear-gradient(#424246,#37373b)', white),
   // Keep existing theme ordinals stable in earlier URLs. The picker groups by era.
   'DOS ASCII': early([240, 180, 100, 0, 100, 100, 0, 0], 'dos', 100 / 3, '#0000aa', '#ffff55'),
+  // Append new desktop IDs. Saved scenes use the positions of earlier entries.
+  'CDE': workstation([236, 233, 15, 0, 100, 100, 0, 0], 'cde', 73, '#686d9d', white),
+  'Solaris OpenWindows': workstation([204, 211, 4, 0, 100, 100, 0, 0], 'openlook', 82, '#d5d8da', black),
+  'Sun NeWS': workstation([211, 210, 0, 0, 100, 100, 0, 0], 'news', 96, white, black),
+  'OSF/Motif': workstation([188, 188, 7, 0, 100, 100, 0, 0], 'mwm', 77, '#165c68', white),
+  'NeXTSTEP': workstation([210, 210, 0, 0, 100, 100, 0, 0], 'nextstep', 67, black, white),
+  'SGI IRIX': workstation([248, 264, 9, 5, 100, 100, 0, 0], 'irix', 78,
+    'linear-gradient(#d1bdf0,#ad89ce 40%,#9470bc 96%)', '#151024'),
 } as const
 export type DesktopName = keyof typeof desktops
 export type Desktop = (typeof desktops)[DesktopName]

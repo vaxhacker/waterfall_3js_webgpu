@@ -15,7 +15,8 @@ const { outputFiles } = await build({
       export { dubNotes } from './src/sim/dub-sessions'
       export * from './src/sim/transition'
       export { present } from './src/ui/present'
-      export { transitions, SlideTrack } from './src/sim/slides'
+      export { transitions, SlideTrack, morphTravel } from './src/sim/slides'
+      export { morphTraces } from './src/ui/morph-traces'
       export { preset } from './src/sim/settings'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
       export { saverScenes } from './src/sim/saver'
@@ -48,6 +49,10 @@ const {
   TourPlayer,
   tours,
   modeFields,
+  morphTravel,
+  morphTraces,
+  morphRecipes,
+  transitionClock,
   transitionFields,
   transitionUniforms,
   transitions,
@@ -602,4 +607,46 @@ test('a bad ruler event never interrupts the current shot, and wrap belongs to l
   assert.ok(Math.abs(player.tick(0) - transitionDuration(player.current)) < 1e-10)
   player.advance()
   assert.equal(player.position, 0)
+})
+
+test('Morpheus and playback share the cue clock with zero, one or two timed halves', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    for (const [out, entrance] of [[0,0],[0,1.9],[0.2,0],[2.7,0.6],[0.1,10],[10,10]]) {
+      const options = { mode, hold: 6, out, in: entrance }
+      const total = out + entrance
+      const phases = Array.from({length: 101}, (_, i) => transitionClock(options, i / 100 * total).progress)
+      assert.equal(phases[0], total ? 0 : 1)
+      assert.equal(phases.at(-1), 1)
+      assert.ok(phases.every((p,i) => p >= (phases[i-1] ?? 0) && p <= 1))
+      if (out && entrance) assert.equal(transitionClock(options, out).progress, .5)
+      else if (total) assert.equal(phases[50], .5)
+    }
+  }
+  assert.equal(morphTravel(.2, .6, 1), 0)
+  assert.equal(morphTravel(.2, .6, 0), .5)
+  assert.equal(morphTravel(.6, .6, 0), 1)
+  assert.ok(morphTravel(.6, .6, .5) > morphTravel(.6, .6, 1))
+})
+
+test('Morpheus traces follow every shape control, preserve the cue and meet at the endpoints', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const cue = Object.freeze({ mode, hold: 3, out: 1.5, in: 0.75 })
+    const base = morphTraces(cue)
+    assert.equal(base.curves.length, mode === 'Cascade morph' ? 3 : 1)
+    for (const key of modeFields[mode]) {
+      for (const value of [transitionFields[key].min, transitionFields[key].max]) {
+        const shape = morphTraces({ ...cue, [key]: value })
+        if (value !== transitionFields[key].initial) assert.notDeepEqual(shape, base, key)
+      }
+    }
+    for (const recipe of [ {}, ...Object.values(morphRecipes)]) {
+      for (const [out, entrance] of [[0,0],[0,2],[3,0],[2,1]]) {
+        const scope = morphTraces(Object.freeze({ ...cue, ...recipe, out, in: entrance }))
+        for (const d of [...scope.curves, ...scope.streams]) {
+          assert.match(d, /^M0,56\.00 .*300,8\.00$/)
+          assert.doesNotMatch(d, /NaN|Infinity/)
+        }
+      }
+    }
+  }
 })

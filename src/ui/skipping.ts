@@ -28,14 +28,15 @@ export class SkipControls extends ToolControls {
   protected override render() {
     const s = this.settings
     const active = patterns.find(({ patch }) => matchesRecipe(s, patch))
-    return html`<tool-popover heading="Skip stones" close-label="Close skip settings" .inline=${this.inline}>
+    return html`<tool-popover instrument="Skip" heading="Skip stones" close-label="Close skip settings" .inline=${this.inline}>
+      ${this.trace('skip')}
+      ${this.inline ? nothing : this.toolDials('skipRadius', 'spin', 'skipEnglish')}
       <skip-stone-picker .shape=${s.skipShape} .color=${s.skipColor}>
         <span slot="shape">${this.pin('skipShape', 'Rock shape')}</span>
         <span slot="color">${this.pin('skipColor', 'Rock color')}</span>
       </skip-stone-picker>
-      ${this.slider('skipRadius')}
+      ${this.inline ? this.sliders('skipRadius', 'skipEnglish', 'spin') : nothing}
       <div class="english">
-        ${this.slider('skipEnglish')}
         <div role="group" aria-label="English direction">
           ${directions.map(
             ([label, value]) =>
@@ -50,7 +51,6 @@ export class SkipControls extends ToolControls {
           )}
         </div>
       </div>
-      ${this.slider('spin')}
       <small
         >${s.spin ? 'Spin steadies the stone. English turns it left or right at each skip.' : 'Add spin to make English curve the throw.'}</small
       >
@@ -71,7 +71,7 @@ export class SkipControls extends ToolControls {
       </settings-details>
       ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
       <small>Choose a recipe to start throwing. Pause freezes the timer and the stones.</small>
-      <preset-picker subject="Rock skipping" .recipes=${patterns} .settings=${s}>
+      <preset-picker ?instant=${!this.inline} subject="Rock skipping" .recipes=${patterns} .settings=${s}>
         <button
           type="button"
           aria-label="Reset rock skipping"

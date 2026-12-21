@@ -57,7 +57,7 @@ preset-picker {
     font-weight: bold;
   }
   :host([expanded]) summary:hover { background: var(--selection); }
-  :host([expanded]) button {
+  :host([expanded]) details button {
     color: var(--ink);
     font-size: 12px;
     font-weight: 600;
@@ -67,24 +67,24 @@ preset-picker {
     box-shadow: var(--raised);
     margin-top: 5px;
   }
-  :host([expanded]) button:hover { background: var(--selection); color: white; }
-  input[type=range] {
+  :host([expanded]) details button:hover { background: var(--selection); color: white; }
+  details input[type=range] {
     appearance: none;
     height: 17px;
     border-radius: 0;
     background: transparent;
   }
-  input[type=range]::-webkit-slider-runnable-track {
+  details input[type=range]::-webkit-slider-runnable-track {
     height: 5px;
     background: var(--ink);
     box-shadow: 0 1px white;
   }
-  input[type=range]::-moz-range-track {
+  details input[type=range]::-moz-range-track {
     height: 5px;
     background: var(--ink);
     box-shadow: 0 1px white;
   }
-  input[type=range]::-webkit-slider-thumb {
+  details input[type=range]::-webkit-slider-thumb {
     appearance: none;
     margin-top: -6px;
     width: 13px;
@@ -94,7 +94,7 @@ preset-picker {
     background: linear-gradient(90deg,var(--face) 5px,var(--selection) 5px 7px,var(--face) 7px);
     box-shadow: var(--raised);
   }
-  input[type=range]::-moz-range-thumb {
+  details input[type=range]::-moz-range-thumb {
     width: 13px;
     height: 17px;
     border: var(--ui-stroke);
@@ -102,5 +102,81 @@ preset-picker {
     background: var(--face);
     box-shadow: var(--raised);
   }
-  output { font: bold 12px var(--code); }
+  details output { font: bold 12px var(--code); }
+}
+
+morpheus-device preset-picker { margin: 0; }
+morpheus-device preset-picker::part(label) { display: none; }
+morpheus-device preset-picker::part(select) {
+  padding: 2px 4px;
+  width: 100%;
+  min-height: 25px;
+  font: bold 12px/1.1 Arial, sans-serif;
+  background: #0a1824;
+  border: 1px solid #0c1019;
+  border-radius: 2px;
+  box-shadow: 0 1px #667182;
+  color: #9efff3;
+  cursor: pointer;
+}
+morpheus-device button {
+  flex: none;
+  padding: 0;
+  width: 25px;
+  height: 25px;
+  color: #dfe7f4;
+  border-radius: 3px;
+  background: linear-gradient(#495365,#262f42);
+  box-shadow: inset 0 1px #758496,0 1px 2px #061525;
+  font: bold 18px/1 system-ui, sans-serif;
+}
+morpheus-device button:hover { color: #8affdf; }
+morpheus-device label {
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 0 2px;
+  padding: 0;
+  font: 500 12px/1.2 Arial, sans-serif;
+  color: #f3f4f6;
+  cursor: pointer;
+}
+morpheus-device output {
+  grid-area: 1 / 2;
+  color: #94ffed;
+  font: bold 11px/1 var(--code, monospace);
+}
+morpheus-device input {
+  grid-column: 1 / -1;
+  appearance: none;
+  height: 17px;
+  border: 0;
+  background: linear-gradient(#040c16 0 60%,#546173 85%) center/100% 5px no-repeat;
+  --cap: linear-gradient(90deg, #94bdc0, #f7ffff 40%, #238077 41% 59%, #f7ffff 60%, #7497a4);
+}
+morpheus-device input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--cap);
+  border: 1px solid #091c2d;
+  border-radius: 2px;
+  width: 12px;
+  height: 14px;
+  box-shadow: 0 1px 2px #111;
+}
+morpheus-device input::-moz-range-thumb {
+  background: var(--cap);
+  border: 1px solid #091c2d;
+  border-radius: 2px;
+  width: 11px;
+  height: 13px;
+  box-shadow: 0 1px 2px #111;
+}
+@container morpheus (width < 300px) {
+  morpheus-device label { font-size: 11px; }
+  morpheus-device output { font-size: 10px; }
+}
+@media (min-width: 785px) and (max-height: 755px) {
+  morpheus-device label { font-size: 11px; line-height: 12px; }
+  morpheus-device input { height: 13px; }
+  morpheus-device input::-webkit-slider-thumb { height: 12px; }
+  morpheus-device input::-moz-range-thumb { height: 11px; }
 }

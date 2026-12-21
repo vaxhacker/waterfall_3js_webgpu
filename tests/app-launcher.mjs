@@ -28,7 +28,8 @@ async function checkLauncherFinishes(host) {
     const mark = key.querySelector('waterfall-orb')
     const rows = []
     try {
-      for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon']) {
+      for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon',
+        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']) {
         menu.settings = { ...initial, theme }
         await menu.updateComplete
         await mark.updateComplete
@@ -36,7 +37,7 @@ async function checkLauncherFinishes(host) {
         const svg = mark.shadowRoot.querySelector('svg')
         rows.push([key.dataset.finish, svg?.getAttribute('viewBox'), width, height,
           key === menu.shadowRoot.querySelector('.trigger') && key.contains(mark),
-          getComputedStyle(mark).getPropertyValue('--sky').trim()])
+          getComputedStyle(mark).getPropertyValue('--sky').trim(), mark.offsetWidth, mark.offsetHeight])
       }
     } finally {
       menu.settings = initial
@@ -44,10 +45,16 @@ async function checkLauncherFinishes(host) {
     }
     return rows
   })
-  assert.deepEqual(results.map(row => row[0]), ['pixel', 'mono', 'workbench', 'dos', 'glass', 'glass'])
+  assert.deepEqual(results.map(row => row[0]), [
+    'pixel', 'mono', 'workbench', 'dos', 'glass', 'glass',
+    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation',
+  ])
   // Catch a shared tile style overriding the real desktop palettes.
   assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)
-  for (const [finish, viewport, width, height, same] of results) {
+  for (const [finish, viewport, width, height, same, , markWidth, markHeight] of results) {
+    assert.deepEqual([width, height], [48, 48])
+    assert.equal(markWidth, finish === 'glass' ? 48 : 45)
+    assert.equal(markHeight, markWidth)
     assert.equal(viewport, finish === 'glass' ? '0 0 96 96' : '0 0 20 20')
     assert.ok(same && width === results[0][2] && height === results[0][3])
   }
@@ -86,10 +93,17 @@ export async function checkLauncher(root, page, apps) {
   await page.setViewportSize({ width: 1420, height: 810 })
   const preview = dialog.locator('app-preview')
   const previewGlass = preview.locator('.screen')
+  await search.fill('SunO)))')
+  const solar = dialog.getByRole('option', { name: 'SunO)))', exact: true })
+  await solar.hover()
+  assert.equal(await solar.getByRole('img', { name: 'SunO)))' }).count(), 1)
+  assert.equal(await solar.locator('suno-mark .echo path').count(), 3)
+  await preview.locator('suno-studio suno-mark[faceplate]').waitFor({ state: 'visible' })
+  await search.clear()
   await dialog.locator('[data-app="agate"]').hover()
   await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
   assert.equal(await previewGlass.evaluate(e => e.inert), true)
-  await previewGlass.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  await previewGlass.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const fit = await previewGlass.evaluate(el=>{
     const box=el.getBoundingClientRect()
     const face=el.firstElementChild.getBoundingClientRect()

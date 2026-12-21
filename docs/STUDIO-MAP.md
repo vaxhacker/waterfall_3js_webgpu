@@ -2,7 +2,11 @@
 
 **Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see all 26 sources plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
-Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list.
+Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
+
+**Bottom tools** open in place. Select a tool to use it. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
+
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
 
 ## What changes the scene?
 

@@ -6,15 +6,34 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Proposed
 
+- [ ] [**Drift**](../REVIEW-IDEAS.md#drift-particle-instrument-proposal) (working title). Move the existing Particles & fog controls into one instrument. Mix layer amounts directly. Place ground fog and shape landing mist on a cross-section. Show when fire-dependent layers are inactive. Keep precipitation in Weather and liquid spray in Droplets. Preserve saved settings, modulation and search.
 - [ ] **Moonbeamz.** Follow Orrery’s moon, phase, eclipses and horizon. Consider moving the existing moonlight level here and shaping the silver reflection, mist shafts, lunar halo and moonbow on a draggable night waterfall. Leave orbital controls and tides in Orrery. Check the existing night lighting first.
 
 ## Next in testing
 
-- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record sustained playback measurements and what still needs Mac hardware.
+- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](../reviews/PLAYBACK-30.md) and what still needs Mac hardware.
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
+
+## Preview 31 · published
+
+- [x] **SunO))) and Apps.** Reuse the solar face and three arcs in the launcher, preview, title and device. Keep the searchable name. Grow the desktop Apps orb to 48 px.
+- [x] **Morpheus.** Scrub the outgoing Soft or Cascade morph in the [Tour Editor](../reviews/MORPHEUS-31.md#shape-one-transition). The browser test rebuilt the nine Living Score cues, checked JSON and timing, and measured six layouts.
+- [x] **Tool pullouts.** Share one Lit panel across Orbit, Pour, Splash, Skip, Drop, Loupe and Time scale. Checked drag, keyboard, object selection, immediate patterns, 30 pullout layouts, touch magnification and 328 toolbar layouts.
+- [x] **Designing the basin.** [One pool, two flows](../reviews/MORPHEUS-31.md#one-pool-two-flows) holds the 42 m pool fixed. The link tests restore each scene and check every setting. Only discharge changes.
+- [x] **Release checks.** Passed 597 studio tests, 545 world tests, 90 simulation tests and 27 WebGPU suites. The final Chrome interface scan found no missing controls or routes. The actions, Loupe, desktop theme and toolbar runs passed. Checked TypeScript, build, catalog, documentation links and lint. Lint still reports 1,475 warnings in the project. Chrome used software WebGPU here. Hardware and Safari checks stay open above.
+- [x] Verified [source 3f8cae1](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3f8cae1) on [Pages 0afba2d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0afba2d). The public URL served Preview 31, build `a5a98fa5c20d94b9`. All 144 hosted files matched the release byte for byte.
+
+## Preview 30 · published
+
+- [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
+- [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
+- [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
+- [x] **[Note playback](../reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
+- [x] **Release checks.** Passed 595 studio tests with Dawn, 545 world tests, 87 simulation tests, 27 GPU suites and 135 browser audio tests. Switched all 40 classic desktops, opened all 58 app windows and checked 328 toolbar layouts. Replayed Into K-Space for 320 seconds at normal priority without missed pulses or reported underruns. The [constrained runs](../reviews/PLAYBACK-30.md) dropped audio under load. MacBook Safari remains open.
+- [x] Verified [source df6cd5f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/df6cd5f) on [Pages bfaacb3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bfaacb3). The public URL served Preview 30, build `1c08ceae78e3e277`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 29 · published
 

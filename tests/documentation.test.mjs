@@ -76,6 +76,47 @@ test('documentation images, internal anchors and short links point to the curren
   assert.deepEqual(missing, [])
 })
 
+test('gallery links load complete scenes and workstation comparisons keep the waterfall fixed', async () => {
+  const { m } = await import('./gpu-commands.mjs')
+  const gallery = 'WORKSTATIONS-30.md'
+  const themes = new Set()
+  const flows = new Set()
+  const camera = new m.CameraRig()
+  const sim = new m.Simulation()
+  for (const file of await readdir('docs/reviews')) {
+    if (!file.endsWith('.md')) continue
+    const saved = links(await read(join('docs/reviews', file))).filter(link => link.includes('/#scene='))
+    for (const link of new Set(saved)) {
+      const url = new URL(link)
+      const scene = await m.readShare(url.hash)
+      const { settings, index } = m.restoreScene(scene, camera, sim)
+      if (file === 'MORPHEUS-31.md') {
+        assert.equal(index, 0)
+        assert.deepEqual(settings, {
+          ...m.preset(0),
+          flow: settings.flow,
+          worksEnabled: false,
+          hardFloor: false,
+          basin: 42,
+          opening: 2,
+          depth: 3.5,
+          bankStart: 1.2,
+          plunge: 0.12,
+          swell: 0.05,
+          current: 0.05,
+        })
+        flows.add(settings.flow)
+      }
+      if (file !== gallery) continue
+      assert.equal(index, 0)
+      assert.deepEqual(settings, { ...m.preset(0), ...m.palette(settings.theme) })
+      themes.add(settings.theme)
+    }
+  }
+  assert.deepEqual(flows, new Set([0, 13]))
+  assert.deepEqual(themes, new Set(['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']))
+})
+
 test('source and package metadata identify the unmodified AGPL version 3 license', async () => {
   const pkg = JSON.parse(await read('package.json'))
   const lock = JSON.parse(await read('package-lock.json'))

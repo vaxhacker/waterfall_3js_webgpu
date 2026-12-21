@@ -1,0 +1,134 @@
+:host {
+  display: block;
+  container: morpheus / inline-size;
+}
+article {
+  color-scheme: dark;
+  color: #e4edf5;
+  font: 12px Arial, sans-serif;
+  border: 1px solid #090d18;
+  border-radius: 4px;
+  padding: 7px 8px 8px;
+  background:
+    repeating-linear-gradient(#fff0 0 2px, #ffffff08 2px 3px),
+    linear-gradient(145deg, #303c4d, #151e32 68%, #1e2334);
+  box-shadow: inset 0 1px #8694a5, inset 0 -2px #0d1120;
+  --desk-field-bg: #08141f;
+  --desk-field-ink: #ccfdfa;
+  --ui-stroke: 1px solid #051219;
+  --ui-label: 12px;
+  --ui-radius: 2px;
+}
+header, h3, .legend {
+  display: flex;
+  align-items: center;
+}
+header { gap: 6px; }
+h3 {
+  gap: 4px;
+  margin: 0 auto 0 0;
+  color: #fcf6e9;
+  text-transform: uppercase;
+  font: italic 900 14px/1 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+::slotted(preset-picker) { flex: 0 1 46%; }
+.scope {
+  position: relative;
+  height: clamp(54px, 9dvh, 83px);
+  margin-top: 6px;
+  background: linear-gradient(150deg, #0c2434, #06111e 45%, #120f24);
+  box-shadow: 0 1px #60738a, 0 -1px 2px #080a12;
+  border: 1px solid #070f18;
+  overflow: hidden;
+}
+.scope svg, input, .scale {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lane0 { color: #6bfff0; }
+.lane1 { color: #ffd678; }
+.lane2 { color: #ff93c7; }
+.lane { stroke: currentColor; stroke-width: 1.6; }
+.scale {
+  height: 4px;
+  inset-block: auto 0;
+  background: repeating-linear-gradient(90deg, #b1c9db93 0 1px, transparent 1px 2.5%);
+}
+.split {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #ffb26a;
+}
+input {
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  --needle: linear-gradient(to right, transparent 0 1px, #fff3d7 1px 3px, transparent 3px);
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--needle);
+  width: 4px;
+  height: 100px;
+}
+input::-moz-range-thumb {
+  border: 0;
+  background: var(--needle);
+  width: 4px;
+  height: 100px;
+}
+input:focus-visible { outline: 2px solid #ffe6bc; outline-offset: -2px; }
+.legend {
+  gap: 9px;
+  padding-block: 5px;
+  font: bold 10px/1.2 var(--code, monospace);
+  text-transform: uppercase;
+}
+.legend span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 2px;
+  vertical-align: middle;
+  margin-right: 3px;
+  background: currentColor;
+}
+time { margin-left: auto; color: #fff5d3; text-transform: lowercase; }
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 14px;
+}
+/* Three visible cue columns share a 235px well on short laptops.
+   Stacked layouts have their own taller row. */
+@media (min-width: 785px) and (max-height: 755px) {
+  article { padding-block: 4px; }
+  .legend { padding-block: 2px; font-size: 9px; }
+  .scope { height: clamp(34px, 100dvh - 651px, 57px); margin-top: 4px; }
+  .matrix { row-gap: 1px; }
+}
+@container morpheus (width < 310px) {
+  h3 { font-size: 12px; }
+  header { gap: 4px; }
+  .legend { gap: 6px; }
+  .legend span::before { display: none; }
+  .matrix { column-gap: 9px; }
+}
+@container morpheus (width < 269px) {
+  h3 svg { display: none; }
+  .legend { font-size: 9px; }
+  article { padding-inline: 5px; }
+}
+@container morpheus (width < 240px) {
+  .matrix { grid-template-columns: minmax(0,1fr); }
+  header { flex-wrap: wrap; }
+  .legend { flex-wrap: wrap; }
+}

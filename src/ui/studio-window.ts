@@ -1,5 +1,6 @@
 import { isInstrument } from './instrument-catalog'
 import { appIcon } from './app-activity'
+import './suno-mark'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './fields'
 import { foundation } from './foundation'
@@ -69,7 +70,9 @@ export class StudioWindow extends LitElement {
     <section class="glass" role="region" aria-label=${heading}>
       <header @dblclick=${this.motion.toggle}>
         <h2>
-          ${this.motion.handle(heading, html`<slot name="wordmark">${isInstrument(this.id) ? appIcon(this.id, 16) : null}${heading}</slot><small>${this.subtitle}</small>`)}
+          ${this.motion.handle(heading, html`<slot name="wordmark">${this.id === 'suno'
+            ? html`<suno-mark></suno-mark>`
+            : html`${isInstrument(this.id) ? appIcon(this.id, 16) : null}${heading}`}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."

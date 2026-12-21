@@ -1,11 +1,27 @@
 import type { audioNodes } from './audio-nodes'
 
+// Each player owns its own small reserve. Match the wiring as well as
+// the end time. Overflow plays normally without enlarging the reserve.
+export function noteReserve<K, T>(ctx: BaseAudioContext, build: (kind: K) => T) {
+  const lanes: { kind: K; until: number; path: T }[] = []
+  return (kind: K, until: number) => {
+    const now = ctx.currentTime
+    for (const lane of lanes) {
+      if (lane.kind !== kind || lane.until >= now) continue
+      lane.until = until
+      return lane
+    }
+    const lane = { kind, until, path: build(kind) }
+    if (lanes.length < 16) lanes.push(lane)
+    return lane
+  }
+}
+
 interface Lane {
   gate: GainNode
   position: StereoPannerNode
   trim: GainNode | undefined
   resonator: BiquadFilterNode | undefined
-  until: number
 }
 
 // The source and any resonator are always fresh. Reuse just the envelope,
@@ -13,7 +29,15 @@ interface Lane {
 // device clock. A burst beyond the reserve still plays every scheduled note.
 export function noteOutputs(nodes: ReturnType<typeof audioNodes>) {
   const { ctx, gain, pan } = nodes
-  const pools = new WeakMap<AudioNode, Lane[]>()
+  const poolFor = (output: AudioNode) => noteReserve(ctx, (trimmed: boolean): Lane => {
+    const gate = gain(0)
+    const trim = trimmed ? gain(1) : undefined
+    const position = pan(0)
+    const end = trim ? gate.connect(trim) : gate
+    end.connect(position).connect(output)
+    return { gate, position, trim, resonator: undefined }
+  })
+  const pools = new WeakMap<AudioNode, ReturnType<typeof poolFor>>()
   return (
     source: AudioScheduledSourceNode,
     output: AudioNode,
@@ -22,29 +46,17 @@ export function noteOutputs(nodes: ReturnType<typeof audioNodes>) {
     level?: number,
     resonator?: BiquadFilterNode,
   ) => {
-    let lanes = pools.get(output)
-    if (!lanes) {
-      lanes = []
-      pools.set(output, lanes)
+    let reserve = pools.get(output)
+    if (!reserve) {
+      reserve = poolFor(output)
+      pools.set(output, reserve)
     }
-    const now = ctx.currentTime
-    let lane = lanes.find(voice => voice.until < now && !!voice.trim === (level !== undefined))
-    if (!lane) {
-      const gate = gain(0)
-      const trim = level === undefined ? undefined : gain(level)
-      const position = pan(side)
-      const end = trim ? gate.connect(trim) : gate
-      end.connect(position).connect(output)
-      lane = { gate, position, trim, until, resonator }
-      if (lanes.length < 16) lanes.push(lane)
-    } else {
-      // A band-pass filter has its own ring-out beyond the stopped source.
-      lane.resonator?.disconnect(lane.gate)
-      lane.resonator = resonator
-      lane.position.pan.value = side
-      if (lane.trim && level !== undefined) lane.trim.gain.value = level
-      lane.until = until
-    }
+    const lane = reserve(level !== undefined, until).path
+    // The previous resonator has finished. Its filter state stays behind.
+    lane.resonator?.disconnect(lane.gate)
+    lane.resonator = resonator
+    lane.position.pan.value = side
+    if (lane.trim && level !== undefined) lane.trim.gain.value = level
     const input = resonator ? source.connect(resonator) : source
     input.connect(lane.gate)
     return lane.gate.gain

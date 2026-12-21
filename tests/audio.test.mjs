@@ -1559,6 +1559,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         if (!offline) {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
+          await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
           await checkGrainRender(page)
           const { checkTapeRender } = await import('./tape-render.mjs')

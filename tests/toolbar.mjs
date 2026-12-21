@@ -146,6 +146,7 @@ try {
     await (await import('./preview-layout.mjs')).auditPreviews(fixture, page)
   }
   await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
+  await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
   console.log(JSON.stringify(failures))
   assert.deepEqual(issues, [])
   assert.equal(failures.length, 0)
