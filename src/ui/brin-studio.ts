@@ -1,17 +1,19 @@
 import { html } from 'lit'
-import { brinParts, brinPresets, brinScales, type BrinPart } from '../sim/brin-design'
+import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../sim/brin-design'
 import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
 import { busAudible } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
-import { cover, mark } from './brin-print'
+import { cover, mark, nearest } from './brin-print'
 import styles from './styles/brin.css'
 
-const scales = brinScales.map(scale => scale.name)
-const noteHint = 'Each ridge follows one phrase. The dots mark its notes. Lights show the position and ringing notes on the audio clock.'
-const timing = 'Cycle, Attack, Scale, Seed, Drift and Tail affect new notes. Held notes ring through scene changes with matching root, scale and seed.'
+const scales = brinScales.map((scale) => scale.name)
+const noteHint =
+  'Drag a ridge vertically for Mix or horizontally for Cycle. Shift makes finer changes. Lights follow the sounding notes.'
+const timing =
+  'Cycle, Attack, Scale, Seed, Drift and Tail affect new notes. Held notes ring through scene changes with matching root, scale and seed.'
 
 interface Lights {
   part: BrinPart
@@ -25,7 +27,81 @@ export class BrinStudio extends InstrumentPanel {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private lights: Lights[] = []
   private lit = false
-  private readonly meter = new VisibleMeter(this, 100, () => this.motion, () => this.paint())
+  private readonly meter = new VisibleMeter(
+    this,
+    100,
+    () => this.motion,
+    () => this.paint(),
+  )
+
+  private drag:
+    | undefined
+    | {
+        id: number
+        part: BrinPart
+        origin: { x: number; y: number; mix: number; cycle: number }
+        rect: DOMRect
+      }
+
+  private indicate(target: HTMLElement, part?: BrinPart) {
+    const label = target.querySelector<HTMLElement>('.reading')
+    if (!part || !label) {
+      target.removeAttribute('data-voice')
+      return
+    }
+    target.dataset.voice = part
+    const s = this.settings
+    label.textContent = `${part} · ${s[`audioBrin${part}`]}% · ${s[`audioBrin${part}Cycle`]} s`
+  }
+
+  private point(e: PointerEvent) {
+    if (!e.isPrimary) return
+    const target = e.currentTarget as HTMLElement
+    if (!this.drag) {
+      const rect = target.getBoundingClientRect()
+      const x = (e.clientX - rect.left) / rect.width
+      const y = (e.clientY - rect.top) / rect.height
+      const part = nearest(this.settings, x, y)
+      this.indicate(target, part)
+      if (e.type !== 'pointerdown' || e.button !== 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      target.setPointerCapture(e.pointerId)
+      const mix = this.settings[`audioBrin${part}`]
+      const cycle = this.settings[`audioBrin${part}Cycle`]
+      this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }
+      target.classList.add('dragging')
+      return
+    }
+    if (e.pointerId !== this.drag.id) return
+    const { origin, rect, part } = this.drag
+    const level = `audioBrin${part}` as const
+    const time = `audioBrin${part}Cycle` as const
+    const [, min, max] = brin.controls[time]
+    const fine = e.shiftKey ? 0.25 : 1
+    const mix = Math.min(
+      100,
+      Math.max(0, Math.round(origin.mix + ((origin.y - e.clientY) * 165 * fine) / rect.height)),
+    )
+    const cycle = Math.min(
+      max,
+      Math.max(min, Math.round(origin.cycle + ((e.clientX - origin.x) * 235 * fine) / rect.width)),
+    )
+    if (mix !== this.settings[level] || cycle !== this.settings[time]) {
+      this.tune({ [level]: mix, [time]: cycle })
+    }
+  }
+  private release(e: PointerEvent) {
+    if (this.drag && (e.pointerId !== this.drag.id || e.type === 'pointerleave')) return
+    const target = e.currentTarget as HTMLElement
+    if (e.type === 'pointercancel' && this.drag) {
+      const { part, origin } = this.drag
+      this.tune({ [`audioBrin${part}`]: origin.mix, [`audioBrin${part}Cycle`]: origin.cycle })
+    }
+    this.drag = undefined
+    target.classList.remove('dragging')
+    this.indicate(target)
+  }
 
   private get status() {
     const s = this.settings
@@ -34,7 +110,7 @@ export class BrinStudio extends InstrumentPanel {
     if (s.audioMixDroneMute >= 0.5) return 'Drone muted'
     if (!busAudible(s, 'Drone')) return 'Another strip soloed'
     if (!s.audioBrin) return s.routes.audioBrin ? 'Level at zero' : 'Raise Level to play'
-    if (!brinParts.some(part => s[`audioBrin${part}`])) return 'Raise a part level'
+    if (!brinParts.some((part) => s[`audioBrin${part}`])) return 'Raise a part level'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
     if (Math.max(s.audioMixDroneDry, s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60)
       return 'Dry and sends off'
@@ -52,18 +128,20 @@ export class BrinStudio extends InstrumentPanel {
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.motionChanged)
+    this.drag = undefined
     super.disconnectedCallback()
   }
   protected override firstUpdated() {
-    this.lights = brinParts.map(part => ({
+    this.lights = brinParts.map((part) => ({
       part,
-      dots: Array.from(this.renderRoot.querySelectorAll<HTMLElement>(`.${part} .beat`)),
-      head: this.renderRoot.querySelector<HTMLElement>(`.${part} .playhead`)!,
+      dots: Array.from(this.renderRoot.querySelectorAll<HTMLElement>(`.voice-${part} .beat`)),
+      head: this.renderRoot.querySelector<HTMLElement>(`.voice-${part} .playhead`)!,
       name: this.renderRoot.querySelector<HTMLElement>(`.${part} .pitch`)!,
     }))
   }
   protected override updated() {
     // Live refresh belongs to VisibleMeter, never the render loop.
+    if (this.drag) this.indicate(this.renderRoot.querySelector<HTMLElement>('.cover')!, this.drag.part)
     if (this.lit && !this.motion) this.paint()
   }
 
@@ -89,9 +167,15 @@ export class BrinStudio extends InstrumentPanel {
         }
       }
       head.hidden = step < 0 || phase > 1
-      if (!head.hidden) Object.assign(head.style, mark(part, ((step + 0.5 + phase) % dots.length) / dots.length))
+      if (!head.hidden)
+        Object.assign(
+          head.style,
+          mark(this.settings, part, ((step + 0.5 + phase) % dots.length) / dots.length),
+        )
       if (name.textContent !== label) name.textContent = label
-      dots.forEach((dot, i) => { dot.classList.toggle('held', !!(mask & (1 << i))) })
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('held', !!(mask & (1 << i)))
+      })
     }
   }
 
@@ -124,9 +208,13 @@ export class BrinStudio extends InstrumentPanel {
           <div class="status">${this.status || 'Drone · Strata and Brïn Éo'}</div>
         </div>
         <div class="cover" role="img" aria-label="Glass, Felt and Bows" aria-description=${noteHint}
-          data-tip=${noteHint}>${cover}</div>
+          data-tip=${noteHint} @pointerdown=${this.point} @pointermove=${this.point}
+          @pointerup=${this.release} @pointercancel=${this.release}
+          @lostpointercapture=${this.release} @pointerleave=${this.release}>
+          ${cover(s)}<span class="reading" aria-hidden="true"></span>
+        </div>
       </header>
-      <div class="parts">${brinParts.map(part => this.phrase(part))}</div>
+      <div class="parts">${brinParts.map((part) => this.phrase(part))}</div>
       <div class="ensemble">
         <section aria-label="Next notes">
           <h4 data-tip=${timing}>Next notes</h4>

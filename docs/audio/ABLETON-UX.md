@@ -145,7 +145,7 @@ These distinctions follow the local [EQ guide](EQ.md), [field model](../../src/s
 
 ## Color as a material mixer
 
-The [earlier walkthrough](../COLOR.md#shape-an-effect-by-motion) sent people from Effects to Mask and back. The revised [Color editor](../../src/ui/color-console.ts) keeps one selected material and [spatial sends](../../src/ui/zone-sends.ts) stay with each effect.
+The earlier walkthrough sent people from Effects to Mask and back. The revised [Color editor](../../src/ui/color-console.ts) keeps one selected material and [spatial sends](../../src/ui/zone-sends.ts) stay with each effect.
 
 | Stable region | Proposed contents |
 | --- | --- |

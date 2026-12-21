@@ -1,0 +1,179 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+  color-scheme: dark;
+  --aqua: #ffdc9b;
+  --desk-style: dark;
+  --desk-corner: 3px;
+  --desk-field-ink: #fff0d4;
+  --desk-field-bg: #19201f;
+  --desk-menu-bg: #202729;
+  --desk-field: inset 0 1px 3px #030607bb;
+}
+.plate {
+  --paint: #364444;
+  --cap: #d6e0d8;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1px 3px;
+  align-items: center;
+  background:
+    linear-gradient(165deg,#fff1,transparent 30%, #0003),
+    repeating-linear-gradient(0deg, #fff1 0, transparent 1px 3px),
+    var(--paint);
+  border: 1px solid #151810;
+  border-radius: 3px;
+  box-shadow: 0 1px #fff3, inset 1px 1px #fff3, inset -1px -1px #0006;
+  padding: 3px;
+  color: #fff7e6;
+  font: 11px/1 Arial, sans-serif;
+  cursor: default;
+}
+.plate[data-model=Passive] { --paint: #305c79; --cap: #ffedcf; }
+.plate[data-model="Class A"] { --paint: #574b48; --cap: #ff8266; }
+.plate[data-model=Discrete] { --paint: #23314a; --cap: #74bcfe; }
+.plate[data-bypassed] .dial { opacity: .68; filter: grayscale(.7); }
+.selector {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr);
+  grid-column: 1/-1;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+button {
+  gap: 3px;
+  padding: 0 3px;
+  min-height: 24px;
+  font: bold 10px/1 Arial,sans-serif;
+  color: #f4e9da;
+  background: linear-gradient(#474949, #232322);
+  border: 1px solid #111;
+  box-shadow: 0 1px #fff3, inset 0 1px #fff5;
+  border-radius: 2px;
+}
+button::before {
+  content:"";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #1d1512;
+  box-shadow: 0 1px #fff3, 0 -1px #050505;
+}
+button[aria-pressed=true]::before {
+  background: #ffdf90;
+  box-shadow: 0 0 4px 1px #f92c, inset 0 -1px #fb4;
+}
+button:hover { border-color: var(--aqua); }
+face-picker::part(trigger) {
+  min-block-size: 24px;
+  gap: 2px;
+  padding: 3px 3px 3px 5px;
+  font: 600 11px/1.1 Arial,sans-serif;
+}
+.dial {
+  --size: 26px;
+  --value-size: 10.5px;
+  --value-pad: 0;
+  --input-width: 100%;
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template:
+    "pot name" 12px
+    "pot number" 17px / var(--size) minmax(0,1fr);
+  gap: 0 1px;
+  text-align: left;
+}
+.dial[data-knob=Hz] { --cap: #edb466; }
+.dial span {
+  grid-area: name;
+  font: 600 10px/1 Arial,sans-serif;
+  letter-spacing: .005em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 1px #0008;
+  text-align: center;
+}
+.dial[data-knob=Hz] span { text-transform: none; }
+.dial precise-value {
+  grid-area: number;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  position: relative;
+  justify-self:center;
+  width:max-content;
+  max-width:100%;
+  font-variant-numeric: tabular-nums;
+}
+.dial input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  touch-action: none;
+  cursor: ns-resize;
+  opacity: 0;
+}
+.dial i {
+  grid-area: pot;
+  width: var(--size);
+  height: var(--size);
+  position: relative;
+  background:
+    radial-gradient(closest-side, transparent calc(100% - 3px),var(--paint) calc(100% - 2px)) center/100% 100%;
+}
+.dial i::before, .dial i::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.dial i::before {
+  inset: 0;
+  background: repeating-conic-gradient(from -137deg,#fff9e5 0deg 4deg, transparent 4deg 27deg);
+  mask: conic-gradient(from -137deg,#000 274deg,transparent 274deg);
+}
+.dial i::after {
+  inset: 4px;
+  background:
+    linear-gradient(#141311 0 0) center top / 2px 53% no-repeat,
+    radial-gradient(circle closest-side, transparent 71%, #23201d 78%),
+    linear-gradient(130deg, #fff7, transparent 48%, #0003),
+    var(--cap);
+  box-shadow: 0 0 0 1px #161515, 0 1px 3px #000b;
+  transform: rotate(var(--angle));
+}
+.dial:has(input:hover) i::after { outline: 1px solid var(--aqua); }
+.dial:has(input:focus-visible) { outline: 2px solid var(--aqua); border-radius: 2px; }
+@container (width < 115px) {
+  .plate { padding: 3px 2px; gap: 1px; }
+  face-picker::part(trigger) { padding-inline: 3px 1px; font-size: 10.5px; }
+  .dial { --size: 23px; --value-size: 10px; }
+  .dial span { font-size: 9px; }
+}
+@container (width < 101px) {
+  .dial { --size: 21px; letter-spacing: -.02em; gap: 0; }
+  .dial span { font-size: 8.5px; }
+  .dial i::after { inset: 3px; }
+}
+@container (width >= 205px) {
+  .plate { grid-template-columns: minmax(65px,1.7fr) repeat(4,minmax(0,1fr)); gap: 3px; padding: 4px; }
+  .selector { grid-column:auto; grid-template-columns:minmax(0,1fr); gap:5px; margin:0; }
+  face-picker, button { justify-self:stretch; }
+  .dial {
+    --size: clamp(29px,13cqw,40px);
+    --value-size: 12px;
+    justify-items:center;
+    grid-template:
+      "name" 14px
+      "pot" var(--size)
+      "number" 19px / minmax(0,1fr);
+  }
+  .dial span { font-size:10px; }
+  .dial i::after { inset: 5px; }
+}
+@media (forced-colors:active) {
+  .dial i { forced-color-adjust:none; }
+  button[aria-pressed=true] { outline:2px solid Highlight; }
+}

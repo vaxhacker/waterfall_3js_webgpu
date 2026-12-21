@@ -1,9 +1,9 @@
-import { audioNodes, noiseBuffer } from './audio-nodes'
+import { audioNodes } from './audio-nodes'
 import type { AreaResponse } from './environmental-acoustics'
 import { createReturnEcho } from './return-echo'
 import { createMultitap } from './multitap'
 import { hasTaps } from './multitap-design'
-import { createReverb } from './reverb'
+import { roomProcessor, type SpaceLibrary } from './reverb-insert'
 import type { ReverbSettings } from './reverb-design'
 import type { ReturnDesign } from './return-design'
 import type { TapeDesign, TapeReturn } from './tape-design'
@@ -11,15 +11,10 @@ import type { TapeDesign, TapeReturn } from './tape-design'
 type Frame = ReverbSettings & ReturnDesign & { audioTempo: number }
 type Effect = 'reverb' | 'stereo' | 'multitap'
 export type ReturnFrame = TapeDesign | (TapeDesign & Frame)
-export interface SpaceLibrary {
-  gorge: AudioBuffer
-  read: (file: string) => Promise<AudioBuffer>
-  rooms: Map<number, Promise<AudioBuffer>>
-}
+export type { SpaceLibrary } from './reverb-insert'
 
-// Preserve the studio's immutable impulse cache. Each B owns its own
-// predelay, convolution, feedback, geometry and disposable oscillators.
-// Only Return B owns the reverb. It always returns a fully wet signal.
+// The fixed Return B generator stays fully wet, independently of any
+// Reverb insert further down this strip or on its sources.
 function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, switching: boolean,
   library?: SpaceLibrary) {
   const ctx = input.context
@@ -33,24 +28,20 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   input.connect(gate)
   level.connect(target)
   const pending = new AbortController()
-  function space() {
-    // A standalone mixer has no asset loader. Use its synthesized gorge
-    // for measured rooms too, as when a studio recording is unavailable.
-    const gorge = library?.gorge ?? noiseBuffer(ctx, true)
-    const play = createReverb(nodes, gate, level, gorge, library?.read ?? (async () => gorge),
-      pending.signal, library?.rooms)
-    return (settings: Frame, area?: AreaResponse) => play(settings, area)
-  }
+  let response: Promise<void> | undefined
   const taps = kind === 'multitap' ? createMultitap(gate, level, s) : undefined
-  const effect = taps?.update ?? (kind === 'reverb' ? space() : createReturnEcho(nodes, gate, level, s))
+  const effect = taps?.update ?? (kind === 'reverb'
+    ? roomProcessor(nodes, gate, level, pending.signal, library)
+    : createReturnEcho(nodes, gate, level, s))
   let retire: number | undefined
   return {
     kind, taps,
+    get ready() { return taps?.ready ?? response },
     play(settings: Frame, area?: AreaResponse) {
       retire = undefined
       nodes.set(gate.gain, 1, 0.009)
       nodes.set(level.gain, 1, 0.009)
-      effect(settings, area)
+      response = effect(settings, area) ?? undefined
     },
     fade() {
       if (retire === undefined) {
@@ -82,7 +73,7 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
     wet = fading = undefined
   }
   return {
-    get ready() { return wet?.taps?.ready },
+    get ready() { return wet?.ready },
     readTaps: () => wet?.taps?.read(),
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {
       if (fading?.fade()) {

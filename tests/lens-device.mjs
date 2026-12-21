@@ -41,12 +41,81 @@ export async function checkLens(page) {
   try {
     await focal.waitFor()
     assert.equal(await writes(), 0)
-    assert.equal(await host.locator('input[type=range][data-setting]').count(), 24)
-    assert.equal(await host.locator('button[data-bit]').count(), 120)
-    assert.equal(await host.locator('button[aria-label^="Pin "]').count(), 25)
+    assert.equal(await host.locator('input[type=range][data-setting]').count(), 31)
+    assert.equal(await host.locator('button[data-bit]').count(), 155)
+    assert.equal(await host.locator('button[aria-label^="Pin "]').count(), 37)
     assert.equal(await host.locator('.leaf').count(), 8)
     assert.equal(await host.locator('.element').count(), 7)
     assert.equal(await focal.inputValue(), 'Auto')
+    const profile = host.getByRole('combobox', { name: 'Lens profile' })
+    const glass = host.getByRole('combobox', { name: 'Optical filter' })
+    const power = name => host.getByRole('switch', { name, exact: true })
+    const options = host.locator('face-picker [role=option]')
+    await page.route('**/preview.webp', route => route.fulfill({ path: 'public/preview.webp' }))
+    await profile.press('End')
+    assert.equal(await options.count(), 7)
+    assert.equal(await options.locator('svg[aria-hidden=true]').count(), 7)
+    assert.equal(await options.locator('i.swatch').count(), 7)
+    assert.equal(await options.last().getAttribute('data-active'), '')
+    assert.equal(await options.first().getAttribute('aria-selected'), 'true')
+    await page.screenshot({ path: '.cache/lens-profiles.png' })
+    await profile.press('Escape')
+    assert.equal(await profile.getAttribute('aria-expanded'), 'false')
+    assert.equal(await writes(), 0)
+    await profile.press('ArrowDown')
+    await profile.press('ArrowDown')
+    await profile.press('Enter')
+    assert.equal(await writes(), 1)
+    assert.deepEqual(await last(), { lensProfile: '17 mm Ultra wide' })
+    assert.equal(await focal.inputValue(), '17 mm')
+    assert.equal(await read('lensMm'), 0)
+    assert.equal(await read('fov'), 48)
+    assert.equal(await slider('Focal length').inputValue(), '17')
+    assert.equal(await host.locator('lens-optics').evaluate(el => el.mm), 17)
+    await slider('Lens character').press('Home')
+    assert.equal(await read('lensCharacter'), 0)
+    await slider('Lens character').press('End')
+    await glass.click()
+    assert.equal(await options.count(), 6)
+    await page.screenshot({ path: '.cache/lens-filters.png' })
+    await options.filter({ hasText: 'Graduated ND' }).click()
+    await slider('Graduated ND density').press('ArrowUp')
+    assert.equal(await read('gradStops'), 2.1)
+    await slider('Filter rotation').press('ArrowUp')
+    assert.equal(await read('filterAngle'), 1)
+    await checkLayout(host, { lensProfile:'80–200 mm Tele zoom', opticalFilter:'Graduated ND' })
+    await view.evaluate(el => { el.settings = { ...window.model.defaults, gravity: 2.33, lensProfile:'17 mm Ultra wide', opticalFilter:'Graduated ND' } })
+    await view.screenshot({ path: '.cache/lens-glass.png' })
+    await power('Added optics').click()
+    assert.equal(await focal.inputValue(), 'Auto')
+    assert.equal(await read('lensProfile'), '17 mm Ultra wide')
+    assert.equal(await read('opticalFilter'), 'Graduated ND')
+    await power('Added optics').click()
+    await power('Lens profile').click()
+    assert.equal(await focal.inputValue(), 'Auto')
+    assert.equal(await read('filterBypass'), false)
+    await power('Optical filter').click()
+    assert.equal(await read('filterBypass'), true)
+    await profile.press('End')
+    await profile.press('Space')
+    assert.equal(await read('profileBypass'), false)
+    assert.equal(await slider('Tele zoom').inputValue(), '135')
+    await slider('Tele zoom').press('End')
+    assert.equal(await read('lensZoom'), 200)
+    assert.equal(await read('lensMm'), 0)
+    await slider('Field of view').press('ArrowUp')
+    assert.deepEqual(await last(), { fov: 49, lensMm: 0, profileBypass: true })
+    await profile.press('m')
+    await profile.press('Enter')
+    assert.equal(await read('lensProfile'), '100 mm Macro')
+    assert.equal(await read('macroRatio'), 0)
+    await slider('Focal length').press('ArrowUp')
+    assert.equal(await read('profileBypass'), true)
+    assert.equal(await read('lensMm'), 100.1)
+    await view.evaluate(el => {
+      el.settings = { ...window.model.defaults, gravity: 2.33 }
+      el.writes = []
+    })
     const shape = await pupil()
     const path = await rays()
     await focal.selectOption('50 mm')
@@ -144,15 +213,15 @@ export async function checkLens(page) {
   }
 }
 
-async function checkLayout(host) {
-  const issues = await host.evaluate(async el => {
+async function checkLayout(host, extra = {}) {
+  const issues = await host.evaluate(async (el, extra) => {
     const { controls, defaults, updateWindowStyle, palette } = window.model
     const view = el.getRootNode().host
     const errors = []
     const fields = [...el.shadowRoot.querySelectorAll('input[data-setting]')].map(n => n.dataset.setting)
-    const boxes = [el, ...el.shadowRoot.querySelectorAll('article, header, .bench, .finder, .modes, .meter, .plate, .banks, section, .trim, .legend, parameter-routes, preset-picker')]
+    const boxes = [el, ...el.shadowRoot.querySelectorAll('article, header, .lens-rack, .mounts, .mount, .glass-dials, face-picker, .bench, .finder, .modes, .meter, .plate, .banks, section, .trim, .legend, parameter-routes, preset-picker')]
     for (const [i, theme] of [[1, defaults.theme], [2, 'Mac OS X Aqua']]) {
-      view.settings = { ...defaults, ...Object.fromEntries(fields.map(key => [key, controls[key][i]])) }
+      view.settings = { ...defaults, ...extra, ...Object.fromEntries(fields.map(key => [key, controls[key][i]])) }
       updateWindowStyle(view.style, { ...defaults, ...palette(theme), theme })
       await view.updateComplete
       await el.updateComplete
@@ -164,7 +233,8 @@ async function checkLayout(host) {
         }
       }
     }
+    view.style.width = '902px'
     return errors.slice(0, 12)
-  })
+  }, extra)
   assert.deepEqual(issues, [])
 }

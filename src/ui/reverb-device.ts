@@ -1,15 +1,21 @@
-import { html, nothing } from 'lit'
+import { html, nothing, svg } from 'lit'
 import { areaPresets, areaReverb, echoKeys } from '../sim/environmental-design'
+import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
+import { busAudible } from '../sim/mixer'
 import { reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '../sim/reverb-design'
+import { controls, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import './environmental'
 import { emit, type Field, SettingsPanel } from './fields'
+import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
 import './reverb-scope'
 import styles from './styles/reverb-device.css'
 
-export const reverbKeys = Object.keys(reverbDefaults) as (keyof ReverbSettings)[]
+type RoomKey = keyof ReverbSettings
+type Frame = ReverbSettings & { audioTempo: number }
+export const reverbKeys = Object.keys(reverbDefaults) as RoomKey[]
 export const areaKeys = Object.keys(areaReverb.defaults) as (keyof typeof areaReverb.defaults)[]
 
 const spaces = Array.from(new Set(rooms.map((room) => room.group)), (group) => ({
@@ -17,28 +23,51 @@ const spaces = Array.from(new Set(rooms.map((room) => room.group)), (group) => (
   choices: rooms.map((room, index) => ({ ...room, index })).filter((room) => room.group === group),
 }))
 
-// Area recipes preserve the current IR and modulation rate. Convolution
-// recipes include all the scene defaults. Keep those scopes distinct.
-const programs = [
-  ...Object.entries(reverbPresets).map(([name, patch]) => ({
-    name, patch: { ...patch, audioReturnReverbBypass: 0 }, group: 'Impulse responses',
-    description: `${rooms[patch.audioRoom]?.name ?? 'Impulse'} · ${patch.audioTail} s tail. Resets scene reflections.`,
-  })),
-  ...Object.entries(areaPresets).map(([name, patch]) => ({
-    name, patch: { ...patch, audioReturnReverbBypass: 0 }, group: 'Scene reflections',
-    description: `Scene only · Sets timing and surfaces. Keeps the impulse and modulation rate.`,
-  })),
-]
+// Return B owns the original keys. Every optional insert gets its own
+// addresses, including on Return B itself. Recipes always leave Mix intact.
+const banks = new Map<TrackId | undefined, Recipe[]>()
+function programs(track?: TrackId) {
+  let bank = banks.get(track)
+  if (bank) return bank
+  const recall = (patch: Partial<ReverbSettings>) =>
+    track ? localPatch(track, { ...patch, audioReverbBypass: 0 }) : { ...patch, audioReturnReverbBypass: 0 }
+  bank = [
+    ...Object.entries(reverbPresets).map(([name, patch]) => ({
+      name,
+      patch: recall(patch),
+      group: 'Impulse responses',
+      description: `${rooms[patch.audioRoom]?.name ?? 'Impulse'} · ${patch.audioTail} s tail. Resets scene reflections.`,
+    })),
+    ...Object.entries(areaPresets).map(([name, patch]) => ({
+      name,
+      patch: recall(patch),
+      group: 'Scene reflections',
+      description: 'Sets scene timing and surfaces. Keeps the impulse and modulation rate.',
+    })),
+  ]
+  banks.set(track, bank)
+  return bank
+}
+
+// Two seven-segment digits identify the saved impulse, even at 100% Area.
+const segments = ['M3 2h9', 'M13 4v8', 'M13 15v8', 'M3 25h9', 'M2 15v8', 'M2 4v8', 'M3 13.5h9']
+const numerals = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111].map((mask) =>
+  segments.map((d, i) => svg`<path d=${d} opacity=${mask & (1 << i) ? 1 : 0.09}/>`),
+)
 
 export class ReverbDevice extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     enabled: { type: Boolean },
     paused: { type: Boolean },
+    authored: { attribute: false },
+    track: {},
     inspecting: { state: true },
   }
   declare enabled?: boolean
   declare paused?: boolean
+  declare track?: TrackId
+  declare authored?: Settings
   declare private inspecting: Field | undefined
   private previousArea = 100
   private chain?: Sidechain
@@ -50,163 +79,226 @@ export class ReverbDevice extends SettingsPanel {
     })
   }
 
-  /** Search can show a dormant parameter without changing how it sounds. */
+  private get base() {
+    return this.authored ?? this.chain?.base?.() ?? this.settings
+  }
+  private key(key: RoomKey) {
+    return this.track ? deviceKeys(this.track)[key] : key
+  }
+  private get bypass() {
+    return this.track ? deviceKeys(this.track).audioReverbBypass : 'audioReturnReverbBypass'
+  }
+  private frame(): Frame {
+    if (!this.track) return this.settings
+    const keys = deviceKeys(this.track)
+    const frame = { audioTempo: this.settings.audioTempo } as Frame
+    for (const key of reverbKeys) frame[key] = this.settings[keys[key]]
+    return frame
+  }
+  private knob(key: RoomKey, label: string) {
+    return this.dial(this.key(key), label)
+  }
+
+  /** Search reveals a dormant setting without changing the sound. */
   inspect(field?: Field) {
-    const s = this.base
-    const active = field === 'audioRoom' ? s.audioArea < 100
-      : field === 'audioWanderRate' ? s.audioWander > 0
-      : s.audioArea > 0
+    const active =
+      field === this.key('audioRoom')
+        ? this.base[this.key('audioArea')] < 100
+        : field === this.key('audioWanderRate')
+          ? this.base[this.key('audioWander')] > 0
+          : this.base[this.key('audioArea')] > 0
     this.inspecting = active ? undefined : field
   }
-
-  // Automation may cross zero without changing the authored switch or
-  // replacing the value recalled on the next press.
-  private get base() {
-    return this.chain?.base?.() ?? this.settings
-  }
   private toggleArea() {
-    const amount = this.base.audioArea
+    const key = this.key('audioArea')
+    const amount = this.base[key]
     if (amount > 0) this.previousArea = amount
-    this.tune({ audioArea: amount > 0 ? 0 : this.previousArea })
+    this.tune({ [key]: amount > 0 ? 0 : this.previousArea })
   }
 
-  private space() {
-    const index = Math.round(this.settings.audioRoom)
+  private space(s: Frame) {
+    const key = this.key('audioRoom')
+    const index = Math.round(s.audioRoom)
     const room = rooms[index]
+    const show = this.base[this.key('audioArea')] < 100 || this.inspecting === key
     return html`<div class="programs">
-      ${this.base.audioArea < 100 || this.inspecting === 'audioRoom' ? html`
-      <div class="space">
-      <label for="space">Reverb space <span>${room?.group}</span></label>
-      <select id="space" data-setting="audioRoom" aria-label="Reverb space"
-        aria-description=${`Change the impulse immediately. ${reverbAdvice.audioRoom}`}
-        @change=${(event: Event) => {
-          const audioRoom = Number((event.currentTarget as HTMLSelectElement).value)
-          if (audioRoom !== this.base.audioRoom) this.tune({ audioRoom })
-        }}>
-        ${spaces.map(({ group, choices }) => html`<optgroup label=${group}>
-          ${choices.map(({ name, index: id, description }) => html`
-            <option value=${id} .selected=${index === id} title=${description}>${id} · ${name}</option>
-          `)}
-        </optgroup>`)}
-      </select>
-      ${this.routing('audioRoom', 'Reverb space')}
-      </div>` : html`<div class="space inactive">
-        <span>Saved impulse</span>
-        <strong>${room?.name}</strong>
-        <span>Lower Area blend to hear it.</span>
-      </div>`}
+      <div class="register">
+        <svg aria-hidden="true" viewBox="0 0 34 27" width="47" height="37" stroke="currentColor" stroke-width="2.5">
+          ${numerals[Math.floor(index / 10)]}
+          <g transform="translate(18)">${numerals[index % 10]}</g>
+        </svg>
+        <div><strong>${show ? 'Reverb space' : 'Saved impulse'}</strong>
+        <small>${room?.group}</small></div>
+      </div>
+      ${
+        show
+          ? html`
+        <select id="space" data-setting=${key} aria-label="Reverb space"
+          aria-description=${`Change the impulse immediately. ${reverbAdvice.audioRoom}`}
+          @change=${(event: Event) => {
+            const audioRoom = Number((event.currentTarget as HTMLSelectElement).value)
+            if (audioRoom !== this.base[key]) this.tune({ [key]: audioRoom })
+          }}>
+          ${spaces.map(
+            ({ group, choices }) => html`<optgroup label=${group}>
+            ${choices.map(
+              ({ name, index: id, description }) => html`
+              <option value=${id} .selected=${index === id} title=${description}>${id} · ${name}</option>
+            `,
+            )}
+          </optgroup>`,
+          )}
+        </select>
+        ${this.routing(key, 'Reverb space')}`
+          : html`<div class="inactive">
+          <strong>${room?.name}</strong>Lower Area blend to hear it.
+        </div>`
+      }
     </div>`
   }
 
   private output() {
-    const on = this.base.audioArea > 0
+    const on = this.base[this.key('audioArea')] > 0
     return html`<div class="output">
       <div class="pair">
-        ${this.dial('audioArea', 'Area blend')}
+        ${this.knob('audioArea', 'Area blend')}
+        ${
+          this.track
+            ? this.dial(deviceKeys(this.track).audioReverbMix, 'Reverb mix')
+            : html`<div class="fixed"><span>Return B</span><b>100%</b>Wet</div>`
+        }
       </div>
-      <button type="button" class="toggle with-switch" aria-label="Use scene reflections"
+      <button type="button" class="toggle" aria-label="Use scene reflections"
         aria-pressed=${on} @click=${this.toggleArea}
         aria-description="Switch to the scene acoustics below or restore the impulse alone. Keeps the last active area blend.">
-        <span class="switch"></span>Scene reflections <b>${on ? 'On' : 'Off'}</b>
+        Scene reflections <b>${on ? 'On' : 'Off'}</b>
       </button>
     </div>`
   }
 
-  private feedback() {
-    const s = this.settings
+  private feedback(s: Frame) {
+    const id = this.track
+    const live = this.settings
     const room = rooms[Math.round(s.audioRoom)]
-    const route = s.audioReturnReverbBypass >= 0.5 ? 'Bypassed' : returnStatus(s, 'TapeB')
-    const warning = !s.audioLevel ? 'Raise Master level'
-      : this.paused ? 'Playback paused'
-      : !this.enabled ? 'Sound off · enable in Mixer'
-      : undefined
-    const status = route || 'Return B · Reverb'
+    const route =
+      live[this.bypass] >= 0.5
+        ? 'Bypassed'
+        : id && !live[deviceKeys(id).audioReverbMix]
+          ? 'Mix at zero'
+          : !id || isReturn(id)
+            ? returnStatus(live, id ?? 'TapeB')
+            : id !== 'Master' && !busAudible(live, id)
+              ? 'Muted or excluded by solo'
+              : ''
+    const warning = !live.audioLevel
+      ? 'Raise Master level'
+      : this.paused
+        ? 'Playback paused'
+        : !this.enabled
+          ? 'Sound off · enable in Mixer'
+          : undefined
+    const status = route || (id ? trackName(id) + ' · Insert' : 'Return B · Reverb')
     return html`<div class="feedback">
-      <span class="signal" ?data-warning=${!!warning || !!route}>
-        ${warning ?? status}
-      </span>
-      <span>${s.audioArea >= 100
-        ? this.inspecting === 'audioRoom'
-          ? 'Scene only. Lower Area blend to hear the selected impulse.'
-          : 'Scene only · use the echo map below to hear each reflection.'
-        : `${s.audioArea > 0 ? 'Impulse + scene' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`}</span>
+      <span class="signal" ?data-warning=${!!warning || !!route}>${warning ?? status}</span>
+      <span>${
+        s.audioArea >= 100
+          ? this.inspecting === this.key('audioRoom')
+            ? 'Scene only. Lower Area blend to hear the selected impulse.'
+            : 'Scene only · use the echo map below to hear each reflection.'
+          : `${s.audioArea > 0 ? 'Impulse + scene' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`
+      }</span>
     </div>`
   }
 
+  private fader(key: RoomKey, label: string) {
+    const field = this.key(key)
+    const [, low, high] = controls[field]
+    const position = (this.settings[field] - low) / (high - low)
+    return html`<div class="rail" style=${`--position:${position}`}>${this.dial(field, label)}</div>`
+  }
+
   private controls() {
-    const s = this.settings
+    const wander = this.base[this.key('audioWander')]
     return html`<div class="controls">
       <section class="reflections" aria-label="Reflections">
         <h3>Reflections <span>Tail up to 60 s</span></h3>
         <div class="four">
-          ${this.dial('audioSize', 'Room size')}
-          ${this.dial('audioTail', 'Tail extension')}
-          ${this.dial('audioEarly', 'Early reflections')}
-          ${this.dial('audioDiffusion', 'Diffusion')}
+          ${this.fader('audioSize', 'Room size')}
+          ${this.fader('audioTail', 'Tail extension')}
+          ${this.fader('audioEarly', 'Early reflections')}
+          ${this.fader('audioDiffusion', 'Diffusion')}
         </div>
       </section>
       <section aria-label="Stereo">
         <h3>Stereo</h3>
         <div class="pair">
-          ${this.dial('audioWidth', 'Width')}
-          ${this.dial('audioStereoOffset', 'Stereo offset')}
+          ${this.fader('audioWidth', 'Width')}
+          ${this.fader('audioStereoOffset', 'Stereo offset')}
         </div>
       </section>
       <section class="time" aria-label="Pre-delay">
-        <h3>Pre-delay <span>1/32 at ${Math.round(s.audioTempo)} BPM</span></h3>
+        <h3>Pre-delay <span>1/32 at ${Math.round(this.settings.audioTempo)} BPM</span></h3>
         <div class="pair">
-          ${this.dial('audioPredelay', 'Pre-delay')}
-          ${this.dial('audioDelayBeats', '32nd notes')}
+          ${this.knob('audioPredelay', 'Pre-delay')}
+          ${this.knob('audioDelayBeats', '32nd notes')}
         </div>
       </section>
-      <section class="tone" aria-label="Tone">
+      <section aria-label="Tone">
         <h3>Tone</h3>
         <div class="pair">
-          ${this.dial('audioLowCut', 'Low cut')}
-          ${this.dial('audioDamping', 'Cutoff')}
+          ${this.knob('audioLowCut', 'Low cut')}
+          ${this.knob('audioDamping', 'Cutoff')}
         </div>
       </section>
       <section class="motion" aria-label="Tail modulation">
         <h3>Motion</h3>
         <div class="pair">
-          ${this.dial('audioWander', 'Mod depth')}
-          ${this.base.audioWander || this.inspecting === 'audioWanderRate'
-            ? html`<div>${this.dial('audioWanderRate', 'Modulation rate')}
-                ${!this.base.audioWander ? html`<small>Raise Mod depth to hear the rate.</small>` : nothing}</div>`
-            : html`<div class="inactive">
+          ${this.knob('audioWander', 'Mod depth')}
+          ${
+            wander || this.inspecting === this.key('audioWanderRate')
+              ? html`<div>${this.knob('audioWanderRate', 'Modulation rate')}
+                ${!wander ? html`<small>Raise Mod depth to hear the rate.</small>` : nothing}</div>`
+              : html`<div class="inactive">
               <svg width="58" height="16" viewBox="0 0 58 16" aria-hidden="true">
                 <path d="M1 8q7-13 14 0t14 0t14 0t14 0" fill="none" stroke="currentColor" stroke-width="2"/>
               </svg>
               Raise Mod depth to set the rate.
-            </div>`}
+            </div>`
+          }
         </div>
       </section>
     </div>`
   }
 
-  private scene() {
-    const active = this.base.audioArea > 0
-    if (!active && !areaKeys.some((key) => key === this.inspecting && key !== 'audioArea')) return nothing
+  private scene(s: Frame) {
+    const active = this.base[this.key('audioArea')] > 0
+    if (!active && !areaKeys.some((key) => this.key(key) === this.inspecting && key !== 'audioArea')) return nothing
+    const sliders = (...keys: RoomKey[]) => keys.map((key) => this.slider(this.key(key), controls[key][0]))
     return html`<section class="scene" aria-label="Area acoustics">
-      <h3>Area acoustics <span>${this.settings.audioArea
-        ? 'Reflections follow the scene geometry.'
-        : 'Raise Area blend to hear scene reflections.'}</span></h3>
+      <h3>Area acoustics <span>${
+        s.audioArea ? 'Reflections follow the scene geometry.' : 'Raise Area blend to hear scene reflections.'
+      }</span></h3>
       <div class="geometry">
-        ${active ? html`<environmental-meter room .enabled=${this.enabled}></environmental-meter>` : nothing}
+        ${
+          active
+            ? html`<environmental-meter room .track=${this.track} .local=${this.track ? s : undefined}
+          .enabled=${this.enabled}></environmental-meter>`
+            : nothing
+        }
         <div class="placement">
           <div class="four">
-            ${this.dial('audioListen', 'Camera listening')}
-            ${this.dial('audioImmersion', 'Listening depth')}
-            ${this.dial('audioAbsorb', 'Surface loss')}
-            ${this.dial('audioScatter', 'Area scatter')}
+            ${this.knob('audioListen', 'Camera listening')}
+            ${this.knob('audioImmersion', 'Listening depth')}
+            ${this.knob('audioAbsorb', 'Surface loss')}
+            ${this.knob('audioScatter', 'Area scatter')}
           </div>
           <section aria-label="Place source">
             <h3>Place source</h3>
-            <div class="sliders">${this.sliders('audioSourceX', 'audioSourceY', 'audioSourceZ')}</div>
+            <div class="sliders">${sliders('audioSourceX', 'audioSourceY', 'audioSourceZ')}</div>
           </section>
           <section aria-label="Reflection levels">
             <h3>Reflection levels</h3>
-            <div class="sliders">${this.sliders(...echoKeys)}</div>
+            <div class="sliders">${sliders(...echoKeys)}</div>
           </section>
         </div>
       </div>
@@ -214,21 +306,30 @@ export class ReverbDevice extends SettingsPanel {
   }
 
   protected override render() {
-    return html`<device-strip label="Reverb" field="audioReturnReverbBypass" .enabled=${this.settings.audioReturnReverbBypass < 0.5}
-      hint="Turn reverb on or off for Return B."
-      subject="Reverb" .recipes=${programs} .settings=${this.base}
-      @power-change=${(e: CustomEvent<boolean>) => this.tune({ audioReturnReverbBypass: +!e.detail })}>
-      <div slot="modulation">${this.routing('audioReturnReverbBypass', 'Reverb bypass')}</div>
-    </device-strip>
-    <div class="rack">
+    const s = this.frame()
+    const title = this.track ? 'Reverb insert' : 'Reverb'
+    const owner = this.track ? trackName(this.track) : 'Return B'
+    return html`<div class="rack">
+      <div class="plate">
+        <svg aria-hidden="true" width="37" height="16" viewBox="0 0 37 16">
+          <path fill="currentColor" d="M0 16 7 0H13L6 16ZM9 16 16 0H22L15 16ZM18 16 25 0H31L24 16Z"/>
+        </svg>
+        Stereo reverb <span>${owner} · ${this.track ? 'Insert' : 'Wet return'}</span>
+      </div>
+      <device-strip .label=${title} .field=${this.bypass} .enabled=${this.settings[this.bypass] < 0.5}
+        .hint=${`Turn ${title} on or off for ${owner}.`}
+        .subject=${title} .recipes=${programs(this.track)} .settings=${this.base}
+        @power-change=${(e: CustomEvent<boolean>) => this.tune({ [this.bypass]: +!e.detail })}>
+        <div slot="modulation">${this.routing(this.bypass, 'Reverb bypass')}</div>
+      </device-strip>
       <div class="console">
-        ${this.space()}
-        <reverb-scope .settings=${this.settings} .chain=${this.chain}></reverb-scope>
+        ${this.space(s)}
+        <reverb-scope .settings=${s} .local=${!!this.track} .chain=${this.chain}></reverb-scope>
         ${this.output()}
       </div>
-      ${this.feedback()}
+      ${this.feedback(s)}
       ${this.controls()}
-      ${this.scene()}
+      ${this.scene(s)}
     </div>`
   }
 }

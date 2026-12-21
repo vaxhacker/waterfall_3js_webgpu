@@ -81,9 +81,11 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
 class ReverbScope extends LitElement {
   static override properties = {
     settings: { attribute: false },
+    local: { type: Boolean },
     chain: { attribute: false },
   }
   static override styles = style
+  declare local?: boolean
   declare settings: Timing
   declare chain?: Sidechain
 
@@ -96,7 +98,8 @@ class ReverbScope extends LitElement {
     const s = this.settings
     const [left, right] = delayTimes(s)
     const start = Math.min(left, right)
-    const area = s.audioArea ? this.chain?.area : undefined
+    const world = s.audioArea ? this.chain?.area : undefined
+    const area = this.local ? world?.forReverb(s) : world
     return html`
       ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, area], () =>
         preview(s, start, area))}

@@ -143,3 +143,5 @@
   .face { border-width: 3px; }
   .scale span { display: none; }
 }
+
+output { display: var(--rack-context, inline); }

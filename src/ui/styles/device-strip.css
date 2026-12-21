@@ -1,4 +1,4 @@
-:host { container-type:inline-size; display:block; min-width:0; }
+:host { container-type:inline-size; display:var(--rack-context, block); min-width:0; }
 .header {
   display: grid;
   grid-template-columns: minmax(128px,auto) minmax(185px,1fr) auto;

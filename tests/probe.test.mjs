@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
-import { DataUtils } from 'three'
+import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
 import { deviceForAudit, m } from './gpu-commands.mjs'
 
@@ -337,6 +337,31 @@ if (process.env.CASCADE_DAWN) {
       assert.equal(covered.zone, 'Spray')
       assert.deepEqual(covered.materials, [{ zone: 'Spray', amount: 0.6 }, { zone: 'Plants', amount: 0.4 }])
       assert.equal(measure(r.image.Display[4], 1).hex, '#f07333', 'new reads must not change a pin')
+      // A ramp is straight on the display, curved in the source. Sample
+      // each stop separately and unproject the picked scene texel centre.
+      Object.assign(s, { lensProfile: '17 mm Ultra wide', lensCharacter: 200,
+        bubbleRadius: 38, bubbleScale: 2.5, bubbleX: 50, bubbleY: 50,
+        frameRadius: 5, frameY: 2, path: 'Manual', intro: 0, breath: 0 })
+      rig.frame(s)
+      rig.update(17 / 11, s.fov, 0, s)
+      const request = { x: .89, y: .5, from: { x: .1, y: .5 }, commit: true }
+      const points = alongRamp(request)
+      const plain = points.map(p => tileAt(p, scene).x)
+      const mapped = points.map(p => tileAt(rig.scenePoint(p), scene).x)
+      assert.notDeepEqual(mapped, plain)
+      const warped = await read(request)
+      assert.deepEqual(warped.image.Display.map(tile => tile.x), points.map(p => tileAt(p, display).x))
+      assert.deepEqual(warped.image.Scene.map(tile => tile.x), mapped)
+      const projected = new Vector3(...warped.world).project(rig.camera)
+      assert.ok(Math.abs((projected.x + 1) * .5 * scene.width - (mapped.at(-1) + .5)) < .001)
+      assert.equal(warped.closeup.lensProfile, '100 mm Macro')
+      rig.inspectingMask = true
+      const mask = await read(request)
+      assert.deepEqual(mask.image.Scene.map(tile => tile.x), plain)
+      rig.inspectingMask = false
+      s.bars = true
+      const bar = await read({ x:.43, y:.04, commit:true })
+      assert.equal(bar.world, undefined)
       assert.equal(await device.popErrorScope(), null)
     } finally {
       probe.destroy()

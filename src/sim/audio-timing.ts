@@ -64,10 +64,13 @@ export function delayBank(source: AudioNode) {
     ;(line ?? source).connect(weight).connect(output)
     taps.set(samples, { line, weight, from:weight.gain.value, to:weight.gain.value })
   }
-  create(0)
+  // With no lookahead, the shared output is already a unity path.
+  // Only pay for two independently weighted paths when they diverge.
+  source.connect(output)
   let last = 0
   let start = 0, end = 0
   let initialized = false
+  let closed = false
   return {
     output,
     get seconds() { return last / ctx.sampleRate },
@@ -77,6 +80,10 @@ export function delayBank(source: AudioNode) {
       initialized = true
       if (target === last) return
       last = target
+      if (!taps.size) {
+        create(0)
+        source.disconnect(output)
+      }
       if (!taps.has(target)) create(target)
       const now = ctx.currentTime
       // Fill a new delay line with real samples before changing the mix.
@@ -100,6 +107,9 @@ export function delayBank(source: AudioNode) {
       end = finish
     },
     close(){
+      if (closed) return
+      closed = true
+      if (!taps.size) source.disconnect(output)
       for(const tap of taps.values()){
         source.disconnect(tap.line ?? tap.weight)
         tap.line?.disconnect()

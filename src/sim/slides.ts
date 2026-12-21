@@ -2,7 +2,7 @@ import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
-import { focalLength } from './lens'
+import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionDuration, type TransitionShape } from './transition'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
@@ -79,6 +79,7 @@ const water = new Set<Parameter>([
 ])
 const lens = new Set<Parameter>([
   'lensMm',
+  ...Object.keys(glassDials.controls) as Parameter[],
   'macroRatio',
   'macroRail',
   'macroFocus',
@@ -159,8 +160,8 @@ function interpolate(
     if (!other && (from[key] === to[key] || !assignable(key))) continue
     const delay = water.has(key) ? 0 : lens.has(key) ? lag : lag / 2
     const f = smooth(stagger ? (t - delay) / (1 - lag) : t)
-    const a = key === 'lensMm' ? focalLength(from) : from[key],
-      b = key === 'lensMm' ? focalLength(to) : to[key]
+    const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
+      b = key === 'lensMm' ? baseFocalLength(to) : to[key]
     const [, min, max, step, unit] = controls[key]
     const hue =
       key === 'patternRim' ||
@@ -180,6 +181,7 @@ function interpolate(
           key === 'bearing' ||
           key === 'roll' ||
           key === 'stormLongitude' ||
+          key === 'filterAngle' ||
           key === 'irisAngle'))
     const value = hue
       ? min + ((a - min + (((b - a + 540) % 360) - 180) * f + 360) % 360)

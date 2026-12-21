@@ -234,6 +234,9 @@ class ControlTip extends LitElement {
     )
   }
 
+  protected override shouldUpdate() {
+    return !this.hasUpdated || this.surface.isConnected
+  }
   protected override updated(changes: PropertyValues<this>) {
     if (!this.surface.isConnected) return
     if (!this.current?.isConnected) return this.hide()

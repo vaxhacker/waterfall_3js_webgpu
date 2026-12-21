@@ -421,6 +421,27 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   }
   return dist;
 }
+fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
+  var analyzer=1.;
+  if(g.filterGlass.w>0. && water>0.){
+    // Fresnel power reflectances determine the polarized fraction. Resolve
+    // the camera's pass axis in the plane perpendicular to this view ray.
+    // The base transmission is already included in lensExposure.
+    let eta=max(1.0001,g.fluid.w);
+    let ct=sqrt(max(0.,1.-(1.-mu*mu)/(eta*eta)));
+    let rs=(mu-eta*ct)/(mu+eta*ct);
+    let rp=(eta*mu-ct)/(eta*mu+ct);
+    let degree=(rs*rs-rp*rp)/max(.000001,rs*rs+rp*rp);
+    let axis=g.filterAxis.xyz;
+    let plane=cross(view,n);
+    let alignment=dot(axis,plane);
+    let length2=dot(plane,plane)*(1.-dot(axis,view)*dot(axis,view));
+    let angle=2.*sat(alignment*alignment/max(.000001,length2))-1.;
+    analyzer+=degree*angle*g.filterGlass.w*water*(1.-.64*footprint)*smoothstep(0.,.001,length2);
+  }
+  return analyzer;
+}
+
 @fragment fn poolFS(v:Pool)->ZonePixel {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -615,8 +636,9 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint);
   let spec=ggx(n,view,rough,f0)*l;
-  color=mix(color,reflected,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w;
-  color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact);
+  let analyzer=poolAnalyzer(view,n,mu,water,footprint);
+  color=mix(color,reflected*analyzer,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
+  color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
   if(metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
     let sky=environment(reflectedDir,sheen);

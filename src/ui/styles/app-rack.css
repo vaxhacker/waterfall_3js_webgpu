@@ -9,13 +9,20 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  padding: 0 4px;
+  background: color-mix(in srgb,currentColor 6%,transparent);
+  border-top: var(--ui-stroke);
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
   gap: 4px;
 }
 .routing button {
+  padding: 0 6px;
+  min-height:32px;
   background: transparent;
   font-size: var(--ui-label);
   font-weight: 600;
 }
+.routing button:hover { color:var(--aqua); }
 .routing span {
   color: var(--aqua);
 }

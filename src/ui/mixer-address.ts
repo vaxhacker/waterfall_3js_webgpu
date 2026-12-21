@@ -1,3 +1,4 @@
+import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
@@ -6,15 +7,15 @@ import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
 
-export type Editor = Processor | 'Source' | 'Reverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'Reverb','Tape','EQ','Glue']
-  return ['Source','Tape','EQ','Glue']
+  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','Limiter']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb']
+  return ['Source','Tape','EQ','Glue','Reverb']
 }
 
 const otherSources:readonly [RegExp,Bus][]=[
@@ -26,7 +27,7 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   if(!key.startsWith('audio') || ['audioTempo','audioSwing','audioRoot'].includes(key))return
   const insert=insertOwners.get(key)
   if(insert)return{track:insert.id,device:insert.device}
-  const strip=mixerOwners.get(key)
+  const strip=mixerOwners.get(key)??analog.owners.get(key)
   if(strip)return {track:strip}
   if(key==='audioLevel')return {track:'Master'}
   if(key.startsWith('audioReturnEcho'))return{track:'TapeA',device:'Echo'}
@@ -43,7 +44,7 @@ export function mixerAddress(key:string):MixerAddress | undefined {
     return {track:tape,device:'Tape'}
   }
   if(key==='audioReturnReverbBypass'||Object.hasOwn(reverbDefaults,key)||Object.hasOwn(areaReverb.defaults,key))
-    return{track:'TapeB',device:'Reverb'}
+    return{track:'TapeB',device:'ReturnReverb'}
   const app=instrumentFor(key as Field)
   if(app){
     const spec:InstrumentSpec=instruments[app]
@@ -56,5 +57,9 @@ export function mixerAddress(key:string):MixerAddress | undefined {
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
-  return item ? ['Mixer',trackName(item.track),item.device==='Sound'?'Master sound':item.device].filter(Boolean).join(' › ') : undefined
+  if (!item) return
+  const title = item.device === 'Sound' ? 'Master sound'
+    : item.device === 'ReturnReverb' ? 'Reverb'
+    : item.device === 'Reverb' ? 'Reverb insert' : item.device
+  return ['Mixer', trackName(item.track), title].filter(Boolean).join(' › ')
 }

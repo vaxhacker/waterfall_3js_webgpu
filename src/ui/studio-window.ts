@@ -6,6 +6,7 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import styles from './styles/studio-window.css'
 
+import { watchStack } from './window-stack'
 import { WindowMotion } from './window-motion'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
@@ -21,6 +22,17 @@ export class StudioWindow extends LitElement {
   declare subtitle?: string
   declare folded: boolean
   private readonly motion = new WindowMotion(this)
+
+  private leaveStack: (() => void) | undefined
+  override connectedCallback() {
+    super.connectedCallback()
+    this.leaveStack = watchStack(this)
+  }
+  override disconnectedCallback() {
+    this.leaveStack?.()
+    this.leaveStack = undefined
+    super.disconnectedCallback()
+  }
 
   async expand() {
     this.folded = false

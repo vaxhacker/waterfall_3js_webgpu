@@ -3,7 +3,7 @@ import localRay from './local-ray.wgsl'
 import { SpherePass } from './suspended'
 import suspendedShader from './suspended.wgsl'
 import { macroAmount } from '../sim/close-focus'
-import { lensExposure } from '../sim/lens'
+import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
@@ -44,7 +44,7 @@ import { gradeUniforms, type GradePreview } from '../sim/zones'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import { colorUniforms } from '../sim/color'
-import { OpticalClock } from '../sim/optics'
+import { filmGrain, OpticalClock } from '../sim/optics'
 import { ColorScope } from './color-scope'
 import { PixelProbe } from './probe'
 import type { ProbeRequest } from '../sim/eyedropper'
@@ -227,13 +227,7 @@ function randomTexture(device: GPUDevice) {
     format: 'rgba8unorm',
     usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const values = new Uint8Array(512 * 512 * 4)
-  let seed = 31
-  for (let i = 0; i < values.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    values[i] = seed >>> 24
-  }
-  device.queue.writeTexture({ texture: noise }, values, { bytesPerRow: 2048 }, [512, 512])
+  device.queue.writeTexture({ texture: noise }, filmGrain(), { bytesPerRow: 2048 }, [512, 512])
   return noise
 }
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
@@ -888,6 +882,8 @@ export class Renderer {
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
   private history: GPUTexture | undefined
+  private historyProfile = 'Original'
+  private historyPolarization = 0
   private sunMap: GPUTexture | undefined
   private rayField: GPUBuffer | undefined
   private images?: ReturnType<typeof targets>
@@ -1518,6 +1514,7 @@ export class Renderer {
     // light shafts and lamp mist may still need the same highlight pass.
     const halation = s.filmBypass ? 0 : s.halation
     const inspecting = film ? undefined : this.gradePreview
+    camera.inspectingMask = !!inspecting && inspecting.kind !== 'original'
     // Magma, mud and blood retain an intrinsic reflection in poolFS.
     const needsReflection =
       shareOf(s, 'Blood') > 0 ||
@@ -1601,7 +1598,17 @@ export class Renderer {
     const clock = darkroom?.clock ?? this.optics
     if (this.reset && !motion) clock.reset()
     const exposureStep = motion ? sim.fractionalTime : 0
-    const optics = clock.tick(sim.time + exposureStep, s)
+    camera.pictureTime = sim.time + exposureStep
+    const optics = clock.tick(camera.pictureTime, s)
+    if (!film && !inspecting && s.shutter && !layer?.source) {
+      // The shutter retains unwarped scene light. A change of objective
+      // or pool polarization invalidates it, a color or grad plate does not.
+      const profile = activeProfile(s)
+      const polarization = activeFilter(s) === 'Circular polarizer' ? s.filterStrength : 0
+      if (profile !== this.historyProfile || polarization !== this.historyPolarization) optics[5] = 0
+      this.historyProfile = profile
+      this.historyPolarization = polarization
+    }
     if (!q) optics[3] = 0
     optics[18] = side
     optics[19] = +(s.shutter > 0 && !inspecting)
@@ -2207,6 +2214,7 @@ export class Renderer {
         Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
         Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
+        ...glassUniforms(s, camera.camera, camera.inspectingMask),
         scaleX,
         scaleY,
         dx,

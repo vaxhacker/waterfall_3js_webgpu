@@ -9,6 +9,11 @@
 :host([hidden]) {
   display: none;
 }
+/* A completely covered window still contributes its face, tint and rim.
+   The overlying sheet applies the glass to the entire stack in one pass. */
+:host([covered]) section.glass {
+  backdrop-filter: none;
+}
 section {
   display: flex;
   flex-direction: column;

@@ -263,7 +263,7 @@ export function createMixer(
     entry.channelCount = 2
     inputs[id] = entry
     const balance = pan(0)
-    const insert = createInsert(id,entry,balance,readKey)
+    const insert = createInsert(id, entry, balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
     taps[id] = dry
@@ -318,7 +318,7 @@ export function createMixer(
       sentB = false
     for (const strip of strips) {
       const open = busAudible(s, strip.id, solo, only)
-      strip.insert.update(s, timing.sources, open)
+      strip.insert.update(s, timing.sources, open, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
       adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)

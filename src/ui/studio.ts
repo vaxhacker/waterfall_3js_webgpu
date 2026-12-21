@@ -25,13 +25,13 @@ export class SceneStudio extends LitElement {
     mode: {},
     options: { attribute: false },
     status: { state: true },
-    copyFrame: { attribute: false },
   }
   declare settings: Settings
   declare index: number
   declare mode: StudioMode | undefined
   declare options: Shuffle
   declare status: string
+  // Read on click only. A fresh callback must not repaint the editor.
   declare copyFrame: () => Promise<string>
   private get editor() {
     return this.renderRoot.querySelector('textarea')!

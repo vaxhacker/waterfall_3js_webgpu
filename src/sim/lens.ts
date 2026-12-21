@@ -1,8 +1,11 @@
 import { closeFocus, extensionLoss, reproduction } from './close-focus'
 import type { Parameter, Settings } from './settings'
+import { activeFilter, activeProfile, focalLength, glassAdvice, glassDefaults, glassDials, glassKeys } from './lens-profiles'
+export * from './lens-profiles'
 
 export const lensDefaults = {
   ...closeFocus.defaults,
+  ...glassDefaults,
   lensMm: 0,
   followFocus: false,
   exposureLink: 0,
@@ -11,6 +14,7 @@ export const lensDefaults = {
 }
 export const lensControls = {
   ...closeFocus.controls,
+  ...glassDials.controls,
   lensMm: ['Focal length', 0, 400, 0.1, 'mm'],
   exposureLink: ['Link aperture & shutter', 0, 100, 1, '%'],
   exposureTime: ['Shutter speed · 1 /', 1, 8000, 1, 's'],
@@ -18,6 +22,7 @@ export const lensControls = {
 } as const
 export const lensAdvice = {
   ...closeFocus.advice,
+  ...glassAdvice,
   followFocus:
     'Keep the camera target sharp through zooms and dolly moves. Passing spray cannot steal focus. Manual restores the saved distance and sweep.',
   lensMm:
@@ -33,7 +38,7 @@ export const lensKeys = [
   'fStop', 'lensMm', 'focus', 'followFocus', 'fov', 'sensor', 'aperture', 'bokeh',
   'blades', 'roundIris', 'irisAngle', 'stretchLens', 'tiltFocus', 'focusPull', 'pullRate',
   'exposureTime', 'exposureLink', 'neutralDensity', 'macroRatio', 'macroRail', 'macroFocus',
-  'macroStack', 'macroSweep', 'macroVignette', 'macroComp',
+  'macroStack', 'macroSweep', 'macroVignette', 'macroComp', ...glassKeys,
 ] as const satisfies readonly (keyof Settings)[]
 
 const framing = ['frameRadius','frameX','frameY','frameZ','frameYaw','framePitch'] as const
@@ -44,7 +49,7 @@ export function resetCameraSettings(s: Settings, authored: Settings): Settings {
   const result: Settings = { ...s, routes:{...s.routes},routeAmounts:{...s.routeAmounts},routeRanges:{...s.routeRanges}, path:'Manual', roll:0, inverted:false }
   function copy<K extends keyof Settings>(key: K) { result[key] = authored[key] }
   for(const key of [...lensKeys, ...framing]) copy(key)
-  const targets: Parameter[] = [...lensKeys.filter(key => key !== 'followFocus'), 'roll']
+  const targets: Parameter[] = [...lensKeys.filter((key): key is Extract<typeof key, Parameter> => typeof s[key] === 'number'), 'roll']
   for(const bank of ['routes', 'routeAmounts', 'routeRanges'] as const) {
     for(const key of targets){
       delete result[bank][key]
@@ -54,12 +59,8 @@ export function resetCameraSettings(s: Settings, authored: Settings): Settings {
   return result
 }
 
-type Lens = Pick<Settings, 'sensor' | 'lensMm' | 'fov'>
-export function focalLength(s: Lens) {
-  return s.lensMm > 0 ? s.lensMm : s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
-}
-export function angleOfView(s: Lens & Partial<Pick<Settings, 'macroRatio'>>) {
-  if (!s.lensMm && !s.macroRatio) return s.fov
+export function angleOfView(s: Parameters<typeof focalLength>[0] & Partial<Pick<Settings, 'macroRatio'>>) {
+  if (!s.lensMm && !s.macroRatio && activeProfile(s) === 'Original') return s.fov
   const mm = focalLength(s)
   const mag = s.macroRatio ? reproduction({ macroRatio: s.macroRatio }, mm) : 0
   return (360 / Math.PI) * Math.atan(s.sensor / (2 * mm * (1 + mag)))
@@ -67,9 +68,10 @@ export function angleOfView(s: Lens & Partial<Pick<Settings, 'macroRatio'>>) {
 export function lensExposure(s: Settings) {
   const stops = Math.log2(125 / s.exposureTime) + 2 * Math.log2(2.8 / s.fStop)
   const loss = s.macroRatio ? extensionLoss(s, focalLength(s)) * (1 - s.macroComp / 100) : 0
-  return s.exposure - s.neutralDensity - loss + (stops * s.exposureLink) / 100
+  const polarizer = activeFilter(s) === 'Circular polarizer' ? 1.5 * s.filterStrength / 100 : 0
+  return s.exposure - s.neutralDensity - loss + (stops * s.exposureLink) / 100 - polarizer
 }
-export const primeKit = [14, 20, 24, 28, 35, 50, 55, 58, 85, 100, 135, 150, 200, 300, 400].map((lensMm) => ({
+export const primeKit = [14, 17, 20, 24, 28, 35, 50, 55, 58, 85, 100, 135, 150, 200, 300, 400].map((lensMm) => ({
   name: `${lensMm} mm`,
   patch: { lensMm },
   description: `Set a ${lensMm} mm ${lensMm < 35 ? 'wide-angle' : lensMm < 70 ? 'standard' : 'telephoto'} lens. Keep the current sensor, focus and iris.`,

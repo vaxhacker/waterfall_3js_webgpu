@@ -105,7 +105,8 @@ h3 {
   position: absolute;
   top: 13%;
   left: 63%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--disc));
+  filter: brightness(var(--glow));
   height: 44%;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -113,12 +114,12 @@ h3 {
   box-shadow:
     0 0 0 7px #fff6cd24, 0 0 0 8px #fff6cd99,
     0 0 0 16px #fff6cd14, 0 0 0 17px #fff6cd66,
-    0 0 0 28px #fff6cd0d, 0 0 0 29px #fff6cd2b;
+    0 0 var(--halo) 28px #fff6cd20, 0 0 0 29px #fff6cd2b;
 }
-.Bows { --ink: #ffcf9a; }
-.Felt { --ink: #9ce6dc; }
-.Glass { --ink: #e6d4ff; }
-.print .Bows, .print .Felt, .print .Glass { color: var(--ink); }
+.Bows, .voice-Bows { --ink: #ffcf9a; }
+.Felt, .voice-Felt { --ink: #9ce6dc; }
+.Glass, .voice-Glass { --ink: #e6d4ff; }
+.print .voice-Bows, .print .voice-Felt, .print .voice-Glass { color: var(--ink); }
 .beat, .playhead {
   width: 7px;
   height: 7px;
@@ -263,3 +264,33 @@ button.pin {
 @media (forced-colors: active) {
   .cover { forced-color-adjust: none; }
 }
+
+.cover {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cover.dragging { cursor: grabbing; }
+.cover .reading {
+  display: none;
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: #11152af2;
+  color: #ffefd4;
+  font: 600 11px/1.4 ui-monospace, monospace;
+  pointer-events: none;
+}
+.cover[data-voice] .reading { display: block; }
+.cover[data-voice="Bows"] .voice-Bows,
+.cover[data-voice="Felt"] .voice-Felt,
+.cover[data-voice="Glass"] .voice-Glass { color: white; }
+.cover[data-voice="Bows"] .voice-Bows .beat,
+.cover[data-voice="Felt"] .voice-Felt .beat,
+.cover[data-voice="Glass"] .voice-Glass .beat {
+  outline: 1.5px solid white;
+  outline-offset: 2px;
+}
+.print .beat { transform: translate(-50%, -50%) scale(var(--spread)); }

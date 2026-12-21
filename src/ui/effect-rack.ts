@@ -12,6 +12,7 @@ import './equalizer'
 import './master-compressor'
 import './converter-device'
 import './tape'
+import './reverb-device'
 
 interface RackHost extends SettingsPanel {
   base?: Settings
@@ -46,7 +47,8 @@ export class EffectRack {
       .preview=${(device: RackEffect) => this.face(track, device, false)}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
   }
-  private face(track: TrackId, device: RackEffect, running: boolean, sampleRate?: number) {
+  private face(track: TrackId, device: RackEffect, enabled: boolean, sampleRate?: number, paused = false) {
+    const running = enabled && !paused
     const { settings: s, pins, base } = this.host
     switch (device) {
       case 'EQ':
@@ -56,11 +58,14 @@ export class EffectRack {
         return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
       case 'Tape':
         return html`<tape-studio .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
+      case 'Reverb':
+        return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
+          .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
       case 'Converter':
         return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
     }
   }
-  render(track: TrackId, running: boolean, sampleRate?: number) {
+  render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false) {
     const order = this.order(track)
     const added = this.pending
     if (added && order.includes(added)) {
@@ -71,7 +76,7 @@ export class EffectRack {
       order,
       (device) => track + device,
       (device, i) => {
-        const title = effectNames[device]
+        const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
         return html`<rack-device role="region" data-device=${device}
         aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + 2}
@@ -83,7 +88,7 @@ export class EffectRack {
         }}
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
-        ${this.face(track, device, running, sampleRate)}
+        ${this.face(track, device, enabled, sampleRate, paused)}
       </rack-device>`
       },
     )

@@ -192,7 +192,7 @@ async function checkInputs(page) {
   await side.locator('input-processing')
     .screenshot({ path: '.cache/scene-signals.png' })
   await sound.locator('mix-strip[track="TapeB"] .owner').click()
-  await sound.locator('rack-device[data-device="Reverb"]').scrollIntoViewIfNeeded()
+  await sound.locator('rack-device[data-device="ReturnReverb"]').scrollIntoViewIfNeeded()
   const toggle = button(sound, 'Use scene reflections')
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
   await toggle.press('Space')
@@ -236,18 +236,23 @@ async function checkPing(page){
     const {echoPlayer,areaPresets,areaResponse,audioNodes,defaults}=window.graph
     const area=areaResponse({...defaults,...areaPresets['Stone chamber']})
     const checks=[]
-    for(const mode of ['mix',0,'early']){
-      const ctx=new OfflineAudioContext(3,48000,48000)
+    // The fourth isolated output is a selected strip. Its mix ping must
+    // never double up on dry or Return B, and path pings stay on Master.
+    for(const [mode, track] of [['mix'], [0], ['early'], ['mix','Birds'], ['early','Birds']]){
+      const ctx=new OfflineAudioContext(4,48000,48000)
       const nodes=audioNodes(ctx)
-      const sum=ctx.createChannelMerger(3)
+      const sum=ctx.createChannelMerger(4)
       sum.connect(ctx.destination)
-      const paths=[0,1,2].map(i=>{
+      const paths=[0,1,2,3].map(i=>{
         const node=nodes.gain(1)
         node.connect(sum,0,i)
         return node
       })
-      const p=echoPlayer(nodes,...paths)
-      if(!p.play({mode,area})||p.play({mode,area}))throw Error('Ping guard')
+      const p=echoPlayer(nodes,paths[0],paths[1],paths[2],id=>{
+        if(id!=='Birds')throw Error('Wrong strip for room ping')
+        return paths[3]
+      })
+      if(!p.play({mode,area,track})||p.play({mode,area,track}))throw Error('Ping guard')
       const audio=await ctx.startRendering()
       p.stop()
       nodes.stop()
@@ -255,7 +260,10 @@ async function checkPing(page){
     }
     return checks
   })
-  assert.deepEqual(peaks.map(row=>row.map(n=>n>0)),[[false,true,true],[true,false,false],[true,false,false]])
+  assert.deepEqual(peaks.map(row=>row.map(n=>n>0)),[
+    [false,true,true,false], [true,false,false,false], [true,false,false,false],
+    [false,false,false,true], [true,false,false,false],
+  ])
   assert.ok(Math.max(...peaks.flat())<.16)
 }
 

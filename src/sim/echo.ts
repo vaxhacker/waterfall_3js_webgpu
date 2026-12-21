@@ -1,7 +1,8 @@
 import type { audioNodes } from './audio-nodes'
+import type { TrackId } from './insert-design'
 import type { AreaResponse } from './environmental-acoustics'
 
-export type EchoTest = { area: AreaResponse; mode: 'mix' | 'early' | number }
+export type EchoTest = { area: AreaResponse; mode: 'mix' | 'early' | number; track?: TrackId | undefined }
 export type EchoView = 'Plan' | 'Height'
 
 /** Orthographic views of the same reflection points used by the six delay
@@ -74,6 +75,7 @@ export function echoPlayer(
   master: AudioNode,
   dry: AudioNode,
   reverb: AudioNode,
+  input?: (id: TrackId) => AudioNode,
 ) {
   const { ctx } = nodes
   let active: AudioBufferSourceNode | undefined
@@ -90,7 +92,8 @@ export function echoPlayer(
     const buffer = ctx.createBuffer(2, click[0].length, ctx.sampleRate)
     for (const [index, channel] of click.entries()) buffer.getChannelData(index).set(channel)
     source.buffer = buffer
-    if (test.mode === 'mix') {
+    if (test.mode === 'mix' && test.track && input) source.connect(input(test.track))
+    else if (test.mode === 'mix') {
       source.connect(dry)
       source.connect(reverb)
     } else source.connect(master)

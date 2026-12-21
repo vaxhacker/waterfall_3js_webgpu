@@ -1,8 +1,10 @@
+import { containingWindow } from './window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
 /** A meter owns the refresh, so its editor, controls and focus stay stable.
  * Stop polling on collapse, scroll out of view, tab hide or disconnect. */
 export class VisibleMeter implements ReactiveController {
+  private panel: Element | null = null
   private visible = false
   private timer = 0
   private readonly observer = new IntersectionObserver((entries) => {
@@ -19,13 +21,17 @@ export class VisibleMeter implements ReactiveController {
     host.addController(this)
   }
   get shown() {
-    return this.visible && this.host.isConnected && !document.hidden
+    return this.visible && this.host.isConnected && !document.hidden && !this.panel?.hasAttribute('covered')
   }
   hostConnected() {
+    this.panel = containingWindow(this.host)
+    this.panel?.addEventListener('coveragechange', this.sync)
     document.addEventListener('visibilitychange', this.sync)
     this.observer.observe(this.host)
   }
   hostDisconnected() {
+    this.panel?.removeEventListener('coveragechange', this.sync)
+    this.panel = null
     document.removeEventListener('visibilitychange', this.sync)
     this.observer.disconnect()
     this.visible = false

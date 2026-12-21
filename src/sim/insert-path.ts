@@ -1,19 +1,25 @@
+import { analogStage } from './analog'
+import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
 import { atAudioTime, delayBank } from './audio-timing'
 import { glueInsert, type KeyReader } from './bus-glue'
 import { masterConverter } from './converter'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import type { EffectChains, RackEffect } from './effect-chains'
+import type { AreaResponse } from './environmental-acoustics'
 import { createEqualizer, outputEQDefaults } from './equalizer'
 import { glue } from './glue-design'
 import {
-  deviceKeys, deckFields, eqFields, glueFields, isReturn, type Binding, type TrackId,
+  deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
+  type Binding, type ReverbKey, type TrackId,
 } from './insert-design'
+import { reverbInsert, type SpaceLibrary } from './reverb-insert'
 import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
 import { tapeStage } from './tape-stage'
 
-type Port = Binding | keyof TapeDesign | keyof ConverterDesign | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number>> & { effectChains?: EffectChains }
+type Port = Binding | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
+  'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
+export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -34,10 +40,12 @@ function reader<K extends Port, T extends Record<K, number>>(
  * pass a second dry copy while its predecessor fades out. */
 export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
-  readKey?: KeyReader, parallelInput?: AudioNode,
+  readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
+  room?: ReturnType<typeof reverbInsert>,
 ) {
   const ctx = source.context
-  const { gain, set } = audioNodes(ctx)
+  const nodes = audioNodes(ctx)
+  const { gain, set } = nodes
   const keys = deviceKeys(id)
   const aux = isReturn(id)
   const output = gain(0)
@@ -55,12 +63,16 @@ export function insertPath(
     connect(source, entry)
     parallelInput?.connect(direct).connect(entry)
   }
-  let end: AudioNode = entry ?? source
+  // Both the wet return and its optional parallel feed go through tone.
+  // Master tone lives on the deck, upstream of the split Master rack.
+  const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
+  let end: AudioNode = tone?.output ?? entry ?? source
   const eq = order.includes('EQ') ? createEqualizer(ctx, 'audio') : undefined
   let deck: ReturnType<typeof tapeStage> | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
+  let reverb: ReturnType<typeof reverbInsert> | undefined
   for (let i = 0; i < order.length; i++) {
     const name = order[i]
     if (name === 'EQ' && eq) {
@@ -79,6 +91,9 @@ export function insertPath(
         connect(end, bypass)
         bypass.connect(next)
       } else connect(end, next)
+    } else if (name === 'Reverb') {
+      reverb = room?.attach(next) ?? reverbInsert(next, library)
+      connect(end, reverb.input)
     } else if (name === 'Glue') compressor = glueInsert(end, next, readKey)
     else sampler = masterConverter(end, next)
     end = next
@@ -94,15 +109,16 @@ export function insertPath(
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
     : reader(deckFields, tape.defaults, keys))
   const readConverter = sampler && reader(converterKeys, converter.defaults)
+  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96 }, keys)
   const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
   let first = true
   let parallel = false
   let closed = false
-  let glueOn = false, tapeOn = false
+  let glueOn = false, tapeOn = false, reverbOn = false
   let cancelRelease: (() => void) | undefined
 
   // Bypass ramps run in the processors themselves. A single deadline
-  // releases the muted worklets unless the operator brings them back.
+  // releases muted worklets unless the operator brings them back.
   function releaseIdle() {
     cancelRelease = undefined
     if (!glueOn) compressor?.retire()
@@ -111,10 +127,13 @@ export function insertPath(
   }
 
   function processing() {
-    return !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
+    // Do not introduce a dry copy as the final parallel effect bypasses.
+    // Its input and wet branch both take a moment to fade out.
+    reverb?.route(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
       // Preserve the original short fade on a parallel Glue-only return.
@@ -132,11 +151,17 @@ export function insertPath(
     alignment?.move(ctx.audioWorklet ? wait : 0)
     compressor?.align(wait)
   }
-  function update(s: InsertFrame, wait: number | undefined, open: boolean, feed: boolean) {
+  function update(s: InsertFrame, wait: number | undefined, open: boolean, feed: boolean, area?: AreaResponse) {
     let release = false
     parallel = feed
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
+    tone?.update(s)
     if (eq && readEQ) eq.update(readEQ(s))
+    if (reverb && readReverb) {
+      const frame = readReverb(s)
+      frame.audioTempo = s.audioTempo ?? 96
+      reverbOn = reverb.update(frame, open, area)
+    }
     if (compressor && readGlue) {
       const on = open && (s[keys.audioGlueMix] ?? 0) > 0 && (s[keys.audioGlueBypass] ?? 0) < 0.5
       if (on || glueOn) {
@@ -180,13 +205,15 @@ export function insertPath(
     compressor?.close()
     sampler?.close()
     deck?.close()
+    reverb?.close()
     alignment?.close()
     eq?.disconnect()
+    tone?.close()
     entry?.disconnect()
     output.disconnect()
   }
   return {
-    order, update, align, close, processing, eq, deck, compressor, sampler,
+    order, update, align, close, processing, eq, deck, compressor, sampler, reverb,
     level: output.gain,
   }
 }

@@ -9,12 +9,13 @@ import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
 import { orreryKeys } from './sky-bodies'
 import { rhythmControls } from '../sim/rhythm'
+import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry, skyboxKeys } from '../sim/skybox-programs'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
-import { lensKeys } from '../sim/lens'
+import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { bashKeys } from '../sim/bash-programs'
 import { mushikagoKeys } from '../sim/mushikago'
@@ -81,6 +82,7 @@ export const instruments = {
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
+  infinity: {title:'∞', group:'Sound', bus:'Drums', keys:Object.keys(infinity.controls)},
   agate: {
     title: 'Agate',
     group: 'Sound',
@@ -132,6 +134,17 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     if (key === 'rate' + id && s[`sync${id}`])
       return { focus: `sync${id}`, hint: 'Switch off Sync to edit the free rate.' }
   }
+  if (key === 'lensZoom' && activeProfile(s) !== zoomProfile)
+    return { focus: 'lensProfile', hint: 'Fit the 80–200 mm Tele zoom to use the zoom ring.' }
+  if (key === 'lensMm' && activeProfile(s) === zoomProfile) return { focus: 'lensZoom' }
+  if (key === 'lensCharacter' && s.lensProfile === 'Original')
+    return { focus: 'lensProfile', hint: 'Choose a lens profile to adjust its character.' }
+  if ((key === 'gradStops' || key === 'gradPosition' || key === 'gradSoftness') && s.opticalFilter !== 'Graduated ND')
+    return { focus: 'opticalFilter', hint: 'Fit the graduated ND filter to adjust the gradient.' }
+  if (key === 'filterAngle' && s.opticalFilter !== 'Graduated ND' && s.opticalFilter !== 'Circular polarizer')
+    return { focus: 'opticalFilter', hint: 'Graduated ND and the circular polarizer can rotate.' }
+  if (key === 'filterStrength' && s.opticalFilter === 'None')
+    return { focus: 'opticalFilter', hint: 'Choose an optical filter to adjust its strength.' }
   if (instrumentFor(key) === 'textures' && key !== 'look') return textureEntry(key as Parameter, s)
   const sky = skyboxEntry(key, s)
   if (sky) return sky

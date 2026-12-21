@@ -38,6 +38,7 @@
 }
 .meter { min-width:0; align-self:center; }
 .legend {
+  display: var(--rack-context, block);
   margin:8px 0 0;
   color:var(--ui-muted);
   font-size:var(--ui-detail);

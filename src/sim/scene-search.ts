@@ -278,9 +278,10 @@ export function settingTags(s: Settings) {
     if (phrase?.startsWith('Thai')) add('Thai', 'Thai chant')
     if (phrase?.startsWith('Gregorian')) add('Gregorian', 'Gregorian chant')
   }
-  if (s.audioBeat || s.audioEuclid || s.audioSynth || s.audioBells || s.audioChant || s.audioChoir)
+  if (s.audioInfinity || s.audioBeat || s.audioEuclid || s.audioSynth || s.audioBells || s.audioChant || s.audioChoir)
     add('music', `${s.audioTempo} bpm`, `${s.audioTempo}bpm`)
-  if (s.audioBeat || s.audioEuclid) add('beat', 'drums', 'rhythm', 'percussion')
+  if (s.audioInfinity) add('infinity', 'big bud', 'downtempo', 'atmospheric', 'drum and bass', 'breakbeat')
+  if (s.audioInfinity || s.audioBeat || s.audioEuclid) add('beat', 'drums', 'rhythm', 'percussion')
   if (s.audioEuclid) add('euclidean', 'euclidean rhythm')
   if (s.audioBells) add('bells')
   if (s.look === 'PlayStation') add('ps1', 'psx')
@@ -315,6 +316,7 @@ function normalize(text: string) {
     .replace(/\b(?:[a-z]\.)+[a-z]\b/g, (initials) => initials.replaceAll('.', ''))
     .replace(/['‘’ʼ]/g, '')
     .replace(/π/g, 'pi')
+    .replaceAll('∞','infinity')
     .replace(/[^\p{L}\d]+/gu, ' ')
     .trim()
 }

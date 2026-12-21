@@ -2,6 +2,17 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.15 · An instrument, a strip and a chain
+
+- Instruments in Apps now have the same channel strip as Mixer. Choose a tone model and adjust the bass or treble. Full EQ remains an optional insert.
+- Insert the digital reverb on any source, return or Master. Reordering the rack preserves an active tail.
+- Play two original break loops on ∞. Four new scenes pair atmospheric drums and bass with slow-moving falls.
+- Long-running sounds release expired bass notes even if the browser stops painting frames.
+- Drag a ridge in Brïn Éo to adjust the level and cycle of its voice. Changes reshape the landscape even when sound is off.
+- Preview the effect on its own in Add effect. Tone on the linked strip remains separate from the optional Equalizer.
+- Choose interchangeable lenses, distortion and glass filters in LENS. Original and None keep the original image.
+- Multiple open instruments take less work to draw. Covered panels regain their glass when brought forward.
+
 ## 1.4.0-preview.14 · Sound that carries
 
 - Audio keeps scheduling while a tab is in the background. Returning to the page can restore interrupted playback. Mute and pause stay in effect.

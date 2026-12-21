@@ -68,9 +68,13 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     const end = time + duration
     const attack = Math.min(0.004, duration * 0.15)
     const amplitude = hit[3]
-    // Fast impacts and abrupt tempo changes can overtake a scheduled tail.
+    // Notes continue while hidden, with no display update to prune them.
+    // Keep sounding envelopes until the playhead actually reaches the end.
+    const now = ctx.currentTime
     for (const old of active) {
-      if (old.end > time) {
+      if (old.end <= now) active.delete(old)
+      // Fast impacts and abrupt tempo changes can overtake a scheduled tail.
+      else if (old.end > time) {
         if (old.gate.gain.cancelAndHoldAtTime) old.gate.gain.cancelAndHoldAtTime(time)
         else old.gate.gain.cancelScheduledValues(time)
         old.gate.gain.linearRampToValueAtTime(0, time + attack)

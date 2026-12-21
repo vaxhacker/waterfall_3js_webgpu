@@ -1,5 +1,6 @@
 import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '../sim/audio-design'
-import { insertDefaults } from '../sim/insert-design'
+import { analog, resetAnalog } from '../sim/analog-design'
+import { insertDefaults, channelIds } from '../sim/insert-design'
 import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
 import { resetTape, tapeKeys } from '../sim/tape-design'
 import { converterKeys } from '../sim/converter-design'
@@ -24,7 +25,7 @@ const notes: Record<keyof typeof environmentPresets, string> = {
 // Every full sound preset is a set of instrument and space values. Keep
 // downstream processing, channel routing and the listener's volume.
 const returns = { ...resetReturn('TapeA'), ...resetReturn('TapeB') }
-const keep = new Set(['audioLevel', ...mixerKeys, ...tapeKeys, ...glueKeys, ...converterKeys,
+const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...converterKeys,
   ...Object.keys(outputEQDefaults), ...Object.keys(limiter.defaults), ...Object.keys(returns)])
 const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Record<string,string>):Recipe[] =>
   Object.entries(bank).map(([name,values])=>({name,group,
@@ -41,6 +42,6 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
-    patch:{...mixerDefaults,...insertDefaults,...resetTape('TapeA'),...resetTape('TapeB'),...returns},
+    patch:{...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns},
     description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
 ]

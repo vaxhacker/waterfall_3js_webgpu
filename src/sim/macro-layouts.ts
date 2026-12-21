@@ -1836,6 +1836,24 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { pollen: 'transpose', coldmirror: 'keys', airfall: 'surge', sun: 'bells', focus: 'drone' },
   ),
 
+  // ∞ · Coastline, sunrise, cave and return to the rain
+  'The Offshore Hours': cast(
+    ['veil', 'airfall', 'mist', 'longlight', 'haze', 'moon', 'focus', 'glow'],
+    'nocturne', { veil: 'keys', airfall: 'surge', mist: 'distance', haze: 'drone' },
+  ),
+  'Coral Interval': cast(
+    ['fan', 'crest', 'froth', 'sun', 'longlight', 'focus', 'mist', 'glow'],
+    'syncopation', { fan: 'sweep', crest: 'ebb', froth: 'attack', sun: 'drone', longlight: 'trails' },
+  ),
+  'A School of Lanterns': cast(
+    ['chute', 'shards', 'see', 'froth', 'shardlight', 'mist', 'focus', 'glow'],
+    'duet', { chute: 'surge', see: 'keys', shardlight: 'sweep', mist: 'hall', focus: 'drone' },
+  ),
+  'Slow Water Radio': cast(
+    ['rain', 'mist', 'airfall', 'longlight', 'sun', 'haze', 'focus', 'glow'],
+    'nocturne', { rain: 'keys', mist: 'distance', airfall: 'ebb', longlight: 'sweep', haze: 'drone' },
+  ),
+
   // Future Sound of Manchester
   'Rain at Lock 92': cast(
     ['rain', 'spillway', 'separation', 'rainpool', 'beacon', 'fill', 'mist', 'glow'],

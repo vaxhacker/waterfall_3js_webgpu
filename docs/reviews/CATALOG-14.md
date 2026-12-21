@@ -359,6 +359,12 @@
 
 ## 07 · Electronic performance
 
+- [ ] 456 · [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t)
+- [ ] 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z)
+- [ ] 458 · [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq)
+- [ ] 459 · [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac)
+
+
 ### Glitch lab
 
 - [x] 89 · [Wish You Were Here](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g8urb8) — Sun glare softened the lip and a loose frond cut into the upper corner. Birdsong averaged 26 dB below the roar and the reversed grains were faint. Framed the two palms, lowered the roar, moved the calls closer and linked tape warble to the VHS crease.

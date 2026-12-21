@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import { analogKeys } from '../sim/analog-design'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
@@ -7,6 +8,7 @@ import { returnStatus } from './return-status'
 import { emit, SettingsPanel } from './fields'
 import type { AudioFader } from './audio-fader'
 import './audio-fader'
+import './strip-tone'
 import './stereo-meter'
 import './device-power'
 import styles from './styles/mix-strip.css'
@@ -42,7 +44,7 @@ export class MixStrip extends SettingsPanel {
     this.addEventListener('click', event => {
       for (const item of event.composedPath()) {
         if (item === this) break
-        if (item instanceof Element && item.matches('button, input, select, a, audio-fader, device-power, [role="slider"]')) return
+        if (item instanceof Element && item.matches('button, input, select, a, audio-fader, strip-tone, device-power, [role="slider"]')) return
       }
       if(!this.horizontal) emit(this, 'select-track', this.track)
     })
@@ -91,6 +93,7 @@ export class MixStrip extends SettingsPanel {
     const after = this.settings
     if (!before || !this.base || this.reason(before) !== this.reason(after)) return true
     const id = this.track
+    if (Object.values(analogKeys(id)).some(key => before[key] !== after[key])) return true
     if (id === 'Master') return before.audioLevel !== after.audioLevel
     if (isReturn(id)) return returnFields.some(field => {
       const key = auxKey(id,field)
@@ -116,6 +119,7 @@ export class MixStrip extends SettingsPanel {
   }
   protected override render(){
     const id=this.track, name=trackName(id), strip=this.strip
+    const tone=analogKeys(id), s=this.settings
     const base = this.base ?? this.settings
     const on=strip?.sources.some(k=>base[k]>0)
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
@@ -127,6 +131,9 @@ export class MixStrip extends SettingsPanel {
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         id==='Master'?html`<slot name="transport"></slot>`:html`<span class="return">${id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>
+      <strip-tone .track=${id} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
+        .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
+        .sampleRate=${this.sampleRate}></strip-tone>
       <div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>
       <span class="status">${this.reason()}</span>

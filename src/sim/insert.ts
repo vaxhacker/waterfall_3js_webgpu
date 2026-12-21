@@ -1,9 +1,11 @@
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import { effectOrder, type RackEffect } from './effect-chains'
+import type { AreaResponse } from './environmental-acoustics'
 import type { EQScope, EQSolo } from './equalizer'
 import type { TrackId } from './insert-design'
 import { insertPath, type InsertFrame } from './insert-path'
+import type { SpaceLibrary } from './reverb-insert'
 
 type Order = readonly RackEffect[]
 export const sameOrder = (a: Order, b: Order) =>
@@ -57,6 +59,7 @@ const warmup = 0.038
 const transfer = 0.016
 export function createInsert(
   id: TrackId, source: AudioNode, destination: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
+  library?: SpaceLibrary,
 ) {
   const ctx = source.context
   const fading = new Set<Fade>()
@@ -81,6 +84,7 @@ export function createInsert(
       active?.close()
       active = pending.path
       active.level.cancelScheduledValues(pending.start)
+      active.reverb?.feed.cancelScheduledValues(pending.start)
       finish(pending, true)
       if (sameOrder(active.order, order)) {
         active.eq?.scope.monitor(solo)
@@ -88,19 +92,24 @@ export function createInsert(
         return active
       }
     }
-    const next = insertPath(id, order, source, destination, key, parallelInput)
+    const next = insertPath(id, order, source, destination, key, parallelInput, library, active?.reverb)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
       active?.close()
       next.level.value = 1
+      if (next.reverb) next.reverb.feed.value = 1
     } else {
       const start = now + warmup + (stagger ? transfer : 0)
       const end = start + transfer
-      active.level.setValueAtTime(1, start)
-      active.level.linearRampToValueAtTime(0, end)
-      next.level.setValueAtTime(0, start)
-      next.level.linearRampToValueAtTime(1, end)
+      const crossfade = (from: AudioParam, to: AudioParam) => {
+        from.setValueAtTime(1, start)
+        from.linearRampToValueAtTime(0, end)
+        to.setValueAtTime(0, start)
+        to.linearRampToValueAtTime(1, end)
+      }
+      crossfade(active.level, next.level)
+      if (active.reverb && next.reverb) crossfade(active.reverb.feed, next.reverb.feed)
       const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
@@ -111,6 +120,7 @@ export function createInsert(
   }
   function render(
     s: InsertFrame, order: Order, wait: number | undefined, open: boolean, parallel: boolean, stagger: boolean,
+    area?: AreaResponse,
   ) {
     if (closed) return
     const path = active && sameOrder(active.order, order) ? active : change(order, stagger)
@@ -120,7 +130,7 @@ export function createInsert(
         else if (wait !== undefined) fade.path.align(wait)
       }
     }
-    path.update(s, wait, open, parallel)
+    path.update(s, wait, open, parallel, area)
   }
   function silence() {
     solo = undefined
@@ -135,11 +145,11 @@ export function createInsert(
       active?.align(wait)
       for (const fade of fading) fade.path.align(wait)
     },
-    update(s: InsertFrame, wait?: number, open = true, parallel = false) {
-      render(s, effectOrder(s, id), wait, open, parallel, false)
+    update(s: InsertFrame, wait?: number, open = true, parallel = false, area?: AreaResponse) {
+      render(s, effectOrder(s, id), wait, open, parallel, false, area)
     },
-    updateMaster(s: InsertFrame, order: Order, stagger = false) {
-      render(s, order, undefined, true, false, stagger)
+    updateMaster(s: InsertFrame, order: Order, stagger = false, area?: AreaResponse) {
+      render(s, order, undefined, true, false, stagger, area)
     },
     get hasEQ() { return !!active?.eq },
     get pendingGlue() { return active?.compressor?.ready },
@@ -150,9 +160,13 @@ export function createInsert(
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready])
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready])
     },
-    unwatch() { active?.sampler?.unwatch() },
+    pause() {
+      active?.sampler?.unwatch()
+      active?.reverb?.silence()
+      for (const fade of fading) fade.path.reverb?.silence()
+    },
     close() {
       closed = true
       silence()

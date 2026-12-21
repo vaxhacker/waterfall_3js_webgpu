@@ -545,7 +545,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>451–455</strong> · The Irwell Runs Red to Two Dawns at Longdendale</summary>
+<summary><strong>451–459</strong> · The Irwell Runs Red to Slow Water Radio</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
 | --- | --- | --- | --- |
@@ -554,6 +554,10 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 453 · [Moss on the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gqe32c) | Moss and lichen + Creepers | **1 Moss and lichen** · ↓ Filter sweep, ↑ Note length | **Wall in bloom** · Cover the wall with moss and lichen. Let long tendrils sway from the ledge. |
 | 454 · [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8) | Lunar phase + Moon relief | **1 Lunar phase** · ↑ Vowel color, ↓ Drift period | **Silver crossing** · Sharpen the relief and turn the moon. Separate the narrow bright strands. |
 | 455 · [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq) | Second sun + Binary light | **1 Second sun** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **Second sunrise** · Lift the second sun across the sky. Fill the second halo with coloured light. |
+| 456 · [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t) | Fine strands + Cloudburst | **1 Fine strands** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **Low lantern** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
+| 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) | Fan out + Clear crest | **1 Fan out** · ↓ Filter sweep, ↑ Note length | **Rush of coral** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
+| 458 · [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq) | Shoot the gap + Open crown | **1 Shoot the gap** · ↑ Tidal swell, ↓ Wave period | **Opal current** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
+| 459 · [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac) | Squall + Mist bank | **1 Squall** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **Late broadcast** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
 
 </details>
 
@@ -563,9 +567,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 455 scenes have 3,640 macro slots linking to 1,050 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 19,652 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
-- The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 174,720 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
-- The [variation checks](../../tests/macro-variations.mjs) compare all 3,640 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
+- 459 scenes have 3,672 macro slots linking to 1,050 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 19,831 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
+- The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 176,256 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
+- The [variation checks](../../tests/macro-variations.mjs) compare all 3,672 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
 
 Sound checks cover routing and control values. They do not measure mix loudness or replace listening to a performance.

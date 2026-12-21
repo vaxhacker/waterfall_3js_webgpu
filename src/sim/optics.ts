@@ -151,3 +151,49 @@ export class OpticalClock {
     ]
   }
 }
+
+// Keep the GPU texture and CPU air refraction on the same repeatable grain.
+export function filmGrain() {
+  const values = new Uint8Array(512 * 512 * 4)
+  let seed = 31
+  for (let i = 0; i < values.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    values[i] = seed >>> 24
+  }
+  return values
+}
+
+let red: Uint8Array | undefined
+function airNoise(x: number, y: number) {
+  // Only a pick through hot air needs a CPU copy. Keep the red plane.
+  if (!red) {
+    const rgba = filmGrain()
+    red = new Uint8Array(512 * 512)
+    for (let i = 0; i < red.length; i++) red[i] = rgba[4 * i]!
+  }
+  // Repeating linear sampler with texel centres at half-integers.
+  const u = Math.floor(x - .5), v = Math.floor(y - .5)
+  const a = x - .5 - u, b = y - .5 - v
+  const left = u & 511, right = (u + 1) & 511
+  const top = (v & 511) * 512, bottom = ((v + 1) & 511) * 512
+  const row0 = red[top + left]! * (1 - a) + red[top + right]! * a
+  const row1 = red[bottom + left]! * (1 - a) + red[bottom + right]! * a
+  return (row0 * (1 - b) + row1 * b) / 255 - .5
+}
+
+/** Match post.wgsl between the time lens and the photographic objective. */
+export function airSource(p: { x:number; y:number }, aspect: number, s: Settings, time: number) {
+  if (!s.shimmerAir || p.y <= s.shimmerLine - .32) return p
+  const clamp = (n: number) => Math.min(1, Math.max(0, n))
+  const h = clamp((p.y - s.shimmerLine + .32) / .36)
+  const strength = h * h * (3 - 2 * h) * s.shimmerAir * 1.7 / 1080
+  const x = p.x * aspect * 39 / s.shimmerSize, y = p.y * 17 / s.shimmerSize
+  const t = Math.fround(Math.fround(time) * Math.fround(s.shimmerRate))
+  const drift = .17 * Math.sin(1.5 * t + y)
+  const flow = airNoise(x + drift, y + t)
+  const fine = airNoise(x * 1.91 + drift * 2.43 + flow, y * 1.91 + t * 2.43 + flow)
+  return {
+    x: clamp(p.x + (flow + .41 * fine) * strength / aspect),
+    y: clamp(p.y + (.42 * flow - fine) * strength),
+  }
+}

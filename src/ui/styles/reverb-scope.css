@@ -5,13 +5,13 @@
   container-type: inline-size;
   min-width: 0;
   padding: 8px 12px;
-  color: #c2d5e0;
-  border: 2px solid #0a0d14;
+  color: #ffb29d;
+  border: 2px solid #54433d;
   border-radius: 5px;
   background:
-    linear-gradient(157deg, #d5efff0b 0 32%, transparent 32.5%),
-    linear-gradient(#08151d, #091321);
-  box-shadow: inset 0 3px 8px #0009, 0 1px 1px #e9faff4d;
+    linear-gradient(157deg, #ffcfb10e 0 32%, transparent 32.5%),
+    linear-gradient(#280d11, #170a0c);
+  box-shadow: inset 0 3px 8px #0009, 0 1px 1px #fff6d4;
   font: 12px/1.2 ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -24,21 +24,21 @@ footer,
   align-items: baseline;
   flex-wrap: wrap;
 }
-.impulse { color: #80f9da; }
-.extension { color: var(--amber); }
+.impulse { color: #ff6857; }
+.extension { color: #ffae62; }
 b {
   font-size: 14px;
   font-weight: 600;
   text-shadow: 0 0 10px color-mix(in srgb, currentColor 38%, transparent);
 }
-footer b { color: #ecf8ff; }
+footer b { color: #ff8d72; }
 .plot {
   position: relative;
-  border: 1px solid #729db34a;
+  border: 1px solid #ee6e544a;
   background:
-    linear-gradient(#afd6fd13 1px, transparent 1px) 0 0 / 100% calc(100% / 3),
-    linear-gradient(90deg, #afd6fd26 1px, transparent 1px) 0 0 / 25%,
-    linear-gradient(90deg, #afd6fd0b 1px, transparent 1px) 0 0 / 5%;
+    linear-gradient(#ff877913 1px, transparent 1px) 0 0 / 100% calc(100% / 3),
+    linear-gradient(90deg, #ff877926 1px, transparent 1px) 0 0 / 25%,
+    linear-gradient(90deg, #ff87790b 1px, transparent 1px) 0 0 / 5%;
 }
 svg {
   position: absolute;
@@ -58,11 +58,11 @@ path {
 }
 .bars { opacity: .4; }
 .outline { fill: url(#shade); stroke-width: 1.5; }
-.reflection { color: #e5d0ff; stroke-width: 3; }
+.reflection { color: #ffe8a6; stroke-width: 3; }
 .guide { stroke-width: 2; stroke-dasharray: 5 2; }
 .scale {
   font-size: 10px;
-  color: #b3c4cf;
+  color: #efa190;
 }
 @container (width < 260px) {
   header, footer { font-size: 11px; }

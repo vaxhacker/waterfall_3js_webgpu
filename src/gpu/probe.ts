@@ -257,7 +257,8 @@ export class PixelProbe {
       // The composited colour is full size. A/B previews and spatial
       // upscaling can put the active depth and object tags on a smaller grid.
       const { x, y } = tileAt(point, output)
-      const { x: dx, y: dy } = tileAt(point, depth)
+      const scenePoint = (p: ProbeRequest) => rig.scenePoint(p, s)
+      const { x: dx, y: dy } = tileAt(scenePoint(point), depth)
       const inv = rig.inverse.clone()
       const view = rig.camera.matrixWorldInverse.clone()
       const world = (z: number) =>
@@ -266,6 +267,7 @@ export class PixelProbe {
         )
       const eye = rig.camera.position.clone()
       const ray = world(1).sub(eye).normalize()
+      const inPicture = rig.inPicture(point.y)
       const surface = sim.pickPool(new Ray(eye, ray), s) ?? eye
       const distance = eye.distanceTo(surface)
       const ix = Math.round((surface.x / s.basin + 0.5) * grid.n)
@@ -302,7 +304,7 @@ export class PixelProbe {
       let size = headerBytes
       const points = alongRamp(point)
       const queueTiles = (texture: GPUTexture, source: Source) => points.map((p) => {
-        const bounds = tileAt(p, texture)
+        const bounds = tileAt(source === 'Scene' ? scenePoint(p) : p, texture)
         const offset = size
         const format = texture.format
         cmd.copyTextureToBuffer(
@@ -332,7 +334,7 @@ export class PixelProbe {
       const pos = pool ? surface : p
       // Resolve a picked nozzle against the same camera that supplied
       // the depth sample. Keep a little clearance for animated chop.
-      const river = point.commit && s.riverEnabled && !pool ? pickRiver(new Ray(eye, ray), s) : null
+      const river = inPicture && point.commit && s.riverEnabled && !pool ? pickRiver(new Ray(eye, ray), s) : null
       const dye = river && eye.distanceTo(river) <= eye.distanceTo(p) + .4
         ? dyeSource(s, river.x, river.z) : undefined
       const tag = Math.round(alpha)
@@ -408,11 +410,11 @@ export class PixelProbe {
         hex,
         ...(materials ? { materials } : {}),
         position,
-        ...(z < 0.999999 || pool
+        ...(inPicture && (z < 0.999999 || pool)
           ? {
               world: pos.toArray(),
               focalPlane: Math.min(35, Math.max(s.macroRatio ? .071 : .5, -pos.clone().applyMatrix4(view).z)),
-              closeup: macroPatch(pos.toArray(), eye.toArray()),
+              closeup: macroPatch(pos.toArray(), eye.toArray(), s),
             }
           : {}),
         ...(found ?? (water ? { audio: 'Falls' as const } : {})),

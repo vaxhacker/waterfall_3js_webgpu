@@ -103,9 +103,9 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   assert.equal(await sources.count(), 21)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 21 * 5)
-  assert.equal(await returns.getByRole('slider').count(), 2 * 3)
-  assert.equal(await master.getByRole('slider').count(), 1)
+  assert.equal(await sources.getByRole('slider').count(), 21 * 8)
+  assert.equal(await returns.getByRole('slider').count(), 2 * 6)
+  assert.equal(await master.getByRole('slider').count(), 5)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
   assert.equal(await desk.getByRole('combobox',{name:/^(Device|Channel)$/}).count(),0)
   const besideSearch = async () => {

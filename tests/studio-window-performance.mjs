@@ -1,4 +1,4 @@
-// node tests/studio-window-performance.mjs --background
+// npm run play -- --test --background --window-performance
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -210,6 +210,7 @@ try {
   await mixer.locator('eq-studio').waitFor({ state: 'attached' })
   await page.mouse.move(2, 2)
   await measure('Three + Mixer Master')
+  if (!process.argv.includes('--baseline')) await movingStack(app, measure)
   // Isolate composition. This override is diagnostic and lasts one row.
   const glass = (value) =>
     app.evaluate((el, value) => {
@@ -244,7 +245,8 @@ try {
       await el.updateComplete
       await new Promise(requestAnimationFrame)
       const panels = [...el.shadowRoot.querySelectorAll('studio-window')]
-      return getComputedStyle(panels.at(-1).shadowRoot.querySelector('.glass')).backdropFilter
+      const top = panels.find((pane) => pane.hasAttribute('front')) ?? panels.at(-1)
+      return getComputedStyle(top.shadowRoot.querySelector('.glass')).backdropFilter
     }, detail)
   for (const [blur, opacity] of [
     [44, 76],
@@ -255,19 +257,26 @@ try {
     await measure(`Stack ${blur}px ${opacity}%`)
   }
   await checkResume(app, page)
-  let opaque
+  let opaque, stack
   if (!process.argv.includes('--baseline')) {
     for (const name of ['Three + Mixer Master', 'All folded', 'Hidden by help', 'Forced preview tick']) {
       assert.equal(rows[name].sliders, 0, name)
       assert.equal(rows[name].strips, 0, name)
     }
+    for (const name of ['Three + Mixer Master', 'Forced preview tick']) {
+      for (const tag of ['sound-mixer', 'instrument-view', 'rhythm-studio', 'eq-studio', 'rack-add']) {
+        assert.equal(series[name].commits[tag] ?? 0, 0, name + ' committed ' + tag)
+      }
+    }
     assert.ok(rows['Three + Mixer audio routes'].sliders <= 1)
+    assert.ok(rows['Three + Mixer audio routes'].strips > 0)
+    stack = await checkStack(app, page, appearance)
     opaque = await checkGlass(app, page, appearance)
   } else await app.evaluate((el) => el.lab.audio.close())
   assert.deepEqual(errors, [])
   await writeFile(
     '.cache/studio-windows.json',
-    JSON.stringify({ chrome: browser.version(), renderer, compositing, drag, opaque, rows, series }, null, 2),
+    JSON.stringify({ chrome: browser.version(), renderer, compositing, drag, opaque, stack, rows, series }, null, 2),
   )
   console.table(rows)
 } finally {
@@ -352,7 +361,17 @@ async function checkGlass(app, page, appearance) {
   }
   const test = await capture('')
   const old = await capture('blur(44px) saturate(125%)')
-  const report = await app.evaluate(
+  const report = await comparePixels(app, test, old)
+  console.log('Opaque window pixels', report)
+  assert.ok(report.inside < 0.01 * report.total)
+  await frame.evaluate((el) => el.style.removeProperty('backdrop-filter'))
+  assert.equal(await appearance({ glassOpacity: 76, glassBlur: 0 }), 'none')
+  assert.match(await appearance({ glassOpacity: 76, glassBlur: 21 }), /^blur\(21px\) saturate\(/)
+  return report
+}
+
+async function comparePixels(app, test, old) {
+  return app.evaluate(
     async (_, pictures) => {
       const [a, b] = await Promise.all(
         pictures.map(async (src) => {
@@ -369,26 +388,127 @@ async function checkGlass(app, page, appearance) {
       let changed = 0,
         inside = 0,
         total = 0,
+        squared = 0,
         max = 0
       for (let i = 0; i < a.data.length; i += 4) {
         const x = (i / 4) % a.width,
           y = Math.floor(i / 4 / a.width)
         const delta = Math.max(...[0, 1, 2].map((k) => Math.abs(a.data[i + k] - b.data[i + k])))
         if (delta) changed++
+        for (let k = i; k < i + 3; k++) squared += (a.data[k] - b.data[k]) ** 2
         if (x >= 20 && x < a.width - 20 && y >= 20 && y < a.height - 20) {
           total++
           if (delta) inside++
           max = Math.max(max, delta)
         }
       }
-      return { pixels: a.width * a.height, changed, inside, total, max }
+      const pixels = a.width * a.height
+      return { pixels, changed, inside, total, max, rmse: Math.sqrt(squared / (3 * pixels)) }
     },
     [test, old],
   )
-  console.log('Opaque window pixels', report)
-  assert.ok(report.inside < 0.01 * report.total)
-  await frame.evaluate((el) => el.style.removeProperty('backdrop-filter'))
-  assert.equal(await appearance({ glassOpacity: 76, glassBlur: 0 }), 'none')
-  assert.match(await appearance({ glassOpacity: 76, glassBlur: 21 }), /^blur\(21px\) saturate\(/)
+}
+
+// Restore the original four filters and their polls on this same page.
+// No browser flags, production switch, change in settings or remount.
+async function referenceStack(app, reference) {
+  return app.evaluate(async (el, reference) => {
+    const panes = el.shadowRoot.querySelectorAll('studio-window.instrument')
+    for (const pane of panes) {
+      pane.toggleAttribute('covered', !reference)
+      pane.dispatchEvent(new Event('coveragechange'))
+    }
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  }, reference)
+}
+
+async function movingStack(app, measure) {
+  await app.evaluate((el) => {
+    const { canvas } = el
+    canvas.width = 1440
+    canvas.height = 900
+    const ctx = canvas.getContext('2d')
+    function draw(time) {
+      ctx.fillStyle = 'hsl(' + time / 15 + ' 94% 50%)'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = '#aaa'
+      for (let i = 0; i < canvas.width; i += 60) ctx.fillRect(i + (time / 15) % 60, 0, 30, canvas.height)
+      el.moving = requestAnimationFrame(draw)
+    }
+    el.moving = requestAnimationFrame(draw)
+  })
+  const covered = app.locator('studio-window[covered]')
+  assert.equal(await covered.count(), 3)
+  await referenceStack(app, true)
+  await measure('Moving canvas reference')
+  assert.equal(await covered.count(), 0)
+  await referenceStack(app, false)
+  await measure('Moving canvas')
+  assert.equal(await covered.count(), 3)
+  await app.evaluate((el) => {
+    cancelAnimationFrame(el.moving)
+    el.canvas.getContext('2d').clearRect(0, 0, el.canvas.width, el.canvas.height)
+  })
+}
+
+async function checkStack(app, page, appearance) {
+  // Freeze the clocks and keep the photographed pixels outside the probe
+  // for moving canvas cost. Highlight fine lines through the glass.
+  await app.evaluate(async (el) => {
+    el.lab.sim.paused = true
+    el.lab.audio.close()
+    el.canvas.style.background = 'repeating-linear-gradient(36deg,#18d 0 15px,#fd5 15px 30px)'
+    await el.showStudio('mixer')
+    // Do not let the delayed handle tooltip appear between captures.
+    el.shadowRoot.activeElement?.shadowRoot?.activeElement?.blur()
+  })
+  const covered = async () =>
+    app.evaluate(async (el) => {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const panes = Array.from(el.shadowRoot.querySelectorAll('studio-window'))
+      return panes.filter((pane) => pane.hasAttribute('covered')).map((pane) => pane.id).sort()
+    })
+  await page.mouse.move(2, 2)
+  await appearance({ glassBlur: 21, glassOpacity: 76 })
+  const behind = ['agate', 'drums', 'synth']
+  assert.deepEqual(await covered(), behind)
+  const mixer = app.locator('studio-window#mixer')
+  const agate = app.locator('studio-window#agate')
+  const filter = (pane) => pane.evaluate((win) => getComputedStyle(win.shadowRoot.querySelector('.glass')).backdropFilter)
+  assert.match(await filter(mixer), /^blur\(21px\) saturate\(/)
+  assert.equal(await filter(agate), 'none')
+  const capture = async (path) => (await page.screenshot({ path, animations: 'disabled' })).toString('base64')
+  const test = await capture('.cache/stack-frozen.png')
+  await referenceStack(app, true)
+  const old = await capture('.cache/stack-reference.png')
+  await referenceStack(app, false)
+  const report = await comparePixels(app, test, old)
+  console.log('Stack pixels', report)
+  assert.ok(report.rmse < 1, 'Unexpected change through glass')
+  await agate.evaluate((pane) => { pane.style.left = '20px' })
+  assert.deepEqual(await covered(), ['drums', 'synth'])
+  assert.match(await filter(agate), /^blur\(21px\) saturate\(/)
+  await agate.evaluate((pane) => pane.style.removeProperty('left'))
+  await mixer.evaluate((pane) => { pane.folded = true })
+  assert.deepEqual(await covered(), ['agate', 'synth'])
+  await mixer.evaluate((pane) => { pane.folded = false })
+  assert.deepEqual(await covered(), behind)
+  await appearance({ glassOpacity: 52 })
+  assert.deepEqual(await covered(), [])
+  await appearance({ glassOpacity: 76, glassBlur: 6 })
+  assert.deepEqual(await covered(), [])
+  await appearance({ glassBlur: 21 })
+  assert.deepEqual(await covered(), behind)
+  await app.evaluate(async (el) => el.openInstrument('agate'))
+  assert.deepEqual(await covered(), ['drums', 'synth'])
+  await app.evaluate((el) => {
+    el.apps = new Set(['drums'])
+    el.mixerOpen = false
+    el.requestUpdate()
+  })
+  assert.deepEqual(await covered(), [])
+  assert.match(await filter(app.locator('studio-window#drums')), /^blur\(21px\) saturate\(/)
   return report
 }

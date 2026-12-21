@@ -1,3 +1,4 @@
+import { infinityTour } from './infinity-tour'
 import { neonTour } from './neon-tour'
 import { manchester } from './manchester'
 import { livingScore } from './living-score'
@@ -90,4 +91,5 @@ export const reels = [
   { name: 'Prisms of Winter', scenes: prismsOfWinter },
   { name: 'Neon Current', scenes: neonTour },
   { name: 'Future Sound of Manchester', scenes: manchester },
+  { name: '∞', scenes: infinityTour },
 ]

@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+
+// Real controls from the three editors of the Drone bus. Never open an
+// AudioContext here. All navigation and model previews must be silent.
+export async function checkAnalogUI(page) {
+  await page.evaluate(() => {
+    const host = document.createElement('div')
+    host.id = 'analog-ui'
+    host.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:999;background:#10191d;color:white;padding:6px'
+    const desk = document.createElement('sound-mixer')
+    const makeApp = app => Object.assign(document.createElement('instrument-view'), {
+      app, standalone:true, playing:false, audible:false, readTime:()=>0,
+    })
+    const editors = [desk,makeApp('drone'),makeApp('brin')]
+    let state = {...window.model.defaults,effectChains:{Drone:[]}}
+    host.writes=0
+    host.apply = (patch) => {
+      state = {...state,...patch}
+      for (const el of editors) el.settings = el.base = state
+    }
+    host.addEventListener('tune', event => { host.writes++; host.apply(event.detail) })
+    host.apply({})
+    host.append(...editors)
+    document.body.append(host)
+  })
+  const bench = page.locator('#analog-ui')
+  const mixer = bench.locator('sound-mixer')
+  const strip = mixer.locator('mix-strip[track="Drone"]')
+  const app = bench.locator(':scope > instrument-view').first()
+  const horizontal = app.locator('mix-strip')
+  const shared = bench.locator(':scope > instrument-view').last().locator('mix-strip')
+  const dial = (el,field) => el.locator(`[data-setting="audioToneDrone${field}"]`)
+  const mix = (el,field) => el.locator(`[data-setting="audioMixDrone${field}"]`)
+  const writes = () => bench.evaluate(el=>el.writes)
+  try {
+    assert.equal(await mixer.locator('mix-strip').count(),24)
+    assert.equal(await mixer.locator('strip-tone').count(),24)
+    assert.equal(await app.locator('rack-device').count(),0)
+    assert.equal(await strip.locator('stereo-meter').count(),1)
+    assert.equal(await horizontal.locator('stereo-meter').count(),1)
+    assert.equal(await horizontal.getByRole('meter').first().getAttribute('aria-valuenow'),'-60.0')
+    assert.equal(await horizontal.locator('audio-fader').count(),4)
+    const picker = dial(strip,'Model')
+    await picker.click()
+    const options = strip.getByRole('option')
+    assert.equal(await options.locator('svg').count(),4)
+    await options.nth(1).hover()
+    await strip.locator('app-preview .screen[inert] polyline').waitFor()
+    await page.screenshot({path:'.cache/analog-models.png'})
+    await picker.press('Escape')
+    assert.equal(await writes(),0)
+    await picker.press('ArrowDown')
+    await picker.press('p')
+    await picker.press('Enter')
+    assert.equal(await writes(),1)
+    for (const bar of [strip,horizontal,shared]) {
+      assert.equal(await dial(bar,'Model').innerText(),'Passive')
+      assert.equal(await bar.locator('strip-tone .plate').getAttribute('data-model'),'Passive')
+    }
+    await dial(horizontal,'Low').press('End')
+    await dial(shared,'Mid').press('Home')
+    await dial(strip,'High').press('ArrowUp')
+    await dial(horizontal,'Hz').press('End')
+    await shared.locator('[data-knob="Hz"] precise-value button').click()
+    await shared.locator('[data-knob="Hz"] precise-value input').fill('1760')
+    await shared.locator('[data-knob="Hz"] precise-value input').press('Enter')
+    await dial(strip,'Bypass').click()
+    for (const [i,field] of ['Pan','TapeA','TapeB','Dry'].entries()) {
+      await mix(i%2 ? horizontal : strip,field).press(i%2?'End':'Home')
+    }
+    await mix(strip,'Mute').click()
+    await mix(shared,'Solo').click()
+    for (const bar of [strip,horizontal,shared]) {
+      assert.equal(await dial(bar,'Low').inputValue(),'9')
+      assert.equal(await dial(bar,'Mid').inputValue(),'-9')
+      assert.equal(await dial(bar,'High').inputValue(),'0.1')
+      assert.equal(await dial(bar,'Hz').getAttribute('aria-valuetext'),'1760 Hz')
+      assert.equal(await dial(bar,'Bypass').getAttribute('aria-pressed'),'false')
+      for (const [key,value] of Object.entries({Pan:-100,TapeA:6,TapeB:-60,Dry:6}))
+        assert.equal(await mix(bar,key).inputValue(),String(value))
+      for (const key of ['Mute','Solo']) assert.equal(await mix(bar,key).getAttribute('aria-pressed'),'true')
+    }
+    assert.equal(await app.locator('rack-device').count(),0)
+    assert.equal(await mixer.evaluate(el=>el.settings.audioToneFallsModel),0)
+    await dial(shared,'Bypass').click()
+    // Automation updates live readings only. The authored state must survive.
+    await mixer.evaluate(el=>el.settings={...el.base,audioToneDroneHigh:-2.3})
+    assert.equal(await dial(strip,'High').inputValue(),'-2.3')
+    assert.equal(await mixer.evaluate(el=>el.base.audioToneDroneHigh),0.1)
+    await strip.locator('.owner').click()
+    await mixer.getByRole('button',{name:'Reset Drone strip'}).click()
+    assert.equal(await dial(shared,'Low').inputValue(),'0')
+    assert.equal(await dial(horizontal,'Model').innerText(),'Clean')
+    await mixer.getByRole('button',{name:'Undo change'}).click()
+    assert.equal(await dial(horizontal,'Model').innerText(),'Passive')
+
+    await bench.evaluate(el => el.apply({
+      audioMixDroneSolo:0,audioMixDroneMute:0,audioMixDroneDry:-3.2,audioMixDronePan:18,
+      audioToneDroneLow:3.5,audioToneDroneMid:-2.6,audioToneDroneHigh:1.7,audioMixDroneTapeA:-18,
+      audioToneFallsModel:1,audioToneFieldModel:2,audioToneBirdsModel:3,
+    }))
+    await mixer.locator('.chain-title').click()
+    await page.setViewportSize({width:1190,height:880})
+    await mixer.screenshot({path:'.cache/analog-mixer.png'})
+    await mixer.evaluate(el=>el.style.display='none')
+    await bench.locator(':scope > instrument-view').last().evaluate(el=>el.style.display='none')
+    const measures=[]
+    for (const [width,zoom] of [[920,1],[710,1],[650,1],[420,1],[390,1],[320,1],[560,2],[1024,1.5]]) {
+      await page.setViewportSize({width,height:790})
+      await bench.evaluate((el,zoom)=>el.style.zoom=zoom, zoom)
+      await horizontal.evaluate(el=>el.scrollIntoView({block:'center'}))
+      const metrics = await horizontal.evaluate(el => {
+        const tone = el.shadowRoot.querySelector('strip-tone')
+        const row = tone.shadowRoot.querySelector('.plate')
+        const trigger = tone.shadowRoot.querySelector('face-picker').shadowRoot.querySelector('button span')
+        const width = el.clientWidth, height = el.clientHeight
+        const overflow = Math.max(...[el,tone,row,trigger].map(el=>el.scrollWidth-el.clientWidth))
+        return {width,height,overflow}
+      })
+      measures.push({zoom,...metrics})
+      assert.ok(metrics.overflow<=2,JSON.stringify(measures))
+      if ([920,320].includes(width)) await page.screenshot({path:`.cache/analog-app-${width}.png`})
+    }
+    console.log('Analog strip · two linked apps, mixer, silent previews and layouts',measures)
+  } finally {
+    await bench.evaluate(el=>el.remove())
+    await page.setViewportSize({width:1200,height:800})
+  }
+}

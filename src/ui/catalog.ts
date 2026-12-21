@@ -1,3 +1,4 @@
+import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
 import { legacyColorKey } from '../sim/material-edits'
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
 import { isPrintKey } from '../sim/print-curve'
@@ -54,6 +55,8 @@ import { textureTerms } from '../sim/texture-programs'
 
 // Share control definitions across tabs, search results and pinned settings.
 export const choices = {
+  lensProfile: ['Lens profile', lensProfiles],
+  opticalFilter: ['Optical filter', opticalFilters],
   paletteWeave: ['Dither pattern', inkWeaves],
   paletteAxis: ['Palette source', paletteAxes],
   path: ['Camera path', paths],
@@ -106,6 +109,9 @@ export const switches = {
   resortEnabled: 'Swimming pool',
   filmBypass: 'Bypass Darkroom',
   followFocus: 'Follow waterfall',
+  opticsBypass: 'Bypass added optics',
+  profileBypass: 'Bypass lens profile',
+  filterBypass: 'Bypass optical filter',
   chainCompress: 'Compress external input',
   altar: 'Stone altar',
   fire: 'Campfire',
@@ -194,6 +200,9 @@ const synonyms: Partial<Record<Field, string>> = {
   followFocus: 'autofocus automatic focus af tracking target lock follow waterfall',
   focus: 'manual focus distance pick once',
   lensMm: 'camera zoom prime wide angle telephoto',
+  lensProfile: 'interchangeable lenses objective wide angle portrait macro telephoto',
+  opticalFilter: 'photographic filters neutral density graduated nd polariser polarizer cpl amber warming cooling blue glass',
+  lensCharacter: 'barrel pincushion vignetting corner shading falloff distortion',
   fStop: 'iris aperture f stop diaphragm',
   aperture: 'depth of field defocus dof blur',
   sundogs: 'double sun dogs mock suns parhelia parhelion ice crystals',

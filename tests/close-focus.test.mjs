@@ -59,6 +59,11 @@ test('focus travel, rail, compensation and effective f-number are independent an
 test('the lens follows the probed world point, accepts a second focus pick, then allows pan and zoom', () => {
   const patch = m.macroPatch([1, 2, -1], [4, 4, 6])
   assert.ok(patch)
+  const fitted = { ...base, lensMm: 55, lensProfile: '17 mm Ultra wide' }
+  const picked = { ...fitted, ...m.macroPatch([1, 2, -1], [4, 4, 6], fitted) }
+  assert.equal(picked.lensProfile, '100 mm Macro')
+  assert.equal(picked.lensMm, 55)
+  close(m.focusDistance(picked, 0), .9)
   const s = m.validateSettings({ ...base, ...patch })
   const rig = new m.CameraRig()
   rig.frame(s)

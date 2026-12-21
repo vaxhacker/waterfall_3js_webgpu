@@ -5,16 +5,19 @@ export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[
 export const emptyChains: EffectChains = Object.freeze({})
 export const masterEffects = ['Tape', 'EQ', 'Glue', 'Converter'] as const
 export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
+const masterChoices = [...masterEffects, 'Reverb'] as const
+const channelChoices = [...channelEffects, 'Reverb'] as const
 
 // Fixed instruments, the two return generators and the safety limiter
 // are outside the reorderable part of a chain. An absent entry preserves
 // the original wiring of a scene. An explicit [] is a clean strip.
 export function availableEffects(id: TrackId): readonly RackEffect[] {
-  return id === 'Master' ? masterEffects : channelEffects
+  return id === 'Master' ? masterChoices : channelChoices
 }
 
 export function effectOrder(s: object, id: TrackId): readonly RackEffect[] {
-  return (s as { effectChains?: EffectChains }).effectChains?.[id] ?? availableEffects(id)
+  return (s as { effectChains?: EffectChains }).effectChains?.[id] ??
+    (id === 'Master' ? masterEffects : channelEffects)
 }
 
 const tracks = new Set<string>(['Master', ...channelIds])

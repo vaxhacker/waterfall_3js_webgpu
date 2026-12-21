@@ -292,7 +292,10 @@ try {
     ),
   )
   await (await import('./light-panel.mjs')).checkLightPanel(page)
+  await (await import('./infinity-device.mjs')).checkInfinity(page)
+  await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
+  await (await import('./analog-ui.mjs')).checkAnalogUI(page)
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
   await (await import('./return-devices.mjs')).checkReturnDevices(page)
   await (await import('./converter-device.mjs')).checkConverter(page)
@@ -559,7 +562,12 @@ try {
     mixer.settings={...inspector.settings,audioWander:10,audioArea:30}
     // This pass enumerates every effect, including those absent from the first preset.
     const allEffects = Object.fromEntries(['Master', ...window.model.channelIds].map(track=>[track, window.model.editors(track).filter(d =>
-        ['EQ','Tape','Glue','Converter'].includes(d))]))
+        ['EQ','Tape','Glue','Converter','Reverb'].includes(d))]))
+    for (const track of Object.keys(allEffects)) {
+      const keys = window.model.deviceKeys(track)
+      mixer.settings[keys.audioArea] = 35
+      mixer.settings[keys.audioWander] = 3
+    }
     mixer.settings.effectChains = allEffects
     document.body.append(mixer)
     await mixer.updateComplete
@@ -591,7 +599,9 @@ try {
         }
       }
       const controls=[...strip.shadowRoot.querySelectorAll('audio-fader')].map(el=>el.shadowRoot.querySelector('input'))
-      controls.push(...strip.shadowRoot.querySelectorAll('[data-setting]'))
+      const tone=strip.shadowRoot.querySelector('strip-tone').shadowRoot
+      controls.push(...strip.shadowRoot.querySelectorAll('[data-setting]'),
+        ...tone.querySelectorAll('[data-setting]'),tone.querySelector('face-picker').shadowRoot.querySelector('[data-setting]'))
       for(const control of controls){
         control.focus()
         await mixer.updateComplete
@@ -601,7 +611,7 @@ try {
           mapped.add(route.param)
       }
     }
-    for(const key of ['audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioResponse','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom']){
+    for(const key of ['audioToneBirdsModel','audioToneTapeAHz','audioToneMasterBypass','audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioResponse','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom','audioFxBirdsReverbMix','audioFxBirdsWanderRate','audioFxMasterEchoLeft','audioFxTapeBRoom','audioFxTapeBReverbBypass']){
       if(!await mixer.reveal(key))issues.push('Jump to '+key)
     }
     mixer.remove()

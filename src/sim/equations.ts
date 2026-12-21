@@ -13,7 +13,7 @@ import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
 import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
 import { fraction, shareOf } from './liquid-mix'
-import { lensExposure, angleOfView } from './lens'
+import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
 import { whirlField } from './whirlpool'
 import { grainRestitution } from './sand'
 import { pourRate } from './pour'
@@ -503,7 +503,7 @@ export function equations(
   fire('Moisture after 1 s', '100 exp(−k · 1 s)', 100 * 2 ** (-1 / s.fireDrying), '%')
   optics(
     'Focal length',
-    s.lensMm > 0 ? 'f = lens setting' : 'f = sensor / (2 tan(FOV / 2))',
+    activeProfile(s) !== 'Original' ? 'f = ' + s.lensProfile : s.lensMm > 0 ? 'f = lens setting' : 'f = sensor / (2 tan(FOV / 2))',
     focalLength(s),
     'mm',
   )
@@ -694,7 +694,8 @@ export function equations(
   lens('Gray output at 0 EV', '(1 − mix) S + mix T · 18% gray', 100 * grayResponse(curve, 0), '%')
   lens('Gray output at +3 EV', '(1 − mix) S + mix T · 8× gray', 100 * grayResponse(curve, 3), '%')
   lens('Curve color at +5 EV', '2^(−bleach · max(0, 5 − start)²)', 100 * highlightChroma(s, 5), '%')
-  lens('Lens exposure', 'EV − ND + link log₂(125t (2.8/N)²)', lensExposure(s), 'EV')
+  const glassLoss = activeFilter(s) === 'Circular polarizer' ? ' − 1.5 · strength' : ''
+  lens('Lens exposure', 'EV − ND + link log₂(125t (2.8/N)²)' + glassLoss, lensExposure(s), 'EV')
   lens('Exposure gain', '2ᴱⱽ · ISO / 100', (2 ** lensExposure(s) * s.iso) / 100, '×')
   lens(
     'Trail retention at 60 Hz',

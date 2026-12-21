@@ -118,3 +118,53 @@ app-preview {
 @media(forced-colors:active){
   [role="option"][data-active] { outline:2px solid Highlight;outline-offset:-2px }
 }
+button[data-illustrated] {
+  min-block-size: 48px;
+  padding: 2px 8px 2px 4px;
+  gap: 6px;
+  box-shadow: inset 0 2px 4px #050604, 0 1px #f3ecd02b;
+  font: 600 13px/1.2 var(--desk-font, system-ui);
+  text-align: start;
+}
+button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; }
+button[data-illustrated] svg:first-child {
+  width: min(30%, 63px);
+  height: 41px;
+  stroke: none;
+  fill: initial;
+}
+#picker[data-illustrated] {
+  inline-size: min(366px, 100dvw - 12px);
+  color: var(--silver-ink);
+  background: linear-gradient(120deg, #353835, #111311);
+}
+[data-illustrated] [role="option"] {
+  position: relative;
+  display: grid;
+  grid-template-columns: min(24%, 79px) minmax(0, 1fr) min(24%, 80px);
+  gap: 9px;
+  min-height: 58px;
+  padding: 4px 6px 4px 19px;
+  border-bottom: 1px solid #ffffff1a;
+  font: 600 13px/1.35 var(--desk-font, system-ui);
+}
+[data-illustrated] [role="option"] svg { width: 100%; max-width: none; height: auto; }
+[data-illustrated] [role="option"][aria-selected=true]::before {
+  content: '✓';
+  position: absolute;
+  left: 6px;
+  color: var(--aqua);
+}
+[data-illustrated] .swatch {
+  aspect-ratio: 16/9;
+  border-radius: 2px;
+  background: url('preview.webp') 36% 72% / var(--crop) auto, linear-gradient(120deg,#3e502e,#a8cfc7,#277677);
+  box-shadow: 0 0 0 1px #050605;
+}
+[data-illustrated] .swatch::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--plate);
+  mix-blend-mode: multiply;
+}

@@ -2,7 +2,7 @@ import { chainDefaults, type ChainSettings } from './sidechain-design'
 import { analysisGraph, ChainFollower, InputCheck } from './input-detector'
 import { InputSource, type Source, type Request } from './input-source'
 export { ChainFollower, follow } from './input-detector'
-import { areaResponse, type AreaListener, type AreaResponse } from './environmental-acoustics'
+import { areaResponse, needsArea, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
 import type { Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
@@ -128,7 +128,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.listener = listener
     this.frame = s
     this.area =
-      s.audioArea > 0 || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
+      needsArea(s) || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
         ? areaResponse(s, sim.terrain, listener)
         : undefined
   }

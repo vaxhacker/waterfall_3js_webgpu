@@ -120,3 +120,5 @@
   border: 0;
 }
 .input-link:hover { text-decoration: underline; }
+
+:host { display: var(--rack-context, revert); }

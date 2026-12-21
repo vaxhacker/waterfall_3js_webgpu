@@ -1,21 +1,21 @@
 import { sourceIcon } from './app-activity'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
-import type { Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
+import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
 import './mix-strip'
 import rackStyles from './styles/app-rack.css'
-import { SettingsPanel } from './fields'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import './droplets'
 import './orrery'
 import './interface-studio'
 import './break-editor'
+import './infinity'
 import './rhythm'
 import './skybox'
 import './saver-studio'
@@ -83,6 +83,7 @@ const elements = {
   crickets: literal`mushikago-studio`,
   droplets: literal`droplet-studio`,
   drums: literal`break-editor`,
+  infinity: literal`infinity-looper`,
   agate: literal`rhythm-studio`,
   carrier: literal`carrier-studio`,
   steel: literal`steel-pan`,
@@ -95,7 +96,7 @@ const elements = {
 
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
-export class InstrumentView extends SettingsPanel {
+export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     sceneName: {}, standalone: {type:Boolean}, showStrip:{state:true}, app: {},
     base: { attribute: false },
@@ -112,9 +113,8 @@ export class InstrumentView extends SettingsPanel {
   private readonly effects = new EffectRack(this)
   declare sceneName?: string
   declare standalone?: boolean
-  declare private showStrip?: boolean
+  declare private showStrip: boolean
   declare app: InstrumentId
-  declare base?: Settings
   declare audio: FallsAudio
   declare playing: boolean
   declare audible: boolean
@@ -126,6 +126,7 @@ export class InstrumentView extends SettingsPanel {
 
   constructor() {
     super()
+    this.showStrip=true
     new PinController(this)
   }
 
@@ -141,10 +142,14 @@ export class InstrumentView extends SettingsPanel {
     if (this.playing && this.audible && voice)
       this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
   }
+  protected override get audioOnly() {
+    return !!this.spec.bus
+  }
   protected override render() {
     const track=this.spec.bus
     if(!this.standalone || !track) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
+      ${this.instrument()}
       <div class="routing">
         <button type="button" aria-controls="strip" aria-expanded=${!!this.showStrip}
           @click=${()=>this.showStrip=!this.showStrip}>
@@ -152,11 +157,11 @@ export class InstrumentView extends SettingsPanel {
         </button>
         ${this.effects.add(track)}
       </div>
-      <mix-strip horizontal id="strip" ?hidden=${!this.showStrip} .settings=${this.settings} .base=${this.base}
+      <mix-strip horizontal id="strip" role="group" aria-label=${trackName(track)+' channel'}
+        .scene=${this.sceneName} .sampleRate=${this.audio?.sampleRate} ?hidden=${!this.showStrip} .settings=${this.settings} .base=${this.base}
         .track=${track} .reader=${this.showStrip && this.audible ? this.audio?.meterLevels : undefined}
         .playback=${this.audible} .paused=${!this.playing}></mix-strip>
-      ${this.instrument()}
-      ${this.effects.render(track, this.playing && this.audible, this.audio?.sampleRate)}
+      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing)}
     </section>`
   }
   private instrument() {

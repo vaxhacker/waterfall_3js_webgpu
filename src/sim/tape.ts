@@ -37,7 +37,7 @@ export function tapeRack(
     balance.connect(output).connect(sum)
     const head = gain(1)
     const effect = returnStage(id, input, head, library)
-    const insert = createInsert(id, head, balance, readKey, input)
+    const insert = createInsert(id, head, balance, readKey, input, library)
     const level = auxKey(id, 'Level'),
       mute = auxKey(id, 'Mute'),
       solo = auxKey(id, 'Solo')
@@ -45,7 +45,7 @@ export function tapeRack(
     function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number, area?: AreaResponse) {
       const open = routed && s[mute] < 0.5 && (!exclusive || s[solo] >= 0.5) && s[level] > -60
       const wet = effect.update(s, open, area)
-      insert.update(s, wait, open, open && !wet)
+      insert.update(s, wait, open, open && !wet, area)
       adjust(output.gain, open ? busGain(s[level]) : 0)
       adjust(balance.pan, s[position] / 100)
     }
@@ -56,6 +56,7 @@ export function tapeRack(
     b = createReturn('TapeB')
   let idle: (() => void) | undefined
   return {
+    library,
     a,
     b,
     solo: (s: TapeDesign) => s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5,
@@ -71,7 +72,7 @@ export function tapeRack(
     },
     read: (id: TapeId) => id === 'Tape' ? master?.meter : (id === 'TapeA' ? a : b).insert.tape,
     get ready() {
-      return Promise.all([master?.ready, a.insert.ready, b.insert.ready, a.effect.ready])
+      return Promise.all([master?.ready, a.insert.ready, b.insert.ready, a.effect.ready, b.effect.ready])
     },
     silence(onIdle?: () => void) {
       if ('startRendering' in nodes.ctx || idle !== undefined) return

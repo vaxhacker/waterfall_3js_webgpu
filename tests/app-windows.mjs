@@ -20,6 +20,7 @@ export const apps = {
   chant: 'chant-studio',
   grains: 'grain-studio',
   drums: 'break-editor',
+  infinity: 'infinity-looper',
   agate: 'rhythm-studio',
   orrery: 'orrery-studio',
   skybox: 'skybox-studio',

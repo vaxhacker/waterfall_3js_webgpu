@@ -1,5 +1,6 @@
 import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
-import { angleOfView, focalLength } from './lens'
+import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lensSource, magnifierSource } from './lens'
+import { airSource } from './optics'
 import { railDistance } from './close-focus'
 import type { Terrain } from './terrain'
 import type { Settings } from './settings'
@@ -84,6 +85,9 @@ export class CameraRig {
   readonly inverse = new Matrix4()
   readonly reflected = new Matrix4()
   private basin = 24
+  private picture: Settings | undefined
+  inspectingMask = false
+  pictureTime = 0
   private framedDistance = 14.4
   private viewDistance = 14.4
   private readonly picker = new Raycaster()
@@ -264,8 +268,10 @@ export class CameraRig {
   update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
+    this.picture = s
+    this.inspectingMask = false
     camera.aspect = aspect
-    camera.fov = s && (s.lensMm || s.macroRatio) ? angleOfView(s) : fov
+    camera.fov = s && (s.lensMm || s.macroRatio || activeProfile(s) !== 'Original') ? angleOfView(s) : fov
     this.viewDistance = s?.macroRatio ? railDistance(s, focalLength(s), r, r / this.framedDistance) : r
     const path = this.auto ? 'Manual' : s?.path
     const t = this.clock
@@ -351,7 +357,22 @@ export class CameraRig {
     return next
   }
 
-  pick(x: number, y: number, aboveWater?: (ray: Ray) => Vector3 | null) {
+  /** One inverse map for the pointer tools and every stop on a Probe ramp.
+   * Read the final projection here so match-cut shifts are included. */
+  scenePoint(p: { x: number; y: number }, s = this.picture) {
+    if (!s || this.inspectingMask) return p
+    const film = magnifierSource(p, this.camera.aspect, s)
+    const uv = airSource(film, this.camera.aspect, s, this.pictureTime)
+    const { bend } = lensCharacter(s)
+    return bend ? lensSource(uv, lensFrame(this.camera, bend)) : uv
+  }
+
+  inPicture(y: number) {
+    return this.inspectingMask || !this.picture?.bars || Math.abs(y - .5) <= .394
+  }
+
+  pick(u: number, v: number, aboveWater?: (ray: Ray) => Vector3 | null) {
+    const { x, y } = this.scenePoint({ x: u, y: v })
     this.picker.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera)
     const target = aboveWater?.(this.picker.ray)
     if (target) return target

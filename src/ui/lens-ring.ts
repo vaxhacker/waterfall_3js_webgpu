@@ -6,12 +6,13 @@ import { emit } from './events'
 const marks = {
   fStop: [0.7, 0.95, 1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22],
   lensMm: [0, 4, 8, 14, 20, 28, 35, 50, 70, 100, 135, 200, 300, 400],
+  lensZoom: [80, 90, 100, 112, 125, 140, 160, 180, 200],
   focus: [0.5, 1, 1.5, 2, 3, 5, 8, 12, 16, 20, 27, 35],
   macroFocus: [-600, -500, -400, -300, -200, -100, -50, 0, 50, 100, 200, 300, 400, 500, 600],
 }
 export type Ring = keyof typeof marks
-const pitch = { fStop: 78, lensMm: 108, focus: 111, macroFocus: 0.65 }
-const origin = { fStop: 0, lensMm: 10, focus: 0.5, macroFocus: 0 }
+const pitch = { fStop: 78, lensMm: 108, lensZoom: 280, focus: 111, macroFocus: 0.65 }
+const origin = { fStop: 0, lensMm: 10, lensZoom: 0, focus: 0.5, macroFocus: 0 }
 const position = (key: Ring, x: number) =>
   pitch[key] * (key === 'macroFocus' ? x : Math.log2(x + origin[key]))
 const valueAt = (key: Ring, x: number) =>
@@ -57,12 +58,12 @@ export class LensRing {
     if (event.type === 'pointercancel' || event.type === 'keydown')
       emit(event.currentTarget as Element, 'tune', restore)
   }
-  render(key: Ring, value: number, live: number, text: string, note: string, follows: boolean) {
+  render(key: Ring, value: number, live: number, text: string, note: string, follows: boolean, undo?: Partial<Settings>) {
     const [label, min, max, step] = controls[key]
     const help = `${note}${advice[key]} Drag right or up to increase. Shift adjusts finely. Double-click to reset.`
     const offset = position(key, live)
     const manual = (key === 'lensMm' && !value) || follows ? live : value
-    const restore: Partial<Settings> = { [key]: value }
+    const restore: Partial<Settings> = undo ?? { [key]: value }
     if (follows) restore.followFocus = true
     return html`<div class="ring">
       <div class="scale" aria-hidden="true" style="transform:translateX(${-offset}px)">

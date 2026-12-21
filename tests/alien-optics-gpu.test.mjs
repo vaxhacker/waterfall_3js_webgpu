@@ -16,13 +16,14 @@ const near = (v, expected, tolerance = 0.00001) =>
 
 // Read back actual shader results at known angular coordinates. Use the
 // command audit only to supply the app's actual pipeline sources and uniforms.
-async function sweep(passName, body, rows, examine, { grain = false } = {}) {
+async function sweep(passName, body, rows, examine, { grain = false, time = 0 } = {}) {
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
   const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals
   const gpu = create([])
   const device = await (await gpu.requestAdapter()).requestDevice()
   const { renderer, device: audit, rig, sim, maps, output } = setup(m.defaults)
   try {
+    sim.time = time
     const module = device.createShaderModule({
       code: `${renderer.p[passName].vertex.module.code}
         @group(0) @binding(22) var<storage, read_write> result:array<vec4f>;
@@ -46,14 +47,19 @@ async function sweep(passName, body, rows, examine, { grain = false } = {}) {
     ]
     if (grain) {
       // A constant grain map makes the ring transmission deterministic.
+      const textured = grain === 'film'
       const tex = device.createTexture({
-        size: [1, 1],
+        size: textured ? [512, 512] : [1, 1],
         format: 'rgba8unorm',
-        usage: globals.GPUTextureUsage.TEXTURE_BINDING,
+        usage: globals.GPUTextureUsage.TEXTURE_BINDING | globals.GPUTextureUsage.COPY_DST,
       })
+      if (textured) device.queue.writeTexture({ texture: tex }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])
+      const sampler = textured ? {
+        minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat',
+      } : {}
       entries.push(
         { binding: 1, resource: tex.createView() },
-        { binding: 2, resource: device.createSampler() },
+        { binding: 2, resource: device.createSampler(sampler) },
       )
     }
     const group = device.createBindGroup({
@@ -316,3 +322,66 @@ if (process.env.CASCADE_DAWN)
           }
         },
       ))
+
+if (process.env.CASCADE_DAWN) {
+  test('GPU lens samples agree with picking to a quarter pixel at 16K and the ND gradient follows the film', () =>
+    sweep('output', `
+      let p=vec2f(vec2u(id.x%64u,id.x/64u))/63.;
+      result[index]=vec4f(sampleObjective(magnifiedUV(p)),1.);
+    `, 1, async (measure) => {
+      const rig = new m.CameraRig()
+      for (const lensProfile of m.lensProfiles) {
+        const s = { ...m.defaults, lensProfile, lensCharacter: 200, opticalFilter: 'Graduated ND',
+          gradStops: 3, gradSoftness: 20, bubbleRadius: 31, bubbleScale: 3, bubbleEdge: 27 }
+        rig.update(16 / 9, s.fov, 0, s)
+        const data = await measure(s)
+        for (let i = 0; i < samples; i++) {
+          const p = { x: (i % 64) / 63, y: Math.floor(i / 64) / 63 }
+          const source = rig.scenePoint(p)
+          near(data[4 * i], source.x, .25 / 16384)
+          near(data[4 * i + 1], source.y, .25 / 16384)
+        }
+        const { falloff } = m.lensCharacter(s)
+        near(data[2], 3 + falloff)
+        near(data.at(-2), falloff)
+      }
+    }))
+
+  test('GPU heat refraction between magnifier and profile agrees with the last displayed frame', () =>
+    sweep('output', `
+      let p=vec2f(vec2u(id.x%64u,id.x/64u))/63.;
+      result[index]=vec4f(sampleObjective(airSource(magnifiedUV(p))),1.);
+    `, 1, async (measure) => {
+      const rig = new m.CameraRig()
+      const s = { ...m.defaults, lensProfile: '17 mm Ultra wide', lensCharacter: 200,
+        bubbleRadius: 31, bubbleScale: 3, shimmerAir: 8, shimmerRate: -1.5, shimmerSize: .3 }
+      rig.update(16 / 9, s.fov, 0, s)
+      rig.pictureTime = 17.2
+      const data = await measure(s)
+      for (let i = 0; i < samples; i++) {
+        const p = { x: (i % 64) / 63, y: Math.floor(i / 64) / 63 }
+        const source = rig.scenePoint(p)
+        near(data[4 * i], source.x, .5 / 3840)
+        near(data[4 * i + 1], source.y, .5 / 2160)
+      }
+    }, { grain: 'film', time: 17.2 }))
+
+  test('GPU polarizer resolves both Fresnel components at Brewster’s angle and leaves normal incidence alone', () =>
+    sweep('pool', `
+      let axis=normalize(g.filterAxis.xyz);
+      let view=normalize(cross(axis,vec3f(.6,.4,.8)));
+      let theta=atan(g.fluid.w);
+      let a=view*cos(theta)+axis*sin(theta);
+      let b=view*cos(theta)+cross(view,axis)*sin(theta);
+      result[index]=vec4f(poolAnalyzer(view,a,cos(theta),1.,0.),poolAnalyzer(view,b,cos(theta),1.,0.),
+         poolAnalyzer(view,view,1.,1.,0.),poolAnalyzer(view,a,cos(theta),0.,0.));
+    `, 1, async (measure) => {
+      for (const filterStrength of [25, 100]) {
+        const data = await measure({ opticalFilter: 'Circular polarizer', filterStrength, filterAngle: 42 })
+        near(data[0], 1 - filterStrength / 100)
+        near(data[1], 1 + filterStrength / 100)
+        near(data[2], 1)
+        near(data[3], 1)
+      }
+    }))
+}

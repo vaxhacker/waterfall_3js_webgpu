@@ -1,5 +1,6 @@
 import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
+import './audio-lifecycle.test.mjs'
 import './tape.test.mjs'
 import './return-chains.test.mjs'
 import './converter.test.mjs'
@@ -27,6 +28,9 @@ const { outputFiles } = await build({
       export { SoundMixer } from './src/sim/sound-morph'
       export { createRainmaker } from './src/sim/rainmaker'
       export * from './src/sim/audio-nodes'
+      export * from './src/sim/analog'
+      export * from './src/sim/analog-design'
+      export {tapeRack} from './src/sim/tape'
       export * from './src/sim/soundscape'
       export * from './src/sim/wildlife'
       export * from './src/sim/fire-sound'
@@ -578,7 +582,7 @@ async function testMixer(page, context) {
         import { validateSettings } from './src/sim/config'
         import { editMapping } from './src/sim/modulation'
         import { FallsAudio } from './src/sim/sound'
-        import { availableEffects } from './src/sim/effect-chains'
+        import { effectOrder } from './src/sim/effect-chains'
         import { channelIds } from './src/sim/insert-design'
         const audio = new FallsAudio()
         const frame = document.createElement('studio-window')
@@ -592,7 +596,7 @@ async function testMixer(page, context) {
         const saved = sessionStorage.getItem('console')
         studio.base = studio.settings = saved ? validateSettings(JSON.parse(saved)) :
           { ...defaults, audioLevel: 23, birds: 0,
-            effectChains:Object.fromEntries([...channelIds,'Master'].map(id=>[id, availableEffects(id)])) }
+            effectChains:Object.fromEntries([...channelIds,'Master'].map(id=>[id, effectOrder(defaults,id)])) }
         studio.writes = []
         function update() {
           audio.update(14, 4, studio.paused, studio.settings)
@@ -802,8 +806,8 @@ async function testMixer(page, context) {
     await power('Echo').click()
     assert.equal(await read('audioReturnEchoBypass'),1)
     assert.equal(await read('audioTapeAHeadBypass'),0)
-    await visit('TapeB','Reverb')
-    assert.deepEqual(await order(),['Reverb','Tape','EQ','Glue'])
+    await visit('TapeB','ReturnReverb')
+    assert.deepEqual(await order(),['ReturnReverb','Tape','EQ','Glue'])
     await power('Reverb').click()
     assert.equal(await read('audioReturnReverbBypass'),1)
     assert.equal(await read('audioTapeBHeadBypass'),1)
@@ -991,7 +995,7 @@ async function testMixer(page, context) {
   })
 
   await journey('Reverb and Master EQ support graph edits and independent Mid and Side curves', async () => {
-    await visit('TapeB', 'Reverb')
+    await visit('TapeB', 'ReturnReverb')
     await apply('Reverb', '’80s kit')
     assert.equal(await menu('Reverb space').inputValue(), '11')
     await select('Reverb space', '9')
@@ -1095,7 +1099,8 @@ async function testMixer(page, context) {
     await power('Tape').click()
     assert.equal(await read('audioTapeAHeadBypass'), 0)
     assert.equal(await slider('Tape mix').count(), 0)
-    assert.equal(await strip('TapeA').getByRole('slider').count(), 2)
+    assert.equal(await strip('TapeA').locator('audio-fader').getByRole('slider').count(), 2)
+    assert.equal(await strip('TapeA').locator('strip-tone').getByRole('slider').count(), 4)
     await exact('Return A · Level', -4.5)
     await apply('Return A tape', 'Pocket tape')
     assert.ok(Object.keys(await lastEdit()).every((k) => k.startsWith('audioTapeA')))
@@ -1251,7 +1256,7 @@ async function testMixer(page, context) {
       assert.equal(levels.steady, 4, note + ' ' + JSON.stringify(levels.values))
       console.log('Real console peaks', note, levels.values)
     }
-    await visit('TapeB', 'Reverb')
+    await visit('TapeB', 'ReturnReverb')
     await strip('TapeB').locator('input[data-setting=audioTapeBLevel]').press('Home')
     await click('Solo Falls')
     await visit('Chant', 'Source')
@@ -1431,6 +1436,11 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         assert.ok(files.includes(file), file)
         return route.fulfill({ contentType: 'audio/wav', body: await readFile('public/' + file) })
       })
+      await context.test('Reverb inserts on strips, returns and Master render independently', async () => {
+        const { checkReverbInsert } = await import('./reverb-insert-render.mjs')
+        await page.goto('https://cascade.test/')
+        await checkReverbInsert(page)
+      })
       await testMixer(page, context)
       assert.deepEqual(errors, [])
     } finally {
@@ -1482,6 +1492,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkEffectChains(page)
           await checkEqualizer(page, source)
           await checkChannelTone(page, source, mixerBuses)
+          await (await import('./analog-render.mjs')).checkAnalogRender(page, source)
           await checkProbeAudio(page,source)
           await renderWildlife(page,source)
         }

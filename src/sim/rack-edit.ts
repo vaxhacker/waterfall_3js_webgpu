@@ -1,5 +1,5 @@
-import { availableEffects, type RackEffect } from './effect-chains'
-import { deviceKeys, eqFields, isReturn, type TrackId } from './insert-design'
+import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
+import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
 import { outputEQDefaults } from './equalizer'
 import type { Settings } from './settings'
 
@@ -9,7 +9,7 @@ function tapePower(id: TrackId) {
   return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
 }
 
-/** Legacy scenes have every processor wired, most at unity or bypassed.
+/** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.
  * Use the base settings, so a modulation crossing zero cannot move a device. */
 export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
@@ -17,7 +17,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
   if (saved) return saved
   const keys = deviceKeys(id)
   const routed = (key: keyof Settings) => !!s.routes?.[key as keyof Settings['routes']]
-  return availableEffects(id).filter((effect) => {
+  return effectOrder(s, id).filter((effect) => {
     switch (effect) {
       case 'Tape':
         return s[tapePower(id)] < 0.5 || routed(tapePower(id))
@@ -50,6 +50,10 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
       case 'Glue':
         patch[keys.audioGlueBypass] = 0
         if (!s[keys.audioGlueMix]) patch[keys.audioGlueMix] = 100
+        break
+      case 'Reverb':
+        patch[keys.audioReverbBypass] = 0
+        if (!s[keys.audioReverbMix]) patch[keys.audioReverbMix] = insertReverbDefaults.audioReverbMix
         break
       case 'Tape':
         patch[tapePower(id)] = 0

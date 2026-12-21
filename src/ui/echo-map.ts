@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { echoProjection, type EchoTest, type EchoView } from '../sim/echo'
 import { surfaces, type AreaResponse } from '../sim/environmental-acoustics'
+import { trackName, type TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './fields'
 import { foundation } from './foundation'
@@ -12,12 +13,14 @@ const level = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) + ' dB' : 
 export class EchoMap extends LitElement {
   static override properties = {
     area: { attribute: false },
+    track: {},
     enabled: { type: Boolean },
     view: { state: true },
     chosen: { state: true },
     message: { state: true },
   }
   static override styles = [...foundation, styles]
+  declare track?: TrackId
   declare area: AreaResponse
   declare enabled: boolean
   declare private view: EchoView
@@ -36,11 +39,11 @@ export class EchoMap extends LitElement {
     }
     let played = false
     emit(this, 'get-audio', (audio: FallsAudio) => {
-      played = audio.ping({ area: this.area, mode })
+      played = audio.ping({ area: this.area, mode, track: this.track })
     })
     this.message = played
       ? mode === 'mix'
-        ? 'Room and tail'
+        ? this.track ? trackName(this.track) + ' signal chain' : 'Room and tail'
         : mode === 'early'
           ? 'All first reflections'
           : 'One first reflection'
@@ -116,7 +119,9 @@ export class EchoMap extends LitElement {
       ${
         this.enabled
           ? html`<div class="ping">
-        <button aria-description="Send a single wooden click through the dry and reverb paths, including the selected impulse, area blend and late tail." @click=${() => this.ping('mix')}>Ping mix</button>
+        <button aria-description=${this.track
+          ? `Send a wooden click through the ${trackName(this.track)} signal chain, including its current mute, level and inserts.`
+          : 'Send a single wooden click through the dry and reverb paths, including the selected impulse, area blend and late tail.'} @click=${() => this.ping('mix')}>Ping mix</button>
         <button ?disabled=${selected && !selected.gain}
           aria-description="Compare the direct click and the selected first reflections through the master. Uses the average pre-delay, with no late tail."
           @click=${() => this.ping(selected ? this.chosen : 'early')}>${selected ? 'Ping path' : 'Ping paths'}</button>

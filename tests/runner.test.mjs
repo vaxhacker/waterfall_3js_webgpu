@@ -27,7 +27,7 @@ test('npm test statically imports every Node test file, including nested suites'
 
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
-    '', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
+    '', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--background --two-cores --switch --opening',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study',

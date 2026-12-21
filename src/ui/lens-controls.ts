@@ -2,7 +2,13 @@ import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../sim/close-focus'
 import { focusDistance } from '../sim/environment'
-import { angleOfView, focalLength, irisKit, lensExposure, primeKit, type lensKeys } from '../sim/lens'
+import {
+  activeProfile, angleOfView, focalLength, irisKit, lensCharacter, lensExposure, objectives, primeKit,
+  zoomProfile, type lensKeys,
+} from '../sim/lens'
+import { filterMenu, lensMenu } from './lens-pictures'
+import './device-power'
+import './face-picker'
 import { controls, textureIds, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './fields'
@@ -21,7 +27,7 @@ const lenses = [
   },
   ...primeKit,
 ]
-type Dial = Exclude<typeof lensKeys[number], 'followFocus'>
+type Dial = Extract<typeof lensKeys[number], keyof typeof controls>
 const manualHint = 'Use the saved focus distance and sweep. A focus ring adjustment also selects Manual.'
 const pickHint = 'Pick a surface in the scene to set manual focus once and stop focus travel. Escape cancels.'
 const macroHint = 'Pick a new camera target for a 100 mm macro shot at 1∶8, ƒ/8 with 55% lens blur. Escape cancels.'
@@ -93,9 +99,13 @@ export class LensControls extends InstrumentPanel {
   private edit(event: CustomEvent<Partial<Settings>>) {
     const patch = event.detail
     if (Object.keys(patch).length !== 1) return
-    if (patch.fov !== undefined && this.settings.lensMm) {
+    const profile = activeProfile(this.settings) !== 'Original'
+    if (patch.fov !== undefined && (this.settings.lensMm || profile)) {
       event.stopPropagation()
-      this.tune({ ...patch, lensMm: 0 })
+      this.tune({ ...patch, lensMm: 0, ...(profile ? { profileBypass: true } : {}) })
+    } else if (patch.lensMm !== undefined && profile) {
+      event.stopPropagation()
+      this.tune({ ...patch, profileBypass: true })
     } else if (this.settings.followFocus && adjustFocus.some(key => key in patch)) {
       event.stopPropagation()
       this.tune({ ...patch, followFocus: false })
@@ -123,7 +133,7 @@ export class LensControls extends InstrumentPanel {
       <output class="meter" aria-live="off">
         <b>${s.followFocus ? 'AF' : 'MF'} ${distanceText(this.lastDistance)}</b>
         <span>${valueText('exposureTime', s.exposureTime)}</span>
-        <span data-tip="Lens exposure including neutral density and extension loss, before ISO gain.">${lensExposure(s).toFixed(2)} EV</span>
+        <span data-tip="Lens exposure including neutral density, extension and polarizer losses before ISO gain.">${lensExposure(s).toFixed(2)} EV</span>
       </output>
       <div class="modes" role="group" aria-label="Focus">
         <button type="button" aria-pressed=${!follow} aria-description=${manualHint}
@@ -146,25 +156,29 @@ export class LensControls extends InstrumentPanel {
 
   private barrel(key: Ring, title: string) {
     const s = this.actual
-    const base = this.settings[key]
+    const prime = key === 'lensMm' && activeProfile(this.settings) !== 'Original'
+    const base = prime ? focalLength(this.settings) : this.settings[key]
     const follows = (key === 'focus' || key === 'macroFocus') && s.followFocus
     // A manual takeover starts at the visible plane, even if the saved
     // manual distance predates a zoom. Cancelling restores the stored value.
     const tracked = follows ? focusPatch(s, this.lastDistance)[key] : undefined
     const value = tracked ?? (key === 'lensMm' ? focalLength(s) : s[key])
-    const note = follows ? 'Adjusting this ring selects Manual. ' : ''
+    const note = follows ? 'Adjusting this ring selects Manual. '
+      : prime ? 'Adjusting the focal length switches the profile off. ' : ''
+    const undo = prime ? { lensMm: this.settings.lensMm, profileBypass: false } : undefined
     const label = controls[key][0]
-    return html`<div class="barrel" data-ring=${key}>
+    const zoom = activeProfile(this.settings) === zoomProfile
+    return html`<div class="barrel" data-ring=${key} ?hidden=${(zoom && key === 'lensMm') || (!zoom && key === 'lensZoom')}>
       <div class="plate">
         <label for=${key} data-tip=${note + advice[key]}>${title}</label>
         ${this.exact(key, tracked ?? base)}
         ${this.routing(key, label)}
       </div>
-      ${this.ring.render(key, base, value, valueText(key, tracked ?? base), note, follows)}
+      ${this.ring.render(key, base, value, valueText(key, tracked ?? base), note, follows, undo)}
     </div>`
   }
 
-  private trim(key: Dial, title: string, inactive = '') {
+  private trim(key: Dial, title: string, inactive = '', hidden = false) {
     const [label, min, max, step] = controls[key]
     const live = this.actual[key]
     const value = this.settings[key]
@@ -172,7 +186,7 @@ export class LensControls extends InstrumentPanel {
     const text = valueText(key, value)
     const changed = live !== value
     const readout = changed ? `${text} · Live ${valueText(key, live)}` : text
-    return html`<div class="trim" ?data-inactive=${!!inactive}>
+    return html`<div class="trim" ?hidden=${hidden} ?data-inactive=${!!inactive}>
       <div class="legend"><label for=${key} data-tip=${hint}>${title}</label>${this.exact(key)}</div>
       <div class="rail" style="--level:${100 * (live - min) / (max - min)}%">
         <input type="range" data-setting=${key} aria-label=${label} id=${key}
@@ -185,6 +199,70 @@ export class LensControls extends InstrumentPanel {
     </div>`
   }
 
+  private power(key: 'opticsBypass' | 'profileBypass' | 'filterBypass', label: string, name: string) {
+    return html`<div class="power"><device-power small console field=${key} label=${label} accessible=${name}
+      .enabled=${!this.settings[key]} .hint=${advice[key]}
+      @power-change=${(e: CustomEvent<boolean>) => this.tune({ [key]: !e.detail })}></device-power>
+      ${this.pin(key, 'Bypass ' + name.toLowerCase())}</div>`
+  }
+
+  private fit(key: 'lensProfile' | 'opticalFilter', id: string) {
+    const bypass = key === 'lensProfile' ? 'profileBypass' : 'filterBypass'
+    const enable = id !== 'Original' && id !== 'None' && this.settings[bypass]
+    if (this.settings[key] === id && !enable) return
+    this.tune({ [key]: id, ...(enable ? { [bypass]: false } : {}) })
+  }
+
+  private accessories(s: Settings) {
+    const { lensProfile, opticalFilter, opticsBypass, profileBypass, filterBypass } = this.settings
+    const prime = lensProfile === 'Original' ? undefined : objectives[lensProfile]
+    const filter = opticalFilter !== 'None'
+    const grad = opticalFilter === 'Graduated ND'
+    const polar = opticalFilter === 'Circular polarizer'
+    const profileOff = opticsBypass ? 'Added optics off' : profileBypass ? 'Profile off' : ''
+    const filterOff = opticsBypass ? 'Added optics off' : filterBypass ? 'Filter off' : ''
+    const { bend, falloff } = lensCharacter(s)
+    const shape = bend > 0 ? 'Barrel' : bend < 0 ? 'Pincushion' : 'Straight'
+    const loss = (ev: number) => `${ev > 0 ? '−' : ''}${ev.toFixed(2)} EV`
+    return html`<section class="lens-rack" aria-label="Added optics">
+      <div class="mounts">
+        ${this.power('opticsBypass', 'Optics', 'Added optics')}
+        <div class="mount" ?data-off=${!!profileOff}>
+          ${this.power('profileBypass', 'Profile', 'Lens profile')}
+          <face-picker setting="lensProfile" label="Lens profile" .hint=${advice.lensProfile}
+            .value=${lensProfile} .options=${lensMenu}
+            @choose=${(e: CustomEvent<string>) => this.fit('lensProfile', e.detail)}></face-picker>
+          ${this.pin('lensProfile', 'Lens profile')}
+        </div>
+        <div class="mount" ?data-off=${!!filterOff}>
+          ${this.power('filterBypass', 'Filter', 'Optical filter')}
+          <face-picker setting="opticalFilter" label="Optical filter" .hint=${advice.opticalFilter}
+            .value=${opticalFilter} .options=${filterMenu}
+            @choose=${(e: CustomEvent<string>) => this.fit('opticalFilter', e.detail)}></face-picker>
+          ${this.pin('opticalFilter', 'Optical filter')}
+        </div>
+      </div>
+      <div class="glass-dials" ?hidden=${!prime && !filter}>
+        ${this.trim('lensCharacter', 'Character', profileOff, !prime)}
+        ${prime ? html`<div class="signature">
+          <output aria-live="off" data-tip="Radial shape and maximum loss at the corners. Stopping down reduces the shading.">
+            ${profileOff || `${shape} · ${loss(falloff)}`}
+          </output>
+          <button type="button" aria-description="Set the reference aperture and iris blade count."
+            @click=${() => this.tune({ fStop: prime.stop, blades: prime.blades })}>
+            Set ƒ/${prime.stop} · ${prime.blades} blades
+          </button>
+        </div>` : nothing}
+        ${this.trim('filterStrength', 'Filter strength', filterOff, !filter)}
+        ${this.trim('filterAngle', 'Rotation', filterOff, !grad && !polar)}
+        ${this.trim('gradStops', 'Density', filterOff, !grad)}
+        ${this.trim('gradPosition', 'Position', filterOff, !grad)}
+        ${this.trim('gradSoftness', 'Softness', filterOff, !grad)}
+        ${polar ? html`<output class="loss" aria-live="off">${filterOff || loss(1.5 * s.filterStrength / 100)}</output>` : nothing}
+      </div>
+    </section>`
+  }
+
   protected override render() {
     if (!this.settings) return nothing
     const s = this.actual
@@ -195,7 +273,9 @@ export class LensControls extends InstrumentPanel {
     const blur = textureIds.indexOf(s.look) < 2 ? `${s.look} bypasses blur.` : !s.aperture ? 'Lens blur is at zero.' : ''
     const macro = m ? '' : 'Macro is off.'
     const manual = s.followFocus ? 'Adjusting this control selects Manual.' : ''
-    const locked = this.settings.lensMm ? 'Adjusting the field of view selects Auto.' : ''
+    const fitted = activeProfile(this.settings) !== 'Original'
+    const locked = fitted ? 'Adjusting the field of view switches off the profile and selects Auto.'
+      : this.settings.lensMm ? 'Adjusting the field of view selects Auto.' : ''
     const compensation = extensionLoss(s, mm)
     return html`<article aria-label="LENS" @tune=${this.edit}>
       <header>
@@ -205,10 +285,11 @@ export class LensControls extends InstrumentPanel {
             aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
             @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>
         </div>
-        <preset-picker instant compact .recipes=${lenses} .settings=${this.settings} subject="Focal length"></preset-picker>
+        <preset-picker instant compact .recipes=${lenses} .settings=${fitted ? { lensMm: focalLength(this.settings) } : this.settings} subject="Focal length"></preset-picker>
         <preset-picker instant compact .recipes=${irisKit} .settings=${this.settings} subject="Aperture"></preset-picker>
         <preset-picker instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
+      ${this.accessories(s)}
       <div class="bench">
         <lens-optics .mm=${mm} .sensor=${s.sensor} .focusPlane=${this.lastDistance} .view=${angleOfView(s)}
           .stop=${s.fStop} .count=${s.blades} .round=${s.roundIris} .angle=${s.irisAngle}></lens-optics>
@@ -217,6 +298,7 @@ export class LensControls extends InstrumentPanel {
       <div class="rings">
         ${this.barrel('fStop', 'Aperture')}
         ${this.barrel('lensMm', 'Focal length')}
+        ${this.barrel('lensZoom', 'Tele zoom')}
         ${this.barrel(close ? 'macroFocus' : 'focus', close ? 'Fine focus' : 'Focus')}
       </div>
       <div class="banks">
@@ -232,7 +314,7 @@ export class LensControls extends InstrumentPanel {
           ${this.trim('macroStack', 'Sharp depth', macro || blur)}
         </section>
         <section class="exposure">
-          <h3>View &amp; exposure <small>${s.lensMm ? valueText('lensMm', s.lensMm) : 'Auto'}</small></h3>
+          <h3>View &amp; exposure <small>${s.lensMm || fitted ? valueText('lensMm', mm) : 'Auto'}</small></h3>
           ${this.trim('sensor', 'Sensor')}
           ${this.trim('fov', 'View angle', locked)}
           ${this.trim('exposureLink', 'Link iris')}
@@ -243,7 +325,7 @@ export class LensControls extends InstrumentPanel {
             ${m ? html`<span>${(1000 * workingDistance(s, mm)).toFixed(1)} mm working distance · ${(mm * m).toFixed(1)} mm extension</span>
               <span>ƒ/${(s.fStop * (1 + m)).toFixed(1)} effective · ${(s.sensor / m).toFixed(1)} mm field · ${compensation.toFixed(2)} EV loss</span>`
               : html`<span>${s.exposureLink ? `Iris & shutter linked ${Math.round(s.exposureLink)}%` : 'Iris & shutter unlinked'}</span>
-                <span>${s.lensMm ? 'View angle selects Auto' : `Auto · ${mm.toFixed(1)} mm focal length`}</span>`}
+                <span>${s.lensMm || fitted ? 'View angle selects Auto' : `Auto · ${mm.toFixed(1)} mm focal length`}</span>`}
           </output>
         </section>
         <section class="focus">

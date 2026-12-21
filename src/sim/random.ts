@@ -39,6 +39,7 @@ import { mask } from './mask'
 import { drawing } from './drawing'
 import { stability } from './stability'
 import { waterLight } from './water-light'
+import { glassDefaults, glassKeys } from './lens-profiles'
 import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
@@ -454,6 +455,7 @@ export const lockGroups = {
     'bars',
     'fov',
     ...keys(closeFocus.defaults),
+    ...glassKeys,
     'lensMm',
     'exposureLink',
     'exposureTime',
@@ -873,6 +875,7 @@ const fixed = new Set<keyof Settings>([
   ...gradeKeys,
   ...effectKeys,
   ...keys(closeFocus.defaults),
+  ...glassKeys,
   ...keys(resortDefaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
@@ -1043,9 +1046,9 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   }
 
   if (wild) {
-    for (const key of keys(choices)) if (!isGradeKey(key)) Object.assign(s, { [key]: pick(choices[key]!) })
+    for (const key of keys(choices)) if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key)) Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (key !== 'resortEnabled' && key !== 'followFocus' && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (key !== 'resortEnabled' && key !== 'followFocus' && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)

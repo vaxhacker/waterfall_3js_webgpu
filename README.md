@@ -2,7 +2,7 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 455 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 459 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -21,7 +21,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [64 timed sequences](docs/CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [65 timed sequences](docs/CATALOG.md#tours), manual presentation and a shuffled slideshow.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -92,7 +92,9 @@ Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel na
 | [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) |
 | --- | --- |
 | [![Bows, felt and glass tracing slow overlapping phrases](docs/studio/brin-eo.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [![Previewing an insert on a mixer channel](docs/studio/effect-preview.webp)](docs/STUDIO-MAP.md) |
-| Listen as three slow phrases drift apart. Change a cycle in **Apps → Brïn Éo**. For tempo, swing and root pitch, open **Apps → Орбита**. | Raise send **A** for Echo or **B** for Reverb. For just one instrument, choose **Add effect** on its channel. Preview a device before inserting it. |
+| Listen as three slow phrases drift apart. In **Apps → Brïn Éo**, drag a ridge up for level or right for a longer cycle. For tempo, swing and root pitch, open **Apps → Орбита**. | Raise send **A** for Echo or **B** for Reverb. For just one instrument, choose **Add effect** on its channel. Preview a device before inserting it. |
+
+**Signal path** &nbsp; Instrument → linked channel strip → optional effects. Adjusting the strip in an App also moves the fader in Mixer. Use **Tone** for broad adjustments and **Add effect → Equalizer** for the full spectrum editor. An insert reverb changes just that channel. Send B shares one reverb across several channels.
 
 Rhythmic parts join the scene’s running clock. Natural sounds and sustained notes have room to drift. Try the draggable flower in **Divine Moment of Truth** or follow the interacting rhythms in **BAD MATH**. [Explore the mixer](docs/STUDIO-MAP.md) · [Edit the EQ graph](docs/audio/EQ.md)
 

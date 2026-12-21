@@ -1,0 +1,91 @@
+import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
+import type { audioNodes } from './audio-nodes'
+import { atAudioTime } from './audio-timing'
+import type { TrackId } from './insert-design'
+
+/** Fixed before the movable rack. The clean, flat setting is a unity wire.
+ * Allocate filters on demand and retire them after the bypass ramp. */
+export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, source: AudioNode) {
+  const { ctx, gain, filter, initialize, set } = nodes
+  const keys = analogKeys(id)
+  const output = gain(1)
+  source.connect(output)
+  let bank: BiquadFilterNode[] | undefined
+  let cancel: (() => void) | undefined
+  let active = false
+  let first = true
+  let closed = false
+  let model = 0, low = 0, mid = 0, hz = 1000, high = 0
+  function release() {
+    cancel = undefined
+    if (!bank) return
+    source.connect(output)
+    source.disconnect(bank[0]!)
+    for (const node of bank) node.disconnect()
+    bank = undefined
+  }
+  function update(s: Partial<AnalogState>) {
+    const next = Math.round(s[keys.Model] ?? 0)
+    const bass = s[keys.Low] ?? 0
+    const body = s[keys.Mid] ?? 0
+    const air = s[keys.High] ?? 0
+    const center = s[keys.Hz] ?? 1000
+    const on = (s[keys.Bypass] ?? 0) < 0.5 && !!(next || bass || body || air)
+    const initial = first
+    first = false
+    if (!on) {
+      if (!active || !bank) return
+      active = false
+      for (const f of bank) set(f.gain, 0, 0.01)
+      cancel = atAudioTime(ctx, ctx.currentTime + 0.18, release)
+      return
+    }
+    if (active && next === model && low === bass && body === mid && air === high && center === hz) return
+    cancel?.()
+    cancel = undefined
+    active = true
+    model = next
+    low = bass
+    mid = body
+    high = air
+    hz = center
+    const bands = analogBands(analogModel(model), low, mid, hz, high)
+    if (!bank) {
+      let end = source
+      bank = bands.map(({ type, hz, q }) => {
+        const node = filter(type, Math.min(ctx.sampleRate * 0.49, hz))
+        node.channelCountMode = 'explicit'
+        node.channelCount = 2
+        initialize(node.Q, q)
+        end = end.connect(node)
+        return node
+      })
+      source.disconnect(output)
+      end.connect(output)
+    }
+    for (const [i, band] of bands.entries()) {
+      const node = bank[i]!
+      const frequency = Math.min(ctx.sampleRate * 0.49, band.hz)
+      if (initial) {
+        initialize(node.frequency, frequency)
+        initialize(node.gain, band.gain)
+      } else {
+        set(node.frequency, frequency, 0.016)
+        set(node.Q, band.q, 0.016)
+        set(node.gain, band.gain, 0.012)
+      }
+    }
+  }
+  return {
+    output, update,
+    get processing() { return active },
+    close() {
+      if (closed) return
+      closed = true
+      cancel?.()
+      source.disconnect(bank?.[0] ?? output)
+      if (bank) for (const node of bank) node.disconnect()
+      output.disconnect()
+    },
+  }
+}

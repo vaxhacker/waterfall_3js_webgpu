@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import { activeFilter, activeProfile } from '../sim/lens-profiles'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
 import { hasSaver } from '../sim/saver-programs'
@@ -76,7 +77,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
-    case 'lens': return s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
+    case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look
     case 'darkroom':
       if (s.filmBypass) return ''

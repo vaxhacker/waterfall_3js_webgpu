@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.4.0-preview.15",
+    "title": "An instrument, a strip and a chain",
+    "changes": [
+      "Instruments in Apps now have the same channel strip as Mixer. Choose a tone model and adjust the bass or treble. Full EQ remains an optional insert.",
+      "Insert the digital reverb on any source, return or Master. Reordering the rack preserves an active tail.",
+      "Play two original break loops on ∞. Four new scenes pair atmospheric drums and bass with slow-moving falls.",
+      "Long-running sounds release expired bass notes even if the browser stops painting frames.",
+      "Drag a ridge in Brïn Éo to adjust the level and cycle of its voice. Changes reshape the landscape even when sound is off.",
+      "Preview the effect on its own in Add effect. Tone on the linked strip remains separate from the optional Equalizer.",
+      "Choose interchangeable lenses, distortion and glass filters in LENS. Original and None keep the original image.",
+      "Multiple open instruments take less work to draw. Covered panels regain their glass when brought forward."
+    ]
+  },
+  {
     "version": "1.4.0-preview.14",
     "title": "Sound that carries",
     "changes": [

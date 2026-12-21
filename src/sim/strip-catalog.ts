@@ -10,7 +10,7 @@ export const mixerBuses = [
   { id: 'Choir', name: 'Choir', sources: ['audioChoir'] },
   { id: 'Bells', name: 'Bells', sources: ['audioBells', 'audioHammer'] },
   { id: 'Metal', name: 'Metal', sources: ['audioNoise'] },
-  { id: 'Drums', name: 'Drums', sources: ['audioBeat', 'audioPulse'] },
+  { id: 'Drums', name: 'Drums', sources: ['audioBeat', 'audioPulse', 'audioInfinity'] },
   { id: 'Rings', name: 'Rings', sources: ['audioEuclid'] },
   { id: 'Chant', name: 'Chant', sources: ['audioChant'] },
   { id: 'Synth', name: 'Synth', sources: ['audioSynth'] },

@@ -7,7 +7,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `${[
       'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
-      'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
+      'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
+      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
@@ -17,6 +18,85 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const keys = [m.limiter, m.returnEcho, m.returnReverb, m.returnHeads].flatMap(bank => Object.keys(bank.defaults))
 const amp = db => 10 ** (db / 20)
 const near = (x, y, tolerance = 1e-6) => assert.ok(Math.abs(x - y) < tolerance, `${x} ≠ ${y}`)
+
+test('Reverb is opt-in on every strip including Master, with independent room settings', () => {
+  const legacy = { ...m.preset(0), audioRoom: 6, audioTail: 2.5, audioReturnReverbBypass: 1 }
+  const local = new Set()
+  const tracks = [...m.channelIds, 'Master']
+  for (const id of tracks) {
+    assert.ok(m.availableEffects(id).includes('Reverb'))
+    assert.equal(m.effectOrder(legacy, id).includes('Reverb'), false)
+    assert.equal(m.rackOrder(legacy, id).includes('Reverb'), false)
+    const ports = m.deviceKeys(id)
+    for (const field of m.reverbFields) {
+      const key = ports[field]
+      assert.equal(local.has(key), false)
+      local.add(key)
+      assert.deepEqual(m.insertOwners.get(key), { id, device: 'Reverb', key: field })
+      assert.ok(m.assignable(key) && m.insertAdvice[key] && m.controls[key])
+      assert.equal(legacy[key], m.insertReverbDefaults[field])
+      delete legacy[key]
+    }
+  }
+  const old = m.validateSettings(legacy)
+  assert.deepEqual(old.effectChains, {})
+  const patch = m.localPatch('Birds', { ...m.reverbPresets['Velvet plate'], audioReverbMix: 63.2 })
+  const changes = { ...old, ...patch, ...m.editRack(old, 'Birds', { add: 'Reverb' }) }
+  const s = { ...changes, ...m.editRack(changes, 'Birds', { add: 'EQ' }) }
+  assert.equal(s.audioRoom, 6)
+  assert.equal(s.audioTail, 2.5)
+  assert.equal(s.audioReturnReverbBypass, 1)
+  assert.equal(s.audioFxBirdsRoom, m.reverbPresets['Velvet plate'].audioRoom)
+  assert.equal(s.audioFxBirdsReverbMix, 63.2)
+  assert.equal(s.audioFxTapeBReverbMix, 35)
+  assert.equal(s.audioFxMasterReverbMix, 35)
+  assert.equal(m.editRack(s, 'Birds', { add: 'Reverb' }), undefined)
+  const moved = { ...s, ...m.editRack(s, 'Birds', { move: 'Reverb', to: 1 }) }
+  assert.deepEqual(m.rackOrder(moved, 'Birds'), ['EQ', 'Reverb'])
+  const removed = { ...moved, ...m.editRack(moved, 'Birds', { remove: 'Reverb' }) }
+  assert.deepEqual(m.rackOrder(removed, 'Birds'), ['EQ'])
+  const reinserted = { ...removed, ...m.editRack(removed, 'Birds', { add: 'Reverb' }) }
+  assert.deepEqual(reinserted, moved)
+  assert.throws(() => m.validateSettings({ ...s, effectChains: { Birds: ['Reverb', 'Reverb'] } }))
+  assert.throws(() => m.validateSettings({ ...s, audioFxBirdsReverbMix: 101 }))
+  assert.throws(() => m.validateSettings({ ...s, audioFxMasterRoom: m.rooms.length }))
+})
+
+test('local rooms keep their settings, LFO and detector across links, saves and A/B', async () => {
+  const s = {
+    ...m.preset(0), effectChains: { Birds: ['Reverb'], TapeA: ['Reverb'], TapeB: ['Reverb'], Master: ['Reverb', 'Glue'] },
+    ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
+    ...m.localPatch('TapeA', m.reverbPresets['Lake echo']),
+    ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
+    ...m.localPatch('Master', m.reverbPresets['Reverse hit']),
+    audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
+  }
+  assert.ok(m.needsArea(s))
+  assert.equal(m.needsArea({ ...s, effectChains: {} }), false)
+  const world = m.areaResponse(s)
+  const room = world.forReverb({ ...s, ...m.areaPresets['Below the pool'] })
+  const expected = m.areaResponse({ ...s, ...m.areaPresets['Below the pool'] })
+  assert.deepEqual(room.taps, expected.taps)
+  assert.notDeepEqual(room.taps, world.taps)
+  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1]]) {
+    Object.assign(s, m.editMapping(s, { key, bit, amount: -0.24, lane: 3 }))
+  }
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, camera, sim, 0)
+  const url = await m.shareURL(saved, 'https://example.org/')
+  const restored = m.restoreScene(await m.readShare(new URL(url).hash), camera, sim).settings
+  const slots = new m.Crossfader({ index: 0, settings: s })
+  const copy = m.Crossfader.restore(slots.serialize()).slot('A').settings
+  for (const other of [restored, copy, m.restoreScene(saved, camera, sim).settings]) {
+    assert.deepEqual(other.effectChains, s.effectChains)
+    assert.deepEqual(other.routes, s.routes)
+    assert.deepEqual(other.chainLanes, s.chainLanes)
+    for (const key of [...m.insertKeys, 'audioArea', 'audioTail', 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
+    const live = m.modulate(other, 0, { value: 0, lane: () => 0.75 })
+    assert.ok(live.audioFxBirdsReverbMix < s.audioFxBirdsReverbMix)
+    assert.equal(live.audioFxTapeAReverbMix, s.audioFxTapeAReverbMix)
+  }
+})
 
 test('new return and Master settings have one scope, exact scene links and both mapping systems', async () => {
   assert.equal(new Set(keys).size, keys.length)
@@ -190,4 +270,42 @@ test('limiter worklet failure keeps the fixed guard connected and bypass stays i
   stage.close()
   assert.equal(stage.meter, undefined)
   assert.equal(wire, undefined)
+})
+
+test('every strip tone survives links, files and A/B independently of the full EQ', async () => {
+  const original=m.preset(0)
+  const plain={...original}
+  const keys = Object.keys(m.analog.defaults)
+  assert.equal(keys.length,(m.mixerBuses.length+3)*6)
+  for(const key of keys)delete plain[key]
+  const legacy=m.validateSettings(plain)
+  let next={...original}
+  for(const [i,key] of keys.entries()){
+    assert.equal(legacy[key],m.analog.defaults[key])
+    assert.ok(m.assignable(key) && m.audioAdvice[key])
+    const [,lo,hi]=m.controls[key]
+    next[key]=i%2?hi:lo
+  }
+  next.audioToneDroneModel=1
+  next.audioToneDroneLow=4.73
+  next.audioToneDroneHz=512
+  next={...next,...m.editMapping(next,{key:'audioToneDroneHz',bit:2,amount:.32})}
+  const rig=new m.CameraRig(),sim=new m.Simulation()
+  const saved=m.sceneJSON(next,rig,sim,0)
+  const url=await m.shareURL(saved,'https://example.org/')
+  const slot=new m.Crossfader({index:0,settings:next})
+  for (const copy of [m.restoreScene(saved,rig,sim).settings,
+    m.restoreScene(await m.readShare(new URL(url).hash),rig,sim).settings,
+    m.Crossfader.restore(slot.serialize()).slot('A').settings]){
+    for(const key of keys) assert.equal(copy[key],next[key],key)
+    assert.equal(copy.routes.audioToneDroneHz,2)
+    assert.equal(copy.audioMixDroneMidHz,original.audioMixDroneMidHz)
+    assert.deepEqual(copy.effectChains,original.effectChains)
+  }
+  for (const {name,patch} of m.soundPrograms) {
+    const reset = name==='Reset strips and returns'
+    for (const key of keys)
+      assert.equal(patch[key],reset&&m.analog.owners.get(key)!=='Master'?m.analog.defaults[key]:undefined)
+  }
+  assert.throws(()=>m.validateSettings({...next,audioToneMasterModel:4}))
 })

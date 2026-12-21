@@ -20,7 +20,11 @@ export class AppPreview<T extends string = AppId> extends LitElement {
     new VisibleMeter(this, 160, () => !this.passive && !!this.app && !!this.preview)
   }
 
-  protected override updated() {
+  protected override firstUpdated() {
+    this.observeSize()
+  }
+  private observeSize() {
+    // Only the content inside .device is keyed to the active app.
     const screen = this.renderRoot.querySelector<HTMLElement>('.screen')
     const device = this.renderRoot.querySelector<HTMLElement>('.device')
     if (screen && device) {
@@ -34,7 +38,10 @@ export class AppPreview<T extends string = AppId> extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
-    if (this.hasUpdated) this.requestUpdate()
+    if (this.hasUpdated) {
+      this.observeSize()
+      this.requestUpdate()
+    }
   }
   private resize() {
     const screen = this.renderRoot.querySelector<HTMLElement>('.screen')

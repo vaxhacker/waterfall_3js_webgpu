@@ -72,6 +72,7 @@ const entries = {
     'euclidean rings rhythms percussion beats',
     'M21 12a9 9 0 1 1-9-9m5 1 2 2M7 12a5 5 0 1 0 10 0m-5-2v4m-2-2h4',
   ],
+  infinity: ['infinity big bud downtempo atmospheric drum and bass dnb breakbeat loops sampler', 'M12 12C7 4 2 6 2 12S7 20 12 12 22 4 22 12 17 20 12 12Z'],
   drums: ['breakbeat pattern percussion kit', 'M2 9h20v10H2zM3 9l4 10 5-10 5 10 4-10M4 3l6 4m10-4-6 4'],
   sankyoku: [
     '三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
@@ -104,7 +105,7 @@ const columns = [
   [
     ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'textures', 'darkroom', 'bash', 'saver']],
-    ['Rhythm', ['lfo', 'drums', 'agate', 'tekher']],
+    ['Rhythm', ['lfo', 'drums', 'infinity', 'agate', 'tekher']],
   ],
   [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
@@ -121,6 +122,7 @@ export const appGlyph = (id: AppId) => entries[id][1]
 const normalize = (s: string) =>
   s
     .toLowerCase()
+    .replaceAll('∞','infinity')
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .replace(/[^\p{L}\d]+/gu, ' ')

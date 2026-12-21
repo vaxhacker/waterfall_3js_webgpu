@@ -10,6 +10,9 @@ export interface FaceChoice<T extends string = string> {
   id: T
   label: string
   diagram?: TemplateResult
+  thumbnail?: TemplateResult
+  sample?: TemplateResult
+  alias?: string
   group?: string
 }
 
@@ -18,6 +21,8 @@ export class FacePicker<T extends string = string> extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
     label: {},
+    setting: {},
+    hint: {},
     placeholder: {},
     value: {},
     options: { attribute: false },
@@ -27,6 +32,8 @@ export class FacePicker<T extends string = string> extends LitElement {
   }
 
   declare label: string
+  declare setting?: string
+  declare hint?: string
   declare placeholder?: string
   declare value?: T
   declare options: readonly FaceChoice<T>[]
@@ -90,6 +97,15 @@ export class FacePicker<T extends string = string> extends LitElement {
     menu.style.top = `${Math.max(y + 6, below <= maxY ? below : above >= y + 6 ? above : maxY)}px`
   }
 
+  /** Search can point to an absent effect without installing it. */
+  previewChoice(id: T) {
+    const index = this.options.findIndex(item => item.id === id)
+    if (index < 0) return false
+    this.trigger.focus()
+    this.show()
+    this.browse(index)
+    return true
+  }
   private show() {
     if (this.expanded || !this.options.length) return
     this.expanded = true
@@ -156,7 +172,10 @@ export class FacePicker<T extends string = string> extends LitElement {
       this.typeahead = (now - this.typed < 600 ? this.typeahead : '') + key.toLowerCase()
       this.typed = now
       this.show()
-      this.browse(this.options.findIndex((opt) => opt.label.toLowerCase().startsWith(this.typeahead)))
+      this.browse(this.options.findIndex((opt) => {
+        const label = opt.label.toLowerCase()
+        return label.startsWith(this.typeahead) || opt.alias?.toLowerCase().startsWith(this.typeahead)
+      }))
     } else return
     event.preventDefault()
     event.stopPropagation()
@@ -166,15 +185,17 @@ export class FacePicker<T extends string = string> extends LitElement {
     const selected = this.options.find((opt) => opt.id === this.value)
     const active = this.options.findIndex((opt) => opt.id === this.active)
     return html`
-      <button type="button" role="combobox" aria-haspopup="listbox" aria-label=${this.label}
+      <button type="button" part="trigger" data-setting=${this.setting ?? nothing}
+        aria-description=${this.hint ?? nothing} role="combobox" aria-haspopup="listbox" aria-label=${this.label}
         aria-controls="list" aria-expanded=${!!this.expanded}
+        ?data-illustrated=${!!selected?.thumbnail}
         aria-activedescendant=${active >= 0 ? `choice-${active}` : nothing}
         ?disabled=${!this.options.length}
         @keydown=${this.key} @click=${() => (this.expanded ? this.dismiss() : this.show())}>
-        <span>${selected?.label ?? this.placeholder ?? this.label}</span>
+        ${selected?.thumbnail ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>
-      <div id="picker" popover="auto" class=${this.preview ? 'with-preview' : ''}
+      <div id="picker" popover="auto" ?data-illustrated=${!!selected?.thumbnail} class=${this.preview ? 'with-preview' : ''}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState === 'closed') this.reset()
         }}>
@@ -192,7 +213,7 @@ export class FacePicker<T extends string = string> extends LitElement {
                 if (evt.pointerType !== 'touch') this.browse(i, false)
               }}
               @click=${() => this.pick(opt.id)}>
-              ${opt.diagram ?? nothing}<span>${opt.label}</span>
+              ${opt.diagram ?? nothing}<span>${opt.label}</span>${opt.sample ?? nothing}
             </div>`,
                 )
               : nothing

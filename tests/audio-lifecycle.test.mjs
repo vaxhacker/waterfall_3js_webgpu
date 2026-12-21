@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+const bundle = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { watchPlayback } from './src/sim/audio-lifecycle'
+      export { createAcidBass } from './src/sim/synth-tone'
+      export { scheduleAhead } from './src/sim/audio-playback'
+      export { PulseClock } from './src/sim/pulse-clock'
+    `,
+  },
+  bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',
+})
+const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, scope)
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+// Independently advance device time, display events and the coarse wall timer.
+// Headless Chrome cannot produce an iOS interruption or a frozen output driver.
+function fixture() {
+  const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
+  const counts = { refill: 0, suspend: 0, resume: 0, retired: 0 }
+  const timers = new Set(), markers = new Set()
+  const signal = (target, type) => target.dispatchEvent(new Event(type))
+  const state = next => {
+    ctx.state = next
+    signal(ctx, 'statechange')
+  }
+  const hide = hidden => {
+    doc.hidden = hidden
+    signal(doc, 'visibilitychange')
+  }
+  events.setInterval = (callback, ms) => {
+    assert.ok(ms >= 1000)
+    timers.add(callback)
+    return callback
+  }
+  const poll = () => { for (const callback of timers) callback() }
+  Object.assign(ctx, {
+    state: 'running', currentTime: 17,
+    async suspend() { counts.suspend++; state('suspended') },
+    async resume() { counts.resume++; state('running') },
+    createConstantSource() {
+      return {
+        start() { markers.add(this) },
+        stop(at) {
+          this.at = at
+          if (at === undefined) markers.delete(this)
+        },
+      }
+    },
+  })
+  const { watchPlayback } = load({
+    window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
+  })
+  const stop = watchPlayback({
+    ctx, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
+  })
+  return { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc }
+}
+
+test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {
+  const { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc } = fixture()
+  const allowed = ctx.resume
+  ctx.resume = async () => { counts.resume++; throw Error('gesture required') }
+  state('interrupted')
+  await settle()
+  for (let i = 0; i < 1000; i++) {
+    state('interrupted')
+    poll()
+  }
+  assert.equal(counts.resume, 1)
+  ctx.resume = allowed
+  signal(doc, 'freeze')
+  signal(ctx, 'sinkchange')
+  signal(events, 'focus')
+  assert.equal(counts.resume, 1)
+  signal(doc, 'resume')
+  await settle()
+  assert.equal(counts.resume, 2)
+  assert.equal(ctx.state, 'running')
+  signal(events, 'pagehide')
+  state('suspended')
+  signal(events, 'focus')
+  assert.equal(counts.resume, 2)
+  signal(events, 'pageshow')
+  await settle()
+  assert.equal(counts.resume, 3)
+  hide(true)
+  assert.equal(markers.size, 1)
+  state('closed')
+  signal(events, 'pageshow')
+  stop()
+  assert.equal(counts.retired, 1)
+  assert.equal(counts.resume, 3)
+  assert.equal(timers.size + markers.size, 0)
+})
+
+test('a healthy clock never restarts over 24 hours, a frozen one gets one recovery per stall', async () => {
+  const { ctx, counts, poll, stop } = fixture()
+  for (let i = 0; i < 43200; i++) {
+    ctx.currentTime += 2
+    poll()
+  }
+  assert.equal(counts.suspend + counts.resume, 0)
+  for (let i = 1; i <= 2; i++) {
+    poll()
+    assert.equal(counts.suspend, i - 1)
+    poll()
+    await settle()
+    for (let n = 0; n < 10000; n++) poll()
+    assert.equal(counts.suspend, i)
+    assert.equal(counts.resume, i)
+    ctx.currentTime += 1
+    poll()
+  }
+  stop()
+})
+
+test('a late suspension cannot revive a paused, muted or discarded output', async () => {
+  const { ctx, counts, timers, poll, stop, state, signal, events } = fixture()
+  let finish
+  ctx.suspend = () => new Promise(resolve => { finish = resolve })
+  poll()
+  poll()
+  stop()
+  state('suspended')
+  finish()
+  await settle()
+  signal(events, 'focus')
+  assert.equal(counts.resume, 0)
+  assert.equal(timers.size, 0)
+})
+
+test('hidden refill keeps one pending marker and tears down on interruption or disposal', async () => {
+  const { ctx, counts, markers, state, hide, stop } = fixture()
+  hide(true)
+  for (let i = 0; i < 36000; i++) {
+    assert.equal(markers.size, 1)
+    const [marker] = markers
+    markers.delete(marker)
+    assert.ok(marker.at > ctx.currentTime && marker.at < ctx.currentTime + 0.22)
+    ctx.currentTime = marker.at
+    marker.onended()
+  }
+  assert.equal(counts.refill, 36002)
+  state('interrupted')
+  assert.equal(markers.size + counts.resume, 0)
+  hide(false)
+  await settle()
+  assert.equal(counts.resume, 1)
+  hide(true)
+  stop()
+  assert.equal(markers.size, 0)
+})
+
+test('128 BPM stays on the sixteenth grid overnight and skips elapsed pairs on a long wake', () => {
+  const { PulseClock, scheduleAhead } = load({})
+  const clock = new PulseClock()
+  const tick = 15 / 128
+  let index = 0
+  clock.resume(0, 0.008)
+  const play = ({ step, time }) => {
+    assert.equal(step, index++)
+    assert.ok(Math.abs(time - (0.008 + step * tick)) < 1e-7)
+  }
+  for (let i = 0; i < 8 * 3600 * 10; i++) {
+    const t = i / 10
+    clock.schedule(t, t + 0.008 + scheduleAhead, tick, 0, play)
+  }
+  assert.equal(index, 245762)
+  const wake = 24 * 3600
+  const resumed = []
+  clock.schedule(wake, wake + scheduleAhead, tick, 0, point => resumed.push(point.step))
+  assert.deepEqual(resumed, [737280, 737281])
+})
+
+test('Acid bass releases expired notes without animation frames', () => {
+  let peak = 0
+  class MeasuredSet extends Set {
+    add(item) {
+      super.add(item)
+      if (item.gate && item.shape) peak = Math.max(peak, this.size)
+      return this
+    }
+  }
+  const { createAcidBass } = load({ Set: MeasuredSet })
+  const param = {
+    setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+    setValueCurveAtTime() {}, cancelScheduledValues() {},
+  }
+  const node = () => ({
+    gain: param, detune: param, frequency: param, Q: {}, start() {}, stop() {}, connect: dest => dest,
+  })
+  const ctx = { currentTime: 0, sampleRate: 48000, createOscillator: node, createWaveShaper: node }
+  const acid = createAcidBass({ ctx, gain: node, filter: node }, node())
+  const patch = {
+    audioRoot: 110, audioSynthLength: 1, audioSynthTone: 900, audioSynthPeak: 1, audioSynthSweep: 42,
+    audioSynthTune: 0, audioSynthWow: 0, audioSynthFM: 0,
+  }
+  for (let i = 0; i < 4096; i++) {
+    ctx.currentTime = i * 0.125
+    acid.strike(patch, [0, 0, 0.6, 1], ctx.currentTime + 0.2, 0.125)
+  }
+  assert.ok(peak >= 2 && peak <= 3, `retained ${peak} gates`)
+})

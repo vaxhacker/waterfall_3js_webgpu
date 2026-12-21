@@ -72,12 +72,13 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Prisms of Winter](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=621zfx) | 1 min 18 s | 3 | Four False Suns | The Crossing on Nysa |
 | [Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8) | 2 min 51 s | 7 | Midnight Spillway | Fields of Perihelion |
 | [Future Sound of Manchester](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1il8dp8) | 4 min | 7 | Rain at Lock 92 | Two Dawns at Longdendale |
+| [∞](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=7k9ry9) | 1 min 34 s | 4 | The Offshore Hours | Slow Water Radio |
 | [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 455 scenes across 65 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 459 scenes across 66 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -858,3 +859,12 @@ Use Find in your browser to search 455 scenes across 65 collections. Numbers mat
 | 453 | [Moss on the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gqe32c) | Water | Ultra photorealistic | Green shoots creep across the old mill. The drums return two steps late, chasing a thirteen-step pattern in the spill. |
 | 454 | [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8) | Water | Ultra photorealistic | The bridge divides the fall in two. A slow kick reaches the far side through a wash of reversed water. |
 | 455 | [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq) | Water | Ultra photorealistic | Two suns hang above the ridge. The melody from Lock 92 returns an octave higher, its echoes running back into the rain. |
+
+### ∞
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 456 | [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t) | Water | Ultra photorealistic | A narrow curtain catches moonlight under the arch. Soft keys rise over a half-lit bass line. |
+| 457 | [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) | Water | Ultra photorealistic | Sunlight flares between a pair of streams. A quicker break slips under the high piano notes. |
+| 458 | [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq) | Water | Ultra photorealistic | Teal reflections drift over a dark ceiling. The bass slides down a step, then climbs back to meet the snare. |
+| 459 | [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac) | Water | Ultra photorealistic | Thin rain crosses a veil of water. The break slows and the glass voices hang over the last chord. |

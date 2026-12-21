@@ -1,7 +1,8 @@
 import { sheetWind } from './decompression'
 import { echoKeys } from './environmental-design'
 import { riverFlow } from './discharge'
-import { reverbDelay } from './reverb-design'
+import { deviceKeys, type TrackId } from './insert-design'
+import { reverbDelay, type ReverbSettings } from './reverb-design'
 import type { Settings } from './settings'
 import type { Terrain } from './terrain'
 import { landingShape } from './whitewater'
@@ -103,26 +104,48 @@ function materialLoss(s: Settings) {
 }
 
 export const surfaces = ['Left bank', 'Right bank', 'Spillway', 'Far bank', 'Roof', 'Pool'] as const
-export type AreaResponse = ReturnType<typeof areaResponse>
+type Room = ReverbSettings & { audioTempo: number }
+export type AreaResponse = ReturnType<typeof reflections> & { forReverb(room: Room): AreaResponse }
+
+// Look only at explicit strips. Legacy scenes never need to poll every
+// possible insert to decide whether to survey the terrain.
+export function needsArea(s: Settings, includeMaster = true) {
+  if (s.audioArea > 0) return true
+  for (const name in s.effectChains) {
+    const id = name as TrackId
+    if (id === 'Master' && !includeMaster) continue
+    if (s.effectChains[id]?.includes('Reverb') && s[deviceKeys(id).audioArea] > 0) return true
+  }
+  return false
+}
+
+// Keep a common view of the world and camera while letting each insert
+// choose its own listener, wall treatment and source. No scene copies.
+export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener) {
+  function forReverb(room: Room): AreaResponse {
+    return Object.assign(reflections(s, room, ground, camera), { forReverb })
+  }
+  return forReverb(s)
+}
 
 /** One finite image-source reflection per face plus a diffuse decay estimate.
  * Sound and the silent detector share these lengths, losses and travel times. */
-export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener) {
+function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaListener) {
   const g = geometry(s, ground)
-  const wet = s.audioImmersion / 100
-  const listen = s.audioListen / 100
-  const size = s.audioSize / 100
-  const surface = (1 - materialLoss(s)) * (1 - (0.82 * s.audioAbsorb) / 100)
+  const wet = room.audioImmersion / 100
+  const listen = room.audioListen / 100
+  const size = room.audioSize / 100
+  const surface = (1 - materialLoss(s)) * (1 - (0.82 * room.audioAbsorb) / 100)
   const air = 343 * Math.sqrt((273.15 + s.airTemp) / 293.15)
   const slowness = mix(1 / air, 1 / 1480, wet)
   const [, , , stepped, , , , reach] = landingShape(s)
   const landing = mix(reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)), 3.02, stepped)
-  const x = limit(-0.53 + 0.38 * sheetWind(s) + s.audioSourceX, g.left + 0.1, g.right - 0.1)
-  const z = limit(landing - 3.14 + s.audioSourceZ, g.back + 0.1, g.front - 0.1)
+  const x = limit(-0.53 + 0.38 * sheetWind(s) + room.audioSourceX, g.left + 0.1, g.right - 0.1)
+  const z = limit(landing - 3.14 + room.audioSourceZ, g.back + 0.1, g.front - 0.1)
   const floor = -wet * s.depth
   const ceiling = mix(g.height, 0, wet)
   const margin = Math.min(0.05, (ceiling - floor) * 0.1)
-  const y = limit(mix(1.46, -0.25 * s.depth, wet) + s.audioSourceY, floor + margin, ceiling - margin)
+  const y = limit(mix(1.46, -0.25 * s.depth, wet) + room.audioSourceY, floor + margin, ceiling - margin)
   const view = camera?.position
   const lx = mix(x, view?.x ?? 0, listen)
   const ly = mix(mix(2.65, view?.y ?? 3.2, listen), -0.92 * s.depth, wet)
@@ -141,14 +164,14 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
     ...g.coverage.map((fraction) => surface * mix(fraction, 0.91, wet)),
     mix(g.cover * surface, 0.86, wet),
     mix(0.86, surface, wet),
-  ].map((power, i) => power * (s[echoKeys[i]!] / 100) ** 2)
+  ].map((power, i) => power * (room[echoKeys[i]!] / 100) ** 2)
   const retention = areas.reduce((sum, area, i) => sum + area * (returns[i] ?? 0), 0) / total
   // 4V/S gives the mean free path. After N bounces the diffuse energy
   // is retention^N. A loss of 60 dB corresponds to 10⁻⁶ in energy.
   const interval = ((4 * footprint * height) / total) * slowness * size
   const decay = limit((interval * Math.log(1e-6)) / Math.log(retention), 0.075, 9)
   const cutoff = mix(1150 + 11400 * surface, 390 + 1030 * surface, wet)
-  const scatter = s.audioScatter / 100
+  const scatter = room.audioScatter / 100
   const listener = [lx, ly, lz] as const
   const source = [x, y, z] as const
   const taps = returns.map((power, i) => {
@@ -170,7 +193,7 @@ export function areaResponse(s: Settings, ground?: Ground, camera?: AreaListener
     const gain = (0.62 * Math.sqrt(power)) / (1 + 0.073 * path + Math.max(0, -to) * 0.46)
     return { delay, gain, pan, path, point: [point(0), point(1), point(2)] as const }
   })
-  const predelay = reverbDelay(s) + Math.abs(s.audioStereoOffset) / 2000
+  const predelay = reverbDelay(room) + Math.abs(room.audioStereoOffset) / 2000
   return {
     taps,
     source,

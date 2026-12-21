@@ -1,3 +1,6 @@
+import { lensProfiles, opticalFilters } from './lens-profiles'
+import { infinity } from './infinity-design'
+import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
@@ -64,6 +67,8 @@ import {
 } from './settings'
 
 const choices = {
+  lensProfile: lensProfiles,
+  opticalFilter: opticalFilters,
   paletteAxis: paletteAxes,
   paletteWeave: inkWeaves,
   mushroom: mushrooms,
@@ -193,7 +198,7 @@ export function validateSettings(input: unknown): Settings {
     saverBypass: defaults.saverBypass,
     hallBypass: defaults.hallBypass,
     filmBypass: defaults.filmBypass,
-    ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
+    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
   }
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {

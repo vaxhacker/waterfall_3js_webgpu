@@ -26,6 +26,10 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ### Sound and instruments
 
+- [x] Make the landscape in Brïn Éo playable by dragging a ridge. Draw the mix and cycle immediately with sound off. Check the positions of all 15 notes.
+- [x] Show the effect alone in Add effect. Measure all four source choices at five sizes. Label broad channel shaping Tone and keep the full Equalizer optional.
+- [x] Verify the shared channel strip inside a standalone app. Cross-check the same values from Mixer and a second instrument on the same bus.
+
 - [ ] Put a linked analog channel strip after each instrument, followed by the same optional effects rack available in the mixer. Check synchronization, level, model, tone, mute, solo, sends, drag order and bypass. Leave EQ optional.
 - [ ] Put the '80s digital reverb anywhere in the rack, including Aviary. Verify independent tails across channels and returns and seamless edits. Keep the single draggable EQ accessible after every strip change.
 - [ ] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
@@ -119,7 +123,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ### Playtest follow-up
 
-- [ ] Check Orrery on all 455 scenes, including the Earth in Lunar Falls, The Dreaming Reef, both suns in Two Dawns at Longdendale, and the methane bow in Amber Downpour.
+- [ ] Check Orrery on all 459 scenes, including the Earth in Lunar Falls, The Dreaming Reef, both suns in Two Dawns at Longdendale, and the methane bow in Amber Downpour.
 - [ ] Compare moving frames at the left rock contact in Last Light and Wind Through Reeds. Check Amber Thread focus at rest and on arrival.
 - [ ] Improve hemp silhouettes, translucency, veins and flowers with a source scan. Compare the six scenes up close and at distance.
 - [ ] Dedicated frog review. Check anatomy, eyes, skin, landing pose and contact with pads and water.

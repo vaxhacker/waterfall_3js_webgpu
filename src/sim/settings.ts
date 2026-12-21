@@ -5,7 +5,7 @@ import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
-import { lensDefaults, lensControls } from './lens'
+import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from './lens'
 import { mixtureDefaults, mixtureControls } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults, cascadeControls } from './cascade'
@@ -1198,6 +1198,11 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     resortEnabled: boolean
     filmBypass: boolean
     followFocus: boolean
+    lensProfile: (typeof lensProfiles)[number]
+    opticalFilter: (typeof opticalFilters)[number]
+    opticsBypass: boolean
+    profileBypass: boolean
+    filterBypass: boolean
     planetType: (typeof planetTypes)[number]
     moonType: (typeof moonTypes)[number]
     boltType: (typeof boltTypes)[number]

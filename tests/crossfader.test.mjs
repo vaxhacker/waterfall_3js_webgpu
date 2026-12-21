@@ -376,6 +376,17 @@ test('Match lines up two picked points and their optical scale before the cut, w
     assert.equal(alignShots(a, b, tune, t), t)
     assert.deepEqual(a.rig.vp, before)
   }
+
+  a.settings = { ...a.settings, lensProfile: '17 mm Ultra wide', lensCharacter: 200 }
+  b.settings = { ...b.settings, lensProfile: '24 mm Wide', lensCharacter: 200 }
+  for (const view of [a, b]) view.rig.update(16 / 9, 49, .013, view.settings)
+  alignShots(a, b, tune, .5)
+  for (const [view, mark] of [[a, pointA], [b, pointB]]) {
+    const source = view.rig.scenePoint({ x: tune.matchX / 100, y: tune.matchY / 100 })
+    const ndc = onScreen(view.rig, mark)
+    assert.ok(Math.abs(source.x * 2 - 1 - ndc.x) < 1e-5)
+    assert.ok(Math.abs(1 - source.y * 2 - ndc.y) < 1e-5)
+  }
 })
 
 test('each Match recipe can be scrubbed back to the same framing at the splice', () => {

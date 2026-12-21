@@ -2,16 +2,18 @@ import { sourceIcon } from './app-activity'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type MeterReader } from '../sim/mixer'
+import { resetAnalog } from '../sim/analog-design'
 import { resetReturn } from '../sim/return-design'
 import { resetTape, tapeReturns } from '../sim/tape-design'
 import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
-import { emit, SettingsPanel, type Field } from './fields'
+import { emit, type Field } from './fields'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
 import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
+import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
 import type { RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
@@ -31,11 +33,11 @@ import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  Sound:'Master sound', Reverb:'Reverb', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
-export class SoundMixer extends SettingsPanel {
+export class SoundMixer extends AudioPanel {
   static override properties = {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number },
@@ -48,7 +50,6 @@ export class SoundMixer extends SettingsPanel {
   declare paused?: boolean
   declare sampleRate?: number
   declare scene?: unknown
-  declare base?: Settings
   declare private track: TrackId
   declare private mapping: Parameter
   declare private restore: Partial<Settings> | undefined
@@ -133,24 +134,27 @@ export class SoundMixer extends SettingsPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Converter') this.effects.open(track,device)
+      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='Converter') this.effects.open(track,device)
       else this.fold(device,false)
     }
     const request=++this.selectionId
     await this.updateComplete
-    // The children render at different depths. Wait until the whole rack has committed.
-    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    if(!this.isConnected||request!==this.selectionId)return
+    if (!this.isConnected || request !== this.selectionId) return
+    const panel = this.renderRoot.querySelector('.editor')
+    if (!panel) return
+    // A reveal from search or the keyboard can follow immediately after
+    // selecting a strip. Never overwrite that jump with a deferred scroll.
+    const initial = panel.scrollTop
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    if (!this.isConnected || request !== this.selectionId) return
     this.revealStrip()
-    const panel=this.renderRoot.querySelector('.editor')
-    if(!panel)return
-    // Wait for the children in a newly attached Lit rack to size themselves.
-    // Do not start a second scroll over an explicit jump from search.
-    if(device){
+    if (device) {
       const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
       row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
       if (device === 'EQ') row?.querySelector<import('./equalizer').Equalizer>('eq-studio')?.revealPlot()
-    } else if(changing) panel.scrollTop=this.scrollByTrack.get(track)??0
+    } else if (changing && panel.scrollTop === initial) {
+      panel.scrollTop = this.scrollByTrack.get(track) ?? 0
+    }
   }
   async reveal(field?:Field){
     if(!field)return true
@@ -164,8 +168,19 @@ export class SoundMixer extends SettingsPanel {
     }
     const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
-    const room=this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>('reverb-device')
-    if(room){await room.updateComplete;room.inspect(field)}
+    if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
+      const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
+        `rack-device[data-device="${hit.device}"] reverb-device`,
+      )
+      if (!room) {
+        // A search result must never add a device to a clean strip.
+        const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
+          ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+        return picker?.previewChoice('Reverb') ?? false
+      }
+      await room.updateComplete
+      room.inspect(field)
+    }
     const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
     if(echo){await echo.updateComplete;echo.inspect(field)}
     return revealSetting(this,field)
@@ -189,7 +204,7 @@ export class SoundMixer extends SettingsPanel {
     const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
     const effectChains = { ...(this.base??this.settings).effectChains }
     delete effectChains[id]
-    this.utility({effectChains,...effects,...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+    this.utility({effectChains,...effects,...resetAnalog(id),...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
   }
   private utilities(){
     const id=this.track
@@ -201,7 +216,7 @@ export class SoundMixer extends SettingsPanel {
         aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
         @click=${()=>this.utility(Object.fromEntries(sends.map(key=>[key,-60])))}>Clear sends to ${name}</button>`:nothing}
       <button @click=${this.restoreChannel} aria-label=${'Reset '+name+' strip'}
-        aria-description=${'Restore '+name+' fader, switches, effects, pan and outgoing sends. Keep the source and other channels.'}>
+        aria-description=${'Restore '+name+' fader, switches, tone, effects, pan and outgoing sends. Keep the source and other channels.'}>
         Reset strip</button>
     </div>`
   }
@@ -258,7 +273,7 @@ export class SoundMixer extends SettingsPanel {
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
-      case 'Reverb':return html`<reverb-device .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
+      case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':
       case 'Sound':return html`<sound-studio .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
@@ -276,9 +291,9 @@ export class SoundMixer extends SettingsPanel {
   }
   private rack() {
     const id = this.track
-    const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'Reverb' : 'Source'
+    const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     return html`${this.fixed(first,1)}
-      ${this.effects.render(id, this.audioState==='running' && !this.paused, this.sampleRate)}
+      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused)}
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){

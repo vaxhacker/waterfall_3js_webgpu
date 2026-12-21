@@ -23,6 +23,12 @@
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
+**Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order. [See the channel, previews and measurements](reviews/DEVICE-FIT-15.md).
+
+**Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.
+
+**Play a phrase.** In Brïn Éo, move a ridge vertically to adjust the part level and horizontally to change its cycle. The sounding note can finish. The drawing responds immediately. The [∞ break looper](studio/infinity.webp) keeps its two grooves on the drum clock.
+
 **Find and compare an effect.** Choose a strip. If it has no Equalizer, open **Add effect → Equalizer**. Drag a point for frequency and gain. In Mid/Side mode, listen to the Side signal and adjust the edges of a stereo field. Compare with bypass.
 
 ## Fixed signal chains

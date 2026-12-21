@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { lensCharacter, lensFrame, lensSource } from './lens-profiles'
 import type { CameraRig } from './camera'
 import type { Terrain } from './terrain'
 import type { Settings } from './settings'
@@ -115,8 +116,19 @@ export function alignShots(a: ShotView, b: ShotView, s: TransitionShape, t: numb
   const limit = s.matchLimit * 0.02
   const shift = (view: ShotView, spot: Spot) => {
     const scale = 1 + Math.min(0.5, footprint / spot.footprint - 1) * s.matchZoom * 0.01
-    const dx = x - spot.point.x * scale,
+    let dx = x - spot.point.x * scale,
       dy = y - spot.point.y * scale
+    const { bend } = lensCharacter(view.settings)
+    if (bend) {
+      // Each candidate shift also moves the lens axis. Solve against
+      // the final display landmark without mutating the camera mid-fit.
+      const target = { x: (x + 1) / 2, y: (1 - y) / 2 }
+      for (let i = 0; i < 8; i++) {
+        const p = lensSource(target, lensFrame(view.rig.camera, bend, scale, dx, dy))
+        dx = 2 * p.x - 1 - spot.point.x * scale
+        dy = 1 - 2 * p.y - spot.point.y * scale
+      }
+    }
     const amount = ramp * Math.min(1, limit / Math.max(1e-6, Math.hypot(dx, dy)))
     view.rig.shiftFilm(1 + amount * (scale - 1), amount * dx, amount * dy)
   }

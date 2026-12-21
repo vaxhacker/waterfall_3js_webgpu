@@ -277,6 +277,51 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   return vec3f(delta.x,.86*delta.y,delta.y)*.63;
 }
 
+fn magnifiedUV(uv:vec2f)->vec2f{
+  if(g.timeLens.z>0.){
+    return mix(uv,g.timeLens.xy+(uv-g.timeLens.xy)/g.lensTrim.x,lensMask(uv));
+  }
+  return uv;
+}
+
+fn airSource(uv:vec2f)->vec2f{
+  if(g.airLens.x>0.){
+    // Film coordinates keep the distortion fixed across photo tiles. Use
+    // the simulation clock so a pause freezes both the air and the water.
+    let aspect=g.screen.x/g.screen.y;
+    let ray=uv*vec2f(aspect,1.);
+    let h=smoothstep(g.airLens.w-.32,g.airLens.w+.04,uv.y);
+    let t=g.eye.w*g.airLens.y;
+    let cell=ray*vec2f(39.,17.)/g.airLens.z;
+    let drift=vec2f(.17*sin(1.5*t+cell.y),t);
+    let flow=noise(cell+drift)-.5;
+    let fine=noise(cell*1.91+drift*2.43+flow)-.5;
+    let offset=vec2f((flow+.41*fine)/aspect,.42*flow-fine);
+    return saturate(uv+offset*g.airLens.x*h*1.7);
+  }
+  return uv;
+}
+
+// Match CameraRig.scenePoint before any scene or depth reads. Compute
+// the optical loss on the full film. Grain, bars and rim stay on output.
+fn sampleObjective(film:vec2f)->vec3f{
+  var uv=film;
+  var cornerLoss=0.;
+  if(g.lensCurve.z>0.){
+    let offset=film-g.lensPlane.xy;
+    let radius2=dot(offset*offset,g.lensPlane.zw);
+    if(g.lensCurve.x!=0.){
+      uv=g.lensPlane.xy+offset*((1.+g.lensCurve.x*radius2)*g.lensCurve.y);
+    }
+    cornerLoss=g.lensCurve.z*radius2*radius2;
+  }
+  if(g.lensCurve.w>0.){
+    let height=dot(film-.5,g.filterAxis.xy)+g.filterAxis.z;
+    cornerLoss+=g.lensCurve.w*smoothstep(0.,1.,height);
+  }
+  return vec3f(uv,cornerLoss);
+}
+
 @fragment fn finish(pixel:Quad)->@location(0) vec4f {
   let q=filmPixel(pixel);
   // The amber coverage pattern must remain legible under any film,
@@ -299,23 +344,10 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
   }else if(g.transition.x==3.){
     uv=.5+(uv-.5)/(1.+g.passage.x*(1.-g.transition.z)*(1.-g.transition.z));
   }
-  if(g.timeLens.z>0.){
-    uv=mix(uv,g.timeLens.xy+(uv-g.timeLens.xy)/g.lensTrim.x,lensMask(uv));
-  }
-  if(g.airLens.x>0.){
-    // Film coordinates keep the distortion fixed across photo tiles. Use
-    // the simulation clock so a pause freezes both the air and the water.
-    let aspect=g.screen.x/g.screen.y;
-    let ray=uv*vec2f(aspect,1.);
-    let h=smoothstep(g.airLens.w-.32,g.airLens.w+.04,uv.y);
-    let t=g.eye.w*g.airLens.y;
-    let cell=ray*vec2f(39.,17.)/g.airLens.z;
-    let drift=vec2f(.17*sin(1.5*t+cell.y),t);
-    let flow=noise(cell+drift)-.5;
-    let fine=noise(cell*1.91+drift*2.43+flow)-.5;
-    let offset=vec2f((flow+.41*fine)/aspect,.42*flow-fine);
-    uv=saturate(uv+offset*g.airLens.x*h*1.7);
-  }
+  uv=magnifiedUV(uv);
+  uv=airSource(uv);
+  let optics=sampleObjective(uv);
+  uv=optics.xy;
   // Gather once in the pre-warp frame so the effect cannot move its
   // own eligibility. Global scenes never sample a material map.
   var routed=CoveragePair(vec4f(0.),vec4f(0.));
@@ -518,6 +550,8 @@ fn plateShift(radiance:vec3f,exposure:f32)->vec3f {
     if(g.saver.y>0.){desktop=patrolLight(desktop,uv,t);}
     c=select(desktop,c,actor);
   }
+  if(optics.z>0.){c*=exp2(-optics.z);}
+  c*=g.filterGlass.rgb;
   c*=g.film.y/100.*exp2(g.sun.w);
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
   c=max(vec3f(0.),c-.012*(1.-g.printCurve.x));

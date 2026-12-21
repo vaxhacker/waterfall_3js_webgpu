@@ -1,8 +1,9 @@
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
+import type { InsertState } from './insert-design'
 import type { Settings } from './settings'
 
-export type SoundScene = AudioDesign &
+export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
     | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains'>>
 

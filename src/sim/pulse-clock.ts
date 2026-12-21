@@ -48,6 +48,7 @@ export class PulseClock {
     if (this.beats.length > 6) this.beats.shift()
     return point
   }
+  get points(): readonly Pulse[] { return this.beats }
   stepAt(time: number) {
     return this.beats.findLast(point => point.swung <= time)?.step ?? -1
   }

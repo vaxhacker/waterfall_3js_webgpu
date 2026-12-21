@@ -127,7 +127,15 @@ function spaces(
     ir.copyToChannel(right, 1)
     return ir
   }
-  let current: { convolver: ConvolverNode; level: GainNode } | undefined
+  type Voice = { convolver: ConvolverNode; level: GainNode }
+  let current: Voice | undefined
+  const retiring = new Map<Voice, () => void>()
+  function disconnect(voice: Voice) {
+    source.disconnect(voice.convolver)
+    voice.convolver.disconnect()
+    voice.level.disconnect()
+    retiring.delete(voice)
+  }
   function install(buffer: AudioBuffer, normalize: boolean) {
     if (current?.convolver.buffer === buffer || signal.aborted) return
     const convolver = ctx.createConvolver()
@@ -139,11 +147,7 @@ function spaces(
     const old = current
     if (old) {
       set(old.level.gain, 0)
-      atAudioTime(ctx, ctx.currentTime + 0.23, () => {
-        source.disconnect(old.convolver)
-        old.convolver.disconnect()
-        old.level.disconnect()
-      })
+      retiring.set(old, atAudioTime(ctx, ctx.currentTime + 0.23, () => disconnect(old)))
     }
     current = { convolver, level }
   }
@@ -154,10 +158,17 @@ function spaces(
   let rebuilding = false
   let changed = false
   let timer: number | undefined
+  let ready: Promise<void> | undefined
   signal.addEventListener(
     'abort',
     () => {
       clearTimeout(timer)
+      if (current) disconnect(current)
+      current = undefined
+      for (const [voice, cancel] of retiring) {
+        cancel()
+        disconnect(voice)
+      }
     },
     { once: true },
   )
@@ -175,7 +186,7 @@ function spaces(
     }
     // Coalesce automation. A stale decode may fill the cache, but must
     // never replace a different room, or leave a final adjustment pending.
-    void pending
+    ready = pending
       .then(async (ir) => {
         if (signal.aborted || token !== revision || index !== room) return
         const response = await resize(ctx, ir, stretch)
@@ -190,11 +201,13 @@ function spaces(
     }, 320)
   }
   return (index: number, stretch: number) => {
-    if (index === room && stretch === size) return
-    room = index
-    size = stretch
-    changed = true
-    if (!rebuilding) select()
+    if (index !== room || stretch !== size) {
+      room = index
+      size = stretch
+      changed = true
+      if (!rebuilding) select()
+    }
+    return ready
   }
 }
 
@@ -335,7 +348,7 @@ export function createReverb(
   let first = true
   return (s: Mix, area?: AreaResponse) => {
     const blend = area ? s.audioArea / 100 : 0
-    if (blend < 1) chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize))
+    const ready = blend < 1 ? chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize)) : undefined
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
       local.out.connect(loop)
@@ -377,5 +390,6 @@ export function createReverb(
       set(width[i]!.other.gain, (energy * (1 - balance)) / 2)
     })
     first = false
+    return ready
   }
 }

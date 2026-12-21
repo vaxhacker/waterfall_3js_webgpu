@@ -19,6 +19,7 @@ header, .power, .field, section, .analyzer, .selected, .dials, .bar, .global, .b
   gap: 4px;
 }
 header {
+  display: var(--rack-context, grid);
   grid-template-columns: 20% 132px minmax(120px, 1fr) 134px auto auto;
   align-items: center;
   gap: 10px clamp(8px, 1.7cqw, 20px);

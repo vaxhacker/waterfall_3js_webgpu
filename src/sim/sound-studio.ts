@@ -1,7 +1,9 @@
+import { analogStage } from './analog'
 import type { MixTiming } from './audio-timing'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
+import { createInfinity } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { audioNodes, noiseBuffer } from './audio-nodes'
@@ -141,12 +143,15 @@ export function createStudio(
   const { inputs } = mixer
   const instruments = createVoiceRack(nodes, inputs, library.voices)
   dryBus.output.connect(sum)
-  const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input)
+  const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
+    id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
+  )
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.
   const guard = saturate()
   guard.connect(output).connect(destination)
-  const master = createInsert('Master', sum, guard, readKey)
+  const tone = analogStage(nodes, 'Master', sum)
+  const master = createInsert('Master', tone.output, guard, readKey, undefined, library)
   const defaultDeck = masterEffects.slice(0, 2)
   let deckOrder: readonly RackEffect[] | undefined
   function setMasterOrder(order: readonly RackEffect[], stagger = false) {
@@ -174,6 +179,7 @@ export function createStudio(
   const noise = library.noise
   const percussion = createPercussion(nodes, noise, inputs.Rings)
   const timeline = new PulseClock()
+  const infinity = createInfinity(nodes, inputs.Drums, timeline)
   const sequencer = createSequencer(nodes, inputs.Synth, edge)
   let chant: ReturnType<typeof createChant> | undefined
   let lastChant = 0
@@ -336,6 +342,7 @@ export function createStudio(
       if (time >= clock) grains.pulse(s, step, time, seconds)
       pulse(step, swung, seconds, swing)
     })
+    infinity.schedule()
     nextDrop = Math.max(nextDrop, now)
     while (s.audioDrops && nextDrop < horizon) {
       const f = 470 + Math.random() ** 2 * 2100
@@ -354,6 +361,7 @@ export function createStudio(
   }
 
   function silence() {
+    infinity.stop()
     instruments.silence()
     ping.stop()
     master.scope.monitor()
@@ -381,11 +389,13 @@ export function createStudio(
     design = s
     mixer.update(s, timing, area)
     dryBus.update(s)
+    tone.update(s)
     const standalone = s.effectChains?.Master
     const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
-    master.updateMaster(s, order)
+    master.updateMaster(s, order, false, area)
     percussion.update(s)
     sequencer.update(s)
+    infinity.update(s)
     instruments.update(s, sceneTime)
     if (s.audioCarrier) {
       carrierPair ??= createCarrier(nodes, inputs.Carrier, s)
@@ -454,6 +464,7 @@ export function createStudio(
     mixer.close()
     tape.close()
     master.close()
+    tone.close()
     output.disconnect()
     if (!shared) library.close()
   }

@@ -1,15 +1,31 @@
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
+import { defineDials } from './dials'
 import { glue, type GlueDesign } from './glue-design'
+import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
 import { mixerBuses, type Bus } from './strip-catalog'
 import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = 'EQ' | 'Glue' | 'Tape'
+export type Processor = 'EQ' | 'Glue' | 'Tape' | 'Reverb'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
-export type DeviceKey = OutputKey | keyof GlueDesign | DeckKey
+type MasterKey = OutputKey | keyof GlueDesign | DeckKey
+
+// The original unprefixed room controls belong exclusively to Return B.
+// Give even Master its own local copy, with a mix and a power switch.
+const blend = defineDials({
+  audioReverbMix: [35, 'Mix', 0, 100, 1, '%',
+    'Blend the input with its reflections. Zero passes the original sound. At 100% only the reflections pass.'],
+  audioReverbBypass: [0, 'Bypass', 0, 1, 1, '',
+    'Skip this reverb while keeping its room and mix settings.'],
+})
+export const insertReverbDefaults = { ...reverbDefaults, ...blend.defaults }
+const roomControls = { ...reverbControls, ...blend.controls }
+const roomAdvice = { ...reverbAdvice, ...blend.advice }
+export type ReverbKey = keyof typeof insertReverbDefaults
+export type DeviceKey = MasterKey | ReverbKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
 // of the full EQ. Preserve its keys, including any links or automation.
@@ -22,12 +38,13 @@ type LocalName<K extends DeviceKey> = K extends `audio${infer Part}` ? Part : ne
 export type InsertKey =
   | `audioFx${ChannelId}${LocalName<Exclude<OutputKey, keyof typeof historic> | keyof GlueDesign>}`
   | `audioFx${Bus}${LocalName<DeckKey>}`
+  | `audioFx${TrackId}${LocalName<ReverbKey>}`
 export type InsertState = Record<InsertKey, number>
 type Range = readonly [string, number, number, number, string]
 export const insertDefaults = {} as InsertState
 export const insertAdvice = {} as Record<InsertKey, string>
 export const insertControls = {} as Record<InsertKey, Range>
-export const insertOwners = new Map<string, { id: ChannelId; device: Processor; key: DeviceKey }>()
+export const insertOwners = new Map<string, { id: TrackId; device: Processor; key: DeviceKey }>()
 export const isReturn = (id: TrackId): id is TapeReturn => id === 'TapeA' || id === 'TapeB'
 export function trackName(id: TrackId) {
   if (id === 'Master') return 'Master'
@@ -36,22 +53,23 @@ export function trackName(id: TrackId) {
 }
 
 type LegacyKey = `audio${`Mix${Bus}` | TapeReturn}${ToneField}`
-export type Binding = InsertKey | LegacyKey | DeviceKey
+export type Binding = InsertKey | LegacyKey | MasterKey
 export type KeyMap = Readonly<Record<DeviceKey, Binding>>
 export const eqFields = Object.keys(outputEQDefaults) as OutputKey[]
 export const deckFields = Object.keys(tape.defaults).filter(k=>tapeLane(k)==='Tape') as DeckKey[]
 export const glueFields = Object.keys(glue.defaults) as (keyof GlueDesign)[]
+export const reverbFields = Object.keys(insertReverbDefaults) as ReverbKey[]
 export const channelIds: readonly ChannelId[] = [...mixerBuses.map(s=>s.id),...tapeReturns]
 
 const create = (id: TrackId) => {
   const keys = {} as Record<DeviceKey, Binding>
   const label = trackName(id)
   function bind(key: DeviceKey, device: Processor, value: number, range: Range, help: string) {
-    if (id === 'Master' || (isReturn(id) && device === 'Tape')) {
-      keys[key] = key
+    if ((id === 'Master' && device !== 'Reverb') || (isReturn(id) && device === 'Tape')) {
+      keys[key] = key as MasterKey
       return
     }
-    if (Object.hasOwn(historic,key)) {
+    if (id !== 'Master' && Object.hasOwn(historic,key)) {
       const stem = isReturn(id) ? id : `Mix${id}` as const
       const legacy: LegacyKey = `audio${stem}${historic[key as keyof typeof historic]}`
       keys[key] = legacy
@@ -70,6 +88,7 @@ const create = (id: TrackId) => {
   for (const key of eqFields) bind(key, 'EQ', outputEQDefaults[key],outputEQControls[key],outputEQAdvice[key])
   for (const key of glueFields) bind(key,'Glue',glue.defaults[key],glue.controls[key],glue.advice[key])
   for (const key of deckFields) bind(key,'Tape',tape.defaults[key],tape.controls[key],tape.advice[key])
+  for (const key of reverbFields) bind(key, 'Reverb', insertReverbDefaults[key], roomControls[key], roomAdvice[key])
   return keys
 }
 const mappings = new Map<TrackId, KeyMap>()

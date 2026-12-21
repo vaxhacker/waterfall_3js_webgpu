@@ -33,7 +33,7 @@ import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
 import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
 import { FallsAudio } from './sim/sound'
-import { areaResponse } from './sim/environmental-acoustics'
+import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadLimits, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { presets, preset, type Settings, type Tool } from './sim/settings'
@@ -125,7 +125,7 @@ export class Lab {
       time: sim.time,
       impact: sim.forge.sound(settings, sim.time),
       distance: camera.radius,
-      area: settings.audioArea ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
+      area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
     }
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
   readonly chain = new Sidechain(
@@ -900,9 +900,9 @@ export class Lab {
         const refreshSky = this.dirty || this.sim.paused
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
-        this.camera.update(width / height, settings.fov, 0, settings, this.sim.terrain)
-        const output = this.context!.getCurrentTexture()
         const live = renderSettings(this.effective, this.sim, this.chain)
+        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain)
+        const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
         const renderer = this.renderer!
         if (
@@ -1055,6 +1055,10 @@ export class Lab {
       return
     }
     const action = e.shiftKey || e.button === 2 ? 'pan' : e.altKey || e.button === 1 ? 'Orbit' : this.pointerTool
+    if (action !== 'Orbit' && action !== 'pan') {
+      const rect = this.canvas!.getBoundingClientRect()
+      if (!this.camera.inPicture((e.clientY - rect.top) / rect.height)) return
+    }
     const {point,lens} = this.position(e)
     this.drag = { x: e.clientX, y: e.clientY, action, point, lens }
     if (action === 'Orbit' || action === 'pan') {

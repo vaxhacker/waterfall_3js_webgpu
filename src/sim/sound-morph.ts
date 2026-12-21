@@ -1,7 +1,7 @@
 import { atAudioTime, immediate, mixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, insertKeys, isInsert, type ChannelId } from './insert-design'
+import { channelIds, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
@@ -13,7 +13,8 @@ import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import type { Crossfader } from './crossfader'
 import { riverFlow } from './discharge'
-import { areaResponse, type AreaResponse } from './environmental-acoustics'
+import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
+import type { SpaceLibrary } from './reverb-insert'
 import { hasMacroRoute } from './macro-dials'
 import { type Bus, noSignal, peakReader, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
@@ -46,10 +47,12 @@ type Passage = {
   opened: boolean
   entered: boolean
 }
-// Glue, Converter and Limiter belong to the common bus. An edit there never
+// Master reverb, Glue, Converter and Limiter share one bus. An edit there never
 // requires duplicating the sequencers or restarting a room tail.
-const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') && !key.startsWith('audioLimiter')
+const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') &&
+  !key.startsWith('audioLimiter') && !key.startsWith('audioFxMaster')
 const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter(onDeck)
+const deckInserts = insertKeys.filter(onDeck)
 const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
 
 // A camera edit or a new landscape under the same music must not restart
@@ -57,13 +60,13 @@ const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefault
 function samePatch(a: Settings, b: Settings) {
   return (
     a === b ||
-    (!a.audioArea &&
-      !b.audioArea &&
+    (!needsArea(a, false) &&
+      !needsArea(b, false) &&
       !hasMacroRoute(a, audioDial) &&
       !hasMacroRoute(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
-      insertKeys.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
+      deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
   )
 }
@@ -72,11 +75,13 @@ function samePatch(a: Settings, b: Settings) {
 // Moving a bypassed common device around the rack must not change what
 // drives Tape. Once a live common device precedes a deck effect, move the
 // entire series to the shared bus so both cues traverse it exactly once.
-function crossesFader(order: readonly RackEffect[], s: SoundScene) {
+function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
   let common = false
   for (const name of order) {
-    if (name === 'Glue') common ||= s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
-    else if (name === 'Converter') common ||= s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
+    if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
+    else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
+    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
+      (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true
   }
   return false
@@ -88,7 +93,7 @@ function masterRoute(order: readonly RackEffect[], crossed = false) {
   return { order, crossed, deck, shared }
 }
 
-function fader(ctx: BaseAudioContext, key?: KeyReader) {
+function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Shape one sample-accurate position into complementary gains. Even
   // reversals between display frames retain equal power at the crossover.
   const position = ctx.createConstantSource()
@@ -102,7 +107,7 @@ function fader(ctx: BaseAudioContext, key?: KeyReader) {
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
-  const master = createInsert('Master', monitor, processed, key)
+  const master = createInsert('Master', monitor, processed, key, undefined, library)
   const limiter = masterLimiter(processed, limit)
   limit.connect(output).connect(ctx.destination)
   function side(reverse: boolean) {
@@ -172,7 +177,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly edge?: EdgeReader,
   ) {
     this.library = soundLibrary(ctx)
-    this.fade = fader(ctx, key)
+    this.fade = fader(ctx, this.library, key)
     // Both sides of a transition hear the same momentary solo request.
     // The editor follows the leading cue, just like the channel meters.
     this.view = followEQ(
@@ -354,7 +359,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.quiet = false
     const order = effectOrder(design, 'Master')
-    const crossed = !!this.ctx.audioWorklet && crossesFader(order, design)
+    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet)
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route
@@ -365,7 +370,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       toShared = previous.deck.some(name => this.route.shared.includes(name))
       for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
     }
-    this.fade.master.updateMaster(design, this.route.shared, toShared)
+    this.fade.master.updateMaster(design, this.route.shared, toShared, area)
     this.fade.limiter.update(design)
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()
@@ -399,7 +404,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!live) active.align(timing)
     const render = (deck: Deck, base: Settings, stage: typeof first) => {
       const s = stage?.settings ?? base
-      const wet = stage?.area ?? (s.audioArea ? areaResponse(s) : undefined)
+      const wet = stage?.area ?? (needsArea(s) ? areaResponse(s) : undefined)
       deck.update(
         riverFlow(s) * (1 - s.freeze / 100),
         stage?.distance ?? (s.frameRadius || distance),
@@ -428,7 +433,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.quiet = true
     this.view.refresh()
     this.fade.master.scope.monitor()
-    this.fade.master.unwatch()
+    // Fade the downstream reverb history as the two cue gains close.
+    this.fade.master.pause()
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
       this.idle = atAudioTime(this.ctx, this.ctx.currentTime + 0.18, () => {

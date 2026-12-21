@@ -10,10 +10,11 @@ const shot = {
 
 test('LENS owns a single editable bank and each optical preset stays inside it', () => {
   assert.deepEqual(m.instruments.lens.keys, m.lensKeys)
-  assert.equal(new Set(m.lensKeys).size, 25)
+  assert.equal(m.lensKeys.length, 37)
+  assert.equal(new Set(m.lensKeys).size, m.lensKeys.length)
   for (const key of m.lensKeys) {
     assert.equal(m.instrumentFor(key), 'lens')
-    if (key !== 'followFocus') assert.ok(m.assignable(key), key)
+    if (typeof shot[key] === 'number') assert.ok(m.assignable(key), key)
   }
   for (const { patch } of [...m.primeKit, ...m.irisKit, ...m.macroKit]) {
     for (const key in patch) assert.ok(m.lensKeys.includes(key), key)
@@ -108,5 +109,141 @@ test('Reset view restores the authored camera after macro picks and modulation, 
     assert.equal(b.wind,8)
     assert.equal(b.flow,13)
     assert.equal(m.angleOfView(m.resetCameraSettings(closeUp,m.defaults)),m.defaults.fov)
+  }
+})
+
+test('Interchangeable glass changes coverage, keeps manual settings and restores the moving camera independently', () => {
+  const rig = new m.CameraRig()
+  const original = { ...shot, lensMm: 0, fov: 57, sensor: 24, neutralDensity: 2.5, lensZoom: 162 }
+  for (const [i, id] of m.lensProfiles.entries()) {
+    const mm = [m.focalLength(original), 17, 24, 50, 85, 100, 162][i]
+    const s = m.validateSettings({ ...original, lensProfile: id, opticalFilter: 'Circular polarizer' })
+    rig.frame(s)
+    rig.update(16 / 9, s.fov, 0, s)
+    close(m.focalLength(s), mm)
+    close(rig.camera.projectionMatrix.elements[5], 2 * mm / s.sensor)
+    close(m.lensExposure(s), m.lensExposure(original) - 1.5)
+    assert.equal(s.lensMm, 0)
+    assert.equal(s.macroRatio, 0)
+    assert.equal(s.followFocus, true)
+    const noGlass = { ...s, opticsBypass: true, fov: 51 }
+    assert.equal(m.angleOfView(noGlass), 51)
+    assert.deepEqual(m.lensCharacter(noGlass), { bend: 0, falloff: 0 })
+    close(m.lensExposure(noGlass), m.lensExposure(original))
+    assert.equal(m.angleOfView({ ...s, profileBypass: true }), original.fov)
+    assert.equal(m.focalLength({ ...s, filterBypass: true }), m.focalLength(s))
+    close(m.lensExposure({ ...s, filterBypass: true }), m.lensExposure(original))
+    close(m.lensExposure({ ...s, filterStrength: 0 }), m.lensExposure(original))
+    assert.deepEqual(m.lensCharacter({ ...s, lensCharacter: 0 }), { bend: 0, falloff: 0 })
+    const macro = { ...s, macroRatio: .125, macroFocus: 0 }
+    const depth = m.workingDistance(macro, mm) + .021
+    close(m.focusDistance({ ...macro, ...m.focusPatch(macro, depth) }, 0), depth)
+  }
+  assert.ok(m.lensCharacter({...shot, lensProfile:m.zoomProfile, lensZoom:80}).bend > 0)
+  assert.equal(m.lensCharacter({...shot, lensProfile:m.zoomProfile, lensZoom:112}).bend, 0)
+  assert.ok(m.lensCharacter({...shot, lensProfile:m.zoomProfile, lensZoom:200}).bend < 0)
+})
+
+test('Lens inverse stays in-frame and world ray picks agree with shifted projections, including magnified points', () => {
+  const rig = new m.CameraRig()
+  rig.update(1, 50, 0, shot)
+  assert.deepEqual(m.lensSource({ x: .75, y: .75 }, m.lensFrame(rig.camera, .2)), { x: .71875, y: .71875 })
+  for (const aspect of [9 / 16, 1, 1921 / 1081, 32 / 9]) {
+    for (const lensProfile of m.lensProfiles) {
+      const s = { ...shot, lensProfile, lensCharacter: 200, bubbleRadius: 32, bubbleScale: 2.1, bubbleEdge: 25 }
+      rig.update(aspect, s.fov, .18, s)
+      rig.shiftFilm(1.2, -.21, -.114)
+      const { bend } = m.lensCharacter(s)
+      const frame = m.lensFrame(rig.camera, bend)
+      const axis = rig.target.clone().project(rig.camera)
+      close(frame.cx, (axis.x + 1) / 2)
+      close(frame.cy, (1 - axis.y) / 2)
+      for (const x of [0, .01, .14, .47, .71, .92, 1]) {
+        for (const y of [0, .018, .24, .51, .87, 1]) {
+          const display = { x, y }
+          const point = m.lensSource(m.magnifierSource(display, aspect, s), frame)
+          assert.ok(point.x >= -1e-8 && point.x <= 1 + 1e-8)
+          assert.ok(point.y >= -1e-8 && point.y <= 1 + 1e-8)
+          const hit = rig.pick(x, y, (ray) => ray.at(3, rig.target.clone())).project(rig.camera)
+          close((hit.x + 1) / 2, point.x)
+          close((1 - hit.y) / 2, point.y)
+          rig.inspectingMask = true
+          assert.deepEqual(rig.scenePoint(display), display)
+          rig.inspectingMask = false
+        }
+      }
+    }
+  }
+})
+
+test('Scene files, links, A/B decks and camera reset isolate the selected lens, filters and routes', () => {
+  const s = m.validateSettings({ ...shot, lensProfile: m.zoomProfile, lensZoom: 117, opticalFilter: 'Graduated ND',
+    gradPosition: -32, filterAngle: 26, opticsBypass: true, filterBypass: true,
+    routes: { lensCharacter: 1, flow: 4 }, routeAmounts: { lensCharacter: { 1: .3 } } })
+  const rig = new m.CameraRig()
+  rig.frame(s)
+  const sim = new m.Simulation()
+  const json = m.sceneJSON(s, rig, sim, 0)
+  const saved = m.restoreScene(json, rig, sim).settings
+  const patch = m.restorePatch(0, m.presetPatch(0, s), () => Error('invalid link'))
+  const old = JSON.parse(json)
+  for (const key of m.glassKeys) {
+    assert.equal(saved[key], s[key])
+    assert.equal(patch[key], s[key])
+    delete old.settings[key]
+  }
+  const legacy = m.restoreScene(JSON.stringify(old), rig, sim).settings
+  for (const key of m.glassKeys) assert.equal(legacy[key], m.glassDefaults[key])
+  const restored = m.resetCameraSettings(s, m.defaults)
+  assert.equal(restored.lensProfile, 'Original')
+  assert.equal(restored.opticalFilter, 'None')
+  assert.equal(restored.routes.lensCharacter, undefined)
+  assert.equal(restored.routeAmounts.lensCharacter, undefined)
+  assert.equal(restored.routes.flow, 4)
+  const a = { ...shot, lensProfile: '17 mm Ultra wide' }
+  const b = { ...shot, lensProfile: '85 mm Portrait', opticalFilter: 'Warm 81A' }
+  const mix = m.pairedMorph(a, b).at(.5, false, .3)
+  assert.deepEqual(mix.map(m.focalLength), [17, 85])
+  assert.deepEqual(mix.map(m.activeFilter), ['None', 'Warm 81A'])
+  for (const invalid of [{lensProfile:'unknown'}, {opticalFilter:'unknown'}, {lensZoom:201}, {gradSoftness:0}, {opticsBypass:1}])
+    assert.throws(() => m.validateSettings({...s, ...invalid}))
+})
+
+test('Optical glass reuses the existing finish and pool passes and stays fixed on the Photo lattice', () => {
+  const { s, rig, sim, renderer, output, maps, device } = setup({ ...shot, quality: 'High', reflection: 100 })
+  try {
+    const draw = (camera, patch) => {
+      device.log.uniforms.length = device.log.draws.length = 0
+      renderer.render(output, camera, sim, { ...s, ...patch }, 0)
+      const data = device.log.uniforms.find((u) => u.length === globalsLength)
+      return {
+        plane: readGlobal(data, 'lensPlane'), curve: readGlobal(data, 'lensCurve'),
+        glass: readGlobal(data, 'filterGlass'), axis: readGlobal(data, 'filterAxis'),
+        passes: device.log.draws.filter(([vs]) => vs === 'quad').map(([, fs]) => fs),
+        memory: device.log.live,
+      }
+    }
+    const off = draw(rig, {})
+    assert.deepEqual(off.curve, [0,1,0,0])
+    assert.deepEqual(off.glass, [1,1,1,0])
+    const patch = { lensProfile: '17 mm Ultra wide', opticalFilter: 'Graduated ND', filterAngle: 90, gradStops: 3 }
+    const on = draw(rig, patch)
+    assert.ok(on.passes.includes('finish'))
+    assert.deepEqual(on.passes, off.passes)
+    assert.equal(on.memory, off.memory)
+    assert.ok(on.curve[0] > 0 && on.curve[2] > 0)
+    assert.equal(on.curve[3], 3)
+    assert.ok(on.axis[0] > 0)
+    close(on.axis[1], 0)
+    assert.deepEqual(draw(rig, { ...patch, opticsBypass: true }), off)
+    const plan = m.photoPlan(output.width, output.height, { edge: 0, samples: 2, budget: 'Normal' })
+    const print = draw(rig.exposure(plan, m.photoSample(plan, 0, 1)), patch)
+    assert.deepEqual(print.plane, on.plane)
+    assert.deepEqual(print.curve, on.curve)
+    assert.deepEqual(print.axis, on.axis)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
   }
 })

@@ -242,6 +242,10 @@ struct Globals {
   resortWater:vec4f, // volume RGB, amount
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
+  lensPlane:vec4f, // optical centre and squared distance scale in full-film coordinates
+  lensCurve:vec4f, // inverse bend, border fit, corner falloff (EV), graduated ND (EV)
+  filterGlass:vec4f, // linear RGB transmission and polarizer strength
+  filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows

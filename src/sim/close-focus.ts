@@ -1,3 +1,4 @@
+import { activeProfile, focalLength } from './lens-profiles'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -126,7 +127,7 @@ export function railDistance(s: Settings, mm: number, wide: number, zoom: number
 export function focusPatch(s: Settings, meters: number): Partial<Settings> {
   const focus = Math.min(35, Math.max(0.5, meters))
   if (!s.macroRatio) return { focus, focusPull: 0, followFocus: false }
-  const mm = s.lensMm || s.sensor / (2 * Math.tan((s.fov * Math.PI) / 360))
+  const mm = focalLength(s)
   const aim = (meters - focus) / macroAmount(s) + focus
   return {
     focus,
@@ -142,6 +143,7 @@ export function focusPatch(s: Settings, meters: number): Partial<Settings> {
 export function macroPatch(
   position: readonly number[],
   eye: readonly number[],
+  s?: Settings,
 ): Partial<Settings> | undefined {
   const [x, y, z] = position
   if (
@@ -164,7 +166,8 @@ export function macroPatch(
   return {
     ...closeFocus.defaults,
     macroRatio: 0.125,
-    lensMm: 100,
+    // Keep the underlying FOV available when a profile owns the focal length.
+    ...(s && activeProfile(s) !== 'Original' ? { lensProfile: '100 mm Macro' as const } : { lensMm: 100 }),
     frameX: x,
     frameY: y,
     frameZ: z,

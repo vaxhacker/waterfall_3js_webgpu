@@ -483,4 +483,8 @@ export const scores: Readonly<Record<string, Score>> = {
   'Moss on the Spillway': ['Wall in bloom', 1, 2, -4, 5, 3, 7, -6, 8],
   'The Drowned Moor': ['Silver crossing', 2, 6, -3, 1, 5, 7, -8, 4],
   'Two Dawns at Longdendale': ['Second sunrise', 1, 2, -6, 5, 4, 7, -3, 8],
+  'The Offshore Hours': ['Low lantern', 4, -1, 5, -7, 3, 8, -2, 6],
+  'Coral Interval': ['Rush of coral', 3, -4, 1, -6, 7, 2, 5, -8],
+  'A School of Lanterns': ['Opal current', 5, 3, -6, 8, 2, -7, 1, 4],
+  'Slow Water Radio': ['Late broadcast', 2, -7, 6, -1, 3, 8, -5, 4],
 }

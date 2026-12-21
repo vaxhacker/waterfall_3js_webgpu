@@ -105,7 +105,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] [Trace dye](../DYE.md) from a picked river point through the lip and airborne stream into the pool. Add pulse and continuous feed, dose, width, mixing, decay, color, reset and a fluid travel test.
 - [x] Classify sky, stone, plants, pool, waterfall, spray and props. Check mixed coverage at the lip, through mist and along moving leaves. Keep the base pass inexpensive with zones off.
 - [x] Add a ring beside each compatible slider. Use proportional amounts for strengths, angle offsets for hue and direct blends for A/B. Include reset, copy, solo, keyboard operation and selection by Probe.
-- [x] [Refine any active zone](../COLOR.md#shape-an-effect-by-motion) by world height, surface speed and wetness. Expose feathering and a live preview. Disable unavailable signals on surfaces without a corresponding measurement.
+- [x] Retire the nested motion masks and group editor from [K0LORS](../COLOR.md). Keep existing files readable and expose material color directly.
 - [x] Split the existing environmental pickup into independently routable crest flow, impact energy and airborne spray. Use the sidechain controls and keep the combined pickup. Check muted operation, pausing, replay, impacts and gallery handoffs.
 - [x] Bind zones to grading, glow, distortion and transparent fractals. Share controls through LFOs, macro routes, sidechain, saved links, scene loads and morphs. Keep gravity and physical contact common.
 - [x] Add **Through water** to A/B. Show the second rendered world through the sheet, pool and big droplets. Preserve A outside selected areas. Verify endpoints, reversals, frozen orbit and low-cost B resolution.

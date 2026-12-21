@@ -1,3 +1,4 @@
+import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
 import { sleeveKeys } from './sleeve-keys'
@@ -269,6 +270,7 @@ export const synthPatterns: readonly [Sequence, ...Sequence[]] = [
   ...sleeveKeys,
   slateDub,
   ...acidPatterns,
+  ...infinityKeys,
 ]
 export const synthDefaults = {
   audioSynth: 0,
@@ -508,6 +510,22 @@ export const synthPresets = {
     audioSynthKeys: 61, audioSynthTone: 2850, audioSynthSweep: 79, audioSynthPeak: 9.2,
     audioSynthSeed: 204, audioSynthRests: 11, audioSynthSlides: 4, audioSynthAccents: 5,
     audioSynthGlide: 80, audioSynthWow: 8, audioSynthFM: 6, audioSynthLength: 1.35, audioSynthWidth: 85,
+  }),
+  [infinityKeys[0].name]: soundFor(infinityKeys[0], {
+    audioSynthTone:1380, audioSynthSweep:24, audioSynthKeys:89, audioSynthGlide:87, audioSynthPeak:2.1,
+    audioSynthFM:5, audioSynthWidth:87, audioSynthWow:8, audioSynthLength:1.11, audioSynthTune:-12,
+  }),
+  [infinityKeys[1].name]: soundFor(infinityKeys[1], {
+    audioSynthTone:1920, audioSynthSweep:59, audioSynthKeys:83, audioSynthGlide:64, audioSynthPeak:2.8,
+    audioSynthFM:15, audioSynthWidth:96, audioSynthWow:5, audioSynthLength:1.08, audioSynthTune:-12,
+  }),
+  [infinityKeys[2].name]: soundFor(infinityKeys[2], {
+    audioSynthTone:1630, audioSynthSweep:43, audioSynthKeys:76, audioSynthGlide:91, audioSynthPeak:3,
+    audioSynthFM:11, audioSynthWidth:77, audioSynthWow:9, audioSynthLength:1.14, audioSynthTune:-12,
+  }),
+  [infinityKeys[3].name]: soundFor(infinityKeys[3], {
+    audioSynthTone:1150, audioSynthSweep:25, audioSynthKeys:88, audioSynthGlide:127, audioSynthPeak:1.8,
+    audioSynthFM:3, audioSynthWidth:95, audioSynthWow:11, audioSynthLength:1.21, audioSynthTune:-12,
   }),
 }
 

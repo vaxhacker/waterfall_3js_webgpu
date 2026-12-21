@@ -8,15 +8,24 @@ export async function checkReverbDevice(page) {
     const { defaults, areaResponse, updateWindowStyle, palette } = window.model
     const device = document.createElement('reverb-device')
     device.id = 'reverb-test'
-    device.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(930px,100vw);max-height:100dvh;overflow:auto;z-index:500'
+    device.style.cssText =
+      'position:fixed;inset:0 auto auto 0;width:min(930px,100vw);max-height:100dvh;overflow:auto;z-index:500'
     device.theme = (name) => updateWindowStyle(device.style, { ...defaults, ...palette(name), theme: name })
     device.theme('Lagoon')
     device.pins = []
     device.enabled = true
     device.writes = []
     device.signals = []
-    device.settings = { ...defaults, region: 'Cavern', audioTempo: 120, audioLevel: 23,
-      audioMixFallsSolo: 1, audioMixFallsTapeB: -6, audioMixFallsDry: -60, routes: { audioTail: 4 } }
+    device.settings = {
+      ...defaults,
+      region: 'Cavern',
+      audioTempo: 120,
+      audioLevel: 23,
+      audioMixFallsSolo: 1,
+      audioMixFallsTapeB: -6,
+      audioMixFallsDry: -60,
+      routes: { audioTail: 4 },
+    }
     const chain = { base: () => device.baseSettings ?? device.settings }
     device.addEventListener('get-chain', (event) => event.detail(chain))
     device.addEventListener('tune', ({ detail }) => {
@@ -46,7 +55,7 @@ export async function checkReverbDevice(page) {
     await preset.selectOption({ label: name })
     assert.equal(await writes(), count + 1)
     assert.equal(await preset.inputValue(), name)
-    assert.equal(await apply.count(),0)
+    assert.equal(await apply.count(), 0)
   }
 
   try {
@@ -81,6 +90,7 @@ export async function checkReverbDevice(page) {
     }
 
     await load('’80s kit')
+    await host.screenshot({ path: '.cache/reverb-return.png' })
     assert.equal(await room.inputValue(), '11')
     assert.match(await scope.locator('header').innerText(), /395 ms/)
     assert.match(await scope.locator('footer').innerText(), /L\s+63 ms\s+R\s+63 ms/)
@@ -126,14 +136,18 @@ export async function checkReverbDevice(page) {
     await page.mouse.down()
     await page.mouse.move(x, y - 30, { steps: 4 })
     await page.mouse.up()
-    assert.ok(await writes() >= before + 2)
-    assert.ok(await read('audioTail') > 21.125)
+    assert.ok((await writes()) >= before + 2)
+    assert.ok((await read('audioTail')) > 21.125)
     await dial('Tail extension').dblclick()
     assert.equal(await read('audioTail'), 0)
     assert.equal(await dial('Reverb mix').count(), 0)
-    await host.evaluate(el=>{el.settings={...el.settings,audioTapeBMute:1}})
+    await host.evaluate((el) => {
+      el.settings = { ...el.settings, audioTapeBMute: 1 }
+    })
     assert.match(await signal.innerText(), /Muted/)
-    await host.evaluate(el=>{el.settings={...el.settings,audioTapeBMute:0}})
+    await host.evaluate((el) => {
+      el.settings = { ...el.settings, audioTapeBMute: 0 }
+    })
     assert.match(await signal.innerText(), /Reverb/)
 
     await toggle.press('Space')
@@ -165,22 +179,100 @@ export async function checkReverbDevice(page) {
     await toggle.click()
     assert.equal(await read('audioArea'), 99.9)
 
-    const overflow = await host.evaluate((el) => {
-      const result = []
-      for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
-        el.theme(theme)
-        for (const width of [1080, 930, 790, 710, 550, 390, 300, 280, 242]) {
-          el.style.width = `${width}px`
-          for (const node of [el, ...el.shadowRoot.querySelectorAll('section, flow-slider, .console, reverb-scope, preset-picker, environmental-meter')]) {
-            if (node.scrollWidth > node.clientWidth + 1)
-              result.push([theme, width, node.param ?? node.localName, node.scrollWidth, node.clientWidth])
+    assert.equal(await host.evaluate((el) => el.signals.length), 3)
+
+    const checkWidths = () =>
+      host.evaluate((el) => {
+        const previous = el.style.cssText
+        const result = []
+        for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
+          el.theme(theme)
+          for (const width of [1080, 930, 790, 710, 550, 390, 300, 280, 242]) {
+            el.style.width = `${width}px`
+            for (const node of [
+              el,
+              ...el.shadowRoot.querySelectorAll(
+                'section, flow-slider, .console, reverb-scope, preset-picker, environmental-meter',
+              ),
+            ]) {
+              if (node.scrollWidth > node.clientWidth + 1)
+                result.push([theme, width, node.param ?? node.localName, node.scrollWidth, node.clientWidth])
+            }
           }
         }
-      }
-      return result
+        el.style.cssText = previous
+        return result
+      })
+    assert.deepEqual(await checkWidths(), [])
+
+    // The optional room needs the local addresses everywhere, including
+    // preset recall, individual reflections, the preview and both link types.
+    const start = await writes()
+    await host.evaluate((el) => {
+      el.track = 'Birds'
+      el.settings = { ...el.settings, audioFxBirdsReverbMix: 27, audioFxBirdsRoom: 5 }
+      el.addEventListener('get-audio', (event) =>
+        event.detail({
+          ping(test) {
+            el.audition = { track: test.track, delay: test.area.predelay }
+            return true
+          },
+        }),
+      )
     })
-    assert.deepEqual(overflow, [])
-    assert.equal(await host.evaluate((el) => el.signals.length), 3)
+    assert.equal(await writes(), start)
+    const local = field('Reverb insert preset')
+    assert.equal(await room.inputValue(), '5')
+    await local.selectOption({ label: '’80s kit' })
+    assert.match(await scope.locator('header').innerText(), /395 ms/)
+    await button('Pin Reverb space').click()
+    await button('LFO B · Reverb mix').click()
+    await button('Sidechain · Reverb bypass').click()
+    await button('Edit value · Tail extension').click()
+    await host.getByLabel('Exact value · Tail extension').fill('11.125')
+    await host.getByLabel('Exact value · Tail extension').press('Enter')
+    assert.equal(await read('audioFxBirdsTail'), 11.125)
+    assert.match(await scope.locator('header').innerText(), /11.13 s/)
+    await local.selectOption({ label: 'Stone chamber' })
+    assert.equal(await read('audioFxBirdsRoom'), 11)
+    assert.equal(await read('audioFxBirdsReverbMix'), 27)
+    await dial('Pre-delay').press('End')
+    const map = host.locator('echo-map')
+    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
+    const ping = await host.evaluate((el) => el.audition)
+    assert.equal(ping.track, 'Birds')
+    assert.equal(ping.delay, 1)
+    assert.equal(await read('audioArea'), 99.9)
+    assert.equal(await read('audioRoom'), 19)
+    assert.equal(await read('audioTail'), 0)
+    assert.ok(
+      await host.evaluate(
+        (el, start) =>
+          el.writes.slice(start).every((patch) => Object.keys(patch).every((key) => key.startsWith('audioFxBirds'))),
+        start,
+      ),
+    )
+    assert.deepEqual(await host.evaluate((el) => el.signals.slice(3, 6)), [
+      ['pin-setting', 'audioFxBirdsRoom'],
+      ['map-lfo', { key: 'audioFxBirdsReverbMix', bit: 2 }],
+      ['map-lfo', { key: 'audioFxBirdsReverbBypass', bit: 16 }],
+    ])
+    await area.press('ArrowLeft')
+    await host.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await host.screenshot({ path: '.cache/reverb-insert-scene.png' })
+    assert.deepEqual(await checkWidths(), [])
+    await local.selectOption({ label: 'Endless observatory' })
+    for (const width of [930, 650, 390, 245]) {
+      await host.evaluate((el, width) => {
+        el.style.width = width + 'px'
+        el.style.maxHeight = 'none'
+        el.theme(width === 650 ? 'Windows 3.11' : 'Lagoon')
+        el.scrollTop = 0
+      }, width)
+      await host.screenshot({ path: '.cache/reverb-insert-' + width + '.png' })
+    }
     console.log('Reverb presets, impulse previews, scene blend, routing and responsive layout passed')
   } finally {
     await host.evaluate((el) => el.remove())

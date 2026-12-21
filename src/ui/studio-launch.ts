@@ -1,4 +1,4 @@
-import { html, LitElement, svg } from 'lit'
+import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { macroKeys } from '../sim/macro-dials'
 import { mixerBuses, type SpectrumReader } from '../sim/mixer'
 import { VisibleMeter } from './visible-meter'
@@ -77,6 +77,13 @@ export class StudioLaunch extends LitElement {
   override disconnectedCallback() {
     this.motion.removeEventListener('change', this.redraw)
     super.disconnectedCallback()
+  }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated || changed.size !== 1 || !changed.has('settings')) return true
+    // Only the macro symbol uses the live settings. The other indicators
+    // have independent signal readers or a static drawing.
+    const before = changed.get('settings')
+    return this.kind === 'macros' && (!before || macroKeys.some(key => before[key] !== this.settings[key]))
   }
   private symbol() {
     const s = this.settings

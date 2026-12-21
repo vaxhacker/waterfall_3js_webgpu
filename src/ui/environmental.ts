@@ -2,6 +2,8 @@ import { html, LitElement, nothing } from 'lit'
 import './echo-map'
 import { areaPresets, echoKeys, waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
+import type { TrackId } from '../sim/insert-design'
+import type { ReverbSettings } from '../sim/reverb-design'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './fields'
 import { foundation } from './foundation'
@@ -38,8 +40,10 @@ const names = {
 
 // Keep the small live readout independent of slider and recipe updates.
 class EnvironmentalMeter extends LitElement {
-  static override properties = { room: { type: Boolean }, enabled: { type: Boolean } }
+  static override properties = { room: { type: Boolean }, enabled: { type: Boolean }, track: {}, local: { attribute: false } }
   static override styles = [...foundation, styles]
+  declare track?: TrackId
+  declare local?: ReverbSettings & { audioTempo: number }
   declare room: boolean
   declare enabled: boolean
   private chain?: Sidechain
@@ -74,9 +78,9 @@ class EnvironmentalMeter extends LitElement {
         ${this.level('Return', p?.reflected ?? 0)}
       </div>`
     }
-    const area = this.chain.area
+    const area = this.local ? this.chain.area?.forReverb(this.local) : this.chain.area
     if (!area) return nothing
-    return html`<echo-map .area=${area} .enabled=${this.enabled}></echo-map>`
+    return html`<echo-map .track=${this.track} .area=${area} .enabled=${this.enabled}></echo-map>`
   }
 }
 customElements.define('environmental-meter', EnvironmentalMeter)
