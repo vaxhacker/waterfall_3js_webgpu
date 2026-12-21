@@ -3,48 +3,26 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { sceneRecipe, type EditableKey } from '../sim/recipe'
 import { SettingsPanel } from './fields'
+import { GrowingList } from './growing-list'
 import { pathFor } from './paths'
 import controlStack from './styles/control-stack.css'
 import styles from './styles/scene-recipe.css'
 
 const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer', 'Sound', 'Apps']
 const section = (field: EditableKey) => pathFor(field).split(' › ')[0] ?? 'Simulation'
-const chunk = 16
 
 /** Quick mirrors authored values. Render ahead of scroll, so a complex
  * preset doesn't construct hundreds of sliders during a scene change. */
 export class SceneRecipe extends SettingsPanel {
   static override styles = [...super.styles, controlStack, styles]
-  static override properties = { scene: {}, limit: { state: true } }
+  static override properties = { scene: {} }
   declare scene?: string
-  declare private limit: number
   private fields: EditableKey[] = []
-  private sentinel?: HTMLElement
-  private readonly more = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting && entry.target === this.sentinel)) this.advance()
-    },
-    { rootMargin: '160px' },
-  )
+  private readonly rows = new GrowingList(this)
 
-  constructor() {
-    super()
-    this.limit = chunk
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.sentinel) this.more.observe(this.sentinel)
-  }
-  override disconnectedCallback() {
-    this.more.disconnect()
-    super.disconnectedCallback()
-  }
-  private advance() {
-    if (this.limit < this.fields.length) this.limit += chunk
-  }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('settings') && !changed.has('scene')) return
-    if (changed.has('scene')) this.limit = chunk
+    if (changed.has('scene')) this.rows.reset()
     const list = sceneRecipe(this.settings).filter(key => !legacyColorKey(key))
     const previous = this.fields
     const current = this.shadowRoot?.activeElement
@@ -58,20 +36,13 @@ export class SceneRecipe extends SettingsPanel {
       this.fields = list.sort((a, b) => rank(a) - rank(b))
     }
   }
-  protected override updated() {
-    this.more.disconnect()
-    const next = this.renderRoot.querySelector<HTMLElement>('[data-tail]')
-    if (next && this.isConnected) this.more.observe(next)
-    if (next) this.sentinel = next
-    else delete this.sentinel
-  }
   protected override render() {
     const fields = this.fields
     if (!fields.length)
       return html`<small>All settings are at their defaults. Edit a setting or load a scene to see its controls here.</small>`
     return html`<small>${fields.length} scene settings · Mapped controls show their starting values.</small>
       ${repeat(
-        fields.slice(0, this.limit),
+        this.rows.visible(fields),
         (key) => key,
         (
           key,
@@ -79,7 +50,7 @@ export class SceneRecipe extends SettingsPanel {
         ) => html`${!i || section(fields[i - 1]!) !== section(key) ? html`<h3>${section(key)}</h3>` : nothing}
         ${this.control(key)}`,
       )}
-      ${fields.length > this.limit ? html`<span data-tail aria-hidden="true"></span>` : nothing}`
+      ${this.rows.tail()}`
   }
 }
 customElements.define('scene-recipe', SceneRecipe)
