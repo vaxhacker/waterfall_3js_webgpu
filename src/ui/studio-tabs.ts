@@ -48,7 +48,11 @@ export class StudioTabs<T extends string = string> extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('#tab-' + j)?.focus({ preventScroll: true })
   }
   protected override updated(changed: PropertyValues<this>) {
-    if (changed.has('selected')) this.renderRoot.querySelector('[role="tabpanel"]')?.scrollTo(0, 0)
+    if (changed.has('selected')) this.toTop()
+  }
+  /** Scroll back to the start, for new content under the same tab. */
+  toTop() {
+    this.renderRoot.querySelector('[role="tabpanel"]')?.scrollTo(0, 0)
   }
   protected override render() {
     if (!this.tabs?.length) return nothing

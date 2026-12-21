@@ -1,0 +1,93 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+search-field {
+  flex: 1;
+}
+.tags,
+.manage,
+.all {
+  flex: none;
+  gap: 6px;
+  padding-inline: 10px;
+  color: var(--ui-muted);
+  border: 1px solid #ffffff24;
+  font-size: var(--ui-detail);
+  font-weight: 550;
+}
+.tags:is([aria-expanded='true'], [aria-pressed='true']) {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+.tags b {
+  font-variant-numeric: tabular-nums;
+}
+.manage {
+  margin-inline-start: auto;
+  min-height: 28px;
+}
+.strip {
+  flex: none;
+  padding: 2px 2px 8px;
+  border-bottom: var(--ui-stroke);
+  max-height: 34dvh;
+  overflow: auto;
+}
+tag-filters {
+  --space: 8px;
+  flex: none;
+  border-radius: var(--ui-radius);
+}
+studio-tabs {
+  flex: 1;
+  --tab-basis: auto;
+}
+.view,
+.folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+setting-list {
+  gap: 16px;
+}
+.changed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.changed small {
+  flex: 1;
+}
+.all {
+  min-height: 30px;
+  color: var(--aqua);
+}
+tag-editor {
+  flex: none;
+  padding: 10px 2px 0;
+  border-top: var(--ui-stroke);
+}
+@media (pointer: coarse) {
+  .tags,
+  .all,
+  .manage {
+    min-height: 40px;
+  }
+}
+/* On a short screen the window scrolls as one, so the tabs may leave. */
+@media (max-height: 460px) {
+  :host {
+    gap: 5px;
+  }
+}
