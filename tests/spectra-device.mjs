@@ -86,6 +86,10 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     })
     await host.locator('.trace').waitFor()
     await shot('idle')
+    for (const [select, preview] of [[source, '.app-icon'], [view, '.plot-key'], [palette, '.ramp']]) {
+      const options = select.locator('option')
+      assert.equal(await options.locator(preview).count(), await options.count())
+    }
     assert.ok(await hold.isDisabled())
     await source.selectOption('Falls')
     await view.selectOption('Ridges')

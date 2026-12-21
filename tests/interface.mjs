@@ -307,6 +307,7 @@ try {
   await (await import('./droplets-device.mjs')).checkDroplets(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./designer-device.mjs')).checkDesigner(page)
+  await (await import('./menu-activity.mjs')).checkMenuActivity(page)
   await (await import('./spectra-device.mjs')).checkSpectra(page)
   await (await import('./skybox-device.mjs')).checkSkyboxDevice(page)
   await (await import('./aviary-device.mjs')).checkAviary(page)

@@ -1,3 +1,4 @@
+import { ownerIcon } from './app-activity'
 import { LitElement, html } from 'lit'
 import { settingLabel } from './catalog'
 import { emit, type Field } from './fields'
@@ -25,7 +26,7 @@ export class ControlPath extends LitElement {
         ? html`<button type="button" class="path" dir="auto"
             aria-label="${path} · ${label}"
             aria-description="Open ${label} in ${panel} and focus the control."
-            @click=${() => emit(this, `open-${destination}`, this.field)}>${path}&nbsp;↗</button>`
+            @click=${() => emit(this, `open-${destination}`, this.field)}>${this.field ? ownerIcon(this.field, source) : null}${path}&nbsp;↗</button>`
         : html`<span class="path" dir="auto">${path}</span>`
     }<slot></slot>`
   }

@@ -1,0 +1,23 @@
+.app-icon { flex: none; }
+.menu-meter {
+  width: 23px;
+  flex: none;
+  display: grid;
+  gap: 2px;
+  margin-inline-start: auto;
+  pointer-events: none;
+}
+.menu-meter::before,
+.menu-meter::after {
+  content: '';
+  height: 3px;
+  background:
+    linear-gradient(to right, var(--peak, currentColor) var(--extent), transparent var(--extent)),
+    color-mix(in srgb, currentColor 15%, transparent);
+  mask: repeating-linear-gradient(to right, black 0 3px, transparent 3px 4px);
+}
+.menu-meter::before { --extent: var(--l, 0%); }
+.menu-meter::after { --extent: var(--r, 0%); }
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  .menu-meter { visibility: hidden; }
+}

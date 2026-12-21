@@ -1,3 +1,4 @@
+import { ownerIcon } from './app-activity'
 import './macro-target'
 import './variation-editor'
 import { variationPatch } from '../sim/macro-library'
@@ -7,7 +8,7 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { macroKeys, sceneMasters, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
 import {
-  canMap,
+  availableTarget,
   macroLabelLimit,
   macros,
   makeTarget,
@@ -152,7 +153,7 @@ export class SceneMacros extends SettingsPanel {
     const map = macros(this.base)
     const matches = this.query?.trim()
       ? searchSettings(this.query)
-          .filter((key): key is Parameter => canMap(key) && !slot.targets.some((t) => t.key === key))
+          .filter((key): key is Parameter => availableTarget(key) && !slot.targets.some((t) => t.key === key))
           .slice(0, 8)
       : []
     return html`<section aria-label=${'Assignments for ' + slot.label}>
@@ -219,13 +220,13 @@ export class SceneMacros extends SettingsPanel {
               />
               ${matches.map((key) => {
                 const owner = map.find((other) => other.targets.some((t) => t.key === key))
-                return html`<button class="result"
+                return html`<button type="button" class="result"
                   aria-description=${owner
                     ? `Move this slider from ${owner.label} to ${slot.label}.`
                     : `Assign this slider to ${slot.label}.`}
                   @click=${() => this.add(i, key)}>
                   ${sliderLabel(key)}<small
-                    >${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
+                    >${ownerIcon(key, pathFor(key))}${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
                   >
                 </button>`
               })}

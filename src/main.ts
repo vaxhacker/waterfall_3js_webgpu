@@ -1105,6 +1105,7 @@ export class CascadeLab extends LitElement {
 
   private appMenu() {
     return html`<instrument-menu .open=${this.apps} .colorOpen=${this.colorOpen}
+      .settings=${this.lab.live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
       @open-instrument=${(e: CustomEvent<AppId>) => {
         if(e.detail === 'widget'){
@@ -1399,7 +1400,8 @@ export class CascadeLab extends LitElement {
   }
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
-    const target = e.composedPath()[0]
+    const path = e.composedPath()
+    const target = path.find(node => node instanceof HTMLSelectElement) ?? path[0]
     const command = e.ctrlKey || e.metaKey
     const copy = e.key.toLowerCase() === 'c' && (command ? !e.shiftKey : e.shiftKey)
     if (copy && this.lab.ready) {

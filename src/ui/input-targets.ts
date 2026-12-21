@@ -1,3 +1,4 @@
+import { ownerIcon } from './app-activity'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
@@ -130,9 +131,9 @@ export class InputTargets extends SettingsPanel {
     const label = targetLabel(this.base, key)
     const status = this.status(key)
     return html`<div class="route">
-      <button class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
+      <button type="button" class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
         @click=${() => this.open(key)}>
-        <span><b>${label}</b> · ${signalName(lane, this.chain?.mode)} ${percent(amount)}</span>
+        <span><b>${ownerIcon(key)}${label}</b> · ${signalName(lane, this.chain?.mode)} ${percent(amount)}</span>
         <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
           ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
       </button>

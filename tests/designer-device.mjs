@@ -54,6 +54,47 @@ export async function checkDesigner(page) {
     await settle()
     assert.equal(await host.locator('button:has-text("Apply")').count(), 0)
     const view = await image()
+    const shape = control('combobox', 'Waterfall shape')
+    assert.equal(await host.locator('.selector > svg.diagram').count(), 5)
+    const graphical = await page.evaluate(
+      () => CSS.supports('appearance', 'base-select') && CSS.supports('selector(select::picker(select))'),
+    )
+    if (graphical) {
+      for (const [field, name] of [
+        [preset('Waterfall'), 'Tumpak Sewu'],
+        [shape, 'Corkscrew'],
+        [preset('Ribbons'), 'Worn lip'],
+        [preset('Nozzle'), 'Mist halo'],
+        [preset('Direction'), 'Upstream'],
+      ]) {
+        const names = await field.locator('option:enabled').allTextContents()
+        const diagrams = await field
+          .locator('option:enabled svg.diagram')
+          .evaluateAll((nodes) => nodes.map((node) => node.outerHTML))
+        assert.equal(new Set(diagrams).size, names.length, `distinct diagrams for ${name}`)
+        const value = await field.inputValue()
+        await field.click()
+        const option = field.locator('option').filter({ hasText: name })
+        await option.hover()
+        assert.notEqual(await image(), view, `local preview for ${name}`)
+        assert.equal(await field.inputValue(), value)
+        assert.equal(await writes(), 0)
+        await page.mouse.move(1140, 800)
+        assert.equal(await image(), view, `pointer leaves ${name}`)
+        await option.hover()
+        await page.keyboard.press('Escape')
+        assert.equal(await image(), view, `cancel ${name}`)
+        assert.equal(await writes(), 0)
+      }
+      await shape.focus()
+      await page.keyboard.press('Space')
+      await page.keyboard.press('ArrowDown')
+      assert.notEqual(await image(), view, 'keyboard preview')
+      assert.equal(await shape.inputValue(), 'Natural')
+      await page.keyboard.press('Escape')
+      assert.equal(await image(), view, 'keyboard cancel')
+      assert.equal(await writes(), 0)
+    }
     const [x, y] = await center(canvas)
     await page.mouse.move(x, y)
     assert.notEqual(await image(), view, 'probe changes pixels')
@@ -108,7 +149,10 @@ export async function checkDesigner(page) {
             throw Error(`Focus ${key}`)
           const route = el.shadowRoot.querySelector('parameter-routes')
           await route.updateComplete
-          if (route.param !== key || route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== 5)
+          if (
+            route.param !== key ||
+            route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== 5
+          )
             throw Error(`Mapping target ${key}`)
           keys.add(key)
         }
@@ -120,6 +164,23 @@ export async function checkDesigner(page) {
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
+    const profileDiagram = () =>
+      host.locator('[data-setting=waterfallShape] + svg.diagram').evaluate((node) => node.outerHTML)
+    const natural = await profileDiagram()
+    if (graphical) {
+      await shape.focus()
+      await page.keyboard.press('Space')
+      const names = await shape.locator('option').allTextContents()
+      for (let i = 0; i < names.indexOf('Corkscrew'); i++) await page.keyboard.press('ArrowDown')
+      assert.equal(await writes(), 0)
+      await page.keyboard.press('Enter')
+    } else await shape.selectOption({ label: 'Corkscrew' })
+    assert.equal(await read('waterfallShape'), 'Corkscrew')
+    assert.notEqual(await profileDiagram(), natural)
+    assert.equal(await writes(), 1)
+    await shape.selectOption({ label: 'Natural' })
+    assert.equal(await profileDiagram(), natural)
+    assert.equal(await writes(), 2)
     for (const group of ['Waterfall', 'Nozzle', 'Ribbons', 'Direction']) {
       const field = preset(group)
       const names = await field.locator('option:not([disabled])').allTextContents()
@@ -197,6 +258,7 @@ export async function checkDesigner(page) {
       [390, 820],
       [320, 714],
       [282, 630],
+      [257, 620],
     ]) {
       await page.setViewportSize({ width, height })
       const sizes = await host.evaluate(async (el) => {

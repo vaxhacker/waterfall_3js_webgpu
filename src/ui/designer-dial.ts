@@ -85,13 +85,18 @@ export class DesignerDial extends LitElement {
     const angle = (value: number) => (272 * (value - min)) / (max - min)
     const text = key === 'fallBands' && !base ? `Auto · ${this.count}` : dialText(key, base)
     const display = this.live === base ? text : `${text} · Live ${dialText(key, this.live)}`
-    const tip = [this.inactive, advice[key], 'Drag up or right. Shift for fine control. Double-click to reset.']
+    const tip = [
+      this.inactive,
+      advice[key],
+      'Drag up or right. Shift for fine control. Double-click to reset.',
+    ]
       .filter(Boolean)
       .join(' ')
     const zero = angle(Math.max(min, 0))
     const amount = angle(this.live)
     return html`<label for="value" data-tip=${tip}>${shortcuts[key] ?? label}</label>
       <div class="dial" style=${`--needle:${angle(base) - 136}deg;--lo:${Math.min(amount, zero)}deg;--hi:${Math.max(amount, zero)}deg`}>
+        <small aria-hidden="true">${min}</small><small aria-hidden="true">${max}</small>
         <span class="arc"></span><span class="knurl"><i></i></span>
         <input id="value" type="range" data-setting=${key} aria-label=${label}
           aria-valuetext=${display} aria-description=${tip} data-tip=${tip}

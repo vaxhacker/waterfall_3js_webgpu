@@ -14,6 +14,7 @@ export class VisibleMeter implements ReactiveController {
     private readonly interval: number,
     private readonly active: () => boolean,
     private readonly tick: () => void = () => host.requestUpdate(),
+    private readonly release?: () => void,
   ) {
     host.addController(this)
   }
@@ -38,6 +39,7 @@ export class VisibleMeter implements ReactiveController {
     if (!running && this.timer) {
       window.clearInterval(this.timer)
       this.timer = 0
+      this.release?.()
     } else if (running && !this.timer) {
       this.timer = window.setInterval(this.tick, this.interval)
     }

@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, defaults, type Settings } from '../sim/settings'
+import type { DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
 import { designSurface, type DesignTransit } from './designer-flow'
 import { DesignerNavigation } from './designer-navigation'
@@ -13,7 +14,7 @@ import { VisibleMeter } from './visible-meter'
 import styles from './styles/designer-screen.css'
 
 const navigate =
-  'Hover or touch and hold to sample a cross-section. Drag to orbit. Shift-drag to pan. Scroll to zoom or pinch and move with two fingers. Arrow keys orbit, Shift with arrows pans, + and − zoom. F fits. Home or double-click resets only this view.'
+  'Hover or touch and hold to sample a cross-section. Plan and side views mark the section in amber. Drag to orbit. Shift-drag to pan. Scroll to zoom or pinch and move with two fingers. Arrow keys orbit, Shift with arrows pans, + and − zoom. F fits. Home or double-click resets only this view.'
 
 type Grip = readonly [key: DesignerDial, label: string, vertical?: DesignerDial]
 const grips: Record<DesignerBank, readonly Grip[]> = {
@@ -82,6 +83,7 @@ export class DesignerScreen extends LitElement {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
+    preview: { attribute: false },
     bank: {},
     running: { type: Boolean },
     readTime: { attribute: false },
@@ -90,6 +92,7 @@ export class DesignerScreen extends LitElement {
   static override styles = styles
   declare settings: Settings
   declare live: Settings
+  declare preview?: DesignPreview
   declare bank: DesignerBank
   declare running?: boolean
   declare readTime?: () => number
@@ -160,15 +163,18 @@ export class DesignerScreen extends LitElement {
           canvas.height = h
         } else if (!this.meter.shown && this.running) return
         ctx.setTransform(w / this.width, 0, 0, h / this.height, 0, 0)
+        // Retain in-flight water for geometry-only choices. A new source
+        // or direction needs its own feed, never the scene's previous one.
+        const patch = this.preview?.patch
         const probe = drawDesigner(
           ctx,
-          this.live,
+          patch ? { ...this.live, ...patch } : this.live,
           this.bank,
           this.width,
           this.height,
           this.view.camera,
           this.readTime?.() ?? 0,
-          this.readTransit?.(),
+          patch?.fallDirection !== undefined || patch?.flow !== undefined ? undefined : this.readTransit?.(),
           this.view.probe,
         )
         canvas.toggleAttribute('data-probing', !!probe)
@@ -272,7 +278,7 @@ export class DesignerScreen extends LitElement {
       @pointercancel=${this.finish} @lostpointercapture=${this.finish}
       @keydown=${(e: KeyboardEvent) => this.keyboard(e, grip)}
       @dblclick=${() => this.edit({ [key]: defaults[key], ...(yKey ? { [yKey]: defaults[yKey] } : {}) })}>
-      <i aria-hidden="true" class=${yKey ? 'xy' : ''}></i><span>${label}</span>
+      <i aria-hidden="true" class=${yKey ? 'xy' : ''}></i><span>${label}<em>${dialText(key, s[key])}</em></span>
     </div>`
   }
   protected override render() {
@@ -284,6 +290,7 @@ export class DesignerScreen extends LitElement {
       @blur=${view.clear} @wheel=${view.wheel} @keydown=${view.keyboard}
       @contextmenu=${(event: Event) => event.preventDefault()} @dblclick=${view.reset}></canvas>
       <div id="guide" class="guide">${navigate}</div>
+      ${this.preview ? html`<output>Preview · ${this.preview.name}</output>` : null}
       <aside>
         <button type="button" aria-label="Fit waterfall" aria-description="Frame the falling sheet at this angle. Press F on the wireframe." @click=${view.fit}>${icon('expand', 15)}</button>
         <button type="button" aria-label="Reset wireframe view" aria-description=${navigate} @click=${view.reset}>${icon('reset', 15)}</button>

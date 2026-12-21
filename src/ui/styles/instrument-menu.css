@@ -99,9 +99,10 @@ h3 {
 [role='option'] {
   display: flex;
   align-items: center;
-  gap: 10px;
+  position: relative;
+  gap: 7px;
   min-height: 35px;
-  padding: 5px 9px;
+  padding: 5px 17px 5px 6px;
   cursor: pointer;
   font-size: var(--ui-label);
   line-height: 1.25;
@@ -112,19 +113,41 @@ h3 {
 }
 .column:nth-child(2) svg { color: var(--desk-text, #fbd29e); }
 .column:nth-child(3) svg { color: var(--desk-text, #c4c3ff); }
-[role='option']:hover,
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[role='option'][data-on] {
+  --peak: var(--desk-text, #72f8cc);
+  font-weight: 670;
+}
+[role='option'][data-on] .app-icon {
+  stroke-width: 2.2;
+  color: var(--desk-text, #75f4cf);
+}
+[role='option']:not([data-on]) .menu-meter { visibility: hidden; }
+[role='option']:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 [role='option'][aria-selected='true'] {
+  --peak: currentColor;
   background: var(--desk-text, color-mix(in srgb, var(--aqua) 17%, transparent));
   color: var(--desk-ink, white);
 }
-[role='option']:is(:hover, [aria-selected='true']) svg {color: inherit;}
+[role='option'][aria-selected='true'] .app-icon { color: inherit; }
 i {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin-left: auto;
-  background: currentColor;
-  border-radius: 50%;
+  position: absolute;
+  right: 5px;
+  width: 8px;
+  height: 7px;
+  color: currentColor;
+  border: 1px solid;
+  border-top-width: 2px;
+  box-shadow: 2px -2px currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [role='option'] { transition: background-color 95ms; }
+}
+@media (forced-colors: active) {
+  [role='option'][aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 p { margin: 22px auto; }
 @container (max-width: 650px) {
@@ -198,5 +221,14 @@ p { margin: 22px auto; }
 @media (hover: none), (max-height: 410px) {
   .preview {
     display: none;
+  }
+}
+
+/* The full desktop directory has fifteen rows and three headings in its
+   tallest column. Keep the entire index in view alongside the preview. */
+@media (hover: hover) and (min-height: 700px) {
+  @container (min-width: 1141px) {
+    .groups h3 { margin-block: 9px 3px; }
+    [role='option'] { min-height: 30px; padding-block: 4px; }
   }
 }

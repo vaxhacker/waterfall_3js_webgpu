@@ -413,14 +413,29 @@ export class ScorePanel extends LitElement {
     </section>`
   }
   widgetPreview() {
-    const lab=this.lab
-    if(!lab) return nothing
-    const report=lab.stats.snapshot(performance.now(),lab.sim.paused)
-    return html`<div class="widget-preview">
-      <b>${Math.round(lab.fps || report.fps || 0)} FPS</b>
-      <pace-plot .data=${report.samples} .end=${report.end} .span=${plotWindowMs}></pace-plot>
-      <small>${lab.adapterLabel} · ${Math.round(lab.live.tempo)} BPM</small>
-    </div>`
+    const lab = this.lab
+    if (!lab) return nothing
+    const { sim, stats, audio, live, budget, settings } = lab
+    const fps = sim.paused ? 0 : Math.round(lab.fps || 0)
+    const report = stats.enabled ? stats.snapshot(performance.now(),sim.paused) : undefined
+    const timing = audio?.timing
+    const ms = fps ? milliseconds(1000 / fps) : '—'
+    return html`<article class="widget-preview" aria-label="Live performance">
+      <header><span>WaterfallSim</span><span>${lab.hdrActive ? 'HDR' : 'SDR'} · ${budget.render(settings).quality}</span></header>
+      <div class="widget-speed"><b>${sim.paused?'Paused':fps || '—'}</b> ${sim.paused?nothing:'FPS'}
+        <strong>${lab.dimensions}</strong>
+      </div>
+      ${report?.samples.length
+        ? html`<pace-plot .data=${report.samples} .end=${report.end} .span=${plotWindowMs}></pace-plot>`
+        : html`<div class="ticks" style=${'--fill:' + Math.min(100,fps/1.44)+'%'}></div>
+          <div class="legend"><span>0</span><span>36</span><span>72</span><span>108</span><span>144+</span></div>`}
+      <dl>
+        <div><dt>Frame</dt><dd>${ms}</dd></div>
+        <div><dt>Tempo</dt><dd>${Math.round(live.tempo)} BPM</dd></div>
+        <div><dt>Audio output</dt><dd>${timing ? milliseconds(timing.output) : 'Off'}</dd></div>
+      </dl>
+      <footer>${lab.adapterLabel}</footer>
+    </article>`
   }
   private overlay() {
     const governor = this.lab.governor

@@ -17,10 +17,10 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
   const steps = width < 370 ? 32 : 42
   const rows = Array.from({ length: steps + 1 }, (_, j) => surface.station(j / steps))
   const paint = ctx.createLinearGradient(0, 0.07 * height, 0, 0.91 * height)
-  paint.addColorStop(0, '#398ad7')
-  paint.addColorStop(0.12, '#99fffc')
-  paint.addColorStop(0.39, '#2bdef8')
-  paint.addColorStop(0.7, '#4b8aff')
+  paint.addColorStop(0, '#47a3bb')
+  paint.addColorStop(0.12, '#8affea')
+  paint.addColorStop(0.39, '#3ee6ee')
+  paint.addColorStop(0.7, '#5482fc')
   paint.addColorStop(0.95, '#7ffff5')
   paint.addColorStop(1, '#2dadf9')
   ctx.lineCap = 'round'
@@ -31,6 +31,9 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
     drops = new Path2D(),
     rings = new Path2D(),
     crest = new Path2D()
+  // Cross-sections share the projected filament points. Missing points
+  // break the line at a gap so open ribbons stay visibly separate.
+  const slices = Array.from({ length: Math.floor(steps / 3) }, () => ({ path: new Path2D(), last: -2 }))
   const t = surface.cycles
   const glow = Math.max(0.5, Math.min(1.5, Math.sqrt(surface.lip.unitFlow / 2.5)))
   for (let slot = surface.side ? 4 : 0; slot >= 0; slot--) {
@@ -45,11 +48,21 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
       let wet = false,
         x = 0,
         y = 0
+      let j = -1
       for (const row of rows) {
+        j++
         const point = trace(row)
         const visible = point.cover > 0.07 + 0.71 * phase
         if (visible) {
           const p = project(point)
+          if (!slot && j > 0 && !(j % 3)) {
+            const section = slices[j / 3 - 1]
+            if (section) {
+              if (section.last === i - 1) section.path.lineTo(p.x, p.y)
+              else section.path.moveTo(p.x, p.y)
+              section.last = i
+            }
+          }
           // Find the nearest projected wet segment, not a screen-space
           // row. The same local station stays selectable through a twist.
           if (pointer && wet) {
@@ -106,16 +119,17 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
   }
   for (const [i, path] of paths.entries()) {
     const power = (i === 0 ? 0.47 : i === 1 ? 0.92 : 1.41) * glow
-    beam(path, '#158ef8', 10, 0.024 * power)
-    beam(path, paint, 3.2, 0.105 * power)
-    beam(path, paint, 0.82, 0.54 * power)
+    beam(path, '#008ed3', 10, 0.019 * power)
+    beam(path, paint, 3.2, 0.087 * power)
+    beam(path, paint, 0.82, 0.48 * power)
   }
+  for (const { path, last } of slices) if (last >= 0) beam(path, '#acfff7', 0.78, 0.43)
   beam(rings, '#229de9', 4, 0.024)
   beam(rings, '#4ef7ed', 0.74, 0.17)
   beam(crest, '#39ebff', 6, 0.12)
   beam(crest, '#adffef', 1.3, 0.91)
   beam(drops, '#a5e9ff', 0.89, 0.66)
-  beam(glints, '#d7fffe', 1.1, 0.72)
+  beam(glints, '#d7fffe', 1, 0.65)
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
   return probe

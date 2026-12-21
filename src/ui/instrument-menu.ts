@@ -1,19 +1,25 @@
-import { LitElement, html, nothing } from 'lit'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { type AppPreviewRenderer } from './app-preview'
 import './app-preview'
-import { appDirectory, appGlyph, findApps, type AppId } from './app-directory'
+import { appDirectory, findApps, type AppId } from './app-directory'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
+import { appBus, appIcon, sceneActivity, sourceStatus } from './app-activity'
+import { menuMeter, MenuMeters, type MenuAudio } from './menu-meters'
+import type { Settings } from '../sim/settings'
+import meterStyles from './styles/menu-meters.css'
 import styles from './styles/instrument-menu.css'
 
 /** The launcher owns navigation only. All sound state belongs to the deck. */
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
+    settings: { attribute: false },
+    audio: { attribute: false },
     scope: { attribute: false },
     colorOpen: { type: Boolean },
     preview: { attribute: false },
@@ -22,7 +28,9 @@ export class InstrumentMenu extends LitElement {
     current: { state: true },
     query: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, meterStyles, styles]
+  declare settings?: Settings
+  declare audio?: MenuAudio
   declare scope?: ScopeReader
   declare colorOpen?: boolean
   declare open?: ReadonlySet<AppId>
@@ -49,9 +57,23 @@ export class InstrumentMenu extends LitElement {
 
   constructor() {
     super()
+    new MenuMeters(this, () => this.expanded ? this.audio : undefined)
     this.expanded = false
     this.current = -1
     this.query = ''
+  }
+  protected override shouldUpdate(changes: PropertyValues) {
+    if (changes.size !== 1 || !changes.has('settings')) return true
+    if (!this.expanded) return false
+    const before = changes.get('settings') as Settings | undefined
+    if (!before || !this.settings) return true
+    // A changing level belongs to the small meter. Keep the search cursor
+    // and the faceplate untouched when the set of enabled apps is stable.
+    return this.results.ids.some(id => {
+      const bus = appBus(id)
+      return bus ? sourceStatus(before, bus) !== sourceStatus(this.settings, bus)
+        : sceneActivity(id, before) !== sceneActivity(id, this.settings)
+    })
   }
   private get drawer() {
     return this.renderRoot.querySelector<HTMLElement>('#launcher')!
@@ -167,14 +189,25 @@ export class InstrumentMenu extends LitElement {
   }
   private row(id: AppId) {
     const active = this.results.ids[this.current] === id
-    const shown = id==='color' ? this.colorOpen : this.open?.has(id)
+    const shown = id === 'color' ? this.colorOpen : this.open?.has(id)
+    const bus = appBus(id)
+    const reason = bus ? sourceStatus(this.settings, bus) : ''
+    const effect = sceneActivity(id, this.settings)
+    const enabled = bus ? !!this.settings && !reason : !!effect
+    const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
+    const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : 'Source enabled. Playback off.')
+      : effect ? effect + ' active.' : ''
+    const hint = [action, detail].filter(Boolean).join(' ')
     return html`<div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
+      ?data-on=${enabled} ?data-shown=${shown} aria-description=${hint} data-tip=${hint}
       @pointerenter=${(e: PointerEvent) => {
         if (e.pointerType !== 'touch') this.peek(id)
       }}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
-      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65"><path d=${appGlyph(id)} /></svg>
-      ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span>${appDirectory[id].title}</span>`}${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
+      ${appIcon(id)}
+      ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span class="name">${appDirectory[id].title}</span>`}
+      ${bus ? menuMeter(bus) : nothing}
+      ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
     </div>`
   }
   private directory() {
@@ -186,6 +219,7 @@ export class InstrumentMenu extends LitElement {
         <input type="search" role="combobox" aria-label="Find an app" placeholder="Search apps"
           autocomplete="off" spellcheck="false" .value=${this.query}
           aria-autocomplete="list" aria-expanded="true" aria-controls="choices"
+          aria-description="Search by name or purpose. Use the arrows to preview an app and Enter to open it."
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
         <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>

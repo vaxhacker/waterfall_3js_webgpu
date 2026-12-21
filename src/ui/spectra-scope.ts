@@ -1,11 +1,15 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
+import { mixerBuses, type MeterId } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import { decibels, openSpectra, type SpectraFrame } from '../sim/spectra'
 import { foundation } from './foundation'
 import { paintGorge } from './spectra-gorge'
 import { paletteKey, palettes, type Probe, type SpectraPalette, SpectraPlot, type SpectraView, views } from './spectra-plot'
+import { sourceStatus } from './app-activity'
+import { menuMeter, MenuMeters } from './menu-meters'
+import { choiceIcon } from './spectra-choice'
+import meterStyles from './styles/menu-meters.css'
 import styles from './styles/spectra-scope.css'
 
 const sourceNames = new Map<MeterId, string>([
@@ -41,7 +45,7 @@ export class SpectraScope extends LitElement {
     playing: { type: Boolean }, audible: { type: Boolean },
     source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, meterStyles, styles]
   declare audio?: Pick<FallsAudio, 'scopeTap' | 'state'>
   declare settings?: Settings
   declare playing: boolean
@@ -59,6 +63,12 @@ export class SpectraScope extends LitElement {
   private frame: SpectraFrame | undefined
   private probe: Probe | undefined
   private timer = 0
+  private sourceMenuOpen() {
+    return CSS.supports('appearance', 'base-select') && CSS.supports('selector(select:open)') &&
+      this.renderRoot?.querySelector('select[data-bus]:open')
+  }
+  private readonly meters = new MenuMeters(this, () =>
+    this.playing && this.audible && this.sourceMenuOpen() ? this.audio : undefined)
   private visible = false
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly observer = new IntersectionObserver(entries => {
@@ -105,6 +115,7 @@ export class SpectraScope extends LitElement {
   // matters here, and all the menu choices are independent of scene data.
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
+    if (this.sourceMenuOpen()) return true
     if (!this.frame && this.status) {
       const reason = this.idleLabel()
       if (this.status.textContent !== reason) this.status.textContent = reason
@@ -161,15 +172,7 @@ export class SpectraScope extends LitElement {
   private idleLabel() {
     if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
     if (!this.playing || this.audio.state === 'suspended') return 'Paused'
-    const s = this.settings, id = this.source
-    if (s && id !== 'Master' && id !== 'TapeA' && id !== 'TapeB') {
-      if (s[mixKey(id, 'Mute')] >= .5) return 'Muted'
-      if (!busAudible(s, id)) return 'Solo excluded'
-      if (s[mixKey(id, 'Dry')] <= -60) return 'Dry off'
-      const strip = mixerBuses.find(item => item.id === id)
-      if (strip && strip.sources.every(key => !s[key])) return 'Source off'
-    }
-    return 'Silent'
+    return sourceStatus(this.settings, this.source) || 'Silent'
   }
   private paint() {
     const canvas = this.trace, frame = this.frame
@@ -243,11 +246,29 @@ export class SpectraScope extends LitElement {
     this.paint()
   }
   private choice<T extends string>(label: string, value: T, items: Iterable<[T, string]>, hint: string, change: (v: T) => void) {
-    return html`<label><span>${label}</span>
-      <select aria-label=${label} aria-description=${hint} data-tip=${hint}
+    const source = label === 'Source'
+    return html`<label>
+      <span>${label}</span>
+      <select aria-label=${label} aria-description=${hint} data-tip=${hint} ?data-bus=${source}
+        @pointerdown=${source ? this.meters.wake : nothing}
+        @keydown=${(e: KeyboardEvent) => {
+          // Customizable select dispatches keys from the focused option.
+          // Escape and type-to-find belong to this picker, even in a window.
+          e.stopPropagation()
+          if (source) this.meters.wake()
+        }}
         @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).value as T)}>
-        ${Array.from(items, ([id, name]) => html`<option value=${id} .selected=${value === id}>${name}</option>`)}
+        ${Array.from(items, ([id, name]) => {
+          const status = source ? sourceStatus(this.settings, id as MeterId) : ''
+          const description = source ? status || 'Stereo level' : label === 'View' ? views[id as SpectraView] : paletteHelp
+          return html`<option value=${id} .selected=${value === id}
+            aria-description=${description} ?data-active=${source && !status}
+            data-reason=${status && status !== 'Source off' ? status : nothing}>
+            ${choiceIcon(label, id)}${name}${source ? menuMeter(id as MeterId) : nothing}
+          </option>`
+        })}
       </select>
+      <span aria-hidden="true" class="selected">${choiceIcon(label, value)}</span>
     </label>`
   }
   protected override render() {

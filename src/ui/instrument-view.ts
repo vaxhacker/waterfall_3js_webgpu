@@ -1,3 +1,4 @@
+import { sourceIcon } from './app-activity'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import type { Settings } from '../sim/settings'
@@ -142,7 +143,7 @@ export class InstrumentView extends SettingsPanel {
       <div class="routing">
         <button type="button" aria-controls="strip" aria-expanded=${!!this.showStrip}
           @click=${()=>this.showStrip=!this.showStrip}>
-          <span aria-hidden="true">${this.showStrip?'▾':'▸'}</span> ${trackName(track)} · Channel
+          <span aria-hidden="true">${this.showStrip?'▾':'▸'}</span> ${sourceIcon(track, 16)}${trackName(track)} · Channel
         </button>
         ${this.effects.add(track)}
       </div>

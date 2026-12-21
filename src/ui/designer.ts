@@ -1,10 +1,11 @@
-import { html, svg } from 'lit'
+import { html, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
 import { controls, type Settings } from '../sim/settings'
+import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText, type DesignerDial } from './designer-dial'
 import type { DesignTransit } from './designer-flow'
 import {
@@ -22,9 +23,18 @@ import { SettingsPanel, emit } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import styles from './styles/designer.css'
+import menuStyles from './styles/designer-menu.css'
 
 export { designerKeys }
 const banks = Object.keys(designerBanks) as DesignerBank[]
+const symbols: Record<DesignerBank, string> = {
+  Shape: 'M2 3H22M4 3Q10 12 3 21H21Q14 12 20 3M9 3Q12 12 9 21M15 3Q12 12 15 21',
+  Ribbons: 'M1.5 3H22.5M1.5 21Q6 12 4 3H8Q10 12 6 21ZM10 21V3H14V21ZM22.5 21Q18 12 20 3H16Q14 12 18 21Z',
+  Path: 'M2 3H14C30 3 23 10 13 12S-3 21 10 21H22M8 3Q23 4 12 8Q-2 13 7 20M2 3Q18 4 9 7Q-3 11 4 20',
+  Pulse: 'M1 12H5L8 3L12 21L16 7L18 12H23',
+  Nozzle: 'M3 3H21L16 9V12H8V9ZM8 15L5 21M12 15V21M16 15L19 21',
+  Spray: 'M10 21Q9 5 1 16M11 21Q10 0 5 6M12 21V3M13 21Q14 0 19 6M14 21Q15 5 23 16',
+}
 const groups = {
   Waterfall: {
     recipes: waterfallPrograms,
@@ -43,8 +53,11 @@ const groups = {
     tip: 'Reverse, hold or resume the fall. The linked river follows.',
   },
 }
-type Group = keyof typeof groups
-const shapeHint = 'Choose the starting profile of the sheet. Keeps the current width, twist and other adjustments.'
+const richMenus =
+  globalThis.CSS?.supports('appearance', 'base-select') && CSS.supports('selector(select::picker(select))')
+const profiles = waterfallShapes.map((waterfallShape) => [waterfallShape, { waterfallShape }] as const)
+const shapeHint =
+  'Choose the starting profile of the sheet. Keeps the current width, twist and other adjustments.'
 const descriptions: Record<DesignerBank, string> = {
   Shape: 'Change the lip, waist and landing widths.',
   Ribbons: 'Split the sheet and sculpt the spaces between the streams.',
@@ -56,7 +69,8 @@ const descriptions: Record<DesignerBank, string> = {
 
 function dependency(key: Dial, s: Settings, bands: number, gap: number) {
   if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
-  if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift') return !s.sputter ? 'Sputter 0%' : ''
+  if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')
+    return !s.sputter ? 'Sputter 0%' : ''
   if (key.startsWith('jet') && key !== 'jetSpray') return !s.jetSpray ? 'Spray 0%' : ''
   if (key === 'attack' || key === 'hold' || key === 'decay') return !s.pulse ? 'Depth 0%' : ''
   if (key === 'fallGap' && bands === 1) return '1 ribbon'
@@ -79,10 +93,13 @@ function cycleTrace(s: Settings, valve: boolean) {
       }
     : undefined
   const envelopeShape = ghost ? undefined : { ...s, pulse: 100, sputter: 0 }
-  const shape = (time: number) => (envelopeShape ? envelope(time, envelopeShape) : sputterValve(time, ghost ?? s))
+  const shape = (time: number) =>
+    envelopeShape ? envelope(time, envelopeShape) : sputterValve(time, ghost ?? s)
   const current = (time: number) => (valve ? sputterValve(time, s) : envelope(time, s))
   const trace = (signal: (t: number) => number) =>
-    Array.from({ length: 161 }, (_, i) => `${i},${(22 - 19 * signal((i * seconds) / 160)).toFixed(1)}`).join(' ')
+    Array.from({ length: 161 }, (_, i) => `${i},${(22 - 19 * signal((i * seconds) / 160)).toFixed(1)}`).join(
+      ' ',
+    )
   const label = valve ? 'Sputter valve' : 'Pulse envelope'
   const help = `Gold shows timing at full depth. Cyan shows the ${valve ? 'valve opening.' : 'combined pulse and valve opening.'}`
   return html`<div class="cycle" data-tip=${help}>
@@ -101,14 +118,16 @@ export class WaterfallDesigner extends SettingsPanel {
     readTransit: { attribute: false },
     bank: { state: true },
     selected: { state: true },
+    preview: { state: true },
   }
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, styles, menuStyles]
   declare live?: Settings
   declare running?: boolean
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit | undefined
   declare private bank: DesignerBank
   declare private selected: Dial
+  declare private preview: DesignPreview | undefined
 
   constructor() {
     super()
@@ -136,36 +155,51 @@ export class WaterfallDesigner extends SettingsPanel {
     return true
   }
 
-  private preset(group: Group) {
-    const { recipes, tip } = groups[group]
-    const items = Object.entries<Partial<Settings>>(recipes)
-    const current = items.find(([, patch]) => matchesRecipe(this.settings, patch))?.[0]
+  override disconnectedCallback() {
+    this.clearPreview()
+    super.disconnectedCallback()
+  }
+
+  private clearPreview() {
+    this.preview = undefined
+  }
+
+  private preset(group: Diagram) {
+    const profile = group === 'Profile'
+    const tip =
+      (profile ? shapeHint : groups[group].tip) +
+      (richMenus ? ' Hover or use arrows to preview here. Choose to apply or press Escape to cancel.' : '')
+    const items: ReadonlyArray<readonly [string, Partial<Settings>]> = profile
+      ? profiles
+      : Object.entries(groups[group].recipes)
+    const current = items.find(([, patch]) => matchesRecipe(this.settings, patch))
+    const peek = (name: string, patch: Partial<Settings>) => {
+      if (this.preview?.patch === patch) return
+      this.preview = name === current?.[0] ? undefined : { name, patch }
+    }
     return html`<label class="selector">
       <span>${group}</span>
-      <select aria-label=${`${group} preset`} aria-description=${tip} data-tip=${tip}
+      <select aria-label=${profile ? 'Waterfall shape' : `${group} preset`}
+        data-setting=${profile ? 'waterfallShape' : nothing} aria-description=${tip} data-tip=${tip}
         @change=${(e: Event) => {
+          this.clearPreview()
           const name = (e.currentTarget as HTMLSelectElement).value
           const patch = items.find(([id]) => id === name)?.[1]
           if (!patch || matchesRecipe(this.settings, patch)) return
           this.tune({ ...patch })
-          emit(this, 'recipe-applied', name)
+          if (!profile) emit(this, 'recipe-applied', name)
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === 'Escape' || e.key === 'Tab') this.clearPreview()
         }}>
-        <option value="" ?hidden=${!!current} disabled .selected=${!current}>Custom</option>
-        ${items.map(([name]) => html`<option .selected=${name === current}>${name}</option>`)}
-      </select>${icon('down', 15)}
-    </label>`
-  }
-
-  private shape() {
-    return html`<label class="selector">
-      <span>Profile</span>
-      <select aria-label="Waterfall shape" data-setting="waterfallShape" aria-description=${shapeHint} data-tip=${shapeHint}
-        @change=${(e: Event) => {
-          const waterfallShape = waterfallShapes[(e.currentTarget as HTMLSelectElement).selectedIndex]
-          if (waterfallShape && waterfallShape !== this.settings.waterfallShape) this.tune({ waterfallShape })
-        }}>
-        ${waterfallShapes.map((name) => html`<option .selected=${this.settings.waterfallShape === name}>${name}</option>`)}
-      </select>${icon('down', 15)}
+        ${profile ? nothing : html`<option value="" ?hidden=${!!current} disabled .selected=${!current}>Custom</option>`}
+        ${items.map(
+          ([name, patch]) => html`<option value=${name} .selected=${name === current?.[0]}
+          @pointermove=${() => peek(name, patch)} @pointerleave=${this.clearPreview}
+          @focus=${() => peek(name, patch)} @blur=${this.clearPreview}
+          >${richMenus ? diagram(group, name, patch) : nothing}${name}</option>`,
+        )}
+      </select>${diagram(group, current?.[0] ?? '', current?.[1] ?? this.settings)}${icon('down', 15)}
     </label>`
   }
 
@@ -210,12 +244,12 @@ export class WaterfallDesigner extends SettingsPanel {
     return html`<article aria-label="Waterfall designer">
       <header>
         <company-seal></company-seal>
-        ${guard([s], () => [this.preset('Waterfall'), this.shape(), this.preset('Ribbons'), this.preset('Nozzle')])}
+        ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
       </header>
       <section class="main" aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
         <designer-screen .bank=${this.bank} .settings=${s} .live=${live} .running=${this.running}
-          .readTime=${this.readTime} .readTransit=${this.readTransit}
+          .preview=${this.preview} .readTime=${this.readTime} .readTransit=${this.readTransit}
           @design-focus=${(event: CustomEvent<Dial>) => {
             this.selected = event.detail
           }}></designer-screen>
@@ -226,7 +260,9 @@ export class WaterfallDesigner extends SettingsPanel {
           (name) => html`<button type="button" role="tab" aria-selected=${name === this.bank}
           id=${`bank-${name}`} aria-description=${descriptions[name]} aria-controls="bank"
           tabindex=${name === this.bank ? 0 : -1}
-          @click=${() => this.choose(name)}>${name}</button>`,
+          @click=${() => this.choose(name)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" fill="none"
+            stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]} /></svg>${name}</button>`,
         )}
       </nav>
       <section id="bank" role="tabpanel" aria-labelledby=${`bank-${this.bank}`} style=${`--count:${keys.length}`}>

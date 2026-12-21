@@ -14,13 +14,18 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
   })
   // Analyser buffers are powers of two. Use just the most recent frames.
   const samples = new Float32Array(size)
-  return { meters, samples, start: Math.max(0, size - frames), disconnect: () => splitter.disconnect() }
+  return { meters, samples, start: Math.max(0, size - frames), disconnect() {
+    // A transient monitor must release its input edge as well as both ears.
+    // The source may already have retired with a previous cue.
+    try { tap.disconnect(splitter) } catch { /* Already detached. */ }
+    splitter.disconnect()
+  } }
 }
 
 // Install the taps only on first inspection. Read one peak per ear without
 // per-frame sample allocation or a connection to the output.
 export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
-  const { meters, samples, start } = stereoAnalysers(ctx, tap)
+  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, tap)
   const levels: [number, number] = [0, 0]
   function peaks() {
     for (let ear = 0; ear < 2; ear++) {
@@ -51,7 +56,7 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     }
     return true
   }
-  return { peaks, spectrum }
+  return { peaks, spectrum, disconnect }
 }
 
 export function audioNodes(ctx: BaseAudioContext) {

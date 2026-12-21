@@ -1,3 +1,4 @@
+import { ownerIcon } from './app-activity'
 import { LitElement, html } from 'lit'
 import { controls } from '../sim/settings'
 import { macroScales, type MacroScale, type MacroTarget } from '../sim/macro-dials'
@@ -31,7 +32,7 @@ export class MacroAssignment extends LitElement {
     const number = (n: number) => +n.toFixed(digits)
     return html`<details>
       <summary aria-description=${pathFor(key)}>
-        <span>${label}</span>
+        <span>${ownerIcon(key, pathFor(key))}${label}</span>
         <output>${number(this.value)} ${unit}</output>
       </summary>
       <small>${pathFor(key)} · ${number(home)} ${unit} at ${+at.toFixed(1)}%</small>

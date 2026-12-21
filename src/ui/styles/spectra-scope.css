@@ -256,3 +256,89 @@ dd b {
   label::after { width: 5px; height: 5px; right: 6px; }
   .legend strong { font-size: 11px; }
 }
+
+/* The selected tap or plot stays recognizable with the menu closed.
+   The native select keeps type-to-find, touch and keyboard behavior. */
+.selected {
+  pointer-events: none;
+  position: absolute;
+  left: 8px;
+  bottom: 0;
+  width: 30px;
+  height: 35px;
+  display: grid;
+  place-content: center;
+}
+.controls select { padding-inline-start: 44px; }
+.plot-key, .ramp {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+  width: 30px;
+  height: 18px;
+  background: #03191d;
+  box-shadow: 0 0 0 1px #fff2;
+}
+.ramp { height: 12px; }
+.app-icon { color: var(--brass); }
+@supports (appearance: base-select) and selector(select:open) {
+  select, select::picker(select) { appearance: base-select; }
+  select { align-items: center; }
+  select::picker-icon { display: none; }
+  select::picker(select) {
+    padding: 4px;
+    min-width: min(207px, 90vw);
+    max-height: min(66dvh, 520px);
+    background: #0a211f;
+    color: #eaf4e7;
+    border: 1px solid #8ca885;
+    box-shadow: 0 9px 24px #00141999;
+    border-radius: 6px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #91b2a0 transparent;
+  }
+  option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 34px;
+    padding: 4px 9px 4px 6px;
+    color: #eef9e9;
+    background: transparent;
+    cursor: pointer;
+    font: 500 13px/1.3 'Segoe UI', Arial, sans-serif;
+    border-radius: 4px;
+  }
+  option[data-active] {
+    --peak: var(--left);
+    font-weight: 700;
+    color: var(--left);
+  }
+  option:not([data-active]) .menu-meter { display: none; }
+  option[data-reason]::after {
+    content: attr(data-reason);
+    margin-inline-start: auto;
+    color: #e9ca99;
+    font-size: 10px;
+  }
+  option .plot-key, option .ramp { width: 44px; }
+  option .plot-key { height: 24px; }
+  option:checked { background: #214537; }
+  option:hover { background: #305645; }
+  option:focus-visible { outline: 1px solid var(--brass); outline-offset: -2px; }
+  option::checkmark { color: var(--brass); }
+}
+@container (width < 720px) {
+  .selected { width: 22px; }
+  .selected :is(.plot-key, .ramp) { width: 22px; }
+  .controls select { padding-inline-start: 34px; }
+}
+@container (width < 355px) {
+  .controls select { padding-inline-start: 6px; }
+  .selected { display: none; }
+}
+@media (forced-colors: active) {
+  .ramp, .plot-key { forced-color-adjust: none; }
+  option:checked { outline: 1px solid Highlight; }
+}

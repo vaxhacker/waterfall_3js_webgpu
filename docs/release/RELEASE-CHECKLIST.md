@@ -8,6 +8,8 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 ## 1.4 · Studio instruments, water and world simulation
 
+**1.4.0-preview.13** is the playtest build. The final 1.4 sign-off below stays open through device testing. The [studio checklist](STUDIO-CHECKLIST.md) separates preview changes from work in progress.
+
 ![WaterfallSim launch graphic in Chrome, with a waterfall and a progress indicator](../../renders/Launch.webp)
 
 The waterfall appears while the browser downloads WaterfallSim. It stays in place as WebGPU prepares the terrain, textures and first frame. The progress indicator follows six startup stages. Shader compilation can keep it on the last stage longer on a first visit. Reduced motion keeps the water still.

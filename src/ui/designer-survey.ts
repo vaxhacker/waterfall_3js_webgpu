@@ -1,12 +1,21 @@
 import { jetSection, LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
-import { limit, type Camera, type Pixel, type Point, type Projection, type Surface } from './designer-view'
+import {
+  home,
+  projection,
+  limit,
+  type Camera,
+  type Pixel,
+  type Point,
+  type Projection,
+  type Surface,
+} from './designer-view'
 
 type Painter = CanvasRenderingContext2D
 export type Probe = { lane: number; t: number; slot: number; distance: number }
-const cyan = '#8cedff'
+const cyan = '#91f8ee'
 const amber = '#ffcb82'
-const dim = '#83abba'
+const dim = '#9cbeca'
 const mono = 'ui-monospace, monospace'
 
 function edge(ctx: Painter, a: Pixel, b: Pixel) {
@@ -92,6 +101,80 @@ function ruler(ctx: Painter, view: Projection) {
   }
 }
 
+/** Fixed orthographic views share one set of crest-to-floor samples. They
+ * remain aligned with the model when orbiting the main view. The amber
+ * trace measures the probed section, or the landing with no probe. */
+function elevations(ctx: Painter, surface: Surface, width: number, y: number, height: number, probe?: Probe) {
+  const frames = [
+    { x: 18, name: 'PLAN', yaw: 0, pitch: 90 },
+    { x: width - 93, name: 'SIDE', yaw: 90, pitch: 0 },
+  ]
+  const rows = Array.from({ length: 17 }, (_, j) => surface.station(j / 16))
+  const filaments = Array.from({ length: 27 }, (_, i) => surface.filament(i / 26 - 0.5))
+  const lines = filaments.map((trace) => rows.map(trace))
+  const section = surface.station(probe?.t ?? 1)
+  const cut = Array.from({ length: 65 }, (_, i) => surface.filament(i / 64 - 0.5, probe?.slot)(section))
+  for (const frame of frames) {
+    const view = projection(75, height, { ...home, yaw: frame.yaw, pitch: frame.pitch })
+    ctx.save()
+    ctx.translate(frame.x, y)
+    ctx.font = `bold 10px ${mono}`
+    ctx.fillStyle = dim
+    ctx.textAlign = frame.yaw ? 'right' : 'left'
+    ctx.fillText(frame.name, frame.yaw ? 75 : 0, -12)
+    ctx.fillStyle = '#03121cee'
+    ctx.strokeStyle = '#4f909f8c'
+    ctx.lineWidth = 0.7
+    ctx.beginPath()
+    ctx.rect(0, 0, 75, height)
+    ctx.fill()
+    ctx.stroke()
+    ctx.clip()
+    ctx.strokeStyle = '#4f909f52'
+    ctx.beginPath()
+    for (let i = -3; i <= 3; i++) {
+      const n = i * view.scale * 2
+      ctx.moveTo(view.cx + n, 0)
+      ctx.lineTo(view.cx + n, height)
+      ctx.moveTo(0, view.cy + n)
+      ctx.lineTo(75, view.cy + n)
+    }
+    ctx.stroke()
+    const path = (points: typeof cut) => {
+      let linked = false
+      for (const point of points) {
+        if (point.cover < 0.23) {
+          linked = false
+          continue
+        }
+        const p = view.project(point)
+        if (linked) ctx.lineTo(p.x, p.y)
+        else ctx.moveTo(p.x, p.y)
+        linked = true
+      }
+    }
+    ctx.beginPath()
+    ctx.strokeStyle = '#6ce5f9ab'
+    lines.forEach(path)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = amber
+    path(cut)
+    ctx.stroke()
+    // A flat section can project to one pixel in the side view.
+    const marker = surface.filament(probe?.lane ?? 0, probe?.slot)(section)
+    if (marker.cover > 0.2) {
+      const p = view.project(marker)
+      ctx.fillStyle = amber
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, 1.8, 0, 2 * Math.PI)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+}
+
 function compass(ctx: Painter, view: Projection, camera: Camera) {
   const { project, scale, width, height } = view
   const x = width < 420 ? 35 : 49,
@@ -118,11 +201,12 @@ function compass(ctx: Painter, view: Projection, camera: Camera) {
   axis('Z', '#9dbbff', { x: 0, y: 0, z: 1 })
   ctx.fillStyle = '#bde2f4'
   ctx.font = `10px ${mono}`
-  ctx.fillText(
-    `${Math.round(camera.yaw)}°  /  ${Math.round(camera.pitch)}°     ${camera.zoom.toFixed(2)}×`,
-    width / 2,
-    height - 10,
-  )
+  const yaw = `${Math.round(camera.yaw)}°`
+  const pitch = `${Math.round(camera.pitch)}°`
+  const zoom = `${camera.zoom.toFixed(2)}×`
+  const label =
+    width < 290 ? zoom : width < 396 ? `${yaw} / ${pitch}   ${zoom}` : `AZ ${yaw}    EL ${pitch}    ${zoom}`
+  ctx.fillText(label, width / 2, height - 10)
 }
 
 function cut(ctx: Painter, view: Projection, surface: Surface, probe: Probe) {
@@ -198,11 +282,16 @@ export function measurements(
   const q = surface.feed(t)
   const sample = probe ? surface.filament(probe.lane, probe.slot)(surface.station(t)) : undefined
   const section = jetSection(s, t, q)
-  const size = compact ? 11 : 13
-  const line = compact ? 35 : 44
+  const size = width < 285 ? 10 : compact ? 11 : 13
+  const line = compact || height < 304 ? 35 : 39
   const reading = (right: boolean, index: number, label: string, value: string, local = false) => {
-    const x = right ? width - 18 : 18,
+    const inset = width < 285 ? 12 : 18
+    const x = right ? width - inset : inset,
       y = 16 + line * index
+    if (!compact) {
+      ctx.fillStyle = '#7ef8ed29'
+      ctx.fillRect(x, y + 29, right ? -72 : 72, 0.7)
+    }
     ctx.textAlign = right ? 'right' : 'left'
     ctx.textBaseline = 'top'
     ctx.fillStyle = dim
@@ -218,7 +307,7 @@ export function measurements(
     reading(false, 1, 'THROW', `${(sample?.z ?? surface.landing.distance).toFixed(2)} m`, true)
     reading(true, 1, 'SPEED', `${(q ? section.speed * Math.abs(s.fallDirection) : 0).toFixed(1)} m/s`, true)
   }
-  if (width >= 400 && height >= 194) {
+  if ((width >= 400 && height >= 194) || (width >= 350 && height >= 260)) {
     reading(
       false,
       2,
@@ -231,5 +320,7 @@ export function measurements(
     reading(false, 3, 'DROP', `${(sample?.y ?? LIP).toFixed(2)} m`, true)
     reading(true, 3, 'AIR', `${(section.voidFraction * 100).toFixed(1)}%`, true)
   }
+  const y = line * 4 + 30
+  if (!compact && height > y + 110) elevations(ctx, surface, width, y, Math.min(63, height - y - 72), probe)
   if (probe) cut(ctx, view, surface, probe)
 }

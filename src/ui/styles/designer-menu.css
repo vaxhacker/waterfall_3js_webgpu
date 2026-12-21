@@ -1,0 +1,283 @@
+.selector {
+  --chart: clamp(34px, 5.4cqi, 49px);
+  --indent: calc(var(--chart) + 12px);
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+  color: var(--silver-ink);
+}
+.selector span {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  pointer-events: none;
+  font:
+    650 10px / 1 system-ui,
+    sans-serif;
+  color: #a9bfd0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+:where(.selector) > svg:where(:not(.diagram)) {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+  color: #98c8d8;
+}
+.selector select {
+  width: 100%;
+  min-width: 0;
+  padding: 18px 28px 6px 11px;
+  line-height: 18px;
+  appearance: none;
+  font-size: 14px;
+  font-weight: 580;
+  border-radius: 5px;
+  border: 1px solid #050c15;
+  background: linear-gradient(172deg, #071118, #10252c 57%, #102129 58%, #112129);
+  box-shadow:
+    inset 0 2px 3px #0007,
+    0 1px 1px #c3d2d85c;
+  text-overflow: ellipsis;
+}
+option {
+  color: #eff6f8;
+  background: #152332;
+}
+:where(header) .selector:where(:first-of-type) select {
+  color: var(--trim);
+}
+.selector select:where(:hover) {
+  border-color: #82ccdf99;
+}
+
+footer .selector {
+  width: 218px;
+}
+footer .selector span {
+  top: 50%;
+  transform: translateY(-50%);
+}
+footer .selector select {
+  padding: 4px 24px 4px 97px;
+  font-size: 12px;
+  line-height: 20px;
+}
+@container (width < 770px) {
+  .selector select {
+    font-size: 13px;
+  }
+  :where(.selector) > svg:where(:not(.diagram)) {
+    right: 4px;
+  }
+  .selector span {
+    left: 9px;
+    letter-spacing: 0.08em;
+  }
+}
+@container (width < 610px) {
+  .selector select {
+    padding-block: 15px 3px;
+  }
+  .selector span {
+    top: 5px;
+    font-size: 9px;
+  }
+}
+@container (width < 610px) {
+  footer .selector {
+    width: 99px;
+  }
+  footer .selector span {
+    display: none;
+  }
+  footer .selector select {
+    padding: 6px 15px 6px 5px;
+    font-size: 11px;
+  }
+}
+@container (width < 359px) {
+  footer .selector {
+    width: 100%;
+  }
+  footer .selector span {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+  footer .selector select {
+    padding: 3px 22px 3px 88px;
+  }
+}
+@container (282px <= width < 359px) {
+  .selector select {
+    padding-block: 14px 2px;
+  }
+}
+.diagram {
+  display: block;
+  flex: none;
+  width: 58px;
+  color: #79ebf5;
+  pointer-events: none;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(0deg, #77ffee0b 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(90deg, #77ffee0b 0 1px, transparent 1px 25%), radial-gradient(#104158, #061625);
+}
+.selector > .diagram {
+  position: absolute;
+  left: 5px;
+  width: var(--chart);
+  height: calc(100% - 8px);
+  box-shadow:
+    0 0 0 1px #0009,
+    1px 1px #92d9df42;
+}
+header .selector select {
+  padding-left: var(--indent);
+  padding-right: 20px;
+}
+header .selector > span {
+  left: calc(var(--indent) + 1px);
+}
+footer .selector > .diagram {
+  width: 30px;
+}
+@container (width >= 610px) {
+  footer .selector span {
+    left: 41px;
+    letter-spacing: 0.04em;
+    font-size: 9px;
+  }
+  footer .selector select {
+    padding-left: 103px;
+  }
+}
+@container (359px <= width < 610px) {
+  footer .selector > .diagram {
+    display: none;
+  }
+}
+@container (width < 359px) {
+  footer .selector span {
+    left: 41px;
+  }
+  footer .selector select {
+    padding-left: 107px;
+  }
+  .selector {
+    --chart: 28px;
+    --indent: 37px;
+  }
+  header .selector select {
+    font-size: 12px;
+    padding-right: 14px;
+  }
+  header :where(.selector) > svg:where(:not(.diagram)) {
+    right: 2px;
+    width: 12px;
+  }
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .selector select,
+  .selector select::picker(select) {
+    appearance: base-select;
+  }
+  .selector select {
+    white-space: nowrap;
+    overflow: hidden;
+    display: block;
+  }
+  .selector select::picker-icon {
+    display: none;
+  }
+  .selector select::picker(select) {
+    min-width: min(100vw - 8px, 198px);
+    max-height: min(75dvh, 455px);
+    margin-block: 3px;
+    border: 1px solid #608ba3;
+    border-radius: 6px;
+    background: #071420;
+    box-shadow: 0 7px 22px #020a15a6;
+    scrollbar-width: thin;
+    scrollbar-color: #3891af #0c2331;
+    padding: 3px;
+  }
+  .selector option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px;
+    border-radius: 3px;
+    font:
+      550 13px / 1.2 system-ui,
+      sans-serif;
+    background: transparent;
+    cursor: pointer;
+    color: #cfe5ef;
+    border-bottom: 1px solid #7391a62b;
+  }
+  .selector option:disabled {
+    opacity: 0.6;
+    cursor: default;
+    padding: 8px 6px;
+  }
+  .selector option:checked {
+    color: var(--trim);
+    background: #163544;
+  }
+  .selector option:is(:hover, :focus-visible):enabled {
+    background: #1a5162;
+    color: white;
+    outline: 1px solid var(--trim);
+    outline-offset: -1px;
+  }
+  .selector option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--trim);
+  }
+}
+.selector select:open {
+  outline: 1px solid var(--trim);
+  outline-offset: -1px;
+}
+/* A picker must leave the preview visible. On a phone, attach the
+ * native list below the scope. The browser can still flip it to fit. */
+@container (width < 610px) {
+  designer-screen {
+    anchor-name: --sheet-view;
+  }
+  header .selector select::picker(select) {
+    position-anchor: --sheet-view;
+    position-area: bottom center;
+    justify-self: center;
+    width: min(100cqi - 18px, 300px);
+    max-height: min(42dvh, 308px);
+  }
+}
+@container (610px <= width < 770px) {
+  header {
+    anchor-name: --program-strip;
+  }
+  header .selector select::picker(select) {
+    position-anchor: --program-strip;
+    position-area: bottom center;
+    justify-self: start;
+  }
+  header .selector:nth-of-type(n + 3) select::picker(select) {
+    justify-self: end;
+  }
+}
+@container (width >= 770px) {
+  header .selector:nth-of-type(2) select::picker(select) {
+    position-area: bottom left;
+    justify-self: end;
+  }
+  header .selector:nth-of-type(3) select::picker(select) {
+    position-area: bottom right;
+    justify-self: start;
+  }
+}

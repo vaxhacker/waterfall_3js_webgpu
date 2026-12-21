@@ -1,3 +1,4 @@
+import { sourceIcon } from './app-activity'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type MeterReader } from '../sim/mixer'
@@ -288,7 +289,7 @@ export class SoundMixer extends SettingsPanel {
       <div class="rack">
         <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
-          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${trackName(this.track)} · Signal chain
+          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
         </button>
         ${this.short ? nothing : html`${this.effects.add(this.track)}${this.utilities()}`}
       </div>

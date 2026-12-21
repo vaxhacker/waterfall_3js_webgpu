@@ -4,20 +4,42 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 13 · playtest
+
+- [x] Waterfall Designer draws the active lip, profile and discharge. Five illustrated menus show the geometry before selection.
+- [x] Move both A/B loop markers on the mix rail. The pattern picker draws the playback direction.
+- [x] Keep one draggable EQ graph. Mute or solo individual bands. Keep Master, Input and channel editing consistent.
+- [x] K0LORS works on direct material color and scene grading. Keep legacy color data readable. Rebuild Reverse Label scenes with current controls.
+- [x] Keep Skybox settings visible. Put manual and orbit controls next to the Orrery bodies.
+- [x] Show signal activity in Apps and instrument menus. Add source icons and mode drawings in SPECTRASCOPE.
+- [x] Check audio timing with a stalled UI thread and avoid continuous hidden meter updates.
+- [ ] Verify deployment separately from local tests. Finish the scene review and repeat the hardware checks listed below.
+
+## Next preview work
+
+- [ ] Show each processor face in Add effect before insertion. Keep previewing silent and selection explicit.
+- [ ] Give Textures a pictured comparison for every mode. Put video filters in PHiLTER, glitch processing in Glitch & Bash and film stock in Darkroom.
+- [ ] Show camera lens profiles, distortion and physical filter choices in LENS with an optical bypass and safe framing reset.
+- [ ] Add DITT0, one local text note per scene. Keep the editor bound to the loaded scene.
+- [ ] Measure window and app overhead. Check the Widget preview, Windows themes, Orrery, rack resizing and Droplets drag targets.
+- [ ] Give Brïn Éo long phrases that carry between scenes. Expand field recordings, revisit Steel Pan, and check the sound of every remaining catalog entry.
+- [ ] Build the local forecast view with pressure, fronts, long weather cycles and fictional city names.
+- [ ] Share tags across apps, tours and scenes. Keep new processors searchable.
+
 ## Current 1.4 preview review
 
-- [ ] Орбита in Apps under System. Move tempo, swing and tuning off Master. Master keeps sound processing. Show BPM as a reading.
+- [x] Орбита in Apps under System. Move tempo, swing and tuning off Master. Master keeps sound processing. Show BPM as a reading.
 - [ ] Return A Echo. A compact tape delay head panel in the style of PSP Audioware, with a live timing view.
 - [ ] Return B Reverb. 1980s Lexicon-style cream remote, red LED register, tactile fader bank. Check with live impulses and tails.
 - [ ] Inspect every dropdown for meaningful previews. Reuse choices, hover and keyboard previews, commit only by selection.
 
 
 - [ ] Publish the tested preview, verify the Pages version and check the fresh and returning paths.
-- [ ] Performance opens on graphics, with tests separate. Honor manual choices, recover from a slow start and recognize faster desktops.
-- [ ] Put the loop pattern and selectable range directly on A/B. Preserve travel, delay, direction, tight ranges and round trips.
+- [x] Performance opens on graphics, with tests separate. Honor manual choices, recover from a slow start and recognize faster desktops.
+- [x] Put the loop pattern and selectable range directly on A/B. Preserve travel, delay, direction, tight ranges and round trips.
 - [x] Audio engines accept distinct effect chains in source strips, returns and Master. The final limiter stays last.
-- [ ] Click a strip to see its rack. Add, remove and reorder effects. One shared graphic EQ in the chain, with Mid/Side. Remove the EQ button from each strip.
-- [ ] Share the rack with Apps, with a collapsible horizontal strip and a compact mixer. Keep one digital meter per strip.
+- [x] Click a strip to see its rack. Add, remove and reorder effects. One shared graphic EQ in the chain, with Mid/Side. Remove the EQ button from each strip.
+- [x] Share the rack with Apps, with a collapsible horizontal strip and a compact mixer. Keep one digital meter per strip.
 - [ ] Clock and Tuning with Soviet space program Nixies, a Dangerous Music style mastering limiter with calibrated reduction and four Eurorack LFO panels with linked scopes.
 - [ ] Textures with an early Reaktor panel, live material preview and useful controls for each mode.
 - [x] Droplets. Label the four direct shape handles, double-click each to reset, show their current values, link dials to the loupe, make inactive controls visibly dormant. Passed Chrome interaction checks and 39 layout combinations.
@@ -26,9 +48,9 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] LENS focus modes, Growroom foliage, pond frogs, rock contact stability, laminar flow and spray shaping.
 - [ ] Check music pulse drift, long-frame recovery and pause/resume. Finish remaining scene reviews.
 
-## Local 1.4 work
+## Preview scope
 
-**Public 1.3.0 remains live.** Preview 8 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
+**1.4.0-preview.13** has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
 
 ### Playtest follow-up
 

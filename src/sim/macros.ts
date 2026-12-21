@@ -18,14 +18,14 @@ import { controls, type Parameter, type Settings } from './settings'
 export const maxMacroTargets = 16
 export const macroLabelLimit = 28
 
-function readableMapping(key: string): key is Parameter {
+export function canMap(key: string): key is Parameter {
   return Object.hasOwn(controls, key) && !isMacro(key) && assignable(key as Parameter)
 }
 
 // Saved mappings can reference retired controls. Keep them readable without
 // advertising them as a destination in the live editor.
-export function canMap(key: string): key is Parameter {
-  return readableMapping(key) && !legacyColorKey(key)
+export function availableTarget(key: string): key is Parameter {
+  return canMap(key) && !legacyColorKey(key)
 }
 
 function bounded(key: Parameter, value: number) {
@@ -91,7 +91,7 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
         if (!item || typeof item !== 'object') throw invalid()
         const { key, low, high, at, home, curve, scale, steps } = item as Record<string, unknown>
         if (retiredSetting(key)) return []
-        if (typeof key !== 'string' || !readableMapping(key) || used.has(key)) throw invalid()
+        if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
         if (scale !== undefined && !macroScales.includes(scale as MacroScale)) throw invalid()
         if (steps !== undefined && !Number.isInteger(steps)) throw invalid()
         used.add(key)

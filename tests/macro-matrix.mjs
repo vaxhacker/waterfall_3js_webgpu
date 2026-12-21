@@ -7,7 +7,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 // macros.test.mjs. A rack holds at most 8 × 16 distinct destinations.
 export function macroMatrix(m) {
   const { macroKeys, controls, maxMacroTargets, applyPatch, preset, makeTarget, modulate } = m
-  const keys = Object.keys(controls).filter(m.canMap)
+  const keys = Object.keys(controls).filter(m.availableTarget)
   const positions = (value) => Object.fromEntries(macroKeys.map((key) => [key, value]))
   const fullBank = (s, first = 0) =>
     macroKeys.map((owner, i) => {
@@ -26,14 +26,14 @@ export function macroMatrix(m) {
     const paths = new Set()
     for (const key of Object.keys(m.defaults)) {
       const eligible = typeof m.defaults[key] === 'number' && m.assignable(key) && !m.isMacro(key) && !m.legacyColorKey(key)
-      assert.equal(m.canMap(key), eligible, key)
+      assert.equal(m.availableTarget(key), eligible, key)
       if (m.legacyColorKey(key)) assert.ok(!m.searchSettings(key).includes(key))
       if (!eligible) continue
       const label = m.sliderLabel(key)
       const identity = `${m.pathFor(key)} › ${label}`
       assert.ok(!paths.has(identity), identity)
       paths.add(identity)
-      assert.ok(m.searchSettings(label).filter(m.canMap).slice(0, 8).includes(key), identity)
+      assert.ok(m.searchSettings(label).filter(m.availableTarget).slice(0, 8).includes(key), identity)
     }
     const s = preset(0)
     s.macroMap = fullBank(s)
