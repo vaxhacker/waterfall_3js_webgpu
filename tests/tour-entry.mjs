@@ -41,5 +41,6 @@ export async function checkTourEntry(page, url) {
   await button('Stop tour').click()
   assert.deepEqual(await state(),quiet)
   await visit()
+  await (await import('./tour-editor-browser.mjs')).checkEditorPlayback(page)
   console.log('Fresh entry, hover, cue, edit, playback and returning visitor passed')
 }

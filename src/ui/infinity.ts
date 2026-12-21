@@ -1,11 +1,12 @@
 import { html, nothing, svg } from 'lit'
 import { loopWave } from '../sim/infinity-cut'
-import { infinity, loopIndex, loopRate, loopPosition, loops } from '../sim/infinity-design'
-import { busAudible } from '../sim/mixer'
+import { infinity, loopIndex, loopRate, loopStart, loopPosition, loops } from '../sim/infinity-design'
 import { InstrumentPanel } from './instrument-panel'
-import { fallsSticker, infinitySticker } from './infinity-stickers'
+import { infinitySticker, raySticker } from './infinity-stickers'
+import { monitorStatus } from './monitor-status'
 import { RotaryDrag } from './rotary'
 import { VisibleMeter } from './visible-meter'
+import current from './infinity-current.webp'
 import styles from './styles/infinity.css'
 
 const ticks = Array.from({ length: 33 }, (_, i) => {
@@ -14,7 +15,12 @@ const ticks = Array.from({ length: 33 }, (_, i) => {
 })
 const speeds = ['½×','1×','2×']
 const labels = ['Half speed','Normal speed','Double speed']
-const levelHelp = `${infinity.advice.audioInfinity} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
+const routes = [
+  ['audioInfinityLoop', 'Loop'], ['audioInfinitySpeed', 'Speed'], ['audioInfinityStart', 'Start'],
+  ['audioInfinitySoften', 'Soften'], ['audioInfinity', 'Level'],
+] as const
+const startHelp = `${infinity.advice.audioInfinityStart} Drag the flag or tap the waveform. Use arrows for one slice. Double-click to reset.`
+const ordinal = (index: number) => String(index + 1).padStart(2, '0')
 
 class InfinityLooper extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -22,6 +28,7 @@ class InfinityLooper extends InstrumentPanel {
   declare readTick?: () => number | undefined
   private readonly drag = new RotaryDrag()
   private cursor: HTMLElement | undefined
+  private grip = 0
 
   private readonly meter = new VisibleMeter(this, 33, () => !!this.running && !!this.settings?.audioInfinity,
     () => this.move(), () => this.move(false))
@@ -40,21 +47,53 @@ class InfinityLooper extends InstrumentPanel {
     const position = active && this.running && s.audioInfinity ? this.readTick?.() : undefined
     this.cursor.hidden = position === undefined
     if (position !== undefined) {
-      const at = loopPosition(position, s.audioSwing, s.audioInfinitySpeed)
-      this.cursor.style.transform = `translateX(${(at * 100 / 32).toFixed(3)}%)`
+      const at = loopPosition(position, s.audioSwing, s.audioInfinitySpeed, s.audioInfinityStart)
+      this.cursor.style.transform = `translateX(${(at * 100 / 32).toFixed(3)}cqi)`
     }
   }
 
-  private status() {
-    const s = this.settings
-    if (!this.running) return 'Standby'
-    if (!s.audioLevel) return 'Master 0'
-    if (s.audioMixDrumsMute >= .5) return 'Drums muted'
-    if (!busAudible(s,'Drums')) return 'Other solo'
-    if (!s.audioInfinity) return 'Level 0'
-    if (Math.max(s.audioTapeASolo,s.audioTapeBSolo) >= .5) return 'Return solo'
-    if (s.audioMixDrumsDry <= -60) return 'Dry off'
-    return 'Sync'
+  // The last onset is 31/32 of the way across the waveform.
+  // Preserve the grab point on the flag even when it hugs a screen edge.
+  private scrub(event: PointerEvent) {
+    const input = event.currentTarget as HTMLInputElement
+    const pressed = event.type === 'pointerdown'
+    if (!event.isPrimary || (pressed ? event.button !== 0 : !input.hasPointerCapture(event.pointerId))) return
+    const bounds = input.getBoundingClientRect()
+    const x = event.clientX - bounds.left
+    if (pressed) {
+      event.preventDefault()
+      input.focus({ preventScroll: true })
+      input.setPointerCapture(event.pointerId)
+      const flag = this.renderRoot.querySelector('.flag')?.getBoundingClientRect()
+      this.grip = flag && event.clientY <= flag.bottom && event.clientX >= flag.left && event.clientX <= flag.right
+        ? x - input.valueAsNumber * bounds.width / 32 : 0
+    }
+    const next = x <= 0 ? 0 : x >= bounds.width ? 31 : loopStart((x - this.grip) * 32 / bounds.width)
+    if (next !== input.valueAsNumber) {
+      input.valueAsNumber = next
+      input.dispatchEvent(new Event('input'))
+    }
+  }
+
+  private knob(key: 'audioInfinity' | 'audioInfinitySoften', label: string) {
+    const value = this.settings[key]
+    const text = `${Math.round(value)}%`
+    const name = infinity.controls[key][0]
+    const help = `${infinity.advice[key]} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
+    return html`<div class=${key === 'audioInfinity' ? 'dial level' : 'dial soften'}>
+      <span>${label}</span>
+      <div class="knob" style=${`--turn:${value * 2.7 - 135}deg`}>
+        <i></i><input type="range" min="0" max="100" step="1" aria-label=${name}
+          data-setting=${key} aria-description=${help} data-tip=${help}
+          .value=${String(value)} aria-valuetext=${text}
+          @pointerdown=${(e:PointerEvent)=>this.drag.start(e,value)}
+          @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
+          @lostpointercapture=${()=>this.drag.end()}
+          @dblclick=${()=>this.tune({[key]:0})}
+          @input=${(e:Event)=>this.tune({[key]:(e.target as HTMLInputElement).valueAsNumber})}>
+      </div>
+      <precise-value param=${key} label=${name} .value=${value} .text=${text}></precise-value>
+    </div>`
   }
 
   protected override render() {
@@ -63,48 +102,41 @@ class InfinityLooper extends InstrumentPanel {
     const selected = loopIndex(s.audioInfinityLoop)
     const rate = loopRate(s.audioInfinitySpeed)
     const speed = Math.round(s.audioInfinitySpeed)
-    const level = s.audioInfinity
-    const levelText = `${Math.round(level)}%`
-    const status = this.status()
+    const start = loopStart(s.audioInfinityStart)
+    const status = monitorStatus(s, this.running, 'Infinity', '∞') || (s.audioInfinity ? 'Sync' : 'Level 0')
     return html`<article aria-label="Infinity break looper">
       <header>
         ${infinitySticker}<h2>Break Looper</h2>
+        ${raySticker}
         <span role="status" class="state" ?data-sync=${status==='Sync'}>${status}</span>
       </header>
       <div class="screen">
+        <img class="tide" alt="" src=${current} width="740" height="362" draggable="false">
         <div class="readout">
-          <b><i>0${selected+1}</i>${loops[selected]}</b>
+          <b><i>${ordinal(selected)}</i>${loops[selected]}</b>
           <span>${+(s.audioTempo*rate).toFixed(1)} BPM</span>
         </div>
-        <div class="scope">
+        <div class="scope" style=${`--start:${start * 100 / 32}%`}>
           <svg viewBox="0 -12 480 104" aria-hidden="true" preserveAspectRatio="none">
-            <g stroke="#99a09f">${ticks}</g>
-            <g stroke="#404548"><path d="M0 40H480M240 0V80"/></g>
-            <path d=${loopWave(selected)} stroke="currentColor" stroke-width="1.08"/>
+            <g stroke="#98a0c8">${ticks}</g>
+            <g stroke="#404574"><path d="M0 40H480M240 0V80"/></g>
+            <path d=${loopWave(selected)} stroke="currentColor" stroke-width="1.13"/>
           </svg>
+          <i class="origin" aria-hidden="true"></i>
           <i class="cursor" hidden></i>
+          <span class="flag" aria-hidden="true">Start ${ordinal(start)}</span>
+          <input type="range" min="0" max="31" step="1" aria-label="Infinity start" data-setting="audioInfinityStart"
+            .value=${String(start)} aria-valuetext=${`Slice ${ordinal(start)} of 32`} aria-description=${startHelp} data-tip=${startHelp}
+            @input=${(e: Event) => this.tune({ audioInfinityStart: (e.target as HTMLInputElement).valueAsNumber })}
+            @pointerdown=${this.scrub} @pointermove=${this.scrub}
+            @dblclick=${() => this.tune({ audioInfinityStart: 0 })}>
         </div>
       </div>
       <div class="pads" role="group" aria-label="Infinity loop" data-setting="audioInfinityLoop">
         ${loops.map((name,i)=>html`<button type="button" aria-label=${name} aria-pressed=${selected===i}
           aria-description=${infinity.advice.audioInfinityLoop} data-tip=${infinity.advice.audioInfinityLoop}
           @click=${()=>{if(selected!==i)this.tune({audioInfinityLoop:i})}}>
-          <strong>0${i+1}</strong><span>${name}</span></button>`)}
-      </div>
-      <div class="level">
-        <span>Level</span>
-        <div class="knob" style=${`--turn:${level * 2.7 - 135}deg`}>
-          <i></i><input type="range" min="0" max="100" step="1" aria-label="Infinity level"
-            data-setting="audioInfinity" aria-description=${levelHelp} data-tip=${levelHelp}
-            .value=${String(level)} aria-valuetext=${levelText}
-            @pointerdown=${(e:PointerEvent)=>this.drag.start(e,level)}
-            @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
-            @lostpointercapture=${()=>this.drag.end()}
-            @dblclick=${()=>this.tune({audioInfinity:0})}
-            @input=${(e:Event)=>this.tune({audioInfinity:(e.target as HTMLInputElement).valueAsNumber})}>
-        </div>
-        <precise-value param="audioInfinity" label="Infinity level"
-          .value=${level} .text=${levelText}></precise-value>
+          <strong>${ordinal(i)}</strong><span>${name}</span></button>`)}
       </div>
       <div class="speed" role="group" aria-label="Infinity speed" data-setting="audioInfinitySpeed">
         <span>Speed</span>
@@ -113,14 +145,11 @@ class InfinityLooper extends InstrumentPanel {
           aria-pressed=${speed===i}
           @click=${()=>{if(speed!==i)this.tune({audioInfinitySpeed:i})}}>${text}</button>`)}
       </div>
-      <div class="speaker" aria-hidden="true">${fallsSticker}</div>
+      ${this.knob('audioInfinitySoften', 'Soften')}
+      ${this.knob('audioInfinity', 'Level')}
       <details>
         <summary aria-label="Infinity modulation and pins">Mod</summary>
-        <div class="routes">
-          <div>Loop${this.routing('audioInfinityLoop','Loop')}</div>
-          <div>Speed${this.routing('audioInfinitySpeed','Speed')}</div>
-          <div>Level${this.routing('audioInfinity','Level')}</div>
-        </div>
+        <div class="routes">${routes.map(([key, label]) => html`<div>${label}${this.routing(key, label)}</div>`)}</div>
       </details>
     </article>`
   }

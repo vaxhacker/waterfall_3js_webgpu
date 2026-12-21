@@ -57,22 +57,48 @@ export async function checkInfinity(page) {
     await host.evaluate(el=>{el.running=true; el.tick=8.4})
     const layout = []
     for(const width of [900,640,490,375,306,265,225]) {
-      await host.evaluate((el,w)=>el.style.width=w+'px',width)
+      await host.evaluate((el,w)=>el.style.width=`${w}px`,width)
       const metric = await host.evaluate(el=>{
         const root=el.shadowRoot
         const nodes = [el,...root.querySelectorAll('article,header,.readout,button,.screen,.pads,.speed,.level')]
         return {width:el.clientWidth,height:el.clientHeight,overflow:Math.max(...nodes.map(node=>node.scrollWidth-node.clientWidth))}
       })
       layout.push(metric)
-      if([640,306,225,900].includes(width)) await host.screenshot({path:'.cache/infinity-'+width+'.png'})
+      if([640,306,225,900].includes(width)) await host.screenshot({path:`.cache/infinity-${width}.png`})
     }
     console.log('Infinity layout',layout)
     assert.ok(layout.every(a=>a.overflow<=1))
     await host.evaluate(el=>el.style.width='640px')
     await host.locator('summary').click()
-    assert.equal(await host.locator('parameter-routes button[data-bit]').count(),15)
+    assert.equal(await host.locator('parameter-routes button[data-bit]').count(),25)
     await host.screenshot({path:'.cache/infinity-routes.png'})
   } finally { await host.evaluate(el=>el.remove()) }
+
+  // Search into the real mixer with an off sampler and playing Drums.
+  // Opening a source panel cannot change the signal or the other editor.
+  await page.evaluate(() => {
+    const el = document.createElement('sound-mixer')
+    el.id = 'infinity-mixer'
+    el.style.cssText = 'position:fixed;left:0;top:0;width:840px;height:700px;z-index:999'
+    el.showAll = true
+    el.settings = el.base = {...window.model.defaults, audioInfinity: 0, audioBeat: 47}
+    el.edits = 0
+    el.addEventListener('tune', () => el.edits++)
+    document.body.append(el)
+  })
+  const mixer = page.locator('#infinity-mixer')
+  try {
+    for (const key of ['audioInfinityStart', 'audioInfinitySoften']) {
+      assert.ok(await mixer.evaluate((el, key) => el.reveal(key), key))
+      assert.equal(await mixer.evaluate(el => el.track), 'Infinity')
+      const control = mixer.locator(`infinity-looper input[data-setting="${key}"]`)
+      assert.ok(await control.evaluate(input => input.matches(':focus')))
+    }
+    await mixer.locator('.console mix-strip[track="Drums"] button.owner').click()
+    assert.equal(await mixer.locator('infinity-looper').count(), 0)
+    assert.deepEqual(await mixer.evaluate(el => [el.track, el.edits, el.base.audioBeat, el.base.audioInfinity]),
+      ['Drums', 0, 47, 0])
+  } finally { await mixer.evaluate(el => el.remove()) }
 }
 
 // Exercise the live scheduling path. First render the entire score, then
@@ -82,17 +108,17 @@ export async function checkInfinityAudio(page) {
   await page.route('**/audio/*.wav',block)
   try {
     const report=await page.evaluate(async()=>{
-      const {defaults,createStudio,presets,preset}=window.model
-      const dry={...defaults,audioMixDrumsSolo:1,audioResponse:0,audioTempo:164,
+      const {defaults,createStudio,presets,preset,editMapping,modulate}=window.model
+      const dry={...defaults,audioMixInfinitySolo:1,audioResponse:0,audioTempo:164,
         audioSwing:18,audioBeat:0,audioPulse:0,audioTapeBLevel:-60,audioInfinity:72,
-        audioRoar:0,audioField:0,audioSpray:0,audioDrops:0,audioMixDrumsTapeB:-60}
+        audioRoar:0,audioField:0,audioSpray:0,audioDrops:0,audioMixInfinityTapeB:-60}
       const peak=x=>x.reduce((a,v)=>Math.max(a,Math.abs(v)),0)
       const rms=x=>Math.sqrt(x.reduce((a,v)=>a+v*v,0)/x.length)
       const diff=(a,b,start=0)=>peak(a.subarray(start).map((v,i)=>v-b[i+start]))
-      async function render(s,rate=48000,change,full=false,seconds=2.2){
+      async function render(s,rate=48000,change,full=false,seconds=2.2,track='Infinity'){
         const ctx=new OfflineAudioContext(2,Math.round(rate*seconds),rate)
         const deck=createStudio(ctx,full?ctx.destination:ctx.createGain())
-        if(!full)deck.scopeTap('Drums').connect(ctx.destination)
+        if(!full)deck.scopeTap(track).connect(ctx.destination)
         deck.update(16,1,s,0)
         await deck.ready
         const start=performance.now()
@@ -100,16 +126,17 @@ export async function checkInfinityAudio(page) {
         function fill(end) {
           for(;t<end;t+=.04) deck.schedule(t)
         }
-        let update
-        if(change) {
-          fill(.611)
-          update=ctx.suspend(.611).then(async()=>{
-            deck.update(16,1,{...s,...change},ctx.currentTime)
-            fill(seconds)
-            await ctx.resume()
-          })
-        }else fill(seconds)
-        const [out]=await Promise.all([ctx.startRendering(),update])
+        const edits=Array.isArray(change)?change:change?[{time:.611,patch:change}]:[]
+        fill(edits[0]?.time??seconds)
+        const updates=edits.map(({time,patch},i)=>ctx.suspend(time).then(async()=>{
+          if(patch==='pause') deck.silence()
+          else {
+            deck.update(16,1,{...s,...patch},ctx.currentTime)
+            fill(edits[i+1]?.time??seconds)
+          }
+          await ctx.resume()
+        }))
+        const [out]=await Promise.all([ctx.startRendering(),...updates])
         const ms=(performance.now()-start)/seconds
         const left=out.getChannelData(0), right=out.getChannelData(1)
         deck.close()
@@ -129,18 +156,46 @@ export async function checkInfinityAudio(page) {
           partial:Math.max(...[join,switched,speed].map(test=>diff(test.left,original.left,Math.round(rate*.74)))),
           worst:Math.max(...[join,switched,speed].map(test=>diff(test.left,original.left,rate)))})
       }
-      const muted=await render({...dry,audioMixDrumsMute:1})
-      const off=await render({...dry,audioInfinity:0})
+      const muted=await render({...dry,audioMixInfinityMute:1})
+      const independent={...dry,audioMixInfinitySolo:0}
+      const off=await render({...independent,audioInfinity:0,audioBeat:65})
       const stopped=await render(dry,48000,{audioInfinity:0})
-      const together=await render({...dry,audioBeat:66,audioPulse:61})
+      const paused=await render(dry,48000,'pause')
+      const leaked=await render(independent,48000,undefined,false,1,'Drums')
+      const together=await render({...independent,audioBeat:66,audioPulse:61})
+      const reference=await render(dry)
+      const drumMute=await render({...independent,audioMixDrumsMute:1})
+      const softer=await render({...dry,audioInfinitySoften:100})
+      const shifted={...dry,audioInfinityStart:31,audioInfinitySoften:70}
+      const shiftedOnly=await render(shifted)
+      const moved=await render(dry,48000,shifted)
+      // Move Start from LFO A and Soften from the sidechain on the real
+      // scheduler. Hold the last reading and compare to an unedited take.
+      const live={...dry,audioInfinitySpeed:2,audioInfinityStart:15,rateA:3.7,depthA:90}
+      Object.assign(live,editMapping(live,{key:'audioInfinityStart',bit:1,amount:.68}))
+      Object.assign(live,editMapping(live,{key:'audioInfinitySoften',bit:16,amount:1}))
+      const frames=Array.from({length:48},(_,i)=>{
+        const time=.2+i/60
+        const {audioInfinityStart,audioInfinitySoften}=modulate(live,time,(i%12)/11)
+        return {time,patch:{audioInfinityStart,audioInfinitySoften}}
+      })
+      const sweep=await render(live,48000,frames)
+      const held=await render({...live,...frames.at(-1).patch})
+      const compare={
+        alongside:diff(reference.left,together.left),drumMute:diff(reference.left,drumMute.left),
+        soft:softer.rms/reference.rms,changed:diff(moved.left,reference.left),
+        oldAttack:diff(moved.left.slice(0,30000),reference.left),settled:diff(moved.left,shiftedOnly.left,48000),
+        starts:new Set(frames.map(f=>f.patch.audioInfinityStart)).size,peak:sweep.peak,
+        held:diff(sweep.left,held.left,72000),
+      }
       const scored=[]
       for(const [index,scene] of presets.entries()){
         if(!scene.options.audioInfinity)continue
         const {peak,rms,ms}=await render(preset(index),48000,undefined,true,6)
         scored.push({name:scene.name,peak,rms,ms})
       }
-      return {results,muted:muted.peak,off:off.peak,together:together.peak,
-        stopped:peak(stopped.left.subarray(48000)),scored}
+      return {results,muted:muted.peak,off:off.peak,leaked:leaked.peak,compare,
+        stopped:peak(stopped.left.subarray(48000)),paused:peak(paused.left.subarray(48000)),scored}
     })
     console.log('Infinity stereo, mid-phrase joins and scene renders in ms per audio second',report)
     for(const r of report.results){
@@ -150,8 +205,14 @@ export async function checkInfinityAudio(page) {
     }
     assert.equal(report.muted,0)
     assert.equal(report.off,0)
+    assert.equal(report.leaked,0)
     assert.ok(report.stopped<1e-7)
-    assert.ok(report.together>.24&&report.together<1)
+    assert.ok(report.paused<1e-7)
+    const {alongside,drumMute,soft,changed,oldAttack,settled,starts,peak,held}=report.compare
+    assert.ok(alongside<1e-6 && drumMute<1e-6)
+    assert.ok(soft>.3 && soft<.8)
+    assert.ok(changed>.1 && oldAttack<1e-6 && settled<1e-6)
+    assert.ok(starts>10 && peak>.09 && peak<1 && held<1e-6)
     assert.equal(report.scored.length,4)
     for(const r of report.scored) assert.ok(r.peak>.09&&r.peak<.8&&r.rms>.009&&r.rms<.2)
   } finally {await page.unroute('**/audio/*.wav',block)}

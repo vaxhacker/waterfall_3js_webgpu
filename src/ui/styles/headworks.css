@@ -106,6 +106,21 @@ h2 {
   font-size: 16px;
   margin-bottom: 7px;
 }
+.gate-kind { gap: 3px; }
+.gate-kind select {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--navy);
+  background: #e4f4ff;
+  border: 1px solid #92b0c4;
+  border-radius: 2px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.gate-kind .pin { flex: none; }
 h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 flow-slider { margin-top: 4px; }
 flow-slider::part(label) { font-weight: 550; }
@@ -124,16 +139,29 @@ flow-slider::part(socket):hover { border-color: var(--water); }
 [data-stored] .capacity { background: #fff2dd; }
 [data-stored] flow-slider { opacity: .68; }
 .controls section:nth-child(2) flow-slider:first-of-type { --aqua: #af4000; }
-@container (min-width: 638px) and (max-width: 760px) {
-  .controls {
-    --pad: 8px;
+@container (max-width: 775px) {
+  .works {
+    --pad: clamp(6px, 1.1cqi, 9px);
     --value-size: 12px;
     --value-pad: 2px 1px;
   }
+  header { padding-block: 6px; }
+  h1 { gap: 6px; }
+  h1 svg { width: 32px; height: 32px; }
+  h2 { font-size: 15px; }
   flow-slider::part(label) { font-size: 12px; }
   .capacity { padding-inline: 6px; font-size: 12px; }
 }
-@container (max-width: 637px) {
+@container (min-width: 568px) and (max-width: 626px) {
+  .controls {
+    --value-pad: 2px 0;
+    --pad: 5px;
+    grid-template-columns: 1.03fr 1.03fr .94fr;
+  }
+  .controls button.pin { margin-inline: -3px -1px; }
+  flow-slider::part(label) { letter-spacing: -.02em; }
+}
+@container (max-width: 567px) {
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls section:last-child {
     grid-column: 1 / -1;
@@ -145,12 +173,11 @@ flow-slider::part(socket):hover { border-color: var(--water); }
   }
   h2 { grid-column: 1 / -1; }
 }
-@container (max-width: 595px) {
+@container (max-width: 535px) {
   header { flex-wrap: wrap; }
   header preset-picker { order: 1; min-width: 100%; }
-  h1 svg { width: 32px; height: 32px; }
 }
-@container (max-width: 500px) {
+@container (max-width: 391px) {
   .controls { grid-template-columns: minmax(0, 1fr); }
   .controls section + section {
     border-left: 0;

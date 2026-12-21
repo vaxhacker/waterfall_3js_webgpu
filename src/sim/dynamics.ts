@@ -396,7 +396,7 @@ export class Simulation {
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.restore(this.transit.snapshot())
-    out.works.restore(this.works.snapshot())
+    out.works.restore(this.works.snapshot(), out.transit.profile)
     out.dye.copy(this.dye)
     out.forge.phase = this.forge.phase
     out.forge.age = this.forge.age

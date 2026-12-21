@@ -132,8 +132,8 @@ export async function crossfaderTest(page) {
   const readShape = () => app.evaluate(({ lab }) => lab.crossfader.shape)
   const originalShape = await readShape()
   await fader.getByRole('combobox', { name: 'Match cuts preset' }).selectOption('Springboard')
-  assert.deepEqual(await readShape(), originalShape, 'Browsing a Match preset changed the blend')
-  await fader.getByRole('button', { name: 'Apply Match cuts preset' }).click()
+  assert.notDeepEqual(await readShape(), originalShape, 'A selected Match preset takes effect directly')
+  assert.equal(await fader.getByRole('button', { name: 'Apply Match cuts preset' }).count(),0)
   const mapping = await readShape()
   assert.equal(mapping.matchFrom, 0)
   assert.equal(mapping.matchTo, 1)
@@ -323,12 +323,19 @@ export async function crossfaderTest(page) {
     [900, 660],
     [811, 555],
     [844, 390],
+    [729, 450], // narrowest single-row loop controls
     [571, 620],
     [490, 760],
     [390, 844],
     [320, 560],
   ]) {
     await page.setViewportSize({ width, height })
+    // A resize can wrap the transport before its ResizeObserver publishes
+    // the new height. Read all neighboring boxes from that same layout.
+    await page.waitForFunction(
+      (el) => parseFloat(getComputedStyle(el).getPropertyValue('--mix-height')) === Math.ceil(el.getBoundingClientRect().height),
+      await fader.elementHandle(),
+    )
     const bad = await fader.evaluate((el) =>
       Array.from(el.shadowRoot.querySelectorAll('section,footer,footer button,.loop-strip,.timing label'))
         .filter((node) => node.scrollWidth > node.clientWidth + 1)

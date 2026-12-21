@@ -171,6 +171,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...lifeAdvice,
   ...pond.advice,
   ...works.advice,
+  worksDivider: 'Divider proportions the metered flow between the falls and the bypass. Sluice stores water behind the blade and frees the crest when lifted above the stream.',
   worksEnabled: 'Store the river supply behind a moving gate. Its release feeds the fall, and the arriving water sets pool height instead of the flood cycle. Reverse and suspended falls bypass the gate.',
   ...flood.advice,
   ...rippleAdvice,

@@ -11,7 +11,7 @@ export const brinScales = [
 
 export const brin = defineDials({
   audioBrin: [0, 'Brïn Éo level', 0, 100, 1, '%',
-    'Blend all three phrases into the Drone strip with Strata. Presets keep this level.'],
+    'Blend all three phrases into the Brïn Éo strip. Presets keep this level.'],
   audioBrinEnter: [0, 'Brïn Éo entry', 0, 1, 1, '',
     'Fade in as soon as you raise Level from zero or on the next downbeat. Return to zero to cancel. The phrases keep their own timing after entry.'],
   audioBrinBows: [72, 'Bows level', 0, 100, 1, '%',

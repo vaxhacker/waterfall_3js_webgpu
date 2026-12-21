@@ -12,7 +12,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | 1.2.1 | Motion quality, macro banks, mixer and Photo | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) |
 | 1.4 | [Modular studio, water and sound instruments, mixer and world simulation](STUDIO-CHECKLIST.md#feature-overview) | [Release checks](RELEASE-CHECKLIST.md#14--studio-instruments-water-and-world-simulation), mixed catalog review and automatic publication after verification |
-| 1.5 | [Branching history, tour timeline editor and living weather](#15) | Preserve earlier edits and reopen the same tour with the same timing and weather |
+| 1.5 | [Branching history, timeline extensions and living weather](#15) | Preserve earlier edits and reopen the same tour with the same timing and weather |
 | 1.6 | [Twitch and social sharing](#16) | Preview and share clean output, with explicit control over the destination and sound |
 
 ## 1.1.4 • Immediate fixes
@@ -136,10 +136,10 @@ See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps 
 
 - [ ] Review envelope followers for sound effects and visual parameters. Use existing input selection and mappings. Keep external sidechain capture opt-in.
 
-**Branching undo and redo, the tour timeline editor and living weather.** These are the next release priorities. The details below describe proposed acceptance checks.
+**Branching undo and redo, extensions to the tour timeline and living weather.** These are the next release priorities. The details below describe proposed acceptance checks.
 
 - [ ] **Branching history.** Undo a scene edit, make a different edit and recover either version. A continuous drag is one edit. The global history identifies the scene, device or tour cue affected. Restoring sound settings must never open a microphone, unmute audio or resume a broadcast.
-- [ ] **Tour timeline editor.** Expand a wide timing strip from [Edit tour](../TOUR-TIMELINE.md). Arrange scenes, trim holds, shape transitions, scrub and loop without changing the quick playback view. The cue list and timeline edit the same data. Check JSON round trips and existing tours. The scope of optional automation lanes is still open.
+- [ ] **Tour timeline extensions.** The 1.4 editor already has a ruler, cue arrangement, transitions, camera moves and loop playback. Evaluate optional automation against the [timeline study](../TOUR-TIMELINE.md). Preserve existing tours, quick playback and JSON round trips.
 - [ ] **Living weather.** Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions. Carry the weather presets with fictional place names into regional storm patterns.
 
 ## 1.6

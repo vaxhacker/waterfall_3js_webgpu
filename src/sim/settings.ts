@@ -1258,6 +1258,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
+    worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
     skipPattern: (typeof skipPatterns)[number]

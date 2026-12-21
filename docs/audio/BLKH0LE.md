@@ -6,7 +6,7 @@ A stereo delay network can keep a note in the air for several minutes. Open **Mi
 
 ## Radio check
 
-Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the Recording strip. Choose **Dust chamber**, turn **Hold** off, lower **Duck** to zero and start with **Mix** at 30%. Listen between words, then take **Mix** up to 100% for the reflections alone. **Last transmission** waits twelve seconds before the first echo. Switching sounds keeps your Mix, Hold and power settings.
+Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the APOLLO strip. Choose **Dust chamber**, turn **Hold** off, lower **Duck** to zero and start with **Mix** at 30%. Listen between words, then take **Mix** up to 100% for the reflections alone. **Last transmission** waits twelve seconds before the first echo. Switching sounds keeps your Mix, Hold and power settings.
 
 [See the level check](../reviews/START-24.md#apollo-through-blkh0le) for the same recording as an insert and on Master.
 
@@ -19,8 +19,8 @@ Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the Reco
 
 | Sound | Starting point | What to listen for |
 | --- | --- | --- |
-| Distant passing traffic | 2815 on Drone, Deep lens, Mix 15% | The street widens as the tires pass. Keep Sirens low. |
-| A voice after the transmission | APOLLO on Recording, Event horizon, Duck 75% | Speech stays up front. The hiss and gaps take on a pitch. |
+| Distant passing traffic | 2815, Deep lens, Mix 15% | The street widens as the tires pass. Keep Sirens low. |
+| A voice after the transmission | APOLLO, Event horizon, Duck 75% | Speech stays up front. The hiss and gaps take on a pitch. |
 | A wake behind the waterfall | Falls, Last transmission, Mix 10% | Wait 12 seconds for the first reflections. The 240 s decay is much longer than a normal room. |
 
 **Decay** estimates how long low frequencies need to fall 60 dB. **Brilliance** adjusts high-frequency damping. **Orbit** rotates the stereo field through the feedback loop. **Width** controls the difference between left and right.

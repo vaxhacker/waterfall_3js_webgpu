@@ -128,20 +128,31 @@ export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
   return buffer
 }
 
-// Retire on the audio clock, even when animation updates stop or an
-// offline render runs faster than wall time. This marker has no output
-// connection. Cancellation also releases any closures held by the event.
-export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => void) {
+// Older WebKit only pulls scheduled sources connected to the destination
+// (webkit.org/b/320884). Without that pull, even stop() can leave the
+// marker and its retired graph alive forever. Send exactly zero and keep
+// the connection until the audio clock acknowledges the stop.
+export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => void, sink: AudioNode = ctx.destination) {
   const marker = ctx.createConstantSource()
+  marker.offset.value = 0
+  marker.connect(sink)
+  let pending: (() => void) | undefined = action
   marker.onended = () => {
     marker.onended = null
-    action()
+    marker.disconnect()
+    const run = pending
+    pending = undefined
+    run?.()
   }
   marker.start()
   marker.stop(at)
   return () => {
-    if (!marker.onended) return
-    marker.onended = null
+    if (!pending) return
+    pending = undefined
     marker.stop()
+    if (ctx.state === 'closed') {
+      marker.onended = null
+      marker.disconnect()
+    }
   }
 }

@@ -4,7 +4,7 @@ import { Ray, Vector3 } from 'three'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const scene = {
-  ...m.defaults, ...m.headworksDefaults, worksEnabled: true, worksSpill: 0,
+  ...m.defaults, ...m.headworksDefaults, worksEnabled: true, worksSpill: 0, worksDivider: false, worksGate: .61, worksSpeed: .48,
   riverEnabled: false, fallSmoothing: 0, fallDelay: 1, flow: 10.5, fallDirection: 1,
   hardFloor: false, floodEnabled: false, orreryEnabled: false, ripple: 0, freeze: 0,
   whirlSpeed: 0, pulse: 0, iceHours: 0, iceGrowth: 0, liquidMix: 0, sideJets: 0,
@@ -16,7 +16,7 @@ const ticks = (sim, s, count) => {
 
 test('HEADWORKS programs own only gate and level-pool settings, bypass defaults, and permit routing', () => {
   assert.equal(m.defaults.worksEnabled, false)
-  assert.equal(m.hydraulicPrograms.length, 6)
+  assert.equal(m.hydraulicPrograms.length, 7)
   for (const { patch } of m.hydraulicPrograms) {
     assert.deepEqual(Object.keys(patch).sort(), [...m.headworksKeys].sort())
     const s = m.validateSettings({ ...scene, ...patch, routes: { worksGate: 1, worksOutlet: 16 } })
@@ -39,6 +39,29 @@ test('HEADWORKS programs own only gate and level-pool settings, bypass defaults,
       close(r.residual, 0)
     }
   }
+})
+
+test('All 221 divider targets meter the same supply and account for the rest in the bypass', () => {
+  const s = { ...scene, ...m.headworksDefaults, worksEnabled: true, flow: 13.6 }
+  assert.equal(s.worksDivider, true)
+  assert.equal(s.worksSpill, 0)
+  for (let gate = 0; gate <= 220; gate++) {
+    s.worksGate = gate / 100
+    const w = new m.Headworks()
+    for (let i = 0; i < 7200; i++) w.begin(s, 1 / 120, 0)
+    close(w.release, gate / 220 * s.flow, .001)
+    close(w.bypass + w.release, s.flow, .001)
+  }
+})
+
+test('A vertical sluice survives full scene files made before the divider was added', () => {
+  const old = { ...scene, worksGate: .31, worksSpill: 18 }
+  delete old.worksDivider
+  const s = m.validateSettings(old)
+  assert.equal(s.worksDivider, false)
+  assert.equal(s.worksGate, .31)
+  assert.equal(s.worksSpill, 18)
+  assert.equal(m.validateSettings({ ...old, worksEnabled: false }).worksDivider, true)
 })
 
 test('Free crest, sluice and the transition meet continuously across opening ratios', () => {
@@ -267,6 +290,8 @@ test('Pause, photo forks, full saves and shared links keep the exact running gat
   const copy = sim.forkForPhoto()
   assert.deepEqual(copy.works.snapshot(), snapshot)
   assert.notEqual(copy.works.tube.cells, sim.works.tube.cells)
+  assert.equal(copy.works.tube.profile, copy.transit.profile)
+  assert.notEqual(copy.works.tube.profile, sim.transit.profile)
   const json = m.sceneJSON(s, rig, sim, 0)
   const href = await m.shareURL(json, 'https://waterfall.test/')
   for (const text of [json, await m.readShare(new URL(href).hash)]) {
@@ -274,6 +299,8 @@ test('Pause, photo forks, full saves and shared links keep the exact running gat
     const { settings } = m.restoreScene(text, new m.CameraRig(), resumed)
     assert.deepEqual(resumed.works.snapshot(), snapshot)
     assert.equal(resumed.paused, true)
+    assert.equal(resumed.works.tube.profile, resumed.transit.profile)
+    assert.deepEqual(resumed.works.tube.profile, sim.transit.profile)
     const reference = sim.forkForPhoto()
     ticks(reference, s, 210)
     ticks(resumed, settings, 210)

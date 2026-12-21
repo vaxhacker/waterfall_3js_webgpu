@@ -11,7 +11,7 @@ export async function checkInfinityLook(page) {
     el.id = 'infinity-look'
     el.style.cssText = 'position:fixed;left:0;top:0;width:900px;z-index:9999;max-height:100vh;overflow:auto'
     el.settings = { ...defaults, audioInfinity: 57, audioInfinityLoop: 1, audioInfinitySpeed: 2,
-      audioMixDrumsMute: 1, audioTempo: 199.9 }
+      audioMixInfinityMute: 1, audioTempo: 199.9 }
     el.pins = []
     el.maps = []
     el.edits = 0
@@ -30,30 +30,44 @@ export async function checkInfinityLook(page) {
   const host = page.locator('#infinity-look')
   const button = name => host.getByRole('button', { name, exact: true })
   const level = host.getByRole('slider', { name: 'Infinity level' })
+  const soften = host.getByRole('slider', { name: 'Infinity soften' })
+  const start = host.getByRole('slider', { name: 'Infinity start' })
+  const status = host.locator('header').getByRole('status')
   const value = () => host.evaluate(el => el.settings.audioInfinity)
   try {
     await host.waitFor()
-    assert.equal(await host.locator('header').getByRole('status').textContent(), 'Drums muted')
+    await host.locator('.tide').evaluate(image => image.decode())
+    assert.equal(await status.textContent(), '∞ muted')
+    const patch = data => host.evaluate((el, data) => { el.settings = { ...el.settings, ...data } }, data)
+    await patch({ audioMixInfinityMute: 0, audioMixDrumsMute: 1 })
+    assert.equal(await status.textContent(), 'Sync')
+    await patch({ audioMixDrumsSolo: 1 })
+    assert.equal(await status.textContent(), 'Another strip soloed')
     assert.equal(await host.locator('.readout span').textContent(), '399.8 BPM')
-    for (const width of [900, 650, 580, 579, 390, 358, 357, 283, 282, 270, 245, 225]) {
+    for (const width of [900, 650, 580, 560, 559, 390, 370, 369, 320, 296, 295, 270, 245, 225]) {
       const metrics = await host.evaluate((el, width) => {
         el.style.width = `${width}px`
         const root = el.shadowRoot
-        const panels = [el, ...root.querySelectorAll('article,header,h2,.readout,b,button,.screen,.pads,.speed,.level,.speaker')]
+        const panels = [el, ...root.querySelectorAll('article,header,h2,.readout,b,button,.screen,.pads,.speed,.dial,.flag')]
         const overlap = (a, b) => a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right
         const bounds = node => node.getBoundingClientRect()
-        const controls = [...root.querySelectorAll('button,input,.screen,summary')].map(bounds).filter(b => b.width > 0)
+        const controls = [...root.querySelectorAll('button,input,.screen,summary'),
+          ...Array.from(root.querySelectorAll('precise-value'), el => el.shadowRoot.querySelector('button'))]
+          .map(bounds).filter(b => b.width > 0)
         return {
           clipped: panels.filter(p => p.scrollWidth > p.clientWidth + 1).map(p => p.className || p.localName),
           obstructed: [...root.querySelectorAll('.decal')].map(bounds).some(d => controls.some(c => overlap(c, d))),
+          target: Math.min(...controls.flatMap(b => [b.width,b.height])),
           height: el.offsetHeight,
         }
       }, width)
       assert.deepEqual(metrics.clipped, [], `${width}px`)
       assert.ok(!metrics.obstructed, `Sticker intrusion at ${width}px`)
+      assert.ok(metrics.target >= 28, `Small target ${metrics.target} at ${width}px`)
       assert.ok(metrics.height <= (width >= 580 ? 400 : 465))
       if (width === 390) await host.screenshot({ path: '.cache/infinity-phone.png' })
     }
+    await patch({ audioMixInfinityMute: 1, audioMixDrumsSolo: 0, audioMixDrumsMute: 0 })
 
     // A jump from search must land on the active key. Pressing Space again
     // must leave the current take, tempo ratio and edit history untouched.
@@ -64,6 +78,41 @@ export async function checkInfinityLook(page) {
       await page.keyboard.press('Space')
     }
     assert.deepEqual(await host.evaluate(el => [el.settings.audioInfinityLoop, el.settings.audioInfinitySpeed, el.edits]), [1, 1, 1])
+
+    assert.ok(await host.evaluate(el => window.model.revealSetting(el, 'audioInfinityStart')))
+    assert.ok(await start.evaluate(el => el.matches(':focus')))
+    await host.evaluate(el => { el.tick = 0 })
+    await start.press('ArrowRight')
+    assert.equal(await start.inputValue(), '1')
+    for (const [key, value] of [['Home', '01'], ['End', '32']]) {
+      await start.press(key)
+      assert.equal(await host.locator('.flag').textContent(), `Start ${value}`)
+      assert.equal(await start.getAttribute('aria-valuetext'), `Slice ${value} of 32`)
+      const flag = await host.locator('.flag').boundingBox()
+      const scope = await start.boundingBox()
+      assert.ok(flag.x >= scope.x - .5 && flag.x + flag.width <= scope.x + scope.width + .5)
+      assert.ok(Math.abs((await host.locator('.cursor').boundingBox()).x -
+        (await host.locator('.origin').boundingBox()).x) < 1)
+    }
+    const scope = await start.boundingBox()
+    const flag = await host.locator('.flag').boundingBox()
+    const x0 = flag.x + flag.width / 2, y0 = flag.y + flag.height / 2
+    await page.mouse.move(x0, y0)
+    await page.mouse.down()
+    assert.equal(await start.inputValue(), '31')
+    await page.mouse.move(x0 - scope.width / 2, y0, { steps: 6 })
+    assert.equal(await start.inputValue(), '15')
+    await page.mouse.move(scope.x - 2, y0)
+    await page.mouse.up()
+    assert.equal(await start.inputValue(), '0')
+    await start.click({position:{x: scope.width * .625, y: 40}})
+    assert.equal(await start.inputValue(), '20')
+    await start.dblclick()
+    assert.equal(await start.inputValue(), '0')
+    await soften.press('End')
+    assert.equal(await host.evaluate(el => el.settings.audioInfinitySoften), 100)
+    await soften.dblclick()
+    assert.equal(await host.evaluate(el => el.settings.audioInfinitySoften), 0)
 
     // Move the real shared rotary control, including a change of sensitivity
     // within the same gesture. Neither the tempo nor the bus mute may change.
@@ -82,15 +131,18 @@ export async function checkInfinityLook(page) {
     assert.equal(await value(), 0)
     await level.press('ArrowUp')
     assert.equal(await value(), 1)
-    assert.deepEqual(await host.evaluate(el => [el.settings.audioTempo, el.settings.audioMixDrumsMute]), [199.9, 1])
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioTempo, el.settings.audioMixInfinityMute]), [199.9, 1])
     await host.locator('summary').press('Enter')
-    for (const label of ['Loop', 'Speed', 'Level']) {
+    for (const label of ['Loop', 'Speed', 'Start', 'Soften', 'Level']) {
       await button(`LFO A · ${label}`).click()
       await button(`Sidechain · ${label}`).click()
       await button(`Pin ${label}`).click()
       assert.ok(await button(`Unpin ${label}`).isVisible())
     }
-    assert.deepEqual(await host.evaluate(el => el.maps), ['audioInfinityLoop', 'audioInfinitySpeed', 'audioInfinity']
+    assert.ok(await host.locator('parameter-routes button').evaluateAll(nodes =>
+      nodes.every(n => n.getBoundingClientRect().width >= 28 && n.getBoundingClientRect().height >= 28)))
+    assert.deepEqual(await host.evaluate(el => el.maps),
+      ['audioInfinityLoop', 'audioInfinitySpeed', 'audioInfinityStart', 'audioInfinitySoften', 'audioInfinity']
       .flatMap(key => [1, 16].map(bit => ({ key, bit }))))
   } finally {
     await page.keyboard.up('Shift')

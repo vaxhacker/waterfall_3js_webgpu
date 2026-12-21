@@ -127,7 +127,24 @@ header {
 }
 .motion { justify-self: start; }
 preset-picker { --ui-label: 12px; --ui-detail: 12px; --ui-radius: 4px; }
-header preset-picker:only-of-type { grid-column: 3 / -1; }
+.program { min-width: 0; }
+.program:empty {
+  height: 4px;
+  border-block: 1px solid #dbb67774;
+  margin: 0 10%;
+  position: relative;
+}
+.program:empty::after {
+  content: '✦';
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0 .5em;
+  color: var(--bronze);
+  font-size: 18px;
+  background: #1a2b26;
+}
 studio-tabs {
   --tab-basis: 28%;
   --ui-label: clamp(11px, 1.7cqi, 13px);
@@ -149,7 +166,6 @@ section {
 section :is(flow-select,flow-slider) { min-width: 0; }
 section.sun, section.B, section.C, section.clouds, section.rings, section.planet,
 section.moon, section.moonlight, section.lunar, section.glow { gap: 6px; }
-section.ice { --aqua: #a9d7de; }
 .moon, .moonlight { --aqua: #e0e0f7; }
 .planet, .surface, .clouds, .rings { --aqua: var(--enamel); }
 .lunar, .glow { --aqua: #f7c9e1; }
@@ -235,7 +251,6 @@ output {
   header { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .motion { justify-self: end; }
   header preset-picker { min-height: 52px; }
-  header preset-picker:only-of-type { grid-column: 1 / -1; }
   .title { justify-self: start; }
   .instrument { --knob: 44px; }
   .rail flow-slider { font-size: 12px; }

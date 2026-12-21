@@ -6,13 +6,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults, controls, horizons, skies } from './src/sim/settings'
+      export { presets, preset, defaults, controls, horizons, skies } from './src/sim/settings'
       export { exactValue, applyPatch } from './src/sim/recipe'
       export * from './src/sim/skybox-programs'
       export { terminal, codeRecipes } from './src/sim/night-effects'
       export { suns, sunRecipes } from './src/sim/suns'
       export { searchSettings, settingLabel } from './src/ui/catalog'
       export { searchPaths } from './src/ui/paths'
+      export { validateSettings, presetPatch, restorePatch } from './src/sim/config'
+      export { findApps } from './src/ui/app-directory'
       export { instruments, instrumentEntry } from './src/ui/instrument-catalog'
     `,
   },
@@ -28,7 +30,8 @@ const m = await import(
 const imageKeys = [
   'backdrop', 'skyYaw', 'skyRise', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyDrift',
 ]
-const sunKeys = ['sky', 'sun', 'elevation', 'sunlight', 'sunHalo', 'sunRadius']
+const positions = ['sun', 'elevation', 'sunRadius']
+const lightKeys = ['sky', 'sunlight', 'sunHalo']
 const airKeys = ['aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds']
 const iceKeys = ['halo', 'sundogs', 'haloRadius', 'haloWidth', 'dispersion', 'pillar', 'outerArc', 'parhelion']
 const galaxyKeys = ['galaxyGain', 'galaxyTilt', 'nebula', 'eclipse', 'stars']
@@ -43,7 +46,8 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
   }
   for (const [recipes, expected, initial] of [
     [m.skyboxPrograms, [...skyKeys, ...galaxyKeys, ...digitalKeys], {}],
-    [m.sunlightPrograms, sunKeys, {}],
+    [m.sunlightPrograms, lightKeys, {}],
+    [m.placementPrograms, positions, {}],
     [m.icePrograms, iceKeys, {}],
     [m.airPrograms, airKeys, {}],
     [m.sunRecipes, companionKeys, m.suns.defaults],
@@ -56,7 +60,7 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
         assert.ok(skyKeys.every(key => Object.hasOwn(patch, key)), name)
         assert.ok(m.horizons.includes(patch.backdrop), name)
         assert.ok(m.skies.includes(m.sunlightPrograms[name].sky), name)
-        assert.ok(sunKeys.every(key => !(key in patch)), name)
+        assert.ok([...lightKeys, ...positions].every(key => !(key in patch)), name)
       }
       let manual = base
       for (const [key, value] of Object.entries(patch)) {
@@ -74,8 +78,19 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
 test('Skybox search has one owner per control and preserves existing World keywords', () => {
   const app = 'Apps › SKYYB0X1000'
   const keys = [...imageKeys, ...airKeys, ...galaxyKeys, ...digitalKeys]
-  for (const key of [...sunKeys, ...iceKeys, ...companionKeys])
+  for (const key of [...positions, ...companionKeys])
     assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)),['orrery'], key)
+  assert.equal(m.instruments.suno.title, 'SunO)))')
+  assert.equal(m.instruments.suno.group, 'Sky')
+  assert.equal(m.instruments.suno.bus, undefined)
+  assert.deepEqual(m.findApps('SunO)))').ids, ['suno'])
+  for (const query of ['sunlight', 'sundogs', 'ice crystals']) assert.deepEqual(m.findApps(query).ids, ['suno'])
+  assert.deepEqual([...m.sunoKeys].sort(), [...lightKeys, ...iceKeys, 'shafts', 'ambient', 'starlight', 'shadows', 'shadowFloor', 'penumbra'].sort())
+  for (const key of m.sunoKeys) {
+    assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)), ['suno'], key)
+    assert.deepEqual(m.searchPaths(key), ['Apps › SunO)))'], key)
+    assert.equal(m.searchSettings('Apps › SunO))) › ' + m.settingLabel(key))[0], key)
+  }
   assert.deepEqual([...m.skyboxKeys].sort(), keys.sort())
   for (const key of m.skyboxKeys) {
     const owners = Object.values(m.instruments).filter((spec) => spec.keys.includes(key))
@@ -102,6 +117,8 @@ test('Search focuses live prerequisites without activating the effect or replaci
     ['hazeAltitude', 'aerialHaze'], ['hazeClouds', 'aerialHaze', { aerialHaze: 0.01 }],
     ['parhelion', 'sundogs'], ['dispersion', 'halo'], ['sunBHalo', 'sunBPower'],
     ['sunCTrack', 'sunCPower', { sunCPower: 1 }], ['sunCHue', 'sunCTint', { sunCPower: 1, sunCTint: 0 }],
+    ['sun', 'sun', { sunlight: 0 }], ['shafts', 'sunlight', { sunlight: 0 }],
+    ['shadowFloor', 'shadows', { shadows: false }], ['penumbra', 'shadows', { shadows: false }],
     ['sunHalo', 'sunlight', { sunlight: 0 }], ['sundogs', 'sunlight', { sunlight: 0 }],
     ['sun', 'orreryBearing', { orreryEnabled: true }], ['elevation', 'orreryHour', { orreryEnabled: true }],
     ['sunRadius', 'orrerySun', { orreryEnabled: true }],
@@ -137,5 +154,30 @@ test('A daylit woodland and all explicit skyboxes can be positioned', () => {
       { sky: 'Moonlight' },
     ])
       assert.equal(m.hasPanorama({ ...sky, ...patch }), photo)
+  }
+})
+
+test('Lighting, ice and placement patches commute in either motion mode and survive old settings and sparse links', () => {
+  const index = m.presets.findIndex(scene => scene.name === 'Lunar Falls')
+  for (const orreryEnabled of [false, true]) {
+    const base = {
+      ...m.preset(index), orreryEnabled, orreryRate: -.004, orreryDay: 33.4,
+      sun: 133, elevation: 62, sunRadius: 1.74, ambient: 1.23, shadowFloor: .88, shadows: false,
+      shafts: 157, penumbra: .43, starlight: .047, routes: { sunlight: 17, sundogs: 5, sun: 8 },
+    }
+    for (const [name, light] of Object.entries(m.sunlightPrograms)) {
+      assert.deepEqual(Object.keys(light).sort(), [...lightKeys].sort())
+      const placement = m.placementPrograms[name]
+      assert.deepEqual(Object.keys(placement).sort(), [...positions].sort())
+      const crystals = m.icePrograms['Diamond dust']
+      const illuminated = m.applyPatch(m.applyPatch(base, light), crystals)
+      const placed = m.applyPatch(illuminated, placement)
+      assert.deepEqual(placed, m.applyPatch(m.applyPatch(m.applyPatch(base, placement), crystals), light))
+      assert.deepEqual(illuminated, { ...base, ...light, ...crystals })
+    }
+    const state = m.applyPatch(base, { ...m.sunlightPrograms['Last rays'], ...m.icePrograms['Diamond dust'] })
+    assert.deepEqual(m.validateSettings(JSON.parse(JSON.stringify(state))), state)
+    const patch = m.presetPatch(index, state)
+    assert.deepEqual(m.restorePatch(index, patch, assert.fail), state)
   }
 })

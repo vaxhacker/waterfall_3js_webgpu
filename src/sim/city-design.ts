@@ -24,7 +24,7 @@ export const city = defineDials({
   audioCityWidth: [83, '2815 stereo width', 0, 100, 1, '%',
     'Spread the street across the speakers. Zero folds the city to mono.'],
   audioCity: [0, '2815 level', 0, 100, 1, '%',
-    'Send the city to the Drone strip with Strata and Brïn Éo. Presets keep this level.'],
+    'Send the city to the 2815 strip. Presets keep this level.'],
 })
 export type City = typeof city.defaults
 const { audioCity: _level, ...local } = city.defaults

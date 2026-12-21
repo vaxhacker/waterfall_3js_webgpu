@@ -62,9 +62,14 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   // the same side of the discontinuity after fractional frame additions.
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
+  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t))
+}
+
+/** The unwrapped phase seeds each random step. Menus sample this function
+ * at unity without consulting the transport or advancing the scene. */
+export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, level = 1) {
   const f = phase - Math.floor(phase)
-  const level = lfoEnvelope(s, id, t)
-  switch (s[`shape${id}`]) {
+  switch (shape) {
     case 'Sine':
       return level * Math.sin(Math.PI * 2 * f)
     case 'Triangle':
@@ -82,7 +87,7 @@ export function oscillator(s: Settings, id: Channel, t: number) {
       const index = Math.floor(phase)
       const here = random(index)
       return (
-        level * (s[`shape${id}`] === 'Hold' ? here : here + (random(index + 1) - here) * f * f * (3 - 2 * f))
+        level * (shape === 'Hold' ? here : here + (random(index + 1) - here) * f * f * (3 - 2 * f))
       )
     }
   }

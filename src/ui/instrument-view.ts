@@ -23,6 +23,7 @@ import type { DyeFlow } from '../sim/dye-flow'
 import './beamz'
 import type { BeamClock } from './beam-stage'
 import './orrery'
+import './suno'
 import './interface-studio'
 import './break-editor'
 import './infinity'
@@ -78,6 +79,7 @@ const elements = {
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
+  suno: literal`suno-studio`,
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
@@ -236,7 +238,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'orrery' || this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}

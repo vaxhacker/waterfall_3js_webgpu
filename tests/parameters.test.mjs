@@ -91,7 +91,14 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
   }
   for (const [name, key] of [
     ['Celestial light Shadow lift', 'shadowFloor'], ['Render Light & texture Light shafts', 'shafts'],
-    ['Sun beams', 'shafts'], ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'],
+    ['Sun beams', 'shafts'], ['SunO)))', 'sunlight'], ['Sunlight', 'sunlight'],
+    ['Render Sun shadows', 'shadows'], ['Sundogs', 'sundogs'], ['Ice halo', 'halo'],
+  ]) {
+    assert.equal(searchSettings(name)[0], key, name)
+    assert.deepEqual(searchPaths(key), ['Apps › SunO)))'])
+  }
+  for (const [name, key] of [
+    ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'], ['Sun azimuth', 'sun'],
   ]) {
     assert.equal(searchSettings(name)[0], key, name)
     assert.deepEqual(searchPaths(key), ['Apps › Orrery'])

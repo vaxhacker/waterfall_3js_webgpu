@@ -3,7 +3,7 @@ import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../sim/
 import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
-import { busAudible } from '../sim/mixer'
+import { monitorStatus } from './monitor-status'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { cover, mark, nearest } from './brin-print'
@@ -106,15 +106,10 @@ export class BrinStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
-    if (s.audioMixDroneMute >= 0.5) return 'Drone muted'
-    if (!busAudible(s, 'Drone')) return 'Another strip soloed'
+    const blocked = monitorStatus(s, this.running, 'Brin', 'Brïn Éo')
+    if (blocked) return blocked
     if (!s.audioBrin) return s.routes.audioBrin ? 'Level at zero' : 'Raise Level to play'
     if (!brinParts.some((part) => s[`audioBrin${part}`])) return 'Raise a part level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (Math.max(s.audioMixDroneDry, s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60)
-      return 'Dry and sends off'
     return ''
   }
 
@@ -216,7 +211,7 @@ export class BrinStudio extends InstrumentPanel {
           <preset-picker instant compact subject="Brïn Éo" .recipes=${brinPresets} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
-          <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Drone · Strata and Brïn Éo')}</div>
+          <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>
         </div>
         <div class="cover" role="img" aria-label="Glass, Felt and Bows" aria-description=${noteHint}
           data-tip=${noteHint} @pointerdown=${this.point} @pointermove=${this.point}

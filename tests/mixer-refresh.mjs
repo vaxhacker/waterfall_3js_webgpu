@@ -109,44 +109,74 @@ export async function checkMixerRefresh(app) {
   assert.equal(changes.restored, 9)
   assert.deepEqual(changes.levels, [0, 43, 20])
   assert.ok(changes.mounted)
-  await checkSharedSources(app)
+  await checkIndependentSources(app)
   await checkStereoClock(app)
 }
 
-async function checkSharedSources(app) {
-  const result = await app.evaluate(async el => {
-    const studio = document.createElement('sound-studio')
-    studio.track = 'Drone'
-    studio.style.display = 'none'
-    studio.settings = studio.base = { ...el.lab.settings, audioBrin: 12 }
-    document.body.append(studio)
+// The five new strips used to route through Field, Drone and Drums.
+// Level changes must reach exactly one face. Choir shares Strata's tuning.
+async function checkIndependentSources(app) {
+  const changes = await app.evaluate(async el => {
+    const hosts = document.createElement('div')
+    hosts.style.display = 'none'
+    const strips = ['Field', 'Drone', 'Drums', 'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'Choir']
+    const level = track => track === 'Drone' ? 'audioPad' : track === 'Drums' ? 'audioBeat' : `audio${track}`
+    const data = { ...el.lab.settings, audioDrift: 28, audioDetune: 6 }
+    for (const track of strips) data[level(track)] = 12
+    const studios = strips.map(track => {
+      const studio = document.createElement('sound-studio')
+      studio.track = track
+      studio.settings = studio.base = data
+      hosts.append(studio)
+      return studio
+    })
+    document.body.append(hosts)
     try {
       await new Promise(requestAnimationFrame)
-      const source = studio.shadowRoot.querySelector('#brin')
-      const editor = source.shadowRoot.querySelector('brin-studio')
-      let updates = 0
-      editor.addController({ hostUpdated() { updates++ } })
-      studio.settings = { ...studio.settings, audioBrin: 52 }
+      const edits = []
+      const editors = studios.map(studio => {
+        const sources = studio.shadowRoot.querySelectorAll('instrument-view')
+        if (sources.length !== 1 || sources[0].app !== studio.track.toLowerCase())
+          throw Error(`Unexpected source on ${studio.track}`)
+        const editor = sources[0].shadowRoot.firstElementChild
+        editor.addController({ hostUpdated() { edits.push(studio.track) } })
+        return editor
+      })
+      const changed = []
+      for (const [i, track] of strips.entries()) {
+        edits.length = 0
+        const key = level(track)
+        const settings = { ...studios[0].settings, [key]: 52 }
+        for (const studio of studios) studio.settings = settings
+        await new Promise(requestAnimationFrame)
+        const editor = editors[i]
+        if (!editor.isConnected || editor.settings[key] !== 52) throw Error(`Stale source on ${track}`)
+        changed.push([...edits])
+      }
+      const tuning = { ...studios[0].settings, audioDrift: 49, audioDetune: 19 }
+      for (const studio of studios) studio.settings = tuning
       await new Promise(requestAnimationFrame)
-      const hidden = updates
-      studio.shadowRoot.querySelector('button[aria-controls=brin]').click()
-      await new Promise(requestAnimationFrame)
-      return { hidden, updates, level: editor.settings.audioBrin, visible: editor.isConnected && !source.hidden }
+      const choir = editors.at(-1).shadowRoot.querySelector('.shared').textContent
+      return { changed, choir }
     } finally {
-      studio.remove()
+      hosts.remove()
     }
   })
-  assert.deepEqual(result, { hidden: 0, updates: 1, level: 52, visible: true })
+  assert.deepEqual(changes.changed, [
+    ['Field'], ['Drone'], ['Drums'], ['Apollo'], ['Scripture'], ['Brin'], ['City'], ['Infinity'], ['Choir'],
+  ])
+  assert.match(changes.choir, /Drift 49 s · Detune 19 ct/)
 }
 
 // Open the second meter later, as when scrolling the strip bank. The
 // surviving meter keeps sampling until its own reader is removed.
 async function checkStereoClock(app) {
-  const result = await app.evaluate(async () => {
+  const result = await app.evaluate(async el => {
     const start = window.setInterval
     const stop = window.clearInterval
     const active = new Set()
     const reads = [0, 0]
+    const strip = document.createElement('mix-strip')
     const meters = reads.map((_, i) => {
       const meter = document.createElement('stereo-meter')
       meter.style.cssText = `position:fixed;left:5px;top:${i * 25 + 10}px;width:180px`
@@ -185,8 +215,31 @@ async function checkStereoClock(app) {
       await meters[1].updateComplete
       counts.push(active.size)
       layers.push(getComputedStyle(meters[1]).willChange)
-      return { counts, peaks, layers, retired: reads[0] === before[0] }
+      // Pausing keeps the audio context running. Neither the console nor
+      // linked source editors should keep polling the silent dry tap.
+      strip.settings = strip.base = el.lab.settings
+      strip.track = 'Brin'
+      strip.playback = true
+      strip.style.cssText = 'position:fixed;top:10px;left:8px;width:120px'
+      let calls = 0
+      strip.reader = () => { calls++; return [.5, .25] }
+      document.body.append(strip)
+      await wait(() => calls > 0)
+      const meter = strip.shadowRoot.querySelector('stereo-meter')
+      const rail = meter.shadowRoot.querySelector('[role=meter]')
+      const trace = () => [active.size, rail.getAttribute('aria-valuetext')]
+      const transport = [trace()]
+      strip.paused = true
+      await strip.updateComplete
+      await meter.updateComplete
+      transport.push(trace())
+      const paused = calls
+      strip.paused = false
+      await wait(() => calls > paused)
+      transport.push(trace())
+      return { counts, peaks, layers, transport, retired: reads[0] === before[0] }
     } finally {
+      strip.remove()
       for (const meter of meters) meter.remove()
       window.setInterval = start
       window.clearInterval = stop
@@ -195,5 +248,6 @@ async function checkStereoClock(app) {
   assert.deepEqual(result.counts, [1, 1, 0])
   assert.deepEqual(result.peaks, ['-6.0 dBFS', '-12.0 dBFS'])
   assert.deepEqual(result.layers, ['transform', 'auto', 'auto'])
+  assert.deepEqual(result.transport, [[1, '-6.0 dBFS'], [0, 'Silent'], [1, '-6.0 dBFS']])
   assert.ok(result.retired)
 }

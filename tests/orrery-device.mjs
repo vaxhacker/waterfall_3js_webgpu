@@ -57,7 +57,7 @@ export async function checkOrrery(page) {
     const tab = name => host.getByRole('tab', { name, exact: true }).click()
     const params = () => host.locator('flow-slider').evaluateAll(el=>el.map(d=>d.param))
     const all = [
-      ['Sun', 'sun', 'elevation', 'sunRadius', 'shafts', 'sunHalo', 'halo'],
+      ['Sun', 'sun', 'elevation', 'sunRadius'],
       ['Moon', 'moonX', 'moonY', 'moonPhase', 'moonShafts'],
       ['Planet', 'longitude', 'latitude', 'planet'],
       ['Clouds & rings', 'rings', 'stormEye', 'limbHue'],
@@ -101,6 +101,15 @@ export async function checkOrrery(page) {
       if (width === 652) await host.evaluate((el) => el.theme('Aero glass'))
       if ([902, 390].includes(width) || process.env.ORRERY_CAPTURE)
         await host.screenshot({ path: '.cache/orrery-' + width + '.png' })
+      // A body-specific program used to move the Orbit select into a
+      // different responsive layout. Test the native select itself.
+      const position = async () => [await picker.boundingBox(), await disc()]
+      const geometry = await position()
+      for (const [name] of all) {
+        await tab(name)
+        assert.deepEqual(await position(), geometry, name + ' moved selection at ' + width)
+      }
+      await tab('Sun')
       const result = await host.evaluate((el) => {
         const items = [
           el,
@@ -235,16 +244,33 @@ export async function checkOrrery(page) {
     await setMode('Orbit')
     assert.equal(await read('orreryEnabled'),true)
     await tab('Sun')
-    const choose = (name, value) => host.getByLabel(`${name} preset`, { exact: true }).selectOption(value)
-    const fixed = ['backdrop', 'skyYaw', 'skyRise', 'sun', 'sunRadius', 'elevation', 'aerialHaze']
-    const prior = await Promise.all(fixed.map(read))
-    await choose('Sunlight', 'Last rays')
-    assert.equal(await read('sky'), 'Sunset')
-    assert.deepEqual(await Promise.all(fixed.map(read)), prior)
-    await choose('Ice', 'Diamond dust')
-    assert.ok(await read('halo') > 0)
-    await choose('Ice', 'Clear air')
-    assert.equal(await read('halo'), 0)
+    assert.equal(await host.getByLabel('Sunlight preset').count(), 0)
+    assert.equal(await host.getByLabel('Ice preset').count(), 0)
+    const placement = host.getByLabel('Position preset', { exact:true })
+    assert.equal(await placement.count(), 0)
+    const fixed = () => host.evaluate(el => window.model.instruments.suno.keys.map(key => el.settings[key]))
+    const prior = await fixed()
+    const anchor = await picker.boundingBox()
+    const compassBox = await disc()
+    await setMode('Manual')
+    await placement.selectOption('Last rays')
+    assert.equal(await placement.inputValue(), 'Last rays')
+    assert.deepEqual(await Promise.all(['sun','elevation','sunRadius'].map(read)), [21,7,1])
+    const chosen = await writes()
+    await placement.selectOption('Last rays')
+    assert.equal(await writes(), chosen)
+    assert.deepEqual(await picker.boundingBox(), anchor)
+    assert.deepEqual(await disc(), compassBox)
+    await host.screenshot({ path: '.cache/orrery-placement.png' })
+    for (const name of await picker.locator('option').evaluateAll(items => items.map(el => el.value).filter(Boolean))) {
+      await picker.selectOption(name)
+      assert.equal(await picker.inputValue(), name)
+      assert.deepEqual(await fixed(), prior)
+      assert.deepEqual(await picker.boundingBox(), anchor)
+      assert.deepEqual(await disc(), compassBox)
+      assert.deepEqual(await Promise.all(['sun','elevation','sunRadius'].map(read)), [21,7,1])
+      if (name === 'Totality') await host.screenshot({ path: '.cache/orrery-eclipse.png' })
+    }
     const missed = await host.evaluate(async el => {
       const missed = []
       for (const [orreryEnabled,orreryPhaseLock] of [[false, true], [true, true], [true, false]]) {

@@ -269,11 +269,15 @@ export function equations(
     const mode = gateRegime(w.head, w.gate, s.worksCd)
     falls('Reservoir head', 'H = Vᵣ / Aᵣ', w.head, 'm')
     falls('Gate position', 'a′ = a + clamp(Δa, ±uΔt)', w.gate, 'm')
-    falls('Sluice discharge', mode === 'Free crest' ? 'Qₛ = b √g · (⅔H)³ᐟ²'
+    if (s.worksDivider) {
+      falls('To falls', 'f = a / 2.20', w.gate / 2.2 * 100, '%')
+      falls('Divider discharge', 'Qₛ = f min(24, Cᴅ b √g · (⅔H)³ᐟ²)', w.sluice, 'm³/s')
+    } else falls('Sluice discharge', mode === 'Free crest' ? 'Qₛ = b √g · (⅔H)³ᐟ²'
       : mode === 'Transition' ? 'Qₛ ≈ smooth min(Qfree, Qgate)' : 'Qₛ = Cᴅ ba √(2gH)', w.sluice, 'm³/s')
     falls('Spillway', 'Qw = bₛ √g · (⅔[H−z]₊)³ᐟ²', w.spill, 'm³/s')
     falls('Feed to lip', 'Q = Qₛ + Qw ≤ 24', w.release, 'm³/s')
-    falls('Emergency bypass', 'Qᵦ = [Vᵣ − 2.2Aᵣ]₊ / Δt', w.bypass, 'm³/s')
+    falls(s.worksDivider ? 'Diverted + excess' : 'Emergency bypass',
+      s.worksDivider ? 'Qᵦ = (1−f)Qₘ + Qₑ' : 'Qᵦ = [Vᵣ − 2.2Aᵣ]₊ / Δt', w.bypass, 'm³/s')
     falls('In flight', 'V𝒻 = ΣVⱼ', w.airborne, 'm³')
     falls('Bulk arrival', 'Qₐ = Qfast + F₁₅', w.arrival, 'm³/s')
     falls('Balance error', 'ε = V₀ + ∫(Qᵢ − Qₒ)dt − ΣV', w.residual * 1e6, 'mL')

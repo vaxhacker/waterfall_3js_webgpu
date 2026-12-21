@@ -81,6 +81,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       const lamps = +!!s.keyPower + +!!s.fillPower + +!!s.rimPower
       return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
     }
+    case 'suno': return s.sunlight ? s.sky : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'

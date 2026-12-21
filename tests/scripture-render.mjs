@@ -28,7 +28,7 @@ try {
     const name = new URL(route.request().url()).pathname.slice(1)
     if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
     if (name === 'audio/water.wav') return route.fulfill({ path: `public/${name}`, contentType: 'audio/wav' })
-    if (!/^audio\/scripture\/[a-z-]+\.mp3$/.test(name)) return route.abort()
+    if (!/^audio\/scripture\/[a-z0-9-]+\.mp3$/.test(name)) return route.abort()
     loaded.push(name)
     return route.fulfill({ path: `public/${name}`, contentType: 'audio/mpeg' })
   })
@@ -39,6 +39,7 @@ try {
   await checkEchoes(page)
   assert.equal(loaded.length, 2, 'offline tag avoids any hosted reads')
   await checkTransport(page)
+  await checkEntrances(page)
   await checkLifecycle(page)
   await checkDecks(page)
   await checkBank(page)
@@ -55,12 +56,14 @@ async function checkStrip(page) {
       const ctx = new OfflineAudioContext(2, 3 * 32000, 32000)
       const studio = createStudio(ctx)
       try {
-        studio.update(16,0,{ ...defaults, audioScripture: level, audioField: 0, audioMixFieldSolo: 1,
-          audioMixFieldMute: mute, audioResponse: 0, audioDrops: 0, audioMixFieldTapeA: -60, audioMixFieldTapeB: -60 },0)
+        studio.update(16,0,{ ...defaults, audioScripture: level, audioField: 0, audioMixScriptureSolo: 1,
+          audioMixScriptureMute: mute, audioResponse: 0, audioDrops: 0, audioMixScriptureTapeA: -60, audioMixScriptureTapeB: -60 },0)
         const status = studio.readVoice('Scripture')?.status
         await studio.ready
+        studio.meterLevels('Scripture')
         const mix = await ctx.startRendering()
         const frame = studio.readVoice('Scripture')
+        const meters = [...studio.meterLevels('Scripture')]
         const y = mix.getChannelData(0)
         let peak = 0, energy = 0
         for (const v of y) {
@@ -69,19 +72,22 @@ async function checkStrip(page) {
         }
         studio.silence()
         rows.push({ status, after: frame?.status, cut: frame?.cut, peak, rms: Math.sqrt(energy / y.length),
-          paused: !studio.readVoice('Scripture') })
+          meters, paused: !studio.readVoice('Scripture') })
       } finally {
         studio.close()
       }
     }
     return rows
   })
-  console.log('Recording output · legacy, active, strip muted', results)
+  console.log('SCRIPTURE strip · off, active, mute', results)
   const [off, live, muted] = results
   assert.equal(off.peak, 0)
   assert.equal(muted.peak, 0)
   assert.equal(live.status,'loading')
   assert.equal(live.after,'speaking')
+  assert.equal(muted.after, 'speaking', 'muting the strip preserves the reading')
+  assert.deepEqual(muted.meters, [0, 0])
+  assert.ok(live.meters.every(ear => ear > .0001))
   assert.equal(live.cut,0)
   assert.ok(live.rms > .003 && live.peak < .75 && live.paused)
 }
@@ -97,7 +103,7 @@ async function checkEchoes(page) {
     document.body.append(tag)
     const rate = 32000, frames = 6 * rate
     const first = scriptureCuts.findIndex(x => x.file === 'light')
-    const base = { ...defaults, audioScripture: 100, audioScriptureCut: first, audioScriptureSpread: 0,
+    const base = { ...defaults, audioScripture: 100, audioScriptureCollection: 4, audioScriptureCut: first, audioScriptureSpread: 0,
       audioScriptureWet: 100, audioScriptureFeedback: 0, audioScriptureWidth: 100,
       audioScriptureLeft: 250, audioScriptureRight: 500, audioScriptureDuck: 0 }
     const start = performance.now()
@@ -380,7 +386,7 @@ async function checkBank(page) {
       const ctx = new OfflineAudioContext(2, Math.ceil(rate * (seconds + .5)), rate)
       const nodes = audioNodes(ctx)
       const voice = scriptureVoice(() => .19)(nodes, ctx.destination)
-      voice.update({ ...defaults, audioScripture: 100, audioScripturePan: 100, audioScriptureCut: cut,
+      voice.update({ ...defaults, audioScripture: 100, audioScripturePan: 100, audioScriptureCollection: 4, audioScriptureCut: cut,
         audioScriptureLeft: 80, audioScriptureRight: 81, audioScriptureFeedback: 85, audioScriptureWidth: 160,
         audioScriptureWet: 100, audioScriptureDuck: 0 },0)
       await voice.ready
@@ -402,7 +408,67 @@ async function checkBank(page) {
     return { count: scriptureCuts.length, peak, quietest, positionError }
   })
   console.log('SCRIPTURE · all decoded cuts at full level, feedback, width and hard pan',bank)
-  assert.equal(bank.count,24)
+  assert.equal(bank.count, 44)
   assert.ok(bank.peak < .95 && bank.quietest > .01)
   assert.ok(bank.positionError < .001)
+}
+
+// The clock may be many seconds ahead of the decoder's lookahead. A delayed
+// entrance and a rising controller edge both owe the listener one complete line.
+async function checkEntrances(page) {
+  const results = await page.evaluate(async () => {
+    const { scriptureVoice, scriptureCuts, defaults, audioNodes } = window.speech
+    const rate = 32000
+    const cut = scriptureCuts.findIndex(c => c.file === 'god-said')
+    const output = []
+    for (const mode of [1, 2]) {
+      const ctx = new OfflineAudioContext(2, rate * 13, rate)
+      const nodes = audioNodes(ctx)
+      const voice = scriptureVoice(() => .4)(nodes, ctx.destination)
+      const settings = { ...defaults, audioScripture: 85, audioScriptureCut: cut, audioScriptureMode: mode,
+        audioScriptureLead: 2.4, audioScriptureGap: 1, audioScriptureWet: 78, audioScriptureJitter: 0 }
+      const snapshots = []
+      const snap = () => {
+        const { status, position, wait, cut } = voice.read()
+        snapshots.push({ status, position, wait, cut })
+      }
+      voice.update(settings, 0)
+      snap()
+      const times = [.96, 2.32, 2.4, 3.5, 4, 4.1, 7.5, 8.2, 10.5, 12]
+      const stops = times.map(t => ctx.suspend(t))
+      const done = ctx.startRendering()
+      for (const [i,stop] of stops.entries()) {
+        await stop
+        const t = times[i]
+        // A second rising edge during speech cannot truncate or retrigger it.
+        if (mode === 2) settings.audioScriptureCue = t >= 2.4 && t !== 4 ? 72 : 16
+        voice.update(settings, t)
+        voice.schedule(settings, ctx.currentTime, ctx.currentTime + .15)
+        await voice.ready
+        snap()
+        await ctx.resume()
+      }
+      const audio = await done
+      const peak = (from, to) => Math.max(...[0,1].map(channel =>
+        audio.getChannelData(channel).subarray(from * rate, to * rate).reduce((p,x)=>Math.max(p,Math.abs(x)),0)))
+      output.push({ mode, cut, snapshots, before: peak(0,2.38), first:peak(2.5,3.5), last:peak(6.8,7.7), echo:peak(7.9,8.5) })
+      voice.close()
+      nodes.stop()
+    }
+    return output
+  })
+  for (const {mode,cut,snapshots,before,first,last,echo} of results) {
+    assert.ok(cut >= 24)
+    assert.equal(before, 0)
+    assert.ok(first > .01 && last > .01 && echo > 1e-5, JSON.stringify({mode,first,last,echo}))
+    assert.equal(snapshots[0].status,mode === 1 ? 'delay' : 'waiting')
+    assert.equal(snapshots[2].status,snapshots[0].status)
+    for (const i of [4,5,6,7]) {
+      assert.equal(snapshots[i].status,'speaking')
+      assert.equal(snapshots[i].cut,cut)
+    }
+    assert.ok(snapshots[7].position > 5)
+    for (const snapshot of snapshots.slice(8)) assert.equal(snapshot.status,mode === 1 ? 'done' : 'waiting')
+    console.log('SCRIPTURE · one complete line', {mode, before, first, last, echo})
+  }
 }

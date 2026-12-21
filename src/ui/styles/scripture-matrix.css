@@ -3,8 +3,6 @@
   min-width:0;
   container-type:inline-size;
   color:var(--gold);
-  --case-rim:#845e31;
-  --paper:#e0c594;
   --dial:clamp(72px,19.5cqi,128px);
 }
 .registers {
@@ -12,10 +10,10 @@
   grid-template-columns:var(--dial) minmax(0,1fr) var(--dial);
   align-items:center;
   gap:2px;
-  padding:0 3px;
+  padding:0 3px 4px;
   background:
     linear-gradient(90deg,transparent,#90633188 12%,transparent 25% 75%,#90633188 88%,transparent) center / 100% 1px no-repeat,
-    radial-gradient(ellipse at center,#332718 0%,#251f17 48%,#0f1210 86%);
+    radial-gradient(ellipse at center,#332718 0%,#251f17 48%,#0b120f 86%);
 }
 .wheel {
   width:100%;
@@ -39,8 +37,8 @@
   box-sizing:border-box;
   min-width:0;
   background:
-    repeating-linear-gradient(0deg,transparent 0 3px,#08120944 3px 4px),
-    radial-gradient(ellipse at center,#18342a,#08140f);
+    repeating-linear-gradient(0deg,transparent 0 3px,#08120933 3px 4px),
+    radial-gradient(ellipse at center,#123931,#061712);
   border:1px solid #8d713c;
   border-radius:3px;
   box-shadow:0 0 0 2px #100f09,0 2px 0 2px #936739,0 -1px 0 2px #49361f,inset 0 1px 6px 2px #0009;
@@ -61,46 +59,95 @@
   font:600 11px 'Courier New',monospace;
   text-anchor:middle;
 }
-.type { fill:#82b79a }
+.type { fill:#94c9aa }
 .active path { fill:#ffd46f }
 .active text { font-weight:900; fill:#23190a }
 .line {
+  --inset:9px;
+  --initial:40px;
+  position:relative;
   display:grid;
   align-items:center;
-  text-align:center;
   box-sizing:border-box;
-  min-height:43px;
-  padding:3px 10px;
-  font:italic 15px/18px var(--serif);
-  text-wrap:balance;
-  color:var(--paper);
-  background:linear-gradient(90deg,#120e0b,#241b12 50%,#120e0b);
-  border-top:1px solid #6b4f30;
+  min-height:83px;
+  margin:0 4px 4px;
+  padding:10px 44px 10px 17px;
+  font:400 18px/21px var(--serif);
+  color:#271709;
+  background:
+    linear-gradient(90deg,#7952255c,transparent 3% 93%,#9455143b 99%,#5437117a),
+    repeating-linear-gradient(175deg,#7247120a 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 40% 38%,#fff4cf,#f2d69f 82%,#d5ae75);
+  box-shadow:0 1px #905822,0 2px #fae9a9,0 3px #88552c,0 4px #d3ad77;
+  cursor:pointer;
 }
+.line::before {
+  content:'';
+  position:absolute;
+  inset:6px var(--inset);
+  border:1px solid #72381f88;
+  outline:1px solid #85412755;
+  outline-offset:2px;
+  pointer-events:none;
+}
+.line:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.print {
+  position:relative;
+  padding-left:calc(var(--initial) + 1px);
+  text-wrap:balance;
+}
+.capital {
+  position:absolute;
+  top:min(0px,50% - var(--initial) / 2);
+  left:-2px;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  width:var(--initial);
+  height:var(--initial);
+  color:#ffe49c;
+  font:bold 27px/1 var(--serif);
+  text-shadow:0 1px #210e06;
+}
+.capital svg { position:absolute; width:100%; z-index:-1 }
+.ribbon {
+  position:absolute;
+  top:-2px;
+  right:14px;
+  width:22px;
+  pointer-events:none;
+}
+[data-index]:hover { text-decoration:underline; text-underline-offset:2px }
 .lit {
-  color:#fff1ab;
-  text-shadow:0 0 6px #f2a35466;
-  text-decoration:underline;
-  text-decoration-color:#edb664;
-  text-underline-offset:3px;
+  color:#7d0a0c;
+  background:#ffda71;
+  box-shadow:inset 0 -2px #a1231c;
+}
+.lit .capital { outline:2px solid #b22619; outline-offset:1px }
+@container (width < 535px) {
+  .line { --initial:36px; font-size:16px; line-height:19px; min-height:77px }
+  .capital { font-size:24px }
 }
 @container (width < 460px) {
   .registers { --dial:16cqi }
-  .line { min-height:61px; font-size:14px }
+  .line { min-height:96px }
 }
 @container (width < 390px) {
   .registers { display:block; padding-inline:5px }
   .wheel { display:none }
   .glass { margin-top:0 }
-  .line { font-size:14px; padding-inline:5px; min-height:61px }
+  .line { --initial:34px; font-size:15px; line-height:18px; min-height:92px }
 }
-@container (width < 290px) {
-  .line { min-height:79px }
+@container (width < 336px) {
+  .line { min-height:110px; padding-inline:10px 26px; --inset:4px }
+  .ribbon { width:16px; right:6px }
   .registers { padding-inline:1px }
 }
+@container (width < 252px) { .line { min-height:128px } }
 @media (forced-colors:active) {
   .type { fill:CanvasText }
   .active path { fill:Highlight }
   .active text { fill:HighlightText }
-  .lit { text-decoration-color:Highlight }
+  .lit { text-decoration:underline; text-decoration-color:Highlight }
+  .line::before,.ribbon,.capital svg { display:none }
 }

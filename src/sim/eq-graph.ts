@@ -216,10 +216,12 @@ export function createEqualizer<B extends EQBus>(
       next = retiring[0]
     }
     if (next && !release) {
+      // The input detector has no speaker route. Keep even the silent
+      // cleanup marker on the analyser branch that pulls this EQ.
       release = atAudioTime(ctx, next.at, () => {
         release = undefined
         collect()
-      })
+      }, bus === 'chain' ? output : ctx.destination)
     }
   }
   let opened = -1

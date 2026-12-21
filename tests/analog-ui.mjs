@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Real controls from the three editors of the Drone bus. Never open an
+// Real controls from the Drone strip and the independent Brïn Éo strip. Never open an
 // AudioContext here. All navigation and model previews must be silent.
 export async function checkAnalogUI(page) {
   await page.evaluate(() => {
@@ -8,6 +8,7 @@ export async function checkAnalogUI(page) {
     host.id = 'analog-ui'
     host.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:999;background:#10191d;color:white;padding:6px'
     const desk = document.createElement('sound-mixer')
+    desk.showAll = true
     const makeApp = app => Object.assign(document.createElement('instrument-view'), {
       app, standalone:true, playing:false, audible:false, readTime:()=>0,
     })
@@ -29,12 +30,12 @@ export async function checkAnalogUI(page) {
   const strip = mixer.locator('.editor mix-strip[horizontal]')
   const app = bench.locator(':scope > instrument-view').first()
   const horizontal = app.locator('mix-strip')
-  const shared = bench.locator(':scope > instrument-view').last().locator('mix-strip')
+  const brin = bench.locator(':scope > instrument-view').last().locator('mix-strip')
   const dial = (el,field) => el.locator(`[data-setting="audioToneDrone${field}"]`)
   const mix = (el,field) => el.locator(`[data-setting="audioMixDrone${field}"]`)
   const writes = () => bench.evaluate(el=>el.writes)
   try {
-    assert.equal(await mixer.locator('.console mix-strip').count(),24)
+    assert.equal(await mixer.locator('.console mix-strip').count(),29)
     assert.equal(await mixer.locator('.console strip-tone, .console .feeds').count(),0)
     assert.equal(await mixer.locator('strip-tone').count(),1)
     await bank.locator('.owner').click()
@@ -60,24 +61,28 @@ export async function checkAnalogUI(page) {
     await picker.press('p')
     await picker.press('Enter')
     assert.equal(await writes(),1)
-    for (const bar of [strip,horizontal,shared]) {
+    for (const bar of [strip,horizontal]) {
       assert.equal(await dial(bar,'Model').innerText(),'Passive')
       assert.equal(await bar.locator('strip-tone .plate').getAttribute('data-model'),'Passive')
     }
+    assert.equal(await brin.getAttribute('track'),'Brin')
+    assert.equal(await brin.locator('[data-setting="audioToneBrinModel"]').innerText(),'Clean')
+    await brin.locator('[data-setting="audioToneBrinLow"]').press('Home')
+    assert.equal(await dial(horizontal,'Low').inputValue(),'0')
     await dial(horizontal,'Low').press('End')
-    await dial(shared,'Mid').press('Home')
+    await dial(horizontal,'Mid').press('Home')
     await dial(strip,'High').press('ArrowUp')
     await dial(horizontal,'Hz').press('End')
-    await shared.locator('[data-knob="Hz"] precise-value button').click()
-    await shared.locator('[data-knob="Hz"] precise-value input').fill('1760')
-    await shared.locator('[data-knob="Hz"] precise-value input').press('Enter')
+    await horizontal.locator('[data-knob="Hz"] precise-value button').click()
+    await horizontal.locator('[data-knob="Hz"] precise-value input').fill('1760')
+    await horizontal.locator('[data-knob="Hz"] precise-value input').press('Enter')
     await dial(strip,'Bypass').click()
     for (const [i,field] of ['Pan','TapeA','TapeB','Dry'].entries()) {
       await mix(i%2 ? horizontal : strip,field).press(i%2?'End':'Home')
     }
     await mix(bank,'Mute').click()
-    await mix(shared,'Solo').click()
-    for (const bar of [strip,horizontal,shared]) {
+    await mix(horizontal,'Solo').click()
+    for (const bar of [strip,horizontal]) {
       assert.equal(await dial(bar,'Low').inputValue(),'9')
       assert.equal(await dial(bar,'Mid').inputValue(),'-9')
       assert.equal(await dial(bar,'High').inputValue(),'0.1')
@@ -92,19 +97,21 @@ export async function checkAnalogUI(page) {
     for (const key of ['Mute','Solo']) {
       assert.equal(await mix(bank,key).getAttribute('aria-pressed'),'true')
       await mix(strip,key).click()
-      for (const target of [bank, horizontal, shared]) {
+      for (const target of [bank, horizontal]) {
         assert.equal(await mix(target,key).getAttribute('aria-pressed'),'false')
       }
       await mix(horizontal,key).click()
     }
     assert.equal(await mixer.evaluate(el=>el.settings.audioToneFallsModel),0)
-    await dial(shared,'Bypass').click()
+    await dial(horizontal,'Bypass').click()
     // Automation updates live readings only. The authored state must survive.
     await mixer.evaluate(el=>el.settings={...el.base,audioToneDroneHigh:-2.3})
     assert.equal(await dial(strip,'High').inputValue(),'-2.3')
     assert.equal(await mixer.evaluate(el=>el.base.audioToneDroneHigh),0.1)
     await mixer.getByRole('button',{name:'Reset Drone strip'}).click()
-    assert.equal(await dial(shared,'Low').inputValue(),'0')
+    assert.equal(await dial(horizontal,'Low').inputValue(),'0')
+    assert.equal(await brin.locator('[data-setting="audioToneBrinLow"]').inputValue(),'-9')
+    assert.equal(await brin.locator('[data-setting="audioMixBrinSolo"]').getAttribute('aria-pressed'),'false')
     assert.equal(await dial(horizontal,'Model').innerText(),'Clean')
     await mixer.getByRole('button',{name:'Undo change'}).click()
     assert.equal(await dial(horizontal,'Model').innerText(),'Passive')
@@ -136,7 +143,7 @@ export async function checkAnalogUI(page) {
       assert.ok(metrics.overflow<=2,JSON.stringify(measures))
       if ([920,320].includes(width)) await page.screenshot({path:`.cache/analog-app-${width}.png`})
     }
-    console.log('Analog strip · two linked apps, mixer, silent previews and layouts',measures)
+    console.log('Analog strip · independent apps, linked mixer, silent previews and layouts',measures)
   } finally {
     await bench.evaluate(el=>el.remove())
     await page.setViewportSize({width:1200,height:800})

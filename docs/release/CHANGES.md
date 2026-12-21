@@ -2,6 +2,16 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.28 · Play from here
+
+- Click the Tour Editor ruler to play from anywhere, including a transition. Pause and resume in place. Choose a scene from the full library. Camera move stays within the same window.
+- SCRIPTURE highlights every word on the page and in its letter grid. Choose from 44 recordings, including 24 passages of four to six seconds. Trigger a phrase, time a single entrance or let the readings drift in and out.
+- Mixer opens on Active and keeps edited strips in view. APOLLO, SCRIPTURE, 2815, Brïn Éo and ∞ now have their own effects, meters and faders. All shows 26 instruments plus both returns and Master.
+- Drag the HEADWORKS gate to engage it. Flow divider sends a fraction of the supply to the falls. Sluice gate holds water back for a surge. Both show the last water falling through 16 stations.
+- Silent timers now retire old audio routes on browsers that only process connected sources. This also keeps the hidden-tab refill running on affected WebKit versions.
+- Place celestial bodies in Orrery. Shape sunlight, beams and ice halos in SunO))).
+- Drag the starting slice on the ∞ waveform and soften the hits. In LFO Studio, see the six waveforms before choosing one.
+
 ## 1.4.0-preview.27 · Sweet wine and high water
 
 - Open HEADWORKS and drag the sluice. Hold water back, watch the last parcel land and release a surge. Follow both water levels and the flow over the last minute.

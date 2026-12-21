@@ -11,7 +11,7 @@ import type {ChannelId} from './insert-design'
 import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from './strip-eq'
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from './tape-design'
 
-import { mixerBuses, type Bus } from './strip-catalog'
+import { mixerBuses, splitStrips, type Bus } from './strip-catalog'
 export { peakReader } from './audio-nodes'
 export { mixerBuses, type Bus, type Strip } from './strip-catalog'
 
@@ -126,7 +126,7 @@ type Balance = readonly [dry: number, pan: number, room: number]
 function blend(values: Partial<Record<Bus, Balance>>) {
   const patch: Partial<MixerSettings> = {}
   for (const { id } of mixerBuses) {
-    const [dry, pan, room] = values[id] ?? [0, 0, 0]
+    const [dry, pan, room] = values[id] ?? values[splitStrips[id] ?? id] ?? [0, 0, 0]
     patch[mixKey(id, 'Dry')] = dry
     patch[mixKey(id, 'Pan')] = pan
     patch[mixKey(id, 'TapeB')] = Math.max(-60, room - 6)

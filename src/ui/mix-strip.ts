@@ -176,7 +176,8 @@ export class MixStrip extends SettingsPanel {
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status">${this.reason()}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
-      <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
+      <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}
+        .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}
     `
   }

@@ -239,9 +239,9 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 ### Build a tour
 
-Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. The timeline opens in its own window. Choose **Play tour** to run it and the stop button to return. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
+Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag to audition on release. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
 
-1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then choose its preset. Use the arrows to reorder cues and × to remove one.
+1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
 3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue includes the changes you captured.
@@ -366,14 +366,14 @@ The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=
 
 ### Hear a long sound
 
-Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up.
+Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows the complete set of 26 sources.
 
-| Starting point | Gesture | Shared strip |
+| Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
-| [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | Drone |
-| Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone |
-| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Set Level, Pause, Scatter, Echo width and Tail. | Recording |
-| [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | Recording |
+| [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
+| Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
+| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. | SCRIPTURE |
+| [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
 | Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
 
 [![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
@@ -645,7 +645,7 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
-| Apps → [HEADWORKS](reviews/HEADWORKS-27.md) | Switch on the gate and drag the target. Set Spillway width to zero for a complete cutoff. The pool continues to receive water in flight. |
+| Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |

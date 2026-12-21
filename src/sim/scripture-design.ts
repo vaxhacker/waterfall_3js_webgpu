@@ -2,7 +2,7 @@ import { defineDials } from './dials'
 import cuts from './scripture-cuts.json'
 
 export const scriptureCuts = cuts
-export const scriptureCollections = ['All', 'Amos', 'Genesis', 'Poetry', 'Single'] as const
+export const scriptureCollections = ['All', 'Amos', 'Genesis', 'Poetry', 'Single', 'Passages · 4–6 s'] as const
 const all = cuts.map((_, index) => index)
 const collections = [
   all,
@@ -10,20 +10,30 @@ const collections = [
   all.filter(i => cuts[i]?.book === 'Genesis'),
   all.filter(i => cuts[i]?.book === 'Psalms' || cuts[i]?.book === 'Ecclesiastes'),
 ]
+export const scriptureModes = ['Continuous', 'Once', 'On cue'] as const
+export const passageCollection = scriptureCollections.indexOf('Passages · 4–6 s')
+const passages = all.filter(i => cuts[i]!.seconds >= 4 && cuts[i]!.seconds <= 6)
 const single = all.map(i => [i])
 
 export function scripturePool(collection: number, cut = 0): readonly number[] {
   const index = Math.round(collection)
+  if (index === passageCollection) return passages
   return index === collections.length ? single[Math.round(cut)] ?? [0] : collections[index] ?? all
 }
 
 export const scripture = defineDials({
   audioScripture: [0, 'SCRIPTURE level', 0, 100, 1, '%',
-    'Send the spoken voice and its echoes to Recording. Raise this level with Master audio on to hear the reading.'],
+    'Send the reading and its echoes to the SCRIPTURE strip. Raise this level with Master audio on to hear the reading.'],
   audioScriptureCut: [0, 'SCRIPTURE starting phrase', 0, cuts.length - 1, 1, '',
     'Choose the first phrase in a collection. Single repeats this reading after each pause.'],
-  audioScriptureCollection: [0, 'SCRIPTURE collection', 0, scriptureCollections.length - 1, 1, '',
-    'Scatter phrases from the whole library, Amos, Genesis or Poetry. Poetry draws from Psalms and Ecclesiastes. Single stays on one phrase.'],
+  audioScriptureCollection: [passageCollection, 'SCRIPTURE collection', 0, scriptureCollections.length - 1, 1, '',
+    'Passages keeps whole 4–6 second readings at the original pitch. All books includes shorter cuts. Single keeps the selected reading.'],
+  audioScriptureMode: [0, 'SCRIPTURE playback', 0, 2, 1, '',
+    'Continuous leaves a pause between readings. Once plays one passage, followed by its echoes. On cue waits for Play selected or a rising cue.'],
+  audioScriptureLead: [0, 'SCRIPTURE start delay', 0, 300, .1, 's',
+    'Wait before the first reading after the voice starts. For an ending, set the delay to scene length minus reading and echo time. Live cues always play immediately.'],
+  audioScriptureCue: [0, 'SCRIPTURE cue', 0, 100, 1, '%',
+    'Cross 50% to play the selected passage. Map a macro, LFO or input. Drop below 50% to arm the next cue. A cue during speech leaves the current reading intact.'],
   audioScriptureGap: [28, 'SCRIPTURE pause', 0, 180, 1, 's',
     'Leave this much time after the last word before the next voice enters. Echoes can bloom in the space between readings.'],
   audioScriptureJitter: [55, 'SCRIPTURE timing variation', 0, 100, 1, '%',
@@ -53,7 +63,8 @@ export const scripture = defineDials({
 })
 
 export type ScriptureDesign = typeof scripture.defaults
-const { audioScripture: _level, audioScriptureCut: _cut, audioScriptureCollection: _collection, ...sound } = scripture.defaults
+const { audioScripture: _level, audioScriptureCut: _cut, audioScriptureCollection: _collection,
+  audioScriptureMode: _mode, audioScriptureLead: _lead, audioScriptureCue: _cue, ...sound } = scripture.defaults
 function program(name: string, description: string, patch: Partial<typeof sound>) {
   return { name, description, patch: { ...sound, ...patch } }
 }

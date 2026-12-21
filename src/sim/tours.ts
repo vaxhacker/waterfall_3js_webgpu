@@ -764,6 +764,16 @@ export class TourPlayer {
     this.waiting = !!this.current.wait
     return true
   }
+  /** Start the draft at a ruler coordinate, including the part inside a
+   * transition. The first tick hands the entire exit offset to SlideTrack,
+   * then resumes normal frame deltas. A jump releases this cue's wait only. */
+  playAt(index: number, offset: number) {
+    if (!Number.isFinite(offset) || !this.seek(index)) return false
+    this.manual = this.waiting = false
+    const end = this.current.hold + (this.next ? transitionDuration(this.current) : 0)
+    this.elapsed = Math.min(end, Math.max(0, offset))
+    return true
+  }
   advance() {
     if (!this.next) return
     // When an exit ends between frames, the remainder already belongs to

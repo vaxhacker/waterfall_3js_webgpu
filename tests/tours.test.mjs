@@ -550,3 +550,56 @@ test('all built-in timelines match player hold and departure clocks', () => {
     assert.equal(total, intervals.at(-1).end)
   }
 })
+
+test('playhead addresses any hold or transition without reapplying elapsed time', () => {
+  const from = sceneIndex(example.cues[0].scene)
+  const to = sceneIndex(example.cues[1].scene)
+  for (const mode of Object.keys(transitions)) {
+    const start = { ...example.cues[0], mode, wait: true }
+    const player = new TourPlayer({ ...example, cues: [start, ...example.cues.slice(1)] }, true)
+    assert.equal(player.playAt(0, 1.25), true)
+    assert.equal(player.held, false)
+    assert.equal(player.holdRemaining, .75)
+    assert.equal(player.tick(.5), undefined)
+    assert.equal(player.tick(.25), 0)
+    const exit = transitionDuration(start)
+    const half = exit / 2
+    assert.ok(player.playAt(0, start.hold + half))
+    assert.equal(player.elapsedHold, start.hold)
+    const t = player.tick(0)
+    assert.ok(Math.abs(t - half) < 1e-10, mode)
+    assert.equal(player.departing, true)
+    const slide = new SlideTrack()
+    const state = slide.advance(t, from, preset(from), { ...start, hold: 0 }, to, cueSettings(player.next, preset(from)))
+    assert.equal(state.complete, exit === 0, mode)
+    assert.equal(player.tick(.01), .01)
+    assert.ok(player.playAt(0, 1000000))
+    assert.equal(player.remaining, 0)
+    assert.ok(Math.abs(player.tick(0) - exit) < 1e-10)
+    player.advance()
+    assert.equal(player.position, 1)
+    assert.equal(player.held, true, 'the next programmed wait survives a jump')
+  }
+})
+
+test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {
+  const player = new TourPlayer(example)
+  assert.ok(player.playAt(1, 2.75))
+  for (const [index, offset] of [[1,NaN],[1,Infinity],[0,-Infinity],[.5,1],[-1,0],[3,0]]) {
+    assert.equal(player.playAt(index, offset), false)
+    assert.equal(player.position, 1)
+    assert.equal(player.elapsedHold, 2.75)
+    assert.equal(player.held, false)
+  }
+  assert.ok(player.playAt(2,-1))
+  assert.equal(player.elapsedHold, 0)
+  assert.ok(player.playAt(2,999))
+  assert.equal(player.tick(0), 0)
+  assert.equal(player.next, undefined)
+  player.setLoop(true)
+  assert.ok(player.playAt(2,999))
+  assert.equal(player.next, example.cues[0])
+  assert.ok(Math.abs(player.tick(0) - transitionDuration(player.current)) < 1e-10)
+  player.advance()
+  assert.equal(player.position, 0)
+})

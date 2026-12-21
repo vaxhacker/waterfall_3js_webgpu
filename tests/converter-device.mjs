@@ -138,6 +138,7 @@ export async function checkConverter(page) {
     const before = (await writes()).length
     const result = await panel.evaluate(async el => {
       const mixer = document.createElement('sound-mixer')
+      mixer.showAll = true
       mixer.settings = mixer.base = {...el.settings, effectChains: { Master:['Glue','Converter'] }}
       mixer.audioState = 'off'
       mixer.style.height = '720px'

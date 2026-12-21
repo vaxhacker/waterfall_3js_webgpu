@@ -4,12 +4,12 @@ import { orreryDefaults } from '../sim/orrery'
 import { planetarium } from '../sim/planetarium'
 import { suns } from '../sim/suns'
 import { veil } from '../sim/veil'
-import { solarKeys } from '../sim/skybox-programs'
+import { solarPlacement } from '../sim/skybox-programs'
 import type { Field } from './fields'
 
 export const greatMoonKeys = Object.keys(veil.defaults).filter(key=>key.startsWith('lunar')) as (keyof typeof veil.defaults)[]
 export const skyBodies = {
-  sun: [...solarKeys, 'orreryYear', 'orrerySun', 'shafts', 'starlight', 'ambient', 'shadowFloor', 'penumbra'],
+  sun: [...solarPlacement, 'orreryYear', 'orrerySun'],
   B: Object.keys(suns.defaults).filter(key=>key.startsWith('sunB')),
   C: Object.keys(suns.defaults).filter(key=>key.startsWith('sunC')),
   planet: ['planetType','planet','longitude','latitude','rotation','earthLongitude','earthTilt','earthClouds',

@@ -16,7 +16,8 @@ export async function checkTourRebuild(page) {
       editor.settings=window.model.defaults
       editor.open(detail)
       window.model.updateWindowStyle(editor.style,window.model.defaults)
-      editor.addEventListener('play-tour',e=>editor.played=e.detail)
+      editor.addEventListener('play-tour-at',e=>editor.played=e.detail.tour)
+      editor.addEventListener('choose-tour-scene',e=>editor.requested=e.detail.index)
       desk.replaceWith(editor)
     })
     document.body.append(desk)
@@ -35,7 +36,9 @@ export async function checkTourRebuild(page) {
     for(const [index,cue] of source.cues.entries()){
       const n=index+1
       if(index)await action('+ Scene').click()
-      await field('Scene '+n).selectOption(cue.scene)
+      await field('Scene '+n).click()
+      assert.equal(await slide.evaluate(el=>el.requested),index)
+      await slide.evaluate((el,name)=>el.chooseScene(el.requested,name),cue.scene)
       await field('Transition '+n).selectOption(cue.mode)
       const volume=field('Master volume on cue '+n)
       assert.equal(await volume.inputValue(),'keep')

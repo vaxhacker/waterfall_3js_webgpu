@@ -2,9 +2,9 @@ import { defineDials } from './dials'
 import type { Settings } from './settings'
 
 export const works = defineDials({
-  worksGate: [0.61, 'Gate opening', 0, 2.2, 0.01, 'm',
-    'Command the vertical clearance under the sluice. Water backs up while it is closed and can cross the overflow crest.'],
-  worksSpeed: [0.48, 'Gate travel', 0.02, 4, 0.01, 'm/s',
+  worksGate: [1.65, 'Gate opening', 0, 2.2, 0.01, 'm',
+    'Divider sends a proportional share to the falls across the whole stroke. In sluice mode, lifting past the free crest adds no flow. A spillway can supply either mode.'],
+  worksSpeed: [1.65, 'Gate travel', 0.02, 4, 0.01, 'm/s',
     'Limit how fast the gate can move. The orange mark is the requested opening. The solid blade follows it.'],
   worksWidth: [6.2, 'Clear width', 0.3, 12, 0.05, 'm',
     'Total clear width of the opening across the intake. A broader gate passes more water at the same head.'],
@@ -14,8 +14,8 @@ export const works = defineDials({
     'Horizontal storage area above the intake sill. A larger area slows the rise. Changing area keeps volume, so depth changes.'],
   worksCrest: [1.42, 'Spill crest', 0.25, 2.1, 0.01, 'm',
     'Level above the intake sill where the parallel spillway begins feeding the lip, even with the gate shut.'],
-  worksSpill: [8, 'Spillway width', 0, 24, 0.1, 'm',
-    'Width of the overflow weir. Set zero to isolate the gate. Any excess above 2.20 m leaves via the emergency bypass.'],
+  worksSpill: [0, 'Spillway width', 0, 24, 0.1, 'm',
+    'Open a parallel path that feeds the falls above the spill crest. At zero, closing the gate stops the falls. Excess above 2.20 m still leaves via the emergency bypass.'],
   worksBasin: [82, 'Basin area', 12, 950, 1, 'm²',
     'Effective storage area of the pool above its normal waterline. A larger area absorbs the same surge with less rise.'],
   worksSill: [0.08, 'Outlet sill', 0, 1.3, 0.01, 'm',
@@ -23,8 +23,8 @@ export const works = defineDials({
   worksOutlet: [15, 'Outlet width', 0, 42, 0.1, 'm',
     'Width of the downstream weir. Close it to fill the pool. Excess above 1.40 m escapes over the banks.'],
 })
-export const headworksDefaults = { ...works.defaults, worksEnabled: false }
-export const headworksKeys = ['worksEnabled', ...Object.keys(works.controls)] as const
+export const headworksDefaults = { ...works.defaults, worksEnabled: false, worksDivider: true }
+export const headworksKeys = ['worksEnabled', 'worksDivider', ...Object.keys(works.controls)] as const
 
 // Limits are the superstructure opening and the existing flood bands.
 // Normal river depth belongs to the bed geometry, independent of gate motion.
@@ -38,10 +38,15 @@ export function worksRunning(s: Pick<Settings, 'worksEnabled' | 'fallDirection'>
 }
 
 function program(name: string, description: string, valves: Partial<typeof works.defaults>) {
-  return { name, description, patch: { ...works.defaults, worksEnabled: true, ...valves } }
+  return { name, description, patch: { ...works.defaults, worksEnabled: true, worksDivider: false, worksSpeed: .48, worksGate: .61, ...valves } }
 }
 
 export const hydraulicPrograms = [
+  {
+    name: 'Rijn · flow divider',
+    description: 'Split the feed between the falls and a bypass. Half travel sends half of the metered flow over the lip.',
+    patch: { ...headworksDefaults, worksEnabled: true },
+  },
   program('Lek · level control', 'A balanced gate near the normal head at a supply of 10.5 m³/s.', {}),
   program('Zeeland · storm barrier', 'Lower the barrier, store the inflow and let the spillway catch the rising water.', {
     worksGate: 0, worksSpeed: .24, worksCrest: 1.32, worksSpill: 18, worksArea: 62, worksBasin: 130,

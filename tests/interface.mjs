@@ -54,7 +54,7 @@ const { outputFiles } = await build({
    import {createSequencer,synthPresets} from './src/sim/sequencer'
     import {createChant} from './src/sim/chant'
     import {audioNodes} from './src/sim/audio-nodes'
-   import {createMixer} from './src/sim/mixer'
+   import {createMixer,mixerBuses} from './src/sim/mixer'
    import {tapeRack} from './src/sim/tape'
    import {createEqualizer} from './src/sim/equalizer'
    import {Sidechain} from './src/sim/sidechain'
@@ -73,7 +73,7 @@ const { outputFiles } = await build({
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
-   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -128,6 +128,7 @@ try {
   }
   page.setDefaultTimeout(5000)
   const inspector = page.locator('flow-inspector')
+  await (await import('./active-strips.mjs')).checkActiveStrips(page)
   await (await import('./lfo-device.mjs')).checkLfoStudio(page)
   await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
@@ -336,6 +337,7 @@ try {
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
+  await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./designer-device.mjs')).checkDesigner(page)
   await (await import('./menu-activity.mjs')).checkMenuActivity(page)
@@ -640,6 +642,7 @@ try {
     }
     input.remove()
     const mixer = document.createElement('sound-mixer')
+    mixer.showAll = true
     mixer.settings = { ...inspector.settings, audioWander: 10, audioArea: 30 }
     // This pass enumerates every effect, including those absent from the first preset.
     const allEffects = Object.fromEntries(
@@ -1470,27 +1473,28 @@ try {
   assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
   await edit.click()
   assert.equal(await page.locator('tour-library').count(), 0)
-  assert.equal(await chooser('Scene 1').inputValue(), 'The Belfry')
-  assert.equal(await slides.locator('select[aria-label^="Scene "]').count(), 1)
+  assert.equal((await chooser('Scene 1').textContent()).trim(), 'The Belfry')
+  assert.equal(await slides.locator('button.scene-name').count(), 1)
   await slides.getByRole('button', { name: /Edit scene 3 ·/ }).click()
-  assert.equal(await chooser('Scene 3').inputValue(), 'Black Mass')
+  assert.equal((await chooser('Scene 3').textContent()).trim(), 'Black Mass')
   assert.ok((await chooser('Scene 3').boundingBox()).width > 200)
   await page.screenshot({ path: '.cache/tour-edit.png' })
   await slides.getByRole('button', { name: 'New', exact: true }).click()
   await slides.getByRole('button', { name: '+ Scene', exact: true }).click()
-  await chooser('Scene 2').selectOption({ label: 'Black Mass' })
+  await slides.evaluate(el => el.addEventListener('choose-tour-scene', e => el.chooseScene(e.detail.index, 'Black Mass'), {once:true}))
+  await chooser('Scene 2').click()
   await chooser('Hold seconds 2').fill('2.5')
   await chooser('Hold seconds 2').press('Tab')
   await slides.locator('shot-controls summary').click()
   await chooser('Camera moves preset').selectOption('Pool skim')
-  await slides.getByRole('button', { name: 'Apply Camera moves preset', exact: true }).click()
+  assert.equal(await slides.getByRole('button', { name: 'Apply Camera moves preset', exact: true }).count(),0)
   await chooser('Move · Ease').press('Home')
   await chooser('Move target').selectOption('Lip')
   await slides.getByRole('checkbox', { name: 'Hold the drop' }).click()
   await chooser('Transition 2').selectOption('Match')
   await slides.getByText('Match controls', { exact: true }).waitFor()
   await chooser('Match cuts preset').selectOption('Horizon')
-  await slides.getByRole('button', { name: 'Apply Match cuts preset', exact: true }).click()
+  assert.equal(await slides.getByRole('button', { name: 'Apply Match cuts preset', exact: true }).count(),0)
   const matched = slides.locator('match-controls')
   await matched.getByRole('button', { name: 'Use probe · Arriving' }).click()
   assert.match(await matched.locator('p[role=status]').textContent(), /Pin a point/)
@@ -1508,7 +1512,7 @@ try {
   await page.setViewportSize({ width: 920, height: 850 })
   await chooser('Move cue 2 earlier').click()
   await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
-  await slides.evaluate((el) => el.addEventListener('play-tour', (e) => (window.played = e.detail)))
+  await slides.evaluate((el) => el.addEventListener('play-tour-at', (e) => (window.played = e.detail.tour)))
   await slides.getByRole('button', { name: 'Play tour', exact: true }).click()
   const tour = await page.evaluate(() => window.played)
   assert.equal(tour.cues[0].scene, 'Black Mass')

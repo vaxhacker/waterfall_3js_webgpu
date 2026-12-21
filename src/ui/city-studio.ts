@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import type { CityFrame } from '../sim/city'
 import { cityPresets } from '../sim/city-design'
-import { busAudible } from '../sim/mixer'
+import { monitorStatus } from './monitor-status'
 import { pitchName } from '../sim/note'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
@@ -59,13 +59,9 @@ export class CityStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
-    if (s.audioMixDroneMute >= 0.5) return 'Drone muted'
-    if (!busAudible(s, 'Drone')) return 'Another strip soloed'
+    const blocked = monitorStatus(s, this.running, 'City', '2815')
+    if (blocked) return blocked
     if (!s.audioCity) return s.routes.audioCity ? 'Level at zero' : 'Raise Level to play'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (Math.max(s.audioMixDroneDry, s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60) return 'Dry and sends off'
     if (!s.audioCitySirens && !s.audioCitySkyline && !s.audioCityChords && (!s.audioCityTraffic || !(s.audioCitySpray || s.audioCityEngines)))
       return 'Raise a sound layer'
     return ''
@@ -120,7 +116,7 @@ export class CityStudio extends InstrumentPanel {
           </h3>
           <div class="subtitle">Midnight traffic</div>
           <preset-picker compact instant subject="2815" .settings=${s} .recipes=${cityPresets}></preset-picker>
-          <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on Drone')}</div>
+          <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on 2815')}</div>
         </div>
         <div class="street" role="img" aria-label="Traffic on wet asphalt" aria-description=${gesture} data-tip=${gesture}
           @pointerdown=${this.streetDrag} @pointermove=${this.streetDrag} @pointerup=${this.streetDrag}
@@ -156,7 +152,7 @@ export class CityStudio extends InstrumentPanel {
           </div>
         </section>
         <section class="output" aria-label="Output">
-          <h4>Output <small>Drone strip</small></h4>
+          <h4>Output <small>2815 strip</small></h4>
           <div class="dials">
             ${this.dial('audioCityTone', 'Tone')}
             ${this.dial('audioCityWidth', 'Width')}

@@ -14,15 +14,15 @@ export async function renderApollo(page,host,loaded) {
         const ctx = new OfflineAudioContext(2,rate*4,rate)
         const studio = createStudio(ctx)
         try {
-          studio.update(16,0,{...defaults,audioField:0,audioMixFieldSolo:1,audioMixFieldMute:mute,
-            audioApollo:level,audioResponse:0,audioDrops:0,audioMixFieldTapeA:-60,audioMixFieldTapeB:-60},0)
+          studio.update(16,0,{...defaults,audioField:0,audioMixApolloSolo:1,audioMixApolloMute:mute,
+            audioApollo:level,audioResponse:0,audioDrops:0,audioMixApolloTapeA:-60,audioMixApolloTapeB:-60},0)
           const initial = studio.readVoice('Apollo')?.status
           await studio.ready
-          studio.meterLevels('Field')
+          studio.meterLevels('Apollo')
           const output = await ctx.startRendering()
           const reading = studio.readVoice('Apollo')
           if (level && !mute) el.frame = reading
-          const meters = [...studio.meterLevels('Field')]
+          const meters = [...studio.meterLevels('Apollo')]
           const samples = output.getChannelData(0)
           let peak = 0,energy = 0
           for (const x of samples) {
@@ -36,12 +36,14 @@ export async function renderApollo(page,host,loaded) {
       }
       return [await render(0),await render(100),await render(100,1)]
     })
-    console.log('APOLLO through Recording · off, full, mute',chain)
+    console.log('APOLLO strip · off, full, mute',chain)
     const [off,full,muted] = chain
     assert.equal(off.peak,0)
     assert.equal(muted.peak,0)
     assert.equal(full.initial,'loading')
     assert.equal(full.status,'receiving')
+    assert.equal(muted.status, 'receiving', 'muting the strip preserves the APOLLO transport')
+    assert.deepEqual(muted.meters, [0, 0])
     assert.ok(full.rms>.004 && full.peak<.7 && full.silent)
     assert.ok(full.meters.every(ear=>ear>.001))
     assert.deepEqual(loaded,['monitor.mp3','monitor.mp3'])
@@ -162,22 +164,22 @@ export async function renderApollo(page,host,loaded) {
   } finally { await page.unroute('**/audio/water.wav',water) }
 }
 
-// Exercise the actual mono NASA speech, shared Recording bus and common
+// Exercise the actual mono NASA speech, dedicated APOLLO bus and common
 // Master insert. A healthy wet meter alone cannot catch excessive ducking.
 export async function verifyApolloReverb(page) {
   const rows = await page.evaluate(async () => {
     const { SoundMixer, defaults } = window.model
     const samples = []
     for (const [id, mix, bypass = 0] of [
-      ['Field', 0], ['Field', 34], ['Field', 50], ['Field', 75], ['Field', 100],
-      ['Master', 100], ['Field', 100, 1],
+      ['Apollo', 0], ['Apollo', 34], ['Apollo', 50], ['Apollo', 75], ['Apollo', 100],
+      ['Master', 100], ['Apollo', 100, 1],
     ]) {
       const rate = 32000
       const ctx = new OfflineAudioContext(2, rate * 6, rate)
       const studio = new SoundMixer(ctx)
       try {
-        studio.update(16, 0, { ...defaults, audioApollo: 90, audioField: 0, audioMixFieldSolo: 1,
-          audioResponse: 0, audioDrops: 0, audioMixFieldTapeA: -60, audioMixFieldTapeB: -60,
+        studio.update(16, 0, { ...defaults, audioApollo: 90, audioField: 0, audioMixApolloSolo: 1,
+          audioResponse: 0, audioDrops: 0, audioMixApolloTapeA: -60, audioMixApolloTapeB: -60,
           effectChains: { [id]: ['BLKH0LE'] }, [`audioFx${id}HoleMix`]: mix,
           [`audioFx${id}HoleBypass`]: bypass }, 0)
         await studio.ready

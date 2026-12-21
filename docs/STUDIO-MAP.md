@@ -1,6 +1,6 @@
 # WaterfallSim studio map
 
-**Select a channel name to open its rack.** Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
+**Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see all 26 sources plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
 ## What changes the scene?
 
@@ -51,7 +51,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
 | Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
-| Apps → [HEADWORKS](reviews/HEADWORKS-27.md#close-a-waterfall) | Close a sluice, let a reservoir fill and compare flow over the lip with water arriving at the pool. |
+| Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
@@ -71,11 +71,12 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field and time separate echoes around the end of each phrase. |
-| Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. The output follows Drone. |
+| Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → Orrery | Set celestial time, star direction, companion motion, eclipse and tide. Surface gravity is independent. |
+| Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
 | Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
@@ -92,7 +93,12 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Source | What to adjust first |
 | --- | --- |
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
-| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. APOLLO and SCRIPTURE have their own levels on this strip. |
+| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. |
+| APOLLO | Tune the receiver and choose a mission. |
+| SCRIPTURE | Choose a reading and set its entry and echoes. |
+| Brïn Éo | Adjust the level and duration of the three phrases. |
+| 2815 | Mix wet traffic, sirens and slow chords. |
+| ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
@@ -111,5 +117,6 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SP1R1TB0X | Radio sweep, interference and noise |
 | BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
+| Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
 
 The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

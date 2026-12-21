@@ -395,7 +395,7 @@ export class FlowInspector extends SettingsPanel {
       ${this.group('Motion detail', () => html`<parameter-bank .bank=${stabilityBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Light & texture', () => html`${this.slider('bloom')}${materialSends('bloom',this)}`)}
       ${this.control('model')} ${this.control('trace')}${this.control('aa')}
-      ${this.control('ao')}${this.control('shadows')}
+      ${this.control('ao')}
     `
   }
   protected override render() {

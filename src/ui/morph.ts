@@ -37,7 +37,7 @@ export class MorphControls extends LitElement {
       ${
         mode === 'Fade' || (mode.endsWith('morph') && !this.quick)
           ? html`<preset-picker
-              ?instant=${mode !== 'Fade'}
+              instant
               .subject=${mode === 'Fade' ? 'fade treatment' : 'Morph shape'}
               .recipes=${mode === 'Fade' ? fadeRecipes : morphRecipes}
               .base=${mode === 'Fade' ? fadeBase : morphBase}

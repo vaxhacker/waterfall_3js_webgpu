@@ -20,19 +20,19 @@ const parts = m.brinParts
 const score = (name) => m.preset(m.presets.findIndex(item => item.name === name))
 const finale = ['A Slower Signal', 'Brïn Éo', 'Fields of Perihelion']
 
-test('Brïn Éo is silent in older files, shares Drone with Strata and exposes every dial to modulation and search', () => {
+test('Brïn Éo is silent in older files, has a separate strip from Strata and exposes every dial to modulation and search', () => {
   const legacy = { ...m.defaults }
   for (const key of keys) {
     delete legacy[key]
     assert.ok(m.assignable(key), key)
     assert.deepEqual(m.controls[key], m.brin.controls[key])
     assert.equal(m.instrumentFor(key), 'brin')
-    assert.deepEqual(m.mixerAddress(key), { track: 'Drone', device: 'Source' })
+    assert.deepEqual(m.mixerAddress(key), { track: 'Brin', device: 'Source' })
   }
   assert.equal(m.validateSettings(legacy).audioBrin, 0)
   assert.equal(m.instrumentOn('Drone'), 'drone')
-  assert.deepEqual(m.instrumentsOn('Drone'), ['drone', 'brin', 'city'])
-  assert.deepEqual(m.mixerBuses.find(strip => strip.id === 'Drone').sources, ['audioPad', 'audioBrin', 'audioCity'])
+  assert.equal(m.instrumentOn('Brin'), 'brin')
+  assert.deepEqual(m.mixerBuses.find(strip => strip.id === 'Drone').sources, ['audioPad'])
   assert.equal(m.instrumentFor('audioPad'), 'drone')
   assert.deepEqual(m.findApps('Brin Eo').ids, ['brin'])
   assert.ok(m.findApps('ambient generative').ids.includes('brin'))
@@ -59,7 +59,7 @@ test('three Neon Current cues keep one tuning and phrase identity while the puls
   for (const [index, cue] of scenes.entries()) {
     assert.ok(m.sameBrinScore(s, cue))
     assert.ok(cue.audioPad && cue.audioGrains)
-    assert.equal(m.busAudible(cue, 'Drone'), true)
+    assert.equal(m.busAudible(cue, 'Brin'), true)
     for (const [key, value] of Object.entries(m.brinPresets[index].patch)) assert.equal(cue[key], value, key)
   }
   assert.equal(score('Magnetic Coast').audioBrin, 0)

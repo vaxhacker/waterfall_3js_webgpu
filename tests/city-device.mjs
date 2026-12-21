@@ -8,7 +8,7 @@ async function renderCity(page) {
     let reference
     async function sound(length, patch = {}, compare = false) {
       const ctx = new OfflineAudioContext(2, rate * length, rate)
-      const rack = createVoiceRack(audioNodes(ctx), { Drone: ctx.destination }, { City: voiceBuilders().City })
+      const rack = createVoiceRack(audioNodes(ctx), { City: ctx.destination }, { City: voiceBuilders().City })
       const s = { ...defaults, audioCity: 80, ...patch }
       const start = performance.now()
       rack.update(s, 0)
@@ -109,7 +109,7 @@ export async function checkCity(page) {
     el.id = 'test-city'
     el.style.cssText = 'position:fixed;z-index:990;inset:0 auto auto 0;width:920px;max-height:100dvh;overflow:auto'
     Object.assign(el, {
-      track:'Drone', settings: { ...defaults, audioRoot: 110, audioPad: 22, audioCity: 0 }, reads: 0,
+      track:'City', settings: { ...defaults, audioRoot: 110, audioPad: 22, audioCity: 0 }, reads: 0,
       enabled: false, paused: true, pins: [], events: [], changes: [],
       audio: { readVoice(id) { if (id === 'City') { el.reads++; return frame } } },
     })
@@ -134,7 +134,7 @@ export async function checkCity(page) {
     assert.equal(await reads(), count)
   }
   try {
-    await button('2815').click()
+    assert.equal(await host.locator('drone-studio').count(), 0)
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     assert.equal(await device.locator('.status').textContent(), 'Audio off or paused')
     await preset.selectOption('Pink underpass')
@@ -187,12 +187,12 @@ export async function checkCity(page) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await idle()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await host.evaluate(el => { el.settings = { ...el.settings, audioMixDroneMute: 1 } })
+    await host.evaluate(el => { el.settings = { ...el.settings, audioMixCityMute: 1 } })
     await idle()
-    assert.equal(await device.locator('.status').textContent(), 'Drone muted')
-    await host.evaluate(el => el.inspect('audioPad'))
+    assert.equal(await device.locator('.status').textContent(), '2815 muted')
+    await host.evaluate(el => { el.track = 'Drone' })
     assert.ok(await host.locator('drone-studio').isVisible())
-    await host.evaluate(el => el.inspect('audioCityTraffic'))
+    await host.evaluate(el => { el.track = 'City' })
     assert.ok(await device.isVisible())
   } finally {
     await host.evaluate(el => el.remove())

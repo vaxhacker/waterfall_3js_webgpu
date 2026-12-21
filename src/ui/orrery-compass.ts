@@ -303,7 +303,7 @@ export class OrreryCompass extends LitElement {
           : f.eclipse > 0
             ? 'Lunar shadow ≈ ' + Math.round(f.eclipse * 100) + '%'
             : active.status === 'Radius off' ? 'Raise radius to show the disc'
-              : active.status === 'Light off' ? 'Raise brightness to show the light'
+              : active.status === 'Light off' ? active.id === 'sun' ? 'Raise Sunlight in SunO)))' : 'Raise brightness to show the light'
                 : s.orreryEnabled ? 'Rim · North ' + signed(s.orreryBearing) + '°' : 'Drag a body to turn it'
       }</div>
       <table aria-label="Sky positions">

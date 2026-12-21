@@ -6,15 +6,18 @@ const picture = [
   'backdrop', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyYaw', 'skyRise', 'skyDrift',
   'aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds',
 ] as const
-const solar = ['sky', 'sunlight', 'sun', 'elevation', 'sunRadius', 'sunHalo'] as const
+export const solarPlacement = ['sun', 'elevation', 'sunRadius'] as const
+const light = ['sky', 'sunlight', 'sunHalo'] as const
 const optics = ['sundogs', 'halo', 'pillar', 'outerArc', 'haloRadius', 'haloWidth', 'dispersion', 'parhelion'] as const
 const galaxy = ['stars', 'galaxyGain', 'galaxyTilt', 'nebula', 'eclipse'] as const
 const digital = Object.keys(terminal.controls) as (keyof typeof terminal.controls)[]
 const companions = Object.keys(suns.controls) as (keyof typeof suns.controls)[]
 
 export const skyboxKeys = [...picture, ...galaxy, ...digital] as const satisfies readonly (keyof Settings)[]
-export const solarKeys = [...solar, ...optics] as const satisfies readonly (keyof Settings)[]
-const skyFields = [...skyboxKeys, ...solarKeys, ...companions] as const
+export const sunoKeys = [
+  ...light, ...optics, 'shafts', 'ambient', 'starlight', 'shadows', 'shadowFloor', 'penumbra',
+] as const satisfies readonly (keyof Settings)[]
+const skyFields = [...skyboxKeys, ...solarPlacement, ...sunoKeys, ...companions] as const
 export type SkyboxKey = typeof skyFields[number]
 const keys = new Set<string>(skyFields)
 const owns = (key: string): key is SkyboxKey => keys.has(key)
@@ -27,7 +30,7 @@ export function hasPanorama(s: Settings) {
   return s.backdrop !== 'Landscape' || (s.foliage && s.space === 'Gorge' && day(s) && !space(s))
 }
 
-type Entry = { focus: Parameter | 'sky' | 'backdrop'; hint?: string }
+type Entry = { focus: Parameter | 'sky' | 'backdrop' | 'shadows'; hint?: string }
 
 // The editor and search use the same prerequisites. Navigation never
 // changes a mode, powers a light, or overwrites an inactive setting.
@@ -43,8 +46,12 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
     if (key === 'elevation') return { focus: 'orreryHour', hint: 'Orrery sets sun height from Local meridian.' }
     if (key === 'sunRadius') return { focus: 'orrerySun', hint: 'Orrery sets the solar radius.' }
   }
+  if (!s.shadows && (key === 'penumbra' || key === 'shadowFloor'))
+    return { focus: 'shadows', hint: 'Switch on Sun shadows to see softness and lift.' }
   if (!s.sunlight) {
-    if (key === 'sunHalo' || key === 'sunRadius' || key === 'sun' || key === 'elevation')
+    if (key === 'sunRadius' || key === 'sun' || key === 'elevation')
+      return { focus: key, hint: 'Raise Sunlight in SunO))) to see the primary sun.' }
+    if (key === 'sunHalo' || key === 'shafts')
       return { focus: 'sunlight', hint: 'Raise Sunlight to light the primary sun.' }
     if (!(s.sunBPower * s.sunBSpill || s.sunCPower * s.sunCSpill) && (optics as readonly string[]).includes(key))
       return { focus: 'sunlight', hint: 'Ice optics need sunlight from at least one sun.' }
@@ -113,7 +120,9 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
 }
 
 type SkyScene = Pick<Settings, typeof picture[number]> & Partial<Pick<Settings, typeof skyboxKeys[number]>>
-type SunScene = Pick<Settings, typeof solar[number]>
+type Placement = Pick<Settings, typeof solarPlacement[number]>
+type Light = Pick<Settings, typeof light[number]>
+type SunScene = Placement & Light
 
 // Keep the original picture and matching lighting recipe together at authoring
 // time. Each editor gets just its own part, including for preset matching.
@@ -194,10 +203,12 @@ const looks = {
 }
 
 export const skyboxPrograms: Record<string, SkyScene> = {}
-export const sunlightPrograms: Record<string, SunScene> = {}
+export const placementPrograms: Record<string, Placement> = {}
+export const sunlightPrograms: Record<string, Light> = {}
 for (const [name, { sky, sunlight, sun, elevation, sunRadius, sunHalo, ...background }] of Object.entries(looks)) {
   skyboxPrograms[name] = background
-  sunlightPrograms[name] = { sky, sunlight, sun, elevation, sunRadius, sunHalo }
+  placementPrograms[name] = { sun, elevation, sunRadius }
+  sunlightPrograms[name] = { sky, sunlight, sunHalo }
 }
 
 export const icePrograms = {

@@ -57,7 +57,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, tourHold, tourLoop, type TourEditor } from './ui/tours'
+import { cueChooser, tourHold, tourLoop, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { Lab } from './lab'
@@ -462,9 +462,9 @@ export class CascadeLab extends LitElement {
     if (this.lab.audio.enabled) settings.audioLevel = this.lab.settings.audioLevel
     return settings
   }
-  private jumpToCue = (position: number) => {
+  private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
-    if (!player?.seek(position)) return
+    if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
     present(this.canvas)
@@ -474,6 +474,11 @@ export class CascadeLab extends LitElement {
     this.lab.audio.jump(this.lab.settings, target)
     this.lab.settings = target
     this.lab.clear()
+    if (offset !== undefined) {
+      this.advanceShot(player.current, 0, player.elapsedHold)
+      this.lab.camera.arrival = Math.min(player.elapsedHold, target.settle)
+      if (player.next && offset >= player.current.hold) this.advanceTour(0)
+    }
     this.requestUpdate()
   }
   private stepCue = (direction: -1 | 1) => {
@@ -506,6 +511,7 @@ export class CascadeLab extends LitElement {
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
+  private tourPicker: { editor: TourEditor; cue: number; scene: number } | undefined
   private originalScene: string | undefined
   private get fader() {
     return this.renderRoot.querySelector<SceneCrossfader>('scene-crossfader')
@@ -558,6 +564,12 @@ export class CascadeLab extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
   }
   private choosePreset(index: number) {
+    if (this.tourPicker) {
+      const { editor, cue } = this.tourPicker
+      this.menu(null)
+      if (editor.isConnected && presets[index]) editor.chooseScene(cue, presets[index].name)
+      return
+    }
     const mix = this.lab.crossfader
     if (!mix || !this.mixPicker) return this.load(index)
     mix.choose(this.mixPicker, index)
@@ -965,15 +977,19 @@ export class CascadeLab extends LitElement {
       this.renderRoot
         .querySelector<HTMLButtonElement>('.nozzle[aria-expanded="true"]')
         ?.focus({ preventScroll: true })
+    const picker = this.tourPicker
     if (this.popup === 'presets') {
-      if (this.mixPicker) this.fader?.focusSlider()
+      if (picker) this.tourPicker = undefined
+      else if (this.mixPicker) this.fader?.focusSlider()
       else this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
       this.mixPicker = undefined
     }
     const sameMenu = this.popup === name
     this.popup = sameMenu ? null : name
+    if (this.popup !== 'presets') this.tourPicker = undefined
     if (this.popup === 'presets' || this.popup === 'tours') this.lab.keys.clear()
     this.requestUpdate()
+    if (picker && !this.popup) void this.updateComplete.then(() => picker.editor.focusScene())
     if ((!e || e.detail === 0) && this.popup && (name === 'presets' || name === 'tours')) {
       void this.updateComplete.then(() => {
         if (this.popup !== name) return
@@ -1175,10 +1191,28 @@ export class CascadeLab extends LitElement {
     const panel = await this.showStudio('timeline')
     if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
   }
-  private runDraft = (event: CustomEvent<Tour>) => {
-    const panel = event.currentTarget as StudioWindow
-    panel.folded = true
-    this.playTour(event.detail, event.type === 'present-tour')
+  private draftScene = (event: CustomEvent<{ index: number; scene: string }>) => {
+    const editor = event.currentTarget as TourEditor
+    const { index, scene } = event.detail
+    this.tourPicker = { editor, cue: index, scene: sceneIndex(scene) }
+    this.menu('presets')
+  }
+  private playFromMarker = ({ detail }: CustomEvent<PlayTourAt>) => {
+    const { tour, index, offset } = detail
+    if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
+    this.resetTrack()
+    this.presenting = false
+    this.lab.sim.paused = false
+    this.tour = new TourPlayer(tour)
+    this.jumpToCue(index, offset)
+    this.updateLayout()
+  }
+  private draftPlayback = ({ detail }: CustomEvent<'pause' | 'resume'>) => {
+    if (!this.tour) return
+    if (detail === 'resume' && this.tour.held) this.tour.toggleHold()
+    if (this.lab.sim.paused !== (detail === 'pause')) this.pause()
+    this.lab.invalidate()
+    this.requestUpdate()
   }
   private async showColor() {
     const panel = await this.showStudio('color')
@@ -2084,8 +2118,10 @@ export class CascadeLab extends LitElement {
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${!!this.popup}
-          @play-tour=${this.runDraft} @present-tour=${this.runDraft}>
-          <tour-editor .settings=${lab.settings} .index=${this.index} .player=${this.tour}
+          @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
+          <tour-editor .settings=${lab.settings} .index=${this.index} .player=${this.tour} .paused=${sim.paused}
+            @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
+            @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !this.popup && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
@@ -2116,8 +2152,9 @@ export class CascadeLab extends LitElement {
                     ? html`<preset-browser
                         .preview=${lab.ready ? lab.preview : undefined}
                         @dismiss=${() => this.menu(null)}
-                        .index=${lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index}
-                        .endpoint=${this.mixPicker}
+                        .index=${this.tourPicker?.scene ??
+                          (lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index)}
+                        .endpoint=${this.tourPicker ? this.tourPicker.cue + 1 : this.mixPicker}
                         @choose=${(e: CustomEvent<number>) => this.choosePreset(e.detail)}
                         @mix-with=${(e: CustomEvent<number>) => this.openMix(e.detail)}
                         .options=${this.options}

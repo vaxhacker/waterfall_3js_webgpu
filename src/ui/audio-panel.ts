@@ -26,20 +26,18 @@ const inputs = (Object.keys(defaults) as (keyof Settings)[]).filter(key => !visu
 
 // Only narrow a sample for fields owned exclusively by one strip.
 // Solo switches, shared transport, pitch and scene sensors affect peers.
-// Keep shared instruments together, including all three on the Drone bus.
 const local = new Map<string, TrackId>()
 for (const key of Object.values(deviceKeys('Master'))) local.set(key, 'Master')
 for (const track of [...channelIds, 'Master'] as const) {
   for (const key of Object.values(analogKeys(track))) local.set(key, track)
 }
-for (const instrument of Object.values<InstrumentSpec>(instruments)) {
-  if (!instrument.bus) continue
-  // Brin and City share Drone, and Apollo shares Field. Their voice
-  // dials still belong to the corresponding strip.
-  const strip = `audio${instrument.bus}`
-  const voice = instrument.voice && `audio${instrument.voice}`
-  for (const key of instrument.keys)
-    if (key.startsWith(strip) || (voice && key.startsWith(voice))) local.set(key, instrument.bus)
+for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
+  if (!bus) continue
+  // Rivet owns the older Beat, Pulse and Break names. Strata owns Pad
+  // and PadEnter, while Choir also displays its Drift and Detune.
+  const prefix = bus === 'Drone' ? 'audioPad' : `audio${bus}`
+  for (const key of keys)
+    if (bus === 'Drums' || key.startsWith(prefix)) local.set(key, bus)
 }
 function affected(before: Settings, after: Settings) {
   const tracks = new Set<TrackId>()

@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { apps } from './app-windows.mjs'
 
 // Use one real sound graph in an isolated browser. No input or screen sharing.
-export async function checkSourceWindows(page) {
+export async function checkSourceWindows(page, selector = 'cascade-lab') {
   page.setDefaultTimeout(90000)
-  const root = page.locator('cascade-lab')
+  const root = page.locator(selector)
+  const host = await root.elementHandle()
   const menu = launcher(root)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const app = (name) => root.locator('studio-window#' + name)
@@ -27,7 +28,7 @@ export async function checkSourceWindows(page) {
     await app(name).waitFor()
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
   }
-  await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
+  await page.waitForFunction((app) => !app.lab.dirty, host)
   const pausedEdits = await root.evaluate((app) => {
     const { lab } = app
     const original = lab.settings
@@ -53,17 +54,18 @@ export async function checkSourceWindows(page) {
     ['grains', 'Grains', 'audioGrains'],
     ['falls', 'Falls', 'audioRoar'],
     ['field', 'Field', 'audioField'],
-    ['apollo', 'Field', 'audioApollo'],
-    ['scripture', 'Field', 'audioScripture'],
+    ['apollo', 'Apollo', 'audioApollo'],
+    ['scripture', 'Scripture', 'audioScripture'],
     ['birds', 'Birds', 'audioBirdsong'],
     ['crickets', 'Crickets', 'audioCrickets'],
     ['drone', 'Drone', 'audioPad'],
-    ['brin', 'Drone', 'audioBrin'],
-    ['city', 'Drone', 'audioCity'],
+    ['brin', 'Brin', 'audioBrin'],
+    ['city', 'City', 'audioCity'],
     ['choir', 'Choir', 'audioChoir'],
     ['bells', 'Bells', 'audioBells'],
     ['metal', 'Metal', 'audioNoise'],
     ['drums', 'Drums', 'audioBeat'],
+    ['infinity', 'Infinity', 'audioInfinity'],
     ['agate', 'Rings', 'audioEuclid'],
     ['synth', 'Synth', 'audioSynth'],
     ['carrier', 'Carrier', 'audioCarrier'],
@@ -106,19 +108,11 @@ export async function checkSourceWindows(page) {
   await power.click()
   await close('mixer')
   await button('Resume').click()
-  await page.waitForFunction(
-    () => document.querySelector('cascade-lab').lab.audio.state === 'running',
-    null,
-    { polling: 80 },
-  )
+  await page.waitForFunction((app) => app.lab.audio.state === 'running', host, { polling: 80 })
   function audible(id) {
     return page.waitForFunction(
-      (id) =>
-        document
-          .querySelector('cascade-lab')
-          .lab.audio.meterLevels(id)
-          .some((value) => value > 0.00001),
-      id,
+      ({ host, id }) => host.lab.audio.meterLevels(id).some((value) => value > 0.00001),
+      { host, id },
       { polling: 60 },
     )
   }

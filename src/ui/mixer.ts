@@ -2,7 +2,8 @@ import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type MeterReader } from '../sim/mixer'
+import { repeat } from 'lit/directives/repeat.js'
+import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
 import { resetAnalog } from '../sim/analog-design'
 import { resetReturn } from '../sim/return-design'
 import { resetTape, tapeReturns } from '../sim/tape-design'
@@ -28,7 +29,7 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
-import './mix-strip'
+import { MixStrip, copyParkedLevels } from './mix-strip'
 import './rack-device'
 import './device-power'
 import rackStyles from './styles/app-rack.css'
@@ -41,6 +42,10 @@ const titles:Record<Editor,string>={
 const maker = html`<div class="maker" aria-hidden="true">
   <div class="plate"><company-seal></company-seal><i>${brand.company}</i></div>
 </div>`
+const sourceIds = mixerBuses.map(({ id }) => id)
+const sourceIndex = new Map(sourceIds.map((id, i) => [id, i]))
+const sourceHint = 'Active shows sources above zero and keeps any you select, edit or turn off until you close the mixer. All shows every source.'
+
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
@@ -48,6 +53,7 @@ export class SoundMixer extends AudioPanel {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number },
     scene: {attribute:false}, base:{attribute:false},
+    showAll: { state: true },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -56,6 +62,7 @@ export class SoundMixer extends AudioPanel {
   declare paused?: boolean
   declare sampleRate?: number
   declare scene?: unknown
+  declare showAll: boolean
   declare private track: TrackId
   declare private mapping: Parameter
   declare private restore: Partial<Settings> | undefined
@@ -66,6 +73,9 @@ export class SoundMixer extends AudioPanel {
   private readonly folded = new Set<string>()
   private readonly scrollByTrack = new Map<TrackId,number>()
   private selectionId=0
+  private chooseInitial = true
+  private holdReturn = false
+  private readonly activeSources = new Set<Bus>()
   private readonly bankSize = new ResizeObserver(entries => {
     const entry = entries.find(entry => entry.target === this)
     if (entry && this.width !== entry.contentRect.width) {
@@ -88,7 +98,7 @@ export class SoundMixer extends AudioPanel {
 
   constructor(){
     super()
-    this.track='Falls'
+    this.showAll=false
     this.mapping='audioLevel'
     new PinController(this)
   }
@@ -97,24 +107,62 @@ export class SoundMixer extends AudioPanel {
     super.connectedCallback()
     emit(this,'get-audio',(audio:FallsAudio)=>{this.audio=audio})
     this.addEventListener('tune',this.beforeEdit)
-    if (this.hasUpdated) this.observeBank()
+    if (this.hasUpdated) {
+      this.activeSources.clear()
+      this.chooseInitial = true
+      this.showAll = false
+      this.observeBank()
+      this.requestUpdate()
+    }
   }
 
   override disconnectedCallback(){
     this.bankSize.disconnect()
     this.removeEventListener('tune',this.beforeEdit)
+    this.selectionId++
     super.disconnectedCallback()
+  }
+
+  private retain(track: TrackId) {
+    if (track !== 'Master' && !isReturn(track)) this.activeSources.add(track)
   }
 
   protected override willUpdate(changed:PropertyValues<this>){
     if(changed.has('scene'))this.restore=undefined
+    else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base)
+
+    // Source controls establish membership, independently of dry gain,
+    // mute, solo or transport. A routed level can wake up from zero. Keep
+    // its slot through subsequent silences and append new sources at the end.
+    const s = this.settings
+    const base = this.base ?? s
+    const count = this.activeSources.size
+    for (const { id, sources } of mixerBuses) {
+      if (!this.activeSources.has(id) && sources.some(key => base[key] > 0 || s[key] > 0))
+        this.activeSources.add(id)
+    }
+    if (this.chooseInitial) {
+      this.chooseInitial = false
+      this.track = this.activeSources.values().next().value ?? 'Master'
+    }
+    // A new source slides the returns to the right on phones. Keep the
+    // selected one on screen unless the user already scrolled away.
+    this.holdReturn = !this.showAll && isReturn(this.track) &&
+      count !== this.activeSources.size && !!this.stripPosition()?.visible
+  }
+
+  protected override updated(changed: PropertyValues<this>) {
+    if (changed.has('showAll') || this.holdReturn) this.revealStrip()
   }
 
   // Preset application has one scoped undo. Don't copy a modulated reading
   // into the underlying scene or overwrite unrelated manual edits.
   private readonly beforeEdit=(event:Event)=>{
     const patch=(event as CustomEvent<Partial<Settings>>).detail
-    if(event.composedPath().some(el=>el instanceof HTMLElement && el.localName==='preset-picker')){
+    const path = event.composedPath()
+    const strip = path.find(node => node instanceof MixStrip)
+    if (strip) this.retain(strip.track)
+    if(path.some(el=>el instanceof HTMLElement && el.localName==='preset-picker')){
       const base=this.base??this.settings
       this.restore=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
         .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
@@ -126,18 +174,23 @@ export class SoundMixer extends AudioPanel {
     }
   }
 
-  // A resize can leave the selected strip outside the scrollable bank.
-  // Move just that bank, preserving the device scroll and pinned Master.
-  private revealStrip() {
+  private stripPosition() {
     if (this.track === 'Master') return
     const strip = this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${this.track}"]`)
     // On compact consoles the source group becomes display:contents.
     const row = strip?.parentElement?.clientWidth ? strip.parentElement : strip?.parentElement?.parentElement
-    if (!row || !strip || row.scrollWidth <= row.clientWidth) return
+    if (!row || !strip) return
+    if (row.scrollWidth <= row.clientWidth) return { row, visible: true, offset: 0 }
     const bounds = row.getBoundingClientRect()
     const r = strip.getBoundingClientRect()
-    if (r.left < bounds.left || r.right > bounds.right)
-      row.scrollLeft += r.left - bounds.left + (r.width - bounds.width) / 2
+    const visible = r.left >= bounds.left - 1 && r.right <= bounds.right + 1
+    return { row, visible, offset: r.left - bounds.left + (r.width - bounds.width) / 2 }
+  }
+
+  // Move only the scrolling bank, preserving the device scroll and Master.
+  private revealStrip() {
+    const pos = this.stripPosition()
+    if (pos && !pos.visible) pos.row.scrollLeft += pos.offset
   }
 
   private fold(device:Editor, collapsed:boolean) {
@@ -148,6 +201,8 @@ export class SoundMixer extends AudioPanel {
   }
 
   private async show(track:TrackId,device?:Editor){
+    this.chooseInitial = false
+    this.retain(track)
     const current=this.renderRoot.querySelector('.editor')
     const changing=track!==this.track
     if(changing && current) this.scrollByTrack.set(this.track,current.scrollTop)
@@ -193,7 +248,6 @@ export class SoundMixer extends AudioPanel {
     }
     if (hit.device === 'Source') {
       const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
-      source?.inspect(field)
       await source?.updateComplete
     }
     const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
@@ -245,13 +299,23 @@ export class SoundMixer extends AudioPanel {
         Reset strip</button>
     </div>`
   }
-  private header(){
+  private header(empty: boolean){
     const s=this.settings
     const solo=anySolo(s)||s.audioTapeASolo>=.5||s.audioTapeBSolo>=.5
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
-      <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+      <div class="choices">
+        <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+        <label class="source-filter" data-tip=${sourceHint}>Sources
+          <select aria-label="Mixer sources" aria-description=${sourceHint}
+            @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>
+            <option .selected=${!this.showAll}>Active</option>
+            <option .selected=${this.showAll}>All</option>
+          </select>
+        </label>
+      </div>
       <div class="actions">
+        ${empty ? html`<span class="empty-hint">No active sources</span>` : nothing}
         ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
           aria-description="Clear all source and return solos. Muted channels stay muted."
@@ -320,11 +384,18 @@ export class SoundMixer extends AudioPanel {
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){
-    return html`${this.header()}
+    const sources = this.showAll ? sourceIds : this.activeSources
+    const empty = !this.showAll && !this.activeSources.size
+    return html`${this.header(empty)}
       <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}
         @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
         <div class="channels">
-          <div class="generators">${mixerBuses.map(({id},i)=>this.strip(id,i))}</div>
+          <div class="generators">
+            ${repeat(sources, id => id, id => this.strip(id, sourceIndex.get(id)))}
+            ${empty ? html`<div class="empty">
+              <strong>No active sources</strong><span>Choose All to see every source.</span>
+            </div>` : nothing}
+          </div>
           ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
         </div>
         ${this.strip('Master')}

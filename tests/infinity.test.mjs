@@ -6,21 +6,24 @@ const sources = ['settings','config','infinity-design','infinity-cut','infinity'
   'modulation','strip-catalog','camera','crossfader','dynamics','share','sequencer','pulse-clock']
 const { outputFiles } = await build({
   stdin:{resolveDir:process.cwd(),contents:[
-    ...sources.map(name => "export * from './src/sim/"+name+"'"),
+    ...sources.map(name => `export * from './src/sim/${name}'`),
     "export * from './src/ui/app-directory'","export * from './src/ui/instrument-catalog'",
   ].join('\n')},
   bundle:true,write:false,format:'esm',platform:'node',
 })
-const m=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'))
+const m=await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
-test('Infinity is a separate editor on Drums with three persistent controls', async () => {
+test('Infinity has a dedicated mixer strip and persistent, assignable controls', async () => {
   assert.equal(m.instruments.infinity.title,'∞')
   assert.equal(m.loops.length,2)
   for(const q of ['∞','infinity','big bud','atmospheric drum and bass','downtempo']) {
     assert.ok(m.findApps(q).ids.includes('infinity'),q)
   }
-  assert.deepEqual(m.instrumentsOn('Drums'),['drums','infinity'])
-  assert.ok(m.mixerBuses.find(b=>b.id==='Drums').sources.includes('audioInfinity'))
+  assert.equal(m.instrumentOn('Drums'),'drums')
+  assert.equal(m.instrumentOn('Infinity'),'infinity')
+  assert.equal(m.instruments.infinity.bus,'Infinity')
+  assert.deepEqual(m.mixerBuses.find(b=>b.id==='Infinity').sources,['audioInfinity'])
+  assert.ok(!m.mixerBuses.find(b=>b.id==='Drums').sources.includes('audioInfinity'))
   assert.equal(m.instrumentFor('audioBeat'),'drums')
   const old={...m.preset(0)}
   for(const key of Object.keys(m.infinity.defaults)){
@@ -31,19 +34,37 @@ test('Infinity is a separate editor on Drums with three persistent controls', as
   const plain=m.validateSettings(old)
   assert.equal(plain.audioInfinity,0)
   assert.equal(plain.audioInfinitySpeed,1)
-  let selected={...plain,audioInfinity:64,audioInfinityLoop:1,audioInfinitySpeed:2,audioBeat:17}
+  assert.equal(plain.audioInfinityStart,0)
+  assert.equal(plain.audioInfinitySoften,0)
+  let selected={...plain,audioInfinity:64,audioInfinityLoop:1,audioInfinitySpeed:2,
+    audioInfinityStart:31,audioInfinitySoften:80,audioBeat:17}
   selected={...selected,...m.editMapping(selected,{key:'audioInfinity',bit:4,amount:.37})}
+  selected={...selected,...m.editMapping(selected,{key:'audioInfinityStart',bit:16,amount:.54})}
   const rig=new m.CameraRig(),sim=new m.Simulation()
   const saved=m.sceneJSON(selected,rig,sim,0)
   const share=await m.shareURL(saved,'https://example.org/')
   const slots=new m.Crossfader({index:0,settings:selected})
+  slots.seek(1)
+  slots.edit({...slots.active.settings,audioInfinity:36,audioInfinityStart:12,audioInfinitySoften:21})
+  const pair=m.Crossfader.restore(slots.serialize())
+  assert.equal(pair.frame().settings.audioInfinityStart,12)
+  assert.equal(pair.frame().settings.audioInfinitySoften,21)
+  pair.seek(.4)
+  pair.stop()
+  const hold=pair.frame().settings.audioInfinityStart
+  pair.advance(3)
+  assert.equal(pair.frame().settings.audioInfinityStart,hold)
+  pair.seek(0)
   for(const copy of [m.restoreScene(saved,rig,sim).settings,
     m.restoreScene(await m.readShare(new URL(share).hash),rig,sim).settings,
-    m.Crossfader.restore(slots.serialize()).slot('A').settings]){
+    pair.frame().settings]){
     for(const key of ['audioBeat',...Object.keys(m.infinity.defaults)]) assert.equal(copy[key],selected[key])
     assert.equal(copy.routes.audioInfinity,4)
+    assert.equal(copy.routes.audioInfinityStart,16)
   }
   assert.throws(()=>m.validateSettings({...plain,audioInfinityLoop:2}))
+  assert.throws(()=>m.validateSettings({...plain,audioInfinityStart:32}))
+  assert.throws(()=>m.validateSettings({...plain,audioInfinitySoften:101}))
 })
 
 test('Infinity gallery side is searchable, editable and four phrases long per cue',()=>{
@@ -77,14 +98,82 @@ test('Infinity playback and display agree through clock jumps, tempo changes and
     const check=p=>{
       if(rate===.5&&p.step%2) return
       const tick=clock.at(p.swung)
-      const difference=Math.abs(m.loopPosition(tick,p.swing,speed)-p.step*rate%32)
-      assert.ok(Math.min(difference,32-difference)<1e-6)
+      for (const start of [0, 1, 13.7, 31]) {
+        const difference=Math.abs(m.loopPosition(tick,p.swing,speed,start)-(Math.round(start)+p.step*rate)%32)
+        assert.ok(Math.min(difference,32-difference)<1e-6)
+      }
     }
     clock.resume(0,.008)
     for(const [time,tempo,swing] of [[0,82,30],[.22,174,5],[.4,123,25],[100.76,195,15]])
       clock.schedule(time,time+.228,15/tempo,swing,check)
     assert.ok(clock.points.length<=6)
   }
+})
+
+test('fast Start edits keep one future hit per cut and leave sounding tails alone', () => {
+  const pending = new Map()
+  let sources = 0, buffers = 0, heard = 0
+  const clock = new m.PulseClock()
+  const ctx = {
+    currentTime: 0, sampleRate: 48000,
+    createBuffer(_, n, rate) {
+      buffers++
+      const channels = []
+      return { duration: n / rate, channels, getChannelData: ear => ({ set(data) { channels[ear] = data } }) }
+    },
+    createBufferSource() {
+      sources++
+      return {
+        connect() {},
+        start(time, offset) {
+          assert.equal(offset, 0)
+          assert.ok(!pending.has(time), 'a queued cut would play twice')
+          this.time = time
+          pending.set(time, this)
+        },
+        stop() {
+          assert.ok(this.time > ctx.currentTime + 128 / ctx.sampleRate)
+          assert.equal(pending.get(this.time), this)
+          pending.delete(this.time)
+        },
+      }
+    },
+  }
+  const deck = m.createInfinity({ctx, gain: () => ({ gain: {}, connect() {} }), track: n => n, set() {}}, {}, clock)
+  const s = {...m.infinity.defaults, audioInfinity: 70, audioInfinitySpeed: 2}
+  clock.resume(0, .008)
+  for (let frame = 0; frame < 1800; frame++) {
+    const now = frame / 60
+    ctx.currentTime = now
+    for (const [time] of pending) if (time <= now) {
+      const expected = .008 + heard++ * .0375
+      assert.ok(Math.abs(expected - time) < 1e-8)
+      pending.delete(time)
+    }
+    s.audioInfinityStart = (frame * 7) % 32
+    if (frame % 3 === 0) clock.schedule(now, now + .228, .075, 0, () => {})
+    deck.update(s)
+    deck.schedule()
+    assert.ok(pending.size <= 8)
+    for (const [time, hit] of pending) {
+      if (time <= now + 128 / ctx.sampleRate) continue
+      const step = Math.round((time - .008) / .0375)
+      assert.equal(hit.buffer.channels[0], m.loopCut(0, (step + s.audioInfinityStart) % 32).left)
+    }
+    const count = sources
+    deck.update(s)
+    deck.schedule()
+    assert.equal(sources, count)
+  }
+  assert.equal(heard, 800)
+  assert.equal(buffers, 32)
+  deck.stop()
+  const count = sources
+  for (let i = 0; i < 120; i++) {
+    deck.update({ ...s, audioInfinity: 0, audioInfinityStart: i % 32 })
+    deck.schedule()
+  }
+  assert.equal(sources, count)
 })
 
 test('a late Infinity deck catches the shared downbeat at the right sample of its first cut', () => {
@@ -103,7 +192,7 @@ test('a late Infinity deck catches the shared downbeat at the right sample of it
       assert.ok(Math.abs(origin - boundary) < 1e-9)
       const starts = []
       const ctx = {
-        currentTime: now,
+        currentTime: now, sampleRate: 48000,
         createBuffer: (_, n, rate) => ({ duration: n / rate, getChannelData: () => new Float32Array(n) }),
         createBufferSource: () => ({ connect() {}, start(at, offset) { starts.push({ at, offset }) } }),
       }

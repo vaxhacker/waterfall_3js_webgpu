@@ -29,13 +29,7 @@ export function voiceBuilders() {
     Scripture: scriptureVoice(),
   } satisfies Record<VoiceId, VoiceBuilder>
 }
-type Inputs = Readonly<Record<Exclude<VoiceId, 'Brin' | 'City' | 'Apollo' | 'Scripture'> | 'Drone' | 'Field', AudioNode>>
-
-function channel(id: VoiceId) {
-  if (id === 'Brin' || id === 'City') return 'Drone'
-  if (id === 'Apollo' || id === 'Scripture') return 'Field'
-  return id
-}
+type Inputs = Readonly<Record<VoiceId, AudioNode>>
 
 /** One collection per deck. All time comes from the same audio clock as
  * drums and grain pulses. Closing, folding or moving a view has no effect. */
@@ -69,7 +63,7 @@ export function createVoiceRack(
       if (s[level] > 0) {
         slot.quietSince = Infinity
         if (!voice) {
-          voice = factories[id](nodes, inputs[channel(id)], clock)
+          voice = factories[id](nodes, inputs[id], clock)
           live.set(id, voice)
         }
       } else if (voice) {

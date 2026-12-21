@@ -14,7 +14,7 @@ export const apolloReels = apolloTapes.slice(0, genesisReel)
 
 export const apollo = defineDials({
   audioApollo: [0, 'APOLLO level', 0, 100, 1, '%',
-    'Blend the Apollo receiver into Recording alongside the field recorder. Raise Level with Master audio on to hear the archive.'],
+    'Send the mission receiver to the APOLLO strip. Raise Level with Master audio on to hear the archive.'],
   audioApolloGenesis: [0, 'APOLLO mission', 0, 1, 1, '',
     'Switch between twelve Apollo 11 reels and the Apollo 8 Christmas Eve reading. Keeps the receiver effects. Use the Apollo 8 · Genesis preset for clean playback.'],
   audioApolloReel: [0, 'APOLLO starting reel', 0, apolloReels.length - 1, 1, '',

@@ -1,10 +1,11 @@
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { channels, controls, shapes, type Channel, type LfoKey, type Settings } from '../sim/settings'
+import { channels, controls, type Channel, type LfoKey, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { type Field, lfoColors, SettingsPanel } from './fields'
-import { icon } from './icons'
+import { waveformChoices } from './waveform-choices'
+import './face-picker'
 import { scope, envelopeScreen } from './lfo-scope'
 import './lfo-patch'
 import { revealSetting } from './reveal'
@@ -95,12 +96,9 @@ export class LfoRack extends SettingsPanel {
     const name = 'LFO ' + id + ' · Waveform'
     return html`<header>
       <b aria-hidden="true">${id}</b>
-      <label>
-        <select data-setting=${key} aria-label=${name} aria-description=${advice[key]}
-          @change=${(event: Event) => this.tune({ [key]: (event.target as HTMLSelectElement).value })}>
-          ${shapes.map(shape => html`<option .selected=${this.settings[key] === shape}>${shape}</option>`)}
-        </select>${icon('down', 14)}
-      </label>
+      <face-picker oscillator .setting=${key} .label=${name} .hint=${advice[key]}
+        .value=${this.settings[key]} .options=${waveformChoices(id)}
+        @choose=${(event: CustomEvent<Settings['shapeA']>) => this.tune({ [key]: event.detail })}></face-picker>
       ${this.pin(key, name)}
     </header>`
   }

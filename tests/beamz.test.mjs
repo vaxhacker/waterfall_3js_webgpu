@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
-test('Beamz owns installed fixtures, Orrery owns celestial light and shafts', () => {
+test('Beamz owns installed fixtures, SunO))) owns sunlight, Orrery owns celestial positions', () => {
   const keys = m.instruments.beamz.keys
   assert.equal(new Set(keys).size, 3 * 17 + 12 + 5 + 4)
   for (const key of keys) {
@@ -10,7 +10,10 @@ test('Beamz owns installed fixtures, Orrery owns celestial light and shafts', ()
     assert.equal(m.instrumentEntry(key, m.defaults).focus, key)
     assert.ok(m.assignable(key), key)
   }
-  for (const key of ['moon', 'sunlight', 'moonLight', 'sun', 'elevation', 'shafts', 'moonShafts', 'shadowFloor', 'ambient', 'starlight', 'penumbra']) assert.equal(m.instrumentFor(key), 'orrery', key)
+  for (const key of ['moon', 'moonLight', 'sun', 'elevation', 'sunRadius', 'moonShafts'])
+    assert.equal(m.instrumentFor(key), 'orrery', key)
+  for (const key of ['sky', 'sunlight', 'shafts', 'shadows', 'shadowFloor', 'ambient', 'starlight', 'penumbra'])
+    assert.equal(m.instrumentFor(key), 'suno', key)
   assert.equal(m.instrumentFor('backdrop'), 'skybox')
   for (const key of ['lensMm', 'flare', 'bloom']) assert.notEqual(m.instrumentFor(key), 'beamz')
 })

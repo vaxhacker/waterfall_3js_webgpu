@@ -15,7 +15,7 @@ import { orreryKeys } from './sky-bodies'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
-import { skyboxEntry, skyboxKeys } from '../sim/skybox-programs'
+import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
@@ -76,6 +76,7 @@ export const instruments = {
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
+  suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -93,8 +94,8 @@ export const instruments = {
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
-  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Drone', voice: 'Brin', keys: Object.keys(brin.controls) },
-  city: { title: '2815', group: 'Sound', bus: 'Drone', voice: 'City', keys: Object.keys(city.controls) },
+  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
+  city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -103,8 +104,8 @@ export const instruments = {
   chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
-  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Field', voice: 'Apollo', keys: Object.keys(apollo.controls) },
-  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Field', voice: 'Scripture', keys: Object.keys(scripture.controls) },
+  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
+  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: Object.keys(scripture.controls) },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
@@ -112,7 +113,7 @@ export const instruments = {
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
-  infinity: {title:'∞', group:'Sound', bus:'Drums', keys:Object.keys(infinity.controls)},
+  infinity: {title:'∞', group:'Sound', bus:'Infinity', keys:Object.keys(infinity.controls)},
   agate: {
     title: 'Agate',
     group: 'Sound',
@@ -146,21 +147,28 @@ export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
 const owners = new Map<Field, InstrumentId>()
-const sources = new Map<Bus, InstrumentId[]>()
+const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {
   const spec: InstrumentSpec = instruments[id]
   for (const key of spec.keys) owners.set(key as Field, id)
-  if (spec.bus) sources.set(spec.bus, [...(sources.get(spec.bus) ?? []), id])
+  if (spec.bus) sources.set(spec.bus, id)
 }
 export const instrumentFor = (key: Field, s?: Settings) =>
   key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter' : owners.get(key)
-export const instrumentsOn = (bus: Bus): readonly InstrumentId[] => sources.get(bus) ?? []
-export const instrumentOn = (bus: Bus) => instrumentsOn(bus)[0]
+export const instrumentOn = (bus: Bus) => sources.get(bus)
 
 const delayDials: readonly Field[] = [
   'audioScriptureWidth','audioScriptureLeft','audioScriptureRight','audioScriptureDuck',
   'audioScriptureFeedback','audioScriptureAttack','audioScriptureRelease',
 ]
+export function scriptureTimingIdle(key: Field, s: Settings) {
+  const mode = Math.round(s.audioScriptureMode)
+  if (mode && (key === 'audioScriptureJitter' || key === 'audioScriptureGap' || key === 'audioScriptureSpread'))
+    return 'Select Continuous playback to use this stored setting.'
+  if (mode === 2 && key === 'audioScriptureLead')
+    return 'On cue plays immediately. Start delay applies to Continuous and Once.'
+}
+
 export function scriptureDelayIdle(s: Settings) {
   return s.audioScriptureWet || s.routes.audioScriptureWet
     ? undefined : 'Raise Echo level to enable the delay.'
@@ -169,6 +177,10 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (key === 'worksCrest' && !s.worksSpill && !s.routes.worksSpill)
+    return { focus: 'worksSpill', hint: 'Raise Spillway width to set the crest.' }
+  const reason = scriptureTimingIdle(key, s)
+  if (reason) return { focus: 'audioScriptureMode', hint: reason }
   if (delayDials.includes(key)) {
     const hint = scriptureDelayIdle(s)
     if (hint) return { focus: 'audioScriptureWet', hint }

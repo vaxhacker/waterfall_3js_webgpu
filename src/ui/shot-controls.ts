@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { shotFields, shots, shotTargets, type ShotKey, type ShotMove } from '../sim/shot'
 import { foundation } from './foundation'
 import { rangeField } from './range-field'
@@ -23,7 +24,8 @@ const recipes = (Object.keys(shots) as (keyof typeof shots)[]).map((name) => ({
 }))
 const keys = Object.keys(shotFields) as ShotKey[]
 export class ShotControls extends LitElement {
-  static override properties = { move: { attribute: false }, hold: { type: Number } }
+  static override properties = { move: { attribute: false }, hold: { type: Number }, cue: { type: Number } }
+  declare cue: number
   declare move: ShotMove | undefined
   declare hold: number
   static override styles = [...foundation, controls, styles]
@@ -48,17 +50,18 @@ export class ShotControls extends LitElement {
   }
   protected override render() {
     const shot = this.move
-    return html`<details>
-      <summary>Camera move${shot ? ' · ' + shot.target : ''}</summary>
-      <preset-picker subject="Camera moves" .recipes=${recipes} .settings=${shot}
+    return html`<details ?data-move=${!!shot}>
+      <summary>Camera move<span>${shot ? shot.target : 'Off'}</span></summary>
+      ${keyed(this.cue, html`<preset-picker compact instant subject="Camera moves" .recipes=${recipes} .settings=${shot}
         @tune=${(e: CustomEvent<ShotMove>) => {
           e.stopPropagation()
           emit(this, 'edit-shot', e.detail)
-        }}></preset-picker>
+        }}></preset-picker>`)}
       ${
         shot
           ? html`
-        <small>${this.hold ? 'Moves during the hold. You can still steer.' : 'Give this shot a hold to see the move.'}</small>
+        ${this.hold ? nothing : html`<small>Give this shot a hold to see the move.</small>`}
+        <div class="aim">
         <label data-tip="Follow a point on the water or keep the scene’s aim.">Aim at
           <select aria-label="Move target" @change=${(e: Event) => {
             const target = (e.currentTarget as HTMLSelectElement).value as ShotMove['target']
@@ -67,12 +70,13 @@ export class ShotControls extends LitElement {
             ${shotTargets.map((name) => html`<option .selected=${shot.target === name}>${name}</option>`)}
           </select>
         </label>
+        <button aria-label="Remove camera move" data-tip="Keep the camera path set by the scene itself." @click=${() => emit(this, 'edit-shot', null)}>Remove</button>
+        </div>
         ${keys.map((k) => this.field(shot, k))}
-        <button aria-description="Keep the camera path set by the scene itself." @click=${() => emit(this, 'edit-shot', null)}>Remove camera move</button>
       `
           : nothing
       }
-    </details>`
+    </details><slot></slot>`
   }
 }
 customElements.define('shot-controls', ShotControls)

@@ -94,5 +94,85 @@
   "rivers": {
     "text": "All the rivers run into the sea, yet the sea is not full.",
     "starts": [0.05, 0.19, 0.26, 0.59, 0.76, 0.98, 1.06, 1.37, 1.58, 1.65, 2.08, 2.26, 2.50]
+  },
+  "god-said": {
+    "text": "And God said, Let there be light. And there was light.",
+    "starts": [0.04, 0.26, 0.60, 1.64, 2.04, 2.18, 2.33, 3.49, 3.95, 4.38, 4.76]
+  },
+  "one-place": {
+    "text": "Let the waters under the heaven be gathered together unto one place.",
+    "starts": [0.07, 0.36, 0.43, 0.90, 1.11, 1.23, 1.50, 1.63, 2.18, 2.76, 3.23, 3.72]
+  },
+  "dry-land": {
+    "text": "And let the dry land appear. And it was so.",
+    "starts": [0.09, 0.30, 0.66, 0.76, 1.22, 1.71, 3.45, 3.78, 4.02, 4.38]
+  },
+  "seas": {
+    "text": "And the gathering together of the waters called he Seas.",
+    "starts": [0.04, 0.26, 0.36, 0.82, 1.29, 1.35, 1.41, 2.06, 2.49, 3.26]
+  },
+  "very-good": {
+    "text": "And God saw every thing that he had made, and, behold, it was very good.",
+    "starts": [0.04, 0.21, 0.46, 0.74, 1.00, 1.24, 1.42, 1.51, 1.77, 2.78, 3.12, 3.60, 3.78, 4.08, 4.46]
+  },
+  "heavens": {
+    "text": "Thus the heavens and the earth were finished, and all the host of them.",
+    "starts": [0.04, 0.52, 0.63, 1.08, 1.18, 1.32, 1.58, 1.73, 2.77, 2.95, 3.26, 3.34, 3.87, 4.01]
+  },
+  "dust": {
+    "text": "And the LORD God formed man of the dust of the ground.",
+    "starts": [0.04, 0.26, 0.34, 0.78, 1.10, 1.79, 2.53, 2.65, 2.83, 3.26, 3.34, 3.42]
+  },
+  "eden": {
+    "text": "And the LORD God planted a garden eastward in Eden.",
+    "starts": [0.04, 0.16, 0.22, 0.58, 0.89, 1.55, 1.67, 2.76, 3.55, 3.73]
+  },
+  "forty-nights": {
+    "text": "And the rain was upon the earth forty days and forty nights.",
+    "starts": [0.07, 0.23, 0.30, 0.66, 0.86, 1.19, 1.30, 1.85, 2.20, 2.79, 3.02, 3.49]
+  },
+  "prevailed": {
+    "text": "And the waters prevailed, and were increased greatly upon the earth.",
+    "starts": [0.04, 0.14, 0.21, 0.96, 2.24, 2.41, 2.61, 3.39, 3.99, 4.41, 4.51]
+  },
+  "high-hills": {
+    "text": "And all the high hills, that were under the whole heaven, were covered.",
+    "starts": [0.04, 0.20, 0.41, 0.48, 0.89, 1.49, 1.70, 1.85, 2.09, 2.23, 2.74, 3.64, 3.72]
+  },
+  "wind": {
+    "text": "And God made a wind to pass over the earth, and the waters asswaged.",
+    "starts": [0.04, 0.24, 0.63, 0.93, 1.04, 1.74, 1.88, 2.44, 2.67, 2.88, 3.86, 4.03, 4.11, 4.97]
+  },
+  "orion": {
+    "text": "Seek him that maketh the seven stars and Orion.",
+    "starts": [0.04, 0.50, 1.04, 1.31, 1.92, 2.03, 2.42, 3.64, 3.82]
+  },
+  "silence": {
+    "text": "Therefore the prudent shall keep silence in that time, for it is an evil time.",
+    "starts": [0.04, 0.36, 0.48, 0.91, 1.18, 1.43, 2.09, 2.24, 2.65, 3.66, 3.81, 3.94, 4.10, 4.21, 4.69]
+  },
+  "mighty-stream": {
+    "text": "But let judgment run down as waters, and righteousness as a mighty stream.",
+    "starts": [0.04, 0.22, 0.52, 1.14, 1.36, 1.83, 1.97, 3.23, 3.55, 4.27, 4.37, 4.46, 4.94]
+  },
+  "tremble": {
+    "text": "Shall not the land tremble for this, and every one mourn that dwelleth therein?",
+    "starts": [0.04, 0.30, 0.60, 0.67, 1.04, 1.49, 1.67, 2.34, 2.49, 2.79, 3.05, 3.55, 3.70, 4.21]
+  },
+  "clear-day": {
+    "text": "That I will cause the sun to go down at noon, and I will darken the earth in the clear day.",
+    "starts": [0.04, 0.14, 0.23, 0.37, 0.78, 0.86, 1.18, 1.31, 1.52, 1.91, 2.06, 2.90, 3.03, 3.14, 3.35, 3.76, 4.01, 4.35, 4.54, 4.61, 5.01]
+  },
+  "cast-down": {
+    "text": "Why art thou cast down, O my soul? And why art thou disquieted in me?",
+    "starts": [0.04, 0.32, 0.53, 0.81, 1.41, 2.01, 2.18, 2.36, 3.33, 3.46, 3.72, 3.96, 4.25, 5.04, 5.28]
+  },
+  "thy-light": {
+    "text": "O send out thy light and thy truth. Let them lead me.",
+    "starts": [0.04, 0.17, 0.52, 0.73, 0.96, 1.48, 1.65, 1.84, 2.86, 3.10, 3.31, 3.64]
+  },
+  "season": {
+    "text": "To every thing there is a season, and a time to every purpose under the heaven.",
+    "starts": [0.04, 0.21, 0.45, 0.73, 0.98, 1.13, 1.16, 3.18, 3.27, 3.32, 3.91, 4.06, 4.36, 4.74, 4.96, 5.04]
   }
 }

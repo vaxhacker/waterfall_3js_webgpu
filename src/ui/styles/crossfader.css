@@ -294,6 +294,17 @@ p {
 @container style(--desk-style: light) {
   section { --side-b: #773803; }
 }
+/* Keep both timing sliders usable in the last single-row layout. Use
+   a narrower pattern diagram and smaller gaps to make space. */
+@container (704px < width < 760px) {
+  .loop-strip {
+    grid-template-columns: minmax(270px, 1.2fr) minmax(0, 1fr) minmax(0, 0.75fr);
+    column-gap: 8px;
+    --diagram: 28px;
+    --caption: 34px;
+  }
+  .timing label { gap: 4px; }
+}
 @container (max-width: 704px) {
   section {
     grid-template-columns: 21% minmax(0, 1fr) 21%;

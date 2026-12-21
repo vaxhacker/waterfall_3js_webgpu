@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Capture each production Drone inlet before mixer latency or shared tails.
+// Capture the Strata and Brïn Éo inlets before mixer latency or shared tails.
 // Markers are on the audio clock. No live speaker, microphone or GPU is used.
 export async function checkBarEntry(page, source) {
   const report = await page.evaluate(async source => {
@@ -22,7 +22,7 @@ export async function checkBarEntry(page, source) {
       const pair = ['Strata', 'Brin'].map((id, i) => {
         const studio = createStudio(ctx, ctx.createGain())
         const split = ctx.createChannelSplitter(2)
-        studio.inputs.Drone.connect(split)
+        studio.inputs[id === 'Strata' ? 'Drone' : 'Brin'].connect(split)
         for (let ear = 0; ear < 2; ear++) split.connect(merger, ear, i * 2 + ear)
         studio.update(1, 1, scene, 0)
         return { id, studio, key: i ? 'audioBrin' : 'audioPad', score: scene }

@@ -11,7 +11,7 @@ export interface ScriptureFrame extends VoiceReading {
   duration: number
   rate: number
   pan: number
-  status: 'loading' | 'speaking' | 'gap' | 'retry'
+  status: 'loading' | 'speaking' | 'gap' | 'retry' | 'waiting' | 'done' | 'delay'
   wait: number
   samples: Float32Array
   peak: number
@@ -26,8 +26,16 @@ interface Phrase {
   scatter: number
   swing: number
 }
-type Cue = { phrase: Phrase; offset: number; delay: number }
-type Peer = { cut: number; collection: number; join: () => Cue }
+type Cue = {
+  phrase: Phrase
+  offset: number
+  delay: number
+  /** No finite deadline means nothing should be scheduled or fetched. */
+  idle?: 'waiting' | 'done'
+  gap?: boolean
+  lead?: number
+}
+type Peer = { cut: number; collection: number; mode: number; lead: number; join: () => Cue }
 type Playing = { source: AudioBufferSourceNode; gain: AudioParam; pan: AudioParam }
 interface Run {
   phrase: Phrase
@@ -138,13 +146,15 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
     let active: Run | undefined
     let queued: Run | undefined
     let opening = 0
+    let openingGap = false
     let next: Cue
     let rate = 1
     let pause = 0
     let lastTime = -1
     let closed = false
     let paused: Cue | undefined
-    const peer: Peer = { cut: -1, collection: -1, join }
+    let high = false
+    const peer: Peer = { cut: -1, collection: -1, mode: 0, lead: 0, join }
     let pool = scripturePool(0)
 
     function advance(now: number) {
@@ -155,15 +165,17 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
       }
     }
     function due() {
+      if (next.idle) return Infinity
       return active ? active.until + pause : opening
     }
     function resume(now: number): Cue {
       const run = queued && now >= queued.at ? queued : active
       if (run && now < run.until) return {
-        phrase: run.phrase, offset: position(run, now), delay: Math.max(0, run.at - now),
+        phrase: run.phrase, offset: position(run, now), delay: Math.max(0, run.at - now), gap: openingGap,
       }
-      if (queued && now < queued.at) return { phrase: queued.phrase, offset: 0, delay: queued.at - now }
-      return { ...next, delay: Math.max(0, (run ? run.until + phraseGap(settings, run.phrase.swing) : opening) - now) }
+      if (next.idle) return next
+      if (queued && now < queued.at) return { phrase: queued.phrase, offset: 0, delay: queued.at - now, gap: true }
+      return { ...next, gap: !!run || openingGap, delay: Math.max(0, (run ? run.until + phraseGap(settings, run.phrase.swing) : opening) - now) }
     }
     function join() {
       const now = ctx.currentTime
@@ -197,10 +209,23 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
     function select(index: number) {
       return cue(phrase(index, Math.floor(random() * 4294967296), true))
     }
+    function automatic() {
+      const first = select(pool.includes(peer.cut) ? peer.cut : pool[0] ?? 0)
+      if (peer.mode === 2) first.idle = 'waiting'
+      else first.delay = first.lead = peer.lead
+      return first
+    }
+
+    function following(last: Phrase): Cue {
+      if (!peer.mode) return cue(nextPhrase(pool, last))
+      return { ...cue(last), idle: peer.mode === 2 ? 'waiting' : 'done' }
+    }
+
     function start(first: Cue) {
       cancel()
       next = first
       opening = ctx.currentTime + first.delay
+      openingGap = !!first.gap
       schedule()
     }
     function load() {
@@ -218,7 +243,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
     function schedule(now = ctx.currentTime + .008, horizon = now + .14) {
       if (closed || !peers.has(peer)) return
       advance(ctx.currentTime)
-      if (queued) return
+      if (queued || next.idle) return
       const at = due()
       if (at > horizon + 1.5 || retry > now) return
       if (!request || retry) return load()
@@ -229,7 +254,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         active = run
         pause = phraseGap(settings, run.phrase.swing)
       }
-      next = cue(nextPhrase(pool, run.phrase))
+      next = following(run.phrase)
       release()
       delay.update(settings, active, queued, true)
     }
@@ -249,35 +274,60 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         const cut = Math.round(s.audioScriptureCut)
         const collection = Math.round(s.audioScriptureCollection)
         const speed = 2 ** (s.audioScripturePitch / 12)
-        const changed = cut !== peer.cut || collection !== peer.collection || sceneTime < lastTime
+        const mode = Math.round(s.audioScriptureMode)
+        const modeChanged = mode !== peer.mode
+        const seek = sceneTime < lastTime
+        const fire = s.audioScriptureCue >= 50 && (!high || seek)
+        high = s.audioScriptureCue >= 50
+        const changed = cut !== peer.cut || collection !== peer.collection
+        peer.mode = mode
+        peer.lead = s.audioScriptureLead
         lastTime = sceneTime
         nodes.set(output.gain, s.audioScripture * .0075, .012)
         const running = peers.has(peer)
-        if (!running || changed) {
+        if (changed) {
           pool = scripturePool(collection, cut)
           peer.cut = cut
           peer.collection = collection
-          rate = speed
-          let first = changed ? undefined : paused
+        }
+        const pitch = speed !== rate
+        rate = speed
+        const busy = active && active.at <= now && now < active.until
+        // A mapped trigger never swallows the end of a sentence. Continuous
+        // playback keeps its original seek-on-selection behaviour. In On cue,
+        // scrolling the library changes only what the next trigger will play.
+        const launch = fire && !busy
+        const choose = changed && !(mode === 2 && busy)
+        if (!running || seek || choose || launch || (modeChanged && !busy)) {
+          let first = changed || seek || modeChanged ? undefined : paused
           if (!running && !first) {
-            for (const other of peers) if (other.cut === cut && other.collection === collection) {
+            for (const other of peers) if (other.cut === cut && other.collection === collection
+              && other.mode === mode && other.lead === peer.lead) {
               first = other.join()
               break
             }
           }
           paused = undefined
           peers.add(peer)
-          start(first ?? select(pool.includes(cut) ? cut : pool[0] ?? 0))
+          if (launch) start(select(pool.includes(cut) ? cut : pool[0] ?? 0))
+          else start(first ?? automatic())
           return
         }
-        const pitch = speed !== rate
-        rate = speed
+        if (!active && next.lead !== undefined && next.lead !== peer.lead) {
+          opening += peer.lead - next.lead
+          next.lead = peer.lead
+          schedule()
+        }
         const gap = active ? phraseGap(s, active.phrase.swing) : 0
-        const move = !!queued && (pitch || gap !== pause)
+        const move = !!queued && (pitch || gap !== pause || modeChanged)
         if (move && queued) {
           stop(queued, now)
           next = cue(queued.phrase)
           queued = undefined
+        }
+        if (modeChanged && active) {
+          release()
+          next = following(active.phrase)
         }
         pause = gap
         if (pitch && active) retime(active, now, rate)
@@ -309,15 +359,18 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         const cut = phrase.cut
         const duration = scriptureCuts[cut]?.seconds ?? 0
         const live = active && time >= active.at && time < active.until
+        const delayed = active ? time < active.at : !next.idle && time < opening
         const wait = retry ? Math.max(0, retry - time)
-          : live || (active && time < active.at) ? 0 : Math.max(0, (queued?.at ?? due()) - time)
+          : delayed ? (active?.at ?? opening) - time
+          : live || next.idle ? 0 : Math.max(0, (queued?.at ?? due()) - time)
         return {
           cut, next: queued?.phrase.cut ?? next.phrase.cut, time, rate, duration,
           position: active ? Math.min(duration, position(active, time)) : next.offset,
           pan: phrasePan(settings, phrase.scatter), wait, samples, peak,
           bloom: delay.bloom(active, time),
           ...(active && { elapsed: time - active.until }),
-          status: live ? 'speaking' : retry ? 'retry' : wait ? 'gap' : 'loading',
+          status: live ? 'speaking' : retry ? 'retry' : delayed ? (openingGap ? 'gap' : 'delay')
+            : next.idle ?? (wait ? 'gap' : 'loading'),
         }
       },
       silence,

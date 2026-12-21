@@ -92,10 +92,15 @@ export function savedTours(): Tour[] {
   }
 }
 type Run = 'play-tour' | 'present-tour'
-export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void) {
+export type PlayTourAt = SelectCue & { tour: Tour }
+type Transport = 'pause' | 'resume'
+export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void, transport?: Transport) {
+  const pause = transport === 'pause'
+  const label = pause ? 'Pause tour' : transport === 'resume' ? 'Resume tour' : 'Play tour'
   return html`<div class="actions">
-    <button class="play" @click=${() => run('play-tour')} aria-description="Play this tour with its own timing and transitions.">
-      ${icon('play', 14)}Play tour
+    <button class="play" @click=${() => run('play-tour')}
+      aria-description=${transport ? label + ' in place.' : 'Play this tour with its own timing and transitions.'}>
+      ${icon(pause ? 'pause' : 'play', 14)}${label}
     </button>
     <button @click=${() => run('present-tour')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
       ${icon('slideshow', 17)}Present
@@ -132,7 +137,7 @@ export class TourEditor extends LitElement {
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, playing: { type: Boolean },
-    preview: { type: Boolean },
+    preview: { type: Boolean }, paused: { type: Boolean }, inspecting: { state: true },
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
@@ -145,6 +150,8 @@ export class TourEditor extends LitElement {
   declare player?: TourPlayer
   declare playing?: boolean
   declare preview?: boolean
+  declare paused?: boolean
+  declare private inspecting: boolean
   private timing!: TourTiming
   private source: Tour | undefined
   private linked: Tour | undefined
@@ -158,6 +165,7 @@ export class TourEditor extends LitElement {
 
   constructor() {
     super()
+    this.inspecting = false
     this.activeCue = this.offset = this.index = 0
     this.message = ''
     this.json = null
@@ -185,7 +193,8 @@ export class TourEditor extends LitElement {
       const active = this.player?.tour
       if (this.linked !== active) {
         this.linked = active
-        this.linkedDraft = active && this.draft === this.source && sameTour(this.draft, active) ? this.draft : undefined
+        this.linkedDraft = active && (this.draft === this.source || this.draft === this.linkedDraft)
+          && sameTour(this.draft, active) ? this.draft : undefined
       }
     }
   }
@@ -201,6 +210,7 @@ export class TourEditor extends LitElement {
     this.source = this.draft
     this.linked = this.player?.tour
     this.linkedDraft = this.linked && sameTour(tour, this.linked) ? this.draft : undefined
+    this.inspecting = false
     this.json = null
   }
   private state(): Revision {
@@ -253,8 +263,17 @@ export class TourEditor extends LitElement {
     this.write(structuredClone(tour))
   }
   private select({ index, offset }: SelectCue) {
+    this.inspecting = true
     this.activeCue = index
     this.offset = offset
+  }
+  private get linkedPlayer() {
+    return this.player?.tour === this.linked && this.draft === this.linkedDraft ? this.player : undefined
+  }
+  private get transport(): Transport | undefined {
+    if (!this.linkedPlayer) return undefined
+    if (this.playing && !this.paused) return 'pause'
+    return this.inspecting ? undefined : 'resume'
   }
   private get interval() {
     const interval = this.timing.intervals[this.activeCue]
@@ -283,6 +302,15 @@ export class TourEditor extends LitElement {
     cues[this.activeCue] = { ...rest, scene: name }
     this.updateDraft({ cues })
   }
+  focusScene() {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('.scene-name')?.focus({ preventScroll: true }))
+  }
+  chooseScene(index: number, name: string) {
+    if (!Number.isInteger(index) || !this.draft.cues[index] || sceneIndex(name) < 0) return
+    this.select({ index, offset: 0 })
+    this.changeScene(name)
+    this.focusScene()
+  }
   private move(from: number, to?: number) {
     const cues = [...this.draft.cues]
     if (!cues[from] || (to === undefined ? cues.length === 1 : !cues[to] || from === to)) return
@@ -303,13 +331,28 @@ export class TourEditor extends LitElement {
     this.updateDraft({ cues: [...this.draft.cues, item] })
     this.select({ index: this.draft.cues.length - 1, offset: 0 })
   }
-  private run = (mode: Run | 'save') => {
+  private run = (mode: Run | 'save', marker?: SelectCue) => {
     try {
+      const transport = this.transport
+      if (mode === 'play-tour' && !marker && transport) {
+        this.inspecting = false
+        emit(this, 'tour-playback', transport)
+        return
+      }
       const tour = parseTour(JSON.stringify(this.draft))
       if (mode !== 'save') {
-        this.linked = tour
+        if (marker) {
+          const interval = this.timing.intervals[marker.index]
+          if (!interval || !Number.isFinite(marker.offset)) throw Error('Select a time in this tour.')
+          this.select({ index: interval.index, offset: limit(marker.offset, 0, interval.end - interval.start) })
+        }
+        this.linked = this.player && sameTour(tour, this.player.tour) ? this.player.tour : tour
         this.linkedDraft = this.draft
-        emit(this, mode, tour)
+        if (mode === 'present-tour') emit(this, mode, tour)
+        else {
+          this.inspecting = false
+          emit<PlayTourAt>(this, 'play-tour-at', { tour, index: this.activeCue, offset: this.offset })
+        }
         return
       }
       const shelf = tourShelf(localStorage.getItem(storageKey))
@@ -388,10 +431,12 @@ export class TourEditor extends LitElement {
         <b>${index} / ${cues.length}</b>
         <button aria-label="Next scene" ?disabled=${!cues[index]} @click=${() => this.select({ index, offset:0 })}>${icon('right',16)}</button>
       </div>
-      <select class="scene-name" aria-label=${`Scene ${index}`}
-        @change=${(e: Event) => this.changeScene((e.currentTarget as HTMLSelectElement).value)}>
-        ${guard([item.scene], () => presets.map(({ name }) => html`<option .selected=${item.scene === name}>${name}</option>`))}
-      </select>
+      <button class="scene-name" aria-label=${`Scene ${index}`} aria-haspopup="dialog"
+        aria-description=${`${item.scene}. Choose a scene in the Scene Browser.`}
+        data-tip=${`Choose a scene for cue ${index} · ${item.scene}`}
+        @click=${() => emit(this, 'choose-tour-scene', {index: i, scene: item.scene})}>
+        <span>${item.scene}</span>${icon('down', 15)}
+      </button>
       <div class="arrange">
         <button aria-label=${`Move cue ${index} earlier`} ?disabled=${!i} @click=${() => this.move(i, i - 1)}>${icon('left',14)}Earlier</button>
         <button aria-label=${`Move cue ${index} later`} ?disabled=${!cues[index]} @click=${() => this.move(i, i + 1)}>Later${icon('right',14)}</button>
@@ -418,30 +463,24 @@ export class TourEditor extends LitElement {
     const balance = item.mode !== 'Cut' && after && join > 0
     return html`<div class="cue">
       <section class="shot">
-        <div class="still" data-tip="Timing preview from the base scene. Play the tour for custom settings, motion and effects." style=${`background-color:${tint}`}>
-          ${this.preview ? nothing : html`<scene-thumb priority .index=${sceneIndex(frame.scene)}
-            style=${`opacity:${opacity}`}></scene-thumb>`}
-          <span>${frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'} · ${frame.scene}</span>
-          <strong>${timecode(showExit ? exit : start)} — ${timecode(showExit ? exit + duration : exit)}</strong>
-        </div>
-        <label class="level">Master volume
-          <select aria-label=${`Master volume on cue ${i+1}`}
-            aria-description="Keep the listener’s current volume or use the scene level. Channel balances always follow the scene."
-            @change=${(e: Event) => this.edit({ keepVolume: (e.currentTarget as HTMLSelectElement).value === 'keep' })}>
-            <option value="keep" .selected=${!!item.keepVolume}>Keep current volume</option>
-            <option value="scene" .selected=${!item.keepVolume}>Use scene volume</option>
-          </select>
-        </label>
-        <shot-controls .move=${item.shot} .hold=${item.hold}
+        <shot-controls .cue=${i} .move=${item.shot} .hold=${item.hold}
           @edit-shot=${({detail}: CustomEvent<ShotMove | null>) => {
             if (detail) this.edit({ shot: detail })
             else {
               const { shot, ...rest } = item
               this.updateDraft({ cues: cues.map((c,j) => i === j ? rest : c) })
             }
-          }}></shot-controls>
+          }}>
+          <div class="still" data-tip="Timing preview from the base scene. Play the tour for custom settings, motion and effects." style=${`background-color:${tint}`}>
+            ${this.preview ? nothing : html`<scene-thumb priority .index=${sceneIndex(frame.scene)}
+              style=${`opacity:${opacity}`}></scene-thumb>`}
+            <span>${frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'} · ${frame.scene}</span>
+            <strong>${timecode(showExit ? exit : start)} — ${timecode(showExit ? exit + duration : exit)}</strong>
+          </div>
+        </shot-controls>
       </section>
       <section class="timing" ?data-selected=${showExit}>
+        <h3>Timing <span>${timecode(start)} – ${timecode(exit + duration)}</span></h3>
         <div class="timers">
           ${this.number('hold')}
           ${item.mode === 'Cut' ? nothing : html`${this.number('out')}${this.number('in')}`}
@@ -470,6 +509,14 @@ export class TourEditor extends LitElement {
             }}/>
           </div>
         </label>` : nothing}
+        <label class="level">Master volume
+          <select aria-label=${`Master volume on cue ${i+1}`}
+            aria-description="Keep the listener’s current volume or use the scene level. Channel balances always follow the scene."
+            @change=${(e: Event) => this.edit({ keepVolume: (e.currentTarget as HTMLSelectElement).value === 'keep' })}>
+            <option value="keep" .selected=${!!item.keepVolume}>Keep current volume</option>
+            <option value="scene" .selected=${!item.keepVolume}>Use scene volume</option>
+          </select>
+        </label>
         <label class="wait">
           <input type="checkbox" aria-label=${`Wait for presenter on cue ${i+1}`} .checked=${!!item.wait}
             @change=${() => this.edit({ wait: !item.wait })}/>Wait for presenter
@@ -513,7 +560,7 @@ export class TourEditor extends LitElement {
     return html`<div class="desk" @keydown=${this.key}
       @pointerdown=${(e: PointerEvent) => {
         const field = e.composedPath()[0]
-        if (field instanceof HTMLInputElement && field.type === 'range') this.begin()
+        if (!e.defaultPrevented && field instanceof HTMLInputElement && field.type === 'range') this.begin()
       }}
       @pointerup=${() => this.finish()} @pointercancel=${() => this.finish(true)}
       @focusout=${() => this.finish()}>
@@ -534,7 +581,7 @@ export class TourEditor extends LitElement {
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
         </div>
-        ${tourActions(draft, () => this.updateDraft({loop: !draft.loop}), this.run)}
+        ${tourActions(draft, () => this.updateDraft({loop: !draft.loop}), this.run, this.transport)}
       </header>
       <div class="meta">
         <div class="tour-status" role="status">${this.message ||
@@ -546,8 +593,9 @@ export class TourEditor extends LitElement {
       </div>
       ${cache(this.json === null ? html`
         <tour-sequence .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
-          .preview=${this.preview} .playing=${this.playing}
-          .player=${this.player?.tour === this.linked && draft === this.linkedDraft ? this.player : undefined}
+          .preview=${this.preview} .playing=${this.playing && !this.paused}
+          .player=${this.linkedPlayer} .inspecting=${this.inspecting}
+          @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
           @move-cue=${({detail}: CustomEvent<MoveCue>) => this.move(detail.from, detail.to)}
           @begin-trim=${({detail}: CustomEvent<number>) => {

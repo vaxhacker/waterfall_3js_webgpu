@@ -23,10 +23,10 @@ test('2815 is silent in old files and every control belongs to the same routable
     assert.deepEqual(m.controls[key], m.city.controls[key])
     assert.ok(m.assignable(key))
     assert.equal(m.instrumentFor(key), 'city')
-    assert.deepEqual(m.mixerAddress(key), { track: 'Drone', device: 'Source' })
+    assert.deepEqual(m.mixerAddress(key), { track: 'City', device: 'Source' })
   }
   assert.equal(m.validateSettings(legacy).audioCity, 0)
-  assert.ok(m.instrumentsOn('Drone').includes('city'))
+  assert.equal(m.instrumentOn('City'), 'city')
   for (const term of ['2815', 'traffic', 'wet streets', 'synthwave', 'sirens'])
     assert.ok(m.findApps(term).ids.includes('city'), term)
   const presets = new Set()

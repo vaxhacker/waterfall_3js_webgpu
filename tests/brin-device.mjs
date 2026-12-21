@@ -23,7 +23,7 @@ async function renderBrin(page) {
       const split = ctx.createChannelSplitter(2)
       gate.connect(split)
       for (let i = 0; i < 2; i++) split.connect(merge, i, i + offset)
-      return createVoiceRack(audioNodes(ctx), { Drone: gate }, builders)
+      return createVoiceRack(audioNodes(ctx), { Brin: gate }, builders)
     }
     const events = (rack) => rack.read('Brin').notes.map(note => [note.part, note.index, note.time])
     const schedule = (rack, bpm, horizon) => {
@@ -121,7 +121,7 @@ export async function checkBrin(page) {
     const el = document.createElement('sound-studio')
     el.id = 'test-brin'
     el.style.cssText = 'position:fixed;z-index:990;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto'
-    Object.assign(el, { track: 'Drone', settings: { ...defaults, audioRoot: 147, audioPad: 22 }, reads: 0,
+    Object.assign(el, { track: 'Brin', settings: { ...defaults, audioRoot: 147, audioPad: 22 }, reads: 0,
       enabled: false, paused: true, pins: [], events: [], changes: [],
       audio: { readVoice(id) { if (id === 'Brin') { el.reads++; return el.waiting ? { time: 1, waiting: true } : frame } } },
     })
@@ -147,8 +147,7 @@ export async function checkBrin(page) {
     assert.equal(await reads(), count)
   }
   try {
-    assert.ok(await host.locator('drone-studio').isVisible())
-    await button('Brïn Éo').click()
+    assert.equal(await host.locator('drone-studio').count(), 0)
     assert.ok(await device.isVisible())
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     assert.equal(await device.locator('.status').innerText(), 'Audio off or paused')
@@ -228,18 +227,18 @@ export async function checkBrin(page) {
     await device.screenshot({ path: ".cache/brin-playing.png" })
     assert.equal(await device.locator('.playhead:visible').count(), 3)
     assert.equal(await device.locator('.pitch').evaluateAll(nodes => nodes.every(node => /\d/.test(node.textContent))), true)
-    await button('Strata').click()
+    await host.evaluate(el => { el.track = 'Drone' })
     await idle()
-    await host.evaluate(el => el.inspect('audioBrinBows'))
+    await host.evaluate(el => { el.track = 'Brin' })
     await device.waitFor({ state: 'visible' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await idle()
     assert.equal(await device.locator('.beat.held').count(), 0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await host.evaluate(el => { el.settings = { ...el.settings, audioMixDroneMute: 1 } })
+    await host.evaluate(el => { el.settings = { ...el.settings, audioMixBrinMute: 1 } })
     await idle()
-    assert.equal(await device.locator('.status').innerText(), 'Drone muted')
-    await host.evaluate(el => el.inspect('audioPad'))
+    assert.equal(await device.locator('.status').innerText(), 'Brïn Éo muted')
+    await host.evaluate(el => { el.track = 'Drone' })
     assert.ok(await host.locator('drone-studio').isVisible())
   } finally {
     await host.evaluate(el => el.remove())
@@ -310,7 +309,7 @@ async function checkVoices(page) {
       const rate = i % 2 ? 44100 : 48000
       const seconds = i === 4 ? 38 : 8
       const ctx = new OfflineAudioContext(2, seconds * rate, rate)
-      const rack = createVoiceRack(audioNodes(ctx), { Drone: ctx.destination })
+      const rack = createVoiceRack(audioNodes(ctx), { Brin: ctx.destination })
       const s = { ...defaults, audioBrin: 100, ...patch }
       rack.update(s, 0)
       rack.schedule(s, 0, seconds)
@@ -351,7 +350,7 @@ async function checkSharedEntry(page) {
       const split = ctx.createChannelSplitter(2)
       gate.connect(split)
       for (const i of [0, 1]) split.connect(merge, i, offset + i)
-      return createVoiceRack(audioNodes(ctx), { Drone: gate }, library)
+      return createVoiceRack(audioNodes(ctx), { Brin: gate }, library)
     })
     const [base, next] = decks
     const live = { ...defaults, audioBrin: 75, audioBrinBowsAttack: .1 }

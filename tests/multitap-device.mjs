@@ -261,6 +261,7 @@ async function touch(browser, bundle) {
       win.id = 'mixer'
       win.heading = 'Channel mixer'
       const el = document.createElement('sound-mixer')
+      el.showAll = true
       el.base = el.settings = { ...defaults, audioReturnEchoMode: 1, audioReturnEchoBypass: 1 }
       el.pins = []
       el.writes = []

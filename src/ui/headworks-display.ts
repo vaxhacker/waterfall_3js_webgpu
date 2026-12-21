@@ -1,8 +1,9 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { readWorks, type WorksReadout } from '../sim/headworks'
+import { readWorks, worksFrame, type WorksReadout } from '../sim/headworks'
 import { gateRegime, maxDischarge, reservoirLimit, worksRunning } from '../sim/headworks-design'
 import { controls, defaults, type Settings } from '../sim/settings'
+import { stations } from '../sim/transit-tube'
 import { emit } from './events'
 import { crossSection, liftTrack } from './headworks-section'
 import styles from './styles/headworks-display.css'
@@ -14,14 +15,21 @@ function rate(q: number) {
   return q < 100 ? q.toFixed(2) : q < 1000 ? q.toFixed(1) : Math.round(q).toLocaleString('en')
 }
 
-function status(s: Settings, r: WorksReadout, running: boolean) {
-  if (!s.worksEnabled) return 'Design preview'
+function status(s: Settings, r: WorksReadout, running: boolean, stopped: boolean) {
+  if (!s.worksEnabled) return 'Bypassed'
   if (!worksRunning(s)) return 'Held · no forward flow'
   if (!running) return 'Paused'
   if (!r.active) return 'Starting'
+  const travel = s.worksGate - r.gate
+  if (Math.abs(travel) > .005) {
+    const remaining = Math.ceil(Math.abs(travel) / s.worksSpeed * 10) / 10
+    return `Gate ${travel > 0 ? 'rising' : 'lowering'} · ${remaining.toFixed(1)} s`
+  }
+  if (r.release < .005 && !stopped) return 'Last water falling'
+  if (r.gate < .005 && r.spill > .005) return 'Spillway only'
+  if (s.worksDivider) return Math.round(r.gate / reservoirLimit * 100) + '% to falls'
   if (r.bypass > .001) return 'Bypass open'
   if (r.overflow > .001) return 'Pool overflow'
-  if (Math.abs(r.gate - s.worksGate) > .005) return r.gate < s.worksGate ? 'Gate rising' : 'Gate lowering'
   if (r.spill > .001) return 'Spilling'
   return gateRegime(r.head, r.gate, s.worksCd)
 }
@@ -44,30 +52,52 @@ function hydrograph(history: WorksReadout['history']) {
   </div>`
 }
 
-function graph(s: Settings, r: WorksReadout, running: boolean) {
-  const cell = (key: typeof streams[number] | 'sluice' | 'spill' | 'bypass' | 'overflow', name: string, tip: string) =>
-    html`<div class=${key} data-tip=${tip}>
-      <dt>${name}</dt><dd>${r.active ? rate(r[key]) : '—'}</dd>
-    </div>`
-  const idle = !s.worksEnabled ? 'Switch on to record flow' : !worksRunning(s) ? 'Set a forward fall to run' :
-    !running ? 'Resume to record flow' : 'Waiting for flow data'
+function cell(r: WorksReadout, key: typeof streams[number] | 'sluice' | 'spill' | 'bypass' | 'overflow', name: string, tip: string) {
+  return html`<div class=${key} data-tip=${tip} ?data-feeding=${r.active && (key === 'spill' || key === 'sluice') && r[key] > .005}>
+    <dt>${name}</dt><dd>${r.active ? rate(r[key]) : '—'}</dd>
+  </div>`
+}
+
+/** The two gauges bracket the actual strip sent to the renderer. The first
+ * station is downstream of the lip filter, so it can lag the release. */
+function transmission(s: Settings, r: WorksReadout, stopped: boolean, profile?: Readonly<Float32Array>) {
+  if (!r.active) return html`<div class="transmission prompt">
+    ${!s.worksEnabled ? 'Drag the orange gate to control the falls' :
+      !worksRunning(s) ? 'Set a forward fall to run' : 'Awaiting flow data'}
+  </div>`
+  return html`<div class="transmission">
+    <dl>${cell(r, 'release', 'Release', 'Total discharge through the sluice and over the spillway in m³/s.')}</dl>
+    <div class="trace" data-tip=${`Flow down the waterfall, from the lip on the left to the pool on the right. Each bar shows up to ${maxDischarge} m³/s.`}>
+      <svg viewBox=${`0 0 ${stations * 6} ${maxDischarge}`} preserveAspectRatio="none" aria-hidden="true">
+        ${profile && Array.from(profile, (q, i) =>
+          svg`<rect x=${i * 6} y=${maxDischarge - q} width="5" height=${q}/>`)}
+      </svg>
+      ${stopped ? html`<b>Stopped</b>` : nothing}
+    </div>
+    <dl>${cell(r, 'arrival', 'Arrival', 'Water reaching the foot of the falls after the flight delay, in m³/s.')}</dl>
+    <span>m³/s</span>
+  </div>`
+}
+
+function graph(s: Settings, r: WorksReadout, running: boolean, stopped: boolean) {
+  const idle = !s.worksEnabled ? `Direct flow · ${rate(r.supply)} m³/s` : !running ? 'Resume to record flow' : 'Waiting for flow data'
   return html`<section class="flows" aria-label="Flow in cubic metres per second">
     <h2>Flow <span>m³/s</span>
-      <b class=${!r.active || !running ? 'idle' : r.bypass || r.overflow ? 'loss' : ''}>${status(s, r, running)}</b>
+      <b class=${!r.active || !running ? 'idle' : (!s.worksDivider && r.bypass) || r.overflow ? 'loss' : ''}>${status(s, r, running, stopped)}</b>
     </h2>
     <div class="recorder" role="img" aria-label="Discharge over the last 60 simulation seconds">
       ${guard([r.history.at(-1)], () => hydrograph(r.history))}
       ${r.history.length ? nothing : html`<span class="empty">${idle}</span>`}
     </div>
     <dl class="rates">
-      ${cell('supply', 'Supply', 'Actual inflow after linked river speed, depth and width.')}
-      ${cell('release', 'Release', 'Total discharge through the sluice and over the spillway.')}
-      ${cell('arrival', 'Arrival', 'Water reaching the foot of the falls after the flight delay.')}
-      ${cell('outlet', s.hardFloor ? 'Drain' : 'Outlet', s.hardFloor ? 'Direct flow to the hard floor.' : 'Discharge over the outlet sill.')}
-      ${cell('sluice', 'Sluice', 'Flow under the measured gate opening.')}
-      ${cell('spill', 'Spill', 'Flow across the parallel crest. It also reaches the waterfall.')}
-      ${cell('bypass', 'Bypass', 'Excess at the reservoir limit leaves the system before the falls.')}
-      ${cell('overflow', 'Overflow', 'Water leaving the basin over the banks.')}
+      ${cell(r, 'supply', 'Supply', 'Actual inflow after linked river speed, depth and width.')}
+      ${cell(r, 'sluice', s.worksDivider ? 'To falls' : 'Sluice', s.worksDivider
+        ? 'Share of the metered flow directed to the waterfall. Spill adds to it.'
+        : 'Flow under the measured gate opening.')}
+      ${cell(r, 'spill', 'Spill', 'Flow across the parallel crest. It also reaches the waterfall.')}
+      ${cell(r, 'outlet', s.hardFloor ? 'Drain' : 'Outlet', s.hardFloor ? 'Direct flow to the hard floor.' : 'Discharge over the outlet sill.')}
+      ${cell(r, 'bypass', 'Bypass', 'Water routed around the falls plus any excess at the reservoir limit.')}
+      ${cell(r, 'overflow', 'Overflow', 'Water leaving the basin over the banks.')}
     </dl>
   </section>`
 }
@@ -110,14 +140,16 @@ class HeadworksDisplay extends LitElement {
 
   protected override render() {
     const s = this.settings, r = readWorks(s)
-    const tip = 'Drag the orange grip or use the arrow keys to set the gate. The blade follows at the selected travel speed. Double-click to reset.'
+    const profile = r.active ? worksFrame(s)?.tube.profile : undefined
+    const stopped = r.release < .005 && r.arrival < .005 && r.airborne < .005 && !profile?.some(q => q >= .005)
+    const tip = 'Drag the orange grip or use the arrow keys to engage and set the gate. The blade follows at the selected speed. The countdown shows remaining travel in simulation seconds. Double-click to reset.'
     return html`<section class="section" aria-label="Hydraulic section">
       <dl class="stages">
-        <div data-tip="Water depth above the intake sill. Design preview uses the nominal head.">
+        <div data-tip="Water depth above the intake sill. Bypass shows the nominal head.">
           <dt>Head</dt><dd>${metres(r.head)}</dd>
         </div>
-        <div data-tip="Actual clearance under the blade. Design preview shows the requested opening.">
-          <dt>${r.active ? 'Measured' : 'Opening'}</dt><dd>${metres(r.gate)}</dd>
+        <div data-tip="Measured travel from the seat. Divider splits the feed in proportion to its stroke. Sluice lifts the blade clear of the crest.">
+          <dt>${r.active ? 'Measured' : 'Set point'}</dt><dd>${metres(r.gate)}</dd>
         </div>
         <div class="target" data-tip=${tip}>
           <dt>Target</dt><dd>${metres(s.worksGate)}</dd>
@@ -128,9 +160,10 @@ class HeadworksDisplay extends LitElement {
         </div>
       </dl>
       <div class="cutaway">
-        ${crossSection(s, r)}
+        ${crossSection(s, r, profile)}
         <span class="crest" data-tip="The spillway runs beside the gate and opens when water rises above its crest.">
-          Spillway<br>${s.worksSpill ? html`${metres(s.worksCrest)}<span> crest</span>` : 'Closed'}
+          Spillway<br>${r.active && r.spill > .005 ? html`<b>${rate(r.spill)} m³/s</b>`
+            : s.worksSpill ? html`${metres(s.worksCrest)}<span> crest</span>` : 'Closed'}
         </span>
         <input type="range" aria-orientation="vertical" aria-label="Vertical gate target"
           min="0" max=${reservoirLimit} step=${controls.worksGate[3]} .value=${String(this.opening)}
@@ -139,8 +172,9 @@ class HeadworksDisplay extends LitElement {
           @input=${(e: Event) => this.setGate((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.setGate(defaults.worksGate)}>
       </div>
+      ${transmission(s, r, stopped, profile)}
     </section>
-    ${graph(s, r, this.running)}
+    ${graph(s, r, this.running, stopped)}
     ${balance(r, s.hardFloor)}`
   }
 }

@@ -17,18 +17,19 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const keys = Object.keys(m.apollo.defaults)
 const reels = m.apolloReels
 
-test('APOLLO shares Recording, stays off in legacy scenes, and supports saved routes and local presets', () => {
+test('APOLLO has its own channel, stays off in legacy scenes, and supports saved routes and local presets', () => {
   const legacy = {...m.defaults}
   for (const key of keys) {
     delete legacy[key]
     assert.ok(m.assignable(key), key)
     assert.deepEqual(m.controls[key],m.apollo.controls[key])
     assert.equal(m.instrumentFor(key),'apollo')
-    assert.deepEqual(m.mixerAddress(key),{track:'Field', device:'Source'})
+    assert.deepEqual(m.mixerAddress(key),{track:'Apollo', device:'Source'})
   }
   assert.equal(m.validateSettings(legacy).audioApollo,0)
-  assert.deepEqual(m.instrumentsOn('Field'),['field','apollo','scripture'])
-  assert.deepEqual(m.mixerBuses.find(strip=>strip.id==='Field').sources,['audioField','audioApollo','audioScripture'])
+  assert.equal(m.instrumentOn('Apollo'), 'apollo')
+  assert.equal(m.instrumentOn('Scripture'), 'scripture')
+  assert.deepEqual(m.mixerBuses.find(strip=>strip.id==='Field').sources,['audioField'])
   assert.deepEqual(m.findApps('houston').ids,['apollo'])
   const local = keys.filter(key=>!['audioApollo','audioApolloReel','audioApolloCall','audioApolloGenesis'].includes(key))
   assert.equal(m.apolloPresets.length,5)

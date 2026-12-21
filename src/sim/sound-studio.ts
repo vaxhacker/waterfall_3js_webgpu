@@ -228,7 +228,7 @@ export function createStudio(
   const water = falls.inlet
   const noise = library.noise
   const percussion = createPercussion(nodes, noise, inputs.Rings)
-  const infinity = createInfinity(nodes, inputs.Drums, timeline)
+  const infinity = createInfinity(nodes, inputs.Infinity, timeline)
   const sequencer = createSequencer(nodes, inputs.Synth, edge)
   let chant: ReturnType<typeof createChant> | undefined
   let lastChant = 0

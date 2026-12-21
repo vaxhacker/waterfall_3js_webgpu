@@ -1,4 +1,5 @@
 // npm run play -- --test --background --window-performance
+// Append --source-windows for the complete linked audio journey without GPU scene rendering.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -7,6 +8,7 @@ import { litStyles } from '../build/styles.mjs'
 import { checkStudioGlass } from './studio-window-glass.mjs'
 import { checkMixerRefresh } from './mixer-refresh.mjs'
 import { launcher } from './app-launcher.mjs'
+import { checkSourceWindows } from './source-windows.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 // Same Lit shell as the toolbar test. No scene, terrain, WebGPU, automatic RAF
@@ -19,17 +21,42 @@ const bundle = await build({
     import { LitElement } from 'lit'
     import { CascadeLab } from './src/main'
     import { defaults } from './src/sim/settings'
+    import { advanceLive } from './src/sim/modulation'
+    import { riverFlow } from './src/sim/environment'
     class WindowFixture extends CascadeLab {
       static element = LitElement
       firstUpdated() {
         this.canvas = this.shadowRoot.querySelector('canvas')
         this.panel = false
-        this.lab.settings = { ...defaults, audioEuclid: 32, audioSynth: 40, audioBeat: 22,
+        if (this.hasAttribute('sources')) this.sourceClock()
+        else this.lab.settings = { ...defaults, audioEuclid: 32, audioSynth: 40, audioBeat: 22,
           rateA: 0.54, depthA: 20, routes: { wind: 1 }, effectChains:{ Master:['EQ','Glue','Tape','Converter'] } }
         this.requestUpdate()
         const style = document.createElement('style')
         style.textContent = '.loading{display:none}'
         this.shadowRoot.append(style)
+      }
+      // Keep the starting scene, user transport and real audio graph.
+      // Drive the simulation without requesting a GPU device.
+      sourceClock() {
+        const { lab } = this
+        lab.sim.paused = true
+        lab.dirty = false
+        let last = performance.now()
+        this.sourceTimer = setInterval(() => {
+          const now = performance.now()
+          const dt = Math.min(.1, (now - last) / 1000)
+          last = now
+          if (!lab.audio.enabled) return
+          const { sim, live } = lab
+          advanceLive(sim, dt, lab.settings, live, lab.chain)
+          lab.audio.update(riverFlow(live) * (1 - live.freeze / 100), lab.camera.radius, sim.paused,
+            live, sim.time, lab.chain.area, lab.crossfader, sim.forge.sound(live, sim.time))
+          // APOLLO's radio static alone can register on a meter. Require
+          // the playback heads to reach decoded recordings as well.
+          this.received ||= lab.audio.readVoice('Apollo')?.status === 'receiving'
+          this.spoken ||= lab.audio.readVoice('Scripture')?.status === 'speaking'
+        }, 1000 / 30)
       }
     }
     customElements.define('window-fixture',WindowFixture)
@@ -43,9 +70,19 @@ const bundle = await build({
 })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
+  await run()
+} finally {
+  await browser.close()
+}
+
+async function run() {
   await mkdir('.cache', { recursive: true })
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const sources = process.argv.includes('--source-windows')
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 }, reducedMotion: sources ? 'reduce' : 'no-preference',
+  })
   const errors = []
+  if (sources) page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
   page.on('pageerror', (e) => {
     errors.push(e.message)
     console.error(e.stack)
@@ -53,15 +90,31 @@ try {
   await page.route('https://cascade.test/', (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><body style="margin:0;background:#11242c"><window-fixture></window-fixture></body>',
+      body: `<!doctype html><body style="margin:0;background:#11242c"><window-fixture${sources ? ' sources' : ''}></window-fixture></body>`,
     }),
   )
-  await page.route('https://cascade.test/audio/*', (r) =>
+  // Both the studio WAVs and nested MP3 archives are local to this fixture.
+  await page.route('https://cascade.test/audio/**', (r) =>
     r.fulfill({ path: 'public/' + new URL(r.request().url()).pathname.slice(1) }),
   )
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   const app = page.locator('window-fixture')
+  if (sources) {
+    const start = performance.now()
+    console.log('Chrome', browser.version(), 'linked source windows · live Web Audio without GPU rendering')
+    await checkSourceWindows(page, 'window-fixture')
+    const playback = await app.evaluate(el => {
+      clearInterval(el.sourceTimer)
+      el.lab.audio.close()
+      return { apollo: el.received, scripture: el.spoken }
+    })
+    assert.deepEqual(playback, { apollo: true, scripture: true })
+    console.log('Decoded archive playback', playback)
+    assert.deepEqual(errors, [])
+    console.log('Linked source windows passed in', Math.round((performance.now() - start) / 1000), 's')
+    return
+  }
   const menu = launcher(app)
   const session = await page.context().newCDPSession(page)
   await session.send('Performance.enable')
@@ -169,7 +222,7 @@ try {
   await animateCanvas(app)
   await measure('Apps over moving canvas')
   await stopCanvas(app)
-  if (!process.argv.includes('--baseline')) await checkSharedTap(menu)
+  if (!process.argv.includes('--baseline')) await checkIndependentTaps(menu)
   await menu.dialog.locator('[data-app=agate]').click()
   await measure('Agate')
   const shell = app.locator('studio-window#agate')
@@ -313,8 +366,6 @@ try {
     JSON.stringify({ chrome: browser.version(), renderer, compositing, drag, opaque, stack, rows, series }, null, 2),
   )
   console.table(rows)
-} finally {
-  await browser.close()
 }
 
 // A stopped clock must still show the most recent routed reading after
@@ -627,37 +678,39 @@ async function checkStack(app, page, appearance) {
   return report
 }
 
-// The three app entries sharing Drone should read one stereo tap on each
-// refresh. Inspect the menu in isolation without changing the active mix.
-async function checkSharedTap(menu) {
-  await menu.host.evaluate(async (host) => {
+// The instruments previously on Drone now need a distinct stereo tap
+// per source. Inspect one menu refresh without changing the active mix.
+async function checkIndependentTaps(menu) {
+  const taps = await menu.host.evaluate(async (host) => {
     const audio = host.audio
     const original = audio.scopeTap
     const scene = host.settings
-    let taps = 0
+    const ids = ['Drone', 'Brin', 'City']
+    const taps = []
     let first = true
     try {
       audio.scopeTap = (id) => {
-        if (id === 'Drone' && first) {
-          taps++
+        if (ids.includes(id) && first) {
+          taps.push(id)
           queueMicrotask(() => { first = false })
         }
         return original(id)
       }
       host.settings = { ...scene, audioPad: 20, audioBrin: 20, audioCity: 20 }
       await host.updateComplete
-      const rows = Array.from(host.shadowRoot.querySelectorAll('[data-meter=Drone]'))
-      if (rows.length !== 3) throw Error('Expected three instruments on Drone')
+      for (const id of ids) {
+        const rows = host.shadowRoot.querySelectorAll('[data-meter=' + id + ']')
+        if (rows.length !== 1) throw Error('Expected a single meter for ' + id)
+      }
       const end = performance.now() + 3000
-      while (taps === 0 && performance.now() < end) await new Promise(requestAnimationFrame)
-      const left = rows[0].style.getPropertyValue('--l')
-      if (taps !== 1 || !rows.every((row) => row.style.getPropertyValue('--l') === left))
-        throw Error('Drone meter taps ' + taps)
+      while (!taps.length && performance.now() < end) await new Promise(requestAnimationFrame)
+      return taps.sort()
     } finally {
       host.settings = scene
       audio.scopeTap = original
     }
   })
+  assert.deepEqual(taps, ['Brin', 'City', 'Drone'])
 }
 
 async function checkExposedMeters(app, shell) {

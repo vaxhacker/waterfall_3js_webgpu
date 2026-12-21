@@ -141,6 +141,7 @@ export async function checkRack(page) {
     bench.style.cssText =
       'position:fixed;inset:0;background:#10191d;padding:8px;z-index:999;overflow:auto;color:white'
     const mixer = document.createElement('sound-mixer')
+    mixer.showAll = true
     const standalone = document.createElement('instrument-view')
     standalone.standalone = true
     standalone.app = 'falls'

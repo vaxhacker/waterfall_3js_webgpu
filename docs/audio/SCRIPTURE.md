@@ -1,16 +1,28 @@
 # SCRIPTURE
 
-These 24 dry spoken excerpts come from four volunteer readers of the King James Version. The [bank order](../../src/sim/scripture-cuts.json) opens with Michael Armenta’s mountains and hills passage. The eleven Amos excerpts from his reading span all of [Amos 9:13–15](https://www.biblegateway.com/passage/?search=Amos+9&version=KJV). Their source order appears below. Each cut is continuous and the cuts share no source time.
+These 44 dry spoken excerpts come from four volunteer readers of the King James Version. The [bank order](../../src/sim/scripture-cuts.json) opens with Michael Armenta’s mountains and hills passage. His first eleven readings cover [Amos 9:13–15](https://www.biblegateway.com/passage/?search=Amos+9&version=KJV). The cut sheet lists them in verse order.
+
+The last 20 readings run from 4.14 to 5.94 seconds each. [God said](../../public/audio/scripture/god-said.mp3) captures all of Genesis 1:3 in one continuous take, including Armenta’s pause between “Let there be light” and “And there was light.” The two shorter readings of those lines remain available. This is the only overlap in source material.
 
 ## Play a reading
 
-Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Level**. The default level is zero. The instrument asks for one recording at a time. **Play selected** repeats the chosen cut. Choose **Single** to keep returning to it, or pick a collection to hear other passages in the pauses. **Variation** changes the waiting time. **Scatter** moves the reader around the chosen position. The **Recording** channel also carries Field recorder and APOLLO.
+Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Level**. The default level is zero. The instrument asks for one recording at a time. **Play selected** repeats the chosen cut. Choose **Single** to keep returning to it, or pick a collection to hear other passages in the pauses. **Variation** changes the waiting time. **Scatter** moves the reader around the chosen position. Use the **SCRIPTURE** strip for pan, mute, solo, sends and effects. Field recorder and APOLLO each have their own strip.
 
 [Dry recording](../../public/audio/scripture/sweet-wine.mp3) · [Listen through Cathedral](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3)
 
-![SCRIPTURE on Sweet wine, Amos 9 verse 13](../reviews/studio-27/scripture-900.png)
+![The printed verse and diagonal letter path illuminate the same word](../reviews/studio-28/scripture.webp)
 
-The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [246 approximate word starts](../../src/sim/scripture-phrases.json) timed against the source recordings. The highlights track pitch changes. Reduced motion keeps the title words lit.
+**Passages · 4–6 s** selects 24 intact takes at the original speed. **All** includes the shorter lines too. Changing pitch changes the duration.
+
+| Goal | Playback | Timing |
+| --- | --- | --- |
+| Open with one reading | Once | Set Start delay to zero. Let the echo trail away on its own. |
+| Place a voice just before the end | Once | Subtract the displayed reading time and desired tail from the scene length. Use the result for Start delay, up to 300 seconds. |
+| Drop in a line by hand | On cue | Pick a starting phrase and press **Play selected**. |
+| React to a signal | On cue | Route a macro, LFO or input to Cue. Cross 50% from below. Return below 50% to arm the next phrase. A crossing during speech leaves the words intact. |
+| Scatter readings throughout a scene | Continuous | Set the opening delay, Pause and Variation. Select a book to narrow the choices. |
+
+The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [505 approximate word starts](../../src/sim/scripture-phrases.json) timed against the source recordings. The highlights track pitch changes. Point at a printed word to trace it in the grid, or focus the verse and use the arrow keys. Escape returns to the voice. Reduced motion keeps the title words lit.
 
 **Lectern** strips out the delay. **Night watch** separates left and right repeats. **Cathedral** ducks the delay while the reader speaks, then lets the echoes bloom. The 12-second listening example is a stereo Chrome render of that preset at 64% Level. The MP3 has 10 dB added for listening. The source recording has its own credits below.
 
@@ -28,36 +40,56 @@ The brass registers identify the chapter and verse. Each passage is set into a g
 
 ## Cut sheet
 
-Times start at the beginning of the linked source MP3, including the LibriVox introduction. Each range is start inclusive and end exclusive. Edits retain the readers’ timing and phrasing, including Armenta’s contraction in the final verse. Short raised-cosine fades of 7 ms in and 35 ms out soften the edges. Each file uses a fixed gain targeting −18 LUFS with at least 2 dB of true-peak headroom. Reverb and other effects are left to the instrument.
+Times start at the beginning of the linked source MP3, including the LibriVox introduction. Each range is start inclusive and end exclusive. Edits retain the readers’ timing and phrasing, including Armenta’s contraction in Amos 9:15. Short raised-cosine fades of 7 ms in and 35 ms out soften the edges. Each file uses a fixed gain targeting −18 LUFS with at least 2 dB of true-peak headroom. Reverb and other effects are left to the instrument.
 
-The complete bank runs 86.54 seconds and occupies 1,056,381 bytes. Files are mono MP3s at 44.1 kHz and 96 kb/s. Seconds reflect decoded sample counts. Integrated loudness and true peaks were measured on the final MP3 decodes using FFmpeg’s loudnorm input statistics.
+The complete bank runs 185.81 seconds and occupies 2,263,856 bytes. Files are mono MP3s at 44.1 kHz and 96 kb/s. Durations reflect decoded sample counts. The 505 caption words each have a playback cue. Integrated loudness and true peaks were measured on the final MP3 decodes using FFmpeg’s loudnorm input statistics.
 
-| Source | KJV | Clip | In | Out | Seconds | LUFS | dBTP |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| A | Amos 9:13 | [behold](../../public/audio/scripture/behold.mp3) | 29:01.22 | 29:04.42 | 3.20 | −18.00 | −4.78 |
-| A | Amos 9:13 | [plowman](../../public/audio/scripture/plowman.mp3) | 29:04.64 | 29:08.32 | 3.68 | −18.00 | −3.50 |
-| A | Amos 9:13 | [treader](../../public/audio/scripture/treader.mp3) | 29:08.68 | 29:11.97 | 3.29 | −17.99 | −5.58 |
-| A | Amos 9:13 | [sweet-wine](../../public/audio/scripture/sweet-wine.mp3) | 29:12.52 | 29:17.42 | 4.90 | −18.00 | −4.66 |
-| A | Amos 9:14 | [captivity](../../public/audio/scripture/captivity.mp3) | 29:18.14 | 29:23.00 | 4.86 | −18.02 | −2.82 |
-| A | Amos 9:14 | [waste-cities](../../public/audio/scripture/waste-cities.mp3) | 29:23.60 | 29:26.96 | 3.36 | −17.99 | −5.17 |
-| A | Amos 9:14 | [vineyards](../../public/audio/scripture/vineyards.mp3) | 29:27.74 | 29:31.08 | 3.34 | −18.01 | −4.10 |
-| A | Amos 9:14 | [gardens](../../public/audio/scripture/gardens.mp3) | 29:32.08 | 29:35.30 | 3.22 | −17.99 | −4.02 |
-| A | Amos 9:15 | [their-land](../../public/audio/scripture/their-land.mp3) | 29:36.50 | 29:39.06 | 2.56 | −18.01 | −3.50 |
-| A | Amos 9:15 | [no-more](../../public/audio/scripture/no-more.mp3) | 29:39.44 | 29:43.31 | 3.87 | −18.02 | −4.00 |
-| A | Amos 9:15 | [thy-god](../../public/audio/scripture/thy-god.mp3) | 29:43.68 | 29:46.01 | 2.33 | −18.00 | −3.96 |
-| B | Genesis 1:1 | [beginning](../../public/audio/scripture/beginning.mp3) | 00:31.94 | 00:36.37 | 4.43 | −20.09 | −2.43 |
-| B | Genesis 1:2 | [formless](../../public/audio/scripture/formless.mp3) | 00:37.18 | 00:40.43 | 3.25 | −18.87 | −2.51 |
-| B | Genesis 1:2 | [deep](../../public/audio/scripture/deep.mp3) | 00:40.86 | 00:43.61 | 2.75 | −18.20 | −2.49 |
-| B | Genesis 1:2 | [spirit](../../public/audio/scripture/spirit.mp3) | 00:44.39 | 00:48.38 | 3.99 | −18.67 | −2.34 |
-| B | Genesis 1:3 | [light](../../public/audio/scripture/light.mp3) | 00:51.08 | 00:52.56 | 1.48 | −19.72 | −2.42 |
-| B | Genesis 1:3 | [there-was](../../public/audio/scripture/there-was.mp3) | 00:52.92 | 00:54.85 | 1.93 | −18.03 | −2.86 |
-| B | Genesis 1:5 | [night](../../public/audio/scripture/night.mp3) | 01:07.59 | 01:10.47 | 2.88 | −20.11 | −2.41 |
-| B | Genesis 1:6 | [firmament](../../public/audio/scripture/firmament.mp3) | 01:18.00 | 01:24.87 | 6.87 | −19.26 | −2.43 |
-| B | Genesis 1:7 | [so](../../public/audio/scripture/so.mp3) | 01:35.25 | 01:37.02 | 1.77 | −18.37 | −2.44 |
-| C | Amos 9:5 | [flood](../../public/audio/scripture/flood.mp3) | 09:11.82 | 09:14.51 | 2.69 | −18.02 | −3.51 |
-| C | Amos 9:6 | [poured](../../public/audio/scripture/poured.mp3) | 09:24.60 | 09:29.85 | 5.25 | −18.00 | −2.52 |
-| D | Psalms 42:7 | [billows](../../public/audio/scripture/billows.mp3) | 01:28.30 | 01:35.86 | 7.56 | −19.27 | −2.46 |
-| E | Ecclesiastes 1:7 | [rivers](../../public/audio/scripture/rivers.mp3) | 01:05.49 | 01:08.57 | 3.08 | −20.30 | −2.49 |
+| Source | KJV | Clip | In | Out | Seconds | LUFS | dBTP | Words |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | Amos 9:13 | [behold](../../public/audio/scripture/behold.mp3) | 29:01.22 | 29:04.42 | 3.20 | −18.00 | −4.78 | 7 |
+| A | Amos 9:13 | [plowman](../../public/audio/scripture/plowman.mp3) | 29:04.64 | 29:08.32 | 3.68 | −18.00 | −3.50 | 7 |
+| A | Amos 9:13 | [treader](../../public/audio/scripture/treader.mp3) | 29:08.68 | 29:11.97 | 3.29 | −17.99 | −5.58 | 9 |
+| A | Amos 9:13 | [sweet-wine](../../public/audio/scripture/sweet-wine.mp3) | 29:12.52 | 29:17.42 | 4.90 | −18.00 | −4.66 | 13 |
+| A | Amos 9:14 | [captivity](../../public/audio/scripture/captivity.mp3) | 29:18.14 | 29:23.00 | 4.86 | −18.02 | −2.82 | 12 |
+| A | Amos 9:14 | [waste-cities](../../public/audio/scripture/waste-cities.mp3) | 29:23.60 | 29:26.96 | 3.36 | −17.99 | −5.17 | 10 |
+| A | Amos 9:14 | [vineyards](../../public/audio/scripture/vineyards.mp3) | 29:27.74 | 29:31.08 | 3.34 | −18.01 | −4.10 | 10 |
+| A | Amos 9:14 | [gardens](../../public/audio/scripture/gardens.mp3) | 29:32.08 | 29:35.30 | 3.22 | −17.99 | −4.02 | 11 |
+| A | Amos 9:15 | [their-land](../../public/audio/scripture/their-land.mp3) | 29:36.50 | 29:39.06 | 2.56 | −18.01 | −3.50 | 8 |
+| A | Amos 9:15 | [no-more](../../public/audio/scripture/no-more.mp3) | 29:39.44 | 29:43.31 | 3.87 | −18.02 | −4.00 | 16 |
+| A | Amos 9:15 | [thy-god](../../public/audio/scripture/thy-god.mp3) | 29:43.68 | 29:46.01 | 2.33 | −18.00 | −3.96 | 5 |
+| B | Genesis 1:1 | [beginning](../../public/audio/scripture/beginning.mp3) | 00:31.94 | 00:36.37 | 4.43 | −20.09 | −2.43 | 10 |
+| B | Genesis 1:2 | [formless](../../public/audio/scripture/formless.mp3) | 00:37.18 | 00:40.43 | 3.25 | −18.87 | −2.51 | 8 |
+| B | Genesis 1:2 | [deep](../../public/audio/scripture/deep.mp3) | 00:40.86 | 00:43.61 | 2.75 | −18.20 | −2.49 | 9 |
+| B | Genesis 1:2 | [spirit](../../public/audio/scripture/spirit.mp3) | 00:44.39 | 00:48.38 | 3.99 | −18.67 | −2.34 | 12 |
+| B | Genesis 1:3 | [light](../../public/audio/scripture/light.mp3) | 00:51.08 | 00:52.56 | 1.48 | −19.72 | −2.42 | 4 |
+| B | Genesis 1:3 | [there-was](../../public/audio/scripture/there-was.mp3) | 00:52.92 | 00:54.85 | 1.93 | −18.03 | −2.86 | 4 |
+| B | Genesis 1:5 | [night](../../public/audio/scripture/night.mp3) | 01:07.59 | 01:10.47 | 2.88 | −20.11 | −2.41 | 6 |
+| B | Genesis 1:6 | [firmament](../../public/audio/scripture/firmament.mp3) | 01:18.00 | 01:24.87 | 6.87 | −19.26 | −2.43 | 20 |
+| B | Genesis 1:7 | [so](../../public/audio/scripture/so.mp3) | 01:35.25 | 01:37.02 | 1.77 | −18.37 | −2.44 | 4 |
+| C | Amos 9:5 | [flood](../../public/audio/scripture/flood.mp3) | 09:11.82 | 09:14.51 | 2.69 | −18.02 | −3.51 | 9 |
+| C | Amos 9:6 | [poured](../../public/audio/scripture/poured.mp3) | 09:24.60 | 09:29.85 | 5.25 | −18.00 | −2.52 | 19 |
+| D | Psalms 42:7 | [billows](../../public/audio/scripture/billows.mp3) | 01:28.30 | 01:35.86 | 7.56 | −19.27 | −2.46 | 20 |
+| E | Ecclesiastes 1:7 | [rivers](../../public/audio/scripture/rivers.mp3) | 01:05.49 | 01:08.57 | 3.08 | −20.30 | −2.49 | 13 |
+| B | Genesis 1:3 | [god-said](../../public/audio/scripture/god-said.mp3) | 00:49.48 | 00:54.85 | 5.37 | −18.71 | −2.34 | 11 |
+| B | Genesis 1:9 | [one-place](../../public/audio/scripture/one-place.mp3) | 01:48.64 | 01:53.22 | 4.58 | −18.65 | −2.38 | 12 |
+| B | Genesis 1:9 | [dry-land](../../public/audio/scripture/dry-land.mp3) | 01:53.32 | 01:58.41 | 5.09 | −19.25 | −2.41 | 10 |
+| B | Genesis 1:10 | [seas](../../public/audio/scripture/seas.mp3) | 02:02.92 | 02:07.14 | 4.22 | −18.43 | −2.41 | 10 |
+| B | Genesis 1:31 | [very-good](../../public/audio/scripture/very-good.mp3) | 06:28.15 | 06:33.26 | 5.11 | −18.96 | −2.51 | 15 |
+| B | Genesis 2:1 | [heavens](../../public/audio/scripture/heavens.mp3) | 06:41.28 | 06:45.74 | 4.46 | −19.95 | −2.33 | 14 |
+| B | Genesis 2:7 | [dust](../../public/audio/scripture/dust.mp3) | 07:40.66 | 07:44.93 | 4.27 | −20.91 | −2.40 | 12 |
+| B | Genesis 2:8 | [eden](../../public/audio/scripture/eden.mp3) | 07:53.56 | 07:57.93 | 4.37 | −19.59 | −2.40 | 10 |
+| B | Genesis 7:12 | [forty-nights](../../public/audio/scripture/forty-nights.mp3) | 31:12.76 | 31:17.02 | 4.26 | −19.45 | −2.43 | 12 |
+| B | Genesis 7:18 | [prevailed](../../public/audio/scripture/prevailed.mp3) | 32:19.25 | 32:24.30 | 5.05 | −20.03 | −2.44 | 11 |
+| B | Genesis 7:19 | [high-hills](../../public/audio/scripture/high-hills.mp3) | 32:31.98 | 32:36.40 | 4.42 | −19.80 | −2.45 | 13 |
+| B | Genesis 8:1 | [wind](../../public/audio/scripture/wind.mp3) | 33:43.15 | 33:49.09 | 5.94 | −18.29 | −2.37 | 14 |
+| A | Amos 5:8 | [orion](../../public/audio/scripture/orion.mp3) | 13:12.14 | 13:16.80 | 4.66 | −18.02 | −3.59 | 9 |
+| A | Amos 5:13 | [silence](../../public/audio/scripture/silence.mp3) | 14:17.18 | 14:22.59 | 5.41 | −18.01 | −2.51 | 15 |
+| A | Amos 5:24 | [mighty-stream](../../public/audio/scripture/mighty-stream.mp3) | 16:12.95 | 16:18.71 | 5.76 | −18.00 | −4.20 | 13 |
+| C | Amos 8:8 | [tremble](../../public/audio/scripture/tremble.mp3) | 06:45.35 | 06:50.35 | 5.00 | −18.01 | −4.86 | 14 |
+| C | Amos 8:9 | [clear-day](../../public/audio/scripture/clear-day.mp3) | 07:02.22 | 07:07.95 | 5.73 | −17.99 | −2.52 | 21 |
+| D | Psalms 42:5 | [cast-down](../../public/audio/scripture/cast-down.mp3) | 01:04.60 | 01:10.30 | 5.70 | −20.24 | −2.43 | 15 |
+| D | Psalms 43:3 | [thy-light](../../public/audio/scripture/thy-light.mp3) | 02:39.68 | 02:43.82 | 4.14 | −20.63 | −2.29 | 12 |
+| E | Ecclesiastes 3:1 | [season](../../public/audio/scripture/season.mp3) | 07:33.78 | 07:39.51 | 5.73 | −18.79 | −2.44 | 16 |
 
 ## Original file checksums
 

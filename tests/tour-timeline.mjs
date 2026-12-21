@@ -20,7 +20,7 @@ async function mount(page, initial) {
     w.append(el)
     document.body.append(w)
     el.leaks = []
-    for (const name of ['cue-tour', 'tune', 'tour-loop', 'play-tour', 'present-tour'])
+    for (const name of ['cue-tour', 'tune', 'tour-loop', 'play-tour', 'present-tour', 'play-tour-at', 'tour-playback', 'choose-tour-scene'])
       w.addEventListener(name, e => el.leaks.push([e.type, e.detail]))
   }, initial)
   const editor = page.locator('#timeline tour-editor')
@@ -84,7 +84,7 @@ export async function checkTimeline(page, browser, bundle) {
     await clip(2).click()
     assert.equal(await clock.inputValue(), '10')
     await clip(2).press('ArrowRight')
-    assert.equal(await el.getByLabel('Scene 3', { exact: true }).inputValue(), 'Latourell Falls')
+    assert.equal((await el.getByLabel('Scene 3', { exact: true }).textContent()).trim(), 'Latourell Falls')
     assert.equal(await clip(3).evaluate(b => b.matches(':focus')), true)
     await clip(3).press('ArrowLeft')
     assert.equal(await clip(2).evaluate(b => b.matches(':focus')), true)
@@ -106,7 +106,7 @@ export async function checkTimeline(page, browser, bundle) {
     await drag(page, clip(2).locator('.grip'), 12 * await scale())
     const reordered = await read()
     assert.deepEqual(reordered.cues, [draft.cues[0],draft.cues[2],draft.cues[1]])
-    assert.equal(await el.getByLabel('Scene 3',{exact:true}).inputValue(), 'Victoria Falls')
+    assert.equal((await el.getByLabel('Scene 3',{exact:true}).textContent()).trim(), 'Victoria Falls')
     assert.equal(await clock.getAttribute('max'), '28')
     await button('Loop tour').click()
     assert.equal(await clock.getAttribute('max'), '30')
@@ -159,7 +159,8 @@ export async function checkTimeline(page, browser, bundle) {
     }
     await button('Play tour').click()
     await button('Present').click()
-    assert.deepEqual(await el.evaluate(e => e.leaks), [['play-tour',before],['present-tour',before]])
+    const marker = await el.evaluate(e => ({index:e.activeCue,offset:e.offset}))
+    assert.deepEqual(await el.evaluate(e => e.leaks), [['play-tour-at',{tour:before,...marker}],['present-tour',before]])
     await el.evaluate(e => {
       e.frames = 0
       e.player = { tour:e.leaks[1][1], position:0, get progress() { e.frames++; return .5 } }
@@ -177,11 +178,168 @@ export async function checkTimeline(page, browser, bundle) {
     await page.waitForTimeout(180)
     assert.ok(await frames() > last)
     console.log('Tour timeline trim, reorder, scrub, balance, history, storage, live visibility and zero holds passed')
-  } finally {
     await panel.evaluate(w => w.remove())
+    await transport(page)
+  } finally {
+    if (await panel.count()) await panel.evaluate(w => w.remove())
     await page.setViewportSize(size)
   }
   await phone(browser, bundle)
+}
+
+async function transport(page) {
+  const el = await mount(page, draft)
+  const panel = page.locator('#timeline')
+  const sequence = el.locator('tour-sequence')
+  const ruler = sequence.getByLabel('Tour playhead', {exact:true})
+  const button = name => el.getByRole('button',{name,exact:true})
+  const take = () => el.evaluate(e => e.leaks.splice(0))
+  const state = () => el.evaluate(e => e.draft)
+  await stableCamera(page, panel, el)
+  const marker = () => ruler.evaluate(r => r.valueAsNumber)
+  const at = async seconds => {
+    const r = await ruler.boundingBox()
+    return [r.x + r.width * seconds / 30, r.y + r.height / 2]
+  }
+  const check = async (index, offset) => {
+    const calls = await take()
+    assert.equal(calls.length,1)
+    const [[name,detail]] = calls
+    assert.equal(name, 'play-tour-at')
+    assert.deepEqual(detail.tour, draft)
+    assert.equal(detail.index,index)
+    assert.ok(Math.abs(detail.offset-offset)<.04, JSON.stringify(detail))
+    assert.equal(await panel.evaluate(e=>!!e.folded), false)
+  }
+  await page.mouse.click(...await at(21))
+  await check(1,11)
+  const saved = await marker()
+  for (const cancel of [true,false]) {
+    await page.mouse.move(...await at(4))
+    await page.mouse.down()
+    await page.mouse.move(...await at(25), {steps:8})
+    assert.ok(Math.abs(await marker()-25)<.04)
+    assert.deepEqual(await take(),[])
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    if (cancel) {
+      assert.equal(await marker(),saved)
+      assert.deepEqual(await take(),[])
+    } else await check(2,3)
+  }
+  await ruler.press('Home')
+  await ruler.press('Shift+ArrowRight')
+  assert.equal(await marker(),1)
+  assert.deepEqual(await take(),[])
+  await ruler.press('Enter')
+  await check(0,1)
+  await ruler.press('End')
+  await ruler.press('Enter')
+  await check(2,8)
+  await button('Zoom in').click()
+  assert.ok(await sequence.locator('nav').evaluate(n => n.scrollLeft > 0))
+  await page.mouse.click(...await at(20.5))
+  await check(1,10.5)
+  await button('Fit tour').click()
+  await sequence.locator('.clip').nth(1).click()
+  assert.deepEqual(await take(),[])
+  await button('Play tour').click()
+  await check(1,0)
+  await button('Scene 2').click()
+  assert.deepEqual(await take(),[['choose-tour-scene',{index:1,scene:'Victoria Falls'}]])
+  await el.evaluate(e => {
+    e.chooseScene(14, 'Multnomah Falls')
+    e.chooseScene(1, 'Unknown scene')
+  })
+  assert.deepEqual(await state(),draft)
+  await el.evaluate(e => e.chooseScene(1,'Multnomah Falls'))
+  assert.equal(await button('Scene 2').evaluate(b => b.matches(':focus')),true)
+  assert.equal((await state()).cues[1].scene,'Multnomah Falls')
+  assert.deepEqual(await take(),[])
+  await button('Undo tour edit').click()
+  assert.deepEqual(await state(),draft)
+  await el.getByLabel('Tour name').fill(' ')
+  await page.mouse.click(...await at(12))
+  assert.deepEqual(await take(),[])
+  assert.match(await el.getByRole('status').first().textContent(), /needs a name/)
+  await button('Undo tour edit').click()
+  await button('Play tour').click()
+  await check(1,0)
+  await el.evaluate(e => {
+    e.player = {tour:e.draft,position:1,progress:.5}
+    e.playing = true
+  })
+  await page.waitForFunction(() => document.querySelector('tour-editor').shadowRoot.querySelector('tour-sequence')
+    .shadowRoot.querySelector('input').valueAsNumber === 16)
+  await button('Pause tour').click()
+  assert.deepEqual(await take(),[['tour-playback','pause']])
+  await el.evaluate(e => { e.paused=true })
+  await button('Resume tour').click()
+  assert.deepEqual(await take(),[['tour-playback','resume']])
+  await el.evaluate(e => { e.paused=false })
+  await button('Zoom in').click()
+  const rail = sequence.locator('nav')
+  await el.evaluate(e => {
+    e.player.position=2
+    e.player.progress=.8
+  })
+  await page.waitForFunction(() => document.querySelector('tour-editor').shadowRoot.querySelector('tour-sequence')
+    .shadowRoot.querySelector('input').valueAsNumber > 28)
+  assert.ok(await rail.evaluate(n=>n.scrollLeft>0))
+  await rail.evaluate(n=>n.scrollLeft=0)
+  await page.waitForTimeout(180)
+  assert.equal(await rail.evaluate(n=>n.scrollLeft),0,'Manually scrolling to an earlier cue stays put')
+  await button('Fit tour').click()
+  await page.mouse.click(...await at(4.2))
+  await check(0,4.2)
+  await sequence.locator('.clip').nth(2).click()
+  assert.deepEqual(await take(),[])
+  await page.waitForTimeout(150)
+  assert.equal(await marker(),22, 'Clip inspection stays put during playback')
+  console.log('Tour ruler click, single drag commit, cancellation, zoom, keyboard, validation, transport and scene return passed')
+}
+
+async function stableCamera(page, panel, el) {
+  const frame = () => page.evaluate(() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  const dimensions = () => el.evaluate(e=>{
+    const root=e.shadowRoot
+    return [e.parentElement,e,root.querySelector('tour-sequence'),root.querySelector('.cue'),root.querySelector('.shot')].map(node=>{
+      const b=node.getBoundingClientRect()
+      return [b.width,b.height,node===e.parentElement ? b.top : b.top-e.getBoundingClientRect().top]
+    })
+  })
+  const preset = el.getByLabel('Camera moves preset', {exact:true})
+  const apply = el.getByRole('button',{name:'Apply Camera moves preset', exact:true})
+  const summary = el.locator('shot-controls summary')
+  for(const [width,height,theme] of [[1320,840], [1040,700,'Atari ST'],[850,750,'Amiga Workbench'],[390,844]]) {
+    await page.setViewportSize({width,height})
+    await panel.evaluate((w,theme)=>{
+      const s=window.model.defaults
+      window.model.updateWindowStyle(w.style,theme ? {...s,theme} : s)
+    },theme)
+    await frame()
+    const original=await dimensions()
+    await summary.click()
+    assert.deepEqual(await dimensions(),original,'Camera opened at '+width)
+    await preset.selectOption('Pool skim')
+    assert.equal(await apply.count(),0)
+    await frame()
+    assert.deepEqual(await dimensions(),original,'Camera applied at '+width)
+    assert.equal(await el.getByLabel('Move target').inputValue(),'Pool')
+    assert.equal((await el.locator('tour-sequence .camera span').textContent()).trim(),'Pool')
+    await el.getByRole('button',{name:'Undo tour edit'}).click()
+    assert.deepEqual(await dimensions(),original,'Camera reverted at '+width)
+    await preset.selectOption('Pool skim')
+    await el.getByRole('button',{name:'Next scene'}).click()
+    assert.notEqual(await preset.inputValue(),'Pool skim','The camera move stays with its own cue')
+    await el.getByRole('button',{name:'Previous scene'}).click()
+    assert.equal(await el.getByLabel('Move target').inputValue(),'Pool')
+    await el.getByRole('button',{name:'Undo tour edit'}).click()
+    await summary.click()
+  }
+  await page.setViewportSize({width:1320,height:840})
+  await frame()
+  console.log('Camera move kept window, timeline and inspector geometry through preset selection and Undo on glass, Atari ST and Amiga Workbench')
 }
 
 async function phone(browser, bundle) {
@@ -196,6 +354,12 @@ async function phone(browser, bundle) {
     await page.goto(url)
     await page.addScriptTag({content:bundle})
     const el = await mount(page, draft)
+    const ruler = el.getByLabel('Tour playhead', { exact:true })
+    await ruler.tap()
+    const [[event,detail]] = await el.evaluate(e => e.leaks.splice(0))
+    assert.equal(event,'play-tour-at')
+    assert.equal(detail.index,1)
+    assert.ok(Math.abs(detail.offset-5)<.1)
     const clip = el.locator('tour-sequence .clip').nth(1)
     await clip.tap()
     assert.equal(await el.getByLabel('Hold seconds 2').inputValue(), '10')
@@ -203,6 +367,24 @@ async function phone(browser, bundle) {
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     const cdp = await page.context().newCDPSession(page)
     const touch = (type,touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    const face = await ruler.boundingBox()
+    const finger = ratio => [{x:face.x+ratio*face.width,y:face.y+face.height/2}]
+    await touch('touchStart',finger(.25))
+    await touch('touchMove',finger(.8))
+    assert.deepEqual(await el.evaluate(e=>e.leaks),[])
+    await touch('touchCancel',[])
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    assert.equal(await ruler.inputValue(),'10')
+    assert.deepEqual(await el.evaluate(e=>e.leaks),[])
+    await touch('touchStart',finger(.25))
+    await touch('touchMove',finger(.8))
+    assert.deepEqual(await el.evaluate(e=>e.leaks),[])
+    await touch('touchEnd',[])
+    const [[kind,mark],...rest] = await el.evaluate(e=>e.leaks.splice(0))
+    assert.equal(kind,'play-tour-at')
+    assert.equal(rest.length,0)
+    assert.equal(mark.index,2)
+    assert.ok(Math.abs(mark.offset-2)<.1)
     await touch('touchStart', [{x,y}])
     for (let i = 1; i <= 6; i++) await touch('touchMove', [{x:x-34*i/6,y}])
     // End at rest. A synthetic one-frame flick suppresses the next tap in Chromium.

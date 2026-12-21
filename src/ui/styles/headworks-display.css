@@ -14,7 +14,7 @@ dd { font-weight: 700; }
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   background: #eef9ff;
 }
@@ -34,8 +34,8 @@ dd { font-weight: 700; }
 .cutaway {
   position: relative;
   min-width: 0;
-  min-height: 205px;
-  aspect-ratio: 2.5;
+  min-height: 185px;
+  aspect-ratio: 2.85;
   width: 100%;
   align-self: stretch;
 }
@@ -70,6 +70,25 @@ dd { font-weight: 700; }
 .cutaway input:focus-visible { outline: none; }
 .cutaway:has(input:focus-visible) .grip { outline: 2px solid white; outline-offset: 1px; }
 .cutaway:has(input:is(:hover,:focus-visible)) .grip { fill: #ffad43; stroke-width: 3; }
+.transmission {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--navy);
+  background: #e2f2fa;
+  padding: 6px var(--pad);
+  font-size: clamp(12px, 1.6cqi, 14px);
+  min-height: 36px;
+}
+.trace { position: relative; flex: 1; min-width: 0; background: #cadfe9; }
+.trace svg { width: 100%; height: 22px; fill: var(--release); }
+:where(.trace) b { position: absolute; inset: 0; display: grid; place-items: center; }
+.transmission rect:nth-child(n+9) { fill: var(--arrival); }
+.transmission :where(dl) div { display: flex; align-items: baseline; gap: 4px; }
+.transmission dd { min-width: 4.5ch; text-align: right; }
+.transmission dt { color: var(--navy); }
+.prompt { font-weight: 600; text-align: center; }
 .flows {
   padding: 10px var(--pad) 12px;
   border-left: 1px solid var(--line);
@@ -138,7 +157,7 @@ polyline.outlet { stroke-width: 1.5px; }
 }
 .rates {
   display: grid;
-  grid-template-rows: repeat(4, auto);
+  grid-template-rows: repeat(3, auto);
   grid-template-columns: repeat(2, minmax(0,1fr));
   grid-auto-flow: column;
   column-gap: 18px;
@@ -153,7 +172,9 @@ polyline.outlet { stroke-width: 1.5px; }
   min-width: 0;
 }
 .rates dd { white-space: nowrap; }
-.rates :is(.supply,.release,.arrival,.outlet) dt::before {
+.rates [data-feeding] :is(dt,dd) { color: #005f99; font-weight: 700; }
+.rates .spill[data-feeding] :is(dt,dd), .crest b { color: #a63e00; }
+:is(.supply,.release,.arrival,.outlet) dt::before {
   content: "";
   display: inline-block;
   vertical-align: middle;
@@ -162,7 +183,7 @@ polyline.outlet { stroke-width: 1.5px; }
   border-top: 3px var(--style, solid) var(--ink);
 }
 .rates .supply { --style: dashed; }
-.rates .arrival { --style: dotted; }
+.arrival { --style: dotted; }
 .inventory {
   grid-column: 1 / -1;
   background: var(--navy);
@@ -180,44 +201,49 @@ polyline.outlet { stroke-width: 1.5px; }
 .inventory :where(div + div) { border-left: 1px solid #ffffff52; }
 .inventory dt { color: #c7e7ff; font-size: 13px; }
 @container (max-width: 775px) {
+  :host { grid-template-columns: minmax(0, 1.45fr) minmax(242px, 1fr); }
+  .cutaway { min-height: 156px; aspect-ratio: 2.45; }
+  .cutaway text { font-size: 17px; }
+  .stages { padding: 7px 0 4px; }
+  .stages dt, .rates, .inventory dt, h2 b, .empty { font-size: 12px; }
+  .stages dd { font-size: 16px; }
+  .flows { padding: 8px var(--pad); gap: 6px 14px; }
+  h2 { font-size: 15px; }
+  h2 span { font-size: 12px; }
+  .rates { column-gap: 10px; }
+  :is(.supply,.release,.arrival,.outlet) dt::before { width: 11px; margin-right: 4px; }
+  .inventory { padding: 7px 0; }
+  .inventory div { flex-direction: column; gap: 2px; }
+}
+@container (max-width: 567px) {
   :host { grid-template-columns: minmax(0,1fr); }
+  .cutaway { aspect-ratio: 2.6; }
   .crest { font-size: clamp(11px, 2.5cqi, 14px); }
   .flows {
     border: none;
-    grid-template-columns: minmax(0, 1fr) minmax(270px,1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(218px,1fr);
     align-items: center;
   }
   h2 { grid-column: 1 / -1; }
-  .inventory div { flex-direction: column; }
-}
-@container (max-width: 565px) {
-  .flows { grid-template-columns: minmax(0,1fr); }
-  .inventory {
-    grid-template-columns: repeat(2, minmax(0,1fr));
-    gap: 9px 0;
-  }
-  .inventory div { flex-direction: row; }
-  .inventory :where(div:nth-child(3)) { border: none; }
+  .plot { grid-template-rows: 58px auto; }
   .stages div { padding-inline: 2cqi; }
-  .cutaway { min-height: 180px; }
-  .cutaway text { font-size: 15px; }
 }
-@container (max-width: 388px) {
+@container (max-width: 439px) {
+  .flows { grid-template-columns: minmax(0, 1fr); }
+  .inventory { font-size: 12px; }
+  .plot { grid-template-rows: 68px auto; }
   .crest span { display: none; }
-  .inventory div { flex-direction: column; }
-  .stages dt { font-size: 12px; }
-  .stages dd { font-size: 15px; }
-  .cutaway { min-height: 156px; }
-  .cutaway text { font-size: 17px; }
 }
 @container (max-width: 315px) {
   .cutaway text { font-size: 19px; }
-  .stages { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 0; }
-  .stages div { padding-inline: 10px; }
-  .rates { column-gap: 10px; font-size: 12px; }
-  .rates div:nth-child(-n+4) dt::before { width: 9px; margin-right: 3px; }
+  .inventory { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 0; }
+  .stages div { padding-inline: 2px; text-align: center; }
+  .stages dt { font-size: 11px; }
+  .stages dd { font-size: 15px; }
+  .transmission dl div { display: block; }
+  .transmission dd { text-align: left; }
+  .transmission { min-height: 42px; }
   h2 { font-size: 14px; gap: 4px; }
-  h2 b { font-size: 12px; }
 }
 @media (forced-colors: active) {
   .cutaway input:focus-visible { outline: 2px solid Highlight; }

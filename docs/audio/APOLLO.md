@@ -2,7 +2,7 @@
 
 Open **Apps → Soundscape → APOLLO** or **Recording → Source → APOLLO**. Raise Level with Master audio enabled. Try 40–60% behind an existing pad, piano or choir. The first call asks the crew for a camera close-up. Listen through the pause for the answer.
 
-Field recorder, APOLLO and [SCRIPTURE](SCRIPTURE.md) have independent levels on the Recording strip. Mute, solo, inserts and sends affect all three. Lower the other two levels to isolate the radio. Opening a window, selecting a preset or tuning a reel never switches on Master audio.
+Solo **APOLLO** in Mixer to isolate the radio. Field recorder and [SCRIPTURE](SCRIPTURE.md) have independent strips, effects and sends. Opening a window, selecting a preset or tuning a reel never switches on Master audio.
 
 ## Apollo 8 · Christmas Eve 1968
 
@@ -29,7 +29,7 @@ Use **Mission** to switch recordings while keeping the current receiver settings
 
 Choose a start reel and call. Click the amber overview to jump to the nearest mark. With the waveform focused, arrows step through calls, Home and End select the first and last, and Enter replays the current one. The green counter reads time in the original NASA file for the displayed day. RX follows the playing reel. The saved start fields stay put as it advances. Pausing holds the current place.
 
-Low cut and High cut narrow the speaker bandwidth. Tones shapes a small band around the keying tones. Fade changes reception strength over time. Static adds receiver hiss and a trace of hum through the gaps. Set Static and Fade to zero to hear the original noise floor. The signal bar and live trace are taken before the Recording channel.
+Low cut and High cut narrow the speaker bandwidth. Tones shapes a small band around the keying tones. Fade changes reception strength over time. Static adds receiver hiss and a trace of hum through the gaps. Set Static and Fade to zero to hear the original noise floor. The signal bar and live trace are taken before the APOLLO channel.
 
 | Reel | Flight day | NASA file range | What to listen for |
 | --- | --- | --- | --- |
@@ -60,6 +60,6 @@ The separate Apollo 8 recording has a 95th percentile RMS of −19.6 dBFS and a 
 
 - `node tests/apollo.test.mjs` checks legacy defaults, routing, presets, source credits, cue ordering, compressed size and timing bounds.
 - `npm run play -- --test --background --interface` exercises Chrome at 245–920 px, including level edits, preset changes, keyboard and pointer seeking, mappings, hidden-window idling and offline embedded data.
-- Real offline renders send the opening reel through the Recording strip at 32 kHz. The four-second full-level take peaked at 0.195 with RMS 0.0292. Level zero and Recording mute gave exact zeros. An eight-channel render verified the controls against one decoded source. Matching decks joined at 24 kHz within 0.000002 peak sample difference after settling. The scanner crossed from day 3 to day 5 after the requested quiet gap.
+- Earlier offline renders sent the opening reel through the original shared Recording strip at 32 kHz. The four-second full-level take peaked at 0.195 with RMS 0.0292. Level zero and Recording mute gave exact zeros. An eight-channel render verified the controls against one decoded source. Matching decks joined at 24 kHz within 0.000002 peak sample difference after settling. The scanner crossed from day 3 to day 5 after the requested quiet gap.
 
 The hosted page requests a reel only once the voice is active. One shared shelf holds the last two decoded reels and reuses concurrent requests. It starts reading the next reel around six seconds before the handoff and retries failed reads after six seconds. The standalone HTML stores each recording in its own inert element. Its file size includes the whole archive, while decoding remains lazy.

@@ -2,8 +2,8 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { bearings, bodyFor, bodyStates, leadBody, orreryKeys, type Body } from './sky-bodies'
-import { parhelionAzimuth, sunRecipes, suns } from '../sim/suns'
-import { icePrograms, skyboxEntry, sunlightPrograms } from '../sim/skybox-programs'
+import { sunRecipes, suns } from '../sim/suns'
+import { placementPrograms, skyboxEntry } from '../sim/skybox-programs'
 import { planetarium, planetariumRecipes } from '../sim/planetarium'
 import { revealSetting } from './reveal'
 import { alignMoon, matchCurrentSky } from '../sim/orrery'
@@ -11,12 +11,13 @@ import { orreryPrograms } from '../sim/orrery-programs'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { SettingsPanel, type Field } from './fields'
 import './orrery-compass'
+import './orrery-discs'
 import './studio-tabs'
 import './preset-picker'
 import styles from './styles/orrery.css'
 
 const tabs = [
-  { id: 'sun', label: 'Sun', help: 'Place the main sun, light the falls and shape shadows, shafts and ice halos.' },
+  { id: 'sun', label: 'Sun', help: 'Place the main sun and size its disc. SunO))) controls the light.' },
   { id: 'moon', label: 'Moon', help: 'Position the moon, set its light and follow its phase.' },
   { id: 'planet', label: 'Planet', help: 'Set the planet’s position, rotation, surface and light.' },
   { id: 'weather', label: 'Clouds & rings', help: 'Model the planet’s atmosphere, storms and rings.' },
@@ -36,7 +37,6 @@ const rings = ['rings', 'ringTilt', 'ringPitch', 'ringSpan', 'ringHue', 'ringSha
 const storms = ['stormEye', 'stormLongitude', 'stormLatitude'] as const
 const weather = new Set<Field>([...clouds, ...rings, ...storms])
 const omitAir = ['aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds'] as const
-const preservePosition = ['sun', 'elevation', 'sunRadius'] as const
 const equivalents: Partial<Record<Field, Field>> = {
   planet: 'orreryPlanetRadius', moon: 'orreryMoonRadius', sunRadius: 'orrerySun', sun: 'orreryBearing',
   elevation: 'orreryHour', longitude: 'orreryPlanetNode', latitude: 'orreryPlanetMean', moonX: 'orreryMoonNode',
@@ -138,27 +138,14 @@ export class OrreryStudio extends SettingsPanel {
 
   private solar(): Layout {
     const s = this.live ?? this.settings
-    const angle = s.sundogs && !this.orbit ? parhelionAzimuth(s.elevation, s.haloRadius) : undefined
-    const reading = !s.sunlight && !(s.sunBPower * s.sunBSpill || s.sunCPower * s.sunCSpill) ? 'No sunlight' :
-      !this.orbit && s.sundogs ? angle === undefined ? 'No refraction' : `±${angle.toFixed(1)}°` : ''
     return [
-      this.panel('sun', 'Sunlight', html`
-        ${this.control('sky')}
+      this.panel('sun', 'Sun position', html`
         ${this.orbit ? this.pair('orrerySun', 'orreryYear', 'Sun radius', 'Year length') :
-          this.pair('sun', 'elevation', 'Sun bearing', 'Sun height')}
-        ${this.orbit ? nothing : this.knob('sunRadius', 'Sun radius')}
-        ${this.knob('sunlight', 'Sunlight')}
-        ${this.knob('sunHalo', 'Solar halo')}
-        ${this.knob('shafts', 'Sun beams')}
-        ${this.rails(['ambient', 'starlight'])}
+          html`${this.pair('sun', 'elevation', 'Sun bearing', 'Sun height')}${this.knob('sunRadius', 'Sun radius')}`}
       `, s.sunlight ? '' : 'Light off'),
-      this.panel('ice', 'Ice crystals', html`
-        <preset-picker instant compact subject="Ice" .settings=${this.settings} .recipes=${icePrograms}
-          hint="Set sundogs, halo rings and pillars around the suns."></preset-picker>
-        ${this.rails(['sundogs', 'halo', 'outerArc', 'pillar', 'parhelion', 'haloRadius', 'haloWidth', 'dispersion'])}
-        <h3>Shadows ${s.shadows ? nothing : html`<small>Shadows off</small>`}</h3>
-        ${this.rails(['penumbra', 'shadowFloor'])}
-      `, reading),
+      this.panel('sizes', 'Angular radii', html`
+        <orrery-discs .settings=${s} .readTime=${this.readTime} .running=${this.running}></orrery-discs>
+      `),
     ]
   }
 
@@ -272,9 +259,9 @@ export class OrreryStudio extends SettingsPanel {
   }
   private presets() {
     switch (this.page) {
-      case 'sun': return html`<preset-picker instant compact subject="Sunlight" .settings=${this.settings}
-        .preserve=${this.orbit ? preservePosition : undefined} .recipes=${sunlightPrograms}
-        hint="Set lighting, sunlight and halo. In manual mode, position and resize the sun."></preset-picker>`
+      case 'sun': return this.orbit ? nothing : html`<preset-picker instant compact subject="Position"
+        .settings=${this.settings} .recipes=${placementPrograms}
+        hint="Set only the bearing, altitude and size of the main sun."></preset-picker>`
       case 'planet':
       case 'weather': return html`<preset-picker instant compact subject="Planetarium" .settings=${this.settings}
         .recipes=${this.orbit ? orbitalPlanets : planetariumRecipes} .preserve=${omitAir}
@@ -309,7 +296,7 @@ export class OrreryStudio extends SettingsPanel {
         <div class="title"><small>Antikythera</small><strong>Orrery</strong></div>
         ${this.motionSwitch()}
         <preset-picker instant compact subject="Orbit" .settings=${this.settings} .recipes=${orreryPrograms}></preset-picker>
-        ${this.presets()}
+        <div class="program">${this.presets()}</div>
       </header>
       <studio-tabs label="Celestial controls" .tabs=${tabs} .selected=${this.page}
         @change-view=${(e: CustomEvent<Page>) => { this.page = e.detail }}>

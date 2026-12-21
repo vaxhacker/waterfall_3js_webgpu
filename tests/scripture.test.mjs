@@ -25,8 +25,9 @@ test('SCRIPTURE starts muted in old scenes and recipes preserve selection and le
   }
   assert.equal(m.validateSettings(legacy).audioScripture, 0)
   const strips = m.mixerBuses.filter(bus => bus.sources.includes('audioScripture'))
-  assert.deepEqual(strips.map(bus => bus.id), ['Field'])
-  const local = keys.filter(key => !['audioScripture', 'audioScriptureCut', 'audioScriptureCollection'].includes(key))
+  assert.deepEqual(strips.map(bus => bus.id), ['Scripture'])
+  const local = keys.filter(key => !['audioScripture', 'audioScriptureCut', 'audioScriptureCollection',
+    'audioScriptureMode', 'audioScriptureLead', 'audioScriptureCue'].includes(key))
   for (const { name, patch } of m.scripturePresets) {
     assert.deepEqual(Object.keys(patch).sort(), local.sort(), name)
     const scene = { ...m.defaults, ...patch, audioScripture: 52, audioScriptureCut: 23,
@@ -68,13 +69,19 @@ test('The skip-letter display and voice clock cover every recorded word once', (
     })
     count += words.length
   }
-  assert.equal(count, 246)
+  assert.equal(count, 505)
 })
 
 test('All recordings are addressable and each collection skips its current phrase', async () => {
   const { scriptureCuts: cuts, scripturePool: pool, nextPhrase } = m
   assert.equal(cuts[0].file, 'sweet-wine')
-  assert.equal(new Set(cuts.map(cut => cut.file)).size, 24)
+  assert.equal(new Set(cuts.map(cut => cut.file)).size, 44)
+  assert.equal(cuts[24].file, 'god-said')
+  const passages = pool(m.defaults.audioScriptureCollection)
+  assert.equal(passages.length, 24)
+  assert.ok(passages.includes(0))
+  assert.ok(!passages.includes(cuts.findIndex(x => x.file === 'light')))
+  for (const i of passages) assert.ok(cuts[i].seconds >= 4 && cuts[i].seconds <= 6)
   const all = pool(0)
   assert.deepEqual([1, 2, 3].flatMap(id => pool(id)).sort((a,b) => a-b), all)
   for (const [index, cut] of cuts.entries()) {

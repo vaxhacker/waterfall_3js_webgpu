@@ -1,10 +1,11 @@
 import type { audioNodes } from './audio-nodes'
 import type { PulseClock } from './pulse-clock'
 import { loopCut, printRate } from './infinity-cut'
-import { type infinity, loopIndex, loopRate } from './infinity-design'
+import { type infinity, loopIndex, loopRate, loopStart } from './infinity-design'
 
 type Design = typeof infinity.defaults
 type Meter = Design & { audioTempo: number; audioSwing: number }
+type Hit = { at: number; time: number; source: AudioBufferSourceNode; envelope?: GainNode }
 
 // Two different loop speeds can share a downbeat. If the tour frame arrived
 // just after it, keep the audio time of the original attack. A slice already
@@ -43,28 +44,57 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
     }
     return entry
   }
-  let last = -1, index = 0, rate = 1
+  let last = -1, index = 0, rate = 1, start = 0, attack = 0
   let level: GainNode | undefined
+  const queued: Hit[] = []
+
+  // Retune only unsounded attacks inside the deck's existing lookahead.
+  // Leave a render quantum alone. Its samples may already be on the way
+  // to the listener. Released slices continue through their natural tails.
+  function forgetStarted() {
+    const committed = ctx.currentTime + 128 / ctx.sampleRate
+    while (queued[0] && queued[0].time <= committed) queued.shift()
+  }
   function stop() {
     if (!level) return
-    // Every queued source is a bounded one-shot. Let it retire through
-    // its old fader while the next take comes up at the same playhead.
+    forgetStarted()
+    for (const hit of queued) hit.source.stop()
+    queued.length = 0
     nodes.set(level.gain, 0, .004)
     level = undefined
     last = -1
   }
-  function slice(at: number, start: number) {
+  function shape(hit: Hit, offset: number) {
     if (!level) return
-    const clip = buffer(index, at % 32)
-    const offset = Math.max(0, ctx.currentTime - start)
+    if (!hit.envelope && attack > offset) {
+      hit.envelope = nodes.gain(1)
+      hit.envelope.connect(level)
+    }
+    const gain = hit.envelope?.gain
+    if (!gain) return
+    const when = hit.time + offset
+    gain.cancelScheduledValues(when)
+    gain.setValueAtTime(attack > offset ? offset / attack : 1, when)
+    if (attack > offset) gain.linearRampToValueAtTime(1, hit.time + attack)
+  }
+  function slice(at: number, time: number, previous?: Hit) {
+    if (!level) return
+    const clip = buffer(index, (at + start) % 32)
+    const offset = Math.max(0, ctx.currentTime - time)
     if (offset >= clip.duration) return
+    previous?.source.stop()
     const source = nodes.track(ctx.createBufferSource())
     source.buffer = clip
-    source.connect(level)
-    source.start(start + offset, offset)
+    const hit = previous ?? { at, time, source }
+    hit.source = source
+    shape(hit, offset)
+    source.connect(hit.envelope ?? level)
+    source.start(time + offset, offset)
+    if (!previous && time > ctx.currentTime) queued.push(hit)
   }
   function schedule() {
     if (!level) return
+    forgetStarted()
     for (const p of clock.points) {
       if (p.step <= last) continue
       last = p.step
@@ -81,12 +111,26 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
     const speed = loopRate(s.audioInfinitySpeed)
     if (!s.audioInfinity || index !== next || rate !== speed) stop()
     if (!s.audioInfinity) return
+    const nextStart = loopStart(s.audioInfinityStart)
+    const rotate = nextStart !== start
+    const nextAttack = .055 * s.audioInfinitySoften / 100
+    const soften = nextAttack !== attack
+    start = nextStart
+    attack = nextAttack
     if (!level) {
       index = next
       rate = speed
       level = nodes.gain(0)
       level.connect(bus)
       schedule()
+    } else if (rotate || soften) {
+      forgetStarted()
+      for (const hit of queued) {
+        // A buffer is immutable after start(). Reuse the pending envelope
+        // when rotating and only automate its gain for further softening.
+        if (rotate || (attack && !hit.envelope)) slice(hit.at, hit.time, hit)
+        else shape(hit, 0)
+      }
     }
     nodes.set(level.gain,s.audioInfinity * .009, .005)
   }

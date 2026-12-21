@@ -24,6 +24,7 @@ export async function checkTapePanel(page) {
     shell.id = 'mixer'
     shell.heading = 'Channel mixer'
     const desk = document.createElement('sound-mixer')
+    desk.showAll = true
     const state = {
       root, ctx, nodes, desk, rack, audio,
       theme: (theme) => updateWindowStyle(root.style, { ...defaults, ...palette(theme), theme, desktopOpen: 0 }),

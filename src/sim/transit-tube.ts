@@ -28,6 +28,8 @@ export function transportWeight(s: Settings) {
  * changes. The first station is the entrance filter, the other 15 are cells.
  * Runoff is a delayed view of the same water for rock deflection. */
 export class TransitTube {
+  /** Exact discharge samples currently consumed by the waterfall mesh. */
+  profile: Readonly<Float32Array> | undefined
   readonly cells = new Float64Array(stations)
   private initialized = false
   seedVolume = 0
@@ -39,18 +41,21 @@ export class TransitTube {
   }
 
   clear() {
+    this.profile = undefined
     this.cells.fill(0)
     this.seedVolume = 0
     this.initialized = false
   }
 
-  restore(cells: readonly number[]) {
+  restore(cells: readonly number[], profile?: Readonly<Float32Array>) {
+    this.profile = profile
     this.cells.set(cells)
     this.initialized = true
     this.seedVolume = 0
   }
 
   advance(s: Settings, dt: number, flow: number, flight: number, q: Float32Array, tail: Float32Array) {
+    this.profile = q
     const duration = flight / (s.fallDirection * (stations - 1))
     const substeps = Math.max(1, Math.ceil(dt / duration))
     const h = dt / substeps

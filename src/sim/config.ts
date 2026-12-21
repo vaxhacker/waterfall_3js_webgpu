@@ -7,6 +7,7 @@ import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
 import { migrateRoom } from './room-migration'
+import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
@@ -188,16 +189,36 @@ function returnPower(values: Record<string, unknown>, current?: Settings) {
   return power
 }
 
+// Preview 27's vertical sluices stored only deviations from these defaults
+// in compact links. A bypassed project can use the new divider on first edit.
+function inheritGate(settings: Record<string, unknown>, supplied: Record<string, unknown>) {
+  if (settings.worksEnabled !== true || Object.hasOwn(supplied, 'worksDivider')) return
+  settings.worksDivider = false
+  if (!Object.hasOwn(supplied, 'worksSpill')) settings.worksSpill = 8
+  if (!Object.hasOwn(supplied, 'worksGate')) settings.worksGate = .61
+  if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
 export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
+  const independent = Object.hasOwn(values, '$mix')
+  if (independent) {
+    if (values.$mix !== 1) throw invalid()
+    delete values.$mix
+  }
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  return { ...base, hardFloor: false, ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...returnPower(values), ...values }
+  if (!independent) {
+    inheritGate(settings, values)
+    inheritStrips(settings, values)
+  }
+  return settings
 }
 
 export function validateSettings(input: unknown): Settings {
@@ -213,6 +234,8 @@ export function validateSettings(input: unknown): Settings {
     ...palace.defaults,
     ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
   }
+  inheritGate(o, values)
+  inheritStrips(o, values)
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o.celEra = o.look === 'Anime cel' ? 0 : 100
@@ -299,14 +322,16 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings): Partial<Settings> {
+export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
   const original = preset(index)
   const values = Object.fromEntries(
     (Object.keys(settings) as (keyof Settings)[])
       .filter((k) => (k === 'hardFloor' && original.hardFloor) || JSON.stringify(settings[k]) !== JSON.stringify(original[k]))
       .map((k) => [k, settings[k]]),
   )
-  return { ...returnPower(values, settings), ...values }
+  // The absence of a child key used to mean "share its parent's mix".
+  // In a new sparse scene, tour or A/B patch it means "keep the preset".
+  return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
 // A mapped fall direction can open the sluice while the authored
@@ -523,7 +548,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
-  sim.works.restore(settings.worksEnabled ? headworks : undefined)
+  sim.works.restore(settings.worksEnabled ? headworks : undefined, sim.transit.profile)
   sim.airMotion.restore(airMotion)
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)

@@ -23,7 +23,7 @@ function scale(width: number, total: number) {
 }
 
 type Grab = {
-  action: 'move' | 'trim'
+  action: 'move' | 'trim' | 'seek'
   pointer: number
   item: Interval
   x: number
@@ -36,12 +36,13 @@ type Grab = {
 export type SelectCue = { index: number, offset: number }
 export type MoveCue = { from: number, to: number }
 
-/** A ruler and two adjacent spans per cue. The exit always belongs to its
- * left scene. The playhead inspects draft timing without seeking the player. */
+/** Exits belong to the scene on their left. Dragging the ruler previews
+ * time locally. Only a completed seek can launch a scene. */
 export class TourSequence extends LitElement {
   static override properties = {
     timing: { attribute: false }, active: { type: Number }, offset: { type: Number },
     player: { attribute: false }, playing: { type: Boolean }, preview: { type: Boolean },
+    inspecting: { type: Boolean },
     width: { state: true }, zoom: { state: true }, insertion: { state: true },
   }
   static override styles = [...foundation, sequence]
@@ -51,6 +52,7 @@ export class TourSequence extends LitElement {
   declare player?: TourPlayer
   declare playing?: boolean
   declare preview?: boolean
+  declare inspecting?: boolean
   declare private width: number
   declare private zoom: number
   declare private insertion: number | undefined
@@ -58,6 +60,11 @@ export class TourSequence extends LitElement {
   private frame!: HTMLElement
   private channel!: HTMLElement
   private follow!: HTMLElement
+  private cursor!: HTMLElement
+  private ruler!: HTMLInputElement
+  private readout!: HTMLElement
+  private stage!: HTMLElement
+  private marker: SelectCue = { index: 0, offset: 0 }
   private readonly size = new ResizeObserver(entries => {
     const width = entries[0]?.contentRect.width
     if (width) this.width = width
@@ -85,6 +92,10 @@ export class TourSequence extends LitElement {
     this.frame = element('nav')
     this.channel = element('.channel')
     this.follow = element('.live')
+    this.cursor = element('.cursor')
+    this.ruler = element<HTMLInputElement>('input')
+    this.readout = element('output b')
+    this.stage = element('.stage')
     this.size.observe(this.frame)
   }
   private get item() {
@@ -92,16 +103,48 @@ export class TourSequence extends LitElement {
     if (!item) throw Error('Select a scene on the timeline.')
     return item
   }
-  private get time() { return this.item.start + this.offset }
+  private get time() { return this.ruler?.valueAsNumber ?? 0 }
   private get length() { return this.timing.total || 1 }
   private get pixels() {
     return this.grab?.action === 'trim' ? this.grab.scale * this.length : this.width * this.zoom
   }
+  // Keep time changes on these few nodes. Neither the filmstrip nor the
+  // shot inspector needs rebuilding for each pointer or transport tick.
+  private display(item: Interval, offset: number, live = false) {
+    this.marker = { index: item.index, offset }
+    const time = item.start + offset
+    const text = timecode(time)
+    const exit = item.duration > 0 && offset >= item.cue.hold
+    const name = exit ? item.cue.mode : item.cue.scene
+    const previous = this.time
+    if (previous !== time) this.ruler.valueAsNumber = time
+    const description = `${text} · ${item.cue.scene}${exit ? ' · ' + name : ''}`
+    if (this.ruler.getAttribute('aria-valuetext') !== description) this.ruler.setAttribute('aria-valuetext', description)
+    if (this.readout.textContent !== text) this.readout.textContent = text
+    if (this.stage.textContent !== name) this.stage.textContent = name
+    this.cursor.hidden = live
+    if (!live) this.cursor.style.left = percent(time / this.length)
+    // Page with a running marker, but never fight a manual scroll to
+    // another scene. The user can still work ahead of playback.
+    if (live && this.zoom > 1 && !this.grab) {
+      const left = this.frame.scrollLeft
+      const scale = this.pixels / this.length
+      const prior = previous * scale - left
+      const now = time * scale - left
+      if (prior >= 0 && prior <= this.width && (now < 0 || now > this.width))
+        this.frame.scrollLeft = time * scale - this.width / 5
+    }
+  }
   private syncLive() {
+    if (this.grab?.action === 'seek') return
     const p = this.player
-    if (!p) return
-    const cue = this.timing.intervals[p.position]
-    if (cue) this.follow.style.left = percent((cue.start + p.progress * (cue.end - cue.start)) / this.length)
+    const item = p && this.timing.intervals[p.position]
+    if (p && item) {
+      const offset = limit(p.progress, 0, 1) * (item.end - item.start)
+      this.follow.style.left = percent((item.start + offset) / this.length)
+      if (!this.inspecting) return this.display(item, offset, true)
+    }
+    this.display(this.item, this.offset)
   }
   protected override updated(changes: PropertyValues) {
     this.syncLive()
@@ -123,6 +166,9 @@ export class TourSequence extends LitElement {
     emit<SelectCue>(this, 'edit-cue', { index, offset })
   }
   private seek(value: number) {
+    // Touch range controls can fire input even after pointer capture.
+    // Do not push a preview into the inspector or lose the cancel point.
+    if (this.grab?.action === 'seek') return
     const t = limit(value, 0, this.timing.total)
     const item = atTime(this.timing, t)
     this.select(item.index, t - item.start)
@@ -134,6 +180,9 @@ export class TourSequence extends LitElement {
       const by = e.shiftKey ? 1 : .1
       if (e.key === 'Home') this.seek(0)
       else if (e.key === 'End') this.seek(this.timing.total)
+      else if (e.key === 'Enter') {
+        if (!e.repeat) emit<SelectCue>(this, 'play-cue', this.marker)
+      }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.seek(hundredths(this.time - by))
       else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.seek(hundredths(this.time + by))
       else return
@@ -154,11 +203,20 @@ export class TourSequence extends LitElement {
     const target = this.frame
     e.preventDefault()
     const handle = e.currentTarget as HTMLElement
-    handle.parentElement?.focus({ preventScroll: true })
+    if (action === 'seek') this.ruler.focus({ preventScroll: true })
+    else handle.parentElement?.focus({ preventScroll: true })
     target.setPointerCapture(e.pointerId)
     this.grab = { action, item, pointer: e.pointerId, x: e.clientX, scale: this.pixels / this.length,
       scroll: this.frame.scrollLeft, target, moved: false }
     window.addEventListener('blur', this.cancel)
+    if (action === 'seek') this.scrub(e.clientX)
+  }
+  private scrub(x: number) {
+    const box = this.channel.getBoundingClientRect()
+    const value = hundredths((x - box.left) * this.length / box.width)
+    const time = limit(value, 0, this.timing.total)
+    const item = atTime(this.timing, time)
+    this.display(item, time - item.start)
   }
   private drag(e: PointerEvent) {
     const g = this.grab
@@ -171,7 +229,8 @@ export class TourSequence extends LitElement {
     const r = this.frame.getBoundingClientRect()
     if (e.clientX > r.right) this.frame.scrollLeft += e.clientX - r.right
     else if (e.clientX < r.left) this.frame.scrollLeft -= r.left - e.clientX
-    if (g.action === 'trim') {
+    if (g.action === 'seek') this.scrub(e.clientX)
+    else if (g.action === 'trim') {
       const delta = e.clientX - g.x + this.frame.scrollLeft - g.scroll
       emit(this, 'trim-cue', trimHold(g.item.cue, g.item.cue.hold + delta / g.scale))
     } else {
@@ -186,6 +245,16 @@ export class TourSequence extends LitElement {
     delete this.grab
     window.removeEventListener('blur', this.cancel)
     if (g.target.hasPointerCapture(g.pointer)) g.target.releasePointerCapture(g.pointer)
+    if (g.action === 'seek') {
+      if (!cancel && e) {
+        this.scrub(e.clientX)
+        emit<SelectCue>(this, 'play-cue', this.marker)
+      } else {
+        this.frame.scrollLeft = g.scroll
+        this.syncLive()
+      }
+      return
+    }
     if (!g.moved) {
       if (!cancel) this.select(g.item.index)
       return
@@ -204,23 +273,26 @@ export class TourSequence extends LitElement {
     const spacing = scale(this.pixels, this.length)
     return Array.from({length: Math.ceil(this.length / spacing)}, (_, i) => {
       const t = i * spacing
+      const remaining = this.pixels * (1 - t / this.length)
       return html`<span style=${`left:${percent(t / this.length)};width:${percent(spacing / this.length)}`}>
-        ${spacing < 1 ? hundredths(t) + ' s' : timecode(t, false)}</span>`
+        ${remaining < 45 ? nothing : spacing < 1 ? hundredths(t) + ' s' : timecode(t, false)}</span>`
     })
   }
   private tile(item: Interval) {
-    const { cue, index, start, exit, duration, next } = item
+    const { cue, index, start, duration, next, end } = item
     const active = this.active === index
     const join = active && duration > 0 && this.offset >= cue.hold
     const w = cue.hold * this.pixels / this.length
     const name = `${index + 1} · ${cue.scene}`
     const x = percent(start / this.length)
+    const span = `left:${x};width:${percent((end - start) / this.length)}`
     const continuous = w < 32 && duration * this.pixels / this.length > 42
     const thumbnail = !this.preview ? html`<scene-thumb .index=${sceneIndex(cue.scene)}></scene-thumb>` : nothing
-    const label = html`<b>${pad(index + 1)}${cue.wait ? ' Ⅱ' : ''}</b>
+    const label = html`<b>${pad(index + 1)}${cue.wait ? html`<span> Ⅱ</span>` : nothing}</b>
       <span class="caption"><strong>${cue.scene}</strong>
         <small>${seconds(cue.hold)}${cue.settings ? ' · Custom' : ''}</small></span>`
-    const grip = (action: Grab['action']) => html`<span class=${action === 'move' ? 'grip' : 'trim'} aria-hidden="true"
+    const shot = cue.shot
+    const grip = (action: 'move' | 'trim') => html`<span class=${action === 'move' ? 'grip' : 'trim'} aria-hidden="true"
       data-tip=${action === 'move' ? 'Drag to reorder this scene and its exit' : 'Drag to change the hold'}
       @pointerdown=${(e: PointerEvent) => this.start(e, item, action)}></span>`
     return html`
@@ -231,50 +303,67 @@ export class TourSequence extends LitElement {
         data-tip=${`${name} · ${seconds(cue.hold)}${cue.wait ? ' + wait' : ''}. Drag the dots to move, the right edge to trim.`}
         @click=${() => this.select(index)}>
         ${w >= 23 ? thumbnail : nothing}${label}${grip('move')}${grip('trim')}
+        <span class="camera">${shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
+          ${shot.target}</span>` : nothing}</span>
       </button>
-      ${next === undefined || !duration ? nothing : html`
+      ${next === undefined || !duration
+        ? html`<span class="tail" style=${span}>${next === undefined ? 'End' : cue.mode}</span>` : html`
         <button type="button" class="join" ?data-continuous=${continuous} tabindex=${active ? 0 : -1} aria-pressed=${join}
           aria-label=${`Edit ${cue.mode} after scene ${index+1}`}
           data-tip=${`${cue.mode} · ${seconds(duration)} to ${this.timing.intervals[next]?.cue.scene}`}
-          style=${`left:${percent(exit / this.length)};width:${percent(duration / this.length)}`}
+          style=${span}
           @click=${() => this.select(index, cue.hold + duration / 2)}>
-          ${continuous ? html`${thumbnail}${label}${grip('move')}${grip('trim')}` : nothing}
-          <strong>${cue.mode}</strong>
-          ${cue.mode === 'Cut' ? nothing : html`<i style=${`left:${percent(cue.out / duration)}`}></i>`}
+          <span class="exit" style=${`width:${percent(duration / (cue.hold + duration))}`}>
+            ${continuous ? html`${thumbnail}${label}${grip('move')}${grip('trim')}` : nothing}
+            ${cue.mode === 'Cut' ? nothing : html`<i style=${`left:${percent(cue.out / duration)}`}></i>`}
+          </span>
+          <strong>${cue.mode} <small>${seconds(duration)}</small></strong>
+          <svg class="mini" viewBox="0 0 24 14" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M1 2H5L19 12H23M1 12H5L19 2H23"/>
+          </svg>
         </button>`}
     `
   }
   protected override render() {
     const { intervals, total, waits } = this.timing
     const item = this.item
-    const exit = item.duration && this.offset >= item.cue.hold
     const insertion = this.insertion === undefined ? undefined : intervals[this.insertion]?.start ?? total
     return html`<header>
-        <output>${timecode(this.time)} <small>/ ${timecode(total)}${waits ? ' + wait' : ''}</small></output>
-        ${this.player ? html`<span class="transport" data-tip="The red marker follows the player. The gold marker inspects this draft.">${this.playing ? 'Playing' : 'Held'}</span>` : nothing}
-        <span class="stage">${exit ? item.cue.mode : item.cue.scene}</span>
+        <output aria-live="off"><b></b> <small>/ ${timecode(total)}${waits ? ' + wait' : ''}</small></output>
+        ${this.player ? html`<span class="transport" data-tip="The red marker follows playback. The gold marker selects a time to edit.">${this.playing ? 'Playing' : 'Held'}</span>` : nothing}
+        <span class="stage"></span>
         <div class="zoom">
           <button aria-label="Zoom out" ?disabled=${this.zoom === 1} @click=${() => this.setZoom(this.zoom / 2)}>${icon('minus',15)}</button>
           <button aria-label="Fit tour" @click=${() => this.setZoom(1)}>${this.zoom === 1 ? 'Fit' : this.zoom + '×'}</button>
           <button aria-label="Zoom in" ?disabled=${this.zoom === 32} @click=${() => this.setZoom(this.zoom * 2)}>${icon('plus',15)}</button>
         </div>
       </header>
+      <div class="arranger">
+      <div class="tracks" aria-hidden="true">
+        <span>${icon('clock', 15)}Time</span>
+        <span>${icon('slideshow', 16)}Scene</span>
+        <span>${icon('camera', 15)}Camera</span>
+        <span>${icon('layers', 15)}Exit</span>
+      </div>
       <nav aria-label="Tour scenes" @keydown=${this.key} @pointermove=${this.drag}
         @pointerup=${this.end} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel}>
-        <div class="channel" style=${`width:${this.pixels}px`}>
+        <div class="channel" style=${`width:${this.pixels}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
           <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>
-          <input aria-label="Tour playhead" type="range" min="0" max=${total} step="any" .value=${String(this.time)}
-            aria-valuetext=${`${timecode(this.time)} · ${item.cue.scene}${exit ? ' · ' + item.cue.mode : ''}`}
-            aria-description="Scrub the draft without changing playback. Arrows move by a tenth of a second."
+          <input aria-label="Tour playhead" aria-keyshortcuts="Enter" type="range" min="0" max=${total} step="any"
+            aria-description="Click or drag to play from the ruler. Arrows move by a tenth of a second. Press Enter to play."
+            data-tip="Click to play here. Drag to choose a time, then release to play. Esc cancels."
+            @pointerdown=${(e: PointerEvent) => this.start(e, item, 'seek')}
+            @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @input=${(e: Event) => this.seek(hundredths((e.currentTarget as HTMLInputElement).valueAsNumber))}>
           <div class="track">
             ${intervals.map(item => this.tile(item))}
           </div>
           <i class="live" ?hidden=${!this.player}></i>
-          <i class="cursor" style=${`left:${percent(this.time / this.length)}`}></i>
+          <i class="cursor"></i>
           ${insertion === undefined ? nothing : html`<i class="drop" style=${`left:${percent(insertion / this.length)}`}></i>`}
         </div>
-      </nav>`
+      </nav>
+      </div>`
   }
 }
 customElements.define('tour-sequence', TourSequence)

@@ -32,7 +32,7 @@ button {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #c6dbdf;
+  color: var(--tour-reset, #c6dbdf);
   font-size: 11px;
   padding: 6px 0;
 }
@@ -42,4 +42,65 @@ button:hover {
 preset-picker {
   display: block;
   margin: 6px 0 12px;
+}
+
+/* The Tour Editor sets its own face. Quick Morph and the crossfader keep
+   their native ranges and glass controls. */
+@container style(--tour-controls: on) {
+  :host([expanded]) summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 5px 7px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: bold;
+  }
+  :host([expanded]) summary:hover { background: var(--selection); }
+  :host([expanded]) button {
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border: var(--ui-stroke);
+    background: var(--face);
+    box-shadow: var(--raised);
+    margin-top: 5px;
+  }
+  :host([expanded]) button:hover { background: var(--selection); color: white; }
+  input[type=range] {
+    appearance: none;
+    height: 17px;
+    border-radius: 0;
+    background: transparent;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 5px;
+    background: var(--ink);
+    box-shadow: 0 1px white;
+  }
+  input[type=range]::-moz-range-track {
+    height: 5px;
+    background: var(--ink);
+    box-shadow: 0 1px white;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    margin-top: -6px;
+    width: 13px;
+    height: 17px;
+    border: var(--ui-stroke);
+    border-radius: 0;
+    background: linear-gradient(90deg,var(--face) 5px,var(--selection) 5px 7px,var(--face) 7px);
+    box-shadow: var(--raised);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 13px;
+    height: 17px;
+    border: var(--ui-stroke);
+    border-radius: 0;
+    background: var(--face);
+    box-shadow: var(--raised);
+  }
+  output { font: bold 12px var(--code); }
 }

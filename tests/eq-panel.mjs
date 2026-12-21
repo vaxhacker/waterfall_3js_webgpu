@@ -41,6 +41,7 @@ export async function checkEqPanel(page) {
     rack.id = 'mixer'
     rack.heading = 'Channel mixer'
     const desk = document.createElement('sound-mixer')
+    desk.showAll = true
     const chain = new Sidechain(
       () => audio.output,
       () => desk.settings,

@@ -3,9 +3,9 @@ import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
 import { monitorStatus } from './monitor-status'
 import { phraseGap, phrasePan, type ScriptureFrame } from '../sim/scripture'
-import { scripture, scriptureCollections, scripturePool, scripturePresets } from '../sim/scripture-design'
+import { scripture, scriptureCollections, scriptureModes, scripturePool, scripturePresets } from '../sim/scripture-design'
 import type { Settings } from '../sim/settings'
-import { scriptureDelayIdle } from './instrument-catalog'
+import { scriptureDelayIdle, scriptureTimingIdle } from './instrument-catalog'
 import { InstrumentPanel } from './instrument-panel'
 import { requiredElements } from './required-element'
 import { initial, seal } from './scripture-illumination'
@@ -15,6 +15,7 @@ import { delayLength, overview, reading, reply, scope } from './scripture-traces
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/scripture.css'
 
+const collections = scriptureCollections.map((name, i) => i === 0 ? 'All books' : name)
 const reference = (i: number) => {
   const cut = reading(i)
   return cut.book + ' ' + cut.verse
@@ -44,6 +45,7 @@ export class ScriptureStudio extends InstrumentPanel {
   }
 
   private get collection() { return Math.round(this.settings.audioScriptureCollection) }
+  private get mode() { return Math.round(this.settings.audioScriptureMode) }
   private get pool() {
     // Single repeats one selection but still offers the whole library.
     return scripturePool(this.collection === scriptureCollections.indexOf('Single') ? 0 : this.collection)
@@ -55,7 +57,7 @@ export class ScriptureStudio extends InstrumentPanel {
   private get lock() {
     const s = this.settings
     if (!s.audioScripture) return 'Raise Level to hear'
-    return monitorStatus(s, this.running, 'Field', 'Recording')
+    return monitorStatus(s, this.running, 'Scripture', 'SCRIPTURE')
   }
   private get idle() {
     return scriptureDelayIdle(this.settings)
@@ -65,13 +67,22 @@ export class ScriptureStudio extends InstrumentPanel {
     if (this.lock) return this.lock
     if (f?.status === 'retry') return `Unavailable · retry in ${Math.ceil(f.wait)} s`
     if (f?.status === 'gap') return `${reading(f.next).title} in ${Math.ceil(f.wait)} s`
+    if (f?.status === 'delay') return `Starts in ${(Math.ceil(f.wait * 10) / 10).toFixed(1)} s`
+    if (f?.status === 'waiting') return 'Waiting for cue'
+    if (f?.status === 'done') return 'Reading complete'
     return f?.status === 'speaking' ? 'Reading' : 'Loading…'
   }
-  private get current() { return this.frame?.cut ?? this.selected }
+  private get current() {
+    // While waiting, the engine can still be metering the previous reading's tail.
+    return this.frame && this.frame.status !== 'waiting' ? this.frame.cut : this.selected
+  }
 
   protected override willUpdate(changed: PropertyValues<this>) {
+    // On cue lets us select the *next* reading while the current one finishes.
+    const keepReading = this.mode === 2 && (this.frame?.status === 'speaking' || this.frame?.status === 'waiting')
     if (!this.running || !this.settings.audioScripture ||
-      (changed.has('settings') && changedSelection(this.settings,changed.get('settings')))) this.frame = undefined
+      (!keepReading && changed.has('settings') && changedSelection(this.settings,changed.get('settings'))))
+      this.frame = undefined
   }
   protected override firstUpdated() {
     const find = requiredElements(this.renderRoot)
@@ -107,14 +118,15 @@ export class ScriptureStudio extends InstrumentPanel {
     const d = this.display
     if (!d) return
     const f = this.frame
-    const cut = reading(this.current)
+    const index = this.current
+    const cut = reading(index)
     const speaking = f?.status === 'speaking'
     const moving = !this.reduced.matches
     const rate = f?.rate ?? 2 ** (this.settings.audioScripturePitch / 12)
-    const length = f?.duration ?? cut.seconds
-    d.matrix.follow(this.current, speaking && moving ? f.position : undefined)
+    const length = f?.cut === index ? f.duration : cut.seconds
+    d.matrix.follow(index, speaking && moving ? f.position : undefined)
     write(d.title, cut.title)
-    write(d.credit, reference(this.current) + ' · ' + cut.reader)
+    write(d.credit, reference(index) + ' · ' + cut.reader)
     write(d.status, this.status)
     d.status.classList.toggle('on', speaking && !this.lock)
     d.speaker.hidden = !speaking
@@ -125,7 +137,7 @@ export class ScriptureStudio extends InstrumentPanel {
     }
     d.head.hidden = !(speaking && moving)
     if (speaking && moving) d.head.style.left = 100 * f.position / length + '%'
-    const position = f ? (f.position / rate).toFixed(1) + ' / ' : ''
+    const position = speaking ? (f.position / rate).toFixed(1) + ' / ' : ''
     write(d.time, position + (length / rate).toFixed(2) + ' s')
     const end = delayLength(this.settings)
     const elapsed = f?.elapsed
@@ -144,16 +156,9 @@ export class ScriptureStudio extends InstrumentPanel {
     const chosen = this.selected
     const rows = this.pool
     return html`<section class="library" aria-label="Readings">
-      <div class="choice">
-        <label data-tip=${scripture.advice.audioScriptureCollection}>
-          <select data-setting="audioScriptureCollection" aria-label="Collection"
-            aria-description=${scripture.advice.audioScriptureCollection}
-            @change=${(e: Event) => this.tune({audioScriptureCollection: (e.target as HTMLSelectElement).selectedIndex})}>
-            ${scriptureCollections.map((name,i) => html`<option value=${i} .selected=${this.collection === i}>
-              ${i === 0 ? 'All books' : name}</option>`)}
-          </select>
-        </label>
-        ${this.routing('audioScriptureCollection','Collection')}
+      <div class="choices">
+        ${this.indexed('audioScriptureCollection','Collection',collections)}
+        ${this.indexed('audioScriptureMode','Playback',scriptureModes)}
       </div>
       <div class="choice">
         <span data-tip=${scripture.advice.audioScriptureCut}>Starting phrase</span>
@@ -169,7 +174,7 @@ export class ScriptureStudio extends InstrumentPanel {
               aria-label=${cut.title + ' · ' + reference(i)}
               .checked=${live(i === chosen)} @change=${() => this.tune({audioScriptureCut:i})}>
             <span><strong>${cut.title}</strong><small>${reference(i)}</small></span>
-            ${overview(i,true)}<span class="duration">${cut.seconds.toFixed(2)} s</span>
+            ${overview(i,true)}<span class="duration" data-tip="Duration at the recorded pitch">${cut.seconds.toFixed(2)} s</span>
           </label>`
         }))}
       </div>
@@ -186,7 +191,8 @@ export class ScriptureStudio extends InstrumentPanel {
   private field() {
     const s = this.settings
     const width = s.audioScriptureWidth
-    const a = phrasePan(s,-1), b = phrasePan(s,1)
+    const range = this.mode ? 0 : 1
+    const a = phrasePan(s,-range), b = phrasePan(s,range)
     const spread = 'left:' + ((a + 1) * 50) + '%;right:' + ((1 - b) * 50) + '%'
     return html`<div class="field">
       <scripture-matrix></scripture-matrix>
@@ -227,8 +233,8 @@ export class ScriptureStudio extends InstrumentPanel {
         <div class="source" data-tip="Recording and playhead">
           ${guard([this.current], () => overview(this.current))}<i class="head" hidden></i>
         </div>
-        <span class="time"></span>
-        <div class="output" data-tip="Voice and echoes after Level, before the Recording strip">
+        <span class="time" data-tip="Playback time at the current pitch"></span>
+        <div class="output" data-tip="Voice and echoes after Level, before the SCRIPTURE strip">
           <canvas width="244" height="54" aria-hidden="true"></canvas><span class="peak"></span>
         </div>
       </div>
@@ -245,28 +251,44 @@ export class ScriptureStudio extends InstrumentPanel {
     </section>`
   }
 
+  private timing() {
+    const s = this.settings
+    if (this.mode) {
+      const duration = reading(this.selected).seconds / 2 ** (s.audioScripturePitch / 12)
+      const length = duration + (s.audioScriptureWet ? delayLength(s) : 0)
+      const cue = this.mode === 2
+      const hint = 'Selected reading at the current pitch plus its echo envelope.' +
+        (cue ? '' : ' Includes Start delay. A live cue skips that wait.')
+      return html`<span data-tip=${hint}>${cue ? 'Cue length' : 'Finish'} · ${(cue ? length : length + s.audioScriptureLead).toFixed(2)} s</span>`
+    }
+    const min = phraseGap(s,-1).toFixed(1), max = phraseGap(s,1).toFixed(1)
+    return html`<span>Pause · ${min === max ? min : min + '–' + max} s</span>`
+  }
+
   protected override render() {
     const s = this.settings
-    const min = phraseGap(s,-1).toFixed(1), max = phraseGap(s,1).toFixed(1)
+    const repeat = scriptureTimingIdle('audioScriptureGap', s)
+    const lead = scriptureTimingIdle('audioScriptureLead', s)
     const echo = (key: 'Left'|'Right'|'Feedback'|'Duck'|'Attack'|'Release'|'Width', label: string) =>
       this.slider(`audioScripture${key}`,label,undefined,true,this.idle)
-    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle}>
+    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}>
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
         <preset-picker instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
-      <div class="bank">
-        <h4>Voice <span>Pause · ${min === max ? min : min + '–' + max} s</span></h4>
+      <div class="bank voice">
+        <h4>Voice ${this.timing()}</h4>
         <div class="knobs">
           ${this.dial('audioScripture','Level')}
           ${this.dial('audioScripturePitch','Pitch')}
-          ${this.dial('audioScriptureGap','Pause')}
-          ${this.dial('audioScriptureJitter','Variation')}
           ${this.dial('audioScripturePan','Position')}
-          ${this.dial('audioScriptureSpread','Scatter')}
-          ${echo('Width','Echo width')}
+          ${this.slider('audioScriptureSpread','Scatter',undefined,true,repeat)}
+          ${this.slider('audioScriptureGap','Pause',undefined,true,repeat)}
+          ${this.slider('audioScriptureJitter','Variation',undefined,true,repeat)}
+          ${this.slider('audioScriptureLead','Start delay',undefined,true,lead)}
+          ${this.dial('audioScriptureCue','Cue ↑ 50%')}
         </div>
       </div>
       <div class="bank delay">
@@ -274,6 +296,7 @@ export class ScriptureStudio extends InstrumentPanel {
           !s.audioScriptureWidth || s.audioScriptureLeft === s.audioScriptureRight ? 'Mono' : 'Stereo'}</span></h4>
         <div class="knobs">
           ${this.dial('audioScriptureWet','Echo level')}
+          ${echo('Width','Echo width')}
           ${echo('Left','Left')}
           ${echo('Right','Right')}
           ${echo('Feedback','Feedback')}

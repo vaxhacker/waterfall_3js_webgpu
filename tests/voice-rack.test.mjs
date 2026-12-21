@@ -31,6 +31,8 @@ const { createVoiceRack, voiceBuilders, mixerBuses, instruments, fieldRecordings
 )
 
 test('voice builders, instrument windows and source switches agree on their actual mixer destinations', () => {
+  const buses = Object.values(instruments).flatMap(app => app.bus ? [app.bus] : [])
+  assert.deepEqual(buses.sort(), mixerBuses.map(strip => strip.id).sort(), 'Every sound app owns exactly one strip')
   const apps = Object.values(instruments).filter(app => app.voice)
   const ids = Object.keys(voiceBuilders())
   assert.deepEqual(apps.map(app => app.voice).sort(), [...ids].sort())

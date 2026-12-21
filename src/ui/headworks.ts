@@ -9,7 +9,7 @@ import './headworks-display'
 import './preset-picker'
 
 const observed: (keyof Settings)[] = [
-  'worksEnabled', 'hardFloor', 'fallDirection', 'gravity', 'flow', 'riverEnabled', 'riverLinked',
+  'worksEnabled', 'worksDivider', 'hardFloor', 'fallDirection', 'gravity', 'flow', 'riverEnabled', 'riverLinked',
   'riverWidth', 'riverDepth', 'riverSpeed', ...Object.keys(works.controls) as (keyof Settings)[],
 ]
 function changed(a?: Settings, b?: Settings) {
@@ -34,6 +34,17 @@ export class HeadworksStudio extends SettingsPanel {
     this.compactSliders = true
   }
 
+  // A deliberate movement of a hydraulic control engages the circuit
+  // with that same edit. Loading a scene, browsing, pinning, sampling a
+  // modulation route or changing the common supply leaves power alone.
+  private engage(event: CustomEvent<Partial<Settings>>) {
+    const patch = event.detail
+    if (this.preview || this.settings.worksEnabled || patch.worksEnabled !== undefined ||
+        !Object.keys(patch).some(key => Object.hasOwn(works.controls, key))) return
+    event.stopPropagation()
+    this.tune({ ...patch, worksEnabled: true })
+  }
+
   private power() {
     const enabled = this.settings.worksEnabled
     return html`<div class="power">
@@ -51,7 +62,7 @@ export class HeadworksStudio extends SettingsPanel {
   protected override render() {
     const s = this.live ?? this.settings
     const stored = s.hardFloor ? 'Hard floor drains arrivals directly. Switch back to the pool to use this setting.' : undefined
-    return html`<section class="works" aria-label="Headworks">
+    return html`<section class="works" aria-label="Headworks" @tune=${this.engage}>
       <header>
         <h1>
           <svg width="42" height="40" viewBox="0 0 42 40" aria-hidden="true">
@@ -69,11 +80,21 @@ export class HeadworksStudio extends SettingsPanel {
           <h2>Reservoir</h2>
           ${this.slider('flow', 'Supply')}
           ${this.slider('worksArea', 'Reservoir area')}
-          ${this.slider('worksCrest', 'Spill crest')}
           ${this.slider('worksSpill', 'Spillway width')}
+          ${this.slider('worksCrest', 'Spill crest', undefined, false, s.worksSpill || this.settings.routes.worksSpill
+            ? undefined : 'Spillway closed. Raise Spillway width to set its crest.')}
         </section>
         <section aria-label="Sluice gate">
-          <h2>Sluice gate</h2>
+          <h2 class="gate-kind">
+            <select aria-label="Gate type" data-setting="worksDivider" data-tip=${advice.worksDivider}
+              @change=${(event: Event) => this.tune({
+                worksDivider: (event.currentTarget as HTMLSelectElement).value === 'divider', worksEnabled: true,
+              })}>
+              <option value="divider" .selected=${s.worksDivider}>Flow divider</option>
+              <option value="sluice" .selected=${!s.worksDivider}>Sluice gate</option>
+            </select>
+            ${this.pin('worksDivider', 'Flow divider')}
+          </h2>
           ${this.slider('worksGate', 'Gate opening')}
           ${this.slider('worksSpeed', 'Gate travel')}
           ${this.slider('worksWidth', 'Clear width')}

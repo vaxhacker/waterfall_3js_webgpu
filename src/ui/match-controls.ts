@@ -88,7 +88,7 @@ export class MatchControls extends LitElement {
     ${v === 4 ? (['X', 'Y', 'Z'] as const).map((axis) => this.slider(a ? `matchA${axis}` : `matchB${axis}`, label + ' · ' + axis)) : nothing}`
   }
   protected override render() {
-    return html`<preset-picker subject="Match cuts" .recipes=${matchRecipes} .settings=${this.settings} .base=${base}
+    return html`<preset-picker instant subject="Match cuts" .recipes=${matchRecipes} .settings=${this.settings} .base=${base}
       @tune=${(e: CustomEvent<Partial<TransitionShape>>) => {
         e.stopPropagation()
         this.change(e.detail)

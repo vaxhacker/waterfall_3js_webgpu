@@ -4,19 +4,38 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Proposed
+
+- [ ] **Moonbeamz.** Follow Orrery’s moon, phase, eclipses and horizon. Consider moving the existing moonlight level here and shaping the silver reflection, mist shafts, lunar halo and moonbow on a draggable night waterfall. Leave orbital controls and tides in Orrery. Check the existing night lighting first.
+
 ## Next in testing
+
+- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record sustained playback measurements and what still needs Mac hardware.
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 28 · in progress
+## Preview 29 · in progress
 
-- [ ] **Independent strips.** Give each of the 26 sound instruments its own level, mute, solo, pan, sends, inserts, meter and signal chain in Apps and Mixer. Carry over shared-strip settings from older files.
-- [ ] **Active mixer.** Show the instruments used by the scene. Keep selected and switched-off strips until the mixer closes. Check quiet gaps, modulation, switching scenes, empty mixes, scrolling, returns, Master, narrow screens and search.
-- [ ] **SunO))).** Put sunlight and optical effects together. Keep celestial positions and time in Orrery, the backdrop in SKYYB0X1000 and lamps in Beamz. Measure the Orrery selector and compass through body and mode changes.
+- [ ] **Gallium.** Give liquid metal its own App with a deformable, reflective bead. Stretch the neck, split and rejoin the drop. Tie reflectivity, roughness, tension, drop shape, wetting and impact to the scene.
+- [ ] **Caldera.** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
+- [ ] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
 
-- [ ] **∞.** Move the starting slice directly on the waveform. Expose it to modulation and keep the two breaks, speed keys and swing. Use an original ambient sleeve treatment and a gentler sound option.
+## Preview 28 · in review
+
+- [x] **HEADWORKS response.** Editing the hydraulics engages the model in the same gesture. The new divider splits the feed. The sluice stores water for a surge. Checked all 221 positions and rendered five [comparisons](../reviews/PLAY-28.md#split-the-water). Keep the waterfall visible with the app open.
+- [x] **Tour Editor.** Bring in the look of an Atari ST and Amiga arranger. Give Camera move stable space, choose scenes with the shared library, play from a click on the ruler, and pause or resume in place. Check transitions, keyboard, pointer cancellation and focus on return.
+- [x] **SCRIPTURE.** Favor unbroken 4–6 second readings with 20 additional takes from the verified recordings. Illuminate each spoken word on a printed page and in the letter code. Include one-shots, delayed entrances, live cues, direct mappings and space for echoes.
+- [x] **WebKit audio clock.** Connect silent timing markers until the browser retires them. Check cancellation, hidden-tab refills and meter cleanup on a pull-only test graph. [Measurements and limitations](../reviews/PLAY-28.md#long-running-sound)
+- [x] **A/B timing.** Give the two loop timing sliders enough room near the single-row breakpoint. At 729 px the pass slider went from 51 to 81 px in the default typeface. Check both loop states, the menu, 96 repeated resizes and 456 width and font combinations.
+- [x] **LFO Studio.** Render all six oscillator traces in the selectors and beside the selected waveform on all four channels. Test keyboard, browsing without changes, touch-sized choices and stable placement.
+- [x] **Independent strips.** Give each of the 26 sound instruments its own level, mute, solo, pan, sends, inserts, meter and signal chain in Apps and Mixer. Carry over shared-strip settings from older files.
+- [x] **Active mixer.** Show the instruments used by the scene. Keep selected and switched-off strips until the mixer closes. Check quiet gaps, modulation, switching scenes, empty mixes, scrolling, returns, Master, narrow screens and search.
+- [x] **SunO))).** Put sunlight and optical effects together. Keep celestial positions and time in Orrery, the backdrop in SKYYB0X1000 and lamps in Beamz. Measure the Orrery selector and compass through body and mode changes.
+- [x] **∞.** Move the starting slice directly on the waveform. Expose it to modulation and keep the two breaks, speed keys and swing. Use an original ambient sleeve treatment and a gentler sound option.
+
+- [ ] Confirm the hosted files and version.
 
 ## Preview 27 · published
 

@@ -230,8 +230,15 @@ test('live meters share taps and expire on audio time, offline meters hold their
     sampleRate: 48000,
     createChannelSplitter: () => ({ connect() {}, disconnect() {} }),
     createAnalyser: () => ({ getFloatTimeDomainData(samples) { samples.fill(0.5) } }),
+    destination: {},
     createConstantSource: () => ({
-      start() { timers.add(this) },
+      offset: { value: 1 },
+      connect(output) { assert.equal(output, ctx.destination) },
+      disconnect() {},
+      start() {
+        assert.equal(this.offset.value, 0)
+        timers.add(this)
+      },
       stop(at) {
         if (at === undefined) timers.delete(this)
         this.end = at
@@ -278,7 +285,8 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   for (const key of sources) assert.ok(key in audioControls)
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
-    'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku'
+    'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
@@ -643,6 +651,7 @@ async function testMixer(page, context) {
         frame.id = 'mixer'
         frame.heading = 'Channel mixer'
         const studio = document.createElement('sound-mixer')
+        studio.showAll = true
         studio.audioState = audio.state
         studio.scene = 0
         studio.addEventListener('rhythm-clock', e => e.detail(() => audio.readTick() ?? 0))
@@ -1486,7 +1495,7 @@ async function testMixer(page, context) {
 if (process.env.CASCADE_AUDIO_BROWSER) {
   const { testPlaybackLife } = await import('./audio-lifecycle.mjs')
   testPlaybackLife(files)
-  test('SCRIPTURE renders the dry voice, stereo echoes, long pauses and shared strip in Chrome', async () => {
+  test('SCRIPTURE renders the dry voice, stereo echoes, long pauses and its own strip in Chrome', async () => {
     await import('./scripture-render.mjs')
   })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {

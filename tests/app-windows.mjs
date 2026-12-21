@@ -25,6 +25,7 @@ export const apps = {
   agate: 'rhythm-studio',
   beamz: 'beamz-studio',
   orrery: 'orrery-studio',
+  suno: 'suno-studio',
   growroom: 'growroom-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',

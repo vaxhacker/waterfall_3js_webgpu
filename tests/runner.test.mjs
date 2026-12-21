@@ -59,6 +59,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
 
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
+    '--background --window-performance --source-windows',
     '', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--audio-soak', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
     '--artwork --cover=custom.webp', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
@@ -67,6 +68,7 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
+    '--window-performance --source-windows --actions', '--window-performance --windows', '--interface --source-windows',
     '--audio-soak --reported-cpus=0', '--audio-soak --reported-cpus=2 --reported-cpus=8', '--audio --reported-cpus=2',
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
     '--audio-soak --audio', '--audio-soak --seconds=no', '--audio --seconds=120', '--interface --smoke-only', '--audio --toolbar', '--balance --audio', '--interface --capture',

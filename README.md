@@ -15,6 +15,12 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Play from here · Preview 28**](docs/reviews/PLAY-28.md) · Click the Tour Editor ruler to play from any point. Try **Apps → HEADWORKS → Flow divider** and drag the orange gate. Halfway sends half the metered stream over the lip.
+
+| Gate closed | Half open | Fully open |
+|---|---|---|
+| [![Dry cliff above the pool](docs/reviews/studio-28/closed.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![Half the supply over the lip](docs/reviews/studio-28/half.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![The full waterfall](docs/reviews/studio-28/full.webp)](docs/reviews/PLAY-28.md#split-the-water) |
+
 [Close a sluice, mix four liquids or listen to a reading spread across the valley](docs/reviews/HEADWORKS-27.md). Open **Apps → HEADWORKS** and try **Rotterdam · isolation** followed by **IJssel · flood release**.
 
 | [Water held back](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [First water over the lip](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [Surge arriving](docs/reviews/HEADWORKS-27.md#close-a-waterfall) |
@@ -127,7 +133,7 @@ Rhythmic parts join the scene’s running clock. Natural sounds and sustained no
 | [![A wet street in 2815 with a taxi crossing between luminous buildings](docs/studio/city-playing.webp)](docs/audio/2815.md) | [![APOLLO 11 receiver, radio level, waveform and tape position](docs/studio/apollo-live.webp)](docs/audio/APOLLO.md) |
 | Drag along the street for more cars. Drag upward to move them away. The chords drift for up to a minute at a time. | Tune in to 66 minutes of Apollo 11 radio. Run through a full reel in **Flight** or jump between 72 conversations in **Scan**. |
 
-Turn on sound and open either instrument in **Apps**. **2815** feeds Drone. **APOLLO** feeds Recording. For a long, pitched echo, use **Add effect → [BLKH0LE](docs/audio/BLKH0LE.md)** on one of those strips. Raise **Duck** to let voices cut through.
+Turn on sound and open either instrument in **Apps**. Mixer opens on **Active**. Each sound app has its own strip. Switch to **All** to bring up a silent instrument. For a long, pitched echo, use **Add effect → [BLKH0LE](docs/audio/BLKH0LE.md)** on one of those strips. Raise **Duck** to let voices cut through.
 
 ## Color the river
 

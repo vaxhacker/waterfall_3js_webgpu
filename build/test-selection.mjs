@@ -45,7 +45,8 @@ export function checkTestSelection(args) {
     if (journey === '--capture') allow('--pin')
     if (journey === '--pictures') allow('--preview-study')
   }
-  if (!runSmoke && !isBalance && journey) throw Error(`Cannot run ${journey} with ${suite}`)
+  const sourceGraph = suite === '--window-performance' && journey === '--source-windows'
+  if (!runSmoke && !isBalance && !sourceGraph && journey) throw Error(`Cannot run ${journey} with ${suite}`)
   if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
   if (suite === '--tour-performance') allow('--prewarm')
   if (suite === '--startup') {

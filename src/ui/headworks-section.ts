@@ -2,13 +2,14 @@ import { html, nothing, svg } from 'lit'
 import type { WorksReadout } from '../sim/headworks'
 import { basinLimit, maxDischarge, reservoirLimit } from '../sim/headworks-design'
 import type { Settings } from '../sim/settings'
+import { stations } from '../sim/transit-tube'
 
 const width = 560, height = 224
 const gateX = 210, sill = 126, pool = 200, units = 44, rise = 38
 const lift = (opening: number) => sill - opening * units
 // The transparent native vertical range and the illustrated target use one
 // coordinate system, including after a resize or a desktop zoom.
-export const liftTrack = `left:${100 * (gateX + 20) / width}%;top:${100 * lift(reservoirLimit) / height}%;height:${100 * units * reservoirLimit / height}%`
+export const liftTrack = `left:${100 * (gateX + 30) / width}%;top:${100 * lift(reservoirLimit) / height}%;height:${100 * units * reservoirLimit / height}%`
 
 const definitions = svg`<defs>
   <linearGradient id="sky" x2="0" y2="1">
@@ -102,7 +103,7 @@ function spillway(s: Settings, r: WorksReadout) {
     <path d=${`M0 ${head}H130V60H0Z`} fill="url(#water)"/>
     <path d=${`M0 ${head}H130`} stroke="#ff7215" stroke-width="2"/>
     <path d=${`M130 60V${s.worksSpill ? crest : 0}H156L208 60Z`} fill="#748da2" stroke="#123953" stroke-width="2"/>
-    ${r.spill > .001 ? svg`<path d=${`M123 ${head}Q167 ${head} 180 ${crest + 6}T244 53V60H208L156 ${crest}H123Z`} fill="url(#curtain)"/>` : nothing}
+    ${r.active && r.spill > .001 ? svg`<path d=${`M123 ${head}Q167 ${head} 180 ${crest + 6}T244 53V60H208L156 ${crest}H123Z`} fill="url(#curtain)"/>` : nothing}
   </g>`
 }
 
@@ -116,40 +117,70 @@ function actuator(s: Settings, r: WorksReadout) {
     <path d="M165 25V8H184M174 25V8M235 8H255V25M246 25V8M165 17H184M235 17H255" stroke="#173f61" stroke-width="1.5" fill="none"/>
     <path d="M162 25H192M228 25H258" stroke="#0a3458" stroke-width="4"/>
     <path d=${`M194 ${actual}H226`} stroke="#092942" stroke-width="4"/>
-    <path d=${`M194 ${actual - 1}H226`} stroke="white" stroke-width="2"/>
+    <path d=${`M194 ${actual - 1}H226`} stroke="white" stroke-width="3"/>
+    <path d="M252 29V126" stroke="#effaff" stroke-width="7"/>
+    <path d="M252 29V126M246 29H258M246 126H258" stroke="#0a3458" stroke-width="2"/>
     <g transform=${`translate(210 ${target})`}>
       <path d="M-49 0H20" stroke="#ff7100" stroke-width="2" stroke-dasharray="4 3"/>
       <path d="M24 -7L14 0L24 7Z" fill="#ff751c" stroke="#062948" stroke-width="1.5"/>
-      <rect class="grip" x="24" y="-13" width="36" height="26" rx="3" fill="#ff751c" stroke="#062948" stroke-width="2"/>
-      <path d="M37 -4L42 -8L47 -4M37 4L42 8L47 4M31 0H53" stroke="#092642" fill="none" stroke-width="2"/>
+      <rect class="grip" x="21" y="-15" width="42" height="30" rx="3" fill="#ff751c" stroke="#062948" stroke-width="2"/>
+      <path d="M36 -4L42 -10L48 -4M36 4L42 10L48 4M29 0H55" stroke="#092642" fill="none" stroke-width="2.5"/>
     </g>
   </g>`
 }
 
-function falling(r: WorksReadout, foot: number) {
-  const q = Math.sqrt(r.release / maxDischarge)
-  if (r.release < .005) return nothing
-  const top = sill - Math.min(32 * q, units * r.head)
-  const reach = 30 + 98 * q
-  const strands = Array.from({ length: 12 }, (_, i) => {
-    const f = (i + 1) / 13, y = top + f * (sill - top), x = 266 + reach * (1 - .49 * f)
-    return svg`<path d=${`M235 ${y}H257Q${x - 8} ${y} ${x} ${foot + 4}`}
-      stroke-width=${i % 3 ? 1.2 : 2.5} opacity=${i % 3 ? .52 : .92}
-      stroke-dasharray=${i % 2 ? '11 7 22 5' : 'none'} pathLength="100"/>`
+// Only the sluice passes below the blade. Spillway water joins at the lip.
+function sluice(r: WorksReadout) {
+  if (!r.active || r.sluice < .005) return nothing
+  const top = sill - Math.min(32 * Math.sqrt(r.sluice / maxDischarge), units * r.head, units * r.gate)
+  return svg`<path class="jet" d=${`M207 ${top}H266V126H207Z`} fill="url(#curtain)"/>`
+}
+
+/** Each station widens a cross-section along the arc. Once the gate closes,
+ * the end of the sheet continues to move until the last station empties. */
+function falling(samples: ArrayLike<number>, foot: number, reach: number, time: number) {
+  const sections = Array.from(samples, (q, i) => {
+    const t = i / (samples.length - 1)
+    const size = q < .005 ? 0 : Math.sqrt(q / maxDischarge)
+    return {
+      x: 266 + reach * t * (2 - t), y: sill + (foot + 4 - sill) * t * t,
+      dx: t * 31 * size, dy: (1 - t * t) * 32 * size,
+    }
   })
-  return svg`<g>
-    <path d=${`M207 ${top}H252Q${258 + reach} ${top} ${266 + reach} ${foot + 4}H${266 + reach * .51}Q${258 + reach * .51} 126 263 126H207Z`} fill="url(#curtain)"/>
-    <g stroke="#e8ffff" fill="none" stroke-dashoffset=${-r.time * 30}>${strands}</g>
-    <path d=${`M228 ${top}H254Q${258 + reach} ${top} ${266 + reach} ${foot}`} fill="none" stroke="#fff" stroke-width="2.5"/>
+  const strand = (side: number, stroke = false) => {
+    let path = '', wet = false
+    for (const { x, y, dx, dy } of sections) {
+      if (stroke && !dx && !dy) {
+        wet = false
+        continue
+      }
+      path += `${wet ? 'L' : 'M'}${(x + dx * side).toFixed(1)} ${(y - dy * (.5 + side / 2)).toFixed(1)}`
+      wet = true
+    }
+    return path
+  }
+  const edge = strand(1)
+  const strands = Array.from({ length: 9 }, (_, i) => svg`<path d=${strand(1 - i * .22, true)}
+    stroke-width=${i % 3 ? 1.2 : 2.5} opacity=${i % 3 ? .52 : .92}
+    stroke-dasharray=${i % 2 ? '11 7 22 5' : 'none'}/>`)
+  sections.reverse()
+  return svg`<g class="sheet">
+    <path d=${`${edge}L${strand(-1).slice(1)}Z`} fill="url(#curtain)"/>
+    <g stroke="#e8ffff" fill="none" stroke-dashoffset=${-time * 30}>${strands}</g>
   </g>`
 }
 
-function receiving(s: Settings, r: WorksReadout) {
+function receiving(s: Settings, r: WorksReadout, profile?: Readonly<Float32Array>) {
   const y = s.hardFloor ? pool : pool - r.level * rise
   const outlet = pool - s.worksSill * rise
-  const impact = Math.sqrt((r.active ? r.arrival : r.release) / maxDischarge)
+  const direct = !s.worksEnabled && s.fallDirection > 0 ? r.supply : 0
+  const arrival = r.active ? r.arrival : direct
+  const impact = Math.sqrt(arrival / maxDischarge)
+  const peak = profile ? Math.max(...profile) : direct
+  const reach = 23 + 74 * Math.sqrt(peak / maxDischarge)
   return svg`<g>
-    ${falling(r, y)}
+    ${sluice(r)}
+    ${peak >= .005 ? falling(profile ?? Array(stations).fill(direct), y, reach, r.time) : nothing}
     ${s.hardFloor ? svg`<path d="M284 200H560V224H284Z" fill="#d4e3ec"/>
       <path d="M284 200H560" stroke="#153a59" stroke-width="4"/>
       <path d="M284 217H560" stroke="#678397" stroke-width="13" stroke-dasharray="4 5"/>` :
@@ -158,7 +189,7 @@ function receiving(s: Settings, r: WorksReadout) {
         <path d=${`M490 224V${s.worksOutlet ? outlet : pool - basinLimit * rise}H505V224Z`} fill="#879eae" stroke="#123953" stroke-width="2"/>
         ${r.outlet >= .005 ? svg`<use href="#arrow" transform=${`translate(442 ${y + 13}) scale(.8)`}/>` : nothing}
         ${rulers[1]}`}
-    ${impact > .005 ? svg`<g fill="#eefeff" transform=${`translate(${289 + 65 * impact} ${y}) scale(${.39 + .92 * impact})`}>
+    ${arrival >= .005 ? svg`<g fill="#eefeff" transform=${`translate(${266 + reach} ${y}) scale(${.39 + .92 * impact})`}>
       <path d="M-45 0Q-45-9-32-5Q-30-16-23-9Q-22-21-10-17Q0-26 8-11Q14-16 24-8Q33-18 38-7Q51-13 55 0L93 3H-57Z"/>
       <path d="M-32-7Q-35-19-43-18M26-4Q32-27 45-21M44-7Q50-18 62-15" fill="none" stroke="#e1fcff" stroke-width="3"/>
       <circle cx="53" cy="-25" r="2.3"/><circle cx="69" cy="-13" r="2"/><circle cx="-35" cy="-22" r="2"/>
@@ -167,10 +198,10 @@ function receiving(s: Settings, r: WorksReadout) {
   </g>`
 }
 
-export function crossSection(s: Settings, r: WorksReadout) {
+export function crossSection(s: Settings, r: WorksReadout, profile?: Readonly<Float32Array>) {
   return html`<svg viewBox="0 0 560 224" preserveAspectRatio="none" aria-hidden="true">
     ${definitions}${landscape}
     ${reservoir(s, r)}${spillway(s, r)}
-    ${receiving(s, r)}${actuator(s, r)}
+    ${receiving(s, r, profile)}${actuator(s, r)}
   </svg>`
 }

@@ -8,6 +8,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: `
       export { watchPlayback } from './src/sim/audio-lifecycle'
+      export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
       export { scheduleAhead } from './src/sim/audio-playback'
       export { PulseClock } from './src/sim/pulse-clock'
@@ -40,11 +41,14 @@ function fixture() {
   }
   const poll = () => { for (const callback of timers) callback() }
   Object.assign(ctx, {
-    state: 'running', currentTime: 17,
+    state: 'running', currentTime: 17, destination: {},
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
     createConstantSource() {
       return {
+        offset: { value: 1 },
+        connect(output) { this.connected = output === ctx.destination },
+        disconnect() { this.connected = false },
         start() { markers.add(this) },
         stop(at) {
           this.at = at
@@ -61,6 +65,44 @@ function fixture() {
   })
   return { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc }
 }
+
+test('a pull-only graph retires silent markers on the audio clock, including cancelled stops', () => {
+  const { ctx, markers, stop } = fixture()
+  const { atAudioTime } = load({})
+  const fired = []
+  // Reproduce WebKit before bug 320884. Unconnected sources never reach
+  // their stop time, even on an explicit stop() after cancellation.
+  const pull = now => {
+    ctx.currentTime = now
+    for (const marker of markers) {
+      if (!marker.connected) continue
+      assert.equal(marker.offset.value, 0)
+      if (marker.at > now) continue
+      markers.delete(marker)
+      marker.onended()
+      assert.equal(marker.connected, false)
+      assert.equal(marker.onended, null)
+    }
+  }
+  const done = atAudioTime(ctx, 18, () => fired.push('finished'))
+  const cancel = atAudioTime(ctx, 19, () => fired.push('cancelled'))
+  const [first, second] = markers
+  assert.equal(first.connected, true)
+  assert.equal(second.connected, true)
+  // Simulate the delay between calling stop() and processing that quantum.
+  second.stop = at => { second.at = at ?? ctx.currentTime }
+  cancel()
+  cancel()
+  pull(17.5)
+  assert.equal(markers.size, 1)
+  assert.deepEqual(fired, [])
+  pull(18)
+  done()
+  pull(20)
+  assert.deepEqual(fired, ['finished'])
+  assert.equal(markers.size, 0)
+  stop()
+})
 
 test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {
   const { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc } = fixture()
@@ -142,9 +184,12 @@ test('hidden refill keeps one pending marker and tears down on interruption or d
     assert.equal(markers.size, 1)
     const [marker] = markers
     markers.delete(marker)
+    assert.equal(marker.connected, true)
+    assert.equal(marker.offset.value, 0)
     assert.ok(marker.at > ctx.currentTime && marker.at < ctx.currentTime + 0.22)
     ctx.currentTime = marker.at
     marker.onended()
+    assert.equal(marker.connected, false)
   }
   assert.equal(counts.refill, 36002)
   state('interrupted')

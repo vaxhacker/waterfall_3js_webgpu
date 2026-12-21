@@ -34,7 +34,7 @@ export class ApolloStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!s.audioApollo) return 'Raise Level to tune in'
-    const blocked = monitorStatus(s, this.running, 'Field', 'Recording')
+    const blocked = monitorStatus(s, this.running, 'Apollo', 'APOLLO')
     if (blocked) return blocked
     if (this.frame?.status === 'retry') return 'Reel unavailable · retrying'
     if (this.frame?.status === 'gap') return 'Next in ' + Math.ceil(this.frame.wait) + ' s'
@@ -153,7 +153,7 @@ export class ApolloStudio extends InstrumentPanel {
         <div class="time" role="img" aria-label="Archive time" data-tip="Elapsed time in the original NASA audio file.">
           <span>Archive min / sec</span>${readout}
         </div>
-        <div class="signal" data-tip="Peak signal at the receiver output before the shared Recording channel and Master.">
+        <div class="signal" data-tip="Peak signal at the receiver output before the APOLLO strip and Master.">
           <span class="level-title">Signal <b class="peak"></b></span>
           <div class="bar"></div>
           <div class="scale"><span>−60</span><span>−40</span><span>−20</span><span>0</span></div>
@@ -261,7 +261,7 @@ export class ApolloStudio extends InstrumentPanel {
         ${this.dial('audioApolloGap','Gap')}
         ${this.dial('audioApolloNudge','Nudge')}
       </div>
-      <footer><span>NASA · Apollo ${mission} audio</span><span>APOLLO → Recording → Master</span></footer>
+      <footer><span>NASA · Apollo ${mission} audio</span><span>APOLLO → Master</span></footer>
     </article>`
   }
 }

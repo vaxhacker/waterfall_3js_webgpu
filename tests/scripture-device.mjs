@@ -10,13 +10,14 @@ export async function checkScripture(page) {
   const panel = host.locator('scripture-studio')
   const preset = panel.getByLabel('SCRIPTURE preset')
   const collection = panel.getByLabel('Collection',{exact:true})
+  const mode = panel.getByLabel('Playback',{exact:true})
   const play = panel.getByRole('button',{name:'Play selected'})
   const status = panel.locator('.status')
   const source = '**/audio/scripture/*.mp3'
   const loaded = []
   const serve = route => {
     const name = new URL(route.request().url()).pathname.slice(1)
-    assert.match(name,/^audio\/scripture\/[a-z-]+\.mp3$/)
+    assert.match(name,/^audio\/scripture\/[a-z0-9-]+\.mp3$/)
     loaded.push(name)
     return route.fulfill({path:'public/'+name,contentType:'audio/mpeg'})
   }
@@ -49,6 +50,7 @@ export async function checkScripture(page) {
     }
     ui.addEventListener('tune', e => {
       ui.base = ui.settings = applyPatch(ui.settings,e.detail)
+      ui.voice?.update(ui.settings,ui.ctx.currentTime)
     })
     ui.addEventListener('map-lfo', e => {
       const {key,bit} = e.detail
@@ -64,14 +66,27 @@ export async function checkScripture(page) {
     await panel.waitFor()
     await checkLauncher(page)
     await host.evaluate(el=>{el.standalone=true})
-    await host.locator('.app-chain[aria-label="Recording signal chain"]').waitFor()
+    await host.locator('.app-chain[aria-label="SCRIPTURE signal chain"]').waitFor()
     await host.evaluate(el=>{el.standalone=false})
     await panel.waitFor()
     assert.equal(await play.isDisabled(),true)
     assert.equal(await status.textContent(),'Raise Level to hear')
     assert.match(await panel.locator('.credit').textContent(),/Amos 9:13/)
+    const total = await page.evaluate(()=>window.model.controls.audioScriptureCut[2]+1)
+    assert.ok(total>=24)
+    assert.equal(await collection.inputValue(),'5')
+    assert.equal(await mode.inputValue(),'0')
+    const selected = () => panel.locator('.cut input').evaluateAll(rows=>rows.map(row=>row.value))
+    const passages = await selected()
+    await collection.selectOption('0')
     const paths = await panel.locator('.cut path').evaluateAll(nodes => nodes.map(x=>x.getAttribute('d')))
-    assert.equal(new Set(paths).size,24)
+    assert.equal(new Set(paths).size,total)
+    const expected = await panel.locator('.cut').evaluateAll(rows=>rows.filter(row=>{
+      const seconds = parseFloat(row.querySelector('.duration').textContent)
+      return seconds>=4 && seconds<=6
+    }).map(row=>row.querySelector('input').value))
+    assert.deepEqual(passages,expected)
+    await collection.selectOption('5')
     const issues = await host.evaluate(async el => {
       const {model} = window
       const face = el.shadowRoot.querySelector('scripture-studio')
@@ -89,47 +104,92 @@ export async function checkScripture(page) {
     assert.deepEqual(issues,[])
     await page.mouse.move(1080,540)
     await page.evaluate(() => document.activeElement?.blur())
-    for (const width of [247,276,320,375,390,448,660,670,725,812,900]) {
+    for (const width of [247,276,300,320,375,390,448,650,670,725,812,900]) {
       await host.evaluate((el,w) => {
         el.style.width = w+'px'
         window.model.updateWindowStyle(el.style,{...el.settings,...window.model.palette(w%2?'Atari ST':'Lagoon')})
       },width)
       const dimensions = await panel.evaluate(el => {
-        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.knobs,flow-slider,.index,.times,.scale')]
+        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,flow-slider,.index,.times,.scale')]
         return [el.clientHeight,nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className||n.localName)]
       })
-      const issues = await panel.locator('scripture-matrix').evaluate(async matrix => {
+      const issues = await panel.locator('scripture-matrix').evaluate(async (matrix,count) => {
         const root = matrix.shadowRoot
         const height = matrix.clientHeight
         const overflow = []
-        for (let i = 0; i < 24; i++) {
+        const paths = [...root.querySelectorAll('.active path,.active text,.type text')]
+        for (let i = 0; i < count; i++) {
           matrix.follow(i)
           await matrix.updateComplete
           const caption = root.querySelector('.line')
           if (height !== matrix.clientHeight || caption.scrollWidth > caption.clientWidth + 1)
             overflow.push([i, height, matrix.clientHeight, caption.scrollWidth])
+          if (!paths.every(el => el.isConnected)) throw Error('Replaced the letter grid')
         }
         matrix.follow(0)
         await matrix.updateComplete
         return overflow
-      })
+      },total)
       assert.deepEqual(issues, [], 'Letter grid moves at ' + width)
       if (shots) console.log('SCRIPTURE',width,dimensions)
       assert.deepEqual(dimensions[1],[], 'Overflows at '+width)
-      if ([276,390,725,900].includes(width)) await photo(width)
+      if ([247,276,390,650,725,900].includes(width)) await photo(width)
     }
+    const matrix = panel.locator('scripture-matrix')
+    const line = matrix.locator('.line')
+    const lit = matrix.locator('.active text')
+    await line.locator('[data-index="2"]').click()
+    assert.equal(await lit.textContent(),'MOUNTAINS')
+    await line.press('ArrowRight')
+    assert.equal(await lit.textContent(),'SHALL')
+    await line.press('End')
+    assert.equal(await lit.textContent(),'MELT')
+    await line.press('Home')
+    assert.equal(await lit.textContent(),'AND')
+    await line.press('Escape')
+    assert.equal(await lit.textContent(),'SWEETWINE')
+    const start = panel.getByRole('slider',{name:'Start delay'})
+    await mode.selectOption('1')
+    assert.equal(await start.isDisabled(),false)
+    for (const name of ['Pause','Variation','Scatter'])
+      assert.equal(await panel.getByRole('slider',{name,exact:true}).isDisabled(),true)
+    await panel.getByLabel('Edit value · Start delay').click()
+    const delay = panel.getByLabel('Exact value · Start delay')
+    await delay.fill('1.2')
+    await delay.press('Enter')
+    const timing = panel.locator('.voice h4 span')
+    assert.equal(await timing.textContent(),'Finish · 9.11 s')
+    const pitch = panel.getByRole('slider',{name:'Pitch',exact:true})
+    await pitch.press('Home')
+    assert.equal(await panel.locator('.time').textContent(),'9.80 s')
+    assert.equal(await timing.textContent(),'Finish · 14.01 s')
+    await mode.selectOption('2')
+    assert.equal(await timing.textContent(),'Cue length · 12.81 s')
+    assert.equal(await start.isDisabled(),true)
+    const cue = panel.getByRole('slider',{name:'Cue ↑ 50%'})
+    await cue.press('ArrowRight')
+    assert.equal(await host.evaluate(el=>el.settings.audioScriptureCue),1)
+    const mapCue = panel.getByRole('button',{name:'Sidechain · Cue ↑ 50%'})
+    await mapCue.click()
+    assert.equal(await mapCue.getAttribute('aria-pressed'),'true')
+    await mapCue.click()
     await collection.selectOption('3')
-    assert.equal(await panel.locator('.cut').count(),2)
+    assert.ok(await panel.locator('.cut').count()>=2)
     await panel.getByRole('radio',{name:/All the rivers/}).check()
     assert.match(await panel.locator('.credit').textContent(),/Ecclesiastes 1:7/)
     await preset.selectOption('Lectern')
+    assert.equal(await timing.textContent(),'Cue length · 3.08 s')
     assert.equal(await panel.getByLabel('Echo width · right').isDisabled(),true)
     assert.equal(await host.evaluate(el=>window.model.instrumentEntry('audioScriptureAttack',el.settings).focus),'audioScriptureWet')
     await preset.selectOption('Cathedral')
     assert.deepEqual(await host.evaluate(el=>{
       const s = el.settings
-      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture,s.audioLevel,s.audioScriptureWidth]
-    }),[23,3,0,62,146])
+      return [s.audioScriptureCut,s.audioScriptureCollection,s.audioScripture,s.audioLevel,s.audioScriptureWidth,
+        s.audioScriptureMode,s.audioScriptureLead,s.audioScriptureCue]
+    }),[23,3,0,62,146,2,1.2,1])
+    await mode.selectOption('0')
+    await start.press('Home')
+    await cue.press('Home')
     const envelope = panel.locator('.contour path').last()
     const shape = await envelope.getAttribute('d')
     await panel.getByLabel('Edit value · Left').click()
@@ -142,11 +202,12 @@ export async function checkScripture(page) {
     await panel.getByLabel('Exact value · Bloom').press('Enter')
     assert.notEqual(await envelope.getAttribute('d'),shape)
     await collection.selectOption('2')
-    assert.equal(await panel.locator('.cut').count(),9)
+    assert.ok(await panel.locator('.cut').count()>=9)
     await panel.getByRole('radio',{name:/Let there be light/}).check()
     await panel.locator('input[name=phrase]:checked').press('ArrowDown')
     assert.equal(await host.evaluate(el=>el.settings.audioScriptureCut),16)
     await collection.selectOption('4')
+    assert.equal(await panel.locator('.cut').count(),total)
     await panel.getByRole('radio',{name:/Sweet wine/}).check()
     await preset.selectOption('Night watch')
     const voice = panel.getByLabel('Voice position',{exact:true})
@@ -183,11 +244,13 @@ export async function checkScripture(page) {
     assert.equal(await status.textContent(),'Master at zero')
     assert.equal(await play.isDisabled(),true)
     await set({audioLevel:62,audioMixFieldMute:1})
-    assert.equal(await status.textContent(),'Recording muted')
+    assert.equal(await play.isDisabled(),false)
+    await set({audioMixScriptureMute:1})
+    assert.equal(await status.textContent(),'SCRIPTURE muted')
     assert.equal(await play.isDisabled(),true)
-    await set({audioMixFieldMute:0,audioScriptureJitter:0})
+    await set({audioMixScriptureMute:0,audioScriptureJitter:0})
     await host.evaluate(async el => {
-      const ctx = new OfflineAudioContext(2,32000*9,32000)
+      const ctx = new OfflineAudioContext(2,32000*25,32000)
       const nodes = window.model.audioNodes(ctx)
       const voice = window.model.voiceBuilders().Scripture(nodes,ctx.destination)
       Object.assign(el,{ctx,nodes,voice})
@@ -241,12 +304,67 @@ export async function checkScripture(page) {
     })
     await panel.getByText('Reading',{exact:true}).waitFor()
     assert.ok(await panel.locator('.head').evaluate(n=>parseFloat(n.style.left)<13))
+    const renderTo = time => host.evaluate(async (el,at)=>{
+      await el.voice.ready
+      const pause = el.ctx.suspend(at)
+      await el.ctx.resume()
+      await pause
+    },time)
+    await renderTo(10.4)
+    await panel.getByText(/Sweet wine in \d+ s/).waitFor()
+    await panel.getByLabel('Edit value · Start delay').click()
+    await delay.fill('1.2')
+    await delay.press('Enter')
+    await mode.selectOption('1')
+    await panel.getByText('Starts in 1.2 s',{exact:true}).waitFor()
+    await photo('delay')
+    await renderTo(11.54)
+    await host.evaluate(el=>el.voice.schedule(el.settings,el.ctx.currentTime,el.ctx.currentTime+.14))
+    await renderTo(12.2)
+    await panel.getByText('Reading',{exact:true}).waitFor()
+    await renderTo(16.7)
+    await panel.getByText('Reading complete',{exact:true}).waitFor()
+    await mode.selectOption('2')
+    const waiting = panel.getByText('Waiting for cue',{exact:true})
+    await waiting.waitFor()
+    await panel.getByLabel('Edit value · Cue ↑ 50%').click()
+    const trigger = panel.getByLabel('Exact value · Cue ↑ 50%')
+    await trigger.fill('49')
+    await trigger.press('Enter')
+    assert.equal(await host.evaluate(el=>el.voice.read().status),'waiting')
+    await photo('waiting')
+    await cue.press('ArrowRight')
+    assert.equal(await host.evaluate(el=>el.settings.audioScriptureCue),50)
+    await renderTo(17.9)
+    await panel.getByText('Reading',{exact:true}).waitFor()
+    await line.locator('[data-index="2"]').click()
+    assert.equal(await lit.textContent(),'MOUNTAINS')
+    await renderTo(18.26)
+    await matrix.locator('.line[data-word="5"]').waitFor()
+    assert.equal(await lit.textContent(),'SWEET')
+    // The next trigger's choice must not replace the live speaker or order a file.
+    await panel.getByRole('radio',{name:/In the beginning/}).check()
+    assert.equal(await panel.locator('.title').textContent(),'Sweet wine')
+    await renderTo(21.8)
+    await waiting.waitFor()
+    assert.equal(await panel.locator('.title').textContent(),'In the beginning')
+    assert.equal(await panel.locator('.time').textContent(),'4.43 s')
+    await cue.press('ArrowRight')
+    assert.equal(await host.evaluate(el=>el.voice.read().status),'waiting')
+    assert.deepEqual(loaded,['audio/scripture/sweet-wine.mp3'])
+    await cue.press('Home')
+    await cue.press('End')
+    await renderTo(23.1)
+    await panel.getByText('Reading',{exact:true}).waitFor()
+    await panel.getByText('In the beginning',{exact:true}).and(panel.locator('.title')).waitFor()
+    assert.deepEqual(loaded,['audio/scripture/sweet-wine.mp3','audio/scripture/beginning.mp3'])
+    await photo('cue')
     await host.evaluate(el=>{el.style.display='none'})
     await page.waitForTimeout(140)
     const reads = await host.evaluate(el=>el.log.reads)
     await page.waitForTimeout(155)
     assert.equal(await host.evaluate(el=>el.log.reads),reads)
-    if (shots) console.log('SCRIPTURE one requested MP3, no hidden reads',reads)
+    if (shots) console.log('SCRIPTURE',total,'cuts,',passages.length,'passages,',loaded.length,'requested MP3s, no hidden reads',reads)
   } finally {
     await host.evaluate(async el=>{
       el.remove()

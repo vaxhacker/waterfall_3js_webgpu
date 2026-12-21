@@ -49,8 +49,17 @@ export function worksFrame(s: Settings) {
   return frames.get(s)
 }
 
-function underGate(s: Settings, head: number, opening: number) {
-  return gateFlow(head, opening, s.worksWidth, s.worksCd, s.gravity)
+// A diverter meters the channel through a contracted crest, then a
+// travelling partition splits it into two outlets. In ordinary sluice mode
+// the entire admitted flow goes over the lip. Only the latter stores water
+// by lowering the gate, so the two modes have different surge behaviour.
+function intake(s: Settings, head: number, opening: number) {
+  return s.worksDivider ? s.worksCd * weirFlow(s.worksWidth, head, s.gravity)
+    : gateFlow(head, opening, s.worksWidth, s.worksCd, s.gravity)
+}
+
+export function gateShare(s: Settings, opening: number) {
+  return s.worksDivider ? opening / reservoirLimit : 1
 }
 
 function overCrest(s: Settings, head: number) {
@@ -60,7 +69,8 @@ function overCrest(s: Settings, head: number) {
 export function gateDischarge(s: Settings) {
   const state = frames.get(s)
   if (state?.active) return state.release
-  return Math.min(maxDischarge, underGate(s, nominalHead, s.worksGate) + overCrest(s, nominalHead))
+  const metered = Math.min(maxDischarge, intake(s, nominalHead, s.worksGate))
+  return Math.min(maxDischarge, metered * gateShare(s, s.worksGate) + overCrest(s, nominalHead))
 }
 
 /** The reservoir lies upstream of the visible river. Compress its backwater
@@ -76,11 +86,12 @@ export function readWorks(s: Settings): WorksReadout {
   if (state?.active && worksRunning(s)) return state
   const head = nominalHead
   const supply = riverSupply(s)
-  const sluice = Math.min(maxDischarge, underGate(s, head, s.worksGate))
+  const metered = Math.min(maxDischarge, intake(s, head, s.worksGate))
+  const sluice = metered * gateShare(s, s.worksGate)
   const spill = Math.min(maxDischarge - sluice, overCrest(s, head))
   return {
     active: false, gate: s.worksGate, head, level: 0, time: 0, supply, sluice, spill,
-    release: sluice + spill, arrival: 0, outlet: 0, bypass: 0, overflow: 0,
+    release: sluice + spill, arrival: 0, outlet: 0, bypass: metered - sluice, overflow: 0,
     storage: head * s.worksArea, airborne: 0, basin: 0, residual: 0, history: [],
   }
 }
@@ -177,13 +188,15 @@ export class Headworks implements WorksReadout {
     const head = Math.min(reservoirLimit, this.storage / s.worksArea)
     const available = this.storage + this.supply * dt
     const capacity = Math.min(maxDischarge, available / dt)
-    this.sluice = Math.min(capacity, underGate(s, head, this.gate))
-    this.spill = Math.min(capacity - this.sluice, overCrest(s, head))
-    const retained = Math.max(0, available - this.release * dt)
+    const metered = Math.min(capacity, intake(s, head, this.gate))
+    this.sluice = metered * gateShare(s, this.gate)
+    const diverted = metered - this.sluice
+    this.spill = Math.min(maxDischarge - this.sluice, Math.max(0, available / dt - metered), overCrest(s, head))
+    const retained = Math.max(0, available - (metered + this.spill) * dt)
     this.storage = Math.min(retained, reservoirLimit * s.worksArea)
     this.head = Math.min(reservoirLimit, this.storage / s.worksArea)
-    this.bypass = (retained - this.storage) / dt
-    this.drained += retained - this.storage
+    this.bypass = diverted + (retained - this.storage) / dt
+    this.drained += diverted * dt + (retained - this.storage)
   }
 
   finish(s: Settings, dt: number, arrival: number) {
@@ -230,11 +243,11 @@ export class Headworks implements WorksReadout {
     return result
   }
 
-  restore(data?: WorksSnapshot) {
+  restore(data?: WorksSnapshot, profile?: Readonly<Float32Array>) {
     this.clear()
     if (!data) return
     for (const key of fields) this[key] = data[key]
-    this.tube.restore(data.cells)
+    this.tube.restore(data.cells, profile)
     this.active = true
     this.stages[0] = this.level
     this.sampleAt = this.time + samplePeriod

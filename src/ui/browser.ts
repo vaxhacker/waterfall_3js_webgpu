@@ -119,7 +119,7 @@ export class PresetBrowser extends LitElement {
     seed: { state: true },
   }
   declare index: number
-  declare endpoint?: Side
+  declare endpoint?: Side | number
   declare group: string
   declare query: string
   declare inspected: number
@@ -390,6 +390,10 @@ export class PresetBrowser extends LitElement {
     this.openMorph(i)
   }
   private actions(scene: Scene, detail = false) {
+    if (typeof this.endpoint === 'number')
+      return html`<button class="load" aria-label=${`Use ${scene.name} in cue ${this.endpoint}`}>
+        Use in cue ${this.endpoint}
+      </button>`
     if (this.endpoint)
       return html`<button class="load" aria-label=${`Use ${scene.name} as scene ${this.endpoint}`}>
         Use as ${this.endpoint}
@@ -426,7 +430,8 @@ export class PresetBrowser extends LitElement {
     return html`<div class="tile" data-scene=${i}>
       <button
         class="card"
-        data-tip=${this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
+        data-tip=${typeof this.endpoint === 'number' ? `Replace the scene in cue ${this.endpoint}.`
+          : this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
         aria-pressed=${i === this.index}
       >
         <scene-thumb class="picture" .index=${i} data-preview=${scene.lightning ? nothing : i}></scene-thumb>
@@ -574,7 +579,8 @@ export class PresetBrowser extends LitElement {
         <header>
           <div class="heading">
             <h2>
-              ${icon('gallery', 21)}${this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}
+              ${icon('gallery', 21)}${typeof this.endpoint === 'number' ? 'Choose scene for cue ' + this.endpoint
+                : this.endpoint ? 'Choose scene ' + this.endpoint : 'Scene library'}
             </h2>
             <span role="status">${count} ${count === 1 ? 'preset' : 'presets'}</span>
             ${this.preview ? html`<button class="rolling" aria-pressed=${this.rolling} title="Animate visible cards one at a time. Hover takes priority. Flashing scenes are skipped." @click=${() => (this.rolling = !this.rolling)}>${icon('play', 13)}Live tiles</button>` : nothing}

@@ -88,30 +88,10 @@ header b {
   letter-spacing: -.08em;
   text-shadow: 0 1px #fff9;
 }
-header label {
-  position: relative;
-  min-width: 0;
+header face-picker {
   flex: 1;
+  min-width: 0;
 }
-header label svg {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  right: 5px;
-  pointer-events: none;
-}
-header select {
-  appearance: none;
-  font: 700 13px/1 var(--type);
-  width: 100%;
-  height: 27px;
-  padding: 0 20px 0 7px;
-  border: 1px solid #151e213d;
-  border-radius: 3px;
-  background: linear-gradient(#fff3, transparent), #242c2d0c;
-  box-shadow: inset 0 1px #fffa, 0 1px #fffa;
-}
-header select:hover { background-color: #fff5; }
 .voice button.pin {
   color: var(--ink);
   width: 20px;
@@ -124,7 +104,7 @@ header select:hover { background-color: #fff5; }
   opacity: 1;
   color: var(--signal);
 }
-.voice :is(select,button):focus-visible {
+.voice button:focus-visible {
   outline-color: #151a1c;
 }
 .scope, .envelope-screen {
@@ -533,15 +513,10 @@ circle {
   text-shadow: 0 2px #0006;
   color: var(--signal);
 }
-.voice:nth-child(even) select {
-  color: var(--ink);
-  background: linear-gradient(#383d3f, #191c1e);
-  box-shadow: inset 0 1px #fff2, 0 1px #fff4;
-}
 .voice:nth-child(even) .scope {
   box-shadow: inset 0 1px 5px #000, 0 0 0 2px #101113, 0 1px 0 3px #545854;
 }
-.voice:nth-child(even) :is(select,button):focus-visible { outline-color: white; }
+.voice:nth-child(even) button:focus-visible { outline-color: white; }
 .voice:nth-child(even) .knob flow-slider::part(sockets) {
   background: #0c0e10;
   box-shadow: inset 0 1px 2px #000d, 0 1px #fff4;
@@ -566,7 +541,6 @@ circle {
   .bank { gap: 2px; }
   .voice { padding-inline: 5px; }
   header { gap: 3px; padding-inline: 13px; }
-  header select { font-size: 12px; padding-left: 5px; }
 }
 @container rack (width < 764px) {
   .bank-row {
