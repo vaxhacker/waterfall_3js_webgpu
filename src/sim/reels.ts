@@ -44,6 +44,7 @@ import type { Settings } from './settings'
 import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
 import { cues as oneHeatCues, scenes as oneHeat } from './crucible-tour'
+import { broadcastCues, broadcastScenes } from './broadcast-tour'
 
 export interface ReelScene {
   name: string
@@ -112,4 +113,5 @@ export const reels: Reel[] = [
   { name: 'The Sunken Meridian', scenes: meridian },
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
   { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
+  { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
 ]

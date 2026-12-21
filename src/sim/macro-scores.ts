@@ -498,4 +498,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'Nine Tons on the One': ['Every first beat', 1, 2, 3, 4, 5, -7, 6, 8],
   'The Mountain Clears Its Throat': ['Tectonic manners', 1, 2, 3, 6, 5, 4, -7, 8],
   'The Blue Part of the Flame': ['Low blue heat', 1, 3, 2, -6, 4, 5, 7, 8],
+  'We Interrupt This River': ['Close of transmission', 1, 3, 2, -5, 4, 7, -6, 8],
+  'Low Battery, High Water': ['Two bars remaining', 1, 2, 4, -3, 6, 5, 7, 8],
+  'The Sysop Breaks In': ['Carrier detected', 1, 4, 2, 5, -3, 7, 6, 8],
+  'Postcard, Second Printing': ['Out of register', 2, 1, 4, -3, 5, 6, 7, 8],
+  'Nine Hours per Frame': ['Render queue', 1, 3, 2, 4, 6, 5, -7, 8],
 }

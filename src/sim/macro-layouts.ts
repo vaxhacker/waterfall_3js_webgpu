@@ -1929,4 +1929,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lava', 'crust', 'wave', 'vapor', 'key', 'fog', 'night', 'glow'],
     'breath', { lava: 'fire', wave: 'rings', vapor: 'bubbles', night: 'distance' },
   ),
+
+  // Please Stand By
+  'We Interrupt This River': cast(
+    ['ghostline', 'video', 'phosphor', 'relay', 'tubes', 'tiles', 'flow', 'glow'],
+    'nocturne', { video: 'snare', phosphor: 'keys', relay: 'tape', tubes: 'drone', tiles: 'hall', flow: 'surge' },
+  ),
+  'Low Battery, High Water': cast(
+    ['sails', 'neonSunset', 'pixelgrade', 'head', 'horizon', 'see', 'grade', 'glow'],
+    'syncopation', { sails: 'fills', neonSunset: 'attack', pixelgrade: 'sweep', head: 'surge', horizon: 'hall', see: 'bubbles' },
+  ),
+  'The Sysop Breaks In': cast(
+    ['eyes', 'code', 'glyphs', 'mask', 'fang', 'glazeplate', 'head', 'glow'],
+    'syncopation', { eyes: 'vowels', code: 'breaks', glyphs: 'keys', mask: 'tape', fang: 'chant', glazeplate: 'hall', head: 'surge' },
+  ),
+  'Postcard, Second Printing': cast(
+    ['dots', 'press', 'ink', 'hotink', 'head', 'horizon', 'grade', 'glow'],
+    'orbit', { dots: 'rings', ink: 'pluck', hotink: 'bells', head: 'surge', horizon: 'distance' },
+  ),
+  'Nine Hours per Frame': cast(
+    ['temple', 'floor', 'orbsize', 'lift', 'skin', 'flow', 'grade', 'glow'],
+    'duet', { temple: 'bells', floor: 'keys', orbsize: 'hall', skin: 'choir', flow: 'surge' },
+  ),
 }
