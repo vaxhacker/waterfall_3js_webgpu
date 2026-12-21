@@ -1909,4 +1909,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+
+  // Under New Management
+  'No Lifeguard on Duty': cast(
+    ['moss', 'vines', 'closeflow', 'sun', 'longlight', 'pollen', 'fog', 'glow'],
+    'breath', { moss: 'choir', vines: 'answers', closeflow: 'surge', sun: 'rings', longlight: 'hall', pollen: 'bubbles' },
+  ),
+  'A Quorum of Frogs': cast(
+    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'grass', 'closeflow', 'glow'],
+    'duet', { focus: 'crickets', rainpool: 'bubbles', shore: 'hall', veil: 'rings', sun: 'birds', closeflow: 'surge' },
+  ),
+  'Macaws Hold Court': cast(
+    ['birds', 'wings', 'threads', 'palm', 'vines', 'sun', 'spray', 'glow'],
+    'syncopation', { birds: 'macaw', wings: 'canopy', threads: 'surge', palm: 'rings', vines: 'answers', spray: 'hall' },
+  ),
+  'Autumn Takes the Floor': cast(
+    ['wind', 'autumn', 'head', 'grass', 'sun', 'longlight', 'stone', 'glow'],
+    'nocturne', { wind: 'choir', autumn: 'bubbles', head: 'surge', longlight: 'hall' },
+  ),
+  'The Grid Came Back Green': cast(
+    ['flies', 'vines', 'threads', 'fog', 'pool', 'moss', 'night', 'glow'],
+    'orbit', { flies: 'crickets', vines: 'choir', threads: 'surge', fog: 'distance', pool: 'bubbles' },
+  ),
 }
