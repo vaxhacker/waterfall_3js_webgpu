@@ -1912,23 +1912,23 @@ export const layouts: Readonly<Record<string, Layout>> = {
 
   // Everything Under the Boat
   'A Boat on Nothing': cast(
-    ['see', 'shoal', 'reef', 'longlight', 'flow', 'spray', 'sun', 'glow'],
-    'breath', { see: 'drone', shoal: 'hall', longlight: 'trails', flow: 'surge' },
+    ['see', 'shoal', 'reef', 'prism', 'flow', 'spray', 'sun', 'glow'],
+    'breath', { see: 'drone', shoal: 'bubbles', prism: 'trails', flow: 'surge' },
   ),
   'High Water on Lamp Street': cast(
-    ['signal', 'inlay', 'waterline', 'flow', 'burnish', 'mist', 'dusk', 'glow'],
-    'nocturne', { signal: 'choir', waterline: 'bubbles', flow: 'surge', mist: 'distance' },
+    ['signal', 'inlay', 'longlight', 'flow', 'burnish', 'mist', 'dusk', 'glow'],
+    'nocturne', { signal: 'choir', longlight: 'bubbles', flow: 'surge', mist: 'distance' },
   ),
   'Too Big to Notice Us': cast(
-    ['shoal', 'reef', 'see', 'backwash', 'flow', 'froth', 'signal', 'glow'],
-    'orbit', { shoal: 'drone', see: 'hall', backwash: 'surge', froth: 'trails' },
+    ['fins', 'shoal', 'reef', 'see', 'key', 'flow', 'froth', 'glow'],
+    'orbit', { shoal: 'bubbles', reef: 'hall', flow: 'surge' },
   ),
   'The Oldest Jellyfish': cast(
     ['threads', 'reef', 'shoal', 'see', 'lacefall', 'mist', 'shade', 'glow'],
     'duet', { threads: 'bells', reef: 'choir', shoal: 'keys', see: 'bubbles', mist: 'distance' },
   ),
   'Air, With Morning in It': cast(
-    ['fog', 'signal', 'waterline', 'flow', 'mist', 'sun', 'dusk', 'glow'],
+    ['fog', 'signal', 'pool', 'flow', 'mist', 'sun', 'dusk', 'glow'],
     'breath', { fog: 'distance', signal: 'drone', flow: 'surge', sun: 'birds' },
   ),
 }
