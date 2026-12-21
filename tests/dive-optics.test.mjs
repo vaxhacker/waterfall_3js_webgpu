@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
+
+const waterline = {
+  quality: 'High', diveEnabled: true, diveEase: 0, diveHeight: -.88, diveBubbles: 80,
+  path: 'Manual', frameRadius: 6, frameYaw: 0, framePitch: 0, frameZ: .1, frameY: 1.5,
+  ripple: 0, whirlSpeed: 0, floodEnabled: true, floodPulse: 0,
+  spray: 0, jetSpray: 0, foliage: false, leafFall: 0, fire: false, weather: 'Clear',
+}
+
+test('Flood and tide lift a submerged camera, preserving true depth and the active listener', () => {
+  const { sim, rig, s, renderer, maps, output } = setup({ ...waterline, diveHeight: -.31 })
+  try {
+    for (const floodBase of [0, .51, 1.4]) {
+      for (const orreryEnabled of [false, true]) {
+        const scene = { ...s, floodBase, orreryEnabled, orreryTide: .28 }
+        sim.time = 13.5
+        rig.update(16/9, s.fov, 0, scene, sim.terrain, sim)
+        const eye = rig.camera.position
+        assert.ok(Math.abs(rig.dive.depth + scene.diveHeight) < 1e-6)
+        assert.ok(Math.abs(rig.dive.surface - sim.poolLevel(scene, eye.x, eye.z)) < 1e-6)
+        assert.ok(Math.abs(rig.dive.surface - eye.y - rig.dive.depth) < 1e-6)
+        assert.equal(rig.dive.immersion, 1)
+        const current = eye.y
+        rig.update(16/9, s.fov, 0, { ...scene, orreryEnabled: false }, sim.terrain)
+        assert.ok(Math.abs(eye.y - floodBase - scene.diveHeight) < 1e-6)
+        if (orreryEnabled) assert.notEqual(eye.y, current)
+      }
+    }
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
+test('Air reuses the sprite pass only underwater with nonzero density, even when all above-water spray is off', () => {
+  const { sim, rig, s, device, renderer, maps, output } = setup(waterline)
+  try {
+    assert.ok(globalsLength * 4 <= 16384)
+    function inspect(patch) {
+      const scene = { ...s, ...patch }
+      rig.update(16/9, s.fov, 0, scene, sim.terrain, sim)
+      device.log.draws.length = device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, scene, 0)
+      const uniforms = device.log.uniforms.filter(u => u.length === globalsLength)
+      assert.ok(uniforms.length)
+      for (const frame of uniforms) {
+        assert.deepEqual(readGlobal(frame, 'dive'), [
+          +scene.diveEnabled, rig.dive.surface, rig.dive.depth, rig.dive.immersion,
+        ].map(Math.fround))
+        assert.deepEqual(readGlobal(frame, 'diveGlass'), [
+          rig.dive.wet, rig.dive.age, scene.diveBubbles * .01, scene.diveDry,
+        ].map(Math.fround))
+      }
+      return device.log.draws.filter(([entry, , , , , , first]) => entry === 'sprayVS' && first === 131072)
+        .map(row => row[3])
+    }
+    assert.deepEqual(inspect({ diveEnabled: false }), [])
+    assert.deepEqual(inspect({ diveBubbles: 0 }), [])
+    assert.deepEqual(inspect({ diveBubbles: 25 }), [1050])
+    assert.deepEqual(inspect({ diveBubbles: 100 }), [4200])
+    assert.deepEqual(inspect({ diveHeight: .9 }), [])
+    assert.ok(rig.dive.wet > 0)
+    assert.deepEqual(inspect({ freeze: 100 }), [])
+    assert.deepEqual(inspect({ liquid: 'Oil' }), [])
+    assert.deepEqual(inspect({ diveEnabled: false }), [])
+    assert.equal(rig.dive.wet, 0)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
+async function pureShader(file, name) {
+  const text = await readFile(new URL('../src/gpu/' + file, import.meta.url), 'utf8')
+  const start = text.indexOf('fn ' + name + '(')
+  const end = text.indexOf('\n}', start)
+  assert.ok(start >= 0 && end > start)
+  return text.slice(start, end + 2)
+}
+
+if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the critical cone and bounds the submerged distance', async () => {
+  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const gpu = create([])
+  const adapter = await gpu.requestAdapter()
+  const device = await adapter.requestDevice()
+  const B = globals.GPUBufferUsage
+  const materials = [1, 1.1, 1.333, 1.485, 1.67, 2.417]
+  const count = materials.length * 1025, size = count * 16
+  const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+  const read = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
+  try {
+    device.pushErrorScope('validation')
+    const code = `
+      ${await pureShader('dive-surface.wgsl', 'internalInterface')}
+      ${await pureShader('dive-optics.wgsl', 'waterPath')}
+      @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
+      @compute @workgroup_size(64)
+      fn test(@builtin(global_invocation_id) id:vec3u){
+        let i=id.x;
+        if (i>=${count}u){return;}
+        let eta=array<f32,6>(${materials.join(',')})[i/1025u];
+        let c=f32(i%1025u)/1024.;
+        let ray=2.*c-1.;
+        out[i]=vec4f(internalInterface(c,eta),waterPath(.75,ray,12.),waterPath(-.1,ray,12.));
+      }`
+    const module = device.createShaderModule({ code })
+    const pipeline = await device.createComputePipelineAsync({ layout:'auto', compute:{module,entryPoint:'test'} })
+    const group = device.createBindGroup({ layout:pipeline.getBindGroupLayout(0), entries:[{binding:0,resource:{buffer:output}}] })
+    const cmd = device.createCommandEncoder()
+    const pass = cmd.beginComputePass()
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, group)
+    pass.dispatchWorkgroups(Math.ceil(count/64))
+    pass.end()
+    cmd.copyBufferToBuffer(output, 0, read, 0, size)
+    device.queue.submit([cmd.finish()])
+    await read.mapAsync(globals.GPUMapMode.READ)
+    const data = new Float32Array(read.getMappedRange())
+    for (let i = 0; i < count; i++) {
+      const c = (i % 1025) / 1024
+      const eta = Math.fround(materials[Math.floor(i / 1025)])
+      const exit = Math.sqrt(Math.max(0, 1 - eta ** 2 * (1 - c ** 2)))
+      const rs = (eta * c - exit) / (eta * c + exit)
+      const rp = (c - eta * exit) / (c + eta * exit)
+      const expected = eta === 1 ? 0 : exit === 0 ? 1 : (rs**2 + rp**2)/2
+      assert.ok(Math.abs(data[i*4] - expected) < 8e-5, 'reflection at ' + i)
+      assert.ok(Math.abs(data[i*4+1] - exit) < 8e-6, 'Snell at ' + i)
+      assert.ok(Math.abs(data[i*4+2] - (c > .5 ? Math.min(12, .75/(2*c-1)) : 12)) < .00001)
+      assert.equal(data[i*4+3], 0)
+    }
+    assert.equal(await device.popErrorScope(), null)
+  } finally {
+    if (read.mapState === 'mapped') read.unmap()
+    read.destroy()
+    output.destroy()
+    await device.queue.onSubmittedWorkDone()
+    const lost = device.lost
+    device.destroy()
+    await lost
+  }
+})
+
+test('All 45 scanned cobbles are planted in the pool floor after rotation and scaling', () => {
+  const { vertices, meshes } = m.fieldScans()
+  const rock = meshes[2]
+  const xz = []
+  for (const [depth, rockWidth, rockHeight, rockTilt] of [
+    [2.9, 1, 1, 0], [.8, .6, .4, -1], [.8, 1.45, 2, 1], [7, 1.2, 1.7, -.55],
+  ]) {
+    const s = m.validateSettings({ ...m.preset(0), depth, rockWidth, rockHeight, rockTilt, fire: false })
+    const bed = new m.Terrain(new Float32Array(), 0, s.basin, depth)
+    const { draws, values } = m.populate(s, bed)
+    const batch = draws.find(d => d.start === rock.start)
+    // The last eight copies carry the fixed fern ledges along both banks.
+    assert.ok(batch?.instances >= 53)
+    const end = batch.instances - 8
+    const sites = []
+    for (let i = end - 45; i < end; i++) {
+      const k = (batch.first + i) * 16
+      let low = Infinity
+      let high = -Infinity
+      for (let j = 0; j < rock.count; j++) {
+        const v = (rock.base + j) * 8
+        const y = values[k+4]*vertices[v] + values[k+5]*vertices[v+1] + values[k+6]*vertices[v+2] + values[k+7]
+        low = Math.min(y, low)
+        high = Math.max(y, high)
+      }
+      assert.ok(low < -depth && high > -depth && high < 0, JSON.stringify({ depth, i, low, high }))
+      sites.push(values[k+3], values[k+11])
+    }
+    if (xz.length) assert.deepEqual(sites, xz)
+    else xz.push(...sites)
+  }
+})
+
+test('The cliff behind the fall meets the submerged bed without a view through the ledge', () => {
+  // Slice through every solid triangle upstream, then cast a row of
+  // horizontal rays at the bottom and halfway to the free surface.
+  for (const preview of [true, false]) for (const depth of [.8, 2.9, 7]) {
+    const s = { ...m.preset(0), depth, foliage: false }
+    const { vertices: v, solidCount } = m.landscapes.read(s, preview)
+    for (const level of [.51, .93]) {
+      const y = -depth * level
+      const hits = new Uint8Array(101)
+      for (let i = 0; i < solidCount * 8; i += 24) {
+        if (v[i+2] > -1.5 || v[i+2] < -9) continue
+        let left = Infinity, right = -Infinity
+        for (let j = 0; j < 3; j++) {
+          const a = i + 8 * j, b = i + 8 * ((j + 1) % 3)
+          if ((v[a+1] > y) === (v[b+1] > y)) continue
+          const x = v[a] + (v[b] - v[a]) * (y - v[a+1]) / (v[b+1] - v[a+1])
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+        }
+        if (left <= right)
+          hits.fill(1, Math.max(0, Math.ceil((left + 3) * 20)), Math.max(0, Math.floor((right + 3) * 20) + 1))
+      }
+      assert.ok(hits.every(Boolean), JSON.stringify({ preview, depth, y, firstMiss: hits.indexOf(0) / 20 - 3,
+        count: hits.filter(v => !v).length }))
+    }
+  }
+})

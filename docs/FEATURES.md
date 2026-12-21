@@ -6,6 +6,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.4 previews
 
+- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
+
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
 - [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb and [BLKH0LE](audio/BLKH0LE.md). [Check the signal path](STUDIO-MAP.md).
 - [x] Play a street at night in [2815](audio/2815.md), hear [Apollo 11 radio](audio/APOLLO.md), or loop five water recordings. Brïn Éo and Strata can enter on the next bar.

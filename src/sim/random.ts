@@ -1,6 +1,7 @@
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
 import { suspension } from './suspended'
+import { diveDefaults, diveKeys } from './dive-design'
 import { framingKeys } from './framing'
 import { night, terminal } from './night-effects'
 import { saverDefaults } from './saver'
@@ -456,6 +457,7 @@ export const lockGroups = {
   ],
   Camera: [
     ...framingKeys,
+    ...diveKeys,
     'path',
     'inverted',
     'bars',
@@ -885,6 +887,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(altarDefaults),
   ...keys(relics.defaults),
   ...framingKeys,
+  ...diveKeys,
   ...gradeKeys,
   ...effectKeys,
   ...keys(closeFocus.defaults),
@@ -1064,7 +1067,11 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (key !== 'resortEnabled' && key !== 'followFocus' && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (
+        typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'
+        && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults, key)
+        && !Object.hasOwn(diveDefaults, key) && !isGradeKey(key)
+      ) Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)

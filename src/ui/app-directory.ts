@@ -45,7 +45,7 @@ const entries = {
     'M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM5 12q3-3 7 0t7 0M4 16q3-3 8 0t8 0M7 20q2-3 6-1t6 0',
   ],
   grip: [
-    'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view',
+    'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view waterline underwater dive bubbles wet lens drip muffle',
     'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
   ],
   altar: [

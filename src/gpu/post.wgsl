@@ -407,6 +407,17 @@ fn sampleObjective(film:vec2f)->vec3f{
   uv=airSource(uv);
   let optics=sampleObjective(uv);
   uv=optics.xy;
+  var film=vec3f(0.);
+  var wetLine=g.dive.z;
+  if(g.dive.x>0.&&abs(wetLine)<.16){
+    let edge=wetEdge(uv);
+    wetLine=edge.x;
+    uv=clamp(uv+edge.yz/g.photoUV.xy,vec2f(0.),vec2f(1.));
+  }
+  if(g.dive.x>0.&&g.diveGlass.x>0.&&g.dive.w<1.){
+    film=drainingFilm(uv);
+    uv=clamp(uv+film.xy,vec2f(0.),vec2f(1.));
+  }
   // Gather once in the pre-warp frame so the effect cannot move its
   // own eligibility. Global scenes never sample a material map.
   var routed=CoveragePair(vec4f(0.),vec4f(0.));
@@ -586,6 +597,10 @@ fn sampleObjective(film:vec2f)->vec3f{
     c+=lightColor()*b.a*g.optics.z*.35;
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}
+  if(g.dive.x>0.){
+    if(wetLine>-.008){c=divePath(c,uv,wetLine);}
+    c+=film.z*vec3f(.91,.985,1.);
+  }
   if(damageLevel>0.){
     if(g.damage.z>0.){
       let shift=vec2f(g.damage.z*damageLevel*(.3+tear)/g.screen.x,0.);

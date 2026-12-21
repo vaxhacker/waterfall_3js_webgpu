@@ -92,6 +92,18 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
   }
 })
 
+test('Waterline aliases and all camera, lens and sound adjustments resolve to the Dive page in GR1PH4ND', () => {
+  for (const [query,key] of [
+    ['underwater camera','diveEnabled'], ['dive','diveEnabled'], ['scrub height','diveHeight'],
+    ['dive duration','diveEase'], ['repeat dive','diveLoop'], ['surface travel','diveTravel'],
+    ['dive period','divePeriod'], ['underwater bubbles','diveBubbles'], ['wet lens','diveWet'],
+    ['drip drying','diveDry'], ['underwater muffle','diveMuffle'], ['underwater lowpass','diveCutoff'],
+  ]) {
+    assert.equal(searchSettings(query)[0],key,query)
+    assert.deepEqual(searchPaths(key),['Apps › GR1PH4ND'])
+  }
+})
+
 test('camera and focus searches resolve to LENS', () => {
   for (const [query, key] of [['camera lens', 'lensMm'], ['autofocus', 'followFocus'],
     ['manual focus', 'focus'], ['pick once', 'focus'], ['depth of field', 'aperture'], ['iris blades', 'blades']]) {

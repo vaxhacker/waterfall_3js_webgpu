@@ -46,7 +46,7 @@ const framing = ['frameRadius','frameX','frameY','frameZ','frameYaw','framePitch
 /** Restore one deck's optics without replacing the scene, simulation, mix or
  * unrelated mappings. A lingering lens LFO can otherwise re-zoom on the next tick. */
 export function resetCameraSettings(s: Settings, authored: Settings): Settings {
-  const result: Settings = { ...s, routes:{...s.routes},routeAmounts:{...s.routeAmounts},routeRanges:{...s.routeRanges}, path:'Manual', roll:0, inverted:false }
+  const result: Settings = { ...s, routes:{...s.routes},routeAmounts:{...s.routeAmounts},routeRanges:{...s.routeRanges}, path:'Manual', roll:0, inverted:false, diveEnabled:false }
   function copy<K extends keyof Settings>(key: K) { result[key] = authored[key] }
   for(const key of [...lensKeys, ...framing]) copy(key)
   const targets: Parameter[] = [...lensKeys.filter((key): key is Extract<typeof key, Parameter> => typeof s[key] === 'number'), 'roll']

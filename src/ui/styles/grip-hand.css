@@ -75,13 +75,13 @@ h1 svg { width: 1.4em; height: 1.1em; margin-right: .22em; fill: #ff8431; }
 }
 .reset { background: linear-gradient(#ffc677, #f08036); color: #12191e; }
 button:disabled { opacity: .6; cursor: default; }
-button:enabled:hover { background: #faeed5; color: #111; }
+:is(.reset,.take):enabled:hover { background: #faeed5; color: #111; }
 .body { padding: var(--gap); gap: 9px; }
 .monitor {
   grid-template-columns: minmax(0, 1fr) clamp(237px, 32%, 310px);
   align-items: stretch;
 }
-shot-scope {
+shot-scope, dive-scope {
   min-height: clamp(210px, 29cqi, 284px);
   border: 3px solid #0a1014;
   --pad-ink: #ffd790;
@@ -116,9 +116,10 @@ h2::before {
   margin-right: 5px;
 }
 .toggle { min-height: 36px; }
+.toggle:enabled:hover { background: #ffffff0e; color: #ffcf94; }
 [data-idle] { opacity: .62; }
 [data-idle]:is(:hover,:focus-within) { opacity: 1; }
-studio-tabs { min-height: 263px; }
+studio-tabs { min-height: 263px; --tab-basis: 22%; }
 flow-slider, flow-select, .body > div { min-width: 0; }
 @container (max-width: 680px) {
   .monitor { grid-template-columns: 1fr; }

@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.23 · Through the waterline
+
+- Open Apps → GR1PH4ND and choose the Waterline shot to pass through the surface. Drag the curve to set height and timing, or repeat the dive.
+- Look up through a moving window of sky. Bubbles follow the falling streams, water drains from the lens on the way out and sound softens with depth.
+- Pool stones now sit in the bed, even when you change the basin depth, formation height or tilt.
+
 ## 1.4.0-preview.22 · After the water falls
 
 - Flood memory raises and drains the pool. Watch damp lines fade at different speeds on exposed stone and in the cracks.

@@ -165,7 +165,7 @@ export function populate(s: Settings, terrain: Terrain) {
   let shapeRocks = true
   function place(
     id: number,
-    pos: Point,
+    pos: Point | [number, { embed: number }, number],
     scale: Point,
     yaw: number,
     pitch = 0,
@@ -190,7 +190,21 @@ export function populate(s: Settings, terrain: Terrain) {
     matrix
       .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
       .scale(v.fromArray(scale))
-      .setPosition(...pos)
+      .setPosition(pos[0], typeof pos[1] === 'number' ? pos[1] : 0, pos[2])
+    if (typeof pos[1] !== 'number') {
+      // Scan origins vary. Project the actual vertices after tilt and nonuniform
+      // scaling so even a very small stone intersects the bed at any depth.
+      const a = matrix.elements
+      let low = Infinity
+      let high = -Infinity
+      for (let i = 0; i < mesh.count; i++) {
+        const k = (mesh.base + i) * 8
+        const y = a[1] * vertices[k]! + a[5] * vertices[k + 1]! + a[9] * vertices[k + 2]!
+        low = Math.min(low, y)
+        high = Math.max(high, y)
+      }
+      a[13] = -s.depth - high + Math.min(s.depth * 0.74, (high - low) * (1 - pos[1].embed))
+    }
     // A scan is a single indexed instance. Only remove those whose
     // transformed bounds meet the cut. Consume both random values even
     // when omitted so later placements remain on the original bank.
@@ -284,7 +298,7 @@ export function populate(s: Settings, terrain: Terrain) {
       const x = random() * 7 - 4,
         z = 1 + random() * 10,
         r = 0.12 + random() * 0.31
-      place(2, [x, -0.65 - random() * 0.7, z], unit(r), i * 3.8)
+      place(2, [x, { embed: 0.27 + random() * 0.29 }, z], unit(r), i * 3.8)
     }
   }
   shapeRocks = false

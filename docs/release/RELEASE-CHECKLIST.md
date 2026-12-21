@@ -8,7 +8,7 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 ## 1.4 · Studio instruments, water and world simulation
 
-**1.4.0-preview.13** is the playtest build. The final 1.4 sign-off below stays open through device testing. The [studio checklist](STUDIO-CHECKLIST.md) separates preview changes from work in progress.
+See the [current playtest version](CHANGES.md) and the [latest deployment checks](STUDIO-CHECKLIST.md). The final 1.4 sign-off below stays open through device testing. The [studio checklist](STUDIO-CHECKLIST.md) separates preview changes from work in progress.
 
 ![WaterfallSim launch graphic in Chrome, with a waterfall and a progress indicator](../../renders/Launch.webp)
 
@@ -21,7 +21,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 - [x] Test the dropped duck, water-led transitions and video filters with real GPU output. Inspect high-detail stills and chart samples separately.
 - [x] Download and reopen a tour file in Chrome. Keep the previous draft if parsing fails.
 - [ ] Verify all instrument windows and the twenty mixer sources, including the path back from Return A.
-- [ ] Check all 455 catalog entries, 64 tours, parameter paths, tags, links and setting visibility.
+- [ ] Check all 465 catalog entries, 66 tours, parameter paths, tags, links and setting visibility.
 - [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.
 - [ ] Run independent final reviews of visuals, sound and playability. Retest fixes against the assembled build.
 - [x] Publish [preview 13 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/43a2888) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/37f5bd0). Verify the public version, entry page, JavaScript and terrain worker.

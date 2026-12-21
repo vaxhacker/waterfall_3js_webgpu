@@ -4,6 +4,24 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Next in testing
+
+- [ ] **Startup.** Measure cold and repeat visits, time to motion and working controls. Overlap downloads with GPU setup. Keep the default quality, offline edition, device limits and failure recovery.
+- [ ] **A/B Mix.** Anchor the open picker to the loop field, keep widths and fader labels steady, and check the range handles, keyboard, narrow layouts and retro themes with before and after views.
+- [ ] **Mixer and Apps.** Keep the fader bank compact. Put the same linked strip immediately after the source in both chains, with Source on/off, level, pan, tone and A Echo and B Reverb sends. Keep EQ an optional effect. Verify linked edits, routing and recall.
+- [ ] **Liquid Love.** Show the ingredients, proportions and moving film in the graphic. Let dragging change the same controls as the dials. Check pure oil, marbling, the pool and color changes in the actual render.
+- [ ] **Local Forecast.** Schedule storm patterns on scene time. Use the real waterfall in the display. Check ground, heat, water, plants, sound, sensors, camera coverage, pausing and continuity on reload.
+- [ ] **Orrery and Sens0R.** Detail the dial at full resolution while freeing space around it. Show what each live sensor measures and what that signal changes.
+- [ ] **Landscape and instruments.** Review the ice, rock contacts, canopy, frogs and station from multiple angles. Check the hit controls on didgeridoo, steel pan and Sankyoku with LFOs, sidechain and Sens0R.
+
+## Preview 23 · in review
+
+- [x] [Waterline](../reviews/WATERLINE-23.md) in GR1PH4ND. Verify the nine dials, both switches, camera shuffle lock, save, restore, reduced motion and the listener.
+- [x] Check every scene across 930,000 camera positions. Check 45 scanned cobbles and 1,212 underwater sightlines through the cliff at three depths.
+- [x] Check 6,150 incident angle and index combinations on WebGPU. Compare 44 native frames in Hidden Sanctuary and The Fourteenth Mark. Verify the film dries, zero mix and bypass restore identical pixels.
+- [x] Verify the assembled camera build and its example links. All three shots loaded in Chrome. At Low, restoring the reach of the underwater rays brought the full stone arch back into view. The complete rerun passed all 24 native GPU suites after a process crash in the rock contact suite. Three isolated repeats passed.
+- [ ] Confirm the hosted files and version.
+
 ## Preview 22 · published
 
 - [x] [Flood memory](../reviews/FLOOD-22.md) raises the pool, shifts reflections, floats bodies and marks the banks. Check all ten controls, 72 stored moisture values, URL and JSON restores, pocket retention and bypass.
@@ -205,7 +223,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview scope
 
-**1.4.0-preview.13** has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
+The [current playtest](https://vaxhacker.github.io/waterfall_3js_webgpu/) includes 465 scenes and 66 named tours. The [change log](CHANGES.md) lists additions in release order. The [scene catalog](../CATALOG.md) links each scene and tour.
 
 ### Playtest follow-up
 
@@ -219,7 +237,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Style UI Settings as a desktop Display panel. Compare every theme to the actual title bars, menus, fields and controls.
 - [ ] Check musical phrasing over time. Preserve swing, offbeats, polymeter and free ambient textures. Adjust competing attacks and unintended drift without snapping everything to a grid.
 - [x] [Regional weather](../REGIONAL-WEATHER.md). Fourteen editable presets in eight fictional places. Checked that camera, sound and other non-weather settings survive on all 455 scenes.
-- [ ] Sens0R for scene signals and environmental modulation. Keep Input focused on external source, level, processing and testing.
+- [x] [Sens0R](../audio/SENSOR.md) handles environmental signals. Input handles external sources, monitoring, tests and processing.
 - [x] Add a magnifier beside the bottom tools. Follow or pin a location and adjust size, zoom, sampling and guides without moving the camera.
 - [x] Make Probe movable and keep it within reach when the viewport changes. Reuse window motion and verify dragging in Chrome.
 
@@ -239,13 +257,13 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
 
 - [x] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
-- [ ] ALT4R. Etching, inlay, glow and sigil shapes, stone and foundation. Verify water and plant exclusion under changed geometry.
+- [x] [ALT4R](../reviews/LIGHT-21.md#alt4r) covers stone, foundation, sigils, etching, inlay and glow. Geometry checks include bank exclusions.
 - [x] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
 - [x] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.
 - [x] Expand SKYYB0X1000 with haze, digital skies, cloud, halo and celestial effects in addition to panorama controls.
 
 - [ ] Measure frame pacing, activation, slider input latency, rack scrolling and scene changes. Rerun independently of other browser work.
-- [ ] Riveria. Preserve the camera. Review waterline, tile scale, deck, caustics, reflections and the seams with liminal, industrial and outdoor spaces. Restyle the pool editor as a 1980s pool advertisement.
+- [x] [Riveria](../reviews/RIVERIA-18.md) keeps the shot while the pool changes. Check pool design, seams and lighting with Liminal Spaces.
 - [x] [Liquid Love](../reviews/WATER-20.md#liquid-love). One window for existing liquids, blends and their physical response, with a 1970s soul sleeve and a live pour.
 - [ ] Stronger photographic Darkroom faceplate. Check film, exposure, stock, grain and lens settings in the scene.
 - [ ] Check Orrery activation in manual scenes. Keep the current planet in frame when switching to orbits where feasible. Proposed Planetary Study combines the views.
@@ -350,13 +368,13 @@ The studio uses the same approach for water, color and sound. Open a named instr
 | Requested feature | Where it stands | What demonstrates completion |
 | --- | --- | --- |
 | VST-style water and sound apps | One Apps menu, shared instruments on the mixer strips | Shape droplets, strike a pan or move a fader on the painted ravine. Compare it with the live scene and output. |
-| The other instruments | Divine Moment of Truth, Rainmaker, BAD MATH and SP1R1TB0X integrated locally | Four distinct instruments, with editable programs and generative sound on their own strips |
+| The other instruments | Divine Moment of Truth, Rainmaker, BAD MATH and SP1R1TB0X share the studio mixer | Four distinct instruments, with editable programs and generative sound on their own strips |
 | Mixer, effects and audio input | Each strip has a rack. The first integrated Chrome audio run passed 80 checks including both returns and the limiter. | Balance sources, edit a strip, send to a return, test a music source and see latency without losing the Master |
-| Color, dropper and Simulation | Direct material correction and panel changes local | Visible, reversible edits under every theme, including dormant and absent targets |
+| Color, dropper and Simulation | K0LORS and the dropper correct a selected material | Visible, reversible edits under every theme, including dormant and absent targets |
 | Waterfall and lighting design | Local scene reflections and backlighting now reach the falling sheet. Updated ice surfaces share the same material across the banks. | Follow one stream from the lip to a wet rock and the pool, with the same lighting during an orbit |
-| Macros, A/B, scenes and tours | Core tools public. Performance studies and new cue review local | Stable blends, audio transitions, modulations and programmable scenes across the catalog |
-| World simulation | Hemp, hard floors, orbits, tides and impact fixes local. Autonomous weather, flood memory and underwater camera remain open | Compare dry and flooded land, a complete storm, lunar tides, low gravity and refraction through the waterline |
-| Library, export and identity | Current tag search public. WaterfallSim brand and credits local | Preserve saved links, discover controls and keep generated sound on compatible recordings |
+| Macros, A/B, scenes and tours | Macro variations, A/B loops and edited tour cues in the playtest | Stable blends, audio transitions, modulations and programmable scenes across the catalog |
+| World simulation | Hemp, hard floors, orbits, tides, flood memory and underwater camera. Long weather cycles are planned for 1.5 | Compare dry and flooded land, a complete storm, lunar tides, low gravity and refraction through the waterline |
+| Library, export and identity | Tag search, WaterfallSim credits and the change log are available in the playtest | Preserve saved links, discover controls and keep generated sound on compatible recordings |
 | Future releases | [1.5 and 1.6 roadmap](ROADMAP.md#15) | Branching history, timeline and weather in 1.5. Broadcasting and social sharing in 1.6. |
 
 ### New requests and field reports
@@ -617,7 +635,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Reusable bass, midrange and treble routes. A music tour with transparent fractals and moving feedback, editable in any scene.
 - [x] Add camera moves to tour cues, optical match cuts, and optional beat timing. A beat can start the handoff early and can never delay the scheduled exit.
 - [x] Play an editable opening tour once. Respect reduced motion, direct links and user input. Use the normal scene macros.
-- [ ] Move the camera through the waterline, with underwater light, bubbles, lens wetting and a smooth sound change.
+- [x] [Move the camera through the waterline](../reviews/WATERLINE-23.md). Check underwater light, bubbles, wet lens and filtered sound.
 - [x] Document and validate the [architecture diagrams](../architecture/README.md).
 
 - [x] Add a smooth manual A/B throw with adjustable glide, a wider blend, and consistent motion through reversals.

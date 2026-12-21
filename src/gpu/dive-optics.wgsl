@@ -1,0 +1,119 @@
+// Water drains in the image plane after an exit. Keep the lens pinned
+// to the film, including Photo's interleaved samples and camera rolls.
+fn dripLayer(uv:vec2f,tiles:f32,seed:f32,age:f32)->vec3f{
+  let grid=uv*tiles;
+  let lane=floor(grid.x);
+  let slip=hash(lane*.95+seed);
+  let fall=(.044+.66*slip*slip)*age/(1.+.24*age);
+  let q=grid-vec2f(0.,fall*tiles);
+  let cell=floor(q);
+  let key=cell.x*23.14+cell.y*87.37+seed;
+  let salt=hash(key);
+  if(salt<.49){return vec3f(0.);}
+  let radius=.048+.188*pow(hash(key+3.),2.);
+  let stretch=1.+.77*slip;
+  // Keep the full stretched contour in its cell as the drop drains.
+  let margin=vec2f(1.,stretch)*radius+.012;
+  let offset=margin+vec2f(hash(key+2.),hash(key+5.))*(1.-2.*margin);
+  let delta=fract(q)-offset;
+  let p=delta*vec2f(1.,1./stretch)/radius;
+  let d=length(p);
+  let edge=smoothstep(.06,.79,1.-d);
+  let lip=1.-smoothstep(.0,.16,abs(d-.78));
+  let power=(salt-.49)*1.9;
+  let normal=p*(.68*edge+.42*lip)*power;
+  let glint=lip*power*max(0.,dot(p,vec2f(-.31,-.96)));
+  return vec3f(-normal*radius/tiles,glint*.68);
+}
+
+fn drainingFilm(uv:vec2f)->vec3f{
+  let age=g.diveGlass.y;
+  let amount=g.diveGlass.x*(1.-g.dive.w);
+  let aspect=vec2f(g.screen.x/g.screen.y,1.);
+  let xy=uv*aspect;
+  let fine=dripLayer(xy,22.,873.,age);
+  let coarse=dripLayer(xy,9.,41.,age);
+  let streak=exp(-age*3.8);
+  let flow=xy*vec2f(31.,11.)-vec2f(.1,11.)*age;
+  let film=vec2f(noise(flow),noise(flow+43.))-.5;
+  return amount*vec3f((fine.xy+coarse.xy*1.22+.016*film*streak)/aspect,
+                      (fine.z+coarse.z)*(.12+.62*g.droplet.w));
+}
+
+// Distance through a locally flat optical boundary. The actual exit
+// direction comes from the tessellated mesh, not this path estimate.
+fn waterPath(signedDepth:f32,up:f32,range:f32)->f32{
+  if(signedDepth<=0.){return 0.;}
+  if(up<=0.){return range;}
+  return min(range,signedDepth/up);
+}
+
+// Intersect the moving long waves with the *near plane*. Reconstructing
+// the lens from the inverse projection also follows camera roll and crops.
+// x = water above the glass in metres, yz = bend in full-frame UV.
+fn wetEdge(uv:vec2f)->vec3f{
+  let samplePoint=passUV(uv);
+  let p=g.inv*vec4f(samplePoint*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+  let glass=p.xyz/p.w;
+  let pin=g.eye.xz;
+  let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
+  let local=whirlSurface(glass.xz)+scale*poolSwell(glass.xz);
+  let eye=whirlSurface(pin).x+scale*poolSwell(pin).x;
+  // The listener includes large wakes. Keep that level as the origin
+  // and compute only the change along the small patch swept by the lens.
+  let delta=clamp(local.x-eye,-.047,.047);
+  let line=g.dive.y+delta-glass.y;
+  if(abs(line)>.008){return vec3f(line,0.,0.);}
+  let ripple=noise(glass.xz*96.+vec2f(.66,.24)*g.eye.w);
+  let distance=line+(ripple-.5)*.00165;
+  let edge=1.-smoothstep(.0004,.0066,abs(distance));
+  let normal=normalize(vec3f(-local.y,1.,-local.z));
+  let direction=vec2f(-dot(g.inv[0].xyz,normal),dot(g.inv[1].xyz,normal));
+  let axis=direction/max(length(direction),.06);
+  let shift=(.028+.022*ripple)*edge*tanh(790.*distance)*sat(3.*(g.fluid.w-1.));
+  return vec3f(distance,shift*axis*vec2f(g.screen.y/g.screen.x,1.));
+}
+
+fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
+  let samplePoint=passUV(uv);
+  let direction=ray(samplePoint);
+  let z=sampleZ(uv);
+  let hit=g.inv*vec4f(samplePoint*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  let range=min(50.,distance(g.eye.xyz,hit.xyz/max(.00001,hit.w)));
+  let depth=g.dive.z;
+  let meniscus=1.-smoothstep(.00015,.00165,abs(line));
+  // The camera's 7 cm near plane can straddle the surface. Smooth only
+  // the narrow strip cut by the glass, leaving distant detail intact.
+  let submerged=smoothstep(-.0021,.0021,line);
+  let path=waterPath(max(.0,max(line,depth)),direction.y,range);
+  let pigment=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let density=g.tint.w/max(.05,g.surface.y);
+  let absorption=vec3f(1.17,.495,.458)-min(pigment,vec3f(.72))*.52;
+  let rayLight=vec3f(.045,.063,.065);
+  let trans=exp(-path*(absorption*density+rayLight));
+  let head=sat(dot(direction,g.sun.xyz));
+  let level=whirlSurface(g.eye.xz).x;
+  let floor=exp(-.22*max(0.,level-g.eye.y));
+  let scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
+  let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
+  var shafts=vec3f(0.);
+  if(g.sun.y>.025&&path>.02&&g.river.y>0.){
+    // Three world-space quadrature positions sample the same shaft field
+    // as the camera moves. The dark bands follow the pool's swell clock.
+    let sunray=refract(-normalize(g.sun.xyz),vec3f(0.,1.,0.),1./g.fluid.w);
+    let axis=sunray.xz/min(-.16,sunray.y);
+    var weight=0.;
+    for(var i=0;i<3;i++){
+      let p=g.eye.xyz+direction*min(11.,path)*(.156+.344*f32(i));
+      let crossing=p.xz+(level-p.y)*axis;
+      let offset=poolSwell(crossing).yz;
+      let light=fbm(crossing*1.65+offset*1.12+.044*g.eye.w);
+      let distanceBelow=max(.0,level-p.y);
+      weight+=smoothstep(.4,.72,light)*exp(-.45*distanceBelow);
+    }
+    shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
+      lightColor()*vec3f(.19,.77,.99)*floor;
+  }
+  let color=c*trans+(1.-trans)*(scatter*light+shafts);
+  return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);
+}

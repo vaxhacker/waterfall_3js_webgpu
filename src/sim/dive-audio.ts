@@ -1,0 +1,71 @@
+import { atAudioTime, audioNodes } from './audio-nodes'
+import type { DiveTrack } from './dive'
+import type { Settings } from './settings'
+
+export type DiveAudio = { mix: number, cutoff: number }
+
+/** Follow the *rendered* ear, including local swells, floor clearance and
+ * the entry move. No audio context is created or resumed by diving. */
+export function diveAudio(s: Settings, ear: Pick<DiveTrack, 'active' | 'immersion' | 'depth'>): DiveAudio | undefined {
+  if (!s.diveEnabled || !ear.active || !ear.immersion || !s.diveMuffle) return
+  const depth = Math.min(1, Math.max(0, ear.depth / .75))
+  return {
+    mix: ear.immersion * s.diveMuffle * .01 * (.68 + .32 * depth),
+    cutoff: s.diveCutoff,
+  }
+}
+
+// One pair of ears for a blended shot. A dry cue contributes no cutoff.
+export function blendDive(a: DiveAudio | undefined, b: DiveAudio | undefined, progress: number) {
+  if (!a && !b) return
+  const x = (a?.mix ?? 0) * (1 - progress)
+  const y = (b?.mix ?? 0) * progress
+  if (x + y <= 0) return
+  const cutoff = a && b ? a.cutoff * (b.cutoff / a.cutoff) ** (y / (x + y)) : (a ?? b)?.cutoff
+  if (cutoff) return { mix: x + y, cutoff }
+}
+
+/** Mix the difference from the direct path. The original wire stays put
+ * through rapid crossings. Both sends start and end at zero, and disappear
+ * entirely when dry. Capture and Master meters hear the same result. */
+export function createDiveFilter(source: AudioNode, output: AudioNode) {
+  const ctx = source.context
+  function open(cutoff: number) {
+    const { gain, filter, set } = audioNodes(ctx)
+    const low = filter('lowpass', cutoff)
+    low.Q.value = -6.1 // Near critical damping, no resonant peak.
+    const subtract = gain(0)
+    const water = gain(0)
+    source.connect(low).connect(water).connect(output)
+    source.connect(subtract).connect(output)
+    return { set, low, subtract, water }
+  }
+  let sends: ReturnType<typeof open> | undefined
+  let cancel: (() => void) | undefined
+  function close() {
+    cancel?.()
+    cancel = undefined
+    if (!sends) return
+    source.disconnect(sends.low)
+    source.disconnect(sends.subtract)
+    sends.low.disconnect()
+    sends.subtract.disconnect()
+    sends.water.disconnect()
+    sends = undefined
+  }
+  function update(listener?: DiveAudio) {
+    if (listener?.mix) {
+      cancel?.()
+      cancel = undefined
+      sends ??= open(listener.cutoff)
+      sends.set(sends.low.frequency, listener.cutoff, .036)
+    } else {
+      if (!sends || cancel) return
+      cancel = atAudioTime(ctx, ctx.currentTime + .34, close)
+    }
+    const mix = listener?.mix ?? 0
+    sends.set(sends.subtract.gain, -mix, .022)
+    sends.set(sends.water.gain, .84 * mix, .022)
+  }
+  return { update, close }
+}

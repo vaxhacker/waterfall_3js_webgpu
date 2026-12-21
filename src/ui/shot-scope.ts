@@ -62,6 +62,7 @@ class ShotScope extends MotionPad {
     const r = this.program
     r.frame(s)
     r.reducedMotion = !!this.rig?.reducedMotion
+    if (s.diveEnabled) r.dive.progress = 1
     this.route.length = 0
     const length = s.path === 'Manual' ? s.breath ? s.breathPeriod : s.settle : tau / s.drift
     this.radius = .01

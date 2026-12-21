@@ -1,10 +1,12 @@
 import { dyeDefaults } from '../sim/dye'
+import { diveKeys } from '../sim/dive-design'
 import { framingKeys } from '../sim/framing'
 import type { Settings } from '../sim/settings'
 
 export const chromaKeys = (Object.keys(dyeDefaults) as (keyof typeof dyeDefaults)[]).filter(key => key !== 'dyeMask')
 export const gripKeys = [
   'path', 'drift', 'panArc', 'tiltArc', 'push', 'crane', 'smoothing', 'zoomRise',
+  ...diveKeys,
   ...framingKeys, 'roll', 'bars', 'inverted', 'intro', 'settle', 'breath', 'breathPeriod',
   'rollArc', 'bankGuard', 'bankSpace', 'bankLookahead',
 ] as const satisfies readonly (keyof Settings)[]

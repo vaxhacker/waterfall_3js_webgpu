@@ -327,6 +327,7 @@ export function sceneJSON(
       auto: camera.auto,
       clock: camera.clock,
       arrival: camera.arrival,
+      dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
       time: sim.time,
@@ -415,6 +416,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
   })
+  const dive = c.dive == null ? undefined : record(c.dive)
+  const crossing = dive && {
+    progress: number(dive.progress, 0, 1),
+    phase: number(dive.phase, 0, 1),
+    age: number(dive.age, 0),
+    touched: flag(dive.touched),
+  }
   const view = {
     yaw: number(c.yaw),
     pitch: number(c.pitch, -0.55, 1.54),
@@ -499,6 +507,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const { target, ...motion } = view
   camera.target.copy(target)
   Object.assign(camera, motion)
+  if (settings.diveEnabled && crossing) camera.dive.restore(crossing)
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)

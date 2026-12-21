@@ -22,7 +22,7 @@ async function create(page, app, width) {
     document.body.append(host)
   }, { app, width })
   const host = page.locator('#motion-test')
-  await host.locator('dye-print span, shot-scope span').waitFor()
+  await host.locator('dye-print span, shot-scope span').filter({hasText:/\S/}).waitFor()
   return host
 }
 const frame = host => host.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -142,6 +142,140 @@ async function verifyGrip(host, pad, canvas) {
   await host.locator('preset-picker select').selectOption({label:'Survey'})
 }
 
+// Feed separate bass and treble tones to the actual shared master. Hold
+// the same output throughout a crossing, quick reversal and full drying.
+async function verifyDiveSound(page) {
+  const result = await page.evaluate(async () => {
+    const { CameraRig, defaults, SoundMixer, diveAudio, blendDive } = window.model
+    const rate = 48000, ctx = new OfflineAudioContext(2, rate * 1.6, rate)
+    const mixer = new SoundMixer(ctx)
+    const output = mixer.output
+    const buffer = ctx.createBuffer(2, rate / 10, rate)
+    for (let j = 0; j < 2; j++) {
+      const a = buffer.getChannelData(j)
+      for (let i = 0; i < a.length; i++) a[i] = .2 * Math.sin(2 * Math.PI * i / rate * (j ? 6000 : 100))
+    }
+    const tone = ctx.createBufferSource()
+    tone.buffer = buffer
+    tone.loop = true
+    tone.connect(mixer.keyTap)
+    tone.start()
+    const rig = new CameraRig()
+    const scene = {...defaults, audioLevel:0, diveEnabled:true, diveHeight:-1, diveEase:0, diveMuffle:100}
+    rig.frame(scene)
+    const layers = []
+    function update(height, enabled = true, muffle = 100) {
+      const s = {...scene, diveHeight:height, diveEnabled:enabled, diveMuffle:muffle}
+      rig.update(16/9, s.fov, 0, s)
+      const listener = diveAudio(s, rig.dive)
+      layers.push(listener?.mix ?? 0)
+      mixer.update(12, 6, s, ctx.currentTime, undefined, undefined, undefined, listener)
+      if (output !== mixer.output) throw Error('The recorder output moved')
+      return listener
+    }
+    update(-1, false)
+    await mixer.ready
+    const changes = [[.24,-1], [.52,.5], [.58,-1], [.92,.5], [1.34,-1,true,0]]
+    const events = changes.map(([time,...args]) => ctx.suspend(time).then(async () => {
+      update(...args)
+      await mixer.ready
+      return ctx.resume()
+    }))
+    const [render] = await Promise.all([ctx.startRendering(),...events])
+    mixer.close()
+    const readings = [0,1].map(channel => {
+      const data = render.getChannelData(channel)
+      const rms = start => {
+        const at = Math.round(start * rate), size = rate / 20
+        let total = 0
+        for (let i = at; i < at + size; i++) total += data[i] ** 2
+        return Math.sqrt(total / size)
+      }
+      const dry = rms(.15), wet = rms(.44) / dry, again = rms(.84) / dry
+      let difference = 0
+      for (let i = .15 * rate; i < .2 * rate; i++)
+        difference = Math.max(difference, Math.abs(data[i] - data[i + 1.3 * rate]))
+      return {dry,wet,again,difference}
+    })
+    const a = {mix:1,cutoff:480}, b = {mix:1,cutoff:1920}
+    return { readings, layers, half:blendDive(a,undefined,.5), between:blendDive(a,b,.5) }
+  })
+  const [bass, treble] = result.readings
+  const info = JSON.stringify(result)
+  console.log('Immersion at 100 Hz and 6 kHz', info)
+  assert.deepEqual(result.layers,[0,1,0,1,0,0])
+  assert.deepEqual(result.half,{mix:.5,cutoff:480})
+  assert.deepEqual(result.between,{mix:1,cutoff:960})
+  for (const side of result.readings) {
+    assert.ok(side.dry > .13 && side.dry < .15,info)
+    assert.ok(side.difference < .000001,info)
+    assert.ok(Math.abs(side.again - side.wet) < .002,info)
+  }
+  assert.ok(bass.wet > .79 && bass.wet < .87,info)
+  assert.ok(treble.wet < .02,info)
+}
+
+async function verifyDive(host, scale) {
+  const picker = host.locator('preset-picker select')
+  const pad = host.locator('dive-scope')
+  const canvas = pad.locator('canvas')
+  const before = await host.evaluate(el => [el.edits.length, el.settings.path, el.rig.target.toArray()])
+  await picker.selectOption({label:'Waterline'})
+  await pad.locator('span').filter({hasText:/AIR|MUFFLE/}).waitFor()
+  assert.equal(await tab(host,'Dive').getAttribute('aria-selected'),'true')
+  assert.equal(await button(host,'Waterline camera').getAttribute('aria-pressed'),'true')
+  assert.equal(await canvas.evaluate(el => el.width / el.clientWidth), scale)
+  assert.deepEqual(await host.evaluate(el => [el.edits.length,el.settings.path,el.rig.target.toArray()]),
+    [before[0] + 1,before[1],before[2]])
+  const tick = seconds => host.evaluate((el,seconds) => {
+    const s = el.settings
+    el.rig.advance(seconds, s, new Set())
+    el.rig.update(16/9, s.fov, 0, s)
+  },seconds)
+  const phase = async text => pad.locator('span').filter({hasText:text}).waitFor()
+  const slate = name => host.screenshot({path:`.cache/dive-${name}${scale === 1 ? '' : '-2x'}.png`})
+  await tick(1.4)
+  await phase('AIR')
+  await slate('entry')
+  await tick(2)
+  await phase('MUFFLE')
+  await slate('submerged')
+  const size = await checkBounds(host, 'Dive')
+  await button(host,'Map LFO · Waterline height').click()
+  await button(host,'LFO A · Waterline height').click()
+  assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveHeight',bit:1})
+  await button(host,'Map LFO · Waterline height').click()
+  await button(host,'Map LFO · Underwater muffle').click()
+  await button(host,'Sidechain · Underwater muffle').click()
+  await button(host,'Map LFO · Underwater muffle').click()
+  assert.deepEqual(await host.evaluate(el => el.mapping), {key:'diveMuffle',bit:16})
+  await canvas.press('Shift+ArrowUp')
+  assert.deepEqual(await patch(host), {diveHeight:-.84})
+  await canvas.press('ArrowRight')
+  assert.deepEqual(await patch(host), {diveEase:4.2})
+  await button(host,'Repeat dive').click()
+  await canvas.press('Shift+ArrowRight')
+  assert.deepEqual(await patch(host), {divePeriod:12.1})
+  await tick(5)
+  await phase('AIR')
+  await tick(1)
+  await slate('surface')
+  await canvas.scrollIntoViewIfNeeded()
+  await gesture(host.page(), host, 'dive', canvas, scale === 2)
+  await button(host,'Waterline camera').click()
+  await phase('OFF')
+  assert.equal(await button(host,'Replay dive').isDisabled(),true)
+  await slate('idle')
+  await checkBounds(host, 'Dive')
+  await picker.selectOption({label:'Waterline'})
+  await tick(4)
+  await phase('MUFFLE')
+  await picker.selectOption({label:'Survey'})
+  assert.equal(await host.evaluate(el => el.settings.diveEnabled),false)
+  await host.locator('shot-scope span').waitFor()
+  console.log('Dive',`${scale}x`,JSON.stringify(size))
+}
+
 async function gesture(page, host, app, canvas, touch) {
   const {x,y,width,height} = await canvas.boundingBox()
   const start = await host.evaluate(el => [el.settings.dyeStation,el.settings.frameYaw])
@@ -160,7 +294,10 @@ async function gesture(page, host, app, canvas, touch) {
     await page.mouse.up()
   }
   const changed = await patch(host)
-  if (app==='chroma') {
+  if (app==='dive') {
+    assert.ok(changed.diveHeight > -.8)
+    assert.ok(changed.divePeriod > 14)
+  } else if (app==='chroma') {
     assert.ok(changed.dyeStation >= 20 && changed.dyeStation <= 26)
     assert.notEqual(changed.dyeStation,start[0])
     assert.ok(changed.dyeAcross < -10)
@@ -178,6 +315,7 @@ export async function checkMotion(browser, code) {
     await page.setContent('<body style="margin:0"><flow-inspector hidden></flow-inspector></body>')
     await page.addScriptTag({content:code})
     page.setDefaultTimeout(5000)
+    if (scale === 1) await verifyDiveSound(page)
     for (const app of ['chroma','grip']) {
       const host = await create(page, app, scale === 1 ? 900 : 390)
       const pad = host.locator('dye-print,shot-scope')
@@ -190,6 +328,7 @@ export async function checkMotion(browser, code) {
         else await verifyGrip(host,pad,canvas)
       } else await shot(host,app+'-2x')
       await gesture(page, host, app, canvas, scale===2)
+      if (app === 'grip') await verifyDive(host,scale)
       const sizes = []
       for (const width of scale===1 ? [900,650,390,270,245] : [390]) {
         await host.evaluate((el,n) => { el.style.width=n+'px' },width)

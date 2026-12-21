@@ -262,7 +262,8 @@ async function expose(m, device, renderer, output, readback, base, label, compar
     camera.advance(dt, s, keys)
     detector.observeArea(s, sim, camera.camera)
     const steps = m.advanceLive(sim, dt, base, s, detector)
-    camera.update(width / height, s.fov, cameraMargin, s, sim.terrain)
+    if (i === frames - 1 && comparison.dive) camera.dive.restore(comparison.dive)
+    camera.update(width / height, s.fov, cameraMargin, s, sim.terrain, sim)
     if (i === frames - 1) comparison.beforeDraw?.(sim, s)
     stage.draw(output, s, steps, dt, cameraMargin)
     if (i < frames - 1) await device.queue.onSubmittedWorkDone()
@@ -315,6 +316,15 @@ async function review(m, device, indices, variations) {
       const { postSamples } = await import('./post-samples.mjs')
       await postSamples(m, dir, width, height, { ...m.preset(0), quality, routes: {} },
         (settings, name, reference) => expose(m, device, renderer, output, readback, settings, name, reference))
+      return
+    }
+    if (process.argv.includes('--dive-samples')) {
+      const { diveSamples } = await import('./dive-samples.mjs')
+      for (const i of indices) {
+        await diveSamples(dir, i, { ...m.preset(i), quality },
+          (...args) => expose(m, device, renderer, output, readback, ...args),
+          { title: m.presets[i].name, width, height, frames })
+      }
       return
     }
     if (process.argv.includes('--flood-samples')) {

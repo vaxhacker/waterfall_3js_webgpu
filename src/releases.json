@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.23",
+    "title": "Through the waterline",
+    "changes": [
+      "Open Apps → GR1PH4ND and choose the Waterline shot to pass through the surface. Drag the curve to set height and timing, or repeat the dive.",
+      "Look up through a moving window of sky. Bubbles follow the falling streams, water drains from the lens on the way out and sound softens with depth.",
+      "Pool stones now sit in the bed, even when you change the basin depth, formation height or tilt."
+    ]
+  },
+  {
     "version": "1.4.0-preview.22",
     "title": "After the water falls",
     "changes": [

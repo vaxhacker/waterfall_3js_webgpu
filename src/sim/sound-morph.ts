@@ -1,3 +1,4 @@
+import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { atAudioTime, immediate, mixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -35,6 +36,7 @@ export type Listen = (
       distance: number
       area: AreaResponse | undefined
       impact?: HammerBlow | undefined
+      listener?: DiveAudio | undefined
     }
   | undefined
 
@@ -113,6 +115,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const master = createInsert('Master', monitor, processed, key, undefined, library)
   const limiter = masterLimiter(processed, limit)
   limit.connect(output).connect(ctx.destination)
+  const dive = createDiveFilter(limit, output)
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
     curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
@@ -146,13 +149,14 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     last = target
   }
   function close() {
+    dive.close()
     position.stop()
     master.close()
     limiter.close()
     monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, monitor, master, limiter, ports, close }
+  return { move, output, monitor, master, limiter, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -355,6 +359,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     area?: AreaResponse,
     mix?: Crossfader,
     impact?: HammerBlow,
+    listener?: DiveAudio,
   ) {
     if (this.idle !== undefined) {
       this.idle()
@@ -388,6 +393,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     const active = this.open(this.active)
     if (!p) {
+      this.fade.dive.update(listener)
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
@@ -403,6 +409,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
     const first = live ? this.sample?.(p.from, p.entered) : undefined
     const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered)
+    this.fade.dive.update(first && second ? blendDive(first.listener, second.listener, p.progress) : listener)
     const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
     if (!live) active.align(timing)
@@ -441,6 +448,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.master.scope.monitor()
     // Fade the downstream reverb history as the two cue gains close.
     this.fade.master.pause()
+    this.fade.dive.update()
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
       this.idle = atAudioTime(this.ctx, this.ctx.currentTime + 0.18, () => {
@@ -460,6 +468,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.cancelRelease = undefined
     this.idle?.()
     this.idle = undefined
+    this.fade.dive.close()
     this.fade.master.silence()
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()

@@ -21,7 +21,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) |
 
-[Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
@@ -84,6 +84,10 @@ Use **Depth** for more or less motion. Auto sensitivity follows changes in volum
 [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) and [mercury](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
 
 Use **Loupe** or **7** to magnify a detail without moving the camera. Click to pin, scroll to zoom and use **Split** to compare a held image with moving water. In **Apps → [PHiLTER](docs/PHILTER.md)**, compare ten display treatments against the original.
+
+[![A view of the ibis gate and waterfall from below the pool](docs/studio/dive-gate-23.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a)
+
+[Go underwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/reviews/WATERLINE-23.md).
 
 ## Play eight controls at once
 

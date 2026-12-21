@@ -274,7 +274,7 @@ export class Stage {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
         budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
         next.camera.advance(elapsed, state, stationary)
-        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain)
+        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain, partner)
       }
       const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
       if (frame.coverage) {

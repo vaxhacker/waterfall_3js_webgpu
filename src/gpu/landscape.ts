@@ -271,6 +271,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     mat = 0,
     tilt = (rand() - 0.5) * 0.6,
     support?: 'foundation' | 'sill' | 'abutment',
+    footing?: number,
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
     if (mat === 4) return
@@ -320,6 +321,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       p[0] = x + ca * X + sa * Y
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
+      if (footing !== undefined && p[1] < -.1) {
+        // A buttress reaches the bed. Flare its lower course slightly
+        // so there are no daylight cracks between neighbouring feet.
+        const t = Math.min(1, (-.1 - p[1]) * 1.95)
+        p[1] += t * Math.min(0, footing - p[1])
+        p[0] += .27 * t * X
+        p[2] += .15 * t * Z
+      }
       if (smooth) {
         // Gradient of the unbroken superellipsoid, inverse-transposed
         // through the same shear and tilt as its weathered surface.
@@ -430,6 +439,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       0,
       0.04,
       support ? 'abutment' : undefined,
+      -s.depth - .18,
     )
     rock(
       x,
@@ -486,7 +496,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   for (let i = 0; i < 280; i++) {
     const r = 0.1 + rand() ** 2 * 0.58
-    rock(rand() * 13 - 7, -s.depth + 0.24 + rand() * 0.44, rand() * 15 - 3, r, r * 0.85, r, 0.78)
+    // Use the same four random draws at both details. Each cobble has
+    // a weathered base buried below the bed, even at its smallest size.
+    const x = rand() * 13 - 7
+    const y = -s.depth + r * (.07 + rand() * .32)
+    rock(x, y, rand() * 15 - 3, r, r * .85, r, .78)
   }
   // A lower buttress splits the curtain on the left.
   rock(-4.05, 1.05, -2.37, 1.38, 1.86, 1.1, 0.53)

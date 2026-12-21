@@ -53,6 +53,7 @@ import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { searchPaths } from './paths'
 import { stationControls, stationRoof } from '../sim/station'
+import { diveSwitches } from '../sim/dive-design'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
@@ -112,6 +113,7 @@ export const choices = {
 
 export const switches = {
   ...gradeSwitches,
+  ...diveSwitches,
   ...orrerySwitches,
   philterBypass: 'Bypass PHiLTER',
   demoBypass: 'Bypass SCENE.EXE',
@@ -386,6 +388,12 @@ const startingControls: Partial<Record<Field, string[]>> = {
   hemp: ['hemp', 'cannabis'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
+  diveEnabled: ['dive', 'waterline camera', 'underwater camera', 'submerge', 'camera dive'],
+  diveHeight: ['dive height', 'scrub height', 'camera depth', 'height above water'],
+  diveBubbles: ['underwater bubbles', 'dive bubbles'],
+  diveCutoff: ['underwater lowpass', 'dive lowpass', 'underwater filter'],
+  diveWet: ['lens drips', 'water on lens'],
+  diveDry: ['drying time', 'dry lens'],
   path: ['grip', 'grip hand', 'griphand', 'gr1ph4nd', 'camera travel', 'camera motion'],
   frameRadius: ['starting view', 'framing'],
   dyeEnabled: ['chroma', 'chroma flow', 'dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],

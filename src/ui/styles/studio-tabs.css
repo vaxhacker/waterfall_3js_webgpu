@@ -65,7 +65,7 @@ button:focus-visible {
     row-gap: 0;
   }
   button {
-    flex: 1 1 25%;
+    flex: 1 1 var(--tab-basis, 25%);
     min-height: 30px;
     padding: 3px 1px;
     font-size: var(--ui-detail, 12px);

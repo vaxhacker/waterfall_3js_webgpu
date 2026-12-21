@@ -4,6 +4,7 @@ import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
+import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
 import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from './lens'
@@ -316,6 +317,7 @@ export const motionDefaults = {
   ...oilDefaults,
   ...skyDefaults,
   ...illuminationDefaults,
+  ...diveDefaults,
   ...frameDefaults,
   ...sceneryDefaults,
   ...whirlDefaults,
@@ -758,6 +760,7 @@ export const controls = {
   ...oilControls,
   ...skyControls,
   ...illuminationControls,
+  ...diveDials.controls,
   ...frameControls,
   ...sceneryControls,
   ...whirlControls,
@@ -1267,6 +1270,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     altarMark: AltarMark
     altarStone: AltarStone
     fire: boolean
+    diveEnabled: boolean
+    diveLoop: boolean
     inverted: boolean
     bars: boolean
     liquidB: Liquid

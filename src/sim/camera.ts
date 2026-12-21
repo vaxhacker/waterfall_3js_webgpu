@@ -3,6 +3,8 @@ import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lens
 import { airSource } from './optics'
 import { railDistance } from './close-focus'
 import type { Terrain } from './terrain'
+import type { Simulation } from './dynamics'
+import { DiveTrack } from './dive'
 import type { Settings } from './settings'
 import {
   Matrix4,
@@ -79,6 +81,7 @@ export function clearBank(
 }
 
 export class CameraRig {
+  readonly dive = new DiveTrack()
   readonly camera = new PerspectiveCamera(48, 1, 0.07, 160)
   readonly target = new Vector3()
   readonly vp = new Matrix4()
@@ -101,8 +104,10 @@ export class CameraRig {
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
 
-  frame(s: Settings) {
+  frame(s: Settings, keepDive = false) {
+    const crossing = keepDive && s.diveEnabled && this.dive.active ? this.dive.snapshot() : undefined
     this.reset()
+    if (crossing) this.dive.restore(crossing)
     if (s.frameRadius > 0) {
       this.target.set(s.frameX, s.frameY, s.frameZ)
       this.yaw = (s.frameYaw * Math.PI) / 180
@@ -229,7 +234,8 @@ export class CameraRig {
         .clampScalar(-20, 20)
     }
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
-    return sway || moving || keys.size > 0 || this.auto || s.path !== 'Manual'
+    const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
+    return diving || sway || moving || keys.size > 0 || this.auto || s.path !== 'Manual'
   }
 
   constructor() {
@@ -238,6 +244,7 @@ export class CameraRig {
   }
 
   reset() {
+    this.dive.reset()
     this.clock = 0
     this.arrival = 0
     this.pending.setScalar(0)
@@ -265,7 +272,7 @@ export class CameraRig {
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
   }
 
-  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain) {
+  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     this.picture = s
@@ -309,6 +316,8 @@ export class CameraRig {
         : requested
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitchSafe, heading).add(target)
     camera.position.y = Math.max(0.12, camera.position.y)
+    if (s?.diveEnabled) this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
+    else if (this.dive.active) this.dive.reset()
     camera.lookAt(target)
     camera.rotateZ(
       (((s?.roll ?? 0) +
@@ -349,6 +358,7 @@ export class CameraRig {
     const next = new CameraRig()
     next.film = { plan, offset, reference: this }
     next.camera.copy(this.camera)
+    if (this.dive.active) Object.assign(next.dive, this.dive)
     next.target.copy(this.target)
     const { scaleX, scaleY, translateX, translateY } = photoProjection(plan, offset)
     next.vp.set(scaleX, 0, 0, translateX, 0, scaleY, 0, translateY, 0, 0, 1, 0, 0, 0, 0, 1).multiply(this.vp)

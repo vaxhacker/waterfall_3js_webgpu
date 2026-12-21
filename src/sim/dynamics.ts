@@ -455,16 +455,20 @@ export class Simulation {
   // A shallow ray can meet more than one crest. Search from the eye and
   // refine the first crossing, keeping the upper channel a separate target.
   pickPool(ray: Ray, s: Settings) {
-    if (ray.direction.y >= 0) return null
     const { origin, direction } = ray
+    const below = s.diveEnabled && origin.y < this.poolLevel(s, origin.x, origin.z)
+    if (!s.diveEnabled && direction.y >= 0) return null
     const top = s.hardFloor ? FLOOR_RIM : displacementLimit(s, this.time, this.rings) + 0.0001
     const funnel = s.whirlSpeed ? whirlField(s).depth : 0
-    const start = Math.max(0, (top - origin.y) / direction.y)
-    const end = Math.min(160, (-top - funnel - origin.y) / direction.y)
+    const lo = -top - funnel
+    const down = direction.y < 0
+    const start = direction.y ? Math.max(0, ((down ? top : lo) - origin.y) / direction.y) : 0
+    const end = direction.y ? Math.min(160, ((down ? lo : top) - origin.y) / direction.y) : 160
     const point = new Vector3()
     const gap = (distance: number) => {
       ray.at(distance, point)
-      return point.y - this.poolLevel(s, point.x, point.z)
+      const dy = point.y - this.poolLevel(s, point.x, point.z)
+      return below ? -dy : dy
     }
     const stride = Math.max(0.04, (end - start) / 512)
     let near = start

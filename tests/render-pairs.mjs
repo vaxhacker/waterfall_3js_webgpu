@@ -110,13 +110,13 @@ function load({ m, renderer, rig, output }, index) {
   renderer.syncTerrain(s, sim)
   rig.frame(s)
   rig.arrival = s.settle
-  rig.update(width / height, s.fov, 0, s, sim.terrain)
+  rig.update(width / height, s.fov, 0, s, sim.terrain, sim)
   sim.transit.advance(s, sim.time, m.riverFlow(s), m.fallTime(s))
   return async (frame) => {
     if (frame) {
       for (let j = 0; j < steps; j++) sim.tick(s)
       if (steps) rig.yaw += 0.025
-      rig.update(width / height, s.fov, 0, s, sim.terrain)
+      rig.update(width / height, s.fov, 0, s, sim.terrain, sim)
     }
     const camera = photo
       ? rig.exposure(plan, { ...m.photoSample(plan, Math.floor(frame / 2), frame % 2), batch })

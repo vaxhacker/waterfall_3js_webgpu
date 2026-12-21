@@ -182,6 +182,9 @@ import botany from './botany.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import pool from './pool.wgsl'
+import diveSurface from './dive-surface.wgsl'
+import diveOptics from './dive-optics.wgsl'
+import diveBubbles from './dive-bubbles.wgsl'
 import { fireUniforms } from '../sim/fire'
 import shiftShader from './roof-shift.wgsl'
 import { stationUniforms } from '../sim/station'
@@ -329,7 +332,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     ),
     drops = shader(
       'Cascade',
-      channel + station + landingShader + foamState + waterline + floatingSurface + plungeShader + nappeShader + silverShader + waterLightShader + localRay + dyeShader + dropProfile + duck + falls + cataract + elements + weather + botany + firShader + marine + motes + practicals,
+      channel + station + landingShader + foamState + waterline + floatingSurface + plungeShader + nappeShader + silverShader + waterLightShader + localRay + dyeShader + dropProfile + duck + diveBubbles + falls + cataract + elements + weather + botany + firShader + marine + motes + practicals,
     )
   let forge: GPUShaderModule | undefined
   function forgeModule() {
@@ -346,8 +349,8 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader + foamState + waterline + floatingSurface + pondShader + frogShader + hatShader)
     return pond
   }
-  const surface = shader('Refraction', landingShader + foamState + foamDetail + plungeShader + webLight + silverShader + waterLightShader + dyeShader + waterline + pondFilm + pool),
-    grade = shader('Optics', rainbowShader + illumination + idleShader + printShader + drawingShader + videoFilters + post)
+  const surface = shader('Refraction', landingShader + foamState + foamDetail + plungeShader + webLight + silverShader + waterLightShader + dyeShader + waterline + pondFilm + diveSurface + pool),
+    grade = shader('Optics', rainbowShader + illumination + idleShader + printShader + drawingShader + videoFilters + diveOptics + post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
   const layouts = new Map<GPUBindGroupLayout, Map<GPUBindGroupLayout | undefined, GPUPipelineLayout>>()
@@ -2236,6 +2239,8 @@ export class Renderer {
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
         +(s.floodEnabled && !s.hardFloor),
         ...sim.floodMemory.bands,
+        +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
+        camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
         s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
         s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
         Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
@@ -2487,14 +2492,19 @@ export class Renderer {
       Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
     const sprayCount = s.freeze < 100 && s.spray > 0 && flowing ? [2600, 8500, 24000][q]! : 0
     const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
+    const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
+      ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
+      : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
-      if (!sprayCount && !drips && !jets) return
+      if (!sprayCount && !drips && !jets && (mirror || !air)) return
       pass.setPipeline(variant(p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
       if (sprayCount) pass.drawIndexed(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
       if (!mirror && sprayCount && s.bubbleRadius > 0) pass.drawIndexed(6, sprayCount, 0, 0, 32768)
+      // World-space bubbles use the same depth-tested transparent pass.
+      if (!mirror && air) pass.drawIndexed(6, air, 0, 0, 131072)
       if (drips) pass.drawIndexed(6, 8, 0, 0, 65536)
       if (jets) {
         pass.drawIndexed(6, mirror ? Math.ceil(0.4 * jets) : jets, 0, 0, 65544)
@@ -2749,7 +2759,7 @@ export class Renderer {
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
-    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || clouds.length) {
+    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
       const pass = cmd.beginRenderPass({
         colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },

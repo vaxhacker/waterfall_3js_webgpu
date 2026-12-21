@@ -10,7 +10,7 @@ export async function checkMotionWindow(app, page) {
   const chroma = app.locator('#chroma')
   const current = () => app.evaluate(el => {
     const { camera, settings, sim, audio } = el.lab
-    camera.update(16/9, settings.fov, 0, settings, sim.terrain)
+    camera.update(16/9, settings.fov, 0, settings, sim.terrain, sim)
     return {
       eye:camera.camera.position.toArray(), target:camera.target.toArray(),
       path:settings.path, roll:settings.roll, lens:settings.lensMm, audio:audio.enabled,
@@ -46,6 +46,43 @@ export async function checkMotionWindow(app, page) {
     el.lab.camera.advance(.3, el.lab.settings, new Set())
   })
   assert.notDeepEqual((await current()).eye,before.eye)
+  await button(grip,'Reset shot').click()
+  assert.deepEqual(await current(),before)
+  await button(grip,'Close GR1PH4ND').click()
+  await find.fill('Underwater muffle')
+  await button(panel, 'Apps › GR1PH4ND · Underwater muffle').press('Enter')
+  const muffle = grip.getByRole('slider', { name:'Underwater muffle', exact:true })
+  await muffle.waitFor()
+  assert.ok(await muffle.evaluate(el => el.matches(':focus')))
+  assert.deepEqual(await current(),before)
+  await grip.getByLabel('Shot preset', {exact:true}).selectOption({label:'Waterline'})
+  await grip.locator('dive-scope canvas').press('Shift+ArrowUp')
+  const advance = seconds => app.evaluate((el,dt) => {
+    el.lab.camera.advance(dt, el.lab.settings, new Set())
+  },seconds)
+  await advance(4)
+  const underwater = await current()
+  assert.ok(underwater.eye[1] < -.8)
+  assert.deepEqual(underwater.target,before.target)
+  assert.equal(underwater.audio,before.audio)
+  assert.equal(underwater.time,before.time)
+  const motion = () => app.evaluate(el => {
+    const { arrival, clock, yaw, pitch, radius } = el.lab.camera
+    return { arrival, clock, yaw, pitch, radius }
+  })
+  const first = await motion()
+  await button(grip,'Replay dive').click()
+  assert.ok((await current()).eye[1] > 0)
+  assert.deepEqual(await motion(),first)
+  await advance(4)
+  // The original path and sway continue horizontally on their own clock.
+  const replayed = await current()
+  assert.equal(replayed.eye[1],underwater.eye[1])
+  assert.deepEqual(replayed.target,underwater.target)
+  assert.equal((await motion()).arrival,first.arrival + 4)
+  await grip.getByRole('tab', {name:'Framing'}).click()
+  await grip.locator('shot-scope canvas').press('ArrowRight')
+  assert.ok((await current()).eye[1] < -.8)
   await button(grip,'Reset shot').click()
   assert.deepEqual(await current(),before)
   await button(grip,'Close GR1PH4ND').click()
@@ -87,5 +124,5 @@ export async function checkMotionWindow(app, page) {
     delete el.previousMotion
     el.requestUpdate()
   })
-  console.log('Camera and dye app search, shot reset, paused dye, undo and Probe focus passed')
+  console.log('Camera and dye app search, Waterline, shot reset, paused dye, undo and Probe focus passed')
 }

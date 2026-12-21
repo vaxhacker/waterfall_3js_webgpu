@@ -1,3 +1,4 @@
+import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -126,6 +127,7 @@ export class Lab {
       time: sim.time,
       impact: sim.forge.sound(settings, sim.time),
       distance: camera.radius,
+      listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
     }
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
@@ -596,7 +598,7 @@ export class Lab {
       if (warmup && publicOpening) warmSkipPreview(sim, s)
       const steps = advanceLive(sim, dt, base, s)
       camera.advance(dt, s, stationary)
-      camera.update(16 / 9, s.fov, 0, s, sim.terrain)
+      camera.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
       const output = context.getCurrentTexture()
       stage.draw(output, s, steps, dt, 0)
       if (warmup) offer?.(output)
@@ -905,7 +907,7 @@ export class Lab {
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         const live = renderSettings(this.effective, this.sim, this.chain)
-        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain)
+        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
         const renderer = this.renderer!
@@ -1003,6 +1005,7 @@ export class Lab {
           this.chain.area,
           this.crossfader,
           this.sim.forge.sound(settings, this.sim.time),
+          diveAudio(settings, this.camera.dive),
         )
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {

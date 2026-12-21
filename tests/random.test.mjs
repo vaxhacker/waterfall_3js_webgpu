@@ -111,6 +111,19 @@ test('recipes draw valid scenes across extreme distribution settings and keep th
   }
 })
 
+test('The Camera lock includes the waterline and Wild never activates a new dive', () => {
+  const source = { ...preset(0), diveHeight: -2.35, diveEnabled: true, diveLoop: true, diveMuffle: 93 }
+  for (const wild of [false, true]) for (const seed of ['crest', 'dry', 'foam', 'ebb']) {
+    const settings = { ...shuffleDefaults, wild, seed }
+    const locked = randomScene(source, { ...settings, locks: ['Camera'] }).settings
+    for (const key of Object.keys(defaults).filter(key => key.startsWith('dive')))
+      assert.equal(locked[key], source[key], key)
+    const fresh = randomScene(preset(0), settings).settings
+    assert.equal(fresh.diveEnabled, false)
+    assert.equal(fresh.diveLoop, false)
+  }
+})
+
 test('locks preserve values and keep the same roll for every unlocked setting', () => {
   const source = { ...preset(7), flow: 2, roll: 62, tintWaterAmount: 95 }
   const options = { ...shuffleDefaults, wild: true, seed: 'keep', motion: 'Pulse' }

@@ -27,6 +27,7 @@ export class Terrain {
   private readonly dx: number
   private readonly origin: number
   private ridges: Float32Array | undefined
+  private bed: Float32Array | undefined
   get spacing() {
     return this.dx
   }
@@ -39,6 +40,7 @@ export class Terrain {
   }
   add(vertices: Float32Array, vertexCount: number) {
     this.ridges = undefined
+    this.bed = undefined
     for (let i = 0; i < vertexCount * 8; i += 24) {
       // Include basalt slabs and the stepped altar in the pool boundary.
       const material = vertices[i + 6]
@@ -50,6 +52,7 @@ export class Terrain {
   // GPU index buffer. Rasterize directly without expanding a triangle list.
   addIndexed(coords: Float32Array, indices: Uint32Array, base: number, start: number, length: number) {
     this.ridges = undefined
+    this.bed = undefined
     for (let i = start; i < start + length; i += 3)
       this.triangle(
         coords,
@@ -115,9 +118,21 @@ export class Terrain {
   /** A camera approaching a sheer face needs warning before it reaches
    * the first solid cell. Propagate a slope-limited envelope from the
    * highest rock in each column, leaving the collision map unchanged. */
-  private buildRidges() {
+  private buildRidges(submerged = false) {
     const ridges = this.heights.slice()
-    const drop = this.dx * 2.4
+    // A high cliff must not push a submerged eye out of the pool.
+    // Keep the submerged slope, stop propagating dry land at the surface.
+    if (submerged) {
+      // At each cell corner store its highest neighbour. Interpolation can
+      // then soften the crossing without ever dipping into a solid cell.
+      const h = this.heights
+      for (let i = 0; i < h.length; i++) {
+        const x = i % N < N - 1 ? i + 1 : i
+        const z = i < h.length - N ? N : 0
+        ridges[i] = Math.min(0, Math.max(h[i] ?? 0, h[x] ?? 0, h[i + z] ?? 0, h[x + z] ?? 0))
+      }
+    }
+    const drop = this.dx * (submerged ? 1.8 : 2.4)
     for (let z = 0; z < N; z++) {
       const start = N * z
       for (let i = start + 1; i < start + N; i++) ridges[i] = Math.max(ridges[i]!, ridges[i - 1]! - drop)
@@ -127,11 +142,21 @@ export class Terrain {
     for (let i = ridges.length - N - 1; i >= 0; i--) ridges[i] = Math.max(ridges[i]!, ridges[i + N]! - drop)
     return ridges
   }
+  // A new raster also invalidates the camera's cached channel boundaries.
+  get cameraBed() {
+    this.bed ??= this.buildRidges(true)
+    return this.bed
+  }
+  bedHeight(x: number, z: number) {
+    return this.envelope(this.cameraBed, x, z, .5)
+  }
   sightHeight(x: number, z: number) {
     this.ridges ??= this.buildRidges()
-    const cells = this.ridges
-    const ix = x / this.dx + N / 2,
-      iz = z / this.dx + this.origin
+    return this.envelope(this.ridges, x, z, 0)
+  }
+  private envelope(cells: Float32Array, x: number, z: number, offset: number) {
+    const ix = x / this.dx + N / 2 - offset,
+      iz = z / this.dx + this.origin - offset
     const column = Math.max(0, Math.min(N - 1, ix)),
       row = Math.max(0, Math.min(N - 1, iz))
     const i = Math.min(N - 2, Math.floor(column)),

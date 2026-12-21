@@ -247,6 +247,8 @@ struct Globals {
   resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   flood:vec4f, // level above tide, wet sheen strength, moss depth, enabled
   highWater:array<vec4f,18>, // exposed and sheltered pairs, from -0.24 m in 6 cm bands
+  dive:vec4f, // active, local water level, signed depth below surface, immersion
+  diveGlass:vec4f, // residual film, seconds above water, entrained air, dry time
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   relic:vec4f, // turquoise, amber, patina, burnished edges
   museum:vec4f, // carving strength, wet patina, raking light, ready layers

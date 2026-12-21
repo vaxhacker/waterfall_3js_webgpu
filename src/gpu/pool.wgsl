@@ -581,6 +581,15 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   var silver=vec2f(0.);
   if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
   let n=normalize(v.normal+vec3f(slope.x+ring.x+pads.x+silver.x,0.,slope.y+ring.y+pads.y+silver.y));
+  // The procedural grid uses fwidth. Filter it before the per-pixel
+  // upper/lower interface split, while this branch is still uniform.
+  var board=vec3f(0.);
+  if(!hard && g.checkArc.w>0.){board=checkerBoard(p.xz);}
+  // Enter through the bottom of the same sheet. The smooth surface
+  // controls sidedness so high frequency capillary normals cannot flip it.
+  if(g.dive.x>0.&&!hard&&g.dive.z>-.09&&dot(v.normal,view)<0.){
+    return belowSurface(v,n,view,pixel);
+  }
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
   if(g.fx.w>0.){through=trace(p,dir,thickness);}
@@ -931,7 +940,6 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }
   color+=rig(p,n,view,volume,.11);
   if(!hard && g.checkArc.w>0.){
-    let board=checkerBoard(p.xz);
     let gloss=mix(board*(.62+.34*skyTint()),reflected,.12+.28*fresnel);
     color=mix(color,gloss,g.checkArc.w*(1.-.84*foam));
   }

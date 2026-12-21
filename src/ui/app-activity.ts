@@ -90,7 +90,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
     case 'chroma': return s.dyeEnabled && s.riverEnabled ? s.dyeHold ? 'Held print' : 'Dye' : ''
-    case 'grip': return s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
+    case 'grip': return s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
     case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look
     case 'darkroom':

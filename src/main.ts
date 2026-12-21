@@ -1284,7 +1284,7 @@ export class CascadeLab extends LitElement {
       patch.path === 'Upstream' ||
       (patch.riverEnabled !== undefined && this.editable.path === 'Upstream')
     )
-      this.lab.camera.frame(this.editable)
+      this.lab.camera.frame(this.editable, base.diveEnabled)
   }
   private load(index: number) {
     this.inputScene = {}
@@ -2243,8 +2243,9 @@ export class CascadeLab extends LitElement {
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
                           ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${() => {
-                        lab.camera.arrival = 0
+                      @dye-action=${this.dyeAction} @replay=${(e: CustomEvent) => {
+                        if (e.detail === 'dive') lab.camera.dive.reset()
+                        else lab.camera.arrival = 0
                         lab.invalidate()
                       }}
                       @reset-shot=${() => this.change(new CustomEvent('tune', {

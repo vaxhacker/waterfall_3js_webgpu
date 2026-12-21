@@ -1,3 +1,4 @@
+import type { DiveAudio } from './dive-audio'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
 import type {ChannelId, TrackId} from './insert-design'
@@ -174,13 +175,14 @@ export class FallsAudio {
     area?: AreaResponse,
     mix?: Crossfader,
     impact?: HammerBlow,
+    listener?: DiveAudio,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact)
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener)
   }
 
   capture() {

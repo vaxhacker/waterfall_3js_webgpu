@@ -1145,7 +1145,13 @@ const SPRAY_HAZE=12.;
 const SPRAY_TUFT=13.;
 const SPRAY_DRIP=14.;
 fn sprayParticle(v:Particle,info:vec4f)->SprayParticle{
-  return SprayParticle(v.pos,v.world,v.uv,v.attrs,v.speed,info);
+  // Airborne spray is drawn after refraction. Fade this direct view
+  // as the listener submerges so it cannot shine through the pool floor.
+  var attrs=v.attrs;
+  if(g.dive.x>0.&&attrs.x<SPRAY_AIR&&g.detail.z==0.){
+    attrs.y*=1.-g.dive.w*smoothstep(-.19,.065,v.world.y-poolStage());
+  }
+  return SprayParticle(v.pos,v.world,v.uv,attrs,v.speed,info);
 }
 
 // A packet of four shares a release, direction and source. Small differences
@@ -1467,6 +1473,7 @@ fn fangDrip(id:u32,i:u32)->SprayParticle {
 }
 @vertex fn sprayVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->SprayParticle {
   // The two ordinary spray banks each reserve 32768 particle IDs.
+  if(i>=131072u){return immersedBubble(id,i-131072u);}
   if(i>=65544u){return waterSpray(id,i);}
   if(i>=65536u){return fangDrip(id,i-65536u);}
   let water=ingredientShare(0.)+ingredientShare(2.);
@@ -1641,6 +1648,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
 }
 @fragment fn particleFS(v:SprayParticle)->ZonePixel {
   let footprint=length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x;
+  if(v.attrs.x>=SPRAY_AIR){return airFilm(v,footprint);}
   if(v.attrs.x<SPRAY_BEAD){
     let drop=particleColor(Particle(v.pos,v.world,v.uv,v.attrs,v.speed));
     let wet=select(1.,g.sand.y,g.scene.w==12.);
