@@ -74,7 +74,7 @@ export const regrowthScenes: ReelScene[] = [
   vacancy(
     'No Lifeguard on Duty',
     'Municipal baths · Time-lapse growth',
-    'The tiles start clean. Within half a minute moss climbs the columns, vines open in the first sun, and every new shoot plucks a koto string.',
+    'The tiles start clean. Within half a minute moss climbs the columns and vines open in the first sun. New shoots pluck a koto as they appear.',
     'Falls',
     {
       region: 'Open highlands',
@@ -173,6 +173,7 @@ export const regrowthScenes: ReelScene[] = [
       framePitch: -2.8,
       frameRadius: 14.2,
       fov: 58,
+      depthC: 70,
 
       // D major. Drips fall in loops of 16, 20 and 28 steps, so the tiled
       // room keeps finding a new order for the same three notes.
@@ -223,7 +224,7 @@ export const regrowthScenes: ReelScene[] = [
       audioBrinTail: 18,
       audioBrinLight: 60,
       // The koto has no rhythm of its own here. New side shoots pluck it.
-      audioSankyoku: 40,
+      audioSankyoku: 66,
       audioSankyokuKotoPulses: 0,
       audioSankyokuShamisenPulses: 0,
       audioSankyokuFlutePulses: 0,
@@ -265,10 +266,11 @@ export const regrowthScenes: ReelScene[] = [
           audioSankyokuString: { [C]: 1 },
           shafts: { [A]: 0.8 },
           fogOpacity: { [B]: 0.5 },
-          vineWind: { [C]: 0.4 },
+          vineWind: { [C]: 0.2 },
         },
         [['audioSankyokuStrike', 27, 1]],
       ),
+      audioMixSankyokuDry: 1.5,
     },
     dissolve(7 * bar, bar),
     ['liminal', 'swimming pool', 'time-lapse', 'dawn'],
@@ -712,7 +714,7 @@ export const regrowthScenes: ReelScene[] = [
   vacancy(
     'The Grid Came Back Green',
     'Power station · Blossom light',
-    'Vines cover a dead power station and their flowers come on like lamps, stack by stack. Crickets keep the hum going under a slow piano.',
+    'Vines cover a dead power station and their flowers come on like lamps. Crickets keep the hum going under a slow piano, and new shoots pluck a koto.',
     'Falls',
     {
       region: 'Power station',
@@ -802,9 +804,11 @@ export const regrowthScenes: ReelScene[] = [
       framePitch: -12,
       frameRadius: 14,
       fov: 64,
+      depthC: 70,
+      sceneCooldown: 750,
 
       // A, the dominant. A suspended scale never quite settles, and the pan
-      // from the pond returns far away before the reel leads back to D.
+      // from the pond returns far away. Growth has the same voice as at dawn.
       audioRoot: 110,
       audioRoar: 17,
       audioSpray: 10,
@@ -862,8 +866,20 @@ export const regrowthScenes: ReelScene[] = [
         vineGlow: { [D]: 0.5 },
         flyGlow: { [A]: -1 },
         fogOpacity: { [B]: 0.4 },
-        breeze: { [C]: 0.2 },
-      }),
+        breeze: { [C]: 0.1 },
+        audioSankyokuString: { [C]: 0.8 },
+      }, [['audioSankyokuStrike', 27, 1]]),
+      audioSankyoku: 58,
+      audioSankyokuKotoPulses: 0,
+      audioSankyokuShamisenPulses: 0,
+      audioSankyokuFlutePulses: 0,
+      audioSankyokuDrumPulses: 0,
+      audioSankyokuTuning: 2,
+      audioSankyokuString: 6,
+      audioSankyokuRing: 2.6,
+      audioMixSankyokuPan: -30,
+      audioMixSankyokuTapeA: -8,
+      audioMixSankyokuTapeB: -2,
     },
     dissolve(6 * bar, bar),
     ['fireflies', 'power station', 'night', 'time-lapse'],
@@ -931,7 +947,7 @@ export const regrowthCues: ReelCue[] = [
     shot: { ...wide, push: 8, yaw: 15, tilt: 0 },
     patch: { frameYaw: -18, frameRadius: 12.4, frameX: -1.1 },
   },
-  // Closer, with the wind up. The long lens catches leaves in front of water.
+  // Closer, with the wind up. The koto takes the tune from the flute.
   {
     scene: 'Autumn Takes the Floor',
     mode: 'Fade',
@@ -945,7 +961,9 @@ export const regrowthCues: ReelCue[] = [
     fadeColor: 83,
     fadeBlur: 14,
     shot: { target: 'Veil', strength: 60, across: 0, push: 18, yaw: -9, tilt: 3, ease: 100, start: 0, finish: 100 },
-    patch: { frameYaw: -10, framePitch: -2, frameRadius: 11, frameY: 3.6, fov: 36, aperture: 14, focus: 11, gust: 1 },
+    patch: { frameYaw: -10, framePitch: -2, frameRadius: 11, frameY: 3.6, fov: 36, aperture: 14, focus: 11, gust: 1,
+      audioSankyokuSeed: 64, audioSankyokuKotoPulses: 7, audioSankyokuKotoRests: 0, audioSankyokuFlutePulses: 2,
+      audioRainmakerCycle: 8, audioRainmaker: 74 },
   },
   {
     scene: 'The Grid Came Back Green',
@@ -953,12 +971,25 @@ export const regrowthCues: ReelCue[] = [
     shot: { ...wide, push: 20, yaw: -10, tilt: 3 },
     patch: { growStart: 20, growSeconds: 24 },
   },
-  // From the ferns on the far bank.
+  // From the ferns on the far bank, where the crickets are nearest.
   {
     scene: 'The Grid Came Back Green',
     ...cascade(4 * bar, bar, 12),
     shot: { ...wide, push: 10, yaw: -14, tilt: 2 },
-    patch: { growSeconds: 0, frameRadius: 12.5, frameY: 4.4, framePitch: -10, frameYaw: 26, fov: 62, sun: 40 },
+    patch: {
+      growSeconds: 0,
+      frameRadius: 12.5,
+      frameY: 4.4,
+      framePitch: -10,
+      frameYaw: 26,
+      fov: 62,
+      sun: 40,
+      audioBrinSeed: 17,
+      audioChoir: 14,
+      audioSteelHits: 4,
+      audioSteelReach: 9,
+      audioNatureDistance: 8,
+    },
   },
   // The frogs work nights too. Petals close and fireflies take the light.
   {
@@ -987,6 +1018,11 @@ export const regrowthCues: ReelCue[] = [
       exposure: -0.35,
       audioRoot: 110,
       audioCricketHz: 880,
+      audioSteelMallet: 10,
+      audioSteelRing: 2.2,
+      audioSteelHits: 3,
+      audioSteelReach: 9,
+      audioPulse: 0,
     },
   },
   // A hundred years later the baths are open again, with the whole staff in.
@@ -1015,6 +1051,7 @@ export const regrowthCues: ReelCue[] = [
       macawSize: 1.1,
       altitude: 4,
       frogs: 4,
+      audioBrinSeed: 33,
       audioSteel: 70,
       audioSteelMallet: 34,
       audioSteelHits: 7,
