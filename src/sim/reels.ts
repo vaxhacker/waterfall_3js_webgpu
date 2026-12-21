@@ -40,6 +40,7 @@ import { miniatures } from './miniatures'
 import { manitoba } from './manitoba'
 import { orchard } from './orchard'
 import { broward } from './broward'
+import { scenes as monsoonScenes, cues as monsoonCues } from './monsoon-tour'
 import type { Settings } from './settings'
 import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
@@ -110,4 +111,5 @@ export const reels: Reel[] = [
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
+  { name: 'The Weather Takes a Bow', scenes: monsoonScenes, cues: monsoonCues },
 ]

@@ -493,4 +493,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Ibis Gate': ['The bronze birds', 1, 5, 4, 3, 6, 2, -8, 7],
   'The Fourteenth Mark': ['Reading the water', 1, 2, 4, 3, 7, 5, -6, 8],
   'The Bronze Meridian': ['Ring of hours', -1, 4, 3, 2, 6, 7, -5, 8],
+  'The Glass Is Falling': ['Before the rain', 1, 3, -6, 2, 4, 5, -7, 8],
+  'The Field Leans In': ['First gust', 1, 2, -6, 3, 4, 5, -7, 8],
+  'Thunder on Three': ['Count to three', 1, 4, -6, 2, 3, 5, -7, 8],
+  'The Second Arch': ['Sun behind you', 1, 7, -4, 2, 6, 5, -3, 8],
+  'Sky Left on the Floor': ['Last drops', -1, 2, 5, 3, 4, 6, -7, 8],
 }
