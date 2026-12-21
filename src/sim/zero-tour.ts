@@ -179,6 +179,14 @@ export const heldWater: ReelScene[] = [
       waterfallShape: 'Latourell',
       lip: 1.4,
       flow: 6,
+      // Smooth water, so the falls inside the red drop glow and do not flicker.
+      threadSoftness: 2,
+      rollWater: 0.6,
+      fallGrain: 0.3,
+      fallChunks: 0.4,
+      fallBells: 0.2,
+      fallLace: 0.5,
+      airPockets: 0.4,
       timeScale: 0.6,
       freeze: 20,
       icicles: 1.2,
@@ -489,6 +497,14 @@ export const heldWater: ReelScene[] = [
       waterfallShape: 'Hourglass',
       lip: 1.2,
       flow: 10,
+      // Glassy strands rather than broken white water, which flickers up close.
+      threadSoftness: 2,
+      rollWater: 0.6,
+      fallGrain: 0.3,
+      fallChunks: 0.4,
+      fallBells: 0.2,
+      fallLace: 0.5,
+      airPockets: 0.4,
       freeze: 40,
       icicles: 2.4,
       iceRidge: 1.4,
@@ -924,8 +940,8 @@ export const betweenTwoSeconds: ReelCue[] = [
     },
     shot: { target: 'Veil', push: -110, yaw: 4, tilt: -2, ...move, strength: 62 },
   },
-  // Let it go. The two crests meet at one height and one width, and the
-  // moon's river turns into the morning's.
+  // Let it go. The two crests meet at one height, and the moon's river widens
+  // into the morning's.
   {
     scene: kept,
     hold: 12,
@@ -936,7 +952,7 @@ export const betweenTwoSeconds: ReelCue[] = [
     matchTo: 1,
     matchX: 50,
     matchY: 42,
-    matchZoom: 100,
+    matchZoom: 0,
     matchBlend: 50,
     matchLimit: 60,
     patch: {
