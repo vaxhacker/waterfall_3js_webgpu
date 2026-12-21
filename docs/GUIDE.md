@@ -626,7 +626,11 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://vaxhacker.gith
 
 ## Creatures, particles and sky
 
-**World → Particles & fog** includes embers, ash, insects, pollen, mist and river fog. In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
+Open **Simulation → World → Particles & fog**. Choose **River fog** and press **Apply**. Add **Plunge cloud** the same way. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays.
+
+For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. In **Pollen & insects**, set **Firefly glow** to zero for dark gnats.
+
+In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
 
 [Velvet Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=108qpk6) · [The Red Sacrament](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lkzutr) · [Three Winters](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qxub89) · [The Glass Observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vaoio) · [The Manta Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1h5rr84) · [Cubensis Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fdpmzr)
 
