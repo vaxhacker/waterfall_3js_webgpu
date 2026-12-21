@@ -39,7 +39,7 @@ export const fieldKey = (s: Settings) =>
     s.foliage ? s.hempForm : '',
     formation(s),
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
-    s.altar,
+    s.altar ? s.altarForm : '',
     ...foundryTerrain.map((key) => s[key]),
     !s.hallBypass && s.hallBays ? hallTerrain.map((key) => s[key]).join(',') : '',
     s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : '',

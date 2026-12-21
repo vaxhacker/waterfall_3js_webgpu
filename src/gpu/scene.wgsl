@@ -862,6 +862,36 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       wetHeight=coat.height*(1.-snow);
     }
   }
+  let shrine=g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4;
+  if(shrine && (g.altarFinish.w>0.||g.altarFinish.z>0.)){
+    // Keep the original pores, wetness and snow. The finish changes the
+    // material before lighting, including in the reflected view.
+    let stone=i32(g.altarFinish.w);
+    if(stone>0){
+      let mineral=.72+.24*blotch+.19*fine;
+      let core=vec2f(p.x+.7*p.z,p.y-.36*p.z);
+      let band=6.*noise(core*3.7)+2.4*noise(core*9.);
+      let vein=sin(8.*p.x+7.*p.y+6.*p.z+4.*blotch+1.3*fine+band);
+      let grain=(1.-smoothstep(.05,.32,abs(vein)))*(1.-smoothstep(.014,.047,footprint));
+      var albedo=vec3f(.018,.019,.039)+.035*grain;
+      var gloss=.12;
+      if(stone==1){albedo=vec3f(.87,.766,.647)*(1.-.27*grain);gloss=.38;}
+      if(stone==2){albedo=vec3f(.031,.275,.169)+vec3f(.052,.212,.114)*(grain+.54*vein);gloss=.23;}
+      if(stone==3){albedo=vec3f(.53,.239,.084)*(1.-.4*grain);gloss=.31;}
+      color=mix(color,albedo*mineral,.95*(1.-snow));
+      rough=mix(rough,gloss,1.-snow);
+      metallic=mix(metallic,select(.05,.62,stone==3),1.-snow);
+    }
+    if(g.altarFinish.z>0.){
+      let bevel=step(.845,v.kind.y);
+      let edge=min(abs(p.y-1.372),abs(p.y-.393));
+      let band=1.-smoothstep(.022,.038+min(.036,footprint),edge);
+      let gilt=max(bevel,band)*g.altarFinish.z*(1.-snow);
+      color=mix(color,vec3f(.925,.541,.139)*(.7+.4*fine),gilt);
+      rough=mix(rough,.206,gilt);
+      metallic=mix(metallic,.76,gilt);
+    }
+  }
   // A fitted fragment and the adjoining courses share the same fine
   // limestone pores. Fade the extra samples before they go subpixel.
   var dressing=0.;
@@ -947,7 +977,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
   }
   if(atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}
-  if(g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4){
+  // Existing scenes rely on the original carving and its exact light
+  // arithmetic, including intermediate half-float reflections.
+  if(shrine && all(g.altarCut==vec4f(0.,1.,1.,.12)) && all(g.altarFinish.xy==vec2f(0.,1.))){
     let face=p.xy-vec2f(-.52,.88);
     var d=abs(length(face)-.432);
     for(var i=0.;i<5.;i+=1.){
@@ -963,6 +995,16 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let symbol=exp(-d*68.)*step(3.72,p.z);
     let spill=.055*exp(-d*4.5-abs(p.z-3.74)*2.2);
     lit=lit*(.47+.34*snow)+g.nocturne.z*vec3f(1.65,.034,.004)*(.19*trim+symbol+spill)*(.88+.12*sin(g.eye.w*2.4));
+  } else if(shrine){
+    let face=p.xy-vec2f(-.52,.88);
+    let d=altarDistance(face/g.altarCut.z)*g.altarCut.z;
+    let trim=exp(-abs(p.y-1.424)*50.)+.7*exp(-abs(p.y-.35)*54.);
+    let symbol=exp(-d*68./g.altarCut.y)*step(3.72,p.z);
+    let spill=.055*exp(-d*4.5-abs(p.z-3.74)*2.2);
+    let hue=abs(fract(g.altarFinish.x+vec3f(0.,2./3.,1./3.))*6.-3.);
+    let ink=1.65*clamp(hue-1.,vec3f(0.),vec3f(1.))+vec3f(0.,.034,.004);
+    let pulse=1.-g.altarCut.w+g.altarCut.w*sin(g.eye.w*2.4);
+    lit=lit*(.47+.34*snow)+g.nocturne.z*ink*(.19*trim*g.altarFinish.y+symbol+spill)*pulse;
   }
   if(g.style.w==2.){lit*=0.34;}
   lit+=livingGlow+terraceGlow;

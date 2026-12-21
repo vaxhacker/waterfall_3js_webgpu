@@ -237,10 +237,10 @@ export function settingTags(s: Settings) {
     s.aquarium
   if (desktop || s.checkerBall || s.checkerFloor) add('screensaver', 'desktop', 'retro')
   if (s.checkerBall || s.checkerFloor) add('Amiga', 'checkerboard', 'boing ball', 'checkerball', 'demoscene')
-  if (s.demo !== 'Off') add(s.demo, 'demo')
+  if (s.demo !== 'Off' && !s.demoBypass) add(s.demo, 'demo')
   if (s.pattern !== 'None') add(s.pattern, 'deformation')
   if (s.space === 'Möbius strip') add('moebius')
-  if (s.julia) {
+  if (s.julia && !s.juliaBypass) {
     add('fractal', 'julia', 'Julia set')
     if (s.orbitPlane > 0) add('Mandelbrot')
     if (s.orbitFold > 0.95 && s.orbitPlane > 0.95) add('burning ship')
@@ -293,10 +293,10 @@ export function settingTags(s: Settings) {
   const surreal =
     desktop ||
     s.pattern !== 'None' ||
-    s.demo !== 'Off' ||
+    (s.demo !== 'Off' && !s.demoBypass) ||
     s.space !== 'Gorge' ||
     s.fallDirection <= 0 ||
-    s.julia ||
+    (s.julia && !s.juliaBypass) ||
     s.inverted ||
     terminal ||
     s.backdrop === 'Deep space' ||

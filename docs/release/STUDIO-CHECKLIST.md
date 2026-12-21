@@ -4,6 +4,14 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 21 · in review
+
+- [x] [Beamz](../reviews/LIGHT-21.md). Check aim, position, glow, celestial shafts and fixture circuits for 78 settings. Compare Moon off and new moon plus six fixture looks.
+- [x] [ALT4R](../reviews/LIGHT-21.md#alt4r). Turn the preview without changing the shot, vary 11 controls and compare 184 reference readbacks across seven scenes.
+- [x] [SCENE.EXE and JUL1A FRACTER](../reviews/LIGHT-21.md#sceneexe). Preserve material sends. Compare 37 frames at one time, both bypasses, zero mixes and all 18 programs.
+- [x] Verify 1,068 Node passes, two GPU skips, 22 native WebGPU passes, 6,859 controls, 6,711 mappings and 328 toolbar layouts. Compact controls and startup passed. After one native crash during rock impact, the test now waits for completion and releases its resources. Eight isolated reruns and the complete native suite passed on software rendering. The cause of the crash remains unconfirmed.
+- [ ] Confirm the hosted files and version.
+
 ## Preview 20 · published
 
 - [x] [Liquid Love and Walker House](../reviews/WATER-20.md) blend and shape liquid without a separate material state. Check 17 × 17 combinations, the A and B endpoints, marbling and the syrup view with plain water selected.
@@ -36,7 +44,6 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Remaining work by release
 
-- **1.4 studio devices** · SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
 - **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies and continued hardware checks.
 - **1.5** · Evolving fronts, envelope followers, branching history and a tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
@@ -218,12 +225,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Distinguish a played strike from accent amount. Map sidechain and LFO attacks on Didgeridoo, Steel Pan and Sankyoku. Audit similar performance controls.
 - [x] The Dreaming Reef. Manual sky controls work before picking an orbit. Engaging orbital motion keeps the visible disc in frame.
 
-- [ ] Darkroom. Whole-chain Film Wet/Dry, ILFORD DELTA 400 and 3200, extended-red and experimental color stocks. Preserve older stock indices.
-- [ ] SCENE.EXE for demoscene compositing and JUL1A FRACTER for the separate Julia field. Keep material targeting and modulation.
+- [x] Darkroom. Whole-chain Film Wet/Dry, ILFORD DELTA 400 and 3200, extended-red and experimental color stocks. Preserve older stock indices.
+- [x] SCENE.EXE for demoscene compositing and JUL1A FRACTER for the separate Julia field. Keep material targeting and modulation.
 - [ ] A single editor for each setting. Pare down Simulation as Apps gain their own editors. Preserve Quick, pins, routes and search.
 - [x] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
 
-- [ ] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
+- [x] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
 - [ ] ALT4R. Etching, inlay, glow and sigil shapes, stone and foundation. Verify water and plant exclusion under changed geometry.
 - [x] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
 - [x] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.

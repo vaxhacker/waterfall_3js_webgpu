@@ -244,6 +244,8 @@ struct Globals {
   resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
+  altarCut:vec4f, // engraving, line width, seal scale and pulse depth
+  altarFinish:vec4f, // hue in turns, edge light, gold leaf and stone index
   lensPlane:vec4f, // optical centre and squared distance scale in full-film coordinates
   lensCurve:vec4f, // inverse bend, border fit, corner falloff (EV), graduated ND (EV)
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
@@ -422,11 +424,14 @@ fn boltTint()->vec3f{return mix(vec3f(1.,.65,.41),vec3f(.39,.63,1.),g.arcs.z);}
 fn lightColor()->vec3f {
   return solarColor()*g.droplet.w+boltTint()*g.flash.x*(.83+1.75*g.flash.w);
 }
+fn satelliteTint(body:vec4f)->vec3f{
+ let warm=body.w==0.||body.w==2.||(body.w>=6.&&body.w<=10.);
+ return select(vec3f(.53,.74,1.),vec3f(1.,.65,.37),warm);
+}
 fn satelliteLight(body:vec4f,power:f32,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  if(power==0.){return vec3f(0.);}
  let d=vec3f(sin(body.y)*cos(body.z),sin(body.z),-cos(body.y)*cos(body.z));
- let warm=body.w==0.||body.w==2.||(body.w>=6.&&body.w<=10.);
- let tint=select(vec3f(.53,.74,1.),vec3f(1.,.65,.37),warm);
+ let tint=satelliteTint(body);
  return tint*power*(c*sat(dot(n,d))+pow(sat(dot(n,normalize(v+d))),mix(118.,6.,rough))*(1.-rough));
 }
 // A finite orange source at the hearth and a smaller, hotter source at

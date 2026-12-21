@@ -1,3 +1,5 @@
+import { altarUniforms } from '../sim/altar'
+import { altarShader } from './altar-shader'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import localRay from './local-ray.wgsl'
@@ -184,7 +186,7 @@ import { forgeUniforms } from '../sim/forge'
 import { waterfrontUniforms } from '../sim/waterfront'
 import waterfrontShader from './waterfront.wgsl'
 import station from './station.wgsl'
-import { illuminationUniforms } from '../sim/illumination'
+import { illuminationUniforms, lunarBeams } from '../sim/illumination'
 import illumination from './illumination.wgsl'
 import post from './post.wgsl'
 import videoFilters from './video-filters.wgsl'
@@ -319,7 +321,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene + shiftShader,
+      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + altarShader + scene + shiftShader,
     ),
     drops = shader(
       'Cascade',
@@ -1293,6 +1295,9 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
+  get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
+    return this.optics
+  }
   get inkTurns() {
     return this.optics.inkTurns
   }
@@ -1694,6 +1699,8 @@ export class Renderer {
     const { globals, bindView, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
+    const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
+    const moonBeam = s.moonShafts ? lunarBeams(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase) : 0
     const azimuth = orbit?.star.azimuth ?? s.sun, altitude = orbit?.star.altitude ?? s.elevation
     if (orbit) sun.set(...orbit.star.axis)
     else sun.setFromSphericalCoords(1, ((90 - altitude) * Math.PI) / 180, ((180 - azimuth) * Math.PI) / 180)
@@ -2011,7 +2018,7 @@ export class Renderer {
         s.rapids,
         lipDraft(s),
         +s.riverLinked,
-        demos.indexOf(s.demo),
+        s.demoBypass ? 0 : demos.indexOf(s.demo),
         s.demoMix,
         s.demoRate,
         s.demoScale,
@@ -2063,9 +2070,9 @@ export class Renderer {
         s.shadowFloor,
         orbit ? orbit.star.radius * rad / 0.015 : s.sunRadius,
         s.starlight * s.stars,
-        orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight),
+        moonBounce,
         orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
-        0,
+        moonBeam,
         0,
         ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
@@ -2091,7 +2098,7 @@ export class Renderer {
         s.skySaturation,
         s.skyBlur,
         0,
-        s.julia,
+        s.juliaBypass ? 0 : s.julia,
         s.juliaX,
         s.juliaY,
         s.juliaZoom,
@@ -2226,6 +2233,7 @@ export class Renderer {
         Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
         Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
+        ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
         scaleX,
         scaleY,
@@ -2795,7 +2803,7 @@ export class Renderer {
       postPass(rt.opaque, p.shutter, bindings.shutter)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: this.history }, [w, h])
     }
-    if (!maskPreview && (s.bloom || s.shafts || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
+    if (!maskPreview && (s.bloom || s.shafts || moonBeam || halation || s.lampMist)) postPass(rt.glow, p.bloom, bindings.bright)
     const target = filtered ? rt.opaque : output
     const finalPass = drawingLooks.some((mode) => mode === s.look)
       ? p.drawingOutput(target.format)

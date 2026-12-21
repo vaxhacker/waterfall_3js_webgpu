@@ -211,5 +211,5 @@ export function orbitUniforms(s: Settings) {
     s.orbitLight,
     s.orbitHold,
     s.orbitLens,
-  ]
+  ] as const
 }

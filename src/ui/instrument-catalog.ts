@@ -1,3 +1,4 @@
+import { altarKeys, darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
@@ -8,6 +9,7 @@ import { metalDials } from '../sim/metal-design'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
+import { beamKeys } from './lighting'
 import { orreryKeys } from './sky-bodies'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
@@ -19,6 +21,7 @@ import { resortKeys } from '../sim/resort'
 import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { philterKeys } from '../sim/philter'
+import { demoKeys, juliaKeys, radial } from '../sim/post-programs'
 import { bashKeys } from '../sim/bash-programs'
 import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
@@ -68,6 +71,7 @@ export const instruments = {
   },
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
+  beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
@@ -80,6 +84,8 @@ export const instruments = {
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
   textures: { title: 'Textures', group: 'Video', keys: textureKeys },
   philter: { title: 'PHiLTER', group: 'Video', keys: philterKeys },
+  demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
+  julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
@@ -98,6 +104,7 @@ export const instruments = {
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
+  altar: { title: 'ALT4R', group: 'World', keys: altarKeys },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
@@ -170,6 +177,8 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     const gate = detailGate(key, s)
     if (gate) return gate
   }
+  if (instrumentFor(key) === 'altar' && darkInscription(s, key))
+    return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
   const sky = skyboxEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
@@ -179,6 +188,17 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     return {focus:'theme',hint:key==='desktopStripe'?'Stripes are available in Amiga Workbench and striped desktops.':'Select a classic desktop theme to edit its window effects.'}
   }
   const fx = sendFor(key)
+  if (key === 'demoFolds' && !radial(s.demo) && s.demo !== 'Off')
+    return { focus: 'demo', hint: 'Choose Tunnel or Kaleidoscope for radial folds.' }
+  if (fx === 'demoMix' && !spatialActive(s, fx)) {
+    if (s.demoBypass || s.demo === 'Off') return { focus: 'demoBypass', hint: 'Switch SCENE.EXE on to edit material levels.' }
+    return { focus: 'demoMix', hint: 'Raise Mix to edit material levels.' }
+  }
+  if ((fx === 'julia' || fx === 'orbitLens' || fx === 'orbitLight') && !spatialActive(s, fx)) {
+    if (s.juliaBypass) return { focus: 'juliaBypass', hint: 'Switch Julia on to use material levels.' }
+    if (!s.julia) return { focus: 'julia', hint: 'Raise Julia mix to use material levels.' }
+    return { focus: fx, hint: fx === 'orbitLens' ? 'Raise Refraction to edit material levels.' : 'Raise Orbit light to edit material levels.' }
+  }
   if (fx === 'glitch' && !spatialActive(s, fx)) {
     return s.bashBypass
       ? { focus: 'bashBypass', hint: 'Switch Distortion on to use material levels.' }

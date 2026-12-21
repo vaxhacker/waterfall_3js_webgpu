@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.21 · Light the fall and bend the picture
+
+- Open Beamz to drag a spotlight across the sheet, adjust the strip behind it or scatter moonlight in mist. Orrery still moves the Sun and Moon.
+- ALT4R lets you combine four forms, five finishes and seven engravings. Turn the model to inspect it without moving the scene camera.
+- SCENE.EXE and JUL1A FRACTER have their own power controls, illustrated programs and interactive monitors. Drag to stretch the effect or explore the complex plane. Switch either device off to keep the other in view.
+
 ## 1.4.0-preview.20 · Five ways to shape a shot
 
 - Open Liquid Love to blend two materials. Walker House adds syrup presets, landing coils and a close view of the pour. Distant bubbles keep their soft glow as individual lenses get smaller than a pixel.

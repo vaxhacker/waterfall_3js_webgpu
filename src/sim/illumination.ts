@@ -5,6 +5,7 @@ export const illuminationDefaults = {
   shimmerRate: .77,
   shimmerSize: 1,
   shimmerLine: .56,
+  moonShafts: 0,
   lampMist: 0,
   lampReach: 12,
   lampScatter: 0.47,
@@ -23,6 +24,7 @@ export const illuminationControls = {
   shimmerRate: ['Rising air', -4, 4, .01, '×'],
   shimmerSize: ['Heat cell width', .2, 6, .01, '×'],
   shimmerLine: ['Heat boundary', 0, 1, .01, ''],
+  moonShafts: ['Moon beams', 0, 200, 1, '%'],
   lampMist: ['Light in mist', 0, 4, 0.01, '×'],
   lampReach: ['Beam reach', 1, 32, 0.1, 'm'],
   lampScatter: ['Forward scatter', 0, 0.9, 0.01, ''],
@@ -41,6 +43,8 @@ export const illuminationAdvice: Record<keyof typeof illuminationDefaults, strin
   shimmerRate: 'Set the speed of the rippling air. Zero holds the pattern still and negative values send it downward.',
   shimmerSize: 'Stretch the heat ripples into wider cells. Small cells give the brightest edges a fine tremor.',
   shimmerLine: 'Move the heat layer down the picture. Zero covers the frame. One keeps distortion near the foot of the picture.',
+  moonShafts:
+    'Scatter moonlight around the visible Moon. The beam follows its light, size and phase. A dark, hidden or below-horizon Moon gives no shafts.',
   lampMist:
     'Trace the view through mist lit by the key, fill and rim lamps. Higher values make their cones visible in air.',
   lampReach: 'Fade the light scattered by air at this distance from each lamp.',
@@ -185,4 +189,14 @@ export function illuminationUniforms(s: Settings) {
     s.flareIris,
     s.flareRing,
   ]
+}
+
+// Keep the existing surface bounce intact. A manual new moon has no
+// directed shafts even when the disc is lit obliquely at high latitude.
+export function lunarBeams(s: Settings, bounce: number, altitude: number, phase?: number) {
+  if (!s.moonShafts || altitude <= 0 || bounce <= 0) return 0
+  const lit = s.orreryEnabled && !s.orreryPhaseLock
+    ? phase ?? 0
+    : .5 + .5 * Math.cos(s.moonPhase * Math.PI / 180)
+  return s.moonShafts * .01 * Math.min(3, 3 * Math.sqrt(bounce * lit))
 }

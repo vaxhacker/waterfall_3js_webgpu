@@ -1,4 +1,6 @@
 import { liquidKeys, walkerKeys } from './liquid-programs'
+import { altarForms, altarMarks, altarStones } from '../sim/altar'
+import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
 import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
 import { legacyColorKey } from '../sim/material-edits'
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
@@ -46,6 +48,7 @@ import { mushrooms } from '../sim/life'
 import { destination } from '../sim/modulation'
 import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
+import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { searchPaths } from './paths'
@@ -70,6 +73,9 @@ export const choices = {
   backdrop: ['Skybox', horizons],
   horizonStyle: ['Distant terrain', horizonStyles],
   plantLayout: ['Planting pattern', plantLayouts],
+  altarForm: ['Shrine form', altarForms],
+  altarStone: ['Shrine finish', altarStones],
+  altarMark: ['Sigil', altarMarks],
   hempForm: ['Hemp appearance', hempForms],
   bed: ['Surface', beds],
   space: ['Space', spaces],
@@ -106,6 +112,8 @@ export const switches = {
   ...gradeSwitches,
   ...orrerySwitches,
   philterBypass: 'Bypass PHiLTER',
+  demoBypass: 'Bypass SCENE.EXE',
+  juliaBypass: 'Bypass JUL1A FRACTER',
   bashBypass: 'Bypass Glitch & Bash',
   saverBypass: 'Bypass Screensavers',
   hallBypass: 'Bypass Liminal Spaces',
@@ -200,6 +208,17 @@ function colorTerms(key: string) {
 const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
+  altar: 'world altar and bats shrine temple alt4r stepped stone monument',
+  altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
+  altarStone: 'shrine altar material stone finish surface metal patina',
+  altarMark: 'shrine altar engraving symbol sigil upright pentagram star seal carving',
+  sigil: 'shrine altar sigil brightness engraving light intensity',
+  ...Object.fromEntries(demoKeys.map(key => [key, 'render demo demoscene screen effects scene exe'])),
+  ...Object.fromEntries(juliaKeys.map(key => [key, 'render julia set fractal orbit mandelbrot'])),
+  ...Object.fromEntries(ridgeDials.map(key => [key, 'render julia fractal detail surface ridges texture'])),
+  orbitFold: 'julia fractal burning ship absolute fold',
+  orbitTrap: 'julia fractal trap radius light',
+
   weather: 'world weather storms preset forecast precipitation rain snow hail blizzard showers',
   rain: 'weather storms rainfall precipitation intensity downpour',
   slant: 'weather storms precipitation drift rain snow',
@@ -312,6 +331,9 @@ const synonyms: Partial<Record<Field, string>> = {
   neonSun: 'synthwave sunset miami striped outrun',
   sheetLocal: 'waterfall material mirror liquid specular nearby trees lamps local reflections bank',
   sheetBeam: 'lamp rim key fill rear glow stage light waterfall underwater lighting',
+  shafts: 'sun solar god rays sunshine light shafts render light texture',
+  moonShafts: 'lunar moonlight moon beams moon shafts rays',
+  lampFlare: 'render lens flare',
   audioTapeSaturation: 'tape distortion magnetic drive',
   audioTapeTubePre: 'preamp valve pre gain',
   audioTapeTubePost: 'valve post gain',
@@ -320,11 +342,27 @@ const synonyms: Partial<Record<Field, string>> = {
 // A section search should lead with a useful starting control. Exact labels
 // and full paths still take precedence, including scene-specific macro names.
 const startingControls: Partial<Record<Field, string[]>> = {
+  altar: ['altar', 'alt4r', 'shrine', 'stone altar', 'altar and bats', 'altar bats'],
+  altarMark: ['sigil', 'pentagram', 'upright star', 'altar engraving'],
+  demo: ['scene exe', 'demoscene', 'demo effect', 'tunnel', 'kaleidoscope', 'copper bars', 'liquid glass'],
+  julia: ['julia', 'julia set', 'jul1a fracter', 'julia fracter', 'fractal', 'fractal orbit'],
+  detailGain: ['fractal detail', 'surface ridges'],
+  orbitPlane: ['mandelbrot'],
+  orbitFold: ['burning ship'],
+
   look: ['textures', 'texture', 'material finish', 'drawing style'],
   lensMm: ['lens', 'camera lens', 'focal length'],
   followFocus: ['autofocus', 'auto focus', 'follow waterfall', 'af'],
   focus: ['pick once', 'manual focus'],
   backdrop: ['skyyb0x1000', 'skybox1000', 'skybox 1000', 'panorama', 'stadium sky'],
+  keyPower: ['beamz', 'lighting', 'studio lights', 'key light'],
+  fillPower: ['fill light'],
+  rimPower: ['rim light'],
+  lampMist: ['haze', 'lamp mist'],
+  tubeMotion: ['fluorescent circuits', 'circuit'],
+  sheetBeam: ['backlit water', 'backlighting'],
+  shafts: ['sun beams', 'sun shafts', 'god rays'],
+  moonShafts: ['moon shafts', 'lunar beams'],
   orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],
   gradeMix: ['color', 'colour', 'color grading'],
   toneMix: ['tone', 'tone curve', 'print curve', 'curves', 'color tone'],
@@ -357,7 +395,7 @@ const index = fields.filter(key => !legacyColorKey(key)).map((key) => {
     key.startsWith('dye') && key !== 'dyeMask' ? 'fluid dye flow prints' :
     key.startsWith('frame') ? 'motion camera starting view' :
     qualified.some(path => path.startsWith('apps gr1ph4nd')) ? 'motion camera travel grip hand griphand' : ''
-  const text = normalize([...qualified, section, key, synonyms[key], ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
+  const text = normalize([...qualified, section, key, synonyms[key], beamAliases.get(key), ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
 })
 

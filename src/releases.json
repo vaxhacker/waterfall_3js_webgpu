@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.21",
+    "title": "Light the fall and bend the picture",
+    "changes": [
+      "Open Beamz to drag a spotlight across the sheet, adjust the strip behind it or scatter moonlight in mist. Orrery still moves the Sun and Moon.",
+      "ALT4R lets you combine four forms, five finishes and seven engravings. Turn the model to inspect it without moving the scene camera.",
+      "SCENE.EXE and JUL1A FRACTER have their own power controls, illustrated programs and interactive monitors. Drag to stretch the effect or explore the complex plane. Switch either device off to keep the other in view."
+    ]
+  },
+  {
     "version": "1.4.0-preview.20",
     "title": "Five ways to shape a shot",
     "changes": [

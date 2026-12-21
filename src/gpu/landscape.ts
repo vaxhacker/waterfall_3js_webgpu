@@ -1,3 +1,4 @@
+import { altarMesh } from './altar'
 import { hasVines, creepers } from './creepers'
 import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
@@ -607,47 +608,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       rock(x + 0.24 * Math.cos(angle), -0.17, z + 0.24 * Math.sin(angle), 0.19, 0.22, 0.26)
     }
     seed = savedSeed
-    // Clipped corners, a bevel around the coping, and inset courses.
-    const slab = (x: number, z: number, w: number, d: number, y: number, top: number) => {
-      const cut = Math.min(0.12, w * 0.32)
-      const bevel = Math.min(cut * 0.32, (top - y) * 0.2)
-      function rim(height: number, inset: number): Vertex[] {
-        const u = w - inset,
-          v = d - inset
-        return [
-          [x - u + cut, height, z + v],
-          [x + u - cut, height, z + v],
-          [x + u, height, z + v - cut],
-          [x + u, height, z - v + cut],
-          [x + u - cut, height, z - v],
-          [x - u + cut, height, z - v],
-          [x - u, height, z - v + cut],
-          [x - u, height, z + v - cut],
-        ]
-      }
-      const base = rim(y, 0),
-        edge = rim(top - bevel, 0),
-        cap = rim(top, bevel)
-      for (let i = 0; i < 8; i++) {
-        const j = (i + 1) % 8
-        tri(base[i]!, base[j]!, edge[j]!, 4, 0.67)
-        tri(base[i]!, edge[j]!, edge[i]!, 4, 0.67)
-        tri(edge[i]!, edge[j]!, cap[j]!, 4, 0.88)
-        tri(edge[i]!, cap[j]!, cap[i]!, 4, 0.88)
-        tri([x, top, z], cap[i]!, cap[j]!, 4, 0.92)
-        tri([x, y, z], base[j]!, base[i]!, 4, 0.56)
-      }
-    }
-    slab(cx, cz, 1.34, 0.94, -s.depth - 0.2, 0.28)
-    slab(cx, cz, 1.21, 0.81, 0.28, 0.41)
-    slab(cx, cz, 1.03, 0.6, 0.41, 1.33)
-    slab(cx, cz, 1.11, 0.66, 1.33, 1.4)
-    slab(cx, cz, 1.22, 0.74, 1.4, 1.56)
-    for (const side of [-1, 1]) {
-      const x = cx + side * 1.18
-      slab(x, 2.56, 0.13, 0.14, 0.26, 1.96)
-      slab(x, 2.56, 0.16, 0.17, 1.96, 2.05)
-    }
+    altarMesh(s, tri)
   }
   const groveSeed = seed
   if (s.fire) {

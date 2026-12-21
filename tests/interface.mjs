@@ -303,6 +303,7 @@ try {
     ),
   )
   await (await import('./light-panel.mjs')).checkLightPanel(page)
+  await (await import('./beam-device.mjs')).checkBeam(page, browser, outputFiles[0].text)
   await (await import('./infinity-device.mjs')).checkInfinity(page)
   await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
   await (await import('./blkhole-browser.mjs')).checkHole(page)
@@ -350,6 +351,8 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page)
+  await (await import('./altar-device.mjs')).checkAltar(page)
+  await (await import('./post-device.mjs')).checkPost(page)
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
@@ -720,6 +723,13 @@ try {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'beamz') {
+        const beam = view.shadowRoot.querySelector('beamz-studio')
+        for (const field of ['fillPower', 'rimPower', 'lampMist', 'tubeMotion']) {
+          if (!await beam.reveal(field)) issues.push(`Beamz jump to ${field}`)
+          await collect(beam.shadowRoot)
+        }
+      }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
         for (const field of ['senseFalls', 'senseDrops']) {

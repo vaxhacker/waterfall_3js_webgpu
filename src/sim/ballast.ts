@@ -3,7 +3,7 @@ import { fixtures, lampUniforms } from './lighting'
 import type { Settings } from './settings'
 import type { OpticalClock } from './optics'
 
-type CircuitClock = Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>
+export type CircuitClock = Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>
 const rad = Math.PI / 180
 const channels = 24
 const dark = new Array<number>((channels + 3) * 4).fill(0)
@@ -88,6 +88,10 @@ export function lampCircuit(s: Settings, id: (typeof fixtures)[number], clock: C
   return { level: 1 - strength * (1 - c.level), starting: strength * c.starting }
 }
 
+export function fixtureColor(s: Settings, id: (typeof fixtures)[number]) {
+  return color(s[`${id}Kelvin`], s[`${id}Tint`], s[`${id}Hue`], s[`${id}Color`], false)
+}
+
 /** Key, fill and rim driver. All shader paths use one level and RGB,
  * including the haze integral, lens ghost energy and mercury highlights. */
 export function fixtureData(s: Settings, clock: CircuitClock, reduced = false) {
@@ -97,7 +101,7 @@ export function fixtureData(s: Settings, clock: CircuitClock, reduced = false) {
   for (const id of fixtures) {
     const c = lampCircuit(s, id, clock, reduced)
     levels.push(c.level)
-    const tint = color(s[`${id}Kelvin`], s[`${id}Tint`], s[`${id}Hue`], s[`${id}Color`], false)
+    const tint = fixtureColor(s, id)
     colors.push(...tint, c.starting)
     const bar = s[`${id}Bar`]
     const axis = fixtureAxis(s[`${id}Azimuth`], s[`${id}Tilt`], s[`${id}BarRoll`], bar)

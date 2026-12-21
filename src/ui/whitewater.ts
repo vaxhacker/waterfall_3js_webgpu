@@ -18,10 +18,6 @@ export const sprayBank: ParameterBankSpec = {
       fields: ['sheetLocal', 'sheetBlur', 'sheetRipple', 'sheetHaze', 'sheetLuster'],
     },
     {
-      title: 'Backlit water',
-      fields: ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs'],
-    },
-    {
       title: 'Breakup & aeration',
       fields: ['fallChunks', 'fallLace', 'fallGrain', 'fallRoll', 'fallBells', 'fallScale'],
     },

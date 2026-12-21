@@ -164,7 +164,7 @@ export function filmGrain() {
 }
 
 let red: Uint8Array | undefined
-function airNoise(x: number, y: number) {
+export function airNoise(x: number, y: number) {
   // Only a pick through hot air needs a CPU copy. Keep the red plane.
   if (!red) {
     const rgba = filmGrain()

@@ -52,6 +52,10 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path or reset the framing without touching the lens. |
+| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and shape solar and lunar shafts. |
+| Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
+| Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
+| Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |

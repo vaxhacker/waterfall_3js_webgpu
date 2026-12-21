@@ -186,7 +186,7 @@ export function revealUniforms(s: EffectSettings, pair?: Reveal) {
 // Only spatial effects need the visible coverage after every layer has
 // blended. A disabled effect keeps its saved sends but allocates nothing.
 type PostSettings = EffectSettings &
-  Record<Spatial, number> & { demo: string; bashBypass?: boolean; filmBypass?: boolean; filmWet?: number } & Pick<
+  Record<Spatial, number> & { demo: string; demoBypass?: boolean; juliaBypass?: boolean; bashBypass?: boolean; filmBypass?: boolean; filmWet?: number } & Pick<
     GradeSettings,
     'gradeFloor' | 'gradeCeiling' | 'gradeDry' | 'gradeWet' | 'gradeSlow' | 'gradeFast' | 'gradeInvert'
   >
@@ -206,8 +206,8 @@ export function spatialActive(s: PostSettings, fx: Spatial) {
   return !!s[fx] &&
     (fx !== 'glitch' || !s.bashBypass) &&
     (fx !== 'halation' || (!s.filmBypass && s.filmWet !== 0)) &&
-    (fx !== 'demoMix' || s.demo !== 'Off') &&
-    ((fx !== 'orbitLens' && fx !== 'orbitLight') || !!s.julia)
+    (fx !== 'demoMix' || (!s.demoBypass && s.demo !== 'Off')) &&
+    ((fx !== 'julia' && fx !== 'orbitLens' && fx !== 'orbitLight') || (!s.juliaBypass && !!s.julia))
 }
 
 /** Predict only the first missing attachment layout for the control being

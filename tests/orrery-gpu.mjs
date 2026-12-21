@@ -121,7 +121,41 @@ async function renderStudy(captureImages) {
     const tide = await capture('tide', { ...program('Copper moon'), orreryShadow: 0, orreryTide: 0.4 })
     const orbit = await capture('arcs', program('Twin arcs'))
     const moved = await capture('turn', { ...program('Twin arcs'), orreryBearing: 65 })
+    // Aim on opposite sides of the view. Sample a small region outside
+    // the disc on each side to distinguish a moving beam from exposure.
+    async function beam(name, x, patch = {}) {
+      const scene = { moon: 4, moonLight: 3, moonPhase: 0, moonSpeed: 0, moonX: x, moonY: 12,
+        lampMist: 0, sunlight: 0, ...patch }
+      const a = await capture(`${name}-off`, scene)
+      const b = await capture(`${name}-on`, { ...scene, moonShafts: 134 })
+      const s = { ...settings, ...scene }
+      const dir = (s.orreryEnabled ? m.orreryAt : m.manualSky)(s, sim.time).moon.axis
+      const q = camera.camera.position.clone().set(...dir).multiplyScalar(100).add(camera.camera.position).applyMatrix4(camera.vp)
+      const left = .5 + q.x * .5, top = .5 - q.y * .5
+      const mean = (cx) => {
+        let sum = 0, n = 0
+        for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+          const d = Math.hypot(i - cx * width, j - top * height)
+          if (d > .09 * height && d < .16 * height) {
+            const k = (j * width + i) * 4
+            for (let c = 0; c < 3; c++) sum += b[k + c] - a[k + c]
+            n++
+          }
+        }
+        return sum / (3 * n)
+      }
+      return { ...delta(b, a), unchanged: a.every((v, i) => v === b[i]), near: mean(left), far: mean(1 - left) }
+    }
+    const matched = m.matchCurrentSky({ ...settings, moon: 4, moonPhase: 0, moonSpeed: 0, moonX: 27, moonY: 12 }, sim.time)
+    // Isolate the inactive comparisons from order-dependent rounding of
+    // overlapping transparent droplets at the lip on software adapters.
+    const still = { flow: 0, mist: 0, foam: 0 }
     const signals = {
+      manualBeam: await beam('manual-beam', -27),
+      orbitBeam: await beam('orbital-beam', 27, matched),
+      newMoon: (await beam('new-moon', -27, { ...still, moonPhase: 180 })).unchanged,
+      hidden: (await beam('hidden', 27, { ...still, moon: 0 })).unchanged,
+      behind: (await beam('behind', 175, still)).unchanged,
       bypass,
       daylight: delta(sun, dark),
       ring: delta(annular, dark, 0, height / 2),
@@ -147,6 +181,7 @@ export async function checkOrreryGPU(page) {
         'sim/settings',
         'sim/tours',
         'sim/orrery-programs',
+        'sim/orrery',
         'sim/config',
         'gpu/renderer',
         'sim/camera',
@@ -168,6 +203,10 @@ export async function checkOrreryGPU(page) {
   console.log('Orrery frame study', details, signals)
   for (const [name, url] of frames)
     await writeFile('.cache/orrery-' + name + '.png', Buffer.from(url.split(',')[1], 'base64'))
+  for (const { pixels, near, far } of [signals.manualBeam, signals.orbitBeam]) {
+    assert.ok(pixels > 1000 && near > 2 && near > far * 1.5, 'Moon beam missed the disc')
+  }
+  assert.ok(signals.newMoon && signals.hidden && signals.behind, 'Inactive Moon produced rays')
   assert.equal(signals.bypass, true, 'Manual sky changed while the orbital model was disabled')
   assert.ok(signals.daylight.brightness > 4)
   assert.ok(signals.ring.brightness > 1)

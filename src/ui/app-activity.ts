@@ -76,10 +76,15 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'resort': return s.resortEnabled ? 'Swimming pool' : ''
     case 'hall': return !s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''
     case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
+    case 'beamz': {
+      const lamps = +!!s.keyPower + +!!s.fillPower + +!!s.rimPower
+      return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
+    }
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'liquid': return s.liquidMix >= 100 ? s.liquidB : s.liquidMix ? s.liquid + ' + ' + s.liquidB : s.liquid
     case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
+    case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
@@ -93,6 +98,10 @@ export function sceneActivity(id: AppId, s?: Settings) {
       if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
       return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
     case 'philter': return displayActive(s) ? s.filter : ''
+    case 'demo':
+      return !s.demoBypass && s.demo !== 'Off' && s.demoMix && zones.some(z => s[sendKey('demoMix', z)]) ? s.demo : ''
+    case 'julia':
+      return !s.juliaBypass && s.julia && zones.some(z => s[sendKey('julia', z)]) ? 'Fractal orbit' : ''
     case 'bash':
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)

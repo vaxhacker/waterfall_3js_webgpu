@@ -22,7 +22,7 @@ export const formatAdvice: Record<Format, string> = {
 
 // Each row is the same paused view of Hidden Sanctuary. The native
 // renderer produces these examples with tests/gallery-native.mjs.
-function examples<T extends string>(modes: readonly T[], url: string) {
+export function examples<T extends string>(modes: readonly T[], url: string) {
   const picture = (mode: T) => {
     const row = modes.indexOf(mode)
     const placement = 100 * row / (modes.length - 1)

@@ -304,6 +304,7 @@ export class Lab {
     this.gradePreview = preview
     this.invalidate()
   }
+  readonly readBeamClock = () => this.renderer?.beamClock
   readonly readInk = () => this.renderer?.inkTurns
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor>()
   readonly watchVideo: VideoFeed = (canvas, loupe) => {

@@ -81,8 +81,8 @@ function surroundings(s: Settings): GestureId {
 }
 
 function accent(s: Settings, air: GestureId): GestureId {
-  if (s.julia) return s.orbitPlane ? 'orbitpan' : 'julia'
-  if (s.demo !== 'Off') return 'demo'
+  if (s.julia && !s.juliaBypass) return s.orbitPlane ? 'orbitpan' : 'julia'
+  if (s.demo !== 'Off' && !s.demoBypass) return 'demo'
   if (s.pattern !== 'None') return 'pattern'
   if (s.space === 'Orbit') return 'twist'
   if (s.space !== 'Gorge') return 'warp'

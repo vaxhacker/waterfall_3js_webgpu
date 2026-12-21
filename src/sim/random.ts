@@ -1,3 +1,4 @@
+import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
 import { suspension } from './suspended'
 import { framingKeys } from './framing'
@@ -139,8 +140,7 @@ export const lockGroups = {
     'bankStart',
     'wetness',
     ...keys(wetPatterns.defaults),
-    'altar',
-    'sigil',
+    ...altarKeys,
   ],
   'Falls & river': [
     ...keys(designerDefaults),
@@ -541,6 +541,8 @@ export const lockGroups = {
     ...keys(night.defaults),
     ...keys(terminal.defaults),
     ...keys(opticsDefaults),
+    'demoBypass',
+    'juliaBypass',
     'julia',
     'juliaX',
     'juliaY',
@@ -873,6 +875,8 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  // Keep the seeded draw order for older scenes. Altar and glow still roll.
+  ...keys(altarDefaults),
   ...framingKeys,
   ...gradeKeys,
   ...effectKeys,
@@ -1048,7 +1052,9 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   }
 
   if (wild) {
-    for (const key of keys(choices)) if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key)) Object.assign(s, { [key]: pick(choices[key]!) })
+    for (const key of keys(choices))
+      if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key))
+        Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (key !== 'resortEnabled' && key !== 'followFocus' && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)

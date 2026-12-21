@@ -1,3 +1,4 @@
+import { lunarBeams } from './illumination'
 import { precipitationSpeed } from './weather-input'
 import { orreryAt } from './orrery'
 import { companionAt, parhelionAzimuth } from './suns'
@@ -287,11 +288,14 @@ export function equations(
   falls('Pour budget', '560 Q (1 − A sin² πft)', pourRate(s, t), 'drops/s')
   const orbit = s.orreryEnabled ? orreryAt(s,t) : undefined
   const lights = section('Lighting')
+  const bounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
   lights(
     'Lunar contribution',
     orbit ? 'P · sin²(r) · phase · visibility' : 'P · sin²(r) · (1+cos φ cos δ)/2',
-    orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight),
+    bounce,
   )
+  if (s.moonShafts) lights('Moon beam gain', '3 × gain × min(1, √(bounce × phase))',
+    lunarBeams(s, bounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase))
   lights(
     'Planet contribution',
     orbit ? 'P · sin²(r) · phase · visibility' : 'P · sin²(r) · (1+cos φ cos δ)/2',

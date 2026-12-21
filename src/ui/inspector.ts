@@ -7,7 +7,7 @@ import './parameter-bank'
 import './wet-patterns'
 import './branch-score'
 import { withLiquid } from '../sim/settings'
-import { beamRecipes, lensRecipes } from '../sim/illumination'
+import { lensRecipes } from '../sim/illumination'
 import { whirlRecipes } from '../sim/whirlpool'
 import { reliefCredit } from '../sim/reliefs'
 import { terraceBank } from './terraces'
@@ -19,7 +19,6 @@ import { maskBank } from './mask'
 import { neonBank } from './neon'
 import { pineBank } from './evergreen'
 import { airBank } from './airjet'
-import { orbitBank } from './orbits'
 import { checkerControls } from './checker'
 import { millBank } from './industrial'
 import { webBank } from './vr-world'
@@ -47,8 +46,6 @@ import './pour'
 import './river'
 import './skipping'
 import './sidechain'
-import { fluorescentBank, lampBanks } from './lighting'
-import './light-placement'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Settings } from '../sim/settings'
@@ -345,28 +342,19 @@ export class FlowInspector extends SettingsPanel {
             ${this.sliders('fish', 'rays', 'jellies', 'swimSpeed', 'animalSize', 'schoolSpread', 'swimDepth', 'schoolZ', 'seaHue', 'seaGlow', 'finBeat', 'shoalTurn', 'clearWater')}
           `,
         )}
-        ${this.group('Altar & bats', () => html`${this.control('altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
+        ${this.group('Bats', () => html`${this.sliders('bats', 'batSize', 'batSpeed')}`)}
         ${this.group('Macaw flock', () => html`${this.control('birdDetail')}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
         ${this.group('Lightning', () => html`<small>Bright flashes. Local Forecast sets the intensity.</small>${this.control('boltType')}${this.sliders('boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
         ${this.group('Ice waterfall', () => this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency'))}
         ${this.group('Steam & cooling', () => html`${this.sliders('steam', ...steamKeys)}`)}
         ${this.group('Campfire & steam', () => html`<fire-controls .settings=${this.settings} .pins=${this.pins}></fire-controls>`)}
-        ${this.group('Light in mist', () => html`<preset-picker .recipes=${beamRecipes} .settings=${this.settings} subject="lamp mist"></preset-picker>${this.sliders('lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare')}`)}
-        ${lampBanks.map((bank) => this.group(bank.title, () => html`
-          <light-placement .lamp=${bank.id} .settings=${this.settings}></light-placement>
-          <parameter-bank .bank=${bank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
-        `))}
-        ${this.group('Fluorescent circuits', () => html`
-          <parameter-bank .bank=${fluorescentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
-        `)}
-        ${this.slider('penumbra')}
-        ${this.group('Celestial light', () => this.sliders('starlight', 'ambient', 'shadowFloor'))}
       `
     return html`
       ${this.group('Monochrome & ink', () => html`<parameter-bank .bank=${printBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Neon contours', () => html`<parameter-bank .bank=${neonBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
       ${this.group('Light & time', () => html`<optical-controls .settings=${this.settings} .pins=${this.pins}></optical-controls>`)}
-      ${this.group('Demoscene', () => html`${this.control('demo')}${this.settings.demo !== 'Off' ? html`${this.slider('demoMix')}${materialSends('demoMix', this)}${this.settings.demoMix ? this.sliders('demoRate', 'demoScale', 'demoFolds') : nothing}` : nothing}`)}
+      <button class="replay" @click=${() => emit(this, 'open-instrument', 'demo')}
+        aria-description="Choose and shape a demoscene screen effect.">Open SCENE.EXE ↗</button>
       ${this.group(
         'Lens flare',
         () => html`
@@ -376,17 +364,17 @@ export class FlowInspector extends SettingsPanel {
             subject="lens flare"
           ></preset-picker>
           <small>Frame the sun or a lamp in the shot. Rocks and branches can hide the source.</small>
-          ${this.sliders('flare', 'lampFlare', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris')}
+          ${this.sliders('flare', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris')}
         `,
       )}
       ${this.group('Translucency & glow', () => this.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'biolumeFalloff'))}
       ${this.control('hdr')}${this.settings.hdr ? this.sliders('highlights') : ''} ${this.control('size')}
       ${['8K', '16K'].includes(this.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : ''}
       ${this.control('quality')}
-      ${this.group('Julia set', () => html`<parameter-bank .bank=${orbitBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-      ${this.group('Fractal detail', () => this.sliders('detailGain', 'detailScale', 'detailDrift', 'detailLayers'))}
+      <button class="replay" @click=${() => emit(this, 'open-instrument', 'julia')}
+        aria-description="Explore Julia and Mandelbrot orbits or adjust fractal surface detail.">Open JUL1A FRACTER ↗</button>
       ${this.group('Motion detail', () => html`<parameter-bank .bank=${stabilityBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-      ${this.group('Light & texture', () => html`${this.slider('bloom')}${materialSends('bloom',this)}${this.slider('shafts')}`)}
+      ${this.group('Light & texture', () => html`${this.slider('bloom')}${materialSends('bloom',this)}`)}
       ${this.control('model')} ${this.control('trace')}${this.control('aa')}
       ${this.control('ao')}${this.control('shadows')}
     `

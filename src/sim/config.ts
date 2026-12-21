@@ -1,3 +1,4 @@
+import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
@@ -98,6 +99,9 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
+  altarForm: altarForms,
+  altarStone: altarStones,
+  altarMark: altarMarks,
   look: looks,
   demo: demos,
   birdDetail: plumageLevels,
@@ -195,6 +199,8 @@ export function validateSettings(input: unknown): Settings {
   const values = migrateRoom(record(input))
   const o: Record<string, unknown> = {
     philterBypass: defaults.philterBypass,
+    demoBypass: defaults.demoBypass,
+    juliaBypass: defaults.juliaBypass,
     bashBypass: defaults.bashBypass,
     saverBypass: defaults.saverBypass,
     hallBypass: defaults.hallBypass,

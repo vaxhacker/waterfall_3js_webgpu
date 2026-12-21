@@ -1073,6 +1073,8 @@ export class CascadeLab extends LitElement {
       if (designer && await designer.reveal(field)) return
       const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand>('chroma-flow, grip-hand')
       if (device && await device.reveal(field)) return
+      const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
+      if (beam && await beam.reveal(field)) return
       const { focus, hint } = instrumentEntry(field, this.lab.settings)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
@@ -2235,6 +2237,7 @@ export class CascadeLab extends LitElement {
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+                      .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
                       .rig=${id === 'grip' ? lab.camera : undefined} .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :

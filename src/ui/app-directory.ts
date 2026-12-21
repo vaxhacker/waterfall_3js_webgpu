@@ -48,7 +48,15 @@ const entries = {
     'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view',
     'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
   ],
+  altar: [
+    'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram',
+    'M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z',
+  ],
   droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
+  beamz: [
+    'lighting sun moon beams light shafts key fill rim lamps strips fixtures studio backlit water backlighting haze fluorescent circuits shadow mist flare',
+    'M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4',
+  ],
   orrery: [
     'planet sun moon tide sky orbit',
     'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
@@ -79,6 +87,14 @@ const entries = {
   philter: [
     'filter filters video display format jpeg gif interlaced bbs ansi crt game boy vhs halftone dos vga pixels',
     'M3 4h18v16H3zM6 7v5m4-5v5m4-5v5m4-5v5M6 16h4m4 0h4',
+  ],
+  demo: [
+    'demoscene demo effect tunnel kaleidoscope copper bars liquid glass radial folds phase speed display',
+    'M2 4h20v15H2zM5 8h4l4 4-4 4H5m9 0h5M5 2v2m14-2v2',
+  ],
+  julia: [
+    'julia fractal detail constant mandelbrot burning ship orbit trap cubic contour refraction complex plane ridges',
+    'M12 2c11 1 12 16 2 17-6 1-10-8-4-10 4-2 7 4 3 5M11 22C1 21-2 9 7 5m-1 7c1-7 11-8 13-2',
   ],
   bash: ['glitch video interference distortion corruption', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
   steel: ['pans drum mallet', 'M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4'],
@@ -144,8 +160,8 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'liquid', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'orrery', 'forecast', 'skybox', 'hall']],
-    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
+    ['Scene', ['growroom', 'altar', 'beamz', 'orrery', 'forecast', 'skybox', 'hall']],
+    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
   ],
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
@@ -155,6 +171,7 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
+    ['Video', ['bash', 'demo', 'julia', 'saver']],
     ['System',['orbita','widget','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]

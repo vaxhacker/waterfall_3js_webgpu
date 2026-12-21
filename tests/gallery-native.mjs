@@ -37,7 +37,8 @@ async function bundle() {
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
-      export { stocks } from './src/sim/settings'
+      export { stocks, demos } from './src/sim/settings'
+      export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
       export { blends, syrups } from './src/ui/liquid-programs'
       export { darkroomPrograms } from './src/sim/darkroom-programs'
       export { CameraRig } from './src/sim/camera'
@@ -309,6 +310,12 @@ async function review(m, device, indices, variations) {
       await writeFile(join(dir, 'liquids.json'), JSON.stringify(report, null, 2))
       return
     }
+    if (process.argv.includes('--post-samples')) {
+      const { postSamples } = await import('./post-samples.mjs')
+      await postSamples(m, dir, width, height, { ...m.preset(0), quality, routes: {} },
+        (settings, name, reference) => expose(m, device, renderer, output, readback, settings, name, reference))
+      return
+    }
     if (process.argv.includes('--film-samples')) {
       const scene = { ...m.preset(indices[0] ?? 0), quality }
       for (const [i, stock] of m.stocks.entries()) {
@@ -351,6 +358,16 @@ async function review(m, device, indices, variations) {
         return capture.reference
       }, width, height, cameraMargin)
       await writeFile(join(dir, 'station.json'), JSON.stringify({ width, height, results }, null, 2))
+      return
+    }
+    if (process.argv.includes('--compare-altar')) {
+      const { compareAltar } = await import('./altar-pixels.mjs')
+      const results = await compareAltar(m, async (settings, label) => {
+        const capture = {}
+        await expose(m, device, renderer, output, readback, { ...settings, quality }, label, capture)
+        return capture.reference
+      }, width, height)
+      await writeFile(join(dir, 'altar.json'), JSON.stringify({ width, height, quality, results }, null, 2))
       return
     }
     if (process.argv.includes('--compare-ice')) {

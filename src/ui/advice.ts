@@ -1,3 +1,4 @@
+import { altarDials } from '../sim/altar'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
@@ -106,6 +107,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...waterfrontAdvice,
   ...illuminationAdvice,
   ...night.advice,
+  ...altarDials.advice,
+  altarForm: 'Change the stone silhouette on the same foundation in the pool.',
+  altarMark: 'Choose the upright engraving on the front of the stone.',
+  altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...beadShape.advice,
   ...terminal.advice,
   ...terraces.advice,
@@ -422,6 +427,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   saverBypass: 'Hide all screensaver effects and keep their settings. The water, camera, sound and dropped objects stay live.',
   hallBypass: 'Remove the gallery, its lighting and its room reflections. Switch back on to rebuild the same room.',
   filmBypass: 'Compare with the film processing bypassed. Your settings and underlying camera remain unchanged.',
+  demoBypass: 'Bypass the screen effect while keeping its selection, material levels and modulation.',
+  juliaBypass: 'Bypass orbit light and refraction. World surface texture and its drift remain independent.',
   bashBypass: 'Switch off video damage without losing the preset, damage amounts or material levels.',
   tear: 'Shift selected scan lines sideways.',
   split: 'Pull the red and blue channels apart.',

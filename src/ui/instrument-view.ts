@@ -1,3 +1,4 @@
+import './altar'
 import { sourceIcon } from './app-activity'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
@@ -21,6 +22,8 @@ import './dye'
 import './grip-hand'
 import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
+import './beamz'
+import type { BeamClock } from './beam-stage'
 import './orrery'
 import './interface-studio'
 import './break-editor'
@@ -34,6 +37,8 @@ import './lens-controls'
 import './darkroom-studio'
 import './texture'
 import './philter'
+import './scene-exe'
+import './julia-fracter'
 import './bash'
 import './metal-studio'
 import './drone-studio'
@@ -81,6 +86,8 @@ const elements = {
   darkroom: literal`darkroom-studio`,
   textures: literal`texture-studio`,
   philter: literal`philter-studio`,
+  demo: literal`scene-exe`,
+  julia: literal`julia-fracter`,
   bash: literal`bash-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
@@ -99,11 +106,13 @@ const elements = {
   crickets: literal`mushikago-studio`,
   liquid: literal`liquid-mixer`,
   walker: literal`walker-house`,
+  altar: literal`altar-studio`,
   droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
+  beamz: literal`beamz-studio`,
   forecast: literal`local-forecast`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
@@ -132,6 +141,7 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    readBeamClock: { attribute: false },
     airMotion: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
@@ -152,6 +162,7 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  declare readBeamClock?: BeamClock
   declare airMotion?: AirMotion
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
@@ -198,7 +209,7 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const tag = elements[this.app]
-    if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
@@ -208,6 +219,9 @@ export class InstrumentView extends AudioPanel {
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`
     if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
+    if (this.app === 'beamz') return html`<beamz-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
+      .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .airMotion=${this.airMotion} .pins=${this.pins}></local-forecast>`
@@ -225,7 +239,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
       .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`

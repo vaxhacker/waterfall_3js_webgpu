@@ -1,4 +1,8 @@
+import { beamRecipes } from '../sim/illumination'
+import type { Recipe } from './preset-picker'
 import { fixtures, type lampParts } from '../sim/lighting'
+import type { Field } from './fields'
+import type { Parameter } from '../sim/settings'
 import type { ParameterBankSpec } from './parameter-bank'
 
 /** Both point and strip lamps can follow the shared circuit. */
@@ -29,7 +33,7 @@ export const lampBanks = fixtures.map((id) => {
   return { ...bank, id }
 })
 
-export const fluorescentBank: ParameterBankSpec = {
+export const fluorescentBank = {
   title: 'fluorescent circuit',
   help: 'Shared by gallery lights and any lamp with Fluorescent response above zero. Raise Failing starts for outages. Set Broken fixtures in Liminal spaces for permanent gallery failures. Reduced motion keeps working lamps steady.',
   fields: ['tubeMotion', 'tubeFlicker', 'tubeRate', 'tubeFailures', 'tubeSeed'],
@@ -142,4 +146,37 @@ export const fluorescentBank: ParameterBankSpec = {
       },
     },
   ],
+} as const satisfies ParameterBankSpec
+
+export const mistKeys = ['lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare'] as const
+export const waterKeys = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs'] as const
+export const skyKeys = ['shafts', 'moonShafts', 'starlight', 'ambient', 'shadowFloor', 'penumbra'] as const
+
+// Keep historical inspector sections searchable even after changing owners.
+export const beamAliases = new Map<Field, string>()
+for (const bank of lampBanks) {
+  const title = `World studio fixtures ${bank.title}`
+  for (const key of bank.fields ?? []) beamAliases.set(key, key.endsWith('Ballast') ? `${title} Circuit mix` : title)
+  for (const group of bank.groups ?? []) for (const key of group.fields)
+    beamAliases.set(key, `${title} ${group.title}${group.title === 'Strip light' ? ' Studio strips' : ''}`)
 }
+const circuit = 'World Fluorescent circuits'
+for (const key of fluorescentBank.fields) beamAliases.set(key, circuit)
+for (const group of fluorescentBank.groups) for (const key of group.fields) beamAliases.set(key, `${circuit} ${group.title}`)
+for (const key of mistKeys) beamAliases.set(key, 'World Light in mist lamp haze')
+for (const key of waterKeys) beamAliases.set(key, 'Fluid Whitewater Backlit water backlighting')
+for (const key of skyKeys) beamAliases.set(key, 'World Celestial light')
+export const beamKeys = [...beamAliases.keys()] as Parameter[]
+
+const strips = fluorescentBank.groups[2].recipes
+export const beamPrograms: Recipe[] = [
+  ...Object.entries(beamRecipes).map(([name, patch]) => ({ name, patch, group: 'Light in mist', partial: name === 'Clear mist' })),
+  { name: 'Glacier', group: 'Backlit water', patch: {
+    rimPower: 82, rimX: -.9, rimY: 4.9, rimZ: -5.5, rimKelvin: 8100, rimTint: -.1,
+    rimAzimuth: 172, rimTilt: -24, rimCone: 42, rimSoftness: .82, rimRadius: .74, rimBar: 1.6,
+    rimHue: 196, rimColor: .86, rimBallast: 0, rimBarRoll: 8, rimHousing: 0, lampMist: .77,
+    lampReach: 12, lampScatter: .59, lampTexture: .35, sheetBeam: 2.35, beamFog: 2, beamFocus: .67, beamRibs: 1,
+  } },
+  ...Object.entries(strips).map(([name, patch]) => ({ name, patch, group: 'Studio strips', partial: name === 'Point lamps' })),
+  { name: 'Lamps off', group: 'Studio', partial: true, patch: { keyPower: 0, fillPower: 0, rimPower: 0 } },
+]

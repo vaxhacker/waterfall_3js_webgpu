@@ -435,6 +435,12 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 ![Pinned color probe over the live scene](../renders/Probe.webp)
 
+## Light and shape the scene
+
+For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon.
+
+Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
+
 ## Photograph a drop
 
 [![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b)

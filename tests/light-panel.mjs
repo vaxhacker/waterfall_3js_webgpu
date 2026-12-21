@@ -6,12 +6,12 @@ export async function checkLightPanel(page) {
   const previousMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => {
-    const panel = document.createElement('flow-inspector')
+    const panel = document.createElement('instrument-view')
     panel.id = 'lamp-test'
-    panel.style.cssText = 'position:fixed;top:4px;left:8px;width:240px;max-height:620px;z-index:300;background:#0a2830'
+    panel.style.cssText = 'position:fixed;top:4px;left:8px;width:240px;max-height:620px;overflow:auto;z-index:300;background:#0a2830'
     panel.settings = { ...window.model.defaults }
-    panel.time = 0
-    panel.tab = 'World'
+    panel.app = 'beamz'
+    panel.standalone = true
     panel.edits = []
     panel.addEventListener('tune', ({ detail }) => {
       panel.edits.push(detail)
@@ -47,7 +47,8 @@ export async function checkLightPanel(page) {
   try {
     await panel.getByRole('button', { name: 'Key light', exact: true }).click()
     await device.waitFor()
-    assert.match(await device.locator('.device').innerText(), /raise Power/i)
+    await device.scrollIntoViewIfNeeded()
+    assert.match(await device.locator('.device').innerText(), /Power off/i)
     assert.deepEqual(await edits(), [])
     const before = await box()
     const position = await drag('source', -4, 3, 8, -9)
@@ -110,7 +111,7 @@ export async function checkLightPanel(page) {
       assert.ok(await device.evaluate(el =>
         [el, ...el.shadowRoot.querySelectorAll('div')].every(node =>
           node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1)))
-      assert.equal(await panel.locator('parameter-bank flow-slider').count(), 17)
+      assert.equal(await panel.locator('.focus flow-slider,.fixtures flow-slider').count(), 17)
     }
   } finally {
     await panel.evaluate(el => el.remove())

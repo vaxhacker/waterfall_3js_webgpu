@@ -1,3 +1,4 @@
+import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { performances } from './collections'
 import { suspension } from './suspended'
@@ -305,6 +306,7 @@ import type { StoneColor, StoneShape } from './stone'
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
+  ...altarDefaults,
   ...beadShape.defaults,
   ...terminal.defaults,
   ...saverDefaults,
@@ -743,6 +745,7 @@ export const motionDefaults = {
 export const controls = {
   ...moteControls,
   ...night.controls,
+  ...altarDials.controls,
   ...beadShape.controls,
   ...terminal.controls,
   ...saverControls,
@@ -1201,6 +1204,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     orrerySolar: boolean
     orreryPhaseLock: boolean
     philterBypass: boolean
+    demoBypass: boolean
+    juliaBypass: boolean
     bashBypass: boolean
     saverBypass: boolean
     hallBypass: boolean
@@ -1248,6 +1253,9 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     ball: (typeof dropObjects)[number]
     path: (typeof paths)[number]
     altar: boolean
+    altarForm: AltarForm
+    altarMark: AltarMark
+    altarStone: AltarStone
     fire: boolean
     inverted: boolean
     bars: boolean
@@ -1268,6 +1276,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
 
 export const defaults: Settings = {
   philterBypass: false,
+  demoBypass: false,
+  juliaBypass: false,
   bashBypass: false,
   saverBypass: false,
   hallBypass: false,

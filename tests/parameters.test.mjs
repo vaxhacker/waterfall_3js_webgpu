@@ -63,6 +63,35 @@ test('regional weather and its former section names resolve to Local Forecast', 
   assert.deepEqual(searchPaths('veil'), ['Apps › Textures'])
 })
 
+test('ALT4R owns the existing altar and glow along with the engraving controls', () => {
+  for (const [query,key] of [
+    ['ALT4R','altar'], ['altar','altar'], ['shrine','altar'], ['Altar & bats','altar'],
+    ['Altar glow','sigil'], ['sigil','altarMark'], ['upright star','altarMark'],
+    ['Solar wheel','altarMark'], ['Shrine finish','altarStone'], ['Shrine form','altarForm'],
+    ['Edge light','altarTrim'], ['Gold leaf','altarGilt'],
+  ]) {
+    assert.equal(searchSettings(query)[0],key,query)
+    assert.deepEqual(searchPaths(key),['Apps › ALT4R'])
+  }
+})
+
+test('Beamz keeps the old inspector names, lamp prefixes and new direct labels searchable', () => {
+  for (const [name, key] of [
+    ['Beamz', 'keyPower'], ['World Key light Beam & aim Beam half-angle', 'keyCone'],
+    ['World Fill light Strip light Visible tube', 'fillHousing'], ['Rim light Color temperature', 'rimKelvin'],
+    ['Key light Circuit mix', 'keyBallast'], ['Rim light Fluorescent response', 'rimBallast'],
+    ['World Fluorescent circuits Outage & restart Restart period', 'tubeFaultTime'],
+    ['Fluorescent circuits Timing by row Shared phase', 'tubeSync'],
+    ['Celestial light Shadow lift', 'shadowFloor'], ['Light in mist Moving haze', 'lampTexture'],
+    ['Fluid Whitewater Backlit water Forward light bias', 'beamFocus'],
+    ['Render Light & texture Light shafts', 'shafts'], ['Render Lens flare Lamp flare', 'lampFlare'],
+    ['Sun beams', 'shafts'], ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'],
+  ]) {
+    assert.equal(searchSettings(name)[0], key, name)
+    assert.deepEqual(searchPaths(key), ['Apps › Beamz'])
+  }
+})
+
 test('camera and focus searches resolve to LENS', () => {
   for (const [query, key] of [['camera lens', 'lensMm'], ['autofocus', 'followFocus'],
     ['manual focus', 'focus'], ['pick once', 'focus'], ['depth of field', 'aperture'], ['iris blades', 'blades']]) {
@@ -143,4 +172,17 @@ test('sections preview controls and presets identify settings, units and scope',
   assert.match(hint, /Compression ratio 8:1/)
   assert.match(hint, /1 more setting/)
   assert.equal(presetHint({ customField: 25 }), undefined)
+})
+
+test('former Demoscene, Julia set and Fractal detail searches open the correct app', () => {
+  for (const [term, key, name] of [
+    ['SCENE.EXE', 'demo', 'SCENE.EXE'], ['Demoscene', 'demo', 'SCENE.EXE'],
+    ['Kaleidoscope', 'demo', 'SCENE.EXE'], ['Liquid glass', 'demo', 'SCENE.EXE'],
+    ['Julia set', 'julia', 'JUL1A FRACTER'], ['JUL1A FRACTER', 'julia', 'JUL1A FRACTER'],
+    ['Mandelbrot', 'orbitPlane', 'JUL1A FRACTER'], ['Burning ship', 'orbitFold', 'JUL1A FRACTER'],
+    ['Fractal detail', 'detailGain', 'JUL1A FRACTER'],
+  ]) {
+    assert.equal(searchSettings(term)[0], key, term)
+    assert.deepEqual(searchPaths(key), ['Apps › ' + name])
+  }
 })

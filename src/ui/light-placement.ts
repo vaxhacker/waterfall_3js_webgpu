@@ -2,7 +2,7 @@ import { LitElement, html, svg, nothing } from 'lit'
 import { fixtureAxis } from '../sim/ballast'
 import { riverFlow } from '../sim/discharge'
 import { type Lamp, type LightPad, type LightPatch, lampExample, nudgeLight, placeLight } from '../sim/light-edit'
-import { type LampKey, lampControls } from '../sim/lighting'
+import { fixtures, type LampKey, lampControls } from '../sim/lighting'
 import type { Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import { emit } from './events'
@@ -140,15 +140,18 @@ class LightPlacement extends LitElement {
       return `${p.x},${p.z}`
     }).join(' ')
     return html`<div class="plan">
-      <b>Move · +X →</b>
+      <b>Position · +X →</b>
       <svg data-pad="source" tabindex="0" role="group" viewBox="-22 -24 44 48"
         aria-label=${`${names[id]} light position`} aria-describedby="coords"
-        aria-description=${hints.source}>
+        aria-description=${hints.source} data-tip=${hints.source}>
         <path class="grid" d="M-18 -20H18V20H-18Z M-12 -20V20 M12 -20V20 M-18 -10H18 M-18 10H18"/>
         <path class="axis" d="M-18 0H18 M0 -20V20"/>
         ${riverFlow(s) > .001 || s.freeze >= 1 ? svg`
           <polyline class="lip" points=${line('Lip')}/>
           <polyline class="impact" points=${line('Impact')}/>` : nothing}
+        ${fixtures.map(other => other === id ? nothing : svg`
+          <circle class="other" ?data-lit=${s[`${other}Power`] > 0}
+            cx=${s[`${other}X`]} cy=${s[`${other}Z`]} r="1.5"/>`)}
         <g transform=${`translate(${x} ${z})`}>
           ${s[`${id}Cone`] === 180 ? svg`<circle class="omni" r="6"/>` :
             svg`<path class="beam" transform=${`rotate(${az})`} d=${`M0 0V${-reach}`}/>`}
@@ -171,7 +174,7 @@ class LightPlacement extends LitElement {
       <svg data-pad=${pad} tabindex="0" role="slider"
         viewBox=${height ? '-3 -24 6 28' : '-30 -30 60 60'}
         aria-label=${`${names[this.lamp]} light ${label.toLowerCase()}`}
-        aria-orientation=${turn ? 'horizontal' : 'vertical'} aria-description=${hints[pad]}
+        aria-orientation=${turn ? 'horizontal' : 'vertical'} aria-description=${hints[pad]} data-tip=${hints[pad]}
         aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value} aria-valuetext=${height ? metres(value) : degrees(value)}>
         ${height ? svg`
           <path class="axis" d="M0 -22V2M-1 -22H1M-1 2H1"/>
@@ -212,7 +215,7 @@ class LightPlacement extends LitElement {
       <div class="device" ?data-off=${!on}
         @pointerdown=${this.pointer} @pointermove=${this.pointer} @pointerup=${this.pointer}
         @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${this.key}>
-        <div class="state">${on ? `Power ${s[`${id}Power`].toFixed(1)}` : 'Off · raise Power'}
+        <div class="state">${on ? `Power ${s[`${id}Power`].toFixed(1)}` : 'Power off'}
           <span>${cone === 180 ? 'All directions' : `Half-angle ${degrees(cone)}`}</span></div>
         <div class="pads">${this.plan()}${this.dial('height', 'Y')}
           <div class="aim">${this.dial('bearing', 'Azimuth')}${this.dial('tilt', 'Tilt')}</div>
@@ -220,7 +223,6 @@ class LightPlacement extends LitElement {
         <div id="coords">${(['X', 'Z', 'Y'] as const).map(part => html`<span>${part} ${metres(s[`${id}${part}`])}</span>`)}</div>
         ${this.response()}
       </div>
-      <small>Drag or use arrows. +Z points to the viewing bank. For outages, raise response and set Failing starts in Fluorescent circuits.</small>
     `
   }
 }

@@ -25,6 +25,8 @@ const { outputFiles } = await build({
    export * from './src/sim/orbits'
    export * from './src/sim/industrial'
    export {sprayBank} from './src/ui/whitewater'
+   export {waterKeys} from './src/ui/lighting'
+   export {settingLocations} from './src/ui/setting-locations'
    export {millBank} from './src/ui/industrial'
    export {saverLayers} from './src/ui/saver-layers'
    export {saverPrograms,saverResets} from './src/sim/saver-programs'
@@ -92,7 +94,10 @@ for (const [bank, dials, pack, size] of [
       const keys = Object.keys(dials.controls)
       const legacy = { ...defaults }
       for (const key of keys) {
-        assert.ok(fields.includes(key), key)
+        if (bank === m.sprayBank && m.waterKeys.includes(key)) {
+          assert.ok(!fields.includes(key), 'Beamz is the sole editor for ' + key)
+          assert.ok(m.settingLocations['Apps › Beamz'].split(' ').includes(key), key)
+        } else assert.ok(fields.includes(key), key)
         const [, lo, hi, step] = controls[key]
         assert.ok(defaults[key] >= lo && defaults[key] <= hi && step > 0, key)
         assert.ok(dials.advice[key].length > 24, key)

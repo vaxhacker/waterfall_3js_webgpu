@@ -65,6 +65,17 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   let soft=0.5*sharp+0.25*(sampleHDR(uv-shift/2.)+sampleHDR(uv+shift/2.));
   return select(soft,sharp,luma(soft)<lo || luma(soft)>hi);
 }
+fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
+  let distance=length(delta);
+  if(distance>=1.45){return 0.;}
+  var rays=0.;
+  for(var i=0;i<32;i++){
+    let k=(f32(i)+jitter)/32.;
+    let coord=uv+delta*k*0.79;
+    rays+=smoothstep(0.9974,0.99999,sampleZ(coord))*(1.-k);
+  }
+  return rays*exp(-distance*2.48)*0.0625;
+}
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
   var light=vec3f(0.);
@@ -83,20 +94,29 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
       light+=hot;
     }
   }
-  let toSun=g.screen.zw-uv;
   var rays=0.;
   var jitter=0.;
-  if(g.optics.z+g.beams.x>0.){jitter=noise(uv*g.screen.xy*.25);}
-  if(g.optics.z>0. && length(toSun)<1.45){
-    for(var i=0;i<32;i++){
-      let k=(f32(i)+jitter)/32.;
-      let coord=uv+toSun*k*0.79;
-      rays+=smoothstep(0.9974,0.99999,sampleZ(coord))*(1.-k);
-    }
-  }
+  if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
+  if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
   if(!local){light*=g.optics.y+vec3f(.39,.061,.016)*g.emulsion.z;}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
-  return vec4f(light,rays*exp(-length(toSun)*2.48)*0.0625);
+  // One shared glow pass. Project the same infinite direction used to
+  // draw the lunar disc, including the offset for each Photo subframe.
+  if(g.bounce.z>0.){
+    let axis=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
+    let clip=g.vp*vec4f(axis,0.);
+    if(clip.w>0.0001){
+      let center=filmUV(clip.xy/clip.w*vec2f(.5,-.5)+.5);
+      // Angular gaps in the scattered light. Work in disc-relative
+      // coordinates so texture does not slide as the Moon travels.
+      let delta=(center-uv)*vec2f(g.screen.x/g.screen.y,1.);
+      let radial=delta/max(.001,length(delta));
+      let gaps=noise(vec2f(125.,270.)+radial*6.2)*.65+noise(vec2f(175.,214.)+radial*13.5)*.35;
+      let density=mix(.58,.16+1.05*gaps*gaps,smoothstep(.04,.2,length(delta)));
+      light+=satelliteTint(g.moon)*g.bounce.z*density*shaftField(uv,center-uv,jitter);
+    }
+  }
+  return vec4f(light,rays);
 }
 // Six hue anchors and a neutral axis. Each chromatic sample is a
 // nonnegative combination of one primary, one secondary and grey.
@@ -555,14 +575,14 @@ fn sampleObjective(film:vec2f)->vec3f{
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
-  if(g.optics.y+g.emulsion.z+g.beams.x+g.optics.z>0.){
+  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
     var b=vec4f(0.);
     for(var j=-1;j<=1;j++){
       for(var i=-1;i<=1;i++){
         b+=textureSampleLevel(glow,linear,passUV(clamp(uv+vec2f(f32(i),f32(j))*0.003,vec2f(0.008),vec2f(0.992))),0.)/9.;
       }
     }
-    if(g.optics.y+g.emulsion.z+g.beams.x>0.){c+=b.rgb;}
+    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}

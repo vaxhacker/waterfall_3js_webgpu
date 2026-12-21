@@ -183,7 +183,17 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
   const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
   const gpu = create([])
-  const device = await (await gpu.requestAdapter()).requestDevice()
+  const adapter = await gpu.requestAdapter()
+  assert.ok(adapter)
+  const device = await adapter.requestDevice()
+  // The asynchronous worker and the grid share an adapter in this test.
+  // Keep resources alive through the final readback, then close them in
+  // dependency order before the Node worker exits.
+  const resources = []
+  const track = resource => {
+    resources.push(resource)
+    return resource
+  }
   const ctx = setup(trickle)
   const { renderer, s, sim } = ctx
   const usage = globalThis.GPUBufferUsage, stages = globalThis.GPUShaderStage
@@ -207,10 +217,10 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
     })
     const span = m.sheetGrid(s) + 1
     const size = 2 * span ** 2 * 16
-    const uniform = device.createBuffer({ size: frame.byteLength, usage: B.UNIFORM | B.COPY_DST })
-    const pts = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
-    const readback = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
-    const texture = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+    const uniform = track(device.createBuffer({ size: frame.byteLength, usage: B.UNIFORM | B.COPY_DST }))
+    const pts = track(device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC }))
+    const readback = track(device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST }))
+    const texture = track(device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST }))
     let seed = 31
     const noise = Uint8Array.from({ length: 512 * 512 * 4 }, () => {
       seed = Math.imul(seed, 1664525) + 1013904223
@@ -280,11 +290,11 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
     // Read the actual grid under each second plunge. The lower spring
     // also feeds the left pool, so compare against the free-flight grid.
     Object.assign(globalThis, { GPUBufferUsage: B, GPUShaderStage: globals.GPUShaderStage })
-    const bed = device.createBuffer({ size: terrain.heights.byteLength, usage: B.STORAGE | B.COPY_DST })
+    const bed = track(device.createBuffer({ size: terrain.heights.byteLength, usage: B.STORAGE | B.COPY_DST }))
     device.queue.writeBuffer(bed, 0, terrain.heights)
-    const grid = new m.WaveGrid(device, 256, bed)
+    const grid = track(new m.WaveGrid(device, 256, bed))
     const bytes = 256 * 256 * 16
-    const buffer = device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST })
+    const buffer = track(device.createBuffer({ size: bytes, usage: B.MAP_READ | B.COPY_DST }))
     async function waves(landing) {
       const cmd = device.createCommandEncoder()
       grid.clear(cmd)
@@ -314,7 +324,14 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
   } finally {
     Object.assign(globalThis, { GPUBufferUsage: usage, GPUShaderStage: stages })
     cleanup(ctx)
-    device.destroy()
+    try {
+      await device.queue.onSubmittedWorkDone()
+    } finally {
+      for (const resource of resources.reverse()) resource.destroy()
+      const lost = device.lost
+      device.destroy()
+      await lost
+    }
   }
 })
 

@@ -2,6 +2,8 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](STUDIO-MAP.md) · [Picture controls](GUIDE.md#controls)
 
+**To remove the tunnel or mirrored folds**, switch off **FX** in [SCENE.EXE](reviews/LIGHT-21.md#sceneexe). For a complex field of colored lines or glassy refraction, switch off **Orbit** in [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter). The surface ridges have their own strength control.
+
 **To remove the flying toasters**, open **Apps → Screensavers** and move the power switch to **Off**. The flying objects disappear. Turn it back on and your edits return.
 
 **To clear video damage**, open **Apps → Glitch & Bash** and switch **Distortion** off. For scan lines, blocks or a restricted palette, switch **Filter** off in [PHiLTER](PHILTER.md). Each device remembers its settings.

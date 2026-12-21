@@ -1,0 +1,37 @@
+:host { display: grid; min-width: 0; }
+figure {
+  margin: 0;
+  display: grid;
+  align-content: center;
+  background: #05070e;
+  border-radius: var(--monitor-radius, 9px);
+  border: 1px solid #090912;
+  box-shadow: inset 0 0 0 1px #ffffff42, 0 1px 0 #fff4;
+  padding: 6px 6px 2px;
+  overflow: hidden;
+}
+.glass {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #070917;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+  border-radius: calc(var(--monitor-radius, 9px) * .7);
+  user-select: none;
+}
+.glass:active { cursor: grabbing; }
+.glass:focus-visible { outline: 2px solid var(--aqua, white); outline-offset: 1px; }
+canvas { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
+figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  color: #daf6ff;
+  padding: 4px 5px;
+  font: 550 11px/1.4 ui-monospace, monospace;
+}
+strong { color: var(--aqua); }
