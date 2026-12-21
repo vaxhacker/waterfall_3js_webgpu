@@ -230,3 +230,14 @@ export class SimulationFolder extends SimulationPanel {
   }
 }
 customElements.define('simulation-folder', SimulationFolder)
+
+export type PlacedPiece = Readonly<{ place: SimulationPlace; folder: string }>
+/** What there is to open, by place and in the panel's order. Untitled pieces
+ * of a place share one empty folder name. Sound lends its two halves to the
+ * windows they lead to. */
+export const simulationPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
+  ...(['Fluid', 'World', 'Motion', 'Render'] as const).map((place): [string, PlacedPiece[]] =>
+    [place, [...new Set(SimulationPanel.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
+  ['Input', [{ place: 'Sound', folder: 'input' }]],
+  ['Mixer', [{ place: 'Sound', folder: 'mixer' }]],
+])
