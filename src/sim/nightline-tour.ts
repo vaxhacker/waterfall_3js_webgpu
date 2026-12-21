@@ -1239,6 +1239,7 @@ export const cues: ReelCue[] = [
       frameYaw: 8,
       frameRadius: 12.5,
       fov: 58,
+      lampReach: 10,
       divisionB: 4,
       divisionC: 4,
       audioDidgeridoo: 0,
