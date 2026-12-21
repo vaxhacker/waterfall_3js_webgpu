@@ -91,7 +91,7 @@ export async function checkStudioWindows(page) {
   assert.equal(await fader.inputValue(), '50')
   await trigger.click()
   await region.waitFor({ state: 'detached' })
-  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'mixer', 'input'])
+  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'watershed', 'mixer', 'input'])
   await button('Mixer').click()
   const desk = page.locator('studio-window#mixer')
   const consoleRow = desk.locator('.console:has(> .channels)')
