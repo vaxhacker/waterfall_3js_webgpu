@@ -6,7 +6,7 @@ With playback and audio running, raise **Level**. **Moon on water** puts seven k
 
 Tap a string or sweep across several strings. Hold Shift to soften the attack. Use the arrow keys, Home or End to move, then Space or Enter to pluck. **By hand** rests every automatic part. Keep **Koto Mix** above zero to hear your own notes.
 
-The koto uses thirteen bridges. The first and fifth strings share a pitch. At a root of 98 Hz, **Hira-jōshi** starts on D4, drops to G3 on the second string and rises to A5. The four settings use equal-tempered steps relative to the second string. The first two draw on the [koto tuning described at San José State](https://www.sjsu.edu/ihouse/news/S19Newsletter.pdf#page=12) and [Berklee’s pentatonic examples](https://blogs.berklee.edu/2021/04/string-theory-by-robin-stone/).
+All thirteen strings can ring together. Repeating a string damps its previous note. The first and fifth strings share a pitch and ring independently. At a root of 98 Hz, **Hira-jōshi** starts on D4, drops to G3 on the second string and rises to A5. The four settings use equal-tempered steps relative to the second string. The first two draw on the [koto tuning described at San José State](https://www.sjsu.edu/ihouse/news/S19Newsletter.pdf#page=12) and [Berklee’s pentatonic examples](https://blogs.berklee.edu/2021/04/string-theory-by-robin-stone/).
 
 | Tuning | Semitones |
 | --- | --- |
@@ -30,9 +30,25 @@ The traditional trio appears in [Highlighting Japan’s interview about Japanese
 
 | Part | Listen for |
 | --- | --- |
-| [Koto](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/644) | The pluck brightens the attack, upper harmonics fade quickly and Pressure lifts the pitch before it settles. |
-| [Shamisen](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/646) | Bachi sharpens the pick attack. Sawari brings out a short buzz, especially on low pitches. |
-| [Shakuhachi](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/2368) | Air adds turbulence at the blowing edge. Vibrato grows during long notes. |
-| [Shime-daiko](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/1258) | Tension raises the drumhead resonance. Rim emphasizes the wooden crack. |
+| [Koto](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/644) | A short nail impact leads the ringing board. Try a soft stroke, then a firm one with Pressure up for a larger bend. |
+| [Shamisen](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/646) | Bachi brings out the tap against the skin. Sawari adds a buzz that lingers on the lowest string. Accented stopped notes slide into pitch. |
+| [Shakuhachi](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/2368) | Air arrives before the pitched tone and trails it. Vibrato moves pitch, level and upper harmonics together. |
+| [Shime-daiko](https://omeka-s.grinnell.edu/s/MusicalInstruments/item/1258) | Tension raises the paired head resonances. The short wooden crack stays in place as you tune the heads. |
 
 The [Met’s survey of Japanese writing boxes](https://www.metmuseum.org/essays/japanese-writing-boxes) informed the lacquer, gold powder and mother-of-pearl treatment. The cranes, plum branch, landscape and wood grain are original procedural drawings.
+
+## Comparing the sound
+
+Pro Musica Nipponia’s guides to [koto](https://www.promusica.or.jp/english/koto.html), [shamisen](https://www.promusica.or.jp/english/shamisen.html) and [shakuhachi](https://www.promusica.or.jp/english/shakuhachi.html) informed the gestures. Their examples for Minoru Miki’s *Composing for Japanese Instruments* provided the recording references below. The instrument generates every sound locally.
+
+The table compares brightness using the power-weighted center of a Hann-windowed spectrum 30–145 ms after each strike. Chrome rendered one isolated accent per part at 48 kHz with default tone controls and Humanize off. Both signals were analyzed in mono at 24 kHz. Times locate the attacks in the University of Rochester Press examples.
+
+| Part and recording | Root or tension | Earlier model | Revised model | Recording |
+| --- | --- | ---: | ---: | ---: |
+| [Koto 3.6](https://urresearch.rochester.edu/institutionalPublicationPublicView.action?institutionalItemId=29597) at 13.232 s | 110 Hz | 301 Hz | 1,158 Hz | 1,263 Hz |
+| [Shamisen 2.23](https://urresearch.rochester.edu/institutionalPublicationPublicView.action?institutionalItemId=29592) at 7.990 s | 124 Hz | 457 Hz | 1,160 Hz | 1,147 Hz |
+| [Shime-daiko 4.21](https://urresearch.rochester.edu/institutionalPublicationPublicView.action?institutionalItemId=29599) at 7.950 s | 45% | 327 Hz | 478 Hz | 501 Hz |
+
+[Shakuhachi example 1.29](https://urresearch.rochester.edu/institutionalPublicationPublicView.action?institutionalItemId=29587) shows pitch oscillations near 5.9 Hz at 76–78 s and 5.2 Hz at 84–87 s. For a held 294 Hz tone, the model’s vibrato rate changed from 4.4 to 5.7 Hz. The second harmonic now swells as the pitch rises. These comparisons describe particular notes. They cannot establish how convincing the instrument sounds in a room or through phone speakers.
+
+All thirteen presets stayed within 0.6 LU of their previous integrated loudness in stereo. The highest true peak was −3.1 dBTP. FFmpeg measured one cycle per preset at 48 kHz, Level 100%, root 110 Hz, 96 BPM and 12% swing, with a thirteen-string sweep for **By hand**. Across seven local Chrome trials, the median time to render 15.2 seconds of **Moon on water** offline rose from 175 to 286 ms.

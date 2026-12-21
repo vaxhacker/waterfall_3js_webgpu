@@ -445,7 +445,7 @@ export const miniatures = [
       tintWaterLightness: 59,
       tintWaterAmount: 51,
       audioReverse: 87,
-      audioReverb: 46,
+      audioTapeBLevel: 2.4,
       audioBellWidth: 36,
       audioDrift: 32,
       audioPulse: 9,

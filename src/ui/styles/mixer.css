@@ -1,130 +1,211 @@
 :host {
-  --strip: 112px;
   --gutter: 6px;
-  display:grid;
-  min-width:0;
-  gap:var(--gutter);
-  grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto auto auto minmax(0,1fr);
+  display: grid;
+  min-width: 0;
+  gap: var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  container-type: inline-size;
 }
+
+/* Reserve a fixed mapping area. Focusing a longer parameter or showing
+   Undo must never move the console under a gesture. */
 header {
-  display:flex;
-  align-items:start;
-  gap:9px;
-  min-width:0;
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto 350px;
+  gap: 4px 9px;
+  min-width: 0;
 }
-preset-picker {
-  flex:1 1 420px;
+.strip-tools { display: flex; gap: 7px; margin-left: auto; }
+.actions, .rack, .routing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.strip-tools {display:flex; gap:7px;margin-left:auto;}
-.actions,.rack,.routing {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:6px;
-}
-.actions { flex:0 1 auto; }
+.actions, .routing { justify-content: flex-end; }
 .routing {
-  justify-content:flex-end;
-  max-width:46%;
-  margin-left:auto;
-  min-height:32px;
-  color:var(--ui-muted);
-  font-size:var(--ui-detail);
+  min-width: 0;
+  min-height: 32px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  line-height: 1.2;
+  text-align: right;
+}
+.routing span { text-wrap: balance; }
+.routing parameter-routes {
+  --aqua: #87edcd;
+  --desk-mid: #cdd1cc;
+  --desk-field-bg: #202424;
+  --desk-field-ink: #f2f3eb;
+  --silver-ink: #f2f3eb;
+  --desk-style: dark;
+  flex: none;
+  background: #202424;
+  box-shadow: inset 0 1px 2px #0008, 0 1px #fff3;
+  border-radius: 3px;
+  padding: 4px 5px;
 }
 button {
-  min-height:32px;
-  padding:4px 9px;
-  border:var(--ui-stroke);
-  font-size:var(--ui-label);
-  border-radius:var(--ui-radius);
+  min-height: 32px;
+  padding: 4px 9px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+  border-radius: var(--ui-radius);
 }
-button:disabled { opacity:.48; cursor:default; }
-button.solo:enabled { color:#ffd474; }
-button:enabled:hover {border-color:var(--aqua);}
+button:disabled { opacity: .55; cursor: default; }
+button.solo:enabled { color: var(--desk-face, #ffd474); }
+button:enabled:hover { border-color: var(--aqua); }
+
+/* Size the visible bank in whole strips. The same width is used for all
+   inputs, either return and the pinned Master, including on phones. */
 .console {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) var(--strip);
-  align-items:start;
-  gap:9px;
+  --count: 2;
+  --cheek: 8px;
+  --strip: calc((100cqw - 2 * var(--cheek)) / var(--count));
+  --echo: #75d4a1;
+  --reverb: #76bde9;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--strip);
+  align-items: start;
+  padding: 5px var(--cheek) 7px;
+  border-radius: 4px;
+  background: linear-gradient(#554940, #191715 5px, #171413 98%, #392f2a 98.5%, #1a1715);
+  box-shadow: 0 1px #ffffff42 inset, 0 2px 4px #0008;
 }
-.channels,.generators,.editor {
-  overscroll-behavior:contain;
-  scrollbar-width:thin;
-  scrollbar-color:var(--ui-muted) transparent;
-  min-width:0;
+.console::before, .console::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--cheek);
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, #161412 0 1px, #968675 1.5px, #453731 2px, #180b07 2.5px, transparent 3px) center top 6px / 6px 6px no-repeat,
+    radial-gradient(circle, #161412 0 1px, #968675 1.5px, #453731 2px, #180b07 2.5px, transparent 3px) center bottom 6px / 6px 6px no-repeat,
+    repeating-linear-gradient(96deg, #ffdfb311 0 1px, #220e0422 1px 3px, transparent 3px 6px),
+    linear-gradient(90deg, #3b2116, #985036 25%, #6b3424 75%, #2a1812);
+  box-shadow: inset 1px 1px #ffbf853a, inset -1px -2px #160d0999;
+}
+.console::before { left: 0; }
+.console::after { right: 0; }
+.channels, .generators, .editor {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+  min-width: 0;
 }
 .channels, .generators {
-  display:grid;
-  grid-auto-flow:column;
-  grid-auto-columns:var(--strip);
-  justify-content:start;
-  align-items:start;
-  overflow:auto hidden;
-  scroll-snap-type:x proximity;
-  gap:3px;
-  padding-bottom:2px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--strip);
+  justify-content: start;
+  align-items: start;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #c5b9a3 #181715;
 }
-/* Keep both return meters beside the sending strip whenever four
-   complete source strips and the three output strips fit together. */
-@container (width >= 826px) {
+@container (width >= 340px) { .console { --count: 3; } }
+@container (width >= 456px) { .console { --count: 4; } }
+@container (width >= 566px) { .console { --count: 5; } }
+@container (width >= 676px) { .console { --count: 6; } }
+/* Keep the returns pinned whenever four inputs fit alongside them. */
+@container (width >= 786px) {
+  .console { --count: 7; }
   .channels {
     grid-template-columns: minmax(0, 1fr) repeat(2, var(--strip));
     overflow: visible;
-    padding-bottom: 0;
   }
 }
-@container (width < 826px) {
-  .generators { display: contents; }
-}
+@container (width < 786px) { .generators { display: contents; } }
+@container (width >= 896px) { .console { --count: 8; } }
+@container (width >= 1006px) { .console { --count: 9; } }
+
 .output {
-  color:var(--ui-muted);
-  display:grid;
-  place-items:center;
-  gap:6px;
-  font-variant-numeric:tabular-nums;
-  font-size:12px;
-  line-height:1.3;
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  color: #f2e1c4;
+  font: 12px/1.2 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 .output strong {
-  color:var(--desk-ink,inherit);
-  font-weight:600;
-  font-size:22px;
+  display: block;
+  padding: 3px 9px;
+  border: 2px solid #141413;
+  border-radius: 2px;
+  background: linear-gradient(154deg, #433027, #211917 44%);
+  box-shadow: inset 1px 2px 3px #000d, 0 1px #fff3;
+  color: #ffb66d;
+  text-shadow: 0 0 5px #f8692466;
+  font: bold 24px/1.1 ui-monospace, monospace;
 }
-.output small {display:block;font-size:11px;letter-spacing:.06em;}
-.rack {gap:16px;border-top:var(--ui-stroke);padding-top:var(--gutter);}
-.rack strong {font-size:15px;}
-.rack span {color:var(--ui-muted);font-size:var(--ui-label);}
-rack-device + rack-device {margin-block-start:12px;}
+.output small { color: inherit; display: block; font: 11px/1.2 Arial, sans-serif; letter-spacing: .06em; }
 
+.rack { flex-wrap: wrap; gap: 16px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
+.rack strong { font-size: 15px; }
+.rack span { color: var(--ui-muted); font-size: var(--ui-label); }
+rack-device + rack-device { margin-block-start: 12px; }
 .editor {
-  min-height:0;
-  overflow-anchor:none;
-  scrollbar-gutter:stable;
-  overflow:auto;
-  padding:2px 6px 8px 2px;
-  container-type:inline-size;
+  /* A device can have absolutely positioned accessibility text. Keep
+     its bounds inside this scroller when jumping to the next device. */
+  position: relative;
+  min-height: 0;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  overflow: auto;
+  padding: 2px 6px 8px 2px;
+  container-type: inline-size;
 }
-/* Focusing a fader changes the mapping label during pointerdown. Never
-   move a strip under the pointer when a longer name needs more room. */
-.routing {flex-wrap:nowrap;min-width:0;}
-.routing span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.routing parameter-routes {flex:none;}
-@container (width < 880px) {
-  header {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;}
-  .actions {justify-content:flex-end;gap:4px;}
-  .actions button {padding:4px 6px;font-size:12px;}
-  .routing {max-width:100%;}
+@container (width < 1080px) {
+  header { grid-template-columns: minmax(0, 1fr) auto 319px; }
+  .actions { gap: 4px; }
+  .actions button { padding: 4px 6px; font-size: 12px; }
+}
+@container (width < 1016px) {
+  header { grid-template-columns: minmax(0, 1fr) 345px; }
+  preset-picker { grid-row: 1 / span 2; }
 }
 @container (width < 710px) {
-  .rack {gap:6px;}
-  .strip-tools {gap:4px;}
-  .strip-tools button {font-size:12px;}
+  .rack { gap: 6px; }
+  .strip-tools { gap: 4px; }
+  .strip-tools button { font-size: 12px; }
+}
+@container (width < 610px) {
+  header { grid-template-columns: minmax(0, 1fr); }
+  preset-picker { grid-row: auto; }
 }
 @container (width < 480px) {
-  .rack span {display:none;}
+  .rack span { display: none; }
+}
+@container (width < 320px) {
+  .routing { font-size: 11px; gap: 3px; }
+  .actions button { font-size: 11px; padding-inline: 4px; }
+}
+@media (790px <= height <= 850px) and (min-width: 740px) {
+  :host { --gutter: 3px; }
+  .console { padding-block: 3px 4px; }
 }
 @media (height < 790px), (width < 740px) {
-  :host {grid-template-rows:auto;gap:6px;}
-  .editor {max-height:max(340px,76dvh);overscroll-behavior-y:auto;}
+  :host { grid-template-rows: auto; }
+  .editor { max-height: max(340px, 76dvh); overscroll-behavior-y: auto; }
+}
+@supports selector(::-webkit-scrollbar) {
+  .channels, .generators { scrollbar-width: auto; scrollbar-color: auto; }
+  :is(.channels, .generators)::-webkit-scrollbar { height: 10px; }
+  :is(.channels, .generators)::-webkit-scrollbar-track { background: #191716; }
+  :is(.channels, .generators)::-webkit-scrollbar-thumb {
+    background: linear-gradient(#958d80, #7a7060);
+    border: 2px solid #191716;
+    border-radius: 4px;
+  }
+  :is(.channels, .generators)::-webkit-scrollbar-thumb:hover { background: #ece0c3; }
+}
+
+/* A short window can otherwise leave only the top edge of a plot below
+   the console. Let the outer mixer scroll enough to show a complete graph. */
+@media (height >= 790px) and (width >= 740px) {
+  :host { overflow-y: auto; scrollbar-width: thin; }
+  .editor { min-height: 224px; overscroll-behavior-y: auto; }
+  .editor:has(eq-studio[expanded]) { min-height: calc(clamp(260px, 37vh, 410px) + 112px); }
 }

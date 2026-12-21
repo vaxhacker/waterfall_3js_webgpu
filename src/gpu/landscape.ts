@@ -11,6 +11,7 @@ import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
 import { station } from './station'
+import { insetRelief } from './reliefs'
 import { terraceArchitecture } from './terraces'
 import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
@@ -765,6 +766,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     for (const side of [-1, 1]) {
       const x = -0.72 + side * 6.04
       course(x, -4.15, 1.06, 1.12, -s.depth - 0.1, 4.63, 0.88)
+      if (side === 1) {
+        // Follow the marker's sloping face as the depth of the pool changes.
+        insetRelief(tri, 'ship', (u, v, d) => {
+          const y = 4.04 + v
+          const taper = 1 - 0.12 * ((y + s.depth + 0.1) / (4.73 + s.depth))
+          return [x + u, y, -4.15 + 1.12 * taper + d]
+        })
+      }
       course(x, -4.15, 0.96, 1.03, 4.63, 4.94, 1.07, carving)
       course(x, -4.15, 0.67, 0.67, 4.94, 5.21, 0.92)
       course(x, -4.15, 0.42, 0.42, 5.21, 8.06, 0.67, carving)
@@ -852,6 +861,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
             course(x + edge * 0.557, mid + i * 0.36, 0.067, 0.078, y + 0.675, y + 0.819)
         }
         if (j === 2) course(x, mid + half, 0.25, 0.027, y + 0.55, y + 0.765, 1, carving)
+        if (j === 2 && side === 1)
+          insetRelief(tri, 'cornice', (u, v, d) => [x + u, y + 0.66 + v, mid + half + d])
       }
       // Individual sunken treads rise out of the water to each colonnade.
       for (let j = 0; j < 5; j++) {

@@ -49,9 +49,7 @@ export class MaterialEdit extends SettingsPanel {
       : this.full ? 'Restore levels and corrections on this material only.' : 'Restore brightness, saturation and hue for this material only.'
     const mask = hasGradeMask(s)
     const restriction = materialRestriction(s,z,this.height)
-    const blocked = !this.full && (!!restriction || !blend)
-    const hint = !blend ? 'Material mix is zero. Raise it to see changes.' :
-      restriction ?? 'Brightness, saturation and hue affect only this material.'
+    const blocked = !!block || !!restriction || !blend
     return html`
     <header>
       <strong>${name}${original ? html`<span> · ${this.endpoint ? 'Scene '+this.endpoint : 'entire scene'}${this.coverage !== undefined && this.coverage<.95 ? ' · '+Math.round(100*this.coverage)+'% here':''}</span>` : nothing}</strong>
@@ -60,7 +58,7 @@ export class MaterialEdit extends SettingsPanel {
         aria-description=${description} data-tip=${description}
         @click=${() => this.tune(undo)}>${original?'Restore':'Reset'}</button>
     </header>
-    ${this.full ? html`<small class="guidance" role="status">${hint}</small>`
+    ${this.full ? nothing
       : restriction ? html`<small role="status">${restriction}</small>` : original && !this.showLevel && !mask && weight===100 ? nothing : html`<small>${
       !blend
         ? 'Material mix is zero. Raise it to see adjustments.'

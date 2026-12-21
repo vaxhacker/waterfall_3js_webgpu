@@ -82,7 +82,7 @@ export class ChoirStudio extends InstrumentPanel {
     if (!s.audioChoir) return 'Raise Breath choir'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixChoirDry <= -60)
-      return Math.max(s.audioMixChoirRoom, s.audioMixChoirTapeA, s.audioMixChoirTapeB) <= -60
+      return Math.max(s.audioMixChoirTapeA, s.audioMixChoirTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     return ''
   }

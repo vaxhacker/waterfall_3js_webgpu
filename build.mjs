@@ -3,7 +3,7 @@ import { litStyles } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
 if (test) checkTestSelection(process.argv.slice(2))
@@ -99,6 +99,13 @@ if (balanceTest) {
       }),
     ),
   )
+  const museum = Object.fromEntries(
+    await Promise.all((await readdir('public/museum')).sort().map(async (name) => {
+      const file = `museum/${name}`
+      const jpeg = await readFile(`public/${file}`)
+      return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
+    })),
+  )
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
   const release = createHash('sha256')
@@ -107,6 +114,7 @@ if (balanceTest) {
     .update(workerName)
     .update(script)
     .update(JSON.stringify(audio))
+    .update(JSON.stringify(museum))
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
     .update(await readFile('public/intro.webm'))
@@ -130,7 +138,7 @@ if (balanceTest) {
     html.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script><script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script><script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
@@ -145,6 +153,7 @@ if (balanceTest) {
       'THIRD-PARTY-NOTICES.txt',
       workerName,
       ...Object.keys(audio),
+      ...Object.keys(museum),
       ...outputs,
     ]),
   )

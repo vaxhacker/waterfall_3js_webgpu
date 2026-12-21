@@ -36,6 +36,7 @@ import './neon.test.mjs'
 import './render-13.test.mjs'
 import './hemp.test.mjs'
 import './color.test.mjs'
+import './color-evidence.test.mjs'
 import './print-curve.test.mjs'
 import './paint-cycle.test.mjs'
 import './break-score.test.mjs'
@@ -62,6 +63,7 @@ import './mushikago.test.mjs'
 import './field-monitor.test.mjs'
 import './bash.test.mjs'
 import './terraces.test.mjs'
+import './reliefs.test.mjs'
 import './forge.test.mjs'
 import './places.test.mjs'
 import './scene-search.test.mjs'
@@ -345,7 +347,7 @@ test('Nothing but Rings places a single water tap on the first skip of each grou
 test('Fire, wildlife and bell controls accept LFO and detector edits and survive scene validation', () => {
   for (const key of [
     'audioFlame', 'audioTimber', 'audioEmbers', 'audioFireRate', 'audioFireWidth',
-    'audioMixFireDry', 'audioMixFireRoom', 'audioMixFirePan', 'audioBirdsong', 'audioCrickets', 'audioBellWidth',
+    'audioMixFireDry', 'audioMixFireTapeB', 'audioMixFirePan', 'audioBirdsong', 'audioCrickets', 'audioBellWidth',
   ]) {
     assert.ok(assignable(key), key)
     const [, lo, hi] = controls[key]

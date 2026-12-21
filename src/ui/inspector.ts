@@ -11,6 +11,7 @@ import './branch-score'
 import { withLiquid } from '../sim/settings'
 import { beamRecipes, lensRecipes } from '../sim/illumination'
 import { whirlRecipes } from '../sim/whirlpool'
+import { reliefCredit } from '../sim/reliefs'
 import { terraceBank } from './terraces'
 import { planetariumBank } from './planetarium'
 import { foundryBank } from './foundry'
@@ -79,7 +80,7 @@ const tabHelp = {
   Motion: 'Choose a camera path and animate the wind, leaves and waves.',
   LFO: 'Use a low-frequency oscillator to move a slider in a repeating pattern. Connect it with the wave button.',
   Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
-  Render: 'Adjust materials, the lens, quality and window styling. Find film and video processing in Apps.',
+  Render: 'Adjust materials, the lens, and quality. Find themes and tooltips in UI Settings.',
 }
 const oilBase = { liquid: 'Oil' } as const
 const pageSize = 20
@@ -361,7 +362,11 @@ export class FlowInspector extends SettingsPanel {
         ${!['Gorge', 'Orbit'].includes(this.settings.space) ? this.sliders('warp') : ''}
         ${this.sliders('gravity', 'wind')}
         ${this.group('Industrial surfaces', () => html`<parameter-bank .bank=${millBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Landmarks', () => this.sliders('monumentHeight', 'monumentSpacing', 'tiers', 'courseHeight', 'ruinWear', 'monumentGold', 'caveHeight'))}
+        ${this.group('Landmarks', () => html`
+          ${this.sliders('monumentHeight', 'monumentSpacing', 'tiers', 'courseHeight', 'ruinWear', 'monumentGold', 'caveHeight')}
+          ${this.sliders('museumRelief', 'museumPatina', 'museumRake')}
+          <small>${reliefCredit(this.settings) || 'Museum reliefs fit the Roof comb temple, Corbelled gateway, Ballcourt walls, Ancient ruins and Pyramids.'}</small>
+        `)}
         ${this.group('Cloud Terraces', () => html`<parameter-bank .bank=${terraceBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Planetarium', () => html`${this.settings.orreryEnabled ? this.orreryLink() : ''}<parameter-bank .bank=${planetariumBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Neon Runoff', () => html`<parameter-bank .bank=${foundryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
@@ -455,19 +460,6 @@ export class FlowInspector extends SettingsPanel {
       )}
       ${this.group('Translucency & glow', () => this.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'biolumeFalloff'))}
       ${this.group('Lens & bokeh', () => html`<lens-controls .settings=${this.settings} .pins=${this.pins}></lens-controls>`)}
-      ${this.group(
-        'Interface glass',
-        () => html`
-          ${this.control('theme')}${this.control('lettering')}
-          ${this.sliders('glassOpacity', 'glassBlur', 'glassTint', 'accentHue', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}
-          <settings-details heading="Classic desktop effects">
-            <small>Choose a desktop theme above. The window era sets the title bars and controls.</small>
-            ${this.sliders('desktopRelief', 'desktopStripe', 'desktopOpen', 'desktopShade')}
-          </settings-details>
-          <strong>Tooltips</strong>
-          ${this.sliders('tipDelay', 'tipOpacity', 'tipSize', 'tipWidth')}
-        `,
-      )}
       ${this.control('hdr')}${this.settings.hdr ? this.sliders('highlights') : ''} ${this.control('size')}
       ${['8K', '16K'].includes(this.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : ''}
       ${this.control('quality')}

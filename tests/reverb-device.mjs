@@ -16,7 +16,7 @@ export async function checkReverbDevice(page) {
     device.writes = []
     device.signals = []
     device.settings = { ...defaults, region: 'Cavern', audioTempo: 120, audioLevel: 23,
-      audioMixFallsSolo: 1, audioMixFallsRoom: -6, audioMixFallsDry: -60, routes: { audioTail: 4 } }
+      audioMixFallsSolo: 1, audioMixFallsTapeB: -6, audioMixFallsDry: -60, routes: { audioTail: 4 } }
     const chain = { base: () => device.baseSettings ?? device.settings }
     device.addEventListener('get-chain', (event) => event.detail(chain))
     device.addEventListener('tune', ({ detail }) => {
@@ -50,7 +50,7 @@ export async function checkReverbDevice(page) {
   }
 
   try {
-    assert.match(await signal.innerText(), /1 open Room send/)
+    assert.match(await signal.innerText(), /Return B · Reverb/)
     assert.equal(await dial('Listening depth').count(), 0)
     assert.equal(await dial('Modulation rate').count(), 0)
     await inspect('audioImmersion')
@@ -76,7 +76,7 @@ export async function checkReverbDevice(page) {
       }
       assert.equal(await read('audioLevel'), 23)
       assert.equal(await read('audioTempo'), 120)
-      assert.equal(await read('audioMixFallsRoom'), -6)
+      assert.equal(await read('audioMixFallsTapeB'), -6)
       assert.deepEqual(await read('routes'), { audioTail: 4 })
     }
 
@@ -130,9 +130,11 @@ export async function checkReverbDevice(page) {
     assert.ok(await read('audioTail') > 21.125)
     await dial('Tail extension').dblclick()
     assert.equal(await read('audioTail'), 0)
-    await dial('Reverb mix').press('Home')
-    assert.match(await signal.innerText(), /Dry/)
-    await dial('Reverb mix').press('ArrowRight')
+    assert.equal(await dial('Reverb mix').count(), 0)
+    await host.evaluate(el=>{el.settings={...el.settings,audioTapeBMute:1}})
+    assert.match(await signal.innerText(), /Muted/)
+    await host.evaluate(el=>{el.settings={...el.settings,audioTapeBMute:0}})
+    assert.match(await signal.innerText(), /Reverb/)
 
     await toggle.press('Space')
     assert.equal(await read('audioArea'), 100)

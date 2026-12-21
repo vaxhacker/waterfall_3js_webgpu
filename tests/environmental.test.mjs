@@ -365,7 +365,7 @@ test('pouring real droplets can drive routes from their echoes alone amid steady
     ...areaPresets['Stone chamber'],
     flow: 16,
     audioArea: 0,
-    audioReverb: 0,
+    audioTapeBLevel: -60,
     audioPredelay: 128,
     pourHeight: 0.45,
     pourSpeed: 2.4,
@@ -445,8 +445,8 @@ test('sidechain suggestions respect signed amounts, existing routes and independ
   assert.equal(s.routes.audioLevel, undefined)
   const { sim, chain } = await connect(s)
   sim.advance(0.1, s)
-  assert.ok(modulate(s, 0, chain.value).audioReverb > s.audioReverb)
-  assert.ok(modulate(s, 0, -chain.value).audioReverb < s.audioReverb)
+  assert.ok(modulate(s, 0, chain.value).audioTapeBLevel > s.audioTapeBLevel)
+  assert.ok(modulate(s, 0, -chain.value).audioTapeBLevel < s.audioTapeBLevel)
 })
 
 test('sensor output is invariant across fixed-step frame partitions and remains bounded', async () => {

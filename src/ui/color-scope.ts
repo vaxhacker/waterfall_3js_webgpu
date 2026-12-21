@@ -23,6 +23,7 @@ export class ColorMeasurements extends LitElement {
   static override properties = {
     reader: { attribute: false },
     feed: { attribute: false },
+    picture: { type: Boolean },
     sceneKey: { attribute: false },
     reading: { state: true },
     unavailable: { state: true },
@@ -30,6 +31,7 @@ export class ColorMeasurements extends LitElement {
   }
   declare reader?: ScopeReader
   declare feed: ScopeFeed
+  declare picture?: boolean
   declare sceneKey?: string | number
   declare reading: ScopeReading | undefined
   declare private unavailable?: boolean
@@ -60,7 +62,7 @@ export class ColorMeasurements extends LitElement {
   }
   protected override updated(changes: Map<PropertyKey, unknown>) {
     if (changes.has('reading') || changes.has('feed')) this.feed.publish(this.reading)
-    if (changes.has('reader') || changes.has('frozen') || changes.has('sceneKey')) this.follow()
+    if (changes.has('reader') || changes.has('picture') || changes.has('frozen') || changes.has('sceneKey')) this.follow()
   }
 
   private follow() {
@@ -71,7 +73,7 @@ export class ColorMeasurements extends LitElement {
 
   private async sample(ticket: number) {
     try {
-      const data = document.hidden ? undefined : await this.reader?.()
+      const data = document.hidden ? undefined : await this.reader?.(this.picture)
       if (ticket !== this.ticket) return
       if (data) {
         this.unavailable = false

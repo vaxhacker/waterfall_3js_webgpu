@@ -7,6 +7,7 @@ import type { Settings } from './settings'
 type Gate = (s: Settings) => boolean | number
 type Part = readonly [active: Gate, ...strokes: Stroke[]]
 const water: Gate = s => s.audioRoar || s.audioSpray || s.audioField
+const reverb: Gate = s => s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5
 const grains: Gate = s => s.audioGrains
 const synth: Gate = s => s.audioSynth || ((s.routes.audioSynth ?? 0) & 16)
 
@@ -15,12 +16,12 @@ export const players = {
   // pool should slow its swell. Width and damping keep the same room IR.
   surge: [water, ['audioSwell', 28, 1.15], ['audioCycle', -3.5, 0.96]],
   ebb: [water, ['audioSwell', -25, 0.94], ['audioCycle', 5.4, 1.22]],
-  bubbles: [s => s.audioDrops && s.audioReverb, ['audioDrops', 18, 0.82], ['audioDiffusion', 48, 1.2]],
-  hall: [s => s.audioReverb, ['audioWidth', 41, 0.91], ['audioDamping', 3200, 1.23]],
-  distance: [s => s.audioReverb, ['audioWidth', 38, 0.94], ['audioDamping', -2900, 1.19]],
+  bubbles: [s => s.audioDrops && reverb(s), ['audioDrops', 18, 0.82], ['audioDiffusion', 48, 1.2]],
+  hall: [reverb, ['audioWidth', 41, 0.91], ['audioDamping', 3200, 1.23]],
+  distance: [reverb, ['audioWidth', 38, 0.94], ['audioDamping', -2900, 1.19]],
   // Keep both feedback paths at their authored settings. Only spread
   // existing trails and colour the return when a scene already uses them.
-  trails: [s => s.audioOrbit && s.audioReverb, ['audioOrbit', 17, 1.18], ['audioWidth', 34, 0.94]],
+  trails: [s => s.audioOrbit && reverb(s), ['audioOrbit', 17, 1.18], ['audioWidth', 34, 0.94]],
 
   fire: [s => s.audioFlame || s.audioTimber || s.audioEmbers,
     ['audioFireRate', 0.65, 0.93], ['audioFireWidth', 29, 1.29]],

@@ -292,7 +292,7 @@ export const idleTour: ReelScene[] = [
       audioSynthTone: 1870,
       audioSynthLength: 0.85,
       audioCalls: 0,
-      audioReverb: 37,
+      audioTapeBLevel: 0.8,
     },
     dissolve(19, 2.8),
     ['vista', 'soap', 'iridescence', 'lens'],

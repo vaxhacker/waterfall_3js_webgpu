@@ -18,7 +18,7 @@ export const bank01 = {
     audioRoar: 59, audioField: 31, audioDrops: 42, audioSwell: 29, audioSpray: 12, audioRoot: 147,
     audioTempo: 62, audioGrains: 46, audioGrainSize: 303, audioGrainRise: 14, audioGrainBurst: 76,
     audioGrainFigure: 1, audioGrainStride: 4, audioPitch: -5, audioResonance: 86, audioGrainQ: 28,
-    audioSpread: 63, audioMixGrainsRoom: 3, audioRoom: 7, audioPredelay: 39, audioReverb: 18,
+    audioSpread: 63, audioMixGrainsTapeB: -3, audioRoom: 7, audioPredelay: 39, audioTapeBLevel: -5.1,
     audioMixGrainsDry: 2.4,
   },
   'Palm Spring': {
@@ -28,7 +28,7 @@ export const bank01 = {
     sun: 32, palmHeight: 1, palmReach: 0.84, panArc: 3.6,
     audioRoar: 65, audioSpray: 18, audioDrops: 9, audioField: 49, audioCycle: 13.4, audioRoot: 131,
     audioTempo: 54, audioSteel: 68, audioSteelHits: 2, audioSteelReach: 5, audioSteelMallet: 21,
-    audioSteelRing: 2.29, audioSteelBloom: 61, audioMixSteelRoom: 4, audioSongPace: 0.87,
+    audioSteelRing: 2.29, audioSteelBloom: 61, audioMixSteelTapeB: -2, audioSongPace: 0.87,
     audioSongWidth: 57, audioMixSteelDry: 1.7, audioMixSteelPan: 12, audioCrickets: 14,
   },
   'Bamboo Downpour': {
@@ -47,8 +47,8 @@ export const bank01 = {
     zonePoolBrightness: -0.41, sun: 70, sunlight: 0.95,
     audioRoar: 73, audioSpray: 26, audioField: 66, audioDrops: 22, audioCycle: 10.7,
     audioBirdsong: 49, audioSongWidth: 93, audioSongGap: 8.7, audioNatureDistance: 36,
-    audioCricketCount: 5, audioCricketRate: 1.28, audioReverb: 21, audioWidth: 123,
-    audioMixBirdsRoom: 4, audioLowCut: 174, audioCrickets: 22, audioMixFieldMid: 1.8,
+    audioCricketCount: 5, audioCricketRate: 1.28, audioTapeBLevel: -3.8, audioWidth: 123,
+    audioMixBirdsTapeB: -2, audioLowCut: 174, audioCrickets: 22, audioMixFieldMid: 1.8,
     audioMixFieldMidHz: 1180,
   },
   'Under the Overhang': {
@@ -60,7 +60,7 @@ export const bank01 = {
     audioRing1Voice: 9, audioRing1Pulses: 1, audioRing1Rotation: 2, audioRing2Voice: 7,
     audioRing2Steps: 24, audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Level: 75,
     audioRing3Level: 0, audioPanMotion: 69, audioHumanize: 46, audioRhythmDecay: 1.5,
-    audioMixRingsRoom: 5, audioReverb: 34, audioSize: 74, audioRing1Level: 70,
+    audioMixRingsTapeB: -1, audioTapeBLevel: 0.1, audioSize: 74, audioRing1Level: 70,
     audioMixRingsDry: 1.8,
   },
   'October Narrows': {
@@ -88,7 +88,7 @@ export const bank01 = {
     fallScatter: 1.56, fallGrain: 0.51, rollWater: 0.45, normal: 57,
     audioBirdsong: 46, audioSongPitch: -2.5, audioSongPace: 0.89, audioCrickets: 29,
     audioCricketCount: 3, audioSwell: 24, audioCycle: 14.9, audioDrops: 11, audioSpray: 23,
-    audioDamping: 3840, audioMixBirdsRoom: 3, audioRoar: 64, audioMixBirdsMid: 2.2,
+    audioDamping: 3840, audioMixBirdsTapeB: -3, audioRoar: 64, audioMixBirdsMid: 2.2,
     audioMixBirdsMidHz: 590,
   },
   'Red Maple Pass': {
@@ -98,7 +98,7 @@ export const bank01 = {
     audioRoar: 68, audioField: 43, audioSpray: 22, audioGrains: 21, audioGrainSize: 157,
     audioGrainRise: 63, audioReverse: 51, audioSpread: 76, audioPitch: -10, audioBirdsong: 45,
     audioSongGap: 8.2, audioSongPitch: -2.8, audioSongWidth: 89, audioCricketRate: 1.22,
-    audioCricketPulses: 3, audioCricketCount: 5, audioCrickets: 23, audioMixGrainsRoom: -3,
+    audioCricketPulses: 3, audioCricketCount: 5, audioCrickets: 23, audioMixGrainsTapeB: -9,
     audioSwell: 29, audioCycle: 9.8,
   },
   'Silver Meadow': {
@@ -115,7 +115,7 @@ export const bank01 = {
     macawSize: 0.93, flight: 0.8, zoneSkyBrightness: -0.4,
     audioBirdsong: 13, audioMacaw: 78, audioMacawChance: 90, audioCrickets: 14, audioRoar: 66,
     audioSpray: 26, audioDrops: 12, audioRoom: 5, audioEarly: 26, audioMixBirdsDry: 3.7,
-    audioMixBirdsRoom: -3, audioNatureDistance: 34, audioField: 51,
+    audioMixBirdsTapeB: -9, audioNatureDistance: 34, audioField: 51,
   },
   'Wind Through Reeds': {
     frameX: 0.77, framePitch: 0.5, aperture: 19, grassFlex: 1.36, fallBend: -0.27,
@@ -132,11 +132,11 @@ export const bank01 = {
     audioMacaw: 74, audioMacawChance: 58, audioBirdsong: 16, audioSongGap: 12.4,
     audioSongPitch: -4.5, audioSongWidth: 51, audioCricketRate: 1.21, audioCricketCount: 3,
     audioRoar: 67, audioSpray: 20, audioField: 42, audioDrops: 8, audioRoom: 6, audioPredelay: 23,
-    audioEarly: 25, audioReverb: 21, audioMixBirdsRoom: 4, audioCrickets: 19,
+    audioEarly: 25, audioTapeBLevel: -3.8, audioMixBirdsTapeB: -2, audioCrickets: 19,
     audioNatureDistance: 34, audioSwell: 31, audioCycle: 10.4, audioMixFieldDry: 2.2,
   },
   'Ember Grotto': {
-    audioRoot: 73, audioPad: 29, audioDrift: 43, audioDetune: 4, audioMixDroneRoom: 3,
+    audioRoot: 73, audioPad: 29, audioDrift: 43, audioDetune: 4, audioMixDroneTapeB: -3,
     audioSpray: 19, audioDrops: 8, audioCycle: 10.9, audioDamping: 3290, audioTimber: 67,
     audioFireRate: 0.85, audioFireWidth: 27, audioMixFirePan: -24, audioMixFireMid: 1.6,
     audioMixFireMidHz: 790,
@@ -153,8 +153,8 @@ export const bank01 = {
   'Last Light': {
     halation: 0.38, skyPower: 0.62, bloom: 22, fallScatter: 1.28, sideJets: 0.58,
     tintShadowsHue: 214, tintShadowsAmount: 12,
-    audioChoir: 52, audioVowel: 38, audioDrift: 37, audioMixChoirRoom: 4, audioRoom: 8,
-    audioReverb: 24, audioPredelay: 43, audioDamping: 3380, audioLowCut: 135, audioRoar: 71,
+    audioChoir: 52, audioVowel: 38, audioDrift: 37, audioMixChoirTapeB: -2, audioRoom: 8,
+    audioTapeBLevel: -2.7, audioPredelay: 43, audioDamping: 3380, audioLowCut: 135, audioRoar: 71,
     audioField: 39, audioSpray: 21, audioDrops: 4, audioCrickets: 31, audioCricketCount: 3,
     audioBirdsong: 29, audioSongPace: 0.86, audioMixChoirDry: 1.7,
   },
@@ -165,13 +165,13 @@ export const bank01 = {
     audioSpiritStatic: 17, audioSpiritInterference: 56, audioSpiritWhistle: 56,
     audioSpiritWash: 44, audioNoise: 5, audioGrainRise: 83, audioSpread: 73, audioGrainBurst: 47,
     audioGrainFigure: 5, audioGrainStride: 1, audioGrainRoll: 2, audioSpray: 11, audioField: 19,
-    audioDrops: 5, audioCycle: 7.4, audioMixSpiritDry: 2.3, audioMixSpiritRoom: -3,
+    audioDrops: 5, audioCycle: 7.4, audioMixSpiritDry: 2.3, audioMixSpiritTapeB: -9,
   },
   'Night Watch': {
     frameY: 1.95, fov: 54, aperture: 31, flameSpeed: 0.68, fireCurl: 0.72, iceVeins: 0.86,
     ambient: 0.88, skyPower: 0.51,
     audioGrains: 29, audioGrainSize: 173, audioPitch: 4, audioGrainRise: 68, audioResonance: 69,
-    audioGrainQ: 35, audioRoot: 131, audioSpread: 39, audioMixGrainsPan: 32, audioMixGrainsRoom: 4,
+    audioGrainQ: 35, audioRoot: 131, audioSpread: 39, audioMixGrainsPan: 32, audioMixGrainsTapeB: -2,
     audioPredelay: 38, audioFireRate: 0.75, audioFireWidth: 18, audioEmbers: 51, audioCycle: 14.3,
     audioDrops: 7, audioRoar: 45,
   },
@@ -199,7 +199,7 @@ export const bank01 = {
     audioRoar: 52, audioSpray: 9, audioField: 21, audioDrops: 6, audioGrains: 25,
     audioGrainSize: 237, audioGrainRise: 82, audioReverse: 73, audioPitch: 3, audioSpread: 63,
     audioCutoff: 3330, audioSwell: 24, audioRoom: 15, audioEarly: 11, audioDamping: 2110,
-    audioReverb: 14,
+    audioTapeBLevel: -7.2,
   },
   'Jade Monsoon': {
     crestClarity: 0.94, airPath: 1.06, fallLace: 1.44, fallChunks: 1.41, fallShear: 1.3,
@@ -211,7 +211,7 @@ export const bank01 = {
   },
   'Ice Cathedral': {
     audioGrains: 38, audioGrainRise: 76, audioGrainQ: 27, audioSpread: 67, audioDrift: 41,
-    audioChoir: 40, audioBellWidth: 68, audioBells: 31, audioMixBellsRoom: 2, audioDamping: 4020,
+    audioChoir: 40, audioBellWidth: 68, audioBells: 31, audioMixBellsTapeB: -4, audioDamping: 4020,
   },
   'Hailstone': {
     frameX: -0.45, stars: 0.13, bloom: 23, mist: 39, sprayGrain: 0.24, toeReach: 1.58,
@@ -230,7 +230,7 @@ export const bank01 = {
     audioPad: 27, audioDrift: 19, audioDetune: 12, audioGrainRise: 11, audioGrainHold: 13,
     audioGrainSize: 272, audioPitch: -17, audioDensity: 8, audioDrops: 29, audioRoar: 76,
     audioSpray: 31, audioSwell: 53, audioMixFallsBass: -1.9, audioMixFallsBassHz: 122,
-    audioMixDroneRoom: 3, audioGrains: 32, audioField: 49, audioMixDroneMid: 2.5,
+    audioMixDroneTapeB: -3, audioGrains: 32, audioField: 49, audioMixDroneMid: 2.5,
     audioMixDroneMidHz: 245,
   },
   'Thunderhead': {
@@ -239,7 +239,7 @@ export const bank01 = {
     moonLight: 3.3,
     audioRoar: 82, audioSpray: 19, audioDrops: 16, audioGrainSize: 584, audioGrainRise: 79,
     audioReverse: 41, audioGrains: 31, audioPad: 32, audioDrift: 36, audioSwell: 56, audioRoom: 7,
-    audioReverb: 21, audioPredelay: 73, audioLowCut: 170, audioDamping: 2680, audioWidth: 116,
+    audioTapeBLevel: -3.8, audioPredelay: 73, audioLowCut: 170, audioDamping: 2680, audioWidth: 116,
     audioCycle: 10.8, audioMixDroneDry: 1.9,
   },
   'Thundersnow': {
@@ -248,7 +248,7 @@ export const bank01 = {
     audioRoot: 131, audioTempo: 58, audioGrainBurst: 53, audioGrainFigure: 3, audioGrainStride: 4,
     audioGrainRise: 85, audioResonance: 67, audioGrainQ: 32, audioSpread: 77, audioGrains: 45,
     audioPitch: -12, audioReverse: 79, audioRoar: 73, audioField: 23, audioDrops: 5,
-    audioSpray: 13, audioGrainSize: 491, audioMixGrainsRoom: 2.1,
+    audioSpray: 13, audioGrainSize: 491, audioMixGrainsTapeB: -3.9,
   },
   'Three Winters': {
     audioRoot: 98, audioTempo: 64, audioEuclid: 76, audioPanMotion: 92, audioRhythmDecay: 2,
@@ -256,7 +256,7 @@ export const bank01 = {
     audioRing1Pitch: -7, audioRing1Level: 79, audioRing2Voice: 7, audioRing2Steps: 24,
     audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Level: 71, audioRing3Voice: 7,
     audioRing3Steps: 24, audioRing3Pulses: 1, audioRing3Rotation: 16, audioRing3Level: 63,
-    audioMixRingsRoom: 5, audioSpray: 16, audioRoar: 71, audioMixRingsDry: 3.4, audioRing3Pitch: 5,
+    audioMixRingsTapeB: -1, audioSpray: 16, audioRoar: 71, audioMixRingsDry: 3.4, audioRing3Pitch: 5,
   },
   'Rainforest A.M.': {
     mistRise: 1.05, leafTransmission: 1.58, fallChunks: 1.28, fallShear: 1.13, shafts: 65,
@@ -272,7 +272,7 @@ export const bank01 = {
     audioRoar: 89, audioSpray: 27, audioDrops: 11, audioField: 65, audioGrainSize: 580,
     audioGrainRise: 66, audioGrains: 26, audioSwell: 46, audioMixFallsBass: -1.2,
     audioMixFallsBassHz: 89, audioMixFallsMid: 1.8, audioMixFallsMidHz: 312, audioRoom: 6,
-    audioReverb: 18, audioLowCut: 125, audioEarly: 13,
+    audioTapeBLevel: -5.1, audioLowCut: 125, audioEarly: 13,
   },
   'At Grass Height': {
     frameX: 2.09, frameY: 1.43, fov: 50, aperture: 23, leafTransmission: 1.52, grassFlex: 1.22,
@@ -287,7 +287,7 @@ export const bank01 = {
     tintShadowsAmount: 19, zoneStoneBrightness: -0.25, zonePoolSaturation: 15,
     audioRoot: 147, audioGrainSize: 321, audioGrains: 32, audioGrainRise: 63, audioGrainQ: 29,
     audioResonance: 71, audioReverse: 78, audioSpread: 76, audioRoar: 62, audioDrops: 31,
-    audioSwell: 33, audioPredelay: 42, audioReverb: 37, audioLowCut: 135, audioDamping: 2960,
+    audioSwell: 33, audioPredelay: 42, audioTapeBLevel: 0.8, audioLowCut: 135, audioDamping: 2960,
     audioField: 23,
   },
   'Inside the Plume': {
@@ -296,7 +296,7 @@ export const bank01 = {
     foamDrift: 1.23, foamCell: 24,
     audioSpray: 39, audioRoar: 65, audioField: 54, audioDrops: 3, audioMixFallsAir: -2.8,
     audioMixFallsAirHz: 3100, audioGrains: 27, audioGrainSize: 571, audioGrainRise: 71,
-    audioPitch: -24, audioSpread: 91, audioDensity: 5, audioSwell: 12, audioReverb: 12,
+    audioPitch: -24, audioSpread: 91, audioDensity: 5, audioSwell: 12, audioTapeBLevel: -8.5,
     audioMixFieldAir: -2.9, audioMixFieldAirHz: 3410,
   },
   'Sandstone Oasis': {
@@ -308,7 +308,7 @@ export const bank01 = {
     audioBirdsong: 46, audioNatureDistance: 36, audioCrickets: 27, audioCricketCount: 3,
     audioCricketHz: 2810, audioCricketRate: 0.93, audioField: 51, audioRoar: 53, audioSpray: 21,
     audioDrops: 32, audioSwell: 17, audioCycle: 16.4, audioEarly: 26, audioPredelay: 41,
-    audioMixBirdsRoom: 3, audioMixFieldMid: 1, audioMixFieldMidHz: 1340, audioSongPace: 0.79,
+    audioMixBirdsTapeB: -3, audioMixFieldMid: 1, audioMixFieldMidHz: 1340, audioSongPace: 0.79,
   },
   'Steam in the Cedars': {
     bubble: 0.11,

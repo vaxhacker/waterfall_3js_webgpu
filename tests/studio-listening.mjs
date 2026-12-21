@@ -74,7 +74,7 @@ export async function checkSoundLibrary(page) {
             await window.checkStudio(mixer, processors)
           }
           await tick(0)
-          if ((base.audioRoom || base.audioSize !== 100) && base.audioReverb && base.audioArea < 100) {
+          if ((base.audioRoom || base.audioSize !== 100) && base.audioTapeBLevel > -60 && base.audioArea < 100) {
             const deadline = performance.now() + 4500
             while (impulses < 2 && performance.now() < deadline)
               await new Promise((resolve) => setTimeout(resolve, 12))

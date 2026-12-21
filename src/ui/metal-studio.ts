@@ -94,7 +94,7 @@ export class MetalStudio extends InstrumentPanel {
     if (!s.audioNoise) return 'Raise Metal level'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixMetalDry <= -60) {
-      return Math.max(s.audioMixMetalRoom, s.audioMixMetalTapeA, s.audioMixMetalTapeB) <= -60
+      return Math.max(s.audioMixMetalTapeA, s.audioMixMetalTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     }
     return this.meterLevels ? '' : 'Meter unavailable'

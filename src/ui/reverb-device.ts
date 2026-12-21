@@ -1,10 +1,7 @@
 import { html, nothing } from 'lit'
 import { areaPresets, areaReverb, echoKeys } from '../sim/environmental-design'
-import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import { reverbAdvice, reverbDefaults, reverbPresets, rooms, type ReverbSettings } from '../sim/reverb-design'
-import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
-import { auxKey, tapeReturns } from '../sim/tape-design'
 import './environmental'
 import { emit, type Field, SettingsPanel } from './fields'
 import './device-strip'
@@ -25,27 +22,13 @@ const spaces = Array.from(new Set(rooms.map((room) => room.group)), (group) => (
 const programs = [
   ...Object.entries(reverbPresets).map(([name, patch]) => ({
     name, patch: { ...patch, audioReturnReverbBypass: 0 }, group: 'Impulse responses',
-    description: `${rooms[patch.audioRoom]?.name ?? 'Impulse'} · ${patch.audioReverb}% mix · ${patch.audioTail} s tail. Resets scene reflections.`,
+    description: `${rooms[patch.audioRoom]?.name ?? 'Impulse'} · ${patch.audioTail} s tail. Resets scene reflections.`,
   })),
   ...Object.entries(areaPresets).map(([name, patch]) => ({
     name, patch: { ...patch, audioReturnReverbBypass: 0 }, group: 'Scene reflections',
-    description: `Scene only · ${patch.audioReverb}% mix. Sets timing and surfaces. Keeps the impulse and modulation rate.`,
+    description: `Scene only · Sets timing and surfaces. Keeps the impulse and modulation rate.`,
   })),
 ]
-
-// This counts available routes, independent of dry gain and source level.
-// The strip meters remain the authority on signal activity.
-function roomSends(s: Settings) {
-  const solo = anySolo(s)
-  const sources = mixerBuses.filter(({ id }) => busAudible(s, id, solo))
-  const returnsOnly = tapeReturns.some((id) => s[auxKey(id, 'Solo')] >= 0.5)
-  const direct = returnsOnly ? 0 : sources.filter(({ id }) => s[mixKey(id, 'Room')] > -60).length
-  const returns = tapeReturns.filter((lane) =>
-    s[auxKey(lane, 'Room')] > -60 && s[auxKey(lane, 'Mute')] < 0.5 && s[auxKey(lane, 'Level')] > -60 &&
-    (!returnsOnly || s[auxKey(lane, 'Solo')] >= 0.5) && sources.some(({ id }) => s[mixKey(id, lane)] > -60),
-  )
-  return direct + returns.length
-}
 
 export class ReverbDevice extends SettingsPanel {
   static override styles = [...super.styles, styles]
@@ -119,7 +102,6 @@ export class ReverbDevice extends SettingsPanel {
     const on = this.base.audioArea > 0
     return html`<div class="output">
       <div class="pair">
-        ${this.dial('audioReverb', 'Reverb mix')}
         ${this.dial('audioArea', 'Area blend')}
       </div>
       <button type="button" class="toggle with-switch" aria-label="Use scene reflections"
@@ -132,18 +114,15 @@ export class ReverbDevice extends SettingsPanel {
 
   private feedback() {
     const s = this.settings
-    const sends = roomSends(s)
     const room = rooms[Math.round(s.audioRoom)]
     const route = s.audioReturnReverbBypass >= 0.5 ? 'Bypassed' : returnStatus(s, 'TapeB')
     const warning = !s.audioLevel ? 'Raise Master level'
       : this.paused ? 'Playback paused'
       : !this.enabled ? 'Sound off · enable in Mixer'
       : undefined
-    const shared = !s.audioReverb ? 'Dry Room' : !sends ? 'No Room sends'
-      : `${sends} open Room ${sends === 1 ? 'send' : 'sends'}`
-    const status = `B · ${route || 'Wet only'}  /  ${shared}`
+    const status = route || 'Return B · Reverb'
     return html`<div class="feedback">
-      <span class="signal" ?data-warning=${!!warning || !!route && (!s.audioReverb || !sends)}>
+      <span class="signal" ?data-warning=${!!warning || !!route}>
         ${warning ?? status}
       </span>
       <span>${s.audioArea >= 100
@@ -236,11 +215,10 @@ export class ReverbDevice extends SettingsPanel {
 
   protected override render() {
     return html`<device-strip label="Reverb" field="audioReturnReverbBypass" .enabled=${this.settings.audioReturnReverbBypass < 0.5}
-      hint="Turn reverb on or off for Return B. The separate Room sends keep their space and balance."
+      hint="Turn reverb on or off for Return B."
       subject="Reverb" .recipes=${programs} .settings=${this.base}
       @power-change=${(e: CustomEvent<boolean>) => this.tune({ audioReturnReverbBypass: +!e.detail })}>
       <div slot="modulation">${this.routing('audioReturnReverbBypass', 'Reverb bypass')}</div>
-      <small class="scope">Return B is fully wet. Space and timing also shape Room sends. Reverb mix sets the Room balance.</small>
     </device-strip>
     <div class="rack">
       <div class="console">

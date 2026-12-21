@@ -38,7 +38,7 @@ function shell(s, preview = false) {
   return { vertices, terrain }
 }
 
-test('Riviera patches recall only the design, not the gallery, camera, water or sound', () => {
+test('Riveria patches recall only the design, not the gallery, camera, water or sound', () => {
   const keys = [...m.resortKeys].sort()
   const s = { ...defaults, hallBays: 5, tubeRate: 0.23, depth: 4.1, flow: 0, hardFloor: true,
     frameYaw: 31, audioPad: 18, clearWater: 3.7, routes: { resortLampHue: 1 } }

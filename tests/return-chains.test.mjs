@@ -76,8 +76,7 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
   assert.equal(patch.audioReturnEchoBypass, 0)
   assert.equal(patch.audioReturnReverbBypass, 0)
   assert.deepEqual(m.restorePatch(0, patch, assert.fail), current)
-  // Reverse Label shipped with tape-only sends. New scores can deliberately
-  // send the same instruments through Echo and Reverb.
+  // Three Reverse Label scores run the new B reverb through tape.
   const legacyMixes = m.tours.find((tour) => tour.name === 'Reverse Label').cues
   assert.equal(legacyMixes.length, 8)
   let drumSends = 0
@@ -85,8 +84,9 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
     const scene = m.preset(m.sceneIndex(name))
     assert.ok(scene.audioMixSynthTapeA > -60, name)
     assert.equal(scene.audioReturnEchoBypass, 1, name)
-    if (scene.audioMixDrumsTapeB > -60) {
-      assert.equal(scene.audioReturnReverbBypass, 1, name)
+    assert.equal(scene.audioReturnReverbBypass, 0, name)
+    if (scene.audioTapeBHeadBypass < 0.5) {
+      assert.ok(scene.audioMixDrumsTapeB > -60, name)
       drumSends++
     }
   }

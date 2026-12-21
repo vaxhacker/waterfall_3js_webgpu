@@ -17,6 +17,43 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
   return { meters, samples, start: Math.max(0, size - frames), disconnect: () => splitter.disconnect() }
 }
 
+// Install the taps only on first inspection. Read one peak per ear without
+// per-frame sample allocation or a connection to the output.
+export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
+  const { meters, samples, start } = stereoAnalysers(ctx, tap)
+  const levels: [number, number] = [0, 0]
+  function peaks() {
+    for (let ear = 0; ear < 2; ear++) {
+      meters[ear]!.getFloatTimeDomainData(samples)
+      let peak = 0
+      for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
+      levels[ear] = peak
+    }
+    return levels
+  }
+  // Stereo peak hold for each logarithmic interval. Reading the two ears
+  // separately keeps antiphase material visible. Only open EQs request FFTs.
+  function spectrum(bins: Float32Array) {
+    bins.fill(0)
+    const k = samples.length / ctx.sampleRate
+    for (const analyser of meters) {
+      analyser.getFloatFrequencyData(samples)
+      for (let i = 0; i < bins.length; i++) {
+        const first = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
+        const last = Math.min(
+          analyser.frequencyBinCount,
+          Math.max(first + 1, Math.round(k * 20 * 1000 ** ((i + 1) / bins.length))),
+        )
+        let db = -84
+        for (let j = first; j < last; j++) db = Math.max(db, samples[j]!)
+        bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
+      }
+    }
+    return true
+  }
+  return { peaks, spectrum }
+}
+
 export function audioNodes(ctx: BaseAudioContext) {
   // One context can serve both tour cues. Retire perpetual sources with
   // their cue, while short scheduled notes still use their own stop times.

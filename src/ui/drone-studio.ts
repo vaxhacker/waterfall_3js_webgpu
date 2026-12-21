@@ -123,12 +123,11 @@ export class DroneStudio extends InstrumentPanel {
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixDroneDry <= -60) {
       if (Math.max(s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60) {
-        if (s.audioMixDroneRoom <= -60) return 'Dry and sends off'
-        if (!s.audioReverb) return 'Dry and reverb off'
+        return 'Dry and sends off'
       }
       return 'Dry off · check sends'
     }
-    return s.audioReverb >= 100 ? 'Wet mix · check sends' : ''
+    return ''
   }
 
   private edit(cents: number, seconds: number) {

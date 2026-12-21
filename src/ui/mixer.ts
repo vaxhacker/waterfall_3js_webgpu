@@ -139,6 +139,7 @@ export class SoundMixer extends SettingsPanel {
     if(device){
       const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
       row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
+      if (device === 'EQ') row?.querySelector<import('./equalizer').Equalizer>('eq-studio')?.revealPlot()
     } else if(changing) panel.scrollTop=this.scrollByTrack.get(track)??0
   }
   async reveal(field?:Field){
@@ -216,7 +217,7 @@ export class SoundMixer extends SettingsPanel {
     const label=this.paused?'Paused · Space to play':state==='starting'?'Starting…':
       state==='running'?this.settings.audioLevel?'Stereo':'Level 0':
       state==='off'?'Stereo':'Interrupted'
-    return html`<device-power slot="transport" small label="Audio" accessible="Master audio"
+    return html`<device-power slot="transport" small console label="Audio" accessible="Master audio"
         .enabled=${state==='running'||state==='starting'} .hint=${hint}
         @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>
       <div class="output" slot="summary">
@@ -227,7 +228,8 @@ export class SoundMixer extends SettingsPanel {
   }
   private strip(id:TrackId,index=0){
     return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
-      style=${'--channel:'+Math.floor(index/3)} .track=${id} .selected=${id===this.track}
+      data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
+      .track=${id} .selected=${id===this.track}
       .reader=${this.reader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
         ${id==='Master'?this.transport():nothing}

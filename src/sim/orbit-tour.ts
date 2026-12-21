@@ -610,7 +610,7 @@ export const orbitTour = [
       audioEqTrim: -2.8,
       audioGrains: 44,
       audioSwell: 58,
-      audioReverb: 32,
+      audioTapeBLevel: -0.3,
       audioVowel: 28,
       audioDrift: 35,
       audioOrbit: 86,

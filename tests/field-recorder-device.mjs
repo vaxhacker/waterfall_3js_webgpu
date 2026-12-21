@@ -22,7 +22,7 @@ async function renderWater(page, host) {
         try {
           studio.update(17, 0, {
             ...defaults, audioField: level, audioMixFieldSolo: 1, audioSwell: 0,
-            audioReverb: 0, audioResponse: 0, audioDrops: 0, ...patch,
+            audioTapeBLevel: -60, audioResponse: 0, audioDrops: 0, ...patch,
           }, 0)
           const loading = studio.readField().state
           await studio.ready
@@ -145,9 +145,9 @@ export async function checkFieldRecorder(page) {
     assert.match(await status(), /muted/)
     await patch({ audioMixFieldMute: 0, audioMixFallsSolo: 1 })
     assert.match(await status(), /soloed/)
-    await patch({ audioMixFallsSolo: 0, audioMixFieldDry: -60, audioMixFieldRoom: -60 })
+    await patch({ audioMixFallsSolo: 0, audioMixFieldDry: -60, audioMixFieldTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
-    await patch({ audioMixFieldRoom: -5 })
+    await patch({ audioMixFieldTapeB: -5 })
     assert.match(await status(), /check sends/)
     await host.evaluate(el => { el.reading = { state: 'fallback' } })
     await host.getByText('Recording unavailable').waitFor()

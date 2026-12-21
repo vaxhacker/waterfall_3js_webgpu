@@ -220,7 +220,6 @@ export const waterfallPresets = {
 const local = {
   ...areaReverb.defaults,
   audioArea: 100,
-  audioReverb: 42,
   audioEarly: 35,
   audioPredelay: 0,
   audioDelayBeats: 0,
@@ -235,7 +234,7 @@ const local = {
 }
 export const areaPresets = {
   'At the falls': { ...local, audioListen: 0, audioScatter: 24 },
-  'From camera': { ...local, audioListen: 100, audioReverb: 54 },
+  'From camera': { ...local, audioListen: 100 },
   'Left canyon': {
     ...local,
     audioSourceX: -2.1,
@@ -281,14 +280,12 @@ export const areaPresets = {
     audioSize: 162,
     audioPredelay: 15,
     audioScatter: 82,
-    audioReverb: 61,
   },
   'Below the pool': {
     ...local,
     audioImmersion: 82,
     audioListen: 14,
     audioScatter: 72,
-    audioReverb: 89,
     audioLowCut: 24,
   },
 } satisfies Record<string, Partial<Settings>>

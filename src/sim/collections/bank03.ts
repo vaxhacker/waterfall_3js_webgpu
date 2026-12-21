@@ -8,14 +8,14 @@ export const bank03 = {
     frameX: -0.62, framePitch: 8, frameYaw: -17, skyPower: 0.64, shafts: 14,
     audioTempo: 88, audioGrains: 44, audioGrainSize: 518, audioGrainRise: 63, audioGrainBurst: 69,
     audioGrainFigure: 2, audioGrainStride: 4, audioPitch: -12, audioResonance: 89, audioGrainQ: 24,
-    audioDrops: 38, audioCycle: 8.2, audioReverb: 21, audioGrainHold: 22, audioRoar: 29, audioPad: 14,
+    audioDrops: 38, audioCycle: 8.2, audioTapeBLevel: -3.8, audioGrainHold: 22, audioRoar: 29, audioPad: 14,
     audioDetune: 3, audioDrift: 29,
   },
   // Two bars of steel pan cover the 8.40 s descent.
   'Amber Thread': {
     audioTempo: 57, audioSteel: 46, audioSteelMallet: 18, audioSteelRing: 2.19, audioSteelHits: 2,
     audioSteelReach: 4, audioSteelBloom: 62, audioGrains: 35, audioGrainRise: 31, audioCycle: 8.4,
-    audioSwell: 37, audioReverb: 17, audioGrainSize: 371, audioDrops: 21, audioGrainHold: 12,
+    audioSwell: 37, audioTapeBLevel: -5.6, audioGrainSize: 371, audioDrops: 21, audioGrainHold: 12,
     audioOrbit: 15,
   },
   'Alien Spring': {
@@ -23,7 +23,7 @@ export const bank03 = {
     slickEdge: 1.36, slickMirror: 0.63, glitterSize: 7, bloom: 19, stars: 0.31, lensMm: 21,
     audioGrains: 39, audioGrainSize: 181, audioReverse: 81, audioGrainRise: 78, audioGrainQ: 38,
     audioGrainBurst: 59, audioGrainFigure: 1, audioGrainStride: 3, audioResonance: 78, audioTempo: 95,
-    audioPitch: 0, audioChoir: 24, audioOrbit: 53, audioSpread: 62, audioDrops: 16, audioReverb: 27,
+    audioPitch: 0, audioChoir: 24, audioOrbit: 53, audioSpread: 62, audioDrops: 16, audioTapeBLevel: -1.7,
     audioEcho: 13,
   },
   'Cherry Rush': {
@@ -31,7 +31,7 @@ export const bank03 = {
     autumn: 49,
     audioTempo: 100, audioSteel: 62, audioSteelMallet: 56, audioSteelRing: 1.12, audioSteelReach: 9,
     audioSteelBloom: 79, audioRoar: 48, audioField: 25, audioMacawChance: 56, audioSwing: 17,
-    audioSwell: 32, audioSpray: 23, audioReverb: 19,
+    audioSwell: 32, audioSpray: 23, audioTapeBLevel: -4.6,
   },
   'Mirror Test': {
     frameYaw: 14,
@@ -104,7 +104,7 @@ export const bank03 = {
     audioRainmaker: 61, audioRainmakerBeads: 73, audioRainmakerFlow: 62, audioRainmakerRock: 79,
     audioRainmakerRattle: 37, audioRainmakerBody: 66, audioRainmakerCycle: 11, audioRoar: 54,
     audioGrains: 23, audioGrainSize: 277, audioResonance: 33, audioGrainQ: 25, audioSwell: 33,
-    audioCycle: 6.9, audioReverb: 22, audioField: 27, audioSpray: 27,
+    audioCycle: 6.9, audioTapeBLevel: -3.4, audioField: 27, audioSpray: 27,
   },
 
   // Living water
@@ -138,12 +138,12 @@ export const bank03 = {
   },
   'Cubensis Cathedral': {
     audioDrift: 24, audioChoir: 36, audioDetune: 11, audioGrains: 22, audioGrainQ: 44, audioResonance: 59,
-    audioGrainRise: 72, audioGrainSize: 338, audioCrickets: 39, audioReverb: 35, audioSongGap: 14,
+    audioGrainRise: 72, audioGrainSize: 338, audioCrickets: 39, audioTapeBLevel: 0.4, audioSongGap: 14,
     audioCricketPulses: 4, audioCricketHz: 3060, audioField: 29,
   },
   'Symbiotic Sea': {
     audioBells: 20, audioBellWidth: 65, audioTempo: 53, audioGrains: 23, audioGrainSize: 276,
-    audioGrainRise: 63, audioCrickets: 24, audioSongReply: 36, audioCycle: 14.2, audioReverb: 23,
+    audioGrainRise: 63, audioCrickets: 24, audioSongReply: 36, audioCycle: 14.2, audioTapeBLevel: -3.0,
     audioSongGap: 11.3,
   },
 
@@ -168,7 +168,7 @@ export const bank03 = {
     audioRing1Pulses: 3, audioRing1Pitch: -12, audioRing2Voice: 8, audioRing2Steps: 24,
     audioRing2Pulses: 1, audioRing2Pitch: -5, audioRing2Rotation: 6, audioRing3Level: 0,
     audioPanMotion: 56, audioRhythmDecay: 1.85, audioGrainSize: 337, audioGrainRise: 38, audioGrains: 27,
-    audioCycle: 4.9, audioSwell: 36, audioReverb: 23, audioRoar: 24, audioDrops: 37,
+    audioCycle: 4.9, audioSwell: 36, audioTapeBLevel: -3.0, audioRoar: 24, audioDrops: 37,
   },
   // The 15 s swell follows the full fall. Leave the rhythm open.
   'Blackstrap Nocturne': {
@@ -214,7 +214,7 @@ export const bank03 = {
     audioRing1Pulses: 1, audioRing1Rotation: 6, audioRing2Voice: 7, audioRing2Steps: 24,
     audioRing2Rotation: 2, audioRing2Pitch: -12, audioRing2Level: 52, audioRing3Level: 0,
     audioRhythmDecay: 2, audioPanMotion: 31, audioGrains: 29, audioGrainRise: 67, audioCycle: 12.2,
-    audioSwell: 34, audioReverb: 28, audioGrainSize: 482, audioDrops: 38,
+    audioSwell: 34, audioTapeBLevel: -1.4, audioGrainSize: 482, audioDrops: 38,
   },
   // The molasses takes 24.28 s to turn at 40% speed.
   'The Last Molasses': {
@@ -237,7 +237,7 @@ export const bank03 = {
   },
   'A Bow by Moonlight': {
     bowGain: 1.53, bowWidth: 0.43, bowMoon: 5.3, bowSaturation: 0.86, moonY: 51, stars: 0.51,
-    audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioReverb: 28, audioSpray: 22,
+    audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioTapeBLevel: -1.4, audioSpray: 22,
     audioField: 31, audioCrickets: 33, audioCricketWidth: 79, audioCycle: 13.4, audioSwell: 39,
     audioRoar: 51, audioCricketHz: 3240, audioPad: 14, audioDetune: 3, audioDrift: 34,
   },

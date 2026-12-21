@@ -1,5 +1,6 @@
 // Read a fixed stratified grid of the graded HDR surface before film,
-// bloom, lens effects and output encoding. Only 1.2 KiB returns to JS.
+// bloom, lens effects and output encoding. The toolbar reads the 1.2 KiB summary.
+// A visible material monitor also requests one RGBA8 word per sample.
 struct Histogram {
   threshold:f32,
   neutrals:atomic<u32>,
@@ -8,6 +9,7 @@ struct Histogram {
   hues:array<atomic<u32>,180>,
   light:array<atomic<u32>,96>,
   swatches:array<atomic<u32>,20>,
+  pixels:array<u32>,
 }
 @group(0) @binding(0) var image:texture_2d<f32>;
 @group(0) @binding(1) var<storage,read_write> scope:Histogram;
@@ -15,6 +17,11 @@ struct Histogram {
   let uv=(vec2f(cell.xy)+.5)/vec2f(192.,112.);
   let pixel=vec2u(uv*vec2f(textureDimensions(image)));
   let rgb=max(vec3f(0.),textureLoad(image,pixel,0).rgb);
+  if(arrayLength(&scope.pixels)>1u){
+    let value=rgb/(rgb+vec3f(.52));
+    let display=select(12.92*value,1.055*pow(value,vec3f(1./2.4))-.055,value>vec3f(.0031308));
+    scope.pixels[cell.y*192u+cell.x]=pack4x8unorm(vec4f(display,1.));
+  }
   let peak=max(max(rgb.r,rgb.g),rgb.b);
   let hsv=gradeHSV(rgb);
   let luma=gradeLuma(rgb);

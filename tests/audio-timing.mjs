@@ -40,8 +40,8 @@ export async function checkAudioTiming(page) {
       const muted = nodes.gain(0)
       const main = nodes.gain(1)
       main.connect(ctx.destination)
-      const tape = tapeRack(nodes,main,muted,muted)
-      const desk = createMixer(nodes,main,muted,main,tape)
+      const tape = tapeRack(nodes,main,muted)
+      const desk = createMixer(nodes,main,tape.b.input,main,tape)
       hit(ctx,desk.inputs.Falls,.6)
       hit(ctx,desk.inputs.Drone,-.6)
       desk.update({...frame,

@@ -169,3 +169,45 @@ Deep Star Maps 2020, NASA's Scientific Visualization Studio, Ernie Wright
 https://svs.gsfc.nasa.gov/4851/
 The Milky Way panorama was resampled to 8192 by 4096, adjusted for exposure
 and color, and converted to WebP for the galaxy and eclipse skies.
+
+Architectural reliefs
+---------------------
+The Metropolitan Museum of Art, New York. The Met marks these five works
+Public Domain and provides the photographs through its Open Access program
+under CC0 1.0. The JPEGs are unmodified. The simulator places each once
+on a modeled surface. Framing, scale, weathering and lighting are artistic.
+https://www.metmuseum.org/hubs/open-access
+https://creativecommons.org/publicdomain/zero/1.0/
+
+museum/DP-22128-001.jpg
+Column, Maya artist, Mexico, 800–900 CE. Limestone and pigment.
+The Michael C. Rockefeller Memorial Collection, Gift of Nelson A. Rockefeller, 1963.
+1978.412.88 · Object 310540
+https://www.metmuseum.org/art/collection/search/310540
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-22128-001.jpg
+
+museum/DP104826.jpg
+Relief with enthroned ruler, Chakalte’ (Maya), Guatemala, 770 CE.
+Painted limestone. The Michael C. Rockefeller Memorial Collection,
+Bequest of Nelson A. Rockefeller, 1979. 1979.206.1047 · Object 313240
+https://www.metmuseum.org/art/collection/search/313240
+https://images.metmuseum.org/CRDImages/ao/web-large/DP104826.jpg
+
+museum/DP-20489-001.jpg
+Fragmentary Relief, Maya, Uxmal, Mexico, 9th–10th century CE. Stone.
+Gift of A. J. Lespinasse, 1877. 77.8 · Object 307443
+https://www.metmuseum.org/art/collection/search/307443
+https://images.metmuseum.org/CRDImages/ao/web-large/DP-20489-001.jpg
+
+museum/DT256967.jpg
+Relief Fragment with a Ship Under Sail, Egypt, ca. 2465–2458 BCE.
+Limestone with traces of paint. Rogers Fund and Edward S. Harkness Gift, 1922.
+22.1.13 · Object 543894
+https://www.metmuseum.org/art/collection/search/543894
+https://images.metmuseum.org/CRDImages/eg/web-large/DT256967.jpg
+
+museum/DP-14287-136.jpg
+Five marble architectural fragments, Roman, ca. 90–92 CE. Marble.
+Gift of J. Pierpont Morgan, 1906. 06.970a–e · Object 247174
+https://www.metmuseum.org/art/collection/search/247174
+https://collectionapi.metmuseum.org/api/collection/v1/iiif/247174/1797360/main-image

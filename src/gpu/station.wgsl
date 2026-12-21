@@ -28,6 +28,58 @@ fn stationGrid(q:f32,pitch:f32,width:f32,px:f32)->f32{
   return mix(line,sat(width/pitch),smoothstep(.54,1.,px/pitch));
 }
 
+// A box sample of a very fine wire still jumps between pixels. Integrate
+// a smooth kernel across its two edges, conserving its width at any phase.
+fn stationWire(d:f32,width:f32,px:f32)->f32{
+  return smoothstep(-px,px,d+.5*width)-smoothstep(-px,px,d-.5*width);
+}
+
+// All the vertices of a ladder use the same projected scale. Recess the
+// steel into the flue while its 28 mm rungs are still several pixels high.
+// Only rockVS moves the steel. The cached sunlight pass stays camera-free.
+fn stationRecess(p:vec3f)->f32{
+  if(g.detail.z>0.){return 1.;}
+  let front=p.z> -14.;
+  let x=g.stationSite.x+sign(p.x-g.stationSite.x)*select(5.61,7.54,front);
+  let center=vec3f(x,.5*(11.61+g.stationSite.z),select(-17.32,-10.24,front)+.8);
+  let forward=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
+  let up=vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y);
+  let depth=dot(center,forward)+g.vp[3].w;
+  // Reject the off-axis film shift before measuring the focal length.
+  let focal=.5*g.screen.y*length(cross(up,forward))/g.photoUV.y;
+  return smoothstep(.005,.014,depth/max(1.,focal));
+}
+
+// The rung count, half-pitch at each end and stringer centres match the
+// physical ladder. Up close, project the steel along the eye ray so the
+// edge coverage lands just behind the real bars, including their depth.
+fn stationLadder(p:vec3f,eye:vec3f,pos:vec2f,y:f32,run:f32,span:vec2f)->f32{
+  let recess=stationRecess(p);
+  let parallax=smoothstep(.38,.75,eye.z)*(1.-smoothstep(.58,.87,recess));
+  let shift=eye.xy*(parallax/max(.34,eye.z+eye.y*.235/run));
+  let gap=max(0.,.918-.235*y/run-.19*recess-pos.y);
+  let at=vec2f(pos.x,y)+shift*gap;
+  let pitch=run/round(run/.31);
+  let offset=(fract(at.y/pitch)-.5)*pitch;
+  let bar=stationWire(offset,.028+.03*abs(shift.y),span.y*1.32);
+  // At Nyquist a moving grid must already have its mean transmittance.
+  let rung=mix(bar,.028/pitch,smoothstep(.23,.5,span.y/pitch));
+  let width=.042*sqrt(1.+shift.x*shift.x);
+  let rail=stationWire(at.x-.16,width,span.x)+stationWire(at.x+.16,width,span.x);
+  let exposure=max(parallax,smoothstep(.43,.56,recess));
+  return exposure*(rail+(1.-rail)*stationWire(at.x,.32,span.x)*rung);
+}
+
+fn stackOffset(p:vec3f)->vec2f{
+  let x=p.x-g.stationSite.x;
+  let rear=p.z< -14.;
+  return vec2f(x-sign(x)*select(7.54,5.61,rear),p.z+select(10.24,17.32,rear));
+}
+fn stackLamp(p:vec3f)->vec3f{
+  let side=sign(p.x-g.stationSite.x);
+  return bayPower(select(17.+4.*side,84.+2.*side,p.z< -14.));
+}
+
 struct StationBay {
   pos:vec2f,       // x from axis of bay, y above sill
   size:vec2f,
@@ -217,7 +269,7 @@ struct StationFinish {
   metalness:f32,
   glow:vec3f,
 }
-fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,wet:f32,fine:f32,blotch:f32)->StationFinish{
+fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,span:vec2f,wet:f32,fine:f32,blotch:f32)->StationFinish{
   let px=max(.0004,min(.38,footprint));
   if(finish==4){
     let b=stationBay(p);
@@ -228,27 +280,40 @@ fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,wet:f32,fine
   let streak=fbm(uv*select(vec2f(9.45,.52),vec2f(3.76,2.44),deck)+blotch*.37);
   let age=g.stationYard.w;
   let stain=age*smoothstep(.37,.81,streak+.12*blotch);
-  let grit=noise(uv*78.);
-  let grain=fine-.5;
+  let grit=mix(noise(uv*78.),.5,smoothstep(.004,.032,px));
+  let grain=(fine-.5)*(1.-smoothstep(.025,.091,px));
   let detail=1.-smoothstep(.046,.19,px);
   var glow=vec3f(0.);
   var color=vec3f(.29,.272,.228);
   var rough=.72;
   var metalness=0.;
   var bevel=vec2f(0.);
+  var face=n;
   if(finish==1){
-    let course=vec2f(.302,.125);
-    let cell=(uv+vec2f(grain,grit-.5)*.007)/course;
-    let block=cell+vec2f(.5*floor(cell.y),0.);
+    // Alternate exposed ends and long faces of stock bricks. Fade the
+    // course relief first, leaving broad fired patches and soot runoff.
+    let q=uv+vec2f(grain,grit-.5)*.006;
+    let header=fract(q.y/.18)<.5;
+    let course=vec2f(select(.247,.1235,header),.09);
+    let block=q/course+vec2f(select(0.,.5,header),0.);
     let joint=(fract(block)-.5)*course;
     let distance=.5*course-abs(joint);
-    let edge=min(distance.x,distance.y);
     let fired=hash(dot(floor(block),vec2f(1.57,29.43)));
-    let mortar=detail*(1.-smoothstep(.001,.011+px*.4,edge));
-    color=mix(vec3f(.083,.025,.016),vec3f(.338,.107,.047),.44+detail*(fired-.44));
-    color=mix(color,vec3f(.23,.182,.129),mortar*.85);
-    color*=1.-.41*stain;
-    bevel=sign(joint)*(1.-smoothstep(vec2f(0.),vec2f(.017),distance))*.29*detail;
+    let resolve=1.-smoothstep(.021,.089,px);
+    let mortar=max(stationWire(distance.x,.009,px),stationWire(distance.y,.009,px));
+    let tone=.42+.23*(blotch-.45)+.86*resolve*(fired-.44);
+    color=mix(vec3f(.102,.039,.026),vec3f(.327,.129,.055),tone);
+    color=mix(color,vec3f(.19,.151,.104),mix(.14,mortar,resolve));
+    color*=1.-.41*stain+.39*grain;
+    bevel=sign(joint)*(1.-smoothstep(vec2f(0.),vec2f(.014),distance))*.34*resolve;
+    if(p.y>9.16&&p.y<11.53){
+      let tower=abs(stackOffset(p));
+      let depth=max(tower.x,tower.y);
+      let facing=smoothstep(1.19,1.36,depth)*(1.-smoothstep(1.55,1.74,depth));
+      let edge=1.-smoothstep(.98,1.52,min(tower.x,tower.y));
+      let pool=exp(-1.76*abs(p.y-10.62));
+      glow=stackLamp(p)*g.stationLight.w*facing*edge*pool*(color+.031)*.59;
+    }
   }else if(finish==2){
     let form=uv/vec2f(1.52,.79);
     let panel=hash(dot(floor(form),vec2f(1.74,58.29)));
@@ -261,31 +326,145 @@ fn stationFinish(p:vec3f,n:vec3f,eye:vec3f,finish:i32,footprint:f32,wet:f32,fine
     color*=1.-.42*joints-.49*hole*detail-.17*boards;
     color*=max(.12,1.-age*(runs-.34)*.71-.56*stain);
     color*=.37+.63*smoothstep(-.5,5.7,p.y+streak);
+    // White and oxide-red staff gauges on the two gate piers. Higher
+    // marks survive the waterline better than paint in the splash zone.
+    let u=abs(p.x-g.stationSite.x)-3.984;
+    if(abs(u)<.21&&n.z>.92&&p.z> -2.89&&p.y<6.6&&p.y>0.){
+      let plate=stationWire(u,.18,span.x);
+      let major=stationGrid(p.y,1.,.085,span.y);
+      let half=stationGrid(p.y,.5,.044,span.y)*stationWire(u-.026,.117,span.x);
+      let tick=stationGrid(p.y,.1,.026,span.y)*stationWire(u-.047,.075,span.x);
+      let paint=mix(vec3f(.66,.587,.391),vec3f(.258,.033,.013),max(major,max(half,tick)));
+      let wear=sat(1.-.94*stain+.32*grain-.44*wet);
+      color=mix(color,paint,plate*wear);
+    }
   }else if(finish==3||finish==9){
-    let oxide=smoothstep(.34,.69,stain+.31*grain+.057*grit);
-    let plate=select(vec3f(.034,.051,.059),vec3f(.41,.182,.046),finish==9);
-    let rust=select(vec3f(.266,.079,.024),vec3f(.042,.153,.118),finish==9);
+    let oxide=smoothstep(.26,.75,stain+.31*grain+.057*grit);
+    let plate=select(vec3f(.052,.075,.086),vec3f(.41,.182,.046),finish==9);
+    let rust=select(vec3f(.176,.058,.025),vec3f(.042,.153,.118),finish==9);
     color=mix(plate,rust,oxide);
-    rough=.29+.4*oxide;
-    metalness=.34*(1.-oxide);
-  }else if(finish==5){
+    rough=.4+.32*oxide;
+    metalness=.27*(1.-oxide);
+  }else if(finish==10){
+    let oxide=smoothstep(.42,.79,stain+.17*grain);
+    color=mix(vec3f(.04,.055,.06),vec3f(.18,.059,.018),oxide);
+    rough=.63;
+    metalness=.068;
+    // Warm reflected light along the rolled edges of each tread.
+    let run=g.stationSite.z-12.96;
+    let pitch=run/round(run/.31);
+    let y=p.y-12.15;
+    let rim=smoothstep(.006,.014,abs(fract(y/pitch)-.5)*pitch);
+    let tread=1.-smoothstep(.12,.144,abs(stackOffset(p).x));
+    let edge=mix(.21+.32*abs(n.x),.08+.92*rim,tread);
+    glow=sqrt(stackLamp(p)*g.stationLight.w)*edge*(.04+.125*exp(-1.77*y/run));
+  }else if(finish==11){
+    // Oxidised zinc roofs, standing seams and staggered transverse laps.
+    let x=p.x-g.stationSite.x;
+    let seam=stationGrid(x,.411,.032,px);
+    let lap=stationGrid(p.z+.74*floor(x/.411),2.31,.036,px);
+    let sheet=hash(floor(x/.411));
+    color=mix(vec3f(.052,.081,.097),vec3f(.133,.228,.184),stain);
+    color*=(.83+.33*sheet)*(1.+.82*seam-.34*lap);
+    rough=.54;
+    metalness=.13;
+  }else if(finish==12){
+    let pos=stackOffset(p);
+    let central=p.y>12.;
+    let center=select(select(pos.x,pos.y,abs(n.x)>.7),p.x-g.stationSite.x,central);
+    let height=p.y-select(10.39,12.19,central);
+    let slot=1.-stationGrid(center,select(.4,.187,central),select(.033,.081,central),px);
+    let air=stationGrid(height,.169,.053,span.y);
+    let open=smoothstep(-px,px,height);
+    let light=select(.73*stackLamp(p),.41*bayPower(37.),central);
+    color=mix(vec3f(.018,.023,.025),vec3f(.132,.083,.052),air);
+    let pool=exp(-1.54*abs(height-.18))*(.58+streak*.71);
+    let beam=open*(.43+pool)*(1.-.91*stationWire(height-.54,.031,span.y));
+    glow=light*slot*(beam+.16*pool*(1.-air));
+    rough=.48;
+  }else if(finish==14){
+    // The taller lanterns sit above the central hall. The two roofs of
+    // each lantern share their room beneath the ridge.
+    let central=p.y>11.;
+    let x=p.x-g.stationSite.x;
+    let offset=select(x-sign(x)*g.stationSite.y,x,central);
+    let h=p.y-select(9.322,12.352,central);
+    let row=round((-p.z-select(12.93,10.94,central))/select(2.208,3.05,central));
+    let id=select(57.+sign(x)*9.,37.,central)+round(offset/1.26)+row*6.;
+    let bars=max(stationGrid(offset,.396,.047,px),stationGrid(h,.241,.026,span.y));
+    let scatter=.34+.5*stain+.15*g.stationGlass.y;
+    let reflection=environment(reflect(-eye,n),.12+.46*scatter)*g.stationGlass.z;
+    let light=bayPower(id)*(.21+.14*scatter);
+    glow=(1.-.944*bars)*(light+reflection*(.071+.13*wet));
+    color=vec3f(.016,.024,.033);
+    rough=.43;
+  }else if(finish==15){
+    let cable=stationGrid(p.x-g.stationSite.x,.04,.012,span.x);
+    color=vec3f(.25,.221,.166)*(1.-.74*cable)*(1.-.38*stain);
+    rough=.46;
+    metalness=.29;
+  }else if(finish==16){
+    let vertical=stationGrid(p.x-g.stationSite.x,.092,.036,span.x);
+    let frame=stationGrid(p.y,.864,.127,span.y);
+    color=mix(vec3f(.013,.018,.022),vec3f(.084,.122,.129),max(vertical,frame));
+    color=mix(color,vec3f(.157,.07,.031),stain*.67);
+    rough=.57;
+    metalness=.12;
+  }else if(finish==5||finish==13){
     let cap=g.stationSite.z-p.y;
-    let band=stationGrid(p.y-12.73,1.28,.056,px);
-    let soot=exp(-abs(cap)*1.98);
-    color=vec3f(.49,.453,.382)*(1.-.36*stain)*(1.-.8*band)*(1.-.65*soot*age);
-    let stack=select(7.54,5.61,p.z< -14.);
-    let dx=abs(p.x-g.stationSite.x)-stack;
-    glow=vec3f(.28,.006,.001)*g.stationYard.z*exp(-8.*abs(cap-.3)-22.*dx*dx);
+    let pos=stackOffset(p);
+    let radial=normalize(pos);
+    let run=g.stationSite.z-12.96;
+    let y=p.y-12.15;
+    let up=sat(y/run);
+    let soot=exp(-abs(cap)*1.63);
+    let lamp=stackLamp(p)*g.stationLight.w;
+    let angle=atan2(radial.x,radial.y);
+    let spots=.27*exp(-11.*up)*cos(angle*8.);
+    let wash=(.044+.69*exp(-2.91*up)+spots)*sqrt(lamp);
+    // Runoff gathers in the grooves beneath the rim. Sample around
+    // the axis so no texture seam appears on the reverse of the stack.
+    let tracks=mix(noise(radial*13.2+p.y*.259),.5,smoothstep(.02,.117,px));
+    let runoff=age*smoothstep(.41,.87,tracks+.14*streak)*exp(-.89*cap);
+    let scuff=max(.18,1.-.28*stain-.6*soot*age-.53*runoff);
+    color=vec3f(.61,.585,.507)*scuff;
+    if(finish==5){
+      // Broad cast flutes, with the form joints and runoff on a much
+      // finer scale. Suppress the normal corrugation before it can beat
+      // against the pixel grid in the distant or reflected view.
+      let a=angle*36.;
+      let turn=px*(36./(2.*PI))/length(pos);
+      let grooves=1.-smoothstep(.14,.48,turn);
+      let edge=pow(sat(.5+.5*cos(a)),5.)*grooves;
+      let slope=sin(a)*(.105+.29*edge)*grooves;
+      let normal=radial+vec2f(radial.y,-radial.x)*slope;
+      face=normalize(vec3f(normal.x,.235/run,normal.y));
+      let joint=stationWire((fract(y/.436+.5)-.5)*.436,.018,1.3*span.y);
+      let flutes=1.-.2*edge-.084*grooves*cos(a)-.23*joint;
+      color*=flutes;
+      if(radial.y>0.&&abs(pos.x)<.48+span.x){
+        color*=1.-.92*stationLadder(p,eye,pos,y,run,span);
+      }
+      glow=wash*color;
+    }else{
+      let bead=stationWire(cap-.676,.067,span.y)+stationWire(cap-.326,.067,span.y);
+      let foot=1.-smoothstep(-.07,.05,y);
+      color*=.69+.21*bead;
+      glow=wash*color+.34*bead*lamp+.47*foot*lamp;
+    }
+    let dx=pos.x-.33*sign((p.x-g.stationSite.x)*pos.y);
+    glow+=vec3f(.32,.006,.001)*g.stationYard.z*exp(-8.*abs(cap-.3)-22.*dx*dx);
   }else{
     color=vec3f(.007,.011,.013);
     if(finish==7){
       glow=stationColor(g.stationYard.y)*g.stationYard.x*(3.4+3.3*sat(dot(n,eye)));
     }else if(finish==8){
-      glow=vec3f(9.,.105,.018)*g.stationYard.z;
+      let ribs=stationGrid(p.y-g.stationSite.z,.031,.009,span.y);
+      glow=vec3f(9.,.105,.018)*g.stationYard.z*(.93+.29*sat(dot(n,eye))-.44*ribs);
     }
   }
-  color*=max(.18,.75+.27*blotch+.25*fine+.18*(grit-.5)*detail-.23*wet);
+  color*=max(.18,.875+.27*blotch+.25*grain+.18*(grit-.5)*detail-.23*wet);
   let tangent=select(vec3f(1.,0.,0.),vec3f(0.,0.,1.),abs(n.x)>abs(n.z));
-  let normal=normalize(n+tangent*bevel.x+vec3f(.083*grain,bevel.y+.11*grain,.12*(streak-.5))*g.finishDetail.x);
+  let normal=normalize(face+tangent*bevel.x+vec3f(.083*grain,bevel.y+.11*grain,.12*(streak-.5))*g.finishDetail.x);
   return StationFinish(color,normal,clamp(rough-.17*wet+g.finish.w,.09,1.),metalness,glow);
 }

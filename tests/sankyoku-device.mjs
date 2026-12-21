@@ -261,13 +261,14 @@ async function checkSankyokuSound(page) {
       const early = rack.read('Sankyoku')?.note
       const wait = stop && ctx.suspend(0.085)
       const done = ctx.startRendering()
-      let note, phase, lights
+      let note, phase, lights, strings
       if (wait) {
         await wait
         const reading = rack.read('Sankyoku')
         note = reading?.note
         phase = reading?.phase
         lights = reading?.lights?.length
+        strings = reading?.points?.map(([string]) => string).sort((a, b) => a - b)
         if (stop === 'source') rack.update({ ...s, audioSankyoku: 0 }, 0.085)
         if (stop === 'pause') rack.silence()
         if (stop === 'close') rack.close()
@@ -293,7 +294,7 @@ async function checkSankyokuSound(page) {
         return 20 * Math.hypot(x, y) / rate
       }
       return {
-        ms, early, note, phase, lights, left: energy(left), right: energy(right),
+        ms, early, note, phase, lights, strings, left: energy(left), right: energy(right),
         peak: left.reduce((v,x,i) => Math.max(v, Math.abs(x), Math.abs(right[i])), 0),
         tail: energy(left, 0.16) + energy(right, 0.16),
         early7: energy(left, 0.287, 0.322), correct7: energy(left, 0.326, 0.361),
@@ -337,6 +338,9 @@ async function checkSankyokuSound(page) {
       noMix: await render({ ...koto, audioSankyokuKotoMix: 0 }, { plucks: 1 }),
       dry: await render(hand, { plucks: 1 }), high: await render({ ...hand, audioRoot: 220 }, { plucks: 1 }),
       mono: await render({ ...hand, audioSankyokuWidth: 0 }, { plucks: 1 }),
+      // A hand sweep crosses the first automatic attack, including its string.
+      sweep: await render({ ...hand, audioSankyokuKotoPulses: 1 }, { plucks: 13, steps: 1, stop: 'read' }),
+      long: await render({ audioSankyokuFlutePulses: 1, audioSankyokuAir: 0, audioTempo: 60 }, { steps: 1, seconds: 3.3 }),
       shamisen: await render({ audioSankyokuShamisenPulses: 5 }),
       flute: await render({ audioSankyokuFlutePulses: 3 }), drum: await render({ audioSankyokuDrumPulses: 11 }),
       stopped: await Promise.all(['pause','close','source'].map(stop => render(stress, { steps: 8, stop }))),
@@ -347,6 +351,8 @@ async function checkSankyokuSound(page) {
   console.log('Sankyoku · 197 attacks @ 48 kHz', report.stress[2].ms.toFixed(1), 'ms, peak', report.stress[2].peak.toFixed(3))
   const { trio, again, half, off, rest, koto, slower, swing, ma, noMix, dry, high, mono, shamisen, flute, drum } = report
   assert.deepEqual(report.unchanged, [])
+  assert.deepEqual(report.sweep.strings, Array.from({ length: 13 }, (_, i) => i))
+  assert.ok(report.long.last > 0.35 * report.long.left)
   assert.equal(trio.early, undefined)
   assert.equal(trio.note, 1)
   assert.equal(trio.lights, 3)

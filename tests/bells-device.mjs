@@ -15,7 +15,7 @@ async function renderBells(page) {
         const deck = createStudio(ctx)
         const s = {
           ...defaults, audioMixBellsSolo: 1, audioSwing: 0, audioTempo: 120, audioBellWidth: 0,
-          audioReverb: 0, audioResponse: 0, audioField: 0, audioDrops: 0, ...patch,
+          audioTapeBLevel: -60, audioResponse: 0, audioField: 0, audioDrops: 0, ...patch,
         }
         try {
           deck.update(17, 0, s, 0, undefined, impact)
@@ -105,7 +105,7 @@ export async function checkBells(page) {
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
     el.theme('Lagoon')
     el.patch = patch => { el.base = el.settings = { ...(el.base ?? defaults), ...patch } }
-    el.patch({ audioMixBellsDry: -8, audioMixBellsRoom: -3 })
+    el.patch({ audioMixBellsDry: -8, audioMixBellsTapeB: -3 })
     el.pins = []
     el.signals = []
     el.writes = []
@@ -138,7 +138,7 @@ export async function checkBells(page) {
     await mix.selectOption('Glass & iron')
     assert.deepEqual(await host.evaluate(el => el.writes), [{ audioBells: 36, audioHammer: 45, audioBellWidth: 68 }])
     assert.deepEqual(await host.evaluate(el => [el.settings.oreForge, el.settings.tideWheel,
-      el.settings.audioMixBellsDry, el.settings.audioMixBellsRoom]), [0, 0, -8, -3])
+      el.settings.audioMixBellsDry, el.settings.audioMixBellsTapeB]), [0, 0, -8, -3])
     const before = await transform('.swing')
     await glass.press('ArrowUp')
     assert.equal(await current('audioBells'), 37)
@@ -223,7 +223,7 @@ export async function checkBells(page) {
     for (const [data, reason] of [
       [{ audioMixBellsMute: 1 }, /muted/], [{ audioMixBellsMute: 0, audioMixFallsSolo: 1 }, /soloed/],
       [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /check sends/],
-      [{ audioMixBellsRoom: -60 }, /Dry and sends off/],
+      [{ audioMixBellsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixBellsDry: -8, audioBells: 0 }, /Raise Glass bells/],
       [{ audioHammer: 52 }, /Water forge/], [{ oreForge: 1 }, /Tide wheel/],
       [{ tideWheel: 1, tideDrive: 0 }, /Wheel speed/], [{ tideDrive: -4 }, /Audio running/],

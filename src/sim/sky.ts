@@ -393,7 +393,7 @@ export const constellations = [
       audioRoot: 98,
       audioBells: 51,
       audioTempo: 56,
-      audioReverb: 44,
+      audioTapeBLevel: 2.1,
       grass: 0,
       skyPower: 0.71,
       ambient: 0.96,
@@ -499,7 +499,7 @@ export const constellations = [
       audioField: 58,
       audioDamping: 2450,
       audioRoom: 7,
-      audioReverb: 22,
+      audioTapeBLevel: -3.4,
     },
   },
 ] satisfies {

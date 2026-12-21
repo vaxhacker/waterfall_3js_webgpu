@@ -85,7 +85,7 @@ export async function checkProbeAudio(page, source) {
       send.connect(split, 0, 1)
       split.connect(context.destination)
       const desk = createMixer(nodes, direct, send, nodes.gain(0))
-      const settings = Object.freeze({ ...mixerDefaults, audioMixDrumsSolo: 1, audioMixBirdsRoom: -6 })
+      const settings = Object.freeze({ ...mixerDefaults, audioMixDrumsSolo: 1, audioMixBirdsTapeB: -12 })
       desk.update(settings)
       for (const [bus, value] of [
         ['Birds', 0.25],
@@ -125,7 +125,7 @@ export async function checkProbeAudio(page, source) {
       for (const [i, n] of v.entries()) assert.ok(Math.abs(s[i] - n) < 0.0001, JSON.stringify(s))
     }
     check(dry, [0.125, 0.25, 0, 0.125, 0.5])
-    check(send, [0.125, 0.25 * 10 ** (-6 / 20), 0, 0.125, 0.5])
+    check(send, [0.125, 0.25 * 10 ** (-6 / 20), 0, 0.125, 0.5].map(value => value * 10 ** (-6 / 20)))
   }
   console.log('Probe monitor gain and restoration passed at 32, 44.1 and 48 kHz on dry and send')
 }

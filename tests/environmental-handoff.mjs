@@ -11,7 +11,7 @@ export async function checkHandoff(page) {
       ...named('Hidden Sanctuary'),
       audioCarrier: 65,
       audioMixCarrierSolo: 1,
-      audioReverb: 0,
+      audioTapeBLevel: -60,
       audioResponse: 0,
     }
     const a = { ...settings, audioCarrierHz: 160 },
@@ -127,7 +127,7 @@ export async function checkHandoff(page) {
   const floor = p[0].rms
   assert.ok(floor > 0.01)
   assert.equal(recordings, 1, 'recording decoded once across scenes')
-  assert.ok(convolvers >= 4 && convolvers <= 6, 'bound studio allocations when skipping and reversing')
+  assert.equal(convolvers, 0, 'no convolver when Return B is closed, even during skips and reversals')
   assert.ok(p[0].a > 0.01 && p[0].b < 1e-5)
   assert.ok(p[4].a < 1e-5 && p[4].b > 0.01)
   for (const [i, x] of p.entries()) {
@@ -379,7 +379,7 @@ async function checkDucking(page) {
       audioPad: 60,
       audioField: 50,
       audioResponse: 0,
-      audioReverb: 0,
+      audioTapeBLevel: -60,
       audioMixDroneSolo: 1,
       audioMixFieldSolo: 1,
     }

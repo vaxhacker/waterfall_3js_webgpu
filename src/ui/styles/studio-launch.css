@@ -90,3 +90,20 @@ kbd {
   :host([kind]) button { width: 25px; }
   :host([kind]) svg { width: 16px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :host(:is([kind='input'],[kind='color'],[kind='mixer'])) button {
+    position: relative;
+  }
+  button[style*='--studio-light']::after {
+    position: absolute;
+    content: '';
+    pointer-events: none;
+    inset: auto 18% 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--studio-light);
+    box-shadow: 0 0 6px var(--studio-light);
+    opacity: var(--studio-power);
+    transition: opacity 60ms linear, background-color 250ms;
+  }
+}

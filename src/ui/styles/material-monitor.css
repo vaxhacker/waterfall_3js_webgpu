@@ -1,0 +1,15 @@
+:host {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: var(--ui-stroke);
+  background: #080f16;
+  border-radius: var(--ui-radius);
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+}
+canvas {
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

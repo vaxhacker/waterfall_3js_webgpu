@@ -1,7 +1,7 @@
 import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterDelay, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
-import { peakReader } from './mixer'
+import { peakReader } from './audio-nodes'
 
 const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 async function load(ctx: BaseAudioContext) {
@@ -32,8 +32,8 @@ type Reading = ConverterMeter & {
   spectrum(input: Float32Array, output: Float32Array): boolean
 }
 
-/** One insert on the shared Master after Glue. The permanent wire keeps
- * the dry mix connected during module startup or a worklet failure. */
+/** A correction on the shared Master. The permanent wire keeps the
+ * input connected to the next device during startup or a worklet failure. */
 export function masterConverter(source: AudioNode, target: AudioNode) {
   const ctx = source.context
   source.connect(target)

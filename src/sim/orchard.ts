@@ -79,7 +79,7 @@ const gouache = {
   audioBeat: 19,
   audioEcho: 27,
   audioCutoff: 5700,
-  audioReverb: 37,
+  audioTapeBLevel: 0.8,
   audioDamping: 4600,
 } as const satisfies Partial<Settings>
 
@@ -399,7 +399,7 @@ export const orchard: ReelScene[] = [
       audioRoot: 110,
       audioBeat: 29,
       audioCutoff: 3200,
-      audioReverb: 25,
+      audioTapeBLevel: -2.3,
       audioBreakPattern: 4,
       audioBreakHats: 37,
       audioMixFirePan: -19,

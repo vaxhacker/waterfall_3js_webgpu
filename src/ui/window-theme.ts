@@ -1,7 +1,7 @@
 import { desktopFor } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
 
-const appearance = new Set<keyof Settings>([
+export const appearanceKeys = [
   'theme',
   'lettering',
   'glassTint',
@@ -16,7 +16,12 @@ const appearance = new Set<keyof Settings>([
   'desktopStripe',
   'desktopOpen',
   'desktopShade',
-])
+  'tipDelay',
+  'tipWidth',
+  'tipOpacity',
+  'tipSize',
+] as const satisfies readonly (keyof Settings)[]
+const appearance = new Set<keyof Settings>(appearanceKeys)
 
 /** These CSS-only edits can leave a frozen canvas untouched. */
 export function appearanceOnly(patch: Partial<Settings>) {

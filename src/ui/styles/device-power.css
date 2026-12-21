@@ -32,3 +32,26 @@ svg { flex: none; }
   gap:3px;
 }
 :host([small]) svg, :host([label="Source"]) svg { width:11px; }
+
+/* Small latching key on the mixer. Keep both the icon and the On/Off
+   legend visible independently of the lamp color. */
+:host([console]) button {
+  color: #e7e3d9;
+  background: linear-gradient(#494948, #312f2d);
+  box-shadow: inset 0 1px #fff4, 0 1px 1px #0007;
+  border: 1px solid #171513;
+  border-radius: 3px;
+  font: 11px/1 Arial, sans-serif;
+}
+:host([console]) strong { font-variant: normal; }
+:host([console]) button[aria-checked=true] {
+  color: #deffe1;
+  background: linear-gradient(#202723, #304339);
+  box-shadow: inset 0 1px 2px #0006;
+}
+:host([console]) button[aria-checked=true] svg {
+  color: #79ff97;
+  filter: drop-shadow(0 0 3px #00ff6999);
+}
+:host([console]) button:hover { border-color: #f5e9c9; }
+:host([console]) button:focus-visible { outline-offset: 0; }

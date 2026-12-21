@@ -229,7 +229,7 @@ export const sugarHouse: ReelScene[] = [
       audioDensity: 13,
       audioGrainSize: 269,
       audioSpread: 27,
-      audioReverb: 16,
+      audioTapeBLevel: -6.1,
       audioCutoff: 3240,
     },
     dissolve(22, 5),

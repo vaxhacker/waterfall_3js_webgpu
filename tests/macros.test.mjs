@@ -143,7 +143,7 @@ const custom = () => {
   macroMap[0].targets = [
     { ...m.makeTarget(s, 'macro1', 'flow'), low: 2, high: 22 },
     { ...m.makeTarget(s, 'macro1', 'rateA'), low: 0.1, high: 4 },
-    m.makeTarget(s, 'macro1', 'audioReverb'),
+    m.makeTarget(s, 'macro1', 'audioTapeBLevel'),
   ]
   return { ...s, macroMap }
 }
@@ -155,7 +155,7 @@ test('macro and direct routes combine in one order. Sidechain feedback is fixed-
   assert.equal(x.macro1, 75)
   close(x.flow, 17 + 2.4)
   assert.equal(x.rateA, 2.5)
-  assert.ok(x.audioReverb > base.audioReverb)
+  assert.ok(x.audioTapeBLevel > base.audioTapeBLevel)
   assert.deepEqual(x, modulate(b, 0, 0.25))
   const sim = new m.Simulation()
   for (let i = 0; i < 50; i++) m.advanceLive(sim, 1 / 50, a, m.liveSettings(a, sim, 0.25), { value: 0.25 })
@@ -254,7 +254,7 @@ test('feedback through two masters preserves live rate, physics time and fractio
       timeScale: 1,
     }
     const links = [
-      ['flow', 'timeScale', 'rateB', 'depthB', 'audioReverb'],
+      ['flow', 'timeScale', 'rateB', 'depthB', 'audioTapeBLevel'],
       ['rateA', 'mist', 'phaseA'],
     ]
     s.macroMap = macroKeys.map((owner, i) => ({
@@ -273,7 +273,7 @@ test('feedback through two masters preserves live rate, physics time and fractio
       sim.remainder,
       sim.signalTime,
       s.flow,
-      s.audioReverb,
+      s.audioTapeBLevel,
       s.timeScale,
       ...s.lfoClock.cycles,
       ...s.lfoClock.signals,

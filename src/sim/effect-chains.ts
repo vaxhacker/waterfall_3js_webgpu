@@ -1,0 +1,39 @@
+import { channelIds, type Processor, type TrackId } from './insert-design'
+
+export type RackEffect = Processor | 'Converter'
+export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[]>>>
+export const emptyChains: EffectChains = Object.freeze({})
+export const masterEffects = ['Tape', 'EQ', 'Glue', 'Converter'] as const
+export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
+
+// Fixed instruments, the two return generators and the safety limiter
+// are outside the reorderable part of a chain. An absent entry preserves
+// the original wiring of a scene. An explicit [] is a clean strip.
+export function availableEffects(id: TrackId): readonly RackEffect[] {
+  return id === 'Master' ? masterEffects : channelEffects
+}
+
+export function effectOrder(s: object, id: TrackId): readonly RackEffect[] {
+  return (s as { effectChains?: EffectChains }).effectChains?.[id] ?? availableEffects(id)
+}
+
+const tracks = new Set<string>(['Master', ...channelIds])
+
+export function readEffectChains(value: unknown): EffectChains {
+  if (value === undefined) return emptyChains
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid effect chains')
+  const bank: Partial<Record<TrackId, readonly RackEffect[]>> = {}
+  for (const [name, order] of Object.entries(value)) {
+    if (!tracks.has(name) || !Array.isArray(order)) throw Error('Invalid audio strip')
+    const id = name as TrackId
+    const allowed = availableEffects(id)
+    if (
+      order.length > allowed.length ||
+      order.some((effect) => !allowed.includes(effect)) ||
+      new Set(order).size !== order.length
+    )
+      throw Error('Invalid effect order')
+    bank[id] = Object.freeze([...order])
+  }
+  return Object.keys(bank).length ? Object.freeze(bank) : emptyChains
+}

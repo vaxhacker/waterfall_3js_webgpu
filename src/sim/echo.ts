@@ -73,7 +73,7 @@ export function echoPlayer(
   nodes: ReturnType<typeof audioNodes>,
   master: AudioNode,
   dry: AudioNode,
-  room: AudioNode,
+  reverb: AudioNode,
 ) {
   const { ctx } = nodes
   let active: AudioBufferSourceNode | undefined
@@ -92,7 +92,7 @@ export function echoPlayer(
     source.buffer = buffer
     if (test.mode === 'mix') {
       source.connect(dry)
-      source.connect(room)
+      source.connect(reverb)
     } else source.connect(master)
     source.onended = () => {
       if (active === source) active = undefined

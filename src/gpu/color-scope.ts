@@ -9,10 +9,12 @@ export interface ScopeReading {
   highlights: number
   samples: number
   swatches: readonly string[]
+  image?: { pixels: Uint8ClampedArray; aspect: number }
 }
-export type ScopeReader = () => Promise<ScopeReading | undefined>
+export type ScopeReader = (picture?: boolean) => Promise<ScopeReading | undefined>
 
-const size = 4 * (4 + 180 + 96 + 5 * 4)
+const summaryBytes = 4 * (4 + 180 + 96 + 5 * 4)
+const size = summaryBytes + 4 * 192 * 112
 
 export function unpackScope(data: Uint32Array): ScopeReading {
   const samples = data[3]!
@@ -78,14 +80,15 @@ export class ColorScope {
     this.result.destroy()
   }
 
-  async read(image: GPUTexture, neutralCut: number) {
-    if (this.busy || this.reading) return this.reading
+  async read(image: GPUTexture, neutralCut: number, picture = false) {
+    if (this.busy || (this.reading && (!picture || this.reading.image))) return this.reading
+    const length = picture ? size : summaryBytes + 4
     this.busy = true
     const { revision, device, pipeline } = this
     try {
       const cmd = device.createCommandEncoder()
       device.queue.writeBuffer(this.bins, 0, new Float32Array([Math.max(0.0001, neutralCut / 100)]))
-      cmd.clearBuffer(this.bins, 4)
+      cmd.clearBuffer(this.bins, 4, summaryBytes - 4)
       const pass = cmd.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(
@@ -94,16 +97,23 @@ export class ColorScope {
           layout: pipeline.getBindGroupLayout(0),
           entries: [
             { binding: 0, resource: image.createView() },
-            { binding: 1, resource: { buffer: this.bins } },
+            { binding: 1, resource: { buffer: this.bins, size: length } },
           ],
         }),
       )
       pass.dispatchWorkgroups(24, 14)
       pass.end()
-      cmd.copyBufferToBuffer(this.bins, 0, this.result, 0, size)
+      cmd.copyBufferToBuffer(this.bins, 0, this.result, 0, length)
       device.queue.submit([cmd.finish()])
       await this.result.mapAsync(GPUMapMode.READ)
-      const reading = unpackScope(new Uint32Array(this.result.getMappedRange()))
+      const data = this.result.getMappedRange(0, length)
+      const reading = unpackScope(new Uint32Array(data, 0, summaryBytes / 4))
+      if (picture) {
+        reading.image = {
+          pixels: new Uint8ClampedArray(data, summaryBytes).slice(),
+          aspect: image.width / image.height,
+        }
+      }
       if (revision === this.revision) this.reading = reading
       return reading
     } finally {

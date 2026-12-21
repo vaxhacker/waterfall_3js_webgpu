@@ -256,7 +256,7 @@ async function checkSceneKeys(page) {
       ...defaults, flow: 0, sensePlunge: 0, senseReflections: 0, sceneDecay: 180,
       routes: { audioSynth: 16, bloom: 16 }, chainLanes: { audioSynth: 12, bloom: 1 },
       routeAmounts: { audioSynth: { 16: 0.72 } }, audioLevel: 44, audioResponse: 0,
-      audioMixSynthSolo: 1, audioReverb: 0, audioSynthLength: 0.35, chainDepth: 100,
+      audioMixSynthSolo: 1, audioTapeBLevel: -60, audioSynthLength: 0.35, chainDepth: 100,
     }
     const source = ctx.createOscillator()
     source.frequency.value = 62

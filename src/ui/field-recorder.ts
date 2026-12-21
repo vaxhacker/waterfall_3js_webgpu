@@ -27,7 +27,7 @@ export class FieldRecorder extends InstrumentPanel {
     if (!s.audioField) return 'Raise Field level'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
     if (s.audioMixFieldDry <= -60) {
-      return Math.max(s.audioMixFieldRoom, s.audioMixFieldTapeA, s.audioMixFieldTapeB) <= -60
+      return Math.max(s.audioMixFieldTapeA, s.audioMixFieldTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     }
     return ''

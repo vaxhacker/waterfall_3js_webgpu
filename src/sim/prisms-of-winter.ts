@@ -320,7 +320,7 @@ export const prismsOfWinter: ReelScene[] = [
       audioSpray: 29,
       audioRoar: 24,
       audioPad: 33,
-      audioReverb: 34,
+      audioTapeBLevel: 0.1,
     },
     { mode: 'Fade', hold: 24, out: 1.8, in: 1.2 },
     ['methane rainbows', 'double rainbow', 'ice planet', 'two suns', 'binary stars', 'ice moon'],

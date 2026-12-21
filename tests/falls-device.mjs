@@ -20,7 +20,7 @@ async function renderFalls(page) {
         const ctx = new OfflineAudioContext(2, rate * 2, rate)
         const studio = createStudio(ctx)
         const s = { ...defaults, audioMixFallsSolo: 1, audioField: 0, audioRoar: 0, audioSpray: 0,
-          audioDrops: 0, audioSwell: 0, audioResponse: 0, audioReverb: 0, ...patch }
+          audioDrops: 0, audioSwell: 0, audioResponse: 0, audioTapeBLevel: -60, ...patch }
         try {
           studio.update(17, 0, s, 0)
           await studio.ready
@@ -194,9 +194,9 @@ export async function checkFalls(page) {
     assert.match(await status(), /muted/)
     await patch({ audioMixFallsMute: 0, audioMixFieldSolo: 1 })
     assert.match(await status(), /soloed/)
-    await patch({ audioMixFieldSolo: 0, audioMixFallsDry: -60, audioMixFallsRoom: -60 })
+    await patch({ audioMixFieldSolo: 0, audioMixFallsDry: -60, audioMixFallsTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
-    await patch({ audioMixFallsRoom: -4 })
+    await patch({ audioMixFallsTapeB: -4 })
     assert.match(await status(), /check sends/)
     await patch({ audioRoar: 0, audioSpray: 0, audioDrops: 0 })
     assert.match(await status(), /Raise a Falls fader/)

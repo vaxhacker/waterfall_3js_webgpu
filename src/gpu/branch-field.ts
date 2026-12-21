@@ -1,3 +1,4 @@
+import { reliefMaterial, reliefSetting } from './reliefs'
 import { Vector3 } from 'three'
 import { branchLimit, lowBranchLimit, waterAffinity } from '../sim/branches'
 import type { Settings } from '../sim/settings'
@@ -259,7 +260,7 @@ const masonry = [10, 14, 32, 100, 101, 155, 220]
 export type BranchSupport = (material: number, shade: number, station: boolean) => 'support' | 'mask' | undefined
 
 export const branchSupport: BranchSupport = (material, shade, station) => {
-  if (shade < 0) return
+  if (shade < 0 || material === reliefMaterial || material === reliefSetting) return
   if (material === 0) return 'support'
   const finish = Math.round(shade)
   if (material === 5.125) {

@@ -1,94 +1,161 @@
-import { createEqualizer, outputEQDefaults } from './equalizer'
-import { glueInsert, type KeyReader } from './bus-glue'
-import { glue } from './glue-design'
-import { tape } from './tape-design'
-import { tapeStage } from './tape-stage'
-import {
-  deviceKeys, deckFields, eqFields, glueFields, isReturn,
-  type Binding, type ChannelId, type DeviceKey, type KeyMap,
-} from './insert-design'
+import { atAudioTime } from './audio-timing'
+import type { KeyReader } from './bus-glue'
+import { effectOrder, type RackEffect } from './effect-chains'
+import type { EQScope, EQSolo } from './equalizer'
+import type { TrackId } from './insert-design'
+import { insertPath, type InsertFrame } from './insert-path'
 
-type Frame = Partial<Record<Binding, number>>
+type Order = readonly RackEffect[]
+export const sameOrder = (a: Order, b: Order) =>
+  a === b || (a.length === b.length && a.every((name, i) => name === b[i]))
 
-// Bind the parameter addresses once. Never build a second settings object
-// or copy the simulation frame in the audio update loop. An isolated mixer
-// or a 1.3 scene can supply just its original strip controls.
-function reader<K extends DeviceKey, T extends Record<K,number>>(map: KeyMap, keys: readonly K[], defaults: T) {
-  const ports = keys.map(key => map[key])
-  const values = { ...defaults }
-  return (state: Frame) => {
-    for (let i=0; i<keys.length; i++) {
-      const key = keys[i]!
-      values[key] = (state[ports[i]!] ?? defaults[key]) as T[K]
-    }
-    return values
+// Rebind open analysers on a move, even if the editor skips frames while
+// the replacement starts. A hidden EQ owns no live analysis nodes.
+export function followEQ(
+  sampleRate: number, select: () => EQScope | undefined, monitor: EQScope['monitor'],
+): EQScope & { refresh(): void } {
+  const readers = new Set<() => void>()
+  return {
+    sampleRate, monitor,
+    refresh() {
+      if (readers.size) for (const attach of readers) attach()
+    },
+    open(pre) {
+      let owner: EQScope | undefined
+      let reader: ReturnType<EQScope['open']> | undefined
+      function attach() {
+        const next = select()
+        if (owner === next) return
+        reader?.close()
+        owner = next
+        reader = next?.open(pre)
+      }
+      readers.add(attach)
+      attach()
+      return {
+        read(bins, left, right) {
+          return reader?.read(bins, left, right) ?? false
+        },
+        close() {
+          readers.delete(attach)
+          reader?.close()
+          owner = undefined
+          reader = undefined
+        },
+      }
+    },
   }
 }
 
-/** The insert is upstream of pan and every send. The worklets supply
- * corrections to permanent dry paths. Master and return decks already
- * own their tape stages, so a return never feeds itself. */
-export function createInsert(id: ChannelId, source: AudioNode, destination: AudioNode, key?: KeyReader) {
-  const map = deviceKeys(id)
-  const eq = createEqualizer(source.context, 'audio')
-  source.connect(eq.input)
-  const compressor = glueInsert(eq.output, destination, key)
-  const deck = isReturn(id) ? undefined : tapeStage(source, eq.input, 'Tape')
-  const readEQ = reader(map,eqFields,outputEQDefaults)
-  const readGlue = reader(map,glueFields,glue.defaults)
-  const readTape = reader(map,deckFields,tape.defaults)
-  const mixKey = map.audioGlueMix
-  const bypass = map.audioTapeBypass
-  const amount = map.audioTapeMix
-  let glueOn = false
-  let tapeOn = false
-  let glueRelease = 0
-  let tapeRelease = 0
-  function update(s: Frame, wait = 0) {
-    compressor.align(wait)
-    eq.update(readEQ(s))
-    const now = source.context.currentTime
-    const compress = (s[mixKey] ?? 0) > 0 && (s[map.audioGlueBypass] ?? 0) < 0.5
-    if (compress || glueOn || now < glueRelease) {
-      if (!compress && glueOn) glueRelease = now + 0.18
-      compressor.update(readGlue(s), wait)
-      glueOn = compress
-    } else if (glueRelease) {
-      compressor.retire()
-      glueRelease = 0
-    }
-    if (!deck) return
-    const wet = (s[bypass] ?? 1) < 0.5 ? s[amount] ?? 100 : 0
-    if (wet || tapeOn || now < tapeRelease) {
-      if (!wet && tapeOn) tapeRelease = now + 0.22
-      deck.update(readTape(s),wet)
-      tapeOn = wet > 0
-    } else if (tapeRelease) {
-      deck.stop()
-      tapeRelease = 0
-    }
+type Path = ReturnType<typeof insertPath>
+type Fade = { path: Path; start: number; end: number; cancel(): void }
+
+// Allow a 10 ms Glue tap, ~9 ms Converter filter and the moving tape
+// head to fill. Warmup exceeds the fade duration, so a previous ramp can
+// finish before the next transfer starts. The two gains always sum to one.
+const warmup = 0.038
+const transfer = 0.016
+export function createInsert(
+  id: TrackId, source: AudioNode, destination: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
+) {
+  const ctx = source.context
+  const fading = new Set<Fade>()
+  let active: Path | undefined
+  let pending: Fade | undefined
+  let solo: EQSolo | undefined
+  let closed = false
+  const scope = followEQ(ctx.sampleRate, () => active?.eq?.scope, (next) => {
+    solo = next
+    active?.eq?.scope.monitor(next)
+  })
+  function finish(fade: Fade, keep = false) {
+    if (pending === fade) pending = undefined
+    fading.delete(fade)
+    fade.cancel()
+    if (!keep) fade.path.close()
   }
-  function silence(){
-    eq.scope.monitor()
-    compressor.retire()
-    deck?.stop()
-    glueOn=tapeOn=false
-    glueRelease=tapeRelease=0
+  function change(order: Order, stagger: boolean) {
+    // Coalesce edits to a path that has not played a single sample yet.
+    // At most one pair can be audible, plus a single warming replacement.
+    if (pending && ctx.currentTime < pending.start) {
+      active?.close()
+      active = pending.path
+      active.level.cancelScheduledValues(pending.start)
+      finish(pending, true)
+      if (sameOrder(active.order, order)) {
+        active.eq?.scope.monitor(solo)
+        scope.refresh()
+        return active
+      }
+    }
+    const next = insertPath(id, order, source, destination, key, parallelInput)
+    next.eq?.scope.monitor(solo)
+    const now = ctx.currentTime
+    if (!active || now === 0) {
+      active?.close()
+      next.level.value = 1
+    } else {
+      const start = now + warmup + (stagger ? transfer : 0)
+      const end = start + transfer
+      active.level.setValueAtTime(1, start)
+      active.level.linearRampToValueAtTime(0, end)
+      next.level.setValueAtTime(0, start)
+      next.level.linearRampToValueAtTime(1, end)
+      const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
+      pending = fade
+      fading.add(fade)
+    }
+    active = next
+    scope.refresh()
+    return next
+  }
+  function render(
+    s: InsertFrame, order: Order, wait: number | undefined, open: boolean, parallel: boolean, stagger: boolean,
+  ) {
+    if (closed) return
+    const path = active && sameOrder(active.order, order) ? active : change(order, stagger)
+    if (fading.size) {
+      for (const fade of fading) {
+        if (ctx.currentTime >= fade.end) finish(fade)
+        else if (wait !== undefined) fade.path.align(wait)
+      }
+    }
+    path.update(s, wait, open, parallel)
+  }
+  function silence() {
+    solo = undefined
+    for (const fade of fading) finish(fade)
+    active?.close()
+    active = undefined
+    scope.refresh()
   }
   return {
-    update,
-    silence,
-    scope:eq.scope,
-    get pendingGlue() { return compressor.ready },
-    get processing() { return eq.processing || compressor.meter?.state === 'active' },
-    get glue(){return compressor.meter},
-    get tape(){return deck?.meter},
-    get ready(){return Promise.all([compressor.ready,deck?.ready])},
-    close(){
-      source.disconnect(eq.input)
-      compressor.close()
-      deck?.close()
-      eq.disconnect()
+    scope, silence,
+    align(wait: number) {
+      active?.align(wait)
+      for (const fade of fading) fade.path.align(wait)
+    },
+    update(s: InsertFrame, wait?: number, open = true, parallel = false) {
+      render(s, effectOrder(s, id), wait, open, parallel, false)
+    },
+    updateMaster(s: InsertFrame, order: Order, stagger = false) {
+      render(s, order, undefined, true, false, stagger)
+    },
+    get hasEQ() { return !!active?.eq },
+    get pendingGlue() { return active?.compressor?.ready },
+    get processing() { return active?.processing() ?? false },
+    get glue() { return active?.compressor?.meter },
+    get tape() { return active?.deck?.meter },
+    get tapeStage() { return active?.deck },
+    get converter() { return active?.sampler?.meter },
+    get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
+    get ready() {
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready])
+    },
+    unwatch() { active?.sampler?.unwatch() },
+    close() {
+      closed = true
+      silence()
     },
   }
 }

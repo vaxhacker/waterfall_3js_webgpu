@@ -17,7 +17,7 @@ async function checkOutput(page) {
           studio.update(17, 0, { ...defaults, audioVowel, audioChoir, audioMixChoirMute,
             audioMixChoirSolo: 1, audioRoot: 110, audioDrift: 12, audioDetune: 0,
             audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0,
-            audioReverb: 0, audioResponse: 0 }, 0)
+            audioTapeBLevel: -60, audioResponse: 0 }, 0)
           await studio.ready
           for (let t = .04; t < 2; t += .04) studio.schedule(t)
           studio.meterLevels('Choir')
@@ -192,9 +192,9 @@ export async function checkChoir(page) {
     assert.match(await status(), /Choir muted/)
     await patch({ audioMixChoirMute: 0, audioMixDroneSolo: 1 })
     assert.match(await status(), /soloed/)
-    await patch({ audioMixDroneSolo: 0, audioMixChoirDry: -60, audioMixChoirRoom: -60 })
+    await patch({ audioMixDroneSolo: 0, audioMixChoirDry: -60, audioMixChoirTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
-    await patch({ audioMixChoirRoom: -6 })
+    await patch({ audioMixChoirTapeB: -6 })
     assert.match(await status(), /check sends/)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)

@@ -41,6 +41,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.values(lockGroups).flat(),
     ...Object.keys(audioDefaults),
     ...Object.keys(insertDefaults),
+    'effectChains',
     ...Object.keys(chainDefaults),
     'size',
     'quality',
@@ -56,6 +57,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
 
 test('text and numeric seeds replay without reading ambient randomness or mutating the source', () => {
   const source = structuredClone(preset(0))
+  source.effectChains = {Master: ['Glue','EQ'], Falls: []}
   source.routes = { audioPitch: 1, mist: 16 }
   source.routeAmounts = { audioPitch: { 1: -0.4 }, mist: { 16: 0.25 } }
   const before = structuredClone(source)
@@ -64,6 +66,8 @@ test('text and numeric seeds replay without reading ambient randomness or mutati
     const a = randomScene(source, args, assert.fail)
     const b = randomScene(source, args, assert.fail)
     assert.deepEqual(a, b)
+    assert.deepEqual(a.settings.effectChains,source.effectChains)
+    assert.notEqual(a.settings.effectChains,source.effectChains)
     assert.notDeepEqual(a, randomScene(source, { ...args, seed: seed + 'x' }))
     a.settings.lfoClock.cycles[0]++
     a.settings.routes.flow = 15

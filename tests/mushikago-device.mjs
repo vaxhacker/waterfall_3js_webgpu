@@ -74,7 +74,7 @@ export async function checkMushikago(page) {
     el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(900px,100vw);max-height:100dvh;overflow:auto;z-index:500'
     el.pins = []
     el.settings = { ...defaults, audioBirdsong: 14, audioNatureDistance: 57, audioNatureSeed: 374,
-      audioMixCricketsDry: -2, audioMixCricketsRoom: -9, routes: { audioCricketSwing: 4 } }
+      audioMixCricketsDry: -2, audioMixCricketsTapeB: -9, routes: { audioCricketSwing: 4 } }
     el.writes = []
     el.signals = []
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
@@ -176,7 +176,7 @@ export async function checkMushikago(page) {
     // Presets are atomic even with a route, non-default sends and a shared seed.
     const kept = () => host.evaluate(({ settings: s }) => [
       s.audioCrickets, s.audioBirdsong, s.audioNatureDistance, s.audioNatureSeed,
-      s.audioLevel, s.audioTempo, s.routes, s.audioMixCricketsDry, s.audioMixCricketsRoom,
+      s.audioLevel, s.audioTempo, s.routes, s.audioMixCricketsDry, s.audioMixCricketsTapeB,
     ])
     const fixed = await kept()
     const names = await preset.locator('option:not(:disabled)').allTextContents()

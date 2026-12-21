@@ -10,16 +10,14 @@ import type { ColorStudio } from './color'
 import { ScopeFeed } from './color-scope'
 import type { ColorPoint } from './color-plane'
 import type { ScopeReader } from '../gpu/color-scope'
-import { bandLooks, maskKeys, paletteEdit, probeHue, probePalette, type Send } from '../sim/color-recipes'
+import { bandLooks, maskKeys, paletteEdit, probeHue, probePalette } from '../sim/color-recipes'
 import {
   bands,
-  bandEnabled,
   gradeDefaults,
   gradeKeys,
   gradeSwitches,
   isGradeKey,
   resetGrade,
-  soloed,
   stops,
   zoneLabels,
   zones,
@@ -43,7 +41,7 @@ import { revealSetting } from './reveal'
 import shared from './styles/color-controls.css'
 import styles from './styles/color-console.css'
 
-import { eqHasEdits } from '../sim/material-edits'
+import { hasColorEdit } from '../sim/material-edits'
 import { ColorHistory } from '../sim/color-history'
 import './studio-tabs'
 import './preset-picker'
@@ -57,10 +55,14 @@ const pageHelp: Record<Page, string> = {
   Palette:
     'Build a gradient from the scene, a harmony or HEX colors. Map it to light, hue or a material property.',
   Materials:
-    'Set separate EQ and palette strengths for seven materials. Select a material to trim its hue, saturation or brightness.',
+    'Adjust brightness, saturation or hue for one material. Find it in the image with Locate.',
   Mask: 'Limit the grade by height, wetness and speed. All three ranges must match unless you invert the selection.',
   Tints: 'Edit the original light and material tints. These stay active during Color bypass.',
 }
+const swatchKeys = (['Hue','Saturation','Lightness'] as const).flatMap(part=>[
+  ...colorTargets.map(target => `tint${target}${part}` as const),
+  ...(['A','B','C'] as const).map(id => `dye${id}${part}` as const),
+])
 const pageTabs = pages.map((id) => ({ id, help: pageHelp[id] }))
 const axisHelp: Record<Axis, string> = {
   Saturation: 'Drag a point up for richer color or down toward gray. The white curve sums the enabled bands.',
@@ -85,7 +87,7 @@ const channels = {
   Vibrance: 'Vibrance',
 }
 const scopeHelp =
-  'The bars show hues in the active scene before film and lens effects. The white line sums the enabled bands at full zone strength.'
+  'Bars measure the graded output before film and lens effects. Bands target the original hues. The white line sums the enabled bands at full zone strength.'
 const maskHelp =
   'Amber shows where the current selection reaches the scene. Dark areas are protected. The preview stays out of saved images.'
 const bandColor = (s: Settings, id: Band) => `hsl(${s[`eq${id}Center`]} 94% 66%)`
@@ -140,7 +142,7 @@ export class ColorConsole extends SettingsPanel {
     neutral: { state: true },
     stop: { state: true },
     zone: { state: true },
-    bank: { state: true },
+    requested: { state: true },
     axis: { state: true },
     watching: { type: Boolean, reflect: true },
     comparing: { type: Boolean, reflect: true },
@@ -160,7 +162,7 @@ export class ColorConsole extends SettingsPanel {
   declare neutral: boolean
   declare stop: Stop
   declare zone: Zone
-  declare bank: Send
+  declare private requested: string
   declare axis: Axis
   declare private watching: boolean
   declare private comparing: boolean
@@ -169,13 +171,27 @@ export class ColorConsole extends SettingsPanel {
   private comparePointer = -1
   private previewKey = ''
   private noticeTimer = 0
+  private previewTimer = 0
   private readonly history = new ColorHistory()
   private restoring = false
   private readonly separate = () => this.history.separate()
   private readonly record = (e: Event) => {
     if (this.restoring) return
-    this.history.remember(this.base ?? this.settings, (e as CustomEvent<Partial<Settings>>).detail)
-    if (this.page !== 'Mask') this.clearPreview()
+    const patch = (e as CustomEvent<Partial<Settings>>).detail
+    const base = this.base ?? this.settings
+    const keys = Object.keys(patch)
+    // A direct edit of a dormant stage engages it in the same gesture.
+    // Leave authored modulation, explicit resets and presets untouched.
+    if (keys.length === 1 && !base.gradeBypass && !Object.isFrozen(patch)) {
+      const key = keys[0]!
+      if (isPrintKey(key) && key !== 'toneMix' && !base.toneMix && !base.routes.toneMix) patch.toneMix = 100
+      if (key === 'neutralHue' && !base.neutralTint && !base.routes.neutralTint) patch.neutralTint = 25
+      if (key.startsWith('palette') && key !== 'paletteAmount' && !base.paletteAmount && !base.routes.paletteAmount)
+        patch.paletteAmount = 70
+    }
+    this.history.remember(base, patch)
+    this.clearPreview()
+    if (this.page === 'Mask' && maskKeys.some(key => Object.hasOwn(patch,key))) this.flashSelection()
     this.notice = ''
     this.requestUpdate()
   }
@@ -193,7 +209,7 @@ export class ColorConsole extends SettingsPanel {
     this.stop = 3
     this.neutral = this.watching = this.comparing = false
     this.zone = 'Sheet'
-    this.bank = 'Blend'
+    this.requested = ''
     this.addEventListener('tune', this.record)
     this.addEventListener('pointerdown', this.separate, true)
     this.addEventListener('focusin', this.separate, true)
@@ -213,7 +229,14 @@ export class ColorConsole extends SettingsPanel {
     super.disconnectedCallback()
   }
 
+  private flashSelection() {
+    clearTimeout(this.previewTimer)
+    this.watching = true
+    this.previewTimer = window.setTimeout(this.clearPreview, 720)
+  }
+
   private readonly clearPreview = () => {
+    clearTimeout(this.previewTimer)
     this.watching = this.comparing = false
     this.comparePointer = -1
     if (this.previewKey) this.inspectGrade?.()
@@ -236,6 +259,7 @@ export class ColorConsole extends SettingsPanel {
     return (
       !old ||
       colorRoutes.some((key) => old[key] !== this.settings[key]) ||
+      ((this.page==='Color EQ' || this.page==='Palette') && swatchKeys.some((key)=>old[key]!==this.settings[key])) ||
       gradeKeys.some((key) => old[key] !== this.settings[key])
     )
   }
@@ -284,6 +308,7 @@ export class ColorConsole extends SettingsPanel {
   private show(page: Page) {
     this.clearPreview()
     this.notice = ''
+    this.requested = ''
     this.page = page
   }
   private selectBand(id: Band) {
@@ -308,9 +333,6 @@ export class ColorConsole extends SettingsPanel {
     const stop = stopFor(field)
     if (zone) {
       this.zone = zone
-      if (field.endsWith('Blend')) this.bank = 'Blend'
-      if (field.endsWith('Eq')) this.bank = 'Eq'
-      if (field.endsWith('Palette')) this.bank = 'Palette'
       this.show('Materials')
     } else if (field.startsWith('palette')) {
       if (stop) this.stop = stop
@@ -322,6 +344,7 @@ export class ColorConsole extends SettingsPanel {
       this.neutral = field.startsWith('neutral')
       this.show('Color EQ')
     }
+    this.requested = field
     await this.updateComplete
     return revealSetting(this, field)
   }
@@ -386,15 +409,39 @@ export class ColorConsole extends SettingsPanel {
   }
 
   private previewButton(label: string) {
+    const momentary = this.page === 'Materials' || this.page === 'Mask'
+    const start = () => {
+      clearTimeout(this.previewTimer)
+      this.watching = true
+    }
     return html`<button slot="preview" type="button" class="preview" aria-pressed=${this.watching}
       ?disabled=${this.page === 'Palette' && !this.settings.paletteAmount}
       aria-description=${maskHelp} data-tip=${maskHelp}
+      @keydown=${(e:KeyboardEvent) => {
+        if (!momentary || (e.key !== 'Enter' && e.key !== ' ')) return
+        e.preventDefault()
+        e.stopPropagation()
+        start()
+      }}
+      @keyup=${(e:KeyboardEvent) => {
+        if (!momentary || (e.key !== 'Enter' && e.key !== ' ')) return
+        e.preventDefault()
+        this.clearPreview()
+      }}
+      @pointerdown=${(e:PointerEvent)=>{
+        if(!momentary || e.button!==0 || !e.isPrimary) return
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+        start()
+      }}
+      @lostpointercapture=${()=>{ if(momentary) this.clearPreview() }}
+      @blur=${()=>{ if(momentary) this.clearPreview() }}
       @click=${async () => {
+        if (momentary) return this.flashSelection()
         this.watching = !this.watching
         await this.updateComplete
         if (this.watching) this.renderRoot.querySelector('.preview')?.scrollIntoView({ block: 'nearest' })
       }}>
-      ${icon(this.watching ? 'hide' : 'eye', 15)} ${this.watching ? 'Hide mask' : label}
+      ${icon(this.watching ? 'hide' : 'eye', 15)} ${this.watching && this.page !== 'Materials' && this.page !== 'Mask' ? 'Hide mask' : label}
     </button>`
   }
 
@@ -455,7 +502,7 @@ export class ColorConsole extends SettingsPanel {
       aria-description="Restore the values from before the last Color adjustment."
       @click=${this.restore}>Undo</button>`
     if (this.page === 'Tints') return html`<div class="actions">
-      <small>Scene tints stay active during Color bypass.</small>${undo}
+      ${undo}
     </div>`
     return html`<div class="actions">
       ${this.flag('gradeBypass', 'Bypass')}
@@ -561,38 +608,6 @@ export class ColorConsole extends SettingsPanel {
       ${this.slider('eqMix')}
     </div>`
   }
-  private help() {
-    const s = this.settings
-    if (this.comparing) return 'Viewing without Color grading. Release to see the grade again.'
-    if (this.watching) return maskHelp
-    if (this.notice) return this.notice
-    if (this.page === 'Tints') return this.tint + ' tint changes the source color before grading.'
-    if (s.gradeBypass) return 'Bypass is on. Turn it off to see your edits.'
-    if (!s.gradeMix) return 'Color mix is zero. Raise it to see your edits.'
-    if (this.page === 'Tone') return s.toneMix ? 'This curve applies to the whole scene.' : 'Drag the curve or raise Curve mix to begin.'
-    if (this.page === 'Color EQ') {
-      if (!s.eqMix) return 'Color EQ mix is zero. Raise it to see these adjustments.'
-      if (!this.neutral) {
-        if (!bandEnabled(s, this.band, soloed(s))) return s[`eq${this.band}Bypass`]
-          ? 'This band is bypassed.' : 'Another band is soloed. Turn on Solo here to include this band.'
-        if (!s[`eq${this.band}Amount`]) return 'Raise Band amount to see changes to this band.'
-      }
-      return this.neutral ? 'Edit whites and grays across the image.' : 'Drag a point up or down to change ' + channels[this.axis].toLowerCase() + '. Peaks show colors in the picture.'
-    }
-    if (this.page === 'Palette') {
-      if (!s.paletteAmount) return s.routes.paletteAmount
-        ? 'Modulation holds Palette mix at zero. Raise the signal to see edits.'
-        : 'Choosing a preset or editing a stop starts Palette mix at 70%.'
-      return 'Stop ' + this.stop + ' · Shared palette. Material levels control where it appears.'
-    }
-    if (this.page === 'Materials') {
-      if (this.bank === 'Eq' && !eqHasEdits(s)) return 'Color EQ is idle. Edit a band or neutral to see these levels.'
-      if (this.bank === 'Palette' && !s.paletteAmount) return 'Palette is idle. Raise Palette mix to see these levels.'
-      return zoneLabels[this.zone] + ' · ' + (this.bank === 'Blend' ? 'Material mix scales local edits, EQ and Palette.'
-        : this.bank === 'Eq' ? 'Levels scale the shared EQ.' : 'Levels scale the shared palette.')
-    }
-    return 'Drag an edge. Shift moves a range. Alt adjusts feathering.'
-  }
   private view() {
     const s = this.settings
     if (this.page === 'Tints') return this.sources()
@@ -608,16 +623,17 @@ export class ColorConsole extends SettingsPanel {
         ${this.previewButton('Show mask')}
       </palette-editor>`
     return html`<color-zones .settings=${s} .pins=${this.pins} .zone=${this.zone}
-        .masks=${this.page === 'Mask'} .base=${this.base} .bank=${this.bank}
-        @select-bank=${(e: CustomEvent<Send>) => (this.bank = e.detail)}
+        .masks=${this.page === 'Mask'} .base=${this.base} .feed=${this.feed} .requested=${this.requested}
         @select-zone=${(e: CustomEvent<Zone>) => (this.zone = e.detail)}>
-        ${this.previewButton(this.page === 'Materials' ? 'Show material' : 'Show mask')}
+        ${this.previewButton(this.page === 'Materials' ? 'Locate' : 'Show mask')}
       </color-zones>`
   }
   protected override render() {
-    const mix = this.page !== 'Tints'
+    const s = this.settings
+    const mix = this.page !== 'Tints' && this.page !== 'Mask' &&
+      (hasColorEdit(s) || s.gradeMix !== 100 || s.routes.gradeMix || this.requested === 'gradeMix')
     return html`<color-measurements .reader=${this.concealed || this.preview ? undefined : this.reader}
-      .feed=${this.feed} .sceneKey=${this.sceneKey}></color-measurements>
+      .feed=${this.feed} .picture=${this.page === 'Materials'} .sceneKey=${this.sceneKey}></color-measurements>
     <studio-tabs label="Color sections" scrollable .tabs=${pageTabs}
       .selected=${this.page} @change-view=${(e: CustomEvent<Page>) => this.show(e.detail)}>
       ${this.view()}
@@ -625,9 +641,9 @@ export class ColorConsole extends SettingsPanel {
     <footer>
       <div class="global" data-page=${this.page}>
         ${this.actions()}
-        ${mix ? this.slider('gradeMix') : nothing}
+        <div class="strength">${mix ? this.slider('gradeMix','Overall strength') : nothing}</div>
       </div>
-      <small role="status" class="help" data-tip=${this.help()}>${this.help()}</small>
+      <span role="status" class="announce">${this.notice}</span>
     </footer>`
   }
 }

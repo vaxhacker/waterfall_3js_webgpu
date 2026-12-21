@@ -22,7 +22,7 @@ async function renderMetal(page) {
       const studio = createStudio(ctx, ctx.destination, {
         noise: wind, start: 0, gorge, rooms: new Map(), recording: Promise.resolve(),
       })
-      const s = { ...defaults, audioResponse: 0, audioReverb: 0, audioMixMetalSolo: 1,
+      const s = { ...defaults, audioResponse: 0, audioTapeBLevel: -60, audioMixMetalSolo: 1,
         audioNoise: 25, audioDrops: 0, audioRoar: 0, audioField: 0, audioSpray: 0 }
       try {
         studio.update(17, 0, s, 0)
@@ -45,7 +45,7 @@ async function renderMetal(page) {
     const reference = await render({})
     const cases = {
       level: { audioNoise: 8 }, off: { audioNoise: 0 }, mute: { audioMixMetalMute: 1 },
-      send: { audioMixMetalDry: -60, audioMixMetalRoom: 0, audioReverb: 100 },
+      send: { audioMixMetalDry: -60, audioMixMetalTapeB: 0, audioTapeBLevel: 0 },
       dryOff: { audioMixMetalDry: -60 }, depth: { audioMetalDepth: 0 }, rate: { audioMetalRate: 1.8 },
       focus: { audioMetalFocus: 12 }, ratio: { audioMetalRatio: 12 },
       root: { audioRoot: 220 }, tempo: { audioTempo: 170 },
@@ -246,7 +246,7 @@ export async function checkMetal(page) {
     assert.match(await status(), /soloed/)
     await patch({ audioMixFallsSolo: 0, audioMixMetalDry: -60 })
     assert.match(await status(), /check sends/)
-    await patch({ audioMixMetalRoom: -60 })
+    await patch({ audioMixMetalTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)

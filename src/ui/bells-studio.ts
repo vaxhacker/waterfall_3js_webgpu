@@ -67,7 +67,7 @@ export class BellsStudio extends InstrumentPanel {
     if (!busAudible(s, 'Bells')) return 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixBellsDry <= -60)
-      return Math.max(s.audioMixBellsRoom, s.audioMixBellsTapeA, s.audioMixBellsTapeB) <= -60
+      return Math.max(s.audioMixBellsTapeA, s.audioMixBellsTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     if (!s.audioBells) return s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
     return ''

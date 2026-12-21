@@ -30,7 +30,7 @@ export const grainStudies = [
       audioGrains: 74, audioGrainHistory: 3800, audioGrainSize: 482, audioGrainRise: 44, audioGrainHold: 16,
       audioPitch: -12, audioDensity: 18, audioPlayhead: 34, audioSpread: 82, audioReverse: 44, audioResonance: 66, audioGrainQ: 26,
       audioGrainBurst: 28, audioGrainStride: 5, audioGrainRoll: 2,
-      audioRoot: 98, audioTempo: 72, audioEcho: 28, audioOrbit: 46, audioRoom: 3, audioReverb: 40, audioCutoff: 4920,
+      audioRoot: 98, audioTempo: 72, audioEcho: 28, audioOrbit: 46, audioRoom: 3, audioTapeBLevel: 1.4, audioCutoff: 4920,
     },
     {
       title: 'Breathe mist',
@@ -47,7 +47,7 @@ export const grainStudies = [
       audioGrains: 78, audioGrainHistory: 750, audioGrainSize: 97, audioGrainRise: 80,
       audioPitch: 7, audioDensity: 19, audioPlayhead: 76, audioSpread: 63, audioReverse: 100, audioResonance: 57, audioGrainQ: 29,
       audioGrainBurst: 100, audioGrainFigure: 1, audioGrainStride: 1, audioGrainRoll: 3,
-      audioRoot: 82, audioTempo: 137, audioEcho: 17, audioOrbit: 22, audioRoom: 1, audioReverb: 16, audioCutoff: 6100,
+      audioRoot: 82, audioTempo: 137, audioEcho: 17, audioOrbit: 22, audioRoom: 1, audioTapeBLevel: -6.1, audioCutoff: 6100,
     },
     {
       title: 'Skip spray',
@@ -64,7 +64,7 @@ export const grainStudies = [
       audioGrains: 88, audioGrainHistory: 2300, audioGrainSize: 329, audioGrainRise: 10, audioGrainHold: 8,
       audioPitch: 0, audioDensity: 14, audioPlayhead: 51, audioSpread: 27, audioReverse: 0, audioResonance: 100, audioGrainQ: 61,
       audioGrainBurst: 100, audioGrainFigure: 2,
-      audioRoot: 147, audioTempo: 96, audioEcho: 41, audioOrbit: 28, audioRoom: 2, audioReverb: 22, audioCutoff: 5600,
+      audioRoot: 147, audioTempo: 96, audioEcho: 41, audioOrbit: 28, audioRoom: 2, audioTapeBLevel: -3.4, audioCutoff: 5600,
     },
     {
       title: 'Light the lip',
@@ -81,7 +81,7 @@ export const grainStudies = [
       audioGrains: 81, audioGrainFreeze: 1, audioGrainHistory: 1420, audioGrainSize: 356, audioGrainRise: 65,
       audioGrainHold: 34, audioPitch: -5, audioDensity: 10, audioPlayhead: 19, audioSpread: 12, audioReverse: 91,
       audioResonance: 76, audioGrainQ: 38, audioGrainBurst: 69, audioGrainFigure: 3, audioGrainStride: 3, audioGrainRoll: 2,
-      audioRoot: 110, audioTempo: 82, audioEcho: 31, audioOrbit: 47, audioRoom: 4, audioReverb: 34, audioCutoff: 3600,
+      audioRoot: 110, audioTempo: 82, audioEcho: 31, audioOrbit: 47, audioRoom: 4, audioTapeBLevel: 0.1, audioCutoff: 3600,
     },
     {
       title: 'Rings on ice',

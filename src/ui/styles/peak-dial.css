@@ -1,0 +1,93 @@
+/* One stereo reading drives both the upper pointer and the two LED ladders.
+   Subgrid keeps them aligned with the strip without another timer or tap. */
+:host([vertical]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  row-gap: normal;
+  align-self: stretch;
+  pointer-events: none;
+}
+.dial {
+  position: relative;
+  grid-row: 1;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 2px;
+  border: 3px solid #121212;
+  color: #282017;
+  background:
+    radial-gradient(ellipse at 48% 140%, #fff8df8c, transparent 72%),
+    linear-gradient(110deg, #a99272, #dfd4b9 33% 70%, #b29e7f);
+  box-shadow: 0 1px 1px #fff5, 0 -1px 1px #0d0805, inset 1px 3px 7px #351d10ab;
+}
+.dial[data-lit] {
+  background:
+    radial-gradient(ellipse at 50% 130%, #fffde2, transparent 75%),
+    linear-gradient(110deg, #eb9a40, #ffe4a9 33% 70%, #eda54b);
+  box-shadow: 0 1px 1px #fff5, 0 -1px 1px #0d0805, inset 1px 3px 7px #612a029c, 0 0 9px #ff922c26;
+}
+.dial::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(156deg, #fff2 10%, #fff1 44%, transparent 45%);
+  border: 1px solid #fff1;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  max-width: calc((var(--meter-height) - 6px) * 2.6);
+  height: 100%;
+  margin-inline: auto;
+}
+.dial path { fill: none; stroke: currentColor; }
+.dial .red { color: #a82212; }
+.dial text { fill: currentColor; font: bold 8.5px Arial, sans-serif; text-anchor: middle; }
+.dial .unit-mark { font-size: 9px; letter-spacing: .02em; }
+.dial .needle {
+  transform-origin: 50px 71px;
+  transform: rotate(-40deg);
+  fill: #311c14;
+  stroke-width: .65;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dial[data-lit] .needle { transition: transform 65ms linear; }
+}
+:host([vertical]) .rows {
+  grid-row: -2;
+  align-self: start;
+  justify-self: end;
+  display: flex;
+  gap: 2px;
+  height: var(--fader-length);
+  padding: 2px;
+  background: #0a0e0e;
+  border-radius: 2px;
+  box-sizing: border-box;
+  box-shadow: 0 1px 0 #fff3, 0 -1px 0 #141517;
+}
+:host([vertical]) .rail {
+  width: 5px;
+  height: auto;
+  border-radius: 0;
+  background: linear-gradient(to top, #1b3127 72%, #392d19 72% 91%, #3d1d17 91%);
+}
+:host([vertical]) .rail::before {
+  background: linear-gradient(to top, #3eb078, #85ff99 72%, #ffcf57 72% 86%, #ff9836 86% 91%, #ff4423 91%);
+  clip-path: inset(var(--empty, 100%) 0 0 0);
+}
+:host([vertical]) .rail::after {
+  background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px);
+}
+:host([vertical]) .hold {
+  top: var(--hold, 100%);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #fffad9;
+}
+@media (forced-colors: active) {
+  :host([vertical]) { forced-color-adjust: none; }
+}

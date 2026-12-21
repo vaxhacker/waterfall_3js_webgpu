@@ -209,7 +209,7 @@ export const insideTheDrop: ReelScene[] = [
       audioPad: 28,
       audioRoar: 17,
       audioDrops: 34,
-      audioReverb: 28,
+      audioTapeBLevel: -1.4,
       audioDrift: 49,
       audioSwell: 19,
     },

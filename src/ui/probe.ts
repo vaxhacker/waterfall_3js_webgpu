@@ -216,7 +216,7 @@ export class SceneProbe extends LitElement {
     const channel = mixerBuses.find((strip) => strip.id === id)!
     const muted = s[mixKey(id, 'Mute')] >= 0.5
     const silent = !channel.sources.some((key) => s[key] > 0)
-    const closed = s[mixKey(id, 'Room')] <= -60 && s[mixKey(id, 'Dry')] <= -60
+    const closed = Math.max(s[mixKey(id, 'TapeA')], s[mixKey(id, 'TapeB')]) <= -60 && s[mixKey(id, 'Dry')] <= -60
     const hint =
       'Hear the ' +
       channel.name +

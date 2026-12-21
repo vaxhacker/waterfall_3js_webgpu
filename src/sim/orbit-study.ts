@@ -75,7 +75,7 @@ export const juliaStudy: ReelScene[] = [
       audioSynthFM: 34,
       audioCalls: 0,
       audioChant: 0,
-      audioReverb: 36,
+      audioTapeBLevel: 0.6,
     },
     dissolve(11, 6),
   ),

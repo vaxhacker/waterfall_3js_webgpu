@@ -13,7 +13,9 @@ import { createChant } from './chant'
 import { createCarrier } from './carrier'
 import { createSequencer } from './sequencer'
 import { echoPlayer } from './echo'
-import { createEqualizer } from './equalizer'
+import { createInsert, sameOrder } from './insert'
+import { masterEffects, type RackEffect } from './effect-chains'
+import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
@@ -23,7 +25,6 @@ import { wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
 import { metalCenter, metalDials } from './metal-design'
 import { createSoundscape, createTrails, type SoundScene } from './soundscape'
-import { createReverb } from './reverb'
 import type { AreaResponse } from './environmental-acoustics'
 import { audioDefaults, type AudioDesign } from './audio-design'
 
@@ -107,9 +108,7 @@ export function createStudio(
     return limiter
   }
 
-  // Match the existing master processing on the dry and room buses. The
-  // nonlinear drive cannot be subtracted after summing, and a dry-only
-  // channel's echoes must not leak back into the convolution send.
+  // The two parallel returns meet this dry path just before Master.
   function processBus() {
     const input = gain(1)
     const drive = gain(1)
@@ -134,33 +133,25 @@ export function createStudio(
     return { input, output, update }
   }
   const dryBus = processBus()
-  const roomBus = processBus()
-  const direct = gain(1)
-  const wet = gain(0)
   const sum = gain(1)
   const output = gain(0)
-  const equalizer = createEqualizer(ctx, 'audio')
-  const tape = tapeRack(nodes, sum, equalizer.input, roomBus.input, readKey, library)
-  const mixer = createMixer(nodes, dryBus.input, roomBus.input, output, tape, readKey)
+  const tape = tapeRack(nodes, sum, undefined, readKey, library)
+  const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
   const instruments = createVoiceRack(nodes, inputs)
-  dryBus.output.connect(direct).connect(sum)
-  wet.connect(sum)
-  const ping = echoPlayer(nodes, sum, dryBus.input, roomBus.input)
-  // The insert adds only the difference to this permanent connection.
-  sum.connect(equalizer.input)
-  // Bound listening and capture peaks after EQ, including sudden boosts.
-  equalizer.output.connect(saturate()).connect(output).connect(destination)
-
-  const reverb = createReverb(
-    nodes,
-    roomBus.output,
-    wet,
-    library.gorge,
-    library.read,
-    pending.signal,
-    library.rooms,
-  )
+  dryBus.output.connect(sum)
+  const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input)
+  // Keep each cue's peak guard and listener gain at the original handoff.
+  // SoundMixer owns the common inserts after the two cues have mixed.
+  const guard = saturate()
+  guard.connect(output).connect(destination)
+  const master = createInsert('Master', sum, guard, readKey)
+  const defaultDeck = masterEffects.slice(0, 2)
+  let deckOrder: readonly RackEffect[] | undefined
+  function setMasterOrder(order: readonly RackEffect[], stagger = false) {
+    deckOrder = order
+    if (timer !== undefined) master.updateMaster(design, order, stagger)
+  }
 
   // Both water strips share one tide, including its phase and brightness.
   const wave = oscillator(0.12)
@@ -372,11 +363,14 @@ export function createStudio(
   function silence() {
     instruments.silence()
     ping.stop()
-    equalizer.scope.monitor()
+    master.scope.monitor()
     if (timer !== undefined) {
       chant?.reset()
       grains.pause()
-      tape.silence()
+      tape.silence(() => {
+        master.silence()
+        mixer.silence()
+      })
     }
     clearInterval(timer)
     timer = undefined
@@ -396,8 +390,9 @@ export function createStudio(
     design = s
     mixer.update(s, timing, area)
     dryBus.update(s)
-    roomBus.update(s)
-    equalizer.update(s)
+    const standalone = s.effectChains?.Master
+    const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
+    master.updateMaster(s, order)
     percussion.update(s)
     sequencer.update(s)
     instruments.update(s, sceneTime)
@@ -452,9 +447,6 @@ export function createStudio(
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
-    set(direct.gain, Math.cos((s.audioReverb * Math.PI) / 200))
-    set(wet.gain, Math.sin((s.audioReverb * Math.PI) / 200))
-    reverb(s, area)
     if (timer === undefined) {
       schedule()
       timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
@@ -470,14 +462,15 @@ export function createStudio(
     grains.close()
     mixer.close()
     tape.close()
-    equalizer.disconnect()
+    master.close()
     output.disconnect()
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
   return {
-    get ready() { return Promise.all([ready, tape.ready, grains.ready, mixer.ready, instruments.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
+    align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'Chant') return timer === undefined ? undefined : chant?.read()
       if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
@@ -485,7 +478,8 @@ export function createStudio(
     },
     playVoice: instruments.play,
     insert:mixer.insert,
-    tapeMeter: tape.read,
+    setMasterOrder,
+    tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
     readField: () => timer === undefined ? undefined : fieldMonitor.read(),
@@ -499,7 +493,7 @@ export function createStudio(
     readStep,
     readTick: () => timeline.at(ctx.currentTime),
     meterLevels,
-    eqScope: equalizer.scope,
+    eqScope: master.scope,
     spectrum: mixer.spectrum,
     monitor: mixer.monitor,
     ping: ping.play,

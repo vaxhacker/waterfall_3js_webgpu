@@ -344,7 +344,7 @@ export const bank09 = {
     fogHeight: 2.25, fogOpacity: 0.17, fogSpeed: 0.39, mist: 83, frameYaw: 19.6,
     frameRadius: 2.16, framePitch: 19, frameY: 2.77, focus: 2.01,
     audioGrainSize: 582, audioGrainRise: 85, audioGrainHold: 9, audioDensity: 8, audioReverse: 82,
-    audioGrains: 31, audioPad: 31, audioField: 39, audioReverb: 52, audioPredelay: 92,
+    audioGrains: 31, audioPad: 31, audioField: 39, audioTapeBLevel: 3.3, audioPredelay: 92,
     audioVowel: 13, audioChoir: 47, audioDrift: 46, audioSwell: 66, audioCycle: 13,
   },
   'Sativa at Sundown': {

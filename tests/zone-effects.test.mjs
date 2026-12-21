@@ -292,44 +292,17 @@ test('Through water at full travel uses a single secondary linear frame without 
   assert.equal(log.live,0)
 })
 
-test('All eleven zone masters can exchange levels and solo restores a hand-mixed balance',()=>{
-  const masters = ['gradeMix','eqMix','paletteAmount',...m.effects.map(k=>k==='reveal'?'revealLevel':k)]
-  const fields=new Set()
-  const levels=Object.fromEntries(m.zones.map((z,i)=>[z,.1+i*16.6]))
-  const memory=new m.ZoneMemory()
-  const other=new m.ZoneMemory()
-  for(const key of masters){
-    const bank=m.zoneBank(key)
-    assert.equal(typeof bank,'string')
-    const mix=m.writeLevels(bank,levels)
-    for(const zone of m.zones) {
-      const param=m.levelKey(bank,zone)
-      assert.equal(mix[param],levels[zone])
-      assert.equal(m.zoneBank(param),undefined)
-      fields.add(param)
-      assert.ok(m.canMap(param) && m.assignable(param))
-    }
-    const s={...ordinary,...mix}
-    memory.copy(s,bank)
-    assert.equal(memory.from,bank)
-    assert.equal(other.paste(bank),undefined)
-    for(const receiver of masters) {
-      const target=m.zoneBank(receiver)
-      const patch=memory.paste(target)
-      assert.equal(Object.keys(patch).length,7)
-      assert.equal(patch[receiver],undefined)
-      assert.deepEqual(m.readLevels({...ordinary,...patch},target),levels)
-    }
-    const solo={...s,...memory.isolate(s,bank,'Plants')}
-    const next={...solo,...memory.isolate(solo,bank,'Pool')}
-    assert.equal(m.soloLevel(next,bank),'Pool')
-    const restore=memory.isolate(next,bank,'Pool')
-    assert.deepEqual(restore,mix)
-    // A solo loaded from a preset has no prior mix in this window.
-    assert.deepEqual(Object.values(other.isolate(next,bank,'Pool')),Array(7).fill(100))
+test('Each material has three distinct, routable levels that preserve every other material and master', () => {
+  const keys = m.zones.flatMap(zone => ['Eq','Palette','Blend'].map(kind => `zone${zone}${kind}`))
+  assert.equal(new Set(keys).size, 21)
+  const saved = {...ordinary, gradeMix:73, eqMix:42, paletteAmount:89}
+  for (const key of keys) {
+    assert.ok(m.assignable(key))
+    const next = m.applyPatch(saved, {[key]:17.5})
+    assert.equal(next[key],17.5)
+    for(const other of [...keys,'gradeMix','paletteAmount','eqMix'])
+      if (other !== key) assert.equal(next[other],saved[other],other)
   }
-  assert.equal(fields.size,77)
-  for(const key of ['friction','gravity','tempo','Useless','hasOwnProperty'])assert.equal(m.zoneBank(key),undefined)
 })
 
 test('All seven post effects can follow the same mask independently without changing offsets or inactive cost', () => {
@@ -340,7 +313,7 @@ test('All seven post effects can follow the same mask independently without chan
   for(const [i,fx] of m.spatialEffects.entries()){
     const key=m.followKey(fx)
     assert.equal(m.sendFor(key),fx)
-    assert.equal(m.zoneBank(key),undefined)
+    assert.equal(m.effectFor(key),false)
     assert.ok(m.assignable(key)&&m.canMap(key)&&m.controls[key][2]===100)
     shape[key]=(i+1)*12.1
     const v=m.coverageUniforms({...live,...shape})

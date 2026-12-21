@@ -227,7 +227,7 @@ export const hempForest: ReelScene[] = [
       audioPad: 37,
       audioEqTrim: -1.6,
       audioCutoff: 3400,
-      audioReverb: 45,
+      audioTapeBLevel: 2.3,
       audioGrains: 38,
     },
     dissolve(15),

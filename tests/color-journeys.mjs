@@ -36,7 +36,7 @@ async function steady(page, desk) {
       measured[name] = Math.max(...data.flatMap(row=>row.map((v,i)=>Math.abs(v-data[0][i]))))
     }
     const endpoints = key => [0,0.1,55,100,0].map(value=>({[key]:value}))
-    const controls = ['.faders','.dials','.strength','.check','material-levels','footer']
+    const controls = ['.target','.dials','.strength','.monitor','.pick','footer']
     await measure('Material first edit','Materials',controls,[{}, {zoneSheetBrightness:.1},{zoneSheetBrightness:0}])
     await measure('Material mix','Materials',controls,[
       {paletteAmount:60,eq1Shift:34},...endpoints('zoneSheetBlend'),{zoneSheetBlend:100},
@@ -182,19 +182,21 @@ export async function checkColorJourneys(page,desk) {
   await steady(page,desk)
   await page.setViewportSize({width:1440,height:900})
   await nextFrame(page)
-  await desk.getByRole('radio',{name:'Vegetation'}).check()
+  assert.equal(await desk.locator('material-levels, .faders').count(),0)
+  assert.equal(await desk.locator('color-zones .levels flow-slider').count(),0)
+  await target(desk,'Material').selectOption('Plants')
   assert.equal(await desk.evaluate(el=>el.zone),'Plants')
   await desk.locator('material-edit').getByRole('slider',{name:'Brightness'}).press('ArrowLeft')
   assert.deepEqual(await page.evaluate(()=>window.changes),['zonePlantsBrightness'])
   assert.equal(await get(desk,'zoneSheetBrightness'),0)
   assert.equal(await get(desk,'paletteAmount'),0)
   assert.ok(await desk.evaluate(el=>el.reveal('zoneSkyPalette')))
-  assert.equal(await target(desk,'Material fader source').inputValue(),'Palette')
+  assert.equal(await target(desk,'Material').inputValue(),'Sky')
   assert.equal(await desk.evaluate(el=>el.zone),'Sky')
-  await desk.locator('.faders').getByRole('slider',{name:'Sky',exact:true}).press('Home')
+  await desk.getByRole('slider',{name:'Palette on Sky',exact:true}).press('Home')
   assert.deepEqual(await page.evaluate(()=>window.changes),['zoneSkyPalette'])
   assert.ok(await desk.evaluate(el=>el.reveal('zoneSheetBlend')))
-  assert.equal(await target(desk,'Material fader source').inputValue(),'Blend')
+  assert.equal(await target(desk,'Material').inputValue(),'Sheet')
   await presets(page,desk)
   await inputs(page,desk)
   await desk.evaluate(async el=>{
@@ -202,7 +204,7 @@ export async function checkColorJourneys(page,desk) {
     for(const key of keys)if(!await el.reveal(key))throw Error('Lost setting '+key)
     el.sceneKey=1
     el.base=el.settings={...window.model.defaults}
-    Object.assign(el, {zone:'Sheet',bank:'Blend',band:5,neutral:false,tint:'Water',stop:3,page:'Materials'})
+    Object.assign(el, {zone:'Sheet',band:5,neutral:false,tint:'Water',stop:3,page:'Materials'})
   })
 }
 

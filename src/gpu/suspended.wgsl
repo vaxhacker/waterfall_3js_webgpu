@@ -36,6 +36,7 @@ struct OrbPixel {
   @builtin(frag_depth) depth:f32,
   @location(1) dry:vec4f,
   @location(2) wet:vec4f,
+  @location(3) matte:vec4f,
 }
 fn orbScale(d:Globule)->vec3f { return vec3f(d.ball.w,d.form.x,d.ball.w); }
 fn orbBound(d:Globule)->f32 {return max(d.ball.w,d.form.x);}
@@ -377,5 +378,6 @@ fn localMirror(p:vec3f,rayDirection:vec3f,rough:f32,cone:f32)->vec3f{
   color+=fill*(1.-metal)+groupLens.hue.w*pigment*(.34+.88*grazing);
   color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
   let surface=atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
-  return OrbPixel(vec4f(gradeLayer(surface,Z_PROPS,p.y,1.,0.,v.clip.xy),select(103.,110.,ribbon)),point.z/point.w,vec4f(0.,0.,0.,1.),vec4f(0.,0.,0.,1.));
+  let sample=gradeSample(vec4f(surface,select(103.,110.,ribbon)),Z_PROPS,p.y,1.,0.,v.clip.xy);
+  return OrbPixel(sample.color,point.z/point.w,sample.dry,sample.wet,sample.matte);
 }

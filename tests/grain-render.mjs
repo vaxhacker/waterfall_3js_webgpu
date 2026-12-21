@@ -269,7 +269,7 @@ export async function checkGrainRender(page) {
     const a = {
       ...defaults, ...solo, audioGrains: 60, audioRoar: 28, audioSpray: 16, audioDrops: 6,
       audioGrainLive: 100, audioGrainHistory: 320, audioGrainFreeze: 1, audioResponse: 0,
-      audioEcho: 0, audioReverb: 0, audioDensity: 22, audioSpread: 0,
+      audioEcho: 0, audioTapeBLevel: -60, audioDensity: 22, audioSpread: 0,
       macroMap: [], routes: {}, flow: 14, freeze: 0,
     }
     const b = { ...a, audioGrainFreeze: 0, audioGrainHistory: 790, audioPitch: 7, audioReverse: 100 }

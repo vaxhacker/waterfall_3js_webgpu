@@ -1,3 +1,4 @@
+import { reliefMaterial, reliefSetting } from './reliefs'
 import { Vector3 } from 'three'
 import { hasMacroRoute } from '../sim/macro-dials'
 import type { Settings } from '../sim/settings'
@@ -38,7 +39,7 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
     if (mat !== 0 && mat !== 4 && Math.floor(mat) !== 6) continue
     const prop = mat !== 0
     const shade = vertices[i + 7]!
-    if (shade < 0 || mat === 6.4375) continue
+    if (shade < 0 || mat === 6.4375 || mat === reliefMaterial || mat === reliefSetting) continue
     if (prop && station && (Math.round(shade) === 4 || Math.round(shade) >= 6)) continue
     const near = vertices[i + 5]!
     if (near < -0.66 || Math.abs(vertices[i + 4]!) > 0.91) continue

@@ -1,6 +1,7 @@
 import type { AudioDesign } from './audio-design'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
+import { flutePhrase } from './sankyoku-phrase'
 import { cycleSteps, kotoPitch, pulseTime, sankyokuPattern, sounds, swungSpan } from './sankyoku-rhythm'
 import type { VoiceBuilder, VoiceReading } from './voice'
 
@@ -23,8 +24,13 @@ export interface SankyokuFrame extends VoiceReading {
 }
 
 const places = { Koto: -0.53, Shamisen: 0.59, Flute: 0.09, Drum: -0.12 }
-const polyphony = { Koto: 9, Shamisen: 4, Flute: 1, Drum: 4 }
-const balance = { Koto: 0.31, Shamisen: 0.31, Flute: 0.26, Drum: 0.38 }
+const polyphony = { Koto: 13, Shamisen: 4, Flute: 1, Drum: 4 }
+const balance = { Koto: 0.164, Shamisen: 0.205, Flute: 0.23, Drum: 0.245 }
+
+function registerPitch(hz: number, steps: number) {
+  const octave = Math.round(steps * Math.log2(hz / 220)) / steps
+  return Math.round(220 * 2 ** octave)
+}
 
 /** One deck, one clock and one stereo destination. Each part can be muted
  * independently while its companions continue the same cycle. */
@@ -33,11 +39,16 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
   const limit = ctx.createWaveShaper()
   limit.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.84 * Math.tanh((i / 512 - 1) / 0.84))
   limit.connect(output).connect(destination)
+  const wood = filter('lowshelf', 400)
+  wood.gain.value = -4.3
+  const skin = filter('highpass', 596)
+  skin.Q.value = 2.3
   const pick = filter('lowpass', 5000)
   pick.Q.value = 0.54
   const channels = players.map(id => {
     const stereo = pan(0), input = gain(0)
-    if (id === 'Shamisen') input.connect(pick).connect(stereo)
+    if (id === 'Shamisen') input.connect(skin).connect(pick).connect(stereo)
+    else if (id === 'Koto') input.connect(wood).connect(stereo)
     else input.connect(stereo)
     stereo.connect(limit)
     return { id, input, stereo }
@@ -79,68 +90,103 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
     clock.length = 0
   }
 
-  function strike(s: AudioDesign, id: Player, at: number, string: number, velocity: number, position: number, gap: number) {
+  function strike(
+    s: AudioDesign, id: Player, at: number, string: number, velocity: number, position: number, gap: number, touch = 0,
+  ) {
     const channel = channels.find(part => part.id === id)
     if (!channel || !s[partKey(id, 'Mix')]) return
-    let count = 0, oldest: Strike | undefined
+    let count = 0, oldest: Strike | undefined, reattack = Infinity
     for (const hit of strikes) {
-      if (hit.player !== id || hit.end <= at || hit.at > at) continue
+      if (hit.player !== id || hit.end <= at) continue
+      // A new pluck stops the vibrating string. Its unison on a different
+      // bridge can keep ringing, including the re-entrant first string.
+      if (id === 'Koto' && hit.string === string) {
+        if (hit.at > at) reattack = Math.min(reattack, hit.at)
+        else damp(hit, at)
+        continue
+      }
+      if (hit.at > at) continue
       count++
       if (!oldest || hit.at < oldest.at) oldest = hit
     }
     if (oldest && count >= polyphony[id]) damp(oldest, at)
 
-    const flute = id === 'Flute', drum = id === 'Drum'
-    const pitch = kotoPitch(s.audioRoot, s.audioSankyokuTuning, string)
-    const hz = drum ? 182 + 2.73 * s.audioSankyokuTension : id === 'Shamisen' ? pitch / 2 : pitch
-    const base = drum ? 480 : 220 * 2 ** Math.ceil(Math.log2(hz / 220))
-    const life = flute ? Math.min(3, Math.max(0.056, gap * 0.87)) : id === 'Koto' ? s.audioSankyokuRing
-      : drum ? 0.42 : 0.69
+    const koto = id === 'Koto', flute = id === 'Flute', drum = id === 'Drum'
+    // The open courses at root, fifth and octave ring longer than stopped
+    // notes, which can take a short slide into their pitch.
+    const open = id === 'Shamisen' && (string === 0 || string === 1 || string === 4 || string === 6)
+    const note = kotoPitch(s.audioRoot, s.audioSankyokuTuning, string)
+    const hz = drum ? 203 + 2.73 * s.audioSankyokuTension : id === 'Shamisen' ? note / 2 : note
+    const life = flute ? Math.min(3, Math.max(0.056, gap * 0.87)) : koto ? s.audioSankyokuRing
+      : drum ? 0.42 : open ? 0.94 : 0.69
     const end = at + life
-    const strength = velocity * balance[id]
+    const register = flute ? Math.min(1, (690 / hz) ** 0.85)
+      : drum ? 1 : Math.sqrt(Math.min(1, hz / (koto ? 220 : 124)))
+    const strength = velocity * balance[id] * register
     const gate = gain(0)
-    gate.connect(channel.input)
+    if (koto && velocity < 0.86) {
+      // Roll off upper partials on soft strokes. Open the filter smoothly
+      // as pen pressure approaches the normal keyboard attack.
+      const cutoff = Math.min(ctx.sampleRate * 0.45, 315 + 495 / (0.86 - velocity))
+      gate.connect(filter('lowpass', Math.max(hz * 1.65, cutoff))).connect(channel.input)
+    } else gate.connect(channel.input)
     const hit: Strike = { player: id, at, end, string, velocity, position, gate, sources: [] }
     strikes.add(hit)
-    const env = gate.gain
-    if (flute) {
-      env.setValueAtTime(0, at)
-      env.linearRampToValueAtTime(strength, at + Math.min(0.071, life * 0.22))
-      env.linearRampToValueAtTime(strength * 0.78, at + life * 0.69)
-      env.linearRampToValueAtTime(0, end)
-    } else {
-      env.setValueAtTime(strength, at)
-      env.exponentialRampToValueAtTime(strength * (drum ? 0.14 : 0.005), end - 0.01)
-      env.linearRampToValueAtTime(0, end)
+    gate.gain.setValueAtTime(strength, at)
+    if (!flute) {
+      if (id === 'Shamisen') {
+        gate.gain.exponentialRampToValueAtTime(strength * 0.69, at + (open ? 0.41 : 0.13))
+      }
+      const tail = drum ? 0.14 : koto ? Math.min(0.022, life * 0.019) : open ? 0.022 : 0.008
+      gate.gain.exponentialRampToValueAtTime(strength * tail, end - 0.01)
+      gate.gain.linearRampToValueAtTime(0, end)
     }
 
-    // Sources of a note share their envelope and their pitch trajectory.
-    function add(layer: Layer, amount: number) {
+    const phrase = flute ? flutePhrase(life, hz, string, velocity, touch, s) : undefined
+    // One envelope and pitch gesture per note. Keep body and beater impacts
+    // independent of string bends and drumhead tension.
+    function add(layer: Layer, amount: number, curve?: Float32Array, frequency = hz) {
       if (amount <= 0) return
+      const impact = layer === 'Tsume' || layer === 'Bachi' || layer === 'Rim'
+      // The shamisen's narrow skin resonances need finer sampling. All
+      // pitches on a head, a rim or a plectrum share a single excitation.
+      const base = impact || drum ? 480 : registerPitch(frequency, id === 'Shamisen' ? 6 : 3)
       const source = ctx.createBufferSource()
       source.buffer = buffer(layer, base)
-      source.playbackRate.value = hz / base
-      if (amount === 1) source.connect(gate)
-      else source.connect(gain(amount)).connect(gate)
+      source.playbackRate.value = impact ? 0.99 + 0.03 * touch + 0.017 * velocity : frequency / base
+      // Integer-Hz oscillations can repeat after one second with no seam.
+      // Keep pressure and detune continuous and let the air evolve freely.
+      if (layer === 'Flute' || layer === 'Harmonics') {
+        source.loop = true
+        source.loopStart = 0.0625
+        source.loopEnd = 1.0625
+      }
+      if (!curve && amount === 1) source.connect(gate)
+      else {
+        const mix = gain(amount)
+        if (curve) mix.gain.setValueCurveAtTime(curve, at, life)
+        if (layer === 'Buzz') {
+          // Let the string clear the bachi before the ridge starts to sing.
+          mix.gain.setValueAtTime(0.39 * amount, at)
+          mix.gain.linearRampToValueAtTime(amount, at + 0.28)
+        }
+        source.connect(mix).connect(gate)
+      }
       const pitch = source.detune
-      if (id === 'Koto') {
-        const lift = 1.54 * s.audioSankyokuPress * velocity ** 2
-        pitch.setValueAtTime(0, at + 0.037)
-        pitch.linearRampToValueAtTime(lift, at + 0.096)
-        pitch.setTargetAtTime(0, at + 0.121, 0.069)
-      } else if (flute) {
-        // Settle from a shaded attack. The vibrato grows gradually and its
-        // speed depends on fingering. Do not run a perpetual oscillator.
-        const curve = Float32Array.from({ length: Math.ceil(life * 55) + 1 }, (_, i) => {
-          const t = i / Math.ceil(life * 55)
-          const age = t * life
-          const yuri = Math.min(1, age * 2.5) * Math.sin(2 * Math.PI * (4.3 + 0.051 * string) * age)
-          return -72 * Math.exp(-32 * age) + 0.42 * s.audioSankyokuYuri * yuri - 28 * t ** 9
-        })
-        pitch.setValueCurveAtTime(curve, at, life)
-      } else {
-        pitch.setValueAtTime((drum ? 151 : 28) * velocity, at)
-        pitch.setTargetAtTime(0, at + 0.001, drum ? 0.013 : 0.025)
+      if (koto && !impact) {
+        const lift = 2 * s.audioSankyokuPress * velocity ** 3
+        const span = Math.min(0.55, life * 0.64, gap ? gap * 0.79 : 0.5) * (1 + 0.14 * touch + 0.13 * Math.sin(2 * string))
+        pitch.setValueAtTime(0, at + span * 0.11)
+        pitch.linearRampToValueAtTime(0.75 * lift, at + span * 0.27)
+        pitch.linearRampToValueAtTime(lift, at + span * 0.37)
+        pitch.setTargetAtTime(0, at + span * 0.49, span * 0.18)
+      } else if (phrase) {
+        pitch.setValueCurveAtTime(phrase.pitch, at, life)
+      } else if (!impact) {
+        // Allow a small left-hand slide into accented stopped notes.
+        const slide = layer === 'Shamisen' && !open && velocity > 0.8
+        pitch.setValueAtTime(slide ? -65 - 18 * touch : (drum ? 112 : 22) * velocity, at)
+        pitch.setTargetAtTime(drum ? 6 * touch : 0, at + 0.001, drum ? 0.009 : slide ? 0.031 : 0.042)
       }
       if (!hit.sources.length) source.onended = () => strikes.delete(hit)
       hit.sources.push(source)
@@ -152,11 +198,24 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
       const rim = s.audioSankyokuRim / 100 * (velocity > 0.8 ? 0.58 : 1)
       add('Drum', 1 - 0.67 * rim)
       add('Rim', rim)
+    } else if (phrase) {
+      add('Flute', 1, phrase.tone)
+      add('Harmonics', 1, phrase.colour)
+      if (s.audioSankyokuAir) add('Breath', 1, phrase.air)
+    } else if (koto) {
+      add('Koto', 1)
+      add('Tsume', velocity ** 1.6)
     } else {
-      add(id, 1)
-      if (flute) add('Breath', 1.55 * s.audioSankyokuAir / 100)
-      if (id === 'Shamisen') add('Buzz', s.audioSankyokuSawari / 100 * (string >= 1 && string <= 3 ? 1 : 0.46))
+      add('Shamisen', 1)
+      add('Bachi', (0.26 + 0.009 * s.audioSankyokuBachi) * velocity)
+      // Higher strings can set the lowest open string buzzing through
+      // the bridge. The fifth and octave share more partials with it.
+      const low = string >= 1 && string <= 3
+      const ratio = 2 * hz / s.audioRoot
+      const sympathy = Math.abs(ratio - Math.round(ratio)) < 0.02 ? 0.46 : 0.23
+      add('Buzz', 0.008 * s.audioSankyokuSawari * (low ? 1 : sympathy), undefined, low ? hz : s.audioRoot)
     }
+    if (reattack < end) damp(hit, reattack)
   }
 
   return {
@@ -196,7 +255,8 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
           if (pulse.step !== step % length || !sounds(pulse)) continue
           const gap = tick * length / pattern.length
           const at = pulseTime(pulse, when, span, gap)
-          strike(s, id, at, pulse.string, pulse.velocity, pulse.position, gap)
+          const touch = 2 * pulse.delay - s.audioSankyokuHuman / 100
+          strike(s, id, at, pulse.string, pulse.velocity, pulse.position, gap, touch)
         }
       }
     },
@@ -241,6 +301,8 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
         input.disconnect()
         stereo.disconnect()
       }
+      wood.disconnect()
+      skin.disconnect()
       pick.disconnect()
       limit.disconnect()
       output.disconnect()

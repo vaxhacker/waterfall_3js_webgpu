@@ -316,7 +316,7 @@ export const chainPresets: readonly ChainPreset[] = [
 type Routing = Pick<Settings, 'routes' | 'routeAmounts'> & Partial<Pick<Settings, 'chainLanes'>>
 export type Suggestions = Pick<ChainPreset, 'suggestions' | 'lanes'>
 export const waterfallMotion: Suggestions = { suggestions: { mist: 0.55, spray: 0.72 } }
-export const waterfallSound: Suggestions = { suggestions: { audioReverb: 0.84, audioDamping: -0.32 } }
+export const waterfallSound: Suggestions = { suggestions: { audioTapeBLevel: 0.84, audioDamping: -0.32 } }
 export const splitFalls: Suggestions = {
   suggestions: { crestGlint: 0.87, ripple: 0.82, shafts: 0.68 },
   lanes: { crestGlint: 1, ripple: 2, shafts: 3 },
@@ -324,8 +324,8 @@ export const splitFalls: Suggestions = {
 export const sceneSuggestions: readonly (Suggestions & { title: string })[] = [
   {
     title: 'Water keys',
-    suggestions: { audioSynth: 0.58, audioSynthTone: 0.47, audioReverb: 0.59 },
-    lanes: { audioSynth: 12, audioSynthTone: 4, audioReverb: 6 },
+    suggestions: { audioSynth: 0.58, audioSynthTone: 0.47, audioTapeBLevel: 0.59 },
+    lanes: { audioSynth: 12, audioSynthTone: 4, audioTapeBLevel: 6 },
   },
   {
     title: 'Storm echoes',

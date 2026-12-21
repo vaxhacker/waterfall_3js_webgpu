@@ -465,7 +465,7 @@ export const questScenes: QuestScene[] = [
       audioSpray: 12,
       audioBells: 62,
       audioEcho: 42,
-      audioReverb: 41,
+      audioTapeBLevel: 1.6,
       ...guild,
       ...toll,
       guildOre: 1.72,

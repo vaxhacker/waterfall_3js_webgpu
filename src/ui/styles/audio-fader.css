@@ -1,76 +1,136 @@
 :host {
   display: grid;
+  min-width: 0;
   justify-items: center;
-  gap: 1px;
-  --value-size: 11px;
-  --value-pad: 0 2px;
+  align-items: center;
+  --value-size: 12px;
+  --value-pad: 1px 3px;
   --input-width: 46px;
-  font:
-    11px / 1.2 ui-monospace,
-    monospace;
+  font: 12px/1.2 Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--aqua);
 }
+
+/* Both the native thumb and the scale use the same end stops. The master
+   is graduated in percent. Other faders have 6 dB divisions. */
 .track {
+  --thumb: 22px;
+  --knob:
+    linear-gradient(90deg, #fff5, transparent 7% 90%, #2817074d),
+    linear-gradient(
+      #fff8 0 5%, #0001 7%, transparent 12%, transparent 22%, #33160033 26%,
+      #fff9 30%, #fff1 37%, transparent 44%, #231d19 45% 54%, #fff9 56%,
+      transparent 63%, #29160022 69%, #fff5 73%, transparent 77%,
+      #2c17011f 87%, #321c0199 95%
+    ),
+    var(--cap, #ede0be);
+  --lift: 0 0 0 1px #140d0999, 1px 2px 1px #000b, 2px 5px 6px #0008;
   width: 100%;
   height: var(--fader-length);
-  display: grid;
-  place-items: center;
   position: relative;
 }
 .track::before {
   content: "";
   position: absolute;
-  inset: 8px 8%;
-  background:
-    linear-gradient(currentColor 0 0) center var(--zero) / 100% 1px no-repeat,
-    repeating-linear-gradient(to bottom, #add8db60 0 1px, transparent 1px 10%);
+  inset: 4px auto 4px 50%;
+  width: 7px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #101110, #000 70%, #1d1d1a);
+  box-shadow: -1px -1px #141311, 1px 1px #fff4, inset -1px 2px 2px #0009;
 }
+.marks {
+  position: absolute;
+  inset: calc(var(--thumb) / 2) 0;
+  --first: 0%;
+  color: #e1ddcf;
+  font: 10px/1 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.marks[data-percent] { --first: calc(var(--interval) / 2); }
+.marks::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      transparent 0 var(--first), #e6dfc7a0 var(--first) calc(var(--first) + 1px),
+      transparent calc(var(--first) + 1px) var(--interval)
+    ) center / 32px 100% no-repeat;
+  mask: linear-gradient(90deg, black calc(50% - 6px), transparent 0 calc(50% + 6px), black 0);
+}
+.marks span {
+  position: absolute;
+  inset-inline: 0;
+  transform: translateY(-50%);
+  text-align: right;
+  padding-right: calc(50% + 22px);
+}
+.marks span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 1px;
+  background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%);
+}
+.marks .unity { font-weight: bold; color: #ffcd82; }
+.marks .unity::after { height: 2px; }
 .track input {
   writing-mode: vertical-lr;
   direction: rtl;
   position: absolute;
+  inset: 0;
   cursor: ns-resize;
   touch-action: none;
   height: 100%;
-  width: 88%;
+  width: 100%;
   min-width: 0;
   margin: 0;
   padding: 0;
   appearance: none;
-  background: linear-gradient(#02090cbd 0 0) center / 5px calc(100% - 8px) no-repeat;
-  --knob: linear-gradient(#f5fcff, #b7c4cb 43%, #213337 43% 56%, #efffff 57%, #8e9ba5);
+  background: transparent;
 }
-input::-webkit-slider-thumb {
+.track input::-webkit-slider-thumb {
   appearance: none;
-  width: 28px;
-  height: 16px;
-  border-radius: 3px;
+  width: 26px;
+  height: var(--thumb);
+  border-radius: 2px;
   background: var(--knob);
-  box-shadow: 0 2px 4px #000a;
+  box-shadow: var(--lift);
 }
-input::-moz-range-thumb {
-  width: 28px;
-  height: 16px;
-  border-radius: 3px;
+.track input::-moz-range-thumb {
+  width: 26px;
+  height: var(--thumb);
+  border-radius: 2px;
   background: var(--knob);
+  box-shadow: var(--lift);
   border: 0;
 }
-@media (forced-colors: active) {
-  input {
-    appearance: auto;
-  }
+.track + precise-value {
+  display: grid;
+  justify-content: center;
+  min-width: 44px;
+  margin-top: 1px;
+  border-radius: 2px;
+  background: #18181899;
+  box-shadow: inset 0 1px 1px #0007;
 }
 
+:host([mode=Pan]) { --tip: #ff7459; }
+:host([mode=Room]) { --tip: #ffb341; }
+:host([mode=TapeA]) { --tip: var(--echo); }
+:host([mode=TapeB]) { --tip: var(--reverb); }
 .rotary {
   width: 100%;
+  height: 100%;
   position: relative;
   display: grid;
-  grid-template-columns: 24px minmax(20px,1fr) auto;
+  --dial-size: min(31px, var(--feed-height));
+  grid-template-columns: var(--dial-size) minmax(0, 1fr) 30px;
   align-items: center;
-  gap: 0 2px;
-  font-size: 11px;
-  line-height: 1.2;
+  gap: 0 3px;
 }
 .rotary input {
   touch-action: none;
@@ -83,50 +143,86 @@ input::-moz-range-thumb {
   opacity: 0;
 }
 .dial {
-  grid-column: 1;
+  position: relative;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from -135deg,
-    var(--aqua) 0 var(--turn),
-    #9caead55 var(--turn) 270deg,
-    transparent 270deg
-  );
+  width: var(--dial-size);
+  height: var(--dial-size);
 }
-.dial:before {
+.dial::after {
   content: "";
-  width: 19px;
-  height: 19px;
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  transform: rotate(calc(var(--turn) - 135deg));
+  background: repeating-conic-gradient(from -137deg, #f5eeda 0 4deg, transparent 4deg 27deg);
+  mask:
+    radial-gradient(circle closest-side, transparent calc(100% - 3px), black calc(100% - 2px)),
+    conic-gradient(from -137deg, black 0 274deg, transparent 274deg);
+  mask-composite: intersect;
+}
+.dial::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
   background:
-    linear-gradient(white 0 0) center 1px / 2px 7px no-repeat,
-    radial-gradient(circle, #324047 0 54%, #141e25 60%);
-  box-shadow: 0 1px 3px #0008;
+    repeating-conic-gradient(#0001 0 7deg, #0009 7deg 13deg),
+    conic-gradient(from 130deg, #171515, #68635c 55%, #262624 72%, #100e0c);
+  box-shadow: 1px 2px 2px #0a0705c4, inset 1px 1px 1px #ffffff30;
 }
-.rotary:has(:focus-visible) {
+.dial i {
+  display: block;
+  position: absolute;
+  inset: 4.5px 5.5px 6.5px 5.5px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fff6, transparent 49%, #0002), var(--tip);
+  box-shadow: 0 1px 1px #050303, inset 0 1px #fff7;
+}
+.dial i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: rotate(calc(var(--turn) - 135deg));
+  border-radius: 50%;
+  background: linear-gradient(#180e06 0 0) center top / 2px 54% no-repeat;
+}
+.track input:hover { --lift: 0 0 0 1px #fff0c3, 1px 3px 6px #000c; }
+.rotary:has(input:focus-visible) {
   outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline-offset: 0;
 }
+.rotary:has(input:hover) .dial i { box-shadow: 0 0 0 1px #fff1c7, 0 2px 2px #100c09; }
 .caption {
-  color: var(--ui-muted);
-  font-family: Arial, sans-serif;
+  color: #f4f0e5;
   white-space: nowrap;
-  text-align:left;
-  letter-spacing:-.02em;
-  font-size:10.5px;
+  text-align: left;
+  font: 11px/1.2 Arial, sans-serif;
+  letter-spacing: -.02em;
+  text-shadow: 0 1px 1px #0007;
 }
 .rotary precise-value {
-  --input-width: 40px;
-  --value-size: 10px;
-  --value-pad: 0;
-  justify-self:end;
-  text-align:right;
-  margin-left:-1px;
-  background:transparent;
-  position:relative;
-  z-index:1;
+  --input-width: 100%;
+  --value-size: 11px;
+  --value-pad: 2px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  text-align: right;
+  position: relative;
+  z-index: 1;
+}
+@container (width < 111px) {
+  .rotary { --dial-size: min(29px, var(--feed-height)); gap: 0 2px; }
+}
+@container (width < 107px) {
+  .rotary { --dial-size: min(27px, var(--feed-height)); }
+  .caption { font-size: 10.5px; letter-spacing: -.045em; }
+}
+@container (width < 102px) {
+  .rotary { --dial-size: min(25px, var(--feed-height)); grid-template-columns: var(--dial-size) minmax(0, 1fr) 28px; }
+}
+@media (forced-colors: active) {
+  .track input { appearance: auto; }
+  .dial { forced-color-adjust: none; background-color: #303030; border-radius: 50%; }
 }

@@ -2,7 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './fields'
-import {SignalTraces} from './signal-traces'
+import { shareSpectrum, SignalTraces } from './signal-traces'
 import style from './styles/eq-plot.css'
 
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
@@ -90,6 +90,7 @@ class EqPlot extends LitElement {
   }
   private clear() {
     this.traces?.paint()
+    shareSpectrum(this.scope)
   }
   private stop(retain = false) {
     clearTimeout(this.timer)
@@ -124,6 +125,7 @@ class EqPlot extends LitElement {
       : this.bus && this.spectrum?.(this.bus, this.bins)
     if (ok) {
       this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
+      shareSpectrum(this.scope, fft ? this.bins : undefined)
       this.traces.paint(fft ? this.bins : undefined, wave ? this.left : undefined, wave? this.right : undefined)
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
@@ -142,7 +144,8 @@ class EqPlot extends LitElement {
   // the nearest handle. A shelf, width or a dry blend can change this value.
   private inspect(u: number) {
     if (!this.curve || !this.frequencies) return
-    const node = this.renderRoot.querySelector<HTMLElement>('.probe')!
+    const node = this.renderRoot.querySelector<HTMLElement>('.probe')
+    if (!node?.firstElementChild) return
     const hz = 20 * 1000 ** ((limit(u, 4, 96) - 4) / 92)
     const midi = Math.round(69 + 12 * Math.log2(hz / 440))
     const pitch = notes[midi % 12]! + (Math.floor(midi / 12) - 1)
@@ -156,7 +159,8 @@ class EqPlot extends LitElement {
     const n = start && hz - this.frequencies[start - 1]! < this.frequencies[start]! - hz ? start - 1 : start
     const db = this.curve[n]!
     const gain = db < -90 ? '−∞' : (db >= 0.05 ? '+' : '') + db.toFixed(1)
-    node.textContent = Math.round(hz) + ' Hz · ' + pitch + ' · ' + gain + ' dB'
+    node.firstElementChild.textContent = `${Math.round(hz)} Hz · ${pitch} · ${gain} dB`
+    node.style.setProperty('--where', `${limit(u, 4, 96)}%`)
     node.classList.toggle('near', u > 50)
     node.hidden = false
   }
@@ -244,7 +248,8 @@ class EqPlot extends LitElement {
         <polyline class="response" points=${actual}/>
       </svg>
       <span class="db top">+12</span><span class="db bottom">−12</span>
-      <span class="probe" hidden aria-hidden="true"></span>
+      ${this.studio ? html`<span class="db unity" aria-hidden="true">0</span>` : nothing}
+      <span class="probe" hidden aria-hidden="true"><span></span></span>
       ${this.points.map((point, index) => {
         const { label, hz, gain, q, type, active } = point
         const vertical = hasGain(type) ? 'gain' : 'Q'

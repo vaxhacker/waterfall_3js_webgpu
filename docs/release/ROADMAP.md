@@ -134,6 +134,8 @@ See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps 
 
 ## 1.5
 
+- [ ] Review envelope followers for sound effects and visual parameters. Use existing input selection and mappings. Keep external sidechain capture opt-in.
+
 **Branching undo and redo, the tour timeline editor and living weather.** These are the next release priorities. The details below describe proposed acceptance checks.
 
 - [ ] **Branching history.** Undo a scene edit, make a different edit and recover either version. A continuous drag is one edit. The global history identifies the scene, device or tour cue affected. Restoring sound settings must never open a microphone, unmute audio or resume a broadcast.

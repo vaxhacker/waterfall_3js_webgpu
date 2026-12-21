@@ -97,7 +97,7 @@ export async function checkFire(page) {
     el.theme = name => updateWindowStyle(el.style, { ...defaults, ...palette(name), theme: name })
     el.theme('Lagoon')
     el.settings = { ...defaults, fire: false, audioLevel: 54, audioTempo: 97,
-      audioMixFirePan: -8, audioMixFireRoom: -60, routes: { audioFireWidth: 4 } }
+      audioMixFirePan: -8, audioMixFireTapeB: -60, routes: { audioFireWidth: 4 } }
     el.pins = []
     el.writes = []
     el.reads = []
@@ -239,7 +239,7 @@ async function checkMonitor(host, status) {
     [{ audioTapeBSolo: 1 }, /return solo/i],
     [{ audioLevel: 0 }, /master/i],
     [{ audioMixFireDry: -60 }, /dry and sends off/i],
-    [{ audioMixFireDry: -60, audioMixFireRoom: -10 }, /check sends/i],
+    [{ audioMixFireDry: -60, audioMixFireTapeB: -10 }, /check sends/i],
   ]
   await host.evaluate(el => { el.base = el.settings })
   for (const [settings, text] of readings) {

@@ -144,24 +144,33 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
   const key = delayBank(source)
   program.output.connect(destination)
   const compressor = busGlue(program.output, destination, read, key.output)
+  let lookahead: number | undefined
+  function align(seconds: number) {
+    const total = ctx.audioWorklet ? seconds : 0
+    program.move(total)
+    // A retiring cue can still need to wait for its neighbour. Preserve
+    // the local detector lead without asking that cue to play new notes.
+    // Round each dial independently for exact sample counts at 44.1 kHz.
+    if (lookahead !== undefined) {
+      const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
+      key.move(Math.max(0, excess) / ctx.sampleRate)
+    }
+  }
   return {
-    align(seconds:number) {
-      program.move(ctx.audioWorklet ? seconds : 0)
-    },
-    update(s:GlueDesign, wait?: number) {
-      const amount = ctx.audioWorklet && s.audioGlueMix > 0 && s.audioGlueBypass < .5
-        ? aheadSeconds(s.audioGlueLookahead) : 0
-      const total = ctx.audioWorklet ? wait ?? amount : 0
-      program.move(total)
-      // Round each dial independently so 1 ms always means the same
-      // number of samples at 44.1 kHz even next to a 10 ms neighbour.
-      key.move(Math.max(0, Math.round(total*ctx.sampleRate) - Math.round(amount*ctx.sampleRate))/ctx.sampleRate)
+    align,
+    update(s: GlueDesign, wait?: number) {
+      lookahead = ctx.audioWorklet && s.audioGlueMix > 0 && s.audioGlueBypass < 0.5
+        ? aheadSeconds(s.audioGlueLookahead) : undefined
+      align(wait ?? lookahead ?? 0)
       compressor.update(s)
     },
     get seconds(){return program.seconds},
     get meter(){return compressor.meter},
     get ready(){return compressor.ready},
-    retire: compressor.retire,
+    retire() {
+      lookahead = undefined
+      compressor.retire()
+    },
     close(){
       compressor.close()
       program.close()

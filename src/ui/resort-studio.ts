@@ -148,7 +148,7 @@ export class ResortStudio extends InstrumentPanel {
       <header>
         <div class="brand">
           <span>Palm Springs &nbsp; · &nbsp; 1986</span>
-          <h2>Riviera</h2>
+          <h2>Riveria</h2>
           <strong>Swimming pools</strong>
         </div>
         <div class="choice">

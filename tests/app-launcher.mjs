@@ -47,7 +47,19 @@ export async function checkLauncher(root, page, apps) {
     )
   }
   await page.setViewportSize({ width: 1420, height: 810 })
+  const preview = dialog.locator('app-preview')
+  const previewGlass = preview.locator('.screen')
+  await dialog.locator('[data-app="agate"]').hover()
+  await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
+  assert.equal(await previewGlass.evaluate(e => e.inert), true)
+  assert.equal(await search.evaluate(e => e.matches(':focus')), true)
+  assert.equal(await preview.locator('instrument-view').count(), 1)
   await page.screenshot({ path: '.cache/apps-directory.png' })
+  assert.equal(await state(),before)
+  await search.fill('antikythera')
+  await search.fill('eclipse')
+  await search.fill('')
+  assert.equal(await preview.locator('instrument-view').count()<=1,true)
   for (const [term, id] of [
     ['euclidean', 'agate'],
     ['grain film', 'darkroom'],

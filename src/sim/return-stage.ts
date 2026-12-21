@@ -19,7 +19,7 @@ export interface SpaceLibrary {
 
 // Preserve the studio's immutable impulse cache. Each B owns its own
 // predelay, convolution, feedback, geometry and disposable oscillators.
-// The output can feed Room, but Room never connects back to this branch.
+// Only Return B owns the reverb. It always returns a fully wet signal.
 function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, switching: boolean,
   library?: SpaceLibrary) {
   const ctx = input.context
@@ -39,7 +39,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
     const gorge = library?.gorge ?? noiseBuffer(ctx, true)
     const play = createReverb(nodes, gate, level, gorge, library?.read ?? (async () => gorge),
       pending.signal, library?.rooms)
-    return (settings: Frame, area?: AreaResponse) => play(settings, area, true)
+    return (settings: Frame, area?: AreaResponse) => play(settings, area)
   }
   const taps = kind === 'multitap' ? createMultitap(gate, level, s) : undefined
   const effect = taps?.update ?? (kind === 'reverb' ? space() : createReturnEcho(nodes, gate, level, s))

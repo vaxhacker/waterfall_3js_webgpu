@@ -19,7 +19,7 @@ async function renderDrone(page) {
         const rate = 24000
         const ctx = new OfflineAudioContext(2, rate * 4, rate)
         const settings = {
-          ...window.model.defaults, audioMixDroneSolo: 1, audioReverb: 0, audioResponse: 0, audioDrops: 0,
+          ...window.model.defaults, audioMixDroneSolo: 1, audioTapeBLevel: -60, audioResponse: 0, audioDrops: 0,
           audioPad: 35, audioDetune: 0, audioRoot: 110, audioDrift: 69, ...patch,
         }
         const studio = createStudio(ctx)
@@ -62,7 +62,7 @@ async function renderDrone(page) {
         loud: await render({ audioPad: 100 }),
         split: await render({ audioDetune: 40 }),
         fast: await render({ audioDrift: 2 }),
-        wet: await render({ audioMixDroneDry: -60, audioReverb: 100 }),
+        wet: await render({ audioMixDroneDry: -60, audioTapeBLevel: 0 }),
       }
     }, source)
     const { silent, muted, unison, loud, split, fast, wet } = takes
@@ -94,7 +94,7 @@ export async function checkDrone(page) {
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
     el.theme('Lagoon')
     el.settings = el.base = { ...defaults, audioPad: 0, audioChoir: 49, audioRoot: 110, audioLevel: 43,
-      audioMixDroneRoom: -10, audioMixChoirRoom: -12, routes: { audioDrift: 4 } }
+      audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }
     el.pins = []
     el.writes = []
     el.signals = []
@@ -191,7 +191,7 @@ export async function checkDrone(page) {
     await button('LFO A · Detune').click()
     await button('Sidechain · Drift period').click()
     for (const [key, value] of Object.entries({ audioRoot: 110, audioLevel: 43, audioChoir: 49, audioPad: 0,
-      audioMixDroneRoom: -10, audioMixChoirRoom: -12, routes: { audioDrift: 4 } }))
+      audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }))
       assert.deepEqual(await get(key), value)
 
     await host.evaluate(el => { el.running = true })
@@ -223,12 +223,10 @@ export async function checkDrone(page) {
     assert.match(await status(), /Return soloed/)
     await patch({ audioTapeASolo: 0, audioMixDroneDry: -60 })
     assert.match(await status(), /check sends/)
-    await patch({ audioReverb: 0 })
-    assert.match(await status(), /Dry and reverb off/)
-    await patch({ audioMixDroneRoom: -60 })
+    await patch({ audioMixDroneTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
-    await patch({ audioMixDroneDry: 0, audioReverb: 100 })
-    assert.match(await status(), /Wet mix/)
+    await patch({ audioMixDroneDry: 0 })
+    assert.doesNotMatch(await status(), /Dry and sends off/)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)
     await page.emulateMedia({ reducedMotion: 'reduce' })

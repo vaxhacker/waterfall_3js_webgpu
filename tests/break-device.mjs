@@ -12,7 +12,7 @@ async function checkSound(page, host) {
       el.settings = {
         ...window.model.defaults, audioTempo: 120, audioSwing: 0, audioBeat: 28,
         audioBreaks: 0, audioBreakSnare: 0, audioBreakHats: 0, audioBreakDecay: .5,
-        audioMixDrumsSolo: 1, audioReverb: 0, audioResponse: 0, audioDrops: 0,
+        audioMixDrumsSolo: 1, audioTapeBLevel: -60, audioResponse: 0, audioDrops: 0,
         audioField: 0, audioRoar: 0, audioSpray: 0,
       }
     })
@@ -384,7 +384,7 @@ export async function checkBreakDevice(page, pictures = false) {
     assert.match(await status(), /Wood only/)
     await patch({ audioMixBellsSolo: 1 })
     assert.match(await status(), /Another strip/)
-    await patch({ audioMixBellsSolo: 0, audioMixDrumsDry: -60, audioMixDrumsTapeA: -60, audioMixDrumsRoom: -60 })
+    await patch({ audioMixBellsSolo: 0, audioMixDrumsDry: -60, audioMixDrumsTapeA: -60, audioMixDrumsTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await host.evaluate(el => { el.running = false })
     await checkSound(page, host)

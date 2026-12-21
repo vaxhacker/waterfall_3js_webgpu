@@ -346,11 +346,11 @@ export class Lab {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
   }
-  readonly readColorScope: ScopeReader = async () => {
+  readonly readColorScope: ScopeReader = async (picture = false) => {
     if (this.disposed || this.photoOpen || this.capture || this.gradePreview || this.obscured()) return
     const renderer = this.renderer
     const index = this.index
-    const reading = await renderer?.readColorScope()
+    const reading = await renderer?.readColorScope(picture)
     if (!this.disposed && renderer === this.renderer && index === this.index) return reading
   }
   private probePoint: ProbeRequest | undefined

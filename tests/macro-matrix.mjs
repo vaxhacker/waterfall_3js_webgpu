@@ -140,15 +140,15 @@ export function macroMatrix(m) {
   })
 
   test('moving macros keep vine geometry and routed audio available even when the child reads zero', () => {
-    const s = { ...preset(0), vineDensity: 0, vineDrop: 0, audioReverb: 0, routes: {} }
+    const s = { ...preset(0), vineDensity: 0, vineDrop: 0, audioTapeBLevel: -60, routes: {} }
     s.macroMap = m.macros(s).map(({ label }) => ({ label, targets: [] }))
     for (const key of ['vineDensity', 'vineDrop']) {
-      s.macroMap[7].targets = [makeTarget(s, 'macro8', key), makeTarget(s, 'macro8', 'audioReverb')]
+      s.macroMap[7].targets = [makeTarget(s, 'macro8', key), makeTarget(s, 'macro8', 'audioTapeBLevel')]
       assert.equal(m.hasVines(s), false)
       const routed = { ...s, routes: { macro8: 16 } }
       assert.ok(m.hasVines(routed))
-      assert.ok(m.hasMacroRoute(routed, (k) => k === 'audioReverb', 16))
-      assert.ok(!m.hasMacroRoute(routed, (k) => k === 'audioReverb', 1))
+      assert.ok(m.hasMacroRoute(routed, (k) => k === 'audioTapeBLevel', 16))
+      assert.ok(!m.hasMacroRoute(routed, (k) => k === 'audioTapeBLevel', 1))
       assert.equal(modulate(routed, 0, 0)[key], 0)
       assert.ok(modulate(routed, 0, 0.5)[key] > 0)
     }

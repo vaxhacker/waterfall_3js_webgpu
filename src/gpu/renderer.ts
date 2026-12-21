@@ -50,6 +50,7 @@ import { PixelProbe } from './probe'
 import type { ProbeRequest } from '../sim/eyedropper'
 import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
+import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
@@ -109,6 +110,7 @@ import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
 import { localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
+import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
 import { foundryUniforms, skyService } from '../sim/foundry'
@@ -277,7 +279,12 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     { binding: 6, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: V | F, buffer: { type: 'read-only-storage' } },
   ])
-  const bankPhase = layoutFor(device, [{ binding: 0, visibility: F, buffer: {} }])
+  // Keep the museum texture on the bank pass. The pool and grading
+  // pipelines retain four spare fragment slots on a minimum device.
+  const bankPhase = layoutFor(device, [
+    { binding: 0, visibility: F, buffer: {} },
+    { ...atlas, binding: 14 },
+  ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
@@ -312,7 +319,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + station + waterfrontShader + terraceShader + millShader + glacier + resortShader + scene,
+      channel + landingShader + foamState + scenery + growthShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene,
     ),
     drops = shader(
       'Cascade',
@@ -732,7 +739,8 @@ class RenderAssets {
   readonly noise: GPUTexture
   readonly props: PropPass
   private readonly bankFlags: GPUBuffer[]
-  readonly bankPasses: GPUBindGroup[]
+  readonly bankPasses: GPUBindGroup[] = []
+  private bankMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
   constructor(
@@ -740,18 +748,21 @@ class RenderAssets {
     readonly pipelines: ReturnType<typeof makePipelines>,
   ) {
     this.bankFlags = [0, 1].map((v) => this.upload(new Uint32Array([v]), GPUBufferUsage.UNIFORM))
-    this.bankPasses = this.bankFlags.map((buffer) =>
-      device.createBindGroup({
-        layout: this.pipelines.bankPhase,
-        entries: [{ binding: 0, resource: { buffer } }],
-      }),
-    )
     this.blackCube=emptyCube(device)
     this.fallbackCube=this.blackCube.createView({dimension:'cube'})
     this.scans = uploadScans(device)
     this.noise = randomTexture(device)
     this.props = new PropPass(this.pipelines.prop, (data) =>
       this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
+  }
+  bindBanks(maps: GPUTextureView) {
+    if (this.bankMaps === maps) return
+    this.bankMaps = maps
+    for (const [i, buffer] of this.bankFlags.entries())
+      this.bankPasses[i] = this.device.createBindGroup({
+        layout: this.pipelines.bankPhase,
+        entries: [{ binding: 0, resource: { buffer } }, { binding: 14, resource: maps }],
+      })
   }
   upload(data: Float32Array | Uint16Array | Uint32Array, usage: GPUBufferUsageFlags) {
     const buf = this.device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true })
@@ -1227,10 +1238,10 @@ export class Renderer {
   get inkTurns() {
     return this.optics.inkTurns
   }
-  readColorScope() {
+  readColorScope(picture = false) {
     if (!this.images || this.bindings?.rt !== this.images || this.sampledGrade === undefined) return
     this.colorScope ??= new ColorScope(this.device)
-    return this.colorScope.read(this.images.color, this.sampledGrade)
+    return this.colorScope.read(this.images.color, this.sampledGrade, picture)
   }
   private probe?: PixelProbe
   inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
@@ -1576,6 +1587,8 @@ export class Renderer {
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
+    this.assets.bindBanks(stream?.reliefView ?? atlas)
+    const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
     const destination = mix?.image ?? rt.glow
     if (
       this.bindings?.rt !== rt ||
@@ -2121,6 +2134,7 @@ export class Renderer {
         s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
         ...habitat,
         ...resortUniforms(s),
+        s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
         scaleX,
         scaleY,
         dx,
@@ -2167,6 +2181,7 @@ export class Renderer {
       s.shadows &&
       [
         stream?.detailed,
+        reliefLayers,
         s.cityBasin ? cityService.join() : '',
         s.foliageFilter,
         s.plantVariation,

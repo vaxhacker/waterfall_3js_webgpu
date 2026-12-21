@@ -133,3 +133,34 @@ p { margin: 22px auto; }
 @media (max-width: 680px) {
   .trigger { width: 52px; gap: 1px; font-size: 11px; }
 }
+.browser {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.preview {
+  min-width: 0;
+  display: grid;
+  margin-top: 12px;
+}
+@container (min-width: 860px) {
+  .browser:has(.preview) {
+    grid-template-columns: minmax(0,1fr) 31%;
+    gap: 12px;
+    min-height: min(calc(var(--room) - 72px), 370px);
+  }
+}
+@container (max-width: 859px) {
+  .browser:has(.preview) {
+    grid-template-rows: minmax(0,1fr) clamp(115px,28vh,190px);
+  }
+}
+@media (hover: none), (max-height: 410px) {
+  .preview { display: none; }
+  .browser:has(.preview) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr);
+    min-height: 0;
+  }
+}

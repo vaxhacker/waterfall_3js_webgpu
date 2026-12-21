@@ -1,8 +1,10 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { eqCurve, eqKey, type EQLane } from '../sim/equalizer'
+import { eqCurve, eqKey, type EQLane, type EQScope } from '../sim/equalizer'
 import { trackName, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
-import { equalizerAddress } from './eq-address'
+import type { FallsAudio } from '../sim/sound'
+import { equalizerAddress, eqScope } from './eq-address'
+import { mirrorSpectrum } from './signal-traces'
 import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/strip-eq.css'
@@ -25,17 +27,44 @@ function thumbnail(track:TrackId,settings:Settings,rate:number) {
  * opening an analyzer, creating audio nodes or polling a meter. */
 export class StripEq extends LitElement {
   static override properties = {
-    track:{}, sampleRate:{type:Number},
+    track:{}, sampleRate:{type:Number}, live:{type:Boolean},
     settings:{attribute:false,hasChanged:()=>true}
   }
   static override styles=[...foundation,styles]
   declare track:TrackId
   declare sampleRate?:number
   declare settings:Settings
+  declare live?: boolean
+  private audio?: FallsAudio
+  private mirrored: EQScope | undefined
+  private disconnect?: () => void
   private curve?:ReturnType<typeof thumbnail>
 
+  override connectedCallback() {
+    super.connectedCallback()
+    emit(this, 'get-audio', (audio: FallsAudio) => { this.audio = audio })
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.disconnect?.()
+    delete this.disconnect
+    this.mirrored = undefined
+    super.disconnectedCallback()
+  }
+  private get scope() {
+    return this.live ? eqScope(this.audio, this.track) : undefined
+  }
+  protected override updated() {
+    const scope = this.scope
+    if (scope === this.mirrored) return
+    this.disconnect?.()
+    delete this.disconnect
+    this.mirrored = scope
+    const canvas = this.renderRoot.querySelector('canvas')
+    if (canvas && scope) this.disconnect = mirrorSpectrum(scope, canvas)
+  }
   protected override shouldUpdate() {
-    return !this.curve?.matches(this.track,this.settings,this.sampleRate||48000)
+    return this.scope !== this.mirrored || !this.curve?.matches(this.track,this.settings,this.sampleRate||48000)
   }
   protected override render(){
     const curve=thumbnail(this.track,this.settings,this.sampleRate||48000)
@@ -44,11 +73,13 @@ export class StripEq extends LitElement {
         aria-description=${curve.muted?'Bypassed. View this channel’s EQ without switching it on.':'View and edit this channel’s EQ curve.'}
         class=${curve.muted?'bypassed':''} @click=${()=>emit(this,'focus-eq',this.track)}>
       EQ
+      <span class="display">
+      ${this.scope ? html`<canvas aria-hidden="true"></canvas>` : nothing}
       <svg aria-hidden="true" viewBox="0 0 69 24" preserveAspectRatio="none">
         <path class="grid" d="M0 12H69M23 1V23M46 1V23"/>
         ${curve.side?svg`<path class="side" d=${curve.side}/>`:nothing}
         <path d=${curve.mid}/>
-      </svg>
+      </svg></span>
     </button>`
   }
 }

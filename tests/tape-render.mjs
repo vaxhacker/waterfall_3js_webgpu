@@ -26,8 +26,8 @@ export async function checkTapeRender(page) {
     const clean = { Speed: 30, TubePre: 0, TubePost: 0, Saturation: 0, Bump: 0, Wow: 0, Flutter: 0 }
     const base = {
       ...defaults, ...tapePatch('TapeA', clean), ...tapePatch('TapeB', clean),
-      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1,
-      audioTapeALevel: 0, audioTapeBLevel: 0, audioMixFallsRoom: -60,
+      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1, audioTapeBHeadBypass: 0,
+      audioTapeALevel: 0, audioTapeBLevel: 0, audioMixFallsTapeB: -60, audioMixFallsSolo: 1,
     }
     const send = { audioMixFallsDry: -60, audioMixFallsTapeA: 0 }
     const peak = (x) => x.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
@@ -35,17 +35,19 @@ export async function checkTapeRender(page) {
     async function render(changes, stereo = false, hz = 1000, disable = false) {
       const ctx = new OfflineAudioContext(4, rate / 2, rate)
       const nodes = audioNodes(ctx)
-      const sum = nodes.gain(1), room = nodes.gain(1), eq = nodes.gain(1)
+      const sum = nodes.gain(1), onReturn = nodes.gain(1), eq = nodes.gain(1)
       sum.connect(eq)
       const channels = ctx.createChannelMerger(4)
-      for (const [i, stream] of [eq, room].entries()) {
+      for (const [i, stream] of [eq, onReturn].entries()) {
         const split = ctx.createChannelSplitter(2)
         stream.connect(split)
         for (let ear = 0; ear < 2; ear++) split.connect(channels, ear, 2 * i + ear)
       }
       channels.connect(ctx.destination)
-      const rack = tapeRack(nodes, sum, eq, room)
-      const mixer = createMixer(nodes, sum, room, eq, rack)
+      const rack = tapeRack(nodes, sum, eq)
+      const mixer = createMixer(nodes, sum, rack.b.input, eq, rack)
+      rack.a.output.connect(onReturn)
+      rack.b.output.connect(onReturn)
       const source = ctx.createBufferSource()
       source.buffer = ctx.createBuffer(stereo ? 2 : 1, ctx.length, rate)
       const x = source.buffer.getChannelData(0)
@@ -74,15 +76,15 @@ export async function checkTapeRender(page) {
     const dry = await render({ audioTapeHiss: 100, audioTapeTubePre: 24 })
     const active = await render({ ...tapePatch('Tape', clean), audioTapeSaturation: 100 })
     const restored = await render({ ...tapePatch('Tape', clean), audioTapeSaturation: 100 }, false, 1000, true)
-    const a = await render({ ...send, audioTapeARoom: -6 }, true)
+    const a = await render({ ...send, audioTapeALevel: 0 }, true)
     const b = await render({ audioMixFallsTapeB: 0, audioTapeBSolo: 1, audioTapeBLevel: -6 })
     const pan = await render({ ...send, audioMixFallsPan: -100 })
     const balance = await render({ ...send, audioTapeAPan: 100 })
-    const returnEQ = await render({ ...send,audioTapeARoom:-6,audioTapeAMid:-7.5,audioTapeAMidHz:1000 },true)
+    const returnEQ = await render({ ...send,audioTapeAMid:-7.5,audioTapeAMidHz:1000 },true)
     const returnFlat = await render({ ...send,audioTapeAMid:-7.5,audioTapeAMidHz:1000,audioTapeABypass:1 })
     const tone = await render({ ...send, audioMixFallsMid: 6, audioMixFallsMidHz: 1000 })
     const muted = await render({ ...send, audioMixFallsMute: 1 })
-    const other = await render({ ...send, audioMixDroneSolo: 1 })
+    const other = await render({ ...send, audioMixFallsSolo: 0, audioMixDroneSolo: 1 })
     const closed = await render({ ...send, audioTapeAMute: 1 })
     const high = []
     for (const Speed of [1.875, 3.75, 7.5, 15, 30]) {
@@ -95,8 +97,8 @@ export async function checkTapeRender(page) {
     const engine = new SoundMixer(ctx)
     const from = {
       ...defaults, macroMap: [], routes: {}, audioPad: 65, audioLevel: 54, audioResponse: 0, audioMixDroneSolo: 1,
-      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1,
-      audioReverb: 0, audioTapeBypass: 0, audioTapeWow: 51,
+      audioReturnEchoBypass: 1, audioReturnReverbBypass: 1, audioTapeBHeadBypass: 0,
+      audioTapeBLevel: -60, audioTapeBypass: 0, audioTapeWow: 51,
     }
     const to = { ...from, audioTapeBypass: 1, audioMixDroneDry: -60, audioMixDroneTapeB: 0, audioTapeBLevel: -3 }
     const output = engine.output
@@ -131,7 +133,7 @@ export async function checkTapeRender(page) {
     const setup = {
       ...base, ...tapePatch('Tape', clean),
       audioCarrier: 80, audioCarrierHz: 1000, audioResponse: 0, audioLevel: 60,
-      audioMixCarrierSolo: 1, audioMixCarrierDry: -60, audioMixCarrierRoom: -60, audioReverb: 0,
+      audioMixFallsSolo: 0, audioMixCarrierSolo: 1, audioMixCarrierDry: -60,
       audioMixCarrierTapeA: 0, audioMixCarrierTapeB: -12,
       audioEqCGain: -6, audioEqCHz: 1000,
       audioGlueMix: 100, audioGlueThreshold: -66, audioGlueRatio: 4, audioGlueRange: 6,
@@ -169,7 +171,7 @@ export async function checkTapeRender(page) {
   assert.equal(restored.error, 0)
   assert.deepEqual(a.state, ['off', 'active', 'off'])
   assert.ok(Math.abs(a.gain[0] - 1) < 0.01 && a.stereoError < 1e-6, detail)
-  assert.ok(Math.abs(a.gain[2] / a.gain[0] - 10 ** (-6 / 20)) < 1e-5, detail)
+  assert.ok(Math.abs(a.gain[2] / a.gain[0] - 1) < 1e-5, detail)
   assert.deepEqual(b.state, ['off', 'off', 'active'])
   assert.ok(Math.abs(b.gain[0] - 0.501) < 0.006 && b.stereoError === 0, detail)
   for(const i of [0,1,2,3]){

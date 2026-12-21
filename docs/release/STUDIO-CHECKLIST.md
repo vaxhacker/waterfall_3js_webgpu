@@ -6,7 +6,50 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Local 1.4 work
 
-**Public 1.3.0 remains live.** Preview 5 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
+**Public 1.3.0 remains live.** Preview 8 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
+
+### Playtest follow-up
+
+- [ ] Waterfall Designer leads Apps. Live shape, lip, flight, direction, flow envelope, laminar jet, sputter and atomizer share the scene settings. Keep Droplets independent.
+- [ ] App nicknames only. Preserve search by plain language and source names. GR1PH4ND for fluid motion. Walker House for syrups. Chroma Flow for dropping color or liquid into the current and tracing it.
+- [ ] Growroom for vegetation. Cannabis greenhouse styling, visible leaf response, foliage, growth and canopy placement.
+- [ ] Spectrascope. Waterfall and forest styling, selectable real audio views and sources. Avoid synthetic activity when stopped or silent.
+- [ ] Stronger visual identity for SKYYB0X1000.
+- [ ] Live toolbar indicators for Input, Mixer and Color. Use the existing signals only. Respect reduced motion and inactive windows.
+- [ ] Remove inline tutorials, transient messages and duplicate navigation from devices. Keep values, actionable failures, keyboard labels and hover help.
+- [ ] Distinguish a played strike from accent amount. Map sidechain and LFO attacks on Didgeridoo, Steel Pan and Sankyoku. Audit similar performance controls.
+- [ ] The Dreaming Reef. Manual sky controls work before picking an orbit. Engaging orbital motion keeps the visible disc in frame.
+
+- [ ] Darkroom. Whole-chain Film Wet/Dry, ILFORD DELTA 400 and 3200, extended-red and experimental color stocks. Preserve older stock indices.
+- [ ] SCENE.EXE for demoscene compositing and JUL1A FRACTER for the separate Julia field. Keep material targeting and modulation.
+- [ ] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
+
+- [ ] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
+- [ ] ALT4R. Etching, inlay, glow and sigil shapes, stone and foundation. Verify water and plant exclusion under changed geometry.
+- [ ] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
+- [ ] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.
+- [ ] Expand SKYYB0X1000 with haze, digital skies, cloud, halo and celestial effects in addition to panorama controls.
+
+- [ ] Measure frame pacing, activation, slider input latency, rack scrolling and scene changes. Rerun independently of other browser work.
+- [ ] Riveria. Preserve the camera. Review waterline, tile scale, deck, caustics, reflections and the seams with liminal, industrial and outdoor spaces. Restyle the pool editor as a 1980s pool advertisement.
+- [ ] Liquid Love. One fluid designer for existing liquids, blends and their physical response. Explore a 1970s soul sleeve and a live pour.
+- [ ] Stronger photographic Darkroom faceplate. Check film, exposure, stock, grain and lens settings in the scene.
+- [ ] Check Orrery activation in manual scenes. Keep the current planet in frame when switching to orbits where feasible. Proposed Planetary Study combines the views.
+- [ ] Compact mixer. Strips alone or strips and rack. Match each vertical strip to the foldable horizontal version in Apps.
+
+- [ ] Shared insert rack in Mixer and Apps. Anchor each instrument, Echo and Reverb at the input. Add and remove individual processors. Make dragging change real DSP order. Keep the Master safety limiter last.
+- [ ] Use horizontal channel strips in Apps and vertical strips in Mixer, with the same Lit controls, processor components and channel data.
+- [ ] Compare Sankyoku to acoustic performances, tune each voice and validate presets. Run a separate review for full sound programs and the music in every visual preset.
+
+- [ ] One reverb path through Return B. Retire the old Room sends, migrate saved scenes, links, mappings, tours and factory balances, and measure dry output with B muted.
+- [ ] Share one Lit EQ graph, strip thumbnail and band editor across sources, returns and Master. Keep the live display visible at laptop heights. Measure the audible cut and redraw.
+- [ ] Give EQ and Echo original studio hardware finishes after the PSP Audioware study. Use the same gestures for related controls.
+- [ ] Reverb as a 1980s remote with small faders. Glue as a mastering compressor. Clock and tuning as a Soviet Nixie clock.
+- [ ] Give Field Recorder visible loop endpoints, draggable region, forward, reverse and alternating playback, attack, release and seam crossfade. Playback stays opt-in.
+- [ ] Give Tiny Acid a punk hazard faceplate. Refine Divine Moment of Truth with restrained optical patterning. Give Spirit Box an occult radio dial and Fire a signal-driven flame.
+- [ ] Test every color parameter against actual rendering. Replace percentage groups and clipboard shortcuts with direct edits on a selected material. Show live coverage while setting limits.
+- [ ] Audit quiet, blocked and ineffective controls across audio, simulation and rendering. Record evidence and gaps per subsystem.
+- [ ] Laminar jets, breakup depth, intermittent flow and shaped spray with shared travel time and gravity.
 
 ### Playtest priorities
 
@@ -17,7 +60,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Put a searchable Apps directory beside Mixer. One selection opens or focuses a device without changing sound or scene state.
 - [x] Add [Sankyoku](../audio/SANKYOKU.md), a classical Japanese ensemble with editable polyrhythms, its own instrument window and channel. Keep the shared tempo, routing and global mute.
 - [ ] Dress the mixer as an early 1980s recording console. Preserve sends, master strip, channel inserts, keyboard access, themes and compact layout.
-- [ ] Give the equalizer an original stompbox faceplate while retaining the spectrum, bands, Mid/Side, solo and direct manipulation.
+- [ ] Give the equalizer an original mastering faceplate while retaining the spectrum, bands, Mid/Side, solo and direct manipulation.
 - [x] Give A/B Mix a repeating crossfade with endpoint delays, ping-pong, restart and programmable motion patterns, with a draggable start and end and immediate hand control.
 - [ ] Review the factory against real power station photography, improve its integration and fix the distant ladder shimmer.
 - [x] Check all Into K-Space cues for static, harshness and breakup and verify the new mixes.

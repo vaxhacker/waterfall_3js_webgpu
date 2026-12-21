@@ -50,7 +50,7 @@ test('a dormant mapping has no contact callback, room, bank or playback cost', (
 })
 
 test('a disconnected scene listens to the whole falls alongside the original Water contacts mode', async () => {
-  const lanes = { audioSynthTone: 4, audioEcho: 5, audioReverb: 6 }
+  const lanes = { audioSynthTone: 4, audioEcho: 5, audioTapeBLevel: 6 }
   const { s, sim, chain, tick } = setup(lanes, { flow: 12, senseFalls: 0 })
   tick(120)
   const before = m.modulate(s, 0, 0)
@@ -82,7 +82,7 @@ test('a disconnected scene listens to the whole falls alongside the original Wat
 })
 
 test('one-shot impacts share no cooldown with other sensors, re-arm after a fixed delay and clear on replay', () => {
-  const { s, sim, chain, tick } = setup({ audioSynth: 12, audioReverb: 5, audioEcho: 17 }, { sceneDepth: 72 })
+  const { s, sim, chain, tick } = setup({ audioSynth: 12, audioTapeBLevel: 5, audioEcho: 17 }, { sceneDepth: 72 })
   const strike = () => { chain.impact(s, 'senseSplash', 1, 0, 0); tick() }
   tick(3)
   near(chain.lane(12), 0)
@@ -122,7 +122,7 @@ test('one-shot impacts share no cooldown with other sensors, re-arm after a fixe
 })
 
 test('room-only triggers wait for the actual return, including scene pre-delay', () => {
-  const { s, chain, tick } = setup({ audioSynth: 12, audioReverb: 5 }, {
+  const { s, chain, tick } = setup({ audioSynth: 12, audioTapeBLevel: 5 }, {
     ...m.areaPresets['Stone chamber'], audioPredelay: 170, sceneThreshold: -64, senseReflections: 100,
   })
   chain.area = m.areaResponse(s)
@@ -230,7 +230,7 @@ test('scene notes advance the score once per edge, skip muted history and retain
 
 test('all scene choices survive links and preset auditions with independent depth and ranges', async () => {
   const lanes = {}
-  const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioCutoff', 'audioReverb', 'audioEcho',
+  const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioCutoff', 'audioTapeBLevel', 'audioEcho',
     'audioDamping', 'audioChoir', 'audioVowel', 'audioTempo', 'audioBells', 'audioDrops', 'audioSynthTone']
   for (const [index, key] of destinations.entries()) lanes[key] = index + m.firstSceneLane
   const { s } = setup(lanes)

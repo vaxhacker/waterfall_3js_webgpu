@@ -35,7 +35,8 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream } from './src/gpu/materials'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles } from './src/gpu/materials'
+      export { reliefZoom } from './src/sim/reliefs'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
       export { landscapes } from './src/gpu/cache'
@@ -108,6 +109,20 @@ async function materials(m, device, side = 2048) {
     )
   }
   source.mipmaps(0, layers.length, 0)
+  const reliefs = source.reliefTarget()
+  const tile = source.reliefSide
+  for (const [i, path] of m.reliefFiles.entries()) {
+    const extent = tile * m.reliefZoom(i)
+    const offset = (extent - tile) / 2
+    device.queue.writeTexture(
+      { texture: reliefs, origin: [0, 0, i] },
+      await pixels(join('public', path), extent, extent),
+      { bytesPerRow: extent * 4, offset: 4 * offset * (extent + 1) },
+      [tile, tile],
+    )
+  }
+  source.mipmaps(0, m.reliefFiles.length, 0, reliefs)
+  source.reliefReady = 2 ** m.reliefFiles.length - 1
   // The browser updates this bitset when each full layer finishes. This
   // fixture uploads all layers directly and bypasses the network callbacks.
   source.mask = 2 ** layers.length - 1
@@ -273,6 +288,16 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (process.argv.includes('--compare-station')) {
+      const { compareStation } = await import('./station-motion.mjs')
+      const results = await compareStation(m, async (settings, label) => {
+        const capture = {}
+        await expose(m, device, renderer, output, readback, settings, label, capture)
+        return capture.reference
+      }, width, height, cameraMargin)
+      await writeFile(join(dir, 'station.json'), JSON.stringify({ width, height, results }, null, 2))
+      return
+    }
     if (process.argv.includes('--compare-ice')) {
       const { compareIce } = await import('./glacier-light.mjs')
       const results = await compareIce(m, async (settings, label) => {

@@ -190,7 +190,7 @@ type PostSettings = EffectSettings &
     GradeSettings,
     'gradeFloor' | 'gradeCeiling' | 'gradeDry' | 'gradeWet' | 'gradeSlow' | 'gradeFast' | 'gradeInvert'
   >
-export function restricted(s: PostSettings) {
+export function restricted(s: Pick<GradeSettings, 'gradeFloor' | 'gradeCeiling' | 'gradeDry' | 'gradeWet' | 'gradeSlow' | 'gradeFast' | 'gradeInvert'>) {
   // Opening both ends covers every clamped signal, including swapped endpoints.
   return (
     s.gradeInvert ||

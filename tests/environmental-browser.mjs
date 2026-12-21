@@ -128,7 +128,7 @@ async function checkInputs(page) {
   await response('Waterfall sound')
   const routes = await read('routeAmounts')
   assert.equal(routes.mist[16], 0.55)
-  assert.equal(routes.audioReverb[16], 0.84)
+  assert.equal(routes.audioTapeBLevel[16], 0.84)
   assert.equal(routes.audioDamping[16], -0.32)
   await response('Split the falls')
   await tab('Source')
@@ -175,7 +175,7 @@ async function checkInputs(page) {
   assert.equal(await read('chainAdsr'),23)
   await response('Water keys')
   assert.equal((await read('chainLanes')).audioSynth, 12)
-  assert.equal((await read('routeAmounts')).audioReverb[16], 0.84)
+  assert.equal((await read('routeAmounts')).audioTapeBLevel[16], 0.84)
   await tab('Source')
   await button(side,'Edit Spray connection').click()
   await lane.selectOption({ label: 'Wind level' })
@@ -268,7 +268,7 @@ async function checkReturns(page) {
       region: 'Cavern',
       audioRoom: 2,
       audioPredelay: 32,
-      audioReverb: 100,
+      audioTapeBLevel: 0,
       audioDamping: 16000,
       audioScatter: 0,
       audioLowCut: 0,
@@ -399,7 +399,7 @@ async function checkReturns(page) {
       water: await render(48000, { audioImmersion: 100 }),
       chamber: await render(44100, areaPresets['Stone chamber']),
       muted: await render(44100, { audioMixFallsMute: 1 }),
-      noSend: await render(48000, { audioMixFallsRoom: -60 }),
+      noSend: await render(48000, { audioMixFallsTapeB: -60 }),
       noDry: await render(48000, { audioMixFallsDry: -60 }),
       solo: await render(48000, { audioMixFieldSolo: 1 }),
       moving: await render(48000, {}, true),

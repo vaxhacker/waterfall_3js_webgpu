@@ -108,7 +108,7 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   if (id === 87)
     return { audio: 'Fire', label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
   if (id === 93)
-    return { label: 'Swimming pool', detail: `Riviera · ${s.resortPitch} m tiles · ${s.resortLamps} lamp pairs`, target: 'Stone' }
+    return { label: 'Swimming pool', detail: `Riveria · ${s.resortPitch} m tiles · ${s.resortLamps} lamp pairs`, target: 'Stone' }
   if (id === 88)
     return { label: 'Gallery', detail: `${s.hallBays} bays · ${s.tileWidth} m tiles`, target: 'Stone' }
   if (id === 89) return { label: 'Gallery light', detail: `${s.tubeKelvin} K · ${s.tubePower}×` }

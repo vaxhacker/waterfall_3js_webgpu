@@ -12,10 +12,10 @@ export async function checkTapePanel(page) {
     const ctx = new AudioContext({ sampleRate: 48000 })
     await ctx.resume()
     const nodes = audioNodes(ctx)
-    const sum = nodes.gain(1), room = nodes.gain(0), out = nodes.gain(1)
+    const sum = nodes.gain(1), out = nodes.gain(1)
     sum.connect(out).connect(nodes.gain(0)).connect(ctx.destination)
-    const rack = tapeRack(nodes, sum, out, room)
-    const audio = createMixer(nodes, sum, room, out, rack)
+    const rack = tapeRack(nodes, sum, out)
+    const audio = createMixer(nodes, sum, rack.b.input, out, rack)
     for (const [input, frequency, amount] of [['Falls', 245, 0.12], ['Drone', 118, 0.069]]) {
       nodes.oscillator(frequency).connect(nodes.gain(amount)).connect(audio.inputs[input])
     }

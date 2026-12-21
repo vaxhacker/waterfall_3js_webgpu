@@ -1,28 +1,26 @@
-import './material-levels'
-import { levelKey } from '../sim/zone-bank'
+import './material-monitor'
+import type { ScopeFeed } from './color-scope'
 import type { Settings } from '../sim/settings'
-import type { Send } from '../sim/color-recipes'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { maskLooks } from '../sim/color-recipes'
 import { controls } from '../sim/settings'
 import { zoneLabels, zones, type Zone } from '../sim/zones'
 import { emit, SettingsPanel } from './fields'
 import './material-edit'
 import './preset-picker'
-import { hasGradeMask, materialState } from '../sim/material-edits'
+import { hasGradeMask, materialState, materialRestriction } from '../sim/material-edits'
 import shared from './styles/color-controls.css'
 import styles from './styles/color-zones.css'
 
 const maskHelp: Record<keyof typeof maskLooks, string> = {
-  'Full range': 'Clear all three range limits and inversion while keeping the material faders in place.',
+  'Full range': 'Clear all three range limits and inversion while keeping material colors intact.',
   'At the brink':
     'Focus on heights from 5.65 to 7.1 m, around the lip of the fall. Wetness and speed stay open.',
   'Wet surfaces': 'Select material at least 60% wet. Water and soaked stone qualify together.',
-  'Fast water': 'Select motion above 4 m/s with a 2 m/s feather. Use the material mix to exclude fast props.',
+  'Fast water': 'Select motion above 4 m/s with a 2 m/s feather. Use material strength to exclude fast props.',
   'Near the pool':
     'Select the band half a metre above and below pool level. The feather extends another 65 cm.',
 }
-const banks = { Blend: 'Material mix', Eq: 'Color EQ strength', Palette: 'Palette strength' } as const
 const maskRows = [
   ['Height', 'gradeFloor', 'gradeCeiling', 'gradeHeightSoft', '#88daba'],
   ['Wetness', 'gradeDry', 'gradeWet', 'gradeWetSoft', '#70beff'],
@@ -47,9 +45,10 @@ const maskPresets = Object.entries(maskLooks).map(([name, patch]) => ({
 }))
 
 export class ColorZones extends SettingsPanel {
-  static override properties = { bank: {}, zone: {}, masks: { type: Boolean }, base: { attribute: false } }
+  static override properties = { requested: {}, feed:{attribute:false}, zone: {}, masks: { type: Boolean }, base: { attribute: false } }
   static override styles = [...super.styles, shared, styles]
-  declare bank: Send
+  declare requested?: string
+  declare feed?: ScopeFeed
   declare zone: Zone
   declare masks?: boolean
   declare base?: Settings
@@ -58,71 +57,46 @@ export class ColorZones extends SettingsPanel {
   constructor() {
     super()
     this.zone = 'Sheet'
-    this.bank = 'Blend'
     this.compactSliders = true
   }
 
   private selectZone(zone: Zone) {
     if (zone !== this.zone) emit(this, 'select-zone', zone)
   }
-  private matrix() {
-    const s = this.settings, bank = this.bank
-    return html`<section class="matrix" aria-label="Material levels">
-      <label class="bank">Levels
-        <select aria-label="Material fader source"
-          aria-description="Choose the set of seven levels to edit. Changing the selection leaves the scene unchanged."
-          @change=${(e: Event) => emit(this, 'select-bank', (e.currentTarget as HTMLSelectElement).value as Send)}>
-          ${Object.entries(banks).map(([id, label]) => html`<option value=${id} .selected=${bank === id}>${label}</option>`)}
-        </select>
-      </label>
-      <div class="faders" role="group" aria-label=${banks[bank] + ' by material'}>
-        ${zones.map((z) => {
-          const field = levelKey(bank, z)
-          const name = zoneLabels[z]
-          return html`<div class="fader" @dblclick=${(event: MouseEvent) => {
-            const input = event.composedPath()[0]
-            if (input instanceof HTMLInputElement && input.type === 'range') this.tune({ [field]: 100 })
-          }} @focusin=${() => this.selectZone(z)}
-            @pointerdown=${() => this.selectZone(z)}>
-            <label><input type="radio" name="material" data-zone=${z}
-              aria-label=${name} aria-description=${'Edit ' + name.toLowerCase() + ' without changing its color.'}
-              .checked=${this.zone === z} @change=${() => this.selectZone(z)}></label>
-            ${this.slider(field, name)}
-          </div>`
-        })}
-      </div>
-      <material-levels commands .settings=${this.base ?? s} .bank=${bank}></material-levels>
-    </section>`
-  }
-  private strength() {
-    const s = this.settings, z = this.zone
-    const { weight, eq } = materialState(s, z)
-    const fraction = (value: number) => +value.toFixed(1) + '%'
-    const caption = 'Color mix × material mix × effect mix × material strength. Masks and pixel properties can reduce these limits.'
-    return html`<div class="strength" role="group" aria-label=${zoneLabels[z] + ' maximum strengths'} data-tip=${caption}>
-      <span>Max mix<b>${fraction(weight)}</b></span>
-      <span>Color EQ<b>${eq ? fraction(weight * s.eqMix * s[`zone${z}Eq`] / 10000) : 'Idle'}</b></span>
-      <span>Palette<b>${s.paletteAmount ? fraction(weight * s.paletteAmount * s[`zone${z}Palette`] / 10000) : 'Idle'}</b></span>
-    </div>`
-  }
   private materials() {
     const s = this.settings
-    const name = zoneLabels[this.zone]
-    return html`<div class="materials">
-      ${this.matrix()}
-      <section class="selected" aria-label=${name + ' color'}>
-        <label class="compact-select">Material
+    const base = this.base ?? s
+    const z = this.zone
+    const state = materialState(s,z)
+    const name = zoneLabels[z]
+    const level = (kind:'Blend'|'Eq'|'Palette', label:string, active:boolean) => {
+      const key = `zone${z}${kind}` as const
+      const visible = active || base[key] !== 100 || base.routes[key] || this.requested === key
+      return visible ? this.slider(key,label) : nothing
+    }
+    const restriction = materialRestriction(s,z)
+    return html`<section class="materials" aria-label=${name+' color'}>
+      <div class="target">
+        <label class="pick">Material
           <select aria-label="Material" @change=${(e: Event) => this.selectZone((e.currentTarget as HTMLSelectElement).value as Zone)}>
-            ${zones.map((z) => html`<option value=${z} .selected=${this.zone === z}>${zoneLabels[z]}</option>`)}
+            ${zones.map(zone => html`<option value=${zone} .selected=${zone===z}>${zoneLabels[zone]}</option>`)}
           </select>
         </label>
-        <material-edit full .zone=${this.zone} .settings=${s} .base=${this.base} .pins=${this.pins}></material-edit>
-        ${this.strength()}
-        <div class="check"><slot name="preview"></slot>
-          <small>${hasGradeMask(s) ? 'Mask limits visible coverage.' : 'Amber marks matching pixels.'}</small>
+        <div class="monitor">
+          <material-monitor .feed=${this.feed}></material-monitor>
+          <slot name="preview"></slot>
         </div>
-      </section>
-    </div>`
+        ${restriction || hasGradeMask(s) ? html`<small role="status">${restriction || 'Mask active'}</small>` : nothing}
+      </div>
+      <div class="edit">
+        <material-edit full .zone=${z} .settings=${s} .base=${base} .pins=${this.pins}></material-edit>
+        <div class="levels">
+          ${level('Blend','Material strength',state.contributes)}
+          ${level('Eq','Color EQ on '+name,state.eq)}
+          ${level('Palette','Palette on '+name,state.palette)}
+        </div>
+      </div>
+    </section>`
   }
   private adjustRange(e: PointerEvent, [, low, high, soft]: MaskRow) {
     if (e.type !== 'pointerdown' && !this.drag) return
@@ -207,8 +181,7 @@ export class ColorZones extends SettingsPanel {
       <slot name="preview"></slot>
     </div>
     <div class="ranges">${maskRows.map((row) => this.range(row))}</div>
-    <div class="row">${this.control('gradeInvert')}</div>
-    <small>All three ranges apply together to the selected zones. Invert selects everything outside. The pool surface is near 0 m and the brink is near 6.5 m. Speed uses local motion estimates.</small>`
+    <div class="row">${this.control('gradeInvert')}</div>`
   }
 
   protected override render() {

@@ -719,9 +719,16 @@ try {
   // The display formats live in Apps → Glitch & Bash. That device's
   // tests cover JPEG and the other format selections and their hints.
   assert.equal(await chooser('Filter').count(), 0)
-  await page.getByRole('button', { name: 'Interface glass' }).click()
+  await page.evaluate(()=>{
+    const view=document.createElement('instrument-view')
+    const source=document.querySelector('flow-inspector')
+    Object.assign(view,{app:'interface',settings:source.settings,playing:false,audible:false})
+    view.addEventListener('tune',e=>{ source.settings = view.settings = window.model.applyPatch(view.settings,e.detail) })
+    document.body.append(view)
+  })
   await chooser('Text mode').selectOption('PlayStation')
   await chooser('Window theme').selectOption('Aero glass')
+  await page.evaluate(()=>document.querySelector('instrument-view')?.remove())
   await button('Motion').click()
   await chooser('Camera path').selectOption('Drift')
   await button('Render').click()

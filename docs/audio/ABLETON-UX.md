@@ -145,7 +145,7 @@ These distinctions follow the local [EQ guide](EQ.md), [field model](../../src/s
 
 ## Color as a material mixer
 
-The [current walkthrough](../COLOR.md#shape-an-effect-by-motion) sends someone from Effects to Mask and back to Effects to shape Julia with speed. [ColorZones](../../src/ui/color-zones.ts) repeats the selected fader among the detail sliders. [ZoneSends](../../src/ui/zone-sends.ts) draws a second material layout. A shared [bank and material key](../../src/sim/zone-bank.ts) already exists. Use it to keep one permanent set of strips.
+The [earlier walkthrough](../COLOR.md#shape-an-effect-by-motion) sent people from Effects to Mask and back. The revised [Color editor](../../src/ui/color-console.ts) keeps one selected material and [spatial sends](../../src/ui/zone-sends.ts) stay with each effect.
 
 | Stable region | Proposed contents |
 | --- | --- |
@@ -156,7 +156,7 @@ The [current walkthrough](../COLOR.md#shape-an-effect-by-motion) sends someone f
 
 **Color just the waterfall.** Choose Palette as the fader assignment, select Waterfall and inspect its send. With Color mix 100%, Blend 50%, Palette mix 80% and the Waterfall send 50%, show **20% before mask**. This is a control multiplier. The [shader](../../src/gpu/zones.wgsl) also uses coverage, mask weight and neutral response. At zero, name the blocking stage and link to it. Do not automatically raise the master while dragging a local fader.
 
-Choosing Waterfall alone must leave the other six sends intact. **Apply only to Waterfall** proposes 100% there and 0% elsewhere. **Water only** names Pool & river, Waterfall and Spray & drops. **Preview Waterfall** uses temporary display state. The existing [isolation helper](../../src/sim/zone-bank.ts) can return all levels to 100% if no earlier mix was stored. Never label that fallback **Restore previous**. Only offer restoration with an actual saved state.
+Choosing Waterfall leaves the other six sends intact. The live preview uses temporary display state. Any future command labelled Restore previous must restore a saved mix exactly.
 
 **Sample safely.** Capture a swatch first and retain the intended destination. The [palette helpers](../../src/sim/color-recipes.ts) can replace the gradient, reset all seven palette sends, restore an omitted stop and raise an unrouted zero mix to 70% depending on the operation. Show only the applicable effects, then commit together. Escape restores the editor and its focus. A gray sample for a hue band should explain the neutral threshold.
 

@@ -3,6 +3,8 @@ import type { Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { fireSound } from '../sim/fire-sound'
+import { desktopFor } from '../sim/desktops'
+import { appearanceKeys } from './window-theme'
 import { orreryDefaults } from '../sim/orrery'
 import { rhythmControls } from '../sim/rhythm'
 import { drumDials, drumKeys } from '../sim/break-score'
@@ -30,7 +32,7 @@ import type { Bus } from '../sim/strip-catalog'
 
 export interface InstrumentSpec {
   title: string
-  group: 'Water' | 'Sky' | 'Video' | 'Sound'
+  group: 'Water' | 'Sky' | 'Video' | 'Sound' | 'Interface'
   bus?: Bus
   voice?: VoiceId
   monitor?: MonitoredVoice
@@ -40,6 +42,7 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: Object.keys(orreryDefaults) },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
@@ -48,21 +51,21 @@ export const instruments = {
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
-  drone: { title: 'Drone · Strata', group: 'Sound', bus: 'Drone', keys: ['audioPad','audioDrift','audioDetune'] },
+  drone: { title: 'Strata', group: 'Sound', bus: 'Drone', keys: ['audioPad','audioDrift','audioDetune'] },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
-  bells: { title: 'Bells · Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
+  bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
-  birds: { title: 'Birds · Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
+  birds: { title: 'Aviary', group: 'Sound', bus: 'Birds', keys: aviaryKeys },
   grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
   chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
-  synth: { title: 'Synth · Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
+  synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField'] },
-  crickets: { title: 'Crickets · Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
+  crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
-  resort: { title: 'Riviera · Swimming pools', group: 'Water', keys: resortKeys },
-  drums: {title:'Drums · Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
+  resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
+  drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
   agate: {
-    title: 'Agate · Euclidean beats',
+    title: 'Agate',
     group: 'Sound',
     bus: 'Rings',
     keys: Object.keys(rhythmControls).filter(key=>!Object.hasOwn(drumDials.controls,key)),
@@ -76,7 +79,7 @@ export const instruments = {
     keys: Object.keys(steelPan.controls),
   },
   sankyoku: {
-    title: 'Sankyoku · 三曲', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku', keys: Object.keys(sankyoku.controls),
+    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku', keys: Object.keys(sankyoku.controls),
   },
   rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
   tekher: {title:'AW-TEKHER11',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
@@ -107,6 +110,9 @@ export const instrumentOn = (bus: Bus) => sources.get(bus)
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
     return { focus: 'filter', hint: 'Choose a video format to edit strength and pixel size.' }
+  }
+  if(key.startsWith('desktop') && (!desktopFor(s.theme) || key==='desktopStripe'&&!desktopFor(s.theme)?.stripes)) {
+    return {focus:'theme',hint:key==='desktopStripe'?'Stripes are available in Amiga Workbench and striped desktops.':'Select a classic desktop theme to edit its window effects.'}
   }
   const fx = sendFor(key)
   if (fx === 'glitch' && !spatialActive(s, fx)) {

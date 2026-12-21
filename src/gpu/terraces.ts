@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { engagedColumn, insetRelief } from './reliefs'
 import type { Finish } from './architecture'
 import { wheelHub, wheelYaw } from '../sim/waterfront'
 import { box, turn as lathe, tau, type Point, type Profile, type Surface } from './waterfront-parts'
@@ -254,10 +255,13 @@ function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number,
   }
   // A stepped fret. Alternating returns give the band a continuous
   // rhythm with a clean shadow below the outermost stones.
-  function frieze(x: number, z: number, w: number, y: number, h: number, count: number, tint: number) {
+  function frieze(x: number, z: number, w: number, y: number, h: number, count: number, tint: number, brow = false) {
     const u = w / count
     for (let i = -count + 1; i < count; i += 2) {
       const center = x + i * u
+      // Reserve a quarter-step on the two normal finishes for the
+      // removable fret over the central block of the viewing gallery.
+      const cover = brow && i === 0 ? 0.25 / 256 : 0
       block(center, z - 0.035, 0.939 * u, 0.107, y, y + h, tint, 0.74)
       for (const side of sides) {
         const a = y + h * (side > 0 ? 0.651 : 0.055)
@@ -268,7 +272,7 @@ function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number,
           0.521 * u,
           h * 0.146,
           0.071,
-          carved,
+          carved + cover,
           0,
           0.119,
         )
@@ -279,7 +283,7 @@ function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number,
           0.214 * u,
           h * 0.17,
           0.069,
-          carved,
+          carved + cover,
           0,
           0.119,
         )
@@ -291,7 +295,7 @@ function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number,
         Math.min(0.295 * u, 0.186 * h),
         0.178 * h,
         0.062,
-        jade,
+        jade + cover,
         tau / 8,
       )
     }
@@ -830,7 +834,7 @@ function court(site: Site, preview: boolean, sign: number, scale: number) {
   block(x, -0.972, 2.022, 1.102, y, y + 0.159, carved)
   block(x, -0.972, 1.973, 1.048, y + 0.159, y + 0.477, red, 0.9, 1.817, 0.94)
   block(x, -0.972, 1.864, 0.987, y + 0.477, y + 0.561, carved)
-  frieze(x, 0.08, 1.903, y + 0.203, 0.223, 9, ochre)
+  frieze(x, 0.08, 1.903, y + 0.203, 0.223, 9, ochre, sign === 1)
   if (sign > 0) {
     for (let i = -3; i <= 3; i++) {
       const h = 0.112 * (4 - Math.abs(i))
@@ -1318,13 +1322,22 @@ export function terraceArchitecture(s: Settings, tri: Triangle, preview: boolean
   }
   const bank = -0.72 - 7.65 * s.terraceSpread * Math.max(0.8, s.rainTemple)
   const bearing = 0.398
-  if (s.rainTemple) temple(site(tri, s, bank, -4.32, s.rainTemple, bearing), tiers)
+  if (s.rainTemple) {
+    const building = site(tri, s, bank, -4.32, s.rainTemple, bearing)
+    temple(building, tiers)
+    // The lintel faces down over the center door, read from below.
+    insetRelief(tri, 'lintel', (u, v, d) => building.world([u, 9.154 - d, 0.981 + v]))
+  }
   if (s.twinShrines) {
     // Leave space for the whole channel, including a modulated river length.
     const far = s.riverEnabled ? 23.5 : 2.2
     twins(site(tri, s, -0.72, -far - 7.75 * s.twinShrines, s.twinShrines), tiers)
   }
-  if (s.stoneGateway) gateway(site(tri, s, -0.72, -1.39, s.stoneGateway))
+  if (s.stoneGateway) {
+    const gate = site(tri, s, -0.72, -1.39, s.stoneGateway)
+    gateway(gate)
+    engagedColumn(tri, (u, v, d) => gate.world([3.266 + u, 3.36 + v, 1.113 + d]), preview)
+  }
   if (s.causeway) {
     // Pick up the temple stair above the rocky bank. Moving or scaling
     // the temple keeps its upper landing joined to the causeway.
@@ -1340,7 +1353,10 @@ export function terraceArchitecture(s: Settings, tri: Triangle, preview: boolean
   if (s.courtWalls)
     for (const sign of sides) {
       const x = -0.72 + sign * 4.75 * s.terraceSpread
-      court(site(tri, s, x, 5.03, s.courtWalls, (-sign * tau) / 4), preview, sign, s.courtRing)
+      const gallery = site(tri, s, x, 5.03, s.courtWalls, (-sign * tau) / 4)
+      court(gallery, preview, sign, s.courtRing)
+      if (sign === 1)
+        insetRelief(tri, 'brow', (u, v, d) => gallery.world([-4.51 + u, 7.194 + v, 0.086 + d]))
     }
   if (s.chacMool)
     sculpture(site(tri, s, -0.72, 3.31, s.chacMool, (s.chacYaw * tau) / 360), tri, preview, s.chacWater)

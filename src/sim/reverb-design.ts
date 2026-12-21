@@ -180,7 +180,6 @@ export const rooms: Space[] = [
 export const reverbDefaults = {
   ...areaReverb.defaults,
   audioRoom: 0,
-  audioReverb: 16,
   audioPredelay: 18,
   audioDelayBeats: 0,
   audioStereoOffset: 0,
@@ -201,7 +200,6 @@ export function reverbDelay(s: ReverbSettings & { audioTempo: number }) {
 export const reverbControls = {
   ...areaReverb.controls,
   audioRoom: ['Impulse response', 0, rooms.length - 1, 1, ''],
-  audioReverb: ['Reverb mix', 0, 100, 1, '%'],
   audioPredelay: ['Pre-delay', 0, 1000, 1, 'ms'],
   audioDelayBeats: ['Beat pre-delay', 0, 8, 1, '×'],
   audioStereoOffset: ['Stereo offset', -120, 120, 1, 'ms'],
@@ -219,7 +217,6 @@ export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   ...areaReverb.advice,
   audioRoom:
     'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
-  audioReverb: 'Blend direct sources with the shared Room reflections. Return A and Return B have independent wet faders.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
     'Delay reflections in 32nd notes at the audio tempo. Four gives an eighth note and six a dotted eighth.',
@@ -244,35 +241,30 @@ function patch(audioRoom: number, changes: Partial<ReverbSettings>): ReverbSetti
 // These apply to the wet rack only. Instruments, tempo and master level stay put.
 export const reverbPresets = {
   'Open air': patch(5, {
-    audioReverb: 28,
     audioEarly: 32,
     audioLowCut: 110,
     audioPredelay: 8,
     audioDamping: 4400,
   }),
   'Lake echo': patch(8, {
-    audioReverb: 36,
     audioWidth: 127,
     audioStereoOffset: 23,
     audioPredelay: 39,
     audioSize: 116,
   }),
   'Studio plate': patch(9, {
-    audioReverb: 40,
     audioPredelay: 49,
     audioDamping: 9300,
     audioLowCut: 170,
     audioWidth: 119,
   }),
   'Velvet plate': patch(10, {
-    audioReverb: 44,
     audioPredelay: 79,
     audioWander: 1.3,
     audioLowCut: 92,
     audioTail: 2.8,
   }),
   '’80s kit': patch(11, {
-    audioReverb: 56,
     audioDelayBeats: 1,
     audioPredelay: 0,
     audioDamping: 9600,
@@ -280,14 +272,12 @@ export const reverbPresets = {
     audioSize: 84,
   }),
   'Reverse hit': patch(12, {
-    audioReverb: 52,
     audioPredelay: 0,
     audioDamping: 7300,
     audioStereoOffset: -17,
     audioWidth: 138,
   }),
   'Neon hall': patch(14, {
-    audioReverb: 54,
     audioDelayBeats: 3,
     audioLowCut: 250,
     audioWander: 4.2,
@@ -296,7 +286,6 @@ export const reverbPresets = {
     audioTail: 4.2,
   }),
   'Zero gravity': patch(19, {
-    audioReverb: 68,
     audioDelayBeats: 4,
     audioWidth: 146,
     audioDiffusion: 78,
@@ -306,7 +295,6 @@ export const reverbPresets = {
     audioTail: 7.1,
   }),
   'Endless observatory': patch(19, {
-    audioReverb: 68,
     audioPredelay: 186,
     audioStereoOffset: 37,
     audioEarly: 23,
@@ -320,7 +308,6 @@ export const reverbPresets = {
     audioTail: 60,
   }),
   'Ice cathedral': patch(15, {
-    audioReverb: 61,
     audioPredelay: 94,
     audioStereoOffset: -19,
     audioEarly: 41,

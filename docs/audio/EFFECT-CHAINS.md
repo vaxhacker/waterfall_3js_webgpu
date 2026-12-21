@@ -1,0 +1,41 @@
+# Editable signal chains
+
+A bell boost before Tape drives that frequency into saturation. Move EQ after Tape and the same bell shapes the recorded sound, including the harmonics. Glue listens at its own position in the chain. Moving it ahead of EQ changes what reaches its detector.
+
+## Routing
+
+| Strip | Fixed input | Default inserts in signal order | Output |
+| --- | --- | --- | --- |
+| Each source | Instrument or recording | Tape → EQ → Glue | Pan, then independent Dry, A and B feeds |
+| Return A | Echo or Multitap | Tape → EQ → Glue | Return pan and level into Master |
+| Return B | Reverb | Tape → EQ → Glue | Return pan and level into Master |
+| Master | Dry mix and both returns | Tape → EQ → Glue → Converter | Limiter, fixed peak guard, speakers and capture |
+
+A missing strip in `effectChains` selects the default inserts with the scene’s existing dials and bypasses. An explicit `[]` removes all movable inserts on that strip. Removing an insert leaves its dials available for recall. Echo, Reverb and the final protection stages keep their positions.
+
+With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
+
+## Playback and transitions
+
+- Each source and return belongs to its cue. An implicit order and a separately saved copy of the default order compare equal. A change to a source or return order distinguishes cue patches during a morph. A Master order edit keeps the sequencers and room tails running.
+- In the original routing Tape and EQ run on each cue before its soft clip, listener gain and crossfader. Glue and Converter run on the shared mix. When an active Glue or Converter precedes Tape or EQ, the full ordered rack runs after the crossfader. The level reaching those processors can consequently change. Both cues use the same Master order, and the shared Mix detector and capture output keep their connections.
+- The incoming path fills for 38 ms, then complementary linear gains transfer the signal over 16 ms. A device moving across the crossfader finishes fading out on one side before fading in on the other. An edit during warmup replaces the pending path. Parameter edits in an unchanged order reuse the existing processors.
+- A removed Glue contributes no delay or detector request. An empty strip still waits for the longest enabled Glue in its parallel stage. The dry mix waits for both returns. The two cues keep a common delay through a handoff. The Master adds its own Glue and Converter delays once.
+- The EQ plots follow the actual EQ input and output. Closing a plot releases its analysers. Audio-clock events release superseded paths and bypassed worklets even if the graphics loop stops sending updates.
+
+## Render checks
+
+Run `npm run play -- --test --background --audio`. The [effect-chain fixture](../../tests/effect-chains-render.mjs) uses production-minified processors in Chrome’s `OfflineAudioContext` at 48 kHz. It sends a changing stereo test signal through both the rack and a separately wired reference, recording the two results in one four-channel buffer.
+
+| Check | Observed in the focused run |
+| --- | --- |
+| All six orders on Falls and both returns, all 24 Master insert orders, one reordered path on each other source | 62 stereo comparisons, zero maximum sample error |
+| Closest two permutations on the final 2,048 left-channel samples | 0.000700 RMS difference |
+| Empty and fully bypassed source and return chains with active sends | Exact dry signal, zero worklets opened |
+| Rapid moves with unity processing and lookahead changes | Maximum sample error below 0.00000024 |
+| Empty source next to 1 ms of source lookahead and 10 ms on a parallel return | Both contributions arrived 528 frames after the pulse |
+| Empty return inserts with Echo or Reverb enabled | First wet samples at 12,000 and 2,880 frames for the test delays |
+| Two-bit Converter before Glue versus Glue before Converter | Zero versus 0.125893 at the −18 dB limiter ceiling |
+| Worklet shutdown after moves, bypass, removal and close | No tracked port left open |
+
+The fixture also checks mute, solo, a disconnected key, failed module loading, cancellation during startup, EQ taps across a live Master move and cue identity. These are browser signal measurements. Hardware latency and listening quality require separate checks.

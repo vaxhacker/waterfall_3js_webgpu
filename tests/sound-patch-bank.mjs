@@ -1,0 +1,53 @@
+// Browser fixture. Use the same recipes and patch application as the picker.
+import { soundPrograms } from '../src/ui/mix-programs'
+import { applyPatch } from '../src/sim/recipe'
+import { defaults } from '../src/sim/settings'
+import { audioPresets } from '../src/sim/audio-design'
+import { dubNotes } from '../src/sim/dub-sessions'
+import { steelPresets } from '../src/sim/steel-pan-design'
+import { dronePresets } from '../src/sim/didgeridoo-design'
+import { spiritPresets } from '../src/sim/spirit-design'
+import { tekherPresets } from '../src/sim/tekher-design'
+import { rainmakerPresets } from '../src/sim/rainmaker-design'
+import { chantPresets } from '../src/sim/chant-score'
+import { carrierPresets } from '../src/sim/carrier'
+import { synthPresets } from '../src/sim/sequencer'
+import { beatPresets } from '../src/sim/rhythm'
+import { naturePresets } from '../src/sim/wildlife'
+import { drumLooks } from '../src/sim/break-score'
+
+function instruments() {
+  const tones = {
+    Steel: steelPresets,
+    Didgeridoo: dronePresets,
+    Spirit: spiritPresets,
+    Tekher: tekherPresets,
+    Rainmaker: rainmakerPresets,
+    Chant: chantPresets,
+    Carrier: carrierPresets,
+    Synth: synthPresets,
+    Rings: beatPresets,
+    Birds: naturePresets,
+    Drums: drumLooks,
+  }
+  const solo = { audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioResponse: 0 }
+  return Object.entries(tones).flatMap(([group, bank]) => {
+    const recipes = Array.isArray(bank) ? bank : Object.entries(bank).map(([name, patch]) => ({ name, patch }))
+    const key = group === 'Rings' ? 'audioEuclid' : group === 'Drums' ? 'audioBeat' : `audio${group}`
+    // Compare timbres at one level. Wildlife mixes already balance two strips.
+    const level = group === 'Birds' ? {} : { [key]: 64 }
+    return recipes.map(({ name, patch }) => ({
+      name: `${group} / ${name}`,
+      patch: { ...solo, ...patch, ...level },
+    }))
+  })
+}
+
+export function soundBank(mode) {
+  const programs = mode === 'voice' ? instruments() : soundPrograms.filter(p => p.name in audioPresets)
+  return programs.map(({ name, patch }) => ({
+    name,
+    dub: Object.hasOwn(dubNotes, name),
+    settings: applyPatch(defaults, mode === 'mix' ? audioPresets[name] : patch),
+  }))
+}

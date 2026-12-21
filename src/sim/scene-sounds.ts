@@ -18,7 +18,7 @@ export function flyby(level: number, chance: number) {
   return { audioMacaw: level, audioMacawChance: chance }
 }
 export function hearth(take: keyof typeof fireTakes, pan: number) {
-  return { ...fireTakes[take], audioMixFirePan: pan, audioMixFireRoom: -6 }
+  return { ...fireTakes[take], audioMixFirePan: pan, audioMixFireTapeB: -12 }
 }
 export function keys(pattern: keyof typeof synthPresets, root: number, bpm: number, level: number) {
   return { ...synthPresets[pattern], audioSynth: level, audioRoot: root, audioTempo: bpm }
@@ -27,7 +27,7 @@ export function keys(pattern: keyof typeof synthPresets, root: number, bpm: numb
 export const soundBeds = {
   stone: {
     audioRoom: 2,
-    audioReverb: 31,
+    audioTapeBLevel: -0.6,
     audioPredelay: 48,
     audioEarly: 23,
     audioLowCut: 145,
@@ -42,7 +42,7 @@ export const soundBeds = {
     audioPitch: 5,
     audioDensity: 4,
     audioGrainSize: 67,
-    audioReverb: 12,
+    audioTapeBLevel: -8.5,
     audioDamping: 2450,
     audioCutoff: 5110,
   },
@@ -78,7 +78,7 @@ export const soundBeds = {
     audioOrbit: 52,
     audioRoom: 17,
     audioLowCut: 147,
-    audioReverb: 34,
+    audioTapeBLevel: 0.1,
     audioWidth: 73,
     audioDamping: 3750,
   },
@@ -96,7 +96,7 @@ export const soundBeds = {
     audioPad: 22,
     audioDetune: 17,
     audioRoom: 10,
-    audioReverb: 33,
+    audioTapeBLevel: -0.1,
     audioLowCut: 134,
     audioDamping: 3190,
     audioCutoff: 4640,
@@ -133,7 +133,7 @@ export const soundBeds = {
     audioDensity: 12,
     audioPitch: -19,
     audioSpread: 23,
-    audioReverb: 13,
+    audioTapeBLevel: -7.9,
     audioCutoff: 3270,
   },
   digital: {
@@ -153,7 +153,7 @@ export const soundBeds = {
     audioOrbit: 23,
     audioRoom: 9,
     audioLowCut: 156,
-    audioReverb: 28,
+    audioTapeBLevel: -1.4,
     audioDamping: 3680,
     audioCutoff: 4790,
   },

@@ -117,7 +117,7 @@ export class FallsStudio extends InstrumentPanel {
     if (!layers.some(key => s[key] || s.routes[key])) return 'Raise a Falls fader'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixFallsDry <= -60) {
-      return Math.max(s.audioMixFallsRoom, s.audioMixFallsTapeA, s.audioMixFallsTapeB) <= -60
+      return Math.max(s.audioMixFallsTapeA, s.audioMixFallsTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     }
     return ''

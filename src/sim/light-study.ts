@@ -431,7 +431,7 @@ export const lightStudy = [
       audioSynthTone: 1190,
       audioCalls: 9,
       audioChant: 13,
-      audioReverb: 38,
+      audioTapeBLevel: 1.0,
       routes: { keyAzimuth: 1 },
       flow: 18.5,
       lip: 1.36,

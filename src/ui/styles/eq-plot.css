@@ -16,8 +16,18 @@
   overflow: hidden;
   font: 10px/1 ui-monospace, monospace;
 }
+:host([studio]) {
+  --line: var(--eq-main);
+  --partner: var(--eq-aux);
+  border: 1px solid #05090d;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #727777, inset 0 2px 6px #0009;
+  background:
+    linear-gradient(158deg, #98e2fc0c, transparent 53%),
+    linear-gradient(180deg, #0d212a, #09151c 63%, #071015);
+}
 :host([secondary]) { --curve: var(--partner); --reference: var(--line); }
-:host([bypass]) { --curve: #c8d4d8; --reference: #96a5ab; }
+:host([bypass]) { --curve: #d2dbdd; --reference: #abb0ac; }
 .surface {
   height: var(--eq-height, 130px);
   position: relative;
@@ -25,9 +35,10 @@
   user-select: none;
   cursor: crosshair;
 }
-:host([studio]) .surface { height: var(--eq-height, 185px); }
+:host([studio]) .surface { height: calc(100% - 16px); min-height: var(--eq-height, 185px); }
 canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 svg { position: relative; display: block; width: 100%; height: 100%; }
+:host([studio]) svg { position: absolute; inset: 0; }
 [hidden] { display: none; }
 .grid, .guide, .zero, polyline {
   vector-effect: non-scaling-stroke;
@@ -48,10 +59,22 @@ polygon { fill: currentColor; opacity: .1; }
 }
 .top { top: 21.2%; transform: translateY(-115%); }
 .bottom { top: 78.8%; transform: translateY(15%); }
+.unity { top: 50%; transform: translateY(-50%); }
 .probe {
   position: absolute;
+  inset: 0;
   z-index: 2;
   pointer-events: none;
+}
+.probe::before {
+  content: '';
+  position: absolute;
+  left: var(--where);
+  inset-block: 3%;
+  border-left: 1px solid #e5ffff66;
+}
+.probe span {
+  position: absolute;
   right: 3%;
   top: 4%;
   padding: 4px 6px;
@@ -61,7 +84,8 @@ polygon { fill: currentColor; opacity: .1; }
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.probe.near { left: 3%; right: auto; }
+.scale span { position: absolute; transform: translateX(-50%); }
+.probe.near span { left: 3%; right: auto; }
 button {
   background: #102027;
   border: 2px solid currentColor;
@@ -77,6 +101,7 @@ button {
   font: 700 10px/1 ui-monospace, monospace;
   box-shadow: 0 0 0 1px #07171e;
 }
+button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 :host([studio]) button { width: 19px; height: 19px; }
 button.off { border-style: dashed; opacity: .65; }
 button[aria-pressed="true"] {
@@ -88,12 +113,18 @@ button[aria-pressed="true"] {
   opacity: 1;
 }
 button[aria-pressed="true"].off { color: var(--curve); background: #18222c; }
-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .scale { height: 16px; position: relative; }
-.scale span { position: absolute; transform: translateX(-50%); }
+@container (min-width: 470px) {
+  .db { left: 0; width: 4%; text-align: center; transform: translateY(-50%); }
+}
+@container (max-width: 469px) {
+  .unity { display: none; }
+}
 @container (max-width: 349px) {
   .scale .minor, .scale .end { display: none; }
   :host([studio]) button { width: 16px; height: 16px; font-size: 9px; }
+}
+@container (max-width: 284px) {
   :host([studio]) button.off:not([aria-pressed="true"]) {
     width: 9px;
     height: 9px;
@@ -103,4 +134,14 @@ button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 @container (min-width: 480px) {
   .scale, .db { font-size: 11px; }
   :host([studio]) button { width: 21px; height: 21px; font-size: 11px; }
+}
+
+@media (forced-colors: active) {
+  .other { stroke: CanvasText; }
+  .grid, .zero { stroke: GrayText; opacity: .5; }
+  button[aria-pressed="true"] { color: HighlightText; background: Highlight; }
+  button:focus-visible { outline-color: CanvasText; }
+}
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  canvas { filter: brightness(.4); }
 }

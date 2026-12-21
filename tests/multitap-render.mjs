@@ -24,17 +24,17 @@ export async function checkMultitapRender(page) {
     const { audioNodes, createMixer, tapeRack, audioDefaults, tapPresets, tapKey, tapNumbers } = window.tapRender
     const base = {
       ...audioDefaults, ...tapPresets.at(-1).patch, audioTempo: 120, audioReturnEchoTap1Level: 0,
-      audioMixFallsDry: -60, audioMixFallsRoom: -60, audioMixFallsTapeA: 0, audioTapeALevel: 0,
+      audioMixFallsDry: -60, audioMixFallsTapeB: -60, audioMixFallsSolo: 1, audioMixFallsTapeA: 0, audioTapeALevel: 0,
       audioTapeAHeadBypass: 1,
     }
     const rate = 48000
     async function render(patch, duration = 97000, edits = [], note = false) {
       const ctx = new OfflineAudioContext(2, duration, rate)
       const nodes = audioNodes(ctx)
-      const room = nodes.gain(1), sum = nodes.gain(1), eq = nodes.gain(1)
+      const sum = nodes.gain(1), eq = nodes.gain(1)
       sum.connect(eq).connect(ctx.destination)
-      const rack = tapeRack(nodes, sum, eq, room)
-      const mixer = createMixer(nodes, sum, room, eq, rack)
+      const rack = tapeRack(nodes, sum, eq)
+      const mixer = createMixer(nodes, sum, rack.b.input, eq, rack)
       const emitter = ctx.createBufferSource()
       const signal = ctx.createBuffer(2, note ? duration : 256, rate)
       emitter.buffer = signal

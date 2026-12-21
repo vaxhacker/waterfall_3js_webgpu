@@ -14,8 +14,8 @@ function luminance(color) {
 export async function verifyDesktops(page) {
   await mkdir('.cache/desktop', { recursive: true })
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await button('Render').click()
-  await button('Interface glass').click()
+  const { launcher } = await import('./app-launcher.mjs')
+  await launcher(page.locator('cascade-lab')).choose('interface')
   const field = page.getByLabel('Window theme', { exact: true })
   const groups = await field.locator('optgroup').evaluateAll((list) => list.map((x) => x.label))
   assert.deepEqual(groups, ['Glass', 'Early desktops', 'Windows', 'Macintosh'])

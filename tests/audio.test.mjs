@@ -213,10 +213,11 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku'
   ])
-  assert.equal(mixerKeys.length, mixerBuses.length * 15)
+  assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
     assert.equal(audioDefaults[key], mixerDefaults[key])
-    if (/Tape[AB]$/.test(key)) assert.equal(audioDefaults[key], -60)
+    if (/TapeA$/.test(key)) assert.equal(audioDefaults[key], -60)
+    else if (/TapeB$/.test(key)) assert.equal(audioDefaults[key], -6)
     else if (!/(?:Hz|Q)$/.test(key)) assert.equal(audioDefaults[key], 0)
     for (const patch of Object.values(audioPresets)) assert.equal(patch[key],mixerDefaults[key])
   }
@@ -717,6 +718,11 @@ async function testMixer(page, context) {
     }
   })
 
+  await journey('EQ edits reach the output on both source and Master', async () => {
+    const { checkEqAudio } = await import('./eq-audio.mjs')
+    await checkEqAudio({ mixer, visit, power, click, slider, select, exact })
+  })
+
   await journey('Channel racks expose the full signal chain and selection stays silent', async () => {
     assert.equal(await mixer.locator('.console:has(> .channels)').getByRole('meter').count(), (mixerBuses.length + 3) * 2)
     assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
@@ -773,10 +779,8 @@ async function testMixer(page, context) {
     await visit('Chant','EQ')
     await painted()
     assert.ok(await face.isVisible())
-    assert.ok(await eq.evaluate(el => {
-      const region = el.parentElement.getBoundingClientRect(), rect = el.getBoundingClientRect()
-      return rect.top >= region.top - 1 && rect.top < region.bottom
-    }))
+    const { visiblePlot } = await import('./eq-audio.mjs')
+    assert.ok(await visiblePlot(eq), 'Reopening the rack must show the whole EQ graph')
     assert.equal(await writes(), before)
   })
 
@@ -798,7 +802,7 @@ async function testMixer(page, context) {
     assert.deepEqual(await order(),['Reverb','Tape','EQ','Glue'])
     await power('Reverb').click()
     assert.equal(await read('audioReturnReverbBypass'),1)
-    assert.equal(await read('audioTapeBHeadBypass'),0)
+    assert.equal(await read('audioTapeBHeadBypass'),1)
     await visit('Master','Limiter')
     assert.deepEqual(await order(),['Sound','Tape','EQ','Glue','Converter','Limiter'])
     await apply('Master limiter','Peak guard')
@@ -834,8 +838,8 @@ async function testMixer(page, context) {
     assert.equal(await read('audioMixFallsDry'), -0.1)
     await slider('Falls · Pan').press('Home')
     assert.equal(await read('audioMixFallsPan'), -100)
-    await slider('Falls · Room send').press('Home')
-    assert.equal(await read('audioMixFallsRoom'), -60)
+    await slider('Falls · Return B send').press('Home')
+    assert.equal(await read('audioMixFallsTapeB'), -60)
     await click('Solo Falls')
     assert.equal(await strip('Field').locator('.status').innerText(), 'Other solo')
     await click('Solo Choir')
@@ -1087,7 +1091,7 @@ async function testMixer(page, context) {
     await power('Tape').click()
     assert.equal(await read('audioTapeAHeadBypass'), 0)
     assert.equal(await slider('Tape mix').count(), 0)
-    assert.equal(await strip('TapeA').getByRole('slider').count(), 3)
+    assert.equal(await strip('TapeA').getByRole('slider').count(), 2)
     await exact('Return A · Level', -4.5)
     await apply('Return A tape', 'Pocket tape')
     assert.ok(Object.keys(await lastEdit()).every((k) => k.startsWith('audioTapeA')))
@@ -1244,7 +1248,7 @@ async function testMixer(page, context) {
       console.log('Real console peaks', note, levels.values)
     }
     await visit('TapeB', 'Reverb')
-    await slider('Reverb mix').press('Home')
+    await strip('TapeB').locator('input[data-setting=audioTapeBLevel]').press('Home')
     await click('Solo Falls')
     await visit('Chant', 'Source')
     await power('Chant source').click()
@@ -1467,6 +1471,8 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkReturnRender(page)
           const { checkConverterRender } = await import('./converter-render.mjs')
           await checkConverterRender(page)
+          const { checkEffectChains } = await import('./effect-chains-render.mjs')
+          await checkEffectChains(page)
           await checkEqualizer(page, source)
           await checkChannelTone(page, source, mixerBuses)
           await checkProbeAudio(page,source)
@@ -1525,7 +1531,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             ...audioPresets.Falls,
             audioMixFallsPan: -100,
             audioMixFallsSolo: 1,
-            audioReverb: 0,
+            audioTapeBLevel: -60,
           }
           audio.update(14, 4, false, left)
           const taps = ['Master', 'Falls', 'Field']
@@ -1544,7 +1550,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             audioField: 0,
             audioRoar: 0,
             audioSpray: 0,
-            audioReverb: 0,
+            audioTapeBLevel: -60,
           }
           audio.update(14, 4, false, { ...solo, audioGrains: 100, audioDensity: 48, audioGrainSize: 600 })
           await measure('grains', 750)
@@ -1557,7 +1563,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           capture.track.stop()
           const step = audio.readStep()
           for (const [name, room] of Object.entries(reverbPresets)) {
-            audio.update(14, 4, false, { ...audioPresets.IDM, ...room, audioReverb: 88 })
+            audio.update(14, 4, false, { ...audioPresets.IDM, ...room, audioTapeBLevel: -1 })
             await measure('space · ' + name, 480)
           }
           audio.update(14, 4, true)
@@ -1677,7 +1683,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             return Math.abs(20 * Math.log10(Math.hypot(real, imag)) - predicted)
           })
           // Give every strip its own stereo impulse. Split the two buses onto
-          // four independent tracks to detect crosstalk between dry and room.
+          // four independent tracks to detect crosstalk between dry and Return B.
           async function route(patch) {
             const ctx = new OfflineAudioContext(4, (mixerBuses.length + 2) * 256, 48000)
             const nodes = audioNodes(ctx)
@@ -1705,19 +1711,20 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             const response = await ctx.startRendering()
             return frames.map((frame) => [0, 1, 2, 3].map((c) => response.getChannelData(c)[frame]))
           }
-          const unity = await route({})
+          const unity = await route(Object.fromEntries(mixerBuses.map(({id})=>['audioMix'+id+'TapeB', 0])))
           const isolate = await route({
             audioMixFallsSolo: 1,
-            audioMixFallsRoom: -60,
+            audioMixFallsTapeB: -60,
             audioMixFallsPan: -100,
             audioMixFieldSolo: 1,
             audioMixFieldDry: -60,
+            audioMixFieldTapeB: 0,
             audioMixFieldPan: 100,
             audioMixBirdsSolo: 1,
             audioMixBirdsMute: 1,
             audioMixGrainsSolo: 1,
             audioMixGrainsDry: -6,
-            audioMixGrainsRoom: 3,
+            audioMixGrainsTapeB: 3,
           })
 
           const sr = 24000
@@ -1810,7 +1817,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             )
             configure({
               ...audioPresets.Falls,
-              audioReverb: 100,
+              audioTapeBLevel: 0,
               audioDamping: 16000,
               audioLowCut: 0,
               audioRoom: 0,

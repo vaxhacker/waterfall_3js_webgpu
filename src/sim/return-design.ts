@@ -31,15 +31,15 @@ export const returnEcho = {
 
 export const returnReverb = defineDials({
   audioReturnReverbBypass: [0, 'Return B · Reverb bypass', 0, 1, 1, '',
-    'Skip reverb on Return B. Other active processors can still return sound. The shared Room keeps its separate sends.'],
+    'Skip reverb on Return B. Other active processors can still return sound.'],
 })
 
 // The original audioTapeABypass and audioTapeBBypass switches belong to EQ.
 export const returnHeads = defineDials({
   audioTapeAHeadBypass: [0, 'Return A · Tape bypass', 0, 1, 1, '',
-    'Skip the tape on Return A. Keep Echo, EQ, compression and the shared Room send.'],
-  audioTapeBHeadBypass: [0, 'Return B · Tape bypass', 0, 1, 1, '',
-    'Skip the tape on Return B. Keep Reverb, EQ, compression and the shared Room send.'],
+    'Skip the tape on Return A. Keep Echo, EQ and compression.'],
+  audioTapeBHeadBypass: [1, 'Return B · Tape bypass', 0, 1, 1, '',
+    'Skip the tape on Return B. Keep Reverb, EQ and compression.'],
 })
 
 export type EchoDesign = typeof returnEcho.defaults

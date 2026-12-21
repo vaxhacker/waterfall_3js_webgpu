@@ -2,7 +2,7 @@ import { defineDials } from './dials'
 
 export const limiter = defineDials({
   audioLimiterBypass: [1, 'Master · Limiter bypass', 0, 1, 1, '',
-    'Skip gain and limiting after Glue. A fixed safety stage still guards playback and capture.'],
+    'Skip gain and limiting at the end of the Master chain. A fixed safety stage still guards playback and capture.'],
   audioLimiterGain: [4, 'Master · Limiter input gain', -12, 18, 0.1, 'dB',
     'Drive the linked stereo limiter. Raise this to bring quieter passages toward the ceiling.'],
   audioLimiterCeiling: [-9, 'Master · Limiter ceiling', -36, -3.5, 0.1, 'dBFS',

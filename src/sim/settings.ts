@@ -1,3 +1,4 @@
+import {emptyChains, type EffectChains} from './effect-chains'
 import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
@@ -7,6 +8,7 @@ import { illuminationControls, illuminationDefaults } from './illumination'
 import { lensDefaults, lensControls } from './lens'
 import { mixtureDefaults, mixtureControls } from './liquid-mix'
 import { cascadeDefaults, cascadeControls } from './cascade'
+import { reliefs } from './reliefs'
 import { terraces } from './terraces'
 import { orrery, orreryDefaults } from './orrery'
 import { planetarium } from './planetarium'
@@ -306,6 +308,7 @@ export const motionDefaults = {
   ...sceneryDefaults,
   ...whirlDefaults,
   ...terraces.defaults,
+  ...reliefs.defaults,
   ...planetarium.defaults,
   ...orreryDefaults,
   ...foundry.defaults,
@@ -332,6 +335,7 @@ export const motionDefaults = {
   ...pond.defaults,
   ...wetPatterns.defaults,
   ...sceneMasters.defaults,
+  effectChains: emptyChains,
   macroMap: [],
   macroLibrary: emptyLibrary,
   ...whitewater.defaults,
@@ -740,6 +744,7 @@ export const controls = {
   ...sceneryControls,
   ...whirlControls,
   ...terraces.controls,
+  ...reliefs.controls,
   ...planetarium.controls,
   ...orrery.controls,
   ...foundry.controls,
@@ -1171,6 +1176,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
     lfoClock: LfoClock
@@ -1639,7 +1645,7 @@ const sources: Preset[] = [
       ...habitat('High meadow', 841, 29),
       audioCrickets: 17,
       audioRoom: 1,
-      audioReverb: 23,
+      audioTapeBLevel: -3.0,
       audioEarly: 19,
       audioGrains: 16,
       audioGrainSize: 81,
@@ -1720,7 +1726,7 @@ const sources: Preset[] = [
       audioBells: 26,
       audioTempo: 55,
       audioRoom: 15,
-      audioReverb: 49,
+      audioTapeBLevel: 2.9,
       audioLowCut: 141,
       audioDamping: 4430,
       region: 'Sea arch',
@@ -1833,7 +1839,7 @@ const sources: Preset[] = [
       audioRoar: 69,
       audioEarly: 18,
       audioRoom: 2,
-      audioReverb: 22,
+      audioTapeBLevel: -3.4,
       audioEmbers: 31,
       audioField: 45,
       audioMixFirePan: -18,
@@ -1970,7 +1976,7 @@ const sources: Preset[] = [
       audioGrains: 37,
       audioReverse: 23,
       audioSpread: 78,
-      audioReverb: 23,
+      audioTapeBLevel: -3.0,
       terrainSeed: 357,
       frameRadius: 12.9,
       frameYaw: -12,
@@ -2011,7 +2017,7 @@ const sources: Preset[] = [
     options: {
       ...soundBeds.stone,
       ...hearth('Banked coals', -18),
-      audioReverb: 34,
+      audioTapeBLevel: 0.1,
       audioEarly: 34,
       audioChoir: 18,
       audioRoot: 98,
@@ -2698,7 +2704,7 @@ const sources: Preset[] = [
       audioTempo: 55,
       audioRoom: 3,
       audioLowCut: 170,
-      audioReverb: 22,
+      audioTapeBLevel: -3.4,
       audioFlame: 53,
       audioEqTrim: -0.7,
       ...withLiquid('Magma'),
@@ -2768,7 +2774,7 @@ const sources: Preset[] = [
     options: {
       ...habitat('Fern canopy', 995, 16),
       audioRoom: 1,
-      audioReverb: 24,
+      audioTapeBLevel: -2.7,
       audioSpray: 37,
       audioSongPan: -19,
       audioSongReply: 84,
@@ -3059,7 +3065,7 @@ const sources: Preset[] = [
     description: 'Math · Double helix',
     options: {
       audioRoom: 2,
-      audioReverb: 24,
+      audioTapeBLevel: -2.7,
       audioEarly: 22,
       audioStereoOffset: 19,
       audioOrbit: 36,
@@ -3117,7 +3123,7 @@ const sources: Preset[] = [
       audioCycle: 11.5,
       audioField: 43,
       audioEarly: 24,
-      audioReverb: 24,
+      audioTapeBLevel: -2.7,
       audioDamping: 3810,
       terrainSeed: 481,
       frameRadius: 14.3,
@@ -3283,7 +3289,7 @@ const sources: Preset[] = [
       audioGrainSize: 29,
       audioPitch: 7,
       audioSpread: 79,
-      audioReverb: 8,
+      audioTapeBLevel: -12.0,
       audioDensity: 11,
       terrainSeed: 968,
       frameRadius: 13.4,
@@ -3423,7 +3429,7 @@ const sources: Preset[] = [
       ...flyby(55, 46),
       audioCalls: 19,
       audioCallGap: 16,
-      audioReverb: 24,
+      audioTapeBLevel: -2.7,
       propGrowth: 0.54,
       mossCover: 1.08,
       lichen: 0.23,
@@ -3481,7 +3487,7 @@ const sources: Preset[] = [
       ...hearth('Pine logs', -23),
       audioSwell: 37,
       audioCycle: 14.6,
-      audioReverb: 37,
+      audioTapeBLevel: 0.8,
       audioPad: 17,
       audioRoot: 73,
       audioDrift: 54,
@@ -3804,7 +3810,7 @@ const sources: Preset[] = [
       audioDensity: 11,
       audioPitch: -17,
       audioCutoff: 3400,
-      audioReverb: 9,
+      audioTapeBLevel: -11.0,
       temperature: 124,
       boilingPoint: 101,
       bubble: 0.39,
@@ -3917,7 +3923,7 @@ const sources: Preset[] = [
     options: {
       ...soundBeds.storm,
       audioRoom: 2,
-      audioReverb: 32,
+      audioTapeBLevel: -0.3,
       audioLowCut: 134,
       audioEarly: 31,
       audioPredelay: 61,

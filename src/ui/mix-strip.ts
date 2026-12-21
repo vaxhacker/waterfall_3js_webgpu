@@ -12,10 +12,10 @@ import './stereo-meter'
 import './device-power'
 import styles from './styles/mix-strip.css'
 
-type Control = 'Dry' | 'Pan' | 'Room' | TapeReturn
+type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
-const feeds = ['Pan','Room','TapeA','TapeB'] as const
-const returns = ['Pan','Room'] as const
+const feeds = ['Pan','TapeA','TapeB'] as const
+const returns = ['Pan'] as const
 
 /** Selection is always silent. A source level, a channel mute and the
  * listener's playback switch act independently. No route leads back to
@@ -46,7 +46,7 @@ export class MixStrip extends SettingsPanel {
     const key=isReturn(id)?auxKey(id,field):mixKey(id,field)
     const on=this.settings[key]>=.5
     const hint=field==='Mute'?'Silence this channel and its sends, keeping all levels. Mute overrides solo.'
-      :isReturn(id)?'Hear this return and its room send. Individual dry signals stay out of the mix.'
+      :isReturn(id)?'Hear this return. Individual dry signals stay out of the mix.'
       :'Hear the active source along with other solos. Solo never starts a source or clears a mute.'
     return html`<button type="button" class=${field.toLowerCase()} aria-pressed=${on}
       data-setting=${key} aria-label=${field+' '+trackName(id)} aria-description=${hint}
@@ -56,7 +56,7 @@ export class MixStrip extends SettingsPanel {
   private fader(mode:Control){
     const id=this.track
     const field=id==='Master'?'audioLevel':isReturn(id)?
-      auxKey(id,mode==='Room'||mode==='Pan'?mode:'Level'):mixKey(id,mode)
+      auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
     return html`<audio-fader mode=${mode} .master=${id==='Master'}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`
@@ -91,20 +91,18 @@ export class MixStrip extends SettingsPanel {
     return html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${name}</button>
-      <div class="head">${strip?html`<device-power label="Source" .accessible=${name+' source'}
+      <div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
           :'Restore the source levels or start at 20%. Master audio, mute and solo stay unchanged.'}
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         id==='Master'?html`<slot name="transport"></slot>`:html`<span class="return">${id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>
-      <strip-eq .track=${id} .sampleRate=${this.sampleRate} .settings=${this.settings}></strip-eq>
+      <strip-eq .live=${!!this.selected && this.playback && !this.paused} .track=${id} .sampleRate=${this.sampleRate} .settings=${this.settings}></strip-eq>
       <div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>
       <span class="status">${this.reason()}</span>
-      <div class="level">
-        ${this.fader('Dry')}
-        <stereo-meter compact vertical .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
-      </div>
+      <div class="level">${this.fader('Dry')}</div>
+      <stereo-meter compact vertical .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}
     `
   }

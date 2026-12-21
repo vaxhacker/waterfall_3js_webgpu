@@ -67,7 +67,7 @@ export class SynthStudio extends InstrumentPanel {
     if (!s.audioLevel) return 'Master level at zero'
     if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
     if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
-    if (Math.max(s.audioMixSynthDry, s.audioMixSynthRoom, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
+    if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
       return 'Dry and sends off'
     return ''
   }

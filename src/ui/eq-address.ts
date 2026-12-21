@@ -1,6 +1,11 @@
 import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '../sim/equalizer'
 import { deviceKeys, type TrackId, type Binding } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
+import type { FallsAudio } from '../sim/sound'
+
+export function eqScope(audio: FallsAudio | undefined, track: TrackId) {
+  return track === 'Master' ? audio?.eqScope : audio?.insert(track)?.scope
+}
 
 type Address = Binding | keyof Tuning<'chain'>
 type Column = keyof Tuning<EQBus>

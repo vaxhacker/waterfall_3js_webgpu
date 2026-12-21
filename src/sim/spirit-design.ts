@@ -75,8 +75,8 @@ export const spiritPresets = [
   }),
   tone('Heat lightning', 'Short bursts of crackle cut through a restless scan.', {
     audioSpiritTune: 6005, audioSpiritDrift: 225, audioSpiritCycle: 5, audioSpiritWidth: 51,
-    audioSpiritStatic: 30, audioSpiritWhistle: 14, audioSpiritWash: 20, audioSpiritInterference: 92,
-    audioSpiritCompress: 68, audioSpiritShape: 86, audioSpiritSwell: 78,
+    audioSpiritStatic: 26, audioSpiritWhistle: 18, audioSpiritWash: 30, audioSpiritInterference: 86,
+    audioSpiritCompress: 57, audioSpiritShape: 75, audioSpiritSwell: 71,
   }),
   tone('Wind tunnel', 'A deep wash opens and recedes over sixteen beats.', {
     audioSpiritTune: 5870, audioSpiritWidth: 148, audioSpiritCycle: 32, audioSpiritDrift: 57,
@@ -89,8 +89,8 @@ export const spiritPresets = [
     audioSpiritSwell: 33, audioSpiritCompress: 40,
   }),
   tone('Whiteout', 'Broad, dense static with no whistle or swell.', {
-    audioSpiritTune: 6430, audioSpiritWidth: 210, audioSpiritStatic: 82, audioSpiritInterference: 12,
-    audioSpiritWash: 12, audioSpiritWhistle: 0, audioSpiritSwell: 0, audioSpiritCompress: 49,
+    audioSpiritTune: 6430, audioSpiritWidth: 170, audioSpiritStatic: 65, audioSpiritInterference: 12,
+    audioSpiritWash: 21, audioSpiritWhistle: 0, audioSpiritSwell: 0, audioSpiritCompress: 49,
   }),
 ]
 

@@ -89,7 +89,7 @@ const live = shoot(
     audioDrops: 5,
     audioBirdsong: 0,
     audioMixRingsDry: 3,
-    audioMixRingsRoom: 1.7,
+    audioMixRingsTapeB: -4.3,
     audioMixGrainsDry: 2.8,
   },
   [
@@ -255,7 +255,7 @@ export const livingScore: ReelScene[] = [
       audioRoar: 21,
       audioGrains: 73,
       audioEqTrim: 2.9,
-      audioReverb: 28,
+      audioTapeBLevel: -1.4,
       ...listen(
         ['crestGlint', 22, 0.18],
         ['dyeWidth', 22, 0.16],
@@ -355,7 +355,7 @@ export const livingScore: ReelScene[] = [
       audioSwell: 40,
       audioEqTrim: -2.0,
       audioRoot: 110,
-      audioReverb: 37,
+      audioTapeBLevel: 0.8,
       audioRoar: 23,
       ...listen(
         ['audioPitch', 28, 0.13],

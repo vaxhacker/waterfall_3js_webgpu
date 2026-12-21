@@ -4,6 +4,7 @@ import { defineDials } from './dials'
 import type { Parameter, Settings } from './settings'
 
 import { detectorLanes, sceneSensors, sensorIndex } from './scene-detectors'
+import { effectOrder } from './effect-chains'
 import {channelIds, deviceKeys, type Binding} from './insert-design'
 export * from './scene-detectors'
 
@@ -23,16 +24,17 @@ export function sensorLabel(id: number) {
   return sensor.name + (sensor.trigger === id ? ' trigger' : ' level')
 }
 
-type DetectorFrame = Partial<Pick<Settings, Binding>>
+type DetectorFrame = Partial<Pick<Settings, Binding | 'effectChains'>>
 type Surface = Pick<Settings, 'chainLanes' | 'routes'> & DetectorFrame
 
 // Use the DSP addresses, including return inserts. Keep sensors alive for
 // a listening strip even if Master and every other route are switched off.
-const ports=[...channelIds,'Master' as const].map(deviceKeys)
+const ports=[...channelIds,'Master' as const].map(id => ({ id, port: deviceKeys(id) }))
 function glueMask(s: DetectorFrame, input: boolean) {
   let mask=0
-  for(const port of ports) {
+  for (const { id, port } of ports) {
     if((s[port.audioGlueMix]??0)<=0 || (s[port.audioGlueBypass]??0)>=.5) continue
+    if (!effectOrder(s, id).includes('Glue')) continue
     const source=detectorLanes[Math.round(s[port.audioGlueSource]??0)] ?? -1
     if(input){
       if(source > 0 && source <= 3)return 1

@@ -28,17 +28,17 @@ export async function checkReturnRender(page) {
     const base = {
       ...defaults, audioTempo: 120, audioReturnEchoBeats: 4, audioReturnEchoMs: 0,
       audioReturnEchoLowCut: 0, audioReturnEchoHighCut: 15000, audioReturnEchoCross: 100,
-      audioReturnEchoFeedback: 50, audioPredelay: 50, audioReverb: 0,
-      audioMixFallsRoom: -60, audioMixFallsDry: -60, audioTapeALevel: 0, audioTapeBLevel: 0,
+      audioReturnEchoFeedback: 50, audioPredelay: 50,
+      audioMixFallsTapeB: -60, audioMixFallsSolo: 1, audioMixFallsDry: -60, audioTapeALevel: 0, audioTapeBLevel: 0,
       audioMixFallsTapeA: 0, audioTapeAHeadBypass: 1, audioTapeBHeadBypass: 1,
     }
     async function render(patch, hz = 0, transitions = []) {
       const ctx = new OfflineAudioContext(4, rate, rate)
       const nodes = audioNodes(ctx)
-      const sum = nodes.gain(1), room = nodes.gain(1), eq = nodes.gain(1)
+      const sum = nodes.gain(1), onReturn = nodes.gain(1), eq = nodes.gain(1)
       sum.connect(eq)
       const capture = ctx.createChannelMerger(4)
-      for (const [i, stream] of [eq, room].entries()) {
+      for (const [i, stream] of [eq, onReturn].entries()) {
         const split = ctx.createChannelSplitter(2)
         stream.connect(split)
         for (let ear = 0; ear < 2; ear++) split.connect(capture, ear, 2 * i + ear)
@@ -46,8 +46,10 @@ export async function checkReturnRender(page) {
       capture.connect(ctx.destination)
       const gorge = ctx.createBuffer(2, 2400, rate)
       for (const ear of [0, 1]) gorge.getChannelData(ear)[480 + ear * 240] = 1
-      const rack = tapeRack(nodes, sum, eq, room, undefined, { gorge, rooms: new Map(), read: async () => gorge })
-      const mixer = createMixer(nodes, sum, room, eq, rack)
+      const rack = tapeRack(nodes, sum, eq, undefined, { gorge, rooms: new Map(), read: async () => gorge })
+      const mixer = createMixer(nodes, sum, rack.b.input, eq, rack)
+      rack.a.output.connect(onReturn)
+      rack.b.output.connect(onReturn)
       const emitter = ctx.createBufferSource()
       const signal = ctx.createBuffer(2, rate, rate)
       emitter.buffer = signal
@@ -88,10 +90,10 @@ export async function checkReturnRender(page) {
       audioFxTapeAGlueThreshold: -56, audioFxTapeAGlueRatio: 10, audioFxTapeAGlueRange: 6,
       audioFxTapeAGlueAttack: 0.1, audioFxTapeAGlueHPF: 0,
     }
-    const echoes = await render({ audioTapeARoom: -6 })
+    const echoes = await render({ audioTapeALevel: 0 })
     const echoDeck = await render({ audioTapeAHeadBypass: 0 })
     const echoChanged = await render({ audioReturnEchoBeats: 2, audioReturnEchoMs: 51, audioReturnEchoFeedback: 0 })
-    const reverb = await render({ ...b, audioTapeBRoom: -6 })
+    const reverb = await render({ ...b, audioTapeBLevel: 0 })
     const reverbDeck = await render({ ...b, audioTapeBHeadBypass: 0 })
     const reverbMuted = await render({ ...b, audioMixFallsMute: 1 })
     const closed = await render({ ...b, audioReturnReverbBypass: 1 })
@@ -151,11 +153,11 @@ export async function checkReturnRender(page) {
     const engine = new SoundMixer(ctx)
     const from = {
       ...defaults, macroMap: [], routes: {}, audioResponse: 0, audioLevel: 95, audioPad: 100, audioMixDroneSolo: 1,
-      audioReverb: 0, audioGlueMix: 54, audioGlueLookahead: 2, audioLimiterBypass: 0,
+      audioTapeBLevel: -60, audioGlueMix: 54, audioGlueLookahead: 2, audioLimiterBypass: 0,
       audioLimiterCeiling: -26, audioLimiterGain: 12,
     }
     const to = {
-      ...from, audioMixDroneDry: -60, audioMixDroneRoom: -60, audioMixDroneTapeA: 0,
+      ...from, audioMixDroneDry: -60, audioMixDroneTapeB: -60, audioMixDroneTapeA: 0,
       audioTapeAHeadBypass: 1, audioReturnEchoBeats: 1, audioTempo: 160,
     }
     const output = engine.output, key = engine.keyTap
@@ -192,11 +194,11 @@ export async function checkReturnRender(page) {
   assert.ok(Math.abs(echoes.onset[1] - 24000) <= 1, detail)
   assert.ok(echoes.first[0] > 0.1 && !echoes.first[1] && echoes.second[1] > 0.03 &&
     echoes.second[0] < 1e-7 && echoes.third[0] > 0.01 && echoes.third[1] < 1e-7, detail)
-  assert.ok(Math.abs(echoes.first[2] / echoes.first[0] - 10 ** (-6 / 20)) < 1e-6, detail)
+  assert.ok(Math.abs(echoes.first[2] / echoes.first[0] - 1) < 1e-6, detail)
   assert.ok(Math.abs(echoChanged.onset[0] - 8448) <= 1 && echoChanged.second[1] < 1e-7, detail)
   assert.ok(echoDeck.onset[0] >= 12000 && echoDeck.peak[0] > 0.005, detail)
   assert.ok(Math.abs(reverb.onset[0] - 2880) <= 1 && reverb.peak[0] > 1e-4, detail)
-  assert.ok(Math.abs(reverb.peak[2] / reverb.peak[0] - 10 ** (-6 / 20)) < 1e-6, detail)
+  assert.ok(Math.abs(reverb.peak[2] / reverb.peak[0] - 1) < 1e-6, detail)
   assert.ok(reverbDeck.onset[0] >= 2880 && reverbDeck.peak[0] > 1e-4, detail)
   assert.equal(glue.onset[0], 480, detail)
   assert.ok(Math.abs(glue.peak[0] / normal.peak[0] - 10 ** (-6 / 20)) < 0.001, detail)

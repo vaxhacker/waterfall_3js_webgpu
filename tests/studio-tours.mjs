@@ -147,7 +147,7 @@ export async function checkSoundTours(page) {
             await window.checkStudio(mixer, processors)
             // Hold the offline clock while the room response decodes.
             if (impulses === before + 1 && (entering.audioRoom || entering.audioSize !== 100) &&
-                entering.audioReverb && entering.audioArea < 100) {
+                entering.audioTapeBLevel > -60 && entering.audioArea < 100) {
               const deadline = performance.now() + 4500
               while (impulses === before + 1 && performance.now() < deadline)
                 await new Promise((resolve) => setTimeout(resolve, 12))

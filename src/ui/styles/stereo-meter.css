@@ -75,14 +75,3 @@
 :host([compact]) .rail {
   height: 4px;
 }
-
-:host([vertical]) {
-  height: var(--fader-length);
-  width: 10px;
-  position: relative;
-}
-:host([vertical]) .rows {
-  width: var(--fader-length);
-  transform-origin: left top;
-  transform: translateY(var(--fader-length)) rotate(-90deg);
-}

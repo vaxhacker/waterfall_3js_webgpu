@@ -38,13 +38,14 @@ The initial plain snapshot run passed 759 of 765 tests. Documentation needed mis
 
 The full isolated run with Dawn passed 794 of 799 tests in 487.7 seconds with zero reported skips. The five remaining failures covered the control index, duplicate scene tags, two scene arrangement checks and the Nickel Orchard bridge. The snapshot catalog also needed regeneration. Those items belong to the assembled scene and interface pass. Type checking and lint passed after three small lint fixes. Lint still reported warnings.
 
-Recheck the assembled build with the following commands, supplying the local Dawn binding and material cache. Run the browser journeys separately from the Node suite.
+Recheck the assembled build with the following commands, supplying the local Dawn binding and material cache. Run the browser journeys separately from the Node suite. The native WebGPU command runs one suite per process, releasing device and shader caches between suites. It fails visibly if Dawn is unavailable.
 
 ```sh
 npm run check
 npm run lint
 npm run catalog -- --check
-LP_NUM_THREADS=2 CASCADE_DAWN=.cache/dawn.node CASCADE_MAPS=.cache npm test
+npm test
+LP_NUM_THREADS=2 CASCADE_DAWN=.cache/dawn.node CASCADE_MAPS=.cache npm run test:gpu
 npm run test:browser -- --audio --background
 npm run test:browser -- --interface
 npm run test:browser -- --smoke-only --color

@@ -39,7 +39,7 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(naturePresets).map(([name,patch])=>({name,patch,partial:true,group:'Birds and crickets only',
     description:'Changes bird and cricket voices together. Keeps all other sounds.'})),
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
-    description:'Changes source strip levels, pan and room sends only. Keeps the sound generators, Master and picture.'})),
+    description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
     patch:{...mixerDefaults,...insertDefaults,...resetTape('TapeA'),...resetTape('TapeB'),...returns},
     description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}

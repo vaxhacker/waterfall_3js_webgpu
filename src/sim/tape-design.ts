@@ -9,7 +9,7 @@ export const tapeNames = { Tape: 'Master tape', TapeA: 'Return A', TapeB: 'Retur
 export const tapeSpeeds = [1.875, 3.75, 7.5, 15, 30] as const
 
 // All three paths share this calibration. The insert has a dry blend.
-// Each auxiliary is entirely wet and has its own fader and room send.
+// Each auxiliary is entirely wet and has its own level and pan.
 const head = {
   Speed: [
     15,
@@ -130,7 +130,7 @@ const insert = {
     100,
     0.1,
     '%',
-    'Blend the tape into the full mix before Output EQ. Zero leaves the direct signal untouched.',
+    'Blend the tape into the full mix at its position in the Master chain. Zero leaves the direct signal untouched.',
   ],
   Bypass: [
     1,
@@ -154,7 +154,7 @@ const aux = {
     6,
     0.1,
     'dB',
-    'Mix this wet return into the master. At −60 dB its direct and room paths are silent.',
+    'Mix this wet return into the master. At −60 dB this return is silent.',
   ],
   Pan: [
     0,
@@ -163,16 +163,7 @@ const aux = {
     100,
     1,
     '%',
-    'Move the whole return across the stereo field. Its room send follows the same pan.',
-  ],
-  Room: [
-    -60,
-    'Room send',
-    -60,
-    6,
-    0.1,
-    'dB',
-    'Send the processed return to reverb after its level and pan. Raise Reverb mix to hear the room.',
+    'Move the whole return across the stereo field.',
   ],
   Mute: [
     0,
@@ -181,7 +172,7 @@ const aux = {
     1,
     1,
     '',
-    'Silence this return and its room send while keeping every source send. Mute overrides solo.',
+    'Silence this return while keeping every source send. Mute overrides solo.',
   ],
   Solo: [
     0,
@@ -190,7 +181,7 @@ const aux = {
     1,
     1,
     '',
-    'Hear only soloed returns and their room reflections. Channel mutes and solos still choose which sources feed them.',
+    'Hear only soloed returns. Channel mutes and solos still choose which sources feed them.',
   ],
 } as const
 
@@ -198,7 +189,8 @@ type Sheet = Parameters<typeof defineDials>[0]
 function bank<T extends TapeId, D extends Sheet>(id: T, dials: D) {
   const result: Sheet = {}
   for (const [key, [value, label, ...rest]] of Object.entries(dials)) {
-    result['audio' + id + key] = [value, tapeNames[id] + ' · ' + label, ...rest]
+    const initial = id === 'TapeB' && key === 'Level' ? -6.1 : value
+    result['audio' + id + key] = [initial, tapeNames[id] + ' · ' + label, ...rest]
   }
   return result as Record<`audio${T}${keyof D & string}`, Sheet[string]>
 }
@@ -249,7 +241,7 @@ export const tapePresets = [
   },
   {
     name: 'Slow dub',
-    description: 'Low head resonance and a wandering echo of the original. Send Bells or Synth and add room.',
+    description: 'Low head resonance and a wandering echo of the original. Send Bells or Synth and raise the return.',
     patch: {
       Speed: 7.5,
       TubePre: 9,

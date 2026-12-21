@@ -4,7 +4,7 @@ import type { Settings } from './settings'
 
 export type SoundScene = AudioDesign &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth'>>
+    | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains'>>
 
 // Mirror the lateral flight and depth lanes in scene.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {

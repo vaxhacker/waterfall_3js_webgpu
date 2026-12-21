@@ -120,7 +120,7 @@ export const lightTour: ReelScene[] = [
       audioSynthTone: 2190,
       audioSynthLength: 0.8,
       audioSynthWow: 3,
-      audioReverb: 31,
+      audioTapeBLevel: -0.6,
     },
     cascade(19, 3, 18),
     ['1980s', '80s cartoon', 'Saturday morning', 'parrots', 'tropical'],

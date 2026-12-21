@@ -45,20 +45,20 @@ const { audioRainmaker: _level, ...initial } = rainmaker.defaults
 export const rainmakerPresets = [
   { name: 'Fern canopy', description: 'A slow, even shower every eight beats.', patch: initial },
   { name: 'River stones', description: 'Few beads, deep hollow knocks.', patch: {
-    ...initial, audioRainmakerRock: 86, audioRainmakerCycle: 6, audioRainmakerBeads: 16,
-    audioRainmakerFlow: 70, audioRainmakerRattle: 12, audioRainmakerBody: 86, audioRainmakerWidth: 52,
+    ...initial, audioRainmakerRock: 86, audioRainmakerCycle: 6, audioRainmakerBeads: 21,
+    audioRainmakerFlow: 76, audioRainmakerRattle: 16, audioRainmakerBody: 86, audioRainmakerWidth: 52,
   } },
   { name: 'Monsoon', description: 'A full tube in a brisk four-beat swing.', patch: {
     ...initial, audioRainmakerRock: 96, audioRainmakerCycle: 4, audioRainmakerBeads: 128,
-    audioRainmakerFlow: 92, audioRainmakerRattle: 68, audioRainmakerBody: 21, audioRainmakerWidth: 90,
+    audioRainmakerFlow: 83, audioRainmakerRattle: 49, audioRainmakerBody: 36, audioRainmakerWidth: 90,
   } },
   { name: 'Tree mist', description: 'Small, soft contacts in a long arc.', patch: {
-    ...initial, audioRainmakerRock: 42, audioRainmakerCycle: 16, audioRainmakerBeads: 104,
-    audioRainmakerFlow: 28, audioRainmakerRattle: 22, audioRainmakerBody: 8, audioRainmakerWidth: 84,
+    ...initial, audioRainmakerRock: 52, audioRainmakerCycle: 16, audioRainmakerBeads: 104,
+    audioRainmakerFlow: 36, audioRainmakerRattle: 26, audioRainmakerBody: 14, audioRainmakerWidth: 84,
   } },
   { name: 'Glass seeds', description: 'Bright, widely spaced pin strikes.', patch: {
     ...initial, audioRainmakerRock: 65, audioRainmakerCycle: 12, audioRainmakerBeads: 28,
-    audioRainmakerFlow: 50, audioRainmakerRattle: 92, audioRainmakerBody: 16, audioRainmakerWidth: 100,
+    audioRainmakerFlow: 55, audioRainmakerRattle: 77, audioRainmakerBody: 31, audioRainmakerWidth: 100,
   } },
   { name: 'Hand pour', description: 'Rock off. Tilt the stick to play.', patch: {
     ...initial, audioRainmakerRock: 0, audioRainmakerBeads: 64, audioRainmakerBody: 61,

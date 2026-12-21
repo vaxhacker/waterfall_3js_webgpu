@@ -221,7 +221,7 @@ export const headliners: Headliner[] = [
     options: {
       ...flyby(77, 75),
       audioRoom: 1,
-      audioReverb: 17,
+      audioTapeBLevel: -5.6,
       audioRoar: 62,
       audioSpray: 23,
       audioGrains: 16,
@@ -381,7 +381,7 @@ export const headliners: Headliner[] = [
     options: {
       audioResponse: 66,
       audioRoom: 8,
-      audioReverb: 28,
+      audioTapeBLevel: -1.4,
       audioEarly: 21,
       audioRoar: 56,
       audioSpray: 17,
@@ -479,7 +479,7 @@ export const headliners: Headliner[] = [
       audioResponse: 41,
       audioRoar: 45,
       audioRoom: 15,
-      audioReverb: 26,
+      audioTapeBLevel: -2.0,
       audioDrops: 26,
       audioGrains: 31,
       audioReverse: 78,

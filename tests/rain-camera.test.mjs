@@ -94,7 +94,7 @@ test('camera and audio modulation stay paired through the weather and every vari
     for (const move of [...moves, m.macroKeys.map(() => 0), m.macroKeys.map(() => 100)]) {
       const played = m.applyPatch(s, Object.fromEntries(m.macroKeys.map((key, i) => [key, move[i]])))
       assert.ok(m.riverFlow(played) * (1 - played.freeze / 100) > 1, cue.scene)
-      assert.ok(played.audioField && played.audioGrains && played.audioReverb)
+      assert.ok(played.audioField && played.audioGrains && played.audioTapeBLevel > -60)
       assert.equal(played.audioLevel, s.audioLevel)
     }
   }

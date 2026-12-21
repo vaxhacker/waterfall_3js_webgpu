@@ -26,7 +26,7 @@ export class BreakEditor extends InstrumentPanel {
     if (!busAudible(s, 'Drums')) return 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
     if (s.audioMixDrumsDry <= -60)
-      return Math.max(s.audioMixDrumsRoom, s.audioMixDrumsTapeA, s.audioMixDrumsTapeB) <= -60
+      return Math.max(s.audioMixDrumsTapeA, s.audioMixDrumsTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     if (!s.audioBeat) return s.audioPulse ? 'Wood only · kit off' : 'Raise Drum level'
     if (!s.audioBreakHats && !s.audioBreakKick && !s.audioBreakSnare) return 'Kit trims at zero'

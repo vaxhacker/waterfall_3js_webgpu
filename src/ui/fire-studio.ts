@@ -62,7 +62,7 @@ export class FireStudio extends InstrumentPanel {
     if (!levels.some(key => s[key])) return 'Raise a layer'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
     if (s.audioMixFireDry <= -60) {
-      return Math.max(s.audioMixFireRoom, s.audioMixFireTapeA, s.audioMixFireTapeB) <= -60
+      return Math.max(s.audioMixFireTapeA, s.audioMixFireTapeB) <= -60
         ? 'Dry and sends off' : 'Dry off · check sends'
     }
     return this.meterLevels ? '' : 'Meter unavailable'

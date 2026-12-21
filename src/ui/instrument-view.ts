@@ -9,6 +9,7 @@ import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import './droplets'
 import './orrery'
+import './interface-studio'
 import './break-editor'
 import './rhythm'
 import './skybox'
@@ -38,6 +39,7 @@ import './sankyoku'
 import './carrier-studio'
 
 const elements = {
+  interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,

@@ -6,6 +6,7 @@ import { cascadeAdvice } from '../sim/cascade'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
 import { night, terminal } from '../sim/night-effects'
+import { reliefs } from '../sim/reliefs'
 import { terraces } from '../sim/terraces'
 import { orreryAdvice } from '../sim/orrery'
 import { planetarium } from '../sim/planetarium'
@@ -89,6 +90,7 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
   macroLibrary: 'Capture and recall named combinations of the eight faders. The lock buttons protect selected positions.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
   ...lamps,
@@ -106,6 +108,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...beadShape.advice,
   ...terminal.advice,
   ...terraces.advice,
+  ...reliefs.advice,
   ...planetarium.advice,
   ...orreryAdvice,
   ...foundry.advice,

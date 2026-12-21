@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "test": "node tests/simulation.test.mjs",
+    "test:gpu": "node build/test-gpu.mjs",
     "test:browser": "node build.mjs --serve --test",
     "play": "node build.mjs --serve",
     "lint": "biome lint src tests build build.mjs",

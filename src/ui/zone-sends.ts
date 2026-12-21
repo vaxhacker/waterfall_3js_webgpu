@@ -2,7 +2,6 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { followKey, opticalKeys, relevantZones, restricted, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
 import { zoneLabels } from '../sim/zones'
 import { emit, FlowSlider, SettingsPanel } from './fields'
-import './material-levels'
 import controls from './styles/color-controls.css'
 import styles from './styles/zone-sends.css'
 
@@ -40,7 +39,6 @@ export class ZoneSends extends SettingsPanel {
       ${relevantZones(this.mode).map((z) => this.slider(sendKey(fx,z),zoneLabels[z]))}
       ${fx !== 'reveal' && restricted(s) ? this.slider(followKey(fx), 'Follow Color mask') : nothing}
     </div>
-    <material-levels .settings=${s} .bank=${fx} .water=${thru}></material-levels>
     ${fx === 'reveal' ? html`
       <strong>${thru ? 'Through water' : 'Second scene light'}</strong>
       <div class="sends">${opticalKeys.filter((k) => {

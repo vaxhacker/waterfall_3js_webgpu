@@ -239,6 +239,7 @@ struct Globals {
   resortLines:vec4f, // lane count, depth marks, coping height and width
   resortLamps:vec4f, // lamp radiance RGB, pairs
   resortWater:vec4f, // volume RGB, amount
+  museum:vec4f, // carving strength, wet patina, raking light, ready layers
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows

@@ -1,3 +1,4 @@
+import { reliefMask, reliefOrder, reliefSources, reliefZoom } from '../sim/reliefs'
 import { horizons, type Settings } from '../sim/settings'
 import { materialSides, type MaterialSide } from '../sim/texture-budget'
 import { compactGalaxy, compactLayers, galaxy, layers } from './material-files'
@@ -15,6 +16,16 @@ export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
       GPUTextureUsage.RENDER_ATTACHMENT |
       GPUTextureUsage.STORAGE_BINDING,
   })
+}
+
+// Public-domain JPEGs remain separate from the landscape preview. Only a
+// matching structure needs an image, even in the self-contained edition.
+export const reliefFiles = reliefOrder.map((name) => `museum/${reliefSources[name][0]}`)
+function reliefURL(index: number) {
+  const file = reliefFiles[index]
+  if (!file) throw Error('Invalid museum layer')
+  const data = document.getElementById('cascade-museum')?.textContent
+  return data ? JSON.parse(data)[file] : file
 }
 
 // The small atlas contains the same 24 layers as the full resolution maps.
@@ -217,7 +228,34 @@ export class MaterialStream {
       this.loadingGalaxy = false
     }
   }
+  private reliefMaps?: GPUTexture
+  reliefView?: GPUTextureView
+  reliefReady = 0
+  get reliefSide() {
+    return this.texture.width / 4
+  }
+  // Allocate at the first successful decode. The binding otherwise
+  // borrows the existing rock array and no relief vertices are visible.
+  private reliefTarget() {
+    if (!this.reliefMaps) {
+      const side = this.reliefSide
+      this.reliefMaps = this.device.createTexture({
+        label: 'Architectural reliefs · The Met, CC0',
+        size: [side, side, reliefFiles.length],
+        format: 'rgba8unorm',
+        mipLevelCount: Math.log2(side) + 1,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
+          GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      })
+      this.reliefView = this.reliefMaps.createView()
+    }
+    return this.reliefMaps
+  }
   request(s: Settings) {
+    // Share the pending queue, decode budget, retry and still-export barrier.
+    const requested = reliefMask(s)
+    for (let mask = requested, i = 0; mask; mask >>= 1, i++)
+      if (mask & 1) this.want(layers.length + i)
     const planet = (s.orreryEnabled ? s.orreryPlanetRadius : s.planet) ? s.planetType : '',
       moon = (s.orreryEnabled ? s.orreryMoonRadius : s.moon) ? s.moonType : ''
     if (this.lastSky !== s.backdrop) {
@@ -263,17 +301,23 @@ export class MaterialStream {
   private async step(index: number) {
     try {
       const source = this.compact ? compactLayers : layers
-      const side = this.texture.width
-      const image = await decode(source[index]!, side)
+      const relief = index >= layers.length
+      const layer = relief ? index - layers.length : index
+      const side = relief ? this.reliefSide : this.texture.width
+      const extent = relief ? side * reliefZoom(layer) : side
+      const offset = (extent - side) / 2
+      const image = await decode(relief ? reliefURL(layer) : source[index]!, extent)
       try {
         if (this.stopped) return
+        const texture = relief ? this.reliefTarget() : this.texture
         this.device.queue.copyExternalImageToTexture(
-          { source: image },
-          { texture: this.texture, origin: [0, 0, index] },
+          { source: image, origin: [offset, offset] },
+          { texture, origin: [0, 0, layer] },
           [side, side],
         )
-        this.mipmaps(index, 1, 0)
-        this.mask |= 1 << index
+        this.mipmaps(layer, 1, 0, texture)
+        if (relief) this.reliefReady |= 1 << layer
+        else this.mask |= 1 << layer
       } finally {
         image.close()
       }
@@ -281,12 +325,12 @@ export class MaterialStream {
       if (this.stopped) return
     } catch (error) {
       if (!this.stopped) {
-        console.warn('Keeping preview texture', index, error)
+        console.warn(index >= layers.length ? 'Keeping plain masonry' : 'Keeping preview texture', index, error)
         if (!this.failed.has(index)) {
           this.failed.add(index)
           this.pending.add(index)
           return
-        } else if (index >= terrainLayers) this.requested.delete(index)
+        } else if (index >= terrainLayers && index < layers.length) this.requested.delete(index)
       }
     }
     if (this.stopped) return
@@ -301,6 +345,7 @@ export class MaterialStream {
   stop() {
     this.stopped = true
     this.panorama?.destroy()
+    this.reliefMaps?.destroy()
   }
 }
 

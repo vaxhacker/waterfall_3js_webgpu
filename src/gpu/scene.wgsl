@@ -63,6 +63,17 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
 fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{return windSample(p,bend,phase).xyz;}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   var p=v.p;
+  if((v.kind.x==RELIEF && (u32(g.museum.w)&(1u<<(u32(v.kind.y)>>21u)))==0u) ||
+     (v.kind.x==RELIEF_SETTING && (u32(g.museum.w)&8u)==0u)){
+    // No image or disabled by the artist. Collapse the fitted stone in
+    // all passes, exposing the original unbroken wall underneath it.
+    return vec3f(0.,-80.,0.);
+  }
+  // Only the original fret at the center of the gallery moves aside.
+  // The finish IDs still round to carved stone (5) and jade (12).
+  if((u32(g.museum.w)&1u)!=0u && (v.kind.x==6.+5.25/256. || v.kind.x==6.+12.25/256.)){
+    return vec3f(0.,-80.,0.);
+  }
   if(v.kind.y<0.){p=riverBank(p);}
   let kind=floor(v.kind.x);
   if(kind>=20.&&kind<=23.){return shootPoint(v,kind,speed);}
@@ -153,7 +164,8 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
 }
 @vertex fn rockVS(v:Geometry,@builtin(vertex_index) vid:u32)->Varyings {
   var speed=0.;
-  let p=displace(v,&speed);
+  var p=displace(v,&speed);
+  if(v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.){p.z-=.19*stationRecess(v.p);}
   let id=select(floor(v.kind.x),v.kind.x,floor(v.kind.x)==6.);
   var normal=v.n;
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
@@ -161,6 +173,11 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
   var shade=abs(v.kind.y);
   var local=v.p;
+  if(id==RELIEF){
+    let code=u32(v.kind.y);
+    local=vec3f(vec2f(f32(code&1023u),f32((code>>10u)&1023u))/1023.,f32((code>>20u)&1u));
+    shade=f32(code>>21u);
+  }
   if(id==0. && v.kind.y>2.){
     let code=u32(v.kind.y);
     shade=f32(code&4095u)/2048.;
@@ -467,6 +484,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let kind=i32(v.kind.x+0.5);
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.10;
+  let relief=terrace && abs(v.kind.x-RELIEF)<.001;
   let atStation=!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
   let finish=i32(round(v.kind.y));
   let fixture=atStation;
@@ -572,7 +590,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let curved=select(n,-n,dot(n,face)<0.);
       n=select(face,normalize(mix(curved,face,.24)),kind==21);
     }else if(!bark&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
-  } else if(!fixture && !glacier){
+  } else if(!fixture && !glacier && !relief){
     let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
     let vein=smoothstep(0.06,0.23,abs(layers-0.54));
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
@@ -712,7 +730,15 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     n=normalize(mix(face,n,select(.13,.04,desert)+.17*erosion*pits));
   }
   var terraceGlow=vec3f(0.);
-  if(terrace){
+  if(relief){
+    let down=across*sign(ds.x*dt.y-ds.y*dt.x);
+    let skin=reliefFinish(v.local,finish,normalize(v.normal),down,max(length(ds),length(dt)),wet,fine,blotch);
+    color=skin.base;
+    n=skin.normal;
+    metallic=skin.metalness;
+    rough=skin.rough;
+    terraceGlow=skin.glow;
+  }else if(terrace){
     let skin=terraceFinish(p,normalize(v.normal),n,v.kind,fine,blotch,wet,footprint);
     color=skin.base;
     n=skin.normal;
@@ -749,7 +775,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   var stationEmission=vec3f(0.);
   if(atStation){
-    let surface=stationFinish(v.local,normalize(v.normal),view,finish,footprint,wet,fine,blotch);
+    let span=clamp(sqrt(ds*ds+dt*dt)*g.sampling.x,vec2f(.0004),vec2f(.38));
+    let surface=stationFinish(v.local,normalize(v.normal),view,finish,footprint,span,wet,fine,blotch);
     color=mix(surface.base,vec3f(.79,.89,1.),snow*sat(v.normal.y));
     n=surface.normal;
     rough=surface.rough;
@@ -770,6 +797,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       rough=mix(rough,coat.rough,1.-snow);
       livingGlow+=coat.glow*(1.-snow);
       wetHeight=coat.height*(1.-snow);
+    }
+  }
+  // A fitted fragment and the adjoining courses share the same fine
+  // limestone pores. Fade the extra samples before they go subpixel.
+  var dressing=0.;
+  if(kind==6 && g.museum.w>0. && g.style.x>=2. && footprint<.022){
+    let layer=u32(g.museum.w);
+    let wall=terrace && (layer&7u)!=0u;
+    let stone=!terrace && (layer&24u)!=0u;
+    if((relief||wall||stone)&&metallic<.2){
+      dressing=g.museum.x*(1.-smoothstep(.004,.022,footprint));
+      let detail=dressedStone(p,normalize(v.normal),n,color,footprint,dressing,relief,stone,wet);
+      color=detail.base;
+      n=detail.normal;
     }
   }
   if(g.wetPigments.w>0.){n=wetNormal(p,n,wetHeight);}
@@ -793,7 +834,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     lit=iceLight(color*mix(1.,v.kind.y,.43),n,view,l,rough,max(wet,film),snow);
   }else{
     let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
-    if(!fixture){color*=v.kind.y*select(max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5)),1.,ribbon);}
+    if(!fixture && !relief){
+      let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
+      color*=v.kind.y*select(mix(tone,1.,.73*dressing),1.,ribbon);
+    }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;

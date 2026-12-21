@@ -1,5 +1,6 @@
 import { delayBank, immediate, mixTiming, type MixTiming } from './audio-timing'
-import { type audioNodes, stereoAnalysers } from './audio-nodes'
+import { type audioNodes, peakReader } from './audio-nodes'
+import type { EffectChains } from './effect-chains'
 import type { TonePoint } from './equalizer'
 import type { AreaResponse } from './environmental-acoustics'
 import type { tapeRack } from './tape'
@@ -10,6 +11,7 @@ import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from 
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from './tape-design'
 
 import { mixerBuses, type Bus } from './strip-catalog'
+export { peakReader } from './audio-nodes'
 export { mixerBuses, type Bus, type Strip } from './strip-catalog'
 
 export type MeterId = Bus | TapeReturn | 'Master'
@@ -26,7 +28,7 @@ const fields = {
     6,
     0.1,
     'dB',
-    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing the Room or return sends.',
+    'Set the direct sound. 0 dB keeps the source level. −60 dB turns it off without changing either return send.',
   ],
   Pan: [
     'Pan',
@@ -34,15 +36,7 @@ const fields = {
     100,
     1,
     '%',
-    'Move the direct sound and all three sends left or right. Negative values move left.',
-  ],
-  Room: [
-    'Room send',
-    -60,
-    6,
-    0.1,
-    'dB',
-    'Send this channel to reverb independently of dry gain. −60 dB shuts off the send.',
+    'Move the direct sound and both sends left or right. Negative values move left.',
   ],
   TapeA: [
     'Return A send',
@@ -73,7 +67,7 @@ const fields = {
 type Dial = keyof typeof fields
 type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
-type MixerFrame = MixerSettings | (MixerSettings & TapeDesign)
+type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
@@ -85,7 +79,7 @@ for (const { id, name } of mixerBuses) {
     mixerOwners.set(key, id)
     const [label, lo, hi, step, unit, tip] = fields[dial]
     mixerDefaults[key] =
-      dial === 'TapeA' || dial === 'TapeB' ? -60 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
+      dial === 'TapeA' ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
   }
@@ -132,7 +126,7 @@ function blend(values: Partial<Record<Bus, Balance>>) {
     const [dry, pan, room] = values[id] ?? [0, 0, 0]
     patch[mixKey(id, 'Dry')] = dry
     patch[mixKey(id, 'Pan')] = pan
-    patch[mixKey(id, 'Room')] = room
+    patch[mixKey(id, 'TapeB')] = Math.max(-60, room - 6)
   }
   return patch
 }
@@ -229,47 +223,10 @@ export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s), monitor
 export const busGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20))
 export const noSignal = [0, 0] as const
 
-// Install the taps only on first inspection. Read one peak per ear without
-// per-frame sample allocation or a connection to the output.
-export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
-  const { meters, samples, start } = stereoAnalysers(ctx, tap)
-  const levels: [number, number] = [0, 0]
-  function peaks() {
-    for (let ear = 0; ear < 2; ear++) {
-      meters[ear]!.getFloatTimeDomainData(samples)
-      let peak = 0
-      for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
-      levels[ear] = peak
-    }
-    return levels
-  }
-  // Stereo peak hold for each logarithmic interval. Reading the two ears
-  // separately keeps antiphase material visible. Only open EQs request FFTs.
-  function spectrum(bins: Float32Array) {
-    bins.fill(0)
-    const k = samples.length / ctx.sampleRate
-    for (const analyser of meters) {
-      analyser.getFloatFrequencyData(samples)
-      for (let i = 0; i < bins.length; i++) {
-        const first = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
-        const last = Math.min(
-          analyser.frequencyBinCount,
-          Math.max(first + 1, Math.round(k * 20 * 1000 ** ((i + 1) / bins.length))),
-        )
-        let db = -84
-        for (let j = first; j < last; j++) db = Math.max(db, samples[j]!)
-        bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
-      }
-    }
-    return true
-  }
-  return { peaks, spectrum }
-}
-
 export function createMixer(
   nodes: ReturnType<typeof audioNodes>,
   direct: AudioNode,
-  room: AudioNode,
+  sendB: AudioNode,
   master: AudioNode,
   tape?: ReturnType<typeof tapeRack>,
   readKey?: KeyReader,
@@ -293,12 +250,10 @@ export function createMixer(
   const meterLevels: MeterReader = (id) => (taps[id] ? readerFor(id).peaks() : noSignal)
   const spectrum: SpectrumReader = (id, values) => !!taps[id] && readerFor(id).spectrum(values)
 
-  // Sources feeding the final mix and room directly must wait for the
-  // auxiliary inserts. Place one delay on each sum, not on every send.
-  const drySum = gain(1), roomSum = gain(1)
-  const dryTime = delayBank(drySum), roomTime = delayBank(roomSum)
+  // Align the dry mix to the return inserts with one shared delay.
+  const drySum = gain(1)
+  const dryTime = delayBank(drySum)
   dryTime.output.connect(direct)
-  roomTime.output.connect(room)
   let timing: MixTiming = immediate
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
@@ -309,10 +264,8 @@ export function createMixer(
     inputs[id] = entry
     const balance = pan(0)
     const insert = createInsert(id,entry,balance,readKey)
-    const dry = gain(1),
-      send = gain(1)
+    const dry = gain(1)
     balance.connect(dry).connect(drySum)
-    balance.connect(send).connect(roomSum)
     taps[id] = dry
     // A silent auxiliary consumes no per-strip nodes until its first send.
     function auxiliary(which: TapeReturn, input?: AudioNode) {
@@ -330,14 +283,12 @@ export function createMixer(
     }
     return {
       a: auxiliary('TapeA', tape?.a.input),
-      b: auxiliary('TapeB', tape?.b.input),
+      b: auxiliary('TapeB', sendB),
       id,
       insert,
       dry: dry.gain,
-      send: send.gain,
       pan: balance.pan,
       dryKey: mixKey(id, 'Dry'),
-      roomKey: mixKey(id, 'Room'),
       panKey: mixKey(id, 'Pan'),
     }
   })
@@ -359,7 +310,6 @@ export function createMixer(
     listener = area
     timing = ctx.audioWorklet ? plan : immediate
     dryTime.move(timing.returns)
-    roomTime.move(timing.returns)
     latest = s
     const solo = anySolo(s)
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
@@ -368,11 +318,10 @@ export function createMixer(
       sentB = false
     for (const strip of strips) {
       const open = busAudible(s, strip.id, solo, only)
-      strip.insert.update(s, timing.sources)
+      strip.insert.update(s, timing.sources, open)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
       adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
-      adjust(strip.send, open && !returnsOnly ? busGain(s[strip.roomKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
     tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
@@ -387,10 +336,20 @@ export function createMixer(
     insert: (id:ChannelId)=>processors.get(id),
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
+    align(plan: MixTiming) {
+      if (!ctx.audioWorklet || plan === timing) return
+      timing = plan
+      dryTime.move(plan.returns)
+      for (const strip of strips) strip.insert.align(plan.sources)
+      tape?.a.insert.align(plan.returns)
+      tape?.b.insert.align(plan.returns)
+    },
+    silence() {
+      for (const strip of strips) strip.insert.silence()
+    },
     close(){
       for(const strip of strips)strip.insert.close()
       dryTime.close()
-      roomTime.close()
     },
   }
 }

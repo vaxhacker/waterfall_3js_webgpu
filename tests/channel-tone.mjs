@@ -34,7 +34,7 @@ export async function checkChannelTone(page, source, strips) {
           [mixKey(id, 'MidHz')]: 820,
           [mixKey(id, 'Air')]: 7,
           [mixKey(id, 'AirHz')]: 5500,
-          [mixKey(id, 'Room')]: -6,
+          [mixKey(id, 'TapeB')]: -6,
         }
         const expected = toneCurve(channelPoints(setting, id), frequencies, rate)
         const data = ctx.createBuffer(2, samples, rate)
@@ -65,7 +65,7 @@ export async function checkChannelTone(page, source, strips) {
         await split
         desk.update({
           ...mixerDefaults,
-          [mixKey(id, 'Room')]: -6,
+          [mixKey(id, 'TapeB')]: -6,
           ['audioFx' + id + 'EqMode']: 1,
           ['audioFx' + id + 'EqWidth']: 122,
           ['audioFx' + id + 'EqTrim']: -3,

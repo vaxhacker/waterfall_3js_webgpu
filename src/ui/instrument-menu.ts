@@ -1,5 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
+import { type AppPreviewRenderer } from './app-preview'
+import './app-preview'
 import { appGlyph, findApps } from './app-directory'
 import { instruments, type InstrumentId } from './instrument-catalog'
 import { emit } from './events'
@@ -11,6 +13,8 @@ import styles from './styles/instrument-menu.css'
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
+    preview: { attribute: false },
+    shown: { state: true },
     expanded: { type: Boolean, reflect: true },
     current: { state: true },
     query: { state: true },
@@ -20,7 +24,22 @@ export class InstrumentMenu extends LitElement {
   declare private expanded: boolean
   declare private current: number
   declare private query: string
+  declare preview?: AppPreviewRenderer
+  declare private shown: InstrumentId | undefined
+  private previewDelay = 0
   private results = findApps()
+
+  private peek(id?: InstrumentId) {
+    clearTimeout(this.previewDelay)
+    if (!id || !this.preview || !this.expanded) {
+      this.shown = undefined
+      return
+    }
+    if (this.shown !== id)
+      this.previewDelay = window.setTimeout(() => {
+        if (this.expanded && this.results.ids.includes(id)) this.shown = id
+      }, 135)
+  }
 
   constructor() {
     super()
@@ -45,6 +64,7 @@ export class InstrumentMenu extends LitElement {
   }
   override disconnectedCallback() {
     this.listen(false)
+    this.peek()
     this.expanded = false
     super.disconnectedCallback()
   }
@@ -63,7 +83,7 @@ export class InstrumentMenu extends LitElement {
     // The mobile launcher may be low in the controls sheet. Fill the
     // visual viewport when a keyboard or landscape orientation leaves no room.
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
-    const w = Math.min(760, width - 16)
+    const w = Math.min(width >= 915 && this.preview ? 1112 : 760, width - 16)
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
@@ -77,6 +97,7 @@ export class InstrumentMenu extends LitElement {
     this.filter('')
     this.expanded = true
     this.drawer.showPopover()
+    this.peek(this.results.ids[0])
     this.place()
     this.listen(true)
     await this.updateComplete
@@ -85,11 +106,13 @@ export class InstrumentMenu extends LitElement {
   private toggle(e: ToggleEvent) {
     if (e.newState === 'closed' && !this.drawer.matches(':popover-open')) {
       this.expanded = false
+      this.peek()
       this.listen(false)
     }
   }
   private dismiss() {
     this.drawer.hidePopover()
+    this.peek()
     this.expanded = false
     this.listen(false)
     this.focus({ preventScroll: true })
@@ -102,6 +125,7 @@ export class InstrumentMenu extends LitElement {
     this.query = value
     this.results = findApps(value)
     this.current = value.trim() && this.results.ids.length ? 0 : -1
+    this.peek(this.results.ids[Math.max(0, this.current)])
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
   }
   private key(e: KeyboardEvent) {
@@ -130,12 +154,16 @@ export class InstrumentMenu extends LitElement {
     e.preventDefault()
     this.current =
       this.current < 0 ? (up ? ids.length - 1 : 0) : (this.current + (up ? -1 : 1) + ids.length) % ids.length
+    this.peek(ids[this.current])
     this.renderRoot.querySelector(`#app-${ids[this.current]}`)?.scrollIntoView({ block: 'nearest' })
   }
   private row(id: InstrumentId) {
     const active = this.results.ids[this.current] === id
     const shown = this.open?.has(id)
     return html`<div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
+      @pointerenter=${(e: PointerEvent) => {
+        if (e.pointerType !== 'touch') this.peek(id)
+      }}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65"><path d=${appGlyph(id)} /></svg>
       <span>${instruments[id].title}</span>${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
@@ -154,6 +182,7 @@ export class InstrumentMenu extends LitElement {
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
         <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
       </label>
+      <div class="browser">
       <div id="choices" role="listbox" class="directory" aria-label="Available apps">
         ${groups.map(
           (column) => html`<div class="column">
@@ -164,6 +193,14 @@ export class InstrumentMenu extends LitElement {
           )}
         </div>`,
         )}
+      </div>
+      ${
+        ids.length && this.preview
+          ? html`<div class="preview" aria-hidden="true">
+        ${this.shown && ids.includes(this.shown) ? html`<app-preview .app=${this.shown} .preview=${this.preview}></app-preview>` : nothing}
+      </div>`
+          : nothing
+      }
       </div>
       ${!ids.length ? html`<p>No matching apps</p>` : nothing}
     `

@@ -110,7 +110,7 @@ export const bank06 = {
     flakes: 0.8, rain: 34, frost: 78, mist: 24,
     audioTempo: 60, audioPad: 71, audioGrains: 48, audioGrainRise: 74, audioGrainSize: 481,
     audioGrainBurst: 47, audioGrainFigure: 2, audioGrainQ: 31, audioResonance: 58,
-    audioOrbit: 26, audioReverb: 49, audioDamping: 3660, audioMixGrainsAir: -2.4, audioMixGrainsAirHz: 1820,
+    audioOrbit: 26, audioTapeBLevel: 2.9, audioDamping: 3660, audioMixGrainsAir: -2.4, audioMixGrainsAirHz: 1820,
     audioMixDronePan: -5, audioBells: 16, audioRoar: 24, audioDrift: 46,
     audioEuclid: 46, audioRing1Voice: 8, audioRing1Steps: 8, audioRing1Pulses: 1, audioRing1Pitch: 12,
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.95, audioPanMotion: 27, audioHumanize: 0,
@@ -150,7 +150,7 @@ export const bank06 = {
     toastSeed: 27, toastScale: 1.35, toastSpread: 0.68, toastOrbit: 0.91, toastHue: 184,
     toastSpeed: 0.81, toastFlap: 1.48, toastGlide: 0.74, frameY: 3.24, toastSlices: 5,
     audioBreakHats: 69, audioBreakGhost: 31, audioPulse: 23, audioSwing: 19, audioEcho: 39,
-    audioBellWidth: 34, audioMixBellsPan: -9, audioDrift: 19, audioPad: 27, audioReverb: 25,
+    audioBellWidth: 34, audioMixBellsPan: -9, audioDrift: 19, audioPad: 27, audioTapeBLevel: -2.3,
   },
   'Last Window Awake': {
     saverCity: 0.85, saverSpan: 0.89, saverRate: 0.37, skyPower: 0.52, frameY: 4.08,
@@ -158,7 +158,7 @@ export const bank06 = {
     fallGap: -9, fallGather: 92, lip: 0.94, normal: 31,
     audioBells: 18, audioBellWidth: 27, audioPad: 46, audioOrbit: 23, audioGrains: 41,
     audioGrainSize: 306, audioDensity: 9, audioGrainRise: 71, audioReverse: 64, audioSpread: 77,
-    audioReverb: 42, audioSpray: 16, audioRoar: 22, audioCycle: 7.5, audioSwell: 37,
+    audioTapeBLevel: 1.7, audioSpray: 16, audioRoar: 22, audioCycle: 7.5, audioSwell: 37,
   },
   'Fish in the Monitor': {
     foamCell: 13.5,
@@ -219,7 +219,7 @@ export const bank06 = {
     vrSkyBands: 13, vrSkyHue: 269, vrHead: 1.24, vrGloss: 0.87, vrFacet: 1,
     frameYaw: 25.8, frameX: 0.74, frameY: 3.29, lip: 0.74, mist: 12,
     audioMixChantPan: 9, audioSynthWidth: 78, audioMixSynthPan: 6, audioField: 27,
-    audioRoar: 14, audioReverb: 49, audioSynth: 40,
+    audioRoar: 14, audioTapeBLevel: 2.9, audioSynth: 40,
     audioOrbit: 32, audioChantReply: 73,
   },
   'Wireframe Island': {
@@ -277,7 +277,7 @@ export const bank06 = {
     audioSpiritCycle: 18, audioSpiritWhistle: 42, audioSpiritInterference: 29, audioSpiritStatic: 12,
     audioSpiritWash: 46, audioSpiritSwell: 68, audioPad: 62, audioRoar: 16, audioDetune: 8, audioRoot: 60,
     audioOrbit: 36, audioCutoff: 3560, audioEcho: 23, audioMixDronePan: -11,
-    audioRoom: 13, audioReverb: 30, audioDrift: 44,
+    audioRoom: 13, audioTapeBLevel: -0.9, audioDrift: 44,
   },
   'Rain on the Desktop': {
     tension: 39,

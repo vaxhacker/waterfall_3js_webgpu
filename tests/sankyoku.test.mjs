@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'modulation', 'settings', 'config', 'mixer']
+    contents: ['sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -143,11 +143,57 @@ test('modal synthesis separates ringing strings, bridge buzz, air noise, skin an
   assert.ok(partial(flute, 220, 1) > 0.5 && partial(air, 220) < 0.02 && rms(air, 0.5) > 0.04)
   assert.ok(partial(drum, 480) > 0.3 && partial(drum, 1132) < partial(rim, 1132) / 3)
   assert.ok(rms(drum, 0.2) > 40 * rms(rim, 0.2))
-  for (const layer of ['Koto', 'Shamisen', 'Buzz', 'Flute', 'Breath', 'Drum', 'Rim']) {
+  for (const layer of ['Koto', 'Tsume', 'Shamisen', 'Bachi', 'Buzz', 'Flute', 'Harmonics', 'Breath', 'Drum', 'Rim']) {
     for (const hz of [55, 440, 1760, 3520]) {
       const samples = m.renderLayer(layer, hz)
       assert.ok(samples.every(Number.isFinite))
       assert.ok(samples[0] === 0)
     }
+  }
+})
+
+test('radiating bodies emphasize different partials and impacts remain fixed under transposition', () => {
+  const koto = m.renderLayer('Koto', 220)
+  const shamisen = m.renderLayer('Shamisen', 124)
+  const drum = m.renderLayer('Drum', 480)
+  // The fourth and sixth partials should speak distinctly on the low koto.
+  assert.ok(partial(koto, 880) > 0.8 * partial(koto, 220))
+  assert.ok(partial(koto, 1320) > 0.5 * partial(koto, 220))
+  assert.ok(partial(koto, 1980, 0.5) < 0.35 * partial(koto, 1980))
+  for (const n of [6, 7, 10]) assert.ok(partial(shamisen, 124 * n) > 4 * partial(shamisen, 124))
+  assert.ok(partial(drum, 480 * 1.77) > 0.75 * partial(drum, 480))
+  for (const id of ['Tsume', 'Bachi', 'Rim']) {
+    const hit = m.renderLayer(id, 110)
+    assert.deepEqual(hit, m.renderLayer(id, 880))
+    assert.ok(hit.some(sample => Math.abs(sample) > 0.25))
+  }
+})
+
+test('shakuhachi breath leads and trails the core, head motion changes both pitch and colour', () => {
+  const note = (life, yuri, air) => m.flutePhrase(life, 294, 1, 0.93, 0,
+    { audioSankyokuYuri: yuri, audioSankyokuAir: air })
+  const straight = note(3, 0, 100)
+  const moving = note(3, 100, 100)
+  assert.deepEqual(moving, note(3, 100, 100))
+  assert.ok(moving.air[1] > moving.tone[1] && moving.air.at(-2) > moving.tone.at(-2))
+  assert.ok(note(3, 100, 0).air.every(x => x === 0))
+  for (const { tone, colour, air } of [moving, straight, note(0.056, 100, 100)]) {
+    for (const envelope of [tone, colour, air]) {
+      assert.equal(envelope[0], 0)
+      assert.equal(envelope.at(-1), 0)
+      assert.ok(envelope.every(x => Number.isFinite(x) && x >= 0))
+    }
+  }
+  const sustain = curve => curve.subarray(40, 170)
+  assert.ok(sustain(straight.pitch).every(cents => Math.abs(cents) < 6))
+  assert.ok(Math.max(...sustain(moving.pitch)) > 40 && Math.min(...sustain(moving.pitch)) < -40)
+  for (const component of ['tone', 'colour']) {
+    assert.ok(sustain(moving[component]).some((x, i) => Math.abs(x - straight[component][40 + i]) > 0.12))
+  }
+  // The two periodic components loop over an integer number of cycles.
+  for (const id of ['Flute', 'Harmonics']) {
+    const wave = m.renderLayer(id, 277)
+    const start = m.modelRate / 16
+    for (let i = start; i < start + 128; i++) assert.ok(Math.abs(wave[i] - wave[i + m.modelRate]) < 1e-6)
   }
 })

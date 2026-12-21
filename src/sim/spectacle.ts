@@ -355,7 +355,7 @@ const acts: Act[] = [
       audioSwell: 36,
       audioCycle: 15.2,
       audioRoom: 5,
-      audioReverb: 19,
+      audioTapeBLevel: -4.6,
       audioGrains: 17,
       audioReverse: 100,
       audioGrainSize: 420,

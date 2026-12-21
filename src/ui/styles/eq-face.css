@@ -1,0 +1,150 @@
+/* Powder-coated enclosure and a rubber bypass tread. The window supplies
+   the trace tint, but labels and controls keep their contrast on every desktop. */
+.case {
+  --metal-ink: #242728;
+  --lacquer: #c84525;
+  --dial-ink: #f6f2e5;
+  --eq-main: color-mix(in srgb, var(--window-accent, #67e7d4) 36%, #87ffea);
+  --eq-aux: #ffbd71;
+  --eq-ink: var(--eq-main);
+  --eq-other: var(--eq-aux);
+  --aqua: var(--eq-ink);
+  --desk-font: Arial, sans-serif;
+  --desk-field-bg: #151b20;
+  --desk-field-ink: #f8f6e9;
+  --desk-button-surface: #22272b;
+  --desk-corner: 4px;
+  --desk-style: dark;
+  --desk-mid: #c0c5bf;
+  --desk-ruler: 1px solid #5f6564;
+  --desk-field: none;
+  --ui-radius: 4px;
+  --ui-stroke: var(--desk-ruler);
+  --ui-muted: #cbcec8;
+  --silver-ink: var(--dial-ink);
+  position: relative;
+  color: var(--metal-ink);
+  font: 12px/1.25 var(--desk-font);
+  color-scheme: dark;
+  border-radius: 16px;
+  border: 1px solid #564f44;
+  background:
+    repeating-linear-gradient(117deg, #fff2 0 .35px, #34210408 .6px .9px, transparent 1px 3.25px),
+    repeating-linear-gradient(9deg, #4c3b2608 0 1px, transparent 1px 3px),
+    linear-gradient(110deg, #c9c5b7 0, #eeeadd 24%, #d7d2c3 53%, #e6e1d2 78%, #c9c5b9);
+  box-shadow:
+    inset 0 1px #fffff4, inset 0 3px 2px #fff8,
+    inset 0 -2px #534f47, inset 0 -4px 1px #90897a, inset 0 -6px 2px #ece8d7,
+    inset 3px 0 2px #fff9, inset -3px 0 2px #50483e70, 0 3px 5px #06090c50;
+}
+.case[data-side] { --eq-ink: var(--eq-aux); --eq-other: var(--eq-main); }
+.case[data-bypass] { --eq-ink: #d2dbdd; --eq-other: #abb0ac; }
+.case::before, .case::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: 10px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#262a2b 0 0) center / 65% 1px no-repeat,
+    linear-gradient(#262a2b 0 0) center / 1px 65% no-repeat,
+    radial-gradient(closest-side, transparent 67%, #595b56 74%, #212120 96%),
+    conic-gradient(#afaba1, #f0ecda, #827f74, #f4f2ec, #afaba1);
+  box-shadow: inset 0 0 2px #12191b, 0 1px 1px #fff;
+  pointer-events: none;
+}
+.case::before { left: 9px; transform: rotate(-21deg); }
+.case::after { right: 9px; transform: rotate(14deg); }
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  container-type: inline-size;
+}
+.identity svg { width: 21%; color: var(--lacquer); filter: drop-shadow(0 1px #fff9); }
+.identity div {
+  font: italic 900 18.5cqw/1 Arial, sans-serif;
+  letter-spacing: -.064em;
+  color: #1d2528;
+  text-shadow: 0 1px #fff7;
+}
+.identity span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 3px;
+  font: 700 6.2cqw/1 Arial, sans-serif;
+  letter-spacing: .125em;
+  text-transform: uppercase;
+}
+.identity span::after {
+  content: '';
+  flex: 1;
+  height: .5em;
+  transform: skewX(-18deg);
+  background: var(--lacquer);
+}
+
+.power, .mode {
+  color: var(--dial-ink);
+  padding: 3px;
+  background: linear-gradient(#15191a, #32373a);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 3px #000, 0 1px 1px #fffffa;
+}
+device-power {
+  --desk-pick-text: #fff6e8;
+  --desk-pick: transparent;
+  --desk-button-surface: transparent;
+  --desk-ruler: 1px solid transparent;
+  --aqua: transparent;
+  --silver-ink: #ced2cc;
+  position: relative;
+  padding: 2px 17px 2px 0;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, transparent 3%, #242729a6 20%, #242729fa 39% 60%, transparent 95%),
+    repeating-linear-gradient(180deg, #46494c 0 1px, #282b2e 2px 4px, #121416 5px 6px);
+  box-shadow: inset 0 1px 1px #fff7, 0 2px 1px #050607;
+  font-weight: 700;
+}
+device-power:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #020304; }
+device-power:focus-within { outline: 2px solid var(--eq-ink); }
+device-power:hover { filter: brightness(1.18); }
+device-power::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 29%, #b17368, #54120c 25%, #310804 71%, #a15444);
+  box-shadow: 0 0 0 2px #141414, 0 1px 1px 2px #ffffff24;
+}
+device-power[data-on]::after {
+  background: radial-gradient(circle at 37% 31%, #fff9ce, #ff8272 18%, #ff2315 48%, #c90d00 84%);
+  box-shadow: 0 0 0 2px #26110d, 0 0 6px 2px #ff361285;
+}
+
+section, .dials {
+  color: var(--dial-ink);
+  border-radius: 7px;
+  border: 1px solid #1a1c1d;
+  background:
+    repeating-linear-gradient(0deg, #ffe9d003 0 1px, #00000009 1px 2px, transparent 2px 3px),
+    linear-gradient(114deg, #24282d, #181d21 43%, #282b2e 86%, #202326);
+  box-shadow:
+    inset 0 2px 3px #01050790, inset 0 -1px 1px #f6efe51c, 0 1px 1px #ffffeecc, 0 -1px 1px #37383294;
+}
+.band-dials { --ring: var(--eq-ink); --aqua: var(--eq-ink); }
+.band-dials flow-slider {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--eq-ink) 10%, transparent), transparent);
+  box-shadow: inset 0 2px var(--eq-ink);
+}
+.global { --ring: #e4decc; --aqua: #f5e5bd; }
+.global flow-slider { border-inline-start: 1px solid #d0cebf29; }

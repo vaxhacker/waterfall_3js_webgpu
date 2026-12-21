@@ -23,6 +23,7 @@ import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
 import { mixtureDefaults } from './liquid-mix'
 import { cascadeDefaults } from './cascade'
+import { reliefs } from './reliefs'
 import { terraces } from './terraces'
 import { orreryDefaults } from './orrery'
 import { planetarium } from './planetarium'
@@ -108,6 +109,7 @@ export const lockGroups = {
     'windows',
     ...keys(stationDefaults),
     ...keys(terraces.defaults),
+    ...keys(reliefs.defaults),
     ...keys(foundry.defaults),
     'hallBypass',
     ...keys(liminal.defaults),
@@ -1062,7 +1064,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
 
   // Apply locks last so a lock, sound or display change never consumes an
   // extra random number or alters the roll for any other group.
-  const keep = new Set<keyof Settings>([...input, 'audioLevel', ...tips])
+  const keep = new Set<keyof Settings>([...input, 'audioLevel', 'effectChains', ...tips])
   if (!wild || !options.includeDisplay) for (const key of display) keep.add(key)
   if (!options.includeAudio) for (const key of audio) keep.add(key)
   for (const group of options.locks ?? []) for (const key of lockGroups[group]) keep.add(key)

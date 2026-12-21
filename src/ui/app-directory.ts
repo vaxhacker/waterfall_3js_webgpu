@@ -3,6 +3,7 @@ import { instrumentIds, instruments, type InstrumentId } from './instrument-cata
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  interface:['window theme glass appearance desktop user interface opacity font lettering tooltips amiga windows macintosh','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
   resort: [
     'swimming pools basin mosaic baths industrial',
     'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',
@@ -41,7 +42,7 @@ const entries = {
   ],
   drums: ['breakbeat pattern percussion kit', 'M2 9h20v10H2zM3 9l4 10 5-10 5 10 4-10M4 3l6 4m10-4-6 4'],
   sankyoku: [
-    'japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
+    '三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
     'M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8',
   ],
   rainmaker: ['rainstick beads rattle', 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1'],
@@ -80,6 +81,7 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
     ['Sound design', ['grains', 'metal', 'spirit']],
+    ['System',['interface']],
   ],
 ] satisfies [string, InstrumentId[]][][]
 

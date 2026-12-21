@@ -1,0 +1,90 @@
+:host {
+  display:block;
+  min-width:0;
+  container-type:inline-size;
+}
+.layout {
+  display:grid;
+  grid-template-columns:minmax(0,.96fr) minmax(0,1fr);
+  align-items:start;
+  gap:24px;
+}
+section {
+  display:grid;
+  min-width:0;
+  gap:9px;
+}
+.display {
+  display:grid;
+  place-items:center;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:178px;
+  border:var(--desk-ruler, var(--ui-stroke));
+  border-radius: var(--desk-corner, 9px);
+  background:
+    radial-gradient(circle at 23% 55%, #ffe5a0 0 8%,transparent 8.4%),
+    linear-gradient(#1a294c,#856693 26%, #f9967d 57%, #392652 66%, #1c284d);
+  box-shadow:var(--desk-field,inset 0 0 18px #141c3566);
+}
+.horizon {
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(#142244 0 68%,#284969 68%, #14254c 100%);
+  clip-path:polygon(0 45%,12% 59%,22% 66%,44% 42%,55% 51%,72% 31%,91% 54%,100% 44%,100% 100%,0 100%);
+}
+.window {
+  width:70%;
+  overflow:hidden;
+  max-width:285px;
+  color:var(--desk-face,white);
+  animation:var(--desk-open,none);
+  margin:16px auto;
+}
+.glass > header{
+  display:flex;
+  padding:5px 10px;
+  min-height:26px;
+}
+h2{
+  display:flex;
+  gap:8px;
+  width:100%;
+  margin:0;
+  font:600 12px/1.2 var(--desk-font,system-ui);
+}
+figure{
+  display:flex;
+  justify-content:center;
+  margin:12px auto 4px;
+}
+svg{width:110px;max-height:54px;color:var(--desk-text,var(--aqua));}
+.company {
+  text-align:center;
+  font:700 16px/1.1 var(--title-font,system-ui);
+  text-shadow: var(--title-shadow,none);
+  margin-bottom:13px;
+}
+h3 {
+  display:flex;
+  align-items:center;
+  margin:2px 0;
+  gap:10px;
+  letter-spacing:.02em;
+  font-size: var(--ui-label);
+}
+h3::after{content:"";flex:1;border-block-start:var(--desk-ruler,var(--ui-stroke));}
+.dials{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(88px,1fr));
+  gap:7px 4px;
+  min-width:0;
+}
+@container (max-width:680px) {
+  .layout {grid-template-columns:minmax(0,1fr);gap:12px;}
+  .display {min-height:142px;}
+  .dials {grid-template-columns:repeat(auto-fit,minmax(min(100%,102px),1fr));}
+}
+@media (prefers-reduced-motion:reduce){.window{animation:none;}}

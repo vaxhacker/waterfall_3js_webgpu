@@ -18,6 +18,7 @@ export async function checkBalance() {
         import { ForgeDrive } from './src/sim/forge'
         import { riverFlow } from './src/sim/discharge'
         import { mixerBuses } from './src/sim/mixer'
+        import { soundBank } from './tests/sound-patch-bank.mjs'
         import { audioPresets } from './src/sim/audio-design'
         import { createStudio, FallsAudio } from './src/sim/sound'
         import { soundLibrary } from './src/sim/sound-studio'
@@ -32,6 +33,7 @@ export async function checkBalance() {
         import { controls, preset, presets } from './src/sim/settings'
         const named = name => preset(presets.findIndex(x => x.name === name))
         window.mixes = {
+          soundBank,
           SensorPlayback, detectorLanes, controls, presets, preset, mixerBuses, areaResponse, riverFlow, ForgeDrive, audioPresets, named,
           createStudio, soundLibrary, FallsAudio, SoundMixer, Sidechain, liveSettings,
           Crossfader, SlideTrack, isBlend, chainPresets, addChainRoutes,
@@ -160,7 +162,7 @@ export async function checkBalance() {
         const settings = historical
           ? { ...window.reference.named(name), ...patch }
           : { ...named(name), ...audioPresets[name], ...patch }
-        if (!room) settings.audioReverb = 0
+        if (!room) settings.audioTapeBLevel = -60
         const score = ['Drone', 'Choir', 'Bells', 'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Birds']
         const groups = {
           water: ['Falls', 'Field'],
@@ -200,7 +202,7 @@ export async function checkBalance() {
         }
         const flow = historical ? (settings.flow ?? 13.6) : riverFlow(settings) * (1 - settings.freeze / 100)
         studio.update(flow, settings.frameRadius || 10, settings, 0)
-        if (room && settings.audioRoom && settings.audioReverb) {
+        if (room && settings.audioRoom && settings.audioTapeBLevel > -60) {
           const deadline = performance.now() + 3000
           while (impulses < 2 && performance.now() < deadline)
             await new Promise((resolve) => setTimeout(resolve, 10))
@@ -213,6 +215,11 @@ export async function checkBalance() {
       }
       return Object.keys(audioPresets)
     })
+    if (process.argv.includes('--sound-patches')) {
+      await (await import('./sound-patches.mjs')).checkSoundPatches(page)
+      assert.deepEqual(errors, [])
+      return
+    }
     if (process.argv.includes('--studio-controls')) {
       await (await import('./studio-controls.mjs')).checkStudioControls(page)
       assert.deepEqual(errors, [])
@@ -288,7 +295,9 @@ export async function checkBalance() {
     assert.ok(hidden.water.rms > -19 && hidden.water.rms < -14, 'default water power')
     assert.ok(hidden.master.rms > -29 && hidden.master.rms < -18 && hidden.master.p90 - hidden.master.p10 > 2)
     assert.ok(rows['High tides'].water.p90 - rows['High tides'].water.p10 > 16, 'tide must breathe')
-    assert.ok(rows['Abrasive noise'].metal.rms > -17, 'keep intentionally loud metal')
+    const abrasive = rows['Abrasive noise']
+    assert.ok(abrasive.metal.rms > abrasive.water.rms + 2, 'metal stays in front of the water')
+    assert.ok(abrasive.metal.rms < abrasive.water.rms + 8, 'keep the water audible under the metal')
     assert.ok(rows['Abrasive noise'].master.high < -32, 'metal overwhelms the high end')
     assert.ok(rows.Drones.water.rms < rows.Drones.score.rms - 14, 'drone separation')
     const camp = rows['Camp at Blue Hour']

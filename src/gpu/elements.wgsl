@@ -111,6 +111,7 @@ struct FlameSample {
   @builtin(frag_depth) depth:f32,
   @location(1) dry:vec4f,
   @location(2) wet:vec4f,
+  @location(3) matte:vec4f,
 }
 @fragment fn flameFS(v:FlameBounds)->FlameSample {
   let reflectY=vec3f(1.,1.-2.*g.detail.z,1.);
@@ -192,8 +193,9 @@ struct FlameSample {
   }
   if(trans>.995){discard;}
   let pos=clip(camera+first*rayDir);
-  let light=gradeLayer(gradeTarget(radiance/(1.-trans),g.fireGrade),Z_PROPS,(camera+first*rayDir).y,0.,0.,v.pos.xy);
-  return FlameSample(vec4f(light,1.-trans),sat(pos.z/max(.0001,pos.w)),vec4f(0.,0.,0.,1.-trans),vec4f(0.,0.,0.,1.-trans));
+  let light=vec4f(gradeTarget(radiance/(1.-trans),g.fireGrade),1.-trans);
+  let sample=gradeSample(light,Z_PROPS,(camera+first*rayDir).y,0.,0.,v.pos.xy);
+  return FlameSample(sample.color,sat(pos.z/max(.0001,pos.w)),sample.dry,sample.wet,sample.matte);
 }
 
 @vertex fn plumeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle {

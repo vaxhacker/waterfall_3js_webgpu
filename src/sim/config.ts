@@ -1,6 +1,8 @@
+import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
+import { migrateRoom } from './room-migration'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
@@ -177,7 +179,7 @@ function returnPower(values: Record<string, unknown>, current?: Settings) {
 export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
-  const values = activeFields(record(patch))
+  const values = activeFields(migrateRoom(record(patch)))
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
@@ -185,7 +187,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
 }
 
 export function validateSettings(input: unknown): Settings {
-  const values = record(input)
+  const values = migrateRoom(record(input))
   const o: Record<string, unknown> = {
     bashBypass: defaults.bashBypass,
     saverBypass: defaults.saverBypass,
@@ -201,7 +203,8 @@ export function validateSettings(input: unknown): Settings {
   const result: Record<string, unknown> = {}
   for (const key of Object.keys(defaults)) {
     const value = o[key]
-    if (key === 'macroMap') result[key] = readMacros(value)
+    if (key === 'effectChains') result[key] = readEffectChains(value)
+    else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'lfoClock') {
       const clock = record(value)

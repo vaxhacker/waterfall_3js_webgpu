@@ -1,22 +1,42 @@
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
+import { effectOrder, type EffectChains } from './effect-chains'
 import { aheadSeconds } from './glue-design'
 
-/** The dry and room buses run alongside two parallel aux returns. The
+/** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>>
-const stages = channelIds.map(id => ({ aux: isReturn(id), key: deviceKeys(id) }))
+export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains }
+const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 export function mixTiming(s: TimingState, floor = immediate): MixTiming {
   let { sources, returns } = floor
-  for (const { key, aux } of stages) {
-    if (!(s[key.audioGlueMix]! > 0) || (s[key.audioGlueBypass] ?? 0) >= .5) continue
+  for (const { id, key, aux } of stages) {
+    if ((s[key.audioGlueMix] ?? 0) <= 0 || (s[key.audioGlueBypass] ?? 0) >= 0.5) continue
+    if (!effectOrder(s, id).includes('Glue')) continue
     const wait = aheadSeconds(s[key.audioGlueLookahead])
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }
+}
+
+// Retire on the audio clock, even when animation updates stop or an
+// offline render runs faster than wall time. This marker has no output
+// connection. Cancellation also releases any closures held by the event.
+export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => void) {
+  const marker = ctx.createConstantSource()
+  marker.onended = () => {
+    marker.onended = null
+    action()
+  }
+  marker.start()
+  marker.stop(at)
+  return () => {
+    if (!marker.onended) return
+    marker.onended = null
+    marker.stop()
+  }
 }
 
 interface DelayTap {

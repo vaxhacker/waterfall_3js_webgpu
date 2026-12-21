@@ -8,7 +8,10 @@ import { RotaryDrag } from './rotary'
 import { foundation } from './foundation'
 import style from './styles/audio-fader.css'
 
-type FaderMode = 'Dry' | 'Pan' | 'Room' | TapeReturn
+type FaderMode = 'Dry' | 'Pan' | TapeReturn
+
+const decibelMarks = [0, -12, -24, -36, -48, -60]
+const volumeMarks = [100, 75, 50, 25, 0]
 
 function format(value: number, mode: FaderMode) {
   if (mode === 'Pan') {
@@ -39,7 +42,7 @@ export class AudioFader extends LitElement {
   get key() {
     if (this.master) return 'audioLevel'
     if (this.returnId) {
-      const field = this.mode === 'Pan' || this.mode === 'Room' ? this.mode : 'Level'
+      const field = this.mode === 'Pan' ? this.mode : 'Level'
       return auxKey(this.returnId, field)
     }
     return mixKey(this.strip!.id, this.mode)
@@ -56,11 +59,9 @@ export class AudioFader extends LitElement {
     const input = (e: Event) => this.tune(Number((e.currentTarget as HTMLInputElement).valueAsNumber.toFixed(1)))
     if (mode !== 'Dry') {
       const pan = mode === 'Pan'
-      const caption = { Pan: 'Pan', Room: 'Room', TapeA: 'A Echo', TapeB: 'B Reverb' }[mode]
+      const caption = { Pan: 'Pan', TapeA: 'A Echo', TapeB: 'B Reverb' }[mode]
       const tip = (pan ? 'Move the channel left or right.'
-        : mode !== 'Room' ? 'Send to ' + (mode === 'TapeA' ? 'Return A (Echo)' : 'Return B (Reverb)') + ' after pan. The dry fader stays independent.'
-        : this.returnId ? 'Send this return to the shared Room after its fader.'
-        : 'Send directly to the shared Room. This skips the Return B strip. Edit the space on Return B.') +
+        : 'Send to ' + (mode === 'TapeA' ? 'Return A (Echo)' : 'Return B (Reverb)') + ' after pan. The dry fader stays independent.') +
         ' Drag up or right. Hold Shift for fine changes. Double-click to reset.'
       const spoken =
         this.value === 0
@@ -68,7 +69,7 @@ export class AudioFader extends LitElement {
           : Math.round(Math.abs(this.value)) + '% ' + (this.value < 0 ? 'left' : 'right')
       const turn = (270 * (this.value - min)) / (max - min)
       return html`<div class="rotary" data-tip=${tip} style=${'--turn:' + turn + 'deg'}>
-        <span class="dial"></span>
+        <span class="dial" aria-hidden="true"><i></i></span>
         <span class="caption">${caption}</span>
         <precise-value .param=${this.key} .value=${this.value} .label=${label} .text=${text}></precise-value>
         <input type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(this.value)}
@@ -80,7 +81,13 @@ export class AudioFader extends LitElement {
         </div>`
     }
     return html`
-      <div class="track" style=${'--zero:' + (100 * max) / (max - min) + '%'}>
+      <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
+        <div class="marks" ?data-percent=${this.master} aria-hidden="true">
+          ${(this.master ? volumeMarks : decibelMarks).map(db => html`<span
+            class=${!this.master && db === 0 ? 'unity' : ''}
+            style=${`top:${100 * (max - db) / (max - min)}%`}
+          >${db === -60 ? '−∞' : db}</span>`)}
+        </div>
         <input
           type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(this.value)}
           aria-label=${label} aria-orientation="vertical" aria-valuetext=${decibels}

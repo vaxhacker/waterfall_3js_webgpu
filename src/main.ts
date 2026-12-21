@@ -1081,8 +1081,23 @@ export class CascadeLab extends LitElement {
       this.requestUpdate()
     }
   }
+  private readonly readInputSignal = () => {
+    const {chain, sim} = this.lab
+    if (chain.suspended || (!chain.test && sim.paused)) return 0
+    const signal = chain.test ?? chain
+    return Math.min(1, Math.max(signal.level, Math.sqrt(signal.input) * .72))
+  }
+
+  private readonly previewInstrument = (id: InstrumentId) => {
+    const lab=this.lab
+    return html`<instrument-view .app=${id} .audio=${lab.audio} .playing=${!lab.sim.paused}
+      .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
+      .audible=${lab.audio.state==='running'} .readTime=${this.readSimTime}
+      .settings=${lab.live} .base=${this.editable}></instrument-view>`
+  }
+
   private appMenu() {
-    return html`<instrument-menu .open=${this.apps}
+    return html`<instrument-menu .open=${this.apps} .preview=${this.previewInstrument}
       @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}></instrument-menu>`
   }
   private async openInstrument(id: InstrumentId, field?: Field) {
@@ -1691,7 +1706,7 @@ export class CascadeLab extends LitElement {
         ${this.presenting ? nothing : html`<studio-launch kind="mixer" .spectrum=${this.lab.audio.state==='running' && !this.lab.sim.paused ? this.lab.audio.spectrum : undefined} .expanded=${this.mixerOpen}
           @toggle-window=${this.toggleMixer}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu()}
-        ${this.presenting ? nothing : html`<studio-launch kind="input" .expanded=${this.inputOpen}
+        ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
@@ -1907,7 +1922,7 @@ export class CascadeLab extends LitElement {
           >AGPL v3</a
         >
         <div class="mobile-options">
-          ${this.presenting ? nothing : html`<studio-launch kind="input" .expanded=${this.inputOpen}
+          ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu()}
           ${this.sceneButtons()}
