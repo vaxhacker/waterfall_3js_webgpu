@@ -495,9 +495,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Bronze Meridian': ['Ring of hours', -1, 4, 3, 2, 6, 7, -5, 8],
 
   // A House Without a Roof
-  'The Low Ceiling of Morning': ['Under the belts', 1, 3, -2, 4, 5, -6, 7, 8],
-  'Compass and Straightedge': ['Points on a circle', 1, 2, -3, 5, 4, -7, 6, 8],
-  'The Gate Keeps Its Appointment': ['Last bead of light', 2, -1, 3, -6, 5, 7, 4, -8],
+  'The Low Ceiling of Morning': ['Shadow on the ceiling', 1, 3, -2, 4, 5, -6, 7, 8],
+  'Compass and Straightedge': ['Points on a circle', 1, 2, -6, 5, 4, -7, 3, 8],
+  'The Gate Keeps Its Appointment': ['Red at the wrong hour', 2, -1, 3, -5, 4, 7, 6, -8],
   'The Other Half of the Arch': ['Ring from two halves', 1, -3, 2, 5, -7, 6, -4, 8],
-  'Fan Vault, Unfinished': ['Stone waits for stone', 2, 1, -4, 3, 6, -5, 7, 8],
+  'Fan Vault, Unfinished': ['Stone waits for stone', 3, 1, -4, 2, 6, -5, 7, 8],
 }

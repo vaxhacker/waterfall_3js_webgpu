@@ -1912,23 +1912,23 @@ export const layouts: Readonly<Record<string, Layout>> = {
 
   // A House Without a Roof
   'The Low Ceiling of Morning': cast(
-    ['belts', 'rings', 'moon', 'flow', 'sun', 'fog', 'hazeair', 'glow'],
-    'breath', { belts: 'choir', rings: 'keys', moon: 'rings', flow: 'surge', fog: 'distance' },
+    ['globe', 'rings', 'moon', 'planet', 'flow', 'fog', 'hazeair', 'glow'],
+    'breath', { globe: 'choir', rings: 'keys', moon: 'rings', planet: 'sweep', flow: 'surge', fog: 'distance' },
   ),
   'Compass and Straightedge': cast(
-    ['halo', 'arcs', 'sun', 'fan', 'longlight', 'stone', 'hazeair', 'glow'],
-    'duet', { halo: 'keys', arcs: 'bells', fan: 'surge', longlight: 'hall', stone: 'strikes' },
+    ['halo', 'arcs', 'sun', 'flow', 'longlight', 'horizon', 'hazeair', 'glow'],
+    'duet', { halo: 'keys', arcs: 'bells', flow: 'surge', longlight: 'hall', horizon: 'strikes' },
   ),
   'The Gate Keeps Its Appointment': cast(
-    ['fill', 'flare', 'hazeair', 'chute', 'longlight', 'night', 'mist', 'glow'],
-    'negative', { fill: 'crickets', flare: 'sweep', hazeair: 'choir', chute: 'ebb', night: 'vowels', mist: 'answers' },
+    ['fill', 'hazeair', 'dusk', 'notches', 'flow', 'longlight', 'horizon', 'glow'],
+    'negative', { fill: 'crickets', hazeair: 'choir', dusk: 'vowels', notches: 'answers', flow: 'ebb', horizon: 'sweep' },
   ),
   'The Other Half of the Arch': cast(
-    ['limb', 'planet', 'stars', 'wirefall', 'longlight', 'rim', 'mono', 'glow'],
-    'nocturne', { limb: 'chant', planet: 'choir', wirefall: 'ebb', longlight: 'distance', rim: 'accent' },
+    ['globe', 'planet', 'stars', 'wirefall', 'longlight', 'horizon', 'mono', 'glow'],
+    'nocturne', { globe: 'chant', planet: 'choir', wirefall: 'ebb', longlight: 'distance', horizon: 'accent' },
   ),
   'Fan Vault, Unfinished': cast(
-    ['twist', 'cosmic', 'key', 'head', 'warp', 'longlight', 'lamps', 'glow'],
-    'orbit', { twist: 'attack', cosmic: 'choir', key: 'rings', head: 'surge', warp: 'hall', lamps: 'chant' },
+    ['twist', 'wave', 'cosmic', 'head', 'key', 'longlight', 'lamps', 'glow'],
+    'orbit', { twist: 'attack', wave: 'hall', cosmic: 'choir', head: 'surge', key: 'rings', lamps: 'chant' },
   ),
 }

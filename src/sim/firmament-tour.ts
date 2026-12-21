@@ -134,8 +134,8 @@ const ceiling = house(
     ringSpan: 1.9,
     moon: 1.8,
     moonType: 'Ice',
-    moonX: 12,
-    moonY: 25,
+    moonX: 15,
+    moonY: 18,
     moonSpeed: -0.3,
     moonClearance: 0.16,
     waterfallShape: 'Horsetail',
@@ -477,11 +477,11 @@ const arch = house(
     nebula: 0.8,
     skyPower: 1.6,
     skySaturation: 0,
-    stars: 0.8,
+    stars: 0.45,
     sun: 180,
     elevation: 40,
     sunlight: 0.3,
-    exposure: 0.1,
+    exposure: 0.2,
     planetType: 'Mercury',
     planet: 30,
     longitude: 0,
@@ -520,8 +520,8 @@ const arch = house(
       planetPhase: { 1: { min: 112, max: 180, curve: 0.7, scale: 1 } },
       audioChantMouth: { 1: { min: 18, max: 66, curve: 1, scale: 1 } },
     },
-    worldPower: 3,
-    monoWhite: 0.8,
+    worldPower: 1.9,
+    monoWhite: 0.94,
     rimPower: 26,
     rimX: -0.7,
     rimY: 5,
@@ -704,8 +704,8 @@ export const cues: ReelCue[] = [
     audioSynth: 0, audioBrin: 100, audioRing2Pulses: 0, audioRing3Pulses: 0,
   }),
   shoots(ceiling, { mode: 'Fade', hold: 5 * bar, in: bar, out: bar, ...fadeRecipes.Afterglow },
-    move('Veil', { push: 34, yaw: 9, strength: 60 }),
-    { frameRadius: 19, frameY: 5, framePitch: -21, fov: 64 }),
+    move('Veil', { push: 30, yaw: 9, strength: 60 }),
+    { frameRadius: 19, frameY: 5, framePitch: -21, fov: 64, moonX: 14, moonY: 35, groundFog: 70 }),
 
   // Midday. Pull back until the pool has drawn the second circle.
   shoots(compass, cascade(5 * bar, bar), move('View', { push: -66, tilt: 15, finish: 88 }),
@@ -725,10 +725,17 @@ export const cues: ReelCue[] = [
       frameY: 6, framePitch: -14, fov: 46, audioSynth: 0, audioChant: 50,
     }),
 
-  // Night. The returning edge of the sun becomes the edge of a planet.
-  shoots(arch, dissolve(6 * bar, bar), move('View', { push: -26, tilt: 2 }), { frameRadius: 22, phaseA: 110 }),
-  shoots(arch, match(4 * bar, bar, { matchFrom: 2, matchTo: 2, matchY: 58, matchBlend: 52, matchPause: 40, matchZoom: 88 }),
-    move('View', { push: 14 }), { frameRadius: 37, frameY: 4, framePitch: -5, fov: 52, phaseA: 170, audioBrin: 100 }),
+  // Night. The returning edge of the sun becomes the edge of a planet. One
+  // voice calls, and only the room answers.
+  shoots(arch, dissolve(5 * bar, bar), move('View', { push: -26, tilt: 2 }), {
+    frameRadius: 22, phaseA: 110,
+    audioChoir: 0, audioEuclid: 0, audioBrin: 84, audioRoar: 10,
+    audioChant: 58, audioChantGroup: 1, audioChantReply: 0,
+  }),
+  // The lake closes the circle and the other side sings its half. Six bars
+  // are enough for the call, the answer and one breath.
+  shoots(arch, match(6 * bar, bar, { matchFrom: 2, matchTo: 2, matchY: 58, matchBlend: 52, matchPause: 40, matchZoom: 88 }),
+    move('View', { push: 20 }), { frameRadius: 37, frameY: 4, framePitch: -5, fov: 52, phaseA: 170, audioBrin: 100 }),
 
   // The fall holds still while the sky behind it is replaced.
   shoots(vault, { mode: 'Cut', hold: 5 * bar, in: 0, out: 0, cutZoom: 14, cutFlash: 22, cutRelease: 0.9 },
