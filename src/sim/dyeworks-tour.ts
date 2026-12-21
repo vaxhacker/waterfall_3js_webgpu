@@ -41,16 +41,19 @@ const dyed = shoot(
     syncB: true,
     divisionB: 2,
     depthB: 12,
+    phaseB: 0,
     shapeB: 'Hold',
     syncC: true,
     divisionC: 32,
     depthC: 30,
     shapeC: 'Sine',
     // Rises between beats and drops on them. A negative amount turns that
-    // round, so the target jumps on the beat and settles.
+    // round, so the target jumps on the beat and settles. The default phase
+    // is half a cycle late.
     syncD: true,
     divisionD: 1,
     depthD: 20,
+    phaseD: 0,
     shapeD: 'Saw',
   },
   ['Opus 5.6', 'Colourfast', 'dye', 'plucked strings'],
@@ -182,7 +185,7 @@ export const scenes = [
       audioRing1Voice: 3,
       audioRing1Pulses: 8,
       audioRing1Pitch: 5,
-      audioRing1Level: 42,
+      audioRing1Level: 62,
       audioRing2Voice: 1,
       audioRing2Steps: 32,
       audioRing2Pulses: 2,
@@ -317,7 +320,7 @@ export const scenes = [
   dyed(
     'Rinse Until Blue',
     'Bamboo grove · Sun print',
-    'Everything the sun missed stays white. Birds, bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone. A flute leads over soft voices and a rainstick.',
+    'Everything the sun missed stays white. Bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone, and a flock crosses once for every phrase of the flute.',
     'Falls',
     {
       region: 'Bamboo grove',
@@ -366,7 +369,9 @@ export const scenes = [
       patternGlow: 3.2,
       patternContour: 80,
       wetness: 100,
+      // One pass of the flock takes four bars, as long as a flute phrase.
       birds: 14,
+      flight: 0.99,
       zonePropsCrayon: 100,
       zonePropsCrayonHue: 206,
       zonePropsCrayonSaturation: 90,
@@ -755,8 +760,9 @@ export const cues: ReelCue[] = [
       frameYaw: 8,
       framePitch: 17,
       frameRadius: 8.1,
-      audioChoir: 12,
-      audioRing1Level: 56,
+      audioChoir: 18,
+      audioMixSankyokuDry: 6,
+      audioRing1Level: 84,
       audioSankyokuKotoPulses: 0,
     },
   },
@@ -837,7 +843,6 @@ export const cues: ReelCue[] = [
       framePitch: 8,
       frameRadius: 8,
       fov: 52,
-      birds: 6,
       audioRing2Voice: 1,
       audioRing2Pulses: 4,
       audioRing2Rotation: 0,
@@ -858,7 +863,8 @@ export const cues: ReelCue[] = [
     // Same kitchen, new paint, and the pan in double time.
     scene: 'Ribbon Candy, Still Warm',
     mode: 'Iris',
-    hold: bars(3),
+    // The zoom above rings on for one beat of this phrase.
+    hold: bars(2.75),
     out: bars(0.5),
     in: bars(0.5),
     // Close and reopen on the spot where the sun is about to be.
@@ -890,7 +896,13 @@ export const cues: ReelCue[] = [
     out: 0,
     in: 0,
     shot: move('View', 0, 18, 0, 0, 90),
-    patch: { drift: 0.05, frameRadius: 22, audioChant: 0 },
+    patch: {
+      drift: 0.05,
+      frameRadius: 22,
+      audioChant: 0,
+      audioEuclid: 84,
+      audioSankyokuDrumMix: 92,
+    },
   },
   {
     scene: 'Halftone Holiday',
@@ -914,7 +926,10 @@ export const cues: ReelCue[] = [
     patch: { ...duskInks, drift: 0.05, audioSteelHits: 9 },
   },
   {
-    // Home, with every colour on the thread. The pan stays on as an echo.
+    // Home, with three colours on the cloth and a voice for each: flute, koto
+    // and the pan, which keeps to D and E so it never rubs against the koto.
+    // The camera ends in the framing of the first cue, where two threads
+    // fade and leave the red one.
     scene: 'One Red Stitch',
     ...dissolve(bars(6), bars(2)),
     shot: move('Pool', 75, 42, -2, -7, 95),
@@ -927,10 +942,10 @@ export const cues: ReelCue[] = [
       dyeDose: 3,
       dyeSplit: 100,
       ...pigments([332, 92, 52], [42, 98, 52], [214, 94, 46]),
-      audioSteel: 44,
+      audioSteel: 48,
       audioSteelHits: 3,
-      audioSteelReach: 4,
-      audioSteelRing: 2.2,
+      audioSteelReach: 1,
+      audioSteelRing: 2.4,
       audioSteelMallet: 20,
       audioMixSteelTapeB: -4,
     },
