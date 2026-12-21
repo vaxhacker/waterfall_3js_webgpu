@@ -4,19 +4,20 @@ import type { AppId } from './app-directory'
 import { VisibleMeter } from './visible-meter'
 import previewStyles from './styles/app-preview.css'
 
-export type AppPreviewRenderer = (id: AppId) => TemplateResult
+export type AppPreviewRenderer<T extends string = AppId> = (id: T) => TemplateResult
 
 /** One passive instance of the real faceplate. Rendering is local to this
  * element so focus, scroll position and keyboard navigation stay untouched. */
-export class AppPreview extends LitElement {
+export class AppPreview<T extends string = AppId> extends LitElement {
   static override styles = [previewStyles]
-  static override properties = { app: {}, preview: { attribute: false } }
-  declare app: AppId
-  declare preview: AppPreviewRenderer
+  static override properties = { app: {}, preview: { attribute: false }, passive: { type: Boolean } }
+  declare app: T
+  declare preview: AppPreviewRenderer<T>
+  declare passive?: boolean
   private readonly fit = new ResizeObserver(() => this.resize())
   constructor() {
     super()
-    new VisibleMeter(this, 160, () => !!this.app && !!this.preview)
+    new VisibleMeter(this, 160, () => !this.passive && !!this.app && !!this.preview)
   }
 
   protected override updated() {

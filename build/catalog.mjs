@@ -104,4 +104,20 @@ await macroGuide(
   { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
   process.argv.includes('--check'),
 )
+// The in-app Help page and the repository use the same release notes.
+const releases = JSON.parse(await readFile('src/releases.json', 'utf8'))
+const pkg = JSON.parse(await readFile('package.json', 'utf8'))
+assert.equal(releases[0].version, pkg.version, 'Record the changes in src/releases.json')
+assert.equal(new Set(releases.map(r => r.version)).size, releases.length)
+const notes = [
+  '# WaterfallSim changes', '',
+  '[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)', '',
+  ...releases.flatMap(r => [
+    `## ${r.version} · ${r.title}`, '', ...r.changes.map(item => '- ' + item), '',
+  ]),
+].join('\n')
+const changelog = 'docs/release/CHANGES.md'
+if (process.argv.includes('--check')) {
+  assert.equal(await readFile(changelog, 'utf8'), notes, 'Refresh Changes with npm run catalog')
+} else await writeFile(changelog, notes)
 console.log(`${sceneCatalog.length} scenes · ${tours.length} tours · ${links.size} unique links`)

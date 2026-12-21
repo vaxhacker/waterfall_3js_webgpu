@@ -7,6 +7,7 @@ const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget']
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
@@ -62,7 +63,11 @@ const entries = {
   synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
   bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
   drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
-  tekher: ['idm glitch patch percussion fm', 'M3 5h6v5H3zM15 14h6v5h-6zM6 10v7h9m-6-10h9v7M12 2v3M3 20h3'],
+  brin: [
+    'ambient generative overlapping sustained drone scales harmonic drift glass bows piano felt',
+    'M3 17a9 9 0 0 1 18 0M7 17a5 5 0 0 1 10 0M3 20h18M13 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
+  ],
+  tekher: ['idm glitch patch percussion fm tekher awtekher11', 'M3 5h6v5H3zM15 14h6v5h-6zM6 10v7h9m-6-10h9v7M12 2v3M3 20h3'],
   agate: [
     'euclidean rings rhythms percussion beats',
     'M21 12a9 9 0 1 1-9-9m5 1 2 2M7 12a5 5 0 1 0 10 0m-5-2v4m-2-2h4',
@@ -103,12 +108,12 @@ const columns = [
   ],
   [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'carrier']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'carrier']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
-    ['System',['orbita','widget','interface']],
+    ['System',['orbita','widget','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

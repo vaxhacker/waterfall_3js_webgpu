@@ -1,9 +1,9 @@
-import { html, nothing } from 'lit'
+import { html } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import type { Bus } from '../sim/mixer'
-import { instrumentOn } from './instrument-catalog'
-import { SettingsPanel } from './fields'
+import { instruments, instrumentsOn, instrumentFor, type InstrumentId } from './instrument-catalog'
+import { SettingsPanel, type Field } from './fields'
 import styles from './styles/audio.css'
 import './instrument-view'
 
@@ -11,10 +11,10 @@ const shared: Parameter[] = ['audioResponse', 'audioDrive', 'audioCutoff', 'audi
 
 /** Render only the sound generator on the selected channel. Processor
  * parameters, returns and routing never belong to a source editor. */
-class SoundStudio extends SettingsPanel {
+export class SoundStudio extends SettingsPanel {
   static override properties = {
     base:{attribute:false}, track:{}, enabled:{type:Boolean}, paused:{type:Boolean},
-    audio:{attribute:false}
+    audio:{attribute:false}, selected:{state:true}
   }
   static override styles=[...super.styles,styles]
   declare base?:Settings
@@ -22,6 +22,12 @@ class SoundStudio extends SettingsPanel {
   declare enabled:boolean
   declare paused:boolean
   declare audio?:FallsAudio
+  declare private selected?: InstrumentId
+
+  inspect(field: Field) {
+    const app = instrumentFor(field)
+    if (app && this.track !== 'Master' && instrumentsOn(this.track).includes(app)) this.selected = app
+  }
 
   protected override render(){
     const id=this.track, s=this.settings
@@ -31,9 +37,17 @@ class SoundStudio extends SettingsPanel {
         ${shared.map(key => this.dial(key, controls[key][0]))}
       </div></div>
     </section>`
-    const app=instrumentOn(id)
-    return app ? html`<instrument-view .app=${app} .base=${this.base} .audio=${this.audio} .settings=${s}
-      .playing=${!this.paused} .audible=${this.enabled}></instrument-view>` : nothing
+    const apps = instrumentsOn(id)
+    const editor = (app: InstrumentId, hidden = false) =>
+      html`<instrument-view id=${app} ?hidden=${hidden} .app=${app} .base=${this.base}
+        .audio=${this.audio} .settings=${s} .playing=${!this.paused} .audible=${this.enabled}></instrument-view>`
+    if (apps.length === 1) return editor(apps[0]!)
+    const selected = this.selected && apps.includes(this.selected) ? this.selected : apps[0]
+    return html`<div class="sources" role="group" aria-label=${id + ' instruments'}>
+      ${apps.map(app => html`<button type="button" aria-pressed=${selected === app} aria-controls=${app}
+        @click=${() => this.selected = app}>${instruments[app].title}</button>`)}
+    </div>
+    ${apps.map(app => editor(app, app !== selected))}`
   }
 }
 customElements.define('sound-studio',SoundStudio)

@@ -4,6 +4,30 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 14 · in verification
+
+- [x] Share the instrument preview and illustrated effect selector across Apps and the rack. Browsing is silent and selection inserts one effect.
+- [x] Fix Profile and Ribbons anchoring at all Designer widths. Keep keyboard, hover and Escape behavior. Sharpen glass markings.
+- [x] Add DITT0 private scene notes, sustained Brïn Éo layers and the draggable Divine Moment flower. Rename the generative patch BAD MATH without changing saved routes.
+- [x] Reduce unnecessary [window refreshes](../reviews/STUDIO-WINDOW-PERFORMANCE.md) and [GPU work](../reviews/RENDER-PERFORMANCE-14.md). Preserve quality defaults.
+- [x] Verify live control sampling across all presets and transient settings in the terrain worker. Repeat interface, native GPU and full release checks.
+- [x] Return K0LORS to compact swatches and a conventional color plane. Keep the artwork in the header. Check swatch, eyedropper and keyboard changes in the renderer.
+- [x] Add Changes and software licenses to Help. Generate repository and in-app release notes from one record.
+- [ ] Verify interrupted and long-running playback in Into K-Space, including hidden tabs and scene handoffs.
+- [ ] Publish the tested build and verify actual public bytes.
+
+## Next studio work
+
+- [ ] APOLLO radio uses measured flight audio, including long ordinary conversations, tones, static and telemetry calls. Preserve transmission timing. Any optional beat nudge is small and off by default.
+
+- [ ] Keep the existing automatic shared rhythm. Drone and Brïn Éo get an optional Enter on next bar, default Now. No transport buttons on every device. No automatic global sound.
+- [ ] Add ∞, two original atmospheric drum breaks with a shared clock, linked Drums strip, scenes and tour.
+- [ ] Add the magnifying glass to the bottom tools with adjustable power, size, shape, comparisons and pixel inspection. Keep the scene camera untouched.
+- [ ] Add LENS interchangeable optical profiles and filters with bypass. Separate PHiLTER from Glitch & Bash. Illustrate choices in Textures and across devices where it helps compare results.
+- [ ] Measure menu placement, control reach, contrast, scrolling and live preview cost. Include Atari ST, narrow and high DPI layouts.
+- [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water. Add optional factory roof workers.
+- [ ] Refine Droplets, Field Recorder samples, Steel pan and the forecast app. Keep the documented follow-up release boundaries.
+
 ## Preview 13 · playtest
 
 - [x] Waterfall Designer draws the active lip, profile and discharge. Five illustrated menus show the geometry before selection.
@@ -19,12 +43,20 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Channel strips and inserts · next preview
 
-- [ ] Give every audio channel a built-in analog strip. Use one signal path and one set of values, with the same reusable Lit strip in Mixer and above the instrument in Apps. Volume, pan, mute, solo, sends and the digital meter stay in sync both ways.
-- [ ] Show the strip above the source in Apps, collapse it from its header and keep the entire DSP chain below the source. Keep the compact Mixer available for balancing while Apps are open.
-- [ ] Offer an illustrated analog model dropdown with audible curves, practical quick tone controls and a transparent default. Leave the draggable spectrum EQ with band mute, solo and M/S available as a separate insert.
+- [ ] Give every audio channel a built-in analog strip. Use one signal path and one set of values, with the same reusable Lit strip in Mixer and Apps. Volume, pan, mute, solo, sends and the digital meter stay in sync both ways.
+- [ ] Order the stack as instrument, linked channel strip, then movable effects. Collapse the strip from its header. Keep the compact Mixer available for balancing while Apps are open.
+- [ ] Offer an illustrated analog model dropdown with audible curves, practical quick tone controls and a transparent default. Leave the draggable spectrum EQ with band mute, solo and M/S available as a separate Add effect choice. Empty strips must not open a full EQ automatically.
 - [ ] Verify gain, frequency response, levels, bypass, CPU cost and persistence per channel, including shared-source apps, silent playback, compact widths, browser zoom and keyboard control.
 - [ ] Add the same Reverb processor as an insert anywhere on source strips (including Aviary), returns and Master. Each instance has its own mix, bypass, acoustics, time, presets and routing. Keep the shared Return B and the safety limiter.
 - [ ] Benchmark opening, editing, stacking and folding windows, scene transitions, GPU startup and long frames. Check CPU and GPU timing independently.
+
+- [ ] Independent review of carrier pitch, intervals, harmonic motion, gain, measuring and bypass semantics. Check realistic hardware-inspired processing without claiming circuit-accurate emulation.
+- [ ] Give the Divine Moment of Truth flower direct pitch and overtone control. Keep root and fifth attraction gentle, beat offset stable and pitch ribbon free.
+- [ ] Check Atari ST buttons in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
+- [ ] Compare 1.3.0 to 1.4 preview 13 on matched hardware, scenes and render budgets, including desktop interface and app overhead.
+
+- [ ] **∞** · original atmospheric drum and bass sound presets, visual scenes and a tour. Keep the fast broken rhythm, half-time bass and free air moving independently. Search by infinity, Big Bud and drum and bass. All settings editable.
+- [ ] Occasional factory workers on the roof, off by default. Check grounded feet, railings, natural gait, distance and disappearance behind buildings.
 
 ## Next preview work
 
@@ -206,7 +238,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 | Requested feature | Where it stands | What demonstrates completion |
 | --- | --- | --- |
 | VST-style water and sound apps | One Apps menu, shared instruments on the mixer strips | Shape droplets, strike a pan or move a fader on the painted ravine. Compare it with the live scene and output. |
-| The other instruments | Divine Moment of Truth, Rainmaker, AW-TEKHER11 and SP1R1TB0X integrated locally | Four distinct instruments, with editable programs and generative sound on their own strips |
+| The other instruments | Divine Moment of Truth, Rainmaker, BAD MATH and SP1R1TB0X integrated locally | Four distinct instruments, with editable programs and generative sound on their own strips |
 | Mixer, effects and audio input | Each strip has a rack. The first integrated Chrome audio run passed 80 checks including both returns and the limiter. | Balance sources, edit a strip, send to a return, test a music source and see latency without losing the Master |
 | Color, dropper and Simulation | Direct material correction and panel changes local | Visible, reversible edits under every theme, including dormant and absent targets |
 | Waterfall and lighting design | Local scene reflections and backlighting now reach the falling sheet. Updated ice surfaces share the same material across the banks. | Follow one stream from the lip to a wet rock and the pool, with the same lighting during an orbit |
@@ -271,13 +303,13 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] **Didgeridoo.** A continuous wind instrument with playable drone, mouth shape, breath and rhythmic accents. Keep a sustained note possible. Verify timbre, transitions, layering, routing and bounded output.
 - [x] **Divine Moment of Truth.** Give the existing two-tone carrier its own instrument display. Expose pitch, detuning, beat motion, glide, sweep, spread, overtone and level in one place. Preserve the existing scene, independent sound and links.
 - [x] **Rainmaker.** A generative rainstick instrument. Let a tilt release a visible stream of beads over pins. Shape the rattle, body and bead flow. Offer a slow continuous rocking motion. Leave scene weather and external audio unchanged. Verify synchronization, settling, sustained motion and performance.
-- [x] **AW-TEKHER11.** Design a live patch-style generative IDM instrument. Let interacting clocks, changing rhythms, transients, timbre and bounded feedback produce an evolving performance. Distinguish adjustable nodes from decorative signal flow.
+- [x] **BAD MATH.** Design a live patch-style generative IDM instrument. Let interacting clocks, changing rhythms, transients, timbre and bounded feedback produce an evolving performance. Distinguish adjustable nodes from decorative signal flow.
 - [x] **SP1R1TB0X.** A simulated scanning radio with generated static, swells, whistles and interference, a drifting frequency display and tunable dynamics. Never require audio capture, streams or broadcasts.
 - [ ] Test each instrument in isolation and together, across cue changes, A/B blends, saved links, loads, LFO and sidechain use. Verify closing a window does not silence a running instrument. Check no duplicate generator, clock or parameter state.
 - [x] One **Apps** dropdown with a shared instrument directory. Narrow layouts keep it in the waterfall menu. Test 328 toolbar cases and actual open, fold, restore and close actions on all seven editors.
 - [x] Local Droplets, Steel pan and Didgeridoo windows. Component checks include actual offline DSP renders, responsive interaction and scoped presets. Verify active scenes and real audio transitions separately.
 
-- [x] Local preview 2 adds Divine Moment of Truth, Rainmaker, AW-TEKHER11 and SP1R1TB0X. Check that opening, folding and closing all seven windows preserves scene values, playback and pause.
+- [x] Local preview 2 adds Divine Moment of Truth, Rainmaker, BAD MATH and SP1R1TB0X. Check that opening, folding and closing all seven windows preserves scene values, playback and pause.
 - [x] Browser interface pass for preview 2 found 5,214 editable controls, including 5,079 with modulation routing. Track the remaining hint quality and listening checks separately.
 
 ### Current review queue

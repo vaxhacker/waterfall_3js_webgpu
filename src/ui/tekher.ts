@@ -96,13 +96,13 @@ export class TekherStudio extends InstrumentPanel {
     return html`<div class="unit">
       <div class="top">
         <div class="signature">${emblem}
-          <div><h2>AW-TEKHER<span>11</span></h2><div class="maker">WɐtèrfɐllSim</div></div>
+          <div><h2>BAD <span>MATH</span></h2><div class="maker">WɐtèrfɐllSim</div></div>
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
           <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
         </div>
-        <preset-picker instant compact subject="AW-TEKHER11" .settings=${s} .recipes=${tekherPresets}></preset-picker>
+        <preset-picker instant compact subject="BAD MATH" .settings=${s} .recipes=${tekherPresets}></preset-picker>
       </div>
       <div class="patch">
         <section class="timers part">

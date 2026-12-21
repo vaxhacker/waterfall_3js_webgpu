@@ -1,5 +1,6 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
+import { isMacro } from '../sim/macro-dials'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit } from './events'
@@ -59,6 +60,12 @@ export class ParameterRoutes extends LitElement {
   }
   private cancelHold() {
     clearTimeout(this.hold)
+  }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    // Sliders receive the whole scene for the open amount editor and
+    // macro hints. The value, route mask, ranges and amounts have their
+    // own bindings. Keep the latest sources without redrawing idle knobs.
+    return changed.size !== 1 || !changed.has('sources') || !!this.editing || isMacro(this.param)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     // Lit can reuse this slider for another LFO channel or EQ band.

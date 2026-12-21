@@ -14,7 +14,7 @@ import { RotaryDrag } from './rotary'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
-import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations } from 'lit'
+import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
@@ -172,6 +172,33 @@ export abstract class SettingsPanel extends LitElement {
   declare compactSliders?: boolean
 
   static override styles = [...foundation, settingsStyles]
+
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    // Keep the live value on the editor even while its window is folded.
+    // Authoring, scene and transport changes still run their normal hooks.
+    if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
+      const frame = this.parentElement
+      if (frame?.localName === 'studio-window' && (frame.hidden || frame.hasAttribute('folded'))) {
+        if (!this.wake) {
+          this.wake = new MutationObserver(() => {
+            if (frame.hidden || frame.hasAttribute('folded')) return
+            this.wake?.disconnect()
+            this.wake = undefined
+            this.requestUpdate()
+          })
+          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden'] })
+        }
+        return false
+      }
+    }
+    return true
+  }
+  private wake: MutationObserver | undefined
+  override disconnectedCallback() {
+    this.wake?.disconnect()
+    this.wake = undefined
+    super.disconnectedCallback()
+  }
 
   protected control(key: Field) {
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])

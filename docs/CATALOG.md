@@ -844,7 +844,7 @@ Use Find in your browser to search 455 scenes across 65 collections. Numbers mat
 | 444 | [Sky Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g91p9p) | Water | Ultra photorealistic | Follow a pale green crossbar as the whole sheet twists through a half turn. |
 | 445 | [Magnetic Coast](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18p8ach) | Water | Ultra photorealistic | Fine stripes come apart into soft echoes. Look for the second, fainter edge to the pink strands. |
 | 446 | [A Slower Signal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18mvck6) | Water | Ultra photorealistic | The bright tips descend at different intervals. The pool takes their colour as the mountain grid fades. |
-| 447 | [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | Water | Ultra photorealistic | Let the pale strands fall out of step with the slow chord. Each breath of the sheet feeds another cloud of grains. |
+| 447 | [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | Water | Ultra photorealistic | Listen for three phrases passing through one another. The low bows continue from the previous scene as the blue threads fall out of step. |
 | 448 | [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0) | Water | Ultra photorealistic | The last illuminated threads dissolve into sunlight. Gold pollen drifts in front of the white water. |
 
 ### Future Sound of Manchester

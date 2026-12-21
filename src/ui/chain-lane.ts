@@ -7,6 +7,7 @@ import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sens
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { foundation } from './foundation'
+import { VisibleMeter } from './visible-meter'
 
 const music = [
   ['Bass', `Below ${bassEdge} Hz. Follow kick drums and low notes.`],
@@ -187,7 +188,6 @@ class SceneMeters extends LitElement {
   }
   declare chain: Sidechain
   declare mask: number
-  private timer = 0
   static override styles = [
     ...foundation,
     css`
@@ -208,13 +208,9 @@ class SceneMeters extends LitElement {
       output { text-align: right; }
     `,
   ]
-  override connectedCallback() {
-    super.connectedCallback()
-    this.timer = window.setInterval(() => this.requestUpdate(), 65)
-  }
-  override disconnectedCallback() {
-    clearInterval(this.timer)
-    super.disconnectedCallback()
+  constructor() {
+    super()
+    new VisibleMeter(this, 65, () => !!this.chain && !!this.mask)
   }
   protected override render() {
     return html`<b>Scene</b><b>Level</b><b>Trigger</b><b>dB</b>

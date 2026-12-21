@@ -1356,12 +1356,27 @@ export const defaults: Settings = {
   foliage: true,
 }
 
-// The per-frame modulation and morph paths copy over a thousand own
-// properties. A key loop avoids a spread's per-property descriptor work.
+// The simulation and renderer read a few hundred out of thousands of
+// settings. On the hot path, store only the changes to an immutable scene.
+// A frame stays internal. Flatten it before spreading or sending to a worker.
+const frames = new WeakSet<Settings>()
+export function draftFrame(source: Settings): Settings {
+  if (Object.isFrozen(source)) return copySettings(source)
+  const frame = Object.create(source) as Settings
+  frames.add(frame)
+  return frame
+}
+
 export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
-  for (const key of Object.keys(source) as (keyof Settings)[]) result[key] = source[key]
+  let base = source
+  while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
+  for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   return result as Settings
+}
+
+export function materializeFrame(frame: Settings) {
+  return frames.has(frame) ? copySettings(frame) : frame
 }
 
 export interface Preset {

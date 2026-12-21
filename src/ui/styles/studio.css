@@ -3,7 +3,7 @@ dialog {
   padding: 20px 24px;
 }
 dialog::backdrop {
-  backdrop-filter: blur(4px);
+  backdrop-filter: var(--overlay-filter, blur(4px));
 }
 header,
 div {

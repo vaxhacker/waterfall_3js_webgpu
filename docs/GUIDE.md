@@ -300,7 +300,7 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 
 ## Score a scene
 
-Open **Mixer** with **L** and choose **Enable audio** at a low level. Choose a patch in **Mixes**. Try High tides, Ambient drift, IDM, Abrasive noise, Drones, Deep current, Tape dub or Rain glass. The granular voice cuts small overlapping grains from a [field recording of water by Fg2](https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg). The six-voice drone adds pitch drift and detuning. Map an LFO to the cutoff or grain rate.
+Press **L** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
 
 Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](../public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.
 
@@ -361,8 +361,8 @@ Press **L** or choose **Mixer** beside the other tools. Drag its title bar to ke
 1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Turn on **Audio** at the top of Master. Each source has a separate **Source** switch. **Solo** isolates an active source. **Mute** silences that strip and its sends. **Clear solos** restores the rest of the mix.
 2. On a source strip, set pan and adjust its three sends. **Room** feeds the shared space. **A** sends to Echo and **B** sends to Reverb. The tall fader sets the direct level. To hear only a return, lower the direct fader while keeping the send up.
 3. Click the strip name to see its signal chain. Scroll through the devices. Double-click a device header to fold it or expand it again. Its power switch changes the sound. Closing a window or folding a device leaves the sound alone.
-4. Click a strip’s EQ graph to go directly to that [equalizer](audio/EQ.md). Drag a band for frequency and gain. For an edit to the air around the whole mix, use the Master graph, set **Mode** to **Mid/Side**, choose **Side**, then listen with **Solo Side**. The separate **Input → Input EQ** shapes the sidechain detector.
-5. Click **Return A**. Turn off Echo and Tape, then turn on Glue. On a playing strip, raise send A slowly to mix a compressed copy in parallel. [See the signal paths and examples](STUDIO-MAP.md).
+4. Open the [equalizer](audio/EQ.md) in the selected rack. Use **Add effect → Equalizer** if the rack has none. Drag a point for frequency and gain. Mute or solo the selected band. Try Mid/Side mode on a stereo source.
+5. For parallel compression, select **Return A**, bypass its echo and any other active inserts, then add or enable **Glue compressor**. Raise send A on a playing strip. [See the signal paths](STUDIO-MAP.md).
 
 ### Two hands on the water
 

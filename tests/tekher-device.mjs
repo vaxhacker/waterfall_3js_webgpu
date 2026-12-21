@@ -188,8 +188,8 @@ export async function checkTekher(page) {
   const field = name => host.getByRole('combobox', { name, exact: true })
   const read = key => host.evaluate((el, k) => el.settings[k], key)
   const writes = () => host.evaluate(el => el.writes.length)
-  const preset = field('AW-TEKHER11 preset')
-  const apply = button('Apply AW-TEKHER11 preset')
+  const preset = field('BAD MATH preset')
+  const apply = button('Apply BAD MATH preset')
   const phase = host.locator('.phase')
   const drag = async (control, dx, dy) => {
     await control.scrollIntoViewIfNeeded()

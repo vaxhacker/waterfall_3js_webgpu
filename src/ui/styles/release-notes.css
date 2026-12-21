@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  font-size: var(--ui-label);
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+article {
+  border-top: var(--ui-stroke);
+  padding-block: 12px;
+}
+small {
+  color: var(--aqua);
+  font: 600 12px / 1.4 ui-monospace, monospace;
+}
+h3 {
+  margin: 3px 0 8px;
+  font-size: 1.23em;
+}
+ul {
+  padding-inline-start: 1.15em;
+  margin: 0;
+}
+li + li { margin-top: 7px; }
+li::marker { color: var(--aqua); }

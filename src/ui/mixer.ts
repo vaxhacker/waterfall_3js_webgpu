@@ -157,6 +157,11 @@ export class SoundMixer extends SettingsPanel {
     const hit=mixerAddress(field)
     if(!hit)return false
     await this.show(hit.track,hit.device)
+    if (hit.device === 'Source') {
+      const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
+      source?.inspect(field)
+      await source?.updateComplete
+    }
     const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
     const room=this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>('reverb-device')

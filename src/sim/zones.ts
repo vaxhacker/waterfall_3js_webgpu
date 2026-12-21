@@ -287,12 +287,12 @@ const bandDials = {
 } as const satisfies Record<string, Dial>
 const zoneDials = {
   Crayon: [
-    0, 'Crayon strength', 0, 100, 0.1, '%',
-    'Blend crayon color into just this material. Zero restores the uncolored surface while keeping the chosen color.',
+    0, 'Color strength', 0, 100, 0.1, '%',
+    'Blend color into just this material. Zero restores the uncolored surface while keeping the chosen color.',
   ],
-  CrayonHue: [195, 'Crayon hue', 0, 360, 0.1, '°', 'Rotate the crayon color around the wheel.'],
-  CrayonSaturation: [86, 'Crayon saturation', 0, 100, 0.1, '%', 'Move the crayon from neutral gray to full color.'],
-  CrayonLightness: [54, 'Crayon lightness', 0, 100, 0.1, '%', 'Choose a dark or pale crayon while keeping surface shading.'],
+  CrayonHue: [195, 'Color hue', 0, 360, 0.1, '°', 'Rotate the color around the wheel.'],
+  CrayonSaturation: [86, 'Color saturation', 0, 100, 0.1, '%', 'Move the color from neutral gray to full color.'],
+  CrayonLightness: [54, 'Color lightness', 0, 100, 0.1, '%', 'Choose a dark or pale color while keeping surface shading.'],
   // These three controls are only read from older scenes.
   Blend: [
     100,

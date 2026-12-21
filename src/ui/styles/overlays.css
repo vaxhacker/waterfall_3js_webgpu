@@ -97,7 +97,7 @@ live-math {
   place-items: center;
   background: #04121563;
   z-index: 5;
-  backdrop-filter: blur(4px);
+  backdrop-filter: var(--overlay-filter, blur(4px));
 }
 .help {
   width: min(92vw, 420px);
@@ -152,6 +152,7 @@ kbd {
   font-size: var(--ui-detail);
   color: #ffbbce;
 }
+.help nav { display: flex; gap: 15px; }
 .help .credits-link {
   min-height: 28px;
   padding: 3px 0;

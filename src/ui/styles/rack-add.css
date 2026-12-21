@@ -1,12 +1,1 @@
-:host {
-  display: inline-flex;
-  min-width: 0;
-}
-select {
-  padding: 5px 8px;
-  min-height: 31px;
-  min-width: 0;
-  font-size: var(--ui-label);
-  font-weight: 600;
-  color: var(--aqua);
-}
+:host { display: inline-flex; min-width: 0; }

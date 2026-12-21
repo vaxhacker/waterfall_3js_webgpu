@@ -60,11 +60,11 @@ export function grid(ctx: Painter, view: Projection) {
   if (gauge < 76 || top.x < (width > 500 ? 108 : 97) || top.x > width - 100) return
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
-  ctx.font = `10px ${mono}`
+  ctx.font = `500 11px ${mono}`
   for (let i = 0; i <= 32; i++) {
     const p = at(-5, 0, i / 5)
     const main = i % 5 === 0 || i === 32
-    ctx.fillStyle = main ? '#8ec7d8' : '#67a9c994'
+    ctx.fillStyle = main ? '#b7e4ee' : '#67a9c994'
     ctx.fillRect(p.x - (main ? 6 : 3), p.y, main ? 8 : 4, 1)
     if (
       main &&
@@ -82,7 +82,7 @@ function ruler(ctx: Painter, view: Projection) {
   const step = scale < 15 ? 5 : scale < 26 ? 2 : scale > 97 ? 0.5 : 1
   const pitch = (step * scale) / 5
   const margin = width > 480 ? 110 : 72
-  ctx.font = `10px ${mono}`
+  ctx.font = `500 11px ${mono}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   for (let k = Math.ceil((margin - cx) / pitch); cx + k * pitch < width - margin; k++) {

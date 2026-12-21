@@ -1,5 +1,6 @@
 import type { ReelScene } from './reels'
 import { cascade, dissolve, shoot } from './shoot'
+import { dawn, signal, threads } from './brin-design'
 
 // Start on the cover, follow the river into the night and take the colour
 // out one layer at a time. The last two scenes let the daylight in again.
@@ -342,7 +343,10 @@ export const neonTour: ReelScene[] = [
       grain: 4,
       tempo: 76,
       audioTempo: 76,
-      audioRoot: 73,
+      ...signal.patch,
+      audioBrin: 43,
+      audioRoot: 147,
+      audioSynthTune: -12,
       audioPulse: 4,
       audioEuclid: 11,
       audioEqTrim: 0.2,
@@ -363,7 +367,7 @@ export const neonTour: ReelScene[] = [
   drive(
     'Brïn Éo',
     'Fine blue threads · A chord that drifts',
-    'Let the pale strands fall out of step with the slow chord. Each breath of the sheet feeds another cloud of grains.',
+    'Listen for three phrases passing through one another. The low bows continue from the previous scene as the blue threads fall out of step.',
     'Ambient drift',
     {
       theme: 'Polar',
@@ -418,6 +422,8 @@ export const neonTour: ReelScene[] = [
       sun: 11,
       elevation: 17,
       audioEqTrim: 1.5,
+      ...threads.patch,
+      audioBrin: 67,
       audioRoot: 147,
       tempo: 62,
       audioTempo: 62,
@@ -544,7 +550,9 @@ export const neonTour: ReelScene[] = [
       rimCone: 75,
       rimTilt: 5,
       rimAzimuth: 180,
-      audioRoot: 131,
+      ...dawn.patch,
+      audioBrin: 46,
+      audioRoot: 147,
       tempo: 72,
       audioTempo: 72,
       audioGrains: 27,

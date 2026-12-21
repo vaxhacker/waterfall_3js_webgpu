@@ -1,10 +1,10 @@
-# AW-TEKHER11
+# BAD MATH
 
 Two counters drive a bass drum and a metallic accent. When they land together you hear a harder strike. High ticks gather in the gaps and some hits split into quick rolls.
 
 ## Hear the two clocks
 
-1. With audio enabled and WɐtèrfɐllSim playing, open **AW-TEKHER11** and raise **Level** gradually. The instrument starts at zero. Opening or closing its window leaves the performance alone.
+1. With audio enabled and WɐtèrfɐllSim playing, open **BAD MATH** and raise **Level** gradually. The instrument starts at zero. Opening or closing its window leaves the performance alone.
 2. Choose **Split axle** and press **Apply**. For a clear comparison set **Fills** and **Burst** to zero, turn **Chance** up to 100% and press **Cut feedback**.
 3. Drag the square under each row. A period of 5 puts a bass hit every five sixteenths. B at 7 adds a metallic accent every seven. From a shared start, they meet again 35 sixteenths later.
 4. Move **B offset** from 0 to 1. The first meeting moves to step 15 counting from zero. A keeps its timing. **A+B in** counts down to the next joint trigger before the gate. **No overlap** means those two periods and that offset can never coincide.

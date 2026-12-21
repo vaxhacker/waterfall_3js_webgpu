@@ -17,7 +17,7 @@ const keys = Object.keys(m.tekher.defaults)
 const defaults = { ...m.tekher.defaults, audioRoot: 110 }
 const steps = (s, n = 256) => Array.from({ length: n }, (_, i) => m.tekherStep(s, i))
 
-test('AW-TEKHER11 anchors are independent counters. Offset changes the coincidence, never A', () => {
+test('BAD MATH anchors are independent counters. Offset changes the coincidence, never A', () => {
   const s = { ...defaults, audioTekherGate: 100, audioTekherRoll: 0, audioTekherFills: 0 }
   const b = { ...s, audioTekherShift: 1 }
   assert.equal(m.nextCollision(s, 1), 35)

@@ -4,7 +4,7 @@ import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
 import type { ColorPoint } from './color-plane'
 import './color-plane'
-import './wax-crayons'
+import './color-swatches'
 import './settings-details'
 import shared from './styles/color-controls.css'
 import styles from './styles/color.css'
@@ -59,8 +59,8 @@ export class ColorStudio extends SettingsPanel {
           ${icon('reset', 15)} Reset
         </button>
       </div>
-      <wax-crayons .subject=${id + ' tint'} .color=${s[strength] ? colorHex(s, id) : ''}
-        @choose-crayon=${(e: CustomEvent<string>) => this.setColor(e.detail)}></wax-crayons>
+      <color-swatches .subject=${id + ' tint'} .color=${s[strength] ? colorHex(s, id) : ''}
+        @choose-color=${(e: CustomEvent<string>) => this.setColor(e.detail)}></color-swatches>
       ${this.slider(strength)}
       <color-plane .subject=${id} .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.edit({

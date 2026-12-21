@@ -1,3 +1,4 @@
+import { addEffect } from './rack-ui.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 
@@ -121,7 +122,7 @@ export async function checkStudioWindows(page) {
   const openEq = async name => {
     await use('Select '+name+' channel').click()
     const row = desk.locator('rack-device[data-device=EQ]')
-    if(!await row.count()) await desk.locator('rack-add select').selectOption('EQ')
+    if(!await row.count()) await addEffect(desk, 'EQ')
     else if(await row.locator('#face').first().isHidden()) await row.locator('header h3').first().dblclick()
     await row.evaluate(el=>el.scrollIntoView({block:'start'}))
   }

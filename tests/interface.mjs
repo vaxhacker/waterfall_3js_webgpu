@@ -38,7 +38,8 @@ const { outputFiles } = await build({
    import './src/ui/spirit'
    import {createSpirit} from './src/sim/spirit'
    import {createDidgeridoo} from './src/sim/didgeridoo'
-   import {createVoiceRack} from './src/sim/voice-rack'
+   import {createVoiceRack,voiceBuilders} from './src/sim/voice-rack'
+   import {SoundMixer} from './src/sim/sound-morph'
    import './src/ui/studio-launch'
    import {updateWindowStyle} from './src/ui/window-theme'
    import {colorTargets} from './src/sim/color'
@@ -73,7 +74,7 @@ const { outputFiles } = await build({
    window.model={legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
-   Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune})
+   Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -301,11 +302,13 @@ try {
   await (await import('./steel-pan-device.mjs')).checkSteelPan(page)
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
+  await (await import('./brin-device.mjs')).checkBrin(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./droplets-device.mjs')).checkDroplets(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
+  await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./designer-device.mjs')).checkDesigner(page)
   await (await import('./menu-activity.mjs')).checkMenuActivity(page)
   await (await import('./spectra-device.mjs')).checkSpectra(page)

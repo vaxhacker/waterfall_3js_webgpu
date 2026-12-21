@@ -168,6 +168,11 @@ export function windowTokens(s: Settings) {
     sheen: s.glassShine / 100,
     rim: s.glassBorder / 100,
     blur: s.glassBlur + 'px',
+    // Even blur(0) plus saturation captures the scene behind every window.
+    // The desktop and glass backgrounds both cover it at 100% opacity.
+    'window-filter': s.glassBlur > 0 && s.glassOpacity < 100 ? 'blur(var(--blur)) saturate(125%)' : 'none',
+    'tip-filter': s.glassBlur > 0 ? 'blur(var(--blur)) saturate(125%)' : 'none',
+    'overlay-filter': s.glassBlur > 0 ? 'blur(4px)' : 'none',
     radius: s.roundness + 'px',
     ...(desktop && desktopTokens(s,desktop)),
   }

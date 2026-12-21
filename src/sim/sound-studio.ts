@@ -1,7 +1,7 @@
 import type { MixTiming } from './audio-timing'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
-import { createVoiceRack } from './voice-rack'
+import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { audioNodes, noiseBuffer } from './audio-nodes'
@@ -89,7 +89,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, recording, rooms, backwards, close: () => pending.abort() }
+  return { read, gorge, noise, start, recording, rooms, backwards, voices: voiceBuilders(), close: () => pending.abort() }
 }
 
 export function createStudio(
@@ -139,7 +139,7 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
-  const instruments = createVoiceRack(nodes, inputs)
+  const instruments = createVoiceRack(nodes, inputs, library.voices)
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input)
   // Keep each cue's peak guard and listener gain at the original handoff.

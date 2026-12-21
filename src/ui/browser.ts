@@ -22,7 +22,7 @@ import type { Side } from '../sim/crossfader'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { cache } from 'lit/directives/cache.js'
-import { note } from '../sim/gallery'
+import { presetNote, watchPresetNote } from './preset-notes'
 import {
   sceneCatalog as scenes,
   sceneFilter,
@@ -161,11 +161,28 @@ export class PresetBrowser extends LitElement {
     this.seed = -1
   }
   static override styles = [...foundation, library, cards, previewStyles, libraryLayout, discovery]
+  private seenNote = ''
+  private releaseNote: (() => void) | undefined
+  private noteText = ''
+  private comment(name: string) {
+    if (name !== this.seenNote) {
+      this.releaseNote?.()
+      this.seenNote = name
+      this.noteText = presetNote(name).text
+      this.releaseNote = watchPresetNote(name, () => {
+        this.noteText = presetNote(name).text
+        this.requestUpdate()
+      })
+    }
+    return this.noteText
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
   }
   override disconnectedCallback() {
+    this.releaseNote?.()
+    this.seenNote = ''
     this.cancelHold()
     this.tiles?.destroy()
     this.tiles = undefined
@@ -636,7 +653,7 @@ export class PresetBrowser extends LitElement {
                     <h4>${scene.name}</h4>
                     <library-link .item=${scene.index}></library-link>
                   </div>
-                  <p>${note(scene.name)}</p>
+                  <p class="scene-comment">${this.comment(scene.name)}</p>
                   <div class="tags scene-tags" role="group" aria-label="Scene tags">
                     ${scene.tags.map((label) => this.tagButton(label, active))}
                   </div>

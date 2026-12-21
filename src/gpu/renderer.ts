@@ -76,6 +76,7 @@ import { PIT } from '../sim/hearth'
 import {
   textureIds,
   regions,
+  draftFrame,
   weatherTypes,
   beds,
   detail,
@@ -499,6 +500,13 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     )
   const drawing = (output: GPUTextureFormat) =>
     descriptor(grade, 'quad', 'finish', { extra: finish, output, drawing: true })
+  const rayGridSpec: GPUComputePipelineDescriptor = {
+    label: 'Refracting surface',
+    layout: 'auto',
+    compute: { module: surface, entryPoint: 'prepareRays' },
+  }
+  let rayGrid: GPUComputePipeline | undefined
+  let preparingRays = false
   const effects = {
     shadow: () => shadowDescriptor(false),
     scanShadow: () => shadowDescriptor(true),
@@ -556,6 +564,18 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     get probePool(){return effect('probePool')},
     get sphere() {
       return effect('sphere')
+    },
+    get rayGrid() {
+      rayGrid ??= device.createComputePipeline(rayGridSpec)
+      return rayGrid
+    },
+    warmRayGrid() {
+      if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
+      preparingRays = true
+      void device.createComputePipelineAsync(rayGridSpec).then(
+        (pipeline) => { rayGrid ??= pipeline },
+        () => { preparingRays = false },
+      )
     },
     get rayLight() {
       return effect('rayLight')
@@ -748,6 +768,7 @@ class RenderAssets {
   private readonly grids = new Map<number, GPUBuffer>()
   readonly scans: ReturnType<typeof uploadScans>
   readonly noise: GPUTexture
+  readonly sprite: GPUBuffer
   readonly props: PropPass
   private readonly bankFlags: GPUBuffer[]
   readonly bankPasses: GPUBindGroup[] = []
@@ -764,6 +785,9 @@ class RenderAssets {
     this.fallbackCube=this.blackCube.createView({dimension:'cube'})
     this.scans = uploadScans(device)
     this.noise = randomTexture(device)
+    // corner() repeats two corners. Preserve both triangles and their
+    // winding while sharing the expensive spray trajectory at each corner.
+    this.sprite = this.upload(new Uint16Array([0, 1, 2, 0, 2, 5]), GPUBufferUsage.INDEX)
     this.props = new PropPass(this.pipelines.prop, (data) =>
       this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
   }
@@ -821,6 +845,7 @@ class RenderAssets {
     this.scans.indices.destroy()
     this.scans.releaseReflection()
     this.noise.destroy()
+    this.sprite.destroy()
     this.blackCube.destroy()
     for (const grid of this.grids.values()) grid.destroy()
   }
@@ -864,6 +889,7 @@ export class Renderer {
   private readonly optics = new OpticalClock()
   private history: GPUTexture | undefined
   private sunMap: GPUTexture | undefined
+  private rayField: GPUBuffer | undefined
   private images?: ReturnType<typeof targets>
   private indices?: GPUBuffer
   private grid?: WaveGrid
@@ -906,7 +932,7 @@ export class Renderer {
 
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
-    this.bareArea = settings.foliage ? fieldKey({ ...settings, foliage: false }) : this.area
+    this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
     const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
       prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
@@ -1052,7 +1078,10 @@ export class Renderer {
         p.warm('leafEdges', shaped)
     }
     if (edit) return
-    if (s.rayFocus) p.warm('rayLight')
+    if (s.rayFocus) {
+      p.warmRayGrid()
+      p.warm('rayLight')
+    }
     if (s.shutter) p.warm('shutter')
     const filtered = s.filter !== 'None' && s.filterMix > 0
     if (filtered) p.warm(morph ? 'displayHDR' : 'display')
@@ -1145,7 +1174,7 @@ export class Renderer {
         globals: GPUBindGroup[]
         bindView:(uniform:GPUBuffer)=>GPUBindGroup
         water: GPUBindGroup
-        rays: GPUBindGroup | undefined
+        rayInput: GPUBindGroup | undefined
       }
     >()
     return {
@@ -1174,6 +1203,17 @@ export class Renderer {
       masks,
       history,
       sunMap,
+      rayView: sunMap ? this.device.createBindGroup({
+        layout: p.rayGrid.getBindGroupLayout(0),
+        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.bed } }],
+      }) : undefined,
+      rays: sunMap ? this.device.createBindGroup({
+        layout: p.rays,
+        entries: [
+          { binding: 0, resource: { buffer: this.rayField! } },
+          { binding: 5, resource: { buffer: this.bed } },
+        ],
+      }) : undefined,
       shutter: history ? this.group(p.finish, [color, depth, glow, trails, glow, dry, wet, matte]) : undefined,
       scan: this.shadow.width > 1 ? this.device.createBindGroup({
         layout: p.scanShadow.getBindGroupLayout(0),
@@ -1218,12 +1258,12 @@ export class Renderer {
               this.view(rt.mirror),
               sunMap ? this.view(sunMap) : glow,
             ]),
-            rays: sunMap
+            rayInput: sunMap
               ? this.device.createBindGroup({
-                  layout: p.rays,
+                  layout: p.rayGrid.getBindGroupLayout(1),
                   entries: [
                     { binding: 0, resource: { buffer } },
-                    { binding: 5, resource: { buffer: this.bed } },
+                    { binding: 6, resource: { buffer: this.rayField! } },
                   ],
                 })
               : undefined,
@@ -1279,6 +1319,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.sunMap?.destroy()
+    this.rayField?.destroy()
     this.releaseFixedShadow()
     this.assets.release()
     this.field.destroy()
@@ -1409,7 +1450,7 @@ export class Renderer {
       if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
       // A planted mesh already contains the bare prefix. Going the other
       // way can require more vertices, but the water and collision bed stay.
-      const bareArea = s.foliage ? fieldKey({ ...s, foliage: false }) : area
+      const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
       const changedBed = bareArea !== this.bareArea
       this.area = area
       this.bareArea = bareArea
@@ -1533,8 +1574,15 @@ export class Renderer {
     if (this.sunMap && (!s.rayFocus || this.sunMap.width !== side)) {
       this.sunMap.destroy()
       this.sunMap = undefined
+      this.rayField?.destroy()
+      this.rayField = undefined
     }
     if (s.rayFocus && !this.sunMap) {
+      this.rayField = device.createBuffer({
+        label: 'Refracting surface',
+        size: (grid.n + 1) ** 2 * 16,
+        usage: GPUBufferUsage.STORAGE,
+      })
       this.sunMap = device.createTexture({
         label: 'Refracted sunlight',
         size: [side, side],
@@ -1624,7 +1672,7 @@ export class Renderer {
     )
       this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
     const bindings = this.bindings
-    const { globals, bindView, water: waterGroup, rays } = bindings.forGrid(grid.current)
+    const { globals, bindView, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const azimuth = orbit?.star.azimuth ?? s.sun, altitude = orbit?.star.altitude ?? s.elevation
@@ -2405,14 +2453,15 @@ export class Renderer {
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
       if (!sprayCount && !drips && !jets) return
       pass.setPipeline(variant(p.spray))
+      pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
-      if (sprayCount) pass.draw(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
-      if (!mirror && sprayCount && s.bubbleRadius > 0) pass.draw(6, sprayCount, 0, 32768)
-      if (drips) pass.draw(6, 8, 0, 65536)
+      if (sprayCount) pass.drawIndexed(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
+      if (!mirror && sprayCount && s.bubbleRadius > 0) pass.drawIndexed(6, sprayCount, 0, 0, 32768)
+      if (drips) pass.drawIndexed(6, 8, 0, 0, 65536)
       if (jets) {
-        pass.draw(6, mirror ? Math.ceil(0.4 * jets) : jets, 0, 65544)
-        if (!mirror && s.bubbleRadius > 0) pass.draw(6, jets, 0, 98312)
+        pass.drawIndexed(6, mirror ? Math.ceil(0.4 * jets) : jets, 0, 0, 65544)
+        if (!mirror && s.bubbleRadius > 0) pass.drawIndexed(6, jets, 0, 0, 98312)
       }
     }
     const hearth = s.fire || sim.hearth.state !== 'Ready'
@@ -2620,14 +2669,20 @@ export class Renderer {
       pass.end()
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
-    if (this.sunMap && rays && !sameLight) {
+    if (this.sunMap && rayInput && !sameLight) {
+      const prepare = cmd.beginComputePass({ label: 'Refracting surface' })
+      prepare.setPipeline(p.rayGrid)
+      prepare.setBindGroup(0, bindings.rayView!)
+      prepare.setBindGroup(1, rayInput)
+      prepare.dispatchWorkgroups(Math.ceil((grid.n + 1) ** 2 / 64))
+      prepare.end()
       const beam = cmd.beginRenderPass({
         label: 'Sun ray footprints',
         colorAttachments: [color(this.sunMap)],
       })
       beam.setPipeline(p.rayLight)
       beam.setBindGroup(0, globals[0]!)
-      beam.setBindGroup(1, rays)
+      beam.setBindGroup(1, bindings.rays!)
       beam.setIndexBuffer(this.indices!, gridFormat(grid.n))
       beam.drawIndexed(grid.n * grid.n * 6, optics[3] ? 3 : 1)
       beam.end()

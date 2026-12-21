@@ -67,3 +67,10 @@ svg {
   .pair :where(span:nth-child(2)) b { font-size: 11px; }
   .status b { font-size: 10px; }
 }
+
+svg { cursor: grab; touch-action: none; user-select:none }
+svg[data-grabbed] {cursor:grabbing}
+svg:focus-visible {outline:2px solid var(--ice); outline-offset:-2px; border-radius:24px}
+.axes {opacity:0;stroke:#fffcd8;stroke-width:1.4}
+svg:is(:hover,:focus-visible,[data-grabbed]) .axes {opacity:1}
+svg[data-grabbed] .star {fill:var(--ice)}

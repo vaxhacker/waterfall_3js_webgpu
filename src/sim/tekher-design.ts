@@ -4,7 +4,7 @@ export const accentTargets = ['FM depth', 'Pitch bend', 'Decay', 'Pitch'] as con
 export const returnLimit = 82
 
 export const tekher = defineDials({
-  audioTekher: [0, 'AW-TEKHER11 level', 0, 100, 1, '%',
+  audioTekher: [0, 'BAD MATH level', 0, 100, 1, '%',
     'Raise the generative percussion before the Tekher strip. Zero fades the voice and clears its echoes.'],
   audioTekherA: [5, 'Clock A period', 1, 16, 1, 'steps',
     'Drag the square to space the bass impacts in shared sixteenths. A and B together produce a heavier hit.'],

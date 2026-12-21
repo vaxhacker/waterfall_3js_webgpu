@@ -2,7 +2,7 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 455 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Studio ideas](docs/IDEAS.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 455 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -26,7 +26,15 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
-## Three new ways to see the falls
+## Design a waterfall
+
+[![Waterfall Designer with a moving survey grid, lip width, flight time and landing handles](docs/studio/waterfall-designer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
+
+Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change **Ribbons**. The drawings show how the sheet separates. Drag **Lip**, **Waist** or **Landing** in the wireframe and watch the waterfall change. Drag the empty grid to orbit the drawing without moving your scene camera.
+
+Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
+
+## Three ways to see the falls
 
 | [Future Sound of Manchester](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1il8dp8) | [Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8) | [Prisms of Winter](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=621zfx) |
 | --- | --- | --- |
@@ -79,15 +87,24 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, push **Dis
 
 [![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
-Press **L** for **Mixer**. On the right, turn on **Audio** in the Master strip. On any of the 20 sound channels, use **Source** to start the generator, **Mute** to silence it or **Solo** to hear it in isolation. Click the channel name to see its device rack. Click its [EQ curve](docs/audio/EQ.md) to go straight to the equalizer.
+Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel name to see its instrument and effects. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
 
-Try a parallel effect in [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Raise **A** on a playing source, then select **Return A** to edit Echo. **B** feeds Return B's reverb. [Tape](docs/audio/TAPE.md) on the two returns can color the repeats or tail while the original stays clear.
+| [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) |
+| --- | --- |
+| [![Bows, felt and glass tracing slow overlapping phrases](docs/studio/brin-eo.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [![Previewing an insert on a mixer channel](docs/studio/effect-preview.webp)](docs/STUDIO-MAP.md) |
+| Listen as three slow phrases drift apart. Change a cycle in **Apps → Brïn Éo**. For tempo, swing and root pitch, open **Apps → Орбита**. | Raise send **A** for Echo or **B** for Reverb. For just one instrument, choose **Add effect** on its channel. Preview a device before inserting it. |
+
+Rhythmic parts join the scene’s running clock. Natural sounds and sustained notes have room to drift. Try the draggable flower in **Divine Moment of Truth** or follow the interacting rhythms in **BAD MATH**. [Explore the mixer](docs/STUDIO-MAP.md) · [Edit the EQ graph](docs/audio/EQ.md)
 
 ## Color the river
 
 [![Three strands of bright dye turn at the lip and spread as they reach the pool](docs/dye/travel.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e)
 
-Press **G** for [Color](docs/COLOR.md). Solo a band to see where it falls. Leave the rocks alone and push the sky toward blue. Press **P** to [sample the image](docs/PROBE.md). [Send ink down the river](docs/DYE.md) or [cycle the inks like an indexed paint program](docs/REVERSE-LABEL.md).
+Open **Apps → [K0LORS](docs/COLOR.md)** or press **G**. Under **Materials**, choose **Waterfall**. Move **Hue shift** or pick a swatch to color just the falling sheet. Hold **Locate** to see its reach. **P** samples the image with the [Probe](docs/PROBE.md).
+
+[![K0LORS material swatches, strength, brightness, saturation, hue and color plane](docs/studio/kolors.webp)](docs/COLOR.md)
+
+Try a moving pigment instead with [dye in the river](docs/DYE.md). A material edit colors the entire selected surface. Dye travels with the current.
 
 ## Follow a drop
 
@@ -168,5 +185,7 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
 ## License
+
+**Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices.
 
 WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).

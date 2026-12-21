@@ -76,3 +76,16 @@ button:focus-visible {
     border-color: Highlight;
   }
 }
+slot[name="artwork"] {
+  display: contents;
+}
+::slotted([slot="artwork"]) {
+  flex: 0 1 172px;
+  min-width: 0;
+  align-self: center;
+  margin-inline-start: auto;
+  pointer-events: none;
+}
+@container (width < 535px) {
+  ::slotted([slot="artwork"]) { display: none; }
+}

@@ -5,7 +5,7 @@ import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
-import { advanceLive, liveSettings, type ChainDetector } from '../sim/modulation'
+import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
 import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
 import type { Settings } from '../sim/settings'
@@ -264,7 +264,8 @@ export class Stage {
       }
       let budget = 0
       if (!film && this.scrubbing) next.sim.paused = this.sim.paused
-      const state = this.exposureSettings(liveSettings(frame.target, next.sim, this.detector), film)
+      const sample = film ? liveSettings : renderSettings
+      const state = this.exposureSettings(sample(frame.target, next.sim, this.detector), film)
       const other = motion && next.expose(state,motion)
       const partner = other?.sim ?? next.sim
       if (other) budget = other.steps

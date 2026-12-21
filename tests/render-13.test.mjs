@@ -424,10 +424,11 @@ test('a frozen Photo reuses world-space light across eight rays and still shades
   const image = device.createTexture({ size: [384, 216], format: 'rgba16float' })
   const draw = (batch, i = 0) => {
     const offset = { ...m.photoSample(plan, Math.floor(i / 2), i % 2), batch }
-    device.log.draws.length = 0
+    device.log.dispatches.length = device.log.draws.length = 0
     renderer.render(image, rig.exposure(plan, offset), sim, s, 0, undefined, 'rgba8unorm')
     const calls = device.log.draws
     const beams = calls.filter(([vs]) => vs === 'rayVS')
+    assert.equal(device.log.dispatches.filter(([name]) => name === 'prepareRays').length, beams.length)
     const sky = calls.filter(([, fs]) => fs === 'captureSky' || fs === 'filterSky')
     assert.equal(calls.filter(([vs]) => vs === 'poolVS').length, 1)
     assert.ok(calls.some(([, fs]) => fs === 'finish'))

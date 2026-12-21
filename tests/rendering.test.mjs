@@ -1,4 +1,4 @@
-import { setup, m, globalsLength, readGlobal } from './gpu-commands.mjs'
+import { deviceForAudit, setup, m, globalsLength, readGlobal } from './gpu-commands.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
@@ -81,6 +81,33 @@ test('shutting off the feed drains the curtain instead of erasing it', () => {
   assert.equal(device.log.live, 0)
 })
 
+test('spray shares four corners across six indices and keeps its winding in both views', () => {
+  const device = deviceForAudit()
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const create = device.createBuffer
+  const data = new Map()
+  device.createBuffer = (spec) => {
+    const buffer = create(spec)
+    if (spec.size === 12 && spec.usage & GPUBufferUsage.INDEX) {
+      const bytes = buffer.getMappedRange()
+      data.set(buffer, bytes)
+      buffer.getMappedRange = () => bytes
+    }
+    return buffer
+  }
+  const renderer = new m.Renderer(device, 'bgra8unorm', maps, m.preset(0))
+  try {
+    const indices = new Uint16Array(data.get(renderer.assets.sprite))
+    assert.equal(new Set(indices).size, 4)
+    const corner = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]
+    assert.deepEqual(Array.from(indices, (i) => corner[i]), corner)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('the upper teeth shed paired drops in both views, independent of whitewater spray', () => {
   const scene = m.preset(m.presets.findIndex((p) => p.name === 'The Big Drip'))
   const { s, device, maps, output, rig, sim, renderer } = setup({
@@ -96,16 +123,20 @@ test('the upper teeth shed paired drops in both views, independent of whitewater
       renderer.render(output, rig, sim, { ...s, ...patch }, 0)
       return log.draws.filter(([name]) => name === 'sprayVS').map((args) => args.slice(2))
     }
-    const beads = [6, 8, 0, 65536]
+    const beads = [6, 8, 0, 0, 65536]
     assert.deepEqual(draw({}), [beads, beads])
     const globals = log.uniforms.find((u) => u.length === globalsLength)
     const tips = readGlobal(globals, 'fangTips')
     assert.equal(tips.filter((v, i) => i % 4 === 1 && v > 0).length, 4)
     assert.equal(readGlobal(globals, 'maskShape')[1], Math.fround(s.maskDrips))
     const mixed = draw({ spray: 100, bubbleRadius: 0.05 })
-    assert.deepEqual(mixed.map(([, , , first = 0]) => first), [0, 65536, 0, 32768, 65536])
+    assert.deepEqual(mixed.map(([, , , , first = 0]) => first), [0, 65536, 0, 32768, 65536])
     assert.equal(mixed[0][1], Math.floor(0.4 * mixed[2][1]))
     assert.equal(mixed[2][1], mixed[3][1])
+    const withJets = draw({ spray: 100, bubbleRadius: 0.05, jetSpray: 100 })
+    assert.deepEqual(withJets.map(([, , , , first = 0]) => first), [0, 65536, 65544, 0, 32768, 65536, 65544, 98312])
+    assert.equal(withJets[2][1], Math.ceil(0.4 * withJets[6][1]))
+    assert.equal(withJets[6][1], withJets[7][1])
     for (const patch of [{ maskDrips: 0 }, { wetness: 0 }, { flow: 0 }, { freeze: 100 }, { liquid: 'Honey' }]) {
       assert.deepEqual(draw(patch), [], JSON.stringify(patch))
     }

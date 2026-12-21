@@ -8,6 +8,7 @@ import {
   channels,
   controls,
   copySettings,
+  draftFrame,
   initialClock,
   lfoDials,
   type ChainLane,
@@ -330,6 +331,18 @@ export function liveSettings(base: Settings, sim: { signalTime: number; time: nu
   return state === base ? airState(base, sim.time) : applyAir(state, sim.time)
 }
 
+// The public liveSettings API returns an enumerable scene for editors,
+// serialization and capture. A draw only needs a read-through view.
+export function renderSettings(base: Settings, sim: { signalTime: number; time: number }, input: ChainSignal = 0) {
+  const keys = Object.keys(base.routes) as Parameter[]
+  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim.time)
+  return applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time)
+}
+
+function frameAir(source: Settings, time: number) {
+  return source.iceHours || source.iceGrowth || source.liquidMix ? applyAir(draftFrame(source), time) : source
+}
+
 /** Integrate modulated settings on the control grid, including partial
  * intervals on high refresh displays. Keep simulation and signal clocks
  * separate. A route into speed must not change the oscillator's own rate. */
@@ -341,7 +354,7 @@ export function advanceLive(
   detector?: ChainDetector,
 ) {
   if (sim.paused || seconds <= 0) return 0
-  first ??= liveSettings(base, sim, detector)
+  first ??= renderSettings(base, sim, detector)
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length) return sim.advance(seconds, first)
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
@@ -358,13 +371,13 @@ export function advanceLive(
     const dt = Math.min(end, origin + tick / samples) - sim.signalTime
     if (Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
     else {
-      frame = sample(base, t, keys, detector, frame)
-      steps += sim.advance(dt, airState(frame, sim.time))
+      frame = sample(base, t, keys, detector, frame ?? draftFrame(base))
+      steps += sim.advance(dt, frameAir(frame, sim.time))
     }
   }
   // Complete the last control interval with the detector that actually
   // sounded during it. A save or device disconnect can follow immediately.
   if (detector && keys.some((key) => feedsBack(base, key)))
-    sample(base, sim.signalTime, keys, detector, frame)
+    sample(base, sim.signalTime, keys, detector, frame ?? draftFrame(base))
   return steps
 }

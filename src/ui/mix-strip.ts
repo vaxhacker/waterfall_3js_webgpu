@@ -15,6 +15,8 @@ type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
 const returns = ['Pan'] as const
+const sourceFields = [...feeds, 'Dry', 'Solo', 'Mute'] as const
+const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
 
 /** Selection is always silent. A source level, a channel mute and the
  * listener's playback switch act independently. No route leads back to
@@ -81,8 +83,26 @@ export class MixStrip extends SettingsPanel {
       this.tune(Object.fromEntries(keys.map(key=>[key,0])))
     }else this.tune(this.previous??{[keys[0]]:20})
   }
-  private reason(){
-    const s=this.settings, id=this.track
+  protected override shouldUpdate(changed:PropertyValues<this>) {
+    // A meter samples the deck independently. Only rebuild this strip
+    // when a displayed reading, switch or reason actually changed.
+    if (!this.hasUpdated || !changed.has('settings') || changed.size !== 1) return true
+    const before = changed.get('settings')
+    const after = this.settings
+    if (!before || !this.base || this.reason(before) !== this.reason(after)) return true
+    const id = this.track
+    if (id === 'Master') return before.audioLevel !== after.audioLevel
+    if (isReturn(id)) return returnFields.some(field => {
+      const key = auxKey(id,field)
+      return before[key] !== after[key]
+    })
+    return sourceFields.some(field => {
+      const key = mixKey(id,field)
+      return before[key] !== after[key]
+    })
+  }
+  private reason(s=this.settings){
+    const id=this.track
     if(id==='Master')return s.audioLevel?'Volume':'Level 0'
     if(isReturn(id)){
       return returnStatus(s,id) || 'Wet only'

@@ -25,6 +25,7 @@ import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
+import { brin } from '../sim/brin-design'
 import { rainmaker } from '../sim/rainmaker-design'
 import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
@@ -45,6 +46,7 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   lfo: {
@@ -66,6 +68,7 @@ export const instruments = {
   fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', keys: ['audioPad','audioDrift','audioDetune'] },
+  brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Drone', voice: 'Brin', keys: Object.keys(brin.controls) },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -96,7 +99,7 @@ export const instruments = {
     title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku', keys: Object.keys(sankyoku.controls),
   },
   rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
-  tekher: {title:'AW-TEKHER11',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
+  tekher: {title:'BAD MATH',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
   spirit: {title:'SP1R1TB0X',group:'Sound',bus:'Spirit',voice:'Spirit',keys:Object.keys(spirit.controls)},
   didgeridoo: {
     title: 'Didgeridoo',
@@ -110,14 +113,15 @@ export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
 const owners = new Map<Field, InstrumentId>()
-const sources = new Map<Bus, InstrumentId>()
+const sources = new Map<Bus, InstrumentId[]>()
 for (const id of instrumentIds) {
   const spec: InstrumentSpec = instruments[id]
   for (const key of spec.keys) owners.set(key as Field, id)
-  if (spec.bus) sources.set(spec.bus, id)
+  if (spec.bus) sources.set(spec.bus, [...(sources.get(spec.bus) ?? []), id])
 }
 export const instrumentFor = (key: Field) => owners.get(key)
-export const instrumentOn = (bus: Bus) => sources.get(bus)
+export const instrumentsOn = (bus: Bus): readonly InstrumentId[] => sources.get(bus) ?? []
+export const instrumentOn = (bus: Bus) => instrumentsOn(bus)[0]
 
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */

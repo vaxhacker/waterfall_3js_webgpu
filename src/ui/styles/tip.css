@@ -18,7 +18,7 @@
     );
   --tip-paper: color-mix(in srgb, var(--desk-select) calc(var(--tip-opacity) * 100%), transparent);
   background: var(--tip-paper, var(--tip-panel));
-  backdrop-filter: blur(var(--blur, 14px)) saturate(125%);
+  backdrop-filter: var(--tip-filter, blur(var(--blur, 14px)) saturate(125%));
   color: var(--desk-face, #f3fafa);
   border: 1px solid hsl(var(--tint, 194 44%) 92% / var(--rim, 0.2));
   --tip-shadow: 0 5px 24px #020b1059, inset 0 1px 0 #ffffff08;

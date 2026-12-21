@@ -1,3 +1,4 @@
+import { addEffect } from './rack-ui.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -107,7 +108,7 @@ export async function checkEqPanel(page) {
   const solo = () => page.evaluate(() => window.eqCheck.solo)
   const panel = page.locator('studio-window sound-mixer')
   await panel.locator('mix-strip[track=Master] .owner').click()
-  if(!await panel.locator('eq-studio').count()) await panel.locator('rack-add select').selectOption('EQ')
+  if(!await panel.locator('eq-studio').count()) await addEffect(panel, 'EQ')
   await eq.evaluate(el=>el.revealPlot())
   const bank = eq.getByRole('combobox', { name: 'Master EQ preset' })
   const pick=(name, value)=>eq.getByRole('combobox',{name,exact:true}).selectOption(value)

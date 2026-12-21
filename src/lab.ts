@@ -18,7 +18,7 @@ import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/slides'
 import { PreviewPacer } from './ui/preview-pacer'
-import { advanceLive, carryFeedback, liveSettings } from './sim/modulation'
+import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
@@ -847,7 +847,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        settings = this.live
+        settings = renderSettings(this.effective, this.sim, this.chain)
       this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
@@ -892,7 +892,7 @@ export class Lab {
         if (this.pendingSteps) {
           this.pendingSteps -= steps
           for (let i = 0; i < steps; i++) {
-            this.sim.tick(i === 0 ? settings : this.live)
+            this.sim.tick(i === 0 ? settings : renderSettings(this.effective, this.sim, this.chain))
             this.sim.signalTime += STEP
           }
           this.onStats()
@@ -902,7 +902,7 @@ export class Lab {
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         this.camera.update(width / height, settings.fov, 0, settings, this.sim.terrain)
         const output = this.context!.getCurrentTexture()
-        const live = this.live
+        const live = renderSettings(this.effective, this.sim, this.chain)
         let sample: FrameSample | undefined
         const renderer = this.renderer!
         if (

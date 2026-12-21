@@ -137,11 +137,14 @@ fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
   return vec3f(wet*head/sqrt(spread),foam,d);
 }
 
+fn gridPosition(ij:vec2i,n:u32)->vec2f {
+  return (vec2f(ij)/f32(n)-0.5)*g.pool.x+vec2f(0.,g.pool.y);
+}
 @vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {return waveVertex(id);}
 fn waveVertex(id:u32)->Pool {
   let n=u32(g.detail.x);
   let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
-  let coord=(vec2f(ij)/f32(n)-0.5)*g.pool.x+vec2f(0.,g.pool.y);
+  let coord=gridPosition(ij,n);
   let data=cell(ij);
   let d=vec2i(1,0);
   // Mirror solid neighbours here as in the solver, so the zero stored on
@@ -998,21 +1001,35 @@ fn receiver(p:vec2f)->f32{
  let cellId=vec2u(clamp(uv*256.,vec2f(0.),vec2f(255.)));
  return min(-.04,terrainHeight[cellId.y*256u+cellId.x]);
 }
+// Each colour refracts through the same surface. Evaluate the wave stencil
+// once per vertex, including the last row and column. Preserve the raw
+// slope, foam and unwarped height at full precision in one vec4.
+@group(1) @binding(6) var<storage,read_write> raySurface:array<vec4f>;
+@compute @workgroup_size(64)
+fn prepareRays(@builtin(global_invocation_id) gid:vec3u){
+ let side=u32(g.detail.x)+1u;
+ if(gid.x>=side*side){return;}
+ let v=waveVertex(gid.x);
+ raySurface[gid.x]=vec4f(v.normal.xz,v.foam);
+}
 @vertex fn rayVS(@builtin(vertex_index) id:u32,@builtin(instance_index) band:u32)->Beam {
- let v=waveVertex(id);
- let p=v.world;
+ // Binding zero contains the prepared field only in this pass.
+ let v=field[id];
+ let n=u32(g.detail.x);
+ let coord=gridPosition(vec2i(i32(id%(n+1u)),i32(id/(n+1u))),n);
+ let p=warp(vec3f(coord.x,v.w,coord.y));
  // Spectral bands refract separately. A flat receiver and a vertical sun
  // produce a white focus. The colors separate as the ray path lengthens.
  let spectrum=select(vec3f(1.),select(vec3f(0.),vec3f(1.),vec3u(band)==vec3u(0,1,2)),g.focusRays.w>0.);
  let index=max(1.,g.fluid.w+vec3f(-.0033,0.,.006)[band]*g.focusRays.w);
- let dir=refract(-normalize(g.sun.xyz),normalize(v.normal),1./index);
+ let dir=refract(-normalize(g.sun.xyz),normalize(vec3f(v.x,1.,v.y)),1./index);
  let slope=dir.xz/max(.13,-dir.y);
  let first=p.xz+slope*max(.02,p.y-receiver(p.xz));
  let landing=p.xz+g.focusRays.y*slope*max(.02,p.y-receiver(first));
  let offset=vec2f(0.,g.pool.y);
  let uv=(landing-offset)/g.pool.x;
  let incident=(p.xz-offset)/g.pool.x;
- return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.foam.x),spectrum);
+ return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.z),spectrum);
 }
 @fragment fn rayFS(v:Beam)->@location(0) vec4f{
  let x=dpdx(v.source)*g.lensTrim.z;

@@ -34,6 +34,7 @@ import './color-zones'
 import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
 import './palette-editor'
+import { paintMark } from './paint-mark'
 import type { PaletteEditor } from './palette-editor'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
@@ -54,7 +55,7 @@ const pageHelp: Record<Page, string> = {
   Palette:
     'Color the scene with a gradient. Pick a color for each stop or drag over the scene for five colors.',
   Materials:
-    'Choose a material and pick a crayon. Hold Locate to see where it appears.',
+    'Choose a material and pick a color. Hold Locate to see where it appears.',
   Tints: 'Tint the light or the final image. These colors stay active during shared grade bypass.',
 }
 const pageTabs = pages.map((id) => ({ id, help: pageHelp[id] }))
@@ -244,6 +245,7 @@ export class ColorConsole extends SettingsPanel {
     return { kind: 'zone', zone: this.zone }
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
+    if (!super.shouldUpdate(changes)) return false
     // Unrelated modulation supplies a fresh live frame while the authored
     // scene stays put. Tints also read controls outside the grade.
     if (changes.size !== 1 || !this.base || this.page === 'Tints') return true
@@ -464,8 +466,8 @@ export class ColorConsole extends SettingsPanel {
     const s = this.settings
     if (this.page === 'Materials') {
       const key = `zone${this.zone}Crayon` as const
-      if (!s[key] && s.routes[key]) return 'Modulation is holding crayon strength at zero.'
-      return zoneLabels[this.zone] + ' only · ' + (s[key] ? 'Hold Locate to find it.' : 'Choose a crayon.')
+      if (!s[key] && s.routes[key]) return 'Modulation is holding color strength at zero.'
+      return zoneLabels[this.zone] + ' only · ' + (s[key] ? 'Hold Locate to find it.' : 'Choose a color.')
     }
     if (this.page === 'Tints') {
       const key = `tint${this.tint}Amount` as const
@@ -615,6 +617,7 @@ export class ColorConsole extends SettingsPanel {
   protected override render() {
     return html`<studio-tabs label="Color sections" scrollable .tabs=${pageTabs}
       .selected=${this.page} @change-view=${(e: CustomEvent<Page>) => this.show(e.detail)}>
+      ${paintMark}
       ${this.view()}
     </studio-tabs>
     ${this.local ? nothing : html`<color-measurements .reader=${this.concealed || this.preview ? undefined : this.reader}

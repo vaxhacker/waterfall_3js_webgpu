@@ -253,7 +253,7 @@ export async function checkColorConsole(page) {
   assert.equal(await setting('eq5Center'), 300)
   await section('Palette')
   await desk.getByRole('img', { name: /Scene luminance/ }).waitFor()
-  await desk.getByRole('radio',{ name: 'Lagoon crayon' }).click()
+  await desk.getByRole('radio',{ name: 'Lagoon swatch' }).click()
   assert.equal(await setting('paletteAmount'), 70)
   assert.equal(await desk.getByLabel('Stop 3 HEX').inputValue(), '#00d9d6')
   await apply('Palette','Rose ice')
@@ -301,7 +301,7 @@ export async function checkColorConsole(page) {
   const grade = () => desk.evaluate(el => window.model.gradeKeys.map(key => el.base[key]))
   await section('Materials')
   await pick('Material','Sheet')
-  const crayon = name => desk.getByRole('radio',{name:name+' crayon'})
+  const swatch = name => desk.getByRole('radio',{name:name+' swatch'})
   assert.equal(await desk.getByRole('radio').count(),16)
   assert.equal(await desk.getByRole('tab',{name:'Mask'}).count(),0)
   assert.equal(await desk.getByRole('button',{name:/Apply|Copy|Paste|mask/i}).count(),0)
@@ -309,14 +309,14 @@ export async function checkColorConsole(page) {
   await desk.evaluate(el => el.base=el.settings={...el.base,gradeFloor:3,gradeInvert:true,gradeMix:0,
     gradeBypass:true,zoneSheetBlend:0,zonePlantsPalette:12,dyeMask:72})
   const previous=await grade()
-  await crayon('Jade').click()
+  await swatch('Jade').click()
   assert.equal(await setting('zoneSheetCrayon'),80)
   assert.equal(await desk.getByLabel('Waterfall HEX').inputValue(),'#00c790')
   assert.ok((await page.evaluate(()=>window.changes)).every(k=>k.startsWith('zoneSheetCrayon')))
-  await crayon('Jade').press('ArrowRight')
+  await swatch('Jade').press('ArrowRight')
   assert.equal(await desk.getByLabel('Waterfall HEX').inputValue(),'#00d9d6')
-  assert.equal(await crayon('Lagoon').getAttribute('aria-checked'),'true')
-  await desk.getByRole('slider',{name:'Crayon strength',exact:true}).press('End')
+  assert.equal(await swatch('Lagoon').getAttribute('aria-checked'),'true')
+  await desk.getByRole('slider',{name:'Color strength',exact:true}).press('End')
   await desk.getByLabel('Waterfall HEX').fill('#f87f42')
   assert.equal(await setting('zoneSheetCrayon'),100)
   await button('Reset Waterfall adjustments').click()
@@ -344,7 +344,7 @@ export async function checkColorConsole(page) {
   await desk.evaluate(el=>el.base=el.settings={...window.model.defaults})
   await section('Materials')
   await pick('Material','Sheet')
-  await crayon('Lagoon').click()
+  await swatch('Lagoon').click()
   await view('zones')
   // The owner controls the ceiling for each effect. There is no effect
   // selector in Color and no route can activate an unrelated effect.
@@ -540,7 +540,7 @@ async function checkLiveMaterial(page, app, desk, settle) {
   const mean=other=>other.reduce((sum,v,i)=>sum+Math.abs(v-start[i]),0)/start.length
   console.log('Mean absolute RGB difference after material edit and reset',mean(dark),mean(reset))
   assert.ok(mean(reset)<mean(dark)*.02,'Material reset changed the paused frame')
-  await desk.getByRole('radio',{name:'Ember crayon'}).click()
+  await desk.getByRole('radio',{name:'Ember swatch'}).click()
   await settle()
   const wax = await imageSample(app)
   let red = 0, unchanged = 0
@@ -548,7 +548,7 @@ async function checkLiveMaterial(page, app, desk, settle) {
     if (mask[i] > 1.2 && mask[i+1] > .55 && mask[i+2] < .22 && wax[i] > wax[i+1] * 1.25) red++
     if (start[i] === wax[i] && start[i+1] === wax[i+1] && start[i+2] === wax[i+2]) unchanged++
   }
-  console.log('Ember crayon · Waterfall only', {red, count, unchanged, pixels:start.length / 3})
+  console.log('Ember swatch · Waterfall only', {red, count, unchanged, pixels:start.length / 3})
   assert.ok(red > count * .45 && unchanged > 100)
   await page.mouse.move(940,480)
   await app.locator('studio-window#color').screenshot({path:'.cache/kolors-live-crayon.png'})
@@ -672,7 +672,7 @@ export async function checkColorWindow(page) {
   await pageButton('Materials').click()
   const material=desk.getByRole('combobox',{name:'Material',exact:true})
   await material.selectOption('Sky')
-  await desk.getByRole('radio',{name:'Guava crayon'}).click()
+  await desk.getByRole('radio',{name:'Guava color'}).click()
   await material.selectOption('Sheet')
   assert.deepEqual(await values('zoneSkyCrayon', 'zoneSheetCrayon'), [80, 0])
   await button('Locate').focus()

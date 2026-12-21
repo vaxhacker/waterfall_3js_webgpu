@@ -5,6 +5,7 @@ import { sensors } from '../sim/environmental-water'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './fields'
 import { foundation } from './foundation'
+import { VisibleMeter } from './visible-meter'
 import type { ParameterBankSpec } from './parameter-bank'
 import styles from './styles/environmental.css'
 
@@ -42,18 +43,16 @@ class EnvironmentalMeter extends LitElement {
   declare room: boolean
   declare enabled: boolean
   private chain?: Sidechain
-  private timer = 0
+  constructor() {
+    super()
+    new VisibleMeter(this, 120, () => !!this.chain)
+  }
 
   override connectedCallback() {
     super.connectedCallback()
     emit(this, 'get-chain', (chain: Sidechain) => {
       this.chain = chain
     })
-    if (this.chain) this.timer = window.setInterval(() => this.requestUpdate(), 120)
-  }
-  override disconnectedCallback() {
-    clearInterval(this.timer)
-    super.disconnectedCallback()
   }
 
   private level(name: string, value: number) {

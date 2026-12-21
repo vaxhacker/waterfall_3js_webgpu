@@ -453,7 +453,7 @@ export async function smokeTest(url) {
       assert.equal((await color.evaluate((el) => el.sample)).toLowerCase(), hex.toLowerCase())
       await color.getByLabel('Water HEX').fill(hex)
       await page.waitForFunction(() => document.querySelector('cascade-lab').lab.settings.tintWaterAmount > 0)
-      await color.getByRole('radio', { name: 'Lagoon crayon' }).click()
+      await color.getByRole('radio', { name: 'Lagoon swatch' }).click()
       await page.screenshot({ path: '.cache/grade-pin.png' })
       await page.keyboard.press('Escape')
       await color.waitFor({ state: 'detached' })

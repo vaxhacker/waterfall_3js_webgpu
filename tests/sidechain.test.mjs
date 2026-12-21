@@ -11,11 +11,11 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
-      export { defaults, presets, preset, controls } from './src/sim/settings'
+      export { defaults, presets, preset, controls, copySettings, draftFrame, materializeFrame } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
       export { soundIntoLight } from './src/sim/visualizer-tour'
-      export { modulate, liveSettings } from './src/sim/modulation'
+      export { modulate, liveSettings, renderSettings } from './src/sim/modulation'
       export { airState } from './src/sim/environment'
     `,
     resolveDir: process.cwd(),
@@ -57,6 +57,10 @@ const {
   follow,
   halfHeight,
   liveSettings,
+  copySettings,
+  draftFrame,
+  renderSettings,
+  materializeFrame,
   modulate,
   restoreScene,
   sceneJSON,
@@ -193,12 +197,40 @@ test('frame sampling applies routes before ice and liquid mixing without changin
     const original = structuredClone(base)
     const sampled = liveSettings(base, sim, 0.23)
     const expected = airState(modulate(original, sim.signalTime, 0.23), sim.time)
+    const view = renderSettings(base, sim, 0.23)
+    assert.deepEqual(materializeFrame(view), expected)
     assert.deepEqual(sampled, expected)
     assert.notEqual(sampled, base)
     liveSettings(base, { signalTime: 1.5, time: 0.42 }, 0.07)
     assert.deepEqual(sampled, expected)
+    assert.deepEqual(copySettings(view), expected)
     assert.deepEqual(base, original)
   }
+})
+
+test('a live frame preserves every scene field through GPU quality caps, worker transfer and later samples', () => {
+  const time = { signalTime: 1.32, time: 1.23 }
+  assert.equal(materializeFrame(defaults), defaults)
+  for (let i = 0; i < presets.length; i++) {
+    const s = preset(i)
+    const sampled = renderSettings(s, time, 0.43)
+    const expected = liveSettings(s, time, 0.43)
+    const cap = draftFrame(sampled)
+    cap.foliage = false
+    const flat = materializeFrame(cap)
+    assert.equal(flat.foliage, false)
+    for (const key of Object.keys(expected)) {
+      if (sampled[key] !== expected[key]) assert.deepEqual(sampled[key], expected[key], presets[i].name + ' · ' + key)
+      if (key !== 'foliage' && flat[key] !== sampled[key]) assert.deepEqual(flat[key], sampled[key], key)
+    }
+    if (i % 40 === 0) {
+      renderSettings(s, { signalTime: 1.57, time: 1.45 }, 0.57)
+      assert.deepEqual(structuredClone(flat), { ...expected, foliage: false })
+      assert.deepEqual(copySettings(sampled),expected)
+    }
+  }
+  const locked = Object.freeze({...defaults, routes:{flow: 1}})
+  assert.deepEqual(renderSettings(locked,time),liveSettings(locked,time))
 })
 
 test('hold uses only its remaining time and the release spans any frame boundary', () => {

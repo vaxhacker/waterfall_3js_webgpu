@@ -5,8 +5,11 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import { frameStudy, medianTimes } from './render-pass-study.mjs'
 
 const photo = process.env.PHOTO === '1'
+const timed = process.env.TIMESTAMPS === '1'
+const historical = process.env.HISTORY === '1'
 const {
   CASCADE_DAWN, CASCADE_MAPS, WIDTH = 512, PATCH = '{}',
   FRAMES = photo ? 7 : 9, WARMUP = photo ? 0 : 2, STEP = photo ? 0 : 2,
@@ -33,20 +36,20 @@ async function source(directory) {
   })
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 }
-const builds = [await source(base), await source('.')]
+const builds = [await source(base), await source(process.env.CANDIDATE ?? '.')]
 const { create, globals } = createRequire(import.meta.url)(resolve(CASCADE_DAWN))
 Object.assign(globalThis, globals)
 const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
 const adapter = await gpu.requestAdapter()
-const device = await adapter.requestDevice()
+const device = await adapter.requestDevice({ requiredFeatures: timed ? ['timestamp-query'] : [] })
 const errors = []
 device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
-console.log(adapter.info.description, { width, height, frames, warmup, steps, photo, overrides, fullAtlas: !!CASCADE_MAPS })
+console.log(adapter.info.description, { width, height, frames, warmup, steps, photo, timed, historical, overrides, fullAtlas: !!CASCADE_MAPS })
 const T = GPUTextureUsage, B = GPUBufferUsage
 // Add readback usage only on the test device. Compare the scene's own
 // intermediate textures too, so the display curve cannot hide an error.
 const allocate = device.createTexture.bind(device)
-device.createTexture = (spec) => allocate({ ...spec, usage: spec.usage | T.COPY_SRC })
+if (!historical) device.createTexture = (spec) => allocate({ ...spec, usage: spec.usage | T.COPY_SRC })
 
 function materials(m) {
   if (!CASCADE_MAPS) {
@@ -74,8 +77,9 @@ function materials(m) {
   return maps
 }
 
-const maps = materials(builds[0])
+const maps = materials(builds[historical ? 1 : 0])
 await device.queue.onSubmittedWorkDone()
+const study = timed ? frameStudy(device) : undefined
 const players = builds.map((m) => ({
   m, rig: new m.CameraRig(),
   output: device.createTexture({ size: [width, height], format: photo ? 'rgba16float' : 'rgba8unorm', usage: T.RENDER_ATTACHMENT }),
@@ -85,7 +89,12 @@ const players = builds.map((m) => ({
 function load({ m, renderer, rig, output }, index) {
   const sim = new m.Simulation()
   sim.time = sim.signalTime = 3.17
-  const s = { ...m.liveSettings(m.preset(index), sim), quality: 'High', ...overrides }
+  const native = m.liveSettings(m.preset(index), sim)
+  // Newer releases can reframe a scene or change its spray count.
+  // Compare shared controls in the new preset's framing for history.
+  const standard = historical ? builds[1].liveSettings(builds[1].preset(index), sim) : native
+  const common = Object.fromEntries(Object.entries(standard).filter(([key]) => key in native))
+  const s = { ...native, ...common, quality: 'High', ...overrides }
   const batch = Symbol()
   // Force a 2x2 interleaved grid within the small run size. This
   // exercises the exact Photo camera and shared reflection for eight rays.
@@ -112,6 +121,7 @@ function load({ m, renderer, rig, output }, index) {
     const camera = photo
       ? rig.exposure(plan, { ...m.photoSample(plan, Math.floor(frame / 2), frame % 2), batch })
       : rig
+    study?.begin()
     const start = performance.now()
     renderer.render(output, camera, sim, s, frame ? steps : 0, undefined, 'rgba8unorm')
     await device.queue.onSubmittedWorkDone()
@@ -156,15 +166,20 @@ try {
     const name = builds[0].presets[id].name
     assert.equal(builds[1].presets[id].name, name)
     const draw = players.map((player) => load(player, +id))
-    const ms = [[], []], startup = [[], []]
+    const ms = [[], []], startup = [[], []], timestamps = [[], []]
     let readbacks = 0
     for (let frame = 0; frame <= frames + warmup; frame++) {
       for (const slot of frame % 2 ? [1, 0] : [0, 1]) {
         const elapsed = await draw[slot](frame)
         const samples = frame > warmup ? ms : startup
         samples[slot].push(+elapsed.toFixed(2))
+        if (study && frame > warmup) timestamps[slot].push(await study.read())
       }
       assert.deepEqual(errors, [])
+      assert.deepEqual(players[0].rig.vp.elements, players[1].rig.vp.elements, 'view projection changed')
+      // Releases can have different assets and shaders. Never report
+      // historical timing as a successful image equivalence check.
+      if (historical) continue
       const [a, b] = players.map(images)
       assert.deepEqual(Object.keys(a), Object.keys(b))
       for (const key of Object.keys(a)) {
@@ -196,9 +211,11 @@ try {
       assert.deepEqual(errors, [])
     }
     const [before, after] = ms.map((row) => Math.round(row.reduce((total, x) => total + x, 0)))
-    console.log(JSON.stringify({ name, readbacks, before, after, ratio: +(after / before).toFixed(3), ms, startup }))
+    const gpuMedianMs = study ? timestamps.map(medianTimes) : undefined
+    console.log(JSON.stringify({ name, readbacks, before, after, ratio: +(after / before).toFixed(3), ms, startup, gpuMedianMs }))
   }
 } finally {
+  study?.destroy()
   staging?.destroy()
   for (const { renderer, output } of players) {
     renderer.destroy()

@@ -1,4 +1,6 @@
 import { partKey, type Player, type Sankyoku } from './sankyoku-design'
+import { draw } from './note'
+export { pitchName } from './note'
 
 // Equal-tempered approximations. The first bridge carries the same pitch
 // as the fifth. Strings 2–13 then climb through the selected five-note scale.
@@ -8,7 +10,6 @@ const scales = [
   [0, 2, 5, 7, 9],
   [0, 3, 5, 7, 10],
 ] as const
-const labels = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 
 export function kotoSemitones(tuning: number, string: number) {
   const scale = scales[Math.round(tuning)] ?? scales[0]
@@ -17,19 +18,6 @@ export function kotoSemitones(tuning: number, string: number) {
 }
 export function kotoPitch(root: number, tuning: number, string: number) {
   return 2 * root * 2 ** (kotoSemitones(tuning, string) / 12)
-}
-export function pitchName(hz: number) {
-  const midi = Math.round(69 + 12 * Math.log2(hz / 440))
-  return (labels[midi % 12] ?? '') + (Math.floor(midi / 12) - 1)
-}
-
-// Independent deterministic draws. Muting a player or changing one rhythm
-// never advances the other players' streams.
-function draw(seed: number, round: number, channel: number) {
-  let x = Math.imul(seed, 0x9e3779b1) ^ Math.imul(round + 1, 0x85ebca6b) ^ Math.imul(channel, 0x632be5ab)
-  x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
-  x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296
 }
 const stream = { Koto: 37, Shamisen: 71, Flute: 107, Drum: 157 }
 const drift = { Koto: 0, Shamisen: 1, Flute: -1, Drum: 2 }

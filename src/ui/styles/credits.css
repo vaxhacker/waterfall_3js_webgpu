@@ -33,3 +33,16 @@ dd {
 dd + dt {
   margin-top: 13px;
 }
+aside {
+  margin-block: 16px 2px;
+  border-top: var(--ui-stroke);
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+  font-size: var(--ui-detail);
+}
+aside a {
+  color: var(--ui-muted);
+  text-underline-offset: 3px;
+}
+aside a:is(:hover, :focus-visible) { color: var(--aqua); }

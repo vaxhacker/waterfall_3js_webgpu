@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/ui/carrier-tuning'
+      export * from './src/ui/harmonic-drag'
       export { carrierDefaults, carrierControls, carrierPresets } from './src/sim/carrier'
       export { divinePresets } from './src/sim/audio-design'
       export { readShare, shareURL } from './src/sim/share'
@@ -83,4 +84,25 @@ test('ribbon keyboard steps are local, bounded and independent of the shared roo
   assert.deepEqual(m.ribbonKey(s, 'Home'), { audioCarrierHz: 45 })
   assert.deepEqual(m.ribbonKey(s, 'End'), { audioCarrierHz: 3600 })
   assert.equal(m.ribbonKey(s, 'Tab'), undefined)
+})
+
+test('The flower leans toward the tuned root and pure fifth while remaining continuous between them', () => {
+  for (const root of [55, 110, 146.83, 220, 330]) {
+    for (const hz of [45, 67.4, 110, 182.7, 239.8, 3513.1, 3600]) {
+      const bend = m.harmonicDrag(hz, root)
+      assert.equal(bend(0), hz)
+      let previous = 45
+      for (let i=-480; i<=480; i++) {
+        const sample = bend(i/20)
+        assert.ok(sample >= previous && sample <= 3600)
+        previous = sample
+      }
+    }
+    const bend = m.harmonicDrag(root, root)
+    assert.equal(bend(12),Math.round(root*20)/10)
+    const fifth = 12 * Math.log2(1.5)
+    assert.ok(Math.abs(bend(fifth)-1.5*root) <= .051)
+    assert.ok(bend(.4)>root && bend(.4)<root*2**(.4/12))
+    assert.ok(bend(fifth+.5)>root*1.5 && bend(fifth+.5)<1.5*root*2**(.5/12))
+  }
 })

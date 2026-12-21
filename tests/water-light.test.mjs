@@ -112,6 +112,33 @@ test('shader receives the right values across planet, curtain, sky port and opti
   }
 })
 
+test('refracting surface hints compile once and a late hint cannot replace a live layout', async () => {
+  const { device, output, rig, renderer, sim, maps, s } = setup({ rayFocus: 2 })
+  try {
+    const requests = []
+    device.createComputePipelineAsync = async (spec) => {
+      requests.push(spec.compute.entryPoint)
+      return device.createComputePipeline(spec)
+    }
+    renderer.prefetch({ ...s, rayFocus: 0 })
+    assert.deepEqual(requests, [])
+    renderer.prefetch(s)
+    renderer.prefetch(s)
+    assert.deepEqual(requests, ['prepareRays'])
+    renderer.render(output, rig, sim, s, 0)
+    const immediate = renderer.p.rayGrid
+    await new Promise((done) => setImmediate(done))
+    renderer.prefetch(s)
+    assert.equal(renderer.p.rayGrid, immediate)
+    assert.deepEqual(requests, ['prepareRays'])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('solar focusing casts three refracted grids, one for achromatic or Low, none when off', () => {
   const { device, output, rig, renderer, sim, maps, s } = setup()
   try {
@@ -122,8 +149,18 @@ test('solar focusing casts three refracted grids, one for achromatic or Low, non
       ['Ultra', 2, 2, 3],
       ['High', 2, 0, 0],
     ]) {
-      device.log.draws.length = device.log.uniforms.length = 0
+      const previous = renderer.rayField
+      device.log.dispatches.length = device.log.draws.length = device.log.uniforms.length = 0
       renderer.render(output, rig, sim, { ...s, quality, rayPrism, rayFocus }, 0)
+      const n = renderer.grid.n
+      const corners = (n + 1) ** 2
+      const prepared = device.log.dispatches.filter(([name]) => name === 'prepareRays')
+      assert.deepEqual(prepared, count ? [['prepareRays', Math.ceil(corners / 64)]] : [])
+      assert.equal(renderer.rayField?.size, count ? corners * 16 : undefined)
+      if (previous) {
+        if (count && previous.size === corners * 16) assert.equal(renderer.rayField, previous)
+        else assert.ok(previous.disposed)
+      }
       const beams = device.log.draws.filter(([name]) => name === 'rayVS')
       assert.equal(beams.length, Number(count > 0))
       if (count) {

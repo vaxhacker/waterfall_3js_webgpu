@@ -77,7 +77,7 @@ svg {
     ),
     linear-gradient(115deg, hsl(var(--tint) 14% / var(--opacity)), hsl(var(--tint) 6% / var(--opacity)));
   background: var(--desk-panel, var(--glass-surface));
-  backdrop-filter: blur(var(--blur)) saturate(125%);
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
   border: 1px solid hsl(var(--tint) 92% / var(--rim));
   --glass-shadow: 0 5px 32px #020a0c36, inset 0 1px 0 #fffffe05;
   box-shadow: var(--desk-rim, var(--glass-shadow));

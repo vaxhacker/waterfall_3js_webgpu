@@ -36,13 +36,13 @@ async function steady(page, desk) {
       measured[name] = Math.max(...data.flatMap(row=>row.map((v,i)=>Math.abs(v-data[0][i]))))
     }
     const endpoints = key => [0,0.1,55,100,0].map(value=>({[key]:value}))
-    const controls = ['wax-crayons','.dials','color-plane','.pick','footer']
+    const controls = ['color-swatches','.dials','color-plane','.pick','footer']
     await measure('Material first edit','Materials',controls,[{}, {zoneSheetBrightness:.1},{zoneSheetBrightness:0}])
-    await measure('Crayon strength','Materials',controls,[
+    await measure('Color strength','Materials',controls,[
       {paletteAmount:60,eq1Shift:34},...endpoints('zoneSheetCrayon'),{zoneSheetCrayon:0},
     ])
     await measure('Color mix','Materials',controls,[...endpoints('gradeMix'),{gradeMix:100}])
-    await measure('Palette mix','Palette',['.spectrum','color-plane','wax-crayons','footer'],endpoints('paletteAmount'))
+    await measure('Palette mix','Palette',['.spectrum','color-plane','color-swatches','footer'],endpoints('paletteAmount'))
     await measure('Tone mix','Tone',['.chart','.fields','footer'],endpoints('toneMix'))
     await measure('EQ mix','Color EQ',['color-plot','.band-strip','.shaping','footer'],[
       ...endpoints('eqMix'),{eqMix:100,eq5Amount:0},{eq5Amount:100},{gradeBypass:true},{gradeBypass:false},
@@ -259,7 +259,7 @@ export async function checkColorTouch(browser, bundle) {
       assert.deepEqual(await get(desk,'routes'),{paletteAmount:1,tintWaterAmount:16})
       await panel.screenshot({path:'.cache/test-color-touch-'+name+'.png'})
     }
-    await desk.getByRole('radio', {name:'Jade crayon'}).tap()
+    await desk.getByRole('radio', {name:'Jade swatch'}).tap()
     assert.equal(await get(desk,'zoneSheetCrayon'),80)
     assert.equal(await target(desk,'Waterfall HEX').inputValue(),'#00c790')
     await desk.getByRole('button',{ name:'Undo', exact:true }).tap()

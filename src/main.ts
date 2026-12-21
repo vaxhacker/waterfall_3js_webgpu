@@ -62,6 +62,7 @@ import { resetCameraSettings } from './sim/lens'
 import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
+import './ui/release-notes'
 import { icon, logo } from './ui/icons'
 import { action } from './ui/shared'
 import { shellStyles } from './ui/style'
@@ -222,7 +223,7 @@ export class CascadeLab extends LitElement {
   private release = (event: KeyboardEvent) => this.lab.keys.delete(event.key.toLowerCase())
   private clearKeys = () => this.lab.keys.clear()
   private popup: Popup = null
-  private showCredits = false
+  private helpSection: 'Controls' | 'Changes' | 'Credits' = 'Controls'
   private panel = !small()
   private panelFront = false
   private math = false
@@ -1005,7 +1006,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private menu(name: Popup, e?: MouseEvent, tourMenu = false) {
-    this.showCredits = false
+    this.helpSection = 'Controls'
     if (name) this.panelFront = false
     if (name === 'presets') this.takeControl()
     if (name && this.probing) this.toggleProbe()
@@ -1097,15 +1098,15 @@ export class CascadeLab extends LitElement {
     if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
-    return html`<instrument-view .app=${id} .audio=${lab.audio} .playing=${!lab.sim.paused}
+    return html`<instrument-view .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
       .readTargetDistance=${this.readTargetDistance} .settings=${lab.live} .base=${this.editable}></instrument-view>`
   }
 
-  private appMenu() {
+  private appMenu(live: Settings) {
     return html`<instrument-menu .open=${this.apps} .colorOpen=${this.colorOpen}
-      .settings=${this.lab.live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
+      .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
       @open-instrument=${(e: CustomEvent<AppId>) => {
         if(e.detail === 'widget'){
@@ -1501,8 +1502,8 @@ export class CascadeLab extends LitElement {
     )
       return
     if (e.key === 'Escape') {
-      if (this.popup === 'help' && this.showCredits) {
-        this.credits(false)
+      if (this.popup === 'help' && this.helpSection !== 'Controls') {
+        this.readHelp('Controls')
         return
       }
       if (this.pinned) this.unpin()
@@ -1734,7 +1735,7 @@ export class CascadeLab extends LitElement {
           @toggle-window=${this.toggleMixer}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
-        ${this.presenting ? nothing : this.appMenu()}
+        ${this.presenting ? nothing : this.appMenu(live)}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -1884,34 +1885,41 @@ export class CascadeLab extends LitElement {
       </div>
     </div>`
   }
-  private credits(open: boolean) {
-    this.showCredits = open
+  private readHelp(section: 'Controls' | 'Changes' | 'Credits') {
+    const back = this.helpSection
+    this.helpSection = section
     this.requestUpdate()
     void this.updateComplete.then(() => {
       const page = this.renderRoot.querySelector<HTMLElement>('.help')
       if (!page) return
       page.scrollTop = 0
-      page.querySelector<HTMLButtonElement>('.credits-link')?.focus({ preventScroll: true })
+      page.querySelector<HTMLButtonElement>(`[data-help="${back}"]`)?.focus({ preventScroll: true })
     })
   }
-  private shortcuts() {
+  private shortcuts(live = this.lab.live) {
     return html`<div class="scrim" @click=${() => this.menu(null)}>
       <section
         class="glass help"
         role="dialog"
         aria-modal="true"
-        aria-label=${this.showCredits ? 'Credits' : 'Controls'}
+        aria-label=${this.helpSection}
         @click=${(e: Event) => e.stopPropagation()}
       >
         <header>
-          <h2>${this.showCredits ? 'Credits' : html`${icon('keys')}Controls`}</h2>
+          <h2>${this.helpSection === 'Controls' ? html`${icon('keys')}Controls` : this.helpSection}</h2>
           <span class="release-id"><span title=${versionLabel} aria-label="Release version">${versionLabel}</span>
             ${version ? html`<copy-value compact label="Copy version number" .item=${version}></copy-value>` : nothing}</span>
           ${action('close', 'Close', () => this.menu(null))}
         </header>
-        <button type="button" class="credits-link" @click=${() => this.credits(!this.showCredits)}
-          >${this.showCredits ? '← Controls' : 'Credits'}</button>
-        ${this.showCredits ? html`<company-credits></company-credits>` : html`<p>
+        <nav aria-label="Help pages">
+          ${this.helpSection === 'Controls' ? (['Changes','Credits'] as const).map(page =>
+            html`<button type="button" class="credits-link" data-help=${page}
+              @click=${() => this.readHelp(page)}>${page}</button>`)
+            : html`<button type="button" class="credits-link" data-help="Controls"
+              @click=${() => this.readHelp('Controls')}>← Controls</button>`}
+        </nav>
+        ${this.helpSection === 'Changes' ? html`<release-notes></release-notes>`
+          : this.helpSection === 'Credits' ? html`<company-credits></company-credits>` : html`<p>
           Select Splash, flick across the pool, then press B mid-flight. Zoom through the suspended droplets
           or advance time one step at a time.
         </p>
@@ -1951,7 +1959,7 @@ export class CascadeLab extends LitElement {
         <div class="mobile-options">
           ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
-        ${this.presenting ? nothing : this.appMenu()}
+        ${this.presenting ? nothing : this.appMenu(live)}
           ${this.sceneButtons()}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
@@ -1966,9 +1974,11 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
-    const instrumentSettings = this.apps.size && !this.presenting && (lab.crossfader || lab.settings.liquidMix || live.liquidMix)
-      ? modulate(this.editable, sim.signalTime, lab.chain)
-      : live
+    // A/B panels edit the selected side. Share its sampled settings only
+    // within this render. Liquid editors need the pre-mixture values too.
+    let sampled: Settings | undefined
+    const editFrame = () => (sampled ??= modulate(this.editable, sim.signalTime, lab.chain))
+    const separate = lab.crossfader || lab.settings.liquidMix || live.liquidMix
     updateWindowStyle(this.style, live)
     return html`
       <control-tip .settings=${live}></control-tip>
@@ -2050,7 +2060,7 @@ export class CascadeLab extends LitElement {
         }}
         .pinned=${this.pinned && this.pinnedScene === lab.index}
         .reading=${this.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
-        .settings=${lab.crossfader ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+        .settings=${lab.crossfader ? editFrame() : live}
         .playing=${lab.audio.state === 'running'} .paused=${sim.paused} .listen=${lab.audio.monitor}
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
         @unpin=${this.unpin}></scene-probe>` : nothing}
@@ -2168,7 +2178,7 @@ export class CascadeLab extends LitElement {
                         }}
                         @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                         .paused=${sim.paused}
-                        .settings=${lab.crossfader || lab.settings.liquidMix || live.liquidMix ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+                        .settings=${separate ? editFrame() : live}
                         @map-lfo=${this.mapLFO}
                         @route-amount=${this.routeAmount}
                         @tune=${this.change}
@@ -2202,7 +2212,7 @@ export class CascadeLab extends LitElement {
                       ?hidden=${!!this.popup || !!this.colorPicking}>
                     <kolors-mark slot="wordmark"></kolors-mark>
                     <color-console .base=${this.editable} .sceneKey=${lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index}
-                      .settings=${lab.crossfader ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+                      .settings=${lab.crossfader ? editFrame() : live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
                       .concealed=${!!this.popup || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
                       @pick-color=${this.beginColorPick}
@@ -2217,7 +2227,7 @@ export class CascadeLab extends LitElement {
                     @dismiss=${this.toggleInput}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
-                      .settings=${lab.crossfader ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+                      .settings=${lab.crossfader ? editFrame() : live}
                       @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
                       @open-section=${this.openSimulationField} @open-macros=${this.openMacros}
@@ -2239,7 +2249,7 @@ export class CascadeLab extends LitElement {
                       .audioState=${lab.audio.state} .paused=${sim.paused}
                       .reader=${lab.audio.enabled && !this.popup ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
-                      .settings=${lab.crossfader ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+                      .settings=${lab.crossfader ? editFrame() : live}
                       @toggle-audio=${this.sound} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </sound-mixer>
                   </studio-window>` : nothing
@@ -2254,8 +2264,7 @@ export class CascadeLab extends LitElement {
                       ?performing=${!!this.tour?.tour.openMacros}
                       .audition=${this.auditionMacros}
                       .base=${this.editable}
-                      .settings=${lab.effective === lab.settings && (lab.crossfader || lab.settings.liquidMix || live.liquidMix)
-                        ? modulate(this.editable, sim.signalTime, lab.chain) : live}
+                      .settings=${lab.effective === lab.settings && separate ? editFrame() : live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                       <flow-action slot="transport" symbol=${this.tour?.tour.openMacros ? 'pause' : 'play'}
                         variant="text" label=${this.tour?.tour.openMacros ? 'Stop' : 'Tour'}
@@ -2268,12 +2277,12 @@ export class CascadeLab extends LitElement {
                     id=${id} class="instrument" .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${!!this.popup}>
-                    <instrument-view standalone .app=${id} .audio=${lab.audio} .playing=${!sim.paused}
+                    <instrument-view standalone .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${instrumentSettings} .base=${this.editable} @open-section=${this.sectionFromInstrument}
+                      .settings=${separate ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
@@ -2367,7 +2376,7 @@ export class CascadeLab extends LitElement {
                   ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
                   ${action('hide', 'Hide interface (H)', () => this.hide())}
                 </div>
-                ${this.popup === 'help' ? this.shortcuts() : nothing}
+                ${this.popup === 'help' ? this.shortcuts(live) : nothing}
               `
       }
     `

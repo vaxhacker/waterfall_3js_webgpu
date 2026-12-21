@@ -43,6 +43,7 @@ export class EffectRack {
   add(track: TrackId) {
     const choices = availableEffects(track).filter((key) => !this.order(track).includes(key))
     return html`<rack-add .channel=${trackName(track)} .effects=${choices}
+      .preview=${(device: RackEffect) => this.face(track, device, false)}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
   }
   private face(track: TrackId, device: RackEffect, running: boolean, sampleRate?: number) {

@@ -17,7 +17,7 @@ import {
   type Stop,
 } from '../sim/zones'
 import { advice } from './advice'
-import './wax-crayons'
+import './color-swatches'
 import './color-plane'
 import type { ColorPoint } from './color-plane'
 import './color-scope'
@@ -174,8 +174,8 @@ export class PaletteEditor extends SettingsPanel {
           ${icon('reset', 15)} Reset
         </button>
       </div>
-      <wax-crayons compact .subject=${'Stop ' + id} .color=${included(s, id) && s.paletteAmount ? ink : ''}
-        @choose-crayon=${(e: CustomEvent<string>) => this.setColor(e.detail)}></wax-crayons>
+      <color-swatches compact .subject=${'Stop ' + id} .color=${included(s, id) && s.paletteAmount ? ink : ''}
+        @choose-color=${(e: CustomEvent<string>) => this.setColor(e.detail)}></color-swatches>
       <color-plane .subject=${'Stop ' + id} .hue=${s[`palette${id}Hue`]}
         .saturation=${s[`palette${id}Saturation`]} .lightness=${s[`palette${id}Lightness`]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.apply({

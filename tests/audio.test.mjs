@@ -1413,6 +1413,8 @@ async function testMixer(page, context) {
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
 if (process.env.CASCADE_AUDIO_BROWSER) {
+  const { testPlaybackLife } = await import('./audio-lifecycle.mjs')
+  testPlaybackLife(files)
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {
     const { chromium } = await import('playwright-core')
     const browser = await chromium.launch({ channel: 'chrome', headless: true })

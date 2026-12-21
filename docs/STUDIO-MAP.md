@@ -1,6 +1,6 @@
 # WaterfallSim studio map
 
-**Choose a channel to see what makes its sound.** Click its name to open the rack or click the little EQ curve to jump to that device. The title above the rack names the channel. Scroll down the rack in signal order. Double-click a header to fold a device, or use its arrow with a keyboard or on a phone. Each channel remembers its own view.
+**Select a channel name to open its rack.** Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
 ## What changes the scene?
 
@@ -23,16 +23,16 @@
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
-**Find and compare an effect.** Click the curve on a source, either return or Master. Choose Mid/Side under Mode and Side under Edit curve. Drag a band while watching the analyzer. Use the EQ power switch to compare. This edits only that strip. Fold it and visit another channel. Click the original curve to return directly to its EQ.
+**Find and compare an effect.** Choose a strip. If it has no Equalizer, open **Add effect → Equalizer**. Drag a point for frequency and gain. In Mid/Side mode, listen to the Side signal and adjust the edges of a stereo field. Compare with bypass.
 
 ## Fixed signal chains
 
 | Rack | Processing from top to bottom | Destination |
 | --- | --- | --- |
-| Source | Instrument → Tape → EQ → Glue | Pan, then independent direct level, Room, A and B sends |
-| Return A | [Echo or Multitap](audio/MULTITAP.md) → Tape → EQ → Glue | Return level and pan into the mix, with optional shared Room send |
-| Return B | Reverb → Tape → EQ → Glue | Return level and pan into the mix, with optional shared Room send |
-| Master | Shared clock and sound settings, Tape → EQ → Glue → [Converter](audio/CONVERTER.md) → Limiter | Playback and recordings with audio |
+| Source | Instrument → ordered inserts | Pan, dry level and independent sends to A and B |
+| Return A | [Echo or Multitap](audio/MULTITAP.md) → ordered inserts | Level and pan into the mix |
+| Return B | Reverb → ordered inserts | Level and pan into the mix |
+| Master | Mix → ordered inserts → Limiter | Playback and recording |
 
 On wide mixers A, B and Master stay in view as you move between sources. On a narrow screen scroll the strip bank sideways. Master stays pinned. Glue can use a channel’s own signal or a separate detector. Its lookahead selector trades response time for advance warning of peaks. The output guard stays in place when the editable limiter is bypassed.
 
@@ -53,13 +53,13 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → Orrery | Set celestial time, star direction, companion motion, eclipse and tide. Surface gravity is independent. |
 | Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
 | Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
-| Color | Edit scene-wide grade, material corrections, palette, tonal tints, mask and color EQ. |
+| Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
 | Macros | Move multiple scene controls together within the ranges of this scene’s assignments. |
 | Input | Test a microphone or an audio tab, set detector EQ and dynamics, then assign the incoming signal to controls. |
 | Mixer | Edit generative instruments, their effects, sends and output. Input permission stays in Input. |
 
-### Twenty sound sources
+### Sound sources
 
 The Apps menu and mixer can display the same instrument. Both use the same settings and sound engine. The strip owns level, output processing and sends. A separate window makes sense for a playable surface, a live diagram or a tool that is useful alongside a different channel.
 
@@ -83,7 +83,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Steel pan | Strike a tuned note or raise the generative part |
 | Didgeridoo | Breath, register, drone and articulations |
 | SP1R1TB0X | Radio sweep, interference and noise |
-| AW-TEKHER11 | Interacting clocks, transients and feedback |
+| BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
 
 The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

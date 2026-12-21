@@ -60,6 +60,7 @@ export class StudioTabs<T extends string = string> extends LitElement {
         aria-selected=${i === selected} aria-controls="view" aria-description=${help} data-tip=${help}
         @click=${() => this.activate(id)} @keydown=${(e: KeyboardEvent) => this.keys(e, i)}>${label ?? id}</button>`,
       )}
+    <slot name="artwork"></slot>
     </nav>
     <div id="view" role="tabpanel" aria-labelledby=${'tab-' + selected} tabindex="0"><slot></slot></div>`
   }

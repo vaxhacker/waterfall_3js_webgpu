@@ -27,6 +27,7 @@ import './texture'
 import './bash'
 import './metal-studio'
 import './drone-studio'
+import './brin-studio'
 import './choir-studio'
 import './bells-studio'
 import './falls-studio'
@@ -49,9 +50,11 @@ import './tekher'
 import './rainmaker'
 import './sankyoku'
 import './carrier-studio'
+import './ditto'
 
 const elements = {
   lfo: literal`lfo-rack`,
+  ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   spectra: literal`spectra-scope`,
@@ -68,6 +71,7 @@ const elements = {
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
+  brin: literal`brin-studio`,
   choir: literal`choir-studio`,
   bells: literal`bells-studio`,
   falls: literal`falls-studio`,
@@ -93,7 +97,7 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    standalone: {type:Boolean}, showStrip:{state:true}, app: {},
+    sceneName: {}, standalone: {type:Boolean}, showStrip:{state:true}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     playing: { type: Boolean },
@@ -106,6 +110,7 @@ export class InstrumentView extends SettingsPanel {
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
+  declare sceneName?: string
   declare standalone?: boolean
   declare private showStrip?: boolean
   declare app: InstrumentId
@@ -158,6 +163,7 @@ export class InstrumentView extends SettingsPanel {
     const tag = elements[this.app]
     if (this.app === 'lfo') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
+    if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}

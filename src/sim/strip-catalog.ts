@@ -6,7 +6,7 @@ export const mixerBuses = [
   { id: 'Birds', name: 'Birds', sources: ['audioCalls', 'audioBirdsong', 'audioMacaw'] },
   { id: 'Crickets', name: 'Crickets', sources: ['audioCrickets'] },
   { id: 'Grains', name: 'Grains', sources: ['audioGrains'] },
-  { id: 'Drone', name: 'Drone', sources: ['audioPad'] },
+  { id: 'Drone', name: 'Drone', sources: ['audioPad', 'audioBrin'] },
   { id: 'Choir', name: 'Choir', sources: ['audioChoir'] },
   { id: 'Bells', name: 'Bells', sources: ['audioBells', 'audioHammer'] },
   { id: 'Metal', name: 'Metal', sources: ['audioNoise'] },
@@ -19,7 +19,7 @@ export const mixerBuses = [
   { id: 'Steel', name: 'Steel pan', sources: ['audioSteel'] },
   { id: 'Didgeridoo', name: 'Didgeridoo', sources: ['audioDidgeridoo'] },
   { id:'Spirit',name:'SP1R1TB0X',sources:['audioSpirit'] },
-  { id:'Tekher',name:'AW-TEKHER11',sources:['audioTekher'] },
+  { id:'Tekher',name:'BAD MATH',sources:['audioTekher'] },
   { id:'Rainmaker',name:'Rainmaker',sources:['audioRainmaker'] },
   { id: 'Sankyoku', name: 'Sankyoku', sources: ['audioSankyoku'] },
 ] as const

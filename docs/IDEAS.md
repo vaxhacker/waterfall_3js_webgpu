@@ -166,7 +166,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - I02 | Local | Didgeridoo. Use a mouth pad for vowel and breath, then shape a drone with rhythmic accents. [Local instrument](audio/DIDGERIDOO.md).
 - I03 | Local | Divine Moment of Truth. Bring the two-tone carrier into one window with detune, sweep, glide, stereo spread and overtone controls.
 - I04 | Local | Rainmaker. Tilt a rainstick so beads fall through pins. Shape the body, rattle and automatic rocking rate independently of weather.
-- I05 | Local | AW-TEKHER11. Follow interacting clocks and signal flow on a generative IDM patch. Change rhythm, feedback and transients while it plays.
+- I05 | Local | BAD MATH. Follow interacting clocks and signal flow on a generative IDM patch. Change rhythm, feedback and transients while it plays.
 - I06 | Local | SP1R1TB0X. Tune a drifting shortwave dial through generated static, whistles, interference and swells. No real radio or microphone required.
 - I07 | Local | Give Reverb an ’80s rack display. Place early reflections, see the decay and shape a plate, an outdoor space or a gated tail.
 - I08 | Requested | Give Chant a vocal instrument. Move vowels and register by ear and hear combinations change without a score editor.

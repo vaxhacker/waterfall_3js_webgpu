@@ -155,7 +155,9 @@ export class DesignerScreen extends LitElement {
         const canvas = this.renderRoot.querySelector('canvas')
         const ctx = canvas?.getContext('2d')
         if (!canvas || !ctx || !this.width || !this.height || document.hidden) return
-        const ratio = Math.min(2, Math.max(1.35, devicePixelRatio))
+        // Keep the survey marks on an integer raster in the full-size scope.
+        // The small launcher preview paints fewer pixels.
+        const ratio = this.width >= 460 ? 2 : Math.min(2, Math.max(1.5, devicePixelRatio))
         const w = Math.round(this.width * ratio),
           h = Math.round(this.height * ratio)
         if (canvas.width !== w || canvas.height !== h) {

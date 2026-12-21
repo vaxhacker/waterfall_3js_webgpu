@@ -1,9 +1,9 @@
-import { optionDiagram } from './option-diagram'
-import diagramStyles from './styles/option-diagram.css'
 import { html, LitElement, nothing } from 'lit'
 import type { RackEffect } from '../sim/effect-chains'
+import type { AppPreviewRenderer } from './app-preview'
 import { emit } from './events'
-import { foundation } from './foundation'
+import './face-picker'
+import { optionDiagram } from './option-diagram'
 import styles from './styles/rack-add.css'
 
 export const effectNames: Record<RackEffect, string> = {
@@ -14,22 +14,22 @@ export const effectNames: Record<RackEffect, string> = {
 }
 
 class RackAdd extends LitElement {
-  static override properties = { effects: { attribute: false }, channel: {} }
-  static override styles = [...foundation, diagramStyles, styles]
+  static override properties = { effects: { attribute: false }, channel: {}, preview: { attribute: false } }
+  static override styles = [styles]
   declare effects: readonly RackEffect[]
   declare channel: string
-  private choose(event: Event) {
-    const select = event.currentTarget as HTMLSelectElement
-    const effect = this.effects.find((key) => key === select.value)
-    select.value = ''
-    if (effect) emit(this, 'add-effect', effect)
+  declare preview: AppPreviewRenderer<RackEffect>
+
+  private choose(event: CustomEvent<RackEffect>) {
+    event.stopPropagation()
+    if (this.effects.includes(event.detail)) emit(this, 'add-effect', event.detail)
   }
+
   protected override render() {
     if (!this.effects.length) return nothing
-    return html`<select class="illustrated" aria-label=${'Add effect to ' + this.channel} @change=${this.choose}>
-      <option value="" disabled selected>＋ Add effect</option>
-      ${this.effects.map((key) => html`<option value=${key}>${optionDiagram(key,true)}${effectNames[key]}</option>`)}
-    </select>`
+    const options = this.effects.map(id => ({ id, label: effectNames[id], diagram: optionDiagram(id) }))
+    return html`<face-picker .label=${`Add effect to ${this.channel}`} placeholder="＋ Add effect"
+      .options=${options} .preview=${this.preview} @choose=${this.choose}></face-picker>`
   }
 }
 customElements.define('rack-add', RackAdd)

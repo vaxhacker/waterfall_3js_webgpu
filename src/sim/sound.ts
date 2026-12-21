@@ -5,6 +5,7 @@ import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import { playbackContext, playbackStats } from './audio-playback'
+import { watchPlayback } from './audio-lifecycle'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
@@ -22,6 +23,7 @@ export class FallsAudio {
   constructor(private readonly sample?: Listen, private readonly key?: KeyReader, private readonly edge?: EdgeReader) {}
   private revision = 0
   private starting = false
+  private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
@@ -88,7 +90,13 @@ export class FallsAudio {
     return this.state === 'running' ? this.studio?.glue : undefined
   }
 
+  private stopPlaybackWatch() {
+    this.stopWatching?.()
+    this.stopWatching = undefined
+  }
+
   holdFrame() {
+    this.stopPlaybackWatch()
     if (this.enabled) this.studio?.silence()
   }
 
@@ -102,6 +110,7 @@ export class FallsAudio {
     this.cancelRetire?.()
     this.cancelRetire = undefined
     if (this.studio?.ctx.state === 'closed') {
+      this.stopPlaybackWatch()
       this.studio.close()
       this.studio = undefined
     }
@@ -126,6 +135,7 @@ export class FallsAudio {
 
   mute() {
     this.revision++
+    this.stopPlaybackWatch()
     this.enabled = this.starting = false
     this.studio?.cancelTransition()
     this.studio?.silence()
@@ -133,7 +143,7 @@ export class FallsAudio {
     // Let the mute ramp finish even if the device clock stalls. Keep
     // capture attached. A quick unmute cancels this retirement.
     const studio = this.studio
-    if (studio) this.cancelRetire = atAudioTime(studio.ctx, studio.ctx.currentTime + 0.2, () => {
+    if (studio && studio.ctx.state !== 'closed') this.cancelRetire = atAudioTime(studio.ctx, studio.ctx.currentTime + 0.2, () => {
       this.cancelRetire = undefined
       studio.retire()
     })
@@ -162,8 +172,11 @@ export class FallsAudio {
     impact?: HammerBlow,
   ) {
     if (!this.studio || !this.enabled) return
-    if (paused) this.studio.silence()
-    else this.studio.update(flow, distance, design, sceneTime, area, mix, impact)
+    if (paused) return this.holdFrame()
+    if (this.studio.ctx.state === 'closed') return
+    this.stopWatching ??= watchPlayback(this.studio)
+    if (this.studio.ctx.state === 'running')
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact)
   }
 
   capture() {
@@ -186,6 +199,7 @@ export class FallsAudio {
 
   close() {
     this.revision++
+    this.stopPlaybackWatch()
     this.cancelRetire?.()
     this.cancelRetire = undefined
     this.studio?.close()

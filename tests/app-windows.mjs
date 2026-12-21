@@ -2,6 +2,7 @@ import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
+  ditto: 'ditto-editor',
   orbita:'clock-studio',
   textures:'texture-studio',
   designer:'waterfall-designer',
@@ -10,6 +11,7 @@ export const apps = {
   interface: 'interface-studio',
   metal: 'metal-studio',
   drone: 'drone-studio',
+  brin: 'brin-studio',
   choir: 'choir-studio',
   bells: 'bells-studio',
   falls: 'falls-studio',

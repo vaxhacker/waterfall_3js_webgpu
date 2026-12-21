@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict'
+
+async function renderBrin(page) {
+  const result = await page.evaluate(async () => {
+    const { audioNodes, voiceBuilders, createVoiceRack, defaults } = window.model
+    const rate = 24000
+    const ctx = new OfflineAudioContext(4, 69 * rate, rate)
+    const normal = { ...defaults, audioBrin: 67, audioRoot: 147 }
+    const merge = ctx.createChannelMerger(4)
+    merge.connect(ctx.destination)
+    const shared = voiceBuilders()
+    const oscillator = ctx.createOscillator.bind(ctx)
+    let attacks = 0
+    ctx.createOscillator = () => {
+      attacks++
+      return oscillator()
+    }
+    const link = (offset, builders, begin = 0, end = 69) => {
+      const gate = ctx.createGain()
+      gate.gain.value = 0
+      gate.gain.setValueAtTime(1, begin)
+      gate.gain.setValueAtTime(0, end)
+      const split = ctx.createChannelSplitter(2)
+      gate.connect(split)
+      for (let i = 0; i < 2; i++) split.connect(merge, i, i + offset)
+      return createVoiceRack(audioNodes(ctx), { Drone: gate }, builders)
+    }
+    const events = (rack) => rack.read('Brin').notes.map(note => [note.part, note.index, note.time])
+    const schedule = (rack, bpm, horizon) => {
+      const s = { ...normal, audioTempo: bpm }
+      rack.update(s, 0)
+      for (let now = ctx.currentTime; now < horizon; now += 0.1)
+        rack.schedule(s, now, Math.min(horizon, now + 0.22))
+    }
+    const reference = link(0, voiceBuilders())
+    reference.update(defaults, 0)
+    reference.schedule(defaults, 0, 69)
+    const idle = attacks
+    schedule(reference, 62, 69)
+    const expected = attacks
+
+    // Directly swap left and right sample streams after each handoff. No
+    // crossfade can hide a reset in this comparison with a single deck.
+    let section = link(2, shared, 0, 21.75)
+    schedule(section, 76, 22.25)
+    const joins = []
+    const first = ctx.suspend(21)
+    const rendering = ctx.startRendering()
+    await first
+    for (const [start, until, bpm] of [[21, 47, 62], [47, 68, 72]]) {
+      const old = section
+      section = link(2, shared, start + 0.75, until + 0.75)
+      const before = events(old)
+      schedule(section, bpm, until + 1.25)
+      joins.push({ before, after: events(section) })
+      const swapped = ctx.suspend(start + 1)
+      await ctx.resume()
+      await swapped
+      old.close()
+      const wait = ctx.suspend(until)
+      await ctx.resume()
+      await wait
+    }
+    const after = events(section)
+    const frame = section.read('Brin')
+    section.silence()
+    section.schedule(normal, ctx.currentTime, 99)
+    const quiet = !section.read('Brin')
+    section.close()
+    await ctx.resume()
+    const audio = await rendering
+    let difference = 0, peak = 0, silence = 0, stereo = 0, floor = Infinity
+    const left = audio.getChannelData(0), right = audio.getChannelData(1)
+    for (const ear of [0, 1]) {
+      const expected = audio.getChannelData(ear)
+      const actual = audio.getChannelData(ear + 2)
+      let window = 0
+      for (let i = 0; i < audio.length; i++) {
+        const sample = actual[i]
+        if (i < 67.9 * rate) difference = Math.max(difference, Math.abs(expected[i] - sample))
+        if (i >= 68.25 * rate) silence = Math.max(silence, Math.abs(sample))
+        peak = Math.max(peak, Math.abs(sample))
+        stereo = Math.max(stereo, Math.abs(left[i] - right[i]))
+        window = Math.max(window, Math.abs(sample))
+        if (i % rate === rate - 1) {
+          if (i > rate && i < 68 * rate) floor = Math.min(floor, window)
+          window = 0
+        }
+      }
+    }
+    return { frame, idle, expected, attacks, joins, after, quiet, difference, peak, floor, silence, stereo }
+  })
+  assert.equal(result.idle, 0)
+  assert.equal(result.attacks, result.expected * 2, 'the two joins must add no extra oscillators')
+  for (const { before, after } of result.joins) {
+    assert.ok(before.length >= 3)
+    assert.deepEqual(after, before)
+  }
+  assert.ok(result.after.some(([, index]) => index >= 7), 'the melody continued through both joins')
+  assert.ok(result.quiet && result.silence < 1e-6)
+  assert.ok(result.peak > 0.04 && result.peak < 0.5 && result.stereo > 0.01)
+  assert.ok(result.floor > 0.003, 'the overlapping phrases leave no dead seconds')
+  assert.ok(result.difference < 0.00001, 'phase and both channels survived both deck changes')
+  console.log('Brïn Éo · 69 s render', {
+    attacks: result.expected, peak: result.peak, minSecondPeak: result.floor, difference: result.difference,
+  })
+  return result.frame
+}
+
+export async function checkBrin(page) {
+  const frame = await renderBrin(page)
+  await checkCues(page)
+  await checkVoices(page)
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const original = page.viewportSize()
+  await page.setViewportSize({ width: 1200, height: 840 })
+  await page.evaluate(frame => {
+    const { defaults } = window.model
+    const el = document.createElement('sound-studio')
+    el.id = 'test-brin'
+    el.style.cssText = 'position:fixed;z-index:990;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto'
+    Object.assign(el, { track: 'Drone', settings: { ...defaults, audioRoot: 147, audioPad: 22 }, reads: 0,
+      enabled: false, paused: true, pins: [], events: [], changes: [],
+      audio: { readVoice(id) { if (id === 'Brin') { el.reads++; return frame } } },
+    })
+    el.addEventListener('tune', ({ detail }) => {
+      el.changes.push(detail)
+      el.settings = { ...el.settings, ...detail }
+    })
+    for (const type of ['pin-setting','map-lfo','instrument-note','get-audio','toggle-audio']) {
+      el.addEventListener(type, ({detail}) => el.events.push([type, detail]))
+    }
+    document.body.append(el)
+  }, frame)
+  const host = page.locator('#test-brin')
+  const device = host.locator('brin-studio')
+  const button = name => host.getByRole('button', { name, exact: true })
+  const value = key => host.evaluate((el, key) => el.settings[key], key)
+  const preset = device.getByRole('combobox', { name: 'Brïn Éo preset' })
+  const reads = () => host.evaluate(el => el.reads)
+  const idle = async () => {
+    await page.waitForTimeout(170)
+    const count = await reads()
+    await page.waitForTimeout(230)
+    assert.equal(await reads(), count)
+  }
+  try {
+    assert.ok(await host.locator('drone-studio').isVisible())
+    await button('Brïn Éo').click()
+    assert.ok(await device.isVisible())
+    assert.equal(await host.evaluate(el => el.changes.length), 0)
+    assert.equal(await device.locator('.status').innerText(), 'Audio off or paused')
+    for (const width of [900, 812, 650, 390, 280, 245]) {
+      const fit = await host.evaluate(async (el, width) => {
+        const { palette, updateWindowStyle } = window.model
+        const theme = width === 812 ? 'Windows 95' : 'Polar'
+        updateWindowStyle(el.style, { ...el.settings, ...palette(theme), theme })
+        el.style.width = width + 'px'
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        return el.scrollWidth <= el.clientWidth + 1
+      }, width)
+      assert.ok(fit, 'Brïn Éo width ' + width)
+    }
+    await host.evaluate(el => { el.style.width = '900px' })
+    await preset.selectOption('Orchard')
+    assert.equal(await value('audioBrin'), 0)
+    assert.equal(await value('audioPad'), 22)
+    const volume = device.getByRole('slider', { name: 'Level', exact: true })
+    await volume.press('End')
+    assert.equal(await value('audioBrin'), 100)
+    await preset.selectOption('Blue threads')
+    assert.equal(await value('audioBrin'), 100)
+    await device.locator('.phrase.Felt').getByRole('slider', { name: 'Cycle' }).press('ArrowRight')
+    assert.equal(await value('audioBrinFeltCycle'), 44)
+    assert.equal(await preset.inputValue(), '')
+    await device.getByRole('combobox', { name: 'Scale' }).selectOption('2')
+    assert.equal(await value('audioBrinScale'), 2)
+    await button('Pin Level').click()
+    await button('Unpin Level').click()
+    await button('LFO C · Drift').click()
+    await button('Sidechain · Tail').click()
+    assert.deepEqual(await host.evaluate(el => el.events), [
+      ['map-lfo', { key: 'audioBrinDrift', bit: 4 }],
+      ['map-lfo', { key: 'audioBrinTail', bit: 16 }],
+    ])
+    assert.equal(await reads(), 0)
+    assert.ok(await host.evaluate(el => el.changes.every(s => Object.keys(s).every(k => k.startsWith('audioBrin')))))
+    await preset.selectOption('Blue threads')
+    await host.evaluate(el => { el.enabled = true; el.paused = false })
+    await device.locator('.beat.held').first().waitFor({ state: 'visible' })
+    await device.screenshot({ path: ".cache/brin-playing.png" })
+    assert.equal(await device.locator('.playhead:visible').count(), 3)
+    assert.equal(await device.locator('.pitch').evaluateAll(nodes => nodes.every(node => /\d/.test(node.textContent))), true)
+    await button('Strata').click()
+    await idle()
+    await host.evaluate(el => el.inspect('audioBrinBows'))
+    await device.waitFor({ state: 'visible' })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await idle()
+    assert.equal(await device.locator('.beat.held').count(), 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await host.evaluate(el => { el.settings = { ...el.settings, audioMixDroneMute: 1 } })
+    await idle()
+    assert.equal(await device.locator('.status').innerText(), 'Drone muted')
+    await host.evaluate(el => el.inspect('audioPad'))
+    assert.ok(await host.locator('drone-studio').isVisible())
+  } finally {
+    await host.evaluate(el => el.remove())
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+    if (original) await page.setViewportSize(original)
+  }
+}
+
+// Use the public scene transition API for the common note. The longer
+// sample comparison above checks the two channels and all later attacks.
+async function checkCues(page) {
+  const result = await page.evaluate(async () => {
+    const { SoundMixer, presets, preset } = window.model
+    const scenes = ['A Slower Signal', 'Brïn Éo', 'Fields of Perihelion'].map(name =>
+      preset(presets.findIndex(p => p.name === name)))
+    const ctx = new OfflineAudioContext(2, 7 * 24000, 24000)
+    const score = new SoundMixer(ctx)
+    const bow = () => score.readVoice('Brin')?.notes.find(note => note.part === 'Bows')
+    const [a, b, c] = scenes
+    score.update(12, 4, a, 0)
+    await score.ready
+    const start = ctx.suspend(2)
+    const rendering = ctx.startRendering()
+    await start
+    const held = [bow()]
+    score.transition(a, { mode: 'Soft morph', progress: 0.75, target: b, complete: false })
+    score.update(12, 4, b, 2)
+    held.push(bow())
+    await score.ready
+    const finish = ctx.suspend(3)
+    await ctx.resume()
+    await finish
+    score.transition(a, { mode: 'Soft morph', progress: 1, target: b, complete: true })
+    score.update(12, 4, b, 3)
+    const cut = ctx.suspend(5)
+    await ctx.resume()
+    await cut
+    held.push(bow())
+    score.jump(b, c)
+    score.update(12, 4, c, 5)
+    held.push(bow())
+    await score.ready
+    await ctx.resume()
+    const audio = await rendering
+    held.push(bow())
+    const samples = audio.getChannelData(0)
+    score.close()
+    return { held, finite: samples.every(Number.isFinite), audible: samples.some(v => Math.abs(v) > 0.005) }
+  })
+  assert.ok(result.finite && result.audible)
+  assert.equal(result.held[0].index, 0)
+  assert.equal(result.held[0].pitch, 73.5)
+  for (const bow of result.held) assert.deepEqual(bow, result.held[0])
+}
+
+async function checkVoices(page) {
+  const checks = await page.evaluate(async () => {
+    const { defaults, audioNodes, createVoiceRack } = window.model
+    const programs = [
+      { audioBrinBows: 0, audioBrinGlass: 0 }, { audioBrinFelt: 0, audioBrinGlass: 0 },
+      { audioBrinBows: 0, audioBrinFelt: 0 }, { audioBrinWidth: 0 },
+      { audioBrinBows: 100, audioBrinFelt: 100, audioBrinGlass: 100, audioBrinTail: 48,
+        audioBrinLight: 100, audioBrinWidth: 100, audioBrinBowsCycle: 16, audioBrinFeltCycle: 17,
+        audioBrinGlassCycle: 15, audioRoot: 330, audioBrinScale: 3 },
+    ]
+    const checks = []
+    for (const [i, patch] of programs.entries()) {
+      const rate = i % 2 ? 44100 : 48000
+      const seconds = i === 4 ? 38 : 8
+      const ctx = new OfflineAudioContext(2, seconds * rate, rate)
+      const rack = createVoiceRack(audioNodes(ctx), { Drone: ctx.destination })
+      const s = { ...defaults, audioBrin: 100, ...patch }
+      rack.update(s, 0)
+      rack.schedule(s, 0, seconds)
+      const audio = await ctx.startRendering()
+      const a = audio.getChannelData(0)
+      const b = audio.getChannelData(1)
+      let peak = 0, stereo = 0
+      for (let j = 0; j < a.length; j++) {
+        peak = Math.max(peak, Math.abs(a[j]), Math.abs(b[j]))
+        stereo = Math.max(stereo, Math.abs(a[j] - b[j]))
+      }
+      checks.push({ peak, stereo })
+      rack.close()
+    }
+    return checks
+  })
+  for (const { peak } of checks) assert.ok(peak > 0.01 && peak < 0.65)
+  assert.equal(checks[3].stereo, 0)
+  assert.ok(checks[4].stereo > 0.02)
+  console.log('Brïn Éo · isolated Felt, Bows, Glass, mono and dense peaks', checks.map(c => c.peak))
+}

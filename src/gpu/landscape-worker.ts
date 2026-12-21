@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans } from './field'
 import type { LandscapeData } from './preparation'
@@ -52,7 +52,7 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings, miniature })
+      worker.postMessage({ id, settings: materializeFrame(settings), miniature })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition.
       const timeout = setTimeout(() => this.fail(), 3000)

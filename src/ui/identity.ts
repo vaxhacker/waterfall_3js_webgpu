@@ -40,7 +40,11 @@ export class CompanyCredits extends LitElement {
       <dl>
         ${staff.map(([name, role]) => html`<dt>${name}</dt><dd>${role}</dd>`)}
       </dl>
-      <small>Every drop inspected individually.</small>`
+      <small>Every drop inspected individually.</small>
+      <aside aria-label="Software licenses">
+        <a href="./LICENSE.txt" target="_blank" rel="noopener">WaterfallSim · AGPL v3</a>
+        <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">Three.js, Lit and asset licenses</a>
+      </aside>`
   }
 }
 customElements.define('company-credits', CompanyCredits)

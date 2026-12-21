@@ -118,7 +118,7 @@ footer .selector select {
 .diagram {
   display: block;
   flex: none;
-  width: 58px;
+  width: 64px;
   color: #79ebf5;
   pointer-events: none;
   border-radius: 3px;
@@ -194,8 +194,10 @@ footer .selector > .diagram {
     display: none;
   }
   .selector select::picker(select) {
-    min-width: min(100vw - 8px, 198px);
-    max-height: min(75dvh, 455px);
+    /* Use the select's implicit anchor. Align to the near edge unless the
+     list would be off screen. The browser flips it up or across as needed. */
+    min-width: min(100vw - 8px, max(anchor-size(width), 212px));
+    max-height: min(54dvh, 380px);
     margin-block: 3px;
     border: 1px solid #608ba3;
     border-radius: 6px;
@@ -208,7 +210,7 @@ footer .selector > .diagram {
   .selector option:not([hidden]) {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     padding: 4px;
     border-radius: 3px;
     font:
@@ -216,7 +218,7 @@ footer .selector > .diagram {
       sans-serif;
     background: transparent;
     cursor: pointer;
-    color: #cfe5ef;
+    color: #e0f0f7;
     border-bottom: 1px solid #7391a62b;
   }
   .selector option:disabled {
@@ -243,41 +245,4 @@ footer .selector > .diagram {
 .selector select:open {
   outline: 1px solid var(--trim);
   outline-offset: -1px;
-}
-/* A picker must leave the preview visible. On a phone, attach the
- * native list below the scope. The browser can still flip it to fit. */
-@container (width < 610px) {
-  designer-screen {
-    anchor-name: --sheet-view;
-  }
-  header .selector select::picker(select) {
-    position-anchor: --sheet-view;
-    position-area: bottom center;
-    justify-self: center;
-    width: min(100cqi - 18px, 300px);
-    max-height: min(42dvh, 308px);
-  }
-}
-@container (610px <= width < 770px) {
-  header {
-    anchor-name: --program-strip;
-  }
-  header .selector select::picker(select) {
-    position-anchor: --program-strip;
-    position-area: bottom center;
-    justify-self: start;
-  }
-  header .selector:nth-of-type(n + 3) select::picker(select) {
-    justify-self: end;
-  }
-}
-@container (width >= 770px) {
-  header .selector:nth-of-type(2) select::picker(select) {
-    position-area: bottom left;
-    justify-self: end;
-  }
-  header .selector:nth-of-type(3) select::picker(select) {
-    position-area: bottom right;
-    justify-self: start;
-  }
 }

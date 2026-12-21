@@ -11,6 +11,7 @@ import { wildlife } from './wildlife'
 import { steelPan } from './steel-pan-design'
 import { rainmaker } from './rainmaker-design'
 import { sankyoku } from './sankyoku-design'
+import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { spirit } from './spirit-design'
 import { didgeridoo } from './didgeridoo-design'
@@ -44,6 +45,7 @@ export const audioDefaults = {
   ...tekher.defaults,
   ...rainmaker.defaults,
   ...sankyoku.defaults,
+  ...brin.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -111,6 +113,7 @@ export const audioControls = {
   ...tekher.controls,
   ...rainmaker.controls,
   ...sankyoku.controls,
+  ...brin.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -177,6 +180,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...tekher.advice,
   ...rainmaker.advice,
   ...sankyoku.advice,
+  ...brin.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,

@@ -3,7 +3,7 @@ import { riverAt, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
 import { dyeCurrent, type DyeCurrent } from './dye-current'
 import { fallTime, LIP } from './nappe'
-import type { Settings } from './settings'
+import { draftFrame, type Settings } from './settings'
 import type { Terrain } from './terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,
@@ -160,7 +160,7 @@ export class DyeFlow {
       return false
     if (replace) this.wash()
     this.started = true
-    const source = s.dyeHold ? { ...s, dyeHold: false } : s
+    const source = s.dyeHold ? Object.assign(draftFrame(s), { dyeHold: false }) : s
     const clock = new CascadeTransit()
     const flight = fallTime(source)
     const flow = riverFlow(source)

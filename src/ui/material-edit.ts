@@ -7,7 +7,7 @@ import type { ColorPoint } from './color-plane'
 import { icon } from './icons'
 import './color-plane'
 import './settings-details'
-import './wax-crayons'
+import './color-swatches'
 import styles from './styles/material-edit.css'
 
 /** Probe restores its pinned reading. The studio resets this material to
@@ -45,7 +45,7 @@ export class MaterialEdit extends SettingsPanel {
     const modified = keys.some(k => authored[k] !== saved[k])
     const reset = original ? 'Restore' : 'Reset'
     const description = original ? 'Restore the material as it was when you picked this point.'
-      : 'Clear crayon color, brightness, saturation and hue on ' + name + ' only.'
+      : 'Clear color, brightness, saturation and hue on ' + name + ' only.'
     const hex = crayonHex(s, z)
     return html`
     <header>
@@ -56,14 +56,14 @@ export class MaterialEdit extends SettingsPanel {
         ${icon('reset', 14)} ${reset}
       </button>
     </header>
-    ${this.full ? html`<wax-crayons .subject=${name} .color=${s[pressure] ? hex : ''}
-      @choose-crayon=${(e: CustomEvent<string>) => this.paint(e.detail)}></wax-crayons>` : nothing}
+    ${this.full ? html`<color-swatches .subject=${name} .color=${s[pressure] ? hex : ''}
+      @choose-color=${(e: CustomEvent<string>) => this.paint(e.detail)}></color-swatches>` : nothing}
     <div class=${this.full ? 'paint' : 'compact'}>
       <div class="dials">
-        ${this.full ? this.slider(pressure, 'Crayon strength') : html`<div class="quick">
-          <input type="color" aria-label=${name + ' crayon'} .value=${hex}
+        ${this.full ? this.slider(pressure, 'Color strength') : html`<div class="quick">
+          <input type="color" aria-label=${name + ' swatch'} .value=${hex}
             @input=${(e: Event) => this.paint((e.currentTarget as HTMLInputElement).value)}>
-          ${this.slider(pressure, 'Crayon strength')}
+          ${this.slider(pressure, 'Color strength')}
         </div>`}
         ${this.slider(brightness, 'Brightness')}
         ${this.slider(saturation, 'Saturation')}
@@ -72,12 +72,12 @@ export class MaterialEdit extends SettingsPanel {
       ${this.full ? html`<color-plane .subject=${name} .hue=${s[h]} .saturation=${s[sat]} .lightness=${s[l]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.paint(e.detail)}></color-plane>` : nothing}
     </div>
-    ${this.full ? html`<settings-details heading="Crayon channels">
+    ${this.full ? html`<settings-details heading="Color channels">
       <div class="channels" @tune=${(e: CustomEvent<Partial<Settings>>) => {
         e.stopPropagation()
         this.tune({ ...e.detail, ...firstStroke(authored, z) })
       }}>
-        ${this.slider(h, 'Crayon hue')}${this.slider(sat, 'Crayon saturation')}${this.slider(l, 'Crayon lightness')}
+        ${this.slider(h, 'Color hue')}${this.slider(sat, 'Color saturation')}${this.slider(l, 'Color lightness')}
       </div>
     </settings-details>` : nothing}`
   }

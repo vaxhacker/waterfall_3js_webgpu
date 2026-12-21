@@ -59,7 +59,7 @@ const detailNotes: Record<string, string> = {
   'Pigment colors': 'Mix three pigments by hue, saturation and lightness. Use the eyedropper to match a sample from the scene.',
   'Palette colors': 'Use the current K0LORS palette to set the three dye pigments.',
   'Band shape': 'Move or narrow the selected hue band. Adjust its edge and strength without changing other bands.',
-  'Crayon channels': 'Fine-tune or animate the three color channels on the selected material.',
+  'Color channels': 'Fine-tune or animate the three color channels on the selected material.',
   'Tint channels': 'Fine-tune or animate the channels of this tint.',
   'Stop channels & mapping': 'Adjust the selected color and position, then choose how light or surface properties drive the gradient.',
   'Branching vines & roots': 'Grow forks toward damp rock or masonry. Change the balance of winding roots, leafy tips and blossoms, then let new growth play notes.',

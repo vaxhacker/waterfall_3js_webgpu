@@ -259,7 +259,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   blockSize:
     'Set the width of world-space blocks on the rock surface. Plants and collision surfaces stay in place.',
   glassOpacity: 'Reduce opacity to see more of the scene through the panels.',
-  glassBlur: 'Soften the scene behind the panels. Less blur may improve scrolling.',
+  glassBlur: 'Soften the scene behind the panels. Set to 0 to skip backdrop filtering when working with several windows.',
   glassTint: 'Rotate the panel background color around the spectrum.',
   accentHue: 'Choose the highlight color for active controls.',
   glassSaturation: 'Increase the intensity of the panel tint.',

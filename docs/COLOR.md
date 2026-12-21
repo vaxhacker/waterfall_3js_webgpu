@@ -1,11 +1,14 @@
-# Color
+# K0LORS
 
-**G** opens Color beside the mixer. Start in **Hidden Sanctuary**, drag the window clear of the waterfall, then try a palette just on the moving water.
+Open **Apps → K0LORS** or press **G**. Start in **Hidden Sanctuary** and move the window clear of the waterfall.
 
-1. In **Zones**, choose **Palette → Water**. Bring the **Pool** fader down to 30% and leave **Falls** and **Spray** at 100%.
-2. In **Palette**, load **Rose ice**. The first color edit raises a silent palette to 70% unless you routed that level to a signal.
-3. Choose **Speed** as the palette source. Under **Mask**, set the maximum speed near 15 m/s. Try **Show mask**. Amber marks the selection. The surface and falling water can take different colors from the same gradient.
-4. Turn the preview off. Hold **Original** to see the source image. Release to compare. **Bypass** keeps the comparison on while you work. **Reset Color** resets bands, zones, mask and palette. Use **Undo** before another grade edit to bring them back.
+![Editing the falling sheet without recoloring the bank](studio/kolors.webp)
+
+1. In **Materials**, choose **Waterfall**. Hold **Locate** to identify the falling water and release to see the scene again.
+2. Pick a swatch or drag in the color plane. Adjust **Color strength**, then **Brightness**. Use **Reset** to clear just this material.
+3. For a scene-wide change, try **Color EQ**, **Palette** or **Tone**. **Shared grade** blends those adjustments with the scene. **Tints** and **Materials** stay independent.
+
+Press **P** to [inspect a particular point](PROBE.md). The scene determines which material is at that point. A material edit affects other visible pixels of the same kind. To move a splash of color with the water, [release dye](DYE.md).
 
 ## Keep texture in bright spray
 
@@ -77,53 +80,15 @@ The **Palette** meter shows scene light from dark to bright, or the hue distribu
 
 ![Four color treatments on the same waterfall, with blue bands, copper highlights, three moving ranges and a two-color screen](media/paint-cycle.webp)
 
-Open **Color → Palette → Color cycling**. Start with **Delta**. The light and dark ends of the palette stay in place while the blue middle range moves across the pool. The strip shows the active inks even when another window covers the fall.
+Open **K0LORS → Palette → Color cycling**. Start with **Delta**. The light and dark ends of the palette stay in place while the blue middle range moves across the pool. The strip shows the active inks even when another window covers the fall.
 
 1. Set **Inks** to 16. Each pixel now falls into one of 16 positions along the gradient. **Indexed mix** fades between this print and the smooth gradient. **Palette mix** blends both with the scene.
 2. Set the ends of **Range A** around the blues. A positive rate advances the inks, a negative rate reverses them. Switch on **Pendulum** for a smooth return. Align the two ends to stop a range.
 3. Open **Range B** over the highlights and turn it slowly in reverse. With **Rates in beats** on, a rate of 0.125 makes one turn in eight beats. To scratch the colors by hand, set the rate to zero and move the phase.
 4. Turn **Step fade** down for a hard register change. Raise **Dither** for a smoother transition. Try **Bayer**, **Checker**, **Hatch** and **Stipple** at two or three pixels per dot.
-5. In **Zones**, choose **Palette** and press **Water**. The sky, rock and vegetation keep their original colors. Use **Mask** to confine the print to fast water. **Smooth** takes out the indexed screen.
+5. Lower **Palette mix** to blend the gradient with the original colors.
 
 The [Deluxe Paint IV manual](https://amigaland.de/wp-content/uploads/2024/09/Deluxe-Paint-4-AGA-Manual-ENG.pdf#page=100) was a reference for range cycling. Here the indices come from the rendered surface. Scrolling the palette does not move geometry or retime the simulation. [Reverse Label](REVERSE-LABEL.md) uses that separation to follow the drums.
-
-## Choose where color lands
-
-The little ring beside a compatible master control shows seven material levels. It starts at the top with sky, then moves clockwise through stone, plants, the pool and river, waterfall, spray and props. A dim arc receives less of the effect. Click the ring or press Enter to open its faders.
-
-**Zones** mixes seven materials. The faders switch between **All color**, **EQ** and **Palette**. Pick a material to trim hue, saturation and brightness directly. **All color** scales the entire chain on that material. The other two sends scale just the corresponding stage. For example, a palette at 80%, a sky palette send at 50% and a sky blend at 50% yield a 20% contribution before the master level and masks.
-
-**Water** selects the pool and river, waterfall and spray. **Land** selects stone and plants. **Only here** isolates the selected material for the current fader bank. **Show zone** checks one material. **Show mask** checks the current selection. Overlapping layers blend naturally. Transparent water can still reveal a graded stone below it. Reflections take the grade of the surface reflecting the light. For example, coloring a flame in Props keeps its reflection on the Pool send.
-
-**Copy** saves the seven current percentages until you close the Color window. **Paste** can transfer them between All color, EQ, Palette and any effect. The master, modulator settings and hue offsets stay in place. Solo a material, switch to another and press its solo button again to restore the mix you started with.
-
-**Mask** intersects height, wetness and motion. A material must meet all three limits. Drag the nearer edge in a graph to set a limit. Hold Shift to move the whole interval or Alt to adjust feather. Each feather fades outside its interval. **Invert** flips that combined mask. Water sits near 0 m in the pool, the brink near 6.5 m and the sky at the top of the scale. Wetness follows local material cues. Speed uses particle and body motion, the current and waves on the pool, and flight along the falling sheet. The leaf signal uses the velocity of wind sway and flutter. Macaws use forward flight, climb and banking path without wing beats. A stationary wall is still and the empty sky is dry. Treat speed as a local estimate.
-
-**Tints** exposes the original scene colors and tonal adjustments. Use the transfer buttons to center an EQ band on a tint, color a palette stop from a tint, or send a stop back to a tint. Tints stay in place during Original, Bypass and Reset Color.
-
-## Put an effect on a material
-
-![The same waterfall untreated, with a Julia pattern on water, with a different sky and with a second world through the pool](media/zones.webp)
-
-Read the examples left to right. The stone banks keep their original color in each treatment. The pool reflects the surrounding light even with a second picture visible below its surface.
-
-1. In **Color → Effects**, choose **Julia mix**. Raise its main control, then choose **Water**. Leave **Falls** at 100%, set **Pool** to 30% and bring **Spray** down to zero. The pattern stays in the falling water, appears faintly in the pool and leaves the airborne mist alone.
-2. Use **Copy**, choose **Fractal refraction** and press **Paste** to give the two controls matching levels. Try the same with **Orbit light**. **Only** isolates a material and **Reset** restores that effect's levels.
-3. For a second world, open **A/B mix → Settings → Blend**. Choose **Through water**. Pull the fader toward B. The first scene owns the camera and receives drops and pours. Refraction follows the live normals. Water depth, foam and the angle of view affect how much of B gets through.
-4. Switch to **Material zones**. Choose **None** and bring up **Sky**. The sky is now the window into B. Bring up **Follow Color mask** under **Light & refraction** to limit the effect by the mask. Choose **Keep mix**, then **Copy URL** to send both worlds.
-
-A small stack beside compatible controls leads to their material levels. Set the ordinary slider to choose the maximum. Each material gets a percentage of that maximum. A bloom source can still spill light across a boundary. Color and lighting edits keep one gravity field and one set of contacts per simulation.
-
-## Shape an effect by motion
-
-![Same camera, clockwise from upper left. Unedited waterfall, a Julia lens across the whole frame, a band along the shoreline, and fast moving water](media/speed-masks.webp)
-
-1. Open **Color → Effects**. Choose **Julia mix** and raise it to about 0.5. Leave the material sliders at 100%.
-2. Choose **Mask → Fast water**, then return to **Effects** and bring **Follow Color mask** up to 100%. Rock and the still pool drop out. Raise **Minimum** under **Speed** to move the lower edge of the selection down the waterfall.
-3. Choose **Near the pool** to wrap the same treatment around the waterline. Use the **Water** button in Effects to exclude the rocks. Increase the height feather for a softer edge.
-4. Choose **Bloom** and set its own mask to 35%. The strongest bloom now starts near the waterline. Light can still spill over its edge.
-
-Each effect stores its own mask level. They share the three ranges. **Show mask** previews the underlying ranges and Color sends. The additional per-effect levels take effect on the finished image.
 
 ## Perform and save
 

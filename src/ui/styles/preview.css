@@ -77,6 +77,14 @@ p {
   margin: 0;
   text-wrap: pretty;
 }
+.scene-comment {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
 dl {
   margin: 24px 0;
   display: grid;

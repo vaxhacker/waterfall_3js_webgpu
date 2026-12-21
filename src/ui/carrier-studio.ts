@@ -151,7 +151,7 @@ export class CarrierStudio extends InstrumentPanel {
         <preset-picker instant compact subject="Carrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
       </header>
       <div class="console">
-        <carrier-scope .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>
+        <carrier-scope .root=${this.settings.audioRoot} .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>
         <div class="bank tuning">
           ${inlay}
           <h4>Tuning</h4>

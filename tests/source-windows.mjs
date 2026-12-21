@@ -56,6 +56,7 @@ export async function checkSourceWindows(page) {
     ['birds', 'Birds', 'audioBirdsong'],
     ['crickets', 'Crickets', 'audioCrickets'],
     ['drone', 'Drone', 'audioPad'],
+    ['brin', 'Drone', 'audioBrin'],
     ['choir', 'Choir', 'audioChoir'],
     ['bells', 'Bells', 'audioBells'],
     ['metal', 'Metal', 'audioNoise'],

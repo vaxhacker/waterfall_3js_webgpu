@@ -1,3 +1,4 @@
+import { addEffect } from './rack-ui.mjs'
 import { strict as assert } from 'node:assert'
 
 // Exercise production handoffs with the full application tree. The shell
@@ -40,7 +41,7 @@ export async function checkInputWindow(app, page) {
   await input.getByRole('button',{ name:/^Mixer · Playback/ }).click()
   await mixer.locator('mix-strip[track="Master"] .owner').click()
   const glue = mixer.locator('rack-device[data-device="Glue"]')
-  if (!await glue.count()) await mixer.locator('rack-add select').selectOption('Glue')
+  if (!await glue.count()) await addEffect(mixer, 'Glue')
   await glue.scrollIntoViewIfNeeded()
   await button(mixer,'Open Input ↗').click()
   await app.locator('studio-window#input[front]').waitFor()

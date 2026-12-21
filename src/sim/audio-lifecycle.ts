@@ -1,0 +1,93 @@
+import { atAudioTime } from './audio-timing'
+import type { SoundMixer } from './sound-morph'
+
+/** Only an already enabled, playing output owns this listener. Never call
+ * FallsAudio.resume here. It can create a graph and change the mute switch. */
+export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'schedule' | 'retire'>) {
+  const { ctx } = studio
+  const listeners = new AbortController()
+  const { signal } = listeners
+  let away = false
+  let pending = false
+  let attempted = -1
+  let lastClock = ctx.currentTime
+  let unchanged = 0
+  let cancelRefill: (() => void) | undefined
+
+  const visible = () => !signal.aborted && !away && !document.hidden
+  async function recover(stalled: boolean) {
+    if (pending || !visible() || attempted === ctx.currentTime) return
+    attempted = ctx.currentTime
+    pending = true
+    try {
+      // A running context ignores resume(). Cycle it only after repeated
+      // evidence of a stopped audio clock, never from a silent signal.
+      if (stalled) await ctx.suspend()
+      if (visible() && ctx.state !== 'closed') await ctx.resume()
+    } catch {
+      // The browser can require another user gesture. Leave the ordinary
+      // Resume control available instead of retrying every display frame.
+    } finally {
+      pending = false
+    }
+  }
+  function checkClock() {
+    if (!visible() || ctx.state !== 'running') return
+    const now = ctx.currentTime
+    if (now !== lastClock) {
+      lastClock = now
+      unchanged = 0
+    } else if (++unchanged === 2) void recover(true)
+  }
+  const check = window.setInterval(checkClock, 2000)
+  function stop() {
+    listeners.abort()
+    clearInterval(check)
+    cancelRefill?.()
+    cancelRefill = undefined
+  }
+
+  function sync() {
+    cancelRefill?.()
+    cancelRefill = undefined
+    unchanged = 0
+    if (signal.aborted) return
+    if (ctx.state === 'closed') {
+      stop()
+      studio.retire()
+      return
+    }
+    if (away) return
+    if (ctx.state !== 'running') {
+      void recover(false)
+      return
+    }
+    studio.schedule(ctx.currentTime)
+    // Hidden pages can have their 40 ms timers clamped to a second.
+    // A single silent marker on the audio clock refills both decks inside
+    // the 220 ms horizon. It cannot tick while audio itself is suspended.
+    if (document.hidden) cancelRefill = atAudioTime(ctx, ctx.currentTime + 0.1, sync)
+  }
+  function leave() {
+    away = true
+    sync()
+  }
+  function wake() {
+    if (!pending && visible() && ctx.state !== 'running') attempted = -1
+    sync()
+  }
+  function restore() {
+    away = false
+    wake()
+  }
+  ctx.addEventListener('statechange', sync, { signal })
+  ctx.addEventListener('sinkchange', wake, { signal })
+  document.addEventListener('visibilitychange', wake, { signal })
+  document.addEventListener('freeze', leave, { signal })
+  document.addEventListener('resume', restore, { signal })
+  window.addEventListener('pagehide', leave, { signal })
+  window.addEventListener('pageshow', restore, { signal })
+  window.addEventListener('focus', wake, { signal })
+  sync()
+  return stop
+}

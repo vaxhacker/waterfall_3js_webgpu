@@ -97,8 +97,8 @@ export async function profileColor(page) {
   await section('Tone')
   await edit('Middle gray step', 'ArrowUp', desk.getByRole('slider', { name: 'Curve point · Middle gray' }))
   await section('Materials')
-  await edit('Crayon field drag', 'move', desk.locator('color-plane .field'))
-  await edit('Waterfall fader', 'slider', desk.getByRole('slider', { name: 'Crayon strength', exact: true }))
+  await edit('Color field drag', 'move', desk.locator('color-plane .field'))
+  await edit('Waterfall fader', 'slider', desk.getByRole('slider', { name: 'Color strength', exact: true }))
   await section('Tints')
   await edit('Tint field drag', 'move', desk.locator('color-plane .field'))
   await desk.evaluate((el) => {

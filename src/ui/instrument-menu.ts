@@ -11,6 +11,7 @@ import { icon } from './icons'
 import { appBus, appIcon, sceneActivity, sourceStatus } from './app-activity'
 import { menuMeter, MenuMeters, type MenuAudio } from './menu-meters'
 import type { Settings } from '../sim/settings'
+import { anySolo } from '../sim/mixer'
 import meterStyles from './styles/menu-meters.css'
 import styles from './styles/instrument-menu.css'
 
@@ -69,9 +70,11 @@ export class InstrumentMenu extends LitElement {
     if (!before || !this.settings) return true
     // A changing level belongs to the small meter. Keep the search cursor
     // and the faceplate untouched when the set of enabled apps is stable.
+    const previousSolo = anySolo(before)
+    const nextSolo = anySolo(this.settings)
     return this.results.ids.some(id => {
       const bus = appBus(id)
-      return bus ? sourceStatus(before, bus) !== sourceStatus(this.settings, bus)
+      return bus ? sourceStatus(before, bus, previousSolo) !== sourceStatus(this.settings, bus, nextSolo)
         : sceneActivity(id, before) !== sceneActivity(id, this.settings)
     })
   }

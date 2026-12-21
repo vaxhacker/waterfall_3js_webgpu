@@ -261,6 +261,21 @@ export async function checkDesigner(page) {
       [257, 620],
     ]) {
       await page.setViewportSize({ width, height })
+      if (graphical) {
+        await host.evaluate((el) => (el.scrollTop = 0))
+        for (const field of [shape, preset('Ribbons')]) {
+          const changes = await writes()
+          await field.click()
+          const box = await field.boundingBox()
+          const list = await field.locator('option:not([hidden])').first().boundingBox()
+          const gap = list.y - (box.y + box.height)
+          const edge = Math.min(Math.abs(list.x - box.x), Math.abs(list.x + list.width - box.x - box.width))
+          assert.ok(edge <= 6 && gap >= 0 && gap <= 10, `menu attached at ${width}: ${edge}, ${gap}`)
+          assert.ok(list.x >= 0 && list.x + list.width <= width, `in bounds at ${width}`)
+          await page.keyboard.press('Escape')
+          assert.equal(await writes(), changes)
+        }
+      }
       const sizes = await host.evaluate(async (el) => {
         const sizes = []
         for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {

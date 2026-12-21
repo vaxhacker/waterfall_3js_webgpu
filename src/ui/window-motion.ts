@@ -55,8 +55,12 @@ export class WindowMotion implements ReactiveController {
     const host = this.panel
     if (!host) return
     const space = 8
-    host.style.left = Math.max(space, Math.min(x, innerWidth - host.offsetWidth - space)) + 'px'
-    host.style.top = Math.max(space, Math.min(y, innerHeight - host.offsetHeight - space)) + 'px'
+    // Read both dimensions before writing either coordinate. Reading
+    // height after changing left forces a second layout during a drag.
+    const right = innerWidth - host.offsetWidth - space
+    const bottom = innerHeight - host.offsetHeight - space
+    host.style.left = Math.max(space, Math.min(x, right)) + 'px'
+    host.style.top = Math.max(space, Math.min(y, bottom)) + 'px'
   }
   private readonly fit = () => {
     const host = this.panel
@@ -87,7 +91,7 @@ export class WindowMotion implements ReactiveController {
     const host = this.panel
     if (!host) return
     const first = !host.hasAttribute('floating')
-    host.setAttribute('floating', '')
+    if (first) host.setAttribute('floating', '')
     this.place(x, y)
     if (first) emit(host, 'dock-change', false)
   }

@@ -140,6 +140,13 @@ export class FlowInspector extends SettingsPanel {
       })
     }
   }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    // Quick displays authored values. A folded window only needs its
+    // title, and unfolding schedules its own render with the latest frame.
+    if (this.base && changed.size === 1 && changed.has('settings'))
+      return !this.folded && (this.tab !== 'Quick' || !!this.query.trim() || this.favorites)
+    return true
+  }
   protected override willUpdate(changed: PropertyValues<this>) {
     const previous = changed.get('base') ?? (this.base ? undefined : changed.get('settings'))
     const scene = this.base ?? this.settings

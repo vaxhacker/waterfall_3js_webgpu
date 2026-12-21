@@ -1,5 +1,6 @@
 import type { AudioDesign } from './audio-design'
 import { createSankyoku } from './sankyoku'
+import { brinEnsemble } from './brin'
 import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
@@ -7,26 +8,28 @@ import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
 import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
 
-const builders = {
-  Steel: createSteelPan,
-  Didgeridoo: createDidgeridoo,
-  Spirit: createSpirit,
-  Tekher: createTekher,
-  Rainmaker: createRainmaker,
-  Sankyoku: createSankyoku,
-} satisfies Partial<Record<VoiceId, VoiceBuilder>>
-type ActiveId = keyof typeof builders
-type Inputs = Readonly<Record<ActiveId, AudioNode>>
+export function voiceBuilders() {
+  return {
+    Steel: createSteelPan,
+    Didgeridoo: createDidgeridoo,
+    Spirit: createSpirit,
+    Tekher: createTekher,
+    Rainmaker: createRainmaker,
+    Sankyoku: createSankyoku,
+    Brin: brinEnsemble(),
+  } satisfies Record<VoiceId, VoiceBuilder>
+}
+type Inputs = Readonly<Record<Exclude<VoiceId, 'Brin'> | 'Drone', AudioNode>>
 
 /** One collection per deck. All time comes from the same audio clock as
  * drums and grain pulses. Closing, folding or moving a view has no effect. */
 export function createVoiceRack(
   nodes: VoiceNodes,
   inputs: Inputs,
-  factories: Readonly<Record<ActiveId, VoiceBuilder>> = builders,
+  factories: Readonly<Record<VoiceId, VoiceBuilder>> = voiceBuilders(),
 ) {
   const live = new Map<VoiceId, InstrumentVoice>()
-  const slots = (Object.keys(factories) as ActiveId[]).map((id) => ({
+  const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
     id,
     level: `audio${id}` as const,
     quietSince: Infinity,
@@ -44,7 +47,7 @@ export function createVoiceRack(
       if (s[level] > 0) {
         slot.quietSince = Infinity
         if (!voice) {
-          voice = factories[id](nodes, inputs[id])
+          voice = factories[id](nodes, inputs[id === 'Brin' ? 'Drone' : id])
           live.set(id, voice)
         }
       } else if (voice) {

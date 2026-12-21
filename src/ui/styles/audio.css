@@ -3,6 +3,26 @@
   gap: 12px;
   min-width: 0;
 }
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sources button {
+  flex: 1;
+  min-height: 34px;
+  color: inherit;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+}
+.sources [aria-pressed='true'] {
+  color: var(--aqua);
+  border-bottom-color: currentColor;
+  font-weight: 650;
+}
+instrument-view[hidden] { display: none; }
 .master {
   container: orbita / inline-size;
   min-width: 0;
