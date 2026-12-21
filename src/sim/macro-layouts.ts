@@ -1920,8 +1920,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { focus: 'crickets', rainpool: 'bubbles', shore: 'hall', veil: 'rings', sun: 'birds', closeflow: 'surge' },
   ),
   'Macaws Hold Court': cast(
-    ['birds', 'wings', 'threads', 'palm', 'vines', 'sun', 'spray', 'glow'],
-    'syncopation', { birds: 'macaw', wings: 'canopy', threads: 'surge', palm: 'rings', vines: 'answers', spray: 'hall' },
+    ['birds', 'wings', 'threads', 'sun', 'vines', 'moss', 'spray', 'glow'],
+    'syncopation', { birds: 'macaw', wings: 'canopy', threads: 'surge', sun: 'rings', vines: 'answers', spray: 'hall' },
   ),
   'Autumn Takes the Floor': cast(
     ['wind', 'autumn', 'head', 'grass', 'sun', 'longlight', 'stone', 'glow'],
