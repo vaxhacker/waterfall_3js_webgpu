@@ -13,7 +13,18 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Keep Skybox settings visible. Put manual and orbit controls next to the Orrery bodies.
 - [x] Show signal activity in Apps and instrument menus. Add source icons and mode drawings in SPECTRASCOPE.
 - [x] Check audio timing with a stalled UI thread and avoid continuous hidden meter updates.
-- [ ] Verify deployment separately from local tests. Finish the scene review and repeat the hardware checks listed below.
+- [x] Pushed [source 43a2888](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/43a2888) and [Pages 37f5bd0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/37f5bd0). The bare URL returned preview 13 and the published HTML, app and terrain worker matched local file hashes.
+- [x] TypeScript, lint, catalog, production build, 978 core checks and 107 Chrome audio tests passed. Two native-only tests were skipped by the core runner. Chrome enumerated 5,665 controls and 5,517 expected routes without omissions.
+- [ ] Finish the scene review and repeat the hardware checks listed below.
+
+## Channel strips and inserts · next preview
+
+- [ ] Give every audio channel a built-in analog strip. Use one signal path and one set of values, with the same reusable Lit strip in Mixer and above the instrument in Apps. Volume, pan, mute, solo, sends and the digital meter stay in sync both ways.
+- [ ] Show the strip above the source in Apps, collapse it from its header and keep the entire DSP chain below the source. Keep the compact Mixer available for balancing while Apps are open.
+- [ ] Offer an illustrated analog model dropdown with audible curves, practical quick tone controls and a transparent default. Leave the draggable spectrum EQ with band mute, solo and M/S available as a separate insert.
+- [ ] Verify gain, frequency response, levels, bypass, CPU cost and persistence per channel, including shared-source apps, silent playback, compact widths, browser zoom and keyboard control.
+- [ ] Add the same Reverb processor as an insert anywhere on source strips (including Aviary), returns and Master. Each instance has its own mix, bypass, acoustics, time, presets and routing. Keep the shared Return B and the safety limiter.
+- [ ] Benchmark opening, editing, stacking and folding windows, scene transitions, GPU startup and long frames. Check CPU and GPU timing independently.
 
 ## Next preview work
 
