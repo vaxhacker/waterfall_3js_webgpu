@@ -9,7 +9,7 @@ export const fireSound = defineDials({
     100,
     1,
     '%',
-    'Raise the low flutter of burning gas on the Fire strip. The visible fire is independent.',
+    'Raise the low flutter of burning gas on the FireSound strip. The visible fire is independent.',
   ],
   audioTimber: [0, 'Timber pops', 0, 100, 1, '%', 'Add occasional hollow snaps as the logs split.'],
   audioEmbers: [
@@ -19,7 +19,7 @@ export const fireSound = defineDials({
     100,
     1,
     '%',
-    'Scatter short, quieter clusters of sparks around the fire.',
+    'Add clusters of short, quiet crackles between the wood pops.',
   ],
   audioFireRate: [
     1,
@@ -32,12 +32,12 @@ export const fireSound = defineDials({
   ],
   audioFireWidth: [
     42,
-    'Spark spread',
+    'Crackle stereo width',
     0,
     100,
     1,
     '%',
-    'Spread individual pops and sparks across the fire. Use the channel pan to move the whole fire.',
+    'Place timber pops and ember crackles across the stereo field. Zero centers them. Flame rush stays centered. Pan moves all three sounds.',
   ],
 })
 type FireSound = typeof fireSound.defaults

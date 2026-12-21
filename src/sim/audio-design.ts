@@ -11,6 +11,7 @@ import { tape } from './tape-design'
 import { chantDefaults, chantControls, chantAdvice } from './chant-score'
 import { synthDefaults, synthControls, synthAdvice } from './sequencer'
 import { wildlife } from './wildlife'
+import { strikes } from './strike-design'
 import { steelPan } from './steel-pan-design'
 import { city } from './city-design'
 import { rainmaker } from './rainmaker-design'
@@ -46,6 +47,7 @@ export const audioDefaults = {
   ...fireSound.defaults,
   ...metalDials.defaults,
   ...steelPan.defaults,
+  ...strikes.defaults,
   ...didgeridoo.defaults,
   ...spirit.defaults,
   ...infinity.defaults,
@@ -120,6 +122,7 @@ export const audioControls = {
   ...fireSound.controls,
   ...metalDials.controls,
   ...steelPan.controls,
+  ...strikes.controls,
   ...didgeridoo.controls,
   ...spirit.controls,
   ...infinity.controls,
@@ -193,6 +196,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...fireSound.advice,
   ...metalDials.advice,
   ...steelPan.advice,
+  ...strikes.advice,
   ...didgeridoo.advice,
   ...spirit.advice,
   ...infinity.advice,

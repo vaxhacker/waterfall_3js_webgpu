@@ -277,8 +277,8 @@ test('Prisms of Winter is a sequence of editable scenes with reproducible contro
     }
     assert.deepEqual(rebuilt, s, name)
     assert.deepEqual(m.validateSettings(s), s)
-    assert.equal(m.macros(s).length, 8)
-    assert.equal(m.macroVariations(s).length, 8)
+    assert.equal(m.macros(s).filter(slot => !slot.section).length, 8)
+    assert.equal(m.macroPresets(s).length, 8)
     const targets = m.macros(s).flatMap((slot) => slot.targets.map((target) => target.key))
     assert.ok(targets.includes(name === sequence[0] ? 'sundogs' : 'bowVeil'))
     assert.ok(targets.some((key) => key.startsWith('audio')))

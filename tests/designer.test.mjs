@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/ui/designer-programs'
       export {designSurface} from './src/ui/designer-flow'
+    export {filaments} from './src/ui/designer-filaments'
       export {projection,home,orbit,zoomAt,fit} from './src/ui/designer-view'
       export {defaults,controls} from './src/sim/settings'
       export {cascadeDefaults,envelope} from './src/sim/cascade'
@@ -128,4 +129,60 @@ test('local camera zoom retains its pointer anchor, and Fit frames the selected 
       }
     }
   }
+})
+
+test('filaments keep the illuminated core, soft beams, gaps and clipped joins at backing resolution', () => {
+  const canvas = { width: 140, height: 120 }
+  let allocations = 0
+  const output = new Uint8ClampedArray(canvas.width * canvas.height * 4)
+  const ctx = {
+    canvas,
+    createImageData(w, h) {
+      allocations++
+      return { data: new Uint8ClampedArray(w * h * 4) }
+    },
+    putImageData({ data }, x, y, left, top, width, height) {
+      assert.equal(x, 0)
+      assert.equal(y, 0)
+      assert.ok(left >= 0 && top >= 0 && left + width <= canvas.width && top + height <= canvas.height)
+      for (let row = top; row < top + height; ++row) {
+        const start = (row * canvas.width + left) * 4
+        output.set(data.subarray(start, start + 4 * width), start)
+      }
+    },
+  }
+  const render = (...lines) => {
+    output.fill(0)
+    const layer = m.filaments(ctx, 70, 60, 1)
+    for (const [group, x, y, ...points] of lines) {
+      const line = layer.group(group)
+      line.moveTo(x, y)
+      for (let i = 0; i < points.length; i += 2) line.lineTo(points[i], points[i + 1])
+      line.end()
+    }
+    layer.paint(ctx)
+  }
+  const alpha = (x, y) => output[4 * (y * canvas.width + x) + 3]
+  // Coordinates at pixel centres put the centreline on column 40.
+  const wire = [1, 20.25, 5.25, 20.25, 55.25]
+  render(wire)
+  const centre = alpha(40, 62)
+  assert.ok(centre > 100 && centre > alpha(42, 62))
+  assert.ok(alpha(42, 62) > alpha(48, 62) && alpha(48, 62) > 0)
+  assert.equal(alpha(53, 62), 0)
+  render(wire, wire)
+  assert.equal(alpha(40, 62), centre, 'one stroke per group, including intersections')
+  render(wire, [0, -300, 31.25, 500, 31.25])
+  assert.ok(alpha(40, 62) > centre)
+  assert.ok(alpha(0, 62) > 0 && alpha(139, 62) > 0)
+  render([2, 20.25, 15.25, 20.25, 3.25], [2, 20.25, 55.25, 20.25, 42.25])
+  assert.equal(alpha(40, 62), 0, 'a new frame clears the old intersection inside a gap')
+  assert.ok(alpha(40, 30) > 0 && alpha(40, 87) > 0)
+  render([1, 32.25, 31.25, 20.25, 31.25, 20.25, 10.25])
+  assert.equal(alpha(40, 62), centre, 'horizontal to vertical reversal stays joined')
+  assert.equal(allocations, 1, 'reuse the same image across frames')
+  canvas.width = 120
+  render([1, -200, -200, -10, -10])
+  assert.ok(output.every(n => n === 0))
+  assert.equal(allocations, 2, 'resize the backing store with the view')
 })

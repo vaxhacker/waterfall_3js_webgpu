@@ -30,7 +30,7 @@ export async function checkTourEntry(page, url) {
   await button('Edit tour').click()
   assert.equal(await app.getByLabel('Tour name',{exact:true}).inputValue(), selected.name)
   assert.deepEqual(await state(),selected)
-  await button('Close tours').click()
+  await button('Close Tour Editor').click()
   await button('Resume tour').waitFor()
   assert.deepEqual(await state(),selected)
   await button('Choose a tour').click()

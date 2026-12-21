@@ -118,7 +118,7 @@ export async function checkAnalogRender(page, source) {
     }
     const live=await switchLive()
 
-    // Wall time for equivalent 24-channel banks, with setup excluded.
+    // Wall time for equivalent channel banks, with setup excluded.
     async function cost(mode) {
       const duration=2, ctx=new OfflineAudioContext(2,48000*duration,48000)
       const nodes=audioNodes(ctx)
@@ -243,16 +243,16 @@ export async function checkAnalogRender(page, source) {
       await realtime.close()
     }
     const lifetime = { cold, counts, stopped, visible, retained, released, online, hidden, quiet, sounding }
-    return {error,flat,silence,level,curves,masterGain,timings,live,lifetime}
+    return {error,flat,silence,level,curves,masterGain,timings,live,lifetime,tracks:tracks.length}
   },source)
   const { counts, stopped, visible, retained, released, online, hidden, quiet, sounding } = report.lifetime
   assert.ok(counts[0] > 0 && counts.slice(0, 6).every(n => n === counts[0]))
   assert.equal(counts[6], counts[0] * 2)
   assert.ok(stopped >= counts[0])
-  assert.equal(visible, 24)
-  assert.equal(retained, 24)
+  assert.equal(visible, report.tracks)
+  assert.equal(retained, report.tracks)
   assert.equal(released, 0)
-  assert.equal(online, 24)
+  assert.equal(online, report.tracks)
   assert.equal(hidden, 0)
   assert.equal(quiet, 0)
   assert.ok(sounding > 0.01)
@@ -271,5 +271,5 @@ export async function checkAnalogRender(page, source) {
   assert.equal(report.timings.neutral.filters,0)
   assert.equal(report.timings.neutral.peak,report.timings.wire.peak)
   assert.ok(report.timings.active.filters>0)
-  console.log('Analog strips · 21 sources, both returns, Master and four rates',report)
+  console.log('Analog strips · all sources, both returns, Master and four rates',report)
 }

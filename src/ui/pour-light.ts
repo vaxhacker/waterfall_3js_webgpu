@@ -1,4 +1,5 @@
 import type { Pigment, PourModel } from './pour-model'
+import { opticalIndex, opticalPath, spectrum } from './oil-film'
 
 // Canvas sampling is intentionally periodic. Out-of-range coordinates
 // after wrapping indicate a broken view transform or an invalid table.
@@ -60,7 +61,7 @@ function sample(data: Float32Array, x: number, y: number, side = 256) {
 // Same stop-corrected ratio, eddy displacement, edge transfer and foam
 // weighting as stirred() in common.wgsl. The crop and noise seed are local.
 export class Marbling {
-  private readonly cloth = new OffscreenCanvas(112, 88)
+  private readonly cloth = new OffscreenCanvas(144, 96)
   private readonly pen: OffscreenCanvasRenderingContext2D
   private readonly pixels: ImageData
 
@@ -72,32 +73,72 @@ export class Marbling {
   }
 
   private stationary: PourModel | undefined
-  paint(model: PourModel, time: number) {
+  paint(model: PourModel, time: number, film = false) {
     if (this.stationary === model) return this.cloth
     const { s, w, a, b } = model
-    this.stationary = s.mixSpeed ? undefined : model
+    const palette = film ? spectrum() : undefined
+    const oilA = Number(s.liquid === 'Oil')
+    const oilB = Number(s.liquidB === 'Oil')
+    // The sample spans the flight. Its midpoint already has half a
+    // transit of travel on the first frame, even with motion reduced.
+    const age = time + model.flight * .5
+    const drift = age * s.slickRate
+    this.stationary = (model.separated && s.mixSpeed) || (film && s.slickRate) ? undefined : model
     const data = turbulence()
     const { width, height, data: target } = this.pixels
-    const t = time * s.mixSpeed
+    const t = model.separated ? age * s.mixSpeed : 0
     const dx = 36 / (width * s.mixScale)
     const dy = 62 / (height * s.mixScale * s.mixStretch)
     const twist = 16 * s.mixSwirl * 2.06
-    const delta = 2.32 * 4 * w * (1 - w)
+    const delta = model.separated ? 2.32 * 4 * w * (1 - w) : 0
     const boundary = 1 / (2 * s.mixBoundary)
+    const { mixPattern, slickScale, slickBreak, slickEdge, slickMirror, oilShine } = s
+    // Keep the film's high-order fringes wider than the thumbnail texels.
+    const density = 1.59 * s.slickBands, curlScale = s.slickCurl * 13, specular = 1 / s.slickRough
+    const foam = s.mixFoam * mixPattern * 4
+    const r0 = a[0], g0 = a[1], b0 = a[2]
+    const dr = b[0] - r0, dg = b[1] - g0, db = b[2] - b0
+    const txDrift = t * .928, tyDrift = 112 - t * .656
     let index = 0
     for (let row = 0; row < height; row++) {
       const y = row * dy - (t * .43 * 16) / (s.mixScale * s.mixStretch)
+      const v = row * .19 * slickScale - 4.6 * drift
+      const path = film ? opticalPath(s.ior, s.filmNm, .36 + .56 * row / height) : 0
+      const y1 = .78 * y + txDrift, y2 = .71 * y + tyDrift
       for (let col = 0; col < width; col++) {
         const x = col * dx
-        const tx = sample(data, x * .78 + t * .928, y * .78 + t * .928) - .5
-        const ty = sample(data, x * .71 - t * .656 + 112, y * .71 - t * .656 + 112) - .5
-        const f = sample(data, x + tx * twist, y + ty * twist)
-        const join = clamp(.5 + (w - .5 + (.49 - f) * delta) * boundary)
-        const r = w + (join * join * (3 - 2 * join) - w) * s.mixPattern
-        const froth = s.mixFoam * s.mixPattern * 4 * r * (1 - r) * clamp((tx + ty - .07) * 3)
-        target[index++] = rgb(a[0] + r * (b[0] - a[0]) + froth)
-        target[index++] = rgb(a[1] + r * (b[1] - a[1]) + froth)
-        target[index++] = rgb(a[2] + r * (b[2] - a[2]) + froth)
+        let r = w, froth = 0
+        if (delta) {
+          const tx = sample(data, x * .78 + txDrift, y1) - .5
+          const ty = sample(data, x * .71 + tyDrift, y2) - .5
+          const f = sample(data, x + tx * twist, y + ty * twist)
+          const join = clamp(.5 + (w - .5 + (.49 - f) * delta) * boundary)
+          r = w + (join * join * (3 - 2 * join) - w) * mixPattern
+          froth = foam * r * (1 - r) * clamp((tx + ty - .07) * 3)
+        }
+        let red = r0 + r * dr + froth
+        let green = g0 + r * dg + froth
+        let blue = b0 + r * db + froth
+        const oil = oilA * (1 - r) + oilB * r
+        if (palette && oil > 0) {
+          // A local crop of the pool film. Weight each fringe by the
+          // actual oil in this patch, including separated A and B.
+          const u = col * .25 * slickScale + 2.8 * drift
+          const curl = (sample(data, u, v) - .5) * curlScale
+          const body = sample(data, u + curl, v - curl)
+          const edge = slickEdge / (1 + Math.abs(body - slickBreak) * 18)
+          const mask = clamp((body - slickBreak + .06) / .106)
+          const depth = Math.max(.06, 1 + (body - .46) * density - .18 * edge)
+          const i = opticalIndex(path * depth)
+          const glint = oil * slickMirror * (.045 + .44 * Math.max(0, 1 - Math.abs(body - .67) * specular) ** 2)
+          const color = oil * mask * oilShine * (.31 + .17 * edge)
+          red += color * sampleAt(palette, i) + glint
+          green += color * sampleAt(palette, i + 1) + glint * .86
+          blue += color * sampleAt(palette, i + 2) + glint * .61
+        }
+        target[index++] = rgb(red)
+        target[index++] = rgb(green)
+        target[index++] = rgb(blue)
         target[index++] = 255
       }
     }

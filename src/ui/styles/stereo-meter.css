@@ -15,13 +15,13 @@
   border-radius: 2px;
   overflow: hidden;
 }
-.rail::before,
+.fill,
 .rail::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.rail::before {
+.fill {
   background: linear-gradient(
     to right,
     #268a85,
@@ -30,7 +30,7 @@
     #ffab5c 90.8%,
     #ff697c 91%
   );
-  clip-path: inset(0 var(--empty, 100%) 0 0);
+  clip-path: inset(0 100% 0 0);
 }
 .rail::after {
   background: repeating-linear-gradient(to right, #0000 0 3px, #09192157 3px 4px);
@@ -38,7 +38,7 @@
 .hold {
   position: absolute;
   inset: 0;
-  transform: translateX(calc(0% - var(--hold, 100%)));
+  transform: translateX(-100%);
   background: linear-gradient(#f7ffff 0 0) right / 2px 100% no-repeat;
   z-index: 1;
 }
@@ -77,7 +77,11 @@
 
 :host([vertical]) {
   grid-template-columns: minmax(0,1fr);
-  align-self: stretch;
+  /* The meter shares a grid cell with its fader. Observe the bars alone
+     when a different window covers just one side of the channel. */
+  align-self: start;
+  justify-self: end;
+  width: max-content;
   pointer-events: none;
 }
 :host([vertical]) .rows {
@@ -92,21 +96,24 @@
   box-sizing: border-box;
   box-shadow: 0 1px 0 #fff3, 0 -1px 0 #141517;
 }
+/* One small surface per sounding stereo pair. A level change should
+   not force a raster of the surrounding faders and their shadows. */
+:host([vertical]) .rows[data-active] { will-change: transform; }
 :host([vertical]) .rail {
   width: 5px;
   height: auto;
   border-radius: 0;
   background: linear-gradient(to top, #1b3127 72%, #392d19 72% 91%, #3d1d17 91%);
 }
-:host([vertical]) .rail::before {
+:host([vertical]) .fill {
   background: linear-gradient(to top, #3eb078, #85ff99 72%, #ffcf57 72% 86%, #ff9836 86% 91%, #ff4423 91%);
-  clip-path: inset(var(--empty, 100%) 0 0 0);
+  clip-path: inset(100% 0 0 0);
 }
 :host([vertical]) .rail::after {
   background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px);
 }
 :host([vertical]) .hold {
-  transform: translateY(var(--hold, 100%));
+  transform: translateY(100%);
   background: linear-gradient(#fffad9 0 0) top / 100% 2px no-repeat;
 }
 @media (forced-colors: active) {

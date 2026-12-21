@@ -6,6 +6,10 @@
   line-height: 1.4;
 }
 .device {
+  display: grid;
+  min-height: 100%;
+  box-sizing: border-box;
+  align-content: space-between;
   --line: #a8ecff;
   --beam: color-mix(in srgb, var(--lamp, #ffce8b), white 30%);
   background: linear-gradient(#172338, #0d1629);
@@ -106,15 +110,19 @@ svg * {
   background: #070d1a;
 }
 .response polyline { stroke: var(--line); stroke-width: 1.5px; }
-.other { stroke: #828faa; stroke-dasharray: 2 2; }
-.other[data-lit] { stroke: #eef8ff; stroke-dasharray: none; }
+.other { cursor: pointer; }
+.other circle { pointer-events: all; fill: #121a33; stroke: #c6dbfa; stroke-dasharray: 2 2; }
+.other[data-lit] circle { stroke: white; stroke-dasharray: none; }
+.other:is(:hover,:focus-visible) circle { stroke: var(--line); stroke-width: 2px; fill: #283f68; }
+.plan text { fill: #fff; font: bold 4.5px system-ui, sans-serif; }
+.plan .label { fill: #091123; }
 .plan .point, .height .point { fill: var(--beam); stroke: white; }
 .plan { background: radial-gradient(ellipse at center, #111f38, #070d1a); }
 svg[data-pad]:is(:hover,:focus-visible) .point { fill: var(--line); }
 @container (min-width: 224px) {
   .device { font-size: 12px; }
-  .pads { grid-template-columns: minmax(0, 1fr) 36px 30%; height: 166px; gap: 5px; }
-  .plan { grid-template-rows: 16px 130px 16px; }
+  .pads { grid-template-columns: minmax(0, 1fr) 36px 30%; height: 173px; gap: 5px; }
+  .plan { grid-template-rows: 16px 137px 16px; }
 }
 @media (forced-colors: active) {
   svg[data-pad]:focus-visible { outline-color: Highlight; }

@@ -4,7 +4,8 @@ import type { ApolloFrame } from '../sim/apollo'
 import { busAudible } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
-import { clock, flightPlate, readout, setClock, traces, two } from './apollo-display'
+import './apollo-flight'
+import { clock, readout, setClock, traces, two } from './apollo-display'
 import styles from './styles/apollo.css'
 
 const labels = ['Flight', 'Scan']
@@ -25,7 +26,7 @@ export class ApolloStudio extends InstrumentPanel {
       () => this.paint())
   }
   private display?: {
-    clock: SVGGElement[]; time: HTMLElement; head: HTMLElement; bars: HTMLElement
+    clock: SVGGElement[]; time: HTMLElement; head: HTMLElement; bars: HTMLElement; peak: HTMLElement
     status: HTMLElement; call: HTMLElement; canvas: HTMLCanvasElement; wave: HTMLElement
   }
 
@@ -53,7 +54,7 @@ export class ApolloStudio extends InstrumentPanel {
     const find = <T extends HTMLElement>(selector: string) => this.renderRoot.querySelector<T>(selector)!
     this.display = {
       clock: [...this.renderRoot.querySelectorAll<SVGGElement>('.digits g')],
-      time: find('.time'), head: find('.head'), bars: find('.bar'), status: find('.status'),
+      time: find('.time'), head: find('.head'), bars: find('.bar'), peak: find('.peak'), status: find('.status'),
       call: find('.call'), canvas: find('canvas'), wave: find('.wave'),
     }
   }
@@ -81,7 +82,7 @@ export class ApolloStudio extends InstrumentPanel {
     const time = 'Archive time ' + clock(seconds)
     if (d.time.ariaLabel !== time) d.time.ariaLabel = time
     d.head.style.left = 100 * position / tape.duration + '%'
-    const title = two(selected + 1) + ' · ' + mark.name
+    const title = `${two(selected + 1)} · ${mark.name} · ${clock(tape.from + mark.start)}–${clock(tape.from + mark.stop)}`
     if (d.call.textContent !== title) {
       d.call.textContent = title
       d.wave.setAttribute('aria-label', 'Seek exchange · ' + title)
@@ -92,7 +93,10 @@ export class ApolloStudio extends InstrumentPanel {
       d.status.textContent = current
       d.status.classList.toggle('on', current === 'Receiving')
     }
-    const level = frame?.peak ? Math.min(1, Math.max(0, (20 * Math.log10(frame.peak) + 60) / 60)) : 0
+    const db = frame?.peak ? 20 * Math.log10(frame.peak) : -Infinity
+    const currentPeak = db > -100 ? Math.round(db) + ' dBFS' : '−∞ dBFS'
+    if (d.peak.textContent !== currentPeak) d.peak.textContent = currentPeak
+    const level = Math.min(1, Math.max(0, (db + 60) / 60))
     d.bars.style.setProperty('--strength', (Math.ceil(level * 24) / 24) * 100 + '%')
     const c = d.canvas.getContext('2d')
     if (!c) return
@@ -120,6 +124,8 @@ export class ApolloStudio extends InstrumentPanel {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const tape = apolloReels[this.reel]!
     const time = (e.clientX - box.left) / box.width * tape.duration
+    const inside = tape.calls.findIndex(mark => time >= mark.start && time < mark.stop)
+    if (inside >= 0) return inside
     let nearest = 0
     tape.calls.forEach((mark,i) => {
       if (Math.abs(time - mark.start) < Math.abs(time - tape.calls[nearest]!.start)) nearest = i
@@ -143,13 +149,13 @@ export class ApolloStudio extends InstrumentPanel {
           <span>Archive min / sec</span>${readout}
         </div>
         <div class="signal" data-tip="Peak signal at the receiver output before the shared Recording channel and Master.">
-          <span>Signal · dBFS</span>
+          <span class="level-title">Signal <b class="peak"></b></span>
           <div class="bar"></div>
           <div class="scale"><span>−60</span><span>−40</span><span>−20</span><span>0</span></div>
         </div>
         <div class="monitor"><span>Audio</span><canvas width="256" height="48" aria-hidden="true"></canvas></div>
       </div>
-      <div class="title"><span>RX ${two(reel + 1)}</span><strong>${tape.title}</strong><span>${clock(tape.duration)}</span></div>
+      <div class="title"><span>Reel ${two(reel + 1)} / ${apolloReels.length}</span><strong>${tape.title}</strong><span>${clock(tape.duration)}</span></div>
       <button class="wave" type="button" data-setting="audioApolloCall" aria-label="Seek exchange"
         data-tip=${seekHint} aria-description=${seekHint}
         @pointermove=${(e: PointerEvent) => { if (e.pointerType === 'mouse') { this.preview = this.nearest(e); this.refresh() } }}
@@ -157,7 +163,7 @@ export class ApolloStudio extends InstrumentPanel {
         @click=${(e: MouseEvent) => this.tuneCall(e.detail ? this.nearest(e) : this.call)}
         @keydown=${this.scrub}>
         <svg viewBox="0 0 768 76" preserveAspectRatio="none" aria-hidden="true"><path d=${traces[reel]}/></svg>
-        ${tape.calls.map(mark => html`<i style=${'left:' + mark.start * 100 / tape.duration + '%'}></i>`)}
+        ${tape.calls.map(mark => html`<i style=${`left:${mark.start * 100 / tape.duration}%;width:${(mark.stop - mark.start) * 100 / tape.duration}%`}></i>`)}
         <span class="head"></span>
       </button>
       <div class="cue"><span>Seek call</span><strong class="call"></strong></div>
@@ -201,12 +207,24 @@ export class ApolloStudio extends InstrumentPanel {
   protected override render() {
     return html`<article aria-label="APOLLO">
       <header>
-        <div class="stamp"><h3>APOLLO</h3><b>11</b><span>Air / Ground receiver</span></div>
+        <div class="stamp">
+          <svg class="badge" width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="21" fill="#101f30" stroke="#d9c9a8" stroke-width="2"/>
+            <path d="M24 4L10 37L24 28L38 37Z" fill="#f5ecdb"/>
+            <path d="M24 4V28L38 37Z" fill="#ec9c52"/>
+            <ellipse cx="24" cy="24" rx="23" ry="7" transform="rotate(-32 24 24)" fill="none" stroke="#f8b873" stroke-width="1.5"/>
+            <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
+          </svg>
+          <h3>APOLLO</h3><b>11</b><span>Air / Ground receiver</span></div>
         <preset-picker instant compact subject="APOLLO" .settings=${this.settings} .recipes=${apolloPresets}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">
-          ${flightPlate(this.reel)}
+          <apollo-flight .reel=${this.reel} @choose-reel=${(e: CustomEvent<number>) => {
+            const reel = e.detail
+            if (this.settings.audioApolloReel === reel && !this.settings.audioApolloCall) this.playNote(6 * reel)
+            else this.tune({ audioApolloReel: reel, audioApolloCall: 0 })
+          }}></apollo-flight>
           <span class="status"></span>
         </section>
         ${this.scope()}
@@ -222,7 +240,7 @@ export class ApolloStudio extends InstrumentPanel {
         ${this.dial('audioApolloGap','Gap')}
         ${this.dial('audioApolloNudge','Nudge')}
       </div>
-      <footer><span>NASA · Apollo 11 audio</span><span>Recording strip</span></footer>
+      <footer><span>NASA · Apollo 11 audio</span><span>APOLLO → Recording → Master</span></footer>
     </article>`
   }
 }

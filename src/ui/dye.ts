@@ -34,6 +34,7 @@ const changed = (a?: Settings, b?: Settings) => depends.some(key => a?.[key] !==
 function reading(s: Settings) {
   if (!s.riverEnabled) return 'River off'
   if (!s.dyeEnabled) return 'Dye off'
+  if (!s.dyeOpacity) return 'Opacity at zero'
   if (s.dyeHold) return 'Print held'
   if (s.freeze >= 100) return 'Frozen solid'
   if (s.fallDirection < 0) return s.riverLinked ? 'Upstream flow' : 'Reverse fall'
@@ -90,7 +91,13 @@ export class ChromaFlow extends SettingsPanel {
         </div></section>`
     }
     if (this.page === 'Pigments') return html`<section class="hsl">
-      ${pigments.map(id => html`<div>${this.sliders(`dye${id}Hue`, `dye${id}Saturation`, `dye${id}Lightness`)}</div>`)}
+      ${pigments.map(id => {
+        const hue = `dye${id}Hue` as const
+        const saturation = `dye${id}Saturation` as const
+        const lightness = `dye${id}Lightness` as const
+        const style = `--pigment-h:${s[hue]};--pigment-s:${s[saturation]}%;--pigment-l:${s[lightness]}%`
+        return html`<div style=${style}>${this.sliders(hue, saturation, lightness)}</div>`
+      })}
       <button type="button" @click=${() => this.tune(loadPigments(s))}
         aria-description="Copy the first, middle and last active K0LORS palette stops to A, B and C.">Use K0LORS palette</button>
     </section>`
@@ -105,9 +112,16 @@ export class ChromaFlow extends SettingsPanel {
     const ramp = dyeRamp(this.settings)
     const dose = s.dyeEnabled && s.riverEnabled && !s.dyeHold && s.freeze < 100 && !!s.dyeDose
     const open = !s.riverEnabled && !s.dyeEnabled
-    return html`<article class="ink">
+    return html`<article class="ink" style=${`--ink-a:${ramp[0]};--ink-b:${ramp[2]};--ink-c:${ramp[4]}`}>
       <header>
-        <h1>Chroma <span>Flow</span></h1>
+        <h1>
+          <svg viewBox="0 0 48 44" fill="none" stroke-width="6.5" aria-hidden="true">
+            <path d="M2 14C17 14 13 4 24 4S31 14 46 14" stroke="var(--ink-a)"/>
+            <path d="M2 26C17 26 13 16 24 16S31 26 46 26" stroke="var(--ink-b)"/>
+            <path d="M2 38C17 38 13 28 24 28S31 38 46 38" stroke="var(--ink-c)"/>
+          </svg>
+          Chroma <span>Flow</span>
+        </h1>
         <preset-picker instant compact .recipes=${recipes} .preserve=${keepMask}
           .settings=${this.settings} subject="Dye + river"></preset-picker>
         <div class="toggle-row">

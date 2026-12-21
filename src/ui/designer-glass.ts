@@ -1,6 +1,7 @@
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { designSurface, fract, type DesignTransit } from './designer-flow'
+import { filaments } from './designer-filaments'
 import type { DesignerBank } from './designer-programs'
 import { grid, measurements, type Probe } from './designer-survey'
 import { projection, limit, type Camera, type Projection, type Surface, type Pixel } from './designer-view'
@@ -16,17 +17,6 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
   const count = width < 370 ? 80 : 128
   const steps = width < 370 ? 32 : 42
   const rows = Array.from({ length: steps + 1 }, (_, j) => surface.station(j / steps))
-  const paint = ctx.createLinearGradient(0, 0.07 * height, 0, 0.91 * height)
-  paint.addColorStop(0, '#47a3bb')
-  paint.addColorStop(0.12, '#8affea')
-  paint.addColorStop(0.39, '#3ee6ee')
-  paint.addColorStop(0.7, '#5482fc')
-  paint.addColorStop(0.95, '#7ffff5')
-  paint.addColorStop(1, '#2dadf9')
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.globalCompositeOperation = 'lighter'
-  const paths = [new Path2D(), new Path2D(), new Path2D()] as const
   const glints = new Path2D(),
     drops = new Path2D(),
     rings = new Path2D(),
@@ -36,6 +26,7 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
   const slices = Array.from({ length: Math.floor(steps / 3) }, () => ({ path: new Path2D(), last: -2 }))
   const t = surface.cycles
   const glow = Math.max(0.5, Math.min(1.5, Math.sqrt(surface.lip.unitFlow / 2.5)))
+  const wires = filaments(ctx, width, height, glow)
   for (let slot = surface.side ? 4 : 0; slot >= 0; slot--) {
     const size = slot === 0 ? count : Math.round(count * 0.13)
     let joined = false
@@ -44,7 +35,7 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
       const trace = surface.filament(i / size - 0.5, slot)
       const random = seed(index),
         phase = seed(1333 + index)
-      const path = paths[slot || random < 0.48 ? 0 : random < 0.86 ? 1 : 2]
+      const path = wires.group(slot || random < 0.48 ? 0 : random < 0.86 ? 1 : 2)
       let wet = false,
         x = 0,
         y = 0
@@ -107,22 +98,25 @@ function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel
           x = p.x
           y = p.y
         } else if (!row.t) joined = false
+        else if (wet) path.end()
         wet = visible
       }
+      if (wet) path.end()
     }
   }
-  const beam = (path: Path2D, ink: string | CanvasGradient, size: number, alpha: number) => {
+  const beam = (path: Path2D, ink: string, size: number, alpha: number) => {
     ctx.strokeStyle = ink
     ctx.globalAlpha = Math.min(1, alpha)
     ctx.lineWidth = size
     ctx.stroke(path)
   }
-  for (const [i, path] of paths.entries()) {
-    const power = (i === 0 ? 0.47 : i === 1 ? 0.92 : 1.41) * glow
-    beam(path, '#008ed3', 10, 0.019 * power)
-    beam(path, paint, 3.2, 0.087 * power)
-    beam(path, paint, 0.82, 0.48 * power)
-  }
+  // putImageData replaces pixels, so lay the filaments down first.
+  // Survey lines and highlights then add to them at full resolution.
+  wires.paint(ctx)
+  ctx.globalCompositeOperation = 'lighter'
+  grid(ctx, view)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
   for (const { path, last } of slices) if (last >= 0) beam(path, '#acfff7', 0.78, 0.43)
   beam(rings, '#229de9', 4, 0.024)
   beam(rings, '#4ef7ed', 0.74, 0.17)
@@ -192,7 +186,6 @@ export function drawDesigner(
   const view = projection(width, height, camera)
   ctx.clearRect(0, 0, width, height)
   ctx.save()
-  grid(ctx, view)
   const probe = sheet(ctx, surface, view, pointer)
   jet(ctx, s, surface, view.project, bank === 'Spray')
   measurements(ctx, s, view, camera, surface, probe)

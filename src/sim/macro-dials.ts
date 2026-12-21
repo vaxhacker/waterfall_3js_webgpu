@@ -21,9 +21,14 @@ export const sceneMasters = defineDials({
   macro6: master(6),
   macro7: master(7),
   macro8: master(8),
+  macro9: master(9),
+  macro10: master(10),
+  macro11: master(11),
+  macro12: master(12),
 })
 
 export type MacroKey = keyof typeof sceneMasters.controls
+export const primaryMacroCount = 8
 export const macroKeys = Object.keys(sceneMasters.controls) as MacroKey[]
 export const isMacro = (key: string): key is MacroKey => Object.hasOwn(sceneMasters.controls, key)
 
@@ -41,6 +46,7 @@ export interface MacroTarget {
 }
 
 export interface SceneMacro {
+  readonly section?: string
   readonly label: string
   readonly targets: readonly MacroTarget[]
 }

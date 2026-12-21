@@ -19,8 +19,7 @@
   overflow: hidden;
   background: #070e1a;
   width: 100%;
-  aspect-ratio: 5.2;
-  min-height: 111px;
+  aspect-ratio: var(--sky-aspect);
   border-radius: 4px 4px 0 0;
 }
 .picture::after {
@@ -35,8 +34,6 @@ canvas {
   width: 100%;
   height: 100%;
   display: block;
-}
-canvas {
   position: absolute;
   inset: 0;
 }
@@ -49,7 +46,7 @@ canvas {
 [data-idle] canvas { visibility: hidden; }
 .message {
   position: absolute;
-  inset: 9px 4px auto;
+  inset: 4px;
   display: grid;
   place-items: center;
   font: 600 12px system-ui;
@@ -70,46 +67,6 @@ input:active { cursor: grabbing; }
 .picture:has(.plane:focus-visible)::after {
   outline: 3px solid var(--line);
   outline-offset: -4px;
-}
-.target {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  color: #fff;
-}
-.target svg {
-  height: clamp(29px, 4.8cqi, 39px);
-  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #001428);
-}
-/* Leave the reticle at the true bearing and keep all 44 touch pixels
- * reachable even when the light crosses the panorama seam. */
-.point {
-  left: clamp(0px, var(--x) - 22px, 100% - 44px);
-  top: clamp(0px, var(--y) - 22px, 100% - 44px);
-  width: 44px;
-  height: 44px;
-}
-.marker[data-sun=B] .target { color: #ffce73; }
-.marker[data-sun=C] .target { color: #82e1ff; }
-.target small {
-  position: absolute;
-  left: 3px;
-  top: 0;
-  font: 800 11px ui-monospace, monospace;
-  text-shadow: 0 1px 2px #000, 0 0 1px #000;
-}
-.target[data-locked] svg { stroke-dasharray: 4 3; }
-.point:is(:hover, :focus-visible, :active) + .target svg {
-  color: var(--gold);
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-  border-radius: 50%;
 }
 .meter {
   grid-area: 1 / 1 / span 2;
@@ -189,7 +146,7 @@ input:active { cursor: grabbing; }
   gap: 5px;
   align-items: center;
   padding: 0 10px;
-  min-height: 35px;
+  min-height: 29px;
   color: #c0d3e8;
   font: 600 11px/1.2 ui-monospace, monospace;
   text-transform: uppercase;
@@ -217,33 +174,31 @@ input:active { cursor: grabbing; }
 .ticker [data-mode="Offline"] { color: #adbbcb; }
 .camera { color: var(--line); }
 .camera, .position { width: 10ch; }
-.light {
+.horizon {
   letter-spacing: .02em;
   color: var(--gold);
   width: 20ch;
   text-align: center;
 }
 @container (width < 700px) {
-  .picture { aspect-ratio: 4.4; }
   .display { grid-template-columns: minmax(0, 1fr); }
   .meter { display: none; }
   .scale { grid-column: 1; }
 
 }
 @container (width < 570px) {
-  .position { display: none; }
+  .camera { display: none; }
   .ticker { padding-inline: 5px; }
   .ticker b { width: auto; }
-  .light { width: auto; }
+  .horizon { width: auto; }
 }
 @container (width < 420px) {
   .ticker { font-size: 10px; letter-spacing: 0; }
-  .picture { aspect-ratio: 3.1; }
-  .camera { display: none; }
+  .horizon { display: none; }
   .tape span:nth-child(odd) { display: none; }
   .scale i { border-width: 0 4px 7px; }
 }
 @container (width < 337px) {
   .display { padding: 3px; }
-  .light { font-size: 9px; }
+  .horizon { font-size: 9px; }
 }

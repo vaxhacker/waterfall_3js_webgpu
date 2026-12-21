@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: [
       'sequencer', 'lofi-keys', 'settings', 'tours', 'scene-search', 'tour-search', 'recipe',
-      'macro-dials', 'macro-variations', 'macros', 'modulation', 'discharge', 'camera', 'nappe',
+      'macro-dials', 'macro-presets', 'macros', 'modulation', 'discharge', 'camera', 'nappe',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true,
@@ -84,15 +84,16 @@ test('camera and audio modulation stay paired through the weather and every vari
       }
     }
     const bank = m.macros(s)
-    const paired = bank.filter(({ targets }) => targets.some((t) => t.key.startsWith('audio')))
+    const paired = bank.slice(0, 8).filter(({ targets }) => targets.some((t) => t.key.startsWith('audio')))
     assert.ok(paired.length >= 4, cue.scene)
     const anchors = ['audioGrainSize', 'audioSynthSweep', 'audioAccent']
     assert.ok(paired.some(({ targets }) => targets.some(({ key }) => anchors.includes(key))), cue.scene)
     assert.ok(paired.every(({ targets }) => targets.some((t) => !t.key.startsWith('audio'))))
-    const moves = m.macroVariations(s).map(({ positions }) => positions)
+    const moves = m.macroPresets(s).map(({ positions }) => positions)
     assert.equal(moves.length, 8)
+    for (const slot of bank.slice(8)) assert.ok(slot.targets.every(t => t.key.startsWith('audio')))
     for (const move of [...moves, m.macroKeys.map(() => 0), m.macroKeys.map(() => 100)]) {
-      const played = m.applyPatch(s, Object.fromEntries(m.macroKeys.map((key, i) => [key, move[i]])))
+      const played = m.applyPatch(s, Object.fromEntries(move.map((value, i) => [m.macroKeys[i], value])))
       assert.ok(m.riverFlow(played) * (1 - played.freeze / 100) > 1, cue.scene)
       assert.ok(played.audioField && played.audioGrains && played.audioTapeBLevel > -60)
       assert.equal(played.audioLevel, s.audioLevel)

@@ -1,10 +1,12 @@
 import type { PropertyValues } from 'lit'
 import { SettingsPanel } from './fields'
+import { copyParkedLevels } from './mix-strip'
 import { instruments, type InstrumentSpec } from './instrument-catalog'
 import { analogKeys } from '../sim/analog-design'
 import { mixerOwners } from '../sim/mixer'
 import { channelIds, deviceKeys, insertOwners, type TrackId } from '../sim/insert-design'
 import { lockGroups } from '../sim/random'
+import { demoKeys } from '../sim/post-programs'
 import { defaults, type Settings } from '../sim/settings'
 
 // Only these groups are independent of the channel rack and its source
@@ -17,6 +19,7 @@ const visual = new Set<keyof Settings>([
   ...lockGroups.Textures,
   ...lockGroups.Color,
   ...lockGroups.Interface,
+  ...demoKeys,
   'lfoClock',
 ])
 const inputs = (Object.keys(defaults) as (keyof Settings)[]).filter(key => !visual.has(key))
@@ -77,7 +80,16 @@ export abstract class AudioPanel extends SettingsPanel {
       this.deferred = false
       return true
     }
-    if (!this.hasUpdated || changed.size !== 1 || !changed.has('settings') || !this.base || !this.audioView) return true
-    return soundChanged(changed.get('settings'), this.settings, this.audioView)
+    if (!this.hasUpdated || !changed.has('settings') || !this.base || !this.audioView) return true
+    const before = changed.get('settings')
+    if (changed.size === 1) return soundChanged(before, this.settings, this.audioView)
+    // A visual edit replaces both snapshots. A routed control may have
+    // the same live value after a genuine edit, so check the base as well.
+    if (changed.size !== 2 || !changed.has('base') || this.audioView !== 'Mixer') return true
+    if (soundChanged(before, this.settings, 'Mixer')) return true
+    const old = changed.get('base')
+    if (soundChanged(old, this.base, 'Mixer')) return true
+    copyParkedLevels(old, this.base)
+    return false
   }
 }

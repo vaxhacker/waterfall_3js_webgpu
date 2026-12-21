@@ -191,7 +191,7 @@ export function createStudio(
   const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
   const timeline = new PulseClock()
-  const instruments = createVoiceRack(nodes, inputs, library.voices, timeline)
+  const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
@@ -539,7 +539,13 @@ export function createStudio(
     output.disconnect()
     if (!shared) library.close()
   }
-  const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
+  const meterLevels: MeterReader = (id, stage) => {
+    if (timer === undefined) return noSignal
+    if (id !== 'Master' || !stage) return mixer.meterLevels(id, stage)
+    if (stage === 'Limiter') return noSignal
+    // Master tone is upstream of the deck's movable insert path.
+    return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
+  }
   return {
     get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready]).then(() => undefined) },
     get timing(){return mixer.timing},

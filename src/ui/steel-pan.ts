@@ -2,14 +2,14 @@ import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
 import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
-import { InstrumentPanel } from './instrument-panel'
+import { StrikePanel } from './strike-panel'
 import { bowl, fieldAt, noteField, notes, playingTip } from './steel-bowl'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/steel-pan.css'
 
 type Hand = { x: number; y: number; note: number }
 
-export class SteelPan extends InstrumentPanel {
+export class SteelPan extends StrikePanel {
   static override styles = [...super.styles, styles]
   private readonly hands = new Map<number, Hand>()
   private readonly glow = new Float32Array(25)
@@ -54,8 +54,10 @@ export class SteelPan extends InstrumentPanel {
 
   // The tip responds immediately, including with the transport off.
   // The longer gold afterglow is reserved for the sounding voice.
-  private play(note: number, velocity: number) {
+  private play(note: number, velocity: number, select = true) {
     this.remember(note)
+    if (select && this.settings.routes.audioSteelStrike && (this.base ?? this.settings).audioSteelNote !== note)
+      this.tune({ audioSteelNote: note })
     if (!this.motion.matches && !this.fields[note]?.matches('[data-held], [data-key]')) {
       this.fields[note]?.querySelector('.touch')?.animate(
         [{ opacity: velocity }, { opacity: 0 }], { duration: 210, easing: 'ease-out' },
@@ -140,7 +142,7 @@ export class SteelPan extends InstrumentPanel {
       this.lift(previous)
       if (note < 0) continue
       this.fields[note]?.setAttribute('data-held', '')
-      this.play(note, event.shiftKey ? 0.43 : velocity)
+      this.play(note, event.shiftKey ? 0.43 : velocity, down)
     }
     hand.x = x
     hand.y = y
@@ -225,7 +227,7 @@ export class SteelPan extends InstrumentPanel {
     if (!s.audioSteel) return 'Raise Level to play'
     if (!s.audioLevel) return 'Master volume at zero'
     if (!busAudible(s, 'Steel')) return s.audioMixSteelMute >= 0.5 ? 'Steel pan muted' : 'Another strip soloed'
-    return Math.round(s.audioSteelHits) ? 'Rhythm on' : 'Play by hand'
+    return Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand'
   }
 
   protected override render() {
@@ -235,6 +237,8 @@ export class SteelPan extends InstrumentPanel {
     const reach = steelName(steelPitch(s.audioRoot, steelDegree(s.audioSteelReach)))
     const manual = !Math.round(s.audioSteelHits)
     const range = manual ? high : reach
+    const note = Math.round(s.audioSteelNote)
+    const selected = s.routes.audioSteelStrike ? note : -1
     return html`<section>
       <div class="stage">
         <div class="pan">
@@ -250,7 +254,7 @@ export class SteelPan extends InstrumentPanel {
               if (el) this.play(Number(el.dataset.note), 0.92)
             }}>
             ${bowl}
-            ${guard([s.audioRoot], () => notes.map(note => noteField(s.audioRoot, note, this.cursor)))}
+            ${guard([s.audioRoot, selected], () => notes.map(note => noteField(s.audioRoot, note, this.cursor, selected)))}
           </svg>
         </div>
       </div>
@@ -280,6 +284,7 @@ export class SteelPan extends InstrumentPanel {
             <div class="pattern" aria-hidden="true">${Array.from({ length: 16 }, () => html`<i></i>`)}</div>
           </div>
         </div>
+        ${this.strike('audioSteelStrike', ['audioSteelNote', steelName(steelPitch(s.audioRoot, note))])}
         <div class="bank">
           ${this.dial('audioSteel', 'Level')}
           ${this.dial('audioSteelMallet', 'Mallet')}

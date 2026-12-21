@@ -339,14 +339,19 @@ export class PresetBrowser extends LitElement {
         ?.addEventListener('close', () => this.tiles?.resume(), { once: true })
     })
   }
-  // Capture the non-bubbling entry and focus events once for the whole
-  // article. Moving between children of one card leaves its preview alone.
+  // The picture, favorite and action buttons share a single preview. Only
+  // leaving the whole tile should interrupt the dwell or stop playback.
   private readonly inspectCard = {
     capture: true,
-    handleEvent: ({ target, type }: Event) => {
-      if (!(target instanceof HTMLButtonElement) || !target.classList.contains('card')) return
-      if (type === 'pointerleave' || type === 'blur') this.release()
-      else this.cue(Number(target.parentElement?.dataset.scene))
+    handleEvent: ({ target, type, relatedTarget }: PointerEvent | FocusEvent) => {
+      if (!(target instanceof HTMLElement)) return
+      const tile = type === 'focus' || type === 'blur' ? target.closest<HTMLElement>('.tile') : target
+      if (!tile?.classList.contains('tile')) return
+      const index = Number(tile.dataset.scene)
+      if (type === 'pointerleave' || type === 'blur') {
+        if (relatedTarget instanceof Node && tile.contains(relatedTarget)) return
+        if (index === this.inspected) this.release()
+      } else this.cue(index)
     },
   }
   private activate(e: MouseEvent) {

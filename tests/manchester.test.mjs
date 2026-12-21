@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: [
       'settings', 'tours', 'scene-search', 'tour-search', 'recipe', 'config',
-      'macro-dials', 'macro-variations', 'macros', 'modulation', 'camera', 'nappe',
+      'macro-dials', 'macro-presets', 'macros', 'modulation', 'camera', 'nappe',
       'discharge', 'growth', 'scene-detectors', 'grain-score', 'break-score', 'sequencer', 'return-design',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -95,10 +95,10 @@ test('water moves the sampler and its notes light the crest without an external 
     }
     const bank = m.macros(s)
     assert.ok(bank.filter(({ targets }) => targets.some((t) => t.key.startsWith('audio'))).length >= 6, name)
-    const moves = m.macroVariations(s).map(({ positions }) => positions)
+    const moves = m.macroPresets(s).map(({ positions }) => positions)
     assert.equal(moves.length, 8)
     for (const positions of [...moves, m.macroKeys.map(() => 0), m.macroKeys.map(() => 100)]) {
-      const out = m.applyPatch(s, Object.fromEntries(m.macroKeys.map((key, j) => [key, positions[j]])))
+      const out = m.applyPatch(s, Object.fromEntries(positions.map((value, j) => [m.macroKeys[j], value])))
       assert.ok(m.riverFlow(out) > 1 && out.audioGrainLive === 100)
       assert.equal(out.audioLevel, s.audioLevel)
     }

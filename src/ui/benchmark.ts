@@ -1,3 +1,4 @@
+import { titleStripes } from './title-stripes'
 import './progress'
 import './pace-plot'
 import './studio-tabs'
@@ -45,6 +46,7 @@ function downloadJSON(name: string, result: unknown) {
 const milliseconds = (n?: number) => (n === undefined ? '—' : `${n.toFixed(1)} ms`)
 
 export class ScorePanel extends LitElement {
+  private readonly stripes = titleStripes(this)
   static override properties = {
     lab: { attribute: false },
     running: { state: true },
@@ -548,7 +550,7 @@ export class ScorePanel extends LitElement {
             ? this.progressView()
             : html`
           <header>
-            <h2 class="handle">Performance</h2>
+            <h2 class="handle" ${this.stripes}>Performance</h2>
             ${action('close', 'Close performance', () => this.dialog?.close())}
           </header>
           <studio-tabs label="Performance" .tabs=${views} .selected=${this.view} scrollable

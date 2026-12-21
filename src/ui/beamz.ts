@@ -1,12 +1,18 @@
 import { html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { CameraRig } from '../sim/camera'
+import type { DesignTransit } from './designer-flow'
+import { designerKeys } from './designer-programs'
 import { fixtures, type lampParts } from '../sim/lighting'
 import type { Lamp } from '../sim/light-edit'
 import type { Parameter, Settings } from '../sim/settings'
 import { SettingsPanel, type Field } from './fields'
-import { beamAliases, beamKeys, beamPrograms, fluorescentBank, mistKeys, skyKeys, waterKeys } from './lighting'
+import { beamAliases, beamKeys, beamPrograms, fluorescentBank, mistKeys, waterKeys } from './lighting'
 import { revealSetting } from './reveal'
 import { lampColor, type BeamClock } from './beam-stage'
+import './beam-color'
 import './light-placement'
 import './studio-tabs'
 import './preset-picker'
@@ -14,14 +20,14 @@ import styles from './styles/beamz.css'
 
 const tabs = [
   { id: 'Fixtures', help: 'Place, color and focus the selected light. Extend a point source into a strip.' },
-  { id: 'Air & water', help: 'Scatter beams in mist and through falling water. Set sky fill, shadows and lamp flare.' },
+  { id: 'Air & water', help: 'Scatter the installed lights through spray and falling water.' },
   { id: 'Circuit', help: fluorescentBank.help },
 ] as const
 type Tab = typeof tabs[number]['id']
-const ambience: readonly Field[] = [...mistKeys, ...waterKeys, ...skyKeys]
+const ambience: readonly Field[] = [...mistKeys, ...waterKeys]
 const names = { key: 'Key', fill: 'Fill', rim: 'Rim' }
-const relevant = [...beamKeys, 'shadows', 'sunlight', 'sun', 'elevation', 'moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed',
-  'moonLight', 'worldSunHeight', 'stars', 'flow', 'freeze', 'lip', 'riverEnabled', 'orreryEnabled'] as const
+const relevant = [...beamKeys, 'ambient', 'shafts', 'moonShafts', 'sunlight', 'sun', 'elevation', 'moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed',
+  'moonLight', 'worldSunHeight', 'stars', ...designerKeys, 'freeze', 'riverEnabled', 'region', 'sideJets', 'wind', 'gravity', 'orreryEnabled'] as const
 const changed = (a?: Settings, b?: Settings) => {
   if (!a || !b || a.orreryEnabled || b.orreryEnabled || a.riverEnabled || b.riverEnabled) return true
   return relevant.some(key => a[key] !== b[key])
@@ -29,11 +35,15 @@ const changed = (a?: Settings, b?: Settings) => {
 
 export class Beamz extends SettingsPanel {
   static override properties = {
+    rig: { attribute: false }, watchVideo: { attribute: false }, readTransit: { attribute: false },
     lamp: { state: true }, tab: { state: true },
     live: { attribute: false, hasChanged: changed }, running: { type: Boolean },
     readTime: { attribute: false }, readClock: { attribute: false },
   }
   static override styles = [...super.styles, styles]
+  declare rig?: CameraRig
+  declare readTransit?: () => DesignTransit
+  declare watchVideo?: VideoFeed
   declare live?: Settings
   declare running?: boolean
   declare readTime?: () => number
@@ -51,12 +61,15 @@ export class Beamz extends SettingsPanel {
     if (!beamAliases.has(field)) return false
     const lamp = fixtures.find(id => field.startsWith(id))
     if (lamp) this.lamp = lamp
-    if (field !== 'shafts' && field !== 'moonShafts')
+    if (field !== 'sheetBeam' && !field.endsWith('Kelvin') && !field.endsWith('Power'))
       this.tab = lamp ? 'Fixtures' : ambience.includes(field) ? 'Air & water' : 'Circuit'
     await this.updateComplete
     return revealSetting(this, field)
   }
 
+  private selectLamp(event: CustomEvent<Lamp>) {
+    this.lamp = event.detail
+  }
   private preset(e: CustomEvent<string>) {
     const patch = beamPrograms.find(recipe => recipe.name === e.detail)?.patch
     // A strip for another circuit should put its actual handles in hand.
@@ -65,7 +78,7 @@ export class Beamz extends SettingsPanel {
   }
 
   private strip(title: string, keys: readonly Parameter[], inactive = false) {
-    const short = (key: Parameter) => key.endsWith('Kelvin') ? 'Kelvin' : key.endsWith('Ballast') ? 'Circuit mix' :
+    const short = (key: Parameter) => key.endsWith('Ballast') ? 'Circuit mix' :
       key.endsWith('Cone') ? 'Half-angle' : undefined
     return html`<section aria-label=${title} ?data-idle=${inactive}>
       <h2>${title}</h2>${repeat(keys, k => k, k => this.slider(k, short(k)))}
@@ -74,23 +87,19 @@ export class Beamz extends SettingsPanel {
   private fixtures() {
     const key = (part: typeof lampParts[number]) => `${this.lamp}${part}` as const
     return html`<div class="strips fixtures">
+      ${this.strip(names[this.lamp] + ' color', [key('Hue'), key('Color'), key('Tint')])}
       ${this.strip('Position', [key('X'), key('Z'), key('Y'), key('Radius')])}
       ${this.strip('Beam & aim', [key('Cone'), key('Azimuth'), key('Tilt'), key('Softness')])}
-      ${this.strip('Color', [key('Hue'), key('Color'), key('Kelvin'), key('Tint')])}
       ${this.strip('Strip light', [key('Bar'), key('BarRoll'), key('Housing'), key('Ballast')])}
     </div>`
   }
   private atmosphere() {
     const s = this.live ?? this.settings
     const dark = !(s.keyPower || s.fillPower || s.rimPower)
-    return html`<div class="strips">
+    return html`<div class="strips atmosphere">
       ${this.strip('Light in mist', mistKeys, dark)}
-      ${this.strip('Backlit water', waterKeys, dark)}
-      <section aria-label="Celestial light"><h2>Celestial light</h2>
-        ${this.sliders('ambient', 'starlight')}
-        <div ?data-idle=${!s.shadows}>${this.sliders('shadowFloor', 'penumbra')}</div>
-        ${!s.shadows ? html`<small>Sun shadows off</small>` : ''}
-      </section>
+      ${this.strip('Waterfall transmission', waterKeys.slice(1), dark || !s.sheetBeam)}
+      <small>${dark ? 'All three dimmers are down.' : !s.sheetBeam ? 'Transmission off' : 'Shared by all three lamps'}</small>
     </div>`
   }
   private circuit() {
@@ -107,7 +116,7 @@ export class Beamz extends SettingsPanel {
   protected override render() {
     const s = this.live ?? this.settings
     const id = this.lamp
-    return html`<div class="console" style=${`--lamp:${lampColor(this.settings, id)}`}>
+    return html`<div class="console" style=${`--lamp:${lampColor(s, id)}`}>
       <header>
         <h1><svg viewBox="0 0 56 34" aria-hidden="true">
           <path stroke="#ffe796" d="M1 17H17L25 13 54 4"/>
@@ -126,23 +135,22 @@ export class Beamz extends SettingsPanel {
             <i ?data-lit=${s[`${lamp}Power`] > 0}></i>${names[lamp]}</button>`)}
         </div>
       </header>
-      <div class="workbench">
-        <div class="sky">
-          <beam-stage .settings=${s} .base=${this.settings} .lamp=${id} .running=${this.running}
-            .readTime=${this.readTime} .readClock=${this.readClock}></beam-stage>
-          <div class="shafts">
-            ${this.slider('shafts', 'Sun beams')}
-            ${this.slider('moonShafts')}
-          </div>
-        </div>
-        <div class="focus">
-          <light-placement .settings=${this.settings} .lamp=${id}></light-placement>
-          ${this.slider(`${id}Power`, `${names[id]} power`)}
-        </div>
+      <div class="workbench" @select-fixture=${this.selectLamp}>
+        <beam-color .settings=${this.settings} .lamp=${id}></beam-color>
+        <beam-stage .settings=${s} .base=${this.settings} .lamp=${id} .running=${this.running}
+          .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
+          .readTime=${this.readTime} .readClock=${this.readClock}></beam-stage>
+        <light-placement .settings=${this.settings} .lamp=${id}></light-placement>
+      </div>
+      <div class="focus">
+        ${keyed(id, html`
+          ${this.slider(`${id}Power`, `${names[id]} dimmer`)}
+          ${this.slider(`${id}Kelvin`, 'White temperature')}`)}
+        ${this.slider('sheetBeam', 'Transmission · all lights')}
       </div>
       <studio-tabs label="Lighting controls" .tabs=${tabs} .selected=${this.tab}
         @change-view=${(e: CustomEvent<Tab>) => { this.tab = e.detail }}>
-        ${this.tab === 'Fixtures' ? this.fixtures() : this.tab === 'Air & water' ? this.atmosphere() : this.circuit()}
+        ${this.tab === 'Fixtures' ? keyed(id, this.fixtures()) : this.tab === 'Air & water' ? this.atmosphere() : this.circuit()}
       </studio-tabs>
     </div>`
   }

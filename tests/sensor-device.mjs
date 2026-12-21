@@ -130,6 +130,10 @@ export async function checkSensor(page, browser, source) {
     await page.waitForFunction(() => window.survey.chain.scene.channels[3].count > 0)
     await matrix.getByText(/[1-9]\d* hits?/).waitFor()
     sizes.routed = await measure(page,'linked')
+    const destination = ui.locator('[data-edit="spray"]')
+    assert.match(await destination.innerText(), /Rain trigger/)
+    assert.match(await destination.innerText(), /\+40%/)
+    assert.match(await ui.locator('.sensor-route .action').innerText(), /s ago/)
     await panel.evaluate(el => { el.owner = {}; el.playing = false })
     assert.ok(await button(page,'Undo').isDisabled())
     await matrix.getByText('Held').waitFor()
@@ -142,6 +146,34 @@ export async function checkSensor(page, browser, source) {
       sizes[width] = await measure(page,'narrow-' + width)
     }
     assert.deepEqual(await page.evaluate(() => [window.survey.attempts, window.survey.chain.mode]),[0,undefined])
+    await panel.evaluate(el => { el.style.width = '890px' })
+    const threshold = matrix.getByRole('slider', { name: 'Graph trigger threshold' })
+    await threshold.press('ArrowUp')
+    assert.equal(await page.evaluate(() => window.survey.settings.sceneThreshold), -9.9)
+    await page.evaluate(() => { window.survey.beforeScore = window.survey.settings })
+    for (const [name, prefix, key, source, owner, amount] of [
+      ['Green Counterpoint', 'green', 'audioSynth', 'Pattern trigger', 'Tiny Acid', '+24%'],
+      ['The Blue Tributary', 'blue', 'audioSpread', 'Pigment trigger', 'Grains', '+22%'],
+    ]) {
+      await panel.evaluate((el, name) => {
+        const { preset, presets } = window.model
+        window.survey.settings = preset(presets.findIndex(p => p.name === name))
+        el.base = el.settings = window.survey.settings
+        el.owner = {}
+      }, name)
+      await button(page, 'Map ' + source).waitFor()
+      const cell = ui.locator(`[data-edit="${key}"]`)
+      await cell.waitFor()
+      const reading = await cell.innerText()
+      for (const text of [source, owner, amount]) assert.ok(reading.includes(text), reading)
+      await page.waitForFunction(() => {
+        const view = document.querySelector('#sensor-test').shadowRoot.querySelector('sensor-studio')
+        const scope = view.shadowRoot.querySelector('sensor-screen')
+        return (scope.shadowRoot.querySelector('path.out')?.getAttribute('d')?.split('L').length ?? 0) >= 10
+      })
+      sizes[prefix] = await measure(page, prefix)
+    }
+    await page.evaluate(() => { window.survey.settings = window.survey.beforeScore })
   } finally {
     await remove(page)
     await page.setViewportSize(prior)

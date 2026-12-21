@@ -153,13 +153,16 @@ export class DesignerScreen extends LitElement {
       this.frame = requestAnimationFrame(() => {
         this.frame = 0
         const canvas = this.renderRoot.querySelector('canvas')
-        const ctx = canvas?.getContext('2d')
+        // The filament layer writes pixels directly. Keep this 2D canvas
+        // CPU-backed so software GPU drivers avoid a transfer for each path.
+        const ctx = canvas?.getContext('2d', { willReadFrequently: true })
         if (!canvas || !ctx || !this.width || !this.height || document.hidden) return
         // Keep the survey marks on an integer raster in the full-size scope.
         // The small launcher preview paints fewer pixels.
         const ratio = this.width >= 460 ? 2 : Math.min(2, Math.max(1.5, devicePixelRatio))
         const w = Math.round(this.width * ratio),
           h = Math.round(this.height * ratio)
+        if (!w || !h) return
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w
           canvas.height = h

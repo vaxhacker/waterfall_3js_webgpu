@@ -1,3 +1,4 @@
+import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { metalCenter, metalDials } from '../sim/metal-design'
 import { busAudible, type MeterReader } from '../sim/mixer'
@@ -54,19 +55,20 @@ export class MetalStudio extends InstrumentPanel {
   declare base?: Settings
   private grip?: Grip
   private shown = true
-  private readonly watch = new IntersectionObserver(entries => {
-    const wasVisible = this.shown
-    this.shown = !!entries.at(-1)?.isIntersecting
-    if (this.shown && !wasVisible) this.paint()
-  })
+  private stopWatching?: () => void
 
   override connectedCallback() {
     super.connectedCallback()
-    this.watch.observe(this)
+    this.stopWatching = watchMeter(this, visible => {
+      const wasVisible = this.shown
+      this.shown = visible
+      if (this.shown && !wasVisible) this.paint()
+    })
   }
 
   override disconnectedCallback() {
-    this.watch.disconnect()
+    this.stopWatching?.()
+    delete this.stopWatching
     this.shown = false
     this.release()
     super.disconnectedCallback()

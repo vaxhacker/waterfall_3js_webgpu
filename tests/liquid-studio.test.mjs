@@ -5,9 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { liquidKeys, walkerKeys, blends, syrups } from './src/ui/liquid-programs'
-      export { pourModel, shareSetting, mapleGrade } from './src/ui/pour-model'
-      export { instrumentFor } from './src/ui/instrument-catalog'
+      export { liquidKeys, walkerKeys, blends, syrups, filmKeys } from './src/ui/liquid-programs'
+      export { pourModel, pourProfile, shareSetting, mapleGrade } from './src/ui/pour-model'
+      export { instrumentFor, instrumentEntry } from './src/ui/instrument-catalog'
+      export { oilRecipes } from './src/sim/oil'
+      export { spectrum, opticalIndex, opticalPath } from './src/ui/oil-film'
       export { findApps } from './src/ui/app-directory'
       export { searchSettings } from './src/ui/catalog'
       export { pathFor } from './src/ui/paths'
@@ -30,7 +32,8 @@ const { outputFiles } = await build({
 })
 const {
   liquidKeys, walkerKeys, blends, syrups, pourModel, shareSetting, mapleGrade,
-  instrumentFor, findApps, searchSettings, pathFor,
+  instrumentFor, instrumentEntry, findApps, searchSettings, pathFor,
+  filmKeys, oilRecipes, pourProfile, spectrum, opticalIndex, opticalPath,
   defaults, preset, draftFrame, liquids, withLiquid, fraction, mixtureDefaults, liquidState, syrupDrag, syrupDraw,
   syrupShare, fallTime, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
   modulate, liveSettings, assignable,
@@ -88,6 +91,54 @@ test('the sight glass inverts ratio bias down to the authored 0.1% step', () => 
   }
   assert.equal(shareSetting(-1, 4), 0)
   assert.equal(shareSetting(1.3, -4), 100)
+})
+
+test('oil film search reveals the required inlet or share and never writes a replacement material', () => {
+  const base = Object.freeze({ ...defaults, liquid: 'Water', liquidB: 'Honey', liquidMix: 0 })
+  const idle = Object.freeze({ ...base, liquidB: 'Oil' })
+  const active = Object.freeze({ ...idle, liquidMix: 15 })
+  assert.equal(filmKeys.length, 10)
+  assert.ok(findApps('rainbow film').ids.includes('liquid'))
+  for (const key of filmKeys) {
+    assert.ok(searchSettings('rainbow film').includes(key))
+    assert.equal(instrumentEntry(key, base).focus, 'liquid')
+    assert.match(instrumentEntry(key, base).hint, /Oil/)
+    assert.equal(instrumentEntry(key, idle).focus, 'liquidMix')
+    assert.equal(instrumentEntry(key, { ...idle, liquid: 'Oil' }).focus, key)
+    assert.equal(instrumentEntry(key, { ...idle, routes: { liquidMix: 2 } }).focus, key)
+    assert.deepEqual(instrumentEntry(key, active), { focus: key })
+  }
+  for (const key of ['mixDrag', 'mixSurface', 'mixBias', 'mixPattern'])
+    assert.equal(instrumentEntry(key, base).focus, 'liquidMix')
+  assert.equal(instrumentEntry('mixStretch', active).focus, 'mixPattern')
+  assert.equal(instrumentEntry('mixStretch', { ...active, routes: { mixPattern: 1 } }).focus, 'mixStretch')
+  assert.equal(instrumentEntry('viscosity', { ...active, liquidMix: 100 }).focus, 'liquidMix')
+  for (const finish of Object.values(oilRecipes)) {
+    assert.deepEqual(Object.keys(finish).sort(), [...filmKeys].sort())
+    const next = applyPatch(active, finish)
+    for (const k of [...properties, 'liquid', 'liquidB', 'liquidMix', 'mixBias']) assert.equal(next[k], active[k])
+  }
+})
+
+test('the film lookup tracks the RGB interference bands through the declared oil thickness range', () => {
+  const spectrumRGB = spectrum()
+  assert.equal(spectrum(), spectrumRGB)
+  for (const n of [1, 1.47, 2.5]) for (const thickness of [60, 285, 693, 1600]) {
+    for (const cosine of [.36, .64, .92]) {
+      const path = opticalPath(n, thickness, cosine)
+      const start = opticalIndex(path)
+      for (const [k, [nm, spread]] of [[640, .055], [545, .048], [453, .043]].entries()) {
+        const angle = 4 * Math.PI * path / nm
+        close(spectrumRGB[start+k], .5 - .5 * Math.cos(angle) * Math.exp(-.5 * (angle * spread) ** 2), .007)
+      }
+    }
+  }
+  for (const name of Object.keys(liquids)) {
+    const profile = pourProfile(pourModel(sample(withLiquid(name)), false, 0))
+    assert.ok(Object.values(profile).every(Number.isFinite), name)
+    assert.ok(profile.round > 0 && profile.round < 1)
+    assert.ok(profile.transmission > 0 && profile.transmission <= 1)
+  }
 })
 
 test('modulation, detector and growing ice use the same pre-blend frame as the waterfall', () => {

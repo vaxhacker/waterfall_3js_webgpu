@@ -34,6 +34,17 @@ export function dragScreen(s: Settings, orbit: boolean, time: number, x: number,
   return { orbitX: dial('orbitX', s.orbitX - c * x + d * y), orbitY: dial('orbitY', s.orbitY - d * x - c * y) }
 }
 
+// The Julia constant lives in parameter space. Panning instead moves the
+// rotated viewing plane, so neither edit should change the other pair.
+export function reshape(s: Settings, x: number, y: number) {
+  function shift(key: 'juliaX' | 'juliaY', delta: number) {
+    if (!delta) return s[key]
+    const [, min, max] = controls[key]
+    return Math.min(max, Math.max(min, Number((s[key] + delta).toFixed(4)))) || 0
+  }
+  return { juliaX: shift('juliaX', x), juliaY: shift('juliaY', -y) }
+}
+
 // Sample the real repeating 512² grain and the same ridges() recurrence
 // used for lichen and foam in common.wgsl, at an independent world patch.
 export function ridge(s: Settings, x: number, y: number, time: number) {
@@ -52,13 +63,30 @@ export function ridge(s: Settings, x: number, y: number, time: number) {
   return .5 + (total - .5) * s.detailGain
 }
 
-// The live screen borrows the existing GPU stage. For a bypassed effect,
-// draw a single isolated study from the same reference used by the picker.
-// Its display-referred source has already been through the camera and grade.
-// It has no scene depth or per-material coverage.
+// A fixed graticule replaces the stage in the isolated orbit display.
+// Its bent lines make refraction and scene hold visible even with no
+// orbit light. Pitch is one ninth of the picture height at every scale.
+export function orbitGrid(width: number, height: number) {
+  const grid = new Uint8ClampedArray(4 * width * height)
+  const tick = (p: number) => Math.max(0, 1 - 16 * Math.abs(fract(9 * (p + .5) / height) - .5))
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const level = Math.max(tick(y), tick(x))
+    grid[i++] = 7 + 28 * level
+    grid[i++] = 9 + 52 * level
+    grid[i++] = 27 + 76 * level
+    grid[i++] = 255
+  }
+  return grid
+}
+
+// Screen and orbit studies share the same bilinear sampler. Only
+// SCENE.EXE uses the example waterfall from the illustrated picker.
 export class ScreenStudy {
   private curl?: Float32Array
   private trap?: Float32Array
+  private interior?: Float32Array
+  private polar?: Float64Array
+  private columns?: Float64Array
 
   constructor(private readonly width: number, private readonly height: number,
     private readonly source: Uint8ClampedArray) {}
@@ -70,9 +98,11 @@ export class ScreenStudy {
     const x0 = Math.floor(x), y0 = Math.floor(y)
     const a = x - x0, b = y - y0
     const p = 4 * (x0 + width * y0), dx = x0 + 1 === width ? 0 : 4, dy = y0 + 1 === height ? 0 : 4 * width
+    // Clamping the coordinates and repeating the last texel at an
+    // edge keeps all four samples inside the fixed RGBA raster.
     for (let i = 0; i < 3; i++) {
-      const top = (1 - a) * (source[p + i] ?? 0) + a * (source[p + i + dx] ?? 0)
-      const bottom = (1 - a) * (source[p + i + dy] ?? 0) + a * (source[p + i + dx + dy] ?? 0)
+      const top = (1 - a) * source[p + i]! + a * source[p + i + dx]!
+      const bottom = (1 - a) * source[p + i + dy]! + a * source[p + i + dx + dy]!
       out[dest + i] = (1 - b) * top + b * bottom
     }
     out[dest + 3] = 255
@@ -103,29 +133,57 @@ export class ScreenStudy {
       }
       return
     }
-    for (let y = 0; y < height; y++) {
-      const v = (y + .5) / height
+    if (demo === 'Liquid glass') {
+      // Horizontal and vertical wave terms change with the dials and
+      // clock, but only once per column or row, not per pixel.
+      this.columns ??= new Float64Array(2 * width)
+      const columns = this.columns
       for (let x = 0; x < width; x++) {
+        const px = 11 * (((x + .5) / width - .5) * aspect) * scale
+        columns[2 * x] = px
+        columns[2 * x + 1] = Math.cos(px - phase)
+      }
+      for (let y = 0; y < height; y++) {
+        const v = (y + .5) / height, py = 11 * (v - .5) * scale
+        const offset = .8 * Math.cos(py + phase)
+        for (let x = 0; x < width; x++) {
+          const u = (x + .5) / width
+          const tx = u + .061 * Math.sin(phase * 2 + py + columns[2 * x + 1]!)
+          const ty = v + .061 * Math.sin(columns[2 * x]! + offset - phase)
+          this.sample(out, 4 * (y * width + x), u + (wrap(tx) - u) * mix, v + (wrap(ty) - v) * mix)
+        }
+      }
+      return
+    }
+    // The polar coordinates depend only on the fixed study raster.
+    // Fill them alongside the first draw. Keep doubles to preserve the
+    // bilinear sample even at a fold boundary or a high zoom.
+    const first = !this.polar
+    this.polar ??= new Float64Array(3 * width * height)
+    const polar = this.polar
+    const slice = tau / folds
+    for (let y = 0, i = 0; y < height; y++) {
+      const v = (y + .5) / height
+      for (let x = 0; x < width; x++, i += 3) {
         const u = (x + .5) / width
-        const a = (u - .5) * aspect, b = v - .5
-        let tx: number, ty: number
-        if (demo === 'Liquid glass') {
-          const px = 11 * a * scale, py = 11 * b * scale
-          tx = u + .061 * Math.sin(phase * 2 + py + Math.cos(px - phase))
-          ty = v + .061 * Math.sin(px + .8 * Math.cos(py + phase) - phase)
-        } else {
+        if (first) {
+          const a = (u - .5) * aspect, b = v - .5
           const r = Math.max(.001, Math.sqrt(a * a + b * b))
-          const angle = Math.atan2(b, a + .00001)
-          if (demo === 'Tunnel') {
-            const theta = angle + .21 * Math.sin(2 * angle + phase) + phase * .25
-            tx = theta * folds / tau
-            ty = (-Math.log(r) * scale + phase) * .76 + .27 * Math.sin(3 * theta + phase)
-          } else {
-            const slice = tau / folds
-            const theta = Math.abs(fract((angle + phase * .27) / slice + .5) - .5) * slice + phase * .18
-            tx = .5 + r * scale * Math.sin(theta) / aspect
-            ty = .5 - r * scale * Math.cos(theta)
-          }
+          polar[i] = Math.atan2(b, a + .00001)
+          polar[i + 1] = r
+          polar[i + 2] = -Math.log(r)
+        }
+        const angle = polar[i]!
+        let tx: number, ty: number
+        if (demo === 'Tunnel') {
+          const theta = angle + .21 * Math.sin(2 * angle + phase) + phase * .25
+          tx = theta * folds / tau
+          ty = (polar[i + 2]! * scale + phase) * .76 + .27 * Math.sin(3 * theta + phase)
+        } else {
+          const r = polar[i + 1]!
+          const theta = Math.abs(fract((angle + phase * .27) / slice + .5) - .5) * slice + phase * .18
+          tx = .5 + r * scale * Math.sin(theta) / aspect
+          ty = .5 - r * scale * Math.cos(theta)
         }
         this.sample(out, 4 * (y * width + x), u + (wrap(tx) - u) * mix, v + (wrap(ty) - v) * mix)
       }
@@ -139,6 +197,8 @@ export class ScreenStudy {
     const curl = this.curl
     this.trap ??= new Float32Array(2 * width)
     const trap = this.trap
+    this.interior ??= new Float32Array(2 * width)
+    const interior = this.interior
     const offset = orbitUniforms(s)
     const angle = orbitAngle(s, time), scale = 2.6 / (height * orbitZoom(s))
     const cos = Math.cos(angle) * scale, sin = Math.sin(angle) * scale
@@ -152,13 +212,14 @@ export class ScreenStudy {
         const a = orbitX + x * cos - y * sin
         const b = orbitY + x * sin + y * cos
         const cx = juliaX * axis + a * orbitPlane, cy = juliaY * axis + b * orbitPlane
-        let re = a * axis, im = b * axis, near = 2, n = count
+        let re = a * axis, im = b * axis, near = 2, n = count, energy = 0
         for (let j = 0; j < count; j++) {
           const f = re < 0 ? re * flip : re, g = (im < 0 ? im * flip : im) * reflect
           const p = f * f - g * g, q = 2 * f * g
           re = (cubic ? p + cubic * (p * f - q * g - p) : p) + cx
           im = (cubic ? q + cubic * (p * g + q * f - q) : q) + cy
           const r2 = re * re + im * im
+          energy += r2
           near = Math.min(near, Math.abs(radius ? Math.sqrt(r2) - radius : im))
           if (r2 > 64) {
             n = j + 1 - Math.log2(.5 * Math.log2(r2))
@@ -167,6 +228,9 @@ export class ScreenStudy {
         }
         const index = (row & 1) * width + col
         curl[index] = n * .35 * orbitBands + angle
+        // Bounded orbits all share the same iteration count. Their
+        // accumulated radius reveals structure inside that solid colour.
+        interior[index] = n === count ? energy : 0
         trap[index] = Math.exp(-offset[10] * near)
       }
       if (!(row & 1)) continue
@@ -178,11 +242,20 @@ export class ScreenStudy {
         const level = 1 - smooth(clamp((slope - .9) / 3.9))
         const bend = julia * orbitLens * (.016 + .084 * (trap[i] ?? 0)) * level
         this.sample(out, j, (x + .5) / width + bend * Math.cos(theta), (y + .5) / height + bend * Math.sin(theta))
-        const light = .28 * 255 + 1.35 * (.2126 * (out[j] ?? 0) + .7152 * (out[j + 1] ?? 0) + .0722 * (out[j + 2] ?? 0))
-        const gain = light * (.34 + .66 * (trap[i] ?? 0)) * orbitLight
+        // Display the escape field itself with a high contrast transfer
+        // curve. Use the shader's hue, trap, bend and contour count. Edge
+        // highlights expose fine filaments otherwise lost to the grade.
+        const proximity = trap[i] ?? 0
+        const edge = Math.min(1, slope * .6)
+        const field = theta + (interior[i] ?? 0)
+        const contours = .5 + .5 * Math.cos(field * 3) * level
+        const paper = (1 - julia + julia * orbitHold) * (1 + 2 * Math.max(0, 1 - orbitLight))
+        const gain = (.45 + .55 * julia) * Math.sqrt(orbitLight) *
+          (22 + (68 + 187 * contours) * proximity + 130 * edge + 30 * contours)
         for (let c = 0; c < 3; c++) {
-          const palette = .5 + .5 * level * Math.cos(theta + offset[12] + (hue[c] ?? 0))
-          out[j + c] = (1 - julia + julia * orbitHold) * (out[j + c] ?? 0) + julia * gain * palette
+          const palette = .5 + (.36 + .14 * level) * Math.cos(field + offset[12] + (hue[c] ?? 0))
+          out[j + c] = paper * (out[j + c] ?? 0) +
+            gain * (.08 + palette * palette) + 36 * edge * orbitLight
         }
       }
       yield

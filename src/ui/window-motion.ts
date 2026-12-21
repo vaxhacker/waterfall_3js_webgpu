@@ -1,6 +1,7 @@
+import { titleStripes } from './title-stripes'
 import { icon } from './icons'
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import styles from './styles/window-motion.css'
 
 type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }
@@ -17,6 +18,7 @@ export class WindowMotion implements ReactiveController {
   private grab: Grab | undefined
   private readonly observer = new ResizeObserver(() => this.fit())
   private readonly host: WindowHost
+  private readonly stripes: ReturnType<typeof titleStripes>
 
   private panel: HTMLElement | undefined
 
@@ -25,6 +27,7 @@ export class WindowMotion implements ReactiveController {
     private readonly panelSelector?: string,
   ) {
     this.host = host
+    this.stripes = titleStripes(host)
     host.addController(this)
   }
 
@@ -49,7 +52,8 @@ export class WindowMotion implements ReactiveController {
     this.bind()
   }
   focus() {
-    this.host.shadowRoot?.querySelector<HTMLElement>('.handle')?.focus({ preventScroll: true })
+    const handle = this.host.shadowRoot?.querySelector<HTMLElement>('.handle')
+    if (handle) focusWindow(handle)
   }
   private place(x: number, y: number) {
     const host = this.panel
@@ -149,7 +153,7 @@ export class WindowMotion implements ReactiveController {
   handle(label: string, content: unknown) {
     const hint =
       'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
-    return html`<span class="handle" role="group" aria-label=${'Move ' + label} tabindex="0"
+    return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @lostpointercapture=${() => {
         this.grab = undefined

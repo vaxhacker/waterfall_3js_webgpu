@@ -2,7 +2,7 @@
 
 [Catalog](../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](JURY.md)
 
-Open a scene and press **K**. Its eight macros start at 50%. Push one towards 75%, pull it back through centre, then try the second against it. **Center all** returns the eight positions to 50%. On an unedited bank this restores the original picture and sound settings.
+Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. **Center all** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
 
 **Three ways in**
 
@@ -12,20 +12,20 @@ Open a scene and press **K**. Its eight macros start at 50%. Push one towards 75
 
 ### Playing the banks
 
-Each row suggests a pair to try. The sound column names the macro that shapes a voice as you move it to the right. The last column names the first variation and gives a detail to watch as you play. The eighth macro always moves the tone cutoff and reverb mix alongside its visible action. The factory mappings leave master volume, tempo and room selection alone.
+Each row suggests a pair to try. The sound column names the macro that shapes a voice as you move it to the right. The last column names the first macro preset and gives a detail to watch as you play. The eighth macro always moves the tone cutoff and reverb mix alongside its visible action. The factory mappings leave master volume, tempo and room selection alone.
 
-Try a small move first. At 44% or 56% every stock macro has already changed at least two picture settings. In [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43), set **Discharge** to 68% and **Shred** to 38%. The stream broadens as the strands gather. Ease **Shred** towards 75% and watch the flutter build near the end of the stroke. The curve on each assignment controls how quickly that slider responds.
+Try a small move first. At 44% or 56% every picture macro has already changed at least two picture settings. In [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43), set **Discharge** to 68% and **Shred** to 38%. The stream broadens as the strands gather. Ease **Shred** towards 75% and watch the flutter build near the end of the stroke. The curve on each assignment controls how quickly that slider responds.
 
-Each scene has eight factory variations. Each macro takes the lead once. Hold a variation to audition it, release to return, or tap to keep it. In [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897), compare **Air pearls** with **Focus sweep**. Watch the amber rim move as the sharp plane travels through the bubbles.
+Each scene has eight factory macro presets. Open **Macro preset** to see a bar for each fader, then choose a name to move them all. Each of the first eight leads one preset. In [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897), compare **Air pearls** with **Focus sweep**. Watch the amber rim move as the sharp plane travels through the drops.
 
-Use the edit button on a macro to see each slider, range and curve. After moving a macro, a manual edit to a linked slider gives that slider a new anchor at the current macro position. **Store** saves a bank for that scene in this browser. **Recall** brings back its labels, assignments and positions, including compatible banks stored in 1.2.0. The scene links here open the current factory presets. ⚡ marks a scene with lightning.
+Use the edit button on a macro to see each slider, range and curve. After moving a macro, a manual edit to a linked slider gives that slider a new anchor at the current macro position. **Store setup** saves a bank for that scene in this browser. **Recall setup** brings back its labels, assignments, named presets and positions, including compatible banks stored in 1.2.0. The scene links here open the current factory presets. ⚡ marks a scene with lightning.
 
 ### Scene notes
 
 <details open>
 <summary><strong>001–050</strong> · Hidden Sanctuary to Scarlet Flyway</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 001 · [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43) | Discharge + Shred | **6 Crosswind** · quicker, wider birdsong | **Through the trees** · A wash of foam can erase the dark opening under the trees. Open the lip, then fray the edges. |
 | 002 · [Golden Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1aqcxaa) | Over the edge + Fan out | **5 Crosswind** · quicker, wider birdsong | **Copper river** · Break up the copper reflection before warming the leaves. The sky is already bright. |
@@ -83,7 +83,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>051–100</strong> · River Glass to Keeper of the Coals</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 051 · [River Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jj999l) | Still pool + Clear crest | **1 Still pool** · deeper, quicker water swells | **River mirror** · The pebbles below the pale water are the point. Polish the surface and let the foam drift aside. |
 | 052 · [Night Watch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12xja42) | Stoke + Long sparks | **1 Stoke** · faster crackles and wider sparks | **Cold campfire** · A warm patch lights the rock in front of the ice. Let the flame grow as the blue facets sharpen. |
@@ -141,7 +141,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>101–150</strong> · The Sunken Sun to Storm at the Abbey</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 101 · [The Sunken Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eixz1e) | Palm swing + Open fronds | **2 Open fronds** · shorter grains and wider stereo | **Palm silhouette** · A bare triangle cuts into the white sky. Move the palm crowns without closing the triangular gaps. |
 | 102 · [The River Stops](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=nww0l7) | Blue ice + Hoarfrost | **3 Snow drift** · shorter grains and wider stereo | **River thaw** · The curtain is close in value to the sky. Draw blue seams down to the darker water. |
@@ -199,7 +199,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>151–200</strong> · The First Peal to Everest · The White Stair</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 151 · [The First Peal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ecz7s) | Ricochet + Wake colour | **2 Wake colour** · wider bells and more swing | **First ring** · Send a bright ring across the reflecting pool beneath the pale bell. Give the wake a cooler edge. |
 | 152 · [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z3asz8) | Pulse + Neon pulse | **1 Pulse** · shallower synth sweep and longer notes | **Electric palm** · The cyan edge and purple pulse already trade places. Open the fork while the palms frame it. |
@@ -257,7 +257,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>201–250</strong> · Valles Marineris · First Rain to Last Screen before Sleep</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 201 · [Valles Marineris · First Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16sc4u7) | Moonrise + Squall | **2 Squall** · shorter grains and wider stereo | **Mars in rain** · Move the tiny moon above the red notch and let rain rake across the bowed panels. |
 | 202 · [Yellowstone · Sky Vent](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=8vcac9) | Rolling boil + Vent field | **2 Vent field** · shorter grains and wider stereo | **Geyser field** · Raise bubbles in front of the hot blue bell. Leave the striped deposits in view. |
@@ -315,7 +315,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>251–300</strong> · Under the Mango Trees to A Room for Noon</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 251 · [Under the Mango Trees](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fsr5mx) | Flypast + Wingbeat | **1 Flypast** · more macaw calls and closer replies | **Mango flight** · Answer the swaying leaves with the small red flock and move the glints underneath. |
 | 252 · [Bees in the Amp](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11tryqu) | Marbling + Spun sugar | **2 Spun sugar** · shallower synth sweep and longer notes | **Honey hum** · Make the honey and water exchange sides along the S while the bright flecks swing above them. |
@@ -373,7 +373,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>301–350</strong> · The Wrong Floor to The Drowned Forge</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 301 · [The Wrong Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gywm67) | Tube light + Short circuit | **2 Short circuit** · a new vowel and faster drift | **Wrong turn** · A small split of blue water holds the centre. Alter its gap while the red light breathes. |
 | 302 · [The Other End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1a7ox8v) | Vanishing point + Grout lines | **2 Grout lines** · a new vowel and faster drift | **Far corridor** · Let the far end dissolve, then bring the near tile joints and their reflections back into focus. |
@@ -431,7 +431,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>351–400</strong> · The Oath Stones to A Ribbon with One Side</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 351 · [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5bq) | Lunar phase + Moon relief | **2 Moon relief** · more detuning and faster drift | **Standing stones** · Throw a blue line along both tall stones and let the moon recede behind a bank of mist. |
 | 352 · [The Red Mountain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=qywhsm) ⚡ | Furnace + Break crust | **1 Furnace** · faster crackles and wider sparks | **Mountain fire** · Give the coal-red pool dark islands between flashes. Start the next surge in the small fire. |
@@ -489,7 +489,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>401–450</strong> · Rain Made of Mirrors to Half the Windows in Ancoats</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 401 · [Rain Made of Mirrors](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=di1xsl) | Big drops + Satellites | **2 Satellites** · ↑ Pan motion, ↑ Humanize, ↑ Percussion decay | **Silver canopy** · Break up the highlights with quick waves. Lift the group across the opening. |
 | 402 · [Double Rainbow All the Way](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u6axdp) | Second return + Lit air | **7 Crosswind** · quicker, wider birdsong | **Between two reds** · The red edges face each other. Pull the outer arc away with Second return, then lift Lit air just enough to find its ends on the stone. |
@@ -547,7 +547,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 <details>
 <summary><strong>451–465</strong> · The Irwell Runs Red to Winter Orrery</summary>
 
-| Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 451 · [The Irwell Runs Red](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hlddtc) | Load the brush + Weave | **1 Load the brush** · ↑ Tidal swell, ↓ Wave period | **Red spill** · Send the next stroke across the current. Spread thicker lines further down the falls. |
 | 452 · [Voices Under Deansgate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=q3ev0q) | S curve + Backlit threads | **1 S curve** · ↑ Grain attack, ↓ Sample position, ↑ Reverse grains | **Backward wash** · Bend the falling water into an S. Extend the lamp beams through the mist. |
@@ -573,9 +573,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 465 scenes have 3,720 macro slots linking to 1,061 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 20,083 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
-- The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 178,560 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
-- The [variation checks](../../tests/macro-variations.mjs) compare all 3,720 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
+- 465 scenes have 5,127 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 3,720 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 23,204 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,329,898 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 3,720 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
-Sound checks cover routing and control values. They do not measure mix loudness or replace listening to a performance.
+- The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

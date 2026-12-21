@@ -41,7 +41,6 @@ import { steamKeys } from '../sim/steam'
 import './motes'
 import './fire'
 import './preset-picker'
-import { oilRecipes } from '../sim/oil'
 import './splash'
 import './color'
 import './optics'
@@ -70,7 +69,6 @@ const tabHelp = {
   Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
   Render: 'Adjust print effects, lens flare and quality.',
 }
-const oilBase = { liquid: 'Oil' } as const
 const pageSize = 20
 export class FlowInspector extends SettingsPanel {
   static override properties = {
@@ -278,7 +276,7 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
         ${this.group('Suspended spheres', () => html`<parameter-bank .bank=${sphereBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Mercury', () => html`<parameter-bank .bank=${mercuryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Oil & glue', () => html`<small>Choose a finish to switch to oil. Stretch narrows both oil and glue as they fall.</small><preset-picker .recipes=${oilRecipes} .base=${oilBase} .settings=${this.settings} subject="liquid and oil finish"></preset-picker>${this.sliders('filmNm', 'oilShine', 'slickScale', 'slickRate', 'slickCurl', 'slickBreak', 'slickEdge', 'slickBands', 'slickRough', 'slickMirror', 'necking', 'resinBubbles')}`)}
+        ${this.group('Oil & glue', () => this.sliders('necking', 'resinBubbles'))}
         ${this.group('Pool & shoreline', () => html`
           ${this.control('hardFloor')}
           ${this.settings.hardFloor ? html`

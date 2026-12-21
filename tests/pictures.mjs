@@ -61,7 +61,7 @@ export async function checkPictures(page) {
   const firstCue = page.getByRole('button', { name: 'Edit scene 1 · Signal Check' })
   await firstCue.locator('scene-thumb img').waitFor()
   assert.equal(await firstCue.locator('scene-thumb img').getAttribute('src'), stats.src)
-  await button('Close tours').click()
+  await button('Close Tour Editor').click()
   await button('Stop tour').click()
   await page.locator('.scene').click()
   await find.fill('Signal Check')

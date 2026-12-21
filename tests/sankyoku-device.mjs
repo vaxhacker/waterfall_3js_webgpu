@@ -251,6 +251,8 @@ async function checkSankyokuSound(page) {
       const tick = 15 / s.audioTempo
       const before = performance.now()
       const rack = createVoiceRack(audioNodes(ctx), { Sankyoku: ctx.destination })
+      // A strike needs a low sample first. Loading a held value is silent.
+      if (s.audioSankyokuStrike) rack.update({ ...s, audioSankyokuStrike: 0 }, 0)
       rack.update(s, 0)
       for (let i = 0; i < steps; i++) rack.pulse(s, i, 0.04 + tick * (i + (i % 2) * s.audioSwing / 100), tick)
       for (let i = 0; i < plucks; i++) rack.play('Sankyoku', (i + 1) % 13, 1)
@@ -317,12 +319,16 @@ async function checkSankyokuSound(page) {
     const quartet = { ...base, ...trio, audioSankyokuDrumPulses: 11, audioSankyokuCycle: 2, audioTempo: 155 }
     const trial = { rate: 32000, seconds: 1.9 }
     const reference = await render(quartet, trial)
+    const pluck = { ...quartet, audioSankyokuStrike: 50 }
+    const firstString = await render(pluck, trial)
     const unchanged = []
     for (const key of Object.keys(controls).filter(k => k.startsWith('audioSankyoku'))) {
       const [, lo, hi] = controls[key]
       const value = key.endsWith('Offset') ? 0.5 : quartet[key] === hi ? lo : hi
-      const altered = await render({ ...quartet, [key]: value }, trial)
-      const delta = Math.abs(altered.left - reference.left) + Math.abs(altered.right - reference.right)
+      const picking = key === 'audioSankyokuString'
+      const before = picking ? firstString : reference
+      const altered = await render({ ...(picking ? pluck : quartet), [key]: value }, trial)
+      const delta = Math.abs(altered.left - before.left) + Math.abs(altered.right - before.right)
       if (!(delta > 1e-9)) unchanged.push(key)
     }
     return {

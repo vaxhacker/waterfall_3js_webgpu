@@ -53,7 +53,7 @@ test('Neon Current can be rebuilt and opened by scene link without a tour or an 
     const s = scene(name)
     assert.deepEqual(m.validateSettings(s), s, name)
     assert.ok(s.audioGrains && s.audioGrainLive === 100, name)
-    assert.equal(m.macroVariations(s).length, 8)
+    assert.equal(m.macroPresets(s).length, 8)
     const link = new URL(m.presetURL(index))
     const json = JSON.parse(await m.readShare(link.hash))
     assert.deepEqual(json.settings, s, name)

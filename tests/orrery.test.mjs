@@ -515,3 +515,69 @@ test('Switching on the orrery preserves all authored sky directions even after a
     }
   }
 })
+
+test('Direct celestial placement turns a single manual, orbital or tracked body at the current time', () => {
+  const place = (s, id, seconds) => {
+    const frame = s.orreryEnabled ? m.orreryAt(s, seconds) : undefined
+    if (id === 'B' || id === 'C') return m.companionAt(s, id, frame)
+    if (id === 'lunar') return m.greatMoonAt(s, frame)
+    return (frame ?? m.manualSky(s, seconds))[id === 'sun' ? 'star' : id]
+  }
+  const allowed = {
+    moon: ['moonX', 'moonY'], planet: ['longitude', 'latitude'], sun: ['sun', 'elevation'],
+    B: ['sunBAzimuth','sunBAlt'], C: ['sunCAzimuth','sunCAlt'], lunar: ['lunarAzimuth', 'lunarElevation'],
+  }
+  for (const [index, preset] of m.presets.entries()) {
+    if (!['Lunar Falls', 'The Dreaming Reef', 'Amber Downpour', 'Two Dawns at Longdendale'].includes(preset.name)) continue
+    const sample = m.preset(index)
+    for (const orreryEnabled of [false,true]) for (const orreryPhaseLock of [false,true]) {
+      const s = { ...sample, orreryEnabled, orreryPhaseLock, orrerySolar:false, orrerySpin:1.1, orreryRate:.002,
+        moonSpeed:.01, orbitSpeed:-.1, sunBTrack:.7, sunCTrack:-.25, orreryLunarTrack:1 }
+      for (const id of Object.keys(allowed)) {
+        const seconds = 41
+        const before = place(s,id,seconds)
+        const patch = m.moveBody(s,id,seconds,5,2)
+        const next = { ...s, ...patch }
+        const after = place(next,id,seconds)
+        const fields = orreryEnabled && id === 'sun' ? ['orrerySeason']
+          : orreryEnabled && (id === 'moon' || id === 'planet')
+            ? ['Node','Peri','Inclination'].map(part => 'orrery' + (id === 'moon' ? 'Moon' : 'Planet') + part)
+            : allowed[id]
+        assert.ok(Object.keys(patch).every(key => fields.includes(key)), JSON.stringify({id,patch}))
+        for (const [key,value] of Object.entries(patch)) {
+          const [, min, max] = m.controls[key]
+          assert.ok(value >= min && value <= max, key)
+        }
+        assert.notDeepEqual(before.axis, after.axis)
+        if (orreryEnabled && id === 'sun') continue
+        if (id === 'moon' || id === 'planet' || !orreryEnabled) {
+          near(m.wrapDegrees(after.azimuth-before.azimuth),5,.001)
+          near(after.altitude-before.altitude,2,.001)
+          near(after.radius,before.radius,.001)
+        } else if (!Object.keys(patch).some(k => next[k] === m.controls[k][1])) {
+          near(m.wrapDegrees(after.azimuth-before.azimuth),5,.001)
+          near(after.altitude-before.altitude,2,.001)
+        }
+        if (id !== 'sun') along(place(next,'sun',seconds).axis, place(s,'sun',seconds).axis)
+      }
+    }
+  }
+})
+
+test('A heliocentric planet stays on the original side of its tangent cone and keeps its orbit', () => {
+  for (const period of [100, 700]) for (const mean of [0, 178]) {
+    const s = { ...circular, orrerySolar:true, orreryPlanetMean:mean, orreryPlanetPeriod:period,
+      orreryPlanetRadius:2, orreryLatitude:30, orreryDay:3 }
+    const start = m.orreryAt(s,0)
+    const small = m.orreryAt({...s,...m.moveBody(s,'planet',0,1,1)},0)
+    near(m.wrapDegrees(small.planet.azimuth-start.planet.azimuth),1,.001)
+    near(small.planet.altitude-start.planet.altitude,1,.001)
+    assert.equal(small.behindSun,start.behindSun)
+    const far = m.orreryAt({...s,...m.moveBody(s,'planet',0,132,20)},0)
+    if (period === 100) {
+      const limit = Math.asin((period / s.orreryYear)**(2/3))/deg
+      near(far.planetGap,limit,.001)
+    }
+    along(start.star.axis, far.star.axis)
+  }
+})

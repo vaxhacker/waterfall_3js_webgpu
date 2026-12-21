@@ -154,18 +154,18 @@ Take hold of any fader to drive it for the rest of that shot. The other faders k
 
 To make your own version, assign an LFO or sidechain to a macro, then choose **Tours → Edit tour → + Current settings**. Enable **Open Macros on play** and save your tour. Macro Sessions uses LFO C and D with two different rates and envelope attacks. The assigned letters, amounts and target settings remain editable.
 
-Select **Macros** next to **Tours** or press **K**. On small screens, look for the eight little faders. Drag the title bar to move the panel and use the dash to fold it. Each preset starts with eight named sliders. At the center you hear and see the original settings.
+Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene opens with eight faders that can move picture and sound together. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. **Center all** returns every position to 50%.
 
-![The eight master sliders for Hidden Sanctuary](../renders/Scene-macros.png)
+![Scene and Music faders for Hidden Sanctuary](../renders/Scene-macros.png)
 
 1. Move **Discharge** in Hidden Sanctuary. Several water controls move together. Use the sliders icon on the right to see which ones.
-2. Rename the macro, search for a parameter, and set the left and right values. Reverse those values for an inverse response. Changing a mapped control by hand sets a new reference point at the current macro position.
+2. Rename a macro, edit its section heading and search for a parameter. Set the left and right values. Swap them for an inverse response. Changing a mapped control by hand sets a new reference point at the current macro position.
 3. Use the modulation control to animate a master with an LFO or the sidechain. Each macro can hold up to sixteen assignments.
-4. **Store** saves the positions and mappings for this preset in this browser. **Recall** restores that bank. **J → Copy URL** travels between browsers and includes the whole scene. A preset link from the library opens the factory version.
+4. Choose a **Macro preset**. Each little bar shows a fader in order, with a gap before Music. Browsing leaves the scene alone. Selecting a name moves the faders immediately and keeps your assignments.
 
-Try the eight pads under the faders. **Hold** to hear and see a variation, then release to go back. **Tap** to apply it. Keyboard users can hold Space or Enter on a focused pad. Escape cancels a preview.
+Use **+** next to the name to save up to 16 sets of positions in a scene. Enter an existing name to replace it. To delete one, select it and use **+** to open its name field.
 
-Open **Variations**. Set **Pad amount** to 25% to move a quarter of the way. Protect a fader with its lock before you try **Randomize**. **Random range** limits how far it can move the others. You can still move or modulate a locked fader. Name and **Capture** up to 16 sets of your own, then **Store** the bank.
+**Store setup** keeps the assignments, positions and named presets for this scene in this browser. **Recall setup** restores them when you return. **J → Copy URL** carries the whole scene across browsers. A library link always opens the factory scene.
 
 Each destination has its own response. **Auto** gives viscosity a logarithmic curve. Choose **Log** to spread small values, **S curve** for soft endpoints or **Stairs** for 2–64 steps per side. Try a stepped palette change on the same macro as a gradual increase in light. The [performance guide](reviews/MACROS.md) pairs two faders for every shot.
 
@@ -175,7 +175,7 @@ Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes 
 
 In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a pass.
 
-For a repeating excerpt, choose **Settings → Loop** and a pattern. Trim the edges, drag the middle to move the whole range, or Shift-drag anywhere on the ruler to draw a new one. Double-click the ruler to restore the full range. Both percent boxes take tenths. For example, set 42.5% to 47.5% and a four-second sweep to spend four seconds crossing just that small change. **Delay** holds the endpoint before the next pass. Water and music continue during the hold.
+For a repeating excerpt, choose **Settings → Loop** and a pattern. Drag the markers above the mixing fader to trim the ends. Drag between them to move the whole range or Shift-drag to draw another. Double-click the ruler for the full range. Set **Time per pass** to four seconds to spend four seconds crossing the selection. You can change it while the fader is moving. **Delay** holds the endpoint before another pass. A round trip in Ping-pong takes two passes plus the holds.
 
 Choose **Ping-pong** for even speed or **Pendulum** to slow down at each end. **Restart** jumps back after each pass. **Double back** reverses twice in the middle before reaching the far end. Press **Loop** on the A/B strip to begin. Drag the main fader to take over. The range and timing travel in a mix link, which opens paused.
 
@@ -239,14 +239,16 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 ### Build a tour
 
-Open **Tours**, select a show and choose **Edit tour**. The editor opens only when requested. Choose **Play tour** to run it and the stop button to return. For a darker show, try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
+Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. The timeline opens in its own window. Choose **Play tour** to run it and the stop button to return. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then choose its preset. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
 3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue includes the changes you captured.
 
-![Edit one cue at a time, with the other shots visible in the sequence](../renders/Sequence.webp)
+![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
+
+Drag the right edge of a clip to trim it and drag the grip to reorder. The solid part is the hold. The stripes belong to the outgoing transition. A non-looping tour ends on the last hold. The gold line lets you inspect the draft without seeking playback. A red line follows playback when the playing sequence matches the edit. The stills show the base scenes. Open a cue to see the result with your settings.
 
 [Tour definitions and validation](../src/sim/tours.ts) use scene names so reordering the library keeps your sequence intact. This example holds the first view for eight seconds, morphs into the next over three seconds and ends after twelve more.
 
@@ -383,11 +385,11 @@ To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE
 
 Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
 
-[![Mixer with a strip for each source, two returns and a pinned Master](studio/mixer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+[![Mixer with a strip for each source, two returns and a pinned Master](studio/mixer-25.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 
 1. Open [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w). Turn on **Audio** at the top of Master. Each source has a separate **Source** switch. **Solo** isolates an active source. **Mute** silences that strip and its sends. **Clear solos** restores the rest of the mix.
-2. On a source strip, set pan and adjust its three sends. **Room** feeds the shared space. **A** sends to Echo and **B** sends to Reverb. The tall fader sets the direct level. To hear only a return, lower the direct fader while keeping the send up.
-3. Click the strip name to see its signal chain. Scroll through the devices. Double-click a device header to fold it or expand it again. Its power switch changes the sound. Closing a window or folding a device leaves the sound alone.
+2. Select a channel name and find its strip directly after the instrument. This is also the strip you see when you open that instrument in Apps. Adjust pan and the two sends. **A** feeds Echo and **B** feeds Reverb by default. Lower the direct level with a send open to hear the return. Mute cuts both sends.
+3. Follow the small stereo peaks down the chain. The Channel pair reads after tone, the insert pairs read after each effect and the fader meter shows the channel output. Double-click a device header to fold it. Its meter keeps running. Use the device power switch to hear the difference.
 4. Open the [equalizer](audio/EQ.md) in the selected rack. Use **Add effect → Equalizer** if the rack has none. Drag a point for frequency and gain. Mute or solo the selected band. Try Mid/Side mode on a stereo source.
 5. For parallel compression, select **Return A**, bypass its echo and any other active inserts, then add or enable **Glue compressor**. Raise send A on a playing strip. [See the signal paths](STUDIO-MAP.md).
 

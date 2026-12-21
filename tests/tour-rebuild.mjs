@@ -5,13 +5,20 @@ import assert from 'node:assert/strict'
 export async function checkTourRebuild(page) {
   const old = page.viewportSize()
   await page.setViewportSize({width:1240,height:820})
-  const slide=page.locator('tour-library#rebuild')
+  const slide=page.locator('#rebuild')
   await page.evaluate(()=>{
     const desk=document.createElement('tour-library')
     desk.id='rebuild'
     window.model.updateWindowStyle(desk.style,window.model.defaults)
-    desk.settings=window.model.defaults
-    desk.addEventListener('play-tour',e=>desk.played=e.detail)
+    desk.addEventListener('edit-tour',({detail})=>{
+      const editor=document.createElement('tour-editor')
+      editor.id=desk.id
+      editor.settings=window.model.defaults
+      editor.open(detail)
+      window.model.updateWindowStyle(editor.style,window.model.defaults)
+      editor.addEventListener('play-tour',e=>editor.played=e.detail)
+      desk.replaceWith(editor)
+    })
     document.body.append(desk)
   })
   try {
@@ -20,7 +27,7 @@ export async function checkTourRebuild(page) {
     const action=name=>slide.getByRole('button',{name,exact:true})
     await pick.getByRole('searchbox').fill('Living Score')
     await pick.getByRole('option',{name:'Living Score',exact:true}).click()
-    const source=await slide.locator('tour-editor').evaluate(el=>el.draft)
+    const source=await slide.evaluate(el=>el.selected)
     assert.equal(source.cues.length,9)
     await action('Edit tour').click()
     await action('New').click()

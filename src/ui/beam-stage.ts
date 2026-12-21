@@ -1,11 +1,14 @@
 import { html, LitElement } from 'lit'
 import { type CircuitClock, fixtureColor } from '../sim/ballast'
-import { aimCurtain, beamMeter } from '../sim/beam-meter'
+import { aimPoint, beamMeter } from '../sim/beam-meter'
 import { fixtures } from '../sim/lighting'
 import { emit } from './events'
 import type { Lamp, LightPatch } from '../sim/light-edit'
 import type { Settings } from '../sim/settings'
-import { diagram, swatch } from './beam-diagram'
+import type { CameraRig } from '../sim/camera'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { DesignTransit } from './designer-flow'
+import { curtain, diagram, swatch, target } from './beam-diagram'
 import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/beam-stage.css'
@@ -13,12 +16,14 @@ import styles from './styles/beam-stage.css'
 export type BeamClock = () => Readonly<CircuitClock> | undefined
 export const lampColor = (s: Settings, lamp: Lamp) => swatch(fixtureColor(s, lamp))
 const format = (v: number) => v ? v < .001 ? '<.001' : v.toFixed(v < .1 ? 3 : v < 10 ? 2 : 1) : '0'
-const aimHint = 'Drag across the curtain to aim both axes, or use the arrows. Shift moves faster, Home aims at the center and Escape cancels a drag. Power stays unchanged.'
+const names = { key: 'Key', fill: 'Fill', rim: 'Rim' }
+const aimHint = 'Drag to aim at the nearest point on the mean waterfall. Arrow keys move the target, Shift moves faster, Home returns to center and Escape cancels. Power stays unchanged.'
 const idleClock = { ballastTurns: 0, restartTurns: 0 }
 
 class BeamStage extends LitElement {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, lamp: {}, running: { type: Boolean },
+    watchVideo: { attribute: false }, rig: { attribute: false }, readTransit: { attribute: false },
     readTime: { attribute: false }, readClock: { attribute: false },
   }
   static override styles = styles
@@ -28,7 +33,11 @@ class BeamStage extends LitElement {
   declare running?: boolean
   declare readTime?: () => number
   declare readClock?: BeamClock
-  private canvas!: HTMLCanvasElement
+  declare watchVideo?: VideoFeed
+  declare rig?: CameraRig
+  declare readTransit?: () => DesignTransit
+  private feed: VideoFeed | undefined
+  private release: (() => void) | undefined
   private pad!: HTMLElement
   private drag?: { pointer: number, id: Lamp, original: LightPatch }
   private cursor = { u: 0, t: .5 }
@@ -37,24 +46,24 @@ class BeamStage extends LitElement {
   private meters!: HTMLElement[]
   private dirty = true
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.refresh())
   private readonly meter = new VisibleMeter(this, 100, () => {
     if (this.dirty) this.draw()
     const s = this.settings
     return !!this.running && !!this.readTime && !this.reduced.matches && (
-      !!s.orreryEnabled || !!(s.moon && s.moonSpeed) ||
-      !!(s.tubeMotion && fixtures.some(id => s[`${id}Power`] && s[`${id}Ballast`])))
+      !this.watchVideo || !!s.keyPower || !!s.fillPower || !!s.rimPower ||
+      !!s.orreryEnabled || !!(s.moon && s.moonSpeed))
   }, () => this.draw())
 
   override connectedCallback() {
     super.connectedCallback()
     this.dirty = true
-    this.resize.observe(this)
+    this.requestUpdate()
     this.reduced.addEventListener('change', this.refresh)
   }
   override disconnectedCallback() {
     this.finish()
-    this.resize.disconnect()
+    this.release?.()
+    this.release = this.feed = undefined
     this.reduced.removeEventListener('change', this.refresh)
     super.disconnectedCallback()
   }
@@ -63,11 +72,17 @@ class BeamStage extends LitElement {
   }
   protected override firstUpdated() {
     const element = requiredElements(this.renderRoot)
-    this.canvas = element('canvas')
     this.pad = element('.target')
     this.sun = element('.sun')
     this.moon = element('.moon')
-    this.meters = fixtures.map(id => element(`.${id}`))
+    this.meters = fixtures.map(id => element(`.readings .${id}`))
+  }
+  protected override updated() {
+    if (this.drag && this.drag.id !== this.lamp) this.finish()
+    if (!this.isConnected || this.feed === this.watchVideo) return
+    this.release?.()
+    this.feed = this.watchVideo
+    this.release = this.feed?.(requiredElements(this.renderRoot)('canvas'))
   }
   private readonly refresh = () => {
     this.dirty = true
@@ -83,10 +98,15 @@ class BeamStage extends LitElement {
   private aim(x: number, y: number) {
     const s = this.base ?? this.settings, id = this.lamp
     const u = Math.max(-1, Math.min(1, x)), t = Math.max(0, Math.min(1, y))
+    if (this.watchVideo && !this.rig) return
+    const sheet = curtain(this.settings, this.readTime?.() ?? 0, this.readTransit?.())
+    const hit = target(sheet, .5 + u / 2, t, this.watchVideo ? this.rig : undefined)
     this.cursor = { u, t }
     this.pad.style.setProperty('--tx', `${50 + 50 * u}%`)
     this.pad.style.setProperty('--ty', `${100 * t}%`)
-    const patch = aimCurtain(s, id, u, t)
+    this.pad.toggleAttribute('data-miss', !hit)
+    if (!hit) return
+    const patch = aimPoint(s, id, hit)
     if (patch[`${id}Azimuth`] !== s[`${id}Azimuth`] || patch[`${id}Tilt`] !== s[`${id}Tilt`])
       if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
@@ -126,10 +146,11 @@ class BeamStage extends LitElement {
     e.stopPropagation()
   }
   private draw() {
-    if (!this.canvas) return
     this.dirty = false
     const s = this.settings
-    const data = beamMeter(s, this.readTime?.() ?? 0, this.readClock?.() ?? idleClock, this.reduced.matches)
+    const seconds = this.readTime?.() ?? 0
+    const sheet = curtain(s, seconds, this.readTransit?.())
+    const data = beamMeter(s, seconds, this.readClock?.() ?? idleClock, this.reduced.matches, sheet.trace)
     const { star, moon, solar, bounce, beams } = data
     const fixedPhase = !s.orreryEnabled || !!s.orreryPhaseLock
     const dark = fixedPhase ? Math.abs(s.moonPhase) === 180 : moon.phase < 1e-8
@@ -143,7 +164,6 @@ class BeamStage extends LitElement {
     this.moon.toggleAttribute('data-idle', !!reason)
     this.sun.dataset.tip = `Direct sunlight · ${star.azimuth.toFixed(1)}° azimuth, ${star.altitude.toFixed(1)}° altitude. Light shafts ${s.shafts}%.`
     this.moon.dataset.tip = `Lunar contribution · ${moon.azimuth.toFixed(1)}° azimuth, ${moon.altitude.toFixed(1)}° altitude, ${Math.round(moon.phase * 100)}% lit. Beam gain ${format(beams)}.`
-    this.canvas.setAttribute('aria-label', `${this.sun.textContent}. ${this.sun.dataset.tip} ${this.moon.textContent}. ${this.moon.dataset.tip}`)
     for (const [i, light] of data.lights.entries()) {
       const el = this.meters[i]
       if (!el) continue
@@ -151,27 +171,32 @@ class BeamStage extends LitElement {
       text(el, `${light.id}  ${level}`)
       el.style.setProperty('--meter', swatch(light.color))
       el.style.setProperty('--level', `${100 * Math.sqrt(light.peak / (.45 + light.peak))}%`)
-      el.dataset.tip = `Power ${light.power.toFixed(1)}. Peak incident light on the mean sheet, before material and shadowing. Dashed lines indicate no contribution.`
+      el.dataset.tip = `Power ${light.power.toFixed(1)}. Peak incident light on the mean sheet, before material and shadowing.`
     }
-    const width = Math.min(this.canvas.clientHeight * 1.04, this.canvas.clientWidth * .34)
-    this.pad.style.width = `${width}px`
     this.pad.setAttribute('aria-label', `Aim ${this.lamp} light on curtain · ${s[`${this.lamp}Azimuth`].toFixed(0)}° azimuth, ${s[`${this.lamp}Tilt`].toFixed(0)}° elevation`)
-    diagram(this.canvas, data, s, this.lamp)
+    if (!this.watchVideo) diagram(requiredElements(this.renderRoot)('canvas'), data, sheet)
   }
   protected override render() {
     const s = this.settings
+    const status = this.watchVideo ? this.running ? 'Live scene' : 'Paused scene' : 'Mean sheet'
     return html`<div class="sky">
       <span class="sun"></span>
       <b data-tip=${s.orreryEnabled ? 'Orrery drives positions, daylight and eclipses.' : 'Manual sky positions and phases. The Moon follows its manual speed.'}>
-        ${s.orreryEnabled ? 'Orrery' : 'Manual sky'}
+        ${status}
       </b>
       <span class="moon"></span>
     </div>
     <div class="diagram">
-      <canvas role="img"></canvas>
+      ${this.watchVideo
+        ? html`<canvas width="640" height="360" role="img" aria-label="Scene output"></canvas>`
+        : html`<canvas width="640" height="360" role="img" aria-label="Front elevation of mean water surface"></canvas>`}
       <div class="target" role="group" tabindex="0" aria-description=${aimHint} data-tip=${aimHint}
         @pointerdown=${this.pointer} @pointermove=${this.pointer} @pointerup=${this.pointer}
         @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${this.key}></div>
+      ${fixtures.map(id => html`<button type="button" data-id=${id} style=${`--led:${lampColor(s, id)}`}
+        aria-label=${`Select ${names[id]}`} aria-pressed=${id === this.lamp} ?data-lit=${!!s[`${id}Power`]}
+        data-tip=${`Select ${names[id]} · ${s[`${id}Power`] ? 'On' : 'Off'}`}
+        @click=${() => emit(this, 'select-fixture', id)}>${names[id].charAt(0)}</button>`)}
     </div>
     <div class="readings" role="group" aria-label="Peak incident light on the falling sheet">
       <b class="legend">Peak on curtain</b>

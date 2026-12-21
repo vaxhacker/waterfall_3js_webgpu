@@ -27,7 +27,11 @@ async function renderWater(page, host) {
           const loading = studio.readField().state
           await studio.ready
           studio.meterLevels('Field')
-          const output = await ctx.startRendering()
+          const sample = level === 50 && ctx.suspend(.5).then(() => {
+            el.early = studio.readField()
+            return ctx.resume()
+          })
+          const [output] = await Promise.all([ctx.startRendering(), sample])
           const meters = [...studio.meterLevels('Field')]
           const reading = studio.readField()
           if (level === 50) {
@@ -69,11 +73,63 @@ async function renderWater(page, host) {
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
     await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
-    return half.meters
+    return { playing: half.meters, muted: muted.meters }
   } finally { await page.unroute(water, file) }
 }
 
+async function checkTransport(page, host, meters) {
+  const dial = host.locator('field-transport')
+  const snapshot = () => dial.evaluate(el => {
+    const all = selector => [...el.shadowRoot.querySelectorAll(selector)]
+    const angle = node => Number(node.getAttribute('transform').slice(7, -1))
+    return {
+      radius: all('.winding').map(node => +node.getAttribute('r')),
+      angle: all('.flange').map(angle),
+      tape: all('.tape').map(node => node.getAttribute('d')),
+    }
+  })
+  const counter = text => dial.locator('.counter').getByText(text, { exact: true }).waitFor()
+  const swap = () => host.evaluate(el => { [el.early, el.reading] = [el.reading, el.early] })
+  const pointer = () => host.locator('field-peaks .needle').evaluateAll(nodes => nodes.map(n => n.style.transform))
+  await counter('02.0')
+  const second = await snapshot()
+  await swap()
+  await counter('00.5')
+  const first = await snapshot()
+  assert.ok(second.radius[0] < first.radius[0] && second.radius[1] > first.radius[1])
+  const area = state => state.radius.reduce((sum,r) => sum + r*r, 0)
+  assert.ok(Math.abs(area(first) - area(second)) < 1e-6)
+  assert.notDeepEqual(first.tape, second.tape)
+  const travel = first.angle.map((a,i) => a - second.angle[i])
+  assert.ok(travel[0] > 0 && travel[1] > travel[0], 'smaller take-up pack turns faster')
+  const playing = await pointer()
+  await host.evaluate((el, levels) => { el.levels = levels }, meters.muted)
+  await host.locator('[aria-label="Recording dry left peak"][aria-valuetext="Silent"]').waitFor()
+  assert.deepEqual(await pointer(), ['rotate(-53deg)', 'rotate(-53deg)'])
+  assert.ok(playing.every(n => n && n !== 'rotate(-53deg)'))
+  assert.deepEqual(await snapshot(), first, 'the clock is stationary while the signal changes')
+  await host.evaluate((el, levels) => { el.levels = levels }, meters.playing)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await host.locator('.wave i').waitFor({state:'hidden'})
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('field-recorder-test')
+    const screen = panel.shadowRoot.querySelector('field-screen')
+    const motor = screen.shadowRoot.querySelector('field-transport')
+    return motor.shadowRoot.querySelector('.flange').getAttribute('transform') === 'rotate(-16)'
+  })
+  const atRest = await snapshot()
+  await swap()
+  await counter('02.0')
+  assert.deepEqual(await snapshot(), atRest, 'counter continues with motion suppressed')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await host.locator('.wave i').waitFor()
+  console.log('Field transport at 0.5 and 2 seconds', { supply: [first.radius[0], second.radius[0]],
+    takeUp: [first.radius[1], second.radius[1]], travel, needles: playing })
+}
+
 export async function checkFieldRecorder(page) {
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const host = page.locator('#field-recorder-test')
   await page.evaluate(() => {
     const { defaults, applyPatch, palette, updateWindowStyle } = window.model
@@ -106,7 +162,8 @@ export async function checkFieldRecorder(page) {
     assert.match(await status(), /off or paused/)
     assert.equal(await host.evaluate(el => el.polls), 0)
     assert.deepEqual(await host.evaluate(el => el.writes), [])
-    assert.equal(await host.getByRole('slider').count(), 1)
+    assert.equal(await host.getByRole('slider').count(), 5)
+    assert.equal(await host.getByRole('slider', {name:/^Waveform/}).count(), 4)
     await host.getByRole('button', { name: 'Edit value · Field level' }).click()
     const input = host.getByLabel('Exact value · Field level')
     await input.fill('50')
@@ -115,13 +172,17 @@ export async function checkFieldRecorder(page) {
     await host.evaluate(el => { el.running = true })
     await host.locator('.trace').waitFor()
     assert.match(await host.locator('.position').textContent(), /2\.0\s*\/\s*18\.5 s/)
-    for (const [ear, peak] of meters.entries()) {
+    for (const [ear, peak] of meters.playing.entries()) {
       const side = ear ? 'right' : 'left'
       const rail = host.getByRole('meter', { name: `Recording dry ${side} peak` })
       const db = (20 * Math.log10(peak)).toFixed(1)
       await rail.and(host.locator(`[aria-valuenow="${db}"]`)).waitFor()
     }
-    await host.screenshot({ path: '.cache/field-900.png' })
+    await checkTransport(page, host, meters)
+    for (const width of [650, 390, 270, 900]) {
+      await host.evaluate((el, w) => { el.style.width = `${w}px` }, width)
+      await host.screenshot({ path: `.cache/field-${width}.png` })
+    }
     await knob.press('ArrowRight')
     assert.equal(await value(), 51)
     const box = await knob.boundingBox()
@@ -158,6 +219,22 @@ export async function checkFieldRecorder(page) {
     await touch(.3,.2)
     await touch(.78,.2)
     assert.deepEqual(await params(), [10,90,25,15])
+    const fadeIn = host.getByRole('slider', { name: 'Waveform · Fade in' })
+    await fadeIn.press('ArrowUp')
+    assert.deepEqual(await params(), [10,90,26,15])
+    await fadeIn.press('ArrowDown')
+    await fadeIn.press('Shift+ArrowRight')
+    assert.deepEqual(await params(), [11,91,25,15])
+    await fadeIn.press('Shift+ArrowLeft')
+    const middle = area.y + .5 * area.height
+    const start = area.x + area.width * .5
+    await page.mouse.move(start, middle)
+    await page.mouse.down()
+    await page.mouse.move(start + .05 * area.width, middle, { steps: 3 })
+    assert.deepEqual(await params(), [15,95,25,15])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await params(), [10,90,25,15])
     const open = host.locator('details > summary')
     await open.click()
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
@@ -168,6 +245,15 @@ export async function checkFieldRecorder(page) {
     await host.screenshot({ path: '.cache/field-open.png' })
     await host.evaluate(el => { el.style.width = '360px' })
     await host.screenshot({ path: '.cache/field-360.png' })
+    // Keep all four grips reachable even when the exact draw points
+    // coincide at the middle of a 1% loop.
+    await patch({ audioFieldIn: 99, audioFieldOut: 100, audioFieldAttack: 50, audioFieldRelease: 50 })
+    for (const [a,b] of [['start','end'], ['attack','release']]) {
+      const left = await wave.locator(`.${a}`).boundingBox()
+      const right = await wave.locator(`.${b}`).boundingBox()
+      assert.ok(left.x + left.width <= right.x + .1)
+    }
+    await patch({ audioFieldIn: 11, audioFieldOut: 90, audioFieldAttack: 25, audioFieldRelease: 16 })
     await host.evaluate(el => { el.style.width = '900px'; el.running = false })
     await take.selectOption({ label: 'Canopy rain' })
     assert.equal(await host.locator('.preview').count(), 1)
@@ -203,6 +289,7 @@ export async function checkFieldRecorder(page) {
       const field = el.shadowRoot.querySelector('flow-slider')
       const screen = el.shadowRoot.querySelector('field-screen')
       const dial = field.shadowRoot.querySelector('input')
+      const peaks = screen.shadowRoot.querySelector('field-peaks')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 790, 650, 575, 574, 420, 390, 370, 320, 270, 245]) {
@@ -212,8 +299,8 @@ export async function checkFieldRecorder(page) {
             el.settings = { ...el.settings, audioField: level, audioMixFieldDry: 0, audioMixFieldMute: level ? 1 : 0 }
             await el.updateComplete
             await field.updateComplete
-            for (const target of [el, field, screen, ...el.shadowRoot.querySelectorAll('.case,header,footer,.gain,.trim,.device-choice,.trim flow-slider'), ...screen.shadowRoot.querySelectorAll('.wave,.source,section')]) {
-              if (target.scrollWidth > target.clientWidth + 1) bad.push([theme, width, target.localName, 'overflow'])
+            for (const target of [el, field, screen, ...el.shadowRoot.querySelectorAll('.case,header,footer,.gain,.trim,.device-choice,.trim flow-slider'), ...screen.shadowRoot.querySelectorAll('.deck,.wave,.source,section,aside,field-transport,field-peaks'), ...peaks.shadowRoot.querySelectorAll('.meters,.value')]) {
+              if (target.scrollWidth > target.clientWidth + 1) bad.push([theme, width, target.localName, target.className, target.scrollWidth - target.clientWidth])
             }
             const { x, y } = dial.getBoundingClientRect()
             if (previous && (previous.x !== x || previous.y !== y)) bad.push([theme, width, 'moved'])
@@ -225,5 +312,8 @@ export async function checkFieldRecorder(page) {
     })
     assert.deepEqual(problems, [])
     console.log('Field recorder waveform, dry meters, exact entry, routing, visibility and 245–940 px layouts passed')
-  } finally { await host.evaluate(el => el.remove()) }
+  } finally {
+    await host.evaluate(el => el.remove())
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : null })
+  }
 }

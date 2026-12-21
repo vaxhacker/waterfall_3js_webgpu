@@ -1,3 +1,4 @@
+import { watchMeter } from './window-stack'
 import './material-monitor'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import type { ScopeReader, ScopeReading } from '../gpu/color-scope'
@@ -40,17 +41,18 @@ export class ColorMeasurements extends LitElement {
   private ticket = 0
   private timer: number | undefined
   private visible = false
-  private readonly observer = new IntersectionObserver((entries) => {
-    this.visible = !!entries.at(-1)?.isIntersecting
-    this.follow()
-  })
+  private stopWatching?: () => void
 
   override connectedCallback() {
     super.connectedCallback()
-    this.observer.observe(this)
+    this.stopWatching = watchMeter(this, visible => {
+      this.visible = visible
+      this.follow()
+    })
   }
   override disconnectedCallback() {
-    this.observer.disconnect()
+    this.stopWatching?.()
+    delete this.stopWatching
     this.visible = false
     this.follow()
     super.disconnectedCallback()

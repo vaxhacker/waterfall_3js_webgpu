@@ -6,36 +6,27 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
-- [ ] **Macro presets.** Replace the Variations editor, locks and pads with a single scene-specific preset list. Show a bar for each fader. Recall positions on selection and preserve custom names, ranges, routes and earlier saves. Group the picture and musical controls when the scene calls for it.
-- [ ] **One final Astra Max pass per scene.** Use the [complete scene queue](../reviews/SCENE-FINAL.md) for each opening, motion, water, lighting, sound design, at least six macro presets, tags, performance and tour joins. Keep the earlier gallery sign-off separate.
-- [ ] **Stacked windows.** Profile the moving stage with several Apps open. Compare the glass and the readable displays, including lower-end graphics, before accepting a speed gain.
-- [ ] **Tour Editor.** Open a wide editor for the selected tour. Check dragging, trimming continuous morphs, exports and the handoff back to playback. Keep the playback menu small.
-- [ ] **A/B and sound.** Put pass time beside the loop controls. Verify live retiming, FireSound, return levels, BLKH0LE tails and APOLLO through the full chain.
+- [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
+- [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
+- [ ] **Local Forecast.** Link storm patterns and timing to the scene clock, show the waterfall and check contact, accumulation, temperature, plants, water, sound, sensors, camera coverage and continuity after a save.
+- [ ] **Water and landscape.** Match the falling strands to the crest and impact. Inspect First Snow, The Pale Choir, Last Light, Wind Through Reeds, Amber Thread, Four Stacks, the canopy and frogs from multiple angles. Compare image quality and frame cost at high and low settings.
+- [ ] **Desktop themes.** Review Windows-style chrome, contrast and controls across window sizes. Protect Atari, Amiga and Mac layouts.
+- [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-- [ ] **Mixer and Apps.** Keep only names, levels, meters, mute and solo in the source bank. Mute and solo show the same state in both views. Keep Master pinned. Put the same linked strip immediately after the source in both chains, with Source on/off, level, pan, tone and A Echo and B Reverb sends. Keep EQ an optional effect. Verify linked edits, routing and recall.
-- [ ] **Liquid Love.** Show the ingredients, proportions and moving film in the graphic. Let dragging change the same controls as the dials. Check pure oil, marbling, the pool and color changes in the actual render.
-- [ ] **Local Forecast.** Schedule storm patterns on scene time. Use the real waterfall in the display. Check ground, heat, water, plants, sound, sensors, camera coverage, pausing and continuity on reload.
-- [ ] **Orrery and Sens0R.** Detail the dial at full resolution while freeing space around it. Show what each live sensor measures and what that signal changes.
-- [ ] **Landscape and instruments.** Review the ice, rock contacts, canopy, frogs and station from multiple angles. Check the hit controls on didgeridoo, steel pan and Sankyoku with LFOs, sidechain and Sens0R.
+## Preview 25 · in review
 
-- [ ] **Tour Editor.** Move editing out of the Tour picker and into its own wide, dockable timeline. Edit the same named tour, reorder and trim scenes, adjust transitions, preview a cue and keep save, link, import and export. The picker handles finding and playing tours.
-- [ ] **DSP signal levels.** Meter each visible stage at its own header, even when folded. Keep one linked volume setting. Test silence, bypass, reorder, stops and visibility.
+[Photos, instructions and measurements](../reviews/MIX-25.md)
 
-- [ ] **Working previews.** In Beamz, match the scene and make Key, Fill and Rim selectable without changing their power or aim. Keep the interactive JUL1A surface, meter displays and all previews needed for editing.
-- [ ] **Living Score.** Show the real trigger, receiving instrument and signed route amount in Sens0R. Recheck Pattern in Green Counterpoint and Pigment in The Blue Tributary.
-
-- [ ] **Field Recorder.** Use a 1970s portable reel-to-reel layout. Drive the tape motion, VU reading and head position with playback. Keep the sample, envelope and loop controls.
-- [ ] **Test audit.** Find missing suites, verify channel changes in actual waveforms and add regression tests for disconnected controls. Separate proven paths from checks still requiring physical devices.
-
-### App review and ownership
-
-- [ ] **Skybox, Orrery and Beamz.** Skybox moves the background only. Remove the tall panel around one dropdown. Move the Sun, Moon, other planets and solar lighting in Orrery, with one set of controls. Keep the same detailed waterfall-themed dial, compare a shallow angle and a front view in high DPI. Beamz controls the three local lights with a color wheel, white temperature, dimmer and aim.
-- [ ] **Weather.** Verify the same rain and snow reach the outer edges in wide, vertical and orbit views. Eliminate underwater flakes. Check the source of actual contact events, accumulation, forecasts and time offsets. Replace the unrelated city artwork. Use a 1990s weather station clock and draggable local forecast.
-- [ ] **Live controls.** Make BLKH0LE’s singularity editable. Sens0R should show the real trigger and its destination. Keep the existing Chroma Flow controls and strengthen its line weight and contrast. A device display earns its space through interaction, physical timing or measurements that the scene cannot show.
-- [ ] **Distinct devices.** Give Liquid Love a soul record sleeve and a working blend control. Give Walker House its own maple sugarhouse label and viscometer. Update APOLLO with lunar mission instrumentation, ALT4R with Wiccan engraving and JUL1A FRACTER with a central, interactive DOS demoscene fractal.
-- [ ] **Menus.** Capture desktop and mobile reference views and measure open and closed layouts. Check the Next hover shift, Add FX, effect previews, fold icon, native and custom dropdowns, keyboard focus, long labels, viewport edges and retro theme contrast.
-- [ ] **Audio.** Verify the same on/off and A/B sends in both strip views. Verify the 1980s digital group, program recall and the physical face of Reverb on Return B and as an insert. Review the documentation for references to the removed shared Room path.
-- [ ] **Integration audit.** Trace settings from controls through simulation, live rendering, sound and persistence. Record direct connections, approximations and missing effects separately. Selecting a preset must not imply a second hidden engine.
+- [x] **SCENE.EXE and Mixer.** Share the blurred stage, pause hidden displays and skip unrelated strip renders. Animate the Mixer icon without forcing browser layout. Compare preview frames, test both stacking orders, resize and reveal the back window.
+- [x] **Macro presets.** One illustrated picker per scene, immediate recall, named personal positions and editable section headings. Keep existing assignments, saved racks and custom ranges. [Scene controls and coverage](../reviews/MACROS.md).
+- [x] **Mixing.** Keep the source bank compact and Master pinned. Use the same linked channel after each instrument in Mixer and Apps, with Source, sends A and B, level, tone, pan, mute and solo. Keep EQ optional. Measure actual wet and dry audio.
+- [x] **Meters.** Show left and right peaks in each visible header including folded devices. Check reordered racks, suspension, bypass, silence and unchanged output at three sample rates.
+- [x] **Tour Editor.** Open a separate, wide timeline from Apps or Tours. Drag, reorder, trim and inspect timing. Keep snapshot, link, JSON and playback support. Keep the loop selection on the A/B fader and add Time per pass.
+- [x] **Sound.** FireSound, a draggable BLKH0LE, APOLLO instrumentation, the 1980s Reverb and a 1970s Field Recorder. Check the APOLLO signal through the chain. Cover didgeridoo, steel pan and Sankyoku hit modulation.
+- [x] **Working controls.** Show trigger, route and destination in Sens0R. Reconstruct all nine Living Score cues. Give Liquid Love an interactive blend, Walker House a separate meter, Chroma Flow stronger lines, JUL1A a draggable fractal and ALT4R an engraved face.
+- [x] **Lighting.** Move celestial bodies in Orrery, rotate the background in Skybox and select the scene’s lamps from the Beamz drawing. Check narrow layouts and changing controls.
+- [x] **Interaction and search.** Check scene navigation, effect previews, Add effect at viewport edges, focus, keyboard editing and menu hover stability. Verify 7,054 registered controls and 6,896 mapping paths in the interface audit.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 24 · published
 
@@ -107,7 +98,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Remaining work by release
 
 - **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies and continued hardware checks.
-- **1.5** · Evolving fronts, envelope followers, branching history and a tour timeline.
+- **1.5** · Evolving fronts, envelope followers, branching history and automation for the tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
 
 ## Preview 17 · published
@@ -654,7 +645,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 ## Second preset pass
 
 - [x] Audit every shot for weak openings, recycled compositions, misplaced props, poor water contact and redundant effects.
-- [ ] Play all eight macros on every preset separately and in combinations. Replace generic mappings with deliberate gestures.
+- [ ] Play every Scene and Music macro on every preset separately and in combinations. Replace generic mappings with deliberate gestures.
 
 ## Photo
 

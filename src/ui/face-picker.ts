@@ -77,24 +77,34 @@ export class FacePicker<T extends string = string> extends LitElement {
     this.typeahead = ''
   }
 
+  private readonly reveal = () => {
+    this.picker.querySelector('[role=option][data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
   private readonly place = () => {
+    if (!this.expanded) return
     const anchor = this.trigger.getBoundingClientRect()
-    if (!anchor.width) {
-      this.dismiss()
-      return
-    }
     const view = window.visualViewport
     const x = view?.offsetLeft ?? 0
     const y = view?.offsetTop ?? 0
     const width = view?.width ?? window.innerWidth
     const height = view?.height ?? window.innerHeight
+    if (!anchor.width || anchor.bottom <= y || anchor.top >= y + height ||
+        anchor.right <= x || anchor.left >= x + width) {
+      this.dismiss()
+      return
+    }
+    // Leave the trigger accessible, even when a full list won't fit on either side.
     const menu = this.picker
-    const maxX = x + width - menu.offsetWidth - 6
-    const maxY = y + height - menu.offsetHeight - 6
-    const below = anchor.bottom + 5
-    const above = anchor.top - menu.offsetHeight - 5
-    menu.style.left = `${Math.max(x + 6, Math.min(anchor.left, maxX))}px`
-    menu.style.top = `${Math.max(y + 6, below <= maxY ? below : above >= y + 6 ? above : maxY)}px`
+    const below = y + height - anchor.bottom - 11
+    const above = anchor.top - y - 11
+    menu.style.maxWidth = `${width - 12}px`
+    menu.style.maxHeight = `${Math.min(height - 12, Math.max(above, below, 80))}px`
+    const box = menu.getBoundingClientRect()
+    const top = below >= box.height ? anchor.bottom + 5 : anchor.top - box.height - 5
+    menu.style.left = `${Math.max(x + 6, Math.min(anchor.left, x + width - box.width - 6))}px`
+    menu.style.top = `${Math.max(y + 6, top)}px`
+    this.reveal()
   }
 
   /** Search can point to an absent effect without installing it. */
@@ -115,15 +125,20 @@ export class FacePicker<T extends string = string> extends LitElement {
     window.addEventListener('resize', this.place, opts)
     window.visualViewport?.addEventListener('resize', this.place, opts)
     window.visualViewport?.addEventListener('scroll', this.place, opts)
-    this.browse(
-      Math.max(
-        0,
-        this.options.findIndex((item) => item.id === this.value),
-      ),
-    )
-    void this.updateComplete.then(() => {
-      if (this.expanded) this.place()
-    })
+    // Scroll events don't cross shadow boundaries. Track just the path
+    // containing this trigger, never a scroll inside the popover itself.
+    for (let node: Element | null = this; node; ) {
+      node.addEventListener('scroll', this.place, opts)
+      const root = node.getRootNode()
+      node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    }
+    window.addEventListener('scroll', this.place, opts)
+    const resize = new ResizeObserver(this.place)
+    resize.observe(this.trigger)
+    resize.observe(this.picker)
+    opts.signal.addEventListener('abort', () => resize.disconnect())
+    this.browse(Math.max(0, this.options.findIndex((item) => item.id === this.value)), false)
+    void this.updateComplete.then(this.place)
   }
 
   private dismiss() {
@@ -135,10 +150,15 @@ export class FacePicker<T extends string = string> extends LitElement {
     const item = this.options[index]
     if (!item || !this.expanded) return
     this.active = item.id
-    if (reveal)
-      void this.updateComplete.then(() => {
-        this.renderRoot.querySelector(`#choice-${index}`)?.scrollIntoView({ block: 'nearest' })
-      })
+    if (reveal) void this.updateComplete.then(this.reveal)
+  }
+
+  private toggle(event: MouseEvent) {
+    // The native target ties this button to the popover for light dismissal.
+    // Keep keyboard and pointer opening on the same initialization path.
+    event.preventDefault()
+    if (this.expanded) this.dismiss()
+    else this.show()
   }
 
   private pick(id: T | undefined) {
@@ -187,13 +207,13 @@ export class FacePicker<T extends string = string> extends LitElement {
     const selected = this.options.find((opt) => opt.id === this.value)
     const active = this.options.findIndex((opt) => opt.id === this.active)
     return html`
-      <button type="button" part="trigger" data-setting=${this.setting ?? nothing}
+      <button type="button" part="trigger" popovertarget="picker" data-setting=${this.setting ?? nothing}
         aria-description=${this.hint ?? nothing} role="combobox" aria-haspopup="listbox" aria-label=${this.label}
         aria-controls="list" aria-expanded=${!!this.expanded}
         ?data-illustrated=${!!selected?.thumbnail}
         aria-activedescendant=${active >= 0 ? `choice-${active}` : nothing}
         ?disabled=${!this.options.length}
-        @keydown=${this.key} @click=${() => (this.expanded ? this.dismiss() : this.show())}>
+        @keydown=${this.key} @click=${this.toggle}>
         ${selected?.thumbnail ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>

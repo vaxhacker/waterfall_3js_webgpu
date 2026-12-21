@@ -122,7 +122,22 @@ export class SceneCrossfader extends LitElement {
           </select>
         </span>
       </label>
-      <fieldset class="delay" ?disabled=${!mix.loop}>
+      <div class="timing">
+        ${rangeField({
+          label: 'Time per pass',
+          value: mix.seconds,
+          min: 0.25,
+          max: 30,
+          step: 0.25,
+          unit: 's',
+          tip: 'Seconds for one pass, excluding delay. Shorter is faster. Ping-pong takes two passes to return.',
+          change: (seconds) => {
+            mix.seconds = seconds
+            this.requestUpdate()
+          },
+        })}
+      </div>
+      <fieldset class="delay timing" ?disabled=${!mix.loop}>
         ${rangeField({
           label: 'Delay',
           name: 'Loop delay',
@@ -186,22 +201,6 @@ export class SceneCrossfader extends LitElement {
           tip: 'Time for a drag to travel 95% of the way. Zero tracks your hand directly. Keys always land exactly.',
           change: (ms) => {
             mix.glideMs = ms
-            this.requestUpdate()
-          },
-        })}
-      </div>
-      <div class="row">
-        ${rangeField({
-          label: 'Sweep',
-          name: 'Sweep duration',
-          value: mix.seconds,
-          min: 0.25,
-          max: 30,
-          step: 0.25,
-          unit: 's',
-          tip: 'Seconds to travel from one end of the selected range to the other, before any delay.',
-          change: (seconds) => {
-            mix.seconds = seconds
             this.requestUpdate()
           },
         })}

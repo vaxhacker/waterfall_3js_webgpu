@@ -1,9 +1,8 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { airPrograms, icePrograms, skyboxEntry, skyboxPrograms } from '../sim/skybox-programs'
+import { airPrograms, skyboxEntry, skyboxPrograms } from '../sim/skybox-programs'
 import { codeRecipes, terminal } from '../sim/night-effects'
-import { parhelionAzimuth } from '../sim/suns'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import { InstrumentPanel } from './instrument-panel'
 import { icon } from './icons'
@@ -14,14 +13,15 @@ import styles from './styles/skybox.css'
 
 type Dial = readonly [Parameter, string]
 type Edit = { before: Partial<Settings>; after: Partial<Settings> }
-const preserveOrbits = ['sun', 'elevation', 'sunRadius', 'eclipse'] as const
+const preserveTransit = ['eclipse'] as const
 
 const panorama: Dial[] = [['skyYaw', 'Rotation'], ['skyRise', 'Horizon'], ['skyDrift', 'Drift']]
 const picture: Dial[] = [
   ['skyPower', 'Brightness'], ['skyContrast', 'Contrast'], ['skySaturation', 'Saturation'], ['skyBlur', 'Softness'],
 ]
+const haze: Dial = ['aerialHaze', 'Haze']
 const atmosphere: Dial[] = [
-  ['aerialHaze', 'Haze'], ['hazeHue', 'Hue'], ['hazeAltitude', 'Height'], ['hazeClouds', 'Clouds'],
+  ['hazeHue', 'Hue'], ['hazeAltitude', 'Height'], ['hazeClouds', 'Clouds'],
 ]
 const galaxy: Dial[] = [
   ['stars', 'Stars'], ['galaxyGain', 'Milky Way'], ['galaxyTilt', 'Roll'], ['nebula', 'Nebula'], ['eclipse', 'Eclipse'],
@@ -34,17 +34,10 @@ const motion: Dial[] = [
   ['codeSpeed', 'Fall speed'], ['codeRefresh', 'Refresh'], ['codeTrail', 'Trail'],
   ['codeSkew', 'Slant'], ['codeArc', 'Wave'], ['codePulse', 'Pulse'],
 ]
-const ice: Dial[] = [
-  ['sundogs', 'Sundogs'], ['halo', 'Ice halo'], ['outerArc', '46° ring'], ['pillar', 'Pillar'],
-]
-const crystals: Dial[] = [
-  ['parhelion', 'Height'], ['haloRadius', 'Angle'], ['haloWidth', 'Width'], ['dispersion', 'Spectrum'],
-]
 const undoHint = 'Restore the settings from before your last sky adjustment or preset.'
-const skyHint = 'Sets the backdrop, light, picture and haze immediately, including the active star field or terminal. Keeps orbits, extra suns, ice optics and mappings.'
+const skyHint = 'Set the background picture, haze and any star field or digital pattern. Lighting and orbits stay unchanged.'
 
-type Section = { id: string; title: string; dials: Dial[]; reading?: string }
-type Row = { id: string; title: string; sections: Section[] }
+type Section = { id: string; title: string; dials: Dial[] }
 
 export class SkyboxStudio extends InstrumentPanel {
   static override properties = {
@@ -98,41 +91,25 @@ export class SkyboxStudio extends InstrumentPanel {
 
   // Mount the detail dials from the authored state so an LFO crossing zero
   // cannot interrupt a pointer drag or throw keyboard focus out of the rack.
-  private rows(): Row[] {
+  private sections() {
     const s = this.gesture?.layout ?? this.settings
-    const live = this.live ?? this.settings
-    const active = (dials: Dial[]) => dials.filter(([key]) => {
-      const entry = skyboxEntry(key, s)
-      return !entry || entry.focus === key
-    })
-    const rows: Row[] = []
-    const add = (id: string, title: string, ...sections: Section[]) => {
-      const visible = sections.filter(section => section.dials.length || section.id === 'crystals')
-      if (visible.length) rows.push({ id, title, sections: visible })
-    }
+    const active = (dials: Dial[]) => dials.filter(([key]) => skyboxEntry(key, s)?.focus === key)
     const pan = active(panorama)
-    if (pan.length) rows.push({id:'source',title:pan.length ? 'Panorama & digital' : 'Digital sky',
-      sections: pan.length ? [{id:'pan',title:pan.length===2 ? 'Cloud drift' : 'Panorama', dials:pan}] : []})
-    const chart = active(galaxy)
-    const grade = active(picture)
-    if (chart.length === 1) grade.push(...chart)
-    add('image', 'Picture & air',
-      { id: 'image', title: 'Picture', dials: grade },
-      { id: 'air', title: 'Atmosphere', dials: active(atmosphere) })
-    if (chart.length > 1) add('stars', 'Stars & eclipses', { id: 'stars', title: s.backdrop, dials: chart })
-    add('digital', 'Digital sky', { id: 'code', title: s.backdrop, dials: active(display) })
-    add('movement', 'Glyph motion', { id: 'motion', title: 'Glyph motion', dials: active(motion) })
-    const angle = !live.orreryEnabled && live.sundogs ? parhelionAzimuth(live.elevation, live.haloRadius) : undefined
-    const reading = !live.orreryEnabled && live.sundogs ?
-      (angle === undefined ? 'No refraction' : `±${angle.toFixed(1)}°`) : ''
-    const scattering = active(ice)
-    if (scattering.length) add('ice', 'Sundogs & halos',
-      { id: 'ice', title: 'Sundogs & halos', dials: scattering, reading },
-      { id: 'crystals', title: 'Ice crystals', dials: active(crystals) })
-    return rows
+    const stars = active(galaxy)
+    const primary: Section[] = [
+      { id: 'pan', title: pan.length ? 'Horizon' : 'Air', dials: [...pan, haze] },
+      { id: 'image', title: 'Picture', dials: [...active(picture), ...(stars.length === 1 ? stars : [])] },
+    ]
+    const detail: Section[] = [
+      { id: 'clouds', title: 'Horizon haze', dials: active(atmosphere) },
+      { id: 'stars', title: 'Star field', dials: stars.length === 1 ? [] : stars },
+      { id: 'digital', title: s.backdrop, dials: active(display) },
+      { id: 'motion', title: 'Glyph motion', dials: active(motion) },
+    ]
+    return { primary, detail }
   }
 
-  private knob([key, label]: Dial) {
+  private knob([key, label]: Dial, rotary: boolean) {
     const live = this.live ?? this.settings
     const [name, , , step, unit] = controls[key]
     const mapped = !!this.settings.routes[key] || this.settings[key] !== live[key]
@@ -141,45 +118,37 @@ export class SkyboxStudio extends InstrumentPanel {
     const paused = !this.running && live[key] !== 0 && ['skyDrift', 'codeRefresh', 'codeSpeed'].includes(key)
     const blocked = skyboxEntry(key, live)?.hint
     const hue = key.endsWith('Hue') ? `--ring:hsl(${live[key]} 100% 75%)` : nothing
-    return html`<div class="dial" style=${hue} ?data-muted=${!!blocked}>
-      ${this.dial(key, label)}
+    return html`<div class=${rotary ? 'dial' : 'rail'} style=${hue} ?data-muted=${!!blocked}>
+      ${this.slider(key, label, undefined, rotary)}
       <output aria-live="off" data-tip=${blocked ?? (mapped ? `${name} · live ${display}` : nothing)}>
         ${mapped ? `→ ${display}` : blocked ? 'Off' : paused ? 'Paused' : nothing}
       </output>
     </div>`
   }
-  private section(group: Section) {
-    const air = group.id === 'air'
-    const ice = group.id === 'crystals'
+  private section(group: Section, rotary: boolean) {
     const count = group.dials.length
-    return html`<section class=${group.id} aria-label=${group.title} style=${`--count:${count}`}
-      ?data-standby=${(air && count === 1) || (ice && !count)}>
-      <h3>${group.title}${group.reading ? html`<span>${group.reading}</span>` : nothing}</h3>
-      ${air ? html`<preset-picker instant compact subject="Haze" .settings=${this.settings} .recipes=${airPrograms}
-        hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>` : nothing}
-      ${ice ? html`<preset-picker instant compact subject="Ice" .settings=${this.settings} .recipes=${icePrograms}
-        hint="Set sundogs, halo rings and pillar for all suns."></preset-picker>` : nothing}
+    if (!count) return nothing
+    return html`<section id=${group.id} class=${group.id} aria-label=${group.title} style=${`--count:${count}`}>
+      <h3>${group.title}</h3>
       <div class="knobs">
-        ${repeat(group.dials, ([key]) => key, dial => this.knob(dial))}
+        ${repeat(group.dials, ([key]) => key, dial => this.knob(dial, rotary))}
       </div>
     </section>`
   }
-  private programs() {
-    return html`<div class="presets">
-      <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .recipes=${codeRecipes}
-        .base=${terminal.defaults} hint="Choose a digital backdrop and set the terminal controls."></preset-picker>
-    </div>`
-  }
   protected override render() {
     const s = this.live ?? this.settings
-    const rows = this.rows()
+    const { primary, detail } = this.sections()
     return html`<div class="console" @pointerdown=${this.start} @pointerup=${this.finish}
       @pointercancel=${this.finish} @lostpointercapture=${this.finish} @tune=${this.remember}>
       <header>
         <div class="badge">${wordmark}</div>
         <preset-picker instant compact subject="Sky" .settings=${this.settings} .hint=${skyHint}
-          .preserve=${s.orreryEnabled ? preserveOrbits : undefined} .recipes=${skyboxPrograms}></preset-picker>
-        <div class="selectors">${this.control('backdrop')}${this.control('sky')}</div>
+          .preserve=${s.orreryEnabled ? preserveTransit : undefined} .recipes=${skyboxPrograms}></preset-picker>
+        ${this.control('backdrop')}
+        <preset-picker instant compact subject="Haze" .settings=${this.settings} .recipes=${airPrograms}
+          hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>
+        <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .recipes=${codeRecipes}
+          .base=${terminal.defaults} hint="Choose a digital backdrop and set its glyphs and motion."></preset-picker>
         <button class="undo" type="button" data-tip=${undoHint} aria-description=${undoHint}
           aria-label="Undo sky edit" ?disabled=${!this.undo} @click=${this.restore}>
           ${icon('reset', 17)} Undo
@@ -188,11 +157,8 @@ export class SkyboxStudio extends InstrumentPanel {
       <sky-screen .settings=${this.settings} .live=${s} .watchSky=${this.watchSky} .running=${this.running}>
       </sky-screen>
       <div class="rack">
-        ${repeat(rows, row => row.id, row => html`<div class="row" id=${row.id}>
-          ${repeat(row.sections, section => section.id, section => this.section(section))}
-
-        </div>`)}
-        ${this.programs()}
+        <div class="row">${primary.map(group => this.section(group, true))}</div>
+        <div class="details">${detail.map(group => this.section(group, false))}</div>
       </div>
     </div>`
   }

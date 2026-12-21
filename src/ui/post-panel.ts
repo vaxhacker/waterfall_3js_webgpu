@@ -74,7 +74,7 @@ export abstract class PostPanel extends InstrumentPanel {
     </div>`
   }
   protected screen(reading: string) {
-    return html`<post-display .base=${this.settings} .source=${this.source} .orbit=${this.orbit}
+    return html`<post-display .base=${this.settings} .source=${this.source}
       .running=${this.running} .readTime=${this.readTime} .watchVideo=${this.watchVideo}>
       <output aria-live="off">${reading}</output>
     </post-display>`

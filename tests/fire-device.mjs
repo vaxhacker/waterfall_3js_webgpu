@@ -126,7 +126,7 @@ export async function checkFire(page) {
     assert.equal(await host.getByRole('button', { name: /^LFO [A-D] ·/ }).count(), 20)
     assert.equal(await host.getByRole('button', { name: /^Sidechain ·/ }).count(), 5)
     assert.match(await status.innerText(), /off or paused/i)
-    assert.match(await host.locator('header').innerText(), /no fire needed/i)
+    assert.equal((await host.locator('header h2').textContent()).trim(), 'FireSound')
     assert.equal(await preset.inputValue(), 'Cold hearth')
     await dial('Timber pops').press('ArrowRight')
     assert.equal(await read('audioTimber'), 1)
@@ -157,7 +157,7 @@ export async function checkFire(page) {
     assert.equal(await preset.inputValue(), '')
     await dial('Fire activity').press('End')
     assert.equal(await read('audioFireRate'), 3)
-    await dial('Spark spread').press('Home')
+    await dial('Crackle stereo width').press('Home')
     assert.equal(await read('audioFireWidth'), 0)
     await preset.selectOption({ label: 'Cold hearth' })
     const flame = dial('Flame rush')
@@ -192,7 +192,7 @@ export async function checkFire(page) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const measured = await renderFire(page, host, bank)
     for (const [i, side] of ['left', 'right'].entries()) {
-      const meter = role('meter', `Fire dry ${side} peak`)
+      const meter = role('meter', `FireSound dry ${side} peak`)
       await host.locator(`stereo-meter [aria-valuenow="${measured[i]}"]`).first().waitFor()
       assert.equal(await meter.getAttribute('aria-valuenow'), measured[i])
     }
@@ -253,7 +253,7 @@ async function checkMonitor(host, status) {
   await host.evaluate(el => { el.running = false })
   assert.ok(await idle())
   for (const side of ['left', 'right']) {
-    assert.equal(await host.getByRole('meter', { name: `Fire dry ${side} peak` }).getAttribute('aria-valuetext'), 'Silent')
+    assert.equal(await host.getByRole('meter', { name: `FireSound dry ${side} peak` }).getAttribute('aria-valuetext'), 'Silent')
   }
 }
 

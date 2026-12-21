@@ -1,39 +1,280 @@
-import { LitElement, html, type PropertyValues } from 'lit'
-import { sceneIndex, type Cue } from '../sim/tours'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { sceneIndex, type TourPlayer } from '../sim/tours'
+import { atTime, hundredths, limit, trimHold, type Interval, type TourTiming } from '../sim/tour-timing'
 import { foundation } from './foundation'
-import { emit } from './fields'
+import { emit } from './events'
+import { icon } from './icons'
+import { requiredElements } from './required-element'
+import { VisibleMeter } from './visible-meter'
 import sequence from './styles/tour-sequence.css'
 import './thumbnail'
 
-// Only the selected cue needs a full scene select and timing controls.
+const pad = (n: number) => String(n).padStart(2, '0')
+export function timecode(seconds: number, fractions = true) {
+  const ticks = Math.round(seconds * 100)
+  return `${pad(Math.floor(ticks / 6000))}:${pad(Math.floor(ticks / 100) % 60)}${fractions ? '.' + pad(ticks % 100) : ''}`
+}
+const seconds = (duration: number) => `${hundredths(duration)} s`
+const percent = (n: number) => `${n * 100}%`
+function scale(width: number, total: number) {
+  const desired = Math.max(.1, total * 74 / width)
+  const mag = 10 ** Math.floor(Math.log10(desired))
+  return ([1, 2, 5].find(n => n * mag >= desired) ?? 10) * mag
+}
+
+type Grab = {
+  action: 'move' | 'trim'
+  pointer: number
+  item: Interval
+  x: number
+  scale: number
+  scroll: number
+  target: HTMLElement
+  moved: boolean
+}
+
+export type SelectCue = { index: number, offset: number }
+export type MoveCue = { from: number, to: number }
+
+/** A ruler and two adjacent spans per cue. The exit always belongs to its
+ * left scene. The playhead inspects draft timing without seeking the player. */
 export class TourSequence extends LitElement {
-  static override properties = { cues: { attribute: false }, active: { type: Number } }
+  static override properties = {
+    timing: { attribute: false }, active: { type: Number }, offset: { type: Number },
+    player: { attribute: false }, playing: { type: Boolean }, preview: { type: Boolean },
+    width: { state: true }, zoom: { state: true }, insertion: { state: true },
+  }
   static override styles = [...foundation, sequence]
-  declare cues: readonly Cue[]
+  declare timing: TourTiming
   declare active: number
-  protected override updated(changes: PropertyValues<this>) {
-    if (changes.has('active')) {
-      const strip = this.renderRoot.querySelector('nav')
-      const button = this.renderRoot.querySelector<HTMLButtonElement>('[aria-current=step]')
-      if (!strip || !button) return
-      const right = button.offsetLeft + button.offsetWidth - strip.clientWidth
-      strip.scrollLeft = Math.max(right, Math.min(button.offsetLeft, strip.scrollLeft))
+  declare offset: number
+  declare player?: TourPlayer
+  declare playing?: boolean
+  declare preview?: boolean
+  declare private width: number
+  declare private zoom: number
+  declare private insertion: number | undefined
+  private grab?: Grab
+  private frame!: HTMLElement
+  private channel!: HTMLElement
+  private follow!: HTMLElement
+  private readonly size = new ResizeObserver(entries => {
+    const width = entries[0]?.contentRect.width
+    if (width) this.width = width
+  })
+
+  constructor() {
+    super()
+    this.width = 880
+    this.zoom = 1
+    this.offset = 0
+    this.active = 0
+    new VisibleMeter(this, 80, () => !!this.playing && !!this.player, () => this.syncLive())
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.hasUpdated) this.size.observe(this.frame)
+  }
+  override disconnectedCallback() {
+    this.cancel()
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
+  protected override firstUpdated() {
+    const element = requiredElements(this.renderRoot)
+    this.frame = element('nav')
+    this.channel = element('.channel')
+    this.follow = element('.live')
+    this.size.observe(this.frame)
+  }
+  private get item() {
+    const item = this.timing.intervals[this.active]
+    if (!item) throw Error('Select a scene on the timeline.')
+    return item
+  }
+  private get time() { return this.item.start + this.offset }
+  private get length() { return this.timing.total || 1 }
+  private get pixels() {
+    return this.grab?.action === 'trim' ? this.grab.scale * this.length : this.width * this.zoom
+  }
+  private syncLive() {
+    const p = this.player
+    if (!p) return
+    const cue = this.timing.intervals[p.position]
+    if (cue) this.follow.style.left = percent((cue.start + p.progress * (cue.end - cue.start)) / this.length)
+  }
+  protected override updated(changes: PropertyValues) {
+    this.syncLive()
+    if (this.grab) return
+    if (changes.has('zoom') || changes.has('active') || changes.has('width') || changes.has('offset')) {
+      const x = this.time * this.pixels / this.length
+      if (x < this.frame.scrollLeft || x >= this.frame.scrollLeft + this.width - 1)
+        this.frame.scrollLeft = x - this.width / 3
     }
   }
+
+  private setZoom(value: number) {
+    const fraction = this.time / this.length
+    const anchor = limit(fraction * this.pixels - this.frame.scrollLeft, 0, this.width)
+    this.zoom = limit(value, 1, 32)
+    void this.updateComplete.then(() => { this.frame.scrollLeft = fraction * this.pixels - anchor })
+  }
+  private select(index: number, offset = 0) {
+    emit<SelectCue>(this, 'edit-cue', { index, offset })
+  }
+  private seek(value: number) {
+    const t = limit(value, 0, this.timing.total)
+    const item = atTime(this.timing, t)
+    this.select(item.index, t - item.start)
+  }
+  private key(e: KeyboardEvent) {
+    if (e.key === 'Escape' && this.grab) this.cancel()
+    else if (this.grab || e.altKey || e.ctrlKey || e.metaKey) return
+    else if ((e.target as HTMLElement).matches('input')) {
+      const by = e.shiftKey ? 1 : .1
+      if (e.key === 'Home') this.seek(0)
+      else if (e.key === 'End') this.seek(this.timing.total)
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.seek(hundredths(this.time - by))
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.seek(hundredths(this.time + by))
+      else return
+    } else {
+      const last = this.timing.intervals.length - 1
+      const index = e.key === 'ArrowRight' ? this.active + 1 : e.key === 'ArrowLeft' ? this.active - 1
+        : e.key === 'Home' ? 0 : e.key === 'End' ? last : undefined
+      if (index === undefined) return
+      const to = limit(index, 0, last)
+      this.select(to)
+      this.frame.querySelectorAll<HTMLButtonElement>('.clip')[to]?.focus({ preventScroll: true })
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  private start(e: PointerEvent, item: Interval, action: Grab['action']) {
+    if (!e.isPrimary || e.button !== 0 || this.grab) return
+    const target = this.frame
+    e.preventDefault()
+    const handle = e.currentTarget as HTMLElement
+    handle.parentElement?.focus({ preventScroll: true })
+    target.setPointerCapture(e.pointerId)
+    this.grab = { action, item, pointer: e.pointerId, x: e.clientX, scale: this.pixels / this.length,
+      scroll: this.frame.scrollLeft, target, moved: false }
+    window.addEventListener('blur', this.cancel)
+  }
+  private drag(e: PointerEvent) {
+    const g = this.grab
+    if (!g || g.pointer !== e.pointerId) return
+    if (!g.moved && Math.abs(e.clientX - g.x) < 3) return
+    if (!g.moved) {
+      g.moved = true
+      if (g.action === 'trim') emit(this, 'begin-trim', g.item.index)
+    }
+    const r = this.frame.getBoundingClientRect()
+    if (e.clientX > r.right) this.frame.scrollLeft += e.clientX - r.right
+    else if (e.clientX < r.left) this.frame.scrollLeft -= r.left - e.clientX
+    if (g.action === 'trim') {
+      const delta = e.clientX - g.x + this.frame.scrollLeft - g.scroll
+      emit(this, 'trim-cue', trimHold(g.item.cue, g.item.cue.hold + delta / g.scale))
+    } else {
+      const t = (e.clientX - this.channel.getBoundingClientRect().left) / g.scale
+      const { intervals } = this.timing
+      this.insertion = intervals.find(item => t < (item.start + item.end) / 2)?.index ?? intervals.length
+    }
+  }
+  private end(e?: PointerEvent, cancel = false) {
+    const g = this.grab
+    if (!g || (e && e.pointerId !== g.pointer)) return
+    delete this.grab
+    window.removeEventListener('blur', this.cancel)
+    if (g.target.hasPointerCapture(g.pointer)) g.target.releasePointerCapture(g.pointer)
+    if (!g.moved) {
+      if (!cancel) this.select(g.item.index)
+      return
+    }
+    if (g.action === 'trim') emit(this, 'end-trim', cancel)
+    else if (!cancel && this.insertion !== undefined) {
+      const from = g.item.index
+      const to = this.insertion - Number(this.insertion > from)
+      if (to !== from) emit<MoveCue>(this, 'move-cue', { from, to })
+    }
+    this.insertion = undefined
+    this.requestUpdate()
+  }
+  private cancel = () => this.end(undefined, true)
+  private tickMarks() {
+    const spacing = scale(this.pixels, this.length)
+    return Array.from({length: Math.ceil(this.length / spacing)}, (_, i) => {
+      const t = i * spacing
+      return html`<span style=${`left:${percent(t / this.length)};width:${percent(spacing / this.length)}`}>
+        ${spacing < 1 ? hundredths(t) + ' s' : timecode(t, false)}</span>`
+    })
+  }
+  private tile(item: Interval) {
+    const { cue, index, start, exit, duration, next } = item
+    const active = this.active === index
+    const join = active && duration > 0 && this.offset >= cue.hold
+    const w = cue.hold * this.pixels / this.length
+    const name = `${index + 1} · ${cue.scene}`
+    const x = percent(start / this.length)
+    const continuous = w < 32 && duration * this.pixels / this.length > 42
+    const thumbnail = !this.preview ? html`<scene-thumb .index=${sceneIndex(cue.scene)}></scene-thumb>` : nothing
+    const label = html`<b>${pad(index + 1)}${cue.wait ? ' Ⅱ' : ''}</b>
+      <span class="caption"><strong>${cue.scene}</strong>
+        <small>${seconds(cue.hold)}${cue.settings ? ' · Custom' : ''}</small></span>`
+    const grip = (action: Grab['action']) => html`<span class=${action === 'move' ? 'grip' : 'trim'} aria-hidden="true"
+      data-tip=${action === 'move' ? 'Drag to reorder this scene and its exit' : 'Drag to change the hold'}
+      @pointerdown=${(e: PointerEvent) => this.start(e, item, action)}></span>`
+    return html`
+      <button type="button" class="clip" tabindex=${active ? 0 : -1}
+        style=${`left:${x};width:${percent(cue.hold / this.length)}`}
+        ?data-zero=${!cue.hold} aria-current=${active ? 'step' : 'false'}
+        ?data-join=${join} aria-label=${`Edit scene ${name}`}
+        data-tip=${`${name} · ${seconds(cue.hold)}${cue.wait ? ' + wait' : ''}. Drag the dots to move, the right edge to trim.`}
+        @click=${() => this.select(index)}>
+        ${w >= 23 ? thumbnail : nothing}${label}${grip('move')}${grip('trim')}
+      </button>
+      ${next === undefined || !duration ? nothing : html`
+        <button type="button" class="join" ?data-continuous=${continuous} tabindex=${active ? 0 : -1} aria-pressed=${join}
+          aria-label=${`Edit ${cue.mode} after scene ${index+1}`}
+          data-tip=${`${cue.mode} · ${seconds(duration)} to ${this.timing.intervals[next]?.cue.scene}`}
+          style=${`left:${percent(exit / this.length)};width:${percent(duration / this.length)}`}
+          @click=${() => this.select(index, cue.hold + duration / 2)}>
+          ${continuous ? html`${thumbnail}${label}${grip('move')}${grip('trim')}` : nothing}
+          <strong>${cue.mode}</strong>
+          ${cue.mode === 'Cut' ? nothing : html`<i style=${`left:${percent(cue.out / duration)}`}></i>`}
+        </button>`}
+    `
+  }
   protected override render() {
-    return html`<nav aria-label="Tour scenes">
-      ${this.cues.map(
-        ({ scene }, i) =>
-          html`<button
-            aria-current=${this.active === i ? 'step' : 'false'}
-            aria-label=${`Edit scene ${i + 1} · ${scene}`}
-            @click=${() => emit(this, 'edit-cue', i)}
-          >
-            <scene-thumb .index=${sceneIndex(scene)}></scene-thumb>
-            <span>${i + 1}</span>
-          </button>`,
-      )}
-    </nav>`
+    const { intervals, total, waits } = this.timing
+    const item = this.item
+    const exit = item.duration && this.offset >= item.cue.hold
+    const insertion = this.insertion === undefined ? undefined : intervals[this.insertion]?.start ?? total
+    return html`<header>
+        <output>${timecode(this.time)} <small>/ ${timecode(total)}${waits ? ' + wait' : ''}</small></output>
+        ${this.player ? html`<span class="transport" data-tip="The red marker follows the player. The gold marker inspects this draft.">${this.playing ? 'Playing' : 'Held'}</span>` : nothing}
+        <span class="stage">${exit ? item.cue.mode : item.cue.scene}</span>
+        <div class="zoom">
+          <button aria-label="Zoom out" ?disabled=${this.zoom === 1} @click=${() => this.setZoom(this.zoom / 2)}>${icon('minus',15)}</button>
+          <button aria-label="Fit tour" @click=${() => this.setZoom(1)}>${this.zoom === 1 ? 'Fit' : this.zoom + '×'}</button>
+          <button aria-label="Zoom in" ?disabled=${this.zoom === 32} @click=${() => this.setZoom(this.zoom * 2)}>${icon('plus',15)}</button>
+        </div>
+      </header>
+      <nav aria-label="Tour scenes" @keydown=${this.key} @pointermove=${this.drag}
+        @pointerup=${this.end} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel}>
+        <div class="channel" style=${`width:${this.pixels}px`}>
+          <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>
+          <input aria-label="Tour playhead" type="range" min="0" max=${total} step="any" .value=${String(this.time)}
+            aria-valuetext=${`${timecode(this.time)} · ${item.cue.scene}${exit ? ' · ' + item.cue.mode : ''}`}
+            aria-description="Scrub the draft without changing playback. Arrows move by a tenth of a second."
+            @input=${(e: Event) => this.seek(hundredths((e.currentTarget as HTMLInputElement).valueAsNumber))}>
+          <div class="track">
+            ${intervals.map(item => this.tile(item))}
+          </div>
+          <i class="live" ?hidden=${!this.player}></i>
+          <i class="cursor" style=${`left:${percent(this.time / this.length)}`}></i>
+          ${insertion === undefined ? nothing : html`<i class="drop" style=${`left:${percent(insertion / this.length)}`}></i>`}
+        </div>
+      </nav>`
   }
 }
 customElements.define('tour-sequence', TourSequence)

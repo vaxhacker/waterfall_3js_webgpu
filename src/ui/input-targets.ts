@@ -1,4 +1,5 @@
 import { ownerIcon } from './app-activity'
+import { instrumentFor, instruments } from './instrument-catalog'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
@@ -149,6 +150,35 @@ export class InputTargets extends SettingsPanel {
     const label = targetLabel(this.base, key)
     const status = this.status(key)
     const tip = 'Saved value → live value with all automation. Edit the ' + signalName(lane, this.chain?.mode) + ' connection.'
+    const detector = sensorIndex(lane)
+    if (this.sensor && detector >= 0) {
+      const app = instrumentFor(key, this.base)
+      const sensor = this.chain?.sensorReading(detector)
+      const trigger = isTrigger(lane)
+      const value = trigger ? sensor?.trigger : sensor?.level
+      const age = trigger && sensor && Number.isFinite(sensor.age) ? sensor.age : undefined
+      const fresh = age !== undefined && age < .38
+      const owner = app ? instruments[app].title : ''
+      const source = signalName(lane)
+      const measured = value === undefined || this.paused ? '—' : Math.round(value * 100) + '%'
+      return html`<div class="route sensor-route" ?data-trigger=${trigger} ?data-fresh=${fresh}
+        ?data-selected=${this.origin === lane}>
+        <button type="button" class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
+          data-tip=${tip} aria-description=${tip} @click=${() => this.open(key)}>
+          <span class="from">
+            <i style=${'--value:' + (value ?? 0) * 100 + '%'}></i>${source}
+            <strong>${measured}</strong><em>${percent(amount)}</em>
+          </span>
+          <b>${ownerIcon(key)}${owner && !label.startsWith(owner) ? owner + ' · ' : ''}${label}</b>
+          <small>${display(key, this.base[key])} → ${display(key, this.settings[key])}
+            ${range ? ' · Range ' + range.min + '–' + range.max : ''}${status ? ' · ' + status : ''}</small>
+        </button>
+        <div class="action">
+          ${trigger ? html`<small>${age !== undefined ? `${age.toFixed(age < 10 ? 1 : 0)} s ago` : 'No hit'}</small>` : nothing}
+          <button aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Remove</button>
+        </div>
+      </div>`
+    }
     return html`<div class="route">
       <button type="button" class="destination" data-edit=${key} aria-label=${'Edit ' + label + ' connection'}
         data-tip=${tip} aria-description=${tip} @click=${() => this.open(key)}>
@@ -161,6 +191,7 @@ export class InputTargets extends SettingsPanel {
   }
   private list() {
     const keys = this.keys()
+    if (this.sensor) keys.sort((a, b) => Number(b.startsWith('audio')) - Number(a.startsWith('audio')))
     const moving = keys.filter(key => !this.status(key) && Math.abs(this.settings[key] - this.base[key]) > 1e-6)
     const name = this.sensor ? signalName(this.origin ?? 0, this.chain?.mode) : ''
     const shared = this.chain?.mode === 'Water'
@@ -169,7 +200,7 @@ export class InputTargets extends SettingsPanel {
       <strong>${title}</strong>${keys.length ? html`<small>${keys.length} linked · ${moving.length} displaced</small>` : nothing}
       <button class="primary" id="add" aria-description="Preview a connection to one control. Choose a signal, signed amount and optional range." @click=${() => this.open()}>${name ? 'Map ' + name : 'Add target'}</button>
     </div>
-    ${keys.length ? html`<div role="group" aria-label="Sidechain mappings">${repeat(keys, key => key, key => this.row(key))}</div>`
+    ${keys.length ? html`<div role="group" ?data-sensors=${this.sensor} aria-label="Sidechain mappings">${repeat(keys, key => key, key => this.row(key))}</div>`
       : nothing}`
   }
   private picker() {

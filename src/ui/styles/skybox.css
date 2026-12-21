@@ -25,7 +25,7 @@
   --knob: 48px;
   --edge: clamp(6px, 1.44cqi, 13px);
   --gap: 5px;
-  --strip: calc(100px + var(--knob));
+  --ui-label: 12px;
   --machining: repeating-linear-gradient(0deg, #ccedff06 0 1px, #02080e0a 1px 2px);
   padding: 5px var(--edge) 9px;
   background:
@@ -44,8 +44,8 @@
 header {
   display: grid;
   align-items: center;
-  gap: clamp(7px, 1.55cqi, 14px);
-  grid-template-columns: minmax(155px, 1.4fr) minmax(140px, 1fr) minmax(288px, 2fr) 49px;
+  gap: clamp(7px, 1cqi, 10px);
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, .96fr) minmax(0, 1fr) 46px;
   padding-bottom: 6px;
 }
 .badge {
@@ -61,15 +61,10 @@ header {
 header preset-picker {
   --desk-field-ink: var(--gold);
   --desk-ruler: 1px solid #060f20;
-  --ui-label: 14px;
+  --ui-label: 13px;
+  --ui-detail: 11px;
   margin-top: 4px;
   font-weight: 650;
-}
-.selectors {
-  display: grid;
-  grid-template-columns: minmax(0, 1.21fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
 }
 flow-select { display: block; min-width: 0; }
 .undo {
@@ -95,27 +90,22 @@ sky-screen {
   box-shadow: 0 2px 4px #030c15, 0 0 0 1px #82acc3a6;
   isolation: isolate;
 }
-.rack { overflow: visible; }
-.presets {
-  padding: 8px 12px;
-  margin-top: var(--gap);
-  background: #162737;
-  border: 1px solid #7895a657;
-  border-radius: 5px;
-}
-.presets preset-picker { max-width: 390px; display: block; margin-inline: auto; }
-section:has(preset-picker) h3 { margin-right: 246px; }
+.rack { margin-top: 6px; }
 .row {
   display: flex;
   gap: var(--gap);
   min-width: 0;
 }
-.row + .row { margin-top: var(--gap); }
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+  gap: var(--gap);
+}
 section {
   --ring: var(--ice);
   flex: var(--count, 1) 1 0;
   min-width: 0;
-  min-height: var(--strip);
+
   background:
     var(--machining),
     linear-gradient(110deg, #ceddff0c, transparent 45%),
@@ -124,20 +114,15 @@ section {
   box-shadow: inset 0 1px #d5e5ff66, inset 0 0 0 1px #7688a542, inset 0 -3px 4px #071323be;
   padding: 0 2px;
 }
-.sun { --ring: var(--gold); }
 .pan { --ring: #70f2cd; }
-.air { --ring: #c5acff; }
-.ice, .crystals { --ring: #aff1ff; }
-.suns, .second { --ring: #ffbb70; }
-.third { --ring: #89c1ff; }
 .stars { --ring: #fb92cb; }
-.code, .motion { --ring: #9bffab; }
+.digital, .motion { --ring: #9bffab; }
 h3 {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  height: 35px;
+  height: 27px;
   padding: 0 10px;
   color: var(--ring);
   font-size: 11px;
@@ -180,6 +165,7 @@ h3 span {
   grid-template-rows: auto 13px;
   text-align: center;
 }
+.pan .dial:last-child, .clouds { --ring: #c5acff; }
 .dial::before {
   pointer-events: none;
   position: absolute;
@@ -202,82 +188,59 @@ flow-slider::part(knob) {
     0 0 13px color-mix(in srgb, var(--ring) 18%, transparent);
 }
 flow-slider:hover::part(knob) { box-shadow: 0 0 0 2px #020c1f, 0 0 9px var(--ring); }
+.details section {
+  margin-top: var(--gap);
+  padding: 0 10px 4px;
+}
+.details .knobs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 3px 12px;
+}
+.rail {
+  min-width: 0;
+  position: relative;
+  --aqua: var(--ring);
+  --value-size: 11px;
+}
+.rail flow-slider { font-size: 12px; }
+.rail flow-slider::part(track) { margin-top: 0; }
+.rail output { font: 11px ui-monospace, monospace; color: var(--aqua); }
+.rail output:empty { display: none; }
 button.pin {
   min-height: 24px;
   width: 23px;
 }
-/* Fix the four-dial groups in place across power changes. When off,
- * the preset replaces the detail dials and the amount stays editable. */
-:is(.image, .air, .ice, .crystals) { flex: 1 1 0; }
-.air, .crystals { position: relative; }
-.air .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-section preset-picker {
-  position: absolute;
-  top: 2px;
-  right: 8px;
-  width: 254px;
-  --ui-label: 12px;
-  --desk-field-ink: var(--ring);
-}
-section[data-standby] h3 { margin-right: 0; }
-section[data-standby] preset-picker {
-  left: 27%;
-  right: auto;
-  width: 66%;
-  top: 52%;
-  transform: translateY(-50%);
-}
-.crystals[data-standby] preset-picker { left: 12%; width: 76%; }
-
-@container (width < 855px) {
+@container (width < 845px) {
   .console { --knob: 42px; --edge: 8px; }
-  header { gap: 8px; }
-  section:has(preset-picker) h3 { font-size: 10px; letter-spacing: .06em; }
-}
-@container (width < 780px) {
-  .console { --knob: 45px; --edge: 7px; }
-  .row { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .knobs { grid-template-columns: repeat(min(var(--count), 6), minmax(0, 1fr)); }
-}
-@container (width < 685px) {
   header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 48px;
     gap: 5px 8px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) 48px;
   }
   .badge { max-width: 235px; }
-  .selectors { grid-column: 1 / -1; grid-row: 2; }
-  .knobs { grid-template-columns: repeat(min(var(--count), 5), minmax(0, 1fr)); }
+  .undo { grid-column: -2; grid-row: 1; }
+  header preset-picker:nth-of-type(2) { grid-column: 1 / 3; }
+  header preset-picker:nth-of-type(3) { grid-column: 3 / 5; }
 }
-@container (width < 550px) {
-  .knobs { grid-template-columns: repeat(min(var(--count), 4), minmax(0, 1fr)); }
-  .sun .knobs, .stars .knobs { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
+@container (width < 764px) {
+  .row { flex-wrap: wrap; }
+  .row section { flex-basis: calc(var(--count) * 94px); }
 }
-@container (width < 430px) {
-  .console { --edge: 6px; --knob: 44px; }
-  .knobs { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
-  section:has(preset-picker) h3 { margin-right: 0; }
-  section:has(preset-picker) preset-picker {
-    position: static;
-    display: block;
-    margin: 0 8px 8px;
-    width: auto;
-    transform: none;
-  }
-  .air .knobs, .ice .knobs, .image .knobs, .crystals .knobs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@container (width < 565px) {
+  header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .undo { width: 48px; justify-self: end; height: 38px; }
+  .badge { max-width: 188px; }
+  header preset-picker:nth-of-type(2) { grid-column: 1; }
+  header preset-picker:nth-of-type(3) { grid-column: 2; }
 }
-@container (width < 355px) {
-  header { grid-template-columns: minmax(0, 1fr) 49px; }
-  .badge { width: 89%; }
-  header preset-picker { grid-row: 2; grid-column: 1 / -1; }
-  .selectors { grid-row: 3; }
-  .undo { height: 39px; }
-  .console { --knob: 41px; --input-width: 9ch; --value-size: 11px; }
+@container (width < 412px) {
+  .console { --edge: 6px; --knob: 40px; }
+  .row .knobs { grid-template-columns: repeat(min(var(--count), 2), minmax(0, 1fr)); }
+  .console { --value-size: 11px; --input-width: 9ch; }
 }
-@container (width < 310px) {
-  .selectors { grid-template-columns: minmax(0,1fr); }
-  .knobs, .sun .knobs, .stars .knobs { grid-template-columns: repeat(min(var(--count), 2), minmax(0, 1fr)); }
+@container (width < 315px) {
+  header { grid-template-columns: minmax(0,1fr) 48px; }
+  header > :is(preset-picker,flow-select), header > preset-picker:nth-of-type(n) { grid-column: 1 / -1; }
+  .undo { grid-column: 2; }
   h3 { font-size: 10px; letter-spacing: .06em; }
 }
 @media (forced-colors: active) {

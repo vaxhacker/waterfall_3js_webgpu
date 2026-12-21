@@ -1,5 +1,4 @@
 import './altar'
-import { sourceIcon } from './app-activity'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -8,7 +7,6 @@ import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
-import './mix-strip'
 import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
@@ -130,7 +128,7 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
-    owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, showStrip:{state:true}, app: {},
+    owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     playing: { type: Boolean },
@@ -151,7 +149,6 @@ export class InstrumentView extends AudioPanel {
   declare owner?: object
   declare sceneName?: string
   declare standalone?: boolean
-  declare private showStrip: boolean
   declare app: InstrumentId
   declare audio: FallsAudio
   declare playing: boolean
@@ -169,7 +166,6 @@ export class InstrumentView extends AudioPanel {
 
   constructor() {
     super()
-    this.showStrip=true
     new PinController(this)
   }
 
@@ -193,18 +189,11 @@ export class InstrumentView extends AudioPanel {
     if(!this.standalone || !track) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
-      <div class="routing">
-        <button type="button" aria-controls="strip" aria-expanded=${!!this.showStrip}
-          @click=${()=>this.showStrip=!this.showStrip}>
-          <span aria-hidden="true">${this.showStrip?'▾':'▸'}</span> ${sourceIcon(track, 16)}${trackName(track)} · Channel
-        </button>
-        ${this.effects.add(track)}
-      </div>
-      <mix-strip horizontal id="strip" role="group" aria-label=${trackName(track)+' channel'}
-        .scene=${this.sceneName} .sampleRate=${this.audio?.sampleRate} ?hidden=${!this.showStrip} .settings=${this.settings} .base=${this.base}
-        .track=${track} .reader=${this.showStrip && this.audible ? this.audio?.meterLevels : undefined}
-        .playback=${this.audible} .paused=${!this.playing}></mix-strip>
-      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing)}
+      ${this.effects.channel(track, {
+        scene: this.sceneName, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        enabled: this.audible, paused: !this.playing,
+      })}
+      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
     </section>`
   }
   private instrument() {
@@ -221,6 +210,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
     if (this.app === 'beamz') return html`<beamz-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
+      .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}

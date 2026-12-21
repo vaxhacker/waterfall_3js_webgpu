@@ -53,8 +53,32 @@ h3 {
   }
 }
 
-h3 {
+.heading {
   flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) var(--rack-peak-width);
+  align-items: center;
+}
+.heading h3 { overflow-wrap: anywhere; }
+.tools {
+  flex: 0 0 var(--rack-actions);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: flex-end;
+}
+@container studio-chain (width < 440px) {
+  header { gap: 4px; padding-right: 3px; }
+  .heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding-block: 4px;
+  }
+  .heading h3 { font-size: 12px; }
+  .tools { display: contents; }
+  stereo-meter { width: min(100%, var(--rack-compact-width)); }
 }
 header[data-movable],
 .grip {

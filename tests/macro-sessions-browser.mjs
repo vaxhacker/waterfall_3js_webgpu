@@ -55,48 +55,18 @@ export async function checkSessions(page) {
   await button('Tour', rack).waitFor()
   const stopped = await now()
   assert.deepEqual(stopped.slice(2), [0, 0, undefined])
-  const pads = rack.locator('performance-pad')
-  assert.equal(await pads.count(), 8)
-  const preview = pads.nth(0).getByRole('button')
-  const state = await app.evaluateHandle(el => el.lab.settings)
-  await preview.focus()
-  await page.keyboard.down('Space')
-  await page.waitForFunction(() => {
-    const lab = document.querySelector('cascade-lab').lab
-    return lab.effective !== lab.settings
-  })
-  const previewed = await pads.first().evaluate(pad => pad.levels)
-  assert.deepEqual((await now()).slice(0,2), previewed.slice(0,2))
-  await page.keyboard.up('Space')
-  assert.ok(await app.evaluate((el, saved) => el.lab.settings===saved && el.lab.effective===saved, state))
-  await preview.click()
-  assert.deepEqual((await now()).slice(0,2), previewed.slice(0,2))
-  const saved = await app.evaluateHandle(el => el.lab.settings)
-  const secondPad = pads.nth(1).getByRole('button')
-  await secondPad.hover()
-  await page.mouse.down()
-  await page.waitForFunction(() => {
-    const lab = document.querySelector('cascade-lab').lab
-    return lab.effective !== lab.settings
-  })
-  await page.mouse.up()
-  assert.ok(await app.evaluate((el, s) => el.lab.settings===s && el.lab.effective===s, saved))
-  const stale = await app.evaluate(el => {
-    const old = el.lab.settings
-    const done = el.lab.audition({...old, macro1:0})
-    const done2 = el.lab.audition({...old, macro1:1})
-    done()
-    const retained = el.lab.live.macro1
-    el.lab.settings={...old,macro1:33}
-    const interrupted = el.lab.live.macro1
-    done2()
-    const final = el.lab.live.macro1
-    el.lab.settings=old
-    return [retained, interrupted, final]
-  })
-  assert.deepEqual(stale, [1,33,33])
-  await state.dispose()
-  await saved.dispose()
+  const presets = rack.getByRole('combobox', { name: 'Macro preset' })
+  const rows = rack.locator('macro-preset-picker').getByRole('option')
+  await presets.click()
+  assert.equal(await rows.count(), 8)
+  await rows.first().hover()
+  assert.deepEqual(await now(), stopped)
+  await presets.press('Escape')
+  assert.deepEqual(await now(), stopped)
+  await presets.click()
+  await rows.first().click()
+  assert.notDeepEqual((await now()).slice(0,2), stopped.slice(0,2))
+  assert.deepEqual((await now()).slice(2), stopped.slice(2))
   await button('Tour', rack).click()
   await fader('Discharge').waitFor()
   assert.deepEqual((await now()).slice(2), [4, 8, 'Macro Sessions'])

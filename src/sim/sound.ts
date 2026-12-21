@@ -40,8 +40,8 @@ export class FallsAudio {
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined
-  readonly meterLevels: MeterReader = (id) =>
-    this.state === 'running' && this.studio ? this.studio.meterLevels(id) : noSignal
+  readonly meterLevels: MeterReader = (id, stage) =>
+    this.state === 'running' && this.studio ? this.studio.meterLevels(id, stage) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
   readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined

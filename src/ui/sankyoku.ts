@@ -3,7 +3,7 @@ import { busAudible } from '../sim/mixer'
 import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
-import { InstrumentPanel } from './instrument-panel'
+import { StrikePanel } from './strike-panel'
 import { fitCanvas, lacquerScene, woodPlate } from './sankyoku-lacquer'
 import { drawWaves, pathAt, pathWidth, tint } from './sankyoku-waves'
 import { VisibleMeter } from './visible-meter'
@@ -19,7 +19,7 @@ const colorControls = {
   Drum: [['audioSankyokuTension', 'Tension'], ['audioSankyokuRim', 'Rim']],
 } as const
 
-export class SankyokuStudio extends InstrumentPanel {
+export class SankyokuStudio extends StrikePanel {
   static override styles = [...super.styles, styles, stringsStyle]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly grips = new Map<number, number>()
@@ -123,7 +123,9 @@ export class SankyokuStudio extends InstrumentPanel {
     if (this.shift?.pointer === event.pointerId) this.shift = undefined
   }
 
-  private pluck(note: number, soft: boolean, pressure = 0) {
+  private pluck(note: number, soft: boolean, pressure = 0, select = true) {
+    if (select && this.settings.routes.audioSankyokuStrike && (this.base ?? this.settings).audioSankyokuString !== note + 1)
+      this.tune({ audioSankyokuString: note + 1 })
     if (this.blocked || !this.settings.audioSankyokuKotoMix) return
     this.playNote(note, soft ? 0.39 : pressure > 0 ? 0.53 + pressure * 0.47 : 0.86)
   }
@@ -152,7 +154,7 @@ export class SankyokuStudio extends InstrumentPanel {
     if (to === from) return
     const stride = Math.sign(to - from)
     for (let i = from + stride; i !== to + stride; i += stride) {
-      this.pluck(i, event.shiftKey, event.pointerType === 'pen' ? event.pressure : 0)
+      this.pluck(i, event.shiftKey, event.pointerType === 'pen' ? event.pressure : 0, false)
     }
     this.grips.set(event.pointerId, to)
     this.focusString(to)
@@ -188,7 +190,8 @@ export class SankyokuStudio extends InstrumentPanel {
     const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : '')
     const hint = status ? `${status}. ${touchHint}` : touchHint
     const position = 0.17 + 0.49 * (1 - 2 ** (-kotoSemitones(s.audioSankyokuTuning, index) / 13))
-    return html`<button type="button" data-string=${index} aria-label=${label}
+    const selected = !!s.routes.audioSankyokuStrike && index + 1 === Math.round(s.audioSankyokuString)
+    return html`<button type="button" data-string=${index} aria-label=${label} aria-current=${selected}
       aria-description=${hint} data-tip=${`${label}. ${hint}`}
       tabindex=${this.focusIndex === index ? 0 : -1} style=${`--bridge:${position * 100}%`}
       @pointerdown=${this.fingerDown} @pointermove=${this.sweep}
@@ -237,8 +240,10 @@ export class SankyokuStudio extends InstrumentPanel {
     const pattern = counts.filter(n => n > 0).join(' ∶ ')
     const active = players.some(id => s[partKey(id, 'Mix')] && sankyokuPattern(s, id, this.playingCycle).some(sounds))
     const status = this.blocked || (active ? 'Playing'
+      : s.audioSankyokuKotoMix && s.routes.audioSankyokuStrike ? 'Strike mapped'
       : !pattern && s.audioSankyokuKotoMix ? 'By hand' : 'All parts resting')
-    const koto = !s.audioSankyokuKotoMix ? 'Koto mix at zero' : 'Sweep the strings · Shift for soft notes'
+    const string = Math.round(s.audioSankyokuString)
+    const koto = pitchName(kotoPitch(s.audioRoot, s.audioSankyokuTuning, string - 1))
     return html`<article>
       <header>
         <div class="signature">
@@ -265,9 +270,12 @@ export class SankyokuStudio extends InstrumentPanel {
           <canvas aria-hidden="true" class="wood"></canvas>
           ${strings.map(i => this.key(i))}
         </div>
-        <div class="guide"><span class="status" ?data-on=${!this.blocked}>${status}</span>
-          <span class="move">Drag paths to offset</span><span class="legend">✦ Accent   ● Note   ○ Rest</span></div>
-        <span class="hint">${koto}</span>
+        <div class="performance">
+          <div class="guide"><span class="status" ?data-on=${!this.blocked}>${status}</span>
+            <span class="move">${s.audioSankyokuKotoMix ? 'Drag paths to offset' : 'Koto mix at zero'}</span>
+            <span class="legend">✦ Accent   ● Note   ○ Rest</span></div>
+          <div class="hint">${this.strike('audioSankyokuStrike', ['audioSankyokuString', `${string} · ${koto}`])}</div>
+        </div>
       </div>
       <div class="ensemble">
         ${this.dial('audioSankyoku', 'Level')}

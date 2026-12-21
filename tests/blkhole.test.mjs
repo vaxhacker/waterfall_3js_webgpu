@@ -33,17 +33,20 @@ test('BLKH0LE stays optional with independent routable controls on all strips, r
     }
   }
   const legacy = m.validateSettings(prior)
-  assert.equal(legacy.audioFxMasterHoleDecay, defaults.audioHoleDecay)
+  for (const field of m.holeFields) {
+    assert.equal(legacy[m.deviceKeys('Master')[field]], defaults[field])
+  }
+  const live = ['audioHoleMix', 'audioHoleHold', 'audioHoleInfinite', 'audioHoleBypass']
   for (const preset of Object.values(m.holePresets)) {
+    assert.deepEqual(Object.keys(preset).sort(), m.holeFields.filter(key => !live.includes(key)).sort())
     for (const [field, value] of Object.entries(preset)) {
       const [, min, max] = m.blkhole.controls[field]
       assert.ok(value >= min && value <= max)
-      assert.ok(!['audioHoleMix', 'audioHoleHold', 'audioHoleBypass'].includes(field))
     }
   }
   const s = { ...legacy, effectChains: { Master: ['Reverb'], TapeA: ['BLKH0LE'], Choir: ['Tape', 'BLKH0LE'] },
     ...m.localPatch('Choir', m.holePresets['Last transmission']),
-    ...m.localPatch('TapeA', { audioHoleMix: 76.5, audioHoleHold: 1 }) }
+    ...m.localPatch('TapeA', { audioHoleMix: 76.5, audioHoleHold: 1, audioHoleInfinite: 1, audioHoleGravity: -67 }) }
   Object.assign(s, m.editRack(s, 'Master', { add: 'BLKH0LE' }))
   assert.deepEqual(m.effectOrder(s, 'Master'), ['Reverb', 'BLKH0LE'])
   assert.equal(m.editRack(s, 'Master', { add: 'BLKH0LE' }), undefined)
@@ -55,7 +58,8 @@ test('BLKH0LE stays optional with independent routable controls on all strips, r
   assert.notEqual(s.audioFxMasterHolePre, 12000)
   assert.throws(() => m.validateSettings({ ...s, effectChains: { Birds: ['BLKH0LE', 'BLKH0LE'] } }))
   assert.throws(() => m.validateSettings({ ...s, audioFxMasterHolePre: 16001 }))
-  for (const [key, bit] of [['audioFxTapeAHoleMix', 16], ['audioFxMasterHoleSpin', 8]]) {
+  for (const [key, bit] of [['audioFxTapeAHoleMix', 16], ['audioFxMasterHoleSpin', 8],
+    ['audioFxTapeAHoleGravity', 16], ['audioFxChoirHoleDepth', 1], ['audioFxMasterHoleRate', 4]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -.31, lane: 3 }))
   }
   const camera = new m.CameraRig(), sim = new m.Simulation()
@@ -77,12 +81,13 @@ function renderer(initial) {
   const dsp = m.holeKernel(rate, { ...defaults, ...initial })
   const l = new Float32Array(128), r = new Float32Array(128), input = new Float32Array(128)
   let elapsed = 0
-  function render(seconds, signal = 0) {
+  function render(seconds, signal = 0, hz = 0) {
+    const step = hz ? 2 * Math.PI * hz / rate : .23
     let power = 0, stereo = 0, peak = 0, first = -1, high = 0, previous = 0
     const count = Math.round(seconds * rate / 128)
     for (let i = 0; i < count; i++) {
       if (signal) {
-        for (let j = 0; j < 128; j++) input[j] = signal * Math.sin((elapsed + j) * .23)
+        for (let j = 0; j < 128; j++) input[j] = signal * Math.sin((elapsed + j) * step)
       }
       dsp.process(signal ? input : undefined, undefined, l, r)
       elapsed += 128
@@ -147,9 +152,127 @@ test('BLKH0LE has a true mono fold and survives rapid live retuning and retrigge
   assert.equal(render(.25, .5).stereo, 0)
   for (let i = 0; i < 180; i++) {
     dsp.update({ ...defaults, audioHoleRoot: i % 2 ? 24 : 84, audioHoleSpin: 100, audioHoleLight: 100,
-      audioHoleSing: 100, audioHoleWidth: 160, audioHolePre: i % 2 ? 16000 : 0 })
+      audioHoleSing: 100, audioHoleWidth: 160, audioHolePre: i % 2 ? 16000 : 0,
+      audioHoleSize: (i * 31) % 101, audioHoleGravity: i % 2 ? -100 : 100, audioHoleCut: i % 2 ? 20 : 650,
+      audioHoleDepth: i % 3 ? 100 : 0, audioHoleRate: i % 3 ? 2 : .02 })
     dsp.excite(i % 15)
     const block = render(.01, 2)
     assert.ok(block.peak < .96)
   }
+})
+
+// Exercise the same 128-frame processing used by the worklet. Use an
+// impulse for the envelope, since a constant tone can hide a dry leak.
+function impulse(patch = {}, sampleRate = rate, seconds = 2) {
+  const dsp = m.holeKernel(sampleRate, { ...defaults, audioHolePre: 0, audioHoleMix: 100, audioHoleDuck: 0, ...patch })
+  const input = new Float32Array(128)
+  input[0] = .4
+  const size = Math.ceil(sampleRate * seconds / 128) * 128
+  const l = new Float32Array(size), r = new Float32Array(size)
+  for (let i = 0; i < size; i += 128) {
+    dsp.process(i ? undefined : input, undefined, l.subarray(i, i + 128), r.subarray(i, i + 128))
+  }
+  return { l, r, sampleRate }
+}
+
+function windowStats({ l, r, sampleRate }, start, end) {
+  const a = Math.round(start * sampleRate), b = Math.round(end * sampleRate)
+  let left = 0, right = 0, product = 0, high = 0, hits = 0
+  for (let i = a; i < b; ++i) {
+    left += l[i] ** 2
+    right += r[i] ** 2
+    product += l[i] * r[i]
+    high += (l[i] - (l[i - 1] ?? 0)) ** 2 + (r[i] - (r[i - 1] ?? 0)) ** 2
+  }
+  const power = (left + right) / (2 * (b - a)), rms = Math.sqrt(power)
+  for (let i = a; i < b; ++i) hits += +(Math.abs(l[i]) > rms) + +(Math.abs(r[i]) > rms)
+  // Fraction exceeding one standard deviation relative to Gaussian noise.
+  const density = hits / (2 * (b - a) * .31731)
+  return { rms, db: 10 * Math.log10(power), density, correlation: product / Math.sqrt(left * right), high: high / (left + right) }
+}
+
+function peakTime(pcm) {
+  const bins = Array.from({ length: 100 }, (_, n) => windowStats(pcm, n / 50, (n + 1) / 50).rms)
+  return (bins.indexOf(Math.max(...bins)) + .5) / 50
+}
+
+test('BLKH0LE grows into a dense stereo wash without a dry spike at any supported music rate', () => {
+  for (const sampleRate of [44100, 48000, 96000]) {
+    const pcm = impulse({}, sampleRate)
+    assert.ok(Math.max(Math.abs(pcm.l[0]), Math.abs(pcm.r[0])) < .001)
+    const early = windowStats(pcm, 0, .02)
+    const body = windowStats(pcm, .08, .14)
+    const tail = windowStats(pcm, .3, 2)
+    assert.ok(body.db - early.db > 15)
+    assert.ok(peakTime(pcm) > .07 && peakTime(pcm) < .2)
+    assert.ok(windowStats(pcm, .04, .06).density > .87)
+    assert.ok(Math.abs(tail.correlation) < .2)
+    assert.ok(tail.rms > .0002)
+  }
+})
+
+test('BLKH0LE inverse Gravity swells, while Size changes the space without overriding Decay', () => {
+  const forward = impulse({ audioHoleGravity: 80 })
+  const inverse = impulse({ audioHoleGravity: -80 })
+  assert.ok(peakTime(forward) < .23 && peakTime(inverse) > 1)
+  assert.ok(windowStats(inverse, .92, 1.15).db - windowStats(inverse, .2, .4).db > 15)
+  const rooms = [0, 100].map(audioHoleSize => impulse({
+    audioHoleSize, audioHoleLight: 100, audioHoleDecay: 4, audioHoleDepth: 90,
+  }, rate, 4))
+  for (const room of rooms) {
+    const change = windowStats(room, 3, 3.5).db - windowStats(room, 1, 1.5).db
+    assert.ok(Math.abs(change + 30) < 1, change)
+  }
+  assert.ok(Math.abs(windowStats({ ...rooms[0], r: rooms[1].l }, .6, 1.6).correlation) < .15)
+})
+
+test('BLKH0LE Mod rate acts inside the tail even with Orbit off and Width folded to mono', () => {
+  const response = (audioHoleDepth, audioHoleRate) => impulse({
+    audioHoleDepth, audioHoleRate, audioHoleSpin: 0, audioHoleWidth: 0, audioHoleLight: 100,
+  })
+  assert.deepEqual(response(0, .02).l, response(0, 2).l)
+  const slow = response(65, .18), fast = response(65, 1.5)
+  assert.deepEqual(slow.l.subarray(0, 960), fast.l.subarray(0, 960))
+  assert.ok(Math.abs(windowStats({ ...slow, r: fast.l }, .8, 1.8).correlation) < .15)
+})
+
+test('BLKH0LE filters incoming bass separately from high frequency damping', () => {
+  const bass = audioHoleCut => renderer({
+    audioHoleCut, audioHolePre: 0, audioHoleDuck: 0, audioHoleMix: 100,
+  }).render(1, .07, 55).rms
+  assert.ok(bass(650) < bass(20) * .12)
+  const high = audioHoleLight => windowStats(impulse({ audioHoleLight, audioHoleDecay: 4 }), 1, 2).high
+  assert.ok(high(15) < high(100) * .01)
+})
+
+test('BLKH0LE Infinite layers notes, Freeze overrides it and Size automation cannot drain the stored sound', () => {
+  const settings = { ...defaults, audioHoleInfinite: 1, audioHolePre: 0, audioHoleDuck: 0,
+    audioHoleSpin: 0, audioHoleDecay: 1, audioHoleMix: 100 }
+  const freeze = { ...settings, audioHoleHold: 1 }
+  const { dsp, render } = renderer(freeze)
+  dsp.excite(0)
+  assert.equal(render(.6, .7).peak, 0)
+  dsp.update(settings)
+  render(.2)
+  for (const note of [0, 7, 12, 12, 15]) {
+    dsp.excite(note)
+    const shot = render(.4)
+    assert.ok(shot.peak > .02 && shot.peak < .95)
+  }
+  render(1)
+  const before = render(2)
+  for (let i = 0; i < 48; ++i) {
+    dsp.update({ ...settings, audioHoleSize: i % 2 ? 5 : 99 })
+    render(.08)
+  }
+  const after = render(2)
+  assert.ok(Math.abs(20 * Math.log10(after.rms / before.rms)) < 1.5)
+  dsp.update(freeze)
+  render(.5)
+  dsp.excite(7)
+  const held = render(2, 1.8)
+  assert.ok(Math.abs(20 * Math.log10(held.rms / after.rms)) < 1.5)
+  dsp.update({ ...settings, audioHoleInfinite: 0 })
+  render(2)
+  assert.ok(render(.5).rms < before.rms * .001)
 })

@@ -29,6 +29,7 @@ import './limiter-device'
 import './mix-strip'
 import './rack-device'
 import './device-power'
+import rackStyles from './styles/app-rack.css'
 import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
@@ -42,9 +43,9 @@ export class SoundMixer extends AudioPanel {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number },
     scene: {attribute:false}, base:{attribute:false},
-    short: {state:true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
+    short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
-  static override styles = [...super.styles, mixerSkin]
+  static override styles = [...super.styles, mixerSkin, rackStyles]
   declare reader?: MeterReader
   declare audioState?: FallsAudio['state']
   declare paused?: boolean
@@ -174,6 +175,7 @@ export class SoundMixer extends AudioPanel {
     if(!field)return true
     const hit=mixerAddress(field)
     if(!hit)return false
+    if (!hit.device) this.effects.openStrip(hit.track)
     await this.show(hit.track,hit.device)
     if (this.track !== hit.track) return false
     // Searching a missing insert opens its silent preview. Only choosing
@@ -264,17 +266,9 @@ export class SoundMixer extends AudioPanel {
     const hint=state==='off'?'Start audio. This disconnects an active microphone.':
       state==='starting'?'Cancel audio startup.':state==='running'?
       'Turn off playback. Keep the mix and all instrument settings.':'Resume interrupted playback.'
-    const label=this.paused?'Paused · Space to play':state==='starting'?'Starting…':
-      state==='running'?this.settings.audioLevel?'Stereo':'Level 0':
-      state==='off'?'Stereo':'Interrupted'
     return html`<device-power slot="transport" small console label="Audio" accessible="Master audio"
         .enabled=${state==='running'||state==='starting'} .hint=${hint}
-        @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>
-      <div class="output" slot="summary">
-        <strong>${Math.round(this.settings.audioTempo)}<small>BPM</small></strong>
-        <span role="status">${label}</span>
-        ${this.sampleRate&&state==='running'?html`<small>${this.sampleRate/1000} kHz</small>`:nothing}
-      </div>`
+        @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>`
   }
   private strip(id:TrackId,index=0){
     return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
@@ -303,6 +297,8 @@ export class SoundMixer extends AudioPanel {
     const folded=this.folded.has(this.track+device)
     return html`<rack-device role="region" data-device=${device}
       aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
+      .track=${this.track} .stage=${device === 'Limiter' ? 'Limiter' : 'Source'}
+      .reader=${this.audioState === 'running' && !this.paused ? this.reader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
       ${this.editor(device)}
     </rack-device>`
@@ -311,7 +307,11 @@ export class SoundMixer extends AudioPanel {
     const id = this.track
     const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     return html`${this.fixed(first,1)}
-      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused)}
+      ${this.effects.channel(id, {
+        scene: this.scene, sampleRate: this.sampleRate, reader: this.reader,
+        enabled: this.audioState === 'running', paused: !!this.paused,
+      })}
+      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.reader)}
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){
@@ -329,9 +329,9 @@ export class SoundMixer extends AudioPanel {
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
           <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
         </button>
-        ${this.short ? nothing : html`${this.effects.add(this.track)}${this.utilities()}`}
+        ${this.short ? nothing : this.utilities()}
       </div>
-      ${this.short ? nothing : html`<section id="devices" class="editor" aria-label=${trackName(this.track)+' signal chain'}>
+      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${trackName(this.track)+' signal chain'}>
         ${keyed(this.track,this.rack())}
       </section>`}`
   }

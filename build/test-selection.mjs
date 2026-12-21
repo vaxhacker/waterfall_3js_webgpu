@@ -14,6 +14,10 @@ const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-to
 const ui = ['--write-paths', '--color-performance', '--ui-performance']
 
 export function checkTestSelection(args) {
+  // The quality, listening and artwork runners read the first occurrence.
+  // Repeating these would silently lose a scene list or a requested cover.
+  for (const prefix of ['--scenes=', '--cover='])
+    if (args.filter(flag => flag.startsWith(prefix)).length > 1) throw Error(`Choose one ${prefix} value`)
   const flags = new Set(args)
   const has = (flag) => flags.has(flag)
   const exclusive = (selectors) => {

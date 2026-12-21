@@ -1,7 +1,7 @@
 /* The sample in Display uses a real studio-window. Keep the caption
    treatment here so it also reaches Simulation and the other dialogs. */
 .glass > header:has(> h2) {
-  background: var(--desk-bar, transparent);
+  background: var(--desk-bar, var(--stack-bar, transparent));
   color: var(--desk-head-ink, inherit);
   box-shadow: var(--desk-head-fill, none);
 }

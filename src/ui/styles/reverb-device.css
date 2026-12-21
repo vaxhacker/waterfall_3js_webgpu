@@ -56,6 +56,31 @@ device-strip { --silver-ink: var(--ink); }
   border-bottom: 3px double #635f55;
 }
 .plate svg { color: var(--ring); }
+.family {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 3px 7px;
+  font: 700 11px/1.1 ui-monospace, monospace;
+  letter-spacing: .04em;
+  color: #ece3cf;
+  background: #39352d;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px #120f0b85, 0 1px #fffff8;
+}
+.family::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(at 30% 17%, #ae7262, #601d15 65%);
+  box-shadow: 0 0 0 1px #170a00;
+}
+.family[data-active] { color: #ffc0a2; }
+.family[data-active]::before {
+  background: radial-gradient(at 33% 24%, #fff7b0, #ff6540 45%, #ee260a 80%);
+  box-shadow: 0 0 0 1px #170a00, 0 0 7px #ff631a;
+}
 .plate span {
   display: var(--rack-context, inline);
   margin-left: auto;
@@ -96,7 +121,9 @@ device-strip { --silver-ink: var(--ink); }
   border: 3px solid #4e443f;
   border-color: #443930 #847865 #c2b7a2 #615445;
   border-radius: 4px;
-  background: linear-gradient(152deg, #462322 0 38%, #260e11 39%, #2b100d);
+  background:
+    repeating-linear-gradient(0deg, #09000038 0 1px, transparent 1px 3px),
+    linear-gradient(152deg, #462322 0 38%, #260e11 39%, #2b100d);
   color: #ff5242;
   box-shadow: inset 0 3px 8px #060100, 0 1px #fff5;
 }
@@ -272,7 +299,7 @@ flow-slider::part(wheel)::after { background: linear-gradient(white,#fff9d9) cen
   inset: 8px 0 auto;
   height: 3px;
   border-radius: 0;
-  background: #fff2cf;
+  background: linear-gradient(#d7cbaf, #fff2cf 40%);
   box-shadow: none;
 }
 .rail flow-slider::part(wheel)::after { content: none; }
@@ -313,6 +340,7 @@ environmental-meter {
   .plate::before, .plate::after { display: none; }
   .plate { font-size: 12px; }
   .plate span { font-size: 10px; }
+  .family { order: 1; }
 }
 @container (width < 290px) {
   .rack { padding-inline: 5px; --knob: 42px; }
@@ -320,6 +348,7 @@ environmental-meter {
 }
 @media (forced-colors: active) {
   .rack, select, .toggle { border-color: CanvasText; }
+  .family[data-active] { outline: 1px solid Highlight; }
   .signal::before { background: CanvasText; }
   flow-slider::part(connected), parameter-routes::part(connected) { border: 2px solid Highlight; }
 }

@@ -1,0 +1,17 @@
+:host {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #071f33, 0 2px #fffdf4;
+  container: trace / inline-size;
+}
+span {
+  font-size: 12px;
+  background: #04162b;
+  color: #ffeec3;
+  letter-spacing: .01em;
+}
+@container trace (width < 300px) {
+  span { font-size: 11px; letter-spacing: 0; }
+}
+@container trace (width < 245px) {
+  span { font-size: 10.5px; word-spacing: -.14em; }
+}

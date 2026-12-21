@@ -258,6 +258,8 @@ test('live meters share taps and expire on audio time, offline meters hold their
   advance(1.5)
   assert.equal(live.size + timers.size, 0)
   assert.notEqual(bank.get(a), first)
+  bank.release(a)
+  assert.equal(live.size, 0, 'a retired processor releases its meter before the idle deadline')
   bank.clear()
   assert.equal(live.size + timers.size, 0)
 
@@ -701,12 +703,14 @@ async function testMixer(page, context) {
   const mixer = page.locator('sound-mixer')
   const role = (type, name) => mixer.getByRole(type, { name, exact: true })
   const button = (name) => role('button', name)
-  const click = (name) => button(name).click()
+  const click = (name) => /^(Mute|Solo) /.test(name)
+    ? mixer.locator('.console').getByRole('button',{name,exact:true}).click()
+    : button(name).click()
   const menu = (name) => role('combobox', name)
   const select = (name, option) => menu(name).selectOption(option)
   const slider = (name) => role('slider', name)
   const power = (name) => role('switch', name)
-  const strip = (id) => mixer.locator('mix-strip[track="' + id + '"]')
+  const strip = (id) => mixer.locator('.console mix-strip[track="' + id + '"]')
   const read = (key) => mixer.evaluate((el, k) => el.settings[k], key)
   const writes = () => mixer.evaluate((el) => el.writes.length)
   const racks = mixer.locator('.editor')
@@ -733,7 +737,8 @@ async function testMixer(page, context) {
   }
   const exact = async (label, value, key = 'Enter') => {
     const trigger={ name:'Edit value · ' + label,exact:true }
-    const target=await editor.getByRole('button',trigger).count() ? editor : mixer
+    const target = await editor.getByRole('button',trigger).count() ? editor
+      : await racks.getByRole('button',trigger).count() ? racks : mixer
     await target.getByRole('button',trigger).click()
     const field = target.getByRole('textbox',{name:'Exact value · ' + label, exact:true})
     await field.fill(String(value))
@@ -815,6 +820,11 @@ async function testMixer(page, context) {
     await layout()
   })
 
+  await journey('Folded headers show each processor output and stop sampling while paused', async () => {
+    await (await import('./rack-levels.mjs')).checkRackHeaders(mixer)
+    assert.equal(await writes(), 0)
+  })
+
   await journey('Rack folds and scroll stay local and expanding an EQ reveals the graph', async () => {
     const painted = () => page.evaluate(() => new Promise(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(resolve))))
@@ -893,7 +903,7 @@ async function testMixer(page, context) {
     await apply('Falls EQ', 'Flat')
     assert.equal(await read('audioMixFallsMid'), 0)
     assert.equal(await read('audioMixFallsBypass'), 0)
-    const dry = slider('Falls · Dry gain')
+    const dry = falls.getByRole('slider',{name:'Falls · Dry gain'})
     await dry.press('ArrowLeft')
     assert.equal(await read('audioMixFallsDry'), -0.1)
     await slider('Falls · Pan').press('Home')
@@ -942,7 +952,7 @@ async function testMixer(page, context) {
     await visit('Fire', 'Source')
     await slider('Timber pops').press('ArrowRight')
     assert.equal(await read('audioTimber'), 1)
-    await click('Solo Fire')
+    await click('Solo FireSound')
     assert.equal(await read('audioMixFireSolo'), 1)
     await click('Clear solos')
     assert.equal(await read('audioMixFireSolo'), 0)
@@ -952,10 +962,12 @@ async function testMixer(page, context) {
     assert.ok(levels.every((value) => value > 0))
     // Model a frame from a live modulation without editing the authored levels.
     await mixer.evaluate((el) => { el.settings = { ...el.base, audioTimber: 99 } })
-    await power('Fire source').click()
+    await power('FireSound source').click()
     assert.deepEqual(await Promise.all(fire.map(read)), [0, 0, 0])
     await visit('Birds', 'Source')
-    await power('Fire source').click()
+    assert.equal(await power('FireSound source').count(), 0)
+    await visit('Fire', 'Source')
+    await power('FireSound source').click()
     assert.deepEqual(await Promise.all(fire.map(read)), levels)
     await visit('Fire', 'Source')
     await apply('Fire sounds', 'Cold hearth')
@@ -1112,6 +1124,7 @@ async function testMixer(page, context) {
   })
 
   await journey('Tape edits stay with one channel or return while the sends stay on their source', async () => {
+    await visit('Falls', 'Source')
     await exact('Falls · Return A send', -22.4)
     await exact('Falls · Return B send', -16.8)
     await exact('Falls · Dry gain', -3.1)
@@ -1151,8 +1164,8 @@ async function testMixer(page, context) {
     await power('Tape').click()
     assert.equal(await read('audioTapeAHeadBypass'), 0)
     assert.equal(await slider('Tape mix').count(), 0)
-    assert.equal(await strip('TapeA').locator('audio-fader').getByRole('slider').count(), 2)
-    assert.equal(await strip('TapeA').locator('strip-tone').getByRole('slider').count(), 4)
+    assert.equal(await racks.locator('mix-strip[track=TapeA] audio-fader').getByRole('slider').count(), 2)
+    assert.equal(await racks.locator('mix-strip[track=TapeA] strip-tone').getByRole('slider').count(), 4)
     await exact('Return A · Level', -4.5)
     await apply('Return A tape', 'Pocket tape')
     assert.ok(Object.keys(await lastEdit()).every((k) => k.startsWith('audioTapeA')))
@@ -1270,6 +1283,7 @@ async function testMixer(page, context) {
     assert.equal(await read('audioMixChantMid'), 5)
     assert.equal(await read(key), -3)
     await exact('Master volume', 32)
+    await visit('Chant', 'Source')
     await exact('Chant · Return A send', -22.4)
     await click('Mute Chant')
     const saved = await settings()
@@ -1285,7 +1299,7 @@ async function testMixer(page, context) {
     assert.equal(await button('LFO A · Gain').getAttribute('aria-pressed'), 'true')
     assert.equal(await slider('Master volume').inputValue(), '32')
     assert.equal(await slider('Chant · Return A send').inputValue(), '-22.4')
-    assert.equal(await button('Mute Chant').getAttribute('aria-pressed'), 'true')
+    assert.equal(await strip('Chant').getByRole('button',{name:'Mute Chant'}).getAttribute('aria-pressed'), 'true')
   })
 
   await journey('Playback follows source, Master, mute and solo through dry and wet paths', async () => {
@@ -1349,7 +1363,7 @@ async function testMixer(page, context) {
     await exact('Master volume', 42)
     await signal({ Falls: true, Master: true }, 'Restored volume')
     await exact('Falls · Return A send', -12)
-    await slider('Falls · Dry gain').press('Home')
+    await strip('Falls').getByRole('slider',{name:'Falls · Dry gain'}).press('Home')
     await signal({ Falls: false, TapeA: true, TapeB: false, Master: true }, 'Wet A with dry off')
     await visit('TapeA', 'Tape')
     await screenshot('wet')
@@ -1393,7 +1407,7 @@ async function testMixer(page, context) {
     await power('Chant source').tap()
     assert.equal(await menu('Sound preset').inputValue(), '', 'A Chant edit must not match a wildlife preset')
     assert.equal(await read('audioChant'), 20)
-    await button('Solo Chant').tap()
+    await strip('Chant').getByRole('button',{name:'Solo Chant'}).tap()
     assert.equal(await read('audioMixChantSolo'), 1)
     await exact('Chant · Return A send', -22.4)
     await exact('Master volume', 34)
@@ -1419,13 +1433,13 @@ async function testMixer(page, context) {
     await visit('Falls', 'Source')
     const pan = slider('Falls · Pan')
     await pan.scrollIntoViewIfNeeded()
-    const { x, y, height } = await pan.boundingBox()
+    const { x, y, height, width } = await pan.boundingBox()
     const top = y + height / 2
-    await page.mouse.move(x + 11, top)
+    await page.mouse.move(x + width / 2, top)
     await page.mouse.down()
-    await page.mouse.move(x + 11, top - 18, { steps: 3 })
+    await page.mouse.move(x + width / 2, top - 18, { steps: 3 })
     const halfway = await read('audioMixFallsPan')
-    await page.mouse.move(x + 11, top - 40, { steps: 3 })
+    await page.mouse.move(x + width / 2, top - 40, { steps: 3 })
     assert.ok(halfway > 0 && halfway < await read('audioMixFallsPan'))
     await page.mouse.up()
     await pan.dblclick({ position: { x: 11, y: 10 } })
@@ -1543,6 +1557,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkConverterRender(page)
           const { checkEffectChains } = await import('./effect-chains-render.mjs')
           await checkEffectChains(page)
+          await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
           await checkChannelTone(page, source, mixerBuses)
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)

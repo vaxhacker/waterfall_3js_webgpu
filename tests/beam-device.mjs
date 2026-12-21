@@ -33,7 +33,7 @@ async function mount(page, width) {
       function collect(root) {
         for (const n of root.querySelectorAll('*')) {
           if (n.shadowRoot) collect(n.shadowRoot)
-          if (n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && !n.matches('input,select,svg,option,optgroup')) {
+          if (n instanceof HTMLElement && n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && !n.matches('input,select,svg,option,optgroup')) {
             issues.push([n.localName, n.className, n.clientWidth, n.scrollWidth])
           }
         }
@@ -72,22 +72,45 @@ export async function checkBeam(page, browser, bundle) {
     const dry = await image()
     assert.match(await stage.locator('.moon').textContent(), /Hidden/)
     assert.equal(await app.getByRole('button', { name: 'Apply' }).count(), 0)
-    assert.equal(await app.locator('flow-slider').count(), 19)
+    assert.equal(await app.locator('flow-slider').count(), 18)
     await idle()
     assert.deepEqual(await edits(), [])
-    await button('Map LFO · Moon beams').click()
-    await button('LFO A · Moon beams').click()
-    await button('Sidechain · Moon beams').click()
-    await button('Map LFO · Moon beams').click()
-    await button('Pin Moon beams').click()
+    assert.equal(await slider('Moon beams').count(), 0)
+    for (const lamp of ['Fill', 'Rim', 'Key']) {
+      const marker = stage.getByRole('button', { name: 'Select ' + lamp, exact: true })
+      if (lamp === 'Rim') await marker.press('Space')
+      else await marker.click()
+      assert.equal(await marker.getAttribute('aria-pressed'), 'true')
+      assert.equal(await button(lamp + ' light').getAttribute('aria-pressed'), 'true')
+      assert.deepEqual(await edits(), [])
+    }
+    await button('Map LFO · Key dimmer').click()
+    await button('LFO A · Key dimmer').click()
+    await button('Sidechain · Key dimmer').click()
+    await button('Map LFO · Key dimmer').click()
+    await button('Pin Key dimmer').click()
     assert.deepEqual(await edits(), [
-      ['map-lfo', { key: 'moonShafts', bit: 1 }], ['map-lfo', { key: 'moonShafts', bit: 16 }],
-      ['pin-setting', 'moonShafts'],
+      ['map-lfo', { key: 'keyPower', bit: 1 }], ['map-lfo', { key: 'keyPower', bit: 16 }],
+      ['pin-setting', 'keyPower'],
     ])
-    await button('Unpin Moon beams').click()
-    assert.deepEqual(await edits(), [['pin-setting', 'moonShafts']])
-    await slider('Moon beams').press('End')
-    assert.deepEqual(await edits(), [['tune', { moonShafts: 200 }]])
+    await button('Unpin Key dimmer').click()
+    assert.deepEqual(await edits(), [['pin-setting', 'keyPower']])
+    const wheel = app.locator('beam-color .wheel')
+    const filter = () => view.evaluate(el => [el.base.keyHue, el.base.keyColor])
+    const original = await filter()
+    const circle = await wheel.boundingBox()
+    await page.mouse.move(circle.x + circle.width * .9, circle.y + circle.height * .5)
+    await page.mouse.down()
+    const [hue,saturation] = await filter()
+    assert.ok(Math.abs(hue - 90) < 1 && Math.abs(saturation - .8) < .02)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await filter(), original)
+    await wheel.press('Shift+ArrowRight')
+    await wheel.press('Home')
+    assert.deepEqual(await filter(), [original[0] + 10, 0])
+    assert.ok((await edits()).every(([type, patch]) => type === 'tune' &&
+      Object.keys(patch).every(key => key === 'keyHue' || key === 'keyColor')))
     assert.equal(await image(), dry)
     const before = await fields()
     const box = await pad.boundingBox()
@@ -112,14 +135,19 @@ export async function checkBeam(page, browser, bundle) {
     await view.evaluate(el => {
       el.settings = el.base = { ...el.base, moon: 5, moonLight: 3, moonPhase: 0, moonX: -27, moonY: 22 }
     })
-    const full = await image()
-    assert.notEqual(full, dry)
+    await view.evaluate(el => { el.settings = el.base = { ...el.base, lip: .54 } })
+    assert.notEqual(await image(), dry)
+    await view.evaluate(el => { el.settings = el.base = { ...el.base, lip: window.model.defaults.lip } })
     assert.match(await stage.locator('.moon').textContent(), /×/)
     await preset.selectOption('Glacier')
     assert.equal((await edits()).length, 1)
     assert.equal(await button('Rim light').getAttribute('aria-pressed'), 'true')
     assert.ok(!/Off| 0×/.test(await stage.locator('.rim').textContent()))
     await scan('glacier')
+    await stage.getByRole('button', { name: 'Select Key' }).click()
+    await stage.getByRole('button', { name: 'Select Rim' }).press('Enter')
+    assert.equal(await button('Rim light').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await edits(), [])
     await preset.selectOption('Night swim')
     await scan('night')
     await preset.selectOption('Service light')
@@ -128,12 +156,12 @@ export async function checkBeam(page, browser, bundle) {
     const events = await edits()
     assert.equal(events.length, 3)
     assert.ok(events.every(([type]) => type === 'tune'))
-    assert.deepEqual(await view.evaluate(el => [el.base.tubeFailures, el.base.moon, el.base.moonShafts]), [.84, 5, 200])
+    assert.deepEqual(await view.evaluate(el => [el.base.tubeFailures, el.base.moon, el.base.moonShafts]), [.84, 5, 0])
     await scan('circuit')
     await tab('Air & water').click()
     await scan('mist')
     await view.evaluate(el => { el.settings = el.base = { ...el.base, orreryEnabled: true } })
-    assert.equal(await stage.locator('b').first().innerText(), 'ORRERY')
+    assert.equal(await stage.locator('b').first().innerText(), 'MEAN SHEET')
     await view.evaluate(el => { el.playing = true })
     await page.waitForTimeout(150)
     const visible = await reads()
@@ -152,7 +180,7 @@ export async function checkBeam(page, browser, bundle) {
       }
       return { count: keys.length, missed }
     })
-    assert.equal(paths.count, 78)
+    assert.equal(paths.count, 72)
     assert.deepEqual(paths.missed, [])
     assert.deepEqual(await edits(), [])
     await tab('Fixtures').click()
@@ -161,6 +189,36 @@ export async function checkBeam(page, browser, bundle) {
     })
     await view.evaluate(el => { el.scrollTop = 0 })
     await stage.locator('.moon').filter({ hasText: 'New moon' }).waitFor()
+    // The monitor owns its video canvas and must release it when hidden
+    // by removal. Reuse the real lens and final VP matrix for aiming.
+    await view.evaluate(el => {
+      el.rig = new window.model.CameraRig()
+      el.rig.update(1, 45, 0, el.settings)
+      el.monitorCount = 0
+      el.watchVideo = canvas => {
+        el.monitorCount++
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#234871'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        return () => { el.monitorCount-- }
+      }
+    })
+    await stage.getByLabel('Scene output').waitFor()
+    await stage.getByRole('button', { name: 'Select Key' }).click()
+    assert.equal(await view.evaluate(el => el.monitorCount), 1)
+    assert.deepEqual(await edits(), [])
+    await pad.click({ position: { x: 9, y: 70 } })
+    assert.deepEqual(await edits(), [], 'a letterbox click moved a lamp')
+    await pad.press('Home')
+    const facing = await fields()
+    await view.evaluate(el => { el.rig.rotate(198, 0); el.rig.update(1, 45, 0, el.settings) })
+    await pad.click({ position: { x: 205, y: 80 } })
+    assert.notDeepEqual(await fields(), facing)
+    assert.ok((await edits()).every(([type, patch]) => type === 'tune' &&
+      Object.keys(patch).every(key => key === 'keyAzimuth' || key === 'keyTilt')))
+    await view.evaluate(el => { el.watchVideo = undefined })
+    await stage.getByLabel('Front elevation of mean water surface').waitFor()
+    assert.equal(await view.evaluate(el => el.monitorCount), 0)
     const timing = await view.evaluate(async el => {
       const stage = el.shadowRoot.querySelector('beamz-studio').shadowRoot.querySelector('beam-stage')
       const begin = performance.now(), n = 40
@@ -190,12 +248,15 @@ export async function checkBeam(page, browser, bundle) {
     const { view, app, stage, preset, scan } = await mount(phone, 374)
     await preset.selectOption('Blue hour')
     const target = stage.locator('.target')
-    assert.equal(await stage.locator('canvas').evaluate(c => c.width / c.clientWidth), 2)
+    assert.equal(await stage.locator('canvas').evaluate(c => c.width / c.height), 16 / 9)
+    await target.scrollIntoViewIfNeeded()
     const box = await target.boundingBox()
     assert.ok(box.width >= 70 && box.height >= 50)
     await phone.touchscreen.tap(box.x + box.width * .25, box.y + box.height * .8)
     assert.equal(await view.evaluate(el => el.base.keyPower), 36)
     assert.notEqual(await view.evaluate(el => el.base.keyAzimuth), -91)
+    await stage.getByRole('button', { name: 'Select Fill' }).tap()
+    assert.equal(await stage.getByRole('button', { name: 'Select Fill' }).getAttribute('aria-pressed'), 'true')
     await scan('phone')
     await app.getByRole('tab', { name: 'Circuit' }).tap()
     await scan('phone-circuit')

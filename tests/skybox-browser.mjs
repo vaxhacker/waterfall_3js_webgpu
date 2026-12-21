@@ -80,7 +80,8 @@ export async function checkSkyboxBrowser(page) {
   await page.waitForFunction(() => !!document.querySelector('cascade-lab').lab.skyMonitor)
   assert.deepEqual(await snapshot(), start)
 
-  const place = app.getByLabel('Place light', { exact: true })
+  assert.equal(await app.getByLabel('Place light', { exact: true }).count(), 0)
+  const place = app.getByLabel('Move panorama', { exact: true })
   const point = await place.boundingBox()
   const bounds = await screen.locator('canvas').boundingBox()
   const x = point.x + point.width / 2,
@@ -90,7 +91,7 @@ export async function checkSkyboxBrowser(page) {
   await page.mouse.down()
   await page.mouse.move(x + 0.13 * bounds.width, y - 0.17 * bounds.height)
   await settle(first)
-  const dragging = await capture('light')
+  const dragging = await capture('panorama')
   const second = await revision()
   await page.mouse.move(x - 0.2 * bounds.width, y + 0.11 * bounds.height)
   await settle(second)
@@ -108,7 +109,7 @@ export async function checkSkyboxBrowser(page) {
   const afterUndo = JSON.parse((await snapshot()).settings)
   const changed = Object.keys(afterUndo).filter(key => !isDeepStrictEqual(beforeUndo[key], afterUndo[key]))
   console.log(
-    'Light placement pixel changes',
+    'Panorama placement pixel changes',
     change(initial, dragging),
     change(dragging, moved),
     change(initial, restored),
@@ -145,9 +146,8 @@ export async function checkSkyboxBrowser(page) {
   await app.locator('#digital').scrollIntoViewIfNeeded()
   await shell.screenshot({ path: '.cache/skybox-terminal.png' })
   await select('Sky', 'Polar night')
-  await select('Ice', 'Diamond dust')
-  await app.locator('#ice').scrollIntoViewIfNeeded()
-  await shell.screenshot({ path: '.cache/skybox-companions.png' })
+  await select('Haze', 'Frost')
+  await shell.screenshot({ path: '.cache/skybox-haze.png' })
   await app.locator('header').first().scrollIntoViewIfNeeded()
   for (const width of [650, 390, 270]) {
     await app.evaluate((el, w) => {
@@ -157,6 +157,8 @@ export async function checkSkyboxBrowser(page) {
   }
   await app.evaluate((el) => el.style.removeProperty('width'))
   const finish = await snapshot()
+  for (const key of ['sky', 'sun', 'sunlight', 'elevation', 'sunRadius', 'sunHalo', 'sunCAzimuth', 'sunBAzimuth'])
+    assert.equal(JSON.parse(finish.settings)[key], JSON.parse(start.settings)[key], key)
   assert.equal(finish.time, start.time)
   assert.equal(finish.signalTime, start.signalTime)
   assert.equal(finish.paused, start.paused)

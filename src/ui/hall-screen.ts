@@ -1,3 +1,4 @@
+import { watchMeter } from './window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { entryBays } from '../sim/hall-programs'
@@ -65,10 +66,7 @@ export class HallScreen extends LitElement {
   private visible = false
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly resize = new ResizeObserver(() => this.refresh())
-  private readonly visibility = new IntersectionObserver((entries) => {
-    this.visible = !!entries.at(-1)?.isIntersecting
-    this.refresh()
-  })
+  private stopWatching?: () => void
   private look: { id: number; start: number; x: number } | undefined
   private readonly drag = new RotaryDrag()
   private gesture: { input: HTMLInputElement; key: Handle; start: number; last: number } | undefined
@@ -88,7 +86,10 @@ export class HallScreen extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.visibility.observe(this)
+    this.stopWatching = watchMeter(this, visible => {
+      this.visible = visible
+      this.refresh()
+    })
     this.resize.observe(this)
     window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.refresh)
@@ -96,7 +97,8 @@ export class HallScreen extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.visibility.disconnect()
+    this.stopWatching?.()
+    delete this.stopWatching
     this.resize.disconnect()
     window.removeEventListener('blur', this.cancel)
     document.removeEventListener('visibilitychange', this.refresh)

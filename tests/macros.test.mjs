@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { macroMatrix } from './macro-matrix.mjs'
 import { macroAudit } from './macro-audit.mjs'
-import { variationChecks } from './macro-variations.mjs'
+import { musicMacroChecks } from './music-macros.mjs'
+import { macroPresetChecks } from './macro-presets.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -20,7 +21,7 @@ const { outputFiles } = await build({
       'macro-players',
       'macro-backing',
       'designer',
-      'macro-variations',
+      'macro-presets',
       'macro-scores',
       'lens',
       'close-focus',
@@ -59,15 +60,16 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 
 macroMatrix(m)
 macroAudit(m)
-variationChecks(m)
+macroPresetChecks(m)
+musicMacroChecks(m)
 
-test('every scene has eight named, distinct masters with two-sided travel and an exact neutral position', () => {
+test('every scene has eight picture gestures and up to four independent sound faders with two-sided travel and an exact neutral position', () => {
   const styles = new Set()
   m.presets.forEach(({ name }, i) => {
     const s = preset(i)
     const slots = macros(s)
-    assert.equal(slots.length, 8, name)
-    assert.equal(new Set(slots.map((slot) => slot.label)).size, 8, name)
+    assert.ok(slots.length >= 8 && slots.length <= macroKeys.length, name)
+    assert.equal(new Set(slots.map((slot) => slot.label)).size, slots.length, name)
     assert.deepEqual(m.readMacros(slots), slots, name)
     const keys = new Set()
     for (const { label, targets } of slots) {
@@ -218,7 +220,9 @@ test('macro validation rejects recursion, repeated destinations, baked terrain a
   for (const change of [{ high: 1000 }, { low: NaN }, { at: -1 }, { curve: 0 }, { home: Infinity }])
     wrong((map) => Object.assign(map[0].targets[0], change))
   wrong((map) => map[1].targets.push(map[0].targets[0]))
-  wrong((map) => map.pop())
+  wrong((map) => map.splice(7))
+  wrong((map) => { map[0].section = 3 })
+  wrong((map) => { map[0].section = 'x'.repeat(29) })
   wrong((map) => {
     map[0].label = ' '
   })
@@ -232,10 +236,10 @@ test('macro validation rejects recursion, repeated destinations, baked terrain a
   delete old.macroMap
   for (const key of macroKeys) delete old[key]
   const restored = validateSettings(old)
-  assert.equal(macros(restored).length, 8)
+  assert.ok(macros(restored).length >= 8)
   assert.deepEqual(
     macroKeys.map((k) => restored[k]),
-    Array(8).fill(50),
+    Array(macroKeys.length).fill(50),
   )
 })
 
@@ -382,31 +386,38 @@ test('invalid or incomplete banks cannot overwrite a live rack', () => {
   assert.equal(m.packMacros(s), text)
 })
 
-test('personal variation edits, partial recall, locks and bank memory survive JSON and URLs', async () => {
-  let s=preset(0)
-  assert.equal(m.readLibrary(undefined),m.emptyLibrary)
-  // A/B and tour overrides compare serialized settings to keep empty banks out of links.
-  assert.equal(JSON.stringify(m.readLibrary(m.emptyLibrary)), JSON.stringify(m.emptyLibrary))
-  const head=applyPatch(s,{macro1:16,macro6:81})
-  const first=m.captureTake(head,'Quiet')
-  s=applyPatch(head,{macroLibrary:first,macro1:75,macro8:31})
-  const second=m.captureTake(s,'Foam')
-  assert.equal(first.takes.length,1)
-  assert.equal(second.takes.length,2)
-  const swap=m.editTake(second,0,'later')
-  assert.deepEqual(swap.takes.map(t=>t.name),['Foam','Quiet'])
-  assert.deepEqual(m.editTake(swap,1,'earlier'),second)
-  const renamed=m.editTake(second,0,'rename','Hush')
-  assert.equal(renamed.takes[0].name,'Hush')
-  assert.deepEqual(m.editTake(renamed,0,'delete').takes,[second.takes[1]])
-  const lib={...renamed,locks:2**7,amount:50}
-  s=applyPatch(s,{macroLibrary:lib})
-  const recalled=m.variationPatch(s,lib.takes[0].positions)
-  assert.equal(Object.hasOwn(recalled,'macro8'),false)
-  assert.equal(recalled.macro1,45.5)
-  assert.equal(applyPatch(s,recalled).macro8,31)
-  const saved=m.packMacros(s)
-  assert.deepEqual(m.unpackMacros(saved).macroLibrary,lib)
+test('named presets move only the rack, retain sections and survive sharing, storage and old links', async () => {
+  let s = preset(0)
+  assert.equal(m.readLibrary(undefined), m.emptyLibrary)
+  assert.equal(m.readLibrary({ takes: [], amount: 0, spread: 42, locks: 255 }), m.emptyLibrary)
+  const head = applyPatch(s, { macro1: 16, macro6: 81 })
+  const count = macros(head).length
+  const first = m.saveMacroPreset(head, count, 'Quiet')
+  s = applyPatch(head, { macroLibrary: first, macro1: 75, macro8: 31 })
+  const lib = m.saveMacroPreset(s, count, 'Foam')
+  assert.equal(first.takes.length, 1)
+  assert.equal(lib.takes.length, 2)
+  const macroMap = [...s.macroMap]
+  macroMap[0] = { ...macroMap[0], section: 'Water' }
+  s = applyPatch(s, { macroLibrary: lib, macroMap })
+  const recalled = m.macroPresetPatch(lib.takes[0].positions, count)
+  assert.equal(recalled.macro8, 50)
+  assert.equal(recalled.macro1, 16)
+  assert.equal(applyPatch(s, recalled).macro8, 50)
+  const saved = m.packMacros(s)
+  assert.deepEqual(m.unpackMacros(saved).macroLibrary, lib)
+  assert.equal(m.unpackMacros(saved).macroMap[0].section, 'Water')
+  const legacy = m.readLibrary({ takes: [{ name: 'Old', positions: Array(8).fill(32) }],
+    locks: 255, amount: 0, spread: 60 })
+  const patch = m.macroPresetPatch(legacy.takes[0].positions, 12)
+  assert.equal(Object.keys(patch).length, 8)
+  assert.equal(patch.macro1, 32)
+  assert.equal(patch.macro9, undefined)
+  assert.equal(Object.keys(m.macroPresetPatch(Array(12).fill(1), 8)).length, 8)
+  const overwrite = m.saveMacroPreset(s, count, ' QUIET ')
+  assert.equal(overwrite.takes.length, 2)
+  assert.equal(overwrite.takes[0].positions[0], 75)
+  assert.equal(first.takes[0].positions[0], 16)
   const rig=new m.CameraRig()
   rig.frame(s)
   const sim=new m.Simulation()
@@ -416,38 +427,46 @@ test('personal variation edits, partial recall, locks and bank memory survive JS
   const old=JSON.parse(json)
   delete old.settings.macroLibrary
   assert.deepEqual(m.restoreScene(JSON.stringify(old),rig,sim).settings.macroLibrary,m.emptyLibrary)
-  const overwrite=m.captureTake(head,'Hush',0)
-  assert.equal(overwrite.takes[0].positions[0],16)
-  assert.throws(()=>m.captureTake(s,'  hush '),/macro variations/)
 })
 
-test('variation decoder rejects damaged or oversized banks and never wraps the lock mask',()=>{
-  const t={name:'a',positions:Array(8).fill(0)}
-  for(const wrong of [false,null,true,{},[],{locks:256},{amount:101},{spread:-1},{takes:[{...t,positions:[1]}]},
-      {takes:[t,{...t,name:' A '}]},{takes:[{...t,name:' '} ]},{takes:[{...t,name:'x'.repeat(29)}]},
-      {takes:[{...t,positions:[NaN,1,1,1,1,1,1,1]}]}, {takes:[{...t,positions:Array(8).fill(101)}]},
-      {takes:Array.from({length:17},(_,i)=>({...t,name:String(i)}))}]) {
-    const input=wrong===null||typeof wrong!=='object'||Array.isArray(wrong)||!Object.keys(wrong).length?wrong:{...m.emptyLibrary,...wrong}
-    assert.throws(()=>m.readLibrary(input),/macro variations/)
-  }
+test('preset decoder rejects malformed, sparse, duplicate and oversized entries', () => {
+  const item = { name: 'A', positions: Array(8).fill(0) }
+  const bad = [false, null, true, {}, [], { takes: [item, { ...item, name: ' a ' }] },
+    { takes: [{ ...item, name: '   ' }] }, { takes: [{ ...item, name: 'x'.repeat(29) }] },
+    { takes: Array.from({ length: 17 }, (_, i) => ({ ...item, name: String(i) })) }]
+  for (const positions of [[1], Array(8), Array(13).fill(50), ...[NaN, -1, 101, Infinity, '1'].map(v => Array(8).fill(v))])
+    bad.push({ takes: [{ ...item, positions }] })
+  for (const value of bad) assert.throws(() => m.readLibrary(value), /macro presets/)
 })
 
-test('musical randomization protects locks and rests, stays inside the requested range and makes a lead move',()=>{
-  const s=preset(0)
-  for(const locks of [0,1,13,129,190,254,255]) {
-    for(const spread of [0,3,37,100]){
-      const base={...s,macroLibrary:{...m.emptyLibrary,locks,spread}}
-      const patch=m.improvise(base,()=>.18)
-      assert.deepEqual(patch,m.improvise(base,()=>.18))
-      const free=macroKeys.filter((_,i)=>!(locks&(1<<i))).length
-      assert.equal(Object.keys(patch).length,!spread?0:free-Number(free>=3))
-      for(const [key,n] of Object.entries(patch)){
-        assert.ok(Math.abs(n-base[key])<=spread+.05)
-        assert.equal(locks&(1<<macroKeys.indexOf(key)),0)
-        assert.ok(n>=0&&n<=100)
+test('sound-only masters leave the picture, muted sources, routes and transport untouched', () => {
+  const counts = new Set()
+  for (const [i, {name}] of m.presets.entries()) {
+    const s = preset(i)
+    const slots = macros(s)
+    counts.add(slots.length)
+    for (const [index, slot] of slots.entries()) {
+      if (index < m.primaryMacroCount) continue
+      assert.equal(slot.section, 'Music')
+      const key = macroKeys[index]
+      const destinations = new Set(slot.targets.map(t => t.key))
+      for (const target of destinations) {
+        assert.ok(target.startsWith('audio'), target)
+        assert.equal(s.routes[target] ?? 0, 0)
+        assert.ok(!['audioLevel', 'audioRoot', 'audioTempo'].includes(target))
       }
+      const end = applyPatch(s, { [key]: 100 })
+      for (const field of Object.keys(end)) {
+        if (s[field] !== end[field] && !['macroMap', key].includes(field))
+          assert.ok(destinations.has(field), name + ' ' + field)
+      }
+      const positions = m.macroPresets(s).map(p => p.positions[index])
+      assert.equal(new Set(positions).size, 8)
+      const heard = positions.map(p => slot.targets.map(t => m.targetValue(t, p)).join())
+      assert.equal(new Set(heard).size, 8, name + ' ' + slot.label)
     }
   }
+  assert.ok(counts.size >= 3)
 })
 
 test('selectable scale laws keep exact home and endpoints, including logarithmic zero crossings',()=>{

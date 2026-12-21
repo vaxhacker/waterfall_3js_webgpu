@@ -4,7 +4,7 @@ import { effectOrder, type RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
 import type { EQScope, EQSolo } from './equalizer'
 import type { TrackId } from './insert-design'
-import { insertPath, type InsertFrame } from './insert-path'
+import { insertPath, type InsertFrame, type InsertStage } from './insert-path'
 import type { SpaceLibrary } from './reverb-insert'
 
 type Order = readonly RackEffect[]
@@ -150,6 +150,10 @@ export function createInsert(
   }
   return {
     scope, silence,
+    // Resolve on every read so an edit follows the replacement graph.
+    tap(stage: InsertStage, release: (node: AudioNode) => void) {
+      return active?.tap(stage, release)
+    },
     align(wait: number) {
       active?.align(wait)
       for (const fade of fading) fade.path.align(wait)

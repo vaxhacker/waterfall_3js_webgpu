@@ -50,6 +50,12 @@ export async function checkLightPanel(page) {
     await device.scrollIntoViewIfNeeded()
     assert.match(await device.locator('.device').innerText(), /Power off/i)
     assert.deepEqual(await edits(), [])
+    await device.getByRole('button', { name: 'Select Rim on map' }).click()
+    assert.equal(await panel.getByRole('button', { name: 'Rim light', exact: true }).getAttribute('aria-pressed'), 'true')
+    await device.getByRole('button', { name: 'Select Fill on map' }).press('Enter')
+    await device.getByRole('button', { name: 'Select Key on map' }).press('Space')
+    assert.equal(await panel.getByRole('button', { name: 'Key light', exact: true }).getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await edits(), [])
     const before = await box()
     const position = await drag('source', -4, 3, 8, -9)
     assert.ok(position.length >= 4)
@@ -111,7 +117,7 @@ export async function checkLightPanel(page) {
       assert.ok(await device.evaluate(el =>
         [el, ...el.shadowRoot.querySelectorAll('div')].every(node =>
           node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1)))
-      assert.equal(await panel.locator('.focus flow-slider,.fixtures flow-slider').count(), 17)
+      assert.equal(await panel.locator('.focus flow-slider,.fixtures flow-slider').count(), 18)
     }
   } finally {
     await panel.evaluate(el => el.remove())

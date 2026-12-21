@@ -26,7 +26,7 @@ const reading = (v: number) => v > 0 ? (db(v) === -72 ? '≤−72' : db(v).toFix
 const percent = (v: number) => Math.round(v * 100) + '%'
 const points = 72
 const y = (v: number) => Math.round(-db(v) * 10) / 10
-type Readout = { input: number; trigger: number; level: number; count: number }
+type Readout = { input: number; trigger: number; level: number; count: number; age: number }
 
 /** Screen refresh is separate from the editable surface. Each sample is
  * a real detector reading before signed route depth. Never synthesize peaks
@@ -65,8 +65,8 @@ class SensorScreen extends LitElement {
     for (const [i, row] of this.traces.entries()) {
       const sensor = this.chain?.sensorReading(i)
       if (!sensor) { row.length = 0; continue }
-      const { input, level, trigger, count } = sensor
-      row.push({ input, level, trigger, count })
+      const { input, level, trigger, count, age } = sensor
+      row.push({ input, level, trigger, count, age })
       if (row.length > points) row.shift()
     }
     this.requestUpdate()
@@ -79,17 +79,24 @@ class SensorScreen extends LitElement {
 
   private select(lane: SceneLane) { emit(this, 'sense', lane) }
   private strip(d: (typeof sceneSensors)[number], index: number) {
-    const row = this.traces[index]?.at(-1)
+    const trail = this.traces[index] ?? []
+    const row = trail.at(-1)
     const level = row?.level ?? 0
     const pulse = row?.trigger ?? 0
     const active = !!(this.mask & (1 << index))
     const blocked = level < .001 && !pulse && !row?.input && quietReason(d.level, this.settings)
     const tip = d.tip + (blocked ? ' ' + blocked + '.' : '') + (active ? ' Linked.' : '')
-    return html`<button type="button" class="channel" ?data-linked=${active} ?data-quiet=${!!blocked}
+    const recent = !!row && row.age < .38
+    const history = this.motion.matches ? '' : trail.map((v, i) =>
+      (i ? 'L' : 'M') + (points - trail.length + i) + ' ' + Math.round(y(v.level))).join('')
+    return html`<button type="button" class="channel" ?data-hit=${recent} ?data-linked=${active} ?data-quiet=${!!blocked}
       aria-label=${d.name} aria-description=${`${tip} Level ${percent(level)}. Trigger ${percent(pulse)}.`} data-tip=${tip} aria-pressed=${sensorIndex(this.lane) === index}
       @click=${() => this.select(isTrigger(this.lane) ? d.trigger : d.level)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${marks[index]}></path></svg>
       <span>${d.name}</span>
+      <svg class="trail" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+        <path d=${history}></path>
+      </svg>
       <i role="meter" aria-label=${d.name + ' level'} aria-valuemin="0" aria-valuemax="1"
         aria-valuenow=${level} aria-valuetext=${percent(level)} style=${'--fill:' + percent((72 + db(level)) / 72)}></i>
       <em role="meter" aria-label=${d.name + ' trigger'} aria-valuemin="0" aria-valuemax="1"
@@ -105,9 +112,9 @@ class SensorScreen extends LitElement {
     // Mark changes in the detector's actual hit counter independently.
     const hits = this.motion.matches ? '' : trace.map(({ count }, i) =>
       i && count !== trace[i-1]?.count ? `M${(i + points - trace.length) * 5} 0v4` : '').join('')
-    return html`<div class="trace" aria-hidden="true">
+    return html`<div class="trace">
       <div class="ticks"><span>0</span><span>−24</span><span>−48</span><span>−72</span></div>
-      <svg class="grid" viewBox="0 0 355 72" preserveAspectRatio="none">
+      <svg class="grid" aria-hidden="true" viewBox="0 0 355 72" preserveAspectRatio="none">
         <defs>
           <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
             <stop stop-color="var(--scope)" stop-opacity=".38" />
@@ -123,7 +130,30 @@ class SensorScreen extends LitElement {
         </g>` : nothing}
         <path class="limit" d=${'M0 '+threshold+'H355'}></path>
       </svg>
+      <input type="range" aria-label="Graph trigger threshold" min="-72" max="0" step=".1"
+        aria-valuetext=${`${-threshold} dB`} .value=${String(-threshold)}
+        data-tip="Drag the dashed line to set the trigger threshold for every scene sensor. Lower it to catch weaker hits."
+        @input=${(e: Event) => emit(this, 'tune', { sceneThreshold: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
       <output style=${'top:' + Math.max(10, Math.min(90, threshold / 72 * 100)) + '%'}>${(-threshold).toFixed(1)}</output>
+    </div>`
+  }
+
+  // Age is measured on the simulation clock. Counting rendered frames
+  // here would lose hits at short decay settings and while paused.
+  private events() {
+    let source = '', age = Infinity, live = 0
+    for (const [i, row] of this.traces.entries()) {
+      const v = row.at(-1)
+      if (!v) continue
+      if (v.level > .001 || v.trigger > .001) live++
+      if (v.age < age) {
+        age = v.age
+        source = sceneSensors[i]?.name ?? ''
+      }
+    }
+    const recent = source ? `${source} · ${age.toFixed(age < 10 ? 1 : 0)} s ago` : 'None yet'
+    return html`<div class="events">
+      <b>${live} active</b><span>Last trigger</span><strong ?data-new=${age < .38}>${recent}</strong>
     </div>`
   }
 
@@ -144,12 +174,16 @@ class SensorScreen extends LitElement {
         aria-description=${percent((trigger ? last?.trigger : last?.level) ?? 0) + '. ' + hint} data-tip=${hint} @click=${() => this.select(lane)}>
         <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong></button>`
     }
-    return html`<div class="matrix" role="group" aria-label="Scene sensors">${sceneSensors.map((sensor, k) => this.strip(sensor, k))}</div>
+    return html`<div class="matrix" role="group" aria-label="Scene sensors">
+        ${sceneSensors.map((sensor, k) => this.strip(sensor, k))}
+        ${this.events()}
+      </div>
       <div class="scope">
         <header data-tip=${selected.tip}><b>${selected.name}</b>
           <span>${idle || hits + (hits === 1 ? ' hit' : ' hits')}</span>
           <strong>${reading(last?.input ?? 0)} dB</strong>
         </header>
+        <p class="measures">${selected.tip.split('.')[0]}.</p>
         ${this.graph(trace)}
         <div class="mode" role="group" aria-label="Signal for new targets">${mode(false)}${mode(true)}</div>
       </div>`

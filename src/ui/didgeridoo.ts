@@ -1,7 +1,7 @@
 import { html, svg, type PropertyValues } from 'lit'
 import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
 import { busAudible } from '../sim/mixer'
-import { InstrumentPanel } from './instrument-panel'
+import { StrikePanel } from './strike-panel'
 import { VisibleMeter } from './visible-meter'
 import { drawMouth, mouthBounds } from './didgeridoo-mouth'
 import styles from './styles/didgeridoo.css'
@@ -11,7 +11,7 @@ const steps = Array.from({ length: 16 }, (_, i) => i)
 const percent = (v: number) => Math.max(0, Math.min(100, Math.round(v)))
 const mouthHint = 'Drag left or right for Vowel and up or down for Breath. Use the arrow keys, or Shift with arrows for bigger changes. Escape cancels a drag.'
 
-class WindDrone extends InstrumentPanel {
+class WindDrone extends StrikePanel {
   static override styles = [...super.styles, styles]
   private drag: { id: number; vowel: number; breath: number } | undefined
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -157,6 +157,7 @@ class WindDrone extends InstrumentPanel {
             @click=${(e: MouseEvent) => { if (!e.detail && !this.blocked) this.playNote(0, 0.86) }}>
             <span>Soft</span><b>Tap accent</b><span>Hard</span>
           </button>
+          ${this.strike('audioDidgeridooStrike')}
         </section>
         <div class="air">
           ${this.dial('audioDidgeridooVowel', 'Vowel')}

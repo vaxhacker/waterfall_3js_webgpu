@@ -1,6 +1,7 @@
 // Use the same image-free voice rack as both scene decks. Run genuine
 // decoded archives in OfflineAudioContext without turning on Master audio.
 import assert from 'node:assert/strict'
+import { checkSharedStrips } from './shared-strip-render.mjs'
 
 export async function renderApollo(page,host,loaded) {
   const water = route => route.fulfill({path:'public/audio/water.wav',contentType:'audio/wav'})
@@ -157,6 +158,7 @@ export async function renderApollo(page,host,loaded) {
     assert.equal(navigation.retired,0)
     assert.deepEqual(loaded.slice(-2),['check.mp3','descent.mp3'])
     await verifyApolloReverb(page)
+    await checkSharedStrips(page)
   } finally { await page.unroute('**/audio/water.wav',water) }
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // Open the real instrument surfaces on the component page. No landscape,
 // sound or permission is needed to test the two material editors.
-export async function checkLiquids(page) {
+export async function checkLiquids(page, browser, code) {
   const routes = await page.evaluate(async () => {
     const panel = document.createElement('flow-inspector')
     panel.settings = { ...window.model.defaults, liquidMix: 34, viscosity: 6, syrupCoils: 3 }
@@ -57,7 +57,8 @@ export async function checkLiquids(page) {
   const host = page.locator('#pour-test')
   const face = host.locator('liquid-mixer, walker-house')
   const scope = host.locator('pour-scope')
-  const picker = face.locator('preset-picker select')
+  const picker = face.locator('header preset-picker select')
+  const finish = face.getByRole('combobox', { name: 'Oil finish preset' })
   const frame = () => host.evaluate(async () => {
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
   })
@@ -88,6 +89,36 @@ export async function checkLiquids(page) {
   const slider = name => face.getByRole('slider', { name, exact: true })
   const choice = name => face.getByRole('combobox', { name, exact: true })
   const photo = () => scope.locator('canvas').evaluate(canvas => canvas.toDataURL())
+  const feedback = async changes => {
+    // A new animation tick alone must never count as feedback. Keep the same
+    // paused clock and isolate one setting from the live pre-blend frame.
+    const inert = await scope.evaluate(async (glass, edits) => {
+      const { source, running } = glass
+      const sheet = glass.shadowRoot.querySelector('canvas')
+      const read = async patch => {
+        glass.source = { ...source, ...patch }
+        await glass.updateComplete
+        return sheet.getContext('2d').getImageData(0, 0, sheet.width, sheet.height).data
+      }
+      glass.running = false
+      const base = await read({})
+      const missing = []
+      for (const [key, value] of Object.entries(edits)) {
+        const sample = await read({ [key]: value })
+        let pixels = 0
+        for (let i = 0; i < sample.length; i += 4) {
+          const rgb = Math.abs(base[i] - sample[i]) + Math.abs(base[i+1] - sample[i+1]) + Math.abs(base[i+2] - sample[i+2])
+          if (rgb + Math.abs(base[i+3] - sample[i+3]) > 12) pixels++
+        }
+        if (pixels < base.length / 400) missing.push(key)
+      }
+      glass.source = source
+      glass.running = running
+      await glass.updateComplete
+      return missing
+    }, changes)
+    assert.deepEqual(inert, [], 'each live edit changes at least 1% of the paused image')
+  }
   const exact = async (label, value) => {
     await button('Edit value · ' + label).click()
     const box = face.getByLabel('Exact value · ' + label, { exact: true })
@@ -142,6 +173,10 @@ export async function checkLiquids(page) {
   try {
     await scope.waitFor()
     await sheet('water', 900)
+    assert.ok(await slider('Marbling').isDisabled())
+    assert.ok(await slider('Ratio bias').isDisabled())
+    assert.equal(await finish.count(), 0)
+    assert.ok(await button('LFO A · Marbling').isEnabled())
     await illustrated(choice('Liquid B'), 'drop', 17)
     await illustrated(picker, 'blend', 10)
     assert.equal(await writes(), 0)
@@ -198,8 +233,42 @@ export async function checkLiquids(page) {
       if (width === 390) await illustrated(choice('Liquid A'), 'phone', 17)
     }
     await sheet('love', 900)
+    await feedback({
+      liquidMix: 70, mixBias: 1.3, viscosity: 1000, density: 5600, tension: 250, ior: 1.85, absorption: 3.2,
+      fluidity: 1.7, mixDrag: 2.5, mixSurface: .75, mixPattern: .51, mixScale: 2.5, mixSwirl: 1.76,
+      mixStretch: 8, mixSpeed: -1.8, mixBoundary: .4, mixFoam: 1.7,
+    })
+    await picker.selectOption('Ink in ice')
+    await sheet('film', 900)
     await verifyDevice('liquid', 10)
+    const matchOil = () => host.evaluate(({base}) => {
+      const {liquid, liquidB, liquidMix, mixBias, viscosity, routes} = base
+      return {liquid, liquidB, liquidMix, mixBias, viscosity, routes}
+    })
+    for (const blend of ['Ink in ice', 'Ion storm']) {
+      await picker.selectOption(blend)
+      const start = await matchOil()
+      for (const name of ['Petrol blue', 'Copper tide', 'Black mirror', 'Prism storm']) {
+        const count = await writes()
+        const frameBefore = await photo()
+        await finish.selectOption(name)
+        await frame()
+        assert.equal(await writes(), count + 1)
+        assert.deepEqual(await matchOil(), start)
+        assert.equal(await picker.inputValue(), blend)
+        assert.ok(frameBefore !== await photo())
+      }
+    }
+    await sheet('prism', 390)
+    await sheet('prism', 270)
+    await sheet('prism', 900)
+    await feedback({
+      filmNm: 800, oilShine: .3, slickScale: 2, slickRate: -1, slickCurl: 2, slickBreak: .7, slickEdge: 2,
+      slickBands: .45, slickMirror: .1, slickRough: .72,
+    })
     await picker.selectOption('Amber current')
+    assert.equal(await finish.count(), 0)
+    assert.ok(await slider('Marbling').isEnabled())
     await exact('Ratio bias', 1)
     assert.equal(await slider('Final B share').getAttribute('aria-valuetext'), '54.0%')
     const track = await slider('Final B share').boundingBox()
@@ -210,22 +279,53 @@ export async function checkLiquids(page) {
     await page.mouse.up()
     assert.ok(Math.abs((await get('liquidMix')) - 33.3) < .4)
     assert.equal(await get('mixBias'), 1)
+    const ratio = await get('liquidMix')
+    assert.equal(await get('mixPattern'), .94)
+    await page.mouse.move(track.x + .5 * track.width, y)
+    await page.mouse.down()
+    await page.mouse.move(track.x + .5 * track.width + 1, y + .45 * (track.height - 40), { steps: 5 })
+    await page.mouse.up()
+    assert.equal(await get('liquidMix'), ratio)
+    assert.ok(Math.abs((await get('mixPattern')) - .49) < .012)
+    const pattern = await get('mixPattern')
+    await slider('Final B share').press('Shift+ArrowUp')
+    assert.equal(await get('mixPattern'), Number((pattern + .01).toFixed(2)))
     await slider('Final B share').press('End')
     assert.equal(await get('liquidMix'), 100)
+    assert.ok(await slider('Viscosity').isDisabled())
     assert.equal(await scope.locator('dd').first().innerText(), '8500.00 mPa·s')
+    await slider('Final B share').press('ArrowLeft')
+    await exact('Ratio bias', 4)
     await slider('Final B share').press('Home')
     assert.equal(await get('liquidMix'), 0)
-    await exact('Ratio bias', 4)
     await slider('Final B share').press('ArrowRight')
     assert.equal(await get('liquidMix'), .1)
     await slider('Final B share').press('ArrowLeft')
     assert.equal(await get('liquidMix'), 0)
+    await choice('Liquid B').selectOption('Oil')
+    assert.equal(await finish.count(), 1)
+    assert.equal(await slider('Iridescence').count(), 0)
+    await finish.selectOption('Copper tide')
+    assert.equal(await get('liquidMix'), 0)
+    assert.equal(await get('filmNm'), 388)
+    await slider('Final B share').press('ArrowRight')
+    assert.equal(await slider('Iridescence').count(), 1)
+    await slider('Final B share').press('Home')
     await choice('Liquid B').selectOption('Liquid metal')
+    await choice('Liquid A').selectOption('Honey')
+    assert.equal(await get('viscosity'), 8500)
+    const visc = await slider('Viscosity').boundingBox()
+    await page.mouse.move(visc.x + visc.width / 2, visc.y + visc.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(visc.x + visc.width / 2, visc.y + visc.height / 2 + 1)
+    await page.mouse.up()
+    const thinner = await get('viscosity')
+    assert.ok(thinner < 8500 && thinner > 7200, 'a single downward pixel must thin honey smoothly')
     await choice('Liquid A').selectOption('Methane')
     assert.equal(await get('temperature'), -170)
     assert.equal(await get('liquidB'), 'Liquid metal')
     await exact('Viscosity', 124.7)
-    await button('Use A only').click()
+    await button('Reset blend').click()
     assert.equal(await get('viscosity'), 124.7)
     assert.equal(await get('mixBias'), 0)
     await choice('Liquid A').selectOption('Water')
@@ -246,11 +346,27 @@ export async function checkLiquids(page) {
     assert.match(await scope.locator('.caption').innerText(), /Preview only/)
     assert.equal(await writes(), count)
     assert.equal(await get('liquid'), 'Water')
+    const ropes = slider('Ropes in sight glass')
+    await ropes.press('End')
+    assert.equal(await get('syrupWidth'), 12)
+    assert.equal(await get('liquid'), 'Water')
+    assert.match(await scope.locator('.caption').innerText(), /Preview only/)
     await illustrated(picker, 'maple', 8)
     await verifyDevice('walker', 8)
     await picker.selectOption('Maple ribbon')
     for (const width of [900, 650, 390, 270]) await sheet('maple', width)
     await sheet('maple', 900)
+    await feedback({ temperature: 54, syrupWidth: 7.3, syrupPull: .1, syrupTransmission: 18, syrupCoils: 3.4 })
+    const trackRopes = await ropes.boundingBox()
+    const top = trackRopes.y + 12
+    await page.mouse.move(trackRopes.x + 18 + (trackRopes.width - 36) / 11, top)
+    await page.mouse.down()
+    await page.mouse.move(trackRopes.x + trackRopes.width / 2, top, { steps: 4 })
+    await page.mouse.up()
+    assert.ok(Math.abs((await get('syrupWidth')) - 6.5) <= .1)
+    assert.equal(await slider('Ropes').inputValue(), String(await get('syrupWidth')))
+    assert.equal(await picker.inputValue(), '')
+    await picker.selectOption('Maple ribbon')
     await exact('Maple light', 20)
     assert.match(await scope.locator('.caption').innerText(), /Very dark maple/)
     assert.equal(await picker.inputValue(), '')
@@ -277,5 +393,75 @@ export async function checkLiquids(page) {
     await host.evaluate(el => el.remove())
     await page.setViewportSize(original)
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+  }
+  await checkTouch(browser, code, slates)
+}
+
+async function checkTouch(browser, code, slates) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 740 }, hasTouch: true, deviceScaleFactor: 2 })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const client = await page.context().newCDPSession(page)
+  try {
+    await page.setContent('<body style="margin:0"><flow-inspector style="display:none"></flow-inspector></body>')
+    await page.addScriptTag({ content: code })
+    page.setDefaultTimeout(5000)
+    await page.evaluate(() => {
+      const el = document.createElement('instrument-view')
+      const { applyPatch, defaults, updateWindowStyle, palette } = window.model
+      Object.assign(el, { app: 'liquid', pins: [], standalone: true, playing: false, time: 0, settings: { ...defaults } })
+      el.style.cssText = 'display:block;width:100%;max-height:100dvh;overflow:auto'
+      el.addEventListener('tune', ({ detail }) => { el.settings = applyPatch(el.settings, detail) })
+      updateWindowStyle(el.style, { ...defaults, ...palette('Atari ST'), theme: 'Atari ST' })
+      document.body.append(el)
+    })
+    const view = page.locator('instrument-view')
+    const track = view.locator('pour-scope input')
+    const picker = view.locator('header preset-picker select')
+    const value = key => view.evaluate((el, key) => el.settings[key], key)
+    const wait = async () => view.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const drag = async (x, y, dx, dy) => {
+      const bounds = await track.boundingBox()
+      for (const step of [0, .5, 1, null]) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: step === 0 ? 'touchStart' : step === null ? 'touchEnd' : 'touchMove',
+          touchPoints: step === null ? [] : [{ x: bounds.x + x + dx * step, y: bounds.y + y + dy * step }],
+        })
+      }
+      await wait()
+    }
+    await picker.selectOption('Amber current')
+    await wait()
+    const { width, height } = await track.boundingBox()
+    assert.ok(await view.locator('pour-scope canvas').evaluate(c => Math.abs(c.width - c.clientWidth * 2) < 2))
+    await drag(20 + .37 * (width - 40), 25, .2 * (width - 40), 2)
+    assert.ok(Math.abs((await value('liquidMix')) - 57) < .6)
+    assert.equal(await value('mixPattern'), .94)
+    await drag(20 + .57 * (width - 40), 25, 1, .5 * (height - 40))
+    assert.ok(Math.abs((await value('mixPattern')) - .44) < .02)
+    assert.equal(await view.evaluate(el => el.scrollTop), 0)
+    if (slates) await page.screenshot({ path: '.cache/love-touch.png' })
+    await picker.selectOption('Ion storm')
+    await view.getByRole('slider', { name: 'Mirror', exact: true }).scrollIntoViewIfNeeded()
+    await wait()
+    const pinned = await track.boundingBox()
+    assert.ok(pinned.y >= 0 && pinned.y + pinned.height <= 320)
+    if (slates) await page.screenshot({ path: '.cache/film-touch.png' })
+    await view.evaluate(el => { el.scrollTop = 0; el.app = 'walker' })
+    await view.locator('walker-house').waitFor()
+    await picker.selectOption('Maple ribbon')
+    await wait()
+    const glass = await track.boundingBox()
+    await drag(18 + (glass.width - 36) / 11, 12, (glass.width - 36) * .4, 0)
+    assert.ok(Math.abs((await value('syrupWidth')) - 6.4) <= .1)
+    if (slates) await page.screenshot({ path: '.cache/maple-touch.png' })
+    await page.setViewportSize({ width: 690, height: 365 })
+    await view.getByRole('slider', { name: 'Clarity', exact: true }).scrollIntoViewIfNeeded()
+    await wait()
+    assert.ok((await track.boundingBox()).y < 0)
+    assert.deepEqual(errors, [])
+  } finally {
+    await client.detach()
+    await page.close()
   }
 }

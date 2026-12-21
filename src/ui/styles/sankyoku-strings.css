@@ -65,6 +65,12 @@ button[data-string] span {
   letter-spacing: -.02em;
   z-index: 1;
 }
+button[data-string][aria-current="true"] span {
+  color: #401b11;
+  background: var(--gold);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--gold);
+}
 button[data-string]:is(:active,:focus-visible) { background: #fff4c038; }
 button[data-string]:focus-visible { outline: 2px solid #fffde7; }
 button[data-string]:is(:active,:focus-visible)::after { opacity: 1; }

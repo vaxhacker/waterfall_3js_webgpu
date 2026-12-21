@@ -78,7 +78,6 @@ footer .mix {
   aspect-ratio: 16/9;
   height: 100%;
   z-index: -2;
-  transition: transform 0.35s ease;
 }
 .card::after,
 .card::before {
@@ -102,9 +101,6 @@ footer .mix {
 }
 .card:is(:hover, :focus-visible)::after {
   box-shadow: inset 0 0 0 2px #edffffc4;
-}
-.card:is(:hover, :focus-visible) .picture {
-  transform: scale(1.055);
 }
 .card[aria-pressed='true']::after {
   box-shadow: inset 0 0 0 2px var(--aqua);

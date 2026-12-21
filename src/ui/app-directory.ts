@@ -1,12 +1,13 @@
 import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 
-export type AppId = InstrumentId | 'color' | 'widget'
-export const appDirectory = {...instruments, widget: {title:'Widget',group:'System'}, color: { title: 'K0LORS', group: 'Image' }}
-const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget']
+export type AppId = InstrumentId | 'color' | 'widget' | 'timeline'
+export const appDirectory = {...instruments, timeline: {title:'Tour Editor',group:'Video'}, widget: {title:'Widget',group:'System'}, color: { title: 'K0LORS', group: 'Image' }}
+const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget', 'timeline']
 
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
@@ -33,7 +34,7 @@ const entries = {
     'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',
   ],
   liquid: [
-    'liquid mixer blend mixing water oil ratio marbling viscosity density fluidity refraction surface tension',
+    'liquid mixer blend mixing water oil rainbow film iridescence slick prism storm petrol blue ratio marbling viscosity density fluidity refraction surface tension',
     'M12 21S2 15 2 8.7a5.3 5.3 0 0 1 10-2.5 5.3 5.3 0 0 1 10 2.5C22 15 12 21 12 21ZM3 11q3-3 9 0t9 0M8 8h.2',
   ],
   walker: [
@@ -54,11 +55,11 @@ const entries = {
   ],
   droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
   beamz: [
-    'lighting sun moon beams light shafts key fill rim lamps strips fixtures studio backlit water backlighting haze fluorescent circuits shadow mist flare',
+    'lighting beam key fill rim lamps strips fixtures studio backlit water backlighting haze fluorescent circuits mist flare dimmer color wheel temperature',
     'M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4',
   ],
   orrery: [
-    'planet sun moon tide sky orbit',
+    'planet solar sun moon tide sky orbit lighting shafts shadows halo sundogs beams sunlight moonlight antikythera',
     'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
   ],
   growroom: [
@@ -69,7 +70,7 @@ const entries = {
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
   ],
-  skybox: ['sky landscape sunset galaxy', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
+  skybox: ['sky landscape sunset galaxy panorama background horizon cloud haze backdrop digital', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
   hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
   saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
   textures: [
@@ -171,7 +172,7 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
-    ['Video', ['bash', 'demo', 'julia', 'saver']],
+    ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
     ['System',['orbita','widget','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]

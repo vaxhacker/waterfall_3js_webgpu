@@ -1,97 +1,43 @@
-import { companionAt } from '../sim/suns'
-import { greatMoonAt } from '../sim/veil'
+import { repeat } from 'lit/directives/repeat.js'
+import { bearings, moveBody, type Body, type SkyEdit } from '../sim/sky-edit'
+import { positions, type SkyMark } from './orrery-positions'
 import { LitElement, html, svg } from 'lit'
-import { orreryAt, manualSky, wrapDegrees, type OrreryFrame } from '../sim/orrery'
-import type { Settings } from '../sim/settings'
+import { type manualSky, wrapDegrees, type OrreryFrame } from '../sim/orrery'
+import { gear, marks, plate, point, rotate } from './orrery-plate'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { emit } from './events'
+import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
 import { foundation } from './foundation'
 import styles from './styles/orrery-compass.css'
 
 const deg = Math.PI / 180
 const signed = (n: number) => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(1)
-const point = (r: number, a: number) =>
-  [r * Math.sin(a * deg), -r * Math.cos(a * deg)].map((x) => x.toFixed(2)).join(' ')
-const rotate = (angle: number) => 'rotate(' + angle.toFixed(3) + ')'
-function marks(n: number, r: number, length: (i: number) => number) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = (i * 360) / n
-    return 'M' + point(r, a) + 'L' + point(r - length(i), a)
-  }).join('')
-}
-function gear(n: number, r: number, depth: number) {
-  const d = 360 / n
-  return (
-    'M' +
-    Array.from({ length: n }, (_, i) =>
-      [
-        point(r - depth, d * (i - 0.4)),
-        point(r + depth, d * (i - 0.13)),
-        point(r + depth, d * (i + 0.13)),
-        point(r - depth, d * (i + 0.4)),
-      ].join('L'),
-    ).join('L') +
-    'Z'
-  )
-}
-
-// Keep the engraved scale static. Only the bodies, meridian drive, Moon
-// terminator and numerals change during playback.
-const plate = svg`
-  <defs>
-    <linearGradient id="bronze" x1=".08" y1=".08" x2=".94" y2=".97">
-      <stop stop-color="#66402b"/><stop offset=".17" stop-color="#f8d395"/>
-      <stop offset=".39" stop-color="#b77e48"/><stop offset=".65" stop-color="#663e23"/>
-      <stop offset=".84" stop-color="#d69851"/><stop offset="1" stop-color="#f3db9a"/>
-    </linearGradient>
-    <radialGradient id="brass"><stop stop-color="#eeca84"/><stop offset=".42" stop-color="#c99b56"/>
-      <stop offset=".83" stop-color="#835025"/><stop offset=".96" stop-color="#d5a657"/>
-      <stop offset="1" stop-color="#865535"/></radialGradient>
-    <radialGradient id="enamel"><stop stop-color="#1e4243"/><stop offset=".74" stop-color="#112523"/>
-      <stop offset="1" stop-color="#0b1718"/></radialGradient>
-    <radialGradient id="pin" cx=".3" cy=".22">
-      <stop stop-color="#fff5ca"/><stop offset=".54" stop-color="#ce9856"/><stop offset="1" stop-color="#542e19"/>
-    </radialGradient>
-  </defs>
-  <circle r="171" fill="#060906" stroke="#ba8853" stroke-width="1"/>
-  <circle r="167" fill="url(#enamel)" stroke="url(#bronze)" stroke-width="5"/>
-  <circle r="161" fill="none" stroke="#daa65f" stroke-width=".8"/>
-  <path d=${marks(180, 159, (i) => (i % 15 === 0 ? 11 : i % 5 === 0 ? 8 : 4))} stroke="#dfb074" stroke-width="1"/>
-  ${Array.from(
-    { length: 12 },
-    (_, i) => svg`<text transform=${'translate(' + point(141, i * 30) + ')'} y="4"
-    fill="#f2d6a5" font-size="12.5" text-anchor="middle">${i <= 6 ? i * 30 : i * 30 - 360}</text>`,
-  )}
-  <circle r="131" fill="#13211d" stroke="url(#bronze)" stroke-width="2"/>
-  <circle r="122.5" fill="none" stroke="#643e23" stroke-width="15"/>
-  <circle r="122.5" fill="none" stroke="url(#bronze)" stroke-width="13"/>
-  <path d=${marks(180, 128, (i) => (i % 5 === 0 ? 9 : 3))} stroke="#563119" stroke-width="1.3"/>
-  <circle r="115" fill="url(#enamel)" stroke="#d19c54" stroke-width=".8"/>
-  <path d=${marks(24, 113, () => 58)} stroke="#b8925f" stroke-width=".5" opacity=".55"/>
-  ${[112, 102, 93, 82, 69, 58].map(
-    (r, i) => svg`<circle r=${r} fill="none" stroke="#d8b989"
-    stroke-width=${i === 2 || i === 4 ? '1.1' : '.65'} stroke-dasharray=${i % 2 ? '2 4' : 'none'}/>`,
-  )}
-  <path d=${marks(72, 94, (i) => (i % 6 === 0 ? 7 : 3))} stroke="#b19060" stroke-width="1"/>
-  <path d=${marks(72, 70, (i) => (i % 6 === 0 ? 6 : 3))} stroke="#b19060" stroke-width="1"/>
-`
 const driver = gear(48, 39, 1.9)
 const pinion = gear(16, 13, 1.85)
 const radial = marks(12, 33, () => 6)
 const pips = marks(8, 9, () => 4)
+const rays = marks(8, 8.2, () => 2.6)
 
-function hand(angle: number, radius: number, color: string, hidden: boolean, symbol: string) {
-  return svg`<g transform=${rotate(angle)} stroke=${color} opacity=${hidden ? '.59' : '1'}>
-    <path d=${'M-2 -35L0 -' + (radius + 6) + 'L2 -35Z'} stroke="#091514" stroke-width="1" fill=${color}/>
-    <g transform=${'translate(0 ' + -radius + ') ' + rotate(-angle)}>
-      <circle r="9.8" fill="#071713" stroke-width="1.45" stroke-dasharray=${hidden ? '3 2' : 'none'}/>
-      <g stroke-width="1.35" fill=${hidden ? 'none' : color}>${
-        symbol === 'star'
-          ? svg`<path d=${marks(8, 8.2, () => 2.6)}/><circle r="3.7"/>`
-          : symbol === 'moon'
-            ? svg`<path d="M2-6A6.3 6.3 0 1 0 5 5A7 7 0 0 1 2-6Z"/>`
-            : svg`<circle r="4.8"/><ellipse rx="9" ry="2.5" transform="rotate(-26)" fill="none"/>`
-      }</g>
+function hand({ azimuth, color, status, handle }: SkyMark, active: boolean) {
+  const path = 'M0 0L' + point(113, azimuth)
+  return svg`<g fill="none" stroke=${color}>
+    <path d=${path} stroke="#071616" stroke-width=${active ? '5' : '3'}/>
+    <path d=${path} stroke-width=${active ? '2.8' : '1.4'} stroke-dasharray=${status ? '4 2' : 'none'}/>
+    <path d="M0-121L-3.8-110H3.8Z" fill=${color} stroke="#091514" transform=${rotate(azimuth)}/>
+    ${handle.offset ? svg`<path d=${`M${point(113, azimuth)}L${handle.x} ${handle.y}`} stroke-dasharray="3 1"/>` : ''}
+  </g>`
+}
+function symbol({ id, color, status, handle }: SkyMark, active: boolean) {
+  return svg`<g transform=${`translate(${handle.x} ${handle.y})`} stroke=${color}>
+    <circle r="14.7" cy="1" fill="#010c0a" stroke="#071210" stroke-width="2"/>
+    <circle r="13.6" fill="#071713" stroke-width=${active ? '2' : '1.5'} stroke-dasharray=${status ? '4 2' : 'none'}/>
+    <g stroke-width="1.5" fill=${status ? 'none' : color}>
+      ${id === 'sun' ? svg`<path d=${rays}/><circle r="4"/>` :
+        id === 'planet' ? svg`<circle r="5.5"/><ellipse rx="10.5" ry="3" transform="rotate(-26)" fill="none"/>` :
+        id === 'moon' || id === 'lunar' ? svg`<path d="M2-7A7.2 7.2 0 1 0 6 5A7 7 0 0 1 2-7Z"/>
+          ${id === 'lunar' ? svg`<path d="M7-8V-2M4-5H10"/>` : ''}` :
+          svg`<text y="5.6" text-anchor="middle" font-size="16" font-weight="bold" fill=${color} stroke="none">${id}</text>`}
     </g>
   </g>`
 }
@@ -100,6 +46,9 @@ function hand(angle: number, radius: number, color: string, hidden: boolean, sym
 // the signed horizontal radius of the second half-ellipse is cos α.
 function moonFace(frame: OrreryFrame | ReturnType<typeof manualSky>) {
   const { moon, star } = frame
+  if (!moon.radius) return svg`<circle r="22" fill="#0e211f" stroke="url(#bronze)" stroke-width="2"/>
+    <circle r="16.5" fill="#182725" stroke="#8a9c96" stroke-dasharray="3 2"/>
+    <path d="M2-10A10 10 0 1 0 9 6A10 10 0 0 1 2-10Z" fill="#7f9189"/>`
   const a = moon.azimuth * deg,
     e = moon.altitude * deg
   const [x, y, z] = star.axis
@@ -115,27 +64,51 @@ function moonFace(frame: OrreryFrame | ReturnType<typeof manualSky>) {
   `
 }
 
-const compassHint =
-  'Drag around the rim to turn north. Shift slows the turn. The scale reads scene azimuth. Dashed marks are below the horizon or hidden.'
+type Control = 'rim' | 'hand' | 'phase'
+type Point = { angle: number, r: number, x: number, y: number }
+type Grab = {
+  pointer: number
+  control: Control
+  body: Body
+  target: HTMLElement
+  start: Settings
+  seconds: number
+  origin: Point
+  previous: Point
+  turn: number
+  lift: number
+  original: SkyEdit
+}
+
+const keys = (edit: SkyEdit) => Object.keys(edit) as Parameter[]
+const hint = (s: Settings, body: Body) => {
+  if (s.orreryEnabled && body === 'sun') return 'Turn the Sun along its annual path with Season. North stays fixed.'
+  if (s.orreryEnabled && body === 'planet' && s.orrerySolar)
+    return 'Rotate the planet’s solar orbit. Its distance from the Sun limits how far it can appear from the Sun.'
+  return 'Drag around the dial to turn the body. Pull inward to raise it. Use arrow keys to move, Shift for fine adjustment and Escape to cancel.'
+}
+
 export class OrreryCompass extends LitElement {
   static override properties = {
-    settings: { attribute: false },
-    bearingKey: {}, running: { type: Boolean },
-    readTime: { attribute: false },
+    settings: { attribute: false }, base: { attribute: false }, selected: {},
+    running: { type: Boolean }, readTime: { attribute: false },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
-  declare bearingKey: 'sun'|'moonX'|'longitude'|'lunarAzimuth'|'sunBAzimuth'|'sunCAzimuth'
-  private get reference() { return this.settings.orreryEnabled ? 'orreryBearing' : (this.bearingKey ?? 'sun') }
-  private get bearing() { return this.settings[this.reference] }
-  private turn(value:number) {
-    if (value!==this.bearing) emit(this,'tune',{[this.reference]:value})
-  }
+  declare base?: Settings
+  declare selected: Body
   declare running?: boolean
   declare readTime?: () => number
-  private grab?: { id: number; angle: number; bearing: number }
+  private grab?: Grab
+  private get source() { return this.base ?? this.settings }
+  private get reference() { return this.settings.orreryEnabled ? 'orreryBearing' : bearings[this.selected] }
+  private get bearing() { return this.source[this.reference] }
+  private turn(value: number) {
+    if (value !== this.bearing) emit(this, 'tune', { [this.reference]: value })
+  }
   constructor() {
     super()
+    this.selected = 'sun'
     new VisibleMeter(
       this,
       80,
@@ -143,34 +116,96 @@ export class OrreryCompass extends LitElement {
     )
   }
 
-  private angle(e: PointerEvent) {
-    const { left, top, width, height } = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const x = e.clientX - left - width / 2,
-      y = e.clientY - top - height / 2
-    return Math.hypot(x, y) < width * 0.085 ? undefined : Math.atan2(x, -y) / deg
+  private select(body: Body) {
+    if (this.selected !== body) emit(this, 'select-body', body)
   }
-  private start(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0) return
+  private point(e: PointerEvent) {
+    const { left, top, width, height } = requiredElements(this.renderRoot)('.wheel').getBoundingClientRect()
+    // Pull the pointer back into the engraved SVG's coordinate space.
+    const x = 348 * (e.clientX - left) / width - 174
+    const y = 348 * (e.clientY - top) / height - 173
+    return { x, y, angle: Math.atan2(x, -y) / deg, r: Math.hypot(x, y) }
+  }
+  private start(e: PointerEvent, control: Control, body: Body) {
+    if (this.grab || !e.isPrimary || e.button !== 0) return
     e.preventDefault()
-    const el = e.currentTarget as HTMLInputElement
-    el.focus({ preventScroll: true })
-    const angle = this.angle(e)
-    if (angle === undefined) return
-    el.setPointerCapture(e.pointerId)
-    this.grab = { id: e.pointerId, angle, bearing: this.bearing }
+    const origin = this.point(e)
+    if (control === 'rim' && origin.r < 122) return
+    const target = e.currentTarget as HTMLElement
+    target.setPointerCapture(e.pointerId)
+    target.focus({ preventScroll: true })
+    this.grab = {
+      pointer: e.pointerId, control, body, target, start: this.source, seconds: this.readTime?.() ?? 0,
+      origin, previous: origin, turn: 0, lift: 0, original: {},
+    }
+    this.select(body)
+    window.addEventListener('blur', this.cancel)
+  }
+  private apply(patch: SkyEdit) {
+    for (const key of keys(patch)) if (this.source[key] === patch[key]) delete patch[key]
+    if (keys(patch).length) emit(this, 'tune', patch)
   }
   private move(e: PointerEvent) {
-    const grab = this.grab
-    if (!grab || grab.id !== e.pointerId) return
-    const angle = this.angle(e)
-    if (angle === undefined) return
-    grab.bearing = wrapDegrees(grab.bearing + wrapDegrees(angle - grab.angle) * (e.shiftKey ? 0.1 : 1))
-    grab.angle = angle
-    const value = Number(grab.bearing.toFixed(1))
-    this.turn(value)
+    const g = this.grab
+    if (!g || g.pointer !== e.pointerId) return
+    const p = this.point(e)
+    if (!g.turn && !g.lift && Math.hypot(p.x - g.origin.x, p.y - g.origin.y) < 3) return
+    const fine = e.shiftKey ? .1 : 1
+    const old = g.previous
+    if (g.control === 'phase') {
+      g.turn += (p.x - old.x) * fine
+      g.lift += (old.y - p.y) * fine
+    } else {
+      if (p.r < 15) return
+      g.turn += wrapDegrees(p.angle - old.angle) * fine
+      g.lift += (old.r - p.r) * fine / .7
+    }
+    g.previous = p
+    if (g.control === 'rim') {
+      const key = this.reference
+      g.original[key] = g.start[key]
+      const next = wrapDegrees(g.start[key] + g.turn)
+      this.turn(Number(next.toFixed(controls[key][3] === 1 ? 0 : 1)))
+      return
+    }
+    const radial = g.control === 'hand' && Math.abs(p.r - g.origin.r) < 3 ? 0 : g.lift
+    const patch = moveBody(g.start, g.body, g.seconds, g.turn, radial)
+    for (const key of keys(patch)) g.original[key] = g.start[key]
+    // Returning to the grabbed radius must restore a previous vertical
+    // drag even if this pointer event only edits azimuth.
+    this.apply({ ...g.original, ...patch })
   }
-  private release() {
+  private release = (e?: PointerEvent) => {
+    const g = this.grab
+    if (!g || (e && e.pointerId !== g.pointer)) return
     delete this.grab
+    if (g.target.hasPointerCapture(g.pointer)) g.target.releasePointerCapture(g.pointer)
+    window.removeEventListener('blur', this.cancel)
+  }
+  private cancel = () => {
+    const g = this.grab
+    this.release()
+    if (g && g.start.orreryEnabled === this.source.orreryEnabled) this.apply(g.original)
+  }
+  private key(e: KeyboardEvent) {
+    if (e.key === 'Escape' && this.grab) this.cancel()
+    else {
+      const el = e.target as HTMLElement
+      const id = el.dataset.body as Body | undefined
+      if (!id || this.grab || e.ctrlKey || e.altKey || e.metaKey) return
+      const x = +('ArrowRight' === e.key) - +('ArrowLeft' === e.key)
+      const y = +('ArrowUp' === e.key) - +('ArrowDown' === e.key)
+      if (!x && !y) return
+      const step = e.shiftKey ? .1 : 1
+      this.select(id)
+      this.apply(moveBody(this.source, id, this.readTime?.() ?? 0, x * step, y * step))
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  protected override updated() {
+    const g = this.grab
+    if (g && (g.body !== this.selected || g.start.orreryEnabled !== this.source.orreryEnabled)) this.release()
   }
   override disconnectedCallback() {
     this.release()
@@ -180,16 +215,11 @@ export class OrreryCompass extends LitElement {
   protected override render() {
     const s = this.settings
     const seconds = this.readTime?.() ?? 0
-    const frame = s.orreryEnabled ? orreryAt(s,seconds) : undefined
-    const f = frame ?? manualSky(s,seconds)
-    const extra = [
-      ...(s.sunBPower ? [{...companionAt(s,'B',frame), label:'Sun B', color:'#ff9e60'}] : []),
-      ...(s.sunCPower ? [{...companionAt(s,'C',frame), label:'Sun C', color:'#adcaff'}] : []),
-      ...(s.lunarRadius ? [{...greatMoonAt(s,frame), label:'Great moon', color:'#ffcded'}] : []),
-    ]
-    const hint = frame ? compassHint : 'Drag the rim to turn the selected body. Shift for fine movement.'
-    const { star, moon, planet, meridian } = f
-    const inactive = (body: typeof star) => !body.radius || body.altitude < -body.radius
+    const { frame: f, bodies, active } = positions(s, seconds, this.selected)
+    const { meridian } = f
+    const rimHint = (s.orreryEnabled ? 'Turn north to rotate the entire sky.' : `Turn ${active.label} around the horizon.`)
+      + ' Drag on the brass rim. Shift for finer movement. Escape cancels.'
+    const [, min, max, step] = controls[this.reference]
     const mode = !s.orreryEnabled
       ? 'Manual'
       : !this.running
@@ -199,21 +229,44 @@ export class OrreryCompass extends LitElement {
           : s.orreryRate < 0
             ? 'Reverse'
             : 'Live'
-    const row = (body: typeof star, label: string, percent: number, color: string) =>
-      html`<tr style=${'--arm:' + color} ?data-low=${inactive(body)}>
-        <th scope="row">${label}</th><td>${signed(body.azimuth)}°</td><td>${signed(body.altitude)}°</td>
-        <td>${body.radius ? (percent * 100).toFixed(1) + '%' : 'Off'}</td>
+    const row = (body: SkyMark) => html`
+      <tr style=${`--arm:${body.color}`} ?data-low=${!!body.status} ?data-active=${active === body}>
+        <th scope="row"><button type="button" data-body=${body.id}
+          aria-label=${`Select ${body.label}`} aria-pressed=${active === body} @keydown=${this.key}
+          data-tip=${body.label + ' · ' + (body.status || hint(s, body.id))}
+          @click=${() => this.select(body.id)}>${body.name}</button></th>
+        <td>${signed(body.azimuth)}°</td><td>${signed(body.altitude)}°</td>
+        <td>${body.status ? body.status === 'Below horizon' ? 'Below' : body.status.endsWith('off') ? 'Off' : body.status
+          : (body.light * 100).toFixed(1) + '%'}</td>
       </tr>`
+    const marker = (body: SkyMark) => {
+      const { id, label, handle, status } = body
+      const left = 100 * (174 + handle.x) / 348, top = 100 * (173 + handle.y) / 348
+      const help = (status ? status + '. ' : '') + hint(s, id)
+      return html`<button type="button" class="marker" data-body=${id}
+        style=${`--arm:${body.color};left:${left}%;top:${top}%`} aria-pressed=${active === body}
+        aria-label=${`Move ${label}`} aria-description=${help} data-tip=${`${label} · ${help}`}
+        @pointerdown=${(e: PointerEvent) => this.start(e, 'hand', id)}
+        @click=${() => this.select(id)}></button>`
+    }
+    const direction = active.status || (s.orreryEnabled && active.id === 'sun' ? 'Drag along year'
+      : s.orreryEnabled && active.id === 'planet' && s.orrerySolar ? 'Solar orbit'
+        : 'Inward to raise')
     return html`
-      <div class="meter"><b>${mode}</b><span>Day ${f.day.toFixed(3)}</span>
-        <span>${s.hardFloor ? 'Hard floor' : 'Tide ' + signed(f.tide * 100) + ' cm'}</span></div>
-      <div class="wheel">
-        <svg viewBox="-173 -173 346 346" aria-hidden="true">
+      <div class="meter"><b>${mode}</b>
+        ${s.orreryEnabled ? html`<span>Day ${f.day.toFixed(3)}</span>
+          <span>${s.hardFloor ? 'Hard floor' : 'Tide ' + signed(f.tide * 100) + ' cm'}</span>`
+          : html`<span>${active.name} · ${signed(active.azimuth)}°</span>`}
+      </div>
+      <div class="wheel" @pointermove=${this.move} @pointerup=${this.release}
+        @lostpointercapture=${this.release} @pointercancel=${this.cancel} @keydown=${this.key}>
+        <svg viewBox="-174 -173 348 348" preserveAspectRatio="none" aria-hidden="true">
           ${plate}
-          <g transform=${rotate(frame ? s.orreryBearing : 0)}>
-            <path d="M0 -167L-6 -151L0 -154L6 -151Z" fill="#8fe8dc" stroke="#142c28"/>
+          <g transform=${rotate(s.orreryEnabled ? s.orreryBearing : active.azimuth)}>
+            <path d="M0 -154L-6 -139L0 -142L6 -139Z" fill="#93fff1" stroke="#092222" stroke-width="1.6"/>
           </g>
           <g transform=${rotate(meridian)}>
+            <path d=${driver} fill="#0009" transform="translate(2 2)"/>
             <path d=${driver} fill="url(#brass)" stroke="#412a17" stroke-width=".9"/>
             <circle r="34" fill="#58381e" stroke="#f8da9a" stroke-width=".65"/>
             <path d=${radial} stroke="#d8a459" stroke-width="3"/>
@@ -221,39 +274,41 @@ export class OrreryCompass extends LitElement {
           </g>
           ${[0, 90, 180, 270].map(
             (a) => svg`<g transform=${'translate(' + point(52, a) + ') ' + rotate(11.25 - 3 * meridian)}>
+            <path d=${pinion} fill="#05110f" transform="translate(1 1)"/>
             <path d=${pinion} fill="url(#bronze)" stroke="#58331c" stroke-width=".6"/>
             <path d=${pips} stroke="#58331c" stroke-width="2.4"/>
             <circle r="3.2" fill="url(#pin)" stroke="#563624"/>
           </g>`,
           )}
-          ${hand(star.azimuth, 122, '#ffcb6a', inactive(star), 'star')}
-          ${hand(planet.azimuth, 81, '#75e4cc', inactive(planet), 'planet')}
-          ${hand(moon.azimuth, 102, '#ecf0fa', inactive(moon), 'moon')}
-          ${extra.map((body,index)=>hand(body.azimuth,49+index*17,body.color,inactive(body),body.label==='Great moon'?'moon':'star'))}
+          ${bodies.map(body => hand(body, active === body))}
+          ${bodies.map(body => symbol(body, active === body))}
           ${moonFace(f)}
         </svg>
-        <input type="range" min="-180" max="180" step=".1" .value=${String(this.bearing)}
-          aria-label="Turn sky compass" aria-valuetext=${this.bearing.toFixed(1) + (frame ? '° north bearing' : '° azimuth')}
-          data-tip=${hint} aria-description=${hint}
+        <input type="range" min=${min} max=${max} step=${step} .value=${String(this.bearing)}
+          aria-label="Turn sky compass" aria-valuetext=${this.bearing.toFixed(1) + (s.orreryEnabled ? '° north bearing' : `° ${active.name} azimuth`)}
+          data-tip=${rimHint} aria-description=${rimHint}
           @input=${(e: Event) => this.turn((e.currentTarget as HTMLInputElement).valueAsNumber)}
-          @pointerdown=${this.start} @pointermove=${this.move}
-          @lostpointercapture=${this.release} @pointercancel=${this.release}/>
+          @pointerdown=${(e: PointerEvent) => this.start(e, 'rim', active.id)}/>
+        ${repeat(bodies, body => body.id, marker)}
+        <button type="button" class="marker phase" data-body="moon" aria-label="Move Moon from phase disc"
+          data-tip="Moon phase · Drag left or right to turn the Moon, up or down to change its height."
+          @pointerdown=${(e: PointerEvent) => this.start(e, 'phase', 'moon')} @click=${() => this.select('moon')}></button>
+      </div>
+      <div class="subject" style=${`--arm:${active.color}`}>
+        <strong>${active.label}</strong><span>${direction}</span>
       </div>
       <div class="event">${
         f.hidden > 0
           ? 'Solar eclipse ' + (100 * f.hidden).toFixed(1) + '%'
           : f.eclipse > 0
             ? 'Lunar shadow ≈ ' + Math.round(f.eclipse * 100) + '%'
-            : (frame ? 'North ' + signed(s.orreryBearing) + '°' : 'Azimuth ' + signed(this.bearing) + '°')
+            : active.status === 'Radius off' ? 'Raise radius to show the disc'
+              : active.status === 'Light off' ? 'Raise brightness to show the light'
+                : s.orreryEnabled ? 'Rim · North ' + signed(s.orreryBearing) + '°' : 'Drag a body to turn it'
       }</div>
       <table aria-label="Sky positions">
         <thead><tr><th scope="col">Body</th><th scope="col">Azimuth</th><th scope="col">Altitude</th><th scope="col">Lit face</th></tr></thead>
-        <tbody>
-          ${row(star, 'Sun', 1 - f.hidden, '#ffcb6a')}
-          ${moon.radius ? row(moon,'Moon',moon.phase,'#ecf0fa') : ''}
-          ${planet.radius ? row(planet,s.planetType,planet.phase,'#75e4cc') : ''}
-          ${extra.map(body=>row(body,body.label,body.daylight,body.color))}
-        </tbody>
+        <tbody>${repeat(bodies, body => body.id, row)}</tbody>
       </table>
     `
   }

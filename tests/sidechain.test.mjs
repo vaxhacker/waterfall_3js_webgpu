@@ -15,7 +15,8 @@ const { outputFiles } = await build({
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
       export { soundIntoLight } from './src/sim/visualizer-tour'
-      export { modulate, liveSettings, renderSettings } from './src/sim/modulation'
+      export { applyPatch } from './src/sim/recipe'
+      export { modulate, liveSettings, renderSettings, retune, retuneEdit } from './src/sim/modulation'
       export { airState } from './src/sim/environment'
     `,
     resolveDir: process.cwd(),
@@ -40,6 +41,9 @@ const {
   Simulation,
   addChainRoutes,
   airState,
+  applyPatch,
+  retune,
+  retuneEdit,
   chainAdvice,
   chainControls,
   chainDefaults,
@@ -206,6 +210,31 @@ test('frame sampling applies routes before ice and liquid mixing without changin
     assert.deepEqual(copySettings(view), expected)
     assert.deepEqual(base, original)
   }
+})
+
+test('a dial edit anchors feedback and audio automation without baking sampled values into the scene', () => {
+  const routes = { demoMix: 1, audioToneFallsLow: 1, audioMixFallsDry: 17, rateA: 18, depthB: 1 }
+  const base = {
+    ...defaults, demo: 'Tunnel', demoMix: .4, audioToneFallsLow: 2, audioMixFallsDry: -24,
+    rateA: .54, depthA: 23, depthB: 18, routes,
+  }
+  const t = .713, input = .31
+  const saved = structuredClone(base)
+  const sampled = modulate(structuredClone(base), t, input)
+  const patch = { demoScale: 1.72, audioToneFallsLow: -2 }
+  const next = applyPatch(base, patch)
+  const untouched = structuredClone(next)
+  const expected = { ...next, lfoClock: sampled.lfoClock }
+  assert.notEqual(sampled.audioMixFallsDry, base.audioMixFallsDry)
+  assert.notEqual(sampled.demoMix, base.demoMix)
+  assert.deepEqual(retune(base, next, t, input), expected)
+  assert.deepEqual(next, untouched)
+  assert.equal(retuneEdit(base, next, t, input), next)
+  assert.deepEqual(next, expected)
+  assert.deepEqual(base, saved)
+  const used = modulate(next, t + .002, .43)
+  assert.deepEqual(used, modulate(expected, t + .002, .43))
+  assert.deepEqual(next, expected)
 })
 
 test('a live frame preserves every scene field through GPU quality caps, worker transfer and later samples', () => {

@@ -26,8 +26,9 @@ export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K :
 export type Field = SettingKey<number | string | boolean>
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean} }
+  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {} }
   declare rotary: boolean
+  declare idleHint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
@@ -60,7 +61,7 @@ export class FlowSlider extends ParameterRoutes {
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
-    const description = this.sliderHint()
+    const description = this.idleHint ?? this.sliderHint()
     const hint = this.rotary
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
       : description
@@ -73,13 +74,14 @@ export class FlowSlider extends ParameterRoutes {
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
         aria-valuetext=${display}
-        data-tip=${hint}
-        aria-description=${hint}
+        ?disabled=${!!this.idleHint}
+        data-tip=${this.idleHint ?? hint}
+        aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
         @pointerdown=${this.rotary ? (e: PointerEvent) => {
           this.drag ??= new RotaryDrag()
-          this.drag.start(e, value)
+          this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
         } : nothing}
         @pointermove=${this.rotary ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${this.rotary ? () => this.drag?.end() : nothing}
@@ -87,7 +89,7 @@ export class FlowSlider extends ParameterRoutes {
       />`
     return html`<div class="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
-        <precise-value .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -164,6 +166,14 @@ export class FlowSelect extends LitElement {
 }
 customElements.define('flow-select', FlowSelect)
 
+function concealed(frame: HTMLElement) {
+  // A covered window under native CSS blur still contributes its face.
+  // Only the shared glass actually hides the layer (see stage.css).
+  return frame.hidden || frame.hasAttribute('folded') ||
+    (frame.hasAttribute('covered') && !frame.hasAttribute('front') &&
+      !!frame.parentNode?.querySelector('studio-glass[active]'))
+}
+
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
@@ -183,15 +193,17 @@ export abstract class SettingsPanel extends LitElement {
     // Authoring, scene and transport changes still run their normal hooks.
     if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
       const frame = this.parentElement
-      if (frame?.localName === 'studio-window' && (frame.hidden || frame.hasAttribute('folded'))) {
+      if (frame?.localName === 'studio-window' && concealed(frame)) {
         if (!this.wake) {
           this.wake = new MutationObserver(() => {
-            if (frame.hidden || frame.hasAttribute('folded')) return
+            if (concealed(frame)) return
             this.wake?.disconnect()
             this.wake = undefined
             this.requestUpdate()
           })
-          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden'] })
+          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden', 'front', 'covered'] })
+          const glass = frame.parentNode?.querySelector('studio-glass')
+          if (glass) this.wake.observe(glass, { attributes: true, attributeFilter: ['active'] })
         }
         return false
       }
@@ -231,11 +243,12 @@ export abstract class SettingsPanel extends LitElement {
 
   protected get directEdits(): boolean { return false }
 
-  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false) {
+  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string) {
     return html`<flow-slider
       .param=${key}
       .label=${label}
       .rotary=${rotary}
+      .idleHint=${idleHint}
       .direct=${this.directEdits}
       .compact=${rotary || !!this.pins || !!this.compactSliders}
       .mask=${this.settings.routes[key] ?? 0}

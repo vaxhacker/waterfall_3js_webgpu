@@ -31,7 +31,7 @@ import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
 import { chromaKeys, gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
-import { liquidKeys, walkerKeys } from './liquid-programs'
+import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
 import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
@@ -87,7 +87,7 @@ export const instruments = {
   demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
-  fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
+  fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
   brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Drone', voice: 'Brin', keys: Object.keys(brin.controls) },
@@ -121,10 +121,11 @@ export const instruments = {
     group: 'Sound',
     bus: 'Steel',
     voice: 'Steel',
-    keys: Object.keys(steelPan.controls),
+    keys: [...Object.keys(steelPan.controls), 'audioSteelStrike', 'audioSteelNote'],
   },
   sankyoku: {
-    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku', keys: Object.keys(sankyoku.controls),
+    title: 'Sankyoku', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku',
+    keys: [...Object.keys(sankyoku.controls), 'audioSankyokuStrike', 'audioSankyokuString'],
   },
   rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
   tekher: {title:'BAD MATH',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},
@@ -134,7 +135,7 @@ export const instruments = {
     group: 'Sound',
     bus: 'Didgeridoo',
     voice: 'Didgeridoo',
-    keys: Object.keys(didgeridoo.controls),
+    keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
   },
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments
@@ -155,6 +156,10 @@ export const instrumentOn = (bus: Bus) => instrumentsOn(bus)[0]
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (instrumentFor(key) === 'liquid') {
+    const gate = liquidGate(key, s)
+    if (gate) return gate
+  }
   for (const id of channels) {
     if (key === 'division' + id && !s[`sync${id}`])
       return { focus: `sync${id}`, hint: 'Switch on Sync to edit beats per cycle.' }

@@ -82,13 +82,19 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
     ['Key light Circuit mix', 'keyBallast'], ['Rim light Fluorescent response', 'rimBallast'],
     ['World Fluorescent circuits Outage & restart Restart period', 'tubeFaultTime'],
     ['Fluorescent circuits Timing by row Shared phase', 'tubeSync'],
-    ['Celestial light Shadow lift', 'shadowFloor'], ['Light in mist Moving haze', 'lampTexture'],
+    ['Light in mist Moving haze', 'lampTexture'],
     ['Fluid Whitewater Backlit water Forward light bias', 'beamFocus'],
-    ['Render Light & texture Light shafts', 'shafts'], ['Render Lens flare Lamp flare', 'lampFlare'],
-    ['Sun beams', 'shafts'], ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'],
+    ['Render Lens flare Lamp flare', 'lampFlare'],
   ]) {
     assert.equal(searchSettings(name)[0], key, name)
     assert.deepEqual(searchPaths(key), ['Apps › Beamz'])
+  }
+  for (const [name, key] of [
+    ['Celestial light Shadow lift', 'shadowFloor'], ['Render Light & texture Light shafts', 'shafts'],
+    ['Sun beams', 'shafts'], ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'],
+  ]) {
+    assert.equal(searchSettings(name)[0], key, name)
+    assert.deepEqual(searchPaths(key), ['Apps › Orrery'])
   }
 })
 

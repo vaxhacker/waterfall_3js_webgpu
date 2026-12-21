@@ -1,5 +1,6 @@
 // Run this group in its own Node process so bundled scenes, geometry and
 // module caches are released before the next suite starts.
+import './window-regions.test.mjs'
 import './spectra.test.mjs'
 import './carrier.test.mjs'
 import './chant.test.mjs'

@@ -3,22 +3,19 @@ import { suns } from './suns'
 import type { Parameter, Settings } from './settings'
 
 const picture = [
-  'backdrop', 'sky', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyYaw', 'skyRise', 'skyDrift',
-  'sunlight', 'sun', 'elevation', 'sunRadius', 'sunHalo', 'aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds',
+  'backdrop', 'skyPower', 'skyContrast', 'skySaturation', 'skyBlur', 'skyYaw', 'skyRise', 'skyDrift',
+  'aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds',
 ] as const
+const solar = ['sky', 'sunlight', 'sun', 'elevation', 'sunRadius', 'sunHalo'] as const
 const optics = ['sundogs', 'halo', 'pillar', 'outerArc', 'haloRadius', 'haloWidth', 'dispersion', 'parhelion'] as const
 const galaxy = ['stars', 'galaxyGain', 'galaxyTilt', 'nebula', 'eclipse'] as const
 const digital = Object.keys(terminal.controls) as (keyof typeof terminal.controls)[]
 const companions = Object.keys(suns.controls) as (keyof typeof suns.controls)[]
 
-const skyFields = [
-  ...picture, ...optics, ...galaxy, ...digital, ...companions,
-] as const satisfies readonly (keyof Settings)[]
+export const skyboxKeys = [...picture, ...galaxy, ...digital] as const satisfies readonly (keyof Settings)[]
+export const solarKeys = [...solar, ...optics] as const satisfies readonly (keyof Settings)[]
+const skyFields = [...skyboxKeys, ...solarKeys, ...companions] as const
 export type SkyboxKey = typeof skyFields[number]
-// The panorama and search can resolve solar gestures. Only the Orrery
-// presents solar controls, so every setting has a single home.
-const solarFields = new Set<SkyboxKey>(['sunlight','sun','elevation','sunRadius','sunHalo',...companions])
-export const skyboxKeys = skyFields.filter(key => !solarFields.has(key))
 const keys = new Set<string>(skyFields)
 const owns = (key: string): key is SkyboxKey => keys.has(key)
 
@@ -48,7 +45,7 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
   }
   if (!s.sunlight) {
     if (key === 'sunHalo' || key === 'sunRadius' || key === 'sun' || key === 'elevation')
-      return { focus: 'sunlight', hint: 'Raise Intensity to light the primary sun.' }
+      return { focus: 'sunlight', hint: 'Raise Sunlight to light the primary sun.' }
     if (!(s.sunBPower * s.sunBSpill || s.sunCPower * s.sunCSpill) && (optics as readonly string[]).includes(key))
       return { focus: 'sunlight', hint: 'Ice optics need sunlight from at least one sun.' }
   }
@@ -115,11 +112,12 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
   return { focus: key }
 }
 
-type SkyScene = Pick<Settings, typeof picture[number]> & Partial<Pick<Settings, SkyboxKey>>
+type SkyScene = Pick<Settings, typeof picture[number]> & Partial<Pick<Settings, typeof skyboxKeys[number]>>
+type SunScene = Pick<Settings, typeof solar[number]>
 
-// Sky programs leave ice optics, extra suns, the camera and audio alone.
-// A night or digital program includes its own active sky generator.
-function sky(backdrop: Settings['backdrop'], light: Settings['sky'], patch: Partial<SkyScene>): SkyScene {
+// Keep the original picture and matching lighting recipe together at authoring
+// time. Each editor gets just its own part, including for preset matching.
+function sky(backdrop: Settings['backdrop'], light: Settings['sky'], patch: Partial<SkyScene & SunScene>): SkyScene & SunScene {
   return {
     backdrop, sky: light,
     sun: -20, elevation: 30, sunlight: 1, sunRadius: 1, sunHalo: 1,
@@ -129,7 +127,7 @@ function sky(backdrop: Settings['backdrop'], light: Settings['sky'], patch: Part
   }
 }
 
-export const skyboxPrograms = {
+const looks = {
   'First light': sky('Spruit sunrise', 'Sunset', {
     sun: -36, elevation: 8, sunlight: 0.71, skyPower: 0.85, skyYaw: 76, skyRise: 0.02,
     aerialHaze: 0.68, hazeHue: 17, hazeAltitude: 8, hazeClouds: 1.12,
@@ -193,6 +191,13 @@ export const skyboxPrograms = {
     sun: -73, elevation: 21, sunlight: .6, sunHalo: .2, skyDrift: -.4, skyPower: .84,
     aerialHaze: .23, hazeHue: 18, hazeClouds: .16, hazeAltitude: 7,
   }),
+}
+
+export const skyboxPrograms: Record<string, SkyScene> = {}
+export const sunlightPrograms: Record<string, SunScene> = {}
+for (const [name, { sky, sunlight, sun, elevation, sunRadius, sunHalo, ...background }] of Object.entries(looks)) {
+  skyboxPrograms[name] = background
+  sunlightPrograms[name] = { sky, sunlight, sun, elevation, sunRadius, sunHalo }
 }
 
 export const icePrograms = {

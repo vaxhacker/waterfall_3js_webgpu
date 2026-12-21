@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
+import { isTrigger, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit, type Field } from './fields'
 import { consumers, signalName } from './input-routing'
@@ -57,7 +57,11 @@ export class SensorStudio extends RouteEditor {
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('owner') || !this.hasUpdated) {
-      const routed = consumers(this.base, true).targets[0]
+      const links = consumers(this.base, true).targets
+      // On a fresh score, lead with a note trigger or the first sound
+      // mapping. Do not switch away from a chosen lane on later hits.
+      const sound = links.filter(key => key.startsWith('audio'))
+      const routed = sound.find(key => isTrigger(this.base.chainLanes[key] ?? 0)) ?? sound[0] ?? links[0]
       this.lane = (routed && this.base.chainLanes[routed] || 4) as SceneLane
     }
   }
@@ -92,7 +96,7 @@ export class SensorStudio extends RouteEditor {
     const water = mode === 'Water'
     const busy = !!c?.pending || !!c?.test
     const connected = c?.mode && !water
-    const label = water ? (this.settings.senseFalls ? 'Waterfall' : 'Water impacts') : c?.label || 'No input'
+    const label = water ? (this.settings.senseFalls ? 'Waterfall' : 'Water impacts') : c?.label || 'Shared input off'
     const button = water ? 'Disconnect Water' : connected ? `Replace ${c.mode} with Water` : 'Connect Water'
     const warning = connected ? `Switching to Water disconnects ${mode} input${shared ? ' and redirects ' + count : ''}. Scene sensors stay live.` : ''
     const tip = busy ? 'Finish the test or request in Input first.' : water
@@ -103,6 +107,7 @@ export class SensorStudio extends RouteEditor {
         <path d="M1 24h6l7-20 8 20 5-13 5 13 8-20 7 20h4"></path>
         <path d="M1 16h6m40 0h4M1 8h4m42 0h4"></path>
       </svg>Sens<b>0</b>R</div>
+      <div class="field-name">Field monitor</div>
       <div class="connection">
         <button class="link" aria-description="Open Input. Keep all sources and connections."
           @click=${() => emit(this, 'open-input', null)}>Input ↗</button>
@@ -119,10 +124,12 @@ export class SensorStudio extends RouteEditor {
     ${busy || connected ? html`<div class="warning">${tip}</div>` : nothing}`
   }
   private signals() {
-    return html`<div class="follow">
+    return html`<h3>Level <span>Follow scene activity</span></h3>
+    <div class="follow">
       ${this.dial('sceneGain', 'Scene trim')}${this.dial('sceneDepth', 'Scene depth')}
       ${this.dial('sceneAttack', 'Follower attack')}${this.dial('sceneRelease', 'Follower release')}
     </div>
+    <h3 class="trigger-heading">Trigger <span>Fire once per event</span></h3>
     <div class="pulse">
       ${this.dial('sceneThreshold', 'Scene threshold')}${this.dial('sceneCooldown', 'Retrigger delay')}${this.dial('sceneDecay', 'Trigger decay')}
     </div>`
@@ -170,6 +177,11 @@ export class SensorStudio extends RouteEditor {
       <input-targets sensor .origin=${origin} .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}
         @target-page=${(e: CustomEvent<boolean>) => { this.detail = e.detail }}></input-targets>
+      ${!this.detail && !scene.targets.length && !water ? html`<div class="legend">
+        <b>Link a sensor</b>
+        Pick a source, choose Level or Trigger and map it to a control.
+        <span>Scene sensors work with shared input off.</span>
+      </div>` : nothing}
       ${!this.detail ? html`${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
           ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
         <music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>` : nothing}

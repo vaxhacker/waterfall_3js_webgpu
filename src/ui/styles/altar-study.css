@@ -6,9 +6,9 @@
   position: relative;
   overflow: clip;
   background:
-    linear-gradient(90deg, #080c18bb, #0b182000 24% 76%, #080c18bb),
+    linear-gradient(#0c0919, transparent 10% 84%, #0c0919),
     repeating-linear-gradient(113deg, #ffffff04 1px, #0000 1.5px 3px),
-    radial-gradient(ellipse at 49% 32%, #645050, #292836 53%, #0a0d18 83%);
+    radial-gradient(ellipse at 50% 39%, #93526c, #4a2b50 36%, #18122c 67%, #0c0919 84%);
 }
 :host([sample]) {
   height: auto;
@@ -38,40 +38,27 @@ figure:focus-visible {
   max-height: 100%;
   aspect-ratio: 504 / 456;
 }
-.dial,
-.dial::after,
-.dial::before {
+.heavens, .sight {
   position: absolute;
-  inset: 3% 8% auto;
+  inset: 0 5.5% auto;
+  width: 89%;
   aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #d19b55a6;
-  outline: 1px solid #a5855270;
-  outline-offset: 5px;
+  filter: drop-shadow(0 2px 0 #1c101d);
 }
-.dial {
-  background: radial-gradient(circle at 50% 27%, #ffd89022, #8255430d, #100f1a05);
-}
-.dial::before {
+.sight::before {
   content: '';
-  inset: 2%;
-  border-color: #e3b36894;
-  outline: none;
-  background:
-    repeating-conic-gradient(#fbb860b8 0deg .8deg, transparent .9deg 15deg),
-    repeating-conic-gradient(#ffc27e70 0deg .3deg, transparent .4deg 3deg);
-  mask-image: radial-gradient(circle, transparent 66%, #000 66.3%);
-}
-.dial::after {
-  content: '';
-  inset: 11%;
-  border-color: #d5a66640;
-  outline-offset: 19px;
-  outline-color: #af8a573b;
+  position: absolute;
+  left: 47%;
+  width: 6%;
+  height: 9%;
+  transform: rotate(var(--angle));
+  transform-origin: 50% calc(50 / 9 * 100%);
+  background: linear-gradient(90deg, #b66e27, #fff6c7 50%, #d39145 51%, #f5d39e);
+  clip-path: polygon(0 8%,50% 0,100% 8%,50% 100%);
 }
 .mist {
   position: absolute;
-  inset: 74% -125% -16%;
+  inset: 69% 0 0;
   background:
     repeating-linear-gradient(176deg, #84abc712 1%, #2930481c 2%, #80594500 4%),
     radial-gradient(ellipse at 50% 19%, #060813, #1c1c2b 44%, #0c0e1a);

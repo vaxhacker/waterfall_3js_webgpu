@@ -3,7 +3,6 @@ import { fieldRecordings, fieldRegion } from '../sim/field-design'
 import type { FieldReader } from '../sim/field-monitor'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
-import { capsules } from './field-capsules'
 import './field-screen'
 import styles from './styles/field-recorder.css'
 
@@ -51,24 +50,30 @@ export class FieldRecorder extends InstrumentPanel {
     const block = this.status()
     const cut = fieldRegion(s)
     return html`<div class="case">
-      <div class="mount" aria-hidden="true">${capsules}</div>
       <header>
         <h2>
-          <svg viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true">
-            <path d="M2 12v8m6-13v18m6-23v28m6-21v14m6-18v22m6-16v10"/>
+          <svg viewBox="0 0 45 26" fill="none" aria-hidden="true">
+            <path d="M0 22H45" stroke="#2a241e" stroke-width="3"/>
+            <path d="M4 13H41" stroke="#c54916" stroke-width="12"/>
+            <circle cx="12" cy="11" r="11" fill="#c54916"/>
+            <circle cx="33" cy="11" r="11" fill="#c54916"/>
+            <path d="M12 11H33" stroke="#2c231d" stroke-width="4.5"/>
+            <circle cx="12" cy="11" r="5.6" fill="#f6eedc"/><circle cx="33" cy="11" r="5.6" fill="#f6eedc"/>
           </svg>
           Field recorder
         </h2>
+        <small>Stereo</small>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>
-      <div class="pick">${this.indexed('audioFieldTake', 'Recording', titles)}</div>
       <field-screen .readField=${this.running ? this.readField : undefined}
-        .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}></field-screen>
-      <div class="gain">${this.dial('audioField', 'Field level')}</div>
+        .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
+        <div class="gain" slot="gain">${this.dial('audioField', 'Field level')}</div>
+        <div class="pick" slot="pick">${this.indexed('audioFieldTake', 'Recording', titles)}</div>
+      </field-screen>
       <footer>
         <details>
           <summary data-tip="Adjust loop points and fades precisely or drag the handles on the display. Double-click a dial to restore its default.">
-            Loop &amp; fades <span class="cut">${cut.start}–${cut.end}%</span>
+            Loop &amp; fades
             <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
           </summary>
           <div class="trim" @tune=${this.limit}>

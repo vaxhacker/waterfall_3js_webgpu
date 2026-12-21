@@ -4,7 +4,6 @@
   --index: #ee8b43;
   --aqua: #ffe7ac;
   --accent: #b3ecc7;
-  --feed-height: clamp(27px, 1.8dvh + 13px, 34px);
   --fader-length: clamp(77px, 17dvh - 56px, 158px);
   --gap: 3px;
 
@@ -13,10 +12,7 @@
   container-type: inline-size;
   grid-template:
     "name" 25px
-    "power" 25px
-    "tone" auto
-    "sends" calc(3 * var(--feed-height))
-    "status" 15px
+    "status" 26px
     "level" auto
     "switches" 26px
     "number" 14px / minmax(0, 1fr);
@@ -81,6 +77,14 @@
 .owner[aria-pressed=false]:hover { color: black; background: #fff3d8; }
 .owner[aria-pressed=true]:hover { color: #211307; background: #ffbf79; }
 .head { grid-area: power; display: grid; align-items: center; min-width: 0; }
+:host(:not([horizontal])) .head { grid-area: status; }
+:host(:not([horizontal])) .status {
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  line-height: 12px;
+  overflow-wrap: anywhere;
+}
 .return, strong {
   font: bold 12px/1 Arial, sans-serif;
   text-transform: uppercase;
@@ -96,15 +100,6 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
   grid-auto-rows: var(--feed-height);
 }
 :host([track=Master]) .feeds { grid-auto-rows: auto; align-self: center; }
-:host([track=TapeA]) .feeds::after, :host([track=TapeB]) .feeds::after {
-  content: "";
-  grid-row: span 2;
-  place-self: center;
-  width: 70%;
-  height: 30px;
-  border-radius: 2px;
-  background: repeating-linear-gradient(#141517, #191918 2px, #ffffff21 3px, transparent 4px 6px);
-}
 .status {
   grid-area: status;
   width: 100%;
@@ -151,7 +146,7 @@ strong, .gates { grid-area: switches; }
   :host { --gap: 2px; }
 }
 @media (790px <= height <= 850px) and (min-width: 740px) {
-  :host { --gap: 1px; --feed-height: 25px; padding-top: 3px; }
+  :host { --gap: 1px; padding-top: 3px; }
 }
 @media (forced-colors: active) {
   :host([selected]) { outline: 2px solid Highlight; outline-offset: -2px; }

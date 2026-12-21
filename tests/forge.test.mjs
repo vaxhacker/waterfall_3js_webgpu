@@ -111,18 +111,23 @@ test('the forge is a public workshop recipe with live, routable controls', () =>
 test('each forge gesture moves its own controls over a complete controller sweep', () => {
   const rack = macros(s)
   const used = new Set()
-  for (const { label, targets } of rack) {
+  assert.equal(rack.filter(slot => slot.section !== 'Music').length, 8)
+  for (const { label, targets, section } of rack) {
     const visual = targets.filter(({ key }) => !key.startsWith('audio'))
     for (const { key } of targets) {
       assert.ok(!used.has(key), key)
       used.add(key)
     }
+    const music = section === 'Music'
+    if (music) assert.equal(visual.length, 0)
+    const assigned = music ? targets : visual
     for (const end of [0, 100]) {
-      assert.ok(visual.filter((t) => targetValue(t, end) !== s[t.key]).length >= 2, label)
+      assert.ok(assigned.filter((t) => targetValue(t, end) !== s[t.key]).length >= 2, label)
     }
     const values = new Set()
-    for (let i = 0; i < 128; i++) values.add(visual.map((t) => targetValue(t, (i * 100) / 127)).join('/'))
-    assert.equal(values.size, 128, label)
+    for (let i = 0; i < 128; i++) values.add(assigned.map((t) => targetValue(t, (i * 100) / 127)).join('/'))
+    if (music) assert.ok(values.size >= 16, label)
+    else assert.equal(values.size, 128, label)
   }
   for (const key of Object.keys(forgeDials)) assert.ok(used.has(key), key)
   const targets = (settings) => macros(settings).flatMap((slot) => slot.targets.map((t) => t.key))

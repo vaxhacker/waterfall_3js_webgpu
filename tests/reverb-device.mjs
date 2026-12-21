@@ -75,7 +75,10 @@ export async function checkReverbDevice(page) {
     // Every preset is a single scoped write. A scene program keeps both
     // the impulse and modulation rate from the last impulse program.
     const programs = await preset.locator('optgroup option').allTextContents()
-    assert.equal(programs.length, 17)
+    assert.equal(programs.length, 18)
+    const digital = 'optgroup[label="1980s digital"] option'
+    assert.deepEqual(await preset.locator(digital).allTextContents(), ['’80s kit', 'Reverse hit', 'Stepped bloom', 'Neon hall'])
+    assert.equal(await room.locator(digital).count(), 4)
     for (const name of programs) {
       const before = [await read('audioRoom'), await read('audioWanderRate')]
       await load(name)
@@ -89,6 +92,10 @@ export async function checkReverbDevice(page) {
       assert.deepEqual(await read('routes'), { audioTail: 4 })
     }
 
+    await load('Stepped bloom')
+    assert.equal(await room.inputValue(), '13')
+    assert.equal(await host.locator('.family[data-active]').count(), 1)
+    assert.match(await scope.locator('header').innerText(), /1.15 s/)
     await load('’80s kit')
     await host.screenshot({ path: '.cache/reverb-return.png' })
     assert.equal(await room.inputValue(), '11')

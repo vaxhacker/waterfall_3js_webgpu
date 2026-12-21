@@ -34,7 +34,7 @@ const iceKeys = ['halo', 'sundogs', 'haloRadius', 'haloWidth', 'dispersion', 'pi
 const galaxyKeys = ['galaxyGain', 'galaxyTilt', 'nebula', 'eclipse', 'stars']
 const digitalKeys = Object.keys(m.terminal.controls)
 const companionKeys = Object.keys(m.suns.controls)
-const skyKeys = [...imageKeys, ...sunKeys, ...airKeys]
+const skyKeys = [...imageKeys, ...airKeys]
 
 test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings and unrelated sky banks', () => {
   const base = {
@@ -43,6 +43,7 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
   }
   for (const [recipes, expected, initial] of [
     [m.skyboxPrograms, [...skyKeys, ...galaxyKeys, ...digitalKeys], {}],
+    [m.sunlightPrograms, sunKeys, {}],
     [m.icePrograms, iceKeys, {}],
     [m.airPrograms, airKeys, {}],
     [m.sunRecipes, companionKeys, m.suns.defaults],
@@ -53,7 +54,9 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
       assert.ok(Object.keys(patch).length, name)
       if (recipes === m.skyboxPrograms) {
         assert.ok(skyKeys.every(key => Object.hasOwn(patch, key)), name)
-        assert.ok(m.horizons.includes(patch.backdrop) && m.skies.includes(patch.sky), name)
+        assert.ok(m.horizons.includes(patch.backdrop), name)
+        assert.ok(m.skies.includes(m.sunlightPrograms[name].sky), name)
+        assert.ok(sunKeys.every(key => !(key in patch)), name)
       }
       let manual = base
       for (const [key, value] of Object.entries(patch)) {
@@ -70,8 +73,8 @@ test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings an
 
 test('Skybox search has one owner per control and preserves existing World keywords', () => {
   const app = 'Apps › SKYYB0X1000'
-  const keys = [...imageKeys, 'sky', ...airKeys, ...iceKeys, ...galaxyKeys, ...digitalKeys]
-  for (const key of [...sunKeys.slice(1), ...companionKeys])
+  const keys = [...imageKeys, ...airKeys, ...galaxyKeys, ...digitalKeys]
+  for (const key of [...sunKeys, ...iceKeys, ...companionKeys])
     assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)),['orrery'], key)
   assert.deepEqual([...m.skyboxKeys].sort(), keys.sort())
   for (const key of m.skyboxKeys) {

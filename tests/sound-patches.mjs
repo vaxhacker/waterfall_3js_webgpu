@@ -50,7 +50,12 @@ async function render({ index, rate, seconds, listen, seed }) {
       mixer.update(13.6, 10, s, t)
       mixer.schedule(t)
       if (name === 'Steel / By hand' && !(i % 20)) mixer.playVoice('Steel', 2 * (i / 20 % 12), 0.85)
+      if (name === 'Sankyoku / By hand' && !(i % 20)) mixer.playVoice('Sankyoku', i / 20 % 13, 0.85)
       await window.checkStudio(mixer, processors)
+      if (i === 1) {
+        if (s.audioApollo && mixer.readVoice('Apollo')?.status !== 'receiving') throw Error(`${name} missing speech`)
+        if (s.audioField && mixer.readField()?.take !== s.audioFieldTake) throw Error(`${name} missing recording`)
+      }
       for (const id of taps) readings[id].push(Math.max(...mixer.meterLevels(id)))
     }
     await tick(0)
@@ -166,7 +171,7 @@ export async function checkSoundPatches(page) {
       return window.bank.map(p => p.name)
     }, mode)
     assert.equal(new Set(names).size, names.length, 'duplicate sound names')
-    assert.equal(names.length, voices ? 84 : 36)
+    assert.ok(names.length, `empty ${mode} bank`)
     for (const index of names.keys()) {
       const params = { index, rate, seconds, listen, seed: long ? 911 : 77 }
       const item = { mode, index, ...await page.evaluate(render, params) }

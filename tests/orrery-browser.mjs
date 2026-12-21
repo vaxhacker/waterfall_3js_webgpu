@@ -24,7 +24,11 @@ export async function checkOrreryBrowser(page) {
   await shell.screenshot({ path: '.cache/orrery-window.png' })
   assert.equal(await shell.getAttribute('front'), '')
   const inspector = root.locator('flow-inspector')
-  for (const target of ['.moon','.planet','[data-body="B"]','[data-body="C"]','[data-body="lunar"]']) {
+  for (const [tab,target] of [
+    ['Moon', '.moon'], ['Planet','.planet'], ['Clouds & rings','.rings'],
+    ['Extra suns','[data-body="B"]'], ['Extra suns','[data-body="C"]'], ['Great moon','[data-body="lunar"]'],
+  ]) {
+    await app.getByRole('tab', { name: tab, exact: true }).click()
     await app.locator(target).first().waitFor({state:'visible'})
   }
   assert.deepEqual(await state(), initial)
@@ -55,5 +59,5 @@ export async function checkOrreryBrowser(page) {
   await shell.getByRole('button', { name: 'Close Orrery' }).click()
   await shell.waitFor({ state: 'detached' })
   assert.deepEqual(await state(), changed)
-  console.log('Orrery navigation, five return links, search focus, instant program and close passed')
+  console.log('Orrery navigation, celestial views, search focus, instant program and close passed')
 }

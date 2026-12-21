@@ -1,9 +1,10 @@
 import { stationWidth } from '../sim/channel'
 import { dyeRamp } from '../sim/dye'
 import { DyeFlow, type DyePoint } from '../sim/dye-flow'
-import { LIP } from '../sim/nappe'
+import { fallTime, LIP } from '../sim/nappe'
 import { draftFrame, type Settings } from '../sim/settings'
 import { clamp, MotionPad, tenth } from './motion-pad'
+import styles from './styles/dye-print.css'
 
 function source(station: number, across: number) {
   return { dyeStation: tenth(clamp(station, 0, 100)), dyeAcross: tenth(clamp(across, -50, 50)) }
@@ -11,13 +12,14 @@ function source(station: number, across: number) {
 
 const bounds = (w: number, h: number) => {
   const lip = .48 * w, foot = .65 * w
-  const mid = h / 2 - 2, span = h - 77
+  const mid = h / 2 + 5, span = h - 98
   return { lip, foot, mid, span, reach: lip - 16 }
 }
 
 /** A flattened material map. Source and jet use the simulator's fractional
  * channel width. The pool is a plan view in metres with its own scale. */
 class DyePrint extends MotionPad {
+  static override styles = [...super.styles, styles]
   static override properties = {
     dye: { attribute: false },
     running: { type: Boolean },
@@ -70,11 +72,11 @@ class DyePrint extends MotionPad {
     this.readout(`${state} · ${s.dyeStation.toFixed(1)}% up · ${s.dyeAcross.toFixed(1)}% across`)
     const paper = s.dyePaper / 100
     const ramp = dyeRamp(s)
-    const ink = paper > .55 ? '#123547' : '#eff8fb'
+    const ink = paper > .42 ? '#082b42' : '#e0fbff'
     const background = c.createLinearGradient(0, 0, w, h)
-    background.addColorStop(0, '#051322')
-    background.addColorStop(.47, '#063f51')
-    background.addColorStop(.68, '#163846')
+    background.addColorStop(0, '#03111d')
+    background.addColorStop(.47, '#064455')
+    background.addColorStop(.68, '#0d213d')
     background.addColorStop(1, '#092139')
     c.fillStyle = background
     c.fillRect(0, 0, w, h)
@@ -83,10 +85,10 @@ class DyePrint extends MotionPad {
       c.fillRect(0, 0, w, h)
     }
     c.strokeStyle = ink
-    c.lineWidth = .6
+    c.lineWidth = .85
     // Fine parallel registration lines are fixed to the material map.
     for (let i = -17; i <= 17; i++) {
-      c.globalAlpha = i % 10 === 0 ? .48 : .12
+      c.globalAlpha = i % 10 === 0 ? .45 : i % 5 === 0 ? .2 : .09
       const y = mid + i * span / 20
       const dy = (i < 0 ? -1 : 1) * Math.min(Math.abs(i) * 1.8, 14)
       c.beginPath()
@@ -95,25 +97,54 @@ class DyePrint extends MotionPad {
       c.bezierCurveTo(foot, y, foot + 7, y + dy, w, y + dy * 2.5)
       c.stroke()
     }
-    c.globalAlpha = .23
+    c.globalAlpha = .4
     c.fillStyle = ink
     for (const x of [lip, foot]) c.fillRect(x, 0, 1, h)
     c.globalAlpha = 1
-    if (flow) this.print(c, w, h, s, flow, ramp)
-    c.fillStyle = '#021626ad'
-    c.fillRect(0, 0, w, 23)
-    c.fillStyle = '#fffcea'
-    c.font = 'bold 11px ui-monospace, monospace'
+    const unit = Math.min((w - foot) / 9, span / 7)
+    if (flow && s.dyeOpacity) {
+      c.save()
+      c.beginPath()
+      c.rect(0, 41, w, h - 69)
+      c.clip()
+      this.print(c, w, h, s, flow, ramp, unit)
+      c.restore()
+    }
+    // The three plots use different coordinates. The upstream scale
+    // reads source percentage, the jet flight time and the pool metres.
+    c.fillStyle = '#04162b'
+    c.fillRect(0, 0, w, 25)
+    c.fillStyle = '#12334c'
+    c.fillRect(lip, 0, foot - lip, 25)
+    c.fillStyle = '#ffffea'
+    c.font = w < 300 ? 'bold 11px Arial' : 'bold 12px ui-monospace, monospace'
     c.textAlign = 'center'
-    c.fillText('RIVER', lip / 2, 16)
-    c.fillText('FALL', (lip + foot) / 2, 16)
-    c.fillText('POOL', (foot + w) / 2, 16)
-    c.fillText('›', lip, 16)
-    c.fillText('›', foot, 16)
+    c.fillText('RIVER', lip / 2, 17)
+    c.fillText('FALL', (lip + foot) / 2, 17)
+    c.fillText('POOL', (foot + w) / 2, 17)
+    if (w > 300) {
+      c.fillStyle = '#73efd5'
+      c.fillText('→', lip, 17)
+      c.fillText('→', foot, 17)
+    }
+    c.fillStyle = ink
+    c.font = 'bold 11px ui-monospace, monospace'
     for (let i = 0; i <= 10; i++) {
       const x = 16 + reach * i / 10
-      c.fillRect(x, 24, 1, i % 5 ? 3 : 6)
+      c.fillRect(x, 25, 1, i % 5 ? 4 : 8)
+      if (!(i % 5) && (w > 285 || i !== 5)) {
+        c.textAlign = i === 10 ? 'right' : i === 0 ? 'left' : 'center'
+        c.fillText((100 - 10 * i) + '%', x + (i === 0 ? 4 : i === 10 ? -4 : 0), 38)
+      }
     }
+    c.textAlign = 'center'
+    if (w >= 355 && s.fallDirection > 0) c.fillText((fallTime(s) / s.fallDirection).toFixed(1) + ' s', (foot + lip) / 2, 38)
+    const bar = (w + foot) / 2 - unit
+    c.fillRect(bar, 33, unit, 1)
+    c.fillRect(bar, 30, 1, 7)
+    c.fillRect(bar + unit, 30, 1, 7)
+    c.textAlign = 'left'
+    c.fillText('1 m', bar + unit + 6, 38)
     const x = lip - s.dyeStation * reach / 100
     const y = mid + s.dyeAcross * span / 100
     // A fixed reticle marks the selected source. The colored outlet
@@ -122,7 +153,7 @@ class DyePrint extends MotionPad {
     const top = across(-1), bottom = across(1)
     c.setLineDash([4, 3])
     c.strokeStyle = ink
-    c.lineWidth = 1
+    c.lineWidth = 1.5
     c.beginPath()
     c.moveTo(x, mid - span / 2)
     c.lineTo(x, mid + span / 2)
@@ -139,12 +170,12 @@ class DyePrint extends MotionPad {
       c.stroke()
     }
     c.beginPath()
-    c.arc(x, across(flow?.sourceMark ?? 0), 4, 0, Math.PI * 2)
+    c.arc(x, across(flow?.sourceMark ?? 0), 5, 0, Math.PI * 2)
     c.fillStyle = ramp[2]
     c.fill()
     c.stroke()
     c.beginPath()
-    c.arc(x, y, 10, 0, Math.PI * 2)
+    c.arc(x, y, 11, 0, Math.PI * 2)
     c.moveTo(x + 6, y)
     c.lineTo(x + 14, y)
     c.moveTo(x - 6, y)
@@ -160,10 +191,9 @@ class DyePrint extends MotionPad {
     c.strokeStyle = '#ffffe9'
     c.stroke()
   }
-  private print(c: CanvasRenderingContext2D, w: number, h: number, s: Settings, flow: DyeFlow, ramp: ReturnType<typeof dyeRamp>) {
+  private print(c: CanvasRenderingContext2D, w: number, h: number, s: Settings, flow: DyeFlow, ramp: ReturnType<typeof dyeRamp>, poolUnit: number) {
     const { lip, foot, mid, reach, span } = bounds(w, h)
     const width = stationWidth(s, 0)
-    const poolUnit = Math.min((w - foot) / 9, span / 7)
     const position = (p: DyePoint) => {
       if (p.stage === 1) return {
         x: foot + (p.z + 3.5) * poolUnit, y: mid + (p.x + .6) * poolUnit, scale: poolUnit,
@@ -178,19 +208,30 @@ class DyePrint extends MotionPad {
       let prior: DyePoint | undefined
       const strip: Fibre[] = []
       const pigment = ramp[([0, 2, 4] as const)[lane]]
+      const paint = () => {
+        // Pool coordinates are independent of the river and jet. Never
+        // draw an upstream eddy back onto the flight-time scale.
+        const pool = strip[0]?.pool
+        if (pool) {
+          c.save()
+          c.beginPath()
+          c.rect(foot, 0, w - foot, h)
+          c.clip()
+        }
+        layInk(c, strip, pigment, s)
+        if (pool) c.restore()
+        strip.length = 0
+      }
       for (const row of flow.rows) {
         const p = row.points[lane]
         // Break the stroke at impact, feed gaps and badly stretched fibres.
         const joined = prior && row.joined && prior.stage === p.stage &&
           ((p.x - prior.x) * (p.stage === 1 ? 1 : width)) ** 2 + (z(p) - z(prior)) ** 2 < (1.9 + 2 * row.radius) ** 2
-        if (!joined && strip.length) {
-          layInk(c, strip, pigment, s)
-          strip.length = 0
-        }
+        if (!joined && strip.length) paint()
         if (p.stage === 2) { prior = undefined; continue }
         const b = position(p)
-        const r = Math.max(.9, Math.min(span * .24, row.radius * b.scale))
-        const alpha = (1 - Math.exp(-row.dose * 2.48)) * s.dyeOpacity / 100
+        const r = clamp(row.radius * b.scale, 2.25, span * .24)
+        const alpha = (1 - Math.exp(-row.dose * 3.3)) * s.dyeOpacity / 100
         // Use the phase of this parcel. The texture follows the released
         // pigment and stops with Hold, even when the river keeps moving.
         const distance = z(p)
@@ -199,17 +240,17 @@ class DyePrint extends MotionPad {
         const curl = s.dyeStir / 100 * lift
         const angle = phase * 2.5 + row.mark * 5 + lane
         const fold = curl * (.26 * Math.sin(angle) + .1 * Math.cos(2.1 * angle))
-        strip.push({ x: b.x, y: b.y + r * fold, alpha, r, angle, curl })
+        strip.push({ x: b.x, y: b.y + r * fold, alpha, r, angle, curl, pool: p.stage === 1, nx: 0, ny: 1 })
         prior = p
       }
-      if (strip.length) layInk(c, strip, pigment, s)
+      if (strip.length) paint()
     }
     c.restore()
   }
 }
 customElements.define('dye-print', DyePrint)
 
-type Fibre = { x: number; y: number; alpha: number; r: number; angle: number; curl: number }
+type Fibre = { x: number; y: number; alpha: number; r: number; angle: number; curl: number; pool: boolean; nx: number; ny: number }
 
 /** Taper each material line as a continuous strip. Overpainting a round
  * stamp per point would turn a slow current opaque even at low dose. */
@@ -217,15 +258,38 @@ function layInk(c: CanvasRenderingContext2D, strip: Fibre[], color: string, s: S
   const end = strip.length - 1
   const first = strip[0], tip = strip[end]
   if (!first || !tip) return
+  // Give low-contrast pigments a hairline against the chosen paper.
+  const paper = s.dyePaper / 100
+  const rgb = Number.parseInt(color.slice(1), 16)
+  const brightness = ((rgb >> 16) * .21 + ((rgb >> 8) & 255) * .72 + (rgb & 255) * .07) / 255
+  const edge = () => {
+    if (Math.abs(brightness - (.14 + .84 * paper)) > .23) return
+    c.strokeStyle = paper < .48 ? '#d6f2ff' : '#162334'
+    c.lineWidth = 1
+    c.stroke()
+  }
   if (end === 0) {
     c.beginPath()
-    c.arc(tip.x, tip.y, tip.r * .76, 0, 2 * Math.PI)
+    c.arc(tip.x, tip.y, tip.r, 0, 2 * Math.PI)
     c.globalAlpha = tip.alpha
     c.fillStyle = color
     c.fill()
+    edge()
     return
   }
-  const strength = Math.max(first.alpha, tip.alpha, .001)
+  // The pool is a plan view. Offset each fibre along its local normal
+  // so a jet turning across the page keeps its width through the bend.
+  if (first.pool) strip.forEach((f, i) => {
+    const a = strip[i - 1] ?? f, b = strip[i + 1] ?? f
+    const dx = b.x - a.x, dy = b.y - a.y
+    const length = Math.hypot(dx, dy)
+    if (length) {
+      f.nx = dy / length
+      f.ny = -dx / length
+    }
+  })
+  const strength = Math.max(first.alpha, tip.alpha)
+  if (!strength) return
   const veins = s.dyeVeins / 100
   const band = (scale: number, offset: number, alpha: number, tint: string) => {
     c.beginPath()
@@ -234,10 +298,10 @@ function layInk(c: CanvasRenderingContext2D, strip: Fibre[], color: string, s: S
         const f = strip[i]
         if (!f) continue
         const fade = Math.sqrt(clamp(f.alpha / strength, .01, 1))
-        const taper = Math.sin(Math.min(1, (Math.min(i, end - i) + .26) * .34) * Math.PI / 2)
+        const taper = Math.sin(Math.min(1, (Math.min(i, end - i) + .88) * .38) * Math.PI / 2)
         const wave = f.curl * (.13 * Math.sin(1.3 * f.angle + offset * 5) + .09 * Math.cos(.6 * f.angle + offset * 13))
         const edge = (side * scale * (1 + wave) + offset + wave) * taper * fade
-        c.lineTo(f.x + wave * f.r, f.y + edge * f.r)
+        c.lineTo(f.x + (f.nx * edge + wave) * f.r, f.y + f.ny * edge * f.r)
       }
     }
     c.closePath()
@@ -245,14 +309,17 @@ function layInk(c: CanvasRenderingContext2D, strip: Fibre[], color: string, s: S
     c.globalAlpha = strength * alpha
     c.fill()
   }
-  band(1.18, 0, .15 + s.dyeMix / 600, color)
-  band(.82, 0, .43, color)
-  band(.49, 0, .89, color)
-  band(.19, 0, .88, color)
+  // Broad bleed around a saturated centre. Only the diagnostic line
+  // has a visibility floor. The lane positions and parcel radii are live.
+  band(1.62, 0, .18 + s.dyeMix / 550, color)
+  band(1.08, 0, .55, color)
+  edge()
+  band(.73, 0, .86, color)
+  band(.38, 0, .94, color)
   if (veins) {
-    band(.066, -.46, .68 * veins, '#fff5c4')
-    band(.045, -.28, .8 * veins, '#000b1a')
-    band(.061, .12, .95 * veins, '#fffff7')
-    band(.04, .64, .78 * veins, '#ffecd0')
+    band(.09, -.55, .8 * veins, '#fff5c4')
+    band(.07, -.28, .9 * veins, '#000b1a')
+    band(.095, .14, veins, '#fffff7')
+    band(.065, .66, .85 * veins, '#ffecd0')
   }
 }

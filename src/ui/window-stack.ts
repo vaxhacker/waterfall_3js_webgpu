@@ -1,3 +1,6 @@
+import { watchRegions } from './meter-regions'
+import { regionMargins, windowRegions } from './window-regions'
+
 const desks = new WeakMap<ShadowRoot, ReturnType<typeof desk>>()
 
 // A partially exposed panel keeps its full tint, face and live controls.
@@ -5,6 +8,15 @@ const desks = new WeakMap<ShadowRoot, ReturnType<typeof desk>>()
 // A corner overlap or a gap through the middle needs the original region.
 const margins = new WeakMap<Element, string>()
 type Layer = { box: DOMRect; el: HTMLElement }
+type Frost = (boxes: readonly DOMRect[], blur: number, radius: number) => readonly DOMRect[] | undefined
+
+function coverage(el: Element, covered: boolean, margin?: string) {
+  if (el.hasAttribute('covered') === covered && margins.get(el) === margin) return
+  if (margin) margins.set(el, margin)
+  else margins.delete(el)
+  el.toggleAttribute('covered', covered)
+  el.dispatchEvent(new Event('coveragechange'))
+}
 
 function exposed(box: DOMRect, above: Layer[], pad: number) {
   let { top, right, bottom, left } = box
@@ -24,17 +36,22 @@ function exposed(box: DOMRect, above: Layer[], pad: number) {
 function desk(root: ShadowRoot) {
   const windows = new Set<HTMLElement>()
   let frame = 0
+  let frost: Frost | undefined
   function update() {
     frame = 0
     const covered = new Set<HTMLElement>()
     const partial = new Map<HTMLElement, { inset: string; margin: string }>()
-    if (windows.size > 1) {
+    const boxes: DOMRect[] = []
+    let softness = 0, corner = 0
+    if (windows.size > 0 && (windows.size > 1 || frost)) {
       const style = getComputedStyle(root.host)
       const opacity = Number.parseFloat(style.getPropertyValue('--opacity'))
       const blur = Number.parseFloat(style.getPropertyValue('--blur'))
       // Clear and lightly frosted themes deliberately reveal the layers
       // behind them. Keep their separate filters and meters.
-      if (opacity >= 1 || (opacity >= 0.75 && blur >= 16)) {
+      const mask = opacity >= 1 || (opacity >= 0.75 && blur >= 16)
+      const share = !!frost && opacity >= .68 && opacity < 1 && blur >= 8
+      if (mask || share) {
         // Read every bound before writing a single attribute. Within each
         // stacking level the last sibling wins, regardless of opening order.
         const layers = Array.from(root.children)
@@ -44,7 +61,14 @@ function desk(root: ShadowRoot) {
           .sort((a, b) => a.front - b.front)
         const radius = Math.ceil(Number.parseFloat(style.getPropertyValue('--radius')) || 0)
         const width = innerWidth, height = innerHeight
-        for (const [i, { el, box }] of layers.entries()) {
+        if (share) {
+          softness = blur
+          corner = radius
+          for (const { el, box } of layers) {
+            if (!el.hasAttribute('folded')) boxes.push(box)
+          }
+        }
+        if (mask) for (const [i, { el, box }] of layers.entries()) {
           const behind = layers.some(({ box: top }, j) => j > i &&
             top.left <= box.left && top.right >= box.right && top.top <= box.top && top.bottom >= box.bottom)
           if (behind) {
@@ -53,21 +77,33 @@ function desk(root: ShadowRoot) {
           }
           const above = layers.slice(i + 1)
           if (!above.length) continue
-          // Keep an apron for the whole blur kernel and the rounded corners.
+          // Backdrop blur needs an apron. A meter needs only its
+          // visible glass, even if the uncovered edges are disjoint.
           const { top, right, bottom, left } = exposed(box, above, Math.ceil(3 * blur) + radius + 2)
           const area = (right - left) * (bottom - top)
-          if (area <= 0 || area > 0.75 * box.width * box.height) continue
-          const inset = opacity >= 1 ? '' : [top - box.top, box.right - right,
-            box.bottom - bottom, left - box.left].map(d => Math.floor(d) + 'px').join(' ')
-          // Let the browser intersect live meter bounds with the exposed
-          // slice, including scrollable racks and nested shadow roots.
-          const view = exposed(box, above, radius + 1)
-          if (view.right <= view.left || view.bottom <= view.top) continue
-          const margin = [-view.top, view.right - width, view.bottom - height, -view.left]
-            .map(d => Math.ceil(Math.min(d, 0)) + 'px').join(' ')
+          const inset = opacity >= 1 || area <= 0 || area > 0.75 * box.width * box.height ? ''
+            : [top - box.top, box.right - right, box.bottom - bottom, left - box.left]
+              .map(d => Math.floor(d) + 'px').join(' ')
+          const windows = windowRegions(box, above.map(layer => layer.box), radius)
+          if (windows[0] === box) continue
+          const margin = regionMargins(windows, width, height)
+          if (!margin) {
+            covered.add(el)
+            continue
+          }
           partial.set(el, { inset, margin })
         }
       }
+    }
+    const bounds = frost?.(boxes, softness, corner)
+    // The opaque shared scene sample sits above the toolbar. Keep its
+    // meters live on any exposed edge, or when CSS supplies the blur.
+    const glass = root.querySelector('studio-glass')
+    if (glass) {
+      const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+      const openings = bounds && glass.hasAttribute('active') ? windowRegions(viewport, bounds, corner) : [viewport]
+      const margin = openings[0] === viewport ? undefined : regionMargins(openings, innerWidth, innerHeight)
+      coverage(glass, !openings.length, margin)
     }
     for (const el of windows) {
       const edge = partial.get(el)
@@ -76,11 +112,7 @@ function desk(root: ShadowRoot) {
         if (backdrop.hidden !== !edge?.inset) backdrop.hidden = !edge?.inset
         if (backdrop.style.inset !== (edge?.inset ?? '')) backdrop.style.inset = edge?.inset ?? ''
       }
-      if (el.hasAttribute('covered') === covered.has(el) && margins.get(el) === edge?.margin) continue
-      if (edge) margins.set(el, edge.margin)
-      else margins.delete(el)
-      el.toggleAttribute('covered', covered.has(el))
-      el.dispatchEvent(new Event('coveragechange'))
+      coverage(el, covered.has(el), edge?.margin)
     }
   }
   const queue = () => { frame ||= requestAnimationFrame(update) }
@@ -90,13 +122,15 @@ function desk(root: ShadowRoot) {
     resize.disconnect()
     change.disconnect()
     window.removeEventListener('resize', queue)
-    if (windows.size < 2) {
+    if (!windows.size || (windows.size < 2 && !frost)) {
       cancelAnimationFrame(frame)
       update()
-      if (!windows.size) desks.delete(root)
+      if (!windows.size && !frost) desks.delete(root)
       return
     }
     window.addEventListener('resize', queue)
+    const glass = root.querySelector('studio-glass')
+    if (glass) change.observe(glass, { attributes: true, attributeFilter: ['active'] })
     change.observe(root.host, { attributes: true, attributeFilter: ['style'] })
     for (const el of windows) {
       resize.observe(el)
@@ -104,7 +138,15 @@ function desk(root: ShadowRoot) {
     }
     queue()
   }
-  return (el: HTMLElement) => {
+  function glass(listener: Frost) {
+    frost = listener
+    observe()
+    return () => {
+      if (frost === listener) frost = undefined
+      observe()
+    }
+  }
+  function panel(el: HTMLElement) {
     windows.add(el)
     observe()
     return () => {
@@ -114,17 +156,25 @@ function desk(root: ShadowRoot) {
       observe()
     }
   }
+  return { glass, panel }
 }
 
-export function watchStack(el: HTMLElement) {
-  const root = el.parentNode
-  if (!(root instanceof ShadowRoot)) return
+function forDesk(root: ShadowRoot) {
   let register = desks.get(root)
   if (!register) {
     register = desk(root)
     desks.set(root, register)
   }
-  return register(el)
+  return register
+}
+
+export function watchStack(el: HTMLElement) {
+  const root = el.parentNode
+  if (root instanceof ShadowRoot) return forDesk(root).panel(el)
+}
+
+export function watchGlass(root: ShadowRoot, listener: Frost) {
+  return forDesk(root).glass(listener)
 }
 
 // Meter elements often live several shadow roots below their actual panel.
@@ -140,27 +190,25 @@ export function containingWindow(el: Element): Element | null {
 
 // The observer follows scrolling without a layout read on every meter
 // tick. Reconfigure only when the visible slice of this window changes.
-export function watchMeter(host: HTMLElement, change: (visible: boolean) => void) {
-  const panel = containingWindow(host)
-  let observer: IntersectionObserver | undefined
+export function watchMeter(host: HTMLElement, change: (visible: boolean, fraction: number) => void) {
+  const root = host.getRootNode()
+  const panel = containingWindow(host) ??
+    (host.closest('.utilities') && root instanceof ShadowRoot ? root.querySelector('studio-glass') : null)
+  // A toolbar icon also includes its label. Keep the normal cadence even
+  // when the bars alone are exposed.
+  const report = panel?.localName === 'studio-glass' ? (visible: boolean) => change(visible, 1) : change
+  let retire: (() => void) | undefined
   const sync = () => {
-    observer?.disconnect()
+    retire?.()
     if (panel?.hasAttribute('covered')) {
-      observer = undefined
-      change(false)
-      return
-    }
-    const rootMargin = panel && margins.get(panel)
-    observer = new IntersectionObserver((entries, current) => {
-      if (observer === current) change(!!entries.at(-1)?.isIntersecting)
-    }, rootMargin ? { rootMargin } : undefined)
-    observer.observe(host)
+      retire = undefined
+      change(false, 0)
+    } else retire = watchRegions(host, panel ? margins.get(panel) : undefined, report)
   }
   panel?.addEventListener('coveragechange', sync)
   sync()
   return () => {
     panel?.removeEventListener('coveragechange', sync)
-    observer?.disconnect()
-    observer = undefined
+    retire?.()
   }
 }

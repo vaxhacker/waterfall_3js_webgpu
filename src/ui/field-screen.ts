@@ -3,14 +3,18 @@ import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
 import { emit } from './fields'
 import previews from './field-previews.json'
-import type { FieldReader } from '../sim/field-monitor'
+import type { FieldReader, FieldReading } from '../sim/field-monitor'
 import type { MeterReader } from '../sim/mixer'
 import { VisibleMeter } from './visible-meter'
-import './stereo-meter'
+import './field-transport'
+import './field-peaks'
 import styles from './styles/field-screen.css'
 
-const editTip = 'Drag the lower corners to trim the recording. Drag the two upper handles inward to fade each loop. Open Loop & fades for exact values.'
-const dryTip = 'Recording strip after inserts, pan and dry gain. The number holds the loudest peak in either ear. Sends and Master are separate.'
+const editTip = 'Drag lower handles to trim, upper handles to fade. Drag the middle to move the cut. Arrow keys adjust one percent, Shift moves the cut. Escape cancels a drag.'
+const fields = { start: 'audioFieldIn', end: 'audioFieldOut', attack: 'audioFieldAttack', release: 'audioFieldRelease' } as const
+const labels = { start: 'Loop in', end: 'Loop out', attack: 'Fade in', release: 'Fade out' }
+type Handle = keyof FieldRegion
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)))
 
 function preview(file: string) {
   const bins = atob(previews[file as keyof typeof previews])
@@ -44,14 +48,56 @@ class FieldScreen extends LitElement {
   declare region: FieldRegion
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
-  private readonly meter = new VisibleMeter(this, 50, () => !!this.readField)
+  private reading: FieldReading | undefined
+  private readonly meter = new VisibleMeter(this, 50, () => !!this.readField, () => {
+    this.reading = this.readField?.()
+    this.requestUpdate()
+  }, () => { this.reading = undefined })
 
   private drag?: {
     id: number
-    key: keyof FieldRegion
+    key: Handle | 'cut'
     saved: FieldRegion
     box: DOMRect
     shift: number
+  }
+
+  private slide(region: FieldRegion, delta: number) {
+    const offset = clamp(delta, -region.start, 100 - region.end)
+    const start = region.start + offset, end = region.end + offset
+    if (start !== this.region.start || end !== this.region.end)
+      emit(this, 'tune', { audioFieldIn: start, audioFieldOut: end })
+  }
+
+  private bounds(key: Handle) {
+    return key === 'start' ? [0, this.region.end - 1] as const
+      : key === 'end' ? [this.region.start + 1, 100] as const : [0, 50] as const
+  }
+  private adjust(key: Handle, amount: number) {
+    const [lo, hi] = this.bounds(key)
+    const value = clamp(amount, lo, hi)
+    if (value !== this.region[key]) emit(this, 'tune', { [fields[key]]: value })
+  }
+  private cancel() {
+    const gesture = this.drag
+    delete this.drag
+    if (!gesture) return
+    const { key, saved } = gesture
+    if (key === 'cut') this.slide(saved, 0)
+    else this.adjust(key, saved[key])
+  }
+  private key(event: KeyboardEvent, key: Handle) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const step = Number(['ArrowRight', 'ArrowUp'].includes(event.key)) -
+      Number(['ArrowLeft', 'ArrowDown'].includes(event.key))
+    if (event.key === 'Escape' && this.drag) this.cancel()
+    else if (step && event.shiftKey) this.slide(this.region, step)
+    else if (step) this.adjust(key, this.region[key] + step)
+    else if (event.key === 'Home') this.adjust(key, 0)
+    else if (event.key === 'End') this.adjust(key, 100)
+    else return
+    event.stopPropagation()
+    event.preventDefault()
   }
 
   private edit(e: PointerEvent) {
@@ -63,27 +109,36 @@ class FieldScreen extends LitElement {
       const { start, end, attack, release } = this.region
       const x = (e.clientX - box.left) / box.width * 100
       const left = x < (start + end) / 2
-      const fade = e.clientY - box.top < box.height / 2
-      const key = fade ? (left ? 'attack' : 'release') : (left ? 'start' : 'end')
-      const at = fade ? (left ? start + attack * (end-start) / 100 : end - release * (end-start) / 100) :
-        (left ? start : end)
-      const shift = (e.target as Element).classList.contains('handle') ? x - at : 0
+      const y = (e.clientY - box.top) / box.height
+      const direct = (e.target as HTMLElement).dataset.handle as Handle | undefined
+      const shiftCut = x >= start && x <= end && y > .36 && y < .64 && end - start < 100
+      const key = direct ?? (shiftCut ? 'cut' : y < .5 ? (left ? 'attack' : 'release') : (left ? 'start' : 'end'))
+      const at = { attack: start + attack * (end-start) / 100, release: end - release * (end-start) / 100, start, end }
+      const shift = key === 'cut' ? x : direct ? x - at[key] : 0
+      e.preventDefault()
+      const handle = key === 'cut' ? 'start' : key
+      target.querySelector<HTMLElement>(`.${handle}`)?.focus({ preventScroll: true })
       this.drag = { id: e.pointerId, key, saved: this.region, box, shift }
       target.setPointerCapture(e.pointerId)
     }
     if (e.pointerId !== this.drag?.id) return
+    if (e.type === 'pointercancel') return this.cancel()
     const { box, key, saved, shift } = this.drag
     const { start, end } = saved
     const x = 100 * (e.clientX - box.left) / box.width - shift
-    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)))
-    const value = e.type === 'pointercancel' ? saved[key] :
-      key === 'start' ? clamp(x, 0, end - 1) : key === 'end' ? clamp(x, start + 1, 100) :
-        clamp(100 * (key === 'attack' ? x - start : end - x) / (end - start), 0, 50)
-    if (value !== this.region[key]) {
-      const fields = { start: 'audioFieldIn', end: 'audioFieldOut', attack: 'audioFieldAttack', release: 'audioFieldRelease' }
-      emit(this, 'tune', { [fields[key]]: value })
-    }
-    if (e.type === 'pointerup' || e.type === 'pointercancel') delete this.drag
+    if (key === 'cut') this.slide(saved, x)
+    else this.adjust(key, key === 'start' || key === 'end' ? x :
+      100 * (key === 'attack' ? x - start : end - x) / (end - start))
+    if (e.type === 'pointerup') delete this.drag
+  }
+
+  private handle(key: Handle, position: number, mid: number) {
+    const [min, max] = this.bounds(key)
+    const value = this.region[key]
+    return html`<span class=${`handle ${key}`} tabindex="0" role="slider" data-handle=${key}
+      style=${`--edge:${position}%;--mid:${mid}%`} aria-label=${`Waveform · ${labels[key]}`}
+      aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value} aria-valuetext=${`${value}%`}
+      aria-description=${editTip} @keydown=${(e: KeyboardEvent) => this.key(e, key)}></span>`
   }
 
   private envelope() {
@@ -95,14 +150,18 @@ class FieldScreen extends LitElement {
       <path vector-effect="non-scaling-stroke" stroke="currentColor" stroke-width="1.4" fill="#ffb5630a"
         d=${`M${start} 92 C${(start+top)/2} 92 ${(start+top)/2} 9 ${top} 9 H${bottom} C${(bottom+end)/2} 9 ${(bottom+end)/2} 92 ${end} 92`}/>
     </svg>
-    <span aria-hidden="true" class="handle attack" style=${`left:${top}%`}></span>
-    <span aria-hidden="true" class="handle release" style=${`right:${100-bottom}%`}></span>
-    <span aria-hidden="true" class="handle start" style=${`left:${start}%`}></span>
-    <span aria-hidden="true" class="handle end" style=${`right:${100-end}%`}></span>`
+    ${end - start < 100 ? html`<span class="move" style=${`left:${start}%;right:${100-end}%`}></span>` : ''}
+    ${this.handle('start', start, (start + end) / 2)}${this.handle('end', end, (start + end) / 2)}
+    ${this.handle('attack', top, (top + bottom) / 2)}${this.handle('release', bottom, (top + bottom) / 2)}`
+  }
+
+  override disconnectedCallback() {
+    delete this.drag
+    super.disconnectedCallback()
   }
 
   protected override render() {
-    const reading = this.meter.shown ? this.readField?.() : undefined
+    const reading = this.readField && this.meter.shown ? this.reading : undefined
     const loop = reading?.state === 'loop' ? reading : undefined
     const loading = reading?.state === 'loading'
     const noise = reading?.state === 'fallback'
@@ -111,7 +170,15 @@ class FieldScreen extends LitElement {
     const sourceTip = `${take.note} ${take.credit} · ${index ? 'CC0' : 'Public domain'}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
     const position = loop ? start + (end - start) * loop.position / loop.duration : 0
-    return html`<section>
+    return html`<div class="deck">
+      ${guard([loop, start, end], () => html`<field-transport .loop=${loop} .region=${this.region}></field-transport>`)}
+      <aside>
+        <field-peaks .reader=${this.meterLevels}></field-peaks>
+        <slot name="gain"></slot>
+      </aside>
+    </div>
+    <section>
+      <slot name="pick"></slot>
       <div class="source" role="group" aria-label="Water loop" aria-description=${sourceTip} data-tip=${sourceTip}>
         <div>
           <strong>${noise ? 'Filtered noise' : take.name}</strong>
@@ -124,17 +191,14 @@ class FieldScreen extends LitElement {
       </div>
       <div class="wave" role="group" aria-label="Loop and fade handles" aria-description=${editTip} data-tip=${editTip}
         @pointerdown=${this.edit} @pointermove=${this.edit} @pointerup=${this.edit} @pointercancel=${this.edit}
-        @lostpointercapture=${() => { delete this.drag }}>
+        @lostpointercapture=${(e: PointerEvent) => { if (e.pointerId === this.drag?.id) this.cancel() }}
+        @focusout=${this.cancel}>
         ${loop ? guard([loop.peaks], () => waveform(loop.peaks)) :
           noise ? '' : guard([take.file], () => preview(take.file))}
         ${guard([start, end, attack, release], () => this.envelope())}
         ${loop ? html`<i style=${`transform:translateX(${position}%)`}></i>` : ''}
       </div>
-      <div class="peaks" role="group" aria-label="Dry peaks" aria-description=${dryTip} data-tip=${dryTip}>
-        <div class="legend">Dry peaks</div>
-        <div class="ears" aria-hidden="true"><span>L</span><span>R</span></div>
-        <stereo-meter graduated bus="Field" label="Recording dry" .reader=${this.meterLevels}></stereo-meter>
-      </div>
+      <div class="key"><span>Loop ${start}–${end}%</span><span>Fades ${attack}% · ${release}%</span></div>
     </section>`
   }
 }

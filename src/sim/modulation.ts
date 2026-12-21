@@ -202,7 +202,8 @@ function routesFor(base: Settings, keys: Parameter[]) {
   const linked = new Set<Parameter>()
   const sources = keys.filter(isMacro)
   for (const key of sources) {
-    const { targets } = macros(base)[macroKeys.indexOf(key)]!
+    // A saved route can outlive an optional fader in another A/B scene.
+    const targets = macros(base)[macroKeys.indexOf(key)]?.targets ?? []
     for (const target of targets) linked.add(target.key)
     masters.push({
       key,
@@ -215,7 +216,7 @@ function routesFor(base: Settings, keys: Parameter[]) {
 
 function feedsBack(base: Settings, key: string) {
   if (internal.has(key)) return true
-  return isMacro(key) && macros(base)[macroKeys.indexOf(key)]!.targets.some((t) => internal.has(t.key))
+  return isMacro(key) && !!macros(base)[macroKeys.indexOf(key)]?.targets.some((t) => internal.has(t.key))
 }
 
 // All feedback paths read the same previous sample. A fixed control clock makes
@@ -300,23 +301,31 @@ export function snapshotLfo(base: Settings, t: number) {
   // External input and time spent between A/B endpoints cannot be
   // reconstructed from a static scene, even during the first bar.
   if (!cache.has(owners.get(base) ?? base) && t - base.lfoClock.time < checkpointSeconds) return base
-  sample(base, t, keys)
+  sample(base, t, keys, 0, draftFrame(base))
   return { ...base, lfoClock: cache.get(owners.get(base) ?? base)! }
 }
 // Anchor phase at the edit so changing speed never multiplies the new rate by
 // the entire scene age. Envelope triggers share the same pause-aware clock.
 export function retune(base: Settings, next: Settings, t: number, input: ChainSignal = 0): Settings {
+  return retuneEdit(base, { ...next }, t, input)
+}
+
+/** Finish a fresh edit owned by the caller. The full patch is already a
+ * private copy, so repeated drag events need no further scene copies. */
+export function retuneEdit(base: Settings, next: Settings, t: number, input: ChainSignal = 0): Settings {
   const keys = Object.keys(base.routes) as Parameter[]
-  // A sidechain can drive an oscillator rate through a master. Use the
-  // current detector for the fractional tick between the last sample and t.
-  const clock = sample(base, t, keys, input).lfoClock
+  // A sidechain can drive an oscillator rate through a master. Keep only
+  // the clock, using a temporary frame for all other sampled values.
+  const clock = sample(base, t, keys, input, draftFrame(base)).lfoClock
   const triggers = channels.map((id, i) =>
     next[`envelope${id}`] && (!base[`envelope${id}`] || next[`loop${id}`] !== base[`loop${id}`])
       ? t
       : next.lfoClock.triggers[i]!,
   )
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
-  return { ...next, macroMap: freeze ? macros(next) : next.macroMap, lfoClock: { ...clock, triggers } }
+  if (freeze) next.macroMap = macros(next)
+  next.lfoClock = { ...clock, triggers }
+  return next
 }
 export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
   const keys = Object.keys(base.routes) as Parameter[]

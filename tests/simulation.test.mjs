@@ -1588,8 +1588,9 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       state = applyPatch(state, { [key]: value })
     }
     if (target.macroMap.length) {
-      const slots = target.macroMap.map(({ label, targets }, i) => ({
+      const slots = target.macroMap.map(({ label, section, targets }, i) => ({
         label,
+        ...(section ? { section } : {}),
         targets: targets.map(({ key, low, high, curve }) => {
           // The editor captures home and position when the child is added.
           // Only endpoints and curve may be entered manually.

@@ -23,8 +23,8 @@ export async function checkHole(page) {
   try {
     const read = key => face.evaluate((el, key) => el.settings[key], key)
     await face.locator('canvas').waitFor()
-    assert.equal(await face.locator('flow-slider').count(), 10)
-    assert.equal(await face.locator('button[data-bit]').count(), 60)
+    assert.equal(await face.locator('flow-slider').count(), 15)
+    assert.equal(await face.locator('button[data-bit]').count(), 90)
     assert.equal(await face.getByRole('button', { name: /^Excite / }).count(), 5)
     assert.ok(await face.getByRole('button', { name: /^Excite / }).first().isDisabled())
     await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Last transmission' })
@@ -32,15 +32,50 @@ export async function checkHole(page) {
     assert.equal(await read('audioFxMasterHolePre'), 12000)
     assert.equal(await read('audioFxMasterHoleMix'), 44)
     assert.equal(await read('audioFxFallsHoleDecay'), 46)
-    const button = face.getByRole('button', { name: 'Hold tail', exact: true })
+    const button = face.getByRole('button', { name: 'Freeze', exact: true })
     await button.click()
     assert.equal(await read('audioFxMasterHoleHold'), 1)
+    const infinite = face.getByRole('button', { name: 'Infinite', exact: true })
+    await infinite.press('Space')
+    await face.getByRole('combobox').selectOption({ label: 'Tidal reversal' })
+    assert.equal(await read('audioFxMasterHoleInfinite'), 1)
+    assert.equal(await read('audioFxFallsHoleInfinite'), 0)
+    assert.equal(await read('audioFxMasterHoleHold'), 1)
+    assert.equal(await read('audioFxMasterHoleMix'), 44)
+    assert.match(await face.locator('.wait').innerText(), /Freeze · input closed/)
     await button.click()
     assert.equal(await read('audioFxMasterHoleHold'), 0)
+    assert.match(await face.locator('.wait').innerText(), /Infinite.*\n.*Inverse swell/)
+    assert.ok(await read('audioFxMasterHoleGravity') < 0)
+    assert.ok(await read('audioFxFallsHoleGravity') > 0)
+    await infinite.click()
+    assert.equal(await read('audioFxMasterHoleInfinite'), 0)
+    for (const [name, field] of [['Gravity', 'Gravity'], ['Size', 'Size'], ['Mod depth', 'Depth'],
+      ['Mod rate', 'Rate'], ['Low cut', 'Cut']]) {
+      const key = 'audioFxMasterHole' + field
+      const before = await read(key)
+      await face.getByRole('slider', { name, exact: true }).press('ArrowLeft')
+      assert.ok(await read(key) < before, name)
+    }
     await face.getByRole('switch', { name: 'BLKH0LE' }).click()
     assert.equal(await read('audioFxMasterHoleBypass'), 1)
     await face.getByRole('switch', { name: 'BLKH0LE' }).click()
     await face.getByRole('combobox').selectOption({ label: 'Photon ring' })
+    const lens = face.getByRole('group', { name: 'BLKH0LE singularity' })
+    await lens.press('ArrowRight')
+    await lens.press('ArrowUp')
+    assert.equal(await read('audioFxMasterHoleDecay'), 47)
+    assert.equal(await read('audioFxMasterHoleMix'), 49)
+    const box = await lens.boundingBox()
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 55, y + 17, { steps: 6 })
+    await page.mouse.up()
+    assert.ok(await read('audioFxMasterHoleDecay') < 40)
+    assert.ok(await read('audioFxMasterHoleMix') < 40)
+    assert.equal(await read('audioFxFallsHoleDecay'), 46)
+    await face.getByRole('combobox').selectOption({ label: 'Aurora' })
     await page.mouse.move(1, 1)
     const widths = []
     for (const width of [890, 650, 480, 360, 295, 245]) {
@@ -157,23 +192,29 @@ async function checkLive(face, page) {
   })
   try {
     const pad = face.getByRole('button', { name: /^Excite / }).first()
+    const infinite = face.getByRole('button', { name: 'Infinite', exact: true })
+    await infinite.click()
+    assert.ok(await pad.isEnabled())
+    assert.match(await face.locator('.wait').innerText(), /Infinite · input open/)
     await pad.click({ timeout: 5000 })
     await page.waitForFunction(() => {
       const panel = document.querySelector('#hole-test blkhole-device')
       return panel.liveTest.rack.hole.read().values[0] > .00001
     }, null, { timeout: 5000 })
     const check = await face.evaluate(async el => {
-      const canvas = el.shadowRoot.querySelector('canvas')
+      const canvas = el.shadowRoot.querySelector('hole-lens').shadowRoot.querySelector('canvas')
       const first = canvas.toDataURL()
       await new Promise(resolve => setTimeout(resolve, 160))
-      return { changed: first !== canvas.toDataURL(), same: canvas === el.shadowRoot.querySelector('canvas') }
+      return { changed: first !== canvas.toDataURL(), same: canvas === el.shadowRoot.querySelector('hole-lens').shadowRoot.querySelector('canvas') }
     })
     assert.deepEqual(check, { changed: true, same: true })
-    const hold = face.getByRole('button', { name: 'Hold tail', exact: true })
+    const hold = face.getByRole('button', { name: 'Freeze', exact: true })
     await hold.click()
     assert.ok(await pad.isDisabled())
     assert.equal(await face.evaluate(el => el.liveTest.rack.hole.excite(0)), false)
     await hold.click()
+    assert.ok(await pad.isEnabled())
+    assert.equal(await infinite.getAttribute('aria-pressed'), 'true')
     await pad.press('Enter')
     const released = await face.evaluate(async el => {
       const { rack } = el.liveTest

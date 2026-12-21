@@ -14,6 +14,18 @@ canvas {
   touch-action: none;
   cursor: crosshair;
 }
+/* The low-resolution glass layer shares one scene sample between all
+   visible windows. The normal CSS filter remains until its first draw. */
+studio-glass[active] ~ studio-window:not([folded]) {
+  --window-filter: none;
+}
+/* A single scene blur cannot obscure the text on the panel below. */
+studio-glass[active][layered] ~ studio-window:not([folded]) {
+  --stack-bar: hsl(var(--tint) 10% / var(--opacity));
+}
+studio-glass[active] ~ studio-window[covered]:not([front]) {
+  visibility: hidden;
+}
 canvas.orbit {
   cursor: grab;
 }

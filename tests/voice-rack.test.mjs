@@ -2,15 +2,78 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/voice-rack.ts'],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
+      export * from './src/sim/strike-design'
+      export * from './src/sim/settings'
+      export * from './src/sim/modulation'
+      export * from './src/sim/config'
+      export * from './src/sim/scene-signals'
+      export * from './src/sim/input-detector'
+      export * from './src/sim/scene-sensors'
+      export { mixerBuses } from './src/sim/strip-catalog'
+      export { instruments } from './src/ui/instrument-catalog'
+      export { fieldRecordings } from './src/sim/field-design'
+      export { audioPresets } from './src/sim/audio-design'
+      export { soundBank } from './tests/sound-patch-bank.mjs'
+    `,
+  },
   format: 'esm',
   platform: 'node',
   bundle: true,
+  minify: true,
   write: false,
 })
-const { createVoiceRack } = await import(
+const { createVoiceRack, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
+
+test('voice builders, instrument windows and source switches agree on their actual mixer destinations', () => {
+  const apps = Object.values(instruments).filter(app => app.voice)
+  const ids = Object.keys(voiceBuilders())
+  assert.deepEqual(apps.map(app => app.voice).sort(), [...ids].sort())
+  const inputs = Object.fromEntries(mixerBuses.map(({ id }) => [id, id]))
+  const actual = {}
+  const probes = Object.fromEntries(ids.map(id => [id, (_, destination) => {
+    actual[id] = destination
+    return { update() {}, close() {} }
+  }]))
+  const rack = createVoiceRack({ ctx: { currentTime: 0 } }, inputs, probes)
+  rack.update(Object.fromEntries(ids.map(id => [`audio${id}`, 60])), 0)
+  rack.close()
+  for (const { voice, bus, keys } of apps) {
+    const level = `audio${voice}`
+    const owners = mixerBuses.filter(strip => strip.sources.includes(level))
+    assert.deepEqual(owners.map(strip => strip.id), [bus], level)
+    assert.ok(keys.includes(level), level)
+    assert.equal(actual[voice], bus, voice)
+  }
+})
+
+test('the browser listening bank exercises every voice, recording and complete sound program', t => {
+  const voices = soundBank('voice')
+  const names = voices.map(entry => entry.name)
+  assert.equal(new Set(names).size, names.length, 'duplicate voice program')
+  // Sequencers and wildlife run outside the voice rack. Some deliberately
+  // play several strips together, so check those by bank rather than level.
+  for (const group of ['Chant', 'Carrier', 'Synth', 'Rings', 'Birds', 'Drums'])
+    assert.ok(names.some(name => name.startsWith(`${group} / `)), `Missing ${group} bank`)
+  const levels = mixerBuses.flatMap(bus => bus.sources)
+  for (const id of Object.keys(voiceBuilders())) {
+    const examples = voices.filter(entry => entry.name.startsWith(`${id} / `))
+    assert.ok(examples.length, `Add ${id} to the listening bank`)
+    for (const { settings, name } of examples)
+      assert.deepEqual(levels.filter(key => settings[key] > 0), [`audio${id}`], name)
+  }
+  assert.deepEqual(voices.filter(({ settings }) => settings.audioField > 0)
+    .map(({ settings }) => settings.audioFieldTake), fieldRecordings.map((_, i) => i))
+  for (const mode of ['mix', 'picker']) {
+    assert.deepEqual(soundBank(mode).map(entry => entry.name).sort(), Object.keys(audioPresets).sort(), mode)
+  }
+  t.diagnostic(`${names.length} voice programs and ${Object.keys(audioPresets).length} full sound programs`)
+})
 
 function suite() {
   const history = []
@@ -122,4 +185,188 @@ test('deck clocks retain swing timing and exclude late play, schedule and pause 
     ['play', 2, 0.1],
     ['close'],
   ])
+})
+
+const playable = {
+  ...defaults, audioSteel: 30, audioSankyoku: 25, audioDidgeridoo: 45,
+  audioSteelHits: 0, audioDidgeridooAccents: 0, audioSankyokuKotoPulses: 0,
+  audioSteelNote: 18, audioSankyokuString: 13,
+}
+const routes = { audioSteelStrike: 16, audioSankyokuStrike: 16, audioDidgeridooStrike: 16 }
+
+function performanceRack(edge) {
+  const hits = []
+  const ctx = { currentTime: 0 }
+  const inputs = { Steel: 'pan', Didgeridoo: 'drone', Sankyoku: 'strings' }
+  const voice = (_, id) => ({
+    update() {}, silence() {}, close() {},
+    play(note, velocity) {
+      assert.ok(velocity > 0 && velocity <= 1)
+      hits.push([id, note])
+    },
+  })
+  const rack = createVoiceRack({ ctx }, inputs, { Steel: voice, Didgeridoo: voice, Sankyoku: voice }, undefined, edge)
+  return {
+    hits, rack,
+    sample(time, s, input = 0, scene = time) {
+      ctx.currentTime = time
+      rack.update(renderSettings(s, { signalTime: time, time: scene }, input), scene)
+    },
+  }
+}
+
+test('saved strike notes, gates and detector lanes survive reload and default dormant on previous scenes', () => {
+  const old = { ...playable }
+  for (const key of Object.keys(strikes.defaults)) {
+    assert.ok(assignable(key))
+    delete old[key]
+  }
+  const restored = validateSettings(old)
+  for (const [key, value] of Object.entries(strikes.defaults)) assert.equal(restored[key], value)
+  const saved = {
+    ...playable, routes,
+    chainLanes: { audioSankyokuStrike: 12, audioSteelStrike: 2 },
+    routeAmounts: { audioDidgeridooStrike: { 16: 0.75 } },
+  }
+  const current = validateSettings(JSON.parse(JSON.stringify(saved)))
+  for (const key of [...Object.keys(strikes.defaults), 'routes', 'chainLanes', 'routeAmounts'])
+    assert.deepEqual(current[key], saved[key])
+  assert.equal(sceneMask(current), 2)
+  const { hits, sample } = performanceRack()
+  sample(0, current)
+  sample(0.1, current, { value: 0, lane: id => id === 12 ? 0.15 : 0 })
+  sample(0.2, current, { value: 0, lane: id => id === 2 ? 0.17 : 0 })
+  sample(0.3, current, { value: 0.1, lane: () => 0 })
+  assert.deepEqual(hits, [['strings', 12], ['pan', 18], ['drone', 0]])
+})
+
+test('one combined rising edge per instrument, with hysteresis and a bounded audio-clock retrigger rate', () => {
+  const { hits, sample, rack } = performanceRack()
+  const s = { ...playable, routes }
+  const one = [['pan', 18], ['drone', 0], ['strings', 12]]
+  sample(0, s)
+  sample(0.01, s, 0.04)
+  sample(0.02, s, 0)
+  sample(0.03, s, 0.2)
+  sample(0.3, s, 0.8)
+  sample(0.4, s, 0.68)
+  sample(0.5, s, 0.81)
+  assert.deepEqual(hits, one)
+  sample(0.6, s)
+  sample(0.7, s, 0.25)
+  assert.deepEqual(hits, [...one, ...one])
+  rack.play('Steel', 3, 1)
+  assert.deepEqual(hits.at(-1), ['pan', 3])
+  const count = hits.length
+  for (let i = 0; i < 1000; i++) sample(1 + i / 1000, s, i % 2)
+  assert.ok(hits.length - count <= 13 * one.length)
+})
+
+test('held signals never strike on startup, pause, scene rewind, rerouting or opening a silent channel', () => {
+  const { hits, rack, sample } = performanceRack()
+  const s = { ...playable, routes }
+  sample(0, s, 1)
+  sample(0.1, s)
+  rack.silence()
+  sample(0.2, s, 1)
+  sample(0.3, s)
+  sample(0.4, s, 1, 0)
+  sample(0.5, s)
+  sample(0.6, { ...s, chainLanes: { audioSteelStrike: 2, audioDidgeridooStrike: 12, audioSankyokuStrike: 1 } }, 1)
+  sample(0.7, { ...s, routes: {} })
+  sample(0.8, s, 1)
+  let t = 1
+  for (const patch of [
+    { audioMixSteelMute: 1, audioMixDidgeridooMute: 1, audioMixSankyokuMute: 1 },
+    { audioLevel: 0 }, { audioMixDroneSolo: 1 },
+    { audioSteel: 0, audioSankyokuKotoMix: 0, audioDidgeridoo: 0 },
+  ]) {
+    sample(t, s)
+    sample(t + 0.2, { ...s, ...patch }, 0.8)
+    sample(t + 0.8, { ...s, ...patch }, 0.8)
+    sample(t + 1, s, 0.8)
+    t += 1
+  }
+  assert.deepEqual(hits, [])
+  sample(t, s)
+  sample(t + 1, s, 1)
+  assert.equal(hits.length, 3)
+})
+
+test('simultaneous square LFO and sidechain crossings share one hand strike and sample pitch at the edge', () => {
+  const { sample, hits } = performanceRack()
+  const s = {
+    ...playable, shapeA: 'Square', rateA: 2, depthA: 100,
+    routes: { audioSteelStrike: 17, audioSankyokuStrike: 17, audioDidgeridooStrike: 17, audioSteelNote: 1, audioSankyokuString: 1 },
+  }
+  for (let i = 0; i < 135; i++) sample(i / 60, s, i === 60 ? 0.2 : 0)
+  assert.deepEqual(hits, Array(4).fill([['pan', 24], ['drone', 0], ['strings', 12]]).flat())
+})
+
+test('real Input follower catches repeated drum peaks through the default 310 ms release without repeating steady noise', () => {
+  for (const rate of [30, 60]) {
+    const { sample, hits } = performanceRack()
+    const follower = new ChainFollower()
+    const s = { ...playable, routes: { audioDidgeridooStrike: 16 } }
+    for (let i = 0; i < 4 * rate; i++) {
+      const time = i / rate
+      const rms = time >= 2 ? 0.35 + 0.02 * Math.sin(i) : time % 0.25 >= 0.2 ? 0.35 : 0
+      const input = follower.sample(s, rms, rms, 1 / rate)
+      sample(time, s, input * s.chainDepth / 100)
+    }
+    assert.equal(hits.length, 8, `${rate} Hz`)
+  }
+})
+
+test('shared Sens0R events clock each deck once through four-second tails and consume stale or muted events', () => {
+  const sensor = new SceneSensor()
+  const edge = id => id === 12 ? sensor : undefined
+  const decks = [performanceRack(edge), performanceRack(edge)]
+  const s = { ...playable, sceneDecay: 4000, routes: { audioSteelStrike: 16 }, chainLanes: { audioSteelStrike: 12 } }
+  const frame = (time, settings = s) => {
+    for (const deck of decks) deck.sample(time, settings, { value: 0, lane: () => sensor.trigger })
+  }
+  const contact = () => sensor.sample(s, 0.14, 1, 0.1, 0, 1)
+  contact()
+  frame(0)
+  for (let i = 1; i <= 5; i++) {
+    contact()
+    frame(i * 0.14)
+    frame(i * 0.14 + 0.01)
+  }
+  contact()
+  frame(0.9, { ...s, audioMixSteelMute: 1 })
+  frame(1)
+  contact()
+  sensor.sample(s, 0.2, 1, 0.1, 0, 0)
+  frame(1.3)
+  for (const deck of decks) {
+    assert.equal(deck.hits.length, 5)
+    deck.rack.silence()
+  }
+  contact()
+  frame(1.5)
+  contact()
+  contact()
+  frame(1.8)
+  for (const deck of decks) assert.equal(deck.hits.length, 6)
+})
+
+test('playing controls are independent of automatic accents, levels and disabled or flat mappings', () => {
+  const sensor = { count: 0, age: 0 }
+  const { sample, hits } = performanceRack(() => sensor)
+  const s = {
+    ...playable,
+    routes: { audioDidgeridooAccents: 16, audioSteelStrike: 16, audioSankyokuStrike: 16, audioSankyokuString: 1 },
+    chainLanes: { audioSteelStrike: 12, audioSankyokuStrike: 12 },
+    routeAmounts: { audioSteelStrike: { 16: 0 } },
+    routeRanges: { audioSankyokuStrike: { 16: { min: 0, max: 2, scale: 1, curve: 1 } } },
+  }
+  sample(0, s)
+  sensor.count++
+  sample(0.2, s, 1)
+  sample(0.3, s)
+  sensor.count++
+  sample(0.4, s, 1)
+  assert.deepEqual(hits, [])
 })

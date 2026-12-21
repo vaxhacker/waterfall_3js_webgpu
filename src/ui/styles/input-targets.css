@@ -28,3 +28,47 @@ input[type=range] { min-width: 0; accent-color: var(--aqua); width: 100%; }
   .route { grid-template-columns: minmax(0,1fr); gap: 3px; }
   .route button:last-child { justify-self:end; min-height: 29px; }
 }
+.sensor-route { --source:#80f6dc; border-top-color:#91b4c43f; }
+.sensor-route[data-trigger] { --source:#ffc57f; }
+.sensor-route .destination {
+  justify-content:stretch;
+  border-radius:4px;
+  font-size:12px;
+  padding:5px 7px;
+  background:#0c1c25;
+  border-color:#324752;
+}
+.sensor-route[data-selected] .destination { border-left:3px solid var(--source); padding-left:5px; }
+.sensor-route .from {
+  display:flex;
+  gap:6px;
+  align-items:center;
+  color:var(--source);
+  font:600 11px/1.25 ui-monospace,monospace;
+}
+.from i {
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  flex:none;
+  background:color-mix(in srgb, var(--source) var(--value), #3c4a52);
+}
+.sensor-route[data-fresh] i { box-shadow:0 0 5px #ffb95b; background:#ffd280; }
+.from em { margin-left:auto; font:inherit; color:#fff4ca; }
+.sensor-route .destination b { color:#f3f7ff; }
+.sensor-route .destination small { color:#acccdd; font-size:11px; }
+.sensor-route .action { display:grid; justify-content:end; gap:3px; }
+.sensor-route .action small { color:var(--source); font-size:11px; text-align:center; }
+@container (width < 285px) {
+  .sensor-route { grid-template-columns:minmax(0,1fr); }
+  .sensor-route .action { display:flex; align-items:center; gap:8px; }
+}
+[data-sensors] {
+  min-width:0;
+  max-height:265px;
+  overflow:auto;
+  scrollbar-color:#517384 #172933;
+  scrollbar-width:thin;
+  scroll-padding:3px;
+  padding-inline:2px;
+}

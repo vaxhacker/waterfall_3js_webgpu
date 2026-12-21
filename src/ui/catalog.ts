@@ -1,4 +1,4 @@
-import { liquidKeys, walkerKeys } from './liquid-programs'
+import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
 import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
 import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
@@ -46,7 +46,7 @@ import { skipPatterns } from '../sim/skipping'
 import { stoneColors, stoneShapes } from '../sim/stone'
 import { mushrooms } from '../sim/life'
 import { destination } from '../sim/modulation'
-import { macroKeys } from '../sim/macro-dials'
+import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
@@ -212,6 +212,7 @@ function colorTerms(key: string) {
 }
 const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
+  ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
   altar: 'world altar and bats shrine temple alt4r stepped stone monument',
   altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
@@ -340,8 +341,12 @@ const synonyms: Partial<Record<Field, string>> = {
   neonSun: 'synthwave sunset miami striped outrun',
   sheetLocal: 'waterfall material mirror liquid specular nearby trees lamps local reflections bank',
   sheetBeam: 'lamp rim key fill rear glow stage light waterfall underwater lighting',
-  shafts: 'sun solar god rays sunshine light shafts render light texture',
-  moonShafts: 'lunar moonlight moon beams moon shafts rays',
+  shadowFloor: 'world celestial light',
+  penumbra: 'world celestial light',
+  starlight: 'world celestial light',
+  ambient: 'world celestial light',
+  shafts: 'world celestial light sun solar god rays sunshine light shafts render light texture',
+  moonShafts: 'world celestial light lunar moonlight moon beams moon shafts rays',
   lampFlare: 'render lens flare',
   audioTapeSaturation: 'tape distortion magnetic drive',
   audioTapeTubePre: 'preamp valve pre gain',
@@ -437,7 +442,8 @@ export function searchSettings(query: string, scene?: Settings) {
   }
   const matches = (text: string) => words.every((word) => text.includes(word))
   const results = index.filter(({ text, key }) =>
-    matches(text) && (!scene || (key !== 'roofWorkers' && key !== 'roofInterval') || stationRoof(scene)))
+    matches(text) && (!scene || !isMacro(key) || macroKeys.indexOf(key) < macros(scene).length) &&
+    (!scene || (key !== 'roofWorkers' && key !== 'roofInterval') || stationRoof(scene)))
   // Keep both the fixed slot number and its scene-specific name searchable.
   if (scene)
     macros(scene).forEach(({ label }, i) => {

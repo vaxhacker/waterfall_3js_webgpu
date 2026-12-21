@@ -107,6 +107,12 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+/** Share the player's actual opacity curve with the timing editor. */
+export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase: number) {
+  const curve = shape.fadeCurve * (incoming ? shape.fadeInEase : shape.fadeOutEase)
+  return smooth(incoming ? phase : 1 - phase) ** curve
+}
+
 function morphSurface(surface: Settings) {
   const s = copySettings(surface)
   // A change in the visible subjects can select another automatic bank.
@@ -282,9 +288,8 @@ export class SlideTrack {
       : mode === 'Cut' || options.in === 0 || options.out === 0
         ? phase
         : (Number(incoming) + phase) * 0.5
-    const level = blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
-    const curve = pass.shape.fadeCurve * (incoming ? pass.shape.fadeInEase : pass.shape.fadeOutEase)
-    const visibility = mode === 'Fade' ? level ** curve : level
+    const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
+      : blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
     const state = mode === 'Match' ? (complete ? pass.to : pass.from) : blending
       ? morph(pass.from, pass.to, t, mode === 'Cascade morph', pass.shape.stagger / 100)
       : incoming

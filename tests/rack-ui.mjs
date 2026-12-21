@@ -23,6 +23,11 @@ async function checkEffectPreviews(page, picker, trigger) {
       const sample = picker.locator('app-preview')
       const menu = picker.locator('#picker')
       const panel = await menu.boundingBox()
+      const anchor = await trigger.boundingBox()
+      assert.ok(
+        panel.y + panel.height <= anchor.y || panel.y >= anchor.y + anchor.height,
+        'Keep the Add effect button available to dismiss the preview',
+      )
       assert.ok(
         panel.x >= 4 &&
           panel.y >= 4 &&
@@ -59,12 +64,14 @@ async function checkEffectPreviews(page, picker, trigger) {
         assert.equal(
           await sample
             .locator(
-              'mix-strip, rack-device, device-strip:visible, preset-picker:visible, parameter-routes:visible, .open-input:visible',
+              'mix-strip, rack-device, device-strip:visible, preset-picker:visible, parameter-routes:visible, .open-input:visible, [part=sockets]:visible, .pin:visible',
             )
             .count(),
           0,
           'Preview only the FX face',
         )
+        const context = sample.getByText(/\bFalls\b|Playback stopped|Enable audio and resume|^Bypassed$/)
+        assert.equal(await context.filter({ visible: true }).count(), 0, id + ' leaked source or transport status')
         slates.push({ view: width, ...slate })
       }
       await trigger.press('Escape')
@@ -73,6 +80,57 @@ async function checkEffectPreviews(page, picker, trigger) {
     if (original) await page.setViewportSize(original)
   }
   console.log('FX preview sizes', JSON.stringify(slates))
+}
+
+async function checkStripUpdates(mixer) {
+  const updates = await mixer.evaluate(async el => {
+    const frame = () => new Promise(requestAnimationFrame)
+    await frame()
+    const base = el.base
+    const editor = el.shadowRoot.querySelector('.editor mix-strip[horizontal]')
+    const bank = [...el.shadowRoot.querySelectorAll('.console mix-strip')]
+    let renders = 0
+    const hook = { hostUpdated() { renders++ } }
+    const strips = new Set()
+    const hooks = bank.map(strip => ({ hostUpdated() { strips.add(strip.track) } }))
+    el.addController(hook)
+    bank.forEach((strip, i) => { strip.addController(hooks[i]) })
+    try {
+      el.base = el.settings = { ...base, demo: 'Tunnel', demoMix: .61 }
+      await frame()
+      const visual = renders
+      const source = {
+        ...el.base, audioToneFallsLow: -4, audioMixFallsDry: -24, depthA: 30, rateA: .5,
+        routes: { demoMix: 1, audioToneFallsLow: 1, audioMixFallsDry: 1 },
+      }
+      el.base = source
+      el.settings = window.model.modulate(source, .33)
+      await frame()
+      const live = [el.settings.audioToneFallsLow, el.settings.audioMixFallsDry]
+      const fader = strip => [...strip.shadowRoot.querySelectorAll('audio-fader')].find(item => item.mode === 'Dry')
+      const tone = editor.shadowRoot.querySelector('strip-tone')
+      const readings = [tone.low, fader(editor).value, fader(bank.find(strip => strip.track === 'Falls')).value]
+      // Source power follows the authored levels even if a routed sample
+      // keeps the audible values exactly where they were.
+      el.base = { ...source, audioRoar: 0, audioSpray: 0, audioDrops: 0 }
+      el.settings = { ...el.settings }
+      await frame()
+      const powered = editor.shadowRoot.querySelector('device-power').enabled
+      return { visual, live, readings, tracks: [...strips], powered }
+    } finally {
+      el.removeController(hook)
+      bank.forEach((strip, i) => { strip.removeController(hooks[i]) })
+      el.base = el.settings = base
+      await frame()
+    }
+  })
+  assert.equal(updates.visual, 0, 'SCENE.EXE editing repainted the mixer')
+  assert.deepEqual(updates.tracks, ['Falls'])
+  const [low, dry] = updates.live
+  assert.notEqual(low, -4)
+  assert.notEqual(dry, -24)
+  assert.deepEqual(updates.readings, [low, dry, dry])
+  assert.equal(updates.powered, false)
 }
 
 export async function checkRack(page) {
@@ -107,11 +165,12 @@ export async function checkRack(page) {
   const bench = page.locator('#rack-test')
   try {
     const mixer = bench.locator('sound-mixer')
-    const strip = (id) => mixer.locator(`mix-strip[track="${id}"]`)
+    const strip = (id) => mixer.locator(`.console mix-strip[track="${id}"]`)
     const order = () => mixer.locator('rack-device').evaluateAll((els) => els.map((el) => el.dataset.device))
     const add = (effect) => addEffect(mixer, effect)
     const state = () => mixer.evaluate((el) => el.settings.effectChains)
     const before = await state()
+    await checkStripUpdates(mixer)
     const insert = mixer.locator('rack-device[data-device=Reverb] reverb-device')
     const fixed = mixer.locator('rack-device[data-device=ReturnReverb] reverb-device')
     const read = (key) => mixer.evaluate((el, k) => el.settings[k], key)
@@ -165,6 +224,22 @@ export async function checkRack(page) {
       await picker.locator('app-preview .screen[inert] ' + face).waitFor()
       assert.deepEqual(await state(), before, 'Browsing an insert must keep the rack intact')
     }
+    // The open preview shares the insert's update rules. An unrelated
+    // mixer sample should leave the face alone, a changed dial must repaint.
+    const preview = picker.locator('app-preview blkhole-device')
+    await preview.evaluate((el) => {
+      el.updates = 0
+      el.addController({ hostUpdated: () => el.updates++ })
+    })
+    const sample = (patch) => mixer.evaluate(async (el, changes) => {
+      el.settings = { ...el.base, ...changes }
+      await new Promise(requestAnimationFrame)
+    }, patch)
+    await sample({ audioLevel: 47 })
+    assert.equal(await preview.evaluate((el) => el.updates), 0)
+    await sample({ audioFxFallsHoleDecay: 32 })
+    assert.equal(await preview.evaluate((el) => el.settings.audioFxFallsHoleDecay), 32)
+    await sample({})
     await page.screenshot({ path: '.cache/rack-add-preview.png' })
     await trigger.press('Escape')
     assert.equal(await picker.locator('app-preview').count(), 0)
@@ -261,8 +336,30 @@ export async function checkRack(page) {
     await page.screenshot({ path: '.cache/strip-chain.png' })
     const levels = () => mixer.evaluate(({ base: s }) => [s.audioRoar, s.audioSpray, s.audioDrops])
     const original = await levels()
-    await strip('Falls').getByRole('switch', { name: 'Falls source' }).click()
+    await mixer.locator('.editor mix-strip[horizontal]').getByRole('switch', { name: 'Falls source' }).click()
     assert.deepEqual(await levels(), [0, 0, 0])
+    // A newly opened window must find parked levels on the new
+    // authored scene even when a visual edit skipped the entire mixer.
+    const restored = await mixer.evaluate(async el => {
+      el.base = el.settings = { ...el.base, demoScale: 1.27 }
+      await el.updateComplete
+      const linked = document.createElement('mix-strip')
+      linked.horizontal = true
+      linked.track = 'Falls'
+      linked.base = linked.settings = el.base
+      let patch
+      linked.addEventListener('tune', e => { patch = e.detail })
+      document.body.append(linked)
+      try {
+        await new Promise(requestAnimationFrame)
+        linked.shadowRoot.querySelector('device-power').shadowRoot.querySelector('button').click()
+        return [patch.audioRoar, patch.audioSpray, patch.audioDrops]
+      } finally {
+        linked.remove()
+      }
+    })
+    assert.deepEqual(restored, original)
+    await bench.evaluate(el => el.dispatchEvent(new CustomEvent('tune', { detail: { audioMixBirdsPan: 14 } })))
     const app = bench.locator(':scope > instrument-view')
     await bench.evaluate((el) => {
       el.firstElementChild.style.display = 'none'
@@ -276,7 +373,7 @@ export async function checkRack(page) {
     assert.deepEqual(await levels(), original, 'the linked strip restores the authored levels')
     assert.equal(await fold.getAttribute('aria-expanded'), 'true')
     assert.ok(await bar.isVisible())
-    assert.equal(await app.locator('falls-studio + .routing + mix-strip + rack-device').count(), 1)
+    assert.equal(await app.locator('falls-studio + .channel-heading + mix-strip + rack-device').count(), 1)
     await fold.click()
     assert.ok(await bar.isHidden())
     await fold.click()

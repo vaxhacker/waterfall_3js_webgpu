@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.4.0-preview.25",
+    "title": "Mixing picture and sound",
+    "changes": [
+      "Mixer and SCENE.EXE share the blurred background. Hidden displays stop sampling the scene and covered meters stop reading audio. Mixer and Apps use the same channel strip after the instrument.",
+      "Press K for eight macro presets per scene. Each bar shows a fader position. Pick a name to move them together. Music faders follow the sounds used in the scene.",
+      "Open Tour Editor from Apps or a named tour. Move shots and trim holds or transitions on a timeline. A/B Mix now has Time per pass alongside the loop range and delay.",
+      "Drag the BLKH0LE core to shape the reverb and try Gravity or Freeze on a sparse APOLLO transmission. Field Recorder, Sens0R, APOLLO and Reverb have new displays.",
+      "Move the bodies in Orrery, pick a light in Beamz, drag the JUL1A fractal and change a liquid blend from the drawing in Liquid Love. Skybox displays its settings together."
+    ]
+  },
+  {
     "version": "1.4.0-preview.24",
     "title": "Snow across the valley",
     "changes": [

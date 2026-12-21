@@ -1,3 +1,4 @@
+import { watchMeter } from './window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { mixerBuses, type MeterId } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
@@ -71,10 +72,7 @@ export class SpectraScope extends LitElement {
     this.playing && this.audible && this.sourceMenuOpen() ? this.audio : undefined)
   private visible = false
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly observer = new IntersectionObserver(entries => {
-    this.visible = !!entries.at(-1)?.isIntersecting
-    this.sync()
-  })
+  private stopWatching?: () => void
   private readonly resize = new ResizeObserver(() => this.paint())
 
   constructor() {
@@ -91,7 +89,8 @@ export class SpectraScope extends LitElement {
     if (this.trace) this.watch(this.trace)
   }
   override disconnectedCallback() {
-    this.observer.disconnect()
+    this.stopWatching?.()
+    delete this.stopWatching
     this.resize.disconnect()
     this.reduced.removeEventListener('change', this.reset)
     document.removeEventListener('visibilitychange', this.sync)
@@ -100,7 +99,10 @@ export class SpectraScope extends LitElement {
     super.disconnectedCallback()
   }
   private watch(trace: HTMLCanvasElement) {
-    this.observer.observe(trace)
+    this.stopWatching = watchMeter(trace, visible => {
+      this.visible = visible
+      this.sync()
+    })
     this.resize.observe(trace)
   }
   protected override firstUpdated() {

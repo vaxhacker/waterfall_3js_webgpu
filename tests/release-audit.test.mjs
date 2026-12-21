@@ -168,18 +168,22 @@ test('a camera move includes the fraction of its hold already elapsed on arrival
 
 test('tour JSON follows cue edits and keeps an in-progress import through loop changes', () => {
   const editor = new TourEditor()
+  editor.willUpdate(new Map())
   editor.json = JSON.stringify(editor.draft, null, 2)
   editor.index = m.sceneIndex('Golden Hour')
   editor.settings = { ...m.preset(editor.index), flow: 7.654 }
   editor.add(true)
-  editor.edit(editor.activeCue, { hold: 9.5 })
+  editor.edit({ hold: 9.5 })
   const last = JSON.parse(editor.json).cues.at(-1)
   assert.equal(last.scene, 'Golden Hour')
   assert.equal(last.settings.flow, 7.654)
   assert.equal(last.hold, 9.5)
   const pending = '{"name":"In progress"'
   editor.json = pending
-  editor.toggleLoop()
+  editor.pendingImport = true
+  const before = editor.draft.loop
+  editor.updateDraft({ loop: !before })
+  assert.equal(editor.draft.loop, !before)
   assert.equal(editor.json, pending)
 })
 
@@ -220,7 +224,7 @@ test('the scene editor discards obsolete links and distinguishes valid oversized
   assert.match(studio.status, /check the scene JSON/i)
 })
 
-test('macro audition follows the same scene detector as applying the pad', () => {
+test('a macro preset follows the live scene detector during manual and tour playback', () => {
   for (const touring of [false, true]) {
     const { shell, lab } = controller()
     if (touring) shell.tour = new m.TourPlayer(m.tours.find((t) => t.openMacros))
@@ -228,11 +232,10 @@ test('macro audition follows the same scene detector as applying the pad', () =>
     lab.settings = s
     lab.chain.lane = (id) => id === 4 ? 0.25 : 0
     lab.sim.signalTime = 0.504
-    const end = shell.auditionMacros({ macro2: 83 })
+    shell.change({ detail: { macro2: 83 } })
     const expected = m.modulate(s, lab.sim.signalTime, lab.chain)
-    assert.deepEqual(lab.effective.lfoClock.cycles, expected.lfoClock.cycles)
-    end()
-    assert.equal(lab.effective, s)
+    assert.deepEqual(lab.settings.lfoClock.cycles, expected.lfoClock.cycles)
+    assert.equal(lab.settings.macro2, 83)
     assert.equal(lab.live.flow, expected.flow)
   }
 })

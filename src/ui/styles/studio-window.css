@@ -102,7 +102,7 @@ small {
 }
 @media (height >= 790px) and (width >= 740px) {
   :host(#mixer) section:has(#content:not([hidden])) {
-    height: min(1114px, 100dvh - 16px);
+    height: var(--mixer-height, min(1114px, 100dvh - 16px));
   }
   :host(#mixer) #content:not([hidden]) {
     display: flex;
@@ -186,4 +186,18 @@ small {
 @media (height < 520px) {
   :host(#input) #content:not([hidden]) { overflow: auto; }
   ::slotted(side-chain) { flex: none; }
+}
+
+:host(#timeline) {
+  --window-width: 1220px;
+  --window-height: calc(100dvh - 86px);
+  top: 74px;
+  left: max(8px, (100vw - var(--window-width)) / 2);
+}
+:host(#timeline) #content:not([hidden]) { padding: 6px; }
+@media (width <= 810px), (height <= 550px) {
+  :host(#timeline) { top: 58px; --window-height: calc(100dvh - 66px); }
+}
+@media (height < 380px) {
+  :host(#timeline) { top: 8px; --window-height: calc(100dvh - 16px); }
 }

@@ -107,10 +107,11 @@ function voiceControls(s) {
     [s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5, 'Width Damping Diffusion'],
     [s.audioOrbit, 'Orbit'],
     [s.audioDrops, 'Drops'],
+    [s.audioSpray && s.audioRoar, 'Roar Spray'],
     [s.audioFlame || s.audioTimber || s.audioEmbers, 'FireRate FireWidth'],
     [s.birds && s.audioMacaw, 'MacawChance'],
     [s.audioCalls, 'CallGap'],
-    [s.audioBirdsong, 'SongPace SongWidth SongReply SongGap'],
+    [s.audioBirdsong, 'SongPace SongWidth SongReply SongGap SongPitch NatureDistance'],
     [s.audioCrickets, 'CricketRate CricketSpan CricketWidth'],
     [s.audioGrains, 'GrainSize Spread Pitch Reverse Playhead Resonance GrainQ GrainRise'],
     [s.audioGrains && s.audioGrainBurst < 100, 'Density'],
@@ -154,6 +155,15 @@ export function macroAudit(m) {
       const voiced = []
       for (const [slot, { label, targets }] of macros(s).entries()) {
         const id = plan[slot]
+        if (slot >= m.primaryMacroCount) {
+          for (const { key } of targets) {
+            assert.ok(active.has(key), name + ' ' + label + ' ' + key)
+            assert.ok(m.canMap(key), key)
+          }
+          if (targets.some(t => t.key === 'audioNatureDistance')) players.add('canopy')
+          if (targets.some(t => t.key === 'audioSpray')) players.add('balance')
+          continue
+        }
         used.add(id)
         assert.equal(label, m.gestures[id][0], name)
         const visual = targets.filter((t) => !t.key.startsWith('audio'))
@@ -217,7 +227,7 @@ export function macroAudit(m) {
 
   test('each factory fader has 128 distinct visual settings and responds on both sides of centre', () => {
     for (const [i, { name }] of presets.entries()) {
-      for (const { label, targets } of macros(preset(i))) {
+      for (const { label, targets } of macros(preset(i)).slice(0, m.primaryMacroCount)) {
         const id = `${name} · ${label}`
         const visual = targets.filter((target) => !target.key.startsWith('audio'))
         const moving = (p) => visual.filter((t) => m.targetValue(t, p) !== t.home).length
@@ -237,9 +247,13 @@ export function macroAudit(m) {
     }
   })
 
-  test('every factory bank keeps the sources running through singles, pairs and all eight simultaneous stops', () => {
-    const moves = chords(macroKeys)
-    assert.equal(moves.length, 16 + 112 + 256)
+  test('every factory bank keeps the sources running through singles, pairs and all simultaneous stops', () => {
+    const cases = new Map()
+    for (let i = 8; i <= macroKeys.length; i++) {
+      const moves = chords(macroKeys.slice(0, i))
+      assert.equal(moves.length, 2 * i * i + 2 ** i)
+      cases.set(i, moves)
+    }
     for (const [i, { name }] of presets.entries()) {
       const s = preset(i)
       const slots = macros(s)
@@ -247,7 +261,7 @@ export function macroAudit(m) {
       // object and reset only the edited controls before the next chord.
       const out = { ...s }
       const targets = slots.flatMap((slot) => slot.targets)
-      for (const move of moves) {
+      for (const move of cases.get(slots.length)) {
         for (const { key } of targets) out[key] = s[key]
         for (const key of macroKeys) out[key] = move[key] ?? 50
         m.editMasters(s, out, move)
@@ -261,7 +275,7 @@ export function macroAudit(m) {
     }
   })
 
-  test('all eight masters accept bipolar LFO motion and a detector on every preset', () => {
+  test('all active masters accept bipolar LFO motion and a detector on every preset', () => {
     for (const [i, { name }] of presets.entries()) {
       const s = preset(i)
       // Replace any pre-existing child routes so we can check each output
@@ -278,7 +292,7 @@ export function macroAudit(m) {
         const routed = { ...base, routes: positions((n) => (n % 2 === 1) !== inverse ? 16 : 1) }
         for (const [time, input] of [[0.25, 0], [0.75, 0.5]]) {
           const frame = m.modulate(routed, time, input)
-          for (const [n, key] of macroKeys.entries()) {
+          for (const [n, key] of macroKeys.slice(0, base.macroMap.length).entries()) {
             const position = routed.routes[key] === 16 ? 50 + 100 * input : time < 0.5 ? 100 : 0
             assert.equal(frame[key], position, name)
             for (const t of routed.macroMap[n].targets)
@@ -345,20 +359,20 @@ export function macroAudit(m) {
     assert.deepEqual(macros(fresh.settings), macros(stock))
   })
 
-  test('changing the subject or shuffling a scene still yields eight independently editable masters', () => {
+  test('changing the subject or shuffling a scene keeps independently editable masters', () => {
     const stock = preset(0)
     for (const patch of [{ flow: 0 }, { orbCount: 1 }, { macroRatio: 0.09 }, { fire: true }, { birds: 5 }]) {
       const s = applyPatch(stock, patch)
       assert.equal(m.factoryLayout(s), undefined)
       const slots = macros(s)
-      assert.equal(slots.length, 8)
+      assert.ok(slots.length >= 8 && slots.length <= macroKeys.length)
       checkSubjects(s, new Set(slots.flatMap(({ targets }) => targets.map((t) => t.key))))
       assert.deepEqual(m.readMacros(slots), slots)
     }
     for (const recipe of Object.keys(m.recipes)) {
       const { settings: s } = m.randomScene(stock, { ...m.shuffleDefaults, recipe, seed: recipe })
       const slots = macros(s)
-      assert.equal(new Set(slots.map((slot) => slot.label)).size, 8, recipe)
+      assert.equal(new Set(slots.map((slot) => slot.label)).size, slots.length, recipe)
       assert.deepEqual(m.readMacros(slots), slots, recipe)
     }
   })

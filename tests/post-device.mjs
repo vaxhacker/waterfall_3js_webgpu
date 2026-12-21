@@ -35,7 +35,7 @@ export async function checkPost(page) {
   })
   const host = page.locator('#post-test')
   const face = host.locator('scene-exe, julia-fracter')
-  const scope = face.locator('post-display')
+  const scope = face.locator('post-display,orbit-display')
   const power = face.getByRole('switch')
   const program = face.locator('header face-picker')
   const mode = face.locator('face-picker[setting="demo"]')
@@ -49,9 +49,9 @@ export async function checkPost(page) {
   })
   const settled = async () => {
     await frame()
-    await page.waitForFunction(el => !!el.frame && !el.pending, await scope.elementHandle())
+    await page.waitForFunction(el => !!(el.frame || el.fine) && !el.pending, await scope.elementHandle())
   }
-  const sample = () => scope.locator('canvas.sample').evaluate(el => el.toDataURL())
+  const sample = () => face.locator('canvas.sample, orbit-display canvas').evaluate(el => el.toDataURL())
   const edit = async (label, value) => {
     await button('Edit value · ' + label).click()
     const input = face.getByLabel('Exact value · ' + label)
@@ -84,9 +84,66 @@ export async function checkPost(page) {
     assert.equal(await get(bypass), true)
     assert.equal(await get(strength), mix)
     assert.equal(await picker.textContent(), titleBefore)
+    if (!orbit) {
+      await settled()
+      const counts = await face.evaluate(async panel => {
+        const display = panel.shadowRoot.querySelector('post-display')
+        const context = display.shadowRoot.querySelector('canvas.sample').getContext('2d')
+        const put = context.putImageData
+        const saved = panel.live
+        let draws = 0
+        context.putImageData = function (...args) { draws++; put.apply(this, args) }
+        try {
+          // Register the next LFO tick before Lit flushes each sample.
+          // Cancel-and-requeue starves the preview until the sweep ends.
+          for (let i = 0; i < 8; i++) {
+            panel.live = { ...saved, demoScale: 1 + i / 10 }
+            await new Promise(requestAnimationFrame)
+          }
+          await new Promise(requestAnimationFrame)
+          const moving = draws
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+          return { moving, idle: draws - moving }
+        } finally {
+          context.putImageData = put
+          panel.live = saved
+        }
+      })
+      assert.ok(counts.moving >= 6 && counts.moving <= 8, JSON.stringify(counts))
+      assert.equal(counts.idle, 0)
+    }
     await power.click()
     assert.equal(await get(bypass), false)
     await settled()
+    if (orbit) {
+      // Shape changes the constant, Pan moves the rotated viewing plane.
+      const baseline = await sample()
+      const x = await get('juliaX'), y = await get('juliaY')
+      const centre = await get('orbitX')
+      await glass.press('ArrowRight')
+      await settled()
+      assert.equal(await get('juliaX'), x + .01)
+      assert.equal(await get('orbitX'), centre)
+      const nudged = await sample()
+      assert.notEqual(nudged, baseline)
+      const grip = await glass.boundingBox()
+      await page.mouse.move(grip.x + 35, grip.y + 50)
+      await page.mouse.down()
+      await page.mouse.move(grip.x + 65, grip.y + 35, { steps: 4 })
+      assert.ok(await get('juliaX') > x + .01)
+      assert.ok(await get('juliaY') > y)
+      await settled()
+      assert.notEqual(await sample(), nudged, 'shape should redraw before release')
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.equal(await get('juliaX'), x + .01)
+      assert.equal(await get('juliaY'), y)
+      await settled()
+      assert.equal(await sample(), nudged, 'Escape should restore the original field')
+      const count = await writes()
+      await scope.getByRole('radio', { name: 'Pan' }).check()
+      assert.equal(await writes(), count)
+    }
     const before = await sample()
     const was = await get(key)
     await glass.press('ArrowRight')
@@ -130,30 +187,44 @@ export async function checkPost(page) {
       return el.starts === starts && el.stops === stops
     }, { starts: previous + starts, stops: previous + stops }, { timeout: 4000 })
     await host.evaluate(el => { el.watchVideo = el.attach })
-    await stream(1, 0)
-    assert.equal(await scope.locator('.stage').isVisible(), true)
-    assert.deepEqual(await host.evaluate(el => [el.output.width, el.output.height]), [640, 360])
-    await glass.press('ArrowDown')
-    await frame()
-    await face.evaluate(async (panel, strength) => {
-      const live = panel.live
-      panel.live = { ...live, [strength]: 0, routes: { ...live.routes, [strength]: 1 } }
-      await panel.updateComplete
-      await new Promise(requestAnimationFrame)
-      panel.live = live
-      await panel.updateComplete
-    }, strength)
-    await stream(1, 0)
-    await host.evaluate(el => { el.style.display = 'none' })
-    await stream(1, 1)
-    await host.evaluate(el => { el.style.display = 'block' })
-    await stream(2, 1)
-    await power.click()
-    await stream(2, 2)
-    await power.click()
-    await stream(3, 2)
-    await host.evaluate(el => { el.watchVideo = undefined })
-    await stream(3, 3)
+    if (orbit) {
+      await frame()
+      assert.equal(await host.evaluate(el => el.starts), previous, 'orbit must not mirror the stage')
+      assert.equal(await scope.locator('canvas').count(), 1)
+      await settled()
+      const field = await sample()
+      await host.evaluate(el => { el.time += 10 })
+      await page.waitForFunction(({ el, field }) => el.shadowRoot.querySelector('canvas').toDataURL() !== field,
+        { el: await scope.elementHandle(), field })
+      await host.evaluate(el => { el.style.display = 'none' })
+      await page.waitForFunction(el => !el.visible && !el.tick && !el.pending, await scope.elementHandle())
+      await host.evaluate(el => { el.style.display = 'block'; el.watchVideo = undefined })
+    } else {
+      await stream(1, 0)
+      assert.equal(await scope.locator('.stage').isVisible(), true)
+      assert.deepEqual(await host.evaluate(el => [el.output.width, el.output.height]), [640, 360])
+      await glass.press('ArrowDown')
+      await frame()
+      await face.evaluate(async (panel, strength) => {
+        const live = panel.live
+        panel.live = { ...live, [strength]: 0, routes: { ...live.routes, [strength]: 1 } }
+        await panel.updateComplete
+        await new Promise(requestAnimationFrame)
+        panel.live = live
+        await panel.updateComplete
+      }, strength)
+      await stream(1, 0)
+      await host.evaluate(el => { el.style.display = 'none' })
+      await stream(1, 1)
+      await host.evaluate(el => { el.style.display = 'block' })
+      await stream(2, 1)
+      await power.click()
+      await stream(2, 2)
+      await power.click()
+      await stream(3, 2)
+      await host.evaluate(el => { el.watchVideo = undefined })
+      await stream(3, 3)
+    }
     await settled()
     const missing = await host.evaluate(async el => {
       const missing = []
@@ -180,7 +251,7 @@ export async function checkPost(page) {
     await settled()
     const info = await face.evaluate(el => {
       const roots = [el.shadowRoot, ...Array.from(el.shadowRoot.querySelectorAll(
-        'flow-slider,face-picker,device-power,post-display'), f => f.shadowRoot)]
+        'flow-slider,face-picker,device-power,post-display,orbit-display'), f => f.shadowRoot)]
       const over = roots.flatMap(root => Array.from(root.querySelectorAll(
         'article,header,.glasses,.glass,figcaption,.knobs,.knob,h2,.letters,label,.row,precise-value,section'),
         node => [node.localName, node.className, node.scrollWidth - node.clientWidth, node.textContent.trim().slice(0, 18)])
@@ -231,6 +302,8 @@ export async function checkPost(page) {
     await sheet('fracter-edited', 390)
     await select(program, 'Seahorse', 'julia-phone')
     await sheet('seahorse', 390)
+    assert.ok(await scope.getByRole('radio', { name: 'Shape' }).isDisabled())
+    assert.ok(await scope.getByRole('radio', { name: 'Pan' }).isChecked())
     const inspector = await page.evaluate(async () => {
       const panel = document.createElement('flow-inspector')
       panel.settings = { ...window.model.defaults, demo: 'Tunnel', julia: .71, detailGain: .7 }

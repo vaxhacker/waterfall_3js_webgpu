@@ -37,6 +37,9 @@
   box-shadow: inset 0 0 14px #020a14cb;
 }
 canvas {
+  /* Keep the changing canvas in its own layer. Repainting the static
+     instrument behind it is especially costly with software compositing. */
+  will-change: transform;
   letter-spacing: normal;
   display: block;
   width: 100%;

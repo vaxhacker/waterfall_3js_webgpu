@@ -91,7 +91,7 @@ header {
 }
 .screen {
   isolation: isolate;
-  grid-template-rows: auto minmax(177px, 1fr) auto;
+  grid-template-rows: auto minmax(177px, 1fr) auto auto;
   border: 1px solid #07090c;
   border-radius: 17px;
   box-shadow: inset 0 0 13px 2px #020303, 0 1px #f0cfa972, 0 -2px #0f0d0d, 0 0 0 3px #141114;
@@ -99,6 +99,7 @@ header {
     repeating-linear-gradient(0deg,#d78c5606 0 1px,transparent 1px 3px),
     linear-gradient(171deg, #160f10, #181718 56%, #0e1013);
 }
+.screen .strikes { margin: -4px 9px 7px; }
 .scales, .accent, h3 {
   display: flex;
   align-items: center;

@@ -19,6 +19,8 @@ import { reverbInsert, type SpaceLibrary } from './reverb-insert'
 import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
 import { tapeStage } from './tape-stage'
 
+export type InsertStage = 'Source' | 'Channel' | RackEffect
+
 type Port = Binding | HoleKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
 export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
@@ -69,6 +71,9 @@ export function insertPath(
   // Master tone lives on the deck, upstream of the split Master rack.
   const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
+  // Retain the real summing nodes, including each device's dry blend.
+  // No analyser or extra serial node is needed to build a strip.
+  const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
   const readEQ = order.includes('EQ') ? reader(eqFields, outputEQDefaults, keys) : undefined
   let deferred: InsertFrame | undefined
   const eq = readEQ && createEqualizer(ctx, 'audio', () => deferred && readEQ(deferred))
@@ -78,11 +83,11 @@ export function insertPath(
   let sampler: ReturnType<typeof masterConverter> | undefined
   let hole: ReturnType<typeof blkholeInsert> | undefined
   let reverb: ReturnType<typeof reverbInsert> | undefined
-  for (let i = 0; i < order.length; i++) {
-    const name = order[i]
+  for (const [i, name] of order.entries()) {
     if (name === 'EQ' && eq) {
       if (end !== eq.input) connect(end, eq.input)
       end = eq.output
+      taps[name] = end
       continue
     }
     // Reuse an adjacent input or the final fader for summation. The
@@ -105,6 +110,7 @@ export function insertPath(
     } else if (name === 'Glue') compressor = glueInsert(end, next, readKey)
     else sampler = masterConverter(end, next)
     end = next
+    taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
   const alignment = !compressor && id !== 'Master' ? delayBank(end) : undefined
@@ -234,9 +240,17 @@ export function insertPath(
     route()
     first = false
   }
+  // A rapid reorder can retire several paths inside one meter timeout.
+  // Drop those taps with this path. The source outlives its inserts.
+  let releaseTap: ((node: AudioNode) => void) | undefined
+  function tap(stage: InsertStage, release: (node: AudioNode) => void) {
+    releaseTap = release
+    return taps[stage]
+  }
   function close() {
     if (closed) return
     closed = true
+    if (releaseTap) for (const node of Object.values(taps)) if (node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
     if (direct) parallelInput?.disconnect(direct)
@@ -252,7 +266,7 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    order, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole,
+    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole,
     level: output.gain,
   }
 }

@@ -1,3 +1,4 @@
+import { watchMeter } from './window-stack'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { inkDefaults, inkLanes, stillInks, type ReadInk } from '../sim/paint-cycle'
@@ -45,18 +46,19 @@ class InkStrip extends LitElement {
   private timer = 0
   private visible = false
   private stamp = 0
-  private readonly observer = new IntersectionObserver((entries) => {
-    this.visible = !!entries.at(-1)?.isIntersecting
-    this.schedule()
-  })
+  private stopWatching?: () => void
 
   override connectedCallback() {
     super.connectedCallback()
-    this.observer.observe(this)
+    this.stopWatching = watchMeter(this, visible => {
+      this.visible = visible
+      this.schedule()
+    })
     document.addEventListener('visibilitychange', this.schedule)
   }
   override disconnectedCallback() {
-    this.observer.disconnect()
+    this.stopWatching?.()
+    delete this.stopWatching
     document.removeEventListener('visibilitychange', this.schedule)
     clearTimeout(this.timer)
     this.timer = 0

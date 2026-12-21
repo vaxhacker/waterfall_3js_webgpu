@@ -52,7 +52,7 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 | When controls meet | Proposed rule |
 | --- | --- |
-| Macro and child | Resolve the [eight macros](../src/sim/macros.ts) for each scene. Apply the macro curve, its routes, then its captured mapping. A curve on a linked slider replaces only that assignment. Victoria’s **Whitewater** can still move spray, foam and plume height while Mist follows its own curve. |
+| Macro and child | Resolve the [macros](../src/sim/macros.ts) for each scene. Apply the macro curve, its routes, then its captured mapping. A curve on a linked slider replaces only that assignment. Victoria’s **Whitewater** can still move spray, foam and plume height while Mist follows its own curve. |
 | LFO and sidechain | Keep the [current mixer](../src/sim/modulation.ts). Absolute ranges replace their share of the base. If their absolute weights total 100% or more, normalize the mix and flag **Base fully overridden**. Then apply relative routes and clamp. A silent absolute route can still select a range endpoint. |
 | Envelopes and input | LFOs A–D keep their own envelopes. Editing attack or release reshapes the signal without retriggering. Only the connected Mic, Tab, File, Mix or Water supplies the sidechain. Keep its [threshold, hold and retrigger rules](../src/sim/sidechain-envelope.ts). Cursor edits never fire triggers or connect devices. |
 | Manual performance | With **Open Macros on play**, [taking a fader](../src/sim/macro-sessions.ts) overrides its curve and routes for this visit. Other faders, direct child curves and child routes continue. The next visit starts clean. Ordinary scene edits still leave playback. No gestures are recorded. |

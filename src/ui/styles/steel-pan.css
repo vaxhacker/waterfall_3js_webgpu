@@ -104,6 +104,11 @@ section {
   .touch { transition: opacity .18s ease-out; }
 }
 :is([data-held], [data-key]) .touch { opacity: .95; transition: none; }
+[data-note][aria-current="true"] .focus {
+  opacity: 1;
+  stroke: #038b82;
+  stroke-width: 4px;
+}
 [data-note]:focus-visible:not([data-pointer]) .focus {
   opacity: 1;
   stroke: #33144e;

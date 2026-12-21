@@ -41,11 +41,17 @@ h2 {
   letter-spacing: -.03em;
   margin: 0 auto 0 0;
 }
-tour-editor[editing] {
-  display: block;
-  max-width: 654px;
-  margin-inline: auto;
+.edit {
+  width: 100%;
+  min-height: 39px;
+  gap: 8px;
+  justify-content: start;
+  padding-inline: 8px;
+  border-top: var(--ui-stroke);
+  font-size: var(--ui-label);
+  color: var(--ui-muted);
 }
+.edit svg:last-child { margin-left: auto; }
 @media (height <= 620px), (width <= 810px) {
   :host { inset-block-start: 57px; }
   header { min-height: 40px; margin-bottom: 9px; }

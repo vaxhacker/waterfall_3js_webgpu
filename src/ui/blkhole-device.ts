@@ -1,10 +1,11 @@
 import { html } from 'lit'
 import { blkhole, holePresets, type HoleKey } from '../sim/blkhole-design'
-import { deviceKeys, localPatch, trackName, type TrackId } from '../sim/insert-design'
+import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
-import { drawHole } from './hole-sky'
+import { busAudible, mixKey } from '../sim/mixer'
+import './hole-lens'
 import { OutputDevice } from './output-device'
-import { VisibleMeter } from './visible-meter'
+import { returnStatus } from './return-status'
 import style from './styles/blkhole-device.css'
 
 const recipes = new Map<TrackId, Record<string, Partial<Settings>>>()
@@ -26,13 +27,9 @@ export class BlkholeDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
-  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly meter = new VisibleMeter(this, 42, () => !!this.running && !this.bypassed, () => this.poll())
-  private display: HTMLCanvasElement | null = null
   private reduction: HTMLElement | null = null
+  private wet: HTMLElement | null = null
   private status = ''
-  private energy = 0
-  private readonly motion = () => this.paint()
   private get keys() {
     return deviceKeys(this.track)
   }
@@ -42,19 +39,10 @@ export class BlkholeDevice extends OutputDevice {
   private get held() {
     return this.settings[this.keys.audioHoleHold] >= .5
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.reduced.addEventListener('change', this.motion)
+  private get infinite() {
+    return this.settings[this.keys.audioHoleInfinite] >= .5
   }
-  override disconnectedCallback() {
-    this.reduced.removeEventListener('change', this.motion)
-    super.disconnectedCallback()
-  }
-  private paint(angle = 0) {
-    if (this.display) drawHole(this.display, this.reduced.matches ? 0 : performance.now(), this.energy,
-      this.settings[this.keys.audioHoleLight] / 100, angle)
-  }
-  private poll() {
+  private readonly sample = () => {
     const reading = this.audio?.hole?.(this.track)?.read()
     const next = reading?.state ?? ''
     if (this.status !== next) {
@@ -62,58 +50,87 @@ export class BlkholeDevice extends OutputDevice {
       this.requestUpdate()
     }
     const values = reading?.values
-    this.energy = Math.min(1, Math.max(this.energy * .86, (values?.[0] ?? 0) * 7, (values?.[1] ?? 0) * 7))
-    if (!this.reduced.matches) this.paint(values?.[3])
-    if (this.reduction) {
-      const value = Math.round((values?.[2] ?? 0) * 100) + '%'
-      if (this.reduction.textContent !== value) this.reduction.textContent = value
-    }
+    this.report(values)
+    return values
+  }
+  private report(values?: Float32Array) {
+    const reduction = Math.round((values?.[2] ?? 0) * 100) + '%'
+    const peak = Math.max(values?.[0] ?? 0, values?.[1] ?? 0) * this.settings[this.keys.audioHoleMix] / 100
+    const wet = (peak > .00001 ? Math.round(20 * Math.log10(peak)) : '−∞') + ' dB'
+    if (this.reduction && this.reduction.textContent !== reduction) this.reduction.textContent = reduction
+    if (this.wet && this.wet.textContent !== wet) this.wet.textContent = wet
+  }
+  private get active() {
+    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.settings.audioLevel
   }
   protected override updated() {
-    this.display = this.renderRoot.querySelector('canvas')
     this.reduction = this.renderRoot.querySelector('.reduction')
-    if (!this.running || this.bypassed) {
-      this.energy = 0
+    this.wet = this.renderRoot.querySelector('.wet')
+    if (!this.active) {
       this.status = ''
-      if (this.reduction) this.reduction.textContent = '0%'
+      this.report()
     }
-    if (!this.meter.shown || !this.running || this.bypassed || this.reduced.matches || !this.status) this.paint()
   }
   private get message() {
     if (this.bypassed) return 'Bypassed'
     if (!this.settings[this.keys.audioHoleMix]) return 'Dry only'
     if (!this.settings.audioLevel) return 'Master level 0'
     if (!this.running) return 'Playback stopped'
+    const id = this.track, s = this.settings
+    if (isReturn(id)) {
+      const blocked = returnStatus(s, id)
+      if (blocked && blocked !== 'Sources off' && blocked !== 'No open sends') return blocked
+    } else if (id !== 'Master') {
+      if (!busAudible(s, id)) return s[mixKey(id, 'Mute')] >= .5 ? 'Strip muted' : 'Other strip soloed'
+      if (Math.max(s[mixKey(id, 'Dry')], s[mixKey(id, 'TapeA')], s[mixKey(id, 'TapeB')]) <= -60)
+        return 'Dry and sends off'
+    }
     if (this.status === 'unavailable') return 'Worklet unavailable'
     if (this.status === 'loading') return 'Loading'
     if (this.status !== 'active') return 'Input closed'
-    return this.held ? 'Holding tail' : 'Play a note'
+    return this.held ? 'Input closed' : 'Play a note'
   }
   private knobs(...fields: HoleKey[]) {
     return fields.map(key => this.dial(this.keys[key], blkhole.controls[key][0]))
   }
+  private sustain(key: 'audioHoleHold' | 'audioHoleInfinite', active: boolean) {
+    const field = this.keys[key], name = blkhole.controls[key][0]
+    return html`<div class="hold"><button type="button" aria-label=${name} aria-pressed=${active}
+      aria-description=${blkhole.advice[key]} data-tip=${blkhole.advice[key]} data-setting=${field}
+      @click=${() => this.tune({ [field]: +!active })}>
+      <i></i>${name}</button>
+      ${this.routing(field, name + ' tail')}
+    </div>`
+  }
   protected override render() {
     const s = this.settings, k = this.keys, root = Math.round(s[k.audioHoleRoot])
     const message = this.message
+    const gravity = s[k.audioHoleGravity] < 0 ? 'Inverse swell' : 'Forward'
+    const sustain = this.held ? 'Freeze · input closed' : this.infinite ?
+      (message === 'Play a note' ? 'Infinite · input open' : 'Infinite selected') : ''
+    const pre = s[k.audioHolePre]
+    const predelay = pre >= 1000 ? `${+(pre / 1000).toFixed(3)} s` : `${Math.round(pre)} ms`
     return html`<section class="chassis" aria-label="BLKH0LE stereo reverb">
       <device-strip label="BLKH0LE" .field=${k.audioHoleBypass} .enabled=${!this.bypassed}
         .hint=${blkhole.advice.audioHoleBypass} .settings=${this.base ?? s} .recipes=${programs(this.track)}
         @power-change=${(e: CustomEvent<boolean>) => this.tune({ [k.audioHoleBypass]: +!e.detail })}>
         <div slot="modulation">${this.routing(k.audioHoleBypass, 'BLKH0LE bypass')}</div>
-        <div class="hold"><button type="button" aria-label="Hold tail" aria-pressed=${this.held}
-          aria-description=${blkhole.advice.audioHoleHold} data-setting=${k.audioHoleHold}
-          @click=${() => this.tune({ [k.audioHoleHold]: +!this.held })}>
-          <i></i>${this.held ? 'Release' : 'Hold'}</button>
-          ${this.routing(k.audioHoleHold, 'Hold tail')}
+        <div class="sustain">
+          ${this.sustain('audioHoleInfinite', this.infinite)}
+          ${this.sustain('audioHoleHold', this.held)}
         </div>
       </device-strip>
       <div class="void">
-        <canvas width="1000" height="320" aria-hidden="true"></canvas>
+        <hole-lens .track=${this.track} .settings=${this.base ?? s} .live=${s}
+          .sample=${this.sample} .active=${this.active}></hole-lens>
         <div class="brand">BLKH<span>0</span>LE</div>
         <div class="caption">${trackName(this.track)} · Stereo reverb</div>
-        <div class="read"><span>Delay <b>${(s[k.audioHolePre] / 1000).toFixed(3)} s</b></span>
-          <span>Tail <b>${this.held ? 'HOLD' : s[k.audioHoleDecay].toFixed(1) + ' s'}</b></span>
-          <span>Duck <b class="reduction"></b></span></div>
+        <div class="read"><span>Wet <b class="wet">−∞ dB</b></span>
+          <span>Duck <b class="reduction">0%</b></span></div>
+        <div class="wait" ?data-long=${pre >= 1000}>
+          ${sustain ? html`<b>${sustain}</b>` : ''}
+          ${this.held ? 'Release to layer new sound' : gravity + ' · ' + (pre ? predelay + ' predelay' : 'No predelay')}
+        </div>
       </div>
       <div class="notes" role="group" aria-label="Excite the tail">
         <span>${message}</span>
@@ -123,8 +140,9 @@ export class BlkholeDevice extends OutputDevice {
           @click=${() => this.audio?.hole?.(this.track)?.excite(n)}>${nameOf(root + n)}</button>`)}
       </div>
       <div class="bank">
-        ${this.knobs('audioHolePre', 'audioHoleDecay', 'audioHoleLight', 'audioHoleSpin', 'audioHoleWidth')}
-        ${this.knobs('audioHoleRoot', 'audioHoleSing', 'audioHoleDuck', 'audioHoleRelease', 'audioHoleMix')}
+        ${this.knobs('audioHolePre', 'audioHoleSize', 'audioHoleGravity', 'audioHoleDecay', 'audioHoleMix')}
+        ${this.knobs('audioHoleDepth', 'audioHoleRate', 'audioHoleSpin', 'audioHoleWidth', 'audioHoleLight')}
+        ${this.knobs('audioHoleRoot', 'audioHoleSing', 'audioHoleCut', 'audioHoleDuck', 'audioHoleRelease')}
       </div>
     </section>`
   }

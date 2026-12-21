@@ -192,10 +192,14 @@ export async function crossfaderTest(page) {
   await mode.selectOption('Cascade morph')
   await fader.locator('morph-controls summary').click()
   await fader.getByLabel('Warp', { exact: true }).press('End')
-  await fader.getByLabel('Sweep duration').press('Home')
   const pattern=fader.getByRole('combobox',{name:'Loop pattern'})
   await page.keyboard.press('Escape')
   assert.equal(await fader.locator('aside').count(),0)
+  const pass = fader.getByRole('slider', {name: 'Time per pass'})
+  assert.equal(await pass.count(), 1)
+  assert.ok(await pass.isEnabled())
+  await pass.press('Home')
+  assert.equal(await app.evaluate(({lab})=>lab.crossfader.seconds), 0.25)
   await pattern.selectOption('Ping-pong')
   const region=fader.locator('span-slider')
   const verify=async (from,to)=>{
@@ -326,11 +330,13 @@ export async function crossfaderTest(page) {
   ]) {
     await page.setViewportSize({ width, height })
     const bad = await fader.evaluate((el) =>
-      Array.from(el.shadowRoot.querySelectorAll('section,footer,footer button'))
+      Array.from(el.shadowRoot.querySelectorAll('section,footer,footer button,.loop-strip,.timing label'))
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => node.outerHTML.slice(0, 140)),
     )
     assert.deepEqual(bad, [], `fader overflow at ${width}`)
+    const timing = await pass.boundingBox()
+    assert.ok(timing && timing.width >= 65, 'Avoid a tiny timing slider at ' + width)
     const box = await fader.boundingBox()
     for (const selector of ['.corner', '.readouts', 'flow-inspector']) {
       const neighbor = await page.locator(selector).boundingBox()

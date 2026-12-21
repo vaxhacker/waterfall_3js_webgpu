@@ -2,16 +2,18 @@ import { logarithmicDial } from './dials'
 import { legacyColorKey } from './material-edits'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
-import { emptyLibrary,readLibrary } from './macro-library'
+import { readLibrary } from './macro-library'
 import {
   isMacro,
   macroKeys,
+  primaryMacroCount,
   macroScales,
   type MacroScale,
   type MacroKey,
   type MacroTarget,
   type SceneMacro,
 } from './macro-dials'
+import { mixerBuses, mixKey } from './mixer'
 import { macroRecipes } from './macro-recipes'
 import { controls, type Parameter, type Settings } from './settings'
 
@@ -26,6 +28,22 @@ export function canMap(key: string): key is Parameter {
 // advertising them as a destination in the live editor.
 export function availableTarget(key: string): key is Parameter {
   return canMap(key) && !legacyColorKey(key)
+}
+
+// A level deliberately set to silence stays there until the player raises
+// it. Keep custom fade-ins working when silence belongs to the mapping.
+const floors = new Map<Parameter, number>([
+  ['audioTapeALevel', -60],
+  ['audioTapeBLevel', -60],
+])
+for (const { id, sources } of mixerBuses) {
+  for (const source of sources) floors.set(source, 0)
+  for (const dial of ['Dry', 'TapeA', 'TapeB'] as const) floors.set(mixKey(id, dial), -60)
+}
+
+function parked(target: MacroTarget, value: number) {
+  const floor = floors.get(target.key)
+  return floor !== undefined && value === floor && target.low > floor && target.high > floor
 }
 
 function bounded(key: Parameter, value: number) {
@@ -55,6 +73,7 @@ export function macros(s: Settings): readonly SceneMacro[] {
   if (!map) {
     map = macroRecipes(s).map(([label, ...links], i) => ({
       label,
+      ...(i >= primaryMacroCount ? { section: 'Music' } : {}),
       targets: links.map(([key, span, curve]) => makeTarget(s, macroKeys[i]!, key, span, curve)),
     }))
     automatic.set(s, map)
@@ -63,12 +82,12 @@ export function macros(s: Settings): readonly SceneMacro[] {
 }
 
 export function macroLabel(s: Settings, key: MacroKey) {
-  return macros(s)[macroKeys.indexOf(key)]!.label
+  return macros(s)[macroKeys.indexOf(key)]?.label ?? controls[key][0]
 }
 
 export function readMacros(value: unknown): readonly SceneMacro[] {
   const invalid = () => Error('Invalid scene macro')
-  if (!Array.isArray(value) || (value.length && value.length !== macroKeys.length)) throw invalid()
+  if (!Array.isArray(value) || (value.length && (value.length < primaryMacroCount || value.length > macroKeys.length))) throw invalid()
   const used = new Set<string>()
   function finite(v: unknown, min: number, max: number) {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw invalid()
@@ -77,6 +96,8 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
   return value.map((slot: unknown) => {
     if (!slot || typeof slot !== 'object' || !('label' in slot) || !('targets' in slot)) throw invalid()
     const { label, targets } = slot
+    const section = 'section' in slot ? slot.section : undefined
+    if (section !== undefined && (typeof section !== 'string' || section.length > macroLabelLimit)) throw invalid()
     if (
       typeof label !== 'string' ||
       !label.trim() ||
@@ -87,6 +108,7 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
       throw invalid()
     return {
       label: label.trim(),
+      ...(section?.trim() ? { section: section.trim() } : {}),
       targets: targets.flatMap((item: unknown) => {
         if (!item || typeof item !== 'object') throw invalid()
         const { key, low, high, at, home, curve, scale, steps } = item as Record<string, unknown>
@@ -115,7 +137,7 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
  * the exact authored value at home, even on a reversed or clipped range. */
 export function targetValue(target: MacroTarget, position: number) {
   const { key, low, high, at, home, curve } = target
-  if (position === at) return home
+  if (position === at || parked(target, home)) return home
   // Return the authored endpoints exactly. Subtracting and re-adding home
   // can lose precision, especially on reversed or logarithmic controls.
   if (position <= 0) return bounded(key, low)
@@ -151,6 +173,7 @@ function anchored(s: Settings, key: MacroKey, target: MacroTarget): MacroTarget 
   const at = s[key],
     home = s[target.key]
   if (home === targetValue(target, at)) return target
+  if (parked(target, home)) return { ...target, home, at }
   return { ...target, home, at, low: at === 0 ? home : target.low, high: at === 100 ? home : target.high }
 }
 
@@ -191,13 +214,11 @@ export function writeMaster(base: Settings, out: Settings, key: MacroKey, target
 export function packMacros(s: Settings) {
   return JSON.stringify({
     map: macros(s).map((slot, i) => ({
-      label: slot.label,
+      ...slot,
       targets: slot.targets.map((t) => anchored(s, macroKeys[i]!, t)),
     })),
-    positions: macroKeys.map((key) => s[key]),
-    library: (s.macroLibrary.takes.length||s.macroLibrary.locks||
-      s.macroLibrary.amount!==emptyLibrary.amount||s.macroLibrary.spread!==emptyLibrary.spread) ?
-      s.macroLibrary:undefined,
+    positions: macros(s).map((_, i) => s[macroKeys[i]!]),
+    library: s.macroLibrary.takes.length ? s.macroLibrary : undefined,
   })
 }
 
@@ -207,18 +228,19 @@ export function unpackMacros(text: string): Partial<Settings> {
     throw Error('Invalid macro bank')
   const macroMap = readMacros(value.map)
   const positions = value.positions
-  if (!macroMap.length || !Array.isArray(positions) || positions.length !== macroKeys.length)
+  if (!macroMap.length || !Array.isArray(positions) || positions.length !== macroMap.length)
     throw Error('Incomplete macro bank')
   const patch: Partial<Settings> = {
     macroMap,
     macroLibrary:readLibrary('library' in value ? value.library : undefined),
   }
-  macroKeys.forEach((key, i) => {
+  macroMap.forEach((slot, i) => {
+    const key = macroKeys[i]!
     const position: unknown = positions[i]
     if (typeof position !== 'number' || !Number.isFinite(position) || position < 0 || position > 100)
       throw Error('Invalid macro position')
     patch[key] = position
-    for (const target of macroMap[i]!.targets) patch[target.key] = targetValue(target, position)
+    for (const target of slot.targets) patch[target.key] = targetValue(target, position)
   })
   return patch
 }

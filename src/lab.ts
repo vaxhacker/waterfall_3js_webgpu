@@ -1,3 +1,5 @@
+import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
+import { watchMeter } from './ui/window-stack'
 import { takeGraphics } from './gpu/first-device'
 import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
@@ -147,28 +149,8 @@ export class Lab {
   private bindWaterInput = () => {
     this.chain.syncWater(this.sim, this.settings)
   }
-  // Audition is temporary even if a new cue arrives before pointer-up.
-  // Leave the stored bank, URL, A/B endpoints and automation routes alone.
-  private previewBank: { source: Settings; preview: Settings; sim: Stage['sim']; side: Crossfader['side'] | undefined } | undefined
-  audition(preview: Settings) {
-    const overlay = { source: this.settings, preview, sim: this.sim, side: this.crossfader?.side }
-    this.previewBank = overlay
-    this.invalidate()
-    this.onStats()
-    return () => {
-      if (this.previewBank !== overlay) return
-      this.previewBank = undefined
-      this.invalidate()
-      this.onStats()
-    }
-  }
-  get effective() {
-    const bank = this.previewBank
-    return bank && bank.source === this.settings && bank.sim === this.sim && bank.side === this.crossfader?.side
-      ? bank.preview : this.settings
-  }
   get live() {
-    return liveSettings(this.effective, this.sim, this.chain)
+    return liveSettings(this.settings, this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -309,6 +291,14 @@ export class Lab {
   }
   readonly readBeamClock = () => this.renderer?.beamClock
   readonly readInk = () => this.renderer?.inkTurns
+  private glass?: GlassMonitor
+  readonly watchGlass: GlassFeed = (glass) => {
+    this.glass = glass
+    this.dirty = true
+    return () => {
+      if (this.glass === glass) delete this.glass
+    }
+  }
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor>()
   readonly watchVideo: VideoFeed = (canvas, loupe) => {
     // A folded studio window keeps its controls connected. Only borrow
@@ -326,15 +316,15 @@ export class Lab {
         this.videoMonitors.delete(monitor)
       }
     }
-    const observer = new IntersectionObserver(entries => {
-      visible = !!entries.at(-1)?.isIntersecting
+    const unwatch = watchMeter(canvas, showing => {
+      if (visible === showing) return
+      visible = showing
       sync()
     })
-    observer.observe(canvas)
     document.addEventListener('visibilitychange', sync)
     return () => {
       attached = false
-      observer.disconnect()
+      unwatch()
       document.removeEventListener('visibilitychange', sync)
       visible = false
       sync()
@@ -667,6 +657,7 @@ export class Lab {
     this.previewStage?.destroy()
     this.stills?.dispose()
     this.spatial?.destroy()
+    delete this.glass
     for (const monitor of this.videoMonitors) monitor.close()
     this.videoMonitors.clear()
     this.miniatures.dispose()
@@ -850,7 +841,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        settings = renderSettings(this.effective, this.sim, this.chain)
+        settings = renderSettings(this.settings, this.sim, this.chain)
       this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
       this.before = now
@@ -891,11 +882,11 @@ export class Lab {
         // the same 24-step budget used by real-time playback at 2× speed.
         const steps = this.pendingSteps
           ? Math.min(24, this.pendingSteps)
-          : advanceLive(this.sim, dt, this.effective, settings, this.chain)
+          : advanceLive(this.sim, dt, this.settings, settings, this.chain)
         if (this.pendingSteps) {
           this.pendingSteps -= steps
           for (let i = 0; i < steps; i++) {
-            this.sim.tick(i === 0 ? settings : renderSettings(this.effective, this.sim, this.chain))
+            this.sim.tick(i === 0 ? settings : renderSettings(this.settings, this.sim, this.chain))
             this.sim.signalTime += STEP
           }
           this.onStats()
@@ -903,7 +894,7 @@ export class Lab {
         const refreshSky = this.dirty || this.sim.paused
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
-        const live = renderSettings(this.effective, this.sim, this.chain)
+        const live = renderSettings(this.settings, this.sim, this.chain)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         const output = this.context!.getCurrentTexture()
         let sample: FrameSample | undefined
@@ -940,6 +931,7 @@ export class Lab {
         )
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
+        if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshSky)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshSky, this.sim.paused && !this.camera.auto)
         }

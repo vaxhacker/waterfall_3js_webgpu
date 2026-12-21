@@ -60,7 +60,7 @@ kbd {
   :host([kind='simulation']) span {display:none;}
 }
 @media (prefers-reduced-motion: no-preference) {
-  .level { transition: height 50ms linear, y 50ms linear; }
+  .level { transition: clip-path 50ms linear; }
 }
 @media (max-width: 1210px) {
   :host([kind='input']) button { width: 34px; padding: 0; }

@@ -1,74 +1,180 @@
 .walker {
-  --aqua: #ffd591;
-  --silver-ink: #fff4d9;
-  --desk-mid: #e9c9aa;
-  --desk-field-bg: #1d221c;
-  --port-radius: 6px;
-  --tube-radius: 3px;
-  --lamp: #fffac7;
-  --throat: #a8561c;
-  --reading: #ffdd85;
-  --ring: #ffc871;
-  --seam: #b7a86771;
-  --knob: 39px;
-  --gap: 6px;
-  border-radius: 5px;
+  --aqua: #fcd99c;
+  --silver-ink: #fff3d9;
+  --desk-mid: #f5d9af;
+  --desk-field-bg: #183629;
+  --desk-field-ink: #fff1d2;
+  --desk-style: dark;
+  --desk-highlight: linear-gradient(#12080664, #f4bc8520);
+  --desk-control: linear-gradient(90deg, #a85a27, #fde3a4 32%, #dd8f51 47%, #7e3115 74%, #e69f58);
+  --desk-corner: 2px;
+  --desk-track: 7px;
+  --desk-thumb: 17px;
+  --desk-field: inset 0 2px 3px #0e0e0ab5, 0 1px #ffda9859;
+  --seam: #6b48266b;
+  --knob: clamp(38px, 4.4cqi, 43px);
+  --gap: clamp(6px, 1cqi, 10px);
+  --ui-muted: #294834;
+  --green: #193d2f;
+  --brown: #8c3516;
+  --lettering: Georgia, 'Liberation Serif', serif;
+  overflow: clip;
+  border-radius: 6px;
+  color-scheme: light;
   background:
-    repeating-linear-gradient(84deg, #ffffff03 0 1px, #02161606 1px 4px),
-    linear-gradient(145deg, #254637, #101e1d 69%, #1b352d);
-  border-color: #22180c;
-  box-shadow: inset 0 0 0 1px #dab675, inset 0 0 0 4px #142119, inset 0 0 0 5px #b17d44;
+    repeating-linear-gradient(85deg, #38270504 0 1px, #fffbf008 1px 4px),
+    repeating-linear-gradient(5deg, #632d0905 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 83% 99% at 40% 30%, #fff8da, #f7e8bb 68%, #e8ca91);
+  border: 2px solid #101c16;
+  box-shadow: inset 0 0 0 1px #ffc784, inset 0 0 0 4px #153927, inset 0 0 0 6px #e9ad6e, inset 0 0 0 7px #6b441e;
 }
-header { gap: 5px; min-height: 59px; }
-h2 {
-  font: 700 clamp(20px, 4cqi, 34px)/1.35 Georgia, 'Liberation Serif', serif;
+.walker header {
+  gap: 8px;
+  padding: 6px 5px 0;
+  min-height: 84px;
+  border-bottom: 3px double #60442294;
+  margin-bottom: var(--gap);
+}
+.walker h2 {
+  font: 800 clamp(25px, 4cqi, 39px)/1.2 var(--lettering);
   font-variant: small-caps;
-  letter-spacing: .035em;
-  color: #ffdc9e;
-  text-shadow: 0 1px #613317, 0 2px #110f0b;
+  letter-spacing: .02em;
+  color: var(--green);
+  text-shadow: 0 1px #fff8d7, 1px 2px #dc9b53;
   padding: 0;
 }
-h2 svg { width: 2em; transform: none; }
-.main { grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); margin: 0; }
-.drawing { display: grid; gap: var(--gap); }
-.bank {
+.walker h2 svg { width: 1.41em; transform: rotate(-11deg); }
+.woodcut { width: 33%; max-height: 95px; color: #1e4636; }
+.walker header preset-picker { width: min(29%, 285px); --ui-muted: var(--green); --aqua: var(--brown); --ui-radius: 3px; color-scheme: dark; }
+.walker .main {
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  margin: 0;
+}
+.drawing {
+  display: grid;
+  gap: 3px;
+  --aqua: #853411;
+  --silver-ink: #1a3328;
+  --desk-mid: #3e523a;
+  --desk-field-bg: #fcf3d0;
+  --desk-field-ink: #223024;
+  --desk-style: light;
+  --ring: #a03f19;
+}
+.drawing .bank {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.walker h3 {
+  font: 800 13px/20px var(--lettering);
+  letter-spacing: .105em;
+}
+.drawing h3 { color: var(--green); }
+.drawing h3::before, .drawing h3::after {
+  height: 3px;
+  background: linear-gradient(var(--seam) 0 1px, transparent 1px 2px, var(--seam) 2px);
+}
+.drawing .knob { border-width: 0 0 0 1px; }
+.drawing output { color: #652822; }
+.drawing flow-slider[rotary]::part(label) {
+  color: var(--silver-ink);
+  font: 700 13.5px/19px var(--lettering);
+  letter-spacing: 0;
+}
+.drawing flow-slider::part(knob) {
+  background: conic-gradient(from -135deg, #923b14 0 var(--turn), #82643d6b var(--turn) 270deg, transparent 270deg);
+}
+.drawing flow-slider::part(wheel) {
+  width: 75%;
+  height: 75%;
+  background: repeating-conic-gradient(#100e08 0deg 5deg, #465139 5deg 10deg);
+  box-shadow: 0 0 0 1px #1a1c0c, 0 3px 3px #32180968;
+}
+.drawing flow-slider::part(wheel)::before {
   background:
-    repeating-linear-gradient(2deg, #ef9f5d04 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, #3c251b, #4c2a17 34%, #341e16);
-  border-color: #c48e4d96;
+    radial-gradient(ellipse at 36% 16%, #fbffd948, transparent 61%),
+    radial-gradient(circle at 50% 47%, #254b37 36%, #152a22 67%, #100e06 75%);
+  box-shadow: inset 0 1px 2px #f2dfa76e, 0 0 0 1px #ac793b;
+}
+.drawing flow-slider::part(wheel)::after {
+  background:
+    linear-gradient(#fff7cf, #efcc85) center / 19% 90% no-repeat,
+    linear-gradient(#fff4cd, #f8c877) center 5% / 35% 27% no-repeat,
+    linear-gradient(90deg, #0c2219, #2d533e 45%, #182519) center / 40% 100% no-repeat;
+}
+.drawing flow-slider::part(socket) {
+  color: color-mix(in srgb, var(--signal) 21%, #17261c);
+  border: 1px solid transparent;
+}
+.drawing flow-slider::part(connected) {
+  color: #fff3ca;
+  background: #17402f;
+  border-bottom: 2px solid var(--signal);
+}
+.drawing flow-slider::part(socket):hover,
+.drawing flow-slider::part(socket):focus-visible { border-color: #763016; outline-color: #983c17; }
+.drawing button.pin:hover, .drawing button.pin[aria-pressed='true'] {
+  background: #fae0a9;
+  color: #8d3211;
+}
+.drawing button.pin:focus-visible { outline-color: var(--green); }
+.walker > .bank {
+  --ring: #ffda98;
+  --seam: #ffce8861;
+  padding: 5px 8px 8px;
+  border: 1px solid #173224;
   border-radius: 4px;
-  box-shadow: inset 0 1px 1px #f1b36552, inset 0 -2px 3px #0c090896;
-}
-h3 {
-  font-family: Georgia, 'Liberation Serif', serif;
-  font-size: 12px;
-  line-height: 17px;
-  letter-spacing: .135em;
-}
-.walker > .bank { --ring: #ffda97; }
-.walker > .bank:last-child { --ring: #e4dfaa; }
-@container (width < 816px) {
-  .main { grid-template-columns: minmax(0, 1fr); }
-  .drawing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .drawing .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container (width < 680px) {
-  .drawing { grid-template-columns: minmax(0, 1fr); }
-  .drawing .knobs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-@container (width < 552px) {
-  .drawing .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  h2 { font-size: clamp(19px, 7.4cqi, 28px); letter-spacing: .012em; }
-}
-@container (width < 342px) {
-  .drawing .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-flow-slider::part(wheel)::before {
+  color-scheme: dark;
   background:
-    radial-gradient(ellipse at 34% 20%, #fcfdda5c, transparent 56%),
-    radial-gradient(circle at 50% 53%, #28473c 49%, #112018 64%, #fbd896 67%, #48251a 72%);
+    repeating-linear-gradient(176deg, #07150d0a 0 1px, #d7f2a506 1px 3px),
+    linear-gradient(126deg, #285440, #143326 65%, #1d4335);
+  box-shadow: inset 0 0 0 1px #f5d29a9c, inset 0 0 0 3px #153427, inset 0 0 0 4px #f5d29a4f;
 }
-flow-slider::part(wheel)::after {
-  background: linear-gradient(#fff, #ffcc73) center 4% / 3px 39% no-repeat;
+.walker > .bank .knobs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 15px;
+  padding: 3px 7px;
+}
+.walker > .bank .knob { border: none; }
+.walker > .bank flow-slider::part(label) { font: 650 12px/19px system-ui, sans-serif; }
+.drawing .knob:first-child, .drawing .knobs .knob:nth-child(5):not(:last-child) { border: none; }
+.drawing .bank:last-child .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (width < 825px) {
+  .walker > .bank .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .drawing flow-slider[rotary]::part(label) { font-size: 12.5px; }
+  .walker header { min-height: 75px; }
+}
+@container (width < 750px) {
+  .walker .main { display: contents; }
+  .walker pour-scope { position: sticky; top: 0; z-index: 3; margin-bottom: 6px; --small-pour: 1; }
+  .walker > .bank .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .walker flow-slider { scroll-margin-block-start: 239px; }
+}
+@container (width < 615px) {
+  .walker header { flex-wrap: wrap; gap: 4px; padding: 11px 0 8px; }
+  .walker .woodcut { width: 35%; }
+  .walker header preset-picker { width: 100%; flex: auto; }
+}
+@container (width < 500px) {
+  .drawing .knobs, .drawing .bank:last-child .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .drawing .knob { border: none; }
+  .walker h2 { font-size: clamp(18px, 6.05cqi, 25px); }
+  .walker h3 { font-size: 12px; }
+}
+@container (width < 455px) {
+  .walker > .bank .knobs { grid-template-columns: 1fr; gap: 4px; }
+}
+@container (width < 372px) {
+  .walker .woodcut { width: 30%; }
+  .walker h2 { font-size: clamp(14px, 5.75cqi, 21px); }
+  .walker h2 svg { width: 1.1em; }
+  .walker h3 { font-size: 11.5px; letter-spacing: .06em; }
+}
+@container (width < 327px) {
+  .drawing .knobs, .drawing .bank:last-child .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (height < 510px) {
+  .walker pour-scope { position: static; }
+  .walker flow-slider { scroll-margin-block-start: 0; }
 }

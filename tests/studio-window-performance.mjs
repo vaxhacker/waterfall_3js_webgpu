@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { checkStudioGlass } from './studio-window-glass.mjs'
 import { launcher } from './app-launcher.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
@@ -75,9 +76,9 @@ try {
     const { audio } = lab
     el.meterReads = 0
     const levels = audio.meterLevels
-    audio.meterLevels = (id) => {
+    audio.meterLevels = (id, stage) => {
       el.meterReads++
-      return levels(id)
+      return levels(id, stage)
     }
     await audio.resume()
     if (audio.state !== 'running') throw Error('Could not start muted Web Audio')
@@ -302,6 +303,7 @@ try {
     stack = await checkStack(app, page, appearance)
     opaque = await checkGlass(app, page, appearance)
     stack.menu = await checkMenuGlass(app, page, menu)
+    stack.glass = await checkStudioGlass(bundle.outputFiles[0].text)
   } else await app.evaluate((el) => el.lab.audio.close())
   assert.deepEqual(errors, [])
   await writeFile(
@@ -325,7 +327,9 @@ async function checkResume(app, page) {
     const knob = [...voice.shadowRoot.querySelectorAll('flow-slider')].find(
       (item) => item.param === 'audioSynthTone',
     )
-    const strip = mixer.querySelector('sound-mixer').shadowRoot.querySelector('mix-strip[track=Rings]')
+    const desk = mixer.querySelector('sound-mixer')
+    await desk.show('Rings')
+    const strip = desk.shadowRoot.querySelector('mix-strip[horizontal][track=Rings]')
     const pan = strip.shadowRoot.querySelector('audio-fader[mode=Pan]')
     const verify = () => {
       const live = lab.live
@@ -344,7 +348,10 @@ async function checkResume(app, page) {
       else el.menu('help')
       await frame()
       const old = pan.value
-      lab.sim.signalTime += 0.53
+      // Integer pan can quantize equal values on opposite slopes.
+      // Seek an actual change while the panel is still hidden.
+      for (let i = 0; i < 4 && lab.live.audioMixRingsPan === old; ++i) lab.sim.signalTime += .53
+      if (lab.live.audioMixRingsPan === old) throw Error('No movement in test signal')
       el.requestUpdate()
       await frame()
       if (folded) synth.folded = mixer.folded = false
@@ -353,6 +360,7 @@ async function checkResume(app, page) {
       if (old === pan.value) throw Error('Pan did not move')
       verify()
     }
+    await desk.show('Master')
     await el.openInstrument('synth')
   })
   const button = app
@@ -524,16 +532,22 @@ async function checkStack(app, page, appearance) {
   assert.equal(await filter(agate), 'none')
   const capture = async (path) => (await page.screenshot({ path, animations: 'disabled' })).toString('base64')
   const bands = mixer.locator('.bands')
-  const area = await bands.evaluate((node) => {
+  const { area, available } = await bands.evaluate((node) => {
     const rect = node.getRootNode().host
     let samples = 0
     for (const filter of node.children) {
       if (!getComputedStyle(filter).backdropFilter.startsWith('blur(21px)')) throw Error('Changed blur radius')
       samples += filter.offsetWidth * filter.offsetHeight
     }
-    return samples / (rect.offsetWidth * rect.offsetHeight)
+    const bank = rect.querySelector('sound-mixer').shadowRoot.querySelector('.console')
+    const total = rect.offsetWidth * rect.offsetHeight
+    const pad = Math.ceil(1.75 * 21) * 2
+    // Keep the blur fringe. The hidden area must match the measured console,
+    // whichever strip controls occupy its rows on this device.
+    const available = (bank.offsetWidth - pad) * (bank.offsetHeight - pad) / total
+    return { area: samples / total, available }
   })
-  assert.ok(area > 0.5 && area < 0.8, 'Expected a clear area behind the console, got ' + area)
+  assert.ok(available > .12 && Math.abs(1 - area - available) < .006, JSON.stringify({ area, available }))
   const strips = await capture('.cache/bands-frozen.png')
   await bands.evaluate((node) => { node.hidden = true })
   const bankReference = await capture('.cache/bands-reference.png')

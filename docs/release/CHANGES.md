@@ -2,6 +2,14 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.25 · Mixing picture and sound
+
+- Mixer and SCENE.EXE share the blurred background. Hidden displays stop sampling the scene and covered meters stop reading audio. Mixer and Apps use the same channel strip after the instrument.
+- Press K for eight macro presets per scene. Each bar shows a fader position. Pick a name to move them together. Music faders follow the sounds used in the scene.
+- Open Tour Editor from Apps or a named tour. Move shots and trim holds or transitions on a timeline. A/B Mix now has Time per pass alongside the loop range and delay.
+- Drag the BLKH0LE core to shape the reverb and try Gravity or Freeze on a sparse APOLLO transmission. Field Recorder, Sens0R, APOLLO and Reverb have new displays.
+- Move the bodies in Orrery, pick a light in Beamz, drag the JUL1A fractal and change a liquid blend from the drawing in Liquid Love. Skybox displays its settings together.
+
 ## 1.4.0-preview.24 · Snow across the valley
 
 - Snow, rain and hail fill wide and close views of the landscape. Gusts and fans bend their paths, waves meet them at the surface and flakes stay out of the water below.

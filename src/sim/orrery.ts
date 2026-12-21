@@ -310,7 +310,7 @@ export function orbitAt(s: Orrery, body: Track, day: number) {
 
 // Equatorial observer basis. +X is east, +Y up, -Z north before bearing.
 // Building it once keeps poles well defined even on the solstices.
-function observer(s: Orrery, day: number) {
+export function observer(s: Orrery, day: number) {
   const equinox = advance(s.orrerySeason, day / s.orreryYear)
   const meridian = advance(s.orreryHour, day * s.orrerySpin)
   const l = meridian * rad,

@@ -1,0 +1,27 @@
+.strikes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 7px;
+  min-width: 0;
+  font: 600 12px/1.25 system-ui, sans-serif;
+}
+.strike {
+  --input-width: 5ch;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--desk-field-ink);
+  background: #03060a40;
+  box-shadow: inset 0 1px 3px #0004;
+  border-radius: 5px;
+  padding: 2px 4px 2px 8px;
+  flex: 1 1 210px;
+  max-width: 320px;
+  min-width: 0;
+}
+.strike[data-high] { box-shadow: inset 3px 0 var(--aqua), inset 0 1px 3px #0004; }
+.strike[data-mapped] > span { color: var(--aqua); }
+.strike parameter-routes { min-width: 0; width: min(151px, 60%); margin-inline-start: auto; }
+.strike parameter-routes::part(socket) { width: 24px; height: 24px; }
+.strike button.pin { width: 19px; min-height: 24px; }

@@ -1,12 +1,13 @@
-import type { Preview } from './browser'
 import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
+import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
-import './tour-picker'
-import './tour-sequence'
+import { timecode, type SelectCue, type MoveCue } from './tour-sequence'
+import { limit, hundredths, splitJoin, tourTiming, type TourTiming } from '../sim/tour-timing'
+import actions from './styles/tour-actions.css'
 import './cue-rhythm'
 import './shot-controls'
 import type { ShotMove } from '../sim/shot'
@@ -16,7 +17,7 @@ import { icon } from './icons'
 import { presets, type Settings } from '../sim/settings'
 import {
   cue,
-  tourDuration,
+  sceneIndex,
   parseTour,
   sameTour,
   tourShelf,
@@ -26,7 +27,8 @@ import {
   type TourPlayer,
 } from '../sim/tours'
 import './morph'
-import { minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
+import { fadeChannels, transitionDefaults } from '../sim/transition'
+import { fadeVisibility, minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
 
@@ -76,353 +78,492 @@ export function tourLoop(loop: boolean, toggle: () => void) {
   </button>`
 }
 
-function savedTours(): Tour[] {
+export function firstTour() {
+  const first = tours[0]
+  if (!first) throw Error('The tour library is empty.')
+  return first
+}
+
+export function savedTours(): Tour[] {
   try {
     return tourShelf(localStorage.getItem(storageKey)).tours
   } catch {
     return []
   }
 }
+type Run = 'play-tour' | 'present-tour'
+export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void) {
+  return html`<div class="actions">
+    <button class="play" @click=${() => run('play-tour')} aria-description="Play this tour with its own timing and transitions.">
+      ${icon('play', 14)}Play tour
+    </button>
+    <button @click=${() => run('present-tour')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
+      ${icon('slideshow', 17)}Present
+    </button>
+    ${tourLoop(tour.loop, loop)}
+    <library-link .item=${tour}></library-link>
+  </div>`
+}
+
+// Source and destination use the same opacity curve as SlideTrack. A fixed
+// number of samples keeps the work independent of screen width and length.
+function fadeCurve(shape: TransitionShape, split: number) {
+  const line = (incoming: boolean) => {
+    const start = incoming ? split : 0
+    const length = incoming ? 1 - split : split
+    return Array.from({length:33}, (_, i) => {
+      const x = hundredths(100 * (start + length * i / 32))
+      const y = hundredths(31 - 27 * fadeVisibility(shape, incoming, i / 32))
+      return `${i ? 'L' : 'M'}${x} ${y}`
+    }).join('')
+  }
+  return html`<svg viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+    <path d=${line(false)} vector-effect="non-scaling-stroke" stroke="#ffce91"/>
+    <path d=${line(true)} vector-effect="non-scaling-stroke" stroke="#94fff6"/>
+  </svg>`
+}
+
+type Revision = { tour: Tour, source: Tour | undefined, index: number, offset: number }
+
+/** The studio owns a single working copy. Keep revisions shallow, including
+ * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
-    draft: { state: true },
-    editing: { type: Boolean, reflect: true },
-    activeCue: { state: true },
-    saved: { state: true },
-    message: { state: true },
-    json: { state: true },
-    index: { type: Number },
-    settings: { attribute: false },
-    renderer: { attribute: false },
-    activeTour: { attribute: false },
+    draft: { state: true }, activeCue: { state: true }, offset: { state: true },
+    message: { state: true }, json: { state: true }, index: { type: Number },
+    settings: { attribute: false }, player: { attribute: false }, playing: { type: Boolean },
+    preview: { type: Boolean },
   }
+  static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
-  declare editing: boolean
   declare activeCue: number
-  declare saved: Tour[]
-  declare message: string
-  declare json: string | null
+  declare private offset: number
+  declare private message: string
+  declare private json: string | null
   declare index: number
   declare settings?: Settings
-  declare renderer?: Preview
-  declare activeTour?: Tour
+  declare player?: TourPlayer
+  declare playing?: boolean
+  declare preview?: boolean
+  private timing!: TourTiming
+  private source: Tour | undefined
+  private linked: Tour | undefined
+  private linkedDraft: Tour | undefined
   private fileRevision = 0
-  private source: Tour | null = tours[0]!
+  private pendingImport = false
+  private readonly past: Revision[] = []
+  private readonly future: Revision[] = []
+  private gesture?: Revision
+  private saved: Tour | undefined
+
   constructor() {
     super()
-    this.saved = savedTours()
-    this.editing = false
-    this.activeCue = 0
-    this.draft = structuredClone(this.source!)
+    this.activeCue = this.offset = this.index = 0
     this.message = ''
     this.json = null
-    this.index = 0
   }
-  static override styles = [...foundation, toursStyles]
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    // Capture reads the current scene on demand. A moving camera and scene
+    // changes do not require rebuilding a preset list or serializing a draft.
+    return !this.hasUpdated || !changes.size || [...changes.keys()].some(k => k !== 'settings' && k !== 'index')
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
-    const active = this.activeTour
-    if (changes.has('activeTour') && active) {
-      if (changes.get('activeTour') && sameTour(this.draft, active)) return
-      const source = [...tours, ...this.saved].find((t) => sameTour({ ...t, loop: active.loop }, active))
-      this.replace(active, source)
+    if (!this.draft) {
+      const first = this.player?.tour ?? firstTour()
+      this.source = this.draft = this.player ? structuredClone(first) : first
+      if (this.player) {
+        this.activeCue = this.player.position
+        this.offset = this.player.elapsedHold
+      }
+    }
+    const previous = changes.get('draft') as Tour | undefined
+    if (!this.timing || (changes.has('draft') && (previous?.cues !== this.draft.cues || previous.loop !== this.draft.loop)))
+      this.timing = tourTiming(this.draft)
+    const current = this.interval
+    this.offset = limit(this.offset, 0, current.end - current.start)
+    if (changes.has('player')) {
+      const active = this.player?.tour
+      if (this.linked !== active) {
+        this.linked = active
+        this.linkedDraft = active && this.draft === this.source && sameTour(this.draft, active) ? this.draft : undefined
+      }
     }
   }
-  private replace(tour: Tour, source: Tour | null = null) {
-    this.source = source
-    this.draft = structuredClone(tour)
-    this.message = ''
+  override disconnectedCallback() {
+    this.fileRevision++
+    this.finish()
+    super.disconnectedCallback()
+  }
+
+  open(tour: Tour) {
+    if (this.source && sameTour(this.source, tour)) return
+    this.replace(tour)
+    this.source = this.draft
+    this.linked = this.player?.tour
+    this.linkedDraft = this.linked && sameTour(tour, this.linked) ? this.draft : undefined
     this.json = null
-    this.activeCue = 0
   }
-  private updateDraft(patch: Partial<Tour>, source: Tour | null = null) {
-    // A generated export follows the controls. A hand-edited buffer belongs
-    // to the pending import and must survive changes such as toggling Loop.
-    const pending = this.json !== null && this.json !== JSON.stringify(this.draft, null, 2)
-    this.source = source
-    this.draft = { ...this.draft, ...patch }
-    if (this.json !== null && !pending) this.json = JSON.stringify(this.draft, null, 2)
-    this.message = pending ? 'Choose Import tour to use your edited JSON.' : ''
+  private state(): Revision {
+    return { tour: this.draft, source: this.source, index: this.activeCue, offset: this.offset }
   }
-  private edit(i: number, patch: Partial<Cue>) {
-    const next = { ...this.draft.cues[i]!, ...patch }
+  private restore(r: Revision) {
+    this.source = r.source
+    this.select(r)
+    this.write(r.tour)
+  }
+  private remember(r: Revision) {
+    if (this.past.length >= 40) this.past.shift()
+    this.past.push(r)
+    this.future.length = 0
+  }
+  private history(back: boolean) {
+    this.finish()
+    const next = (back ? this.past : this.future).pop()
+    if (!next) return
+    const destination = back ? this.future : this.past
+    destination.push(this.state())
+    this.restore(next)
+  }
+  private begin() { this.gesture ??= this.state() }
+  private finish(cancel = false) {
+    const before = this.gesture
+    if (!before) return
+    delete this.gesture
+    if (before.tour !== this.draft) {
+      if (cancel) this.restore(before)
+      else this.remember(before)
+      this.requestUpdate()
+    }
+  }
+  private write(tour: Tour) {
+    this.draft = tour
+    if (this.json !== null && !this.pendingImport) this.json = JSON.stringify(tour, null, 2)
+    this.message = this.pendingImport ? 'Import tour to use the edited JSON.' : ''
+  }
+  private updateDraft(patch: Partial<Tour>) {
+    if (!this.gesture) this.remember(this.state())
+    this.write({ ...this.draft, ...patch })
+  }
+  private replace(tour: Tour) {
+    this.finish()
+    if (this.draft) this.remember(this.state())
+    this.source = this.linked = undefined
+    this.pendingImport = false
+    this.select({ index: 0, offset: 0 })
+    this.write(structuredClone(tour))
+  }
+  private select({ index, offset }: SelectCue) {
+    this.activeCue = index
+    this.offset = offset
+  }
+  private get interval() {
+    const interval = this.timing.intervals[this.activeCue]
+    if (!interval) throw Error('Select a scene on the timeline.')
+    return interval
+  }
+  private get active() {
+    const current = this.draft.cues[this.activeCue]
+    if (!current) throw Error('Select a scene in the tour.')
+    return current
+  }
+  private edit(patch: Partial<Cue>) {
+    const cue = this.active
+    const next = { ...cue, ...patch }
+    if (!next.shot) delete next.shot
     next.hold = Math.max(minHold(next), next.hold)
-    this.updateDraft({ cues: this.draft.cues.map((c, j) => (i === j ? next : c)) })
-  }
-  private move(i: number, step: number) {
     const cues = [...this.draft.cues]
-    const removed = cues.splice(i, 1)[0]!
-    if (step) cues.splice(i + step, 0, removed)
-    this.activeCue = Math.min(cues.length - 1, i + step)
+    cues[this.activeCue] = next
     this.updateDraft({ cues })
   }
+  private changeScene(name: string) {
+    const cue = this.active
+    if (cue.scene === name) return
+    const cues = [...this.draft.cues]
+    const { settings, ...rest } = cue
+    cues[this.activeCue] = { ...rest, scene: name }
+    this.updateDraft({ cues })
+  }
+  private move(from: number, to?: number) {
+    const cues = [...this.draft.cues]
+    if (!cues[from] || (to === undefined ? cues.length === 1 : !cues[to] || from === to)) return
+    const [cue] = cues.splice(from, 1)
+    if (to !== undefined && cue) cues.splice(to, 0, cue)
+    this.updateDraft({ cues })
+    this.select({ index: to ?? Math.min(cues.length - 1, from), offset: 0 })
+  }
+  private currentScene() {
+    const scene = presets[this.index]
+    if (!scene) throw Error('Choose a scene to add.')
+    return cue(scene.name)
+  }
   private add(capture = false) {
-    const item = cue(presets[this.index]!.name)
+    const item = this.currentScene()
     item.keepVolume = !capture
     if (capture && this.settings) item.settings = structuredClone(this.settings)
     this.updateDraft({ cues: [...this.draft.cues, item] })
-    this.activeCue = this.draft.cues.length - 1
+    this.select({ index: this.draft.cues.length - 1, offset: 0 })
   }
-  private run(mode: 'play' | 'save' | 'present') {
+  private run = (mode: Run | 'save') => {
     try {
       const tour = parseTour(JSON.stringify(this.draft))
       if (mode !== 'save') {
-        emit(this, mode === 'play' ? 'play-tour' : 'present-tour', tour)
+        this.linked = tour
+        this.linkedDraft = this.draft
+        emit(this, mode, tour)
         return
       }
       const shelf = tourShelf(localStorage.getItem(storageKey))
       const next = [tour, ...shelf.tours.filter((t) => t.name !== tour.name)]
       localStorage.setItem(storageKey, JSON.stringify([...next, ...shelf.unavailable]))
-      this.saved = next
-      this.source = tour
+      this.saved = this.draft
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
-      this.editing = true
       this.message = error instanceof Error ? error.message : String(error)
     }
-  }
-  private number(i: number, key: 'hold' | 'out' | 'in') {
-    const label = { hold: 'Hold', out: 'Out', in: 'In' }[key]
-    const item = this.draft.cues[i]!
-    return html`<label
-      >${label} · s<input
-        type="number"
-        aria-label=${`${label} seconds ${i + 1}`}
-        min=${key === 'hold' ? minHold(item) : 0}
-        max=${key === 'hold' ? 180 : 10}
-        step=".01"
-        .value=${String(item[key])}
-        @change=${(e: Event) => this.edit(i, { [key]: (e.target as HTMLInputElement).valueAsNumber })}
-    /></label>`
-  }
-  private row(item: Cue, i: number) {
-    return html`<div class="cue">
-      <div class="row">
-        <span class="num">${String(i + 1).padStart(2, '0')}</span>
-        <select
-          aria-label=${`Scene ${i + 1}`}
-          @change=${(e: Event) => {
-            const { settings, ...current } = item
-            if (current.scene === (e.target as HTMLSelectElement).value) return
-            this.updateDraft({
-              cues: this.draft.cues.map((c, j) =>
-                i === j ? { ...current, scene: (e.target as HTMLSelectElement).value } : c,
-              ),
-            })
-          }}
-        >
-          ${presets.map(({ name }) => html`<option .selected=${item.scene === name}>${name}</option>`)}
-        </select>
-        ${item.settings ? html`<span class="saved">Custom</span>` : nothing}
-      </div>
-      <div class="row">
-        <select
-          aria-label=${`Transition ${i + 1}`}
-          @change=${(e: Event) => this.edit(i, { mode: (e.target as HTMLSelectElement).value as Transition })}
-        >
-          ${Object.keys(transitions).map((mode) => html`<option .selected=${item.mode === mode}>${mode}</option>`)}
-        </select>
-        ${[-1, 1, 0].map((n) => html`<button class="icon" ?disabled=${n === 0 ? this.draft.cues.length === 1 : !this.draft.cues[i + n]} aria-label=${`${n === 0 ? 'Remove' : n < 0 ? 'Move up' : 'Move down'} cue ${i + 1}`} @click=${() => this.move(i, n)}>${n === 0 ? '×' : n < 0 ? '↑' : '↓'}</button>`)}
-      </div>
-      <div class="row">
-        ${this.number(i, 'hold')}${item.mode === 'Cut' ? nothing : html`${this.number(i, 'out')}${this.number(i, 'in')}`}
-      </div>
-      <label class="level">
-        Master volume
-        <select aria-label=${`Master volume on cue ${i+1}`}
-          aria-description="Keep the listener’s current volume or load the level saved with this scene. Channel balances always follow the scene."
-          @change=${(e:Event) => this.edit(i,{keepVolume:(e.currentTarget as HTMLSelectElement).value==='keep'})}>
-          <option value="keep" .selected=${!!item.keepVolume}>Keep current volume</option>
-          <option value="scene" .selected=${!item.keepVolume}>Use scene volume</option>
-        </select>
-      </label>
-      <label class="wait">
-        <input
-          type="checkbox"
-          aria-label=${`Wait for presenter on cue ${i + 1}`}
-          .checked=${!!item.wait}
-          @change=${() => this.edit(i, { wait: !item.wait })}
-        />
-        Wait for presenter
-      </label>
-      <shot-controls .move=${item.shot} .hold=${item.hold}
-        @edit-shot=${({ detail }: CustomEvent<ShotMove | null>) => {
-          const next = { ...item }
-          if (detail) next.shot = detail
-          else delete next.shot
-          this.updateDraft({ cues: this.draft.cues.map((c, j) => i === j ? next : c) })
-        }}></shot-controls>
-      <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) =>
-        this.edit(i, { accentWindow: e.detail })}></cue-rhythm>
-      <morph-controls
-        .options=${item}
-        @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(i, e.detail)}
-      ></morph-controls>
-    </div>`
-  }
-  private toggleLoop = () => {
-    const loop = !this.draft.loop
-    const live = this.activeTour && sameTour(this.activeTour, this.draft)
-    this.updateDraft({ loop }, this.source)
-    if (live) emit(this, 'tour-loop', loop)
-  }
-  private select = (event: CustomEvent<Tour>) => {
-    const tour = event.detail
-    if (tour !== this.source) this.replace(tour, tour)
-    emit(this, 'cue-tour', this.draft)
-  }
-
-  private actions() {
-    return html`<div class="row actions">
-        <button
-          class="play"
-          @click=${() => this.run('play')}
-          aria-description="Play this tour with its own timing and transitions."
-        >
-          ${icon('play', 14)}Play tour
-        </button>
-        <button
-          @click=${() => this.run('present')}
-          aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view."
-        >
-          ${icon('slideshow', 17)}Present
-        </button>
-        ${tourLoop(this.draft.loop, this.toggleLoop)}
-        <library-link class="icon" .item=${this.draft}></library-link>
-      </div>
-      <button
-        class="disclosure"
-        aria-label="Edit tour"
-        aria-controls="edit"
-        aria-expanded=${this.editing}
-        @click=${async () => {
-          this.editing = !this.editing
-          await this.updateComplete
-          this.renderRoot.querySelector<HTMLButtonElement>('.disclosure')?.focus({ preventScroll: true })
-        }}
-      >
-        ${icon('sliders', 16)}Edit tour ${icon(this.editing ? 'up' : 'down', 15)}
-      </button>`
-  }
-  protected override render() {
-    const { cues } = this.draft
-    return html`
-      ${
-        this.editing
-          ? html`<div class="edit-title">
-                <strong>${this.draft.name || 'Untitled tour'}</strong>
-                <span
-                  >${cues.length} ${cues.length === 1 ? 'scene' : 'scenes'} ·
-                  ${tourDuration(this.draft)}</span
-                >
-              </div>
-              ${this.actions()}`
-          : html` <tour-picker .renderer=${this.renderer}
-              .source=${this.source}
-              .saved=${this.saved}
-              .draft=${this.draft}
-              @select-tour=${this.select}
-            >
-              ${this.actions()}
-            </tour-picker>`
-      }
-      <div id="edit" ?hidden=${!this.editing}>${this.editing ? this.editor() : nothing}</div>
-    `
   }
   private async read(file: File) {
     const revision = ++this.fileRevision
     const { draft, json } = this
-    const current = () => this.isConnected && this.editing && this.fileRevision === revision &&
-      draft === this.draft && json === this.json
+    const current = () => this.isConnected && this.fileRevision === revision && draft === this.draft && json === this.json
     try {
       const text = await readJSON(file)
       if (!current()) return
       const tour = parseTour(text)
       this.replace(tour)
-      this.json = JSON.stringify(tour, null, 2)
       this.message = 'Opened “' + tour.name + '”. Save keeps it in this browser.'
     } catch (error) {
       if (current()) this.message = 'Could not open tour. ' + String(error)
     }
   }
-  private editor() {
-    return html`<div class="row edit">
-        <button
-          @click=${() => this.replace({ name: 'My tour', loop: true, cues: [{...cue(presets[this.index]!.name),keepVolume:true}] })}
-        >
-          New
-        </button>
-        <button @click=${() => this.run('save')}>Save</button>
-        <button
-          aria-expanded=${this.json !== null}
-          @click=${() => (this.json = this.json === null ? JSON.stringify(this.draft, null, 2) : null)}
-        >
-          JSON
-        </button>
+  private transfer() {
+    return html`<div class="import">
+      <textarea aria-label="Tour JSON" rows="9" spellcheck="false" .value=${this.json}
+        @input=${(e: Event) => {
+          this.pendingImport = true
+          this.json = (e.currentTarget as HTMLTextAreaElement).value
+        }}></textarea>
+      <div class="transfer">
+        ${jsonFiles({ kind: 'tour', text: () => this.json ?? '', read: file => this.read(file) })}
+        <button @click=${async () => {
+          try {
+            beginCopy()
+            await navigator.clipboard.writeText(this.json ?? '')
+            this.message = 'Copied tour.'
+          } catch {
+            this.renderRoot.querySelector('textarea')?.select()
+            this.message = 'Use the copy shortcut to copy the selected text.'
+          }
+        }}>Copy JSON</button>
+        <button @click=${() => {
+          try {
+            this.replace(parseTour(this.json ?? ''))
+            this.json = null
+          } catch (e) { this.message = String(e) }
+        }}>Import tour</button>
       </div>
-      <div class="row">
-        <input
-          aria-label="Tour name"
-          .value=${this.draft.name}
-          @input=${(e: Event) => this.updateDraft({ name: (e.target as HTMLInputElement).value })}
-        />
+    </div>`
+  }
+  private number(key: 'hold' | 'out' | 'in') {
+    const label = { hold: 'Hold', out: 'Out', in: 'In' }[key]
+    const item = this.active
+    const min = key === 'hold' ? minHold(item) : 0
+    const max = key === 'hold' ? 180 : 10
+    return html`<label>${label} · s<input type="number" aria-label=${`${label} seconds ${this.activeCue + 1}`}
+        min=${min} max=${max} step=".01" .value=${String(item[key])}
+        @change=${(e: Event) => {
+          const input = e.currentTarget as HTMLInputElement
+          const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, max) : item[key]
+          input.value = String(value)
+          if (value !== item[key]) this.edit({ [key]: value })
+        }}></label>`
+  }
+  private placement() {
+    const i = this.activeCue
+    const index = i + 1
+    const { cues } = this.draft
+    const item = this.active
+    return html`<div class="placement">
+      <div class="step">
+        <button aria-label="Previous scene" ?disabled=${!i} @click=${() => this.select({ index:i - 1, offset:0 })}>${icon('left',16)}</button>
+        <b>${index} / ${cues.length}</b>
+        <button aria-label="Next scene" ?disabled=${!cues[index]} @click=${() => this.select({ index, offset:0 })}>${icon('right',16)}</button>
       </div>
-      <label class="wait" data-tip="Show the faders on play. Adjust one to take control for this cue.">
-        <input type="checkbox" .checked=${!!this.draft.openMacros}
-          @change=${() => this.updateDraft({openMacros: !this.draft.openMacros})}/>
-        Open Macros on play
-      </label>
-      <div class="tour-status" role="status" title=${this.message}>${this.message}</div>
-      ${
-        this.json === null
-          ? nothing
-          : html`<textarea
-                aria-label="Tour JSON"
-                rows="7"
-                .value=${this.json}
-                @input=${(e: Event) => (this.json = (e.target as HTMLTextAreaElement).value)}
-              ></textarea>
-              <div class="transfer">
-                ${jsonFiles({ kind: 'tour', text: () => this.json ?? '', read: file => this.read(file) })}
-                <button
-                  @click=${async () => {
-                    try {
-                      beginCopy()
-                      await navigator.clipboard.writeText(this.json!)
-                      this.message = 'Copied tour.'
-                    } catch {
-                      this.renderRoot.querySelector('textarea')?.select()
-                      this.message = 'Use the copy shortcut to copy the selected text.'
-                    }
-                  }}
-                >
-                  Copy JSON</button
-                ><button
-                  @click=${() => {
-                    try {
-                      this.replace(parseTour(this.json!))
-                    } catch (e) {
-                      this.message = String(e)
-                    }
-                  }}
-                >
-                  Import tour
-                </button>
-              </div>`
-      }
-      <tour-sequence
-        .cues=${this.draft.cues}
-        .active=${this.activeCue}
-        @edit-cue=${(e: CustomEvent<number>) => (this.activeCue = e.detail)}
-      ></tour-sequence>
-      ${this.row(this.draft.cues[this.activeCue]!, this.activeCue)}
-      <div class="row">
-        <button @click=${() => this.add()}>+ Scene</button
-        ><button @click=${() => this.add(true)}>+ Current settings</button>
+      <select class="scene-name" aria-label=${`Scene ${index}`}
+        @change=${(e: Event) => this.changeScene((e.currentTarget as HTMLSelectElement).value)}>
+        ${guard([item.scene], () => presets.map(({ name }) => html`<option .selected=${item.scene === name}>${name}</option>`))}
+      </select>
+      <div class="arrange">
+        <button aria-label=${`Move cue ${index} earlier`} ?disabled=${!i} @click=${() => this.move(i, i - 1)}>${icon('left',14)}Earlier</button>
+        <button aria-label=${`Move cue ${index} later`} ?disabled=${!cues[index]} @click=${() => this.move(i, i + 1)}>Later${icon('right',14)}</button>
+        <button aria-label=${`Remove cue ${index}`} ?disabled=${cues.length === 1} @click=${() => this.move(i)}>Remove</button>
       </div>
-      <div class="note">
-        Hold sets the time on screen. Out and In set the two halves of the transition. Save keeps a copy in
-        this browser.
-      </div>`
+      <div class="append">
+        <button @click=${() => this.add()}>+ Scene</button>
+        <button ?disabled=${!this.settings} @click=${() => this.add(true)}>+ Current settings</button>
+      </div>
+    </div>`
+  }
+  private inspector() {
+    const { cues } = this.draft
+    const { cue: item, index:i, start, exit, duration, next } = this.interval
+    const join = item.in + item.out
+    const after = next === undefined ? undefined : cues[next]
+    const fade = item.mode === 'Fade' ? {...transitionDefaults, ...item} : undefined
+    const showExit = duration > 0 && this.offset >= item.hold
+    const entering = showExit && (item.mode === 'Cut' || this.offset - item.hold >= item.out)
+    const frame = entering && after ? after : item
+    const tint = fade ? `rgb(${fadeChannels(fade).map(v => Math.round(v * 255)).join(' ')})` : ''
+    const phase = entering ? (this.offset - item.hold - item.out) / item.in : (this.offset - item.hold) / item.out
+    const opacity = fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
+    const balance = item.mode !== 'Cut' && after && join > 0
+    return html`<div class="cue">
+      <section class="shot">
+        <div class="still" data-tip="Timing preview from the base scene. Play the tour for custom settings, motion and effects." style=${`background-color:${tint}`}>
+          ${this.preview ? nothing : html`<scene-thumb priority .index=${sceneIndex(frame.scene)}
+            style=${`opacity:${opacity}`}></scene-thumb>`}
+          <span>${frame.settings ? 'Custom · Base scene' : showExit ? (entering ? 'Arriving' : 'Leaving') : 'Scene'} · ${frame.scene}</span>
+          <strong>${timecode(showExit ? exit : start)} — ${timecode(showExit ? exit + duration : exit)}</strong>
+        </div>
+        <label class="level">Master volume
+          <select aria-label=${`Master volume on cue ${i+1}`}
+            aria-description="Keep the listener’s current volume or use the scene level. Channel balances always follow the scene."
+            @change=${(e: Event) => this.edit({ keepVolume: (e.currentTarget as HTMLSelectElement).value === 'keep' })}>
+            <option value="keep" .selected=${!!item.keepVolume}>Keep current volume</option>
+            <option value="scene" .selected=${!item.keepVolume}>Use scene volume</option>
+          </select>
+        </label>
+        <shot-controls .move=${item.shot} .hold=${item.hold}
+          @edit-shot=${({detail}: CustomEvent<ShotMove | null>) => {
+            if (detail) this.edit({ shot: detail })
+            else {
+              const { shot, ...rest } = item
+              this.updateDraft({ cues: cues.map((c,j) => i === j ? rest : c) })
+            }
+          }}></shot-controls>
+      </section>
+      <section class="timing" ?data-selected=${showExit}>
+        <div class="timers">
+          ${this.number('hold')}
+          ${item.mode === 'Cut' ? nothing : html`${this.number('out')}${this.number('in')}`}
+        </div>
+        <label class="transition">
+          <span>${after ? 'To ' + after.scene : 'Exit off · Last scene'}</span>
+          <select aria-label=${`Transition ${i + 1}`} data-tip=${transitions[item.mode]}
+            @change=${(e: Event) => this.edit({ mode: (e.currentTarget as HTMLSelectElement).value as Transition })}>
+            ${Object.keys(transitions).map(mode => html`<option .selected=${item.mode === mode}>${mode}</option>`)}
+          </select>
+        </label>
+        ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
+          <span>Balance <b>${hundredths(join)} s</b></span>
+          <div class="handoff">
+          ${fade ? fadeCurve(fade, item.out / join) : nothing}
+          <input type="range" min="0" max=${join} step=".01" .value=${String(item.out)}
+            aria-label="Transition balance" ?disabled=${join === 20}
+            aria-valuetext=${`${hundredths(item.out)} seconds out, ${hundredths(item.in)} seconds in`}
+            aria-description="Move the handoff without changing the transition length."
+            @input=${(e: Event) => {
+              const el = e.currentTarget as HTMLInputElement
+              const split = splitJoin(item, el.valueAsNumber)
+              el.valueAsNumber = split.out
+              this.edit(split)
+              this.offset = item.hold + split.out
+            }}/>
+          </div>
+        </label>` : nothing}
+        <label class="wait">
+          <input type="checkbox" aria-label=${`Wait for presenter on cue ${i+1}`} .checked=${!!item.wait}
+            @change=${() => this.edit({ wait: !item.wait })}/>Wait for presenter
+        </label>
+        <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
+      </section>
+      <section class="shape">
+        <morph-controls expanded .options=${item}
+          @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>
+      </section>
+    </div>`
+  }
+  private key(e: KeyboardEvent) {
+    const field = e.composedPath()[0]
+    if (e.key === 'Enter' && field instanceof HTMLInputElement && field.type === 'number') {
+      field.blur()
+      field.focus({ preventScroll: true })
+    }
+    if (e.key === 'Escape') {
+      if (this.gesture) this.finish(true)
+      else if (this.json !== null) this.json = null
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    const target = e.composedPath()[0]
+    const text = target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLInputElement && target.type !== 'range')
+    if (!text && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      this.history(!e.shiftKey)
+    }
+    // Focused editor controls own arrows and shortcuts. A cursor operation
+    // must never skip a live scene or start the simulator.
+    e.stopPropagation()
+  }
+  protected override render() {
+    const { draft } = this
+    const count = draft.cues.length
+    return html`<div class="desk" @keydown=${this.key}
+      @pointerdown=${(e: PointerEvent) => {
+        const field = e.composedPath()[0]
+        if (field instanceof HTMLInputElement && field.type === 'range') this.begin()
+      }}
+      @pointerup=${() => this.finish()} @pointercancel=${() => this.finish(true)}
+      @focusout=${() => this.finish()}>
+      <header>
+        <input type="text" class="name" aria-label="Tour name" .value=${draft.name}
+          @input=${(e: Event) => {
+            this.begin()
+            this.updateDraft({ name: (e.currentTarget as HTMLInputElement).value })
+          }}/>
+        <div class="file">
+          <button @click=${() => this.replace({ name:'My tour', loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
+          <button @click=${() => this.run('save')} data-tip="Save by name in this browser. Replaces a saved tour of the same name.">Save</button>
+          <button aria-expanded=${this.json !== null}
+            @click=${() => {
+              this.pendingImport = false
+              this.json = this.json === null ? JSON.stringify(draft,null,2) : null
+            }}>JSON</button>
+          <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
+          <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
+        </div>
+        ${tourActions(draft, () => this.updateDraft({loop: !draft.loop}), this.run)}
+      </header>
+      <div class="meta">
+        <div class="tour-status" role="status">${this.message ||
+          `${count} ${count === 1 ? 'scene' : 'scenes'}${draft === this.saved ? ' · Saved' : draft !== this.source ? ' · Unsaved' : ''}`}</div>
+        <label class="wait" data-tip="Show the faders on play. Adjust one to take control for this cue.">
+          <input type="checkbox" .checked=${!!draft.openMacros}
+            @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
+        </label>
+      </div>
+      ${cache(this.json === null ? html`
+        <tour-sequence .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
+          .preview=${this.preview} .playing=${this.playing}
+          .player=${this.player?.tour === this.linked && draft === this.linkedDraft ? this.player : undefined}
+          @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
+          @move-cue=${({detail}: CustomEvent<MoveCue>) => this.move(detail.from, detail.to)}
+          @begin-trim=${({detail}: CustomEvent<number>) => {
+            this.begin()
+            this.select({index:detail, offset:0})
+          }}
+          @trim-cue=${({detail}: CustomEvent<number>) => {
+            this.edit({hold:detail})
+            this.offset = detail
+          }}
+          @end-trim=${({detail}: CustomEvent<boolean>) => this.finish(detail)}>
+        </tour-sequence>
+        ${this.placement()}
+        ${this.inspector()}
+      ` : this.transfer())}
+    </div>`
   }
 }
 customElements.define('tour-editor', TourEditor)

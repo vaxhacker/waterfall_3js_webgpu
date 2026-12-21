@@ -1,3 +1,14 @@
+import { analogKeys } from './analog-design'
+import { drumVelocityKeys } from './break-score'
+import { effectOrder } from './effect-chains'
+import { eqPlan, outputEQDefaults } from './equalizer'
+import { deviceKeys, eqFields } from './insert-design'
+import { hasTaps } from './multitap-design'
+import { laneKey, lanes } from './rhythm'
+import { firstSceneLane, sensorIndex } from './scene-detectors'
+import { anySolo, busAudible, mixerBuses, mixKey, type Bus } from './mixer'
+import { auxKey, type TapeReturn } from './tape-design'
+import { synthTrigger } from './sequencer'
 import { gestures, type Gesture, type GestureId } from './macro-gestures'
 import { arrangement, layouts, type Layout } from './macro-layouts'
 import { players, type Player } from './macro-players'
@@ -156,6 +167,7 @@ const relative: Partial<Record<Parameter, number>> = {
   tunnelTwist: 0.78, lattice: 0.82, pulse: 0.82, cloudCover: 0.73, pulseAmount: 0.78,
   flight: 0.81, wingbeat: 0.75, swimSpeed: 0.76, flyGlow: 0.77, batSpeed: 0.78, flySpeed: 0.75, glitterGain: 0.78,
   patternMix:.79, patternRate:.76, dyeDose:.71, dyeWidth:.63, dyePeriod:.74, toneMix:.82,
+  audioRoar: .38, audioSpray: .38,
   audioDrops: 0.59, audioDamping: 0.61, audioDensity: 0.53, audioSongGap: 0.45, audioCricketRate: 0.58,
   audioOrbit: 0.52, audioSwell: 0.83,
   audioCutoff: 0.72, audioTapeBLevel: 0.33, audioGrainSize: 0.59, audioCycle: 0.53,
@@ -206,18 +218,162 @@ export type MacroRecipe = readonly [string, ...Link[]]
 export function macroRecipes(s: Settings): readonly MacroRecipe[] {
   const plan = factoryLayout(s) ?? improvise(s)
   const parts = arrangement(plan)?.parts ?? improvisePlayer(s, plan)
-  return plan.map((id, index): MacroRecipe => {
+  const scene = plan.map((id, index): MacroRecipe => {
     const [label, ...strokes]: Gesture = gestures[id]
     const part = parts[id]
     if (part) {
       const [active, ...links] = players[part]
       if (active(s)) strokes.push(...links)
     }
-    if (index === 7) strokes.push(['audioCutoff', 6800, 1.16], ['audioTapeBLevel', 5, 1.42])
+    if (index === 7) {
+      strokes.push(['audioCutoff', 6800, 1.16])
+      if (s.audioTapeBLevel > -60) strokes.push(['audioTapeBLevel', 5, 1.42])
+    }
     const links = strokes.map(([key, amount, curve = 1]): Link => {
       const [, min, max] = controls[key]
       return [key, scale(s, key, amount) / (max - min), curve]
     })
     return [label, ...links]
   })
+  return [...scene, ...soundRecipes(s, scene)]
+}
+
+// Pick parts that are already playing. Keep the eight original picture and
+// sound gestures stable, including when reopening an older eight-fader map.
+// A player already attached to a picture gesture stays there. A routed
+// control also keeps its owner and never turns into a hidden second target.
+const partStrips = {
+  breaks: 'Drums', snare: 'Drums', rings: 'Rings', sweep: 'Synth', keys: 'Synth',
+  vowels: 'Chant', chant: 'Chant', choir: 'Choir', drone: 'Drone',
+  reverse: 'Grains', scatter: 'Grains', focus: 'Grains', answers: 'Birds', birds: 'Birds',
+  crickets: 'Crickets', fire: 'Fire', canopy: 'Birds', balance: 'Falls', surge: 'Falls',
+} as const satisfies Partial<Record<Player, Bus>>
+
+// A bypassed return generator passes a parallel feed only when tone or
+// an insert is actually processing it. A blank multitap pattern stays wet
+// and silent, even with processors after it.
+function returnPasses(s: Settings, id: TapeReturn) {
+  if (id === 'TapeA' && s.audioReturnEchoBypass < .5) return s.audioReturnEchoMode < .5 || hasTaps(s)
+  if (id === 'TapeB' && s.audioReturnReverbBypass < .5) return true
+  const tone = analogKeys(id)
+  if (s[tone.Bypass] < .5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
+  const port = deviceKeys(id)
+  return effectOrder(s, id).some(effect => {
+    switch (effect) {
+      case 'Tape': return s[`audio${id}HeadBypass`] < .5
+      case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
+      case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
+      case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
+      case 'EQ': {
+        // Match eq-graph's flat-path test, including stereo and side bands.
+        const eq = { ...outputEQDefaults }
+        for (const field of eqFields) eq[field] = s[port[field]]
+        const { wet, dry, common, lanes, mode } = eqPlan('audio', eq)
+        return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
+          lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
+      }
+      default: return false
+    }
+  })
+}
+
+// A route can remain assigned while its amount or detector depth is zero.
+// Score lanes have their own clock, independent of both depth controls.
+function synthCanPlay(s: Settings) {
+  if (s.audioSynth > 0) return true
+  const amount = s.routeAmounts.audioSynth?.[16] ?? 1
+  const lane = s.chainLanes.audioSynth ?? 0
+  const depth = lane < firstSceneLane ? s.chainDepth : sensorIndex(lane) >= 0 ? s.sceneDepth : 100
+  const range = s.routeRanges.audioSynth?.[16]
+  // Relative motion must lift the whole-number synth fader above zero.
+  if (!range) return depth * amount >= .5
+  // An absolute range can supply a positive floor even at zero depth.
+  const reverse = (depth < 0) !== (amount < 0)
+  const maxSignal = Math.min(1, Math.abs(depth) * range.scale / 100)
+  const limit = (reverse ? 1 - maxSignal : maxSignal) ** range.curve
+  const peak = Math.max(reverse ? range.max : range.min, range.min + (range.max - range.min) * limit)
+  return peak * Math.min(1, Math.abs(amount)) >= .5
+}
+
+// Match the signal paths in the mixer. A muted source cannot reach a
+// return. A soloed return suppresses every direct path. A fully wet strip
+// can still carry a gesture when its direct channel is down.
+function partIsHeard(s: Settings) {
+  const solo = anySolo(s)
+  const returnsOnly = s.audioTapeASolo >= .5 || s.audioTapeBSolo >= .5
+  const drums = !!(s.audioBreakKick || s.audioBreakSnare || s.audioBreakHats) &&
+    drumVelocityKeys.some(key => s[key] > 0)
+  const rings = lanes.some(id => s[laneKey(id, 'Level')] > 0 && s[laneKey(id, 'Pulses')] > 0)
+  const send = (id: Bus, bus: TapeReturn) => s[mixKey(id, bus)] > -60 &&
+    s[auxKey(bus, 'Level')] > -60 && s[auxKey(bus, 'Mute')] < .5 &&
+    (!returnsOnly || s[auxKey(bus, 'Solo')] >= .5) && returnPasses(s, bus)
+  const audible = (id: Bus) => busAudible(s, id, solo) &&
+    ((!returnsOnly && s[mixKey(id, 'Dry')] > -60) || send(id, 'TapeA') || send(id, 'TapeB'))
+  return (part: keyof typeof partStrips | 'hall') => {
+    if (part === 'hall') return mixerBuses.some(({id, sources}) =>
+      sources.some(key => s[key] > 0 && (key !== 'audioBeat' || drums) && (key !== 'audioEuclid' || rings)) &&
+      busAudible(s, id, solo) && send(id, 'TapeB'))
+    if (part === 'surge') return Boolean(((s.audioRoar || s.audioSpray || s.audioDrops) && audible('Falls')) ||
+      (s.audioField && audible('Field')))
+    if (part === 'focus' && !s.audioResonance) return false
+    if ((part === 'breaks' || part === 'snare') && !drums) return false
+    if (part === 'rings' && !rings) return false
+    if ((part === 'keys' || part === 'sweep') && !synthCanPlay(s)) return false
+    return audible(partStrips[part])
+  }
+}
+
+const musicParts: readonly (readonly [keyof typeof partStrips | 'hall', string])[] = [
+  ['breaks', 'Drum texture'],
+  ['snare', 'Snare tail'],
+  ['rings', 'Loose percussion'],
+  ['sweep', 'Filter sweep'],
+  ['keys', 'Key shimmer'],
+  ['vowels', 'Vowel motion'],
+  ['chant', 'Voice width'],
+  ['choir', 'Choir colour'],
+  ['drone', 'Beating tones'],
+  ['reverse', 'Reverse bloom'],
+  ['scatter', 'Grain scatter'],
+  ['focus', 'Grain resonance'],
+  ['answers', 'Bird replies'],
+  ['birds', 'Bird phrasing'],
+  ['crickets', 'Cricket chorus'],
+  ['fire', 'Ember rhythm'],
+  ['canopy', 'Canopy distance'],
+  ['balance', 'Spray balance'],
+  ['surge', 'Surge speed'],
+  ['hall', 'Room colour'],
+]
+
+function soundRecipes(s: Settings, scene: readonly MacroRecipe[]) {
+  const occupied = new Set(scene.flatMap(([, ...links]) => links.map(([key]) => key)))
+  const extra: MacroRecipe[] = []
+  const heard = partIsHeard(s)
+  for (const [id, label] of musicParts) {
+    const [active, ...strokes] = players[id]
+    // The optional surge can follow a Drops-only strip. At zero swell
+    // changing the cycle length alone leaves the lower half silent.
+    if (id === 'surge' ? !s.audioSwell : !active(s)) continue
+    if (!heard(id) || scene.some(([name]) => name === label)) continue
+    const links: Link[] = []
+    for (const [key, amount, curve = 1] of strokes) {
+      if (key === 'audioSynthWidth' && (!s.audioSynthKeys || synthTrigger(s))) continue
+      if (occupied.has(key) || s.routes[key]) continue
+      const [, min, max, unit] = controls[key]
+      const step = Math.min(Math.abs(scale(s, key, amount)), (max - min) * .42)
+      if (step >= unit) links.push([key, Math.sign(amount) * step / (max - min), curve])
+    }
+    if (links.length < 2) continue
+    // Two one-sided controls at the same stop make half the fader dead.
+    const room = (direction: number) => links.some(([key, span]) => {
+      const [, min, max] = controls[key]
+      return direction * span > 0 ? s[key] < max : s[key] > min
+    })
+    if (!room(-1) || !room(1)) continue
+    extra.push([label, ...links])
+    for (const [key] of links) occupied.add(key)
+    if (extra.length === 4) break
+  }
+  return extra
 }

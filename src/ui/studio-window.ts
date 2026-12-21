@@ -52,7 +52,9 @@ export class StudioWindow extends LitElement {
     const area = event.detail
     const frame = this.getBoundingClientRect()
     const content = event.currentTarget as HTMLElement
-    bands.hidden = area.width < 500 || area.height < 300 || content.scrollHeight > content.clientHeight ||
+    // The compact bank has no tone or send rows. Its centre is still
+    // opaque after the maximum two 1.75 × 44px filter margins.
+    bands.hidden = area.width < 500 || area.height < 176 || content.scrollHeight > content.clientHeight ||
       area.top < frame.top || area.bottom > frame.bottom
     if (bands.hidden) return
     bands.style.setProperty('--before', Math.ceil(area.top - frame.top) + 'px')

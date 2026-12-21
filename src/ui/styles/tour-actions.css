@@ -1,0 +1,38 @@
+.actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.actions button {
+  flex: 1;
+  min-width: 0;
+  height: 39px;
+  font-weight: 600;
+  font-size: var(--ui-label);
+  gap: 6px;
+  padding-inline: 9px;
+  white-space: nowrap;
+  background: var(--desk-control,#ffffff12);
+  box-shadow: var(--desk-motion,none);
+}
+.actions library-link { flex: 0 0 34px; }
+.actions .play {
+  flex: 1.12;
+  color: var(--desk-inverse,#06241f);
+  background: var(--aqua);
+}
+.actions .play:hover { background: white; color: #06241f; }
+.actions .loop {
+  flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px var(--ui-border, #d6eeee44);
+}
+.actions .loop[aria-pressed='true'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 14%, transparent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (width <= 550px) {
+  .actions { gap: 4px; }
+  .actions button { padding-inline: 5px; }
+  .actions button:not(.loop) svg, .actions .loop span { display: none; }
+}

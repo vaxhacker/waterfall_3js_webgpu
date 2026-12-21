@@ -4,7 +4,7 @@ import { test } from 'node:test'
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 
 // Use the same bundled settings, simulation, share codec and UI catalog as
-// macros.test.mjs. A rack holds at most 8 × 16 distinct destinations.
+// macros.test.mjs. A rack holds at most 12 × 16 distinct destinations.
 export function macroMatrix(m) {
   const { macroKeys, controls, maxMacroTargets, applyPatch, preset, makeTarget, modulate } = m
   const keys = Object.keys(controls).filter(m.availableTarget)
@@ -88,7 +88,7 @@ export function macroMatrix(m) {
         macroKeys.map((key, i) => [key, (((n * 29 + i * 17) % 128) * 100) / 127]),
       )
       live = applyPatch(live, patch)
-      for (const [i, owner] of macroKeys.entries())
+      for (const [i, owner] of macroKeys.slice(0, slots.length).entries())
         for (const t of slots[i].targets) assert.equal(live[t.key], m.targetValue(t, patch[owner]), t.key)
     }
     assert.deepEqual(applyPatch(live, positions(50)), { ...original, macroMap: slots })
@@ -120,11 +120,11 @@ export function macroMatrix(m) {
     s.routes = positions(31)
     s.routeAmounts = Object.fromEntries(macroKeys.map((key) => [key, amounts]))
     const base = m.retune(preset(0), s, 0)
-    assert.equal(base.macroMap.length, 8)
+    assert.equal(base.macroMap.length, m.macros(s).length)
     const frame = modulate(base, 0, 0.4)
     for (const [i, key] of macroKeys.entries()) {
       near(frame[key], 55)
-      for (const t of base.macroMap[i].targets) near(frame[t.key], m.targetValue(t, 55))
+      for (const t of base.macroMap[i]?.targets ?? []) near(frame[t.key], m.targetValue(t, 55))
     }
     const range = { min: 20, max: 80, scale: 1, curve: 2 }
     const routed = {

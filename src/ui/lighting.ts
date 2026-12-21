@@ -150,7 +150,6 @@ export const fluorescentBank = {
 
 export const mistKeys = ['lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare'] as const
 export const waterKeys = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs'] as const
-export const skyKeys = ['shafts', 'moonShafts', 'starlight', 'ambient', 'shadowFloor', 'penumbra'] as const
 
 // Keep historical inspector sections searchable even after changing owners.
 export const beamAliases = new Map<Field, string>()
@@ -165,7 +164,6 @@ for (const key of fluorescentBank.fields) beamAliases.set(key, circuit)
 for (const group of fluorescentBank.groups) for (const key of group.fields) beamAliases.set(key, `${circuit} ${group.title}`)
 for (const key of mistKeys) beamAliases.set(key, 'World Light in mist lamp haze')
 for (const key of waterKeys) beamAliases.set(key, 'Fluid Whitewater Backlit water backlighting')
-for (const key of skyKeys) beamAliases.set(key, 'World Celestial light')
 export const beamKeys = [...beamAliases.keys()] as Parameter[]
 
 const strips = fluorescentBank.groups[2].recipes

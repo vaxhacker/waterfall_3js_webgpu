@@ -3,6 +3,8 @@ aside {
   inset: 0 0 0 auto;
   width: var(--detail-width);
   contain: strict;
+  /* Longer notes can need a scrollbar. Keep the picture the same size. */
+  scrollbar-gutter: stable;
   border-left: 1px solid #deffff1a;
   background: #0610134d;
 }
@@ -13,9 +15,13 @@ aside {
   text-transform: uppercase;
   color: var(--aqua);
   font-weight: 600;
-  margin-bottom: 16px;
+  /* Leave room for long collection names on compact desktops. */
+  min-height: 2lh;
+  gap: 8px;
+  margin-block: -8px 8px;
 }
 .status span {
+  white-space: nowrap;
   color: #aec5c7;
   letter-spacing: 0.05em;
   font:

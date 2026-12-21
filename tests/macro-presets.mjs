@@ -2,22 +2,53 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-export function variationChecks(m) {
-  const { applyPatch, macroKeys, macros, macroVariations, preset, presets } = m
-  const patch = ({ positions }) => Object.fromEntries(macroKeys.map((key, i) => [key, positions[i]]))
+export function macroPresetChecks(m) {
+  const { applyPatch, macroKeys, macros, macroPresets, preset, presets } = m
+  const patch = ({ positions }) => m.macroPresetPatch(positions, positions.length)
+
+  test('manual silence survives macro moves, recall, sharing and modulation even at the endpoints', async () => {
+    const base = preset(0)
+    for (const [fader, source, floor] of [
+      ['macro10', 'audioRoar', 0],
+      ['macro10', 'audioSpray', 0],
+      ['macro8', 'audioTapeBLevel', -60],
+    ]) {
+      for (const at of [0, 50, 100]) {
+        const active = applyPatch(base, { [fader]: at })
+        assert.ok(active[source] > floor)
+        const silent = applyPatch(active, { [source]: floor })
+        const saved = applyPatch(silent, m.unpackMacros(m.packMacros(silent)))
+        for (const pos of [100, 0, 46]) {
+          const moved = applyPatch(saved, { [fader]: pos })
+          assert.equal(moved[source], floor, source)
+          assert.equal(m.modulate({ ...moved, routes: { [fader]: 16 } }, 0.1, 0.9)[source], floor)
+          assert.equal(applyPatch(moved, patch(macroPresets(moved)[0]))[source], floor)
+        }
+        const awake = applyPatch(saved, { [source]: base[source] })
+        assert.ok(applyPatch(awake, { [fader]: at ? 0 : 100 })[source] > floor)
+      }
+      const scene = applyPatch(applyPatch(base, { [fader]: 37 }), { [source]: floor })
+      const rig = new m.CameraRig(), sim = new m.Simulation()
+      const url = await m.shareURL(m.sceneJSON(scene, rig, sim, 0), m.playSite)
+      const recovered = m.restoreScene(await m.readShare(new URL(url).hash), rig, sim).settings
+      assert.equal(applyPatch(recovered, { [fader]: 95 })[source], floor)
+    }
+    const manualFade = { ...m.makeTarget(base, 'macro1', 'audioSpray'), home: 0, low: 0 }
+    assert.equal(m.targetValue(manualFade, 100), manualFade.high)
+  })
 
   function checkList(settings) {
-    const moves = macroVariations(settings)
-    assert.equal(moves.length, macroKeys.length)
+    const moves = macroPresets(settings)
+    assert.equal(moves.length, m.primaryMacroCount)
     assert.equal(new Set(moves.map((move) => move.name)).size, moves.length)
     assert.equal(new Set(moves.map((move) => move.positions.join())).size, moves.length)
     for (const { name, description, positions } of moves) {
       assert.ok(name.trim() && description.trim())
-      assert.equal(positions.length, macroKeys.length)
+      assert.equal(positions.length, macros(settings).length)
       assert.ok(positions.every((p) => Number.isFinite(p) && p > 0 && p < 100))
-      assert.equal(positions.filter((p) => p === 50).length, 1)
+      assert.equal(positions.slice(0, m.primaryMacroCount).filter((p) => p === 50).length, 1)
     }
-    for (const [j, key] of macroKeys.entries()) {
+    for (const [j, key] of macroKeys.slice(0, m.primaryMacroCount).entries()) {
       const values = new Set(moves.map((move) => move.positions[j]))
       assert.equal(values.size, 8, key)
       assert.ok(Math.min(...values) < 45 && Math.max(...values) > 55, key)
@@ -25,13 +56,13 @@ export function variationChecks(m) {
     return moves
   }
 
-  test('every scene has a distinct score, eight variations and seven non-centre visual stops per fader', () => {
+  test('every scene has a distinct score, eight macro presets and seven non-centre visual stops per fader', () => {
     assert.deepEqual(Object.keys(m.scores).sort(), presets.map((p) => p.name).sort())
     const all = new Set()
     const openings = new Set()
     for (const [i, { name }] of presets.entries()) {
       const base = preset(i)
-      const slots = macros(base)
+      const slots = macros(base).slice(0, m.primaryMacroCount)
       const [opening, ...parts] = m.scores[name]
       assert.deepEqual(parts.map(Math.abs).sort(), [1, 2, 3, 4, 5, 6, 7, 8], name)
       const moves = checkList(base)
@@ -51,9 +82,9 @@ export function variationChecks(m) {
         assert.equal(Math.sign(move.positions[lead] - 50), Math.sign(part), name)
         const live = applyPatch(base, patch(move))
         frames.push(live)
-        // A lead must carry the largest gesture. Even a quiet variation
+        // A lead must carry the largest gesture. Even a quiet preset
         // gives a player a real move separate from the overall tone dial.
-        const travel = move.positions.map((p) => Math.abs(p - 50))
+        const travel = move.positions.slice(0, m.primaryMacroCount).map((p) => Math.abs(p - 50))
         assert.equal(travel[lead], Math.max(...travel), name)
         assert.ok(players.some((part, n) =>
           travel[n] >= 10 && part.some((t) => live[t.key] !== base[t.key])), `${name} · ${move.name}`)
@@ -98,11 +129,11 @@ export function variationChecks(m) {
   test('a moved or recalled bank keeps its score, whether the scene is dry, close, folded or suspended', () => {
     for (const [i, { name }] of presets.entries()) {
       const base = preset(i)
-      const moves = macroVariations(base)
+      const moves = macroPresets(base)
       const played = applyPatch(base, patch(moves[i % moves.length]))
       const stored = m.packMacros(played)
       const restored = applyPatch(base, m.unpackMacros(stored))
-      assert.deepEqual(macroVariations(restored), moves, name)
+      assert.deepEqual(macroPresets(restored), moves, name)
       const centre = applyPatch(restored, m.sceneMasters.defaults)
       for (const slot of macros(base))
         for (const t of slot.targets) assert.equal(centre[t.key], base[t.key], name)
@@ -110,7 +141,7 @@ export function variationChecks(m) {
     }
   })
 
-  test('auditioning a variation preserves custom names, reversed ranges, blank slots and manual anchors', () => {
+  test('selecting a preset preserves custom names, reversed ranges, blank slots and manual anchors', () => {
     const base = preset(0)
     const map = structuredClone(macros(base))
     for (const slot of map) slot.label = 'My sky'
@@ -128,19 +159,19 @@ export function variationChecks(m) {
       const preview = applyPatch(changed, patch(move))
       assert.equal(preview.flow, m.targetValue(changed.macroMap[0].targets[0], move.positions[0]))
       assert.deepEqual(preview.macroMap, changed.macroMap)
-      assert.deepEqual(macroVariations(preview), moves)
+      assert.deepEqual(macroPresets(preview), moves)
     }
     assert.deepEqual(changed, before)
     const legacy = m.unpackMacros(readFileSync(new URL('./fixtures/macro-v120.json', import.meta.url), 'utf8'))
     const s = applyPatch(preset(m.presetIndex('Motor Oil Mirage')), legacy)
     const old = checkList(s)
-    assert.deepEqual(macroVariations(applyPatch(s, patch(old[0]))), old)
+    assert.deepEqual(macroPresets(applyPatch(s, patch(old[0]))), old)
   })
 
   test('a partial edit keeps the other leads in order and replaces the words on the changed fader', () => {
     const name = 'A Quiet Appetite'
     const base = preset(m.presetIndex(name))
-    const original = macroVariations(base)
+    const original = macroPresets(base)
     const [, ...leads] = m.scores[name]
     for (const [row, lead] of leads.entries()) {
       const index = Math.abs(lead) - 1
@@ -150,11 +181,11 @@ export function variationChecks(m) {
       const edited = { ...base, macroMap: m.readMacros(bank) }
       const moves = checkList(edited)
       const recalled = applyPatch(base, m.unpackMacros(m.packMacros(edited)))
-      assert.deepEqual(macroVariations(recalled), moves)
+      assert.deepEqual(macroPresets(recalled), moves)
       for (const [r, move] of moves.entries()) {
         if (r === row) assert.equal(move.name, lead < 0 ? 'My light down' : 'My light up')
         else assert.equal(move.name, original[r].name)
-        for (const [n, p] of move.positions.entries()) if (n !== index) assert.equal(p, original[r].positions[n])
+        for (const [n, p] of move.positions.entries()) if (n < 8 && n !== index) assert.equal(p, original[r].positions[n])
       }
     }
   })

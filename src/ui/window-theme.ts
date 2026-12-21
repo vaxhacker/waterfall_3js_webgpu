@@ -1,3 +1,4 @@
+import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 import { desktopFor, type Desktop } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
@@ -203,10 +204,15 @@ const themeKeys = [
 ] as const satisfies readonly (keyof Settings)[]
 const applied = new WeakMap<CSSStyleDeclaration, { values: (string | number)[], keys: string[] }>()
 
-export function updateWindowStyle(style: CSSStyleDeclaration, settings: Settings) {
+export function updateWindowStyle(style: CSSStyleDeclaration, settings: Settings, root?: Node) {
   const previous = applied.get(style)
   if (previous && themeKeys.every((key, i) => settings[key] === previous.values[i])) return
   const tokens = windowTokens(settings)
+  if (root) {
+    updateStripes(root, tokens['desk-stripe'], tokens['desk-stripe-height'])
+    delete tokens['desk-stripe']
+    delete tokens['desk-stripe-height']
+  }
   // Drop every desktop-only property when reverting to glass, including
   // settings a particular theme doesn't use.
   for (const key of previous?.keys ?? []) {

@@ -14,7 +14,7 @@ const labels = {
     'N',
     'Show or hide Simulation. Drag its title to move it. Double-click to fold or expand. Press Home on the title to dock.',
   ],
-  macros: ['Macros', 'K', 'Move several settings with one of eight editable faders or play Macro Sessions.'],
+  macros: ['Macros', 'K', 'Move several settings together, recall a macro preset or play Macro Sessions.'],
   input: [
     'Input',
     'O',
@@ -105,13 +105,17 @@ export class StudioLaunch extends LitElement {
       const live = !!this.spectrum && !this.motion.matches && this.meter.shown
       return idleShape.map((rest, i) => {
         const h = live ? Math.max(1.2, this.bins[i]! * 15.25) : rest
-        return svg`<rect class="level" x=${1 + i * 3.9} y=${16 - h} width="2.55" height=${h} rx=".85" fill="currentColor"/>`
+        // Keep SVG geometry fixed. Animating y and height invalidates layout
+        // across the desk on every frame between spectrum samples. A 1px
+        // bleed lets the rounded clip antialias each edge only once.
+        return svg`<rect class="level" x=${i * 3.9} y="-1" width="4.55" height="18"
+          fill="currentColor" style=${`clip-path: inset(${17 - h}px 1px 1px round .85px) fill-box`}/>`
       })
     }
     return macroKeys.map(
-      (key, i) => svg`<g transform="translate(${1.5 + i * 3.55} 0)">
+      (key, i) => svg`<g transform="translate(${1 + i * 26 / (macroKeys.length - 1)} 0)">
       <path d="M0 1v15" stroke="currentColor" opacity=".43"/>
-      <rect x="-1.35" y=${14 - s[key] * 0.14} width="2.7" height="3" rx=".65" fill="currentColor"/>
+      <rect x="-.86" y=${14 - s[key] * 0.14} width="1.72" height="3" rx=".65" fill="currentColor"/>
     </g>`,
     )
   }

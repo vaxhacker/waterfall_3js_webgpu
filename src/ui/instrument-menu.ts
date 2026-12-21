@@ -23,6 +23,7 @@ export class InstrumentMenu extends LitElement {
     audio: { attribute: false },
     scope: { attribute: false },
     colorOpen: { type: Boolean },
+    timelineOpen: { type: Boolean },
     preview: { attribute: false },
     shown: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -34,6 +35,7 @@ export class InstrumentMenu extends LitElement {
   declare audio?: MenuAudio
   declare scope?: ScopeReader
   declare colorOpen?: boolean
+  declare timelineOpen?: boolean
   declare open?: ReadonlySet<AppId>
   declare private expanded: boolean
   declare private current: number
@@ -192,7 +194,7 @@ export class InstrumentMenu extends LitElement {
   }
   private row(id: AppId) {
     const active = this.results.ids[this.current] === id
-    const shown = id === 'color' ? this.colorOpen : this.open?.has(id)
+    const shown = id === 'color' ? this.colorOpen : id === 'timeline' ? this.timelineOpen : this.open?.has(id)
     const bus = appBus(id)
     const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
     const effect = sceneActivity(id, this.settings)
@@ -242,7 +244,7 @@ export class InstrumentMenu extends LitElement {
       ${
         ids.length && this.preview
           ? html`<div class="preview" aria-hidden="true">
-        ${this.shown && ids.includes(this.shown) ? html`<app-preview .app=${this.shown} .preview=${this.preview}></app-preview>` : nothing}
+        ${this.shown && ids.includes(this.shown) ? html`<app-preview .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}></app-preview>` : nothing}
       </div>`
           : nothing
       }

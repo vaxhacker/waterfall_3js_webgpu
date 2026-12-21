@@ -43,6 +43,33 @@ function markDiagram(mark: AltarMark) {
     ${strokes.lines.map(([[x,y],[u,v]]) => svg`<path d=${`M${x} ${y}L${u} ${v}`}/>`)}
   </g>`
 }
+// The crest and the picker share the same positive-Y-up inscription as
+// the stone. Mirror only the two crescents, never the central pentacle.
+const crest = html`<svg class="crest" viewBox="0 0 78 44" aria-hidden="true">
+  <defs>
+    <linearGradient id="foil" x2=".25" y2="1">
+      <stop stop-color="#ffebac"/><stop offset=".53" stop-color="#db9857"/><stop offset="1" stop-color="#fff3b9"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#foil)">
+    ${[1, -1].map(side => svg`<path transform=${`translate(39 22) scale(${side} 1)`}
+      d="M22-15C42-12 42 12 22 15C34 9 34-9 22-15Z"/>`)}
+  </g>
+  ${markDiagram('Upright star')}
+  <circle cx="39" cy="22" r="21" fill="none" stroke="#ffd190" stroke-dasharray="1 2"/>
+</svg>`
+
+const branch = html`<svg viewBox="0 0 136 40" aria-hidden="true" fill="#e8bb74">
+  <g fill="none" stroke="#deab6d" stroke-width=".9">
+    <path d="M0 20Q22 17 50 22T99 19Q114 15 127 20M2 23Q16 20 34 23T70 26"/>
+    <path d="M115 20q-21-17-34-10t-17-2M32 19q10-9 23-6t18-5M57 24q33 11 50 0"/>
+  </g>
+  <path d="M21 17Q14 9 5 11Q13 19 21 17M44 14Q32 7 27 8Q35 15 44 14M51 24Q39 34 26 32Q38 24 51 24
+    M64 12Q59 3 49 3Q52 10 64 12M77 10Q82 1 95 3Q87 9 77 10M100 11Q107 4 119 9Q109 14 100 11
+    M91 27Q105 26 116 33Q98 34 91 27M73 29Q64 38 53 35Q59 29 73 29M116 20l9-3 9 3-9 3Z"/>
+  <circle cx="23" cy="11" r="1.8"/><circle cx="84" cy="33" r="1.8"/>
+</svg>`
+
 function choices<T extends string>(options: readonly T[], sketch: (name: T) => ReturnType<typeof svg>) {
   return options.map(id => {
     const diagram = html`<svg viewBox="0 0 78 44" aria-hidden="true">
@@ -55,7 +82,6 @@ const forms = choices(altarForms,formDiagram)
 const finishes = choices(altarStones,finishDiagram)
 const marks = choices(altarMarks,markDiagram)
 const locked = 'Raise Altar glow to show the engraving and edge light.'
-const lamps = ['sigil','altarHue','altarScale','altarStroke','altarTrim','altarPulse'] as const
 
 export class AltarStudio extends InstrumentPanel {
   static override styles = [...super.styles,styles]
@@ -83,7 +109,7 @@ export class AltarStudio extends InstrumentPanel {
     if (this.settings[key] !== value) this.tune({[key]: value})
   }
 
-  private level(key: Parameter) {
+  private level(key: Parameter, rotary = false) {
     const value = this.live?.[key]
     const [name,,,step] = controls[key]
     const digits = String(step).split('.')[1]?.length ?? 0
@@ -94,8 +120,10 @@ export class AltarStudio extends InstrumentPanel {
       aria-label=${dim ? name + ' ' + displayValue(key,this.settings[key]) : nothing}
       role=${dim ? 'group' : nothing} aria-disabled=${dim ? 'true' : nothing}>
       <div ?inert=${dim} aria-hidden=${dim ? 'true' : nothing}>
-        ${this.slider(key, name, mapped ? html`<output aria-label=${'Live ' + name} aria-live="off">→ ${reading}</output>` : undefined)}
-      </div></div>`
+        ${rotary ? this.dial(key,name) : this.slider(key,name)}
+        ${mapped ? html`<output aria-label=${'Live ' + name} aria-live="off">Live ${reading}</output>` : nothing}
+      </div>
+    </div>`
   }
 
   protected override render() {
@@ -104,15 +132,8 @@ export class AltarStudio extends InstrumentPanel {
     const dim = darkInscription(s,'altarMark')
     return html`<article aria-label="ALT4R">
       <header>
-        <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true">
-          <g stroke="#d39c54" stroke-width="1.15" fill="none">
-            <path d="M5 34v-9a16 16 0 0 1 32 0v9M2 38h38M21 1v11M5 6l6 8M37 6l-6 8"/>
-            <circle cx="21" cy="23" r="8"/>
-          </g>
-          <path d="M21 15l3 8-3 8-3-8Z" fill="#ffdfa4"/>
-        </svg>
-        <h2>ALT4R</h2>
-        <div class="flourish"></div>
+        ${crest}<h2>ALT4R</h2>
+        <div class="flourish" aria-hidden="true">${branch}<i></i>${branch}</div>
         <div class="power">
           <device-power label="Stone altar" field="altar" .enabled=${s.altar}
             hint="Place the shrine in the shallows. Switch off to keep editing the preview alone."
@@ -132,7 +153,7 @@ export class AltarStudio extends InstrumentPanel {
             hint="Choose the shrine surface. Basalt retains the scene stone." .options=${finishes} .preview=${this.finish}
             @choose=${(e: CustomEvent<AltarStone>) => this.choose('altarStone',e.detail)}></face-picker>
           <div data-tip=${dim ? locked : nothing}><div ?inert=${dim} aria-hidden=${dim ? 'true' : nothing}>
-            <h4>Sigil ${this.pin('altarMark','Sigil')}</h4>
+            <h4>Sigil ${dim ? html`<small>Glow off</small>` : nothing}${this.pin('altarMark','Sigil')}</h4>
             <face-picker frames label="Sigil" setting="altarMark" .value=${s.altarMark}
               hint="Place an upright seal on the front face." .options=${marks} .preview=${this.mark}
               @choose=${(e: CustomEvent<AltarMark>) => this.choose('altarMark',e.detail)}></face-picker>
@@ -140,14 +161,21 @@ export class AltarStudio extends InstrumentPanel {
           ${this.level('altarGilt')}
         </section>
         <div class="model">
-          <p ?data-active=${s.altar} data-tip=${s.altar
+          <p ?data-active=${live.altar} data-tip=${s.altar
             ? 'The scene adds its own lighting, surface wear and reflected colour.'
-            : 'Switch on Stone altar to place this design in the shallows.'}><i></i>${s.altar ? 'In scene' : 'Preview only'}</p>
+            : 'Switch on Stone altar to place this design in the shallows.'}><i></i>${live.altar ? 'In scene' : 'Preview only'}</p>
           <altar-study .settings=${live} .readTime=${this.readTime} .running=${this.running}></altar-study>
         </div>
         <section class="light" aria-label="Illumination">
-          <h3>Illumination ${dim ? html`<small data-tip=${locked}>Glow off</small>` : nothing}</h3>
-          ${lamps.map(key => this.level(key))}
+          <h3>Illumination</h3>
+          ${this.level('sigil')}
+          ${this.level('altarHue')}
+          <div class="engraving">
+            ${this.level('altarScale',true)}
+            ${this.level('altarStroke',true)}
+          </div>
+          ${this.level('altarTrim')}
+          ${this.level('altarPulse')}
         </section>
       </div>
     </article>`

@@ -15,7 +15,7 @@ export const mixerBuses = [
   { id: 'Chant', name: 'Chant', sources: ['audioChant'] },
   { id: 'Synth', name: 'Synth', sources: ['audioSynth'] },
   { id: 'Carrier', name: 'Carrier', sources: ['audioCarrier'] },
-  { id: 'Fire', name: 'Fire', sources: ['audioFlame', 'audioTimber', 'audioEmbers'] },
+  { id: 'Fire', name: 'FireSound', sources: ['audioFlame', 'audioTimber', 'audioEmbers'] },
   { id: 'Steel', name: 'Steel pan', sources: ['audioSteel'] },
   { id: 'Didgeridoo', name: 'Didgeridoo', sources: ['audioDidgeridoo'] },
   { id:'Spirit',name:'SP1R1TB0X',sources:['audioSpirit'] },

@@ -133,6 +133,23 @@ canvas {
 .guide { min-height: 17px; }
 .status[data-on] { color: var(--shell); }
 .hint { justify-content: center; }
+.performance { display: contents; }
+@container (width >= 842px) {
+  .performance {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(425px, 50%);
+    gap: 6px;
+  }
+  .guide, .hint { margin: 2px 0; }
+  .hint .strikes {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .strike { padding-block: 0; }
+  .strike parameter-routes::part(socket), .strike button.pin { height: 21px; min-height: 21px; }
+}
 .ensemble {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));

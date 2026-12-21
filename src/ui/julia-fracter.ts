@@ -1,4 +1,4 @@
-import { html, svg, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { juliaPrograms, orbitEffects, ridgeDials } from '../sim/post-programs'
 import { zones } from '../sim/zones'
 import { sendKey } from '../sim/zone-effects'
@@ -7,15 +7,28 @@ import { PostPanel } from './post-panel'
 import { examples } from './mode-samples'
 import { materialSends } from './zone-sends'
 import frames from './samples/orbit-programs.webp'
+import { VisibleMeter } from './visible-meter'
+import './orbit-display'
 import styles from './styles/julia-fracter.css'
 
 const programs = examples<string>(Object.keys(juliaPrograms), frames)
-const emblem = html`<svg viewBox="-42 -42 84 84" fill="none" aria-hidden="true">
-  <circle r="39" stroke="#b6eed7" stroke-dasharray="1 4"/>
-  ${Array.from({ length: 14 }, (_, i) => svg`<path transform=${'rotate(' + i * 360 / 14 + ')'}
-      d="M-4-4Q-28-29 1-34C10-32 11-16 1-14C-6-15-4-24 1-24Q6-21 3-18" stroke-width="1.35"
-      stroke=${i % 2 ? '#9bf8df' : '#fdd182'} />`)}
-  <circle r="4" fill="#ffaf74"/>
+// Hand-cut block lettering with two horizontal VGA colour ramps.
+const logo = html`<svg viewBox="0 0 160 43" aria-hidden="true">
+  <defs>
+    <linearGradient id="chrome" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#f4ffff"/><stop offset=".4" stop-color="#58fff8"/>
+      <stop offset=".49" stop-color="#2580e8"/><stop offset=".5" stop-color="#6c2ce2"/>
+      <stop offset=".72" stop-color="#ff62ed"/><stop offset="1" stop-color="#fff5ab"/>
+    </linearGradient>
+    <path id="block" d="M4 1h24v32h-4v4H4v-4H0V21h9v8h10V9H4Z
+      M32 1h9v28h10V1h9v32h-4v4H36v-4h-4Z
+      M64 1h9v28h17v8H64Z M96 5h5V1h9v28h8v8H93v-8h8V13h-5Z
+      M122 5h4V1h20v4h4v32h-9V24h-10v13h-9Z M131 9v8h10V9Z" fill-rule="evenodd"/>
+  </defs>
+  <g transform="translate(7 0) skewX(-10)">
+    <use href="#block" x="2" y="4" fill="#49148c"/>
+    <use href="#block" fill="url(#chrome)" stroke="#b2fcff" stroke-width=".6"/>
+  </g>
 </svg>`
 
 export class JuliaFracter extends PostPanel {
@@ -23,17 +36,31 @@ export class JuliaFracter extends PostPanel {
   protected readonly orbit = true
   private paper?: ImageData
 
-  // The swatch is an isolated patch of the same ridge field as the scene.
-  // Repaint on an edit. Continuous drift is visible on the live stage.
+  private lastTime = 0
+
+  constructor() {
+    super()
+    new VisibleMeter(this, 160, () => !!(this.running && this.readTime && this.source.detailDrift && this.source.detailGain),
+      () => {
+        if (this.readTime?.() !== this.lastTime) this.sample()
+      })
+  }
+
+  // The swatch isolates the animated ridge field in foam and moss.
   protected override updated(changes: PropertyValues<this>) {
     const s = this.source, old = changes.get('live')
     if (old && ridgeDials.every(key => s[key] === old[key])) return
     if (!old && this.paper && !changes.has('settings')) return
+    this.sample()
+  }
+  private sample() {
+    const s = this.source
     const pen = this.renderRoot.querySelector('canvas')?.getContext('2d')
     if (!pen) return
     this.paper ??= pen.createImageData(192, 14)
     const image = this.paper
-    const t = this.readTime?.() || 1.37
+    const t = this.readTime?.() ?? 1.37
+    this.lastTime = t
     let i = 0
     for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
       const k = Math.min(1, Math.max(0, .52 + 2.7 * (ridge(s, x * .041, y * .041, t) - .5)))
@@ -47,29 +74,27 @@ export class JuliaFracter extends PostPanel {
 
   protected override render() {
     const live = this.source
-    const off = live.juliaBypass ? 'Bypassed' : !live.julia ? 'Off'
+    const off = live.juliaBypass ? 'Bypassed' : !live.julia ? 'Preview'
       : !zones.some(z => live[sendKey('julia', z)]) ? 'All sends dry' : ''
-    const state = (off || Math.round(live.julia * 100) + '%') + ' · ' + orbitZoom(live).toFixed(2) + '× · ' + budget(live) + ' iter'
+    const state = (off || 'Mix ' + Math.round(live.julia * 100) + '%') + ' · ' + orbitZoom(live).toFixed(2) + '× · ' + budget(live) + ' iter'
     return html`<article class="julia" aria-label="JUL1A FRACTER">
       <header>
-        <h2>${emblem}<span>JUL1A <em>FRACTER</em></span></h2>
+        <h2 aria-label="JUL1A FRACTER">${logo}<em>FRACTER</em></h2>
         ${this.program('JUL1A FRACTER', juliaPrograms, programs)}${this.power()}
       </header>
-      <div class="bench">
-        ${this.screen(state)}
-        <div class="controls">
-          ${this.group('Orbit', ['julia', 'juliaX', 'juliaY', 'orbitPlane'])}
-          ${this.group('Equation', ['orbitFold', 'orbitConjugate', 'orbitCubic', 'orbitBudget'])}
-        </div>
-      </div>
-      <div class="lower">
+      <div class="matrix">
+        <orbit-display .base=${this.settings} .source=${live} .running=${this.running} .readTime=${this.readTime}>
+          <output aria-live="off">${state}</output>
+        </orbit-display>
+        ${this.group(live.orbitPlane === 1 ? 'Orbit · seed inactive' : 'Orbit', ['julia', 'juliaX', 'juliaY', 'orbitPlane'])}
         ${this.group('Frame', ['orbitX', 'orbitY', 'juliaZoom', 'orbitZoom'])}
+        ${this.group('Equation', ['orbitFold', 'orbitConjugate', 'orbitCubic', 'orbitBudget'])}
         ${this.group('Contours', ['orbitTurn', 'orbitTrap', 'orbitWidth', 'orbitBands'])}
         ${this.group('Light & lens', ['orbitHue', 'orbitLight', 'orbitHold', 'orbitLens'])}
         <div class="surface">
           ${this.group('Surface', ridgeDials)}
           <canvas width="192" height="14" role="img" aria-label="Fractal surface sample"
-            data-tip="A patch of the ridge texture in the foam and moss. Drift also rotates the orbit. Octaves set its base iteration count."></canvas>
+            data-tip="Ridges in foam and moss. Drift rotates the orbit. Octaves set its base iteration count."></canvas>
         </div>
       </div>
       <footer>${orbitEffects.map(effect => materialSends(effect, this))}</footer>

@@ -7,6 +7,8 @@ export class VisibleMeter implements ReactiveController {
   private unwatch: (() => void) | undefined
   private visible = false
   private timer = 0
+  private cadence = 0
+  private fraction = 1
   constructor(
     private readonly host: LitElement,
     private readonly interval: number,
@@ -20,7 +22,8 @@ export class VisibleMeter implements ReactiveController {
     return this.visible && this.host.isConnected && !document.hidden
   }
   hostConnected() {
-    this.unwatch = watchMeter(this.host, visible => {
+    this.unwatch = watchMeter(this.host, (visible, fraction) => {
+      this.fraction = fraction
       this.visible = visible
       this.sync()
     })
@@ -38,12 +41,17 @@ export class VisibleMeter implements ReactiveController {
   }
   private readonly sync = () => {
     const running = this.shown && this.active()
-    if (!running && this.timer) {
+    // Only slow a background readout whose face is mostly covered by
+    // another pane. Direct input, audio and the scene use their own clocks.
+    const interval = Math.max(this.interval, this.fraction < .18 ? 200 : this.fraction < .48 ? 80 : 0)
+    if (this.timer && (!running || interval !== this.cadence)) {
       window.clearInterval(this.timer)
       this.timer = 0
-      this.release?.()
-    } else if (running && !this.timer) {
-      this.timer = window.setInterval(this.tick, this.interval)
+      if (!running) this.release?.()
+    }
+    if (running && !this.timer) {
+      this.cadence = interval
+      this.timer = window.setInterval(this.tick, interval)
     }
   }
 }

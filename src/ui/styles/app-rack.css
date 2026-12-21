@@ -1,29 +1,72 @@
+.app-chain, .editor {
+  /* Keep the peak columns aligned across fixed and movable devices,
+     including a channel with all effects already added. */
+  --rack-actions: 132px;
+  --rack-peak-width: clamp(64px, 21cqi, 108px);
+  --rack-compact-width: clamp(48px, 100cqi - 143px, 128px);
+}
 .app-chain {
   container: studio-chain / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.routing {
+.channel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  padding: 0 4px;
+  padding: 0 10px 0 4px;
   background: color-mix(in srgb,currentColor 6%,transparent);
   border-top: var(--ui-stroke);
   border-radius: var(--ui-radius) var(--ui-radius) 0 0;
-  gap: 4px;
+  gap: 9px;
 }
-.routing button {
+.channel-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.channel-name stereo-meter { flex: 0 0 var(--rack-peak-width); }
+.channel-heading rack-add { flex: 0 0 var(--rack-actions); justify-content: flex-end; }
+@container studio-chain (width < 440px) {
+  .channel-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 4px;
+    padding: 0 4px 5px;
+  }
+  .channel-name { display: contents; }
+  .channel-name button { justify-self: start; }
+  .channel-name stereo-meter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: var(--rack-compact-width);
+    margin-left: 51px;
+  }
+}
+@container studio-chain (width < 300px) {
+  .channel-heading { grid-template-columns: minmax(0, 1fr); }
+  .channel-heading rack-add { justify-self: end; }
+}
+@media (pointer: coarse) {
+  .app-chain, .editor { --rack-compact-width: clamp(34px, 100cqi - 163px, 128px); }
+  @container studio-chain (width < 440px) {
+    .channel-name stereo-meter { margin-left: 63px; }
+  }
+}
+.channel-heading button {
   padding: 0 6px;
   min-height:32px;
   background: transparent;
   font-size: var(--ui-label);
   font-weight: 600;
 }
-.routing button:hover { color:var(--aqua); }
-.routing span {
+.channel-heading button:hover { color:var(--aqua); }
+.channel-heading span {
   color: var(--aqua);
 }
 mix-strip[hidden] {

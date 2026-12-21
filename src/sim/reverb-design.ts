@@ -277,6 +277,13 @@ export const reverbPresets = {
     audioStereoOffset: -17,
     audioWidth: 138,
   }),
+  'Stepped bloom': patch(13, {
+    audioPredelay: 25,
+    audioDamping: 8200,
+    audioLowCut: 120,
+    audioSize: 94,
+    audioWidth: 125,
+  }),
   'Neon hall': patch(14, {
     audioDelayBeats: 3,
     audioLowCut: 250,

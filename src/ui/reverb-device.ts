@@ -23,6 +23,9 @@ const spaces = Array.from(new Set(rooms.map((room) => room.group)), (group) => (
   choices: rooms.map((room, index) => ({ ...room, index })).filter((room) => room.group === group),
 }))
 
+const digital = spaces.find(({ group }) => group === '1980s digital')?.choices ?? []
+const digitalBank = `${digital[0]?.index}–${digital.at(-1)?.index}`
+
 // Return B owns the original keys. Every optional insert gets its own
 // addresses, including on Return B itself. Recipes always leave Mix intact.
 const banks = new Map<TrackId | undefined, Recipe[]>()
@@ -35,8 +38,8 @@ function programs(track?: TrackId) {
     ...Object.entries(reverbPresets).map(([name, patch]) => ({
       name,
       patch: recall(patch),
-      group: 'Impulse responses',
-      description: `${rooms[patch.audioRoom]?.name ?? 'Impulse'} · ${patch.audioTail} s tail. Resets scene reflections.`,
+      group: rooms[patch.audioRoom]?.group === '1980s digital' ? '1980s digital' : 'Impulse responses',
+      description: `Powers on ${rooms[patch.audioRoom]?.name ?? 'Impulse'} with ${patch.audioTail} s tail extension. Resets scene reflections.`,
     })),
     ...Object.entries(areaPresets).map(([name, patch]) => ({
       name,
@@ -134,7 +137,7 @@ export class ReverbDevice extends SettingsPanel {
         show
           ? html`
         <select id="space" data-setting=${key} aria-label="Reverb space"
-          aria-description=${`Change the impulse immediately. ${reverbAdvice.audioRoom}`}
+          aria-description=${`Change the impulse immediately. Spaces ${digitalBank} are 1980s digital programs. ${reverbAdvice.audioRoom}`}
           @change=${(event: Event) => {
             const audioRoom = Number((event.currentTarget as HTMLSelectElement).value)
             if (audioRoom !== this.base[key]) this.tune({ [key]: audioRoom })
@@ -314,7 +317,12 @@ export class ReverbDevice extends SettingsPanel {
         <svg aria-hidden="true" width="37" height="16" viewBox="0 0 37 16">
           <path fill="currentColor" d="M0 16 7 0H13L6 16ZM9 16 16 0H22L15 16ZM18 16 25 0H31L24 16Z"/>
         </svg>
-        Stereo reverb <span>${owner} · ${this.track ? 'Insert' : 'Wet return'}</span>
+        Stereo reverb
+        <b class="family" ?data-active=${s.audioArea < 100 && rooms[Math.round(s.audioRoom)]?.group === '1980s digital'}
+          data-tip=${`Reverb space · ${digital.map(room => room.index + ' ' + room.name).join(' · ')}`}>
+          1980s digital · ${digitalBank}
+        </b>
+        <span>${owner} · ${this.track ? 'Insert' : 'Wet return'}</span>
       </div>
       <device-strip .label=${title} .field=${this.bypass} .enabled=${this.settings[this.bypass] < 0.5}
         .hint=${`Turn ${title} on or off for ${owner}.`}

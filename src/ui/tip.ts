@@ -1,3 +1,4 @@
+import { receivingFocus } from './events'
 import { brand } from '../brand'
 import tipStyles from './styles/tip.css'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
@@ -200,7 +201,7 @@ class ControlTip extends LitElement {
     const node = path.find((v): v is HTMLElement => v instanceof HTMLElement && v.matches(hintTargets))
     if (this.current && node === this.current) return
     this.hide()
-    if (!node || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
+    if (!node || (e.type === 'focusin' && receivingFocus(node)) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
     const hint = controlHint(node)
     if (!hint?.message) return

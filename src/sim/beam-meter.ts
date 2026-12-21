@@ -17,7 +17,11 @@ function sheetPoint(lip: ReturnType<typeof waterMark>, impact: ReturnType<typeof
 // A single gesture aims both axes. Keep the previous horizontal angle
 // if the lamp is directly above its target, and keep power independent.
 export function aimCurtain(s: Settings, id: Lamp, u: number, depth: number): LightPatch {
-  const point = sheetPoint(waterMark(s, 'Lip', u), waterMark(s, 'Impact', u), clamp(depth))
+  return aimPoint(s, id, sheetPoint(waterMark(s, 'Lip', u), waterMark(s, 'Impact', u), clamp(depth)))
+}
+
+type Point = { x: number, y: number, z: number }
+export function aimPoint(s: Settings, id: Lamp, point: Point): LightPatch {
   const dx = point.x - s[`${id}X`], dy = point.y - s[`${id}Y`], dz = point.z - s[`${id}Z`]
   const span = Math.hypot(dx, dz)
   if (span < .0001 && Math.abs(dy) < .0001) return {}
@@ -30,7 +34,8 @@ export function aimCurtain(s: Settings, id: Lamp, u: number, depth: number): Lig
 // Incident light on the mean sheet before materials, shadowing or lens
 // effects. Use exactly the renderer's closest-strip, angle and distance
 // terms. Sample from the physical lip to impact, in world coordinates.
-export function beamMeter(s: Settings, seconds: number, clock: CircuitClock, reduced: boolean) {
+export function beamMeter(s: Settings, seconds: number, clock: CircuitClock, reduced: boolean,
+  sample?: (u: number) => (t: number) => Point | undefined) {
   const orbit = s.orreryEnabled ? orreryAt(s, seconds) : undefined
   const { star, moon } = orbit ?? manualSky(s, seconds)
   const solar = orbit?.sunlight ?? s.sunlight
@@ -66,10 +71,13 @@ export function beamMeter(s: Settings, seconds: number, clock: CircuitClock, red
   })
   const lanes = Array.from({ length: 11 }, (_, i) => {
     const u = (i - 5) / 5
-    const lip = waterMark(s, 'Lip', u), impact = waterMark(s, 'Impact', u)
+    const trace = sample?.(u)
+    const lip = trace ? undefined : waterMark(s, 'Lip', u)
+    const impact = trace ? undefined : waterMark(s, 'Impact', u)
     return Array.from({ length: 7 }, (_, row) => {
       const t = row / 6
-      const point = sheetPoint(lip, impact, t * t)
+      const point = lip && impact ? sheetPoint(lip, impact, t * t) : trace?.(t)
+      if (!point) return [0, 0, 0] as const
       let r = 0, g = 0, b = 0
       for (const light of lights) {
         const gain = light.incident(point.x, point.y, point.z)

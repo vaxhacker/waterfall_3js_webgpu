@@ -275,7 +275,9 @@ export function measurements(
   edge.addColorStop(0.82, 'transparent')
   edge.addColorStop(1, '#020b18ce')
   ctx.fillStyle = edge
-  ctx.fillRect(0, 0, width, height)
+  // The middle 64% of the bezel gradient is transparent.
+  ctx.fillRect(0, 0, width * 0.18, height)
+  ctx.fillRect(width * 0.82, 0, width * 0.18, height)
   ruler(ctx, view)
   compass(ctx, view, camera)
   const t = probe?.t ?? 1

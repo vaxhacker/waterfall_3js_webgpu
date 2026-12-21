@@ -57,6 +57,10 @@ export async function checkBalance() {
       contentType: 'text/html',
       body: '<!doctype html><script type="application/json" id="cascade-audio"></script>',
     }))
+    // Optional voices stream MP3s separately from the embedded WAV map.
+    // The normal fallback (water or radio hiss) can hide a missing fixture.
+    await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|field)\/[a-z0-9-]+\.mp3$/, route =>
+      route.fulfill({ path: `public${new URL(route.request().url()).pathname}`, contentType: 'audio/mpeg' }))
     await page.goto('https://cascade.test/')
     const files = {}
     for (const name of await readdir('public/audio'))

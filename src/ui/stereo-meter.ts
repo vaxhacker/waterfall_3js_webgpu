@@ -1,6 +1,7 @@
 import meterStyles from './styles/stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader } from '../sim/mixer'
+import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
+import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
 
 const floor = -60
@@ -15,10 +16,11 @@ const scale = html`<div class="scale" aria-hidden="true">
 // view has a reader. Local animation never requests a settings-panel render.
 export class StereoMeter extends LitElement {
   static override properties = {
-    bus: {}, label: {}, reader: { attribute: false },
+    bus: {}, stage: {}, label: {}, reader: { attribute: false },
     graduated: { type: Boolean }, vertical: { type: Boolean },
   }
   declare bus: MeterId
+  declare stage?: MeterStage
   declare label: string
   declare reader?: MeterReader
   declare graduated?: boolean
@@ -27,16 +29,24 @@ export class StereoMeter extends LitElement {
   private levels: [number, number] = [floor, floor]
   private holds: [number, number] = [floor, floor]
   private until: [number, number] = [0, 0]
-  private rails: HTMLElement[] = []
+  private rows!: HTMLElement
+  private rails: { rail: HTMLElement, fill: HTMLElement, hold: HTMLElement }[] = []
   private readout: HTMLElement | null = null
 
   static override styles = [meterStyles]
   constructor() {
     super()
-    new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()))
+    new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()),
+      () => this.rows.removeAttribute('data-active'))
+  }
+  protected override firstUpdated() {
+    const element = requiredElements(this.renderRoot)
+    this.rows = element('.rows')
+    this.rails = Array.from(this.rows.querySelectorAll<HTMLElement>('.rail'), rail => ({
+      rail, fill: element('.fill', rail), hold: element('.hold', rail),
+    }))
   }
   protected override updated() {
-    this.rails = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.rail'))
     this.readout = this.vertical || this.hasAttribute('compact') ? null : this.renderRoot.querySelector<HTMLElement>('.db')
     this.holds.fill(floor)
     this.previous = 0
@@ -46,10 +56,11 @@ export class StereoMeter extends LitElement {
     const first = !this.previous
     const elapsed = first ? 5 : (now - this.previous) / 1000
     this.previous = now
-    const signal = this.reader?.(this.bus)
+    const signal = this.reader?.(this.bus, this.stage)
     for (const i of channels) {
-      const rail = this.rails[i]
-      if (!rail) continue
+      const bar = this.rails[i]
+      if (!bar) continue
+      const { rail, fill, hold } = bar
       const db = Math.min(6, Math.max(floor, 20 * Math.log10(signal?.[i] ?? 0)))
       const level = Math.max(db, this.levels[i] - 38 * elapsed)
       const held = this.holds[i]
@@ -59,9 +70,13 @@ export class StereoMeter extends LitElement {
       } else if (now >= this.until[i]) this.holds[i] = Math.max(level, this.holds[i] - 21 * elapsed)
       // Most desk channels are silent. Skip identical DOM writes between samples.
       if (!first && level === this.levels[i] && held === this.holds[i]) continue
-      if (first || held !== this.holds[i]) rail.style.setProperty('--hold', `${100 - percent(this.holds[i])}%`)
+      if (first || held !== this.holds[i]) {
+        const empty = 100 - percent(this.holds[i])
+        hold.style.transform = this.vertical ? `translateY(${empty}%)` : `translateX(${-empty}%)`
+      }
       if (!first && level === this.levels[i]) continue
-      rail.style.setProperty('--empty', `${100 - percent(level)}%`)
+      const empty = 100 - percent(level)
+      fill.style.clipPath = this.vertical ? `inset(${empty}% 0 0 0)` : `inset(0 ${empty}% 0 0)`
       const value = level.toFixed(1)
       if (first || value !== this.levels[i].toFixed(1) || level === floor || this.levels[i] === floor) {
         rail.setAttribute('aria-valuenow', value)
@@ -70,6 +85,9 @@ export class StereoMeter extends LitElement {
       this.levels[i] = level
     }
     const peak = Math.max(this.holds[0], this.holds[1])
+    // Keep the small layer through the peak's decay. Silent and hidden
+    // strips release it even while the rest of the console is running.
+    if (this.vertical) this.rows.toggleAttribute('data-active', peak > floor)
     if (this.readout) {
       const text = peak <= floor ? '−∞' : peak.toFixed(1)
       if (this.readout.textContent !== text) this.readout.textContent = text
@@ -89,6 +107,7 @@ export class StereoMeter extends LitElement {
               aria-valuemax="6"
               aria-valuenow="-60"
             >
+              <span class="fill"></span>
               <span class="hold"></span>
             </div>
           `,

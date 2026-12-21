@@ -13,7 +13,7 @@ const metres = (x: number) => `${x.toFixed(1)} m`
 const degrees = (x: number) => `${Math.round(x)}°`
 const names = { key: 'Key', fill: 'Fill', rim: 'Rim' }
 const hints = {
-  source: 'Drag or use arrows. White marks the mean lip and blue marks the impact. The map stays fixed when you orbit. Shift takes larger steps. Escape cancels a drag.',
+  source: 'Select another lamp by its initial. Drag the selected lamp or use arrows. White marks the mean lip and blue marks the impact. The map stays fixed when you orbit. Shift takes larger steps. Escape cancels a drag.',
   height: 'Drag up to raise the lamp or use arrow keys. The water plane is at 0 m.',
   bearing: 'Drag around the compass or use arrow keys. Zero points upstream. A quarter turn clockwise faces +X.',
   tilt: 'Drag the beam up or down or use arrow keys. Zero points horizontally. Negative angles point down.',
@@ -21,6 +21,7 @@ const hints = {
 
 type Drag = {
   pointer: number
+  lamp: Lamp
   target: SVGSVGElement
   pad: LightPad
   original: LightPatch
@@ -58,6 +59,9 @@ class LightPlacement extends LitElement {
     this.finish()
     super.disconnectedCallback()
   }
+  protected override updated() {
+    if (this.drag && this.drag.lamp !== this.lamp) this.finish()
+  }
   private tune(patch: LightPatch) {
     for (const k of Object.keys(patch) as LampKey[]) {
       if (this.settings[k] === patch[k]) delete patch[k]
@@ -73,6 +77,7 @@ class LightPlacement extends LitElement {
     window.removeEventListener('blur', this.finish)
   }
   private key(e: KeyboardEvent) {
+    if (!(e.target as SVGElement).dataset.pad) return
     if (this.drag && e.key === 'Escape') {
       const { original } = this.drag
       this.finish()
@@ -94,7 +99,7 @@ class LightPlacement extends LitElement {
       if (!pad || !e.isPrimary || e.button !== 0 || this.drag) return
       target.focus({ preventScroll: true })
       target.setPointerCapture(e.pointerId)
-      this.drag = { pointer: e.pointerId, target, pad, original: {}, dx: 0, dy: 0 }
+      this.drag = { pointer: e.pointerId, lamp: this.lamp, target, pad, original: {}, dx: 0, dy: 0 }
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
@@ -128,6 +133,13 @@ class LightPlacement extends LitElement {
     this.tune(patch)
   }
 
+  private select(e: KeyboardEvent, id: Lamp) {
+    if (e.key !== ' ' && e.key !== 'Enter') return
+    e.preventDefault()
+    e.stopPropagation()
+    emit(this, 'select-fixture', id)
+    this.renderRoot.querySelector<SVGSVGElement>('[data-pad="source"]')?.focus({ preventScroll: true })
+  }
   private plan() {
     const s = this.settings, id = this.lamp
     const x = s[`${id}X`], z = s[`${id}Z`]
@@ -150,13 +162,16 @@ class LightPlacement extends LitElement {
           <polyline class="lip" points=${line('Lip')}/>
           <polyline class="impact" points=${line('Impact')}/>` : nothing}
         ${fixtures.map(other => other === id ? nothing : svg`
-          <circle class="other" ?data-lit=${s[`${other}Power`] > 0}
-            cx=${s[`${other}X`]} cy=${s[`${other}Z`]} r="1.5"/>`)}
+          <g class="other" role="button" tabindex="0" aria-label=${`Select ${names[other]} on map`}
+            transform=${`translate(${s[`${other}X`]} ${s[`${other}Z`]})`} ?data-lit=${s[`${other}Power`] > 0}
+            @click=${() => emit(this, 'select-fixture', other)} @keydown=${(e: KeyboardEvent) => this.select(e, other)}>
+            <circle r="3.45"/><text text-anchor="middle" y="1.55">${names[other].charAt(0)}</text>
+          </g>`)}
         <g transform=${`translate(${x} ${z})`}>
           ${s[`${id}Cone`] === 180 ? svg`<circle class="omni" r="6"/>` :
             svg`<path class="beam" transform=${`rotate(${az})`} d=${`M0 0V${-reach}`}/>`}
           ${bar ? svg`<path class="tube" d=${`M${-dx} ${-dz}L${dx} ${dz}`}/>` : nothing}
-          <circle class="point" r="2.3"/>
+          <circle class="point" r="3.5"/><text class="label" text-anchor="middle" y="1.55">${names[id].charAt(0)}</text>
         </g>
       </svg>
       <span>↑ −Z upstream</span>

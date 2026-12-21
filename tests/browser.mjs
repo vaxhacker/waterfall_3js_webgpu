@@ -475,8 +475,12 @@ export async function smokeTest(url) {
         })
       }
       await button('Fluid').click()
-      await button('Oil & glue').click()
-      await button('Petrol blue').click()
+      const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
+      await apps.choose('liquid')
+      const liquid = page.locator('studio-window#liquid')
+      await liquid.getByRole('combobox', { name: 'Liquid A', exact: true }).selectOption('Oil')
+      await liquid.getByLabel('Oil finish preset', { exact: true }).selectOption('Petrol blue')
+      await button('Close Liquid Love').click()
       assert.deepEqual(
         await page
           .locator('cascade-lab')
@@ -498,7 +502,6 @@ export async function smokeTest(url) {
       await button('Off').click()
       await button('Probe').click()
       await button('Light & time').click()
-      const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
       await apps.choose('textures')
       await page.getByRole('combobox', { name: 'Texture mode' }).click()
       await page.getByRole('option', { name: 'Comic ink', exact: true }).click()
@@ -567,7 +570,8 @@ export async function smokeTest(url) {
       await button('Save').click()
       await page.getByText(/Saved .*Opening night.* in this browser/).waitFor({ timeout: 10000 })
       await button('New').click()
-      await button('Edit tour').click()
+      await button('Close Tour Editor').click()
+      await button('Choose a tour').click()
       await page.getByRole('option', { name: 'Saved · Opening night', exact: true }).click()
       await button('Play tour').click()
       await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()

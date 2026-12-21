@@ -25,7 +25,8 @@ export async function checkAnalogUI(page) {
   })
   const bench = page.locator('#analog-ui')
   const mixer = bench.locator('sound-mixer')
-  const strip = mixer.locator('mix-strip[track="Drone"]')
+  const bank = mixer.locator('.console mix-strip[track="Drone"]')
+  const strip = mixer.locator('.editor mix-strip[horizontal]')
   const app = bench.locator(':scope > instrument-view').first()
   const horizontal = app.locator('mix-strip')
   const shared = bench.locator(':scope > instrument-view').last().locator('mix-strip')
@@ -33,8 +34,13 @@ export async function checkAnalogUI(page) {
   const mix = (el,field) => el.locator(`[data-setting="audioMixDrone${field}"]`)
   const writes = () => bench.evaluate(el=>el.writes)
   try {
-    assert.equal(await mixer.locator('mix-strip').count(),24)
-    assert.equal(await mixer.locator('strip-tone').count(),24)
+    assert.equal(await mixer.locator('.console mix-strip').count(),24)
+    assert.equal(await mixer.locator('.console strip-tone, .console .feeds').count(),0)
+    assert.equal(await mixer.locator('strip-tone').count(),1)
+    await bank.locator('.owner').click()
+    assert.equal(await strip.getAttribute('track'), 'Drone')
+    assert.equal(await bank.locator('audio-fader').count(),1)
+    assert.equal(await bank.getByRole('switch').count(),0)
     assert.equal(await app.locator('rack-device').count(),0)
     assert.equal(await mixer.locator('eq-studio').count(),0)
     assert.equal(await strip.locator('stereo-meter').count(),1)
@@ -69,7 +75,7 @@ export async function checkAnalogUI(page) {
     for (const [i,field] of ['Pan','TapeA','TapeB','Dry'].entries()) {
       await mix(i%2 ? horizontal : strip,field).press(i%2?'End':'Home')
     }
-    await mix(strip,'Mute').click()
+    await mix(bank,'Mute').click()
     await mix(shared,'Solo').click()
     for (const bar of [strip,horizontal,shared]) {
       assert.equal(await dial(bar,'Low').inputValue(),'9')
@@ -82,13 +88,21 @@ export async function checkAnalogUI(page) {
       for (const key of ['Mute','Solo']) assert.equal(await mix(bar,key).getAttribute('aria-pressed'),'true')
     }
     assert.equal(await app.locator('rack-device').count(),0)
+    assert.equal(await mix(bank,'Dry').inputValue(),'6')
+    for (const key of ['Mute','Solo']) {
+      assert.equal(await mix(bank,key).getAttribute('aria-pressed'),'true')
+      await mix(strip,key).click()
+      for (const target of [bank, horizontal, shared]) {
+        assert.equal(await mix(target,key).getAttribute('aria-pressed'),'false')
+      }
+      await mix(horizontal,key).click()
+    }
     assert.equal(await mixer.evaluate(el=>el.settings.audioToneFallsModel),0)
     await dial(shared,'Bypass').click()
     // Automation updates live readings only. The authored state must survive.
     await mixer.evaluate(el=>el.settings={...el.base,audioToneDroneHigh:-2.3})
     assert.equal(await dial(strip,'High').inputValue(),'-2.3')
     assert.equal(await mixer.evaluate(el=>el.base.audioToneDroneHigh),0.1)
-    await strip.locator('.owner').click()
     await mixer.getByRole('button',{name:'Reset Drone strip'}).click()
     assert.equal(await dial(shared,'Low').inputValue(),'0')
     assert.equal(await dial(horizontal,'Model').innerText(),'Clean')

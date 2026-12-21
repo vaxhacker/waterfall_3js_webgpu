@@ -24,7 +24,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - A12 | Pick | Play the move back and forth in time with the shared clock. Hand control wins on touch and returns gently.
 - A13 | Pick | Capture the current performance as a reusable tour transition with editable duration, path and sound policy.
 
-- A14 | Pick | Make a crest at the middle, quiet at both ends. Borrow one macro from a variation.
+- A14 | Pick | Make a crest at the middle, quiet at both ends. Borrow one macro from a preset.
 - A15 | Pick | Visit a favorite mix for the length of a note. Hold at 62% and release back to 23%.
 - A16 | Pick | Play a question at the lip and hear an answer at the pool. Drive one feed and one Impact route.
 - A17 | Pick | Change the surroundings and the look of the water while one continuous sheet keeps falling. Keep A’s water and camera. Borrow B’s water color and sky.
@@ -218,9 +218,9 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - B07 | Pick | Filter by sound character such as drone, percussive, dry, spacious or nearly silent. Preview a sound only with audio enabled.
 - B08 | Pick | Blend a favorite scene’s sound with another’s picture. Show which values would change and preserve master volume.
 - B09 | Live | Save a scene as JSON or a compact URL. Use coherent and unconstrained randomization. Inspect and recover settings in supported stills.
-- B10 | Live | Play eight named macros per scene with multiple destinations, ranges, scaling, variation presets, LFOs and sidechain.
+- B10 | Live | Play eight scene faders plus up to four Music faders with multiple destinations, ranges, scaling, presets, LFOs and sidechain.
 - B11 | Requested | Audit every scene, sound and macro at startup and during transitions. Remove filler assignments and document visible changes.
-- B12 | Pick | Show a library of macro variations alongside the current set, keeping names, assignments and saved positions intact.
+- B12 | Preview 25 | One menu for factory and personal macro presets with a fader diagram beside each name. Keep assignments intact.
 - B13 | Requested | Improve tooltips, aliases, units, paths, interaction hints and search metadata for controls. Hide irrelevant settings or explain why they are unavailable.
 
 ## C • Color, eyedropper and zones

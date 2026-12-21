@@ -20,4 +20,4 @@ text { text-anchor:middle; fill:currentColor; font:600 9px system-ui; }
 .deep { stroke:#a64729; stroke-width:3; }
 output { display:flex; align-items:center; flex-wrap:wrap; gap:4px; justify-content:space-between; }
 b { color:var(--ring); font:600 13px ui-monospace,monospace; }
-small { font-size:var(--ui-detail); color:#cedeeb; }
+small { display:var(--rack-context, inline); font-size:var(--ui-detail); color:#cedeeb; }

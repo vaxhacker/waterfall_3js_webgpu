@@ -22,13 +22,13 @@ const recipes = Object.entries(programs).map(([name, patch]) => ({
   }).join(' · '),
 }))
 
-const meterTip = 'Dry Fire peaks after effects, pan and dry gain. Sends and Master are separate.'
+const meterTip = 'Dry FireSound peaks after effects, pan and dry gain. Sends and Master are separate.'
 const trailTip = 'Three seconds of dry peaks. Left is above the line and right is below. Gaps can be silence or missed readings.'
 const levels = ['audioFlame', 'audioTimber', 'audioEmbers'] as const
 const strokes = Array.from({ length: 15 }, (_, i) => `M${(i - 7) * 20} 4v12`).join('')
 const ticks = Array.from({ length: 11 }, (_, i) => html`<i style=${`bottom:${i * 10}%`}></i>`)
 
-/** The three panes are the Fire strip’s source faders. They never light a
+/** The three panes are the FireSound strip’s source faders. They never light a
  * scene fire, open an audio context or start a second event clock. */
 export class FireStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -57,7 +57,7 @@ export class FireStudio extends InstrumentPanel {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
     if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixFireMute >= .5) return 'Fire strip muted'
+    if (s.audioMixFireMute >= .5) return 'FireSound strip muted'
     if (!busAudible(s, 'Fire')) return 'Another strip soloed'
     if (!levels.some(key => s[key])) return 'Raise a layer'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
@@ -129,8 +129,7 @@ export class FireStudio extends InstrumentPanel {
     const status = this.status()
     return html`<section class="case" aria-label="Fire sounds">
       <header>
-        <h2>${badge}Fire</h2>
-        <span>Sound only · No fire needed</span>
+        <h2>${badge}Fire<em>Sound</em></h2>
         <preset-picker instant compact subject="Fire sounds" .recipes=${recipes} .settings=${s}></preset-picker>
       </header>
       <div class="body">
@@ -160,11 +159,11 @@ export class FireStudio extends InstrumentPanel {
           <span class="gesture">↕ Drag the glass to mix</span>
           <span class="status" role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
         </div>
-        <div class="peaks" role="group" aria-label="Fire dry peaks" aria-description=${meterTip} data-tip=${meterTip}>
+        <div class="peaks" role="group" aria-label="FireSound dry peaks" aria-description=${meterTip} data-tip=${meterTip}>
           <b>Dry</b>
           <div class="trail" data-tip=${trailTip}>${this.history.view}</div>
           <span class="ears" aria-hidden="true">L<br/>R</span>
-          <stereo-meter graduated bus="Fire" label="Fire dry" .reader=${this.running && this.meterLevels ? this.peaks : undefined}></stereo-meter>
+          <stereo-meter graduated bus="Fire" label="FireSound dry" .reader=${this.running && this.meterLevels ? this.peaks : undefined}></stereo-meter>
         </div>
       </footer>
     </section>`

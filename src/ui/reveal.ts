@@ -25,6 +25,13 @@ export async function revealSetting(panel: LitElement, field: Field) {
         const target = value.shadowRoot?.querySelector<Native>('input, button')
         if (target) return target
       }
+      // A momentary strike has sockets instead of a continuous slider.
+      const routes = item.querySelector<LitElement>(':scope > parameter-routes')
+      if (routes) {
+        await routes.updateComplete
+        const target = routes.shadowRoot?.querySelector<HTMLButtonElement>('button.sidechain')
+        if (target) return target
+      }
       // Rock shapes, colors and waterfall profiles use a bank of tiles.
       const selected = item.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
       if (selected) return selected

@@ -208,12 +208,12 @@ p {
 }
 
 /* Keep the pattern field and its picker at the same position in both
-   transport states. The delay only needs another row on narrow screens. */
+   transport states. The pass time is shared by one-shot and loop playback. */
 .loop-strip {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(292px, 1.12fr) minmax(0, 1fr);
-  gap: 4px 18px;
+  grid-template-columns: minmax(290px, 1.3fr) minmax(0, 1fr) minmax(0, 0.82fr);
+  gap: 4px 14px;
   align-items: center;
   padding-top: 7px;
   border-top: var(--ui-stroke);
@@ -221,7 +221,7 @@ p {
   --caption: 39px;
 }
 .pattern,
-.delay label {
+.timing label {
   display: grid;
   grid-template-columns: var(--caption) minmax(0, 1fr);
   gap: 6px;
@@ -281,10 +281,10 @@ p {
 .delay:disabled {
   opacity: 0.58;
 }
-.delay label {
-  grid-template-columns: var(--caption) minmax(0, 1fr) auto;
+.timing label {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
 }
-.delay input {
+.timing input {
   min-width: 0;
   width: 100%;
   margin: 0;
@@ -304,8 +304,12 @@ p {
     min-height: 56px;
   }
   .loop-strip {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
     column-gap: 12px;
     --diagram: 35px;
+  }
+  .pattern {
+    grid-column: 1 / -1;
   }
 }
 @container (max-width: 533px) {
@@ -320,7 +324,7 @@ p {
     padding-top: 5px;
     row-gap: 2px;
   }
-  .delay input {
+  .timing input {
     height: 28px;
   }
   .delay:disabled {

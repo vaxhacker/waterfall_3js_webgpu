@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/tours'
+      export * from './src/sim/tour-timing'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
@@ -35,6 +36,7 @@ const {
   cue,
   cueSettings,
   parseTour,
+  atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
   preset,
   lanes,
@@ -506,4 +508,45 @@ test('In One Breath remains an editable named tour at preset zero', () => {
   assert.ok(opening.cues.some(c=>c.mode==='Match'))
   assert.deepEqual(parseTour(JSON.stringify(opening)),opening)
 
+})
+
+test('timeline counts each exit once, preserves a disabled final exit and keeps a fade balanced', () => {
+  const cues = [
+    cue('Multnomah Falls', 8, 'Soft morph', 1, 1),
+    cue('Victoria Falls', 10, 'Fade', .5, 1.5),
+    cue('Latourell Falls', 8, 'Cut'),
+  ]
+  const draft = { name: 'Three falls', loop: false, cues }
+  const timing = tourTiming(draft)
+  assert.equal(timing.total, 30)
+  assert.deepEqual(timing.intervals.map(c => [c.start, c.exit, c.end]), [[0,8,10],[10,20,22],[22,30,30]])
+  assert.deepEqual([0,8,10,20.5,22,30].map(t => atTime(timing, t).index), [0,0,1,1,2,2])
+  assert.deepEqual(splitJoin(cues[1], 1), { out: 1, in: 1 })
+  assert.deepEqual(splitJoin({ out: 9, in: 8 }, 12), { out: 10, in: 7 })
+  assert.deepEqual(splitJoin({ out: 9, in: 8 }, 1), { out: 7, in: 10 })
+  assert.equal(trimHold(cues[0], -1), 0)
+  assert.equal(trimHold(cues[1], -1), 1)
+  assert.equal(trimHold(cues[1], 999), 180)
+  cues[2].cutFlash = 5
+  cues[2].cutRelease = .75
+  assert.equal(tourTiming(draft).total, 30)
+  assert.equal(tourTiming({ ...draft, loop: true }).total, 30.75)
+  assert.equal(tourTiming({ ...draft, cues: [{...cues[0],hold:0}] }).total, 0)
+})
+
+test('all built-in timelines match player hold and departure clocks', () => {
+  for (const tour of tours) {
+    const { intervals, total, waits } = tourTiming(tour)
+    const player = new TourPlayer(tour)
+    assert.equal(waits, tour.cues.some(c => c.wait))
+    for (const item of intervals) {
+      assert.equal(player.position, item.index)
+      assert.ok(Math.abs(player.remaining - (item.end - item.start)) < 1e-9, tour.name)
+      if (player.held) player.toggleHold()
+      player.tick(item.cue.hold + item.duration)
+      assert.equal(player.remaining, 0)
+      if (player.next) player.advance()
+    }
+    assert.equal(total, intervals.at(-1).end)
+  }
 })

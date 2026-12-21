@@ -55,7 +55,7 @@ async function bundle() {
       export { liveSettings, advanceLive } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
       export { macroKeys } from './src/sim/macro-dials'
-      export { macroVariations } from './src/sim/macro-variations'
+      export { macroPresets } from './src/sim/macro-presets'
       export { Sidechain } from './src/sim/sidechain'
     `,
     },
@@ -208,13 +208,13 @@ function bank(m, base, variation) {
     assert.ok(value >= min && value <= max, variation)
     return m.applyPatch(base, { [key]: value })
   }
-  const pads = m.macroVariations(base)
+  const pads = m.macroPresets(base)
   assert.match(variation, /^(v[0-7]|0|50|100)$/)
   const positions = variation.startsWith('v')
     ? pads[Number(variation.slice(1))]?.positions
     : m.macroKeys.map(() => Number(variation))
   assert.ok(positions, variation + ' unavailable')
-  return m.applyPatch(base, Object.fromEntries(m.macroKeys.map((k, i) => [k, positions[i]])))
+  return m.applyPatch(base, Object.fromEntries(positions.map((value, i) => [m.macroKeys[i], value])))
 }
 
 // Small image statistics flag dark, washed out or unresponsive variants

@@ -80,8 +80,8 @@ export async function checkReverbInsert(page) {
       }
       return { ctx, library, strike }
     }
-    async function render(patch = {}, edit = []) {
-      const { ctx, library, strike } = bench(edit.length ? 1.1 : 0.55)
+    async function render(patch = {}, edit = [], length = edit.length ? 1.1 : 0.55) {
+      const { ctx, library, strike } = bench(length)
       const nodes = audioNodes(ctx)
       const sum = nodes.gain(1)
       sum.connect(ctx.destination)
@@ -155,6 +155,17 @@ export async function checkReverbInsert(page) {
       for (const ear of [0, 1]) comparisons.push([error(actual[ear], expected[ear]), peak(expected[ear])])
     }
 
+    // Each digital program must produce a real, distinct signal through
+    // both the source insert and the fixed Return B. The reverse envelope
+    // needs enough time to reach the end of the programmed response.
+    const digital = []
+    for (const name of ['’80s kit', 'Reverse hit', 'Stepped bloom', 'Neon hall']) {
+      const room = reverbPresets[name]
+      const actual = await render(localPatch('Birds', { ...room, audioReverbMix: 100 }), [], 1.65)
+      const fixed = await render({ ...send('TapeB'), ...room, effectChains: off, audioReturnReverbBypass: 0 }, [], 1.65)
+      for (const ear of [0, 1]) comparisons.push([error(actual[ear], fixed[ear]), peak(fixed[ear])])
+      digital.push([room.audioRoom, onset(actual[0]), peak(actual[0])])
+    }
     const tails = []
     for (const [stop, resume] of [
       [{ audioFxBirdsReverbBypass: 1 }, { audioFxBirdsReverbBypass: 0 }],
@@ -296,7 +307,7 @@ export async function checkReverbInsert(page) {
     const paused = await master(verb, 0, true)
     delete window.reverbTest
     return {
-      renders, created, active: live.size, idle, sameRoom, comparisons, history, allocations, tails, moved, stale,
+      renders, created, active: live.size, idle, sameRoom, comparisons, digital, history, allocations, tails, moved, stale,
       silence: peak(muted) + peak(empty) + peak(leak) + peak(retiredRoom),
       transparent: error(dry, bypass) + error(dry, zero),
       blend: error(mix, full.map((v, i) => 0.35 * v + 0.65 * dry[i])),
@@ -309,6 +320,8 @@ export async function checkReverbInsert(page) {
   console.log('Reverb insert renders', report)
   assert.equal(report.active + report.idle + report.stale, 0)
   assert.equal(report.sameRoom, 1)
+  assert.deepEqual(report.digital.map(([id]) => id), [11, 12, 13, 14])
+  assert.equal(new Set(report.digital.map(([, start]) => start)).size, 4)
   assert.equal(report.transparent + report.silence, 0)
   assert.ok(report.blend + report.returns < 1e-6)
   for (const [diff, peak] of [...report.comparisons, ...report.history]) assert.ok(diff < 1e-6 && peak > 0.0001)

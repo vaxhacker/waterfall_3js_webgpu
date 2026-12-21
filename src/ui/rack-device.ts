@@ -1,5 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
+import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
 import { emit } from './events'
+import './stereo-meter'
 import { foundation } from './foundation'
 import styles from './styles/rack-device.css'
 
@@ -9,7 +11,7 @@ export class RackDevice extends LitElement {
   static override properties = {
     offset: { type: Number },
     length: { type: Number },
-    heading: {},
+    heading: {}, track: {}, stage: {}, reader: { attribute: false },
     number: { type: Number },
     folded: { type: Boolean, reflect: true },
   }
@@ -17,6 +19,9 @@ export class RackDevice extends LitElement {
   declare offset?: number
   declare length?: number
   declare heading: string
+  declare track: MeterId
+  declare stage: MeterStage
+  declare reader?: MeterReader
 
   private drag: { pointer: number; from: number; to: number } | undefined
   private shift(to: number) {
@@ -67,6 +72,7 @@ export class RackDevice extends LitElement {
   }
 
   protected override render() {
+    const point = `${this.heading} output${this.track === 'Master' ? '' : ' before fader'}`
     return html`<header ?data-movable=${(this.length ?? 0) > 1} @pointerdown=${this.begin} @pointermove=${this.over}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end} @dblclick=${(
         event: MouseEvent,
@@ -83,8 +89,12 @@ export class RackDevice extends LitElement {
         </svg>
       </button>
       <span>${String(this.number).padStart(2, '0')}</span>
-      <h3>${this.heading}</h3>
-      ${
+      <div class="heading">
+        <h3>${this.heading}</h3>
+        <stereo-meter compact .bus=${this.track} .stage=${this.stage} .reader=${this.reader}
+          .label=${point} title=${`${point} · L/R peak in dBFS`}></stereo-meter>
+      </div>
+      <div class="tools">${
         this.offset === undefined
           ? nothing
           : html`
@@ -112,7 +122,7 @@ export class RackDevice extends LitElement {
         <button class="remove" type="button" aria-label=${'Remove ' + this.heading}
           title=${'Remove ' + this.heading + ' from the chain. Keeps its settings.'}
           @click=${() => emit(this, 'remove-device', this.heading)}>−</button>`
-      }
+      }</div>
     </header>
     <div id="face" ?hidden=${this.folded}><slot></slot></div>`
   }

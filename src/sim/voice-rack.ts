@@ -1,5 +1,8 @@
 import type { PulseClock } from './pulse-clock'
 import type { AudioDesign } from './audio-design'
+import type { SoundScene } from './soundscape'
+import type { EdgeReader } from './scene-sensors'
+import { strikeListener } from './strike-input'
 import { createSankyoku } from './sankyoku'
 import { apolloRadio } from './apollo'
 import { brinEnsemble } from './brin'
@@ -33,18 +36,23 @@ export function createVoiceRack(
   inputs: Inputs,
   factories: Readonly<Record<VoiceId, VoiceBuilder>> = voiceBuilders(),
   clock?: PulseClock,
+  edge?: EdgeReader,
 ) {
   const live = new Map<VoiceId, InstrumentVoice>()
   const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
     id,
     level: `audio${id}` as const,
     quietSince: Infinity,
+    strike: strikeListener(id, edge),
   }))
+  let lastTime = 0
   let paused = true
   let closed = false
 
-  function update(s: AudioDesign, sceneTime: number) {
+  function update(s: SoundScene, sceneTime: number) {
     if (closed) return
+    const reset = paused || sceneTime < lastTime
+    lastTime = sceneTime
     paused = false
     const now = nodes.ctx.currentTime
     for (const slot of slots) {
@@ -67,10 +75,11 @@ export function createVoiceRack(
         else if (now - slot.quietSince >= 0.5) {
           voice.close()
           live.delete(id)
-          continue
+          voice = undefined
         }
       }
       voice?.update(s, sceneTime)
+      slot.strike?.(s, voice, now, reset)
     }
   }
   return {

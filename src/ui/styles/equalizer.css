@@ -114,7 +114,7 @@ eq-plot { flex: 1; }
 .bar .shape label { display: flex; align-items: center; gap: 8px; }
 .level { --knob: 32px; }
 section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
-.readout { padding: 5px 6px; min-height: 29px; }
+.readout { display: var(--rack-context, flex); padding: 5px 6px; min-height: 29px; }
 .readout small { font-size: inherit; color: inherit; }
 .readout .monitoring { color: #7d2411; font-weight: 700; }
 .dials { align-items: stretch; grid-template-columns: 2fr 7fr; gap: 0; }

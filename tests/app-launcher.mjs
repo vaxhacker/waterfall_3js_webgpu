@@ -32,7 +32,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
   assert.deepEqual(
     (await options.evaluateAll((els) => els.map((el) => el.dataset.app))).sort(),
-    [...Object.keys(apps),'color','widget'].sort(),
+    [...Object.keys(apps),'color','widget','timeline'].sort(),
   )
   for (const width of [1420, 1080, 820]) {
     await page.setViewportSize({ width, height: width === 820 ? 560 : 810 })
@@ -73,6 +73,7 @@ export async function checkLauncher(root, page, apps) {
   await search.fill('')
   assert.equal(await preview.locator('instrument-view').count()<=1,true)
   for (const [term, id] of [
+    ['tour timeline', 'timeline'],
     ['euclidean', 'agate'],
     ['eurorack', 'lfo'],
     ['grain film', 'darkroom'],
@@ -92,7 +93,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await options.count(), 0)
   await search.press('Escape')
   assert.equal(await search.inputValue(), '')
-  assert.equal(await options.count(), Object.keys(apps).length + 2)
+  assert.equal(await options.count(), Object.keys(apps).length + 3)
   await search.press('ArrowDown')
   const first = await search.getAttribute('aria-activedescendant')
   await search.press('ArrowUp')
@@ -134,5 +135,22 @@ export async function checkLauncher(root, page, apps) {
     .click()
   await sheet.waitFor({ state: 'detached' })
   assert.equal(await state(), before)
-  console.log('Apps search, aliases, open marker, focus, wrap, Escape and keyboard launch passed')
+  const menu = launcher(root)
+  const timeline = root.locator('studio-window#timeline')
+  const field = timeline.getByLabel('Tour name', { exact: true })
+  await menu.choose('timeline')
+  await field.fill('Reopen the same draft')
+  await timeline.getByRole('button', { name: 'Next scene', exact: true }).click()
+  await timeline.getByRole('button', { name: 'Close Tour Editor' }).click()
+  await menu.choose('timeline')
+  assert.equal(await field.inputValue(), 'Reopen the same draft')
+  assert.ok(await timeline.getByLabel('Scene 2', {exact:true}).isVisible())
+  await root.getByRole('button',{name:'Choose a tour',exact:true}).click()
+  assert.equal(await timeline.isVisible(),false)
+  await root.getByRole('button',{name:'Close tours',exact:true}).click()
+  assert.equal(await field.inputValue(), 'Reopen the same draft')
+  await timeline.getByRole('button', { name: 'Close Tour Editor' }).click()
+  assert.equal(await state(),before)
+  assert.equal(await root.evaluate(e => !!e.tour),false)
+  console.log('Apps search, aliases, open marker, focus, wrap, Escape, keyboard launch and detached tour draft passed')
 }

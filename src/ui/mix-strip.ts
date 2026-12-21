@@ -24,6 +24,13 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
 // power-off levels with that object, outside the serialised scene, so a
 // different window can restore all sources on a shared bus.
 const parked = new WeakMap<Settings, Map<Bus, Partial<Settings>>>()
+// A purely visual edit may skip the entire mixer. A linked window
+// opened after that edit must still be able to restore the sources.
+export function copyParkedLevels(before: Settings | undefined, after: Settings) {
+  const bank = before && parked.get(before)
+  if (bank && !parked.has(after)) parked.set(after, new Map(bank))
+}
+
 function remember(base: Settings, id: Bus, levels: Partial<Settings>) {
   let bank = parked.get(base)
   if (!bank) {
@@ -62,7 +69,9 @@ export class MixStrip extends SettingsPanel {
       if(!this.horizontal) emit(this, 'select-track', this.track)
     })
   }
-  protected override willUpdate(changed: PropertyValues<this>) {
+  // An edit in another strip also replaces the authored scene. Carry
+  // parked levels across that edit even if this strip needs no redraw.
+  private keepLevels(changed: PropertyValues<this>) {
     if (changed.has('track') || changed.has('scene')) return
     const old = this.base ? changed.get('base') : changed.get('settings')
     const strip = this.strip
@@ -104,12 +113,19 @@ export class MixStrip extends SettingsPanel {
   protected override shouldUpdate(changed:PropertyValues<this>) {
     // A meter samples the deck independently. Only rebuild this strip
     // when a displayed reading, switch or reason actually changed.
-    if (!this.hasUpdated || !changed.has('settings') || changed.size !== 1) return true
+    this.keepLevels(changed)
+    if (!this.hasUpdated || !changed.has('settings') || changed.size !== (changed.has('base') ? 2 : 1)) return true
     const before = changed.get('settings')
     const after = this.settings
     if (!before || !this.base || this.reason(before) !== this.reason(after)) return true
     const id = this.track
-    if (Object.values(analogKeys(id)).some(key => before[key] !== after[key])) return true
+    if (this.horizontal) {
+      const base = this.base, old = changed.get('base'), strip = this.strip
+      if (strip && changed.has('base')) {
+        if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
+      }
+      if (Object.values(analogKeys(id)).some(key => before[key] !== after[key])) return true
+    }
     if (id === 'Master') return before.audioLevel !== after.audioLevel
     if (isReturn(id)) return returnFields.some(field => {
       const key = auxKey(id,field)
@@ -127,7 +143,7 @@ export class MixStrip extends SettingsPanel {
       return returnStatus(s,id) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
-    if(!this.strip?.sources.some(k=>s[k]>0))return 'Dry · dB'
+    if(!this.strip?.sources.some(k=>s[k]>0))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'
     if(id==='Birds'&&!s.audioBirdsong&&!s.audioCalls&&!s.birds)return 'No macaws'
     if(Math.max(s.audioTapeASolo,s.audioTapeBSolo)>=.5)return 'Return solo'
@@ -135,24 +151,25 @@ export class MixStrip extends SettingsPanel {
   }
   protected override render(){
     const id=this.track, name=trackName(id), strip=this.strip
-    const tone=analogKeys(id), s=this.settings
+    const s = this.settings
+    const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
     const on=strip?.sources.some(k=>base[k]>0)
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${name}</button>`}
-      <div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
+      ${this.horizontal ? html`<div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
           :'Restore the source levels or start at 20%. Master audio, mute and solo stay unchanged.'}
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
-        id==='Master'?html`<slot name="transport"></slot>`:html`<span class="return">${id==='TapeA'?'Echo':'Reverb'}</span>`}
-      </div>
-      <strip-tone .track=${id} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
+        html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
+      </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
+      ${tone ? html`<strip-tone .track=${id} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
-        .sampleRate=${this.sampleRate}></strip-tone>
-      <div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
-        (strip?feeds:returns).map(mode=>this.fader(mode))}</div>
-      <span class="status">${this.reason()}</span>
+        .sampleRate=${this.sampleRate}></strip-tone>` : nothing}
+      ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
+        (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
+      ${this.horizontal || id!=='Master' ? html`<span class="status">${this.reason()}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}

@@ -5,7 +5,9 @@ import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
 import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
-import { busAudible } from '../sim/mixer'
+import { busAudible, type MeterReader } from '../sim/mixer'
+import { sourceIcon } from './app-activity'
+import './mix-strip'
 import { returnStatus } from './return-status'
 import { editRack, rackOrder, type InsertEdit } from '../sim/rack-edit'
 import type { Settings } from '../sim/settings'
@@ -31,6 +33,7 @@ interface RackHost extends SettingsPanel {
 export class EffectRack {
   private readonly folded = new Set<string>()
   private pending: RackEffect | undefined
+  private readonly collapsedStrips = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
 
   private order(track: TrackId) {
@@ -53,15 +56,60 @@ export class EffectRack {
     const order = this.order(track)
     const choices = availableEffects(track).filter((key) => !order.includes(key))
     return html`<rack-add .channel=${trackName(track)} .effects=${choices}
-      .preview=${(device: RackEffect) => this.face(track, device, false)}
+      .preview=${(device: RackEffect) => html`${this.insert(track, device, 'preview')}`}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
   }
+  openStrip(track: TrackId) {
+    if (this.collapsedStrips.delete(track)) this.host.requestUpdate()
+  }
+
+  /** Both hosts render this same strip between their instrument and inserts.
+   * Local folding state never changes the audio graph or another view. */
+  channel(track: TrackId, options: {
+    scene?: unknown
+    enabled: boolean
+    paused: boolean
+    sampleRate: number | undefined
+    reader: MeterReader | undefined
+  }) {
+    const expanded = !this.collapsedStrips.has(track)
+    const name = trackName(track)
+    const toggle = () => {
+      if (expanded) this.collapsedStrips.add(track)
+      else this.collapsedStrips.delete(track)
+      this.host.requestUpdate()
+    }
+    return html`<div class="channel-heading">
+      <div class="channel-name">
+        <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
+          <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
+          ${sourceIcon(track, 16)}${name} · Channel
+        </button>
+        <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
+          title="After tone, before inserts · L/R peak in dBFS"
+          .reader=${options.enabled && !options.paused ? options.reader : undefined}></stereo-meter>
+      </div>
+      ${this.add(track)}
+    </div>
+    <mix-strip horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
+      .scene=${options.scene} .sampleRate=${options.sampleRate}
+      ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}
+      .track=${track} .reader=${expanded && options.enabled ? options.reader : undefined}
+      .playback=${options.enabled} .paused=${options.paused}>
+      ${track === 'Master' ? html`<div class="output" slot="summary">
+        <strong>${Math.round(this.host.settings.audioTempo)}<small>BPM</small></strong>
+        ${options.sampleRate && options.enabled ? html`<small>${options.sampleRate / 1000} kHz</small>` : null}
+      </div>` : null}
+    </mix-strip>`
+  }
+
   // A sampled scene carries every strip. Only invalidate this insert for
   // its own dials, the shared route editor or a change to its signal path.
   // A base edit always propagates, including links, presets and undo.
-  private insert(track: TrackId, device: RackEffect, enabled: boolean, rate: number | undefined, paused: boolean) {
-    const { settings: s, base, pins } = this.host
-    const render = () => this.face(track, device, enabled, rate, paused)
+  private insert(track: TrackId, device: RackEffect, enabled: boolean | 'preview', rate?: number, paused = false) {
+    const { settings: s, base } = this.host
+    const pins = enabled === 'preview' ? undefined : this.host.pins
+    const render = () => this.face(track, device, enabled === true, rate, paused, pins)
     // Return tape uses its own wet-only head instead of the insert addresses.
     if (!base || (device === 'Tape' && isReturn(track))) return render()
     const keys = deviceKeys(track)
@@ -80,9 +128,10 @@ export class EffectRack {
       ...values,
     ], render)
   }
-  private face(track: TrackId, device: RackEffect, enabled: boolean, sampleRate?: number, paused = false) {
+  private face(track: TrackId, device: RackEffect, enabled: boolean, sampleRate: number | undefined,
+    paused: boolean, pins: RackHost['pins']) {
     const running = enabled && !paused
-    const { settings: s, pins, base } = this.host
+    const { settings: s, base } = this.host
     switch (device) {
       case 'EQ':
         return html`<eq-studio bus="audio" floating .settings=${s} .track=${track}
@@ -101,7 +150,7 @@ export class EffectRack {
         return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
     }
   }
-  render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false) {
+  render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {
     const order = this.order(track)
     const added = this.pending
     if (added && order.includes(added)) {
@@ -116,6 +165,7 @@ export class EffectRack {
         const key = track + device
         return html`<rack-device role="region" data-device=${device}
         aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + 2}
+        .track=${track} .stage=${device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {
           if (e.detail) this.folded.add(key)

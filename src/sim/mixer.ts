@@ -5,6 +5,7 @@ import type { TonePoint } from './equalizer'
 import type { AreaResponse } from './environmental-acoustics'
 import type { tapeRack } from './tape'
 import { createInsert } from './insert'
+import type { InsertStage } from './insert-path'
 import type { KeyReader } from './bus-glue'
 import type {ChannelId} from './insert-design'
 import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from './strip-eq'
@@ -15,7 +16,9 @@ export { peakReader } from './audio-nodes'
 export { mixerBuses, type Bus, type Strip } from './strip-catalog'
 
 export type MeterId = Bus | TapeReturn | 'Master'
-export type MeterReader = (id: MeterId) => readonly [number, number]
+export type MeterStage = InsertStage | 'Limiter'
+// Without a stage the existing readout stays on the final strip fader.
+export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number, number]
 
 export type SpectrumReader = (id: MeterId, bins: Float32Array) => boolean
 
@@ -229,16 +232,17 @@ export const noSignal = [0, 0] as const
 export function meterBank(ctx: BaseAudioContext) {
   const readers = new Map<AudioNode, { reader: ReturnType<typeof peakReader>; until: number }>()
   let cancel: (() => void) | undefined
+  function release(tap: AudioNode) {
+    readers.get(tap)?.reader.disconnect()
+    readers.delete(tap)
+  }
   function sweep() {
     const now = ctx.currentTime
-    for (const [tap, entry] of readers) {
-      if (now < entry.until) continue
-      entry.reader.disconnect()
-      readers.delete(tap)
-    }
+    for (const [tap, entry] of readers) if (now >= entry.until) release(tap)
     cancel = readers.size ? atAudioTime(ctx, now + 0.75, sweep) : undefined
   }
   return {
+    release,
     get(tap: AudioNode) {
       const until = ctx.currentTime + 0.75
       let entry = readers.get(tap)
@@ -277,7 +281,7 @@ export function createMixer(
     taps.TapeB = tape.b.output
   }
   const meters = meterBank(ctx)
-  const meterLevels: MeterReader = (id) => taps[id] ? meters.get(taps[id]).peaks() : noSignal
+  const readTap = (tap?: AudioNode) => tap ? meters.get(tap).peaks() : noSignal
   const spectrum: SpectrumReader = (id, values) => !!taps[id] && meters.get(taps[id]).spectrum(values)
 
   // Align the dry mix to the return inserts with one shared delay.
@@ -362,7 +366,12 @@ export function createMixer(
     processors.set('TapeA',tape.a.insert)
     processors.set('TapeB',tape.b.insert)
   }
-  return { inputs, update, monitor, meterLevels, spectrum,
+  const meterLevels: MeterReader = (id, stage) => {
+    if (!stage) return readTap(taps[id])
+    if (id === 'Master' || stage === 'Limiter') return noSignal
+    return readTap(processors.get(id)?.tap(stage, meters.release))
+  }
+  return { inputs, update, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},

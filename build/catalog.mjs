@@ -15,7 +15,7 @@ const { outputFiles } = await build({
       export { playSite, presetURL, tourURL } from './src/sim/share'
       export { controls, preset } from './src/sim/settings'
       export { macros } from './src/sim/macros'
-      export { macroVariations } from './src/sim/macro-variations'
+      export { macroPresets } from './src/sim/macro-presets'
       export { note } from './src/sim/gallery'
     `,
     resolveDir: process.cwd(),
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 const {
   macros,
-  macroVariations,
+  macroPresets,
   controls,
   sceneCatalog,
   tourDuration,
@@ -103,7 +103,7 @@ if (process.argv.includes('--check')) {
 } else await writeFile('docs/CATALOG.md', text)
 await sceneReview({ sceneCatalog, presetURL, tours, cell }, process.argv.includes('--check'))
 await macroGuide(
-  { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
+  { sceneCatalog, preset, presetURL, cell, macros, macroPresets, controls },
   process.argv.includes('--check'),
 )
 // The in-app Help page and the repository use the same release notes.

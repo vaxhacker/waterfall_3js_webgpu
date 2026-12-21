@@ -66,7 +66,7 @@ export async function profileInterface(page) {
     })
     document.body.append(library)
     const root = library.shadowRoot
-    const cards = root.querySelectorAll('.card')
+    const cards = root.querySelectorAll('.tile')
     let i = 0
     await measure(
       'Gallery hover',

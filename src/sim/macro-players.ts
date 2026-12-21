@@ -32,6 +32,8 @@ export const players = {
   calls: [s => s.birds && s.audioMacaw && s.audioCalls,
     ['audioMacawChance', 23, 0.94], ['audioCallGap', -3.1, 1.2]],
   macaw: [s => s.birds && s.audioMacaw, ['audioMacawChance', 23, 0.94]],
+  canopy: [s => s.audioBirdsong, ['audioSongPitch', 3.2, .96], ['audioNatureDistance', -23, 1.15]],
+  balance: [s => s.audioRoar >= 12 && s.audioSpray >= 12, ['audioRoar', -14, 1.05], ['audioSpray', 12, .95]],
   birds: [s => s.audioBirdsong, ['audioSongPace', 0.43, 0.94], ['audioSongWidth', 28, 1.3]],
   answers: [s => s.audioBirdsong, ['audioSongGap', -3.9, 1.16], ['audioSongReply', 31, 0.91]],
   crickets: [s => s.audioCrickets,

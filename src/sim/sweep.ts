@@ -53,17 +53,17 @@ function firstVisit(x: number, mode: SweepPattern) {
  * the period. Modulo handles skipped frames even if more than one loop fits. */
 export class SweepClock {
   private cursor: number
-  private readonly span: number
-  private readonly period: number
+  private span: number
+  private period: number
   private readonly forward: boolean
   constructor(
     private readonly spec: Sweep,
-    readonly duration: number,
+    private seconds: number,
     at: number,
     back?: boolean,
   ) {
     const { from, to, pattern, delay } = spec
-    this.span = duration + delay
+    this.span = seconds + delay
     this.forward = pattern !== 'Reverse'
     const returns = pattern !== 'Restart' && pattern !== 'Reverse'
     this.period = this.span * (returns ? 2 : 1)
@@ -71,8 +71,27 @@ export class SweepClock {
     const reverse = returns ? (back ?? u > 0.5) : !this.forward
     const x = reverse ? 1 - u : u
     this.cursor =
-      (returns && reverse ? this.span : 0) + (x === 1 && !returns ? 0 : firstVisit(x, pattern) * duration)
+      (returns && reverse ? this.span : 0) + (x === 1 && !returns ? 0 : firstVisit(x, pattern) * seconds)
   }
+  get duration() {
+    return this.seconds
+  }
+
+  // A position alone cannot recover which of Double back's three passes
+  // we're hearing, or how far we are into the hold at a loop boundary.
+  retime(seconds: number) {
+    const leg = this.cursor >= this.span ? 1 : 0
+    const elapsed = this.cursor - leg * this.span
+    const next = elapsed < this.seconds
+      ? (elapsed / this.seconds) * seconds
+      : seconds + (elapsed - this.seconds)
+    const returns = this.period > this.span
+    this.seconds = seconds
+    this.span = seconds + this.spec.delay
+    this.period = this.span * (returns ? 2 : 1)
+    this.cursor = (leg * this.span + next) % this.period
+  }
+
   get backward() {
     return !this.forward || this.cursor >= this.span
   }

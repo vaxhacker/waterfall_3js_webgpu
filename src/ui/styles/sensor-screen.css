@@ -3,14 +3,14 @@
   grid-template-columns: minmax(0, 1.06fr) minmax(0,1fr);
   gap: 12px;
   min-width: 0;
-  --scope: #73f6cd;
-  --pulse-ink: #ffab61;
+  --scope: #76f5de;
+  --pulse-ink: #ffba68;
   font: 12px/1.2 ui-monospace, "DejaVu Sans Mono", monospace;
 }
 .matrix, .scope {
   background:
     repeating-linear-gradient(#0000 0 2px,#0002 2px 3px),
-    linear-gradient(143deg,#152e31,#061317 75%);
+    radial-gradient(ellipse at 50% 0,#153742,#071920 80%);
   border-radius: 7px;
   border: 1px solid #040c0e;
   box-shadow: inset 0 2px 9px #000b, 0 1px 0 #ffffff44;
@@ -22,7 +22,7 @@
 .matrix { gap: 3px 9px; grid-template-columns: repeat(2, minmax(0,1fr)); }
 .channel {
   display: grid;
-  grid-template-columns: 22px minmax(0,1fr) 9px;
+  grid-template-columns: 22px auto minmax(0,1fr) 9px;
   grid-template-rows: auto 4px;
   align-items: center;
   min-width: 0;
@@ -37,7 +37,7 @@
   position: relative;
   background-color: #d7fff906;
 }
-.channel svg { width:22px; height:22px; grid-row:span 2; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+.channel svg:first-child { width:22px; height:22px; grid-row:span 2; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
 .channel[data-quiet] { color:#9ab5ae; }
 .channel[data-linked]::before {
   content:"";
@@ -48,7 +48,7 @@
   border-radius:2px;
 }
 .channel i {
-  grid-column:2;
+  grid-column:2/4;
   grid-row:2;
   width:100%;
   height:100%;
@@ -56,21 +56,22 @@
   mask:repeating-linear-gradient(90deg,black 0 5px,transparent 5px 7px);
 }
 .channel em {
-  grid-column:3;
-  grid-row:span 2;
+  grid-column:4;
+  grid-row:1/3;
   display:block;
   width:8px;
   height:8px;
   border-radius:50%;
   background:color-mix(in srgb,var(--pulse-ink) calc(100% * var(--pulse)),#4d4035);
 }
-.channel[aria-pressed=true], .channel:hover {
+.channel:hover { background:#fff1; }
+.channel[aria-pressed=true] {
   border-color:#6fe2bb88;
   color:var(--scope);
   background:#47dbac18;
 }
 button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
-.scope { gap:8px; grid-template-rows:auto minmax(75px,1fr) auto; padding:11px 13px 9px; }
+.scope { gap:8px; grid-template-rows:auto auto minmax(75px,1fr) auto; padding:11px 13px 9px; }
 header, .mode { display:flex; align-items:baseline; gap:8px; }
 header b { color:var(--scope); font-size:16px; }
 header span { color:#b1c8bf; flex:1; text-align:center; }
@@ -102,7 +103,7 @@ header strong { white-space:nowrap; font-size:14px; font-variant-numeric:tabular
 .out { stroke:var(--scope); stroke-width:1.75; }
 .peak { stroke:var(--pulse-ink); stroke-width:1.5; }
 .limit { stroke:#ffae64bd; stroke-width:1; stroke-dasharray:3 4; }
-output { position:absolute; right:0; transform:translateY(-50%); padding:2px 4px; background:#472f1c; color:#ffc995; font-size:10px; }
+output { pointer-events:none; position:absolute; right:0; transform:translateY(-50%); padding:2px 4px; background:#472f1c; color:#ffc995; font-size:10px; }
 .mode button {
   flex:1;
   display:flex;
@@ -118,16 +119,57 @@ output { position:absolute; right:0; transform:translateY(-50%); padding:2px 4px
 .mode button:nth-child(2) { --ink:var(--pulse-ink); }
 .mode i { width:12px; height:2px; background:var(--ink); }
 .mode strong { min-width:4ch; text-align:right; }
-.mode [aria-pressed=true], .mode button:hover {
+.mode button:hover { border-color:var(--ink); }
+.mode [aria-pressed=true] {
   color:var(--ink);
   border-color:var(--ink);
   background:color-mix(in srgb,var(--ink) 10%,transparent);
 }
+.channel .trail { width:100%; min-width:0; height:15px; overflow:visible; fill:none; stroke:#affeef; }
+.channel .trail path { stroke-width:1; vector-effect:non-scaling-stroke; }
+.channel[data-hit] em { background:#ffcb7d; box-shadow:0 0 6px #ffa345; }
+.channel[data-linked]::before { background:#fff; }
+.channel[aria-pressed=true] { border-color:var(--scope); box-shadow:inset 2px 0 var(--scope); }
+.events {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  grid-column:1/-1;
+  color:#a3c7c6;
+  font-size:11px;
+  padding:7px 4px 1px;
+  border-top:1px solid #71cec933;
+  font-variant-numeric:tabular-nums;
+}
+.events b { margin-right:auto; color:var(--scope); }
+.events strong { color:var(--pulse-ink); text-align:right; }
+.events [data-new] { color:#ffe494; text-shadow:0 0 6px #ff932fb5; }
+.measures { margin:0; min-height:2.4em; font:12px/1.2 system-ui,sans-serif; color:#c7dcdc; }
+.trace input {
+  position:absolute;
+  inset:0 0 0 26px;
+  margin:0;
+  width:calc(100% - 26px);
+  height:100%;
+  writing-mode:vertical-lr;
+  direction:rtl;
+  appearance:none;
+  touch-action:none;
+  background:transparent;
+  cursor:ns-resize;
+  border:0;
+  box-shadow:none;
+  color:transparent;
+}
+.trace input::-webkit-slider-thumb { appearance:none; background:transparent; height:10px; width:100%; }
+.trace input::-moz-range-thumb { background:transparent; border:0; }
+.trace:focus-within .grid { outline:2px solid #fff; }
+.trace:is(:focus-within,:hover) .limit { stroke:#ffe294; stroke-width:2; }
 @container (width < 700px) {
   :host { gap:6px; }
   .matrix { gap:3px; padding:5px; }
-  .channel { gap:2px 3px; font-size:11px; padding-inline:4px; grid-template-columns:17px minmax(0,1fr) 7px; }
-  .channel svg { width:17px; height:18px; }
+  .channel { gap:2px 3px; font-size:11px; padding-inline:4px; grid-template-columns:17px auto minmax(0,1fr) 7px; }
+  .channel svg:first-child { width:17px; height:18px; }
   .channel em { width:6px; height:6px; }
   .scope { padding:8px; }
   .mode button { gap:3px; padding:1px; }
@@ -135,7 +177,7 @@ output { position:absolute; right:0; transform:translateY(-50%); padding:2px 4px
 @container (width < 603px) {
   :host { grid-template-columns:minmax(0,1fr); }
 
-  .scope { grid-template-rows:auto 78px auto; gap:5px; }
+  .scope { grid-template-rows:auto auto 78px auto; gap:5px; }
 }
 @container (width < 390px) {
 
@@ -144,4 +186,16 @@ output { position:absolute; right:0; transform:translateY(-50%); padding:2px 4px
   header strong, header b { font-size:12px; }
   .mode button, header span { font-size:11px; }
   .mode i { width:7px; }
+}
+@container (width < 750px) {
+  .events { gap:5px; flex-wrap:wrap; }
+}
+@container (width < 415px) {
+  .events { font-size:10px; padding-inline:0; }
+  .measures { font-size:11px; }
+}
+@container (width < 300px) {
+  .events b { display:none; }
+  .events { justify-content:space-between; }
+  .channel .trail { display:none; }
 }

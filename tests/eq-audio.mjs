@@ -49,7 +49,7 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
   await output.click()
   assert.equal(await mixer.locator('strip-eq canvas').count(), 0)
   await visit('TapeB', 'ReturnReverb')
-  await mixer.locator('mix-strip[track=TapeB] input[data-setting=audioTapeBLevel]').press('Home')
+  await mixer.locator('.console mix-strip[track=TapeB] input[data-setting=audioTapeBLevel]').press('Home')
   await visit('Carrier', 'Source')
   await select('Carrier preset', { label: 'Pure carrier' })
   if ((await power('Carrier source').getAttribute('aria-checked')) !== 'true') await power('Carrier source').click()

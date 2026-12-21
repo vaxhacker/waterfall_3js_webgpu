@@ -3,7 +3,7 @@
   --aqua: #9bdfff;
   --edge: #c5cdec25;
   --gap: clamp(7px, 1.3cqi, 12px);
-  --knob: clamp(47px, 7cqi, 66px);
+  --knob: clamp(47px, 6cqi, 54px);
   --ring: #ffb980;
   --silver-ink: #f4edff;
   --ui-muted: #c4ccdf;
@@ -12,13 +12,20 @@
     repeating-linear-gradient(90deg, #ffffff03 0 1px, transparent 1px 3px),
     linear-gradient(#262637, #12131d 75%);
 }
-.hold { display: grid; gap: 5px; }
+.sustain {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.hold { display: grid; gap: 5px; min-width: 0; }
 .hold button {
   border: 1px solid #ffd5a272;
   border-radius: 6px;
   background: #121320;
   color: #ffcd96;
-  min-height: 30px;
+  min-height: 32px;
+  justify-content: center;
+  gap: 5px;
   text-transform: uppercase;
   letter-spacing: .15em;
   font: bold 12px ui-monospace, monospace;
@@ -31,14 +38,19 @@
   isolation: isolate;
   min-width: 0;
   overflow: clip;
-  min-height: clamp(202px, 31cqi, 306px);
+  min-height: clamp(196px, 25cqi, 236px);
   padding: 12px 16px;
   background: #080917;
   border: 1px solid #70708757;
   border-radius: 6px;
   box-shadow: 0 1px 0 #ffffff20, 0 0 0 3px #01021480;
 }
-.void canvas { position: absolute; inset: 0; width:100%; height:100%; object-fit:cover; z-index:-1; }
+.void hole-lens { position:absolute; inset:0; --pad-ink:#ffe2bf; }
+.void > :not(hole-lens) {
+  position: relative;
+  pointer-events:none;
+  text-shadow:0 1px 3px #030416, 0 0 9px #050311;
+}
 .brand {
   font: 850 clamp(21px, 3.5cqi, 38px)/1.15 system-ui, sans-serif;
   letter-spacing: .15em;
@@ -51,27 +63,35 @@
   font: 600 12px ui-monospace, monospace;
   letter-spacing: .06em;
 }
-.caption { color: #cad6fa; margin-top: 5px; }
+.caption { display: var(--rack-context, block); color: #cad6fa; margin-top: 5px; }
 .read {
-  position: absolute;
-  inset: auto 14px 10px;
-  display: flex;
-  justify-content: space-between;
-  color:#bbcdf0;
-  text-shadow: 1px 1px 3px #040516;
-  gap: 4px;
-  flex-wrap:wrap;
+  top:14px;
+  right:14px;
+  display:grid;
+  gap:6px;
+  text-align:right;
+  color:#c4d8ff;
 }
-.read b { color: #fff; }
+.read b { color:#fff; }
+.wait {
+  bottom:35px;
+  left:14px;
+  color:#c4d8ff;
+  font:600 12px ui-monospace, monospace;
+}
+.void > .read, .void > .wait { position:absolute; }
+.wait b { display:block; color:#ffce95; margin-bottom:4px; }
+.wait[data-long] { color:#ffcc95; }
 .notes {
-  display: grid;
+  display: var(--rack-context, grid);
   grid-template-columns: minmax(130px, 1.8fr) repeat(5, minmax(0, 1fr));
   gap: 5px;
   align-items:center;
   color: #bce3ff;
 }
 .notes button {
-  background: linear-gradient(#48455f,#24263a);
+  font-family:ui-monospace,monospace;
+  background: linear-gradient(#494462 0%,#35344e 12%,#262740 82%,#16192d);
   border: 1px solid #a8cbff72;
   box-shadow: inset 0 2px #ffffff18, 0 2px 2px #0007;
   border-radius: 4px;
@@ -85,19 +105,30 @@
 .notes button:enabled:active { color:#080b17; background:#aeedff; transform:translateY(2px); }
 .bank { --columns: 5; border-top: 1px solid var(--edge); padding-top: 10px; }
 .bank flow-slider:nth-child(n+6) { --ring: #8dddff; }
-.bank flow-slider:nth-child(6) { border: 0; }
+.bank flow-slider:nth-child(n+11) { --ring: #d9a6ff; }
+@container (width >= 600px) {
+  .bank flow-slider:nth-child(5n+1) { border: 0; }
+}
+@container (354px <= width < 600px) {
+  .bank flow-slider:nth-child(3n+1) { border: 0; }
+}
 @container (width < 600px) {
   .caption { display:none; }
-  .read { font-size:11px; letter-spacing:0; inset-inline:8px; }
+  .read { font-size:11px; letter-spacing:0; right:8px; top:10px; }
   .bank { --columns: 3; }
   .notes { grid-template-columns:repeat(5, minmax(0,1fr)); }
   .notes span { grid-column:1/-1; }
 }
-@container (width < 377px) {
+@container (width < 354px) {
   .void { padding: 7px 9px; }
   .brand { font-size:18px; }
-  .read span:last-child { display:none; }
+  .read { gap:3px; }
   .chassis .bank { --columns: 2; }
+  .bank flow-slider:nth-child(odd) { border: 0; }
+  .wait { left: 8px; font-size: 11px; }
+}
+@container (width < 271px) {
+  .sustain { grid-template-columns: minmax(0, 1fr); }
 }
 @container (width < 223px) {
   .bank { --columns: 1; }

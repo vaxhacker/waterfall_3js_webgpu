@@ -156,7 +156,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, monitor, master, limiter, ports, dive, close }
+  return { move, output, monitor, master, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -257,10 +257,19 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return (id === 'Tape' ? this.fade.master.tape : undefined) ?? this.lead?.tapeMeter(id)
   }
   readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
-  readonly meterLevels: MeterReader = (id) => {
+  readonly meterLevels: MeterReader = (id, stage) => {
     if (this.quiet) return noSignal
-    if (id !== 'Master') return this.lead?.meterLevels(id) ?? noSignal
-    return this.meters.get(this.output).peaks()
+    if (id === 'Master') {
+      if (!stage) return this.meters.get(this.output).peaks()
+      if (stage === 'Limiter') return this.meters.get(this.fade.limit).peaks()
+      // Tape and EQ can move across the crossfader. Follow their owner
+      // just as the EQ scope follows the current master route.
+      if (stage !== 'Source' && stage !== 'Channel') {
+        const shared = this.fade.master.tap(stage, this.meters.release)
+        if (shared) return this.meters.get(shared).peaks()
+      }
+    }
+    return this.lead?.meterLevels(id, stage) ?? noSignal
   }
   readonly spectrum: SpectrumReader = (id, bins) => {
     if (this.quiet) return false

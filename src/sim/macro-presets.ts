@@ -1,5 +1,5 @@
 import type { Settings } from './settings'
-import type { SceneMacro } from './macro-dials'
+import { primaryMacroCount, type SceneMacro } from './macro-dials'
 import { gestures, type GestureId } from './macro-gestures'
 import { backing, type Accompaniment } from './macro-backing'
 import { arrangement, layouts } from './macro-layouts'
@@ -8,7 +8,7 @@ import { scores, type Score } from './macro-scores'
 import { reversedStroke } from './macro-recipes'
 import { macros } from './macros'
 
-export interface MacroVariation {
+export interface FactoryMacroPreset {
   readonly name: string
   readonly description: string
   readonly positions: readonly number[]
@@ -72,7 +72,7 @@ function custom({ label, targets }: SceneMacro, index: number): Phrase {
   return [30, [`${title} down`, `lower ${action}`], [`${title} up`, `raise ${action}`]]
 }
 
-const cache = new WeakMap<readonly SceneMacro[], readonly MacroVariation[]>()
+const cache = new WeakMap<readonly SceneMacro[], readonly FactoryMacroPreset[]>()
 
 function partAt<T>(parts: readonly T[], index: number): T {
   const part = parts[index]
@@ -80,12 +80,12 @@ function partAt<T>(parts: readonly T[], index: number): T {
   return part
 }
 
-export function macroVariations(s: Settings): readonly MacroVariation[] {
+export function macroPresets(s: Settings): readonly FactoryMacroPreset[] {
   const bank = macros(s)
   const saved = cache.get(bank)
   if (saved) return saved
 
-  const ids = bank.map(gesture)
+  const ids = bank.slice(0, primaryMacroCount).map(gesture)
   const chart = chartFor(ids)
   const [opening, ...parts] = chart.score
   const rows = backing[chart.backing]
@@ -97,7 +97,7 @@ export function macroVariations(s: Settings): readonly MacroVariation[] {
     return id ? phrases[id] : custom(slot, i)
   })
   const names = new Set<string>()
-  const variations = rows.map((row, lead) => {
+  const presets = rows.map((row, lead) => {
     const positions = Array<number>(bank.length).fill(50)
     let reply = 0
     let greatestTravel = -1
@@ -125,6 +125,15 @@ export function macroVariations(s: Settings): readonly MacroVariation[] {
     const description = `${sentence(action)} ${sentence(answer)}`
     return { name, description, positions }
   })
-  cache.set(bank, variations)
-  return variations
+  // Follow the scene's phrasing but leave enough room between adjacent
+  // presets for whole-number sound controls. Two different bars should
+  // never land on the same actual pair of parameter values.
+  const stops = [12, 23, 34, 45, 55, 66, 77, 88] as const
+  for (let i = primaryMacroCount; i < bank.length; i++) {
+    const partner = (i - primaryMacroCount + 2) % primaryMacroCount
+    const ordered = [...presets].sort((a, b) => a.positions[partner]! - b.positions[partner]!)
+    ordered.forEach(({ positions }, rank) => { positions[i] = partAt(stops, rank) })
+  }
+  cache.set(bank, presets)
+  return presets
 }

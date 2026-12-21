@@ -1,10 +1,8 @@
 import { ownerIcon } from './app-activity'
 import './macro-target'
-import './variation-editor'
-import { variationPatch } from '../sim/macro-library'
-import './performance-pad'
-import { macroVariations } from '../sim/macro-variations'
+import './macro-preset-picker'
 import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { macroKeys, sceneMasters, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
 import {
@@ -31,7 +29,6 @@ const banks = new EventTarget()
 export class SceneMacros extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
-    audition: { attribute: false },
     scene: {},
     performing: { type: Boolean },
     editing: { state: true },
@@ -41,7 +38,6 @@ export class SceneMacros extends SettingsPanel {
   }
   static override styles = [...super.styles, styles]
   declare base: Settings
-  declare audition?: (patch: Partial<Settings>) => () => void
   declare scene?: string
   declare performing?: boolean
   declare private editing: number | undefined
@@ -93,7 +89,7 @@ export class SceneMacros extends SettingsPanel {
     if (!this.saved) return
     try {
       this.tune(unpackMacros(this.saved))
-      this.notice = 'Assignments and positions recalled.'
+      this.notice = 'Setup recalled.'
       this.editing = undefined
     } catch {
       this.notice = 'This saved mapping could not be loaded.'
@@ -119,34 +115,6 @@ export class SceneMacros extends SettingsPanel {
     })
     this.tune({ macroMap })
     this.query = ''
-  }
-  private pads() {
-    const scene = this.scene
-    return html`<div class="performance">
-      <div class="pads" role="group" aria-label="Scene variations">
-        ${repeat(
-          macroVariations(this.base),
-          (_, i) => scene + ':' + i,
-          ({ name, description, positions }) => {
-            const patch = variationPatch(this.base,positions)
-            return html`<performance-pad
-              .label=${name}
-              .levels=${positions}
-              .hint=${description}
-              .active=${macroKeys.every((key, i) => Math.abs(this.settings[key] - positions[i]!) < 0.051)}
-              .preview=${this.audition && (() => this.audition!(patch))}
-              @activate=${() => {
-                if (this.scene === scene) {
-                  this.tune(patch)
-                  this.notice = ''
-                }
-              }}
-            ></performance-pad>`
-          },
-        )}
-      </div>
-      ${this.audition ? html`<small>Hold to audition · Tap to apply</small>` : nothing}
-    </div>`
   }
   private editor(i: number, slot: SceneMacro) {
     const scene = this.scene
@@ -179,19 +147,25 @@ export class SceneMacros extends SettingsPanel {
             if (scene === this.scene && label !== slot.label) this.replace(i, { ...slot, label })
           }}
       /></label>
-      <label>Stop
-        <select aria-label="Set ${slot.label} only"
-          aria-description="Move just this fader to its position in a variation. The other faders stay put."
-        @change=${(event: Event) => {
-          const select = event.target as HTMLSelectElement
-          if (scene === this.scene && select.value) this.tune({ [macroKeys[i]!]: Number(select.value) })
-          select.selectedIndex = 0
-        }}>
-          <option value="">Pick one position…</option>
-          ${macroVariations(this.base).map(
-            ({ name, positions }) => html`<option value=${positions[i]}>${name} · ${positions[i]}%</option>`,
-          )}
-        </select>
+      <label>Section
+        <input type="text" aria-label="Section name" placeholder="Scene"
+          aria-description="Group consecutive faders under one heading. Leave blank for Scene."
+          maxlength=${macroLabelLimit} .value=${slot.section ?? ''}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key !== 'Enter' && event.key !== 'Escape') return
+            event.stopPropagation()
+            event.preventDefault()
+            const input = event.currentTarget as HTMLInputElement
+            if (event.key === 'Escape') input.value = slot.section ?? ''
+            input.blur()
+          }}
+          @change=${(event: Event) => {
+            const input = event.currentTarget as HTMLInputElement
+            input.value = input.value.trim()
+            if (scene !== this.scene || input.value === (slot.section ?? '')) return
+            const { label, targets } = slot
+            this.replace(i, input.value ? { label, targets, section: input.value } : { label, targets })
+          }}/>
       </label>
       ${repeat(
         slot.targets,
@@ -252,30 +226,28 @@ export class SceneMacros extends SettingsPanel {
     const guard = (event: Event) => {
       if (scene !== this.scene) event.stopPropagation()
     }
-    return html`<div class="tools">
+    const hasSections = slots.some(slot => slot.section)
+    return html`${keyed(scene, html`<macro-preset-picker .base=${this.base}
+        .scene=${scene} @tune=${guard}></macro-preset-picker>`)}
+      <div class="tools">
         <button
-          @click=${() => {
-            const held = this.base.macroLibrary.locks
-            const patch = {...sceneMasters.defaults} as Partial<Settings>
-            for (const [i,key] of macroKeys.entries()) if(held & (1<<i))delete patch[key]
-            this.tune(patch)
-          }}
-          aria-description="Set unlocked macros to 50%."
+          @click=${() => this.tune(sceneMasters.defaults)}
+          aria-description="Set every macro to 50%."
         >
           Center all
         </button>
         <button
           @click=${this.remember}
-          aria-description="Save the assignments and positions for this preset in this browser."
+          aria-description="Store the assignments, positions and named presets for this scene in this browser."
         >
-          Store
+          Store setup
         </button>
         <button
           ?disabled=${!this.saved}
           @click=${this.recall}
-          aria-description="Load the stored macros for this preset on this device."
+          aria-description="Recall the assignments, positions and named presets stored for this scene on this device."
         >
-          Recall
+          Recall setup
         </button>
         <slot name="transport"></slot>
       </div>
@@ -286,16 +258,15 @@ export class SceneMacros extends SettingsPanel {
             ? html`<small>Move a fader to take control for this shot.</small>`
             : nothing
       }
-      ${this.pads()}
-      <variation-editor .scene=${this.scene} .base=${this.base} .settings=${this.settings}
-        .audition=${this.audition}></variation-editor>
       ${repeat(
-        macroKeys,
+        macroKeys.slice(0, slots.length),
         (key) => scene + ':' + key,
         (key, i) => {
           const slot = slots[i]!
           const open = this.editing === i
-          return html`<div @tune=${guard}>
+          const heading = slot.section ?? 'Scene'
+          const start = i === 0 || heading !== (slots[i - 1]?.section ?? 'Scene')
+          return html`${hasSections && start ? html`<h3>${heading}</h3>` : nothing}<div @tune=${guard}>
           ${this.slider(
             key,
             slot.label,

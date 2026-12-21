@@ -54,6 +54,37 @@ export async function checkDesigner(page) {
     await settle()
     assert.equal(await host.locator('button:has-text("Apply")').count(), 0)
     const view = await image()
+    // Check a running transport in place. The simulator mutates one
+    // transit object, while readTime and the authored dials can stay still.
+    const size = await canvas.evaluate(node => {
+      const bounds = node.getBoundingClientRect()
+      return [node.width / bounds.width, node.height / bounds.height]
+    })
+    assert.ok(size.every(ratio => Math.abs(ratio - 2) < 0.01), 'full-size survey backing resolution')
+    await host.evaluate(el => {
+      const transit = new window.model.CascadeTransit()
+      transit.advance(el.settings, 0.04, 11, 1)
+      el.running = true
+      el.readTransit = () => {
+        el.painted = transit.cycles
+        return transit
+      }
+      el.transit = transit
+    })
+    const first = await image()
+    await host.evaluate(el => el.transit.advance(el.settings, 0.14, 11, 1))
+    await page.waitForFunction(() => {
+      const host = document.getElementById('designer-test')
+      return host.painted === host.transit.cycles
+    }, null, { timeout: 3000 })
+    assert.notEqual(await image(), first, 'water advances without changing scene settings')
+    await host.evaluate(el => {
+      el.running = false
+      el.readTransit = undefined
+      delete el.transit
+    })
+    assert.equal(await image(), view, 'return to the still preview')
+    assert.equal(await writes(), 0)
     const shape = control('combobox', 'Waterfall shape')
     assert.equal(await host.locator('.selector > svg.diagram').count(), 5)
     const graphical = await page.evaluate(

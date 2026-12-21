@@ -4,13 +4,10 @@
   min-width: 0;
 }
 .device {
-  --aqua: #ffcd76;
   --silver-ink: #fff1d1;
   --desk-mid: #e9c2a8;
   --desk-style: dark;
   --desk-font: system-ui, sans-serif;
-  --desk-field-ink: #fff5cf;
-  --desk-field-bg: #2a1214;
   --desk-field: inset 0 2px 3px #07030a84, 0 1px #ffc68d49;
   --desk-button-surface: #4e231c;
   --desk-corner: 5px;
@@ -19,21 +16,11 @@
   --desk-control: none;
   --desk-highlight: none;
   --desk-ruler: 1px solid #ffd9974a;
-  --ui-muted: #f5ceb2;
-  --ring: #fc9a48;
-  --knob: clamp(40px, 5cqi, 47px);
   --value-size: 11px;
   --value-pad: 1px 0;
-  --gap: clamp(6px, 1.2cqi, 11px);
-  --seam: #f7c37565;
   border-radius: 14px;
-  overflow: hidden;
-  background:
-    repeating-linear-gradient(34deg, #f86f1404 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 38% -40%, #ad4029 0, #69211e 57%, transparent 90%),
-    linear-gradient(152deg, #63231d, #361219);
+  overflow: clip;
   border: 2px solid #31111b;
-  box-shadow: inset 0 0 0 1px #f8a953, inset 0 0 0 4px #4a171b, inset 0 0 0 5px #f8a9538c;
   padding: 0 calc(var(--gap) + 5px) calc(var(--gap) + 5px);
   color: var(--silver-ink);
   color-scheme: dark;
@@ -47,33 +34,10 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 0 4px;
-  min-height: 68px;
 }
-.love header::before {
-  content: '';
-  position: absolute;
-  inset: 0 20% 0 28%;
-  z-index: -1;
-  opacity: .91;
-  background:
-    radial-gradient(ellipse 30% 174% at 43% -62%, transparent 0 60%, #fbb13d 60.4% 64%, #ffdd76 64.4% 67.5%, #e75a23 68% 74%, #ab2b23 74.3% 81%, transparent 81.3%);
-  mask-image: linear-gradient(90deg, transparent 4%, black 31%, black 63%, transparent 79%);
-}
-h2 {
-  gap: 8px;
-  color: #fff1bb;
-  font: italic 950 clamp(33px, 5.3cqi, 49px)/1 Georgia, 'Liberation Serif', serif;
-  letter-spacing: -.05em;
-  word-spacing: .12em;
-  white-space: nowrap;
-  text-shadow: 0 2px #cf4026, 0 4px #8a241b, 0 5px #f09940, 0 8px #44131b;
-  padding-bottom: 6px;
-}
-h2 svg { width: 1.15em; transform: rotate(-13deg) translateY(4px); }
-preset-picker { width: min(40%, 328px); }
+h2 { gap: 8px; white-space: nowrap; }
 .main {
   display: grid;
-  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
   gap: var(--gap);
   margin-bottom: var(--gap);
 }
@@ -81,17 +45,11 @@ preset-picker { width: min(40%, 328px); }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: space-between;
-  gap: 6px;
-  padding: 11px 14px;
   border-radius: 13px;
-  background: linear-gradient(128deg, #260c125c, #1e0c13a8);
-  box-shadow: inset 0 1px 3px #210912b0, 0 1px 1px #ffd4904d;
 }
 .materials {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
-  margin-bottom: 4px;
 }
 flow-select { display: block; min-width: 0; }
 .status {
@@ -99,34 +57,24 @@ flow-select { display: block; min-width: 0; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 30px;
   color: #ffd8ac;
   font-size: 12px;
 }
 .status button {
   padding: 5px 9px;
   border: 1px solid var(--seam);
-  background: #461b16;
   color: #ffdc97;
   white-space: nowrap;
   font-weight: 660;
 }
-.status button:hover { background: #76332a; }
 .status button:focus-visible { outline: 2px solid white; }
 .physical {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
   gap: var(--gap);
 }
-.bank {
-  min-width: 0;
-  padding: 1px 5px 4px;
-  background: linear-gradient(#390f1726, #190e15b3);
-  border: 1px solid #ffcb784d;
-  border-radius: 9px;
-}
-.device > .bank { margin-top: var(--gap); --ring: #f8d66d; }
-.physical .bank:last-child { --ring: #ff7b61; }
+.bank { min-width: 0; }
+.device > .bank { margin-top: var(--gap); }
 .knobs {
   display: grid;
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
@@ -140,7 +88,6 @@ h3 {
   color: var(--ring);
   font: 700 11px/20px system-ui, sans-serif;
   text-transform: uppercase;
-  letter-spacing: .16em;
   text-align: center;
   margin: 0 4px;
 }
@@ -159,47 +106,28 @@ h3::before, h3::after {
 }
 flow-slider::part(label) { color: var(--silver-ink); }
 flow-slider[rotary]::part(label) { font-size: 11.5px; }
-flow-slider::part(wheel) {
-  background: repeating-conic-gradient(#522719 0deg 1.25deg, #f1c67e 1.25deg 2.25deg, #96633e 2.25deg 4.5deg);
-  box-shadow: 0 0 0 2px #24100f, 0 4px 4px 1px #11060c99;
-}
-flow-slider::part(wheel)::before {
-  background:
-    radial-gradient(ellipse at 30% 17%, #fff9 0, transparent 62%),
-    conic-gradient(from 70deg, #805a38, #e3b270, #6e482d, #ce9858, #805a38);
-}
 @container (width < 820px) {
-  .main { grid-template-columns: minmax(0, 41fr) minmax(0, 59fr); }
   .physical { grid-template-columns: minmax(0, 1fr); }
   .device > .bank .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .physical .bank:last-child .knobs { padding-inline: 9%; }
-  .materials { gap: 5px; }
-  .feeds { padding-inline: 8px; }
   .status { font-size: 11px; }
 }
 @container (width < 680px) {
-  .main { grid-template-columns: minmax(0, 1fr); }
-  header { min-height: 61px; }
-  .love header::before { opacity: .48; }
   .physical .bank:last-child .knobs { padding-inline: 0; }
 }
 @container (width < 552px) {
-  .physical .bank:first-child .knobs, .device > .bank .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  header { flex-wrap: wrap; gap: 4px; padding: 6px 1px 10px; }
-  preset-picker { flex: 1 1 205px; }
-  h2 { font-size: 38px; }
-  .love header::before { background-size: 130% 57%; background-repeat: no-repeat; inset: 0 0 0 31%; }
+  .device > .bank .knobs, .physical .bank:first-child .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  header { flex-wrap: wrap; }
 }
 @container (width < 450px) {
   .materials { grid-template-columns: minmax(0, 1fr); }
   .status { min-height: 32px; }
 }
 @container (width < 342px) {
-  .physical .bank:first-child .knobs, .physical .bank:last-child .knobs, .device > .bank .knobs {
+  .device > .bank .knobs, .physical .bank:first-child .knobs, .physical .bank:last-child .knobs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .status { flex-wrap: wrap; }
-  h2 { font-size: 33px; }
 }
 
 output {

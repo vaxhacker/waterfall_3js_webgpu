@@ -601,3 +601,42 @@ test('a live range is validated and detached from imports, including legacy bool
   sweep.to=88
   assert.equal(mix.sweep.to,507)
 })
+
+test('time per pass holds direction on the middle reversal and preserves elapsed delay', () => {
+  const mix = create()
+  mix.loop = true
+  mix.seconds = 4
+  mix.sweep = { pattern: 'Double back', from: 0, to: 1000, delay: 2 }
+  mix.play()
+  mix.advance(2)
+  near(mix.position, 0.5)
+  mix.seconds = 1
+  mix.advance(0.05)
+  near(mix.position, 0.42)
+  mix.advance(1.45)
+  near(mix.position, 1)
+  mix.seconds = 2
+  mix.advance(1.25)
+  near(mix.position, 0.8)
+  mix.advance(0.75)
+  near(mix.position, 0.5)
+  mix.seconds = 4
+  mix.advance(0.1)
+  near(mix.position, 0.54)
+})
+
+test('changing pass time never skips the hold before a one-way restart', () => {
+  for (const pattern of ['Restart', 'Reverse']) {
+    const mix = create()
+    mix.loop = true
+    mix.seconds = 1
+    mix.sweep = { pattern, from: 200, to: 800, delay: 1 }
+    mix.play()
+    mix.advance(1.5)
+    mix.seconds = 2
+    mix.advance(0.25)
+    near(mix.position, pattern === 'Restart' ? 0.8 : 0.2)
+    mix.advance(0.5)
+    near(mix.position, pattern === 'Restart' ? 0.275 : 0.725)
+  }
+})

@@ -235,7 +235,7 @@ export class Crossfader {
       return true
     }
     if (this.clock) {
-      if (this.seconds !== this.clock.duration) this.restartClock()
+      if (this.seconds !== this.clock.duration) this.clock.retime(this.seconds)
       this.phase = this.clock.advance(dt)
       return true
     }
