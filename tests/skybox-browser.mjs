@@ -134,7 +134,7 @@ export async function checkSkyboxBrowser(page) {
     console.log('Captured', name)
   }
   await shell.screenshot({ path: '.cache/skybox-instrument.png' })
-  const bank = app.getByLabel('Control bank', { exact: true })
+  assert.equal(await app.locator('.bowl, .jump, [aria-label="Control bank"]').count(),0)
   const select = async (subject, name) => {
     const before = await revision()
     await app.getByLabel(`${subject} preset`, { exact: true }).selectOption(name)
@@ -142,17 +142,13 @@ export async function checkSkyboxBrowser(page) {
     await dismissTip()
   }
   await select('Sky', 'Scoreboard')
-  await bank.selectOption('digital')
+  await app.locator('#digital').scrollIntoViewIfNeeded()
   await shell.screenshot({ path: '.cache/skybox-terminal.png' })
   await select('Sky', 'Polar night')
-  await bank.selectOption('suns')
-  await select('Suns', 'Triple system')
   await select('Ice', 'Diamond dust')
-  await bank.selectOption('ice')
+  await app.locator('#ice').scrollIntoViewIfNeeded()
   await shell.screenshot({ path: '.cache/skybox-companions.png' })
-  await bank.selectOption('second')
-  await shell.screenshot({ path: '.cache/skybox-suns.png' })
-  await bank.selectOption('source')
+  await app.locator('header').first().scrollIntoViewIfNeeded()
   for (const width of [650, 390, 270]) {
     await app.evaluate((el, w) => {
       el.style.width = `${w}px`

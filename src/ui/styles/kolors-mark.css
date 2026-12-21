@@ -3,31 +3,41 @@
   grid-template-rows: 1fr 2px;
   gap: 2px;
   vertical-align: middle;
-  padding: 0.19em 0.35em 0.15em;
-  background: #11141c;
-  color: #f6e3ae;
-  font: italic 900 1.02em/1 Arial, sans-serif;
-  letter-spacing: 0.065em;
-  border-radius: 2px;
+  padding: .2em .36em .15em;
+  background: #121330;
+  border: 1px solid #ffffff31;
+  font: italic 900 1em/1 Arial, sans-serif;
+  letter-spacing: .025em;
+  border-radius: .28em;
   text-shadow: none;
 }
-@supports (background-clip: text) {
-  span {
-    color: transparent;
-    padding-inline-end: 0.1em;
-    background: linear-gradient(105deg, #ff7582 3%, #ffad5f 20%, #fbee77 38%, #6deabd 56%, #56d4ff 70%, #e29bff 93%);
-    background-clip: text;
-  }
-}
-i {
+span { display: flex; align-items: center; }
+strong { font-weight: 1000; }
+strong:nth-child(2n) { transform: rotate(-6deg); }
+strong:nth-child(3n) { transform: rotate(5deg) translateY(.03em); }
+em {
+  width: 1.15em;
+  height: 1em;
+  margin-inline-end: .2em;
   display: flex;
-  gap: 1px;
-  overflow: hidden;
+  align-items: end;
+  justify-content: center;
+  gap: .025em;
 }
+u {
+  position: relative;
+  display: block;
+  width: .24em;
+  height: 1em;
+  border-radius: .06em;
+  clip-path: polygon(0 24%, 40% 0, 60% 0, 100% 24%, 100% 100%, 0 100%);
+  background: linear-gradient(transparent 34%, #141326 34% 44%, transparent 44% 78%, #141326 78% 87%, transparent 87%), currentColor;
+}
+u:first-child { transform: rotate(-14deg); color: #ff647b; height: .82em; }
+u:nth-child(2) { color: #ffd751; }
+u:last-child { transform: rotate(14deg); color: #35e7d8; height: .82em; }
+i { display: flex; gap: 1px; overflow: hidden; }
 b { flex: 1; background-color: var(--sample); }
 @media (prefers-reduced-motion:no-preference) {
   b { transition: background-color 250ms linear; }
-}
-@media (forced-colors:active) {
-  span { background:none; color:CanvasText; }
 }

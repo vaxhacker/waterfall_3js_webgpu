@@ -11,6 +11,7 @@ import { wildlifeTests, renderWildlife } from './wildlife.mjs'
 import { checkProbeAudio } from './probe-listen.mjs'
 import { equalizerTests, checkEqualizer } from './equalizer.mjs'
 import { checkChannelTone } from './channel-tone.mjs'
+import { playbackTests, renderPlayback } from './audio-continuity.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
@@ -18,6 +19,13 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/sound'
       export * from './src/sim/audio-design'
+      export * from './src/sim/audio-playback'
+      export { tapeSource } from './src/sim/tape-processor'
+      export { processorSource } from './src/sim/glue-processor'
+      export { watchMeter } from './src/sim/worklet-meter'
+      export { PulseClock } from './src/sim/pulse-clock'
+      export { SoundMixer } from './src/sim/sound-morph'
+      export { createRainmaker } from './src/sim/rainmaker'
       export * from './src/sim/audio-nodes'
       export * from './src/sim/soundscape'
       export * from './src/sim/wildlife'
@@ -43,6 +51,7 @@ const { outputFiles } = await build({
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+playbackTests(model)
 wildlifeTests(model)
 equalizerTests(model)
 const {
@@ -1267,15 +1276,15 @@ async function testMixer(page, context) {
     await select('EQ mode', '1')
     await select('Edit curve', '1')
     const unchanged = await writes()
-    await select('EQ monitor', 'lane')
+    await editor.getByLabel('Solo curve').check()
     await editor.getByText(/Monitor solo · Side/).waitFor()
-    await menu('EQ monitor').press('Escape')
-    assert.equal(await menu('EQ monitor').inputValue(), 'mix')
-    await select('EQ monitor', 'band')
+    await editor.getByLabel('Solo curve').press('Escape')
+    assert.equal(await editor.getByLabel('Solo curve').isChecked(), false)
+    await editor.getByRole('checkbox',{name:/^Solo band /}).check()
     await row('EQ').locator('header h3').first().dblclick()
     await visit('Falls', 'Tape')
     await visit('Falls', 'EQ')
-    assert.equal(await menu('EQ monitor').inputValue(), 'mix')
+    assert.equal(await editor.getByLabel('Solo curve').isChecked(), false)
     assert.equal(await writes(), unchanged)
     await signal({ Falls: true, Master: true }, 'Monitor dismissed')
     await slider('Master volume').press('Home')
@@ -1459,6 +1468,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         } else await page.goto('https://cascade.test/')
         if (!offline) {
           const { checkGrainRender } = await import('./grain-render.mjs')
+          await renderPlayback(page, source)
           await checkGrainRender(page)
           const { checkTapeRender } = await import('./tape-render.mjs')
           await checkTapeRender(page)
@@ -1533,6 +1543,21 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           for (const id of taps) audio.meterLevels(id)
           await measure('solo left', 360)
           const meterPeaks = taps.map((id) => [...audio.meterLevels(id)])
+          // Wall time must not tear down a running fade when a device
+          // temporarily stops the audio clock. Resume the same voice rack.
+          const channel = audio.insert('Falls')
+          await ctx.suspend()
+          audio.mute()
+          await new Promise(resolve => setTimeout(resolve, 250))
+          await audio.resume()
+          audio.update(14, 4, false, left)
+          if (!channel || audio.insert('Falls') !== channel || audio.output.context !== ctx)
+            throw Error('Mute retired a cue while the audio clock was suspended')
+          const metrics = audio.timing
+          const native = ctx.playbackStats
+          if (!native && metrics.underruns !== undefined) throw Error('Unobserved underruns')
+          if (native?.totalDuration > 0 && (metrics.underruns !== native.underrunEvents ||
+            metrics.underrunDuration !== native.underrunDuration)) throw Error('Mismatched playback statistics')
           audio.update(14, 4, false, { ...left, audioMixFallsMute: 1 })
           await measure('muted solo', 250)
           for (const [name, patch] of Object.entries(audioPresets)) {

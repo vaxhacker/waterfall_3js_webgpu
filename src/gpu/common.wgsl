@@ -189,6 +189,7 @@ struct Globals {
   gradeTone:array<vec4f,8>, // hue, saturation, vibrance, exposure
   gradeDrive:array<vec4f,7>, // blend, EQ, palette, enabled
   gradeZone:array<vec4f,7>, // material trim, same units as gradeTone
+  gradeCrayon:array<vec4f,7>, // material crayon in linear RGB, strength
   gradeStops:array<vec4f,5>, // linear RGB, sorted position
   printCurve:vec4f, // mix, middle gray, slope per stop, shadow bend
   printColor:vec4f, // highlight bend, black floor, bleach start and rate

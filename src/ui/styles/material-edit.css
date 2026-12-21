@@ -1,6 +1,7 @@
 :host {
   container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 8px;
   font-size: var(--ui-label);
@@ -9,44 +10,53 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 7px;
 }
+header slot { display: contents; }
 strong {
   font-size: var(--ui-label);
   font-weight: 640;
   color: var(--aqua);
 }
-button:not(.pin) {
+strong span { font-weight: 400; color: var(--ui-muted); }
+button:not(.pin), input[type=color] {
+  gap: 5px;
+  flex: none;
   font-size: var(--ui-detail);
-  min-height: 27px;
+  min-height: 30px;
   padding: 3px 8px;
+  color: var(--desk-field-ink, inherit);
   border: var(--ui-stroke);
   background: var(--desk-button-surface, #fff1);
+  border-radius: var(--ui-radius);
 }
-button:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
-small,
-p {
-  font-size: var(--ui-detail);
-  line-height: 1.4;
-  margin: 0;
-  color: var(--ui-muted);
-}
-.dials {
+button:disabled { opacity: .5; cursor: default; }
+button:hover:enabled { border-color: currentColor; }
+.dials, .paint, .quick, .channels {
   display: grid;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
 }
-@container (min-width: 650px) {
-  .dials {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-  }
+.paint {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  margin-block: 6px 2px;
 }
-strong span { font-weight:400; color:var(--ui-muted); }
-.dials[aria-disabled="true"] { opacity:.5; }
+.paint .dials { align-content: space-between; height: 100%; }
+.quick { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+input[type=color] { padding: 2px; width: 32px; cursor: pointer; }
+input::-webkit-color-swatch-wrapper { padding: 0; }
+input::-webkit-color-swatch { border: 0; border-radius: calc(var(--ui-radius) - 3px); }
+.channels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 14px; }
+@container (width < 554px) {
+  .paint { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .paint .dials { gap: 4px; }
+}
+@container (width < 440px) {
+  header { flex-wrap: wrap; }
+}
 @media (max-height: 720px), (max-width: 747px) {
-  :host, .dials { gap: 2px; }
-  button:not(.pin) {min-height: 24px;}
+  :host, .compact .dials { gap: 3px; }
+  .compact button { min-height: 24px; }
 }

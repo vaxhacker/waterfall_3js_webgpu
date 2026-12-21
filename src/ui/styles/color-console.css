@@ -19,7 +19,15 @@ footer {
   align-items: center;
   gap: 12px;
 }
-.global[data-page="Tints"] { grid-template-columns: minmax(0,1fr); }
+.global:is([data-page="Materials"], [data-page="Tints"]) { grid-template-columns: minmax(0,1fr); }
+.actions small { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.actions color-measurements { width: 76px; margin-right: 6px; flex: none; }
+.actions button { flex: none; }
+.preview { touch-action: none; user-select: none; }
+@container (width < 480px) {
+  .actions small { font-size: 11px; }
+}
+
 .source-hue {
   display: flex;
   align-items: center;
@@ -70,29 +78,22 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 7px;
-  --plot-height: clamp(108px,14dvh,123px);
+  --plot-height: clamp(100px,13dvh,115px);
 }
 .eq-top {
-  align-items: start;
-  gap: 20px;
+  align-items: center;
+  gap: 14px;
 }
 .eq-top label {
   gap: 8px;
   font-size: var(--ui-detail);
 }
-.eq-top preset-picker {
-  flex: 1;
-}
-.shaping {
-  padding-top: 8px;
-  border-top: var(--ui-stroke);
-}
-.announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.eq-top preset-picker { flex: 1; }
+.eq-top flow-slider { flex: 0 1 30%; }
+.band-choice select { width: 132px; }
+
 color-measurements { flex: none; }
-.global[data-page="Tints"] .strength { display: none; }
 .strength { min-width: 0; min-height: 40px; }
-.strength[inert] { visibility: hidden; }
-.preview[slot="preview"] { background: var(--desk-surface, #10202c); }
 @container (width < 700px) {
   .global {
     grid-template-columns: minmax(0, 1fr);
@@ -104,24 +105,17 @@ color-measurements { flex: none; }
     flex-wrap: wrap;
     gap: 6px;
   }
-  .eq-top preset-picker {
-    flex-basis: 250px;
-  }
+  .eq-top preset-picker { flex-basis: 240px; }
+  .eq-top flow-slider { flex-basis: 100%; }
 }
 @container (width < 448px) {
 
-  .actions .reset span {
-    display: none;
-  }
   .actions {
     gap: 2px;
   }
   .actions button:not(.pin) {
     padding-inline: 4px;
     font-size: 11px;
-  }
-  .actions .reset {
-    min-width: 28px;
   }
 }
 .band-strip {
@@ -152,4 +146,16 @@ color-measurements { flex: none; }
 }
 @container (width < 264px){
   .band-strip {grid-template-columns:1fr;}
+}
+
+@container (width < 450px) {
+  .global:is([data-page="Materials"], [data-page="Tints"]) { min-height: 48px; }
+  .global:not([data-page="Materials"], [data-page="Tints"]) .actions {
+    display: grid;
+    grid-template-columns: auto auto auto;
+  }
+  .global:not([data-page="Materials"], [data-page="Tints"]) .actions small {
+    min-height: 14px;
+    grid-column: 1 / -1;
+  }
 }

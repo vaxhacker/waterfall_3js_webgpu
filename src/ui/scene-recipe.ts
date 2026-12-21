@@ -1,3 +1,4 @@
+import { legacyColorKey } from '../sim/material-edits'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { sceneRecipe, type EditableKey } from '../sim/recipe'
@@ -44,7 +45,7 @@ export class SceneRecipe extends SettingsPanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('settings') && !changed.has('scene')) return
     if (changed.has('scene')) this.limit = chunk
-    const list = sceneRecipe(this.settings)
+    const list = sceneRecipe(this.settings).filter(key => !legacyColorKey(key))
     const previous = this.fields
     const current = this.shadowRoot?.activeElement
     // Hold the exact position while editing a slider through its default.

@@ -1,4 +1,5 @@
 import type { VoiceBuilder } from './voice'
+import { scheduleAhead } from './audio-playback'
 import { pinColumns, type Bead } from './rainmaker-bed'
 import { rainmakerKernel } from './rainmaker-kernel'
 
@@ -11,14 +12,24 @@ export const createRainmaker: VoiceBuilder = ({ ctx, gain, set }, destination) =
   const bus = gain(0)
   bus.connect(destination)
   const playing = new Set<AudioBufferSourceNode>()
-  const snapshots = Array.from({ length: 24 }, () => ({
+  let stream: GainNode | undefined
+  const history = Math.ceil(scheduleAhead * rate / frames) + 6
+  const snapshots = Array.from({ length: history }, () => ({
     time: -1, phase: 0, level: 0, moving: 0, points: [] as Bead[], lights: new Uint8Array(pinColumns * 9),
   }))
   let write = 0, next = 0, live = false, closed = false, restart = false
 
   function reset() {
     restart = false
-    for (const source of playing) source.stop()
+    // Cutting an active block at the playhead would click even though
+    // the strip itself fades. Keep the fade on the old stream so a quick
+    // restart cannot reopen its queued buffers.
+    if (stream) {
+      set(stream.gain, 0, 0.003)
+      const end = ctx.currentTime + 0.03
+      for (const source of playing) source.stop(end)
+      stream = undefined
+    }
     playing.clear()
     for (const frame of snapshots) frame.time = -1
     next = 0
@@ -64,7 +75,11 @@ export const createRainmaker: VoiceBuilder = ({ ctx, gain, set }, destination) =
       if (buffer) {
         const source = ctx.createBufferSource()
         source.buffer = buffer
-        source.connect(bus)
+        if (!stream) {
+          stream = gain(1)
+          stream.connect(bus)
+        }
+        source.connect(stream)
         playing.add(source)
         source.onended = () => playing.delete(source)
         source.start(next / rate)

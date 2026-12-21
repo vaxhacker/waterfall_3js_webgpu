@@ -1,4 +1,5 @@
 import type { audioNodes } from './audio-nodes'
+import { atAudioTime } from './audio-timing'
 import { busGain } from './mixer'
 import type { AreaResponse } from './environmental-acoustics'
 import { returnStage, type ReturnFrame, type SpaceLibrary } from './return-stage'
@@ -25,7 +26,7 @@ export function tapeRack(
   let first = true
 
   function adjust(param: AudioParam, value: number) {
-    if (first) param.value = value
+    if (first) nodes.initialize(param, value)
     else set(param, value, 0.009)
   }
 
@@ -53,14 +54,14 @@ export function tapeRack(
 
   const a = createReturn('TapeA'),
     b = createReturn('TapeB')
-  let idle: number | undefined
+  let idle: (() => void) | undefined
   return {
     a,
     b,
     solo: (s: TapeDesign) => s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5,
     update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait = 0, area?: AreaResponse) {
       if (idle !== undefined) {
-        clearTimeout(idle)
+        idle()
         idle = undefined
       }
       master?.update(s, s.audioTapeBypass < 0.5 && effectOrder(s, 'Master').includes('Tape') ? s.audioTapeMix : 0)
@@ -75,7 +76,7 @@ export function tapeRack(
     silence(onIdle?: () => void) {
       if ('startRendering' in nodes.ctx || idle !== undefined) return
       // Let the studio's output ramp finish before releasing busy worklets.
-      idle = window.setTimeout(() => {
+      idle = atAudioTime(nodes.ctx, nodes.ctx.currentTime + 0.18, () => {
         master?.stop()
         a.insert.silence()
         b.insert.silence()
@@ -83,10 +84,10 @@ export function tapeRack(
         a.effect.close()
         b.effect.close()
         idle = undefined
-      }, 180)
+      })
     },
     close() {
-      clearTimeout(idle)
+      idle?.()
       master?.close()
       for (const auxiliary of [a, b]) {
         auxiliary.effect.close()

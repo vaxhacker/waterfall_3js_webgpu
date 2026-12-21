@@ -161,9 +161,9 @@ export async function checkEqPanel(page) {
   assert.equal(await read('audioEqWidth'), 119)
   await slider('M/S width').press('Control+z')
   assert.equal(await read('audioEqWidth'), 118)
-  await pick('EQ monitor','lane')
+  await eq.getByLabel('Solo curve').check()
   assert.deepEqual(await solo(), { lane: 1 })
-  await pick('EQ monitor','band')
+  await eq.getByRole('checkbox',{name:/^Solo band /}).check()
   assert.deepEqual(await solo(), { lane: 1, band: 3 })
   await eq.locator('eq-plot button').nth(3).press('Escape')
   assert.equal(await solo(), null)
@@ -184,7 +184,7 @@ export async function checkEqPanel(page) {
     y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x - 52, y - 24, { steps: 12 })
+  await page.mouse.move(x - Math.max(52, (await eq.locator('eq-plot').boundingBox()).width * 0.09), y - 24, { steps: 12 })
   await page.mouse.up()
   assert.ok((await read('audioEqSideDHz')) < 2500 && (await read('audioEqSideDGain')) > 5)
   await press('Undo EQ edit')
@@ -195,13 +195,13 @@ export async function checkEqPanel(page) {
   await eq.getByLabel('Band 4 filter').selectOption({ label: 'Notch' })
   assert.equal(await read('audioEqSideDType'), 3)
   assert.equal(await slider('Gain').count(), 0)
-  await eq.getByLabel('Enable band 4').uncheck()
+  await eq.getByLabel('Mute band 4').check()
   assert.equal(await read('audioEqSideDOn'), 0)
   await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDOn'), 1)
   await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDType'), 0)
-  await pick('EQ monitor','band')
+  await eq.getByRole('checkbox',{name:/^Solo band /}).check()
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   assert.equal(await solo(), null)
   await pick('EQ mode','2')
@@ -224,28 +224,27 @@ export async function checkEqPanel(page) {
   await press('Compact EQ graph')
   await preset('Wide banks')
   await pick('Edit curve','1')
-  // Each cap controls gain or Q on the same curve and address as its
-  // numbered point. Selection, exact entry and solo follow that cap.
-  const faders = eq.locator('eq-faders')
-  const controls = faders.getByRole('slider')
+  // Solo, undo, precise values and modulation all follow the selected point.
+  assert.equal(await eq.locator('eq-faders').count(),0)
+  const controls = eq.locator('eq-plot button')
   assert.equal(await controls.count(), 8)
   const choose = async (index) => {
-    const cap = faders.locator('.cap').nth(index)
-    await cap.scrollIntoViewIfNeeded()
-    const rect = await cap.boundingBox()
+    const point = controls.nth(index)
+    await point.scrollIntoViewIfNeeded()
+    const rect = await point.boundingBox()
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
     await page.mouse.down()
     return rect
   }
   const before = await eq.evaluate((el) => el.settings)
-  await pick('EQ monitor', 'band')
+  await eq.getByRole('checkbox',{name:/^Solo band /}).check()
   const bottom = await choose(6)
   await page.mouse.up()
   assert.deepEqual(await solo(), { lane: 1, band: 6 })
   assert.deepEqual(await eq.evaluate((el) => el.settings), before)
-  assert.equal(await slider('Gain').getAttribute('data-setting'), 'audioEqSideGGain')
+  assert.equal(await eq.locator('.level flow-slider').evaluate(el=>el.param), 'audioEqSideGGain')
   await page.mouse.down()
-  await page.mouse.move(bottom.x + bottom.width / 2, bottom.y - 12, { steps: 7 })
+  await page.mouse.move(bottom.x + bottom.width / 2, bottom.y - 32, { steps: 7 })
   await page.mouse.up()
   assert.equal(await read('audioEqSideGOn'), 1)
   assert.ok(await read('audioEqSideGGain') > 3)
@@ -253,14 +252,14 @@ export async function checkEqPanel(page) {
   await press('Undo EQ edit')
   assert.deepEqual(await eq.evaluate((el) => el.settings), before)
   assert.equal(await solo(), null)
-  await controls.first().press('ArrowUp')
+  await controls.first().press('Shift+ArrowUp')
   assert.equal(await read('audioEqSideAQ'), .75)
   assert.equal(await slider('Q').count(), 1)
   assert.equal(await slider('Gain').count(), 0)
   await press('Sidechain · Q')
   assert.deepEqual(await page.evaluate(() => window.eqCheck.route), { key: 'audioEqSideAQ', bit: 16 })
   await press('Undo EQ edit')
-  await controls.nth(3).press('ArrowUp')
+  await controls.nth(3).press('Shift+ArrowUp')
   assert.equal(await read('audioEqSideDGain'), 1.6)
   await press('Edit value · Gain')
   const exact = eq.getByRole('textbox', {name:'Exact value · Gain', exact:true})
@@ -283,7 +282,7 @@ export async function checkEqPanel(page) {
   for (const width of [1088, 920, 785, 690, 466, 411, 390, 320, 278, 238]) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
-      const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials, eq-faders')]
+      const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials')]
       return nodes
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => [node.className || node.localName, node.clientWidth, node.scrollWidth])
@@ -303,7 +302,7 @@ export async function checkEqPanel(page) {
   await press('Compact EQ graph')
 
   await page.setViewportSize({ width: 390, height: 850 })
-  await pick('EQ monitor','band')
+  await eq.getByRole('checkbox',{name:/^Solo band /}).check()
   await page.getByRole('button', { name: 'Fold Channel mixer' }).click()
   await watch(0)
   await page.waitForFunction(() => !window.eqCheck.solo)
@@ -328,7 +327,7 @@ export async function checkEqPanel(page) {
   assert.equal(await input.getByRole('button', { name: 'Apply Input EQ preset' }).count(),0)
   assert.equal(await input.evaluate((el) => el.settings.chainEqEType), 8)
   await page.waitForFunction(()=>window.eqCheck.input.shadowRoot.querySelector('eq-plot').bins.some(v=>v>0.001))
-  await input.getByLabel('EQ monitor').selectOption('band')
+  await input.getByRole('checkbox',{name:/^Solo band /}).check()
   await input.getByText(/Detector solo/).waitFor()
   await page.waitForFunction(() => {
     const plot = window.eqCheck.input.shadowRoot.querySelector('eq-plot')
@@ -337,7 +336,7 @@ export async function checkEqPanel(page) {
   await page.mouse.move(0, 0)
   await input.screenshot({ path: '.cache/eq-input.png' })
   await page.evaluate(() => window.eqCheck.chain.disconnect())
-  await input.getByRole('combobox', { name: 'EQ monitor', disabled: true }).waitFor()
+  await input.getByRole('checkbox', { name: /^Solo band /, disabled: true }).waitFor()
   assert.equal(await input.locator('eq-plot canvas').evaluate(visual), 0)
   await page.evaluate(async () => {
     const state = window.eqCheck

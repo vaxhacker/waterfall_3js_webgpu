@@ -1,4 +1,5 @@
 import { delayBank } from './audio-timing'
+import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
 import { processorName, processorSource, type GlueMeter } from './glue-processor'
 
@@ -85,6 +86,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       node = new AudioWorkletNode(ctx, processorName, {
         numberOfInputs: detector ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCount: 2, channelCountMode: 'explicit',
+        processorOptions: { live: !('startRendering' in ctx) },
       })
       node.onprocessorerror = unavailable
       node.port.onmessage = (e: MessageEvent<GlueMeter>) => {
@@ -127,7 +129,12 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
     update,
     retire,
     get ready() { return opening },
-    get meter() { return frame && blend(frame) ? reading : undefined },
+    get state() { return frame && blend(frame) ? reading.state : undefined },
+    get meter() {
+      if (!frame || !blend(frame)) return undefined
+      watchMeter(node)
+      return reading
+    },
     close() {
       closed = true
       retire()
@@ -141,9 +148,12 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
 export function glueInsert(source: AudioNode, destination: AudioNode, read?: KeyReader){
   const ctx = source.context
   const program = delayBank(source)
-  const key = delayBank(source)
   program.output.connect(destination)
-  const compressor = busGlue(program.output, destination, read, key.output)
+  // Every strip must honor its siblings' lookahead. Only a strip that
+  // actually engages Glue needs a separate detector tap.
+  let key: ReturnType<typeof delayBank> | undefined
+  let compressor: ReturnType<typeof busGlue> | undefined
+  let closed = false
   let lookahead: number | undefined
   function align(seconds: number) {
     const total = ctx.audioWorklet ? seconds : 0
@@ -153,28 +163,35 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
     // Round each dial independently for exact sample counts at 44.1 kHz.
     if (lookahead !== undefined) {
       const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
-      key.move(Math.max(0, excess) / ctx.sampleRate)
+      key?.move(Math.max(0, excess) / ctx.sampleRate)
     }
   }
   return {
     align,
     update(s: GlueDesign, wait?: number) {
-      lookahead = ctx.audioWorklet && s.audioGlueMix > 0 && s.audioGlueBypass < 0.5
-        ? aheadSeconds(s.audioGlueLookahead) : undefined
+      if (closed) return
+      const on = s.audioGlueMix > 0 && s.audioGlueBypass < 0.5
+      if (on && !compressor) {
+        key = delayBank(source)
+        compressor = busGlue(program.output, destination, read, key.output)
+      }
+      lookahead = ctx.audioWorklet && on ? aheadSeconds(s.audioGlueLookahead) : undefined
       align(wait ?? lookahead ?? 0)
-      compressor.update(s)
+      compressor?.update(s)
     },
     get seconds(){return program.seconds},
-    get meter(){return compressor.meter},
-    get ready(){return compressor.ready},
+    get meter(){return compressor?.meter},
+    get state(){return compressor?.state},
+    get ready(){return compressor?.ready},
     retire() {
       lookahead = undefined
-      compressor.retire()
+      compressor?.retire()
     },
     close(){
-      compressor.close()
+      closed = true
+      compressor?.close()
       program.close()
-      key.close()
+      key?.close()
     }
   }
 }

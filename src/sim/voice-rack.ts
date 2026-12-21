@@ -29,7 +29,7 @@ export function createVoiceRack(
   const slots = (Object.keys(factories) as ActiveId[]).map((id) => ({
     id,
     level: `audio${id}` as const,
-    last: -Infinity,
+    quietSince: Infinity,
   }))
   let paused = true
   let closed = false
@@ -42,15 +42,20 @@ export function createVoiceRack(
       const { id, level } = slot
       let voice = live.get(id)
       if (s[level] > 0) {
-        slot.last = now
+        slot.quietSince = Infinity
         if (!voice) {
           voice = factories[id](nodes, inputs[id])
           live.set(id, voice)
         }
-      } else if (voice && now - slot.last >= 0.5) {
-        voice.close()
-        live.delete(id)
-        continue
+      } else if (voice) {
+        // A busy frame can itself take half a second. Start the grace
+        // period when the voice actually receives its first fade command.
+        if (slot.quietSince === Infinity) slot.quietSince = now
+        else if (now - slot.quietSince >= 0.5) {
+          voice.close()
+          live.delete(id)
+          continue
+        }
       }
       voice?.update(s, sceneTime)
     }

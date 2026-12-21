@@ -363,7 +363,7 @@ export class CascadeLab extends LitElement {
     else this.toggleProbe()
     this.colorPicking = event.detail
     const editor=event.currentTarget as ColorConsole
-    this.pickDestination = editor.sampleZone ? 'Replace palette · '+editor.sampleZone+' only' : editor.pickHint
+    this.pickDestination = editor.pickHint
     this.requestUpdate()
   }
   private async sendColorSample(transfer: ProbeTransfer) {

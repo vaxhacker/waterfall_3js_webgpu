@@ -1,74 +1,85 @@
-import { html, nothing, type PropertyValues } from 'lit'
-import { materialRestriction, gradeBlock, hasGradeMask, localColorKeys, materialState } from '../sim/material-edits'
-import { gradeKeys,resetGrade, zoneLabels, type Zone } from '../sim/zones'
+import { html, nothing } from 'lit'
+import { crayonEdit, crayonHex, firstStroke, localColorKeys } from '../sim/material-edits'
+import { gradeDefaults, zoneLabels, type Zone } from '../sim/zones'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
+import type { ColorPoint } from './color-plane'
+import { icon } from './icons'
+import './color-plane'
+import './settings-details'
+import './wax-crayons'
 import styles from './styles/material-edit.css'
 
-/** These are direct material corrections, shared between the pinned pixel
- * inspector and the Color window. Selecting a material never emits a patch. */
+/** Probe restores its pinned reading. The studio resets this material to
+ * neutral. Neither path owns scene-wide grading or another material. */
 export class MaterialEdit extends SettingsPanel {
-  static override properties = { zone: {}, base:{attribute:false}, original: {attribute:false}, endpoint:{}, coverage:{type:Number}, height:{type:Number}, full: { type: Boolean }, showLevel: { state: true } }
+  static override properties = {
+    zone: {}, base: { attribute: false }, original: { attribute: false }, endpoint: {},
+    coverage: { type: Number }, full: { type: Boolean },
+  }
   static override styles = [...super.styles, styles]
   declare zone: Zone
   declare original?: Settings
   declare base?: Settings
   declare endpoint?: string
-  declare height?: number
-  declare coverage?:number
-  protected override get directEdits() {return !this.full}
+  declare coverage?: number
   declare full?: boolean
-  declare private showLevel: boolean
+  protected override get directEdits() { return !this.full }
   constructor() {
     super()
     this.compactSliders = true
-    this.showLevel = false
   }
-  protected override willUpdate(changes: PropertyValues<this>) {
-    // A level reaching 100% must not detach the thumb in mid gesture.
-    if (changes.has('zone')) this.showLevel = false
-    if (this.zone && this.settings && this.settings[`zone${this.zone}Blend`] !== 100) this.showLevel = true
+
+  private paint(color: ColorPoint | string) {
+    const patch = crayonEdit(this.base ?? this.settings, this.zone, color)
+    if (patch) this.tune(patch)
   }
   protected override render() {
-    const { zone: z, settings: s } = this
+    const { zone: z, settings: s, original } = this
     if (!s || !z) return nothing
     const name = zoneLabels[z]
-    const block = gradeBlock(s)
-    if (block && !this.full) return html`<p role="status">${block}</p>`
-    const { blend, weight } = materialState(s, z)
     const keys = localColorKeys(z)
-    const level = `zone${z}Blend` as const
-    const resetKeys = this.full ? gradeKeys.filter(k=>k.startsWith('zone'+z)) : [...keys]
-    const original = this.original
-    const undo = original
-      ? Object.fromEntries([...keys,level].map(k=>[k,original[k]]))
-      : resetGrade(resetKeys)
-    const authored=this.base??s
-    const modified = Object.entries(undo).some(([key,value])=>authored[key as keyof Settings]!==value)
+    const [brightness, saturation, shift, pressure, h, sat, l] = keys
+    const authored = this.base ?? s
+    const saved = original ?? gradeDefaults
+    const modified = keys.some(k => authored[k] !== saved[k])
+    const reset = original ? 'Restore' : 'Reset'
     const description = original ? 'Restore the material as it was when you picked this point.'
-      : this.full ? 'Restore levels and corrections on this material only.' : 'Restore brightness, saturation and hue for this material only.'
-    const mask = hasGradeMask(s)
-    const restriction = materialRestriction(s,z,this.height)
-    const blocked = !!block || !!restriction || !blend
+      : 'Clear crayon color, brightness, saturation and hue on ' + name + ' only.'
+    const hex = crayonHex(s, z)
     return html`
     <header>
-      <strong>${name}${original ? html`<span> · ${this.endpoint ? 'Scene '+this.endpoint : 'entire scene'}${this.coverage !== undefined && this.coverage<.95 ? ' · '+Math.round(100*this.coverage)+'% here':''}</span>` : nothing}</strong>
-      <button type="button" ?disabled=${!modified}
-        aria-label=${(original?'Restore ':'Reset ') + name + ' adjustments'}
+      ${this.full ? html`<slot></slot>` : html`<strong>${name}<span> · ${this.endpoint ? 'Scene '+this.endpoint : 'entire scene'}${this.coverage !== undefined && this.coverage < .95 ? ' · '+Math.round(100*this.coverage)+'% here' : ''}</span></strong>`}
+      <button type="button" ?disabled=${!modified} aria-label=${reset + ' ' + name + ' adjustments'}
         aria-description=${description} data-tip=${description}
-        @click=${() => this.tune(undo)}>${original?'Restore':'Reset'}</button>
+        @click=${() => this.tune(Object.fromEntries(keys.map(k => [k, saved[k]])))}>
+        ${icon('reset', 14)} ${reset}
+      </button>
     </header>
-    ${this.full ? nothing
-      : restriction ? html`<small role="status">${restriction}</small>` : original && !this.showLevel && !mask && weight===100 ? nothing : html`<small>${
-      !blend
-        ? 'Material mix is zero. Raise it to see adjustments.'
-        : name + (this.endpoint ? ' in scene '+this.endpoint : ' throughout this scene') + (weight === 100 ? '.' : ` at ${+weight.toFixed(1)}% strength.`)
-    }
-      ${mask ? ' The Color mask limits where changes appear.' : ''}</small>
-    `}
-    ${!this.full && this.showLevel ? this.slider(level, 'Material mix') : nothing}
-    <div class="dials" ?inert=${blocked} aria-disabled=${blocked}>${this.slider(keys[0], 'Brightness')}
-      ${this.slider(keys[1], 'Saturation')}${this.slider(keys[2], 'Hue shift')}</div>`
+    ${this.full ? html`<wax-crayons .subject=${name} .color=${s[pressure] ? hex : ''}
+      @choose-crayon=${(e: CustomEvent<string>) => this.paint(e.detail)}></wax-crayons>` : nothing}
+    <div class=${this.full ? 'paint' : 'compact'}>
+      <div class="dials">
+        ${this.full ? this.slider(pressure, 'Crayon strength') : html`<div class="quick">
+          <input type="color" aria-label=${name + ' crayon'} .value=${hex}
+            @input=${(e: Event) => this.paint((e.currentTarget as HTMLInputElement).value)}>
+          ${this.slider(pressure, 'Crayon strength')}
+        </div>`}
+        ${this.slider(brightness, 'Brightness')}
+        ${this.slider(saturation, 'Saturation')}
+        ${this.slider(shift, 'Hue shift')}
+      </div>
+      ${this.full ? html`<color-plane .subject=${name} .hue=${s[h]} .saturation=${s[sat]} .lightness=${s[l]}
+        @edit-color=${(e: CustomEvent<ColorPoint>) => this.paint(e.detail)}></color-plane>` : nothing}
+    </div>
+    ${this.full ? html`<settings-details heading="Crayon channels">
+      <div class="channels" @tune=${(e: CustomEvent<Partial<Settings>>) => {
+        e.stopPropagation()
+        this.tune({ ...e.detail, ...firstStroke(authored, z) })
+      }}>
+        ${this.slider(h, 'Crayon hue')}${this.slider(sat, 'Crayon saturation')}${this.slider(l, 'Crayon lightness')}
+      </div>
+    </settings-details>` : nothing}`
   }
 }
 customElements.define('material-edit', MaterialEdit)

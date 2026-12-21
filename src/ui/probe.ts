@@ -5,7 +5,6 @@ import './probe-loupe'
 import type { ColorPick, ProbeTransfer } from './color-console'
 import probeStyles from './styles/probe.css'
 import { foundation } from './foundation'
-import {beginCopy} from './clipboard'
 import './material-edit'
 import './performance-pad'
 import { mixKey, mixerBuses, type Bus } from '../sim/mixer'
@@ -38,7 +37,6 @@ export class SceneProbe extends LitElement {
     source: { state: true },
     area: { state: true },
     mark: { state: true },
-    copied: { state: true },
     settings: { attribute: false },
     listen: { attribute: false },
     playing: { type: Boolean },
@@ -59,7 +57,6 @@ export class SceneProbe extends LitElement {
   declare source: Source
   declare area: Area
   declare private mark: number
-  declare private copied: string
   declare settings: Settings
   declare listen: (bus: Bus) => (() => void) | undefined
   declare playing: boolean
@@ -75,7 +72,6 @@ export class SceneProbe extends LitElement {
     this.area = 1
     this.folded=false
     this.mark = -1
-    this.copied = ''
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -96,7 +92,6 @@ export class SceneProbe extends LitElement {
     if ((changed.has('pinned') || changed.has('reading') || changed.has('endpoint')) && this.pinned && this.reading) {
       this.original=this.base??this.settings
       this.mark = -1
-      this.copied = ''
     }
   }
   protected override updated(changed: Map<PropertyKey, unknown>) {
@@ -106,7 +101,6 @@ export class SceneProbe extends LitElement {
       this.returning = false
     }
     if (this.pinned && this.reading && ['pinned', 'area', 'source', 'mark', 'reading'].some(key => changed.has(key))) {
-      this.copied = ''
       const {hex,ramp} = this.selection(this.reading)
       // Keep a sample for an explicit later use in Color. This is a read,
       // never a scene edit or a command to open another window.
@@ -270,24 +264,8 @@ export class SceneProbe extends LitElement {
       ${this.focusing ? nothing : html`<small>${this.sampling ? this.destination : 'Tap to pin · Hold to inspect · Drag for a ramp'}</small>`}
     </div>`
   }
-  private async copy(value:string, text:string){
-    try {
-      beginCopy()
-      await navigator.clipboard.writeText(value)
-      this.copied = text
-    } catch {
-      this.copied = value
-    }
-  }
-  private sampleTools(hex:string,ramp:string[]|undefined,index:number) {
-    return html`<div class="sample-tools">
-      <button type="button" aria-description="Copy the sampled color without changing any material."
-        @click=${()=>this.copy(hex,'HEX copied')}>Copy HEX</button>
-      ${ramp?html`<button type="button" aria-description="Copy five colors and their positions for the Palette editor."
-        @click=${()=>this.copy(ramp.map((color,i)=>color+' '+i*25+'%').join(', '),'Ramp copied')}>Copy ramp</button>`:nothing}
-      <output>${this.copied}</output>
-    </div>
-    ${ramp?html`<div class="ramp" role="group" aria-label="Sampled ramp" style=${this.gradient(ramp)}>
+  private sampleTools(ramp: string[] | undefined, index: number) {
+    return html`    ${ramp?html`<div class="ramp" role="group" aria-label="Sampled ramp" style=${this.gradient(ramp)}>
         ${ramp.map((color, i) => html`<button type="button" aria-pressed=${i === index}
           aria-label=${'Sample ' + (i + 1) + ' · ' + color}
           aria-description="Read this swatch. The surface stays at the end of the sample."
@@ -360,9 +338,9 @@ export class SceneProbe extends LitElement {
               </div>
             </div>
             ${p.zone?html`<material-edit .zone=${p.zone} .settings=${this.settings} .endpoint=${this.endpoint}
-              .base=${this.base} .original=${this.original} .coverage=${p.materials?.[0]?.amount} .height=${['Stone','Plants','Props'].includes(p.zone) && (!p.materials?.length || p.materials[0]!.amount>=.95) ? p.world?.[1] : undefined}></material-edit>`:nothing}
+              .base=${this.base} .original=${this.original} .coverage=${p.materials?.[0]?.amount}></material-edit>`:nothing}
             ${this.choices()}
-            ${this.sampleTools(hex,ramp,index)}
+            ${this.sampleTools(ramp,index)}
             <div class="detail">
               ${ramp ? html`<strong>End · ${p.label}</strong> · ${p.detail}` : html`<strong>${p.detail}</strong>`}<br/>${p.position}
             </div>

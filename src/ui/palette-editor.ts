@@ -3,8 +3,7 @@ import './palette-cycling'
 import './preset-picker'
 import { html, nothing } from 'lit'
 import type { ScopeFeed } from './color-scope'
-import { colorPalette, harmonies, type Harmony } from '../sim/color'
-import { paletteEdit, paletteFrom, paletteLooks, readPalette, writePalette } from '../sim/color-recipes'
+import { paletteEdit, paletteFrom, paletteLooks } from '../sim/color-recipes'
 import {
   gradeKeys,
   included,
@@ -18,10 +17,9 @@ import {
   type Stop,
 } from '../sim/zones'
 import { advice } from './advice'
-import { beginCopy } from './clipboard'
+import './wax-crayons'
 import './color-plane'
 import type { ColorPoint } from './color-plane'
-import type { ColorScopeDisplay } from './color-scope'
 import './color-scope'
 import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
@@ -49,34 +47,18 @@ export class PaletteEditor extends SettingsPanel {
     feed: { attribute: false },
     inkReader: { attribute: false },
     stop: { type: Number },
-    notice: { state: true },
-    harmony: { state: true },
   }
   static override styles = [...super.styles, shared, styles]
   declare base?: GradeSettings
   declare feed?: ScopeFeed
   declare inkReader?: ReadInk
   declare stop: Stop
-  declare private notice?: string
-  declare private harmony: Harmony
-  private timer = 0
   private move: { id: Stop; pointer: number; offset: number } | undefined
 
   constructor() {
     super()
-    this.harmony = 'Analogous'
+    this.compactSliders = true
     this.stop = 3
-  }
-
-  override disconnectedCallback() {
-    clearTimeout(this.timer)
-    super.disconnectedCallback()
-  }
-
-  private message(text: string) {
-    clearTimeout(this.timer)
-    this.notice = text
-    this.timer = window.setTimeout(() => (this.notice = ''), 3200)
   }
 
   private apply(patch: Partial<GradeSettings>) {
@@ -85,19 +67,6 @@ export class PaletteEditor extends SettingsPanel {
 
   setColor(hex: string) {
     this.apply(palettePatch(this.stop, hex))
-  }
-
-  private useColors(colors?: readonly string[]) {
-    const patch = colors && paletteFrom(colors)
-    if (!patch) return this.message('Wait for a scene reading and try again.')
-    this.apply(patch)
-  }
-  private extract() {
-    const scope = this.renderRoot.querySelector<ColorScopeDisplay>('color-scope')
-    this.useColors(scope?.reading?.swatches)
-  }
-  private harmonyFromStop() {
-    this.useColors(colorPalette(paletteHex(this.base ?? this.settings, this.stop), this.harmony))
   }
 
   private selectStop(id: Stop) {
@@ -143,52 +112,6 @@ export class PaletteEditor extends SettingsPanel {
     const start = this.settings.paletteReverse ? 100 : 0
     this.apply({ [key]: e.key === 'Home' ? start : e.key === 'End' ? 100 - start : clamp(p) })
   }
-  private interchange() {
-    const text = writePalette(this.base ?? this.settings)
-    return html`<details class="exchange">
-      <summary aria-description="Exchange two to five HEX colors with their positions. The list follows the visible gradient from left to right.">Copy or paste colors</summary>
-      <div class="row">
-        <input class="values" type="text" autocomplete="off" spellcheck="false"
-          aria-label="HEX palette stops"
-          aria-description="Separate HEX values with commas. Add positions such as #ffab65 42%. Press Enter to apply or Escape to discard edits."
-          .value=${text}
-          @keydown=${(e: KeyboardEvent) => {
-            e.stopPropagation()
-            const input = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') {
-              input.value = text
-              input.blur()
-            }
-            if (e.key === 'Enter') this.paste(input)
-          }}/>
-        <button type="button" aria-description="Copy the active colors and positions in display order. Omitted stops stay out of the list."
-          @click=${async () => {
-            try {
-              beginCopy()
-              await navigator.clipboard.writeText(text)
-              this.message('Copied the palette.')
-            } catch {
-              this.renderRoot.querySelector<HTMLInputElement>('.values')?.select()
-              this.message('Copy the selected HEX stops.')
-            }
-          }}>${icon('copy', 15)} Copy</button>
-        <button type="button" aria-description="Replace the gradient with the entered stops and set its direction to forward."
-          @click=${() => this.paste(this.renderRoot.querySelector<HTMLInputElement>('.values')!)}>Replace colors</button>
-      </div>
-      <small>Separate two to five HEX colors with commas. Add a percentage after each color to keep its position.</small>
-    </details>`
-  }
-  private paste(input: HTMLInputElement) {
-    const patch = readPalette(input.value)
-    if (patch) {
-      this.apply(patch)
-      this.message('Applied the palette.')
-    } else {
-      this.message('Enter two to five HEX colors with optional positions from 0% to 100%.')
-      input.select()
-    }
-  }
-
   protected override render() {
     const s = this.settings
     const id = this.stop
@@ -239,8 +162,20 @@ export class PaletteEditor extends SettingsPanel {
           </option>`)}
         </select>
         <slot></slot>
-        <slot name="preview"></slot>
+        ${omit ? html`<button type="button" data-setting=${omit}
+          aria-label=${(s[omit] ? 'Add' : 'Remove') + ' stop ' + id}
+          aria-description=${s[omit] ? 'Restore this stop at its saved position with its color and routes intact.' : advice[omit]}
+          @click=${() => this.tune({ [omit]: !s[omit] })}>
+          ${s[omit] ? 'Add' : 'Remove'} stop
+        </button>${this.pin(omit, 'Omit stop ' + id)}` : nothing}
+        <button type="button" class="end" aria-label="Reset palette"
+          aria-description="Restore the five default colors and luminance mapping. Set Palette mix to zero."
+          @click=${() => this.tune(resetGrade(gradeKeys.filter(k => k.startsWith('palette'))))}>
+          ${icon('reset', 15)} Reset
+        </button>
       </div>
+      <wax-crayons compact .subject=${'Stop ' + id} .color=${included(s, id) && s.paletteAmount ? ink : ''}
+        @choose-crayon=${(e: CustomEvent<string>) => this.setColor(e.detail)}></wax-crayons>
       <color-plane .subject=${'Stop ' + id} .hue=${s[`palette${id}Hue`]}
         .saturation=${s[`palette${id}Saturation`]} .lightness=${s[`palette${id}Lightness`]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.apply({
@@ -248,21 +183,7 @@ export class PaletteEditor extends SettingsPanel {
           [`palette${id}Saturation`]: e.detail.saturation,
           [`palette${id}Lightness`]: e.detail.lightness,
         })}></color-plane>
-      <div class="row build">
-        <button type="button" data-tip="Average the current scene in five luminance ranges. Use the Hold to compare button to check your grade."
-          @click=${this.extract}>${icon('scene', 16)} Use scene</button>
-        <select aria-label="Harmony from this stop"
-          aria-description="Choose how the companion hues relate to this stop. Build applies the chosen harmony."
-          @change=${(e: Event) => {
-            this.harmony = (e.currentTarget as HTMLSelectElement).value as Harmony
-          }}>
-          ${Object.keys(harmonies).map((name) => html`<option .selected=${this.harmony === name}>${name}</option>`)}
-        </select>
-        <button type="button" aria-label="Build harmony from this stop"
-          aria-description=${`Use ${this.harmony.toLowerCase()} colors for all five stops. The center keeps ${ink.toUpperCase()}.`}
-          @click=${this.harmonyFromStop}>Build 5 stops</button>
-      </div>
-      ${this.notice ? html`<output role="status">${this.notice}</output>` : nothing}
+      <settings-details heading="Stop channels & mapping">
       <div class="fields four" @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
           e.stopPropagation()
           this.apply(e.detail)
@@ -274,42 +195,15 @@ export class PaletteEditor extends SettingsPanel {
       </div>
       <div class="row bar">
         ${this.control('paletteAxis')}${this.control('paletteReverse')}
-        <button type="button" class="end"
-          aria-description="Restore the five default colors and luminance mapping. Set Palette mix to zero and keep the material sends."
-          @click=${() => this.tune(resetGrade(gradeKeys.filter((k) => k.startsWith('palette'))))}>
-          ${icon('reset', 15)} Reset palette
-        </button>
       </div>
       <div class="fields">
         ${this.slider('paletteContrast', 'Contrast')}${this.slider('palettePivot', 'Midpoint')}
         ${this.slider('paletteDetail', 'Keep light')}${this.slider('paletteNeutral', 'Neutrals')}
       </div>
-      <div class="row manage">
-        <span>${active.length} stops</span>
-        ${
-          omit
-            ? html`<button type="button" data-setting=${omit}
-          aria-label=${(s[omit] ? 'Add' : 'Remove') + ' stop ' + id}
-          aria-description=${s[omit] ? 'Restore this stop at its saved position with its color and routes intact.' : advice[omit]} @click=${() => this.tune({ [omit]: !s[omit] })}>
-          ${s[omit] ? 'Add' : 'Remove'} stop ${id}
-        </button>${this.pin(omit, 'Omit stop ' + id)}`
-            : html`<small>Stops 1 and 5 stay active.</small>`
-        }
-        ${stops
-          .filter((i) => !included(s, i) && id !== i)
-          .map(
-            (i) => html`<button type="button"
-          aria-description=${`Restore stop ${i} with its saved color and position. Its modulation routes still apply.`}
-          @click=${() => {
-            this.selectStop(i)
-            this.tune({ [omission(i)!]: false })
-          }}>Add stop ${i}</button>`,
-          )}
-      </div>
+      </settings-details>
       <settings-details heading="Color cycling">
         <palette-cycling .settings=${s} .pins=${this.pins} .reader=${this.inkReader}></palette-cycling>
       </settings-details>
-      ${this.interchange()}
     `
   }
 }

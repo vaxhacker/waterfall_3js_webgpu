@@ -5,7 +5,6 @@ import { hasPanorama } from '../sim/skybox-programs'
 import { controls, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { bowl } from './skybox-art'
 import styles from './styles/sky-screen.css'
 
 const axes = {
@@ -280,7 +279,6 @@ class SkyScreen extends LitElement {
       ${this.gain('sunlight')}
       <div class="picture" ?data-idle=${!ready}>
         <canvas aria-hidden="true"></canvas>
-        ${bowl}
         ${action}
         ${!ready ? html`<span class="message">${unavailable ? 'Sky view needs WebGPU' : 'Waiting for sky'}</span>` : nothing}
         ${manual || (orbit && ready && alt >= 0) ? this.reticle('sun', az, alt, orbit, photo) : nothing}
@@ -298,7 +296,6 @@ class SkyScreen extends LitElement {
         <span class="position" data-tip="Current sky rotation including drift.">
           ${photo ? `Turn ${ready ? readout(wrapDegrees(frame.rotation)) : readout(s.skyYaw)}` : 'Landscape'}
         </span>
-        <slot></slot>
       </div>
     </div>`
   }

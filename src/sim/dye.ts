@@ -38,7 +38,7 @@ export const dye = defineDials({
   dyeVeins: [27, 'Marble veins', 0, 100, .1, '%',
     'Trace narrow veins along the folds of equal pigment concentration. Zero gives a smooth tracer for following the current.'],
   dyeOpacity: [86, 'Dye opacity', 0, 100, .1, '%',
-    'How much of the water to stain. Lower both dye opacity and paper finish to zero to use the concentration as a Color mask alone.'],
+    'How much of the water to stain. Lower both dye opacity and paper finish to zero to hide the pigment and paper.'],
   dyeMask: [0, 'Dye mask', -100, 100, .1, '%',
     'Confine Color adjustments in Pool & river and Waterfall to dyed water. Negative values select the clear water. Zero removes this extra mask.'],
   dyePaper: [0, 'Paper finish', 0, 100, .1, '%',

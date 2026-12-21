@@ -138,3 +138,13 @@ input[type="text"] { text-transform: uppercase; }
   .paint { padding-inline: 6px; }
   .picker .swatch input { height: 34px; }
 }
+
+@container (300px <= width <= 472px) {
+  .values {
+    grid-template-columns: minmax(105px, 2fr) minmax(162px, 3fr);
+    align-items: end;
+  }
+  .values small { grid-column: 1 / -1; }
+  .swatch { grid-template-columns: 33px minmax(0, 1fr); }
+  .picker .swatch input { height: 32px; font-size: 13px; }
+}

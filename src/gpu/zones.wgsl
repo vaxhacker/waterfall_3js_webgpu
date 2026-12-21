@@ -153,6 +153,33 @@ fn gradeCoverage(color:vec3f,zone:u32,height:f32,wet:f32,speed:f32,pixel:vec2f,c
   let drive=g.gradeDrive[zone];
   let mode=u32(g.gradeMode.x);
   if(mode==0u && drive.w==0.){return rgb;}
+  var c=rgb;
+  if(mode>0u || (drive.x>0. && (drive.y>0. || drive.z>0.))){
+    c=sharedGrade(rgb,zone,height,wet,speed,pixel,coverage);
+  }
+  if(mode>0u){return c;}
+
+  // Material paint is a separate finish. Shared grading, legacy limits
+  // and dye coverage cannot block edits or recolor a different surface.
+  let wax=g.gradeCrayon[zone];
+  if(wax.a>0.){
+    let light=max(0.,gradeLuma(c));
+    let shade=(.02+.96*light)/mix(.38,gradeLuma(wax.rgb),.56);
+    c=mix(c,wax.rgb*shade,wax.a);
+  }
+  let finish=g.gradeZone[zone];
+  if(any(finish.xy!=vec2f(0.))){
+    let local=gradeHSV(c);
+    c=gradeRGB(local.x+finish.x,local.y*(1.+finish.y),local.z,max(0.,gradeLuma(c)));
+  }
+  if(finish.w!=0.){c*=exp2(finish.w);}
+  if(all(c==rgb)){return rgb;}
+  return clamp(c,vec3f(-65504.),vec3f(65504.));
+}
+
+fn sharedGrade(rgb:vec3f,zone:u32,height:f32,wet:f32,speed:f32,pixel:vec2f,coverage:f32)->vec3f{
+  let mode=u32(g.gradeMode.x);
+  let drive=g.gradeDrive[zone];
   let weight=coverage*gradeMask(height,wet,speed);
   if(mode==0u && weight==0.){return rgb;}
   let hsv=gradeHSV(rgb);
@@ -164,9 +191,7 @@ fn gradeCoverage(color:vec3f,zone:u32,height:f32,wet:f32,speed:f32,pixel:vec2f,c
       case 3u:{mask*=drive.z*mix(g.gradeMap.w,1.,chroma);}
       case 4u:{mask*=drive.y*(1.-chroma);}
       case 5u:{mask*=drive.y*chroma*gradeWeight(hsv.x,g.gradeBand[0]);}
-      // A material locator must still show a surface that the artist
-      // turned down or excluded from the current mask.
-      case 6u:{mask=select(0.,coverage,zone==u32(g.gradeMode.y));}
+      case 6u:{mask=select(0.,1.,zone==u32(g.gradeMode.y));}
       default:{}
     }
     let stripe=select(1.,.79,fract((pixel.x+pixel.y)/14.)<.16);
@@ -176,11 +201,7 @@ fn gradeCoverage(color:vec3f,zone:u32,height:f32,wet:f32,speed:f32,pixel:vec2f,c
 
   // Every band sees the original hue. Adding the responses first removes
   // any dependence on the display order and needs only one conversion.
-  // Shared EQ always reads the original hue. A palette can replace
-  // its result completely. Keep the artist's local finish after that
-  // replacement so a direct edit still works at full palette strength.
-  let finish=g.gradeZone[zone];
-  var tone=select(finish,vec4f(0.),drive.z>0.);
+  var tone=vec4f(0.);
   if(drive.y*chroma>0.){
     for(var i=0u;i<u32(g.gradeMaster.w);i++){
       tone+=drive.y*chroma*gradeWeight(hsv.x,g.gradeBand[i])*g.gradeTone[i];
@@ -215,13 +236,6 @@ fn gradeCoverage(color:vec3f,zone:u32,height:f32,wet:f32,speed:f32,pixel:vec2f,c
     let y=gradeLuma(color);
     let matched=(color+max(0.,.0001-y))*(luma/max(.0001,y));
     c=mix(c,mix(color,matched,g.gradeMap.z),paletteMix);
-  }
-  if(drive.z>0.){
-    if(any(finish.xy!=vec2f(0.))){
-      let local=gradeHSV(c);
-      c=gradeRGB(local.x+finish.x,local.y*(1.+finish.y),local.z,max(0.,gradeLuma(c)));
-    }
-    if(finish.w!=0.){c*=exp2(finish.w);}
   }
   // Avoid even a rounding error when a pixel lies between active bands.
   if(all(c==rgb)){return rgb;}

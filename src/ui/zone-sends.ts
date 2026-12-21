@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { followKey, opticalKeys, relevantZones, restricted, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
+import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
 import { zoneLabels } from '../sim/zones'
-import { emit, FlowSlider, SettingsPanel } from './fields'
+import { emit, SettingsPanel } from './fields'
 import controls from './styles/color-controls.css'
 import styles from './styles/zone-sends.css'
 
@@ -24,26 +24,19 @@ export class ZoneSends extends SettingsPanel {
     if (changes.has('effect') || (changes.has('settings') && (!before || !spatialActive(before, this.effect))))
       emit(this, 'prepare-zones', this.effect)
   }
-  private prepareMask(event: Event) {
-    const slider = event.target
-    if (this.effect !== 'reveal' && slider instanceof FlowSlider && slider.param === followKey(this.effect))
-      emit(this, 'prepare-zones', slider.param)
-  }
   protected override render() {
     const s = this.settings
     const fx = this.effect
     if (!s || (fx === 'reveal' ? !this.mode : !spatialActive(s,fx))) return nothing
     const thru = fx === 'reveal' && this.mode === 'through'
-    return html`<div class="sends" @pointerover=${this.prepareMask} @focusin=${this.prepareMask}>
+    return html`<div class="sends">
       ${fx === 'reveal' ? this.slider('revealLevel') : nothing}
       ${relevantZones(this.mode).map((z) => this.slider(sendKey(fx,z),zoneLabels[z]))}
-      ${fx !== 'reveal' && restricted(s) ? this.slider(followKey(fx), 'Follow Color mask') : nothing}
     </div>
     ${fx === 'reveal' ? html`
       <strong>${thru ? 'Through water' : 'Second scene light'}</strong>
       <div class="sends">${opticalKeys.filter((k) => {
-        if (k === 'revealLevel') return false
-        if (k === 'revealMask') return restricted(s)
+        if (k === 'revealLevel' || k === 'revealMask') return false
         return thru || (k !== 'revealBend' && k !== 'revealDepth')
       }).map((k) => this.slider(k))}</div>
     ` : nothing}`

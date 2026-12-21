@@ -28,8 +28,8 @@ function cases() {
   function add(key, value, context = {}, blocker = bypass) {
     rows.push({ key, value, context, blocker })
   }
-  add('gradeMix', 0, sheet)
-  add('gradeBypass', true, sheet, noGrade)
+  add('gradeMix', 0, band)
+  add('gradeBypass', true, band, noGrade)
   add('eqMix', 0, band, noGrade)
   add('neutralCut', 43, { neutralTint: 85 }, noEQ)
   add('neutralHue', 9, { neutralTint: 80 }, noEQ)
@@ -47,13 +47,18 @@ function cases() {
   add('gradeInvert', true, { ...palette, gradeSlow: 5 }, noGrade)
   for (const zone of m.zones) {
     const prefix = `zone${zone}`
-    const blocked = { [`${prefix}Blend`]: 0 }
-    add(`${prefix}Blend`, 0, { [`${prefix}Brightness`]: -2 }, noGrade)
+    const blocked = { [`${prefix}Crayon`]: 0 }
+    const painted = { [`${prefix}Crayon`]: 80 }
+    add(`${prefix}Blend`, 0, palette, noGrade)
     add(`${prefix}Eq`, 0, band, noEQ)
     add(`${prefix}Palette`, 0, palette, noPalette)
-    add(`${prefix}Brightness`, -2, {}, blocked)
-    add(`${prefix}Saturation`, -100, {}, blocked)
-    add(`${prefix}Shift`, 120, {}, blocked)
+    add(`${prefix}Brightness`, -2, {}, null)
+    add(`${prefix}Saturation`, -100, {}, null)
+    add(`${prefix}Shift`, 120, {}, null)
+    add(`${prefix}Crayon`, 80, {}, null)
+    add(`${prefix}CrayonHue`, 14, painted, blocked)
+    add(`${prefix}CrayonSaturation`, 0, painted, blocked)
+    add(`${prefix}CrayonLightness`, 19, painted, blocked)
   }
   for (const i of m.bands) {
     const prefix = `eq${i}`
@@ -447,10 +452,20 @@ gpuTest(
       if (zone) assert.deepEqual(active.zones, [zone], `${key} leaked to another material`)
       if (m.isPrintKey(key)) assert.equal(active.scenePeak, 0, `${key} modified the pre-film meter`)
     }
-    // Full-range inversion rejects every source. Tone is applied after
-    // compositing and the Color mask has no ownership of the print.
+    // A saved full-range inversion, zero send, and master bypass must
+    // never suppress a new local edit. Verify RGB on each material.
+    for (const zone of m.zones) {
+      const limit = { gradeInvert: true, gradeMix: 0, gradeBypass: true, [`zone${zone}Blend`]: 0 }
+      for (const base of [limit, { ...palette, paletteDetail: 0 }]) {
+        for (const patch of [{ [`zone${zone}Crayon`]: 80 }, { [`zone${zone}Brightness`]: -2 }]) {
+          const delta = await compare(base, patch)
+          assert.deepEqual(delta.zones, [zone])
+          assert.ok(delta.strong > 0)
+        }
+      }
+    }
     const inverted = { gradeInvert: true }
-    assert.equal((await compare(inverted, sheet)).changed, 0)
+    assert.equal((await compare(inverted, band)).changed, 0)
     assert.ok((await compare(inverted, { toneMix: 100 })).changed > 0)
     assert.ok((await compare(bypass, { tintShadowsAmount: 80 })).changed > 0)
   },

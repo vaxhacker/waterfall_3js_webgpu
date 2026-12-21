@@ -57,7 +57,8 @@ export class KolorsMark extends LitElement {
 
   protected override render(){
     const ink = this.scope && !this.motion.matches ? this.swatches : spectrum
-    return html`<span>K0LORS</span><i aria-hidden="true">${ink.map(shade=> html`<b style=${'--sample:'+shade}></b>`)}</i>`
+    return html`<span><em aria-hidden="true"><u></u><u></u><u></u></em>${[...'K0LORS'].map((letter,i) =>
+      html`<strong style=${'color:'+spectrum[i]}>${letter}</strong>`)}</span><i aria-hidden="true">${ink.map(shade=> html`<b style=${'--sample:'+shade}></b>`)}</i>`
   }
 }
 customElements.define('kolors-mark',KolorsMark)

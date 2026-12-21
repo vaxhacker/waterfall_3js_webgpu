@@ -1,7 +1,7 @@
 import { colorDefaults, type ColorSettings } from './color'
 import { isGradeKey, type GradeSettings } from './zones'
 
-type Values = GradeSettings & ColorSettings
+type Values = GradeSettings & ColorSettings & { dyeMask?: number }
 type Key = keyof Values
 type Patch = Partial<Values>
 const keys = (patch: Patch) => Object.keys(patch) as Key[]
@@ -30,7 +30,7 @@ export class ColorHistory {
   }
   remember(values: Values, patch: Patch) {
     const changed = keys(patch).filter((k) =>
-      (isGradeKey(k) || Object.hasOwn(colorDefaults, k)) && values[k] !== patch[k])
+      (k === 'dyeMask' || isGradeKey(k) || Object.hasOwn(colorDefaults, k)) && values[k] !== patch[k])
     if (!changed.length) return
     if (!this.continuing || !changed.some((k) => k in this.after)) this.clear()
     for (const k of changed) {

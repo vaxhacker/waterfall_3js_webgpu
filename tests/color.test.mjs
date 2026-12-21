@@ -211,7 +211,7 @@ test('The grade leaves draw count, render targets, HDR tags and mirror offsets a
       readGlobal(active, 'photoUV').map((n) => n || 0),
       [1, 1, 0, 0],
     )
-    assert.equal(m.gradeUniforms(s).length, 42 * 4)
+    assert.equal(m.gradeUniforms(s).length, 49 * 4)
     const first = await renderer.readColorScope()
     assert.equal(log.live, count + 2)
     assert.deepEqual(log.dispatches.at(-1), ['readScope', 24, 14])

@@ -42,8 +42,8 @@ export function grainKernel(rate: number) {
 
   function schedule(note: LiveGrain) {
     // Bursts and free grains arrive from different loops in the same
-    // scheduler. Store the soonest at the back. A normal queue spans
-    // 140 ms. Leave room for pre-scheduled OfflineAudioContext renders.
+    // scheduler. Store the soonest at the back. Leave room for longer
+    // pre-scheduled OfflineAudioContext renders.
     let i = pending.length
     if (i >= 2048) return
     while (i && pending[i - 1]!.frame < note.frame) {

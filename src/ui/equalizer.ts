@@ -23,7 +23,6 @@ import { SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
 import { trackName, type TrackId } from '../sim/insert-design'
 import './device-power'
-import './eq-faders'
 import './preset-picker'
 import { plotFrequencies, type PointEdit } from './eq-plot'
 import { matchesRecipe } from './preset-picker'
@@ -374,20 +373,12 @@ export class Equalizer extends SettingsPanel {
           }}>${eqModes.map((name,i)=>html`<option value=${i} .selected=${i===this.mode}>${name}</option>`)}</select>
         ${this.routing(at('Mode'),'EQ mode')}
       </div>
-      <label class="field listen" ?data-solo=${!!this.monitor}>
-        <span>${this.bus === 'chain' ? 'Detector' : 'Listen'}</span>
-        <select aria-label="EQ monitor" ?disabled=${!this.view || this.bypass || (!this.mode&&this.lane)}
-          aria-description=${this.bus === 'chain' ? 'Isolate a band or curve for detection. Captured audio stays private.' : 'Solo a band or the edited curve on this strip. Playback and recordings are affected. Press Escape to stop.'}
-          @change=${(e:Event)=>{
-            const value=(e.currentTarget as HTMLSelectElement).value
-            this.stop()
-            if(value!=='mix') this.solo(value==='band')
-          }}>
-          <option value="mix" .selected=${monitor==='mix'}>Full signal</option>
-          <option value="band" .selected=${monitor==='band'}>Solo band ${this.selected+1}</option>
-          ${this.mode?html`<option value="lane" .selected=${monitor==='lane'}>Solo ${this.laneName}</option>`:nothing}
-        </select>
-      </label>
+      <div class="field listen" ?data-solo=${!!this.monitor}>
+        ${this.mode ? html`<label><input type="checkbox" aria-label="Solo curve"
+          aria-description="Isolate the edited stereo component. Escape restores the complete signal."
+          .checked=${monitor==='lane'} ?disabled=${!this.view || this.bypass}
+          @change=${()=>this.solo(false)}>Solo ${this.laneName}</label>` : nothing}
+      </div>
       ${this.linked ? nothing : html`<div class="field history">
         <div class="row">
           <button type="button" aria-label="Undo EQ edit" ?disabled=${!this.cursor}
@@ -510,8 +501,6 @@ export class Equalizer extends SettingsPanel {
     const gain = hasGain(type)
     const vertical = gain ? 'Gain' : 'Q'
     const field = at(`${id}${vertical}`)
-    const value = s[field]
-    const readout = gain ? `${value.toFixed(1)} dB` : value.toFixed(2)
     const qDial = gain && hasQ(type)
     const plot = this.currentPlot()
     return html`<article class="case" aria-label=${this.name} ?data-side=${this.lane === 1} ?data-bypass=${this.bypass}
@@ -524,7 +513,6 @@ export class Equalizer extends SettingsPanel {
           <div class="tools">${this.displayTools()}</div>
         </div>
         <div class="selected">
-          <eq-faders .points=${plot.points} .at=${at} .selected=${this.selected} .lane=${this.lane}></eq-faders>
           <div class="bar">
             <label class="field band">Band · Hz
               <select aria-label="EQ band" aria-description="Select one of eight filters. Use the numbered points on the graph to drag frequency and gain."
@@ -540,21 +528,26 @@ export class Equalizer extends SettingsPanel {
               ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
             </div>
             <div class="field active">
-              <label><input data-setting=${at(`${id}On`)} aria-description="Include this band in the active filter curve." aria-label=${'Enable band '+index} type="checkbox" .checked=${enabled}
-                @change=${()=>this.change(`${id}On`, enabled?0:1)}>Active</label>
+              <div class="audition">
+                <label><input data-setting=${at(`${id}On`)} aria-description="Bypass this band's filter and keep its settings."
+                  aria-label=${'Mute band '+index} type="checkbox" .checked=${!enabled}
+                  @change=${()=>{ this.stop(); this.change(`${id}On`,enabled?0:1) }}>Mute</label>
+                <label><input type="checkbox" aria-label=${'Solo band '+index}
+                  aria-description=${this.bus==='chain'?'Isolate this frequency range for the detector.':'Hear the selected frequencies on this channel. Escape restores the mix.'}
+                  .checked=${solo} ?disabled=${!this.view || this.bypass || !!dormant}
+                  @change=${()=>this.solo(true)}>Solo</label>
+              </div>
               ${this.routing(at(`${id}On`),'Band '+index+' enabled')}
             </div>
             <div class="field level">
-              <span>${vertical} · ${index}</span>
-              <precise-value .param=${field} .value=${value} .text=${readout} .label=${vertical}></precise-value>
-              ${this.routing(field, vertical)}
+              ${this.dial(field, vertical)}
             </div>
           </div>
         </div>
       </section>
       <div class="readout">
         <small role="status" class=${this.monitor || this.bypass ? 'monitoring' : ''}>${status}</small>
-        <small>Drag a point or fader. Shift for fine edits. Alt-drag a point for Q.</small>
+        <small>Shift for fine edits · Alt-drag for Q</small>
       </div>
       <div class="dials">
         <div class="band-dials">

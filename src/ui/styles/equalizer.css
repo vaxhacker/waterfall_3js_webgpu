@@ -89,7 +89,7 @@ input[type=checkbox], .active label { cursor: pointer; }
 [data-solo] select { color: #261003; background: #ffbc71; }
 select:hover:enabled { border-color: var(--eq-ink); }
 section {
-  grid-template-columns: minmax(0, 1fr) minmax(448px, 45%);
+  grid-template-columns: minmax(0, 1fr) 244px;
   align-items: stretch;
   gap: 16px;
   padding: 10px;
@@ -98,39 +98,21 @@ section {
 .plot { display: flex; min-width: 0; }
 eq-plot { flex: 1; }
 .selected {
-  grid-template-rows: minmax(154px, 1fr) auto;
+  align-items: center;
   gap: 9px;
   padding-left: 12px;
   border-inline-start: 1px solid #f0ead638;
 }
 .bar {
-  grid-template-columns: 85px minmax(135px, 1fr) 99px 99px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 6px;
   align-items: end;
 }
-.bar .band { padding-bottom: 25px; }
+.bar .band { padding-bottom: 0; }
 .active label { min-height: 29px; justify-content: center; }
 .bar .shape label { display: flex; align-items: center; gap: 8px; }
-.level span { text-align: center; }
-.level precise-value {
-  --value-size: 13px;
-  --value-pad: 5px;
-  --input-width: 9ch;
-  text-align: center;
-  min-height: 29px;
-  font-family: ui-monospace, monospace;
-  background: #10181b;
-  border: 1px solid #495354;
-  border-radius: 4px;
-}
-section.expanded { grid-template-columns: minmax(0, 1fr); --eq-height: clamp(260px, 37vh, 410px); }
-.expanded .selected {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto;
-  align-items: center;
-  padding: 0;
-  border: 0;
-}
+.level { --knob: 32px; }
+section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
 .readout { padding: 5px 6px; min-height: 29px; }
 .readout small { font-size: inherit; color: inherit; }
 .readout .monitoring { color: #7d2411; font-weight: 700; }
@@ -140,8 +122,8 @@ section.expanded { grid-template-columns: minmax(0, 1fr); --eq-height: clamp(260
 @container (width <= 950px) {
   header { gap: 8px; grid-template-columns: 19% 119px minmax(112px, 1fr) 124px auto auto; }
   .case { --knob: 41px; padding-inline: 11px; }
-  section { padding: 9px; gap: 10px; grid-template-columns: minmax(0, 1fr) 422px; }
-  .bar { grid-template-columns: 82px minmax(126px, 1fr) 96px 96px; gap: 4px; }
+  section { padding: 9px; gap: 10px; grid-template-columns: minmax(0, 1fr) 238px; }
+  .bar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .bar select, .mode select { font-size: 11px; padding-inline: 4px; }
   .selected { padding-left: 9px; }
   .strip, .tools { gap: 4px 7px; }
@@ -153,7 +135,7 @@ section.expanded { grid-template-columns: minmax(0, 1fr); --eq-height: clamp(260
   .history { align-self: end; justify-self: center; }
   .listen { align-self: start; }
   header:has(.history) .listen { display: flex; align-items: center; gap: 4px; }
-  section { grid-template-columns: minmax(0, 1fr) 47%; }
+  section { grid-template-columns: minmax(0, 1fr) 218px; }
   .bar { grid-template-columns: minmax(0,1fr) minmax(96px,.75fr); gap: 6px; }
   .bar .band { padding: 0; }
   .active { grid-area: 1 / 2; }
@@ -171,7 +153,7 @@ section.expanded { grid-template-columns: minmax(0, 1fr); --eq-height: clamp(260
 }
 @container (width <= 635px) {
   .selected { align-items: stretch; border: 0; padding: 0; }
-  section, .selected, .expanded .selected { grid-template-columns: minmax(0, 1fr); }
+  section, .selected { grid-template-columns: minmax(0, 1fr); }
   .bar { grid-template-columns: minmax(86px,.7fr) minmax(135px,1.3fr) 99px 99px; }
   .bar .band { padding-bottom: 25px; }
   .active { grid-area: auto; }
@@ -228,3 +210,9 @@ section.expanded { grid-template-columns: minmax(0, 1fr); --eq-height: clamp(260
   .strip { gap: 4px; }
   .tools { justify-content: start; }
 }
+
+.audition { display: flex; flex-wrap: wrap; gap: 3px 6px; justify-content: center; }
+.audition label, .listen label { display: flex; align-items: center; cursor: pointer; gap: 4px; }
+.audition label:has(:checked), .listen label:has(:checked) { color: #ffbe78; }
+.audition input, .listen input { margin: 0; }
+.audition label:has(:disabled) { opacity: .65; cursor: default; }

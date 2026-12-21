@@ -44,6 +44,7 @@ const { outputFiles } = await build({
    import {colorTargets} from './src/sim/color'
    import {effects,effectKeys} from './src/sim/zone-effects'
    import {colorLocation} from './src/ui/color-console'
+   import {legacyColorKey} from './src/sim/material-edits'
    import {bands, zones, stops, gradeKeys} from './src/sim/zones'
    import './src/ui/reverb-device'
    import {areaResponse} from './src/sim/environmental-acoustics'
@@ -62,13 +63,14 @@ const { outputFiles } = await build({
    window.probeLayout = probeLayout.cssText
    import './src/ui/math'
    import './src/ui/slides'
+   import './src/ui/route-list'
    import {equations, topics} from './src/sim/equations'
    import {applyPatch} from './src/sim/recipe'
    import {modulate,editMapping} from './src/sim/modulation'
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune})
@@ -81,7 +83,7 @@ const { outputFiles } = await build({
    inspector.addEventListener('tune',({detail})=>{
      inspector.settings=applyPatch(inspector.settings,detail)
    })
-   window.schema=Object.keys(controls)
+   window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
    window.mappable=window.schema.filter(assignable)
  `,
   },
@@ -648,21 +650,10 @@ try {
         }
       }
       if (app === 'orrery') {
-        const device = view.shadowRoot.querySelector('orrery-studio')
         for (const orreryEnabled of [false,true]) {
           view.settings = {...inspector.settings,orreryEnabled,orreryPhaseLock:true}
           await view.updateComplete
-          for (const selected of ['sun','B','C','planet','moon','lunar']) {
-            device.selected = selected
-            await device.updateComplete
-            const groups=device.shadowRoot.querySelector('[aria-label="Surface controls"]')
-            if (!groups) await collect(view.shadowRoot)
-            else for (const opt of groups.options) {
-              device.group = opt.value
-              await device.updateComplete
-              await collect(view.shadowRoot)
-            }
-          }
+          await collect(view.shadowRoot)
         }
       }
       if (app === 'skybox') {
@@ -722,16 +713,18 @@ try {
     for (const band of bands) await collectColor({ page:'Color EQ', band })
     await collectColor({ neutral: true })
     for (const stop of stops) await collectColor({ page: 'Palette', stop })
-    for (const zone of zones) {
-      for (const bank of ['Blend', 'Eq', 'Palette']) await collectColor({ page: 'Materials', zone, bank })
-    }
+    for (const zone of zones) await collectColor({ page: 'Materials', zone })
     await collectColor({ page: 'Tone' })
-    await collectColor({ page: 'Mask' })
     for (const key of window.model.effectKeys) {
+      if (window.model.legacyColorKey(key)) continue
       if (!locations[key]) issues.push('Missing local effect path for '+key)
       if (await grade.reveal(key)) issues.push('Global color claimed effect '+key)
     }
     for (const key of gradeKeys) {
+      if (window.model.legacyColorKey(key)) {
+        if (locations[key] || await grade.reveal(key)) issues.push('Obsolete Color control ' + key)
+        continue
+      }
       if (!locations[key]) issues.push('Missing Color path for ' + key)
       if (!await grade.reveal(key)) issues.push('Jump to ' + key)
     }

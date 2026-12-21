@@ -1,6 +1,7 @@
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
 import { tapeProcessor, tapeSource } from './tape-processor'
+import { watchMeter } from './worklet-meter'
 
 export type TapeReading = TapeMeter & { state: 'loading' | 'active' | 'unavailable' }
 const modules = new WeakMap<BaseAudioContext, Promise<void>>()
@@ -79,6 +80,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
         channelCount: 2,
         channelCountMode: 'explicit',
         processorOptions: {
+          live: !('startRendering' in ctx),
           insert: id === 'Tape',
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
         },
@@ -122,8 +124,11 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
     get ready() {
       return opening
     },
+    get state() { return mix ? meter.state : undefined },
     get meter() {
-      return mix ? meter : undefined
+      if (!mix) return undefined
+      watchMeter(node)
+      return meter
     },
     get unavailable() {
       return meter.state === 'unavailable'

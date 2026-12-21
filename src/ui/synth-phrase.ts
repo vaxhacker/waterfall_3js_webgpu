@@ -24,8 +24,6 @@ export function phraseGraphic(phrase: Sequence, length: number, keys: number, tr
         <path d="M20 0V104M40 0V104M60 0V104" stroke="#8aa5d022"></path>
         <path d="M0 14H80M0 34H80M0 74H80M0 94H80" stroke="#a4aacf1f"></path>
         <path d="M0 51H80" stroke="#8aa5d04a"></path>
-        <path d="M3 112H17" stroke="#aabec4" stroke-width="4" stroke-linecap="round"></path>
-        <path d="M23 112H37M43 112H57M63 112H77" stroke="#415064" stroke-width="3" stroke-linecap="round"></path>
       </pattern>
     </defs>
     <rect width="640" height="118" fill="url(#ticks)"></rect>
@@ -33,7 +31,7 @@ export function phraseGraphic(phrase: Sequence, length: number, keys: number, tr
     <g class="high" opacity=${triggered || !keys ? 0.18 : 0.45 + keys * 0.0055}>
       ${upper.map(([at, pitch, steps, accent, ...stack]) => [pitch, ...stack].map(key => svg`
         <rect x=${x(at) + 1} y=${43 - (key - 12) * 1.67} width=${span(at, steps * length)}
-          height="6" rx="3" opacity=${0.52 + 0.48 * accent}></rect>`))}
+          height="6" rx="1" opacity=${0.52 + 0.48 * accent}></rect>`))}
     </g>
     <g class="low">
       ${bass.map(([at, pitch, steps, strength], i) => {
@@ -42,10 +40,20 @@ export function phraseGraphic(phrase: Sequence, length: number, keys: number, tr
         const start = x(at) + 1
         return svg`
           ${target ? svg`<path class="slide" d=${`M${start + 8} ${y(pitch)} L${start + 24} ${y(target[1])}`}></path>` : nothing}
-          <rect x=${start} y=${y(pitch) - 4} width=${width} height="8" rx="4" opacity=${0.45 + 0.55 * strength}></rect>
+          <rect x=${start} y=${y(pitch) - 4} width=${width} height="8" rx="1" opacity=${0.45 + 0.55 * strength}></rect>
           ${acid && strength === 1 ? svg`<path class="accent" d=${`M${start + 6} ${y(pitch) - 6} l-5 -6 h10 Z`}></path>` : nothing}
         `
       })}
     </g>
   </svg>`
+}
+
+
+// Passive lenses share the plot's two-bar timing. Only the cursor and its
+// red indicator move as the sound clock advances.
+export function stepLights(phrase: Sequence) {
+  const notes = new Set(phrase.bass.map(([step]) => step))
+  return html`<div class="lamps" aria-hidden="true">
+    ${Array.from({ length: 32 }, (_, i) => html`<span ?data-note=${notes.has(i)}></span>`)}
+  </div>`
 }

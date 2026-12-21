@@ -100,17 +100,7 @@ class DyeControls extends SettingsPanel {
           @click=${() => this.command('photo')}>Photo</button>
       </div>
       ${this.sliders('dyeVeins', 'dyeOpacity', 'dyePaper')}
-      <settings-details heading="Color & zones">
-        <small>Grade the dyed or clear water in Color. Both shortcuts turn Dye opacity and Paper finish down to zero.</small>
-        <div class="row">
-          <button type="button" aria-description="Set a positive dye mask and hide the pigments and paper. Color grades the dyed water."
-            ?disabled=${!s.dyeEnabled || !s.riverEnabled}
-            @click=${() => this.tune({ dyeMask: 100, dyeOpacity: 0, dyePaper: 0 })}>Mask dyed</button>
-          <button type="button" aria-description="Set a negative dye mask and hide the pigments and paper. Color grades the clear water."
-            ?disabled=${!s.dyeEnabled || !s.riverEnabled}
-            @click=${() => this.tune({ dyeMask: -100, dyeOpacity: 0, dyePaper: 0 })}>Mask clear</button>
-        </div>
-        ${this.control('dyeMask')}
+      <settings-details heading="Palette colors">
         <i class="ramp" style=${`background:linear-gradient(90deg in srgb-linear,${ramp.join(',')})`}></i>
         <button type="button" class="replay" aria-description="Use the first, middle and last active palette colors for pigments A, B and C."
           @click=${() => this.tune(loadPigments(s))}>Use Color palette</button>

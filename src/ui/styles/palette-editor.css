@@ -1,14 +1,9 @@
+:host { gap: 6px; }
 .palette-setup {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 8px 12px;
   align-items: center;
-}
-.row i {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--ui-radius);
 }
 @container (width < 600px) {
   .palette-setup {
@@ -22,8 +17,8 @@
   box-shadow: var(--desk-field, inset 0 1px 4px #0007);
 }
 .meter {
-  --scope-top: 20px;
-  height: 56px;
+  --scope-top: 4px;
+  height: 27px;
   position: relative;
 }
 .meter span {
@@ -31,13 +26,14 @@
   left: 0;
   top: 5px;
   color: #dfe6ed;
+  text-shadow: 0 1px 3px #000, 0 1px 3px #000;
   font:
     11px ui-monospace,
     monospace;
 }
 .strip {
   position: relative;
-  height: 51px;
+  height: 29px;
   background: var(--ramp);
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px #fff5;
@@ -48,7 +44,7 @@
 .strip .stop:not(.pin) {
   padding: 0;
   position: absolute;
-  top: 42px;
+  top: 19px;
   width: 28px;
   border-radius: 6px;
   background: #142033;
@@ -75,40 +71,12 @@
   border: 2px solid white;
   box-shadow: 0 0 3px #0006;
 }
-.build select {
-  margin-left: auto;
-}
 .bar flow-select {
   flex: 1;
   min-width: min(230px, 100%);
-}
-.exchange {
-  border-top: var(--ui-stroke);
-  padding-top: 7px;
-}
-summary {
-  cursor: pointer;
-  color: var(--aqua);
-  font-size: var(--ui-detail);
-  padding: 5px 0;
-}
-.values {
-  flex: 1;
-}
-@container (width < 560px) {
-  .row select {
-    margin-left: 0;
-  }
-  .values {
-    flex: 1 0 100%;
-  }
 }
 @container (width < 295px) {
   .meter span {
     display: none;
   }
-}
-.manage {
-  color: var(--ui-muted);
-  font-size: var(--ui-detail);
 }

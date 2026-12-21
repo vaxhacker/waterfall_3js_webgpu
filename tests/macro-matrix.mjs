@@ -25,8 +25,9 @@ export function macroMatrix(m) {
   test('every assignable slider is reachable and distinguishable in the eight-result picker', () => {
     const paths = new Set()
     for (const key of Object.keys(m.defaults)) {
-      const eligible = typeof m.defaults[key] === 'number' && m.assignable(key) && !m.isMacro(key)
+      const eligible = typeof m.defaults[key] === 'number' && m.assignable(key) && !m.isMacro(key) && !m.legacyColorKey(key)
       assert.equal(m.canMap(key), eligible, key)
+      if (m.legacyColorKey(key)) assert.ok(!m.searchSettings(key).includes(key))
       if (!eligible) continue
       const label = m.sliderLabel(key)
       const identity = `${m.pathFor(key)} › ${label}`

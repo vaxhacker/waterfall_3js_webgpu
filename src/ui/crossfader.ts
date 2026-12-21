@@ -1,3 +1,5 @@
+import { optionDiagram } from './option-diagram'
+import diagramStyles from './styles/option-diagram.css'
 import { html, LitElement, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import './zone-sends'
@@ -25,7 +27,7 @@ const loopNames: Record<SweepPattern, string> = {
 export type MixAction = 'cancel' | 'keep' | 'apply'
 
 export class SceneCrossfader extends LitElement {
-  static override styles = [...foundation, crossfader]
+  static override styles = [...foundation, diagramStyles, crossfader]
   static override properties = {
     mix: { attribute: false },
     expanded: { state: true },
@@ -97,7 +99,8 @@ export class SceneCrossfader extends LitElement {
     const mix = this.mix
     return html`<div class="loop-strip" ?data-loop=${mix.loop}>
       <label class="pattern">Loop
-        <select aria-label="Loop pattern" title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
+        ${optionDiagram(mix.loop ? mix.sweep.pattern : 'Once')}
+        <select class="illustrated" aria-label="Loop pattern"  title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
           @change=${(e: Event) => {
             const value = (e.currentTarget as HTMLSelectElement).value
             const pattern = sweepPatterns.find((v) => v === value)
@@ -105,8 +108,8 @@ export class SceneCrossfader extends LitElement {
             mix.loop = pattern !== undefined
             this.changed()
           }}>
-          <option value="" .selected=${!mix.loop}>Off · one pass</option>
-          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${loopNames[pattern]}</option>`)}
+          <option value="" .selected=${!mix.loop}>${optionDiagram('Once',true)}Off · one pass</option>
+          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${optionDiagram(pattern,true)}${loopNames[pattern]}</option>`)}
         </select>
       </label>
       ${

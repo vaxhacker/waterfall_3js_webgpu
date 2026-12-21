@@ -1,6 +1,6 @@
 # Tiny Acid on the Synth strip
 
-With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset** and raise **Synth level** gradually. The green part hops between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the pink replies.
+With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset** and raise **Synth level** gradually. The amber bass notes hop between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the mint-green replies.
 
 **Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep Synth level, mute, solo, sends, modulation and shared timing intact. A silent strip stays silent until you raise its level or clear the condition shown beside the frog.
 
@@ -20,7 +20,7 @@ With audio and the simulation running, choose **Acid · Frog hop** in **Synth pr
 
 The other Synth patterns, including **Stutter acid** and **Slate dub**, keep their original bass and keyboard parts. The four generator sliders prepare variations for the next Acid pattern while a classic phrase plays.
 
-The display follows the sounding step. A positive scene trigger on Synth level lets each fresh impact play one bass pitch. The upper keys and linked slides wait for the regular clock to return. Focus a dial or slider for arrow adjustments, click its value to type, or hold Shift for a fine knob drag.
+The silver panel turns yellow when one of the four Acid patterns is active. The 32 lenses below the display show one sixteenth note each. Red marks a bass note. During playback, a brighter light follows the cursor. A positive scene trigger on Synth level lets each fresh impact play one bass pitch. The upper keys and linked slides wait for the regular clock to return. Focus a dial or slider for arrow adjustments, click its value to type, or hold Shift for a fine knob drag.
 
 ## Local checks
 

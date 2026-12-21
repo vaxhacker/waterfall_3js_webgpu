@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { bodyIds, bodyStates, bearings, bodyFor, leadBody, type Body } from './sky-bodies'
+import { bearings, type Body } from './sky-bodies'
 import { sunRecipes,suns } from '../sim/suns'
 import { planetarium, planetariumRecipes } from '../sim/planetarium'
 import { revealSetting } from './reveal'
@@ -22,9 +22,15 @@ const clock = [
   ['orrerySeason', 'Season'],
 ] as const
 
+const manualDials = [
+  ['sun', 'Sun bearing'], ['elevation', 'Sun height'], ['sunRadius', 'Sun radius'],
+  ['sunlight', 'Sunlight'], ['sunHalo', 'Solar halo'], ['worldSunHeight','Sun latitude'],
+  ['earthTilt', 'Earth tilt'], ['earthClouds','Clouds'],
+] as const
+
 export class OrreryStudio extends SettingsPanel {
   static override properties = {
-    selected: { state:true }, group:{state:true}, running: { type: Boolean },
+    running: { type: Boolean },
     readTime: { attribute: false },
     live: { attribute: false },
   }
@@ -42,12 +48,6 @@ export class OrreryStudio extends SettingsPanel {
       ${this.slider(key, label, undefined, rotary)}
       ${mapped ? html`<output aria-live="off" data-tip=${name + ' · live ' + value}>→ ${value}</output>` : nothing}
     </div>`
-  }
-  declare private selected?:Body
-  declare private group?:string
-
-  private get target() {
-    return this.selected ?? leadBody(this.settings)
   }
   private controlsFor(body:Body): readonly {title:string, fields: readonly Field[]}[] {
     const s=this.settings
@@ -101,9 +101,6 @@ export class OrreryStudio extends SettingsPanel {
   }
 
   async reveal(field:Field) {
-    this.selected=bodyFor(field)??this.target
-    const groups=this.controlsFor(this.selected)
-    this.group=groups.find(row=>row.fields.includes(field))?.title??groups[0]?.title??''
     await this.updateComplete
     if(await revealSetting(this,field))return true
     const orbitField = field.startsWith('orrery') || field.endsWith('Track')
@@ -132,67 +129,109 @@ export class OrreryStudio extends SettingsPanel {
       ?disabled=${!s.orreryMoonRadius} @click=${() => this.align(elongation)}>${label}</button>`
   }
 
+  private changeMode(orbit: boolean) {
+    if (orbit === this.settings.orreryEnabled) return
+    this.tune(orbit ? matchCurrentSky(this.settings, this.readTime?.() ?? 0) : { orreryEnabled: false })
+  }
+
+  private motionSwitch(orbit: boolean) {
+    return html`<div class="motion" role="radiogroup" aria-label="Motion">
+      ${([false,true] as const).map((enabled) => html`<label>
+        <input type="radio" name="motion" data-setting="orreryEnabled"
+          aria-label=${enabled?'Orbit':'Manual'}
+          aria-description=${enabled?'Match current positions and advance the sky with the orbital clock.':'Restore hand-placed positions, independent of the orbital clock.'}
+          .checked=${enabled===orbit}
+          @change=${() => this.changeMode(enabled)}>
+        <span>${enabled ? 'Orbit' : 'Manual'}</span>
+      </label>`)}
+    </div>`
+  }
+
+  private panel(body: 'moon' | 'planet') {
+    const moon = body === 'moon'
+    const orbit = this.settings.orreryEnabled
+    const title = moon ? 'Moon' : 'Planet'
+    return html`<section class=${body} aria-label=${title}>
+      <h3 class="heading">${title}</h3>
+      ${this.control(moon ? 'moonType' : 'planetType')}
+      ${this.place(body)}
+      ${orbit ? moon ? this.knob('orreryTide','Pool tide') : nothing :
+        moon ? html`${this.knob('moonPhase','Lunar phase')}${this.knob('moonLight','Moonlight')}
+          ${this.knob('craters','Crater depth')}${this.knob('moonClearance','Moon clearance')}`
+          : html`${this.knob('planetPhase','Planet phase')}${this.knob('planetLight','Planet light')}
+          ${this.knob('rotation','Rotation')}${this.knob('worldPower','Surface light')}`}
+    </section>`
+  }
+
+  private detail(title:string, fields: readonly Field[], name:string) {
+    return fields.length ? html`<section class="detail" aria-label=${title} data-body=${name}>
+      <h3 class="heading">${title}</h3>
+      <div class="parameters">${fields.map(key => key in controls
+        ? this.knob(key as Parameter, key === 'rotation' ? 'Globe rotation' : controls[key as Parameter][0])
+        : this.control(key))}</div>
+    </section>` : nothing
+  }
+
+  private details() {
+    const s = this.settings
+    const group = (body: Body, omit: readonly Field[]) => this.controlsFor(body).map(item=>
+      this.detail(item.title, item.fields.filter(key=>!omit.includes(key)), body))
+    return html`<div class="more">
+      ${s.orreryEnabled ? html`<div class="switches">
+        ${this.toggle('Manual phases','orreryPhaseLock',{text:true})}
+        ${this.knob('orreryShadow','Host shadow')}
+        ${this.knob('orreryYear','Year length')}
+      </div>
+      ${group('moon',['orreryShadow','orreryTide'])}
+      ${this.detail('Solar light',['orrerySun','sunlight','sunHalo'],'sun')}` : nothing}
+      <div class="inset">
+        <preset-picker instant compact subject="Planetarium" .settings=${this.settings}
+          .recipes=${planetariumRecipes} .base=${planetarium.defaults}></preset-picker>
+      </div>
+      ${group('planet', s.orreryEnabled ? ['worldSunHeight'] : ['planetPhase','planetLight','rotation','worldPower','worldSunHeight','earthTilt','earthClouds'])}
+      <div class="inset">
+        <preset-picker instant compact subject="Suns" .settings=${this.settings}
+          .recipes=${sunRecipes} .base=${suns.defaults}></preset-picker>
+      </div>
+      ${(['B','C','lunar'] as const).map(body=>html`<section data-body=${body} class="companion">
+        <h3 class="heading">${body==='B'?'Second sun':body==='C'?'Third sun':'Great moon'}</h3>
+        <div class="coordinates">${this.place(body)}</div>
+        <div class="parameters">${this.controlsFor(body).flatMap(part=>part.fields).map(key=>
+          this.knob(key as Parameter, key === 'rotation' ? 'Globe rotation' : controls[key as Parameter][0]))}</div>
+      </section>`)}
+    </div>`
+  }
+
   protected override render() {
-    const s=this.live??this.settings
-    const body=this.target
-    const states=bodyStates(s)
-    const groups=this.controlsFor(body)
-    const current=groups.find(g=>g.title===this.group)??groups[0]!
-    const active=s.orreryEnabled
+    const s = this.live ?? this.settings
+    const orbit = this.settings.orreryEnabled
     return html`<div class="instrument">
       <header>
         <div class="title"><small>Antikythera</small><strong>Orrery</strong></div>
-        <label class="motion">Motion
-          <select aria-label="Motion" data-setting="orreryEnabled" title="Orbit starts from the current sky. Manual restores the hand-placed positions."
-            @change=${(event:Event)=>{
-              const on=(event.currentTarget as HTMLSelectElement).value==='Orbit'
-              this.tune(on?matchCurrentSky(s,this.readTime?.()??0):{orreryEnabled:false})
-            }}>
-            <option .selected=${!active}>Manual</option><option .selected=${active}>Orbit</option>
-          </select>
-        </label>
+        ${this.motionSwitch(orbit)}
         <div class="program">
           <preset-picker instant compact subject="Orbit" .settings=${this.settings} .recipes=${orreryPrograms}></preset-picker>
         </div>
       </header>
       <div class="work">
-        <section class="moon" aria-label="Body position">
-          <label class="motion">Body
-            <select aria-label="Body" @change=${(event:Event)=>{
-              this.selected=bodyIds[(event.currentTarget as HTMLSelectElement).selectedIndex]??'sun'
-              this.group=''
-            }}>
-              ${bodyIds.map(id=>html`<option value=${id} .selected=${body===id}>${states[id].name}${states[id].visible?'':' · off'}</option>`)}
-            </select>
-          </label>
-          ${body==='planet'||body==='moon'?this.control(body==='planet'?'planetType':'moonType'):nothing}
-          ${this.place(body)}
-        </section>
+        ${this.panel('moon')}
         <main>
-          <orrery-compass .settings=${s} .bearingKey=${bearings[body]} .readTime=${this.readTime} .running=${this.running}></orrery-compass>
-          ${active && s.orreryMoonRadius>0 ? html`<div class="align">
-            <small>Moon phase</small>
+          <orrery-compass .settings=${s} bearingKey="sun" .readTime=${this.readTime} .running=${this.running}></orrery-compass>
+          <div class="align">
+            ${orbit ? html`<small>Moon phase</small>
             ${this.alignButton('New',0,'the Sun for a possible eclipse',s)}
             ${this.alignButton('Half',90,'first quarter',s)}
-            ${this.alignButton('Full',180,'opposition for a possible lunar eclipse',s)}
-          </div>`:nothing}
+            ${this.alignButton('Full',180,'opposition for a possible lunar eclipse',s)}`
+            : html`<small>Solar azimuth</small><b>${s.sun.toFixed(1)}°</b>`}
+          </div>
         </main>
-        <section class="planet" aria-label="Light and appearance">
-          ${groups.length>1?html`<select aria-label="Surface controls" @change=${(e:Event)=>this.group=(e.currentTarget as HTMLSelectElement).value}>
-            ${groups.map(item=>html`<option .selected=${item===current}>${item.title}</option>`)}
-          </select>`:html`<h3>${current.title}</h3>`}
-          ${body==='planet'?html`<preset-picker instant compact subject="Planetarium" .settings=${this.settings}
-            .recipes=${planetariumRecipes} .base=${planetarium.defaults}></preset-picker>`:nothing}
-          ${body==='B'||body==='C'||body==='sun'?html`<preset-picker instant compact subject="Suns" .settings=${this.settings}
-            .recipes=${sunRecipes} .base=${suns.defaults}></preset-picker>`:nothing}
-          ${active && (body==='planet'||body==='moon')?this.toggle('Manual phases','orreryPhaseLock',{text:true}):nothing}
-          ${current.fields.map(key => key in controls ? this.knob(key as Parameter,controls[key as Parameter][0]) : this.control(key))}
-        </section>
+        ${this.panel('planet')}
       </div>
-      ${active?html`<footer aria-label="Time and observer">
-        ${clock.map(([key,label])=>this.knob(key,label,true))}
-      </footer>`:nothing}
+      <footer aria-label=${orbit ? 'Time and observer' : 'Sun and surface'}>
+        ${(orbit ? clock : manualDials).map(([key,label])=>this.knob(key,label,true))}
+      </footer>
+      ${this.details()}
     </div>`
   }
 }
-customElements.define('orrery-studio',OrreryStudio)
+customElements.define('orrery-studio', OrreryStudio)

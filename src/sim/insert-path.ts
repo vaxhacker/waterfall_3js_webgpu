@@ -40,38 +40,53 @@ export function insertPath(
   const { gain, set } = audioNodes(ctx)
   const keys = deviceKeys(id)
   const aux = isReturn(id)
-  const entry = gain(1)
   const output = gain(0)
-  source.connect(entry)
+  // Only a parallel return needs a private summing point at its entrance.
+  // Keep track of our own first wire so closing a path leaves other cues
+  // and a warming replacement attached to the same source.
+  let firstWire: AudioNode | undefined
+  function connect(input: AudioNode, target: AudioNode) {
+    if (input === source) firstWire = target
+    input.connect(target)
+  }
+  const entry = parallelInput && gain(1)
   const direct = parallelInput && gain(0)
-  if (direct) parallelInput?.connect(direct).connect(entry)
-  let end: AudioNode = entry
-  let eq: ReturnType<typeof createEqualizer<'audio'>> | undefined
+  if (entry && direct) {
+    connect(source, entry)
+    parallelInput?.connect(direct).connect(entry)
+  }
+  let end: AudioNode = entry ?? source
+  const eq = order.includes('EQ') ? createEqualizer(ctx, 'audio') : undefined
   let deck: ReturnType<typeof tapeStage> | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
-  for (const name of order) {
-    if (name === 'EQ') {
-      eq = createEqualizer(ctx, 'audio')
-      end.connect(eq.input)
+  for (let i = 0; i < order.length; i++) {
+    const name = order[i]
+    if (name === 'EQ' && eq) {
+      if (end !== eq.input) connect(end, eq.input)
       end = eq.output
       continue
     }
-    const next = gain(1)
+    // Reuse an adjacent input or the final fader for summation. The
+    // standard Tape → EQ → Glue strip needs no intermediate unity gains.
+    const next = eq && order[i + 1] === 'EQ' ? eq.input
+      : name === 'Glue' && i === order.length - 1 ? output : gain(1)
     if (name === 'Tape') {
       deck = tapeStage(end, next, aux ? id : 'Tape')
       if (aux) {
         bypass = gain(0)
-        end.connect(bypass).connect(next)
-      } else end.connect(next)
+        connect(end, bypass)
+        bypass.connect(next)
+      } else connect(end, next)
     } else if (name === 'Glue') compressor = glueInsert(end, next, readKey)
     else sampler = masterConverter(end, next)
     end = next
   }
   // Even [] must line up with a neighbouring strip using lookahead.
   const alignment = !compressor && id !== 'Master' ? delayBank(end) : undefined
-  ;(alignment?.output ?? end).connect(output).connect(destination)
+  if (end !== output) connect(alignment?.output ?? end, output)
+  output.connect(destination)
 
   const readEQ = eq && reader(eqFields, outputEQDefaults, keys)
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
@@ -96,7 +111,7 @@ export function insertPath(
   }
 
   function processing() {
-    return !!eq?.processing || compressor?.meter?.state === 'active' || deck?.meter?.state === 'active'
+    return !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -108,7 +123,7 @@ export function insertPath(
     }
     if (bypass) {
       const value = +(!tapeOn || !ctx.audioWorklet || !!deck?.unavailable ||
-        (!parallel && deck?.meter?.state === 'loading'))
+        (!parallel && deck?.state === 'loading'))
       if (first || ctx.currentTime === 0) bypass.gain.value = value
       else set(bypass.gain, value, 0.012)
     }
@@ -160,14 +175,14 @@ export function insertPath(
     if (closed) return
     closed = true
     cancelRelease?.()
-    source.disconnect(entry)
+    if (firstWire) source.disconnect(firstWire)
     if (direct) parallelInput?.disconnect(direct)
     compressor?.close()
     sampler?.close()
     deck?.close()
     alignment?.close()
     eq?.disconnect()
-    entry.disconnect()
+    entry?.disconnect()
     output.disconnect()
   }
   return {

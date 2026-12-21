@@ -68,6 +68,10 @@ export function audioNodes(ctx: BaseAudioContext) {
     running.clear()
   }
   const targets = new WeakMap<AudioParam, number>()
+  function initialize(param: AudioParam, value: number) {
+    param.value = value
+    targets.set(param, value)
+  }
   function set(param: AudioParam, value: number, transition = 0.035) {
     if (targets.get(param) === value) return
     targets.set(param, value)
@@ -97,7 +101,7 @@ export function audioNodes(ctx: BaseAudioContext) {
     p.pan.value = value
     return p
   }
-  return { ctx, set, gain, filter, oscillator, pan, track, stop }
+  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

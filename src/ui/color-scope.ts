@@ -1,3 +1,4 @@
+import './material-monitor'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import type { ScopeReader, ScopeReading } from '../gpu/color-scope'
 import { foundation } from './foundation'
@@ -88,6 +89,7 @@ export class ColorMeasurements extends LitElement {
   }
 
   protected override render() {
+    if (this.picture) return html`<material-monitor .feed=${this.feed}></material-monitor>`
     const r = this.reading
     const live = !!this.reader && !this.unavailable && !this.frozen
     const state = this.frozen ? 'Held' : !this.reader ? 'Paused' : this.unavailable ? 'Offline' : r ? 'Live' : 'Waiting'

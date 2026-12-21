@@ -294,7 +294,7 @@ export function createMixer(
   })
   let first = true
   function adjust(param: AudioParam, value: number) {
-    if (first) param.value = value
+    if (first) nodes.initialize(param, value)
     else set(param, value, 0.009)
   }
   let only: Bus | undefined

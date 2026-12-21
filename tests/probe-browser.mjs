@@ -176,10 +176,10 @@ export async function checkProbeControls(page) {
   assert.equal(await probe.evaluate(el=>el.settings.zoneSheetBrightness),0)
   assert.equal(await probe.evaluate(el=>el.settings.paletteAmount),0)
   await edit.getByRole('button',{name:'Restore Vegetation adjustments'}).click()
-  assert.deepEqual(await probe.evaluate(el=>el.actions.at(-1)),['tune',{zonePlantsBrightness:0,zonePlantsSaturation:0,zonePlantsShift:0,zonePlantsBlend:100}])
+  assert.deepEqual(await probe.evaluate(el=>el.actions.at(-1)),['tune',{zonePlantsBrightness:0,zonePlantsSaturation:0,zonePlantsShift:0,zonePlantsCrayon:0,zonePlantsCrayonHue:195,zonePlantsCrayonSaturation:86,zonePlantsCrayonLightness:54}])
   await probe.evaluate(el=>{el.settings={...el.settings, gradeBypass:true}})
-  await edit.getByText(/Color is bypassed/).waitFor()
-  assert.equal(await edit.locator('input[type=range]').count(),0)
+  await level.waitFor()
+  assert.equal(await edit.locator('input[type=range]').count(),4)
   await probe.evaluate(el=>{el.settings={...el.settings, gradeBypass:false}})
   await level.waitFor()
   await page.screenshot({path:'.cache/probe-vegetation.png'})
@@ -210,24 +210,7 @@ export async function checkProbeControls(page) {
   assert.equal(result.hex, mark)
   assert.equal(result.ramp[1], mark)
   await page.screenshot({ path: '.cache/probe-ramp-pin.png' })
-  const copied = await probe.evaluate(async (el) => {
-    let data
-    const controller = el
-    const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-      writeText: async (text) => { data = text },
-    } })
-    try {
-      const copy = Array.from(controller.shadowRoot.querySelectorAll('button')).find((b) => b.innerText === 'Copy ramp')
-      copy.click()
-      await controller.updateComplete
-      return data
-    } finally {
-      if (previous) Object.defineProperty(navigator, 'clipboard', previous)
-      else delete navigator.clipboard
-    }
-  })
-  assert.equal(copied, result.ramp.map((v, i) => v + ' ' + i * 25 + '%').join(', '))
+  assert.equal(await probe.getByRole('button', { name: /Copy/ }).count(), 0)
   for (const [width, height] of [[320, 560], [375, 810], [812, 375]]) {
     await page.setViewportSize({ width, height })
     const box = await pin.boundingBox()
@@ -438,8 +421,8 @@ export async function checkLiveProbe(page) {
   const source = desk.locator('color-source')
   const sample = source.getByRole('button')
   const palette = desk.getByRole('tab', { name: 'Palette', exact: true })
-  const destination = source.getByLabel('Palette destination')
-  const from = source.getByLabel('Color source')
+  const destination = desk.getByLabel('Material', { exact: true })
+  const materials = desk.getByRole('tab', { name: 'Materials', exact: true })
   const last = async () => {
     const report = await page.evaluate(() => window.probeProof)
     assert.ok(!report.error, report.error)
@@ -450,7 +433,6 @@ export async function checkLiveProbe(page) {
     return frame
   }
   const pick = async () => {
-    await from.selectOption('image')
     await sample.click()
     await probe.locator('.tools').waitFor()
   }
@@ -459,7 +441,8 @@ export async function checkLiveProbe(page) {
     await desk.waitFor()
   }
   const readout = () => probe.locator('.reading b').innerText()
-  const values = () => desk.getByLabel('HEX palette stops').inputValue()
+  const values = () => desk.evaluate(el => [...el.shadowRoot.querySelector('palette-editor').shadowRoot.querySelectorAll('.stop')]
+    .map(stop => stop.style.getPropertyValue('--ink').trim() + ' ' + stop.style.left).join(', '))
   const undo = () => button(desk, 'Undo').click()
   await app.evaluate(installReference)
   await page.waitForFunction(() => {
@@ -546,8 +529,7 @@ export async function checkLiveProbe(page) {
   await page.keyboard.press('g')
   await palette.click()
   await desk.getByLabel('Palette stop', { exact: true }).selectOption('4')
-  await from.selectOption('last')
-  await sample.click()
+  await desk.getByLabel('Stop 4 HEX').fill(reverse.Display.colors[1][3])
   assert.equal(await desk.getByLabel('Stop 4 HEX').inputValue(), reverse.Display.colors[1][3])
   const saved = await values()
   await pick()
@@ -565,6 +547,7 @@ export async function checkLiveProbe(page) {
   assert.equal(await values(), line.map((c, i) => c + ' ' + i * 25 + '%').join(', '))
   await undo()
   assert.equal(await values(), saved)
+  await materials.click()
   await destination.selectOption('Plants')
   await pick()
   await probe.getByLabel('Sample area').selectOption('9')
@@ -575,7 +558,8 @@ export async function checkLiveProbe(page) {
   assert.equal(await desk.evaluate((el) => el.sample), corner.Display.colors[9][0])
   const zoneSends = await desk.evaluate(({ base }) => ['Sky', 'Stone', 'Plants', 'Pool', 'Sheet', 'Spray', 'Props']
     .map((id) => base['zone' + id + 'Palette']))
-  assert.deepEqual(zoneSends, [0, 0, 100, 0, 0, 0, 0])
+  assert.deepEqual(zoneSends, [100, 100, 100, 100, 100, 100, 100])
+  assert.equal(await desk.getByLabel('Vegetation HEX').inputValue(), corner.Display.colors[9][0])
   // A nonuniform spatial effect asks the renderer for coverage. Picking
   // on its own must never allocate the optional full-size attachments.
   const prior = await app.evaluate(({ lab }) => {
@@ -626,7 +610,7 @@ export async function checkLiveProbe(page) {
   await page.setViewportSize({ width: 375, height: 680 })
   await page.keyboard.press('g')
   await desk.waitFor()
-  await palette.tap()
+  await materials.tap()
   await destination.selectOption('Props')
   await sample.focus()
   await page.keyboard.press('p')

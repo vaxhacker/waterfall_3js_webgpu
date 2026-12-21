@@ -107,11 +107,21 @@ i {
   outline: 2px solid currentColor;
 }
 
-:host([compact]) .track { height: 28px; margin-inline: 0; }
-:host([compact]) .span { height: 13px; }
-:host([compact]) [data-edge]::before {
-  height: 22px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 70%);
-  border-radius: 3px 0 0;
+/* In A/B the native fader is the only track. Expose just its two trim marks. */
+:host([compact]) .track { height: 20px; margin-inline: 0; }
+:host([compact]) .track::before, :host([compact]) i { display: none; }
+:host([compact]) .span { height: 100%; background: none; box-shadow: none; }
+:host([compact]) .span::after {
+  content: "";
+  position: absolute;
+  inset: 5px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg,var(--aqua),var(--accent));
 }
-:host([compact]) i { height: 18px; }
+:host([compact]) [data-edge]::before {
+  width: 14px;
+  height: 16px;
+  border-radius: 2px 0 0;
+  clip-path: polygon(0 0,100% 0,100% 100%,0 50%);
+}
+:host([compact]) [data-edge]:is(:hover,:focus-visible) { filter: brightness(1.5) drop-shadow(0 1px 2px currentColor); }

@@ -7,6 +7,7 @@ import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import { displayValue } from './parameter-help'
 import './device-power'
+import { floorProfile, poolBadge, resortMasthead } from './resort-art'
 import postcard from './riviera.webp'
 import styles from './styles/resort-studio.css'
 
@@ -140,22 +141,22 @@ export class ResortStudio extends InstrumentPanel {
     const p = resortPlan(s)
     const camera = s.resortEnabled && !!this.watchVideo
     const status = s.hardFloor ? 'Hard floor replaces standing water'
-      : !s.resortEnabled ? 'Pool off · Edit a design'
+      : !s.resortEnabled ? 'Pool off · Design only'
       : p.indoor ? 'Fitted to gallery'
       : p.channel ? 'Fitted to channel'
       : 'Open air'
-    return html`<div class="brochure">
+    const poolColor = `hsl(${s.resortWaterHue} 84% 64%)`
+    const lamp = `hsl(${s.resortLampHue} 88% 72%)`
+    return html`<div class="brochure" style=${`--water: ${poolColor}; --lamp: ${lamp};
+        --stripe: hsl(${s.resortAccent} 91% 64%);
+        --tint-strength: ${s.resortWaterTint / 175};
+        --profile: color-mix(in srgb, ${poolColor} ${s.resortWaterTint}%, #b0e5dd);
+        --lit: ${s.resortLamps ? Math.min(1, s.resortPower / 3) : 0}`}>
+      ${resortMasthead}
       <header>
-        <div class="brand">
-          <span>Palm Springs &nbsp; · &nbsp; 1986</span>
-          <h2>Riveria</h2>
-          <strong>Swimming pools</strong>
-        </div>
-        <div class="choice">
-          <preset-picker instant compact subject="Pool" .settings=${this.settings}
-            .recipes=${resortPrograms} .hint=${presetTip}></preset-picker>
-          <small>Choosing a design turns the pool on</small>
-        </div>
+        <preset-picker instant compact subject="Pool" .settings=${this.settings}
+          .recipes=${resortPrograms} .hint=${presetTip}></preset-picker>
+        <small>${s.resortEnabled ? 'Presets keep your camera and shared water.' : 'Choosing a preset turns the pool on.'}</small>
         <div class="power">
           <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"
             .enabled=${this.settings.resortEnabled} .hint=${powerTip}
@@ -167,22 +168,26 @@ export class ResortStudio extends InstrumentPanel {
         <figure>
           <img src=${postcard} alt="Palm Springs ’86 pool design with striped parasols" ?hidden=${camera} />
           <canvas width="640" height="360" role="img" aria-label="Scene camera" ?hidden=${!camera}></canvas>
-          <figcaption>${camera ? 'Scene camera' : 'Palm Springs ’86'}</figcaption>
+          <figcaption ?data-camera=${camera}>${camera ? 'Scene camera' : 'Palm Springs ’86'}</figcaption>
         </figure>
         <div class="dimensions">
-          <strong>${metres(2 * p.half)} × ${metres(p.length)}</strong>
-          <span>${status}</span>
-          <span class="depth">Depth &nbsp; ${metres(s.depth)} → ${metres(s.depth - p.rise)}</span>
+          <div class="summary">
+            <strong>${metres(2 * p.half)} × ${metres(p.length)}</strong>
+            <span>${status}</span>
+          </div>
+          <div class="depth" role="img" aria-label=${`Depth ${metres(s.depth)} to ${metres(s.depth - p.rise)}`} data-tip="Floor depth beneath the waterfall and at the shallow end. The drawing follows the floor rise.">
+            ${floorProfile(s.depth, p.rise)}
+            <span>${metres(s.depth)}</span><b>Depth</b><span>${metres(s.depth - p.rise)}</span>
+          </div>
         </div>
-        <section aria-label="Pool tint and underwater lighting" class="mix"
-          style=${`--water: hsl(${s.resortWaterHue} 84% 67%); --lamp: hsl(${s.resortLampHue} 89% 73%)`}>
+        <section aria-label="Pool tint and underwater lighting" class="mix">
           ${repeat(main, key => key, key => this.field(key, s, p, true))}
         </section>
       </div>
       <div class="rack" role="region" aria-label="Pool controls" tabindex="0">
         ${repeat(blocks, ([name]) => name, ([name, keys], i) => html`
           <section aria-label=${name}>
-            <h3><span>0${i + 1}</span>${name}</h3>
+            <h3>${poolBadge(i)}${name}<span aria-hidden="true">0${i + 1}</span></h3>
             ${keys === water ? html`<p>These scene controls stay active with the pool off. Pool presets keep them unchanged.</p>` : nothing}
             <div class="controls">
               ${repeat(keys, key => key, key => this.field(key, s, p))}

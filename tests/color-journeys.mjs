@@ -36,13 +36,13 @@ async function steady(page, desk) {
       measured[name] = Math.max(...data.flatMap(row=>row.map((v,i)=>Math.abs(v-data[0][i]))))
     }
     const endpoints = key => [0,0.1,55,100,0].map(value=>({[key]:value}))
-    const controls = ['.target','.dials','.strength','.monitor','.pick','footer']
+    const controls = ['wax-crayons','.dials','color-plane','.pick','footer']
     await measure('Material first edit','Materials',controls,[{}, {zoneSheetBrightness:.1},{zoneSheetBrightness:0}])
-    await measure('Material mix','Materials',controls,[
-      {paletteAmount:60,eq1Shift:34},...endpoints('zoneSheetBlend'),{zoneSheetBlend:100},
+    await measure('Crayon strength','Materials',controls,[
+      {paletteAmount:60,eq1Shift:34},...endpoints('zoneSheetCrayon'),{zoneSheetCrayon:0},
     ])
     await measure('Color mix','Materials',controls,[...endpoints('gradeMix'),{gradeMix:100}])
-    await measure('Palette mix','Palette',['.spectrum','color-plane','.manage','.exchange','footer'],endpoints('paletteAmount'))
+    await measure('Palette mix','Palette',['.spectrum','color-plane','wax-crayons','footer'],endpoints('paletteAmount'))
     await measure('Tone mix','Tone',['.chart','.fields','footer'],endpoints('toneMix'))
     await measure('EQ mix','Color EQ',['color-plot','.band-strip','.shaping','footer'],[
       ...endpoints('eqMix'),{eqMix:100,eq5Amount:0},{eq5Amount:100},{gradeBypass:true},{gradeBypass:false},
@@ -81,7 +81,7 @@ async function presets(page, desk) {
     el.addEventListener('tune',()=>window.colorCalls++)
   })
   for(const [section,name,value] of [
-    ['Color EQ','Color EQ','Autumn'],['Mask','Mask','At the brink'],
+    ['Color EQ','Color EQ','Autumn'],
     ['Tone','Tone curve','Silver print'],['Palette','Palette','Blue hour'],
   ]) {
     await tab(desk,section)
@@ -171,6 +171,7 @@ async function inputs(page, desk) {
 }
 
 export async function checkColorJourneys(page,desk) {
+  await tab(desk,'Color EQ')
   const slate=desk.locator('color-measurements')
   await target(slate,'Hold image readings').waitFor()
   await slate.locator('.live').waitFor()
@@ -190,18 +191,17 @@ export async function checkColorJourneys(page,desk) {
   assert.deepEqual(await page.evaluate(()=>window.changes),['zonePlantsBrightness'])
   assert.equal(await get(desk,'zoneSheetBrightness'),0)
   assert.equal(await get(desk,'paletteAmount'),0)
-  assert.ok(await desk.evaluate(el=>el.reveal('zoneSkyPalette')))
-  assert.equal(await target(desk,'Material').inputValue(),'Sky')
-  assert.equal(await desk.evaluate(el=>el.zone),'Sky')
-  await desk.getByRole('slider',{name:'Palette on Sky',exact:true}).press('Home')
-  assert.deepEqual(await page.evaluate(()=>window.changes),['zoneSkyPalette'])
-  assert.ok(await desk.evaluate(el=>el.reveal('zoneSheetBlend')))
+  assert.equal(await desk.evaluate(el=>el.reveal('zoneSkyPalette')),false)
+  assert.equal(await desk.evaluate(el=>el.reveal('zoneSheetBlend')),false)
+  assert.equal(await desk.evaluate(el=>el.reveal('gradeFloor')),false)
+  assert.equal(await target(desk,'Material').inputValue(),'Plants')
+  assert.ok(await desk.evaluate(el=>el.reveal('zoneSheetCrayon')))
   assert.equal(await target(desk,'Material').inputValue(),'Sheet')
   await presets(page,desk)
   await inputs(page,desk)
   await desk.evaluate(async el=>{
     const keys=window.model.gradeKeys
-    for(const key of keys)if(!await el.reveal(key))throw Error('Lost setting '+key)
+    for(const key of keys)if(!window.model.legacyColorKey(key)&&!await el.reveal(key))throw Error('Lost setting '+key)
     el.sceneKey=1
     el.base=el.settings={...window.model.defaults}
     Object.assign(el, {zone:'Sheet',band:5,neutral:false,tint:'Water',stop:3,page:'Materials'})
@@ -259,6 +259,11 @@ export async function checkColorTouch(browser, bundle) {
       assert.deepEqual(await get(desk,'routes'),{paletteAmount:1,tintWaterAmount:16})
       await panel.screenshot({path:'.cache/test-color-touch-'+name+'.png'})
     }
+    await desk.getByRole('radio', {name:'Jade crayon'}).tap()
+    assert.equal(await get(desk,'zoneSheetCrayon'),80)
+    assert.equal(await target(desk,'Waterfall HEX').inputValue(),'#00c790')
+    await desk.getByRole('button',{ name:'Undo', exact:true }).tap()
+    assert.equal(await get(desk,'zoneSheetCrayon'),0)
     await check('Palette','paletteAmount')
     await check('Tints','tintWaterAmount')
     assert.deepEqual(errors,[])

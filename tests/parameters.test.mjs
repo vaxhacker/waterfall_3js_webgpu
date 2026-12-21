@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { legacyColorKey } from './src/sim/material-edits'
       export { defaults } from './src/sim/settings'
       export { advice } from './src/ui/advice'
       export { searchSettings, settingLabel } from './src/ui/catalog'
@@ -19,7 +20,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { defaults, advice, searchSettings, settingLabel, searchPaths, inspectorPath, inspectorGroup, presetHint, sectionHint } = await import(
+const { legacyColorKey, defaults, advice, searchSettings, settingLabel, searchPaths, inspectorPath, inspectorGroup, presetHint, sectionHint } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -28,6 +29,11 @@ test('every control has a useful hint and can be found by its visible name and s
   for (const [key, value] of Object.entries(defaults)) {
     if (typeof value === 'object') continue
     const label = settingLabel(key)
+    if (legacyColorKey(key)) {
+      assert.ok(!searchSettings(label).includes(key), key)
+      assert.ok(!searchSettings(key).includes(key), key)
+      continue
+    }
     const hint = advice[key]
     assert.ok(label?.trim(), key)
     assert.ok(hint?.trim() && hint !== label, key)
@@ -86,7 +92,7 @@ test('search distinguishes duplicate names by location and preserves audio alias
 test('section names and music terms lead to controls in the intended studios', () => {
   for (const [query, key] of [
     ['print curve', 'toneMix'],
-    ['colour mask', 'gradeFloor'],
+    ['crayons', 'zoneSheetCrayon'],
     ['palette', 'paletteAmount'],
     ['scene macros', 'macro1'],
     ['mixer', 'audioLevel'],

@@ -1,4 +1,5 @@
 import { glue, glueKeys, type GlueDesign } from './glue-design'
+import { meterFeed } from './worklet-meter'
 
 export interface GlueMeter {
   reduction: number
@@ -102,21 +103,20 @@ type Descriptor = {
   automationRate: 'k-rate'
 }
 
-function register(make: typeof glueKernel, name: string, descriptors: Descriptor[]) {
+function register(make: typeof glueKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Glue extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
     }
     private readonly dsp = make(sampleRate)
     private readonly settings = {} as GlueDesign
-    private open = true
-    private elapsed = 0
-    constructor() {
+    private readonly meter: ReturnType<typeof feed>
+    constructor(options?: { processorOptions?: { live: boolean } }) {
       super()
-      this.port.onmessage = () => { this.open = false }
+      this.meter = feed(this.port, sampleRate, 20, options?.processorOptions?.live)
     }
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {
-      if (!this.open) return false
+      if (this.meter.closed) return false
       const l = input[0]?.[0], r = input[0]?.[1]
       if (!l) return true
       for (let i = 0; i < descriptors.length - 1; i++) {
@@ -126,11 +126,7 @@ function register(make: typeof glueKernel, name: string, descriptors: Descriptor
       const key = input[1]
       this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!,
         key?.[0] ?? l, key?.[1] ?? key?.[0] ?? r ?? l)
-      this.elapsed += l.length
-      if (this.elapsed >= sampleRate / 20) {
-        this.elapsed = 0
-        this.port.postMessage(this.dsp.meter)
-      }
+      this.meter.update(l.length, this.dsp.meter)
       return true
     }
   }
@@ -145,5 +141,5 @@ export function processorSource() {
   }))
   // A negative key is disconnected. A connected, silent input is zero.
   descriptors.push({ name: 'detector', minValue: -1, maxValue: 1, defaultValue: -1, automationRate: 'k-rate' })
-  return `(${register.toString()})(${glueKernel.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${glueKernel.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
 }

@@ -31,11 +31,11 @@ span-slider {
   z-index: 2;
 }
 .rail:has(span-slider) {
-  padding-top: 28px;
+  padding-top: 14px;
 }
 .rail:has(span-slider)::before,
 .rail:has(span-slider)::after {
-  top: calc(28px + var(--rail-height) / 2);
+  top: calc(14px + var(--rail-height) / 2);
   translate: 0 -50%;
 }
 :host(:has(span-slider)) button {

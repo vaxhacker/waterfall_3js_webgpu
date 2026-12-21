@@ -25,12 +25,13 @@
   --knob: 48px;
   --edge: clamp(6px, 1.44cqi, 13px);
   --gap: 5px;
-  --strip: calc(109px + var(--knob));
+  --strip: calc(100px + var(--knob));
   --machining: repeating-linear-gradient(0deg, #ccedff06 0 1px, #02080e0a 1px 2px);
   padding: 5px var(--edge) 9px;
   background:
-    var(--machining), radial-gradient(ellipse at 18% -6%, #6f9bf8a3, transparent 33%),
-    linear-gradient(118deg, #0b1b37, #173c7c 38%, #0b1f4b 63%, #172e52);
+    linear-gradient(90deg, #163c50 0%, #7ed5f9 22%, #89bdff 42%, #f7bc9d 70%, #fc9f76 89%, #7c384f) top / 100% 3px no-repeat,
+    var(--machining), radial-gradient(ellipse at 16% -16%, #6288a6aa, transparent 39%),
+    linear-gradient(113deg, #10232f, #1c3243 48%, #0e1a2b 80%);
   box-shadow:
     inset 0 0 0 1px #010512, inset 0 2px 1px #d2e4ffbe, inset 0 -4px 3px #030714,
     inset 0 0 0 4px #9cb6ff2e, inset 0 0 14px #070b1f9c;
@@ -88,53 +89,29 @@ flow-select { display: block; min-width: 0; }
 .undo:enabled:active { box-shadow: inset 0 1px 4px #060c15; }
 sky-screen {
   display: block;
+  background: #071725;
+  z-index: 4;
+  border-radius: 6px;
+  box-shadow: 0 2px 4px #030c15, 0 0 0 1px #82acc3a6;
   isolation: isolate;
 }
-.jump {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: #bfd0e0;
-  font: 650 10px/1.2 system-ui;
-  text-transform: uppercase;
-  letter-spacing: .12em;
-}
-.jump select {
-  background: linear-gradient(#263b56, #172a46);
-  color: #f4f9ff;
-  width: 169px;
-  padding: 3px 6px;
-  min-height: 27px;
-  box-shadow: inset 0 1px #ffffff30, 0 0 0 1px #030a16;
-  border-radius: 3px;
-  font: 600 12px/1.2 system-ui;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.jump select:hover { color: var(--gold); }
-.jump option { background: #101f35; color: #f4f9ff; }
-
-/* The viewport and its banks stay put. Only the bank contents scroll. */
-.rack {
-  position: relative;
-  margin-top: 6px;
-  height: calc(2 * var(--strip) + var(--gap));
-  overflow: auto;
-  overscroll-behavior: contain;
+.rack { overflow: visible; }
+.presets {
+  padding: 8px 12px;
+  margin-top: var(--gap);
+  background: #162737;
+  border: 1px solid #7895a657;
   border-radius: 5px;
-  background: #091322;
-  box-shadow: 0 -1px 1px #040b15ef, 0 1px 1px #abb6db8a, 0 0 0 2px #091626;
-  scrollbar-width: thin;
-  scrollbar-color: #8ba6c8 #0c1931;
-  overflow-anchor: none;
 }
+.presets preset-picker { max-width: 390px; display: block; margin-inline: auto; }
+section:has(preset-picker) h3 { margin-right: 246px; }
 .row {
   display: flex;
   gap: var(--gap);
   min-width: 0;
 }
 .row + .row { margin-top: var(--gap); }
-section, .presets {
+section {
   --ring: var(--ice);
   flex: var(--count, 1) 1 0;
   min-width: 0;
@@ -191,7 +168,7 @@ h3 span {
   text-transform: none;
   letter-spacing: 0;
 }
-.bank {
+.knobs {
   display: grid;
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
 }
@@ -229,27 +206,11 @@ button.pin {
   min-height: 24px;
   width: 23px;
 }
-.presets {
-  --count: 5;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 31px auto;
-  padding: 2px 10px 14px;
-  gap: 7px 14px;
-  background: var(--machining), linear-gradient(115deg, #283e57, #15243e);
-  align-items: center;
-}
-
-section:has(preset-picker) h3 { margin-right: 255px; }
-.presets h3 {
-  grid-column: 1 / -1;
-  padding: 0;
-}
 /* Fix the four-dial groups in place across power changes. When off,
  * the preset replaces the detail dials and the amount stays editable. */
 :is(.image, .air, .ice, .crystals) { flex: 1 1 0; }
 .air, .crystals { position: relative; }
-.air .bank { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.air .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 section preset-picker {
   position: absolute;
   top: 2px;
@@ -276,7 +237,7 @@ section[data-standby] preset-picker {
 @container (width < 780px) {
   .console { --knob: 45px; --edge: 7px; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .bank { grid-template-columns: repeat(min(var(--count), 6), minmax(0, 1fr)); }
+  .knobs { grid-template-columns: repeat(min(var(--count), 6), minmax(0, 1fr)); }
 }
 @container (width < 685px) {
   header {
@@ -285,18 +246,15 @@ section[data-standby] preset-picker {
   }
   .badge { max-width: 235px; }
   .selectors { grid-column: 1 / -1; grid-row: 2; }
-  .bank { grid-template-columns: repeat(min(var(--count), 5), minmax(0, 1fr)); }
+  .knobs { grid-template-columns: repeat(min(var(--count), 5), minmax(0, 1fr)); }
 }
 @container (width < 550px) {
-  .bank { grid-template-columns: repeat(min(var(--count), 4), minmax(0, 1fr)); }
-  .sun .bank, .stars .bank { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
-  .jump span { display: none; }
-  .jump select { width: 151px; }
+  .knobs { grid-template-columns: repeat(min(var(--count), 4), minmax(0, 1fr)); }
+  .sun .knobs, .stars .knobs { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
 }
 @container (width < 430px) {
   .console { --edge: 6px; --knob: 44px; }
-  .bank { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
-  .presets { padding: 7px; gap: 7px; }
+  .knobs { grid-template-columns: repeat(min(var(--count), 3), minmax(0, 1fr)); }
   section:has(preset-picker) h3 { margin-right: 0; }
   section:has(preset-picker) preset-picker {
     position: static;
@@ -305,7 +263,7 @@ section[data-standby] preset-picker {
     width: auto;
     transform: none;
   }
-  .air .bank, .ice .bank, .image .bank, .crystals .bank {
+  .air .knobs, .ice .knobs, .image .knobs, .crystals .knobs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -319,14 +277,9 @@ section[data-standby] preset-picker {
 }
 @container (width < 310px) {
   .selectors { grid-template-columns: minmax(0,1fr); }
-  .bank, .sun .bank, .stars .bank { grid-template-columns: repeat(min(var(--count), 2), minmax(0, 1fr)); }
-  .presets { grid-template-columns: minmax(0,1fr); }
-  .jump select { width: 138px; font-size: 11px; }
+  .knobs, .sun .knobs, .stars .knobs { grid-template-columns: repeat(min(var(--count), 2), minmax(0, 1fr)); }
   h3 { font-size: 10px; letter-spacing: .06em; }
 }
-@media (height < 765px) {
-  .rack { height: clamp(var(--strip), 100dvh - 410px, 2 * var(--strip) + var(--gap)); }
-}
 @media (forced-colors: active) {
-  section, .console, .undo, .jump select { border: 1px solid CanvasText; }
+  section, .console, .undo { border: 1px solid CanvasText; }
 }

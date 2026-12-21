@@ -1,4 +1,5 @@
 import type { audioNodes } from './audio-nodes'
+import { atAudioTime } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
@@ -138,11 +139,11 @@ function spaces(
     const old = current
     if (old) {
       set(old.level.gain, 0)
-      setTimeout(() => {
+      atAudioTime(ctx, ctx.currentTime + 0.23, () => {
         source.disconnect(old.convolver)
         old.convolver.disconnect()
         old.level.disconnect()
-      }, 230)
+      })
     }
     current = { convolver, level }
   }

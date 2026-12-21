@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       'settings',
       'macros',
       'macro-dials',
+      'material-edits',
       'macro-recipes',
       'macro-library',
       'macro-gestures',

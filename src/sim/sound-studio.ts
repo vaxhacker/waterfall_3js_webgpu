@@ -1,4 +1,5 @@
 import type { MixTiming } from './audio-timing'
+import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { createVoiceRack } from './voice-rack'
 import { playBreak } from './break-score'
@@ -316,7 +317,7 @@ export function createStudio(
   let timer: number | undefined
   function schedule(clock = ctx.currentTime) {
     const now = clock + 0.008
-    const horizon = now + 0.14
+    const horizon = now + scheduleAhead
     const s = design
     const tick = 15 / s.audioTempo
     soundscape?.schedule(s, now, horizon)

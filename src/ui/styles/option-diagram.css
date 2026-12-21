@@ -1,0 +1,34 @@
+.option-diagram { flex: none; display: block; color: var(--aqua, #95eaf4); pointer-events: none; }
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .illustrated, .illustrated::picker(select) { appearance: base-select; }
+  .illustrated::picker(select) {
+    background: var(--desk-field-bg, #0d1c24);
+    border: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+    color: var(--desk-field-ink, #f3fcff);
+    border-radius: var(--ui-radius, 6px);
+    padding: 3px;
+    box-shadow: 0 9px 28px #0009;
+    min-width: min(258px, 92vw);
+    max-width: 94vw;
+    max-height: min(325px, 68dvh);
+    overflow: auto;
+  }
+  .illustrated option {
+    padding: 6px 9px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 38px;
+    font: 500 13px/1.35 system-ui, sans-serif;
+    color: inherit;
+    background: none;
+  }
+  .illustrated option:checked { font-weight: 720; }
+  .illustrated option:checked,
+  .illustrated option:hover,
+  .illustrated option:focus-visible { background: color-mix(in srgb,currentColor 13%,transparent); }
+  .illustrated option::checkmark { display: none; }
+  .illustrated option:disabled { display: none; }
+  .illustrated .option-diagram { color: currentColor; }
+  .illustrated option:checked .option-diagram { color: var(--aqua); }
+}

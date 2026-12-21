@@ -40,7 +40,6 @@ const ice: Dial[] = [
 const crystals: Dial[] = [
   ['parhelion', 'Height'], ['haloRadius', 'Angle'], ['haloWidth', 'Width'], ['dispersion', 'Spectrum'],
 ]
-const bankHelp = 'Move to a group of controls without changing the sky. Tab enters that group.'
 const undoHint = 'Restore the settings from before your last sky adjustment or preset.'
 const skyHint = 'Sets the backdrop, light, picture and haze immediately, including the active star field or terminal. Keeps orbits, extra suns, ice optics and mappings.'
 
@@ -51,12 +50,10 @@ export class SkyboxStudio extends InstrumentPanel {
   static override properties = {
     watchSky: { attribute: false },
     live: { attribute: false },
-    bank: { state: true },
   }
   static override styles = [...super.styles, styles]
   declare watchSky?: SkyFeed
   declare live?: Settings
-  declare private bank?: string
   private undo: Edit | undefined
   private gesture?: { prior: Edit | undefined; edit?: Edit; layout?: Settings }
 
@@ -99,42 +96,6 @@ export class SkyboxStudio extends InstrumentPanel {
     this.requestUpdate()
   }
 
-  private get rack() {
-    return this.renderRoot.querySelector<HTMLElement>('.rack')
-  }
-  private goTo(id: string) {
-    const { rack } = this
-    if (!rack) return
-    const row = rack.querySelector<HTMLElement>(`#${id}`)
-    if (!row) return
-    this.bank = id
-    rack.scrollTop = row.offsetTop
-  }
-  private enter(event: KeyboardEvent) {
-    if (event.key !== 'Tab' || event.shiftKey) return
-    const current = (event.currentTarget as HTMLSelectElement).value
-    const first = this.rack?.querySelector(`#${current}`)?.querySelector('flow-slider,preset-picker')
-    const input = first?.shadowRoot?.querySelector<HTMLElement>('input,select')
-    if (!input) return
-    input.focus()
-    event.preventDefault()
-  }
-  private follow() {
-    const { rack } = this
-    if (!rack) return
-    const top = rack.scrollTop
-    const rows = [...rack.querySelectorAll<HTMLElement>('.row')]
-    const focus = rows.find(row => row.matches(':focus-within') && row.offsetTop + row.clientHeight > top &&
-      row.offsetTop < top + rack.clientHeight)
-    const current = rows.find(row => row.id === this.bank)
-    // At the scroll limit two full rows can share the work surface.
-    // Respect a deliberate jump to the last one while it is in view.
-    const end = top + rack.clientHeight >= rack.scrollHeight - 1
-    const active = focus || (end && current && current.offsetTop >= top ? current :
-      rows.findLast(row => row.offsetTop <= top + 4))
-    if (active) this.bank = active.id
-  }
-
   // Mount the detail dials from the authored state so an LFO crossing zero
   // cannot interrupt a pointer drag or throw keyboard focus out of the rack.
   private rows(): Row[] {
@@ -150,7 +111,7 @@ export class SkyboxStudio extends InstrumentPanel {
       if (visible.length) rows.push({ id, title, sections: visible })
     }
     const pan = active(panorama)
-    rows.push({id:'source',title:pan.length ? 'Panorama & digital' : 'Digital sky',
+    if (pan.length) rows.push({id:'source',title:pan.length ? 'Panorama & digital' : 'Digital sky',
       sections: pan.length ? [{id:'pan',title:pan.length===2 ? 'Cloud drift' : 'Panorama', dials:pan}] : []})
     const chart = active(galaxy)
     const grade = active(picture)
@@ -198,14 +159,13 @@ export class SkyboxStudio extends InstrumentPanel {
         hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>` : nothing}
       ${ice ? html`<preset-picker instant compact subject="Ice" .settings=${this.settings} .recipes=${icePrograms}
         hint="Set sundogs, halo rings and pillar for all suns."></preset-picker>` : nothing}
-      <div class="bank">
+      <div class="knobs">
         ${repeat(group.dials, ([key]) => key, dial => this.knob(dial))}
       </div>
     </section>`
   }
   private programs() {
     return html`<div class="presets">
-      <h3>Digital sky</h3>
       <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .recipes=${codeRecipes}
         .base=${terminal.defaults} hint="Choose a digital backdrop and set the terminal controls."></preset-picker>
     </div>`
@@ -213,7 +173,6 @@ export class SkyboxStudio extends InstrumentPanel {
   protected override render() {
     const s = this.live ?? this.settings
     const rows = this.rows()
-    const current = rows.find(row => row.id === this.bank)?.id ?? 'source'
     return html`<div class="console" @pointerdown=${this.start} @pointerup=${this.finish}
       @pointercancel=${this.finish} @lostpointercapture=${this.finish} @tune=${this.remember}>
       <header>
@@ -227,18 +186,13 @@ export class SkyboxStudio extends InstrumentPanel {
         </button>
       </header>
       <sky-screen .settings=${this.settings} .live=${s} .watchSky=${this.watchSky} .running=${this.running}>
-        <label class="jump"><span>Bank</span>
-          <select aria-label="Control bank" data-tip=${bankHelp} aria-description=${bankHelp}
-            @keydown=${this.enter} @change=${(e: Event) => this.goTo((e.target as HTMLSelectElement).value)}>
-            ${repeat(rows, row => row.id, row => html`<option value=${row.id} .selected=${row.id === current}>${row.title}</option>`)}
-          </select>
-        </label>
       </sky-screen>
-      <div class="rack" @focusin=${this.follow} @scroll=${this.follow}>
+      <div class="rack">
         ${repeat(rows, row => row.id, row => html`<div class="row" id=${row.id}>
           ${repeat(row.sections, section => section.id, section => this.section(section))}
-          ${row.id === 'source' ? this.programs() : nothing}
+
         </div>`)}
+        ${this.programs()}
       </div>
     </div>`
   }

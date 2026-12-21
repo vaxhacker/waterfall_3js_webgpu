@@ -86,7 +86,7 @@ export const paintStudies = [
   },
   {
     name: 'Smooth',
-    description: 'Remove indexing and cycling. Keep the current colors, Palette mix, zones and mask.',
+    description: 'Remove indexing and cycling. Keep the current colors, Palette mix and material edits.',
     patch: inkDefaults,
   },
 ] as const

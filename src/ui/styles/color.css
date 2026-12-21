@@ -1,104 +1,15 @@
-:host {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 7px;
-  min-width: 0;
-  line-height: 1.25;
-}
-button,
-select,
-input {
-  border-radius: 7px;
-  border: var(--ui-stroke);
-  background: #ffffff0a;
-  font-size: var(--ui-detail);
-  min-height: 32px;
-  padding: 4px 8px;
-  min-width: 0;
-  gap: 6px;
-}
-button:hover,
-select:hover {
-  border-color: var(--aqua);
-}
 .targets {
-  display: grid;
-  align-items: center;
-  gap: 8px;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr);
-}
-.targets select {
-  max-width: 100%;
-}
-.palette, .actions, .tint-level {
   display: flex;
   align-items: center;
   gap: 7px;
 }
-.tint-level flow-slider {
-  flex: 1;
-  min-width: 0;
-}
-input {
-  color: var(--desk-field-ink, #f4fbfc);
-  background: var(--desk-field-bg, #ffffff0a);
-}
-.explain {
-  min-height: 1.4em;
-  line-height: 1.4;
-}
-.palette {
-  justify-content: space-between;
-  font-size: var(--ui-detail);
-}
-select {
-  min-height: 28px;
-  padding: 2px 3px;
-  max-width: 58%;
-}
-option {
-  background: hsl(var(--tint) 10%);
-  color: white;
-}
-.swatches {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
-}
-.swatches button {
-  min-height: 34px;
-  background: var(--swatch);
-  border-radius: 4px;
-}
-.swatches button:hover {
-  outline: 1px solid white;
-  outline-offset: 1px;
-}
-.sliders {
-  display: grid;
-  gap: 7px;
-}
-.actions button {
-  flex: auto;
-  padding: 4px 5px;
-}
-.actions button:last-child {
-  color: var(--aqua);
-}
-.help {
-  font-size: 11px;
-  color: var(--ui-muted);
-}
-[role='status'] {
-  color: var(--aqua);
-  font-size: var(--ui-detail);
-}
-@container (width > 635px) {
-  .sliders { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; }
-}
-@container (max-width: 532px) {
-  .targets { grid-template-columns: auto minmax(0,1fr); }
-  .tint-level, .actions { flex-wrap: wrap; }
-  .tint-level flow-slider { flex-basis: 100%; }
-  .targets slot { grid-column: 1 / -1; display: block; }
+.targets label { font-weight: 600; }
+.targets select { flex: 1; font-size: var(--ui-label); }
+@container (width < 380px) {
+  .targets {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .targets select { grid-column: span 2; }
+  .targets slot { grid-column: span 2; }
 }

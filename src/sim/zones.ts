@@ -34,7 +34,7 @@ const master = defineDials({
     100,
     0.1,
     '%',
-    'Blend all Color adjustments with the original material. Tints and film effects keep their own strength.',
+    'Blend the shared Color EQ, Palette and Tone. Material corrections and Tints keep their own strength.',
   ],
   eqMix: [
     100,
@@ -88,7 +88,7 @@ const master = defineDials({
     100,
     0.1,
     '%',
-    'Map materials through two to five color stops after the EQ. Each zone has its own palette send.',
+    'Map the scene through two to five color stops after the EQ, before individual material colors.',
   ],
   paletteContrast: [
     1,
@@ -286,6 +286,14 @@ const bandDials = {
   ],
 } as const satisfies Record<string, Dial>
 const zoneDials = {
+  Crayon: [
+    0, 'Crayon strength', 0, 100, 0.1, '%',
+    'Blend crayon color into just this material. Zero restores the uncolored surface while keeping the chosen color.',
+  ],
+  CrayonHue: [195, 'Crayon hue', 0, 360, 0.1, '°', 'Rotate the crayon color around the wheel.'],
+  CrayonSaturation: [86, 'Crayon saturation', 0, 100, 0.1, '%', 'Move the crayon from neutral gray to full color.'],
+  CrayonLightness: [54, 'Crayon lightness', 0, 100, 0.1, '%', 'Choose a dark or pale crayon while keeping surface shading.'],
+  // These three controls are only read from older scenes.
   Blend: [
     100,
     'Blend',
@@ -330,7 +338,7 @@ const zoneDials = {
     3,
     0.01,
     'EV',
-    'Adjust the exposure of this material in stops before applying the palette.',
+    'Adjust exposure on this material after coloring it. One stop doubles the light.',
   ],
 } as const satisfies Record<string, Dial>
 const stopDials = {
@@ -398,7 +406,7 @@ for (const id of stops) {
 const rotary = defineDials(dials)
 export const gradeSwitches = {
   ...inkSwitches,
-  gradeBypass: 'Bypass Color',
+  gradeBypass: 'Bypass shared grade',
   gradeInvert: 'Invert color mask',
   paletteReverse: 'Reverse palette',
   palette2Omit: 'Omit stop 2',
@@ -437,9 +445,9 @@ export const gradeAdvice = {
       [`eq${id}Solo`, 'Apply corrections from the soloed bands only. Bypass takes precedence.'],
     ]),
   ) as Record<`eq${Band}${'Bypass' | 'Solo'}`, string>),
-  gradeBypass: 'Disable the Color window’s adjustments without changing any values or routes.',
+  gradeBypass: 'Bypass Color EQ, Palette and Tone. Material corrections and Tints stay on.',
   gradeInvert: 'Grade the area outside the combined height, moisture and speed ranges.',
-  paletteAxis: 'Choose what drives the palette. Height, wetness and speed use the ranges in Mask.',
+  paletteAxis: 'Choose the palette input. Height runs from −8 to 24 m, wetness from dry to saturated, and speed from 0 to 30 m/s.',
   paletteReverse: 'Read the stops from the other end without renumbering them.',
   palette2Omit: 'Take stop 2 out of the gradient without losing its color or position.',
   palette3Omit: 'Take stop 3 out of the gradient without losing its color or position.',
@@ -553,24 +561,31 @@ export function gradeUniforms(s: GradeSettings, preview?: GradePreview) {
     tone[i + 3] = amount * brightness
   }
   const drive: number[] = []
+  const pigment: number[] = []
+  const rgb = new Color()
+  const shared = !preview && !s.gradeBypass && s.gradeMix > 0
+  const sendEq = mode || (shared && (used || s.neutralTint || s.neutralBrightness))
   const zone: number[] = []
   let active = false
   for (const id of zones) {
     const blend = s[`zone${id}Blend`] / 100
-    const eq = (s[`zone${id}Eq`] * s.eqMix) / 10000
-    const palette = (s[`zone${id}Palette`] * s.paletteAmount) / 10000
+    const eq = sendEq ? (s[`zone${id}Eq`] * s.eqMix) / 10000 : 0
+    const palette = (shared || mode) ? (s[`zone${id}Palette`] * s.paletteAmount) / 10000 : 0
     const hue = s[`zone${id}Shift`] / 360
     const saturation = s[`zone${id}Saturation`] / 100
     const exposure = s[`zone${id}Brightness`]
-    const enabled = !!(
-      blend &&
-      (palette || hue || saturation || exposure || (eq && (used || s.neutralTint || s.neutralBrightness)))
-    )
+    const pressure = s[`zone${id}Crayon`] / 100
+    if (pressure) {
+      rgb.setHSL(s[`zone${id}CrayonHue`] / 360, s[`zone${id}CrayonSaturation`] / 100,
+        s[`zone${id}CrayonLightness`] / 100, SRGBColorSpace)
+      pigment.push(rgb.r, rgb.g, rgb.b, pressure)
+    } else pigment.push(0, 0, 0, 0)
+    const enabled = !!(pressure || hue || saturation || exposure ||
+      (blend && (palette || eq)))
     active ||= enabled
     drive.push(blend, eq, palette, +enabled)
     zone.push(hue, saturation, 0, exposure)
   }
-  const rgb = new Color()
   const palette: number[] = []
   const activeStops = sortedStops(s)
   // Repeat the last stop to fill the fixed five-vec4 shader block.
@@ -585,7 +600,7 @@ export function gradeUniforms(s: GradeSettings, preview?: GradePreview) {
     Math.max(fade, 0.00001),
     0,
   ]
-  const apply = mode > 0 || (active && s.gradeMix > 0 && !s.gradeBypass && !preview)
+  const apply = mode > 0 || active
   return [
     +apply,
     s.gradeMix / 100,
@@ -610,6 +625,7 @@ export function gradeUniforms(s: GradeSettings, preview?: GradePreview) {
     ...tone,
     ...drive,
     ...zone,
+    ...pigment,
     ...palette,
   ]
 }

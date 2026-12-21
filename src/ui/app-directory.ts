@@ -9,7 +9,7 @@ const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget']
 const entries = {
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
-  color:['kolors color colors colour grading palette tints hue eq materials tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
+  color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
   designer: [
     'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',

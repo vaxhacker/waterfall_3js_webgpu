@@ -311,16 +311,6 @@ select {
     padding-inline: 5px;
   }
 }
-.sample-tools {
-  margin-top: 6px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-bottom: 9px;
-}
-.sample-tools button { background: transparent; min-height: 27px; }
-.sample-tools output { overflow-wrap: anywhere; user-select: text; }
 material-edit {
   padding-block: 9px;
   margin-bottom: 10px;

@@ -136,6 +136,13 @@ export async function checkSynth(page) {
   const choice = name => panel.getByRole('combobox', { name, exact: true })
   const preset = choice('Synth preset'), pattern = choice('Synth pattern')
   const cursor = panel.locator('.cursor'), status = panel.locator('.status')
+  const lamps = panel.locator('.lamps span')
+  const checkLamps = async () => {
+    const lit = await lamps.evaluateAll(items => items.flatMap((item, i) => item.hasAttribute('data-note') ? [i] : []))
+    const bass = await panel.locator('.roll .low rect').evaluateAll(items =>
+      items.map(item => Math.floor(item.x.baseVal.value / 20)))
+    assert.deepEqual(lit, bass)
+  }
   const write = patch => panel.evaluate((el, patch) => { el.settings = { ...el.settings, ...patch } }, patch)
   const edit = async (label, value, key = 'Enter') => {
     await button(`Edit value · ${label}`).click()
@@ -148,6 +155,9 @@ export async function checkSynth(page) {
     assert.equal(await panel.getByRole('combobox').count(), 2)
     assert.equal(await panel.evaluate(el => el.writes.length), 0)
     assert.match(await status.innerText(), /off or paused/)
+    assert.equal(await lamps.count(), 32)
+    assert.equal(await panel.locator('.shell[data-acid]').count(), 0)
+    await checkLamps()
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Synth level/)
     assert.match(await panel.locator('.instruction').innerText(), /Choose an Acid pattern/)
@@ -169,6 +179,8 @@ export async function checkSynth(page) {
     assert.equal(await preset.inputValue(), '')
     await panel.getByRole('img', { name: /Slate dub/ }).waitFor()
     await pattern.selectOption({ index: 21 })
+    assert.equal(await panel.locator('.shell[data-acid]').count(), 1)
+    await checkLamps()
     const keys = () => panel.locator('.roll .high').innerHTML()
     const upper = await keys()
     await edit('Synth level', 31)
@@ -187,6 +199,7 @@ export async function checkSynth(page) {
     assert.equal(await panel.locator('.roll .slide').count(), 8)
     await dial('Rests').press('End')
     assert.equal(await panel.locator('.roll .low rect').count(), 16)
+    await checkLamps()
     assert.equal(await keys(), upper)
     const plot = await dial('Filter peak').boundingBox()
     const cx = plot.x + plot.width / 2, cy = plot.y + plot.height / 2
@@ -244,7 +257,7 @@ export async function checkSynth(page) {
     const issues = await panel.evaluate(async el => {
       const list = []
       const reads = el.reads
-      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.rack,.bank,flow-slider,preset-picker,.device-choice')
+      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,flow-slider,preset-picker,.device-choice')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 850, 820, 750, 650, 615, 530, 430, 390, 330, 270, 245]) {

@@ -4,6 +4,8 @@ import type {ChannelId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import { playbackContext, playbackStats } from './audio-playback'
+import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
@@ -20,7 +22,7 @@ export class FallsAudio {
   constructor(private readonly sample?: Listen, private readonly key?: KeyReader, private readonly edge?: EdgeReader) {}
   private revision = 0
   private starting = false
-  private retire: number | undefined
+  private cancelRetire: (() => void) | undefined
   enabled = false
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
     if (this.starting) return 'starting'
@@ -52,10 +54,13 @@ export class FallsAudio {
   get timing() {
     if (!this.enabled || !this.studio) return undefined
     const { ctx, timing } = this.studio
+    const stats = playbackStats(ctx)
     return {
       rate: ctx.sampleRate,
       base: ctx.baseLatency,
       output: ctx.outputLatency,
+      underruns: stats?.underrunEvents,
+      underrunDuration: stats?.underrunDuration,
       worklets: !!ctx.audioWorklet,
       sources: timing.sources,
       returns: timing.returns,
@@ -94,13 +99,14 @@ export class FallsAudio {
 
   async resume() {
     const token = ++this.revision
-    clearTimeout(this.retire)
+    this.cancelRetire?.()
+    this.cancelRetire = undefined
     if (this.studio?.ctx.state === 'closed') {
       this.studio.close()
       this.studio = undefined
     }
     if (!this.studio) {
-      const ctx = new AudioContext()
+      const ctx = playbackContext()
       try {
         this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge)
       } catch (error) {
@@ -123,10 +129,14 @@ export class FallsAudio {
     this.enabled = this.starting = false
     this.studio?.cancelTransition()
     this.studio?.silence()
-    clearTimeout(this.retire)
-    // Keep capture connected but release voices and room history once the
-    // short mute ramp has finished. A quick unmute cancels retirement.
-    if (this.studio) this.retire = window.setTimeout(() => this.studio?.retire(), 200)
+    this.cancelRetire?.()
+    // Let the mute ramp finish even if the device clock stalls. Keep
+    // capture attached. A quick unmute cancels this retirement.
+    const studio = this.studio
+    if (studio) this.cancelRetire = atAudioTime(studio.ctx, studio.ctx.currentTime + 0.2, () => {
+      this.cancelRetire = undefined
+      studio.retire()
+    })
   }
 
   transition(from: Settings, frame: SlideFrame) {
@@ -176,7 +186,8 @@ export class FallsAudio {
 
   close() {
     this.revision++
-    clearTimeout(this.retire)
+    this.cancelRetire?.()
+    this.cancelRetire = undefined
     this.studio?.close()
     if (this.studio && this.studio.ctx.state !== 'closed') void this.studio.ctx.close()
     this.studio = undefined

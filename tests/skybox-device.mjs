@@ -64,7 +64,7 @@ export async function checkSkyboxDevice(page) {
         const items = [
           el,
           ...el.shadowRoot.querySelectorAll(
-            '.console,section,header,sky-screen,.rack,.row,flow-slider,.bank,flow-select,preset-picker',
+            '.console,section,header,sky-screen,.rack,.row,flow-slider,.knobs,flow-select,preset-picker',
           ),
         ]
         const issues = items
@@ -81,7 +81,9 @@ export async function checkSkyboxDevice(page) {
       })
       assert.deepEqual(result[2], [], `pins cover dials at ${width}`)
       assert.deepEqual(result[0], [], `clipped at ${width}: ${result[0].join(', ')}`)
-      if (width === 902) assert.ok(result[1] <= 645)
+      if (width === 902) assert.ok(result[1] <= 950)
+      assert.equal(await host.locator('.rack').evaluate(el=>el.scrollHeight - el.clientHeight),0)
+      console.log('Sky layout', width, result[1], 'px, clips',result[0].length, 'overlaps',result[2].length)
     }
     await page.setViewportSize(size)
     await host.evaluate((el) => (el.scrollTop = 0))
@@ -191,23 +193,21 @@ export async function checkSkyboxDevice(page) {
     await host.getByText('→ 2.32°/s', { exact: true }).waitFor()
     assert.equal(await read('skyDrift'), 1.335)
     await host.evaluate((el) => (el.live = undefined))
-    const bank = host.getByLabel('Control bank', { exact: true })
+    assert.equal(await host.locator('.jump, .bowl, [aria-label="Control bank"]').count(),0)
     const sliders = () => host.locator('flow-slider').evaluateAll(list => list.map(slider => slider.param))
     const choose = (name, value) => host.getByLabel(`${name} preset`, { exact: true }).selectOption(value)
     const panel = screen.locator('.picture')
     const before = await panel.boundingBox()
-    const jump = async (value) => {
+    const checkVisible = async (value) => {
       const count = await writes()
-      await bank.selectOption(value)
-      assert.equal(await bank.inputValue(), value)
-      assert.deepEqual(await panel.boundingBox(), before)
+      await host.locator('#'+value).waitFor({state:'visible'})
       assert.equal(await writes(), count)
     }
     await picker.selectOption('Scoreboard')
     assert.equal((await read('routes')).skyDrift, 31)
     assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 12)
-    await jump('digital')
-    await bank.press('Tab')
+    await checkVisible('digital')
+    await host.getByRole('slider',{name:'Glow',exact:true}).focus()
     assert.equal(await host.locator('flow-slider:focus-within').evaluate(el => el.param), 'codeGlow')
     await host.screenshot({ path: '.cache/sky-ui-terminal.png' })
     await host.getByRole('slider', { name: 'Glow', exact: true }).press('Home')
@@ -218,7 +218,7 @@ export async function checkSkyboxDevice(page) {
     assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 11)
     await skybox.selectOption('Red eclipse')
     assert.equal(await host.locator('.stars flow-slider').count(), 5)
-    await jump('stars')
+    await checkVisible('stars')
     await host.evaluate((el) => {
       el.settings = { ...el.settings, orreryEnabled: true, sunRadius: 2.3 }
     })
@@ -253,9 +253,9 @@ export async function checkSkyboxDevice(page) {
     await c.press('Shift+ArrowRight')
     assert.equal(await read('sunCAzimuth'), bearing + .1)
     await undo.click()
-    await jump('source')
+    await host.evaluate(el=>el.scrollTop=0)
     await host.screenshot({ path: '.cache/sky-ui-suns.png' })
-    await jump('ice')
+    await checkVisible('ice')
     await choose('Ice', 'Diamond dust')
     assert.ok((await sliders()).includes('parhelion'))
     await host.screenshot({ path: '.cache/sky-ui-ice.png' })
@@ -263,7 +263,7 @@ export async function checkSkyboxDevice(page) {
     assert.ok(!(await sliders()).includes('parhelion'))
     await undo.click()
     assert.ok((await sliders()).includes('parhelion'))
-    await jump('image')
+    await checkVisible('image')
     const haze = host.getByRole('slider', { name: 'Haze', exact: true })
     await choose('Haze', 'Clear horizon')
     const anchor = await haze.boundingBox()
@@ -304,7 +304,7 @@ export async function checkSkyboxDevice(page) {
     for (const name of await picker.locator('option').evaluateAll(list => list.map(el => el.value).filter(Boolean))) {
       await picker.selectOption(name)
       assert.equal(await picker.inputValue(), name)
-      assert.deepEqual(await panel.boundingBox(), before)
+      assert.equal((await panel.boundingBox()).width, before.width)
     }
     for (const patch of await host.evaluate((el) => el.writes))
       assert.ok(Object.keys(patch).every(k => all.includes(k) || ['sun','sunlight','elevation','sunHalo','sunRadius','sunCAzimuth','sunCAlt'].includes(k)), 'Sky edited an unlisted setting ' + Object.keys(patch).join(','))

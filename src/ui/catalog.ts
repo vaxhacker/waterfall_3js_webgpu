@@ -1,3 +1,4 @@
+import { legacyColorKey } from '../sim/material-edits'
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
 import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
@@ -181,11 +182,11 @@ const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
-  if (key.startsWith('zone')) return 'color zone material'
+  if (key.startsWith('zone')) return 'color zone material' + (key.includes('Crayon') ? ' wax k0lors kolors' : '')
   if (key.startsWith('palette') && key in inkDefaults) return 'color palette cycling rotate deluxe paint indexed inks dither'
   if (key.startsWith('palette')) return 'color palette ramp gradient'
   if (key.startsWith('neutral')) return 'color eq neutral gray grey'
-  return key === 'gradeMix' || key === 'gradeBypass' ? 'color master grade' : 'color mask'
+  return 'color master grade'
 }
 const synonyms: Partial<Record<Field, string>> = {
   sun: 'sky sunlight azimuth lens flare spray rainbows sun azimuth',
@@ -291,7 +292,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],
   gradeMix: ['color', 'colour', 'color grading'],
   toneMix: ['tone', 'tone curve', 'print curve', 'curves', 'color tone'],
-  gradeFloor: ['mask', 'color mask', 'colour mask'],
+  zoneSheetCrayon: ['k0lors', 'kolors', 'wax', 'crayons', 'crayon', 'waterfall color', 'waterfall colour'],
   paletteAmount: ['palette', 'color palette', 'colour palette'],
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],
@@ -301,7 +302,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   dyeEnabled: ['dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
-const index = fields.map((key) => {
+const index = fields.filter(key => !legacyColorKey(key)).map((key) => {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
@@ -347,7 +348,7 @@ const storageKey = 'cascade.pins.v1'
 export function readPins(): Field[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key)))]
+    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key) && !legacyColorKey(key)))]
   } catch {
     // Storage can be unavailable in private windows and local files.
   }

@@ -76,6 +76,15 @@ test('instrument editors never create sound, new voices enter their own strip an
   assert.equal(history.filter(([ev]) => ev === 'created').length, 2)
   ctx.currentTime = 1.01
   rack.update(mute, 4)
+  // More than half a second elapsed before this edit reached the rack.
+  // The sounding voice must receive the edit and finish its release.
+  assert.deepEqual(history.at(-1), ['update', 0, 4])
+  assert.equal(rack.read('Steel').time, 1.01)
+  ctx.currentTime = 1.509
+  rack.update(mute, 4)
+  assert.equal(rack.read('Steel').time, 1.509)
+  ctx.currentTime = 1.511
+  rack.update(mute, 4)
   assert.equal(history.filter(([ev]) => ev === 'close').length, 2)
   assert.equal(rack.read('Steel'), undefined)
 })

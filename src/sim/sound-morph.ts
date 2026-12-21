@@ -1,4 +1,4 @@
-import { immediate, mixTiming } from './audio-timing'
+import { atAudioTime, immediate, mixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, insertKeys, isInsert, type ChannelId } from './insert-design'
@@ -156,11 +156,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private readonly voices: [Deck | undefined, Deck | undefined] = [undefined, undefined]
   private active: 0 | 1 = 0
   private releaseAt = 0
+  private cancelRelease: (() => void) | undefined
   private passage: Passage | undefined
   private master: ReturnType<typeof peakReader> | undefined
   private quiet = true
   private route = masterRoute(masterEffects)
-  private idle: number | undefined
+  private idle: (() => void) | undefined
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
   private listening: { id: Bus } | undefined
@@ -279,10 +280,21 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   schedule(time: number) {
     if (!this.quiet) for (const voice of this.voices) voice?.schedule(time)
   }
+  private release() {
+    this.cancelRelease?.()
+    this.cancelRelease = undefined
+    this.voices[this.other]?.close()
+    this.voices[this.other] = undefined
+    this.releaseAt = 0
+  }
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other
     this.fade.move(this.active, seconds)
     this.releaseAt = this.ctx.currentTime + seconds + 0.012
+    // A slow or hidden scene may stop drawing after the crossfade.
+    // Stop scheduling its silent deck as soon as the audio ramp ends.
+    this.cancelRelease?.()
+    this.cancelRelease = atAudioTime(this.ctx, this.releaseAt, () => this.release())
     this.passage = undefined
   }
   cancelTransition() {
@@ -337,7 +349,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     impact?: HammerBlow,
   ) {
     if (this.idle !== undefined) {
-      clearTimeout(this.idle)
+      this.idle()
       this.idle = undefined
     }
     this.quiet = false
@@ -360,9 +372,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const p = this.passage
     if (this.releaseAt > 0) {
       if (this.ctx.currentTime >= this.releaseAt) {
-        this.voices[this.other]?.close()
-        this.voices[this.other] = undefined
-        this.releaseAt = 0
+        this.release()
       } else if (p) {
         this.view.refresh()
         return // Coalesce rapid skips until the quieter port is free.
@@ -421,11 +431,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.master.unwatch()
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
-      this.idle = window.setTimeout(() => {
+      this.idle = atAudioTime(this.ctx, this.ctx.currentTime + 0.18, () => {
         this.fade.master.silence()
         this.fade.limiter.retire()
         this.idle = undefined
-      }, 180)
+      })
     }
   }
   retire() {
@@ -433,7 +443,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
     this.eqSolo = undefined
     this.endMonitor()
-    clearTimeout(this.idle)
+    this.cancelRelease?.()
+    this.cancelRelease = undefined
+    this.idle?.()
     this.idle = undefined
     this.fade.master.silence()
     this.fade.limiter.retire()

@@ -1,3 +1,5 @@
+import { optionDiagram } from './option-diagram'
+import diagramStyles from './styles/option-diagram.css'
 import { html, LitElement, nothing } from 'lit'
 import type { RackEffect } from '../sim/effect-chains'
 import { emit } from './events'
@@ -13,7 +15,7 @@ export const effectNames: Record<RackEffect, string> = {
 
 class RackAdd extends LitElement {
   static override properties = { effects: { attribute: false }, channel: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, diagramStyles, styles]
   declare effects: readonly RackEffect[]
   declare channel: string
   private choose(event: Event) {
@@ -24,9 +26,9 @@ class RackAdd extends LitElement {
   }
   protected override render() {
     if (!this.effects.length) return nothing
-    return html`<select aria-label=${'Add effect to ' + this.channel} @change=${this.choose}>
+    return html`<select class="illustrated" aria-label=${'Add effect to ' + this.channel} @change=${this.choose}>
       <option value="" disabled selected>＋ Add effect</option>
-      ${this.effects.map((key) => html`<option value=${key}>${effectNames[key]}</option>`)}
+      ${this.effects.map((key) => html`<option value=${key}>${optionDiagram(key,true)}${effectNames[key]}</option>`)}
     </select>`
   }
 }
