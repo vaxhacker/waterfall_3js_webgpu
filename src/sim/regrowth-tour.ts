@@ -920,6 +920,8 @@ export const regrowthCues: ReelCue[] = [
     irisY: 59,
     irisEdge: 10,
     shot: { ...wide, push: -12, yaw: 16, tilt: -3 },
+    // The falls blur into bright flecks behind the pads. Hold them down a little.
+    patch: { exposure: -0.7 },
   },
   // Cut on the flock. The hold gives its last beat to the cut's release.
   {
@@ -942,6 +944,8 @@ export const regrowthCues: ReelCue[] = [
       framePitch: 60,
       frameYaw: -8,
       frameRadius: 16,
+      // White water fills this view, so it is exposed for the water.
+      exposure: -1.05,
       frameY: 1.4,
       frameZ: 1.2,
       fov: 32,
