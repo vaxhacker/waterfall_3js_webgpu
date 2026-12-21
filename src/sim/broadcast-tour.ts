@@ -743,11 +743,13 @@ export const broadcastCues: ReelCue[] = [
     hold: 18,
     in: 1,
     out: 1,
-    matchFrom: 0,
-    matchTo: 0,
-    matchY: 66,
+    // Meet at the lip without zooming. Longer travel drags the rain and the
+    // halftone across the frame fast enough to flicker.
+    matchFrom: 1,
+    matchTo: 1,
+    matchY: 40,
     matchStrength: 90,
-    matchZoom: 80,
+    matchZoom: 0,
     matchBlend: 12,
     shot: { target: 'View', strength: 0, across: 0, push: 16, yaw: -10, tilt: -3, ease: 80, start: 10, finish: 100 },
   },
