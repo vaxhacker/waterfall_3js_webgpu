@@ -14,7 +14,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **APOLLO.** Add a separate, opt-in Apollo 8 Genesis recording and index the six cues without changing Apollo 11 rotation or existing sound settings.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 26 · in review
+## Preview 26 · published
 
 [Panel-by-panel review, timings and captures](../reviews/FACEPLATES-26.md)
 
@@ -23,7 +23,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Window rendering.** Measure both stack orders with an active effect. Isolate repainting meters, release covered readers and bound the shared blur. Check the 64-tap result against the full pass at 12 window positions and formats.
 - [x] **Desktop themes.** Review Windows controls, restore text contrast and add DOS ASCII. Check all 45 themes in wide and narrow layouts.
 - [x] **Console and Apps.** Check the 56 app faces, effects and returns for suitable waterfall art. Add a woodcut in Walker House and handwritten tape labels on the Mixer. Draw each field recording from its own waveform in the menu.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 53645ed](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/53645ed) on [Pages 25f7fc3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/25f7fc3). The public URL served Preview 26, build `75d782e0d96f7916`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 25 · published
 
