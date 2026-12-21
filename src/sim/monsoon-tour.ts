@@ -166,7 +166,7 @@ export const scenes: ReelScene[] = [
       tintWaterHue: 212, tintWaterSaturation: 30, tintWaterLightness: 26, tintWaterAmount: 86, clearWater: 0.4,
       // The mist that carries the bow stands behind the arch, so the light
       // rises out of the stone. The outer bow is fainter and runs backwards.
-      bowGain: 1.6, bowChroma: 1.6, bowWidth: 0.4, bowSaturation: 1.7, bowEcho: 0.5, bowEchoWidth: 1, bowDark: 0.9, bowRadius: 0.95,
+      bowGain: 1.6, bowChroma: 1.6, bowWidth: 0.4, bowSaturation: 1.7, bowEcho: 0.28, bowEchoWidth: 1, bowDark: 0.9, bowRadius: 0.95,
       bowRain: 0, bowVeil: 2, bowZ: -14, bowDepth: 8, bowSpan: 60, bowHeight: 35, bowLift: 10, bowPatch: 0.05,
       // As the rain thins the sun comes through, and the choir opens with the bow.
       shapeA: 'Sine', syncA: true, divisionA: 32, phaseA: 300, depthA: 100,
@@ -271,7 +271,8 @@ export const cues: ReelCue[] = [
     scene: 'The Field Leans In', hold: 11, mode: 'Cut', out: 1.5, in: 1.5, cutZoom: 0, cutFlash: 68, cutRelease: 1,
     shot: { target: 'Impact', strength: 26, across: 0, push: 18, yaw: 8, tilt: 2, ease: 70, start: 0, finish: 100 },
     patch: {
-      stormHold: 18, stormPhase: 25, divisionA: 32, phaseA: 330, phaseB: 330, rain: 100,
+      stormHold: 18, stormPhase: 25, rain: 100,
+      syncA: false, rateA: 0.02, phaseA: 10, syncB: false, rateB: 0.02, phaseB: 10,
       frameX: 0, frameY: 3.4, frameZ: -1, frameRadius: 9, frameYaw: -24, framePitch: -10, fov: 64,
       audioBeat: 46, audioMixDrumsDry: 2, audioBreakPattern: 4, audioBreakRate: 0.65, audioBreakDecay: 1.7, audioBreaks: 12,
     },
