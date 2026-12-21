@@ -22,7 +22,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Caldera.** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
 - [ ] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
 
-## Preview 28 · in review
+## Preview 28 · published
 
 - [x] **HEADWORKS response.** Editing the hydraulics engages the model in the same gesture. The new divider splits the feed. The sluice stores water for a surge. Checked all 221 positions and rendered five [comparisons](../reviews/PLAY-28.md#split-the-water). Keep the waterfall visible with the app open.
 - [x] **Tour Editor.** Bring in the look of an Atari ST and Amiga arranger. Give Camera move stable space, choose scenes with the shared library, play from a click on the ruler, and pause or resume in place. Check transitions, keyboard, pointer cancellation and focus on return.
@@ -35,7 +35,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **SunO))).** Put sunlight and optical effects together. Keep celestial positions and time in Orrery, the backdrop in SKYYB0X1000 and lamps in Beamz. Measure the Orrery selector and compass through body and mode changes.
 - [x] **∞.** Move the starting slice directly on the waveform. Expose it to modulation and keep the two breaks, speed keys and swing. Use an original ambient sleeve treatment and a gentler sound option.
 
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 1e6ea95](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1e6ea95) on [Pages bbe5c2c](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bbe5c2c). The public URL served Preview 28, build `c203b126e0e30549`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 27 · published
 
