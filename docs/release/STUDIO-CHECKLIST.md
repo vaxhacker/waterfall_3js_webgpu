@@ -4,7 +4,7 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 17 · release checks
+## Preview 17 · published
 
 - [x] Complete the [459-scene review](../reviews/CATALOG-14.md). Compare the [final three groups](../reviews/PREVIEW-17.md), line up both breaks in ∞, and retest level changes around Plum Receiver.
 - [x] Show [EQ](../audio/EQ.md) on demand. Test a clean rack, explicit insert and removal, legacy gain and existing modulation on all 24 strips.
@@ -14,7 +14,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Compare two playback buffers under graphics load. Verify Chrome follows the [requested buffer policy](../reviews/PLAYBACK-17.md) for reported counts of two and eight logical CPUs.
 - [x] Playback continued through 16 recoveries in 955.5 seconds. No silent PCM run. Chrome reported 720 ms missed output while other tests ran on this machine.
 - [x] TypeScript, project lint, catalog and build passed. Node passed 502, 443 and 87 tests across three groups. Two GPU-only cases were skipped there and the separate software Dawn suite passed 20/20. Chrome passed 124 audio tests, 328 toolbar layouts and found all 6,851 controls and 6,703 expected mappings.
-- [ ] Verify source, Pages and every published file.
+- [x] Verified [source 562453b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/562453b) on [Pages 02364d7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/02364d7). The public URL served Preview 17, build `98bc0960b2f140b0`. All 95 published files matched the production build byte for byte.
 
 ## Preview 16 · published
 
