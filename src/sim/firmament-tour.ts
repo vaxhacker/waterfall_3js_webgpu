@@ -721,7 +721,7 @@ export const cues: ReelCue[] = [
     }),
 
   // The appointment, on one clock through the cut. The same sun, then a dark
-  // cap behind the falls, totality at bar four of the second shot.
+  // cap behind the falls, then totality in the middle of the second shot.
   shoots(gate, { mode: 'Iris', hold: 5 * bar, in: bar / 2, out: bar / 2, irisX: 50, irisY: 24, irisEdge: 46 },
     move('View', { push: 10 }), { ...totality(28.5), orreryMoonRadius: 6.4, audioChant: 0 }),
   shoots(gate, match(5 * bar, bar, { ...lightToLight(toward(14.3, [-0.47, 3.57, 20.79]), toward(28.5, [-0.64, 3.43, 19.1])), matchBlend: 14 }),
