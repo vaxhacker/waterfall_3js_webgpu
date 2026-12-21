@@ -16,13 +16,14 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 30 · in review
+## Preview 30 · published
 
 - [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
 - [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
 - [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
 - [x] **[Note playback](../reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
-- [ ] Confirm the hosted files and version.
+- [x] **Release checks.** Passed 595 studio tests with Dawn, 545 world tests, 87 simulation tests, 27 GPU suites and 135 browser audio tests. Switched all 40 classic desktops, opened all 58 app windows and checked 328 toolbar layouts. Replayed Into K-Space for 320 seconds at normal priority without missed pulses or reported underruns. The [constrained runs](../reviews/PLAYBACK-30.md) dropped audio under load. MacBook Safari remains open.
+- [x] Verified [source df6cd5f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/df6cd5f) on [Pages bfaacb3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bfaacb3). The public URL served Preview 30, build `1c08ceae78e3e277`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 29 · published
 
