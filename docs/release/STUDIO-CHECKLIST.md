@@ -4,7 +4,7 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 18 · in review
+## Preview 18 · published
 
 - [x] [Local Forecast](../REGIONAL-WEATHER.md). Move the existing weather controls to a shared panel. Verify 14 regional settings, precipitation response, keyboard and touch, 39 theme and width combinations, and 210 unchanged simulation readbacks.
 - [x] [Riveria](../reviews/RIVERIA-18.md). Fit the pool, preserve the bank and test with Liminal Spaces. Verify 192 combinations and height samples. Compare camera clearance in Orchid Gate and Flood Control Room.
@@ -12,7 +12,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] [Measure Apps and Mixer performance](../reviews/WINDOWS-18.md) on translucent themes, including partial overlap, foreground changes and bright backgrounds.
 - [x] Project lint at error level, TypeScript, catalog and package build passed. Node passed 504, 448 and 87 checks. Two GPU-only cases skipped in Node. The full WebGPU rerun on software Dawn passed 20/20 after an earlier native process abort. The rock-impact suite also passed three isolated runs.
 - [x] Chrome passed 125 audio checks, the compact WebGPU controls, the window benchmark, 328 toolbar layouts and an interface sweep of 6,851 controls and 6,703 mappings. Physical device testing remains open.
-- [ ] Check the public manifest, version and hosted files after upload.
+- [x] Verified [source 5bfb3a1](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/5bfb3a1) on [Pages b7a4ff7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/b7a4ff7). The public URL served Preview 18, build `b039af4198dbdb54`. All 95 hosted files matched the release byte for byte.
 
 ## Remaining work by release
 
