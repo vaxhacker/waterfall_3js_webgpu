@@ -1,0 +1,29 @@
+import type { Settings } from '../sim/settings'
+
+/** Remembers each open scene as it was when it loaded, so an editor can say
+ * what changed since. Owners are the objects that stand for a scene: an A/B
+ * side, or the token main.ts replaces when it loads another one. */
+export class LoadedScenes {
+  private readonly scenes = new WeakMap<object, Settings>()
+
+  /** The loaded values. The first look at a new owner records them. */
+  of(owner: object, now: Settings) {
+    let loaded = this.scenes.get(owner)
+    // A display that cannot show HDR switches it off by itself. That is not
+    // an edit, and there would be no way back to it here.
+    if (!loaded || (loaded.hdr && !now.hdr && !this.hdr())) {
+      loaded = loaded ? { ...loaded, hdr: false } : { ...now }
+      this.scenes.set(owner, loaded)
+    }
+    return loaded
+  }
+  set(owner: object, settings: Settings) {
+    this.scenes.set(owner, { ...settings })
+  }
+  /** The same scene goes on under another owner. */
+  carry(from: object, to: object) {
+    const loaded = this.scenes.get(from)
+    if (loaded) this.scenes.set(to, loaded)
+  }
+  constructor(private readonly hdr: () => boolean) {}
+}

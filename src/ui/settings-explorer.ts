@@ -187,7 +187,8 @@ export class SettingsExplorer extends SettingsPanel {
     if (text) {
       const found = searchSettings(text, base)
       const byTag = this.taggedWith((name) => name.includes(text))
-      const exact = this.taggedWith((name) => name === text)
+      // People chose these words themselves, so a whole word comes first.
+      const exact = this.taggedWith((name) => name === text || name.split(/\s+/).includes(text))
       list = [...new Set([...exact, ...found, ...byTag])]
     } else if (view === 'changed') list = [...this.changes.keys()]
     else if (view === 'favorites') list = this.pins ?? []

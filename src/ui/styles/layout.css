@@ -379,6 +379,10 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .tour-options { padding-inline: 3px; }
   .top { gap: 2px; }
 }
+/* The smallest phones keep the scene name and open Watershed from Help. */
+@media (max-width: 343px) {
+  .utilities studio-launch[kind='watershed'] { display: none; }
+}
 @media (max-width: 329px) {
   :host { --edge: 4px; }
   .scene { padding-inline: 2px; }

@@ -24,3 +24,14 @@ button:hover,
 .tag[aria-pressed='true'] svg {
   fill: color-mix(in srgb, currentColor 45%, transparent);
 }
+/* As small as the pin beside them, but easier to hit with a finger. */
+@media (pointer: coarse) {
+  button {
+    position: relative;
+  }
+  button::after {
+    content: '';
+    position: absolute;
+    inset: -7px -1px;
+  }
+}

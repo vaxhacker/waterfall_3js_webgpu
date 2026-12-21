@@ -60,9 +60,9 @@ li[aria-expanded='true'] > .row .twist svg {
   overflow-wrap: anywhere;
 }
 /* Read by assistive technology between the name and its note. */
+/* Read out, not shown. It stays inline so no space comes before it. */
 .gap {
-  position: absolute;
-  clip-path: inset(50%);
+  font-size: 0;
 }
 small {
   color: var(--ui-muted);

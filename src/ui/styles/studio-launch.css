@@ -51,6 +51,11 @@ kbd {
   :host([kind='mixer']) svg {display:block;width:19px;}
   :host([kind='mixer']) span {display:none;}
 }
+@media (max-width: 1840px) {
+  :host([kind='watershed']) button { width: 34px; padding: 0; }
+  :host([kind='watershed']) svg { display: block; width: 21px; }
+  :host([kind='watershed']) :is(span, kbd) { display: none; }
+}
 @media (max-width: 1600px) {
   :host([kind='simulation']) kbd {display:none;}
 }

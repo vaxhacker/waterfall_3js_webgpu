@@ -14,6 +14,7 @@ const labels = {
     'N',
     'Show or hide Simulation. Drag its title to move it. Double-click to fold or expand. Press Home on the title to dock.',
   ],
+  watershed: ['Watershed', 'Y', 'Every setting in one place: search, folders, what you changed, favorites and your own tags.'],
   macros: ['Macros', 'K', 'Move several settings together, recall a macro preset or play Macro Sessions.'],
   input: [
     'Input',
@@ -102,6 +103,13 @@ export class StudioLaunch extends LitElement {
       return svg`<g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
         <path d="M3 3h4m5 0h13M3 8.5h13m5 0h4M3 14h7m5 0h10"/>
         <circle cx="9.5" cy="3" r="2"/><circle cx="18.5" cy="8.5" r="2"/><circle cx="12.5" cy="14" r="2"/>
+      </g>`
+    }
+    if (this.kind === 'watershed') {
+      // Streams gathering into one river, which is also a tree on its side.
+      return svg`<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 2.5h5c4 0 4 6 8 6h10M2 8.5h13M2 14.5h5c4 0 4-6 8-6"/>
+        <circle cx="25" cy="8.5" r="1.7" fill="currentColor"/>
       </g>`
     }
     if (this.kind === 'mixer') {
