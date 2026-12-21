@@ -1909,4 +1909,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+
+  // Colourfast
+  'One Red Stitch': cast(
+    ['inkfeed', 'inkweave', 'fog', 'mist', 'closeflow', 'horizon', 'longlight', 'glow'],
+    'breath', { inkfeed: 'bubbles', fog: 'choir', mist: 'ebb', horizon: 'hall' },
+  ),
+  'Endpapers for a Flood': cast(
+    ['inkfeed', 'inkweave', 'inkshift', 'inkpool', 'river', 'inkveil', 'closeflow', 'glow'],
+    'duet', { inkfeed: 'pluck', inkweave: 'weave', river: 'accent', closeflow: 'surge' },
+  ),
+  'Rinse Until Blue': cast(
+    ['cellwall', 'seedwash', 'wind', 'veil', 'flow', 'mist', 'stone', 'glow'],
+    'nocturne', { cellwall: 'choir', seedwash: 'bubbles', flow: 'surge', mist: 'distance' },
+  ),
+  'Ribbon Candy, Still Warm': cast(
+    ['inkfeed', 'inkweave', 'inkshift', 'inkpool', 'inkveil', 'closeflow', 'stone', 'glow'],
+    'syncopation', { inkfeed: 'accent', inkweave: 'rings', closeflow: 'surge', stone: 'hall' },
+  ),
+  'Halftone Holiday': cast(
+    ['neonSunset', 'dots', 'press', 'ink', 'palm', 'flow', 'horizon', 'glow'],
+    'surge', { neonSunset: 'chant', dots: 'accent', palm: 'rings', flow: 'surge' },
+  ),
 }

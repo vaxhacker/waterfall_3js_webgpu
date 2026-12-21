@@ -493,4 +493,11 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Ibis Gate': ['The bronze birds', 1, 5, 4, 3, 6, 2, -8, 7],
   'The Fourteenth Mark': ['Reading the water', 1, 2, 4, 3, 7, 5, -6, 8],
   'The Bronze Meridian': ['Ring of hours', -1, 4, 3, 2, 6, 7, -5, 8],
+
+  // Colourfast
+  'One Red Stitch': ['Needle and mist', 1, 3, -4, 6, 2, 5, -7, 8],
+  'Endpapers for a Flood': ['Comb the page', 2, 1, 4, -6, 3, 5, -7, 8],
+  'Rinse Until Blue': ['Second wash', 2, 1, -6, 3, 5, 4, -7, 8],
+  'Ribbon Candy, Still Warm': ['Fold and pull', 1, 2, -5, 3, 6, 4, -7, 8],
+  'Halftone Holiday': ['Third pull', 1, 5, 2, -3, 4, 6, -7, 8],
 }
