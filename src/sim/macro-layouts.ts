@@ -1909,4 +1909,24 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+  'Sodium Over the Cut': cast(
+    ['neon', 'skylinecity', 'rain', 'closeflow', 'rim', 'cityair', 'longlight', 'glow'],
+    'syncopation', { neon: 'accent', skylinecity: 'keys', closeflow: 'surge', cityair: 'tape' },
+  ),
+  'Standing Water, Platform Two': cast(
+    ['tubes', 'fault', 'flow', 'glaze', 'splinter', 'tiles', 'rim', 'contrast'],
+    'negative', { tubes: 'snare', fault: 'attack', flow: 'surge', splinter: 'hall', tiles: 'rings' },
+  ),
+  'No Clocks Downstairs': cast(
+    ['rim', 'glitter', 'floor', 'orbsize', 'closeflow', 'lamps', 'gloworb', 'glow'],
+    'surge', { rim: 'accent', glitter: 'choir', orbsize: 'attack', closeflow: 'sweep', lamps: 'breaks' },
+  ),
+  'The Pier Keeps Time': cast(
+    ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
+    'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
+  ),
+  'First Train Over Wet Concrete': cast(
+    ['fill', 'windows', 'head', 'haze', 'sun', 'mist', 'beacon', 'dusk'],
+    'nocturne', { fill: 'rings', windows: 'birds', head: 'ebb', haze: 'distance', sun: 'answers' },
+  ),
 }
