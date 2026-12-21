@@ -13,7 +13,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Desktop themes.** Review Windows-style chrome, contrast and controls across window sizes. Protect Atari, Amiga and Mac layouts.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 25 · in review
+## Preview 25 · published
 
 [Photos, instructions and measurements](../reviews/MIX-25.md)
 
@@ -26,7 +26,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Working controls.** Show trigger, route and destination in Sens0R. Reconstruct all nine Living Score cues. Give Liquid Love an interactive blend, Walker House a separate meter, Chroma Flow stronger lines, JUL1A a draggable fractal and ALT4R an engraved face.
 - [x] **Lighting.** Move celestial bodies in Orrery, rotate the background in Skybox and select the scene’s lamps from the Beamz drawing. Check narrow layouts and changing controls.
 - [x] **Interaction and search.** Check scene navigation, effect previews, Add effect at viewport edges, focus, keyboard editing and menu hover stability. Verify 7,054 registered controls and 6,896 mapping paths in the interface audit.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 29e8271](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/29e8271) on [Pages dc52a81](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/dc52a81). The public URL served Preview 25, build `70da2bd3a7813eb9`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 24 · published
 
