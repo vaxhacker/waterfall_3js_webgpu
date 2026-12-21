@@ -775,9 +775,9 @@ export const underCues: ReelCue[] = [
     patch: {
       ...sink,
       diveCutoff: 1600,
-      diveHeight: -1.6,
+      diveHeight: -2.4,
       frameRadius: 9,
-      frameY: 0.2,
+      frameY: 0,
       frameZ: 1.8,
       framePitch: 0,
       seaGlow: 1.3,
