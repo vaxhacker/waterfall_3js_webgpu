@@ -59,6 +59,7 @@ const bundle = async () => (await build({
         el.style.cssText='position:fixed;inset:0 auto 0 0;width:min(380px,100vw)'
         return drive(el,settings)
       }
+      window.folders=el=>el.shadowRoot.querySelector('settings-folders')
       // The control with focus, through every shadow root.
       window.focused=()=>{let at=document.activeElement;const path=[];while(at){path.push(at);at=at.shadowRoot?.activeElement}return path}
     `,
@@ -241,6 +242,21 @@ async function smallElementsAlone(page) {
   await manager.getByRole('button', { name: 'Delete quick from 4 recipes' }).click()
   assert.deepEqual(await manager.evaluate((el) => el.heard), [['rename-tag', { from: 'vegan', to: 'plant based' }], ['delete-tag', 'quick']])
 
+  // The shelf puts the filter and the manager together.
+  await page.evaluate(() => mount('tag-shelf', { hint: 'Tag a recipe to see it here.', noun: ['recipe', 'recipes'] },
+    ['pick-tag', 'clear-tags', 'rename-tag', 'delete-tag']))
+  const shelf = page.locator('tag-shelf')
+  await shelf.getByText('Tag a recipe to see it here.').waitFor()
+  await shelf.evaluate((el) => { el.tags = [{ name: 'Quick', count: 4 }]; el.picked = new Set(['quick']) })
+  await shelf.getByRole('button', { name: /^Quick/ }).click()
+  await shelf.getByRole('button', { name: 'Clear', exact: true }).click()
+  await shelf.getByRole('button', { name: 'Rename or delete' }).click()
+  await shelf.getByLabel('Rename Quick').fill('fast')
+  await shelf.getByLabel('Rename Quick').press('Enter')
+  await shelf.getByRole('button', { name: 'Done' }).click()
+  assert.equal(await shelf.locator('tag-manager').count(), 0)
+  assert.deepEqual(await shelf.evaluate((el) => el.heard), [['pick-tag', 'quick'], ['clear-tags', null], ['rename-tag', { from: 'Quick', to: 'fast' }]])
+
   await page.evaluate(() => {
     const el = mount('tag-filters', {
       sections: [{ title: 'Diet', options: [{ key: 'v', name: 'Vegan' }, { key: 'q', name: 'Quick' }] }],
@@ -320,6 +336,20 @@ const inventory = (hosts) => {
   return [...found]
 }
 
+/** The folders alone, with no search, tabs, tags or storage around them. */
+async function foldersAlone(page) {
+  await page.evaluate(() => {
+    const el = mount('settings-folders', { style: 'display:block;width:360px' }, ['tune', 'pin-setting'])
+    drive(el, { ...model.defaults })
+  })
+  const f = page.locator('settings-folders')
+  await f.locator('[data-id=Fluid] > .row').click()
+  await f.getByRole('slider').first().press('ArrowRight')
+  assert.equal(await f.evaluate((el) => el.edits.length), 1)
+  assert.equal(await f.locator('setting-marks').count(), 0, 'marks come only from a view that has them')
+  assert.equal(await f.evaluate((el) => el.reveal('wind')), true)
+}
+
 /** Every folder of the Simulation panel, compared with the same place in the
  * explorer. This reads what both have on screen, so a control added to one of
  * them alone fails here. */
@@ -367,10 +397,10 @@ async function nothingIsMissing(page) {
         const id = place === 'Sound' ? undefined : place.replace('Sound › ', '')
         // The Sound tab is two doors, to Input and to the mixer.
         const ids = id ? [id] : ['Input', 'Mixer']
-        el.expanded = new Set(ids.flatMap((one) => [one, one.split(' › ')[0]]))
+        folders(el).expanded = new Set(ids.flatMap((one) => [one, one.split(' › ')[0]]))
         await settle(el)
         await settle(el)
-        const bodies = ids.flatMap((one) => [...el.shadowRoot.querySelectorAll(`[slot="${one}"]`)])
+        const bodies = ids.flatMap((one) => [...folders(el).shadowRoot.querySelectorAll(`[slot="${one}"]`)])
         if (!bodies.length) { missing.push(place + ' has no folder'); continue }
         const found = new Set(read(bodies))
         missing.push(...wanted.filter((x) => !found.has(x)).map((x) => place + ': ' + x))
@@ -405,9 +435,9 @@ async function everySettingIsReachable(page) {
     }
     const tops = ['Fluid', 'World', 'Motion', 'Render']
     for (const id of new Set([...homes.values()].flatMap((path) => { const [top, folder] = path.split(' › '); return folder ? [top, `${top} › ${folder}`] : [top] }))) {
-      el.expanded = new Set([id, id.split(' › ')[0]])
+      folders(el).expanded = new Set([id, id.split(' › ')[0]])
       await settle(el)
-      for (const body of el.shadowRoot.querySelectorAll('.folder')) visit(body)
+      for (const body of folders(el).shadowRoot.querySelectorAll('[slot]')) visit(body)
     }
     const conditional = [...homes.keys()].filter((key) => !seen.has(key))
     const search = async (keys) => {
@@ -532,14 +562,14 @@ async function browsing(page) {
   assert.equal(await controls(), 0, 'closed folders hold no controls')
   // A frame of live values leaves the tree and its rows alone.
   const quiet = await x.evaluate(async (el) => {
-    el.expanded = new Set(['Fluid'])
+    folders(el).expanded = new Set(['Fluid'])
     await settle(el)
-    const tree = el.shadowRoot.querySelector('tree-view')
+    const tree = folders(el).shadowRoot.querySelector('tree-view')
     let renders = 0
     const render = tree.render
     tree.render = function () { renders++; return render.call(this) }
     for (let i = 0; i < 20; i++) { el.settings = { ...el.settings, wind: i }; await el.updateComplete; await tree.updateComplete }
-    el.expanded = new Set()
+    folders(el).expanded = new Set()
     await settle(el)
     return renders
   })
@@ -628,6 +658,7 @@ export async function checkWatershed(browser) {
   await treeAlone(page)
   await smallElementsAlone(page)
   await settingElementsAlone(page)
+  await foldersAlone(page)
   await views(page)
   await browsing(page)
   const items = await nothingIsMissing(page)

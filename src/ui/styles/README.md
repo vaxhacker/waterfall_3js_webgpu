@@ -8,7 +8,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool popovers](tool-popover.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
-| Watershed | [Explorer](settings-explorer.css), [tree](tree-view.css), [setting row](setting-row.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css) and [manager](tag-manager.css) |
+| Watershed | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [setting row](setting-row.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
 ## Add a settings panel
@@ -47,8 +47,8 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 [Watershed](../settings-explorer.ts) only arranges these. Each takes properties, reports events and stores nothing.
 
 - [TreeView](../tree-view.ts) knows no settings. Give it `nodes`, the `expanded` ids and a slot named after each open node that has a body. Set `paged` on a small screen to show one level at a time. It owns the arrow keys, Home, End, `*` and typing a name, but only while a row has focus.
-- [SearchField](../search-field.ts), [TagChips](../tag-chips.ts), [TagEditor](../tag-editor.ts) and [TagManager](../tag-manager.ts) work with plain text. [TagFilters](../tag-filters.ts) counts scenes unless you set `noun`.
-- [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll.
+- [SearchField](../search-field.ts), [TagChips](../tag-chips.ts), [TagEditor](../tag-editor.ts) and [TagManager](../tag-manager.ts) work with plain text. [TagFilters](../tag-filters.ts) counts scenes unless you set `noun`. [TagShelf](../tag-shelf.ts) puts the filter and the manager together.
+- [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingsFolders](../settings-folders.ts) is the whole tree with those controls inside, without search or tabs.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Watershed both draw from it, so add a control there and not in `inspector.ts`.
 

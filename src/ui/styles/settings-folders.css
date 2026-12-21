@@ -1,0 +1,11 @@
+:host {
+  display: block;
+}
+div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+setting-list {
+  gap: 16px;
+}

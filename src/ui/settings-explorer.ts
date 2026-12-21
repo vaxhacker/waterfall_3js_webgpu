@@ -1,61 +1,44 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { cache } from 'lit/directives/cache.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
-import { legacyColorKey } from '../sim/material-edits'
 import { sceneRecipe } from '../sim/recipe'
-import { resetScene, resetSetting, rewired, sceneChanges, structureChanges } from '../sim/scene-changes'
-import { controls, type Settings } from '../sim/settings'
-import { ownerIcon } from './app-activity'
-import { findsAudioInput, isField, searchSettings, settingLabel } from './catalog'
+import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
+import type { Settings } from '../sim/settings'
+import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import { emit, SettingsPanel, type Field } from './fields'
 import type { FloodMonitor } from './flood'
 import { icon } from './icons'
-import { displayValue } from './parameter-help'
 import { pathFor } from './paths'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
-import { SettingList } from './setting-list'
+import { describeChanges } from './setting-changes'
+import { findSettings, known, settingsTagged } from './setting-finder'
+import type { SettingList } from './setting-list'
 import type { SettingMarks } from './setting-marks'
 import type { SettingChange } from './setting-row'
 import { TagController, tagLength } from './setting-tags'
-import { byPlace, folderTrail, SettingTree, type SettingFolder } from './setting-tree'
-import { simulationPieces, type SimulationPlace } from './simulation-folders'
+import { byPlace } from './setting-tree'
+import type { SettingsFolders } from './settings-folders'
 import type { StudioTab, StudioTabs } from './studio-tabs'
 import type { TagEditor } from './tag-editor'
-import { openBodies, treeTrail, type TreeNode } from './tree-view'
 import './scene-recipe'
+import './simulation-folders'
 import './search-field'
+import './setting-list'
 import './setting-marks'
+import './settings-folders'
 import './studio-tabs'
 import './tag-editor'
-import './tag-filters'
-import './tag-manager'
-import './tree-view'
+import './tag-shelf'
 import styles from './styles/settings-explorer.css'
 
 export type ExplorerView = 'scene' | 'changed' | 'favorites' | 'all'
-type Folder = SettingFolder<SimulationPlace>
 
 const noun = ['setting', 'settings'] as const
 const counted = (n: number) => `${n} ${noun[n === 1 ? 0 : 1]}`
-const known = (key: string): key is Field => isField(key) && !legacyColorKey(key)
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((v, i) => v === b[i])
-/** A value as its slider shows it, or in full when rounding would hide the
- * difference it is there to explain. */
-function words(key: Field, value: unknown, other: unknown) {
-  if (typeof value !== 'number' || typeof other !== 'number') return displayValue(key, value)
-  const digits = String((controls as Readonly<Record<string, readonly unknown[]>>)[key]?.[3] ?? '').split('.')[1]?.length ?? 0
-  const short = Number(value.toFixed(digits))
-  return displayValue(key, short === Number(other.toFixed(digits)) ? Number(value.toPrecision(7)) : short)
-}
-const symbol = (node: TreeNode) => {
-  const { id, fields, children, unused } = node as Folder
-  const [top, , deeper] = id.split(' › ')
-  const key = unused ?? fields[0] ?? children[0]?.fields[0]
-  return deeper === undefined && id !== top && key && (top === 'Apps' || top === 'Mixer') ? ownerIcon(key, id) : nothing
-}
 
 /** Every setting in one place: search and tags over four views. It arranges
  * other elements and turns their events into edits. The controls themselves
@@ -74,11 +57,7 @@ export class SettingsExplorer extends SettingsPanel {
     query: { state: true },
     picked: { state: true },
     filtering: { state: true },
-    managing: { state: true },
     tagging: { state: true },
-    expanded: { state: true },
-    current: { state: true },
-    paged: { state: true },
   }
   static override styles = [...super.styles, styles]
   /** Authored values of the side being edited. `settings` adds automation. */
@@ -93,18 +72,11 @@ export class SettingsExplorer extends SettingsPanel {
   /** Tags chosen as a filter, in lower case. */
   declare private picked: ReadonlySet<string>
   declare private filtering: boolean
-  declare private managing: boolean
   declare private tagging: Field | undefined
-  declare private expanded: ReadonlySet<string>
-  declare private current: string
-  declare private paged: boolean
 
-  private readonly tree = new SettingTree<SimulationPlace>(simulationPieces)
   private readonly tagged = new TagController(this)
   private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .field=${field} .label=${label}
     .tags=${this.tagged.tags.of(field)} .was=${this.changes.get(field)?.was} .path=${pathFor(field)}></setting-marks>`)
-  private readonly small = matchMedia('(max-width: 600px), (max-height: 550px)')
-  private readonly resize = () => (this.paged = this.small.matches)
   private changes: ReadonlyMap<Field, SettingChange> = new Map()
   private structure: readonly string[] = []
   private list: readonly Field[] | undefined
@@ -118,19 +90,9 @@ export class SettingsExplorer extends SettingsPanel {
     super()
     new PinController(this)
     this.view = 'scene'
-    this.query = this.current = ''
-    this.picked = this.expanded = new Set()
-    this.filtering = this.managing = this.paused = false
-    this.resize()
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.small.addEventListener('change', this.resize)
-    this.resize()
-  }
-  override disconnectedCallback() {
-    this.small.removeEventListener('change', this.resize)
-    super.disconnectedCallback()
+    this.query = ''
+    this.picked = new Set()
+    this.filtering = this.paused = false
   }
 
   /** It supplies the marks, and has no pins of its own to put them beside. */
@@ -138,11 +100,10 @@ export class SettingsExplorer extends SettingsPanel {
     return undefined
   }
 
-  // Live values arrive on every frame. Two views show authored values only,
-  // and a tree of closed folders shows none.
+  // Live values arrive on every frame. Two views show authored values only.
   protected override shouldUpdate(changed: PropertyValues<this>) {
     if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
-      const live = this.list ? this.view !== 'changed' || !!this.query : this.view === 'all' && this.bodies().length > 0
+      const live = this.list ? this.view !== 'changed' || !!this.query : this.view === 'all'
       if (!live) return false
     }
     return super.shouldUpdate(changed)
@@ -171,30 +132,20 @@ export class SettingsExplorer extends SettingsPanel {
 
   private compare() {
     const { origin, base } = this
-    this.changes = new Map(byPlace(sceneChanges(origin, base)).map((key) => [key, {
-      was: words(key, origin[key], base[key]), now: words(key, base[key], origin[key]), rewired: rewired(origin, base, key),
-    }]))
+    this.changes = describeChanges(origin, base)
     this.structure = structureChanges(origin, base)
-  }
-  private taggedWith(match: (name: string) => boolean) {
-    return this.tagged.tags.all().filter(({ name }) => match(name.toLowerCase())).flatMap(({ keys }) => keys).filter(known)
   }
   /** The settings to list, or nothing when the view has a layout of its own. */
   private fields(): readonly Field[] | undefined {
-    const { view, base } = this
-    const text = this.query.trim().toLowerCase()
-    const only = this.picked.size ? new Set(this.taggedWith((name) => this.picked.has(name))) : undefined
+    const { view, base, query } = this
+    const { tags } = this.tagged
+    const only = this.picked.size ? settingsTagged(tags, (name) => this.picked.has(name)) : undefined
     let list: readonly Field[] | undefined
-    if (text) {
-      const found = searchSettings(text, base)
-      const byTag = this.taggedWith((name) => name.includes(text))
-      // People chose these words themselves, so a whole word comes first.
-      const exact = this.taggedWith((name) => name === text || name.split(/\s+/).includes(text))
-      list = [...new Set([...exact, ...found, ...byTag])]
-    } else if (view === 'changed') list = [...this.changes.keys()]
+    if (query.trim()) list = findSettings(query, base, tags)
+    else if (view === 'changed') list = [...this.changes.keys()]
     else if (view === 'favorites') list = this.pins ?? []
-    else if (only) list = byPlace(view === 'scene' ? sceneRecipe(base).filter(known) : [...only])
-    return only ? list?.filter((key) => only.has(key)) : list
+    else if (only) list = byPlace(view === 'scene' ? sceneRecipe(base).filter(known) : [...new Set(only)])
+    return only ? list?.filter((key) => only.includes(key)) : list
   }
 
   private toTop() {
@@ -215,36 +166,15 @@ export class SettingsExplorer extends SettingsPanel {
     this.picked = picked
     this.toTop()
   }
-  private unfold({ id, open }: { id: string; open: boolean }) {
-    const expanded = new Set(this.expanded)
-    if (open) expanded.add(id)
-    else expanded.delete(id)
-    this.expanded = expanded
-  }
-  private bodies(): readonly Folder[] {
-    const nodes = this.tree.nodes(this.base)
-    if (!this.paged) return openBodies(nodes, this.expanded)
-    const here = treeTrail(nodes, this.current).at(-1)
-    return here?.filled ? [here] : []
-  }
 
   /** Go to a setting in its folder and focus its control. */
   async reveal(field: Field) {
     this.show('all')
     this.picked = new Set()
-    const trail = folderTrail(this.tree.nodes(this.base), field)
-    const place = trail.at(-1)
-    if (place) {
-      this.expanded = new Set([...this.expanded, ...trail.map(({ id }) => id)])
-      this.current = place.id
-      await this.updateComplete
-      for (const body of this.renderRoot.querySelectorAll<SettingsPanel>(`[slot="${CSS.escape(place.id)}"] > *`)) {
-        if (body instanceof SettingList && !(await body.show(field))) continue
-        if (await revealSetting(body, field)) return true
-      }
-    }
-    // A folder can leave a control out until another setting asks for it.
-    // Search has them all, and finding one never changes the scene.
+    await this.updateComplete
+    if (await this.renderRoot.querySelector<SettingsFolders>('settings-folders')?.reveal(field)) return true
+    // The folder leaves this control out for now. Search has them all, and
+    // finding one never changes the scene.
     this.search(settingLabel(field))
     await this.updateComplete
     const list = this.renderRoot.querySelector<SettingList>('setting-list')
@@ -268,30 +198,27 @@ export class SettingsExplorer extends SettingsPanel {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
   }
 
-  private tagStrip() {
+  private shelf() {
     const { tags } = this.tagged
-    const all = tags.all().map(({ name, keys }) => ({ name, key: name.toLowerCase(), count: keys.filter(known).length }))
-    if (!all.length) return html`<small class="strip">Use the tag button beside any setting to add your own tags.</small>`
-    return html`<tag-filters .noun=${noun} .sections=${[{ title: 'Tags', options: all }]} .selected=${this.picked}
-        .counts=${new Map(all.map(({ key, count }) => [key, count]))}
-        @toggle-tag=${(e: CustomEvent<string>) => this.pick(e.detail)} @clear-tags=${() => (this.picked = new Set())}>
-        <button slot="actions" class="manage" aria-expanded=${this.managing}
-          @click=${() => (this.managing = !this.managing)}>${this.managing ? 'Done' : 'Rename or delete'}</button>
-      </tag-filters>
-      ${this.managing ? html`<tag-manager class="strip" .tags=${all} .noun=${noun} .limit=${tagLength}
-        @rename-tag=${({ detail }: CustomEvent<{ from: string; to: string }>) => {
-          tags.rename(detail.from, detail.to)
-          if (this.picked.has(detail.from.toLowerCase())) this.picked = new Set()
-        }}
-        @delete-tag=${(e: CustomEvent<string>) => {
-          tags.delete(e.detail)
-          this.picked = new Set([...this.picked].filter((tag) => tag !== e.detail.toLowerCase()))
-        }}></tag-manager>` : nothing}`
+    return html`<tag-shelf .tags=${tags.all().map(({ name, keys }) => ({ name, count: keys.filter(known).length }))}
+      .picked=${this.picked} .noun=${noun} .limit=${tagLength}
+      hint="Use the tag button beside any setting to add your own tags."
+      @pick-tag=${(e: CustomEvent<string>) => this.pick(e.detail)}
+      @clear-tags=${() => (this.picked = new Set())}
+      @rename-tag=${({ detail: { from, to } }: CustomEvent<{ from: string; to: string }>) => {
+        tags.rename(from, to)
+        this.picked = new Set([...this.picked].map((tag) => (tag === from.toLowerCase() ? to.toLowerCase() : tag)))
+      }}
+      @delete-tag=${(e: CustomEvent<string>) => {
+        tags.delete(e.detail)
+        this.picked = new Set([...this.picked].filter((tag) => tag !== e.detail.toLowerCase()))
+      }}></tag-shelf>`
   }
   private heading(list: readonly Field[]) {
     const { view, scene } = this
     if (this.query.trim())
-      return html`${findsAudioInput(this.query) ? this.piece('Sound', 'input') : nothing}
+      return html`${findsAudioInput(this.query) ? html`<simulation-folder place="Sound" folder="input"
+          .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></simulation-folder>` : nothing}
         <small role="status">${list.length ? counted(list.length) : 'No settings found. Try “flow” or “light”.'}</small>`
     if (this.picked.size) return html`<small role="status">${counted(list.length)} with the chosen tags</small>`
     if (view === 'favorites')
@@ -304,33 +231,20 @@ export class SettingsExplorer extends SettingsPanel {
       <button class="all" @click=${() => emit(this, 'tune', resetScene(this.origin, this.base))}>Reset all</button>
     </div>`
   }
-  private piece(place: SimulationPlace, folder: string) {
-    return html`<simulation-folder .place=${place} .folder=${folder} .settings=${this.settings} .base=${this.base}
-      .pins=${this.pins} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></simulation-folder>`
-  }
-  private rows(fields: readonly Field[], located: boolean, settings = this.settings) {
-    return html`<setting-list .fields=${fields} .settings=${settings} .pins=${this.pins} .located=${located}
-      .hold=${this.view === 'changed'} .tags=${this.tagged.tags.entries} .changes=${this.changes}></setting-list>`
+  private listing(list: readonly Field[]) {
+    const { view, query, tagged } = this
+    const authored = view === 'changed' && !query
+    // A key gives each list its own rows and its own length.
+    return html`${this.heading(list)}${keyed(query ? 'search' : [view, ...this.picked].join(), html`<setting-list
+      .fields=${list} .settings=${authored ? this.base : this.settings} .pins=${this.pins} .hold=${view === 'changed'}
+      .tags=${tagged.tags.entries} .changes=${this.changes}></setting-list>`)}`
   }
   private content() {
-    const { list, view } = this
-    if (list)
-      return html`${this.heading(list)}${keyed(this.query ? 'search' : [view, ...this.picked].join(),
-        this.rows(list, false, view === 'changed' && !this.query ? this.base : this.settings))}`
-    if (view === 'scene') return html`<scene-recipe .scene=${this.scene} .settings=${this.base} .pins=${this.pins}></scene-recipe>`
-    return html`<tree-view label="All settings" .nodes=${this.tree.nodes(this.base)} .expanded=${this.expanded}
-        ?paged=${this.paged} .current=${this.current} .symbol=${symbol}
-        @toggle-node=${(e: CustomEvent<{ id: string; open: boolean }>) => this.unfold(e.detail)}
-        @enter-node=${(e: CustomEvent<string>) => (this.current = e.detail)}
-        @choose-node=${(e: CustomEvent<string>) => {
-          const folder = treeTrail(this.tree.nodes(this.base), e.detail).at(-1)
-          if (folder?.unused) emit(this, 'open-mixer', folder.unused)
-        }}>
-      ${repeat(this.bodies(), ({ id }) => id, ({ id, pieces, fields }) => html`<div slot=${id} class="folder">
-        ${pieces.map(({ place, folder }) => this.piece(place, folder))}
-        ${fields.length ? this.rows(fields, true) : nothing}
-      </div>`)}
-    </tree-view>`
+    const { list, base, pins } = this
+    if (list) return this.listing(list)
+    if (this.view === 'scene') return html`<scene-recipe .scene=${this.scene} .settings=${base} .pins=${pins}></scene-recipe>`
+    return html`<settings-folders .settings=${this.settings} .base=${base} .pins=${pins} .tags=${this.tagged.tags.entries}
+      .changes=${this.changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></settings-folders>`
   }
   protected override render() {
     const { picked, tagging } = this
@@ -343,7 +257,7 @@ export class SettingsExplorer extends SettingsPanel {
           aria-description="Show only settings with your own tags, or rename and delete tags."
           @click=${() => (this.filtering = !this.filtering)}>${icon('tag', 15)} Tags${picked.size ? html`<b>${picked.size}</b>` : nothing}</button>
       </div>
-      ${this.filtering ? this.tagStrip() : nothing}
+      ${this.filtering ? this.shelf() : nothing}
       <studio-tabs scrollable label="Settings to show" .tabs=${this.tabs} .selected=${this.query ? 'all' : this.view}
         @change-view=${(e: CustomEvent<ExplorerView>) => this.show(e.detail)}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
@@ -354,7 +268,7 @@ export class SettingsExplorer extends SettingsPanel {
           // The app loads another scene on a stray left or right arrow.
           if (e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey) e.stopPropagation()
         }}>
-        <div class="view">${this.content()}</div>
+        <div class="view">${cache(this.content())}</div>
       </studio-tabs>
       ${tagging ? html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
         .known=${tags.all().map(({ name }) => name)}
