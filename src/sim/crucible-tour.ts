@@ -84,6 +84,9 @@ export const scenes = [
       rockWidth: 0.7,
       lip: 1.1,
       flow: 8,
+      // Sets how fast the beads pass. Above 0.36 the quickest thread sends more
+      // than three a second, and metal this bright then flashes.
+      fallDirection: 0.3,
       foam: 14,
       spray: 12,
       mist: 16,
@@ -236,6 +239,8 @@ export const scenes = [
       shafts: 24,
       lip: 1.15,
       flow: 10,
+      // Slow enough for the ropes to roll without flashing, as in the silver scene.
+      fallDirection: 0.3,
       ripple: 26,
       swell: 0.22,
       normal: 26,
@@ -562,6 +567,8 @@ export const scenes = [
       haze: 1.3,
       shafts: 10,
       flow: 18,
+      // Lava is heavy. At full speed the lit chunks also flicker red up close.
+      fallDirection: 0.5,
       lip: 1.5,
       fluidity: 0.9,
       reach: 0.9,
@@ -687,6 +694,8 @@ export const scenes = [
       frameZ: 0.8,
       fov: 50,
       flow: 9,
+      // As heavy as the red lava. At full speed this one flashes up close too.
+      fallDirection: 0.5,
       lip: 1,
       fallWave: 0.6,
       fluidity: 1.3,
@@ -801,8 +810,9 @@ export const scenes = [
   ),
 ]
 
-// Eighty-five bars. Each scene's clock starts as its transition begins, so the
-// transition before a shot plus its hold is always a whole number of bars.
+// A bar is 2.5 s. Each scene's clock starts as its transition begins, so the
+// transition before a shot plus its hold is always a whole number of bars. A
+// cut with a punch lasts as long as its release, which counts too.
 //
 // The metal heats up for nine shots, burns blue, and is cold by the last one.
 export const cues: ReelCue[] = [
@@ -876,14 +886,18 @@ export const cues: ReelCue[] = [
       frameY: 2.9,
       fov: 52,
       flow: 13,
+      // This close, the same pour looks faster.
+      fallDirection: 0.25,
       metalWobble: 0.6,
     },
   },
-  // The iris opens on the anvil. One hammer, one drum and a furnace.
+  // The iris opens on the anvil. One hammer, one drum and a furnace. The hammer
+  // starts when the iris is fully shut, half a bar after the music. The hold is
+  // half a bar longer to match, so the cut lands on a blow.
   {
     scene: 'Nine Tons on the One',
     mode: 'Cut',
-    hold: 10,
+    hold: 11.25,
     out: 0,
     in: 0,
     cutZoom: 12,
@@ -896,16 +910,24 @@ export const cues: ReelCue[] = [
       frameX: -0.7,
       frameY: 1.4,
       frameZ: 2.8,
+      // The water stays dark and the headrace shut until the next blow. This
+      // close, bright water behind the wheel and a full throw of sparks flash
+      // too often.
+      zoneSheetBrightness: -2.5,
+      forgeRace: 0,
+      forgeSparks: 60,
+      forgeThrow: 1.2,
       audioBeat: 0,
       audioSynth: 0,
       audioTekher: 0,
       audioNoise: 12,
       audioHammer: 100,
-      // One low drum under the hammer, once a bar.
+      // One low drum under the hammer, once a bar, turned half a bar to meet it.
       audioEuclid: 80,
       audioRing1Voice: 0,
       audioRing1Steps: 16,
       audioRing1Pulses: 1,
+      audioRing1Rotation: 8,
       audioRing1Level: 100,
       audioRing2Level: 0,
       audioRing3Level: 0,
@@ -915,7 +937,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Nine Tons on the One',
     mode: 'Cut',
-    hold: 17.5,
+    hold: 17.1,
     out: 0,
     in: 0,
     cutZoom: 9,
@@ -926,7 +948,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Nine Tons on the One',
     mode: 'Cascade morph',
-    hold: 15,
+    hold: 14.65,
     out: 2.25,
     in: 2.75,
     ...morphRecipes.Surge,
@@ -941,6 +963,12 @@ export const cues: ReelCue[] = [
       frameZ: 2.5,
       fov: 52,
       forgeHeat: 1.6,
+      // From here the wet buckets pass in front of the white fall. Calm both,
+      // and the sparks, so the picture does not flicker between blows.
+      forgeRace: 0.7,
+      fallBells: 0.2,
+      forgeSparks: 64,
+      forgeThrow: 1.2,
       audioTekher: 58,
       audioTekherFills: 84,
       audioBreaks: 62,
@@ -1018,6 +1046,7 @@ export const cues: ReelCue[] = [
       exposure: -0.3,
       zoneSkyCrayon: 0,
       flow: 5,
+      fallDirection: 0.2,
       metalNeck: 0.9,
       metalWobble: 0.2,
       groundFog: 160,
