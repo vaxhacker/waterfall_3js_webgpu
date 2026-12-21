@@ -4,7 +4,7 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 20 · in review
+## Preview 20 · published
 
 - [x] [Liquid Love and Walker House](../reviews/WATER-20.md) blend and shape liquid without a separate material state. Check 17 × 17 combinations, the A and B endpoints, marbling and the syrup view with plain water selected.
 - [x] Compare 22 frames at a fixed camera and time. Preserve scattered light from unresolved syrup bubbles. Sweep 221,400 WebGPU samples and compare with numerical integration. Confirm Air at zero removes both bubble populations.
@@ -12,7 +12,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] [Growroom](../reviews/WATER-20.md#growroom) previews the banks and a magnified specimen. Check all 16 settings, the toggle and locked details. Move existing search paths, test 6,852 controls and 6,704 mappings.
 - [x] TypeScript, production build, catalog and error-level lint passed. All 34 new code and test files checked at warning level. Node passed 511, 455 and 87 cases, with two GPU-only skips. Software Dawn passed 22 of 22 suites.
 - [x] Chrome passed the full interface run, 328 toolbar layouts and the compact WebGPU controls run, including camera, landscape, and stick changes. Phone checks use viewport emulation.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source e6466c7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/e6466c7) on [Pages f17ca22](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/f17ca22). The public URL served Preview 20, build `9a8a75c2e8c13732`. All 95 hosted files matched the release byte for byte.
 
 ## Preview 19 · published
 
