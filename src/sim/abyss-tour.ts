@@ -4,13 +4,13 @@ import { morphRecipes } from './transition'
 import type { ReelCue } from './reels'
 import type { ShotMove } from './shot'
 
-// One rowing boat, five waters. Every picture asks the same question:
-// what is underneath? The scenes stay in the air and look down through
-// the surface. Only the tour lets the lens go under.
+// One rowing boat, from noon to the next sunrise. Every picture asks the
+// same question: what is underneath? The scenes stay in the air and look
+// down through the surface. Only the tour lets the lens go under.
 //
 // All five share a slow clock, 60 BPM with four-second bars, and one
 // Brïn Éo tune: so mi re so la mi do. The roots move under it.
-//   D  shallows · B minor  street · G  open deep · A  cavern · D  morning
+//   D  noon · B minor  dusk · G  midnight · A  the cave · D  sunrise
 const under = shoot(
   {
     tempo: 60,
@@ -104,7 +104,10 @@ export const everythingUnder = [
       sun: 165,
       elevation: 54,
       sunlight: 1.6,
-      exposure: -0.1,
+      exposure: -0.2,
+      contrast: 1.12,
+      vibrance: 108,
+      bloom: 8,
       // A polarizer takes the sky off the surface. A little methane blue
       // in the batch turns the green pigment to turquoise.
       opticalFilter: 'Circular polarizer',
@@ -278,7 +281,7 @@ export const everythingUnder = [
       audioVowel: 8,
       audioDrift: 30,
       // Single plucks fall into the street like drips from a lintel.
-      audioSankyoku: 40,
+      audioSankyoku: 66,
       audioSankyokuTuning: 3,
       audioSankyokuCycle: 16,
       audioSankyokuKotoPulses: 3,
@@ -292,7 +295,7 @@ export const everythingUnder = [
       audioMixSankyokuTapeA: -8,
       audioMixSankyokuPan: 34,
       // A hull knocks on a post, a few doors down.
-      audioPulse: 24,
+      audioPulse: 40,
       audioFieldTake: 2,
       audioField: 26,
       audioRoar: 20,
@@ -310,7 +313,7 @@ export const everythingUnder = [
   under(
     'Too Big to Notice Us',
     'Basalt deep · Midnight',
-    'Three mantas wheel under a boat with one lamp. Each is several times its length. The boat does not feel them pass.',
+    'Three mantas wheel under a boat with one lamp, each more than three times its length. The boat does not feel them pass.',
     'Falls',
     {
       region: 'Basalt needles',
@@ -359,12 +362,12 @@ export const everythingUnder = [
       swimSpeed: 0.4,
       schoolZ: 4.5,
       schoolSpread: 2,
-      frameRadius: 16,
-      frameX: -0.5,
+      frameRadius: 15.5,
+      frameX: -0.35,
       frameY: 0,
       frameZ: 4,
       framePitch: 80,
-      frameYaw: 0,
+      frameYaw: -8,
       // One swell of light to each call.
       divisionA: 8,
       depthA: 14,
@@ -375,10 +378,13 @@ export const everythingUnder = [
       audioBrinScale: 3,
       audioBrinFelt: 66,
       audioBrinGlass: 50,
-      audioBrinBows: 56,
-      audioBrinBowsAttack: 5.2,
+      audioBrinBows: 66,
+      audioBrinBowsAttack: 3.6,
+      // Short tails: this low, two bows ringing together would flutter.
+      audioBrinTail: 8,
       audioBrinLight: 60,
-      audioDidgeridoo: 20,
+      audioDidgeridoo: 28,
+      audioDidgeridooTune: 7,
       audioDidgeridooBore: 8,
       audioDidgeridooLips: 21,
       audioDidgeridooVowel: 9,
@@ -421,7 +427,7 @@ export const everythingUnder = [
   under(
     'The Oldest Jellyfish',
     'Jade cavern · Moon jellies',
-    'The fall spreads at the lip like a bell and trails nine threads. The young ones drift underneath, about as fast as you breathe.',
+    'The fall opens like a bell at the lip and trails nine threads. Six younger ones drift in the pool below it.',
     'Falls',
     {
       region: 'Cavern',
@@ -501,15 +507,16 @@ export const everythingUnder = [
       ...synthPresets['Return tide'],
       audioSynthLength: 1.2,
       audioSynthTune: -12,
-      audioSynth: 30,
+      audioSynth: 36,
       audioMixSynthTapeA: -14,
       audioRoot: 220,
-      audioBrinFelt: 40,
+      audioBrinFelt: 62,
       audioBrinGlass: 100,
       audioBrinGlassAttack: 0.9,
-      audioBrinBows: 50,
+      // The synth holds the bass here: A, E, G. The chord wants to go home.
+      audioBrinBows: 0,
       audioBrinLight: 78,
-      audioChoir: 24,
+      audioChoir: 32,
       audioVowel: 44,
       audioDrift: 20,
       audioBells: 20,
@@ -569,26 +576,19 @@ export const everythingUnder = [
       routes: { fogOpacity: 1, audioField: 1, signalPower: 2 },
 
       audioRoot: 294,
-      audioBrinFelt: 96,
-      audioBrinGlass: 62,
-      audioBrinBows: 66,
+      audioBrinFelt: 60,
+      audioBrinGlass: 100,
+      audioBrinBows: 84,
+      audioBrinBowsAttack: 5,
       audioBrinLight: 90,
-      audioPad: 14,
+      audioPad: 16,
       audioDrift: 24,
       audioDetune: 7,
-      audioChoir: 14,
-      audioVowel: 60,
-      audioSteel: 30,
-      audioSteelMallet: 14,
-      audioSteelRing: 2.2,
-      audioSteelBloom: 40,
-      audioSteelHits: 3,
-      audioSteelReach: 5,
-      audioMixSteelTapeA: -9,
-      audioMixSteelPan: 22,
+      audioChoir: 28,
+      audioVowel: 62,
       // Midnight's call was a rising fifth. Morning answers it with another,
       // high up and a long way off.
-      audioSankyoku: 40,
+      audioSankyoku: 60,
       audioSankyokuTuning: 2,
       audioSankyokuCycle: 16,
       audioSankyokuFlutePulses: 2,
@@ -605,11 +605,11 @@ export const everythingUnder = [
       audioMixSankyokuTapeA: -8,
       audioMixSankyokuTapeB: 0,
       audioMixSankyokuPan: 30,
-      audioBirdsong: 26,
+      audioBirdsong: 38,
       audioSongGap: 7,
       audioSongReply: 60,
       audioNatureDistance: 45,
-      audioApollo: 20,
+      audioApollo: 26,
       audioApolloReel: 5,
       audioApolloGap: 12,
       audioMixApolloPan: -30,
@@ -734,7 +734,7 @@ export const underCues: ReelCue[] = [
     irisX: 52,
     irisY: 55,
     irisEdge: 30,
-    shot: move(26, -28),
+    shot: move(26, -24),
   },
   {
     scene: 'Too Big to Notice Us',
@@ -744,8 +744,10 @@ export const underCues: ReelCue[] = [
       ...sink,
       diveHeight: -5,
       frameRadius: 7,
+      frameX: -0.5,
       frameY: 5,
       framePitch: 0,
+      frameYaw: 0,
       clearWater: 4,
       absorption: 0.3,
       sun: 0,
