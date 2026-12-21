@@ -1,3 +1,4 @@
+import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
@@ -110,4 +111,5 @@ export const reels: Reel[] = [
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
+  { name: 'Between Two Seconds', scenes: heldWater, cues: betweenTwoSeconds },
 ]
