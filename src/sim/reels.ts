@@ -1,6 +1,7 @@
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
+import { regrowthCues, regrowthScenes } from './regrowth-tour'
 import { neonTour } from './neon-tour'
 import { manchester } from './manchester'
 import { livingScore } from './living-score'
@@ -114,4 +115,5 @@ export const reels: Reel[] = [
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
   { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
   { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
+  { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
 ]

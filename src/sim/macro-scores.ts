@@ -503,4 +503,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Sysop Breaks In': ['Carrier detected', 1, 4, 2, 5, -3, 7, 6, 8],
   'Postcard, Second Printing': ['Out of register', 2, 1, 4, -3, 5, 6, 7, 8],
   'Nine Hours per Frame': ['Render queue', 1, 3, 2, 4, 6, 5, -7, 8],
+  'No Lifeguard on Duty': ['First swim of the day', 1, 2, 4, -3, 6, 5, -7, 8],
+  'A Quorum of Frogs': ['Motion carried', 1, 3, -4, 2, 7, 5, -6, 8],
+  'Macaws Hold Court': ['Order in the canopy', 1, 2, 3, -4, 6, 5, -7, 8],
+  'Autumn Takes the Floor': ['Minutes of the leaves', 1, 2, 5, -4, 3, 6, -7, 8],
+  'The Grid Came Back Green': ['Lights on at the works', 1, 2, -4, 3, 6, 5, -7, 8],
 }
