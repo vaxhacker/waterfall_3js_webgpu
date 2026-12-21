@@ -17,6 +17,7 @@ import { designerDefaults } from './designer'
 import { riverProfiles } from './environment'
 import { category } from './gallery'
 import { lifeDefaults, mushrooms } from './life'
+import { pond } from './pond'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
@@ -28,6 +29,7 @@ import { planetarium } from './planetarium'
 import { foundry } from './foundry'
 import { effluent } from './effluent'
 import { liminal } from './liminal'
+import { resortDefaults } from './resort'
 import { machines } from './machines'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
@@ -109,6 +111,7 @@ export const lockGroups = {
     ...keys(foundry.defaults),
     'hallBypass',
     ...keys(liminal.defaults),
+    ...keys(resortDefaults),
     ...keys(machines.defaults),
     ...keys(mask.defaults),
     ...keys(waterfrontDefaults),
@@ -359,6 +362,7 @@ export const lockGroups = {
   ],
   Wildlife: [
     ...keys(lifeDefaults),
+    ...keys(pond.defaults),
     'bats',
     'batSpeed',
     'batSize',
@@ -864,6 +868,8 @@ const fixed = new Set<keyof Settings>([
   ...gradeKeys,
   ...effectKeys,
   ...keys(closeFocus.defaults),
+  ...keys(resortDefaults),
+  ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
   ...keys(orreryDefaults),
@@ -1034,7 +1040,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices)) if (!isGradeKey(key)) Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
-      if (!Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
+      if (key !== 'resortEnabled' && !Object.hasOwn(orreryDefaults,key) && !isGradeKey(key) && typeof defaults[key] === 'boolean') Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
     compose(s, recipe, pick)

@@ -462,7 +462,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'Mycelium Engine': cast(
     ['demo', 'facets', 'caps', 'spores', 'airfall', 'fan', 'fill', 'chroma'],
-    'syncopation', { demo: 'keys', facets: 'sweep', caps: 'scatter', spores: 'snare' },
+    'syncopation', { demo: 'keys', facets: 'sweep', caps: 'scatter', spores: 'shower' },
   ),
   'Time Is a River': cast(
     ['river', 'rapids', 'current', 'demo', 'palm', 'head', 'crest', 'shade'],
@@ -1101,7 +1101,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'The Floor Drops Out': cast(
     ['code', 'glyphs', 'demo', 'facets', 'pattern', 'warp', 'mix', 'plasma'],
-    'negative', { code: 'rings', glyphs: 'scatter', demo: 'trails', facets: 'keys', pattern: 'sweep' },
+    'negative', { code: 'rings', glyphs: 'accent', demo: 'trails', facets: 'keys', pattern: 'sweep' },
   ),
   'Pale Blue Exit Sign': cast(
     ['tape', 'skip', 'stonewake', 'palm', 'spill', 'halos', 'fill', 'trails'],

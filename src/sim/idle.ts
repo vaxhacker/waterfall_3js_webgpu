@@ -313,7 +313,7 @@ export const idle = defineDials({
     1,
     0.01,
     '',
-    'Deform the surface and vary the drift from column to column.',
+    'Oscillate the film and vary its drift. Surface tension and viscosity resist flattening. Gravity pulls harder on bigger lenses.',
   ],
   interference: [
     0,

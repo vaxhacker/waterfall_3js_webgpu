@@ -14,6 +14,7 @@ import './rhythm'
 import './skybox'
 import './saver-studio'
 import './hall-studio'
+import './resort-studio'
 import './darkroom-studio'
 import './bash'
 import './metal-studio'
@@ -33,6 +34,7 @@ import './didgeridoo'
 import './spirit'
 import './tekher'
 import './rainmaker'
+import './sankyoku'
 import './carrier-studio'
 
 const elements = {
@@ -40,6 +42,7 @@ const elements = {
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
+  resort: literal`resort-studio`,
   darkroom: literal`darkroom-studio`,
   bash: literal`bash-studio`,
   fire: literal`fire-studio`,
@@ -59,6 +62,7 @@ const elements = {
   agate: literal`rhythm-studio`,
   carrier: literal`carrier-studio`,
   steel: literal`steel-pan`,
+  sankyoku: literal`sankyoku-studio`,
   rainmaker: literal`rainmaker-studio`,
   tekher: literal`tekher-studio`,
   spirit: literal`spirit-studio`,
@@ -109,7 +113,7 @@ export class InstrumentView extends SettingsPanel {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'saver' || this.app === 'hall' || this.app === 'darkroom' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`

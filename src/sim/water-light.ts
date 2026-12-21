@@ -347,6 +347,42 @@ export const waterLight = defineDials({
     '×',
     'Roll the reflection around each moving ligament. Raise this to exaggerate small ripples in the metal.',
   ],
+  metalMouth: [
+    0.92,
+    'Contact flare',
+    0,
+    2,
+    0.01,
+    '×',
+    'Widen each liquid-metal thread just above the pool. The last curve flattens into the reflective surface.',
+  ],
+  metalRise: [
+    0.14,
+    'Silver meniscus',
+    0,
+    0.36,
+    0.005,
+    'm',
+    'Raise a rounded reflective collar where a thread lands. Flow, gravity, tension and freeze change its height.',
+  ],
+  metalSpread: [
+    1,
+    'Collar width',
+    0.45,
+    2,
+    0.01,
+    '×',
+    'Set how far each collar reaches across the pool. Wide collars meet between closely spaced strands.',
+  ],
+  metalWake: [
+    1,
+    'Metal ripples',
+    0,
+    2,
+    0.01,
+    '×',
+    'Transfer the pulses in each strand to the wave grid. Set plunge and ripple height above zero to see the rings spread.',
+  ],
 })
 
 /** Unpolarized Fresnel power for air → complex index η + iκ. */
@@ -382,7 +418,7 @@ export const dispersion = [-0.0033, 0, 0.006] as const
 export function sprayDispersion(s: Settings) {
   const methane = shareOf(s, 'Methane')
   return methane
-    ? [dispersion[0] + 0.0013 * methane, 0, dispersion[2] + 0.002 * methane] as const
+    ? ([dispersion[0] + 0.0013 * methane, 0, dispersion[2] + 0.002 * methane] as const)
     : dispersion
 }
 
@@ -455,5 +491,9 @@ export function waterLightUniforms(s: Settings, star?: SkySource) {
     s.bowHue * radians,
     s.bowPolar,
     s.bowAxis * radians,
+    s.metalMouth,
+    s.metalRise,
+    s.metalSpread,
+    s.metalWake,
   ]
 }

@@ -145,6 +145,14 @@ export function settingTags(s: Settings) {
   if (s.birds || s.bats || fish || s.jellies || s.rays) add('wildlife', 'animals')
   if (fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
   if (fish) add('fish', 'school')
+  if (!s.hardFloor) {
+    if (s.lilyPads || s.lilyBlooms || s.frogs || s.pondScum || s.duckweed) add('pond life')
+    if (s.lilyPads) add('lily pads', 'lilypads', 'lilypad')
+    if (s.lilyBlooms) add('water lilies', 'water lily', 'lilies', 'flowers')
+    if (s.duckweed) add('duckweed')
+    if (s.pondScum) add('pond scum', 'pondscum', 'algae')
+    if (s.frogs) add('frogs', 'frog', 'amphibians', 'wildlife', 'animals')
+  }
   if (s.jellies) add('jellyfish', 'jellies')
   if (s.rays) add('manta rays', 'rays')
   if ((s.fungi && s.bioGlow > 0.5) || (s.jellies && s.seaGlow)) add('bioluminescence', 'glow')

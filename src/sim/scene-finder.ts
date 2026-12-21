@@ -1,3 +1,4 @@
+import { previousTitles } from './config'
 import { sceneCatalog, tagKey, type Scene } from './scene-search'
 
 /** These are shortcuts into the searchable tags, including the tags inferred
@@ -246,7 +247,11 @@ export function savedSceneNames(data: string | null) {
     const items: unknown = JSON.parse(data ?? '[]')
     if (Array.isArray(items)) {
       const names = new Set(sceneCatalog.map((s) => s.name))
-      for (const title of items) if (typeof title === 'string' && names.has(title)) saved.add(title)
+      for (const item of items) {
+        if (typeof item !== 'string') continue
+        const title = previousTitles.get(item) ?? item
+        if (names.has(title)) saved.add(title)
+      }
     }
   } catch {
     /* An interrupted write leaves an empty local collection. */

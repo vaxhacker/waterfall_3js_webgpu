@@ -1,4 +1,5 @@
 import type { AudioDesign } from './audio-design'
+import { createSankyoku } from './sankyoku'
 import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
@@ -12,6 +13,7 @@ const builders = {
   Spirit: createSpirit,
   Tekher: createTekher,
   Rainmaker: createRainmaker,
+  Sankyoku: createSankyoku,
 } satisfies Partial<Record<VoiceId, VoiceBuilder>>
 type ActiveId = keyof typeof builders
 type Inputs = Readonly<Record<ActiveId, AudioNode>>

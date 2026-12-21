@@ -5,12 +5,20 @@ import type { Settings } from '../sim/settings'
 import { toaster, bread } from './breakfast'
 import { mill, pavilion, saucer, tower, study } from './web-worlds'
 import { macaw } from './macaw'
+import { frog } from './frog'
+import { padGrid, blossomGrid, pondDetail } from './pond'
 
-type Geometry = { generate: (level: number) => Float32Array } | { vertices: number }
+// A grid can derive positions from the vertex index alone. Generated
+// meshes can either be expanded triangles or retain their index list.
+type IndexedMesh = { vertices?: Float32Array; indices: Uint32Array }
+type Geometry =
+  | { generate: (level: number) => Float32Array | Required<IndexedMesh> }
+  | { indices: (level: number) => Uint32Array }
+  | { vertices: number }
 
 export type SceneProp = {
   id: string
-  module: 'landscape' | 'cascade' | 'saver' | 'archive'
+  module: 'landscape' | 'cascade' | 'saver' | 'archive' | 'pond'
   meshLevel?: (s: Settings, birdLevel: number) => number
   vertex: string
   fragment: string
@@ -85,6 +93,33 @@ const propCatalog: readonly SceneProp[] = [
     fragment: 'floraFS',
     instances: (s) => (s.palmFronds + 1) * s.palms + s.fungi + s.tendrils,
     geometry: { vertices: 6 * 20 * 10 },
+  },
+  {
+    id: 'lilies',
+    module: 'pond',
+    vertex: 'padVS',
+    fragment: 'padFS',
+    instances: (s) => s.hardFloor ? 0 : Math.round(s.lilyPads),
+    meshLevel: pondDetail,
+    geometry: { indices: padGrid },
+  },
+  {
+    id: 'blossoms',
+    module: 'pond',
+    vertex: 'blossomVS',
+    fragment: 'blossomFS',
+    instances: (s) => s.hardFloor ? 0 : Math.round(s.lilyBlooms),
+    meshLevel: pondDetail,
+    geometry: { indices: blossomGrid },
+  },
+  {
+    id: 'frogs',
+    module: 'pond',
+    vertex: 'frogVS',
+    fragment: 'frogFS',
+    instances: (s) => s.hardFloor ? 0 : Math.round(s.frogs),
+    meshLevel: pondDetail,
+    geometry: { generate: frog },
   },
   {
     id: 'reef',
@@ -185,10 +220,10 @@ export const sceneProps: readonly SceneProp[] = propCatalog.map((prop) =>
 )
 
 export class PropPass {
-  private readonly meshes = new Map<string, GPUBuffer>()
+  private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()
   constructor(
     private readonly pipeline: (prop: SceneProp) => GPURenderPipeline,
-    private readonly upload: (vertices: Float32Array) => GPUBuffer,
+    private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer,
     private readonly catalog = sceneProps,
   ) {}
   private mesh(item: SceneProp, level: number) {
@@ -197,10 +232,17 @@ export class PropPass {
     const key = `${item.id}:${level}`
     let mesh = this.meshes.get(key)
     if (!mesh) {
-      const vertices = geometry.generate(level)
-      if (!vertices.length || vertices.length % 24 !== 0)
-        throw Error('Invalid triangle data for ' + item.id)
-      mesh = this.upload(vertices)
+      const shape: Float32Array | IndexedMesh = 'generate' in geometry
+        ? geometry.generate(level) : { indices: geometry.indices(level) }
+      const vertices = shape instanceof Float32Array ? shape : shape.vertices
+      const indices = shape instanceof Float32Array ? undefined : shape.indices
+      const count = indices?.length ?? (vertices?.length ?? 0) / 8
+      if (!count || count % 3 !== 0 || vertices && vertices.length % 8 !== 0)
+        throw Error(`Invalid triangle data for ${item.id}`)
+      mesh = {
+        vertices: vertices && this.upload(vertices),
+        indices: indices && this.upload(indices),
+      }
       this.meshes.set(key, mesh)
     }
     return mesh
@@ -222,13 +264,19 @@ export class PropPass {
       const mesh = this.mesh(item, item.meshLevel?.(settings,level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {
-        pass.setVertexBuffer(0, mesh)
-        pass.draw(mesh.size / 32, count)
+        if (mesh.vertices) pass.setVertexBuffer(0, mesh.vertices)
+        if (mesh.indices) {
+          pass.setIndexBuffer(mesh.indices, 'uint32')
+          pass.drawIndexed(mesh.indices.size / 4, count)
+        } else if (mesh.vertices) pass.draw(mesh.vertices.size / 32, count)
       }
     }
   }
   destroy() {
-    for (const mesh of this.meshes.values()) mesh.destroy()
+    for (const mesh of this.meshes.values()) {
+      mesh.vertices?.destroy()
+      mesh.indices?.destroy()
+    }
     this.meshes.clear()
   }
 }

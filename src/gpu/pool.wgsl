@@ -73,6 +73,42 @@ fn paddleWake(coord:vec2f)->vec4f {
   }
   return response;
 }
+// The grid propagates long waves. Short capillary ripples below its
+// resolution bend the reflection. Travel is radially outward from each
+// contact. Adjacent trains cross instead of reflecting at strand edges.
+fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
+  let drive=ingredientShare(2.)*g.metalFoot.w*min(1.,stream)*g.waves.x*sqrt(g.hydraulic.y)
+      *(1.-g.ice.x)*sat(5.*abs(g.cascadePhase.z));
+  let width=max(.006,2.*(radius-.11));
+  let pitch=width/g.bowTrim.z;
+  let q=landing(p+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+  let at=q*vec2f(radius,g.impactAxis.z);
+  if(drive<.0001||abs(at.y)>1.9||abs(at.x)>.5*width+1.45||pixel>.1||pitch<.065){return vec2f(0.);}
+  let count=g.bowTrim.z;
+  let phase=1.18*(1.-g.cascadePhase.y);
+  let k=24./sqrt(g.metalFoot.z);
+  let omega=sqrt(g.physics.x*k+.001*g.fluid.z*k*k*k/13534.);
+  let frequency=omega*g.cascadePhase.y*g.physics.z*g.waves.y;
+  let blur=(1.-smoothstep(.49,2.4,pixel*k))*smoothstep(.065,.29,pitch);
+  let along=at.x/pitch+.5*count;
+  var tilt=vec2f(0.);
+  for(var j=-2;j<=2;j++){
+    let i=clamp(floor(along),0.,count-1.)+.5+f32(j);
+    if(i<0.||i>count){continue;}
+    // Moving centres fade into a travelling echo with a fixed centre.
+    let gap=at-vec2f((i-.5*count)*pitch,0.);
+    let slide=silverDrift(i,phase,g.bowTrim.w)*pitch*exp(-1.24*dot(gap,gap));
+    let d=gap+vec2f(slide,0.);
+    let r=sqrt(dot(d,d)+.0036);
+    let edge=1.-smoothstep(.78,1.45,r);
+    let angle=k*r-frequency+i*1.71;
+    let train=cos(angle)+.41*sin(angle*1.46-.24*frequency+i*4.3);
+    let wake=edge*exp(-2.17*r)*smoothstep(.045,.15,r);
+    tilt+=d*(wake*train/r);
+  }
+  return mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x))*tilt*(.29*blur*drive);
+}
+
 // A narrow hollow under each entering tongue feeds the raised, aerated
 // roller just downstream. Spread its footprint on coarse meshes so narrow
 // pressure peaks cannot skip from one vertex to the next.
@@ -118,28 +154,9 @@ fn waveVertex(id:u32)->Pool {
   let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
   let stream=sqrt(feed/10.5);
   let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
-  let impact=length(delta*vec2f(1.17,g.impactAxis.z));
-  let ring=g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
+  let ring=plungeRing(delta,feed,t);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
-  var wake=vec3f(0.);
-  for(var j=0;j<8;j++){
-    let hit=g.rings[j];
-    let age=t-hit.z;
-    let tail=age/g.wakeSize.z;
-    if(age>=0.&&tail<2.6&&hit.w>0.){
-      let d=(coord-hit.xy-vec2f(0.,g.wakeWave.y*age))*vec2f(1./g.wakeWave.z,1.);
-      let radius=max(.001,length(d));
-      var path=radius-age*sqrt(g.physics.x*.64)*g.wakeSize.y;
-      if(abs(g.wakeFx.x)>.0001){path+=g.wakeFx.x*.24*sin(3.*atan2(d.y,d.x+.00001)-age*4.)*min(1.,radius);}
-      let k=19./g.wakeSize.w;
-      let phase=k*path;
-      let echo=.46*g.wakeWave.w;
-      let magnitude=.068*g.wakeSize.x*sqrt(hit.w)*exp(-path*path*3.4*g.wakeWave.x-tail*1.8)*(1.-smoothstep(2.25,2.6,tail))*(1.-g.ice.x);
-      let height=sin(phase)+echo*sin(phase*.53-2.*age);
-      let slopeAt=k*(cos(phase)+.53*echo*cos(phase*.53-2.*age))-6.8*g.wakeWave.x*path*height;
-      wake+=vec3f(height,slopeAt*d*vec2f(1./g.wakeWave.z,1.)/radius)*magnitude;
-    }
-  }
+  var wake=impactWakes(coord,t);
   var foam=data.z;
   if(g.wheelHub.w>0.&&g.isleTurn.z!=0.){
     let mill=paddleWake(coord);
@@ -192,6 +209,29 @@ fn waveVertex(id:u32)->Pool {
     grad+=.29*loose*branch.yz;
     roller.x=sat(roller.x+2.7*loose*branch.x);
     foam=max(foam,loose*branch.x*mix(1.,sat(g.bubbleFeed.x),g.bubbleSkin.x));
+  }
+  // Mercury carries little entrained air. Instead a curved mirror climbs
+  // the outside of each jet, with a shallow trough and a spreading lip.
+  let metalForce=ingredientShare(2.)*(1.-g.ice.x)*min(1.45,stream)*sqrt(g.hydraulic.y)*sat(5.*abs(g.cascadePhase.z));
+  if(metalForce>0.&&g.metalFoot.y>0.&&data.z>=0.&&abs(delta.x)<1.14&&abs(delta.y)*g.impactAxis.z<2.6){
+    let pull=g.quicksilver.w*sqrt(sat(g.fluid.z/485.))*smoothstep(.012,.8,g.physics.z);
+    let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
+    let section=vec4f(g.bowTrim.zw,pull,g.metalFoot.z);
+    let depth=g.impactAxis.z;
+    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.cascadePhase.y),section);
+    let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
+    let r=foot.z;
+    let d2=dot(foot.xy,foot.xy)/(r*r);
+    let core=exp(-.81*d2);
+    let dip=exp(-.19*d2);
+    let scaleRise=g.metalFoot.y*metalForce*mix(.64,1.,sat(pull))*(1.-.8*sat(length(bank)));
+    let bell=scaleRise*foot.w;
+    let height=bell*(1.38*core-.46*dip);
+    let slopeAt=bell*(-2.2356*core+.1748*dip)*foot.xy/(r*r);
+    let spread=exp(-2.44*pow(abs(q.x),6.)-15.*foot.y*foot.y);
+    let apron=.42*scaleRise*spread;
+    h+=height+apron;
+    grad+=axes*(slopeAt+vec2f(0.,-30.*apron*foot.y));
   }
   if(g.sugar.w>0.){
     // The buckling tip pushes up a short elliptical mound. Its derivative
@@ -260,6 +300,51 @@ fn readDepth(uv:vec2f)->f32 {
 fn point(uv:vec2f,z:f32)->vec3f {
   let p=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
   return p.xyz/p.w;
+}
+// Intersect the mirrored camera ray with the depth of this frame. Retain
+// the displaced UV from the water normal, including camera roll. The
+// radiance map covers the sky and geometry outside the visible buffer.
+fn compactReflection(coords:vec2f, surface:vec3f)->vec3f {
+  let direction=ray(coords)*vec3f(1.,-1.,1.);
+  let range=length(surface-g.eye.xyz);
+  // Near the horizon bound the intersection to the fragment's footprint.
+  // This also prevents a strong wave from putting it behind the camera.
+  let travel=clamp(g.eye.y/max(.02,direction.y),.79*range,1.22*range);
+  let origin=g.eye.xyz*vec3f(1.,-1.,1.)+travel*direction;
+  let src=g.vp*vec4f(origin,1.);
+  let inc=g.vp*vec4f(direction,0.);
+  var lo=0.;
+  var d=.16;
+  for (var i=0;i<11;i++){
+    let probe=src+d*inc;
+    let uv=.5+probe.xy/probe.w*vec2f(.5,-.5);
+    if (any(abs(uv-.5)>=vec2f(.5)) || probe.w<=0.) {break;}
+    if (readDepth(uv)*probe.w<probe.z){
+      var hi=d;
+      for(var j=0;j<4;j++){
+        let mid=(lo+hi)*.5;
+        let test=src+mid*inc;
+        let here=.5+test.xy/test.w*vec2f(.5,-.5);
+        if(readDepth(here)*test.w<test.z){hi=mid;}else{lo=mid;}
+      }
+      let hit=src+hi*inc;
+      let site=.5+hit.xy/hit.w*vec2f(.5,-.5);
+      // Average the smaller mirror's footprint to avoid turning single
+      // bright foreground pixels into flashing streaks across the pool.
+      let offset=vec2f(.81)/vec2f(textureDimensions(opaque));
+      let pair=offset*vec2f(1.,-1.);
+      let col=(
+        textureSampleLevel(opaque,linear,site-offset,0.).rgb+
+        textureSampleLevel(opaque,linear,site+offset,0.).rgb+
+        textureSampleLevel(opaque,linear,site-pair,0.).rgb+
+        textureSampleLevel(opaque,linear,site+pair,0.).rgb
+      )*.25;
+      return col;
+    }
+    lo=d;
+    d=d*1.61+.1;
+  }
+  return environment(direction,.2);
 }
 fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
   var prev=0.;
@@ -445,7 +530,14 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   let slope=local*scale*(1.-.73*contact)*smoothSkin-.29*meniscus*wall*sqrt(g.fluid.z/72.);
   var ring=vec4f(0.);
   if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
-  let n=normalize(v.normal+vec3f(slope.x+ring.x,0.,slope.y+ring.y));
+  var pads=vec4f(0.);
+  if(g.pondLife.x+g.pondLife.y+g.pondLife.z>0.){pads=pondContact(p.xz,pixel);}
+  let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
+  let stream=sqrt(discharge/10.5);
+  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
+  var silver=vec2f(0.);
+  if(ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
+  let n=normalize(v.normal+vec3f(slope.x+ring.x+pads.x+silver.x,0.,slope.y+ring.y+pads.y+silver.y));
   let dir=refract(-view,n,1./g.fluid.w);
   var through=uv+n.xz*min(1.,thickness)*0.048*(g.fluid.w-1.);
   if(g.fx.w>0.){through=trace(p,dir,thickness);}
@@ -458,7 +550,11 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
   let dist=liquidPath(p,end,dir,water,seen);
   let fraction=stirred(p.xz+.23*micro);
-  let tint=mix(g.tint.rgb,g.ingredient.rgb,fraction);
+  var tint=mix(g.tint.rgb,g.ingredient.rgb,fraction);
+  let swimming=g.resort.x>0. && abs(p.x+.72)<g.resort.x && p.z>=-3.26 && p.z<=g.resort.y;
+  if(swimming){
+    tint=mix(tint,g.resortWater.rgb*.71,g.resortWater.w*water);
+  }
   var trans=exp(-g.tint.w*dist/g.surface.y*(vec3f(2.05,0.85,0.88)-min(tint,vec3f(0.66))*0.83));
   if(g.scene.w==7.||g.ingredient.w==7.){
     let juice=mix(select(0.,1.,g.scene.w==7.),select(0.,1.,g.ingredient.w==7.),fraction);
@@ -504,7 +600,12 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   var sampleUV=uv+offset*(1.-contact);
   if(g.sampling.w>0.){sampleUV=(sampleUV-g.photoUV.zw)/g.photoUV.xy;}
   sampleUV=clamp(sampleUV,vec2f(0.002),vec2f(0.998));
-  let reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
+  var reflected:vec3f;
+  if(g.sampling.w<0.){
+    reflected=compactReflection(sampleUV,p);
+  }else{
+    reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
+  }
   let metal=mix(select(0.,1.,g.scene.w==2.),select(0.,1.,g.ingredient.w==2.),fraction);
   // A distant pixel covers many capillary waves. Widen the lobe
   // rather than letting a single facet become a flickering pin of light.
@@ -516,13 +617,18 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   if(metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
     let sky=environment(reflectedDir,sheen);
-    let incident=mix(sky,reflected,sat(g.waves.w*g.surface.w)*(1.-.71*sheen));
+    let tilted=smoothstep(.025,.19,length(silver));
+    let incident=mix(sky,reflected,sat(g.waves.w*g.surface.w)*(1.-.71*sheen)*(1.-.74*tilted));
     color=mix(color,silverLight(n,view,sheen,incident+fixtureReflection(p,reflectedDir,sheen),l),metal);
   }
+  if(swimming&&g.resortLamps.w>0.){
+    // Scattering near the lamps moves with the refracted ray. Preserve
+    // the live wave normal, the propagated foam and the existing bed.
+    let offsetLamp=resortLampDelta(p+.37*dir);
+    let fade=1./(1.+dot(offsetLamp,offsetLamp*vec3f(1.61,3.,3.62)));
+    color+=g.resortLamps.rgb*water*fade*(.061+.31*fade)*(1.-g.ice.x);
+  }
   color*=1.-.17*contact;
-  let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
-  let stream=sqrt(discharge/10.5);
-  let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
@@ -867,6 +973,11 @@ fn liquidPath(p:vec3f,end:vec3f,dir:vec3f,water:f32,seen:f32)->f32{
   if(hard){result=mix(textureLoad(opaque,vec2i(v.pos.xy),0).rgb,result,smoothstep(.0001,.0017,v.film));}
   var sample=zonePixel(vec4f(result,select(waterTag,seen,seen>=44.&&seen<64.)),Z_POOL);
   sample.matte.r=postGate(p.y,1.,surfaceSpeed);
+  if(g.pondFilm.x+g.pondFilm.y>0.){
+    let calm=(1.-smoothstep(.07,.52,foam+v.roller.x+.57*abs(v.riseSpeed)))*(1.-.19*pads.w);
+    sample=pondLayer(sample,p,n,pixel,calm,l,surfaceSpeed,v.pos.xy);
+  }
+  sample.color=vec4f(sample.color.rgb*(1.-pads.z),sample.color.a);
   return sample;
 }
 

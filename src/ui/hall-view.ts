@@ -125,7 +125,7 @@ export class HallView {
     // Trim the submerged ends of the piers here so fragment shading keeps
     // its early depth rejection through many layers of columns.
     poolHall(
-      s,
+      s.resortEnabled ? { ...s, resortEnabled: false } : s,
       (a, b, c, material, finish) => {
         if (material === 4 || Math.max(a[1], b[1], c[1]) <= 0) return
         for (const p of [a, b, c]) put(p[0] + 0.72, Math.max(0, p[1]), p[2] + 3.26, finish)

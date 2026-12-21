@@ -123,7 +123,7 @@ test('offscreen scans leave the full light pass and the visible leaf edge list i
   }
 })
 
-test('the main depth fill keeps the solid ranges and pipelines, with one material draw on Low and previews', () => {
+test('the main depth fill keeps the solid ranges and pipelines, with one draw on tiny Low targets and previews', () => {
   const state = setup({ ...m.preset(m.sceneIndex('Reservoir of Air')), model: 'Physical', reflection: 100 })
   const { renderer, s, output, rig, sim, device } = state
   const phases = []
@@ -155,17 +155,18 @@ test('the main depth fill keeps the solid ranges and pipelines, with one materia
     }
     return cmd
   }
-  const render = (target, quality) => {
+  const render = (target, quality, image = output) => {
     phases.length = 0
-    target.render(output, rig, sim, { ...s, quality, foliage: false }, 0)
+    target.render(image, rig, sim, { ...s, quality, foliage: false }, 0)
     return phases.map(({ flag }) => flag)
   }
   const preview = renderer.preview(output.format, s)
+  const tiny = device.createTexture({ size: [128, 72], format: output.format })
   try {
     assert.equal(renderer.assets.bankPasses, preview.assets.bankPasses)
     assert.deepEqual(render(preview, 'High'), [0, 0])
-    assert.deepEqual(render(renderer, 'Low'), [0, 0])
-    for (const quality of ['High', 'Ultra']) {
+    assert.deepEqual(render(renderer, 'Low', tiny), [0, 0])
+    for (const quality of ['Low', 'High', 'Ultra']) {
       assert.deepEqual(render(renderer, quality), [0, 1, 0])
       const [, depth, shaded] = phases
       assert.ok(depth.calls.some(([p]) => p.fragment.entryPoint === 'builtFS'))
@@ -175,6 +176,7 @@ test('the main depth fill keeps the solid ranges and pipelines, with one materia
       assert.equal(depth.calls.reduce((n, [, size]) => n + size, 0), renderer.counts[0])
     }
   } finally {
+    tiny.destroy()
     preview.destroy()
     dispose(state)
   }

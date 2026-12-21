@@ -448,3 +448,48 @@ test('a frozen Photo reuses world-space light across eight rays and still shades
     close(state)
   }
 })
+
+test('small Low views trace pool reflections on screen and skip only the redundant scene pass', () => {
+  const state = setup({ ...m.preset(0), quality: 'Low', model: 'Physical', reflection: 100,
+    trace: false, shadows: false, space: 'Gorge', liquid: 'Water', liquidMix: 0 })
+  const { renderer, device, rig, sim, s } = state
+  const draw = (width, patch = {}) => {
+    const frame = device.createTexture({ size: [width, Math.floor(width * 9 / 16)], format: state.output.format })
+    device.log.uniforms.length = device.log.draws.length = 0
+    renderer.render(frame, rig, sim, { ...s, ...patch }, 0)
+    const cameras = device.log.uniforms.filter((u) => u.length === globalsLength)
+    const mode = readGlobal(cameras[0], 'sampling')[3]
+    const work = device.log.draws
+      .filter(([, fs]) => fs === 'rockFS' || fs === 'scanFS')
+      .reduce((n, [, , count, instances = 1]) => n + count * instances, 0)
+    frame.destroy()
+    return { cameras: cameras.length, mode, work, mirror: renderer.images.mirror.width }
+  }
+  try {
+    for (const width of [429, 640, 960]) {
+      const low = draw(width)
+      const off = draw(width, { reflection: 0 })
+      const accurate = draw(width, { trace: true })
+      assert.equal(low.mode, -1)
+      assert.equal(low.mirror, 1)
+      assert.equal(off.mode, 0)
+      assert.equal(low.work, off.work)
+      assert.equal(low.cameras, 1)
+      assert.equal(accurate.cameras, 2)
+      assert.ok(low.work > 0 && low.work < accurate.work)
+    }
+    for (const patch of [
+      { quality: 'High' }, { quality: 'Ultra' }, { liquid: 'Liquid metal' },
+      { liquidB: 'Liquid metal', liquidMix: 50 }, { space: 'Saddle' },
+    ]) {
+      const result = draw(640, patch)
+      assert.equal(result.mode, 0, JSON.stringify(patch))
+      assert.equal(result.cameras, 2)
+      assert.ok(result.mirror > 1)
+    }
+    assert.equal(draw(1100).cameras, 2)
+    assert.equal(draw(960).cameras, 1)
+  } finally {
+    close(state)
+  }
+})

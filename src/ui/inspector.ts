@@ -29,6 +29,7 @@ import { checkerControls } from './checker'
 import { millBank } from './industrial'
 import { webBank } from './vr-world'
 import { growthBank } from './growth'
+import { pondControls } from './pond'
 import { sphereBank } from './suspended'
 import { bowReading, lightBank, mercuryBank } from './water-light'
 import { stabilityBank } from './stability'
@@ -385,6 +386,7 @@ export class FlowInspector extends SettingsPanel {
             ${this.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils')}
           `,
         )}
+        ${this.group('Pond life', () => html`<parameter-bank .bank=${pondControls(this.settings)} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group(
           'Sea life',
           () => html`

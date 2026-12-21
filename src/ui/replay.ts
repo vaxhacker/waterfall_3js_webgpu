@@ -2,7 +2,7 @@ import { exportName } from '../brand'
 import './progress'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
-import { ReplayBuffer, replayFps, replaySeconds } from '../sim/replay'
+import { ReplayBuffer, ReplayClock, replayFps, replaySeconds } from '../sim/replay'
 import { foundation } from './foundation'
 import { action } from './shared'
 import { icon } from './icons'
@@ -137,13 +137,14 @@ export class InstantReplay extends LitElement {
         bitrate: Math.max(1e6, Math.round(width * height * 3.5)),
         latencyMode: 'realtime',
       })
+      const clock = new ReplayClock()
       let lastKey = -Infinity
       const frame: VideoFrameRequestCallback = (_, metadata) => {
         if (this.capture?.encoder !== encoder || !this.armed) return
         try {
           // Never queue a backlog of full-size frames behind a slow encoder.
-          if (encoder.encodeQueueSize < 2) {
-            const timestamp = Math.round(metadata.mediaTime * 1e6)
+          const timestamp = encoder.encodeQueueSize < 2 ? clock.frame(metadata.mediaTime) : undefined
+          if (timestamp !== undefined) {
             const keyFrame = timestamp - lastKey >= 500_000
             const image = new VideoFrame(source, { timestamp })
             try {
@@ -298,7 +299,7 @@ export class InstantReplay extends LitElement {
                             <strong>Replay last ${replaySeconds} s</strong> to watch it in slow motion.
                           </p>
                           <small
-                            >Only the scene is captured. Up to ${replaySeconds} seconds of silent video stay
+                            >Only the scene is captured. Holds over a second are shortened. Up to ${replaySeconds} seconds of silent video stay
                             in memory at up to 1080p and ${replayFps} fps. Keep this tab visible. Save the
                             replay as WebM, GIF or animated PNG.</small
                           >`

@@ -9,6 +9,7 @@ import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxKeys } from '../sim/skybox-programs'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
+import { resortKeys } from '../sim/resort'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { bashKeys } from '../sim/bash-programs'
 import { mushikagoKeys } from '../sim/mushikago'
@@ -18,6 +19,7 @@ import { aviaryKeys } from '../sim/aviary'
 import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
+import { sankyoku } from '../sim/sankyoku-design'
 import { rainmaker } from '../sim/rainmaker-design'
 import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
@@ -57,6 +59,7 @@ export const instruments = {
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField'] },
   crickets: { title: 'Crickets · Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
+  resort: { title: 'Riviera · Swimming pools', group: 'Water', keys: resortKeys },
   drums: {title:'Drums · Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
   agate: {
     title: 'Agate · Euclidean beats',
@@ -71,6 +74,9 @@ export const instruments = {
     bus: 'Steel',
     voice: 'Steel',
     keys: Object.keys(steelPan.controls),
+  },
+  sankyoku: {
+    title: 'Sankyoku · 三曲', group: 'Sound', bus: 'Sankyoku', voice: 'Sankyoku', keys: Object.keys(sankyoku.controls),
   },
   rainmaker: {title:'Rainmaker',group:'Sound',bus:'Rainmaker',voice:'Rainmaker',keys:Object.keys(rainmaker.controls)},
   tekher: {title:'AW-TEKHER11',group:'Sound',bus:'Tekher',voice:'Tekher',keys:Object.keys(tekher.controls)},

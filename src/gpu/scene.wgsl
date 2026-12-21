@@ -892,7 +892,8 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     return FoundrySurface(s.base,s.normal,s.rough,s.metalness,s.glow);
   }
   if(finish<100){return foundryFinish(v.local,p,n,view,finish,wet,px);}
-  if(finish<120){return hallMaterial(p,n,view,finish,px);}
+  if(finish<114){return hallMaterial(p,n,view,finish,px);}
+  if(finish<120){return resortMaterial(p,n,view,finish,px);}
   if(finish<220){return machineFinish(v.local,p,n,view,finish,wet,px);}
   return maskFinish(v.local,n,v.kind.y,wet,px);
 }
@@ -953,6 +954,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   var tag=select(85.,86.,finish>=32);
   if(finish>=64&&finish<92){tag=87.;}
   if(finish>=100){tag=select(88.,89.,finish==104||finish==105);}
+  if(finish>=114){tag=93.;}
   if(finish>=120){tag=select(91.,92.,finish>=140);}
   if(finish>=220){tag=94.;}
   return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.stoneGrade)),tag),

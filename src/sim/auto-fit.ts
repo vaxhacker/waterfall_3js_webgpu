@@ -67,6 +67,8 @@ export class AutoFit {
   private windows = 0
   private upgrades = 0
   private slow = 0
+  private longFrames = 0
+  private fastestLongFrame = Infinity
   private recoveryAfter = 0
   private recoveryDelay = 30_000
   private lastPromotion = Number.NEGATIVE_INFINITY
@@ -100,7 +102,7 @@ export class AutoFit {
   suspend() {
     if (this.last < 0) return
     this.last = -1
-    this.upgrades = this.slow = this.windows = 0
+    this.upgrades = this.slow = this.windows = this.longFrames = 0
     this.resetWindow()
   }
   private resetWindow() {
@@ -141,7 +143,20 @@ export class AutoFit {
     }
     if (delta < 0.5) return
     this.last = now
+    // A compile or a single slow frame is not evidence of a weak device.
+    // Three consecutive missed 15 Hz frames during a real scene can take
+    // seconds, though. Include the warmup in this streak only. Never carry
+    // a partial streak across a resize, pause, scene cut or hidden tab.
+    this.longFrames = delta > 1000 / 15 ? this.longFrames + 1 : 0
+    this.fastestLongFrame = this.longFrames > 1 ? Math.min(this.fastestLongFrame, delta) : delta
     if (now <= this.warmUntil) return
+    if (this.longFrames >= 3 && this.step > 0) {
+      // At single-digit frame rates, 1080p reconstruction can be as
+      // costly as the current view. Move to a cheaper mesh and output
+      // together. Give each new profile a clean measurement.
+      const next = this.fastestLongFrame > 220 ? 0 : this.fastestLongFrame > 123 ? 1 : 2
+      return this.move(Math.min(next, this.step - 1), now)
+    }
     if (!this.settled) this.phase = 'Measuring'
     // Exclude a solitary shader compile, a debugger stop or a delayed rAF.
     // A stream of very long frames still triggers an immediate rescue.
@@ -158,7 +173,7 @@ export class AutoFit {
     this.resetWindow()
     this.windows++
     const target = this.limits.target || 60
-    const under = fps < target * 0.8 || (scale <= 0.65 && fps < 0.94 * target)
+    const under = fps + 0.05 < target * 0.8 || (scale <= 0.65 && fps < 0.94 * target)
     this.slow = under ? this.slow + 1 : 0
     if (this.step > 0 && (this.slow >= 2 || fps < target * 0.42)) {
       const drop = fps < target * 0.42 ? 2 : 1

@@ -55,7 +55,7 @@ export interface Reading extends ProbeRequest {
 // the spacecraft and sphere & box sculptures use the props grade.
 export function zoneForTag(id: number): Zone {
   if (id === 109) return 'Spray'
-  if ((id >= 11 && id <= 37) || id === 95) return 'Plants'
+  if ((id >= 11 && id <= 40) || id === 95) return 'Plants'
   if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102) return 'Stone'
   return 'Props'
 }
@@ -65,6 +65,11 @@ const zoneTint = {
 } as const
 
 export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'detail' | 'target' | 'audio'> | undefined {
+  if (id === 38) return { label: 'Lily pad', detail: `${s.lilyDiameter} cm · ${s.lilyHue}°`, target: 'Plants' }
+  if (id === 39) return { label: 'Water lily', detail: `${s.lilySize} cm · ${Math.round(s.lilyOpen * 100)}% open`, target: 'Plants' }
+  if (id === 40) return { label: s.duckweed ? s.pondScum ? 'Duckweed & pond scum' : 'Duckweed' : 'Pond scum',
+    detail: `Duckweed ${s.duckweed}% · Algae ${s.pondScum}%`, target: 'Plants' }
+  if (id === 48) return { label: 'Frog', detail: `${s.frogLength} cm · ${s.frogHops ? 'Hop interval ' + s.frogHops + ' s' : 'Resting'}` }
   if (id === 109) return { label: s.liquid + ' drop', detail: 'Refracting droplet', audio: 'Falls' }
   if (id === 108) return { label: 'Suspended crystal', detail: `${s.shardLength} m · ${s.shardHue}°` }
   if (id>=105&&id<=107){
@@ -102,6 +107,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
   }
   if (id === 87)
     return { audio: 'Fire', label: 'Steel drum', detail: `${s.barrelHeat} K · ${s.barrelFlame} m flames`, target: 'Fire' }
+  if (id === 93)
+    return { label: 'Swimming pool', detail: `Riviera · ${s.resortPitch} m tiles · ${s.resortLamps} lamp pairs`, target: 'Stone' }
   if (id === 88)
     return { label: 'Gallery', detail: `${s.hallBays} bays · ${s.tileWidth} m tiles`, target: 'Stone' }
   if (id === 89) return { label: 'Gallery light', detail: `${s.tubeKelvin} K · ${s.tubePower}×` }

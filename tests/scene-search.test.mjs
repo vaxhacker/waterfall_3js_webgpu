@@ -292,6 +292,10 @@ test('local favorites use titles, discard unknown scenes and tolerate broken sto
     [...savedSceneNames('["Lunar Falls","removed","Lunar Falls","Ember Grotto"]')],
     ['Lunar Falls', 'Ember Grotto'],
   )
+  assert.deepEqual(
+    [...savedSceneNames('["100% Electronica","300% Electronica"]')],
+    ['300% Electronica'],
+  )
 })
 test('sphere search finds real active drops and the short tour', () => {
   assert.ok(names('#spheres').length >= 8)

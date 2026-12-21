@@ -936,16 +936,19 @@ export class CascadeLab extends LitElement {
       this.requestUpdate()
       this.lab.invalidate()
     })
+    const launch = this.querySelector<LaunchStatus>('launch-status')
     this.lab.onStats = () => {
-      if (!this.startupEvents.signal.aborted && this.lab.ready) this.beginVisit(resumed || interacted)
+      if (!this.startupEvents.signal.aborted && this.lab.ready) {
+        this.beginVisit(resumed || interacted)
+        void launch?.reveal()
+      }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       if (!this.showcasing) this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
-      const status = this.renderRoot.querySelector<LaunchStatus>('launch-status')
-      if (status) {
-        status.step = step
-        status.label = label
+      if (launch) {
+        launch.step = step
+        launch.label = label
       }
     }
     this.lab.needsLiveReadout = () =>
@@ -957,6 +960,7 @@ export class CascadeLab extends LitElement {
       this.startupEvents.abort()
       console.error(message)
       this.error = message
+      if (launch) launch.failure = message
       this.requestUpdate()
     }
     this.updateLayout()
@@ -1686,9 +1690,9 @@ export class CascadeLab extends LitElement {
           @toggle-window=${this.toggleColor}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="mixer" .spectrum=${this.lab.audio.state==='running' && !this.lab.sim.paused ? this.lab.audio.spectrum : undefined} .expanded=${this.mixerOpen}
           @toggle-window=${this.toggleMixer}></studio-launch>`}
+        ${this.presenting ? nothing : this.appMenu()}
         ${this.presenting ? nothing : html`<studio-launch kind="input" .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
-        ${this.presenting ? nothing : this.appMenu()}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -1962,6 +1966,8 @@ export class CascadeLab extends LitElement {
           : 'Interactive waterfall. Press question mark for controls.'}
         class=${this.probing ? 'probing' : lab.tool === 'Orbit' ? 'orbit' : ''}
         @pointerdown=${(e: PointerEvent) => {
+          // The gesture that dismisses Apps must not pour or throw an object.
+          if (!lab.ready || this.renderRoot.querySelector('instrument-menu[expanded]')) return
           if (this.showcasing) return this.endShowcase(e)
           this.takeControl()
           this.menu(null)
@@ -2031,14 +2037,7 @@ export class CascadeLab extends LitElement {
           this.recorder.busy || this.replay.busy || this.imagePreview.opened ||
           !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
       ></release-notice>
-      ${
-        this.error || !lab.ready
-          ? html`<div class="loading">
-              ${!this.error && !matchMedia('(prefers-reduced-motion: reduce)').matches ? html`<video aria-hidden="true" playsinline loop autoplay .muted=${true} poster="preview.webp" src="intro.webm"></video>` : nothing}
-              <launch-status .failure=${this.error}></launch-status>
-            </div>`
-          : nothing
-      }
+      <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.showcasing
           ? nothing

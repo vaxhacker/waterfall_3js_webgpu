@@ -245,7 +245,12 @@ export class ColorConsole extends SettingsPanel {
       this.history.clear()
       this.notice = ''
     }
-    this.history.reconcile(this.base ?? this.settings)
+    // A local update (for example the newly picked swatch) can render
+    // before the parent echoes the authored patch. Compare only when the
+    // authoritative scene changes, or this render would erase Undo.
+    if (changes.has('base') || (!this.base && changes.has('settings'))) {
+      this.history.reconcile(this.base ?? this.settings)
+    }
   }
   protected override updated() {
     if (this.concealed || !this.isConnected) return this.clearPreview()

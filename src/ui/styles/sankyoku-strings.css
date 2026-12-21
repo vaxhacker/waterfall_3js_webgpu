@@ -1,0 +1,96 @@
+.strings {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button[data-string] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  justify-items: center;
+  align-items: end;
+  border-radius: 0;
+  color: #fff1cb;
+  outline-offset: -2px;
+  cursor: pointer;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+button[data-string]::before,
+button[data-string]::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 21px;
+  width: 1.9px;
+  border-radius: 2px;
+  box-shadow: 1px 1px 1.4px #331707d1, 4px 4px 1.5px #16060080;
+  background: linear-gradient(90deg, #936939, #ffecb9 28%, #fff9ea 65%, #c9a06e);
+}
+button[data-string]::after {
+  z-index: 1;
+  background: #fffdee;
+  box-shadow: 0 0 9px 2px #fff5ae;
+  opacity: var(--lit, 0);
+}
+.bridge {
+  position: absolute;
+  top: var(--bridge);
+  width: 100%;
+  height: 19px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0008) drop-shadow(3px 4px 1.2px #24080199);
+}
+.bridge::before,
+.bridge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(88%, 22px);
+  clip-path: polygon(32% 0, 68% 0, 66% 25%, 78% 57%, 100% 85%, 100% 100%, 66% 100%, 70% 84%, 50% 57%, 30% 84%, 34% 100%, 0 100%, 1% 85%, 23% 57%, 35% 25%);
+  background: linear-gradient(#fffde9, #ca9d62 18%, #f0d5ad 34%, #fff1cf 53%, #ccae7e 83%, #f5deae 94%, #754724);
+}
+.bridge::after {
+  width: 1.8px;
+  height: 100%;
+  clip-path: none;
+  background: #fffbe6;
+  box-shadow: 1px 0 #79482588;
+}
+button[data-string] span {
+  font: 600 11px/23px Georgia, 'Times New Roman', serif;
+  letter-spacing: -.02em;
+  z-index: 1;
+}
+button[data-string]:is(:active,:focus-visible) { background: #fff4c038; }
+button[data-string]:focus-visible { outline: 2px solid #fffde7; }
+button[data-string]:is(:active,:focus-visible)::after { opacity: 1; }
+@media (hover: hover) {
+  button[data-string]:hover { background: #ffedaf2b; }
+  button[data-string]:hover::after { opacity: max(.62, var(--lit, 0)); }
+}
+@container (width < 351px) {
+  .strings { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(13, minmax(0, 1fr)); }
+  button[data-string] { align-items: center; justify-items: start; }
+  button[data-string]::before, button[data-string]::after {
+    top: auto;
+    bottom: auto;
+    left: 21px;
+    right: 6px;
+    height: 1.9px;
+    width: auto;
+  }
+  button[data-string] span { text-align: center; width: 23px; line-height: 1; }
+  .bridge {
+    inset: 50% var(--bridge) auto auto;
+    width: 24px;
+    transform: translate(50%, -50%) rotate(90deg);
+  }
+}
+@media (forced-colors: active) {
+  button[data-string] { border: 1px solid ButtonText; }
+  button[data-string]:focus-visible { outline-color: Highlight; }
+}

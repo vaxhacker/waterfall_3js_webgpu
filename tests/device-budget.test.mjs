@@ -205,6 +205,29 @@ test('Auto fit recovers from sustained 10 FPS pressure and holds the lower tier 
   }
 })
 
+test('slow starts get a cheaper mesh promptly and a pair of compiles never demotes a high-end GPU', () => {
+  for (const rate of [1, 2, 5, 9, 13]) {
+    const { events, draw } = exerciseFit()
+    draw(12, rate)
+    assert.ok(events.length)
+    assert.ok(events[0].level <= 2)
+    assert.ok(events[0].at <= Math.max(1000, 4000 / rate + 0.001), 'slow start at ' + rate)
+  }
+  const { fit, draw, delay, events } = exerciseFit()
+  draw(10, 120, 3)
+  assert.equal(fit.level, 7)
+  const count = events.length
+  delay(0.34)
+  draw(1 / 120, 120)
+  delay(0.29)
+  draw(3, 120, 3)
+  assert.equal(fit.level, 7)
+  assert.equal(count, events.length)
+  const boundary = exerciseFit(false, 3)
+  boundary.draw(100, 24)
+  assert.equal(boundary.fit.level, 3, 'an exact 24 Hz trace does not drift across the 80% boundary')
+})
+
 test('Auto fit ignores compiler hitches, previews, recording, pauses and interrupted scene entries', () => {
   const { fit, draw, stop, delay, events } = exerciseFit()
   for (let i = 0; i < 125; i++) {

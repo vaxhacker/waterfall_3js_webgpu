@@ -51,7 +51,8 @@ struct Globals {
   film:vec4f,emulsion:vec4f,damage:vec4f,signal:vec4f,
   game:vec4f, // raster lines, vertex snap, worn gold, low haze
   canopy:vec4f,leaf:vec4f,
-  thermal:vec4f,vents:array<vec4f,48>,
+  thermal:vec4f, // superheat, rise speed, surface tension/density, kinematic viscosity
+  vents:array<vec4f,48>,
   wild:vec4f, alien:vec4f, inlet:vec4f, channel:vec4f, // length, rapids, sill draft, linked flow
   demo:vec4f, globe:vec4f, lensKit:vec4f, iris:vec4f, frost:vec4f,
   combustion:vec4f, plume:vec4f, horizon:vec4f,
@@ -171,6 +172,7 @@ struct Globals {
   prismAir:vec4f, // Alexander band, inner light, secondary width, rainfall
   prismWave:vec4f, // fringe amount, Airy scale, dispersion loss, fog
   prismColor:vec4f, // saturation, hue, polarization and filter angle
+  metalFoot:vec4f, // terminal flare, meniscus height, collar width, wave transfer
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
@@ -222,8 +224,23 @@ struct Globals {
   jetFlight:vec4f, // effective crosswind, freeze onset, growth per flight and ice at impact
   airOptics:vec4f, // total and warm vapour fractions, fusion/evaporation heat ratio, sun halo
   airLens:vec4f, // angle, phase speed, cell diameter, boundary in film space
+  pondLife:vec4f, // pads, flowers, frogs, seed
+  pondBed:vec4f, // center xz, spread, drift speed
+  pondLeaf:vec4f, // hue, curl, weathering, water beads
+  pondFlower:vec4f, // petal hue, blush, opening, tessellation level
+  pondFilm:vec4f, // algae, duckweed, hue, leaf width
+  pondFrog:vec4f, // body length, hue, breathing, leaf arcs
+  pondSites:array<vec4f,58>, // xz, radius, individual seed
+  pondLeaps:array<vec4f,6>, // position, azimuth, signed height, landing pulse
+  resort:vec4f, // half width (zero when off), shallow end Z, deep depth, floor rise
+  resortTile:vec4f, // pitch, grout, polish, concrete
+  resortGlaze:vec4f, // ceramic RGB, iron stains
+  resortTrim:vec4f, // accent RGB, height of waterline band
+  resortLines:vec4f, // lane count, depth marks, coping height and width
+  resortLamps:vec4f, // lamp radiance RGB, pairs
+  resortWater:vec4f, // volume RGB, amount
   photoUV:vec4f, // film UV to pass UV, scale then bias
-  sampling:vec4f, // output pixel pitch, samples, foliage pass, fixed mirror
+  sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
 }
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -267,6 +284,19 @@ const CARTOON = 13.;
 const ANIME = 14.;
 const OILS = 15.;
 const VRML = 16.;
+// Radius-based Bond and Weber numbers compare gravity and relative
+// motion to surface pressure. Viscous resistance opposes the deformation.
+// Saturating the fourth root keeps the display stable across six orders
+// of magnitude of liquid viscosity. This is a shape closure, not CFD.
+fn bubbleStrain(radius:f32,relative:f32)->f32{
+  let r=max(1.e-5,radius);
+  let sigma=max(1.e-9,g.thermal.z);
+  let forcing=r*(abs(g.physics.x)*r+relative*relative)/sigma;
+  let oh=g.thermal.w*inverseSqrt(sigma*r);
+  let root=sqrt(sqrt(forcing));
+  return root/(root+2.54+1.65*sqrt(oh));
+}
+
 fn syrupPhase(id:f32)->f32{return select(0.,1.,id==1.||id==15.||id==16.);}
 // Green optical depth per reference cell. The red and blue bands
 // approximate amber pigments. Maple transmission is independent of drag.
@@ -988,4 +1018,14 @@ fn checkerShadow(p:vec2f)->f32{
   let offset=p-mix(g.checkBall.xz,center,.31);
   let radius=g.checkBall.w*(.89+.28*g.checkArc.y);
   return 1.-.72*exp(-dot(offset,offset)/(radius*radius)-.55*g.checkArc.y);
+}
+
+// Nearest pair, shared by the ceramic wall and the refracting water.
+// Lighting stays constant-cost when the length or fixture count changes.
+fn resortLampDelta(p:vec3f)->vec3f{
+  let run=g.resort.y+3.26;
+  let spacing=run/max(1.,g.resortLamps.w);
+  let z=(clamp(floor((p.z+3.26)/spacing),0.,max(0.,g.resortLamps.w-1.))+.5)*spacing;
+  let depth=g.resort.z-g.resort.w*z/run;
+  return vec3f(g.resort.x-abs(p.x+.72),p.y+min(.42,depth*.51),p.z+3.26-z);
 }

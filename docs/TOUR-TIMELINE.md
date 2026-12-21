@@ -1,6 +1,6 @@
 # A wide timeline for Tours
 
-**WaterfallSim design study · December 2026** · Static mockups. No player changes.
+**WaterfallSim design study · December 2026** · The [1.5 release plan](release/ROADMAP.md#15) includes this editor. These mockups describe the proposed interaction.
 
 **The timeline arranges scenes.** Keep the compact editor as the default. In **Tours → Edit tour**, stretch the thumbnail strip across the bottom of the window. Show the playhead, scene order, holds and transitions. Pull a scene’s right edge to change Hold or select its striped join to shape the exit. Returning to the compact strip preserves the draft and selection.
 

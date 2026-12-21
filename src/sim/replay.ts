@@ -3,6 +3,25 @@ export const replaySeconds = 6
 export const replayFps = 30
 const byteLimit = 12 * 1024 * 1024
 
+/**
+ * Canvas capture only produces frames when the scene changes. Collapse
+ * prolonged holds (suspended tabs, compilation, software rendering) before
+ * encoding so a single missing frame cannot evict the entire rolling clip.
+ * Keep ordinary jitter, skipped frames and fractional timestamps intact.
+ */
+export class ReplayClock {
+  private sourceUs = -1
+  private elapsedUs = 0
+
+  frame(mediaTime: number): number | undefined {
+    const now = Math.round(mediaTime * 1e6)
+    if (!Number.isSafeInteger(now) || now <= this.sourceUs) return
+    if (this.sourceUs >= 0) this.elapsedUs += Math.min(1_000_000, now - this.sourceUs)
+    this.sourceUs = now
+    return this.elapsedUs
+  }
+}
+
 // Keep compressed frames in independently decodable groups. No pixel arrays
 // or file writes in the render loop. WebCodecs timestamps are in microseconds.
 export class ReplayBuffer {

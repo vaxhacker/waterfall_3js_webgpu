@@ -37,14 +37,15 @@ const result = await build({
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await mkdir('.cache', { recursive: true })
+  await (await import('./launch-browser.mjs')).checkLaunch(browser)
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
-  // The background run shares a small CPU set. Capturing 27 overlapping
+  // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
   page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 4000)
   const issues = []
   page.on('pageerror', (e) => {
-    issues.push(e.message)
-    console.log(e.message)
+    issues.push(e.stack || e.message)
+    console.log(e.stack || e.message)
   })
   page.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text().slice(0, 182))

@@ -11,11 +11,16 @@ import { spaces, type Settings } from '../sim/settings'
 import foamState from './foam-state.wgsl'
 import { whirlField } from '../sim/whirlpool'
 import waveShader from './waves.wgsl'
+import silver from './silver.wgsl'
 import landingShader from './landing.wgsl'
 import { landingShape } from '../sim/whitewater'
-const code = landingShader + foamState + waveShader
+const code = landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
+// Common jet parameters follow all dynamic step slots. The wave kernel
+// reconstructs each substep's flight phase relative to the same clock.
+const metalOffset = MAX_STEPS * STRIDE
+const metalBytes = 32
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
@@ -31,6 +36,7 @@ function wavePipeline(device: GPUDevice) {
       { binding: 2, visibility, buffer: { type: 'storage' } },
       { binding: 3, visibility, buffer: { type: 'read-only-storage' } },
       { binding: 4, visibility, buffer: { type: 'read-only-storage' } },
+      { binding: 5, visibility, buffer: { type: 'uniform' } },
     ],
   })
   const pipeline = device.createComputePipeline({
@@ -50,6 +56,7 @@ export class WaveGrid {
   private readonly hits: GPUBuffer
   private readonly schedule = new ImpactSchedule(MAX_STEPS)
   private readonly params: GPUBuffer
+  private readonly metal = new Float32Array(metalBytes / 4)
   private readonly pipeline: GPUComputePipeline
   private readonly groups: GPUBindGroup[]
   private readonly values = new Float32Array((MAX_STEPS * STRIDE) / 4)
@@ -65,7 +72,7 @@ export class WaveGrid {
     )
     this.hits = device.createBuffer({ size: this.schedule.data.byteLength, usage })
     this.params = device.createBuffer({
-      size: MAX_STEPS * STRIDE,
+      size: metalOffset + metalBytes,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     const { layout, pipeline } = wavePipeline(device)
@@ -79,6 +86,7 @@ export class WaveGrid {
           { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
           { binding: 3, resource: { buffer: this.hits } },
           { binding: 4, resource: { buffer: bed } },
+          { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: metalBytes } },
         ],
       }),
     )
@@ -158,6 +166,21 @@ export class WaveGrid {
       this.values.set(land, 52)
       for (let i = 55; i < STEP_FLOATS; i += 4) this.values[i] = this.values[i]! * motion
     } else this.values.fill(0, 52, STEP_FLOATS)
+    const metal = shareOf(s, 'Liquid metal')
+    if (metal || this.metal[4]) {
+      const fall = Math.max(0, Math.min(1, (flight - 0.012) / 0.788))
+      this.metal.set([
+        s.metalCords,
+        s.metalWobble,
+        s.metalNeck * fall * fall * (3 - 2 * fall),
+        s.metalSpread,
+        metal,
+        s.metalWake,
+        sim.transit.cycles - (sim.time * s.fallDirection) / flight,
+        s.fallDirection / flight,
+      ])
+      this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
+    }
     const pass = cmd.beginComputePass()
     pass.setPipeline(this.pipeline)
     let flow = 0

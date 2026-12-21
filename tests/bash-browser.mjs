@@ -1,10 +1,11 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
 // Both readings come from the compositor. A successful uniform upload,
 // meter update or change of text alone cannot pass this check.
 export async function checkBashBrowser(page) {
   const app=page.locator('cascade-lab')
-  const menu=app.locator('.utilities instrument-menu select')
+  const menu = launcher(app)
   const shell=app.locator('studio-window#bash')
   const body=shell.locator('bash-studio')
   const screen=body.locator('canvas')
@@ -21,7 +22,7 @@ export async function checkBashBrowser(page) {
   }
   await settle()
   const before=await read()
-  await menu.selectOption('bash')
+  await menu.choose('bash')
   await screen.waitFor()
   await page.waitForFunction(()=>document.querySelector('cascade-lab').lab.videoMonitors.size)
   const picker=body.getByLabel('Glitch & Bash preset',{exact:true})
@@ -105,13 +106,13 @@ export async function checkBashBrowser(page) {
   assert.deepEqual(await read(),before)
   await shell.getByRole('button',{name:/^Fold /}).first().click()
   await page.waitForFunction(()=>!document.querySelector('cascade-lab').lab.videoMonitors.size)
-  await menu.selectOption('bash')
+  await menu.choose('bash')
   await screen.waitFor()
   assert.equal(await picker.inputValue(),'Loose tracking')
 
   // A second open device shares the rendered frame. It must not replace
   // the console's observer or leave it frozen when the new window closes.
-  await menu.selectOption('saver')
+  await menu.choose('saver')
   const saver = app.locator('studio-window#saver')
   const toggle = saver.getByRole('switch', { name: 'Screensaver power' })
   await page.waitForFunction(() => {

@@ -34,6 +34,7 @@ const groupNotes: Record<string, string> = {
   'Rock skipping': 'Choose a stone and a throw pattern. Use English to curve the throw sideways.',
   'Suspended spheres': 'Place floating lenses above the river, lip or pool. Hit one with a splash or a thrown object.',
   'Particles & fog': 'Add fireflies, pollen, embers, ash, glitter or mist.',
+  'Pond life': 'Float lily pads, flowers, duckweed, pond scum and frogs in the pool.',
   'Wet patterns': 'Grow reaction–diffusion patterns on wet stone and connect them to music.',
   'Campfire & steam': 'Build a fire and adjust how it responds to wind, water and fuel.',
   'Planets & moons': 'Raise the angular radius above zero to see a planet or moon.',
@@ -51,6 +52,11 @@ const groupNotes: Record<string, string> = {
   'Glitch & bash': 'Distort the displayed image with tears, blocks and color shifts.',
 }
 const detailNotes: Record<string, string> = {
+  'Pond placement': 'Move and spread the clusters. A different seed changes the leaf shapes, frog markings and jump times.',
+  'Leaves & water beads': 'Raise Lily pads to see the blades. Move close to see individual droplets along the veins.',
+  'Lily flowers': 'Raise Water lilies to add blooms. Lower Petal opening for buds or Petal blush for ivory petals.',
+  'Algae & duckweed': 'Raise Pond scum for algae or Duckweed for paired leaves. Raft drift moves both.',
+  'Frog markings & motion': 'Add Frogs, then give them lily pads to rest on. A zero Hop interval keeps each frog in place.',
   'Source & timing': 'Place the dye nozzles along or across the river. Adjust the sweep and pulse intervals to space the ribbons before they go over the lip.',
   'Pigment colors': 'Mix three pigments by hue, saturation and lightness. Use the eyedropper to match a sample from the scene.',
   'Color & zones': 'Exchange pigment colors with the palette or use the dyed part of a surface as a mask for the zone grade.',

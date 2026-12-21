@@ -1,6 +1,7 @@
 import { framingKeys } from './framing'
 import { foundryTerrain } from './foundry'
 import { hallTerrain } from './liminal'
+import { resortTerrain } from './resort'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
 import { terraceTerrain } from './terraces'
@@ -11,6 +12,7 @@ const terrain = new Set<Parameter>([
   ...framingKeys,
   ...foundryTerrain,
   ...hallTerrain,
+  ...resortTerrain,
   ...machineTerrain,
   ...maskTerrain,
   ...terraceTerrain,

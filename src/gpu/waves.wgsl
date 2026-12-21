@@ -18,6 +18,11 @@ struct Step {
 @group(0) @binding(2) var<storage,read_write> dst:array<vec4f>;
 @group(0) @binding(3) var<storage,read> hits:array<vec4f>;
 @group(0) @binding(4) var<storage,read> bed:array<f32>;
+struct ConductingJets {
+  section:vec4f, // number of cords, roll, neck, footprint
+  transfer:vec4f, // liquid share, pressure gain, flight phase intercept and rate
+}
+@group(0) @binding(5) var<uniform> silver:ConductingJets;
 fn ground(p:vec2i)->f32 {
   let q=clamp((p*256+vec2i(i32(u.mesh.x)/2))/i32(u.mesh.x),vec2i(0),vec2i(255));
   return bed[q.y*256+q.x];
@@ -104,9 +109,25 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let across=lane.x-.17*u.hydraulics.w*pulse.x;
   let main=lane.y*exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*pulse.x);
   var impact=main;
+  if(silver.transfer.x>0. && flow>0.){
+    // Replace a broad forcing band with separated circular disturbances.
+    // Merge neighbouring footprints when the grid cannot resolve the gap.
+    var contact=0.;
+    if(abs(q.x)<1.14 && abs(q.y)*u.axis.z<2.6){
+      let dtau=silver.transfer.w;
+      let phase=1.18*(1.-(silver.transfer.z+t*dtau));
+      let tension=sqrt(clamp(u.forcing.z*(12500./485.),0.,1.));
+      let pack=vec4f(silver.section.xy,silver.section.z*tension,silver.section.w);
+      let offset=landing(coord+vec2f(0.,.12),u.input.y,u.input.z,u.input.w,u.span,u.axis);
+      let foot=silverFoot(offset,radius,u.axis.z,u.extent.x/u.mesh.x,phase,pack);
+      let r2=dot(foot.xy,foot.xy)/(foot.z*foot.z);
+      contact=foot.w*exp(-.89*r2);
+    }
+    impact=mix(main,silver.transfer.y*(.22*main+1.9*contact),silver.transfer.x);
+  }
   var runoff=0.;
   if(u.jets.x>0.){
-    if(flow>0.){impact=max(main,sidePressure(q,radius,u.axis,u.jets,t,u.rockLand).x);}
+    if(flow>0.){impact=max(impact,sidePressure(q,radius,u.axis,u.jets,t,u.rockLand).x);}
     runoff=rockPressure(coord,u.axis,u.jets,t,u.rockLand).x;
   }
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
@@ -123,7 +144,13 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let curvature=smoothstep(.031,.46,-lap/ds);
   let breaker=u.bubble.z*rising*curvature;
   let source=clamp(u.bubble.x*(impact*min(1.,flow)+runoff+breaker),0.,1.);
-  let remainder=carried.x*exp(-dt/u.hydraulics.x);
+  // The capillary coefficient is σ / 12500 in this stencil. Exposed
+  // films rupture at a crest. Below the breaking threshold a transported
+  // raft retains the authored exponential lifetime exactly.
+  let exposed=1.-clamp(carried.y/max(1.e-6,carried.x),0.,1.);
+  let fragile=.00576/(.00576+u.forcing.z);
+  let rupture=1.78*fragile*exposed*rising*curvature*u.surface.w;
+  let remainder=carried.x*exp(-dt*(1./u.hydraulics.x+rupture));
   var foam=max(remainder,source);
   let saturation=clamp(carried.y/max(.000001,carried.x),0.,1.)*u.bubble.y;
   let dry=remainder*(1.-saturation)*exp(-dt*source*u.bubble.w);

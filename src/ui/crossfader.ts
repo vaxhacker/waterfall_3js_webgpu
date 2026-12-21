@@ -9,10 +9,20 @@ import { icon } from './icons'
 import { foundation } from './foundation'
 import type { ABSlider } from './ab-slider'
 import './ab-slider'
+import { sweepPatterns, type SweepPattern } from '../sim/sweep'
+import type { Span } from './span-slider'
+import './span-slider'
 import './thumbnail'
 import './morph'
 import crossfader from './styles/crossfader.css'
 
+const loopNames: Record<SweepPattern, string> = {
+  'Ping-pong': 'Ping-pong · even speed',
+  Pendulum: 'Pendulum · ease at ends',
+  Restart: 'Restart · A → B',
+  Reverse: 'Restart · B → A',
+  'Double back': 'Double back · middle echo',
+}
 export type MixAction = 'cancel' | 'keep' | 'apply'
 
 export class SceneCrossfader extends LitElement {
@@ -122,23 +132,52 @@ export class SceneCrossfader extends LitElement {
           max: 30,
           step: 0.25,
           unit: 's',
-          tip: 'Time for one full sweep between both scenes.',
+          tip: 'Seconds to travel from one end of the selected range to the other, before any delay.',
           change: (seconds) => {
             mix.seconds = seconds
             this.requestUpdate()
           },
         })}
-        <button
-          aria-pressed=${mix.loop}
-          title="Sweep back and forth until you grab the fader."
-          @click=${() => {
-            mix.loop = !mix.loop
-            this.requestUpdate()
-          }}
-        >
-          Loop
-        </button>
       </div>
+      <label class="row">Loop
+        <select aria-label="Loop pattern" title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
+          @change=${(e: Event) => {
+            const value = (e.currentTarget as HTMLSelectElement).value
+            const pattern = sweepPatterns.find((v) => v === value)
+            if (pattern) mix.sweep = { ...mix.sweep, pattern }
+            mix.loop = pattern !== undefined
+            this.changed()
+          }}>
+          <option value="" .selected=${!mix.loop}>Off · one pass</option>
+          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${loopNames[pattern]}</option>`)}
+        </select>
+      </label>
+      ${
+        mix.loop
+          ? html`<span-slider label="Loop" .position=${mix.position} .from=${mix.sweep.from} .to=${mix.sweep.to}
+        @span-change=${(event: CustomEvent<Span>) => {
+          mix.sweep = { ...mix.sweep, ...event.detail }
+          this.changed()
+        }}
+      ></span-slider>
+      <div class="row">
+        ${rangeField({
+          label: 'Delay',
+          name: 'Loop delay',
+          value: mix.sweep.delay,
+          min: 0,
+          max: 30,
+          step: 0.1,
+          unit: 's',
+          tip: 'Hold the last frame of each pass before restarting or reversing. Water and sound keep moving.',
+          change: (delay) => {
+            mix.sweep = { ...mix.sweep, delay }
+            this.changed()
+          },
+        })}
+      </div>`
+          : nothing
+      }
       ${
         mix.coverage
           ? html`<p>${mix.side} holds the camera. Move toward ${opposite(mix.side)} to reveal it.
@@ -182,6 +221,7 @@ export class SceneCrossfader extends LitElement {
       ${this.endpoint('A')}
       <ab-slider
         .position=${mix.dial}
+        .range=${mix.loop ? mix.sweep : undefined}
         @scrub=${(e: CustomEvent<number>) => mix.follow(e.detail)}
         .a=${this.name('A')}
         .b=${this.name('B')}
@@ -200,15 +240,15 @@ export class SceneCrossfader extends LitElement {
       <footer>
         <button
           class="transport"
-          aria-label=${mix.running ? 'Stop sweep' : `Sweep to ${next}`}
-          title=${mix.running ? 'Hold the mix here.' : `Glide to scene ${next}. Drag the fader to take over.`}
+          aria-label=${mix.running ? 'Stop sweep' : mix.loop ? 'Start loop' : `Sweep to ${next}`}
+          title=${mix.running ? 'Hold the mix here.' : mix.loop ? `Loop ${mix.sweep.from / 10}–${mix.sweep.to / 10}% · ${mix.sweep.pattern}. Grab the fader to stop.` : `Glide to scene ${next}. Drag the fader to take over.`}
           @click=${() => {
             if (mix.running) mix.stop()
             else mix.play()
-            this.requestUpdate()
+            this.changed()
           }}
         >
-          ${icon(mix.running ? 'pause' : 'play', 14)}<span>${mix.running ? 'Stop' : 'Sweep'}</span>
+          ${icon(mix.running ? 'pause' : 'play', 14)}<span>${mix.running ? 'Stop' : mix.loop ? 'Loop' : 'Sweep'}</span>
         </button>
         <button
           aria-label="Swap scenes"

@@ -13,6 +13,7 @@ import { planetarium } from './planetarium'
 import { foundry } from './foundry'
 import { effluent } from './effluent'
 import { liminal } from './liminal'
+import { resort, resortDefaults } from './resort'
 import { machines } from './machines'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
@@ -58,6 +59,7 @@ import { stationDefaults, stationControls } from './station'
 import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
+import { pond } from './pond'
 import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
@@ -309,6 +311,7 @@ export const motionDefaults = {
   ...foundry.defaults,
   ...effluent.defaults,
   ...liminal.defaults,
+  ...resortDefaults,
   ...machines.defaults,
   ...suns.defaults,
   ...printmaking.defaults,
@@ -326,6 +329,7 @@ export const motionDefaults = {
   ...webWorld.defaults,
   ...idle.defaults,
   ...growth.defaults,
+  ...pond.defaults,
   ...wetPatterns.defaults,
   ...sceneMasters.defaults,
   macroMap: [],
@@ -741,6 +745,7 @@ export const controls = {
   ...foundry.controls,
   ...effluent.controls,
   ...liminal.controls,
+  ...resort.controls,
   ...machines.controls,
   ...suns.controls,
   ...printmaking.controls,
@@ -757,6 +762,7 @@ export const controls = {
   ...webWorld.controls,
   ...idle.controls,
   ...growth.controls,
+  ...pond.controls,
   ...wetPatterns.controls,
   ...sceneMasters.controls,
   ...whitewater.controls,
@@ -1179,6 +1185,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     bashBypass: boolean
     saverBypass: boolean
     hallBypass: boolean
+    resortEnabled: boolean
     filmBypass: boolean
     planetType: (typeof planetTypes)[number]
     moonType: (typeof moonTypes)[number]

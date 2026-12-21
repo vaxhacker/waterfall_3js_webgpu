@@ -17,6 +17,9 @@ export class ModelKit {
   private transform = new Matrix4()
   private readonly p = new Vector3()
   private readonly n = new Vector3()
+  // Supply an index list to keep the shared vertices of indexed meshes.
+  // This saves skinning and water samples on detailed articulated props.
+  constructor(private readonly indices?: number[]) {}
   group(matrix: Matrix4, build: () => void) {
     const parent = this.transform
     this.transform = parent.clone().multiply(matrix)
@@ -27,8 +30,13 @@ export class ModelKit {
     const pos = mesh.getAttribute('position'),
       norm = mesh.getAttribute('normal')
     const ix = mesh.getIndex()
-    for (let i = 0; i < (ix?.count ?? pos.count); i++) {
-      const j = ix ? ix.getX(i) : i
+    const length = ix?.count ?? pos.count
+    if (this.indices) {
+      const base = this.vertices.length / 8
+      for (let i = 0; i < length; i++) this.indices.push(base + (ix ? ix.getX(i) : i))
+    }
+    for (let i = 0; i < (this.indices ? pos.count : length); i++) {
+      const j = ix && !this.indices ? ix.getX(i) : i
       const p = this.p.fromBufferAttribute(pos, j).applyMatrix4(this.transform)
       const n = this.n.fromBufferAttribute(norm, j).transformDirection(this.transform)
       this.vertices.push(p.x, p.y, p.z, n.x, n.y, n.z, ink, pivot)

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+
+export function launcher(root, mobile = false) {
+  const host = root.locator(`${mobile ? '.mobile-options' : '.utilities'} instrument-menu`)
+  const trigger = host.getByRole('button', { name: 'Apps', exact: true })
+  const search = host.getByRole('combobox', { name: 'Find an app' })
+  const dialog = host.getByRole('dialog', { name: 'Apps' })
+  return {
+    host,
+    trigger,
+    search,
+    dialog,
+    async choose(id) {
+      await trigger.click()
+      const option = dialog.locator(`[data-app="${id}"]`)
+      await option.click()
+      await dialog.waitFor({ state: 'hidden' })
+    },
+  }
+}
+
+export async function checkLauncher(root, page, apps) {
+  const { trigger, search, dialog } = launcher(root)
+  const options = dialog.getByRole('option')
+  const state = () =>
+    root.evaluate((el) =>
+      JSON.stringify([el.lab.settings, el.lab.audio.enabled, el.lab.sim.paused, el.lab.index]),
+    )
+  const before = await state()
+  await trigger.click()
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+  assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
+  assert.deepEqual(
+    (await options.evaluateAll((els) => els.map((el) => el.dataset.app))).sort(),
+    Object.keys(apps).sort(),
+  )
+  for (const width of [1420, 1080, 820]) {
+    await page.setViewportSize({ width, height: width === 820 ? 560 : 810 })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const box = await dialog.boundingBox()
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width, JSON.stringify(box))
+    assert.deepEqual(
+      await options.evaluateAll((rows) =>
+        rows.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.dataset.app),
+      ),
+      [],
+    )
+  }
+  await page.setViewportSize({ width: 1420, height: 810 })
+  await page.screenshot({ path: '.cache/apps-directory.png' })
+  for (const [term, id] of [
+    ['euclidean', 'agate'],
+    ['grain film', 'darkroom'],
+    ['steel pan', 'steel'],
+    ['ambient chord', 'drone'],
+  ]) {
+    await search.fill(term)
+    await dialog.locator(`[data-app="${id}"]`).waitFor()
+    assert.equal(await search.getAttribute('aria-activedescendant'), 'app-' + id)
+  }
+  await search.fill('no app here')
+  assert.equal(await options.count(), 0)
+  await search.press('Escape')
+  assert.equal(await search.inputValue(), '')
+  assert.equal(await options.count(), Object.keys(apps).length)
+  await search.press('ArrowDown')
+  const first = await search.getAttribute('aria-activedescendant')
+  await search.press('ArrowUp')
+  assert.notEqual(await search.getAttribute('aria-activedescendant'), first)
+  await search.press('ArrowDown')
+  assert.equal(await search.getAttribute('aria-activedescendant'), first)
+  await search.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert.ok(await trigger.evaluate((el) => el.matches(':focus')))
+  await trigger.press('Enter')
+  await search.fill('Euclidean')
+  await search.press('Enter')
+  await dialog.waitFor({ state: 'hidden' })
+  const sheet = root.locator('studio-window#agate')
+  await sheet.locator('rhythm-studio').waitFor()
+  await trigger.click()
+  assert.ok(await dialog.locator('[data-app=agate] i').isVisible())
+  await root.evaluate((el) => {
+    const ready = el.lab.ready
+    el.lab.ready = true
+    const down = el.lab.down
+    el.lab.down = () => {
+      throw Error('The gesture closing Apps leaked into the scene')
+    }
+    el.restorePointer = () => {
+      el.lab.down = down
+      el.lab.ready = ready
+    }
+  })
+  await page.mouse.click(3, 300)
+  await root.evaluate((el) => {
+    el.restorePointer()
+    delete el.restorePointer
+  })
+  await dialog.waitFor({ state: 'hidden' })
+  await sheet
+    .getByRole('button', { name: /^Close / })
+    .first()
+    .click()
+  await sheet.waitFor({ state: 'detached' })
+  assert.equal(await state(), before)
+  console.log('Apps search, aliases, open marker, focus, wrap, Escape and keyboard launch passed')
+}

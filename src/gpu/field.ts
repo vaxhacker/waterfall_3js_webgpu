@@ -1,4 +1,5 @@
 import { placedBoxes, scanBoxes, ScanView } from './scan-visibility'
+import { reflectionRocks } from './reflection-rocks'
 import { hasVines } from './creepers'
 import { hasBranches } from '../sim/branches'
 import { bankPosition, patchDensity, plantSite } from './planting'
@@ -8,6 +9,7 @@ import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
 import { foundryTerrain } from '../sim/foundry'
 import { hallTerrain, excavated } from '../sim/liminal'
+import { resortTerrain } from '../sim/resort'
 import { machineTerrain, machineExcavated } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
 import { terraceTerrain } from '../sim/terraces'
@@ -40,6 +42,7 @@ export const fieldKey = (s: Settings) =>
     ...foundryTerrain.map((key) => s[key]),
     s.hallBypass,
     ...hallTerrain.map((key) => s[key]),
+    s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : '',
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
     ...terraceTerrain.map((key) => s[key]),
@@ -152,7 +155,7 @@ export function populate(s: Settings, terrain: Terrain) {
     solid = true,
     density = 0,
   ) {
-    if ((s.cityBasin > 0 || s.citySluice > 0 || excavated(s) || machineExcavated(s)) && id < 5) return
+    if ((s.cityBasin > 0 || s.citySluice > 0 || s.resortEnabled || excavated(s) || machineExcavated(s)) && id < 5) return
     if (s.oreForge && id < 5 && forgePit(s.oreForge, pos[0], pos[2])) return
     if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
@@ -351,11 +354,26 @@ export function uploadScans(device: GPUDevice) {
   // use 16 bits if every vertex fits and the write is four-byte aligned.
   const narrow = scans.vertices.length / 8 <= 65536 && scans.indices.length % 2 === 0
   const indexFormat: GPUIndexFormat = narrow ? 'uint16' : 'uint32'
+  const boxes = scanBoxes(scans)
+  const createReflection = () => {
+    const { data, ranges } = reflectionRocks(scans, boxes)
+    return { indices: upload(data, GPUBufferUsage.INDEX), ranges }
+  }
+  // Shared by both stages of a transition, lazily on the first Low mirror.
+  let reflection: ReturnType<typeof createReflection> | undefined
   return {
     vertices: upload(scans.vertices, GPUBufferUsage.VERTEX),
     indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX),
     indexFormat,
-    boxes: scanBoxes(scans),
+    boxes,
+    get reflection() {
+      if (narrow) reflection ??= createReflection()
+      return reflection
+    },
+    releaseReflection() {
+      reflection?.indices.destroy()
+      reflection = undefined
+    },
   }
 }
 
@@ -431,16 +449,24 @@ export class Field {
     pipeline: GPURenderPipeline,
     foliage: boolean,
     projected?: ReturnType<Field['project']>,
-    leavesOnly = false,
+    mode: 'all' | 'leaves' | 'reflection' = 'all',
   ) {
     if (!this.draws.length) return
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.meshes.vertices)
     pass.setVertexBuffer(1, projected?.buffer ?? this.instances, projected?.offset ?? 0, slotBytes)
-    pass.setIndexBuffer(this.meshes.indices, this.meshes.indexFormat)
-    for (const d of projected?.draws ?? this.draws)
-      if (d.instances && (d.plant ? foliage : !leavesOnly))
-        pass.drawIndexed(d.length, d.instances, d.start, 0, d.first)
+    let bound: GPUBuffer | undefined
+    for (const d of projected?.draws ?? this.draws) {
+      if (!d.instances || (d.plant ? !foliage : mode === 'leaves')) continue
+      const compact = mode === 'reflection' && !d.plant ? this.meshes.reflection : undefined
+      const range = compact ? compact.ranges.get(d.start)! : d
+      const indices = compact?.indices ?? this.meshes.indices
+      if (bound !== indices) {
+        pass.setIndexBuffer(indices, this.meshes.indexFormat)
+        bound = indices
+      }
+      pass.drawIndexed(range.length, d.instances, range.start, 0, d.first)
+    }
   }
   destroy() {
     this.instances.destroy()

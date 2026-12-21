@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -9,7 +10,7 @@ export async function checkSkyboxBrowser(page) {
   const app = shell.locator('skybox-studio')
   const screen = app.locator('sky-screen')
   const button = (name) => shell.getByRole('button', { name, exact: true })
-  const menu = root.locator('.utilities instrument-menu select')
+  const menu = launcher(root)
   const snapshot = () =>
     root.evaluate((el) => ({
       settings: JSON.stringify(el.lab.settings),
@@ -66,7 +67,7 @@ export async function checkSkyboxBrowser(page) {
   await root.evaluate((el) => el.lab.device.queue.onSubmittedWorkDone())
   const start = await snapshot()
   assert.ok(start.paused)
-  await menu.selectOption('skybox')
+  await menu.choose('skybox')
   await screen.locator('[data-mode="Paused"]').waitFor()
   await dismissTip()
   assert.deepEqual(await snapshot(), start)

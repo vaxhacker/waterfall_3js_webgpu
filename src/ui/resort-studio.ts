@@ -1,0 +1,195 @@
+import { html, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { resortPlan, type ResortKey, type ResortPlan } from '../sim/resort'
+import { resortPrograms } from '../sim/resort-programs'
+import { controls, type Settings } from '../sim/settings'
+import { InstrumentPanel } from './instrument-panel'
+import { displayValue } from './parameter-help'
+import './device-power'
+import postcard from './riviera.webp'
+import styles from './styles/resort-studio.css'
+
+// These are the host controls. They remain editable with the pool off and
+// are deliberately absent from both pool recall and the power switch.
+const water = ['depth', 'basin', 'clearWater', 'caustics', 'reflection', 'normal', 'swell', 'ripple'] as const
+type Key = ResortKey | (typeof water)[number]
+const main = ['resortWaterHue', 'resortWaterTint', 'resortLampHue', 'resortPower'] as const
+const blocks = [
+  ['Pool shell', ['resortWidth', 'resortLength', 'resortRise', 'resortEdge', 'resortDeck', 'resortWeir', 'resortRadius']],
+  ['Deck & entry', ['resortSteps', 'resortLadders', 'resortShades', 'resortCoping', 'resortGrate', 'resortRail']],
+  ['Tile & finish', ['resortPitch', 'resortGrout', 'resortHue', 'resortTint', 'resortGloss', 'resortConcrete',
+    'resortRust', 'resortBand']],
+  ['Fixtures & markings', ['resortAccent', 'resortLamps', 'resortMarks', 'resortLanes']],
+  ['Shared water', water],
+] as const satisfies readonly (readonly [string, readonly Key[]])[]
+
+const presetTip = 'Turn on the pool and replace its design. Keep the gallery, camera, sound, shared water and mappings.'
+const powerTip = 'Build or remove the pool, including its deck, lighting and tint. Keeps the design and all shared water settings.'
+const metres = (distance: number) => `${Number(distance.toFixed(2))} m`
+
+function constraint(key: Key, s: Settings, p: ResortPlan) {
+  switch (key) {
+    case 'resortWidth':
+      if (2 * p.half < s.resortWidth) return `Fits ${metres(p.half * 2)}`
+      break
+    case 'resortLength':
+      if (p.length < s.resortLength) return `Fits ${metres(p.length)}`
+      break
+    case 'resortEdge':
+      if (p.edge > s.resortEdge) return `Raised to ${metres(p.edge)}`
+      break
+    case 'resortDeck':
+      if (p.deck < s.resortDeck) return `Fits ${metres(p.deck)}`
+      break
+    case 'resortGrate':
+      if (p.grate < s.resortGrate) return `Fits ${metres(p.grate)}`
+      break
+    case 'resortRadius':
+      if (p.radius < s.resortRadius) return `Fits ${metres(p.radius)}`
+      break
+    case 'resortWeir':
+      if (p.indoor || p.channel || s.riverEnabled || s.region === 'Power station') return 'Existing intake'
+      if (s.resortWeir <= p.edge) return 'Flush rim'
+      break
+    case 'resortLadders':
+      if (p.leftLadders + p.rightLadders < s.resortLadders) return `Fits ${p.leftLadders + p.rightLadders}`
+      break
+    case 'resortShades':
+      if (p.indoor) return 'Outdoors only'
+      if (s.resortRail) return 'Lower guard to 0'
+      if (p.deck < 2.8) return 'Needs 2.8 m deck'
+      if (p.seats < s.resortShades) return `Fits ${p.seats}`
+      break
+    case 'resortLampHue':
+    case 'resortPower':
+      if (!s.resortLamps) return 'Add lamp pairs'
+      if (!s.resortPower && key === 'resortLampHue') return 'Raise output'
+      break
+    case 'resortWaterHue':
+      if (!s.resortWaterTint) return 'Raise pool tint'
+      break
+    case 'resortHue':
+      if (!s.resortTint) return 'Raise lining tint'
+      if (s.resortConcrete === 100) return 'Reduce concrete'
+      break
+  }
+  return ''
+}
+
+export class ResortStudio extends InstrumentPanel {
+  static override properties = {
+    live: { attribute: false },
+    watchVideo: { attribute: false },
+  }
+  static override styles = [...super.styles, styles]
+  declare live?: Settings
+  declare watchVideo?: VideoFeed
+  private release: (() => void) | undefined
+  private feed: VideoFeed | undefined
+  private visible = false
+  private readonly observer = new IntersectionObserver((entries) => {
+    this.visible = !!entries.at(-1)?.isIntersecting
+    this.monitor()
+  })
+
+  override connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('visibilitychange', this.monitor)
+    void this.updateComplete.then(() => {
+      const canvas = this.renderRoot.querySelector('canvas')
+      if (canvas && this.isConnected) this.observer.observe(canvas)
+    })
+  }
+  override disconnectedCallback() {
+    this.observer.disconnect()
+    document.removeEventListener('visibilitychange', this.monitor)
+    this.visible = false
+    this.monitor()
+    super.disconnectedCallback()
+  }
+  protected override updated() {
+    this.monitor()
+  }
+
+  // Subscribe to the existing final frame only while the photograph is
+  // visible. No additional scene, animation loop or CPU readback.
+  private readonly monitor = () => {
+    const source = this.visible && !document.hidden && (this.live ?? this.settings).resortEnabled
+      ? this.watchVideo : undefined
+    if (source === this.feed) return
+    this.release?.()
+    this.feed = source
+    const canvas = this.renderRoot.querySelector('canvas')
+    this.release = source && canvas ? source(canvas) : undefined
+  }
+
+  private field(key: Key, s: Settings, p: ResortPlan, knob = false) {
+    const [name, , , step] = controls[key]
+    const routed = !!this.settings.routes[key] || s[key] !== this.settings[key]
+    const digits = String(step).split('.')[1]?.length ?? 0
+    const info = routed ? `Live ${displayValue(key, Number(s[key].toFixed(digits)))}` : constraint(key, s, p)
+    return html`<div class=${knob ? 'knob' : 'fader'}>
+      ${knob ? this.dial(key, name) : this.slider(key)}
+      <output aria-live="off">${info}</output>
+    </div>`
+  }
+
+  protected override render() {
+    const s = this.live ?? this.settings
+    const p = resortPlan(s)
+    const camera = s.resortEnabled && !!this.watchVideo
+    const status = s.hardFloor ? 'Hard floor replaces standing water'
+      : !s.resortEnabled ? 'Pool off · Edit a design'
+      : p.indoor ? 'Fitted to gallery'
+      : p.channel ? 'Fitted to channel'
+      : 'Open air'
+    return html`<div class="brochure">
+      <header>
+        <div class="brand">
+          <span>Palm Springs &nbsp; · &nbsp; 1986</span>
+          <h2>Riviera</h2>
+          <strong>Swimming pools</strong>
+        </div>
+        <div class="choice">
+          <preset-picker instant compact subject="Pool" .settings=${this.settings}
+            .recipes=${resortPrograms} .hint=${presetTip}></preset-picker>
+          <small>Choosing a design turns the pool on</small>
+        </div>
+        <div class="power">
+          <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"
+            .enabled=${this.settings.resortEnabled} .hint=${powerTip}
+            @power-change=${(e: CustomEvent<boolean>) => this.tune({ resortEnabled: e.detail })}></device-power>
+          ${this.pin('resortEnabled', 'Swimming pool')}
+        </div>
+      </header>
+      <div class="cover">
+        <figure>
+          <img src=${postcard} alt="Palm Springs ’86 pool design with striped parasols" ?hidden=${camera} />
+          <canvas width="640" height="360" role="img" aria-label="Scene camera" ?hidden=${!camera}></canvas>
+          <figcaption>${camera ? 'Scene camera' : 'Palm Springs ’86'}</figcaption>
+        </figure>
+        <div class="dimensions">
+          <strong>${metres(2 * p.half)} × ${metres(p.length)}</strong>
+          <span>${status}</span>
+          <span class="depth">Depth &nbsp; ${metres(s.depth)} → ${metres(s.depth - p.rise)}</span>
+        </div>
+        <section aria-label="Pool tint and underwater lighting" class="mix"
+          style=${`--water: hsl(${s.resortWaterHue} 84% 67%); --lamp: hsl(${s.resortLampHue} 89% 73%)`}>
+          ${repeat(main, key => key, key => this.field(key, s, p, true))}
+        </section>
+      </div>
+      <div class="rack" role="region" aria-label="Pool controls" tabindex="0">
+        ${repeat(blocks, ([name]) => name, ([name, keys], i) => html`
+          <section aria-label=${name}>
+            <h3><span>0${i + 1}</span>${name}</h3>
+            ${keys === water ? html`<p>These scene controls stay active with the pool off. Pool presets keep them unchanged.</p>` : nothing}
+            <div class="controls">
+              ${repeat(keys, key => key, key => this.field(key, s, p))}
+            </div>
+          </section>`)}
+      </div>
+    </div>`
+  }
+}
+customElements.define('resort-studio', ResortStudio)

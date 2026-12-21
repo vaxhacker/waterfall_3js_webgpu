@@ -7,7 +7,8 @@ import slider from './styles/ab-slider.css'
 // assistive technology. Arrow keys move in whole percentages for fast cueing.
 export class ABSlider extends LitElement {
   static override styles = [...foundation, slider]
-  static override properties = { position: { type: Number }, a: {}, b: {} }
+  static override properties = { position: { type: Number }, a: {}, b: {}, range: { attribute: false } }
+  declare range?: import('./span-slider').Span
   declare position: number
   declare a: string
   declare b: string
@@ -56,6 +57,7 @@ export class ABSlider extends LitElement {
         <b>A</b> ${100 - b}%
       </button>
       <div class="rail">
+      ${this.range ? html`<div class="region" aria-hidden="true"><i style=${`left:${this.range.from / 10}%;right:${100 - this.range.to / 10}%`}></i></div>` : null}
         <input
           type="range"
           aria-label="Scene crossfader"

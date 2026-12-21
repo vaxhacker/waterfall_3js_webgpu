@@ -58,6 +58,37 @@ const {
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const scene = (name) => preset(presets.findIndex((p) => p.name === name))
 
+test('Ancient ruins widen by moving whole bays. Fire never shears a capital or a plinth.', () => {
+  const model = scene('Temple of Tides')
+  for (const preview of [true, false]) {
+    for (const fire of [true, false]) {
+      for (const opening of [1, 2.85, 4]) {
+        const s = { ...model, opening, fire, bankStart: 0.1 }
+        const { vertices, solidCount } = landscape(s, preview)
+        let walls = 0
+        const forecourt = []
+        for (let k = 0; k < solidCount * 8; k += 24) {
+          if (Math.floor(vertices[k + 6]) !== 6) continue
+          const xs = [vertices[k], vertices[k + 8], vertices[k + 16]]
+          const y = vertices[k + 1]
+          const z = vertices[k + 2]
+          if (y > 2.45 && z > 1.8) {
+            assert.ok(Math.max(...xs) - Math.min(...xs) < 1.2, 'no stretched capitals above broken columns')
+            if (z > 4 && xs[0] < 0 && y < 4.2) forecourt.push(...xs)
+          }
+          if (y >= 7.79 && y < 8.3 && z > -2 && z < 1.8) {
+            walls++
+            assert.ok(Math.max(...xs) - Math.min(...xs) < 1.3)
+          }
+        }
+        assert.ok(walls > 100)
+        assert.ok(forecourt.length > 300)
+        assert.ok(Math.max(...forecourt) - Math.min(...forecourt) < 1.25, 'stacked drums stay concentric')
+      }
+    }
+  }
+})
+
 test('a scanned rock raster matches its expanded triangles at a nonzero mesh and index offset', () => {
   const positions = [
     [-2, 1, 0],

@@ -12,6 +12,26 @@ export function quenchEnergy(s: Settings) {
   return { enthalpy, fuel, buoyancy, rise }
 }
 
+/** Surface tension per density (m³/s²) and kinematic viscosity (m²/s).
+ * The sliders use mN/m and mPa·s. One conversion serves hot vents,
+ * entrained air, aquarium plumes and the magnified soap-film view. */
+export function filmCoefficients(s: Settings) {
+  const scale = 0.001 / s.density
+  return { cohesion: s.tension * scale, diffusivity: (s.viscosity * scale) / s.fluidity }
+}
+
+/** Radius-based pressure ratios shown in Live Equations. */
+export function bubbleNumbers(s: Settings, radius: number, relativeSpeed = 0) {
+  const { cohesion, diffusivity } = filmCoefficients(s)
+  const r = Math.max(0.00001, radius)
+  return {
+    pressure: (2 * 0.001 * s.tension) / r,
+    bond: (s.gravity * r * r) / cohesion,
+    weber: (relativeSpeed ** 2 * r) / cohesion,
+    ohnesorge: diffusivity / Math.sqrt(r * cohesion),
+  }
+}
+
 // Dimensionless superheat drives an empirical vent model. Density, viscosity,
 // capillary pressure and gravity determine the bubble and ejection scales.
 export function boiling(s: Settings) {

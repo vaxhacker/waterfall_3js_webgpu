@@ -12,22 +12,27 @@ fn soapFilm(base:vec3f,p:vec2f,uv:vec2f,t:f32)->vec3f {
     let y=(p.y+g.lensFilm.x*t*(.63+.71*seed))/cellSize+seed;
     let k=101.*col+floor(y)*17.+514.*level;
     let rnd=hash(k+1.);
-    let wobble=g.plasma.x*sin(t*1.47+k);
-    let center=vec2f(.28+.44*rnd+.082*wobble,.26+.48*hash(k+4.));
+    // Magnified film. Convert the screen radius to a physical radius
+    // before applying the same pressure balance as the pool bubbles.
     let radius=cellSize*(.106+.133*hash(k+.2));
-    let q=(fract(vec2f(x,y))-center)*cellSize/radius*vec2f(1.+.047*wobble,1.-.047*wobble);
+    let strain=bubbleStrain(.088*radius,.19*abs(g.lensFilm.x));
+    let wobble=g.plasma.x*sin(t*(2.43-1.57*strain)+k);
+    let axis=1.+strain*(.117+.147*wobble);
+    let margin=.012+vec2f(axis,1./axis)*radius/cellSize;
+    let center=clamp(vec2f(.28+.44*rnd+.082*wobble,.26+.48*hash(k+4.)),margin,1.-margin);
+    let q=(fract(vec2f(x,y))-center)*cellSize/radius*vec2f(1./axis,axis);
     let d=dot(q,q);
     if(d>=1.){continue;}
     let mu=sqrt(max(0.,1.-d));
     let shell=.021+.72*pow(1.-mu,3.);
-    let thickness=g.lensFilm.w*(1.+.14*sin(t*.72+5.*q.y+rnd*12.)+.18*q.y);
+    let thickness=g.lensFilm.w*(1.+.14*sin(t*.72+5.*q.y+rnd*12.)+(.12+.22*strain)*q.y);
     let bands=.5+.5*cos(16.713*thickness*sqrt(.44+.56*mu*mu)/vec3f(.65,.55,.45));
-    let normal=vec3f(q,mu);
+    let normal=normalize(vec3f(q.x/axis,q.y*axis,mu));
     let lens=sampleHDR(uv-g.lensFilm.y*q*aspect*radius*(.82-.41*mu));
     let reflected=reflect(vec3f(0.,0.,-1.),normal);
     let world=ray(uv+.35*reflected.xy*aspect);
     let image=environment(world,.11);
-    let sparkle=pow(sat(dot(vec3f(q,mu),normalize(vec3f(-.44,-.57,.67)))),194.);
+    let sparkle=pow(sat(dot(normal,normalize(vec3f(-.44,-.57,.67)))),194.);
     let highlight=exp(-81.*abs(mu-.37))*(.48-.42*q.y)+2.75*sparkle;
     let bent=mix(c,lens,.61+.32*abs(g.lensFilm.y));
     let film=bent*(1.-shell)+g.lensFilm.z*bands*((.23+image)*shell+.05)+highlight;

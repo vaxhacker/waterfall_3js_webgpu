@@ -1,44 +1,81 @@
 import { LitElement, html, nothing } from 'lit'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import './identity'
 import './progress'
 import './waterfall-spinner'
 import launch from './styles/launch.css'
 
+/**
+ * Upgrade the status area in the page's opening artwork. The poster,
+ * illustration and type are already visible, even on a slow connection.
+ */
 export class LaunchStatus extends LitElement {
   static override styles = [...foundation, launch]
   static override properties = {
-    failure: { type: String },
+    failure: { attribute: false },
+    phase: { state: true },
     label: { type: String },
     step: { type: Number },
   }
   declare failure?: string
   declare label: string
   declare step: number
+  declare private phase: 'loading' | 'ready' | 'hidden'
   constructor() {
     super()
+    this.phase = 'loading'
     this.step = 1
     this.label = 'Connecting to WebGPU'
   }
+
+  /** Called only after the GPU has finished the first frame. */
+  async reveal() {
+    this.phase = 'ready'
+    this.label = 'Ready'
+    let fade: Animation | undefined
+    if (!document.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      fade = this.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 360,
+        easing: 'ease-out',
+        fill: 'forwards',
+      })
+      await fade.finished.catch(() => {})
+    }
+    this.phase = 'hidden'
+    await this.updateComplete
+    fade?.cancel()
+  }
+
+  protected override updated() {
+    this.toggleAttribute('failure', !!this.failure)
+    this.hidden = this.phase === 'hidden' && !this.failure
+  }
+
   protected override render() {
-    if (this.failure)
-      return html`<brand-lockup></brand-lockup><div role="alert">
-        <strong>${icon('droplet', 18)}Preview only</strong>
-        <p>${this.failure.replace(/^Error: /, '')}</p>
-        <button @click=${() => location.reload()}>Try again</button>
-      </div>`
-    return html`<brand-lockup></brand-lockup><div role="status" aria-atomic="true">
-        <strong><waterfall-spinner></waterfall-spinner>${this.label}<span>${this.step} / 6</span></strong>
-      </div>
-      <flow-progress
-        busy
-        .value=${this.step - 1}
-        max="6"
-        label="Loading simulation"
-        .description=${`Step ${this.step} of 6, ${this.label}`}
-      ></flow-progress>
-      ${this.step === 6 ? html`<small>The first frame can take a moment.</small>` : nothing}`
+    if (this.phase === 'hidden' && !this.failure) return nothing
+    const completed = this.phase === 'ready' ? 6 : this.step - 1
+    return html`
+      ${this.failure ? nothing : html`<waterfall-spinner aria-hidden="true"></waterfall-spinner>`}
+      <slot></slot>
+      ${this.failure
+        ? html`<div role="alert">
+            <strong>${icon('droplet', 18)}Preview only</strong>
+            <p>${this.failure.replace(/^Error: /, '')}</p>
+            <button @click=${() => location.reload()}>Try again</button>
+          </div>`
+        : html`<div class="progress">
+            <div role="status" aria-atomic="true">
+              <strong>${this.label}</strong><span>${this.step} / 6</span>
+            </div>
+            <flow-progress
+              style="--completed: ${completed}"
+              .value=${completed}
+              max="6"
+              label="Loading simulation"
+              .description=${`Step ${this.step} of 6, ${this.label}`}
+            ></flow-progress>
+          </div>`}
+    `
   }
 }
 customElements.define('launch-status', LaunchStatus)

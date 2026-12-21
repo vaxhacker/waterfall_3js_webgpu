@@ -1,4 +1,5 @@
 import { dropletRadius } from './drop-profile'
+import { insideResort } from './resort'
 export { dropletRadius } from './drop-profile'
 import { FLOOR_RIM, HardFloor } from './hard-floor'
 import { PatternPickup } from './wet-patterns'
@@ -946,7 +947,10 @@ export class Simulation {
       ) {
         this.hit(p, 0.22, Math.max(0.18, radius * 2))
         p.y = -s.depth - 1
-      } else if (!b.overBrink && terrain && height > 0 && p.y - half < height) {
+      } else if (
+        !b.overBrink && terrain && p.y - half < height &&
+        (height > 0 || (s.resortEnabled && !floor && kind !== 'drop' && insideResort(s, p.x, p.z)))
+      ) {
         // Project onto the local bed and split the impulse into normal rebound
         // and tangential slip. A drop that wets a ledge leaves a decaying mark.
         if (kind === 'drop') {

@@ -476,3 +476,117 @@ test('A/B Match keeps each world intact through scrubs, swaps and URL restore', 
   assert.deepEqual(copy.shape, mix.shape)
   assert.throws(() => Crossfader.restore({ ...state, shape: { matchFrom: 1.3 } }))
 })
+test('the loop delay holds either end and swapped motion keeps the same physical picture', () => {
+  const mix=create()
+  mix.seconds=1
+  mix.sweep={pattern:'Ping-pong',from:410,to:445,delay:0.5}
+  mix.loop=true
+  mix.play()
+  near(mix.position,0.41)
+  mix.advance(0.5)
+  near(mix.position,0.4275)
+  mix.advance(0.6)
+  near(mix.position,0.445)
+  mix.swap()
+  assert.deepEqual(mix.sweep,{pattern:'Ping-pong',from:555,to:590,delay:0.5})
+  assert.equal(mix.running,true)
+  mix.advance(0.38)
+  near(mix.position,0.555)
+  mix.advance(0.52)
+  near(mix.position,0.5725)
+  mix.advance(0.59)
+  near(mix.position,0.59)
+  mix.advance(3*500+0.91)
+  near(mix.position,0.5725)
+  const state=JSON.parse(JSON.stringify(mix.serialize()))
+  const restored=Crossfader.restore(state)
+  assert.deepEqual(restored.sweep,mix.sweep)
+  assert.deepEqual(restored.serialize(),state)
+  assert.equal(restored.running,false)
+  assert.equal(restored.advance(1),false)
+  mix.follow(0.86)
+  assert.equal(mix.running,false)
+  mix.advance(1)
+  near(mix.position,0.86)
+})
+test('restart patterns hold the exit then jump to the trimmed start, including reversed decks',()=>{
+  for(const pattern of ['Restart','Reverse']){
+    const mix=create()
+    const forward=pattern==='Restart'
+    mix.sweep={pattern,from:700,to:900,delay:1.25}
+    mix.seconds=1
+    mix.loop=true
+    mix.seek(forward?0.98:0.2)
+    mix.play()
+    near(mix.position,forward?0.7:0.9)
+    mix.advance(1)
+    near(mix.position,forward?0.9:0.7)
+    mix.advance(1.125)
+    near(mix.position,forward?0.9:0.7)
+    mix.advance(0.125)
+    near(mix.position,forward?0.7:0.9)
+    mix.swap()
+    assert.equal(mix.sweep.pattern,forward?'Reverse':'Restart')
+    mix.advance(2.25*50+0.5)
+    near(mix.position,0.2)
+    mix.loop=false
+    assert.equal(mix.moving,false)
+    mix.play()
+    mix.advance(1.125)
+    assert.equal(mix.running,false)
+    near(mix.position,1)
+  }
+})
+test('pendulum eases, double back visits the middle three times and both resume from a scrub',()=>{
+  const mix=create()
+  mix.seconds=1
+  mix.loop=true
+  mix.sweep={...mix.sweep,pattern:'Pendulum'}
+  mix.play()
+  mix.advance(0.25)
+  near(mix.position,0.5-Math.sqrt(2)/4)
+  mix.stop()
+  mix.play()
+  mix.advance(0.25)
+  near(mix.position,0.5)
+  mix.seek(0)
+  mix.sweep={...mix.sweep,pattern:'Double back'}
+  mix.play()
+  for (const step of [0.3125,0.1875,0.1875]) {
+    mix.advance(step)
+    near(mix.position,0.5)
+  }
+  mix.advance(0.3125)
+  near(mix.position,1)
+  mix.seconds=0.25
+  mix.advance(0.125)
+  near(mix.position,0.5)
+  mix.sweep={...mix.sweep,from:330,to:331}
+  near(mix.position,0.331)
+  for (let i=0;i<1000;i++){
+    mix.advance(0.033)
+    assert.ok(mix.position>=0.33 && mix.position<=0.331)
+  }
+})
+test('a live range is validated and detached from imports, including legacy boolean loops',()=>{
+  const original = create()
+  original.loop=true
+  const before=original.serialize()
+  assert.equal(before.sweep,undefined)
+  const mix=Crossfader.restore(before)
+  const full={pattern:'Ping-pong',from:0,to:1000,delay:0}
+  assert.deepEqual(mix.sweep,full)
+  for(const patch of [
+    {from:1,to:1},{from:30,to:10},{from:-1},{to:1001},{from:1.5},{to:NaN},
+    {pattern:'unknown'},{pattern:false},{delay:-1},{delay:30.01},{delay:Infinity},
+  ]){
+    const sweep={...full,...patch}
+    assert.throws(()=>Crossfader.restore({...before,sweep}))
+    assert.throws(()=> {mix.sweep=sweep})
+    assert.deepEqual(mix.sweep,full)
+  }
+  const sweep={...full,from:44,to:507,delay:30}
+  mix.sweep=sweep
+  sweep.to=88
+  assert.equal(mix.sweep.to,507)
+})

@@ -102,6 +102,7 @@ test('shader receives the right values across planet, curtain, sky port and opti
         close(readGlobal(frame, 'bowOne')[3], 2.81)
         close(readGlobal(frame, 'bowTrim')[2], 15)
         close(readGlobal(frame, 'quicksilver')[0], 2.67)
+        packed(frame, 'metalFoot', [state.metalMouth, state.metalRise, state.metalSpread, state.metalWake])
       }
     }
   } finally {

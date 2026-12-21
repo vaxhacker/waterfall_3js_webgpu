@@ -100,9 +100,9 @@ export async function checkStudioWindows(page) {
   const sources = bank.locator('mix-strip:not([track=TapeA]):not([track=TapeB])')
   const returns = bank.locator('mix-strip[track=TapeA], mix-strip[track=TapeB]')
   const master = consoleRow.locator('mix-strip[track=Master]')
-  assert.equal(await sources.count(), 20)
+  assert.equal(await sources.count(), 21)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 20 * 5)
+  assert.equal(await sources.getByRole('slider').count(), 21 * 5)
   assert.equal(await returns.getByRole('slider').count(), 2 * 3)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq button').count(), 23)
@@ -246,7 +246,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 20 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 21 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await button('Close Simulation').click()
   await page.keyboard.press('k')

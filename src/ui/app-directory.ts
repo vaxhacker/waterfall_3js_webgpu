@@ -1,0 +1,116 @@
+import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
+
+/** Search aliases and compact line drawings belong to the launcher. Device
+ * titles, ports and editor ownership always come from the instrument catalog. */
+const entries = {
+  resort: [
+    'swimming pools basin mosaic baths industrial',
+    'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',
+  ],
+  droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
+  orrery: [
+    'planet sun moon tide sky orbit',
+    'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
+  ],
+  skybox: ['sky landscape sunset galaxy', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
+  hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
+  saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
+  darkroom: [
+    'camera film grain print photo bokeh',
+    'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 4l5 8m6-6-6 10m7-1H9m6 5L9 10M4 17l6-10M4 9h10',
+  ],
+  bash: ['glitch filters jpeg video vhs distortion', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
+  steel: ['pans drum mallet', 'M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4'],
+  didgeridoo: ['drone wind mouth tube', 'M19 2 8 10l-6 2 6 9 4-7 10-9zM8 10l4 4m3-8 3 3'],
+  carrier: ['carrier tone frequencies divine moment', 'M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3'],
+  chant: [
+    'chant vowel voice throat',
+    'M8 10V7a4 4 0 0 1 8 0v3a4 4 0 0 1-8 0ZM5 10a7 7 0 0 0 14 0m-7 7v4m-4 0h8',
+  ],
+  choir: [
+    'voices chorus vowel',
+    'M3 15V9a3 3 0 0 1 6 0v6m6 0V9a3 3 0 0 1 6 0v6M9 9V6a3 3 0 0 1 6 0v3m-4 10h2M6 18h.1m12 0h.1',
+  ],
+  synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
+  bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
+  drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
+  tekher: ['idm glitch patch percussion fm', 'M3 5h6v5H3zM15 14h6v5h-6zM6 10v7h9m-6-10h9v7M12 2v3M3 20h3'],
+  agate: [
+    'euclidean rings rhythms percussion beats',
+    'M21 12a9 9 0 1 1-9-9m5 1 2 2M7 12a5 5 0 1 0 10 0m-5-2v4m-2-2h4',
+  ],
+  drums: ['breakbeat pattern percussion kit', 'M2 9h20v10H2zM3 9l4 10 5-10 5 10 4-10M4 3l6 4m10-4-6 4'],
+  sankyoku: [
+    'japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
+    'M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8',
+  ],
+  rainmaker: ['rainstick beads rattle', 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1'],
+  spirit: [
+    'radio static noise scanner spirit box',
+    'M2 8h20v12H2zM5 8l12-6M7 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6m6 1h6m-6 4h3',
+  ],
+  field: [
+    'field recorder recording sample ambience',
+    'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
+  ],
+  grains: ['granular synthesis particles sample', 'M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5'],
+  birds: ['chirps macaw calls parrots', 'M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1'],
+  crickets: ['insects field calls nocturnal', 'M4 18 8 8l8 9-5-3H5m7 0 6-6 4 3m-4-3 2-5M6 4l13 13m-8-2-2 5'],
+  fire: [
+    'flame embers logs combustion',
+    'M11 2q2 6-4 10l-1-4Q-2 20 12 22q12-1 7-14l-2 3q0-6-6-9Zm0 19q-3-4 2-7 3 5-1 7',
+  ],
+  metal: ['industrial noise steel impacts', 'M5 4h14l-4 5v6l4 5H5l4-5V9zM9 9h6m-6 6h6'],
+  falls: [
+    'water waterfall spray roar splash',
+    'M2 5h9q6 0 6 6v6M2 9h8q3 0 3 4v3M4 13h5v3m-6 4q3-3 6-1t6 0 6 0',
+  ],
+} satisfies Record<InstrumentId, [string, string]>
+
+const columns = [
+  [
+    ['Scene', ['droplets', 'resort', 'orrery', 'skybox', 'hall']],
+    ['Image', ['darkroom', 'bash', 'saver']],
+    ['Rhythm', ['drums', 'agate', 'tekher']],
+  ],
+  [
+    ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'carrier']],
+  ],
+  [
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
+    ['Sound design', ['grains', 'metal', 'spirit']],
+  ],
+] satisfies [string, InstrumentId[]][][]
+
+export const appGlyph = (id: InstrumentId) => entries[id][1]
+const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\d]+/gu, ' ')
+    .trim()
+const text = new Map(
+  instrumentIds.map((id) => [
+    id,
+    normalize([instruments[id].title, instruments[id].group, id, entries[id][0]].join(' ')),
+  ]),
+)
+
+export function findApps(query = '') {
+  const terms = normalize(query).split(' ').filter(Boolean)
+  const groups = columns
+    .map((column) =>
+      column
+        .map(([label, ids]) => ({
+          label,
+          ids: ids.filter((id) =>
+            terms.every((term) => text.get(id)?.includes(term) || label.toLowerCase().includes(term)),
+          ),
+        }))
+        .filter((group) => group.ids.length),
+    )
+    .filter((column) => column.length)
+  return { groups, ids: groups.flatMap((column) => column.flatMap((group) => group.ids)) }
+}

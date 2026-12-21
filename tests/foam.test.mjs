@@ -4,6 +4,24 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
+test('surface pressure, gravity, inertia and drag use SI units and a single radius', () => {
+  const s = { ...m.defaults, tension: 72, density: 1000, gravity: 10, viscosity: 1, fluidity: 1 }
+  const { cohesion, diffusivity } = m.filmCoefficients(s)
+  close(cohesion, 0.000072, 1e-12)
+  close(diffusivity, 1e-6, 1e-12)
+  const small = m.bubbleNumbers(s, 0.001, 0.4)
+  const large = m.bubbleNumbers(s, 0.002, 0.4)
+  close(small.pressure, 144)
+  close(large.pressure, small.pressure / 2)
+  close(large.bond, small.bond * 4)
+  close(large.weber, small.weber * 2)
+  close(large.ohnesorge, small.ohnesorge / Math.SQRT2)
+  for (const liquid of Object.values(m.liquids)) {
+    const point = m.bubbleNumbers({ ...s, ...liquid }, 0, 12)
+    assert.ok(Object.values(point).every(Number.isFinite))
+  }
+})
+
 const inputs = [
   'bubbleFeed',
   'bubbleCell',
@@ -45,6 +63,8 @@ test('all foam controls map independently to the primary and mirror shaders', ()
     assert.equal(frames.length, 2)
     for (const frame of frames) {
       const values = inputs.flatMap((name) => readGlobal(frame, name))
+      const material = m.filmCoefficients(s)
+      assert.deepEqual(readGlobal(frame, 'thermal').slice(-2), [material.cohesion, material.diffusivity].map(Math.fround))
       assert.deepEqual(values, m.sheetUniforms(s).slice(-28).map(Math.fround))
     }
     const step = device.log.uniforms[0]
@@ -271,6 +291,14 @@ if (process.env.CASCADE_DAWN)
         return all
       }
       const clear = await run({ foamPores: 0 })
+      const slack = await run({ tension: 6 })
+      const taut = await run({ tension: 350 })
+      const thickLiquid = await run({ viscosity: 14000 })
+      const weightless = await run({ gravity: 0.1 })
+      const response = (a, b) => a.reduce((d, v, i) => (i % 8 < 4 ? d + Math.abs(v - b[i]) : d), 0)
+      assert.ok(response(slack, taut) > 10, 'tension must affect the rendered rims')
+      assert.ok(response(slack, thickLiquid) > 10, 'viscous resistance must change the films')
+      assert.ok(response(clear, weightless) > 10, 'gravity must change the films')
       const fine = await run({ foamPores: 2 })
       const thick = await run({ foamPores: 0, foamThickness: 2.5 })
       const even = await run({ foamPores: 0, foamSort: 0 })

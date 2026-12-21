@@ -71,6 +71,20 @@ export async function smokeTest(url) {
       assert.deepEqual(errors, [])
       return
     }
+    if (process.argv.includes('--limits') && url.startsWith('file:')) {
+      // Storage for file URLs can disappear on a fresh navigation. Exercise
+      // saved caps on a stable HTTPS origin, serving the identical build.
+      const { fileURLToPath } = await import('node:url')
+      const path = fileURLToPath(url)
+      const origin = 'https://waterfall.test/'
+      await page.route(origin + '**', (route) => {
+        const {pathname}=new URL(route.request().url())
+        if(pathname==='/version.json')return route.fulfill({path:'dist/version.json'})
+        if(pathname!=='/' && pathname!=='/index.html')return route.fulfill({status:204})
+        return route.fulfill({path, contentType: 'text/html'})
+      })
+      url = origin
+    }
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
@@ -352,10 +366,12 @@ export async function smokeTest(url) {
       if (!process.argv.includes('--pin')) {
         await button('Record video').click()
         const recorder = page.locator('clip-recorder')
-        await recorder.getByLabel('Length (seconds)').fill('60')
+        // SwiftShader may take several seconds per frame on a busy host.
+        // End the clip with Stop once physics advances, before its wall timer.
+        await recorder.getByLabel('Length (seconds)').fill('180')
         await recorder.getByRole('button', { name: 'Start recording' }).click()
         await page.waitForFunction(() => document.querySelector('cascade-lab').lab.sim.time > 0.38, null, {
-          timeout: 90000,
+          timeout: 150000,
         })
         await button('Stop recording').click()
         const save = recorder.getByRole('link', { name: 'Save video' })

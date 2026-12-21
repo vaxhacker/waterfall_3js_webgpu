@@ -1,0 +1,274 @@
+/* This is the critical stylesheet. The launch-status host and its
+   illustrated masthead keep the same layout before and after upgrade. */
+.boot {
+  --measure: clamp(258px, 28vw, 412px);
+  --type: clamp(39px, 4.5vw, 67px);
+  --art: clamp(172px, min(22vw, 38dvh), 305px);
+  --gap: clamp(22px, 4dvh, 36px);
+  --footage: 100%;
+  display: grid;
+  grid-template-columns: var(--measure);
+  align-content: center;
+  gap: var(--gap);
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  padding: 90px 0 125px clamp(22px, 4.8vw, 132px);
+  pointer-events: none;
+  letter-spacing: normal;
+  text-align: center;
+  color: #f8faf0;
+  background: #04171f;
+  font: clamp(14px, 1.05vw, 16px)/1.45 system-ui, sans-serif;
+}
+.boot[hidden] {
+  display: none;
+}
+.boot::before,
+.boot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.boot::before {
+  z-index: -3;
+  height: var(--footage);
+  /* A few broad washes of light carry the same composition before
+     the still arrives, including offline copies missing the image. */
+  background:
+    url('preview.webp') center/cover,
+    radial-gradient(ellipse 24% 11% at 51% 71%, #97c6cd9e, transparent),
+    radial-gradient(ellipse 18% 91% at 54% 25%, #8fb3b5c9, transparent),
+    radial-gradient(ellipse 8% 79% at 42% 48%, #a5c6c3ad, transparent),
+    radial-gradient(ellipse 29% 26% at 58% 3%, #ead9a7, transparent),
+    radial-gradient(ellipse at 50% 95%, #18515c, transparent 57%);
+}
+.boot::after {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #04171f 0%, #04171ff2 12%, #04171fcb 30%, #04171f33 46%, transparent 67%),
+    linear-gradient(#04171f33, transparent 20% 65%, #04171fb3);
+}
+.boot .falls {
+  display: block;
+  width: var(--art);
+  height: auto;
+  margin: 0 auto 8px;
+  forced-color-adjust: none;
+}
+.boot h1 {
+  margin: 0;
+  font: 700 var(--type)/1.1 system-ui, sans-serif;
+  letter-spacing: -.068em;
+}
+.boot p {
+  text-wrap: balance;
+  color: #c4d8d8;
+  margin: 12px auto 0;
+  font-size: clamp(12px, 1.05vw, 16px);
+}
+.boot [slot=download] {
+  position: relative;
+  overflow: hidden;
+  text-align: start;
+  font-weight: 550;
+}
+.boot progress {
+  display: block;
+  margin-top: 10px;
+  width: 100%;
+  height: 5px;
+  mask-image: repeating-linear-gradient(to right, black 0 calc(100% / 6 - 3px), transparent 0 calc(100% / 6));
+  border: 0;
+  border-radius: 5px;
+  background: #b3faff40;
+  appearance: none;
+}
+.boot progress::-webkit-progress-bar {
+  background: transparent;
+}
+.boot [role=alert] { text-align: center; }
+.boot [role=alert] button {
+  display: block;
+  margin: 10px auto 0;
+  border: 1px solid;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 650;
+  background: #75f8df;
+  color: #061e23;
+  pointer-events: auto;
+  cursor: pointer;
+}
+@media (scripting: none) {
+  .boot .falls * { animation: none; }
+  .boot [slot=download] {
+    display: none;
+  }
+}
+@media (max-width: 1010px), (max-height: 550px) {
+  .boot { font-size: 13px; }
+}
+/* Leave the two toolbars, readout row and inspector in place. */
+@media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
+  .boot {
+    --art: clamp(152px, min(23vw, 30dvh), 282px);
+    padding-block: 78px 202px;
+    padding-inline-start: 3vw;
+  }
+}
+@media (max-width: 810px), (max-height: 550px) {
+  .boot {
+    --measure: 266px;
+    --type: 42px;
+    --art: clamp(115px, 30dvh, 216px);
+    --gap: 18px;
+    padding-block: 115px 110px;
+    padding-inline-start: 4vw;
+  }
+  .boot::after {
+    background: linear-gradient(90deg, #04171f 5%, #04171fec 24%, #04171fb3 40%, transparent 68%);
+  }
+}
+/* On a phone the pool dissolves into the title below the live preview. */
+@media (max-width: 670px) and (min-height: 450px), (max-width: 810px) and (min-height: 700px) {
+  .boot {
+    --measure: clamp(262px, 80vw, 365px);
+    --type: clamp(41px, 12vw, 59px);
+    --art: clamp(145px, 30dvh, 238px);
+    --footage: 70%;
+    --gap: clamp(19px, 3.8dvh, 30px);
+    padding-inline: 0;
+    justify-content: center;
+    align-content: end;
+    padding-bottom: clamp(118px, 17dvh, 170px);
+  }
+  .boot::after {
+    background: linear-gradient(#04171f44, transparent 22%, #04171f55 30%, #04171ff2 58%, #04171f 70%);
+  }
+}
+@media (max-height: 640px) {
+  .boot {
+    --gap: 16px;
+    --art: min(170px, 25dvh);
+  }
+  .boot .falls { margin-bottom: 4px; }
+  .boot p { margin-top: 8px; }
+}
+@media (max-height: 539px) {
+  .boot p { display: none; }
+}
+@media (max-height: 449px) {
+  .boot {
+    --type: 30px;
+    --gap: 10px;
+    --measure: min(260px, 92vw);
+    --art: min(115px, calc((100dvh - 295px) * 1.3));
+    padding-block: 110px 96px;
+  }
+}
+@media (max-height: 350px) {
+  .boot {
+    padding-block: 58px 94px;
+    --art: 82px;
+  }
+}
+@media (max-width: 550px) and (max-height: 449px) {
+  .boot {
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .boot::after { background: #04171fc9; }
+}
+@media (max-height: 300px) {
+  .boot .imprint { display: none; }
+  .boot::after { background: #04171fd9; }
+}
+
+/* Failure needs room for a recovery action and the browser's own
+   diagnostic text. Only unusually long diagnostics scroll. */
+.boot[failure] .imprint p { display: none; }
+.boot[failure] .falls * { animation: none; }
+@media (max-height: 715px) {
+  .boot[failure] {
+    --gap: 14px;
+    --art: min(20dvh, 149px);
+    --type: 36px;
+  }
+}
+@media (max-height: 520px) {
+  .boot[failure] .falls { display: none; }
+}
+@media (max-height: 420px) {
+  .boot[failure] {
+    --measure: min(84vw, 480px);
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .boot[failure]::after { background: #04171fd9; }
+  .boot[failure] .imprint { display: none; }
+}
+
+@media (max-height: 280px) {
+  .boot[failure] { --measure: min(94vw, 520px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boot [role=status]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 5px;
+    background: linear-gradient(90deg, transparent 20%, #adfff2a1, transparent 80%);
+    animation: download 1.9s linear infinite;
+  }
+  @keyframes download {
+    from { transform: translateX(-95%); }
+    to { transform: translateX(95%); }
+  }
+  .falls .jet {
+    animation: spill .94s cubic-bezier(.4, .02, .8, .6) infinite;
+    transform-origin: 0 61px;
+  }
+  .falls .thin { animation-duration: .85s; animation-delay: -.27s; }
+  .falls .thread { animation-duration: 1.1s; animation-delay: -.67s; }
+  .falls .mist {
+    animation: drift 3.7s ease-in-out infinite alternate;
+  }
+  .falls .drops {
+    animation: scatter 1.2s ease-out infinite;
+    transform-origin: 146px 135px;
+  }
+  .falls .ring {
+    animation: ripple 2.6s ease-out infinite;
+    transform-origin: 152px 142px;
+  }
+  .falls .second { animation-delay: -1.3s; }
+  @keyframes spill {
+    from { transform: translateY(-21px) scaleY(.45); }
+    to { transform: translateY(130px) scaleY(1.7); }
+  }
+  @keyframes drift {
+    from { transform: translate(-5px, 5px); opacity: .6; }
+    to { transform: translate(9px, -2px); }
+  }
+  @keyframes scatter {
+    from { transform: scale(.6, .08); opacity: 0; }
+    45% { opacity: 1; }
+    to { transform: scale(1.24, 1.1); opacity: 0; }
+  }
+  @keyframes ripple {
+    from { transform: scale(.7, .3); }
+    to { transform: scale(1.95, 2.4); opacity: 0; }
+  }
+}
+@media (forced-colors: active) {
+  .boot::before, .boot::after { display: none; }
+  .boot progress {
+    height: 12px;
+    appearance: auto;
+    mask-image: none;
+  }
+  .boot [role=status]::after { display: none; }
+}

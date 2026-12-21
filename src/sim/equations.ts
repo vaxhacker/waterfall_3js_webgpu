@@ -43,7 +43,7 @@ import {
   solidDensity,
   LIP,
 } from './dynamics'
-import { flash, boiling, quenchEnergy } from './thermal'
+import { flash, boiling, bubbleNumbers, quenchEnergy } from './thermal'
 import { drumLanes, drumSignal } from './break-score'
 import { grainRate, grainSignal, grainSource, liveDuration } from './grain-score'
 import { channels, frequency, oscillator, lfoEnvelope } from './modulation'
@@ -149,6 +149,11 @@ export function equations(
   // Reference sizes use the nominal pitch with no sorting, per-cell
   // variance or strain. Nearby walls clip a fully drained bubble.
   const freeDiameter = 2 * (0.089 + 0.389 * 0.64 ** 2) * s.foamCell
+  const film = bubbleNumbers(s, freeDiameter / 2000, Math.abs(s.current))
+  waves('Bubble pressure', 'Δp = 2σ/R', film.pressure, 'Pa')
+  waves('Gravity against tension', 'Bo = ρgR²/σ', film.bond, '')
+  waves('Current against tension', 'We = ρv²R/σ', film.weber, '')
+  waves('Viscous damping', 'Oh = μ/√(ρσR)', film.ohnesorge, '')
   waves('Free diameter after drainage', 'd∞ = 2R₀ G', freeDiameter * s.foamGrowth, 'mm')
   waves('Wall in fresh foam', 'w₀ = .087 d T', 0.087 * s.foamCell * s.foamThickness, 'mm')
   waves('Wall after drainage', 'w∞ = .028 d T', 0.028 * s.foamCell * s.foamThickness, 'mm')
@@ -356,6 +361,10 @@ export function equations(
     const reflectance = (cos: number) => 100 * conductorFresnel(cos, s.ior, s.metalK)
     optics('Silver at normal incidence', '((n−1)² + κ²) / ((n+1)² + κ²)', reflectance(1), '%')
     optics('Silver at 60°', '(Rₛ + Rₚ) / 2', reflectance(0.5), '%')
+    const k = 24 / Math.sqrt(s.metalSpread)
+    const omega = Math.sqrt(s.gravity * k + (0.001 * s.tension * k ** 3) / 13534)
+    optics('Metal wake spacing', '2π / k', (200 * Math.PI) / k, 'cm')
+    optics('Metal wave speed', '√(gk + σk³/ρ) / k', omega / k, 'm/s')
   }
   if ((shareOf(s, 'Water') || shareOf(s, 'Methane')) && s.bowGain) {
     for (const [index, shift] of sprayDispersion(s).entries()) {

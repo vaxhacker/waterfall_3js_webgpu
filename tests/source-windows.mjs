@@ -1,3 +1,5 @@
+import { launcher } from './app-launcher.mjs'
+import { levelKeys, sourceLevels } from './source-levels.mjs'
 import assert from 'node:assert/strict'
 import { apps } from './app-windows.mjs'
 
@@ -5,7 +7,7 @@ import { apps } from './app-windows.mjs'
 export async function checkSourceWindows(page) {
   page.setDefaultTimeout(90000)
   const root = page.locator('cascade-lab')
-  const menu = root.locator('.utilities instrument-menu select')
+  const menu = launcher(root)
   const button = (name) => page.getByRole('button', { name, exact: true })
   const app = (name) => root.locator('studio-window#' + name)
   const state = () =>
@@ -21,9 +23,9 @@ export async function checkSourceWindows(page) {
       .first()
       .click()
   const open = async (name) => {
-    await menu.selectOption(name)
+    await menu.choose(name)
     await app(name).waitFor()
-    assert.equal(await menu.inputValue(), '')
+    assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
   }
   await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
   const pausedEdits = await root.evaluate((app) => {
@@ -67,6 +69,7 @@ export async function checkSourceWindows(page) {
     ['spirit', 'Spirit', 'audioSpirit'],
     ['tekher', 'Tekher', 'audioTekher'],
     ['rainmaker', 'Rainmaker', 'audioRainmaker'],
+    ['sankyoku', 'Sankyoku', 'audioSankyoku'],
   ]
   for (const [name, id, key] of sources) {
     const before = await state()
@@ -74,14 +77,8 @@ export async function checkSourceWindows(page) {
     const instrument = app(name).locator(apps[name])
     await instrument.waitFor()
     assert.deepEqual(await state(), before)
-    // Rotary controls wrap a range inside the shared slider element.
-    // Falls, Bells and Fire use vertical ranges with the same setting key.
-    const levels = instrument.locator('input[type=range]')
-    const target = await levels.evaluateAll(
-      (items, key) =>
-        items.findIndex((input) => (input.dataset.setting ?? input.getRootNode().host?.param) === key),
-      key,
-    )
+    const levels = sourceLevels(instrument)
+    const target = (await levelKeys(levels)).indexOf(key)
     assert.ok(target >= 0, 'Source level on ' + id)
     await levels.nth(target).press('End')
     assert.equal(await root.evaluate((el, key) => el.lab.settings[key], key), 100)

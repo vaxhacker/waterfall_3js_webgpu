@@ -12,7 +12,8 @@ Check **Help → Version** to identify the running build. A checked feature has 
 | 1.2.1 | Motion quality, macro banks, mixer and Photo | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3097cf1) |
 | 1.3 | Surface zones, music visuals, two-world rendering and tours | [Published](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) |
 | 1.4 | [Modular studio, water and sound instruments, mixer and world simulation](STUDIO-CHECKLIST.md#feature-overview) | [Release checks](RELEASE-CHECKLIST.md#14--studio-instruments-water-and-world-simulation), mixed catalog review and automatic publication after verification |
-| Later | Twitch | [Feasibility and product plan](../TWITCH.md) only |
+| 1.5 | [Branching history, tour timeline editor and living weather](#15) | Preserve earlier edits and reopen the same tour with the same timing and weather |
+| 1.6 | [Twitch and social sharing](#16) | Preview and share clean output, with explicit control over the destination and sound |
 
 ## 1.1.4 • Immediate fixes
 
@@ -127,13 +128,27 @@ Check **Help → Version** to identify the running build. A checked feature has 
 See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps describe work in the local build. Publication follows review.
 
 - [ ] Add Flood Memory. Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
-- [ ] Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.
 - [ ] Cross the waterline with a continuous camera, refracted view of the sky, underwater bubbles, lens wetness and an audio filter. Expose controls to macros.
 - [ ] Finish the floating wizard’s palace and flooded archaeological adventure. Use original architecture and controllable props.
 - [ ] Check new scenes with the device cap, updated catalog, screenshots, tours, timing and share links. Verify Pages.
 
+## 1.5
+
+**Branching undo and redo, the tour timeline editor and living weather.** These are the next release priorities. The details below describe proposed acceptance checks.
+
+- [ ] **Branching history.** Undo a scene edit, make a different edit and recover either version. A continuous drag is one edit. The global history identifies the scene, device or tour cue affected. Restoring sound settings must never open a microphone, unmute audio or resume a broadcast.
+- [ ] **Tour timeline editor.** Expand a wide timing strip from [Edit tour](../TOUR-TIMELINE.md). Arrange scenes, trim holds, shape transitions, scrub and loop without changing the quick playback view. The cue list and timeline edit the same data. Check JSON round trips and existing tours. The scope of optional automation lanes is still open.
+- [ ] **Living weather.** Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.
+
+## 1.6
+
+**Twitch and social sharing.** Build on the [broadcast study](../TWITCH.md). The target is a workflow entirely inside the app.
+
+- [ ] **Twitch.** Preview a clean output with optional simulator sound. Require an explicit action to go live. Check cancel, disconnect, reconnect, revocation and recovery of local work. Never serialize account credentials in a shared scene, tour or export.
+- [ ] **Social sharing.** Preview the intended file or link, pick the destination and confirm exactly what leaves the app. Keep a local file option. Confirm supported formats and destinations on real clients before promising animated paste or direct publishing.
+
 ## Separate research and hardware checks
 
 - [x] Document the Twitch plan. The goal is an in-app Go Live button with a clean canvas and optional stereo simulator sound. No live stream, token or account setup during research.
-- [x] Keep the [tour timeline](../TOUR-TIMELINE.md) in research. Slit scan and time-stop remain deferred.
+- [x] Complete the [tour timeline design study](../TOUR-TIMELINE.md) for the 1.5 editor. Slit scan and time stop remain deferred.
 - [ ] Verify physical MacBook performance, RTX 4090 timing, Firefox pacing, HDR display response, a full 16K render and Discord attachment playback. Software rendering alone cannot settle those questions.

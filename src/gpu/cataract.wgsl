@@ -208,15 +208,16 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
 // perturbation modulates both the projected radius and the surface slope.
 // Filter the silhouette where less than a strand fits inside each pixel.
 fn silverSection(across:f32,t:f32,phase:f32)->vec4f{
+ let at=mix(phase,1.18*(min(1.,t)-g.cascadePhase.y),smoothstep(.82,1.,t));
+ return silverAt(across,t,at);
+}
+fn silverAt(across:f32,t:f32,at:f32)->vec4f{
  let pull=g.quicksilver.w*sqrt(sat(g.fluid.z/485.))*smoothstep(.012,.8,t*g.physics.z);
- let position=(across+.5)*g.bowTrim.z;
- let sway=.098*sin(phase*9.4+position*.86)+.047*sin(position*2.43-phase*6.3);
- let lane=position+sway*g.bowTrim.w;
- let seed=hash(floor(lane)+.37);
- let pulse=6.283185*(phase*(4.7+3.74*seed)+seed);
- let wave=.24*sin(pulse)+.17*(seed-.5)+.11*sin(15.24*phase+seed*9.);
- let radius=max(.035,1.12-pull*(.71+wave));
- return vec4f(2.*fract(lane)-1.,radius,pull,pulse);
+ let profile=silverWidth(across,at,g.bowTrim.z,g.bowTrim.w,pull);
+ let height=g.jetSection.y*(1.-min(t*t,1.));
+ let connect=1.-smoothstep(.0,.31,height);
+ let bell=connect*connect*g.metalFoot.x*min(.65,.4*profile.y+.14)*min(1.,pull*2.);
+ return vec4f(profile.x,min(max(1.,profile.y),profile.y+bell),profile.zw);
 }
 fn silverCord(r:Ribbon,phase:f32,pixel:f32)->vec3f{
  let section=silverSection(r.coords.x,r.coords.z,phase);
@@ -241,7 +242,10 @@ fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,c
  let roll=g.bowTrim.w*(1.-.65*pixel);
  let direction=axis*sqrt(max(.034,1.-cord.x*cord.x))+right*(cord.x+roll*(clump-.5));
  let forward=cross(right,axis);
- let n=normalize(direction+forward*(cord.y+.86*roll*(swirl-.5)));
+ // The surface normal turns upward as the expanding sheet meets
+ // the raised collar. The light now travels across the join.
+ let bend=g.metalFoot.x*(1.-smoothstep(.0,.27,r.world.y));
+ let n=normalize(direction+forward*(cord.y+.86*roll*(swirl-.5))+vec3f(0.,1.25*bend,0.));
  let ray=reflect(-v,n);
  let rough=min(.8,g.quicksilver.y+.18*pixel);
  let radiance=environment(ray,rough);

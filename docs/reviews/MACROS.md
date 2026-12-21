@@ -564,7 +564,7 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
 - 455 scenes have 3,640 macro slots linking to 1,050 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 19,651 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
+- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 19,652 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
 - The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 174,720 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
 - The [variation checks](../../tests/macro-variations.mjs) compare all 3,640 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
 

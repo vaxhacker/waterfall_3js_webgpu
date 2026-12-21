@@ -116,7 +116,7 @@ Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, sl
 
 Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and **Spheres** to see either kind of scene. Choose **Night** under **Light** to keep only night shots. Each number counts results with the other groups still in effect. Tap a selected chip to remove it. **Clear** keeps your typed search and category.
 
-Use the star on a card to save a favorite on this device. The star beside Filters shows your favorites. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
+Use the star on a card to save a favorite. The star beside Filters shows your favorites. Stars are bookmarks, with no numeric rating. They survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
 ### Drop a rubber duck
 
@@ -163,7 +163,11 @@ Each destination has its own response. **Auto** gives viscosity a logarithmic cu
 
 Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. Open Settings to adjust the transition and sweep duration, loop or capture the current controls into a slot.
 
-In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a full A to B pass. **Loop** turns it around.
+In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** sets the time for a pass.
+
+For a repeating excerpt, choose **Settings → Loop** and a pattern. Trim the edges, drag the middle to move the whole range, or Shift-drag anywhere on the ruler to draw a new one. Double-click the ruler to restore the full range. Both percent boxes take tenths. For example, set 42.5% to 47.5% and a four-second sweep to spend four seconds crossing just that small change. **Delay** holds the endpoint before the next pass. Water and music continue during the hold.
+
+Choose **Ping-pong** for even speed or **Pendulum** to slow down at each end. **Restart** jumps back after each pass. **Double back** reverses twice in the middle before reaching the far end. Press **Loop** on the A/B strip to begin. Drag the main fader to take over. The range and timing travel in a mix link, which opens paused.
 
 Use [**Match**](MATCH-CUTS.md) to pair two water features or points pinned with Probe. Use **Soft morph** with high Feather for a wide dissolve. Lower Feather to reveal a moving edge. **Cascade morph** sends the water first and the camera last.
 

@@ -16,6 +16,7 @@ import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
 import { excavated } from '../sim/liminal'
+import { poolAxis, poolHead, resortPlan } from '../sim/resort'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
@@ -191,7 +192,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
-  const cutBank = channel || excavated(s) || machineExcavated(s)
+  const resort = s.resortEnabled ? resortPlan(s) : undefined
+  const cutBank = channel || !!resort || excavated(s) || machineExcavated(s)
   const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
@@ -361,6 +363,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
     const x = Math.sin(angle) * rx,
       z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
+    if (resort && Math.abs(x - poolAxis) < resort.half + resort.deck + 1.2 &&
+        z > poolHead - 1 && z < resort.end + resort.deck + 1.2)
+      return [x, -s.depth - 0.02, z]
     if (
       rearCut &&
       Math.abs(x + 0.72) < galleryWidth + 4 &&
@@ -404,6 +409,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       left = right
     }
   }
+  // The station feeds the new pool too. Keep it upstream of the cut,
+  // and outside the opening transform, as for all rigid machinery.
+  if (resort && !resort.indoor && !channel && s.region === 'Power station') station(s, tri)
   const bankStart = s.cityBasin > 0 ? 0 : cursor
   // Fractured ledges and the river shelf.
   for (let i = 0; i < 10; i++) {
@@ -580,6 +588,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   }
   for (let i = -5; i <= 5; i++)
     rock(i * 1.25, -0.35, s.basin - 12.5 + rand(), 1.7, 1.16 + rand() * 0.82, 1.5, 0.59)
+  // Only natural banks stretch across the opening. A radius test around
+  // the campfire used to leave one corner of a column fixed while the
+  // other three moved several metres. Keep complete structures together.
+  const rigidStart = cursor
   if (s.altar) {
     // The cut stone sits on a fractured outcrop. Bedrock continues below
     // the pool floor and the ledges above it split the current to both sides.
@@ -647,7 +659,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
   }
   seed = groveSeed
-  if (s.region === 'Power station') {
+  if (!resort && s.region === 'Power station') {
     station(s, tri)
     // The retaining walls terminate in the exposed shoulders of the valley.
     for (const side of [-1, 1]) {
@@ -766,8 +778,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
     seed = savedSeed
   }
-  // Weathered drums, flutes, capitals and displaced lintels.
-  if (area === 6) {
+  // Move each complete bay from its centre. The innermost columns
+  // carry the same stone beam and the arch, so they share one span.
+  if (s.region === 'Ancient ruins') {
+    const setback = (side: number, z: number) => {
+      const expansion = 2.48 * (bankScale(s.opening, Math.max(0.6, s.bankStart), z) - 1)
+      const hearth = side < 0 && s.fire ? 1.23 * Math.min(1, Math.max(0, (z - 1.6) / 1.43)) : 0
+      return side * Math.min(2.85, Math.max(hearth, expansion))
+    }
     function drum(x: number, y: number, z: number, rad: number, h: number, sides = 40, offset = 0) {
       function edge(k: number, top: number): Vertex {
         const t = (TAU * k) / sides + offset
@@ -789,8 +807,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     }
     for (const side of [-1, 1]) {
       for (let j = 0; j < 5; j++) {
-        const x = side * 3.84 - 0.68,
-          z = 5.2 - j * 2.3
+        const z = 5.2 - j * 2.3
+        const x = side * 3.84 - 0.68 + setback(side, z)
         const levels = j === 0 ? (side > 0 ? 2 : 4) : j === 1 ? 6 : 8
         drum(x, -s.depth - 0.1, z, 1.43, s.depth + 0.89, 4, Math.PI * 0.25)
         drum(x, 0.79, z, 0.92, 0.16, 4, Math.PI * 0.25)
@@ -799,17 +817,41 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         drum(x, 1.09, z, 0.61, 0.07)
         for (let k = 0; k < levels; k++) drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.77)
         const y = 1.16 + 0.77 * levels
+        // Broken front drums finish in stone rather than unsupported
+        // slivers of the roof. Preserve the random stream across the cut.
+        if (j < 2) {
+          for (let k = 0; k < 80; k++) rand()
+          const radius = 0.51 - (levels - 1) * 0.016
+          const top = (i: number, broken: boolean): Vertex => {
+            const a = ((i % 20) * TAU) / 20
+            const tilt = Math.cos(a * 2.0 + z) * 0.08 + Math.sin(a * 5.0 + x) * 0.04
+            const r = broken ? radius * (0.84 + tilt) : radius * 0.94
+            return [x + r * Math.sin(a), broken ? y + 0.24 + tilt + side * 0.09 * Math.sin(a) : y - 0.03, z + r * Math.cos(a)]
+          }
+          for (let k = 0; k < 20; k++) {
+            face(top(k, false), top(k + 1, false), top(k + 1, true), top(k, true), 6, 0.77 + 0.06 * Math.sin(k))
+            tri(top(k, true), top(k + 1, true), [x, y + 0.18, z], 6, 0.79)
+          }
+          continue
+        }
         // Turned neck, fillet, sloped echinus and a square abacus.
         drum(x, y, z, 0.46, 0.08)
         drum(x, y + 0.08, z, 0.55, 0.06)
         course(x, z, 0.48, 0.48, y + 0.14, y + 0.31, 1.29, carving)
         course(x, z, 0.65, 0.65, y + 0.31, y + 0.385, 1, gilding)
         course(x, z, 0.69, 0.69, y + 0.385, y + 0.47)
-        if (j > 1) {
-          course(x, z, 0.51, 1.15, y + 0.47, y + 0.82)
-          course(x, z, 0.59, 1.15, y + 0.82, y + 0.97, 1, carving)
-          for (let i = -3; i <= 3; i++) course(x + side * 0.56, z + i * 0.32, 0.07, 0.085, y + 0.68, y + 0.82)
+        // The architrave spans between bearings. End the beam above
+        // its capital and turn the carved cornice around the exposed end.
+        const mid = z + (j === 2 ? -0.27 : j === 4 ? 0.27 : 0)
+        const half = j === 3 ? 1.149 : 0.879
+        course(x, mid, 0.54, half, y + 0.47, y + 0.82)
+        course(x, mid, 0.59, half, y + 0.82, y + 0.97, 1, carving)
+        course(x, mid, 0.625, half, y + 0.97, y + 1.045)
+        for (const edge of [-1, 1]) {
+          for (let i = -2; i <= 2; i++)
+            course(x + edge * 0.557, mid + i * 0.36, 0.067, 0.078, y + 0.675, y + 0.819)
         }
+        if (j === 2) course(x, mid + half, 0.25, 0.027, y + 0.55, y + 0.765, 1, carving)
       }
       // Individual sunken treads rise out of the water to each colonnade.
       for (let j = 0; j < 5; j++) {
@@ -817,7 +859,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         for (let t = 0; t < 7; t++) {
           const z = 5.48 - t * 1.24
           const top = j * 0.18 + 0.108 + rand() * 0.036
-          course(x, z, 0.214, 0.614, -s.depth - 0.08, top, 0.97)
+          course(x + setback(side, z), z, 0.214, 0.614, -s.depth - 0.08, top, 0.97)
         }
       }
     }
@@ -858,6 +900,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       face(edge(0, lip), edge(1, lip), edge(2, lip), edge(3, lip), carving, 0.97)
     }
   }
+  const rigidEnd = cursor
   // Cut back natural banks for a freestanding pool hall. Keep the
   // distant ridgeline, main channel and all independently placed objects.
   // The suspended hull closes its own floor. Leave sky beneath the rim.
@@ -936,15 +979,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const solidCount = cursor / 8
   function widenBanks() {
     // Widen the foreground gradually, keeping the fire pit fixed in world space.
-    const { opening, bankStart: widening, fire } = s
+    const { opening, bankStart: widening } = s
     for (let i = bankStart; opening !== 1 && i < cursor; i += 8) {
       // Rigid machinery and its footings must retain the same bearing and
       // circular cross-section when the river mouth widens.
+      if (!cutBank && i === rigidStart) i = rigidEnd
       if (i === machineryStart) i = solidCount * 8
       if (i >= cursor) break
       const x = data[i]!,
         z = data[i + 2]!
-      if (Math.abs(x) > 35 || (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5)) continue
+      if (Math.abs(x) > 35) continue
       const spread = bankScale(opening, widening, z)
       data[i] = x * spread
       if (Math.floor(data[i + 6]!) === 10) data[i + 3] = data[i + 3]! * spread

@@ -12,6 +12,7 @@ import { planetarium } from '../sim/planetarium'
 import { foundry } from '../sim/foundry'
 import { effluent } from '../sim/effluent'
 import { liminal } from '../sim/liminal'
+import { resort } from '../sim/resort'
 import { machines } from '../sim/machines'
 import { suns } from '../sim/suns'
 import { printmaking } from '../sim/printmaking'
@@ -50,6 +51,7 @@ import { splashAdvice } from '../sim/splash'
 import { steamAdvice } from '../sim/steam'
 import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
+import { pond } from '../sim/pond'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain-design'
 import { insertAdvice } from '../sim/insert-design'
@@ -109,6 +111,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...foundry.advice,
   ...effluent.advice,
   ...liminal.advice,
+  ...resort.advice,
+  resortEnabled: 'Build the pool on the existing water. Switch off to restore the original banks and lighting without losing the pool design.',
   ...machines.advice,
   ...suns.advice,
   ...printmaking.advice,
@@ -145,6 +149,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   tipOpacity: 'Control how much of the scene shows behind a tooltip.',
   tipSize: 'Change the reading size of tooltip text.',
   ...lifeAdvice,
+  ...pond.advice,
   ...rippleAdvice,
   ...chainAdvice,
   ...audioAdvice,
@@ -387,7 +392,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ventCount: 'Set how many locations can emit bubbles.',
   ventSpread: 'Spread vents across a wider area.',
   ventZ: 'Move the field of vents toward the viewing bank.',
-  bubble: 'Set the nominal bubble size before heat and tension adjustments.',
+  bubble: 'Set a vent bubble’s radius before heat and tension adjustments. Big bubbles flatten under gravity and burst into the moving pool.',
   boilRate: 'Change how often bubbles rise at each vent.',
   boilKick: 'Launch liquid faster when bubbles burst.',
   vapor: 'Thicken the vapor over hot vents.',
@@ -543,7 +548,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   textureScale: 'Change the repetition of surface details.',
   flow: 'Set the base volume passing over the lip each second.',
   viscosity: 'Thicker liquid resists motion and damps ripples faster.',
-  tension: 'Hold the liquid together more strongly. Higher tension reduces how much a poured stream scatters.',
+  tension: 'Raise the pressure in small bubbles, round their caps, hold foam films together and narrow the spread of a pour. Density, gravity and viscosity also shape each bubble.',
   ripple: 'Strengthen small surface undulations.',
   travel: 'Move wave fronts across the pool faster.',
   vibrance: 'Make muted colors more vivid.',

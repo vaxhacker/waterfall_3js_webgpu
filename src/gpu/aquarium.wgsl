@@ -127,15 +127,24 @@ struct Swimmer {
 @vertex fn aeratorVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Swimmer{
   let lane=f32(i/18u);
   let key=f32(i)*7.81;
-  let age=fract(hash(key)+g.eye.w*g.enamel.w*(.34+.29*hash(key+2.)));
+  let radius=.038*g.tank.y*(.39+hash(key+3.));
+  let strain=bubbleStrain(radius,.12);
+  let drag=1.+.39*sqrt(g.thermal.w*inverseSqrt(max(1.e-11,g.thermal.z*radius)));
+  let buoyancy=sqrt(abs(g.physics.x)/9.81);
+  let rise=g.enamel.w*(.34+.29*hash(key+2.))*buoyancy/drag;
+  let age=fract(hash(key)+g.eye.w*rise);
   let q=deskCorner(id)*2.-1.;
-  let r=.038*g.tank.y*(.39+hash(key+3.))*smoothstep(0.,.17,age);
+  let r=radius*smoothstep(0.,.17,age);
   let axis=vec2f(-.53,g.diving.w)+(vec2f(hash(lane+4.21),hash(lane+9.49))-.5)*5.94*g.diving.y;
   let drift=vec2f(sin(key+6.*age),cos(key+4.*age))*(.13+.18*age);
-  let p=warp(vec3f(axis.x+drift.x,(age-1.)*1.7-.062,axis.y+drift.y));
+  let surface=floatingSurface(axis+drift);
+  let top=surface.x-.006;
+  let y=top+(age-1.)*min(g.pool.z,1.7);
+  let p=warp(vec3f(axis.x+drift.x,y,axis.y+drift.y));
   let position=clip(p);
-  let offset=q*r*vec2f(g.screen.y/g.screen.x,1.)*2.39;
-  let rate=abs(g.enamel.w*(.34+.29*hash(key+2.)));
+  let squash=1.-strain*(.43+.108*sin(age*17.+key));
+  let offset=q*r*vec2f(g.screen.y/g.screen.x*inverseSqrt(squash),squash)*2.39;
+  let rate=abs(rise);
   let tangent=vec2f(6.*cos(key+6.*age),-4.*sin(key+4.*age))*(.13+.18*age);
   let speed=rate*length(vec3f(tangent,1.7));
   return Swimmer(vec4f(position.xy+offset,position.zw),p,vec3f(q,age),vec3f(speed,0.,0.));
@@ -144,7 +153,7 @@ struct Swimmer {
   let q=v.shape.xy;
   let rim=length(q);
   let shine=exp(-9.*abs(.69-rim))+.9*exp(-6.*distance(q,vec2f(-.39,.31)));
-  let alpha=sat(g.tank.x*g.tank.w*shine)*(1.-smoothstep(.86,1.,rim));
+  let alpha=sat(g.tank.x*g.tank.w*shine)*(1.-smoothstep(.86,1.,rim))*(1.-smoothstep(.954,1.,v.shape.z));
   return gradeSample(vec4f(.81,1.74,2.31,alpha),
     Z_SPRAY,v.p.y,1.,v.detail.x,v.pos.xy);
 }

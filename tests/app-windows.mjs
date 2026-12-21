@@ -1,3 +1,4 @@
+import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
@@ -27,11 +28,14 @@ export const apps = {
   spirit: 'spirit-studio',
   tekher: 'tekher-studio',
   rainmaker: 'rainmaker-studio',
+  sankyoku: 'sankyoku-studio',
+  resort: 'resort-studio',
   droplets: 'droplet-studio',
 }
 
 export async function checkAppWindows(fixture, page) {
-  const menu = fixture.locator('.utilities instrument-menu select')
+  const menu = launcher(fixture)
+  await checkLauncher(fixture, page, apps)
   const state = () =>
     fixture.evaluate((el) => ({
       audio: el.lab.audio.enabled,
@@ -40,17 +44,17 @@ export async function checkAppWindows(fixture, page) {
     }))
   const initial = await state()
   for (const [id, tag] of Object.entries(apps)) {
-    await menu.selectOption(id)
+    await menu.choose(id)
     console.log('Checking Apps window', id)
     const shell = fixture.locator('studio-window#' + id)
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
-    assert.equal(await menu.inputValue(), '')
+    assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
     await page.mouse.move(1, 1)
     await shell.screenshot({ path: '.cache/window-' + id + '.png' })
     await shell.getByRole('button', { name: /^Fold / }).click()
     assert.ok(await shell.locator(tag).isHidden())
-    await menu.selectOption(id)
+    await menu.choose(id)
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.count(), 1)
   }
@@ -71,7 +75,7 @@ export async function checkAppWindows(fixture, page) {
   assert.deepEqual(await state(), initial)
   await page.setViewportSize({ width: 375, height: 680 })
   await fixture.getByRole('button', { name: 'Open controls', exact: true }).click()
-  await fixture.locator('.mobile-options instrument-menu select').selectOption('steel')
+  await launcher(fixture, true).choose('steel')
   await fixture.locator('#steel steel-pan').waitFor()
   assert.deepEqual(await state(), initial)
   const box = await fixture.locator('#steel').boundingBox()

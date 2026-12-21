@@ -54,7 +54,7 @@ test('pre-insert file, link, A/B and tour keep the old mix and automate the same
   }))
   function check(s) {
     for (const [key, value] of Object.entries(patch)) assert.deepEqual(s[key], value, key)
-    for (const voice of ['Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker'])
+    for (const voice of ['Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku'])
       assert.equal(s['audio' + voice], 0, voice)
     for (const id of channelIds) {
       assert.equal(s['audioFx' + id + 'GlueMix'], 0, id)

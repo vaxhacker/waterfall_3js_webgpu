@@ -87,6 +87,10 @@ export class Lab {
     } catch {this.limitsSaved=false}
     this.budgetFor(this.fit.limits)
   }
+  private get measuringFrame() {
+    return this.ready && !document.hidden && !this.recordSize && !this.capture &&
+      !this.sim.paused && !this.previewStage && !this.stage.blending
+  }
   private checkPerformance(now:number,eligible:boolean) {
     const fit = this.fit
     if(!fit) return
@@ -465,7 +469,10 @@ export class Lab {
     }
     this.onLoading(3, 'Loading terrain and textures')
     // Count both parallel jobs in completion order, including cache hits.
-    const textureSize = materialSide(this.handheld, this.liteStart ? this.budget.limits : saved)
+    // A software adapter can never leave the two lightest tiers. Don't
+    // allocate the full desktop atlas before we even draw its first frame.
+    // Transient Auto fit measurements on hardware never cap the atlas.
+    const textureSize = materialSide(this.handheld, this.budget.limits, this.fit?.software === false)
     let first = true
     const waitingFor = (label: string) => {
       if (first && !this.disposed) this.onLoading(4, label)
@@ -812,8 +819,10 @@ export class Lab {
       return
     }
     this.waitingForScene = undefined
-    const measuring = this.ready && !document.hidden && !this.recordSize && !this.capture &&
-      !this.sim.paused && !this.previewStage && !this.stage.blending && !this.stage.preparing
+    // A tour keeps the next cue staged throughout each hold. Count these
+    // normal single-scene frames. Ignore cuts and blends on either side
+    // of beforeRender(), where a transition can start or end.
+    const measuring = this.measuringFrame
     if (!measuring) this.fit?.suspend()
     const logging = this.stats.enabled && !document.hidden
     const start = logging ? performance.now() : 0
@@ -955,7 +964,7 @@ export class Lab {
           }
         }
         this.frames++
-        this.checkPerformance(now,measuring && !resized && !this.stage.blending && !this.stage.preparing && this.sim===previous)
+        this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()

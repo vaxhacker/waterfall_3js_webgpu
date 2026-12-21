@@ -1,6 +1,6 @@
 # Go live inside WaterfallSim
 
-This is a feasibility plan. No account, broadcast service or streaming permission is required to play. No broadcasting code is enabled.
+The [1.6 release plan](release/ROADMAP.md#16) covers Twitch and social sharing. This document describes the proposed broadcast workflow. No account, broadcast service or streaming permission is required to play. No broadcasting code is enabled.
 
 ## What the broadcaster would see
 

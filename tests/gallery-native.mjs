@@ -17,7 +17,8 @@ const height = (width * 9) / 16
 const quality = opt('quality', 'High')
 const tag = opt('tag', 'opening')
 const cameraMargin = Number(opt('panel', '0'))
-const frames = Number(opt('frames', '1'))
+const lowStudy = process.argv.includes('--low-study')
+const frames = Number(opt('frames', lowStudy ? '15' : '1'))
 assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
@@ -40,6 +41,10 @@ async function bundle() {
       export { landscapes } from './src/gpu/cache'
       export { Renderer } from './src/gpu/renderer'
       export { Stage } from './src/gpu/stage'
+      export { SpatialDisplay } from './src/gpu/reconstruction'
+      export { DeviceBudget, deviceProfiles, frameSize } from './src/sim/device-budget'
+      export { materialSide } from './src/sim/texture-budget'
+      export { compactLayers, compactGalaxy } from './src/gpu/material-files'
       export { preset, presets, controls, filters } from './src/sim/settings'
       export { pngChunk, pngSignature } from './src/sim/png'
       export { liveSettings, advanceLive } from './src/sim/modulation'
@@ -89,34 +94,36 @@ async function pixels(path, w, h) {
   }
 }
 
-async function materials(m, device) {
-  const atlas = m.atlas(device)
+async function materials(m, device, side = 2048) {
+  const atlas = m.atlas(device, side)
+  const layers = side === 2048 ? m.layers : m.compactLayers
+  const panorama = side === 2048 ? 8192 : 2048
   const source = new m.MaterialStream(device, atlas, () => {})
-  for (const [i, path] of m.layers.entries()) {
+  for (const [i, path] of layers.entries()) {
     device.queue.writeTexture(
       { texture: atlas, origin: [0, 0, i] },
-      await pixels(path, 2048, 2048),
-      { bytesPerRow: 8192 },
-      [2048, 2048],
+      await pixels(path, side, side),
+      { bytesPerRow: side * 4 },
+      [side, side],
     )
   }
-  source.mipmaps(0, m.layers.length, 0)
+  source.mipmaps(0, layers.length, 0)
   // The browser updates this bitset when each full layer finishes. This
   // fixture uploads all layers directly and bypasses the network callbacks.
-  source.mask = 2 ** m.layers.length - 1
+  source.mask = 2 ** layers.length - 1
   source.view = atlas.createView()
   source.request = () => {}
   const sky = device.createTexture({
-    size: [8192, 4096],
+    size: [panorama, panorama / 2],
     format: 'rgba8unorm',
-    mipLevelCount: 13,
+    mipLevelCount: side === 2048 ? 13 : Math.log2(panorama) + 1,
     usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
   })
   device.queue.writeTexture(
     { texture: sky },
-    await pixels(m.galaxy, 8192, 4096),
-    { bytesPerRow: 32768 },
-    [8192, 4096],
+    await pixels(side === 2048 ? m.galaxy : m.compactGalaxy, panorama, panorama / 2),
+    { bytesPerRow: panorama * 4 },
+    [panorama, panorama / 2],
   )
   source.mipmaps(0, 1, 0, sky)
   source.galaxyView = sky.createView()
@@ -135,18 +142,18 @@ function range(value, count) {
   })
 }
 
-function png(m, rgba) {
-  const stride = 4 * width
-  const bytes = Buffer.alloc((1 + stride) * height)
-  for (let y = 0; y < height; y++) {
+function png(m, rgba, w = width, h = height) {
+  const stride = 4 * w
+  const bytes = Buffer.alloc((1 + stride) * h)
+  for (let y = 0; y < h; y++) {
     const at = y * stride
     bytes.set(rgba.subarray(at, at + stride), at + y + 1)
     // Save the RGB image as displayed on an opaque surface.
     for (let i = at + y + 4; i < at + y + stride + 1; i += 4) bytes[i] = 255
   }
   const head = Buffer.alloc(13)
-  head.writeUInt32BE(width, 0)
-  head.writeUInt32BE(height, 4)
+  head.writeUInt32BE(w, 0)
+  head.writeUInt32BE(h, 4)
   head.set([8, 6], 8)
   return Buffer.concat([
     m.pngSignature,
@@ -303,7 +310,7 @@ async function review(m, device, indices, variations) {
 }
 
 const m = await bundle()
-const indices = range(opt('indices', '0'), m.presets.length)
+const indices = range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
 if (process.argv.includes('--list')) {
   for (const i of indices) {
@@ -321,7 +328,12 @@ if (process.argv.includes('--list')) {
   const errors = []
   device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
   try {
-    if (process.argv.includes('--compare-scans')) {
+    if (lowStudy) {
+      const { lowGpuStudy } = await import('./low-gpu-study.mjs')
+      await lowGpuStudy(m, device, {
+        dir, indices, frames, materials, png, profile: opt('profile', 'Laptop').replace('-', ' '),
+      })
+    } else if (process.argv.includes('--compare-scans')) {
       const { compareScans } = await import('./compare-scans.mjs')
       await compareScans(m, device, dir, await materials(m, device))
     } else await review(m, device, indices, variations)

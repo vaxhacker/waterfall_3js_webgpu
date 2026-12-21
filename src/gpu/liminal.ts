@@ -1,4 +1,6 @@
 import type { Settings } from '../sim/settings'
+import { poolAxis as axis, poolHead as start } from '../sim/resort'
+import { resortPool, swimLadder } from './resort'
 import { masonry, type Triangle } from './architecture'
 import { rod, rotor, type Point } from './waterfront-parts'
 
@@ -16,11 +18,6 @@ const tile = 100,
   sill = 111,
   bench = 112,
   door = 113
-// Coordinates of the main waterfall at release. The weir sits just below
-// the stream. An open hall keeps the real channel available behind it.
-const axis = -0.72,
-  start = -3.26
-
 function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
   const { block, face } = masonry(tri)
   const { hallHeight: roof, hallDeck: deck, hallWidth: width, hallLength: span } = s
@@ -119,6 +116,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
 }
 
 export function poolHall(s: Settings, tri: Triangle, preview = false) {
+  const pool = s.resortEnabled ? resortPool(s, tri, preview) : undefined
   if (s.hallBypass || !s.hallBays) return
   const { face, block } = masonry(tri)
   const bays = Math.round(s.hallBays),
@@ -260,22 +258,8 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
       if ((j % 2 ? 1 : -1) !== side) continue
       const z = start + span * (0.53 + Math.floor(j / 2))
       if (z > end - 0.56) break
-      const x = axis + side * (width - 0.25)
-      for (const edge of [-1, 1]) {
-        const p = z + edge * 0.334
-        const draw = rotor(tri, 5.125)
-        let point: Point = [x, deck - 1.53, p]
-        const steps = preview ? 4 : 12
-        for (let k = 0; k <= steps; k++) {
-          const a = (Math.PI * k) / steps
-          const next: Point = [x + side * 0.313 * (1 - Math.cos(a)), deck + 0.36 + Math.sin(a) * 0.313, p]
-          rod(draw, point, next, 0.034, metal)
-          point = next
-        }
-        rod(draw, point, [point[0], deck, p], 0.034, metal)
-        block(point[0], deck + 0.027, p, 0.14, 0.055, 0.14, frame)
-      }
-      for (let rung = 0; rung < 5; rung++) block(x, deck - 0.17 - rung * 0.287, z, 0.1, 0.048, 0.676, metal)
+      if (pool && z > pool.end - 0.56) break
+      swimLadder(tri, side, z, pool?.half ?? width, pool?.edge ?? deck, preview, !!pool)
     }
   }
   for (let i = 0; i <= bays; i++) {

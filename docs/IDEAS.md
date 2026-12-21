@@ -247,13 +247,13 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - T03 | Live | Let a beat start a change early without getting stuck waiting for audio. Program ordinary fades, glitched cuts and smooth chained morphs.
 - T04 | Local | Recreate all nine Living Score cues through ordinary scene settings, sound controls and tour timing. [Guide](LIVING-SCORE.md).
 - T05 | Requested | Check every tour theme for readable text, reduce first-preview stutter, retain current selection and verify the Acid Test No. 5 layout.
-- T06 | Study | A bottom timeline for tour order, holds, joins and play position. Consider an optional scene envelope for exact timing within one visit. Keep the main strip free of parameter lanes.
+- T06 | 1.5 | A bottom timeline for tour order, holds, joins and play position. Consider an optional scene envelope for exact timing within one visit. Keep the main strip free of parameter lanes.
 - T07 | Live | Orbit, pan, pause, fly, reverse the view and move close to the crest or impact. Tune sensor width, focal length, aperture, iris blades, bokeh and focus travel.
 - T08 | Pick | Move smoothly through the waterline. Change refraction, caustics, bubbles, wet lens and high-frequency damping together.
 - T09 | Live | Freeze a splash, orbit it, take a high-resolution still with supersampling, preview the result and copy a PNG. Output size depends on the device.
 - T10 | Live | Export PNG with scene data, JSON, WebM and animated formats. Use the six-second replay buffer. Animated clipboard support varies by destination.
 - T11 | Requested | Preserve generated sound for every export that accepts an audio track. Compare capture, replay, scene changes, pause, mute and final timing.
-- T12 | Study | Clean video output with optional simulator sound and a possible in-app Twitch path. A browser-only connection needs supported ingest and secure authorization.
+- T12 | 1.6 | Clean video output with optional simulator sound and a possible in-app Twitch path. A browser-only connection needs supported ingest and secure authorization.
 - T13 | Pick | Save a selected macro move as a cue. Keep the two endpoint values and show any unrecorded modulation separately.
 - T14 | Pick | Rehearse a cue against the next cue with short audio overlap and no changes to the running presentation.
 - T15 | Live | Slow shutter, bright trails, time lens, replay, refracting fractals, echoes and split-world composites are available for performance.
@@ -325,10 +325,10 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - P10 | Local | A standalone Waterfall Co. seal and company motto in Help → Credits.
 - P11 | Requested | Pick the best sustainable default quality from real device limits and measurements. Respect a deliberately chosen lower ceiling.
 
-## X • Explicitly set aside
+## X • Release boundaries
 
 - X01 | Parked | Slit scan, ghost river and a second moving world inside stopped time. Preserve the existing pause and camera workflow.
 - X02 | Removed | Standalone note editor, the phase experiment, satellite dishes and clockwork props.
 - X03 | Removed | Train and plumbing scenes, the maze and bouncing lasers. Leave old saves readable where possible.
-- X04 | Parked | Direct streaming and the tour timeline remain designs to evaluate. No automatic publication, credential collection or surprise broadcast.
+- X04 | Scheduled | [1.5](release/ROADMAP.md#15) includes branching undo, the tour timeline editor and living weather. [1.6](release/ROADMAP.md#16) covers Twitch and social sharing.
 - X05 | Parked | Automatic audio enable when opening an instrument. Playback requires the listener’s explicit choice.

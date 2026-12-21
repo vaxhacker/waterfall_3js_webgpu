@@ -29,7 +29,7 @@ progress::-moz-progress-bar {
 }
 @media (prefers-reduced-motion: no-preference) {
   progress::-webkit-progress-value {
-    transition: width 0.26s ease-out;
+    transition: width var(--progress-duration, 0.26s) ease-out;
   }
   :host([busy])::after {
     position: absolute;

@@ -1,11 +1,12 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
 // Follow the real Apps → Orrery → World → search return trip through the
 // offline build. Full renderer tests run separately on this same page.
 export async function checkOrreryBrowser(page) {
   const root = page.locator('cascade-lab')
-  const menu = root.locator('.utilities instrument-menu select')
-  const open = () => menu.selectOption('orrery')
+  const menu = launcher(root)
+  const open = () => menu.choose('orrery')
   const shell = root.locator('studio-window#orrery')
   const app = shell.locator('orrery-studio')
   const button = (name) => app.getByRole('button', { name, exact: true })

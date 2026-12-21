@@ -8,17 +8,36 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 **Public 1.3.0 remains live.** Preview 5 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.
 
+### Playtest priorities
+
+- [x] Auto fit responds to long frame streaks sooner and continues measuring during a tour hold. Keep the full-resolution texture budget on hardware, even if a previous session ran slowly.
+- [x] Give software WebGPU a smaller texture atlas. On small Low views, use the depth buffer and radiance map for pool reflections. Preserve full planar reflections for metallic liquids, warped scenes, high resolution and the High and Ultra profiles.
+- [x] Verify the low-cost landscape and shadow paths on representative scenes, record real timings and keep an unrestricted comparison.
+- [x] Give both launch steps the same [moving waterfall](../../renders/Launch.webp) and show real loading progress. Check slow connections, no WebGPU, reduced motion, narrow phones, a cold first load and entry into a tour.
+- [x] Put a searchable Apps directory beside Mixer. One selection opens or focuses a device without changing sound or scene state.
+- [x] Add [Sankyoku](../audio/SANKYOKU.md), a classical Japanese ensemble with editable polyrhythms, its own instrument window and channel. Keep the shared tempo, routing and global mute.
+- [ ] Dress the mixer as an early 1980s recording console. Preserve sends, master strip, channel inserts, keyboard access, themes and compact layout.
+- [ ] Give the equalizer an original stompbox faceplate while retaining the spectrum, bands, Mid/Side, solo and direct manipulation.
+- [x] Give A/B Mix a repeating crossfade with endpoint delays, ping-pong, restart and programmable motion patterns, with a draggable start and end and immediate hand control.
+- [ ] Review the factory against real power station photography, improve its integration and fix the distant ladder shimmer.
+- [x] Check all Into K-Space cues for static, harshness and breakup and verify the new mixes.
+- [ ] Research documented museum textures, original scale, source credits and material options for ruins.
+- [x] Verify favorites after reloading and updating, and clarify the distinction between a favorite and a score.
+
+The launch check covered 1,228 startup and error layouts. The Apps check covered 328 toolbar layouts and dismissal without touching the canvas. Chrome repeated a saved 0.1% loop range, reopened the A/B link, and restored a renamed favorite on a fresh load. See [low-end timings](../reviews/LOW-GPU.md) and [scene evidence](../reviews/CATALOG-14.md).
+
 ### Water and landscape checks from the latest playtest
 
 - [x] Compare the left outlet of Emerald Falls from the front and three side angles. Share the ledge collision path across quality levels and texture styles.
 - [ ] Inspect the edges of that collision for spray, foam, gaps and penetration during flow changes.
 - [ ] Rebuild the thin ice at First Snow and check that flowing water stays visible.
 - [ ] Stabilize the distant bright ridge in The Pale Choir during camera movement.
-- [ ] Check the right edge of Before the Plunge for a leaf caught in the landing zone.
-- [ ] Fit the liquid-metal landing in Mirror Test to each ribbon and the water surface.
-- [ ] Replace thin caps at Temple of Tides with supported stonework and add adjustable climbing wildflowers to ruins.
-- [ ] Give the pond editable lilies, blossoms, frogs and pond scum. Check fireflies in the same shot.
-- [ ] Add a swimming pool device with a 1980s pool brochure design. Include liminal pools, industrial basins, finish, lighting and water controls. Check collision and appearance in each.
+- [x] Check the right edge of Before the Plunge for a leaf caught in the landing zone.
+- [x] Fit the liquid-metal landing in Mirror Test to each ribbon and the water surface. The [GPU test](../../tests/mercury-impact.test.mjs) resolved 2, 3, 4 and 5 pressure peaks and checked freeze, zero flow, both liquid slots and the switch back to water.
+- [x] Replace thin caps at Temple of Tides with supported stonework.
+- [ ] Add adjustable climbing wildflowers to ruins.
+- [x] Give the pond editable lilies, blossoms, frogs and pond scum. Check fireflies in the same shot.
+- [x] Add a swimming pool device with a 1980s pool brochure design. Include liminal pools, industrial basins, finish, lighting and water controls. Check collision and appearance in each.
 
 ### Catalog review
 
@@ -70,7 +89,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 | Macros, A/B, scenes and tours | Core tools public. Performance studies and new cue review local | Stable blends, audio transitions, modulations and programmable scenes across the catalog |
 | World simulation | Hemp, hard floors, orbits, tides and impact fixes local. Autonomous weather, flood memory and underwater camera remain open | Compare dry and flooded land, a complete storm, lunar tides, low gravity and refraction through the waterline |
 | Library, export and identity | Current tag search public. WaterfallSim brand and credits local | Preserve saved links, discover controls and keep generated sound on compatible recordings |
-| Separate studies | Twitch and the arrangement timeline | Design documents only. Slit scan and time stop remain deferred. |
+| Future releases | [1.5 and 1.6 roadmap](ROADMAP.md#15) | Branching history, timeline and weather in 1.5. Broadcasting and social sharing in 1.6. |
 
 ### New requests and field reports
 
@@ -337,12 +356,20 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [x] Give crickets and birdcalls independent voices, spatial controls and mixer sends.
 - [x] Create original dub-techno patches and a tour with syncopated sub, chord stabs, dusty edits and filtered tape returns.
 - [ ] Model wet banks, moss retention, puddle drainage and tide markings after a flood.
+## [1.5 · Branching history, tour timeline and living weather](ROADMAP.md#15)
+
 - [ ] Add autonomous, reproducible weather fronts with adjustable buildup, storm crossings, clearings, runoff, changing light, wind and responsive sound.
+
+- [ ] Give users a global branching history, multi-step undo and redo. Keep both branches after editing an earlier state.
+- [x] Complete the [tour timeline design study](../TOUR-TIMELINE.md) and mockups.
+- [ ] Build the timeline inside **Edit tour**. Test cue order, holds, transitions, seeking, loops and file round trips. Automation scope remains open.
+
+## [1.6 · Twitch and social sharing](ROADMAP.md#16)
+
+- [ ] Integrate Twitch inside WaterfallSim, with a clean picture, optional simulator audio, explicit broadcast control and local recovery.
+- [ ] Add a social sharing workflow with a clear destination, preview and local fallback.
 
 ## Held for later
 
-- [ ] **Several releases later.** Branching, multi-step undo and redo across the app with a global history. Preserve the existing local controls during 1.4. No history development in this release.
-
-- [x] [Optional timeline inside Edit tour](../TOUR-TIMELINE.md). Research and mockups only. The timing strip covers scene order, holds, transitions and play position. Optional per-scene envelopes are a separate open design question.
 - [ ] Slit scan and time-stop experiments remain deferred.
 - [ ] Confirm physical HDR, a sustained RTX 4090 run, the reported Firefox stalls and the 16K path on user hardware. The [software render](../PERFORMANCE.md#full-size-photo-checks) passed.

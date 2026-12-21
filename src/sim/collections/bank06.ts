@@ -161,8 +161,9 @@ export const bank06 = {
     audioReverb: 42, audioSpray: 16, audioRoar: 22, audioCycle: 7.5, audioSwell: 37,
   },
   'Fish in the Monitor': {
-    framePitch: 24.6, frameY: 1.31, frameX: 0.43, tankSize: 1.19, animalSize: 1.21,
-    tankBubbles: 0.96, seaGlow: 1.16, schoolSpread: 1.4, saverRate: 0.64, fillPower: 14.7,
+    foamCell: 13.5,
+    framePitch: 24.6, frameY: 1.31, frameX: 0.43, tankSize: 1.15, animalSize: 1.21,
+    tankBubbles: 1.21, seaGlow: 1.16, schoolSpread: 1.4, saverRate: 0.64, fillPower: 14.7,
     audioEuclid: 41, audioRing1Voice: 8, audioRing1Steps: 24, audioRing1Pulses: 1, audioRing1Pitch: 7,
     audioRing2Voice: 9, audioRing2Steps: 24, audioRing2Pulses: 1, audioRing2Rotation: 9, audioRing2Pitch: -5,
     audioRing3Pulses: 0, audioRhythmDecay: 1.8, audioPanMotion: 53,
@@ -247,8 +248,8 @@ export const bank06 = {
   // Idle Time. A clear pool in both daylight scenes keeps the creatures and
   // lenses readable without a second landscape draw for a mirrored image.
   'Please Move the Mouse': {
-    sway: 0, shrubs: 12, grass: 18, reflection: 0, framePitch: 23.6, frameY: 1.31, tankSize: 1.32,
-    saverRate: 0.79, skyPower: 0.97, sunlight: 1.05, seaGlow: 0.34, normal: 15, tankBubbles: 1,
+    sway: 0, shrubs: 12, grass: 18, reflection: 0, framePitch: 23.6, frameY: 1.31, tankSize: 1.23,
+    saverRate: 0.79, skyPower: 0.97, sunlight: 1.05, seaGlow: 0.34, normal: 15, tankBubbles: 1.2,
     audioBellWidth: 48, audioMixBellsPan: -7, audioGrainRise: 28, audioGrainHold: 13,
     audioDrops: 57, audioDamping: 3280, audioBreakHats: 41, audioCycle: 8.7, audioSwell: 34,
   },
@@ -279,9 +280,10 @@ export const bank06 = {
     audioRoom: 13, audioReverb: 30, audioDrift: 44,
   },
   'Rain on the Desktop': {
+    tension: 39,
     sway: 0, shrubs: 8, grass: 15, reflection: 0, skyYaw: -41, rockHeight: 0.56, framePitch: 4.2,
     frameY: 2.71, caustics: 1.53, normal: 23, clearWater: 2.1, tintWaterHue: 196, tintWaterAmount: 11,
-    soapSize: 0.135, soapSheen: 0.84, soapThickness: 0.66, soapWobble: 0.45, soapDrift: 0.077,
+    soapSize: 0.14, soapSheen: 0.94, soapThickness: 0.57, soapWobble: 0.72, soapDrift: 0.066,
     sideJets: 0, fallBands: 4, fallGap: -12, fallGather: 97, waterfallShape: 'Curtain',
     fallFlare: 0.94, lip: 1.19, mist: 11, spray: 23,
     audioGrainSize: 128, audioGrainRise: 73, audioGrains: 29, audioDensity: 10, audioSynthWidth: 82,
@@ -306,6 +308,10 @@ export const bank06 = {
     audioSynthWow: 22, audioEcho: 34, audioOrbit: 42, audioCycle: 13.4,
   },
   'Nobody at the Terminal': {
+    soapWobble: 0.26,
+    soapThickness: 0.43,
+    soapSheen: 0.68,
+    tension: 54,
     saverStars: 0.37, saverRate: 0.54, idleNib: 1.85, idleHalo: 0.9, hyperTilt: 37, hyperDepth: 4.16,
     soap: 0.35, soapSize: 0.1, skyPower: 0.97, bloom: 25, mist: 12, sideJets: 0,
     waterfallShape: 'Veil', fallBands: 4, fallGather: 87, fallGap: -14,

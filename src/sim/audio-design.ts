@@ -10,6 +10,7 @@ import { synthDefaults, synthControls, synthAdvice } from './sequencer'
 import { wildlife } from './wildlife'
 import { steelPan } from './steel-pan-design'
 import { rainmaker } from './rainmaker-design'
+import { sankyoku } from './sankyoku-design'
 import { tekher } from './tekher-design'
 import { spirit } from './spirit-design'
 import { didgeridoo } from './didgeridoo-design'
@@ -42,6 +43,7 @@ export const audioDefaults = {
   ...spirit.defaults,
   ...tekher.defaults,
   ...rainmaker.defaults,
+  ...sankyoku.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -108,6 +110,7 @@ export const audioControls = {
   ...spirit.controls,
   ...tekher.controls,
   ...rainmaker.controls,
+  ...sankyoku.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -173,6 +176,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...spirit.advice,
   ...tekher.advice,
   ...rainmaker.advice,
+  ...sankyoku.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,

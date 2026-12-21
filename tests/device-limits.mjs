@@ -39,7 +39,8 @@ export async function checkDeviceLimits(page) {
         )
       },
       limits,
-      { timeout: 60000 },
+      // A software adapter can recompile the first landscape after page.goto.
+      { timeout: 150000 },
     )
     console.log(
       label,
@@ -55,6 +56,25 @@ export async function checkDeviceLimits(page) {
   assert.equal(await profiles.inputValue(), 'Auto fit')
   assert.equal(await recheck.count(), 1)
   assert.equal(await app.evaluate(({ lab }) => lab.fit.software), true)
+  assert.equal(await app.evaluate(({ lab }) => lab.maps.width), 512, 'software uses the compact atlas')
+  const tourFit = await app.evaluate(({ lab }) => {
+    const stage = lab.stage
+    const paused = stage.sim.paused
+    const initialPlan = stage.planned
+    try {
+      stage.sim.paused = false
+      // stage.prepare() holds this plan until the cue changes, even after
+      // the upload is complete. The current frame still needs Auto fit.
+      stage.planned = lab.settings
+      const held = lab.measuringFrame
+      stage.sim.paused = true
+      return [stage.preparing, held, lab.measuringFrame]
+    } finally {
+      stage.planned = initialPlan
+      stage.sim.paused = paused
+    }
+  })
+  assert.deepEqual(tourFit, [true, true, false], 'single-scene tour holds stay eligible')
   assert.equal(await option('Resolution cap').inputValue(), '960')
   await settle()
   const before = await positions()

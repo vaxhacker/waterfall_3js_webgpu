@@ -1,65 +1,122 @@
 :host {
-  display: block;
-  position: relative;
-  box-sizing: border-box;
-  padding: 16px 19px;
-  border: var(--ui-stroke);
-  border-radius: var(--radius, 14px);
-  width: min(330px, calc(100vw - 32px));
-  background: hsl(var(--tint, 190 36%) 7%/0.94);
-  box-shadow: 0 6px 30px #07151833;
-  font-size: var(--ui-label);
+  --aqua: #75f8df;
+  --ui-radius: 9px;
 }
-brand-lockup {
-  margin-block: 0 14px;
-  padding-block-end: 12px;
-  border-bottom: var(--ui-stroke);
+.progress,
+[role=alert] {
+  width: 100%;
+  min-width: 0;
+  text-align: start;
 }
-strong {
+[role=status] {
   display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: space-between;
+  gap: 6px;
+}
+strong {
   font-weight: 550;
 }
-p {
-  color: var(--ui-muted);
-  overflow-wrap: anywhere;
-  margin: 9px 0;
-}
-svg,
-span {
-  color: var(--aqua);
-}
-span {
-  margin-left: auto;
-  font-size: var(--ui-detail);
-  font-variant-numeric: tabular-nums;
+[role=status] span {
   flex: none;
+  color: #ffce86;
+  font-size: .91em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
+/* Cool segments have finished. The single sunlit one is in progress.
+   Advance only when the renderer reports a milestone. */
 flow-progress {
-  margin-top: 8px;
+  --progress-duration: 0s;
+  margin-top: 10px;
+  background: #b3faff40;
+  mask-image: repeating-linear-gradient(to right, black 0 calc(100% / 6 - 3px), transparent 0 calc(100% / 6));
 }
-small {
-  display: block;
-  margin-top: 9px;
-  font-size: var(--ui-detail);
-  color: var(--ui-muted);
+flow-progress::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--completed) * 100% / 6);
+  width: calc(100% / 6 - 1px);
+  background: #ffce86;
+}
+@media (prefers-reduced-motion: no-preference) {
+  flow-progress::after { animation: glint 1.6s ease-in-out alternate infinite; }
+  @keyframes glint { to { opacity: .6; } }
+}
+[role=alert] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+  user-select: text;
+}
+[role=alert] strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffce86;
+}
+p {
+  margin: 0;
+  grid-column: 1 / -1;
+  max-height: min(16dvh, 10em);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: #e3f1f2;
 }
 button {
-  padding: 7px 14px;
-  color: var(--ui-on-accent);
+  grid-area: 1 / 2;
+  padding: 8px 17px;
   background: var(--aqua);
-  font-weight: 600;
-  pointer-events: auto;
+  color: #061e23;
+  font-weight: 650;
+  min-height: 42px;
+}
+button:enabled:hover {
+  background: #befff2;
+  color: #061e23;
+}
+@media (max-height: 450px) {
+  p { max-height: min(80px, 100dvh - 275px); }
 }
 @media (max-height: 350px) {
-  :host {
-    padding: 9px 14px;
-    max-height: calc(100dvh - 126px);
-    overflow: auto;
-    pointer-events: auto;
+  p { max-height: min(80px, 100dvh - 208px); }
+}
+@media (max-height: 280px) {
+  [role=alert] strong { display: none; }
+  p {
+    grid-column: 1;
+    max-height: min(4lh, 100dvh - 158px);
+    font-size: 12px;
+    line-height: 1.2;
   }
-  small, brand-lockup {
-    display: none;
+  button { padding-inline: 11px; }
+}
+@media (forced-colors: active) {
+  flow-progress {
+    height: 12px;
+    border: 1px solid CanvasText;
+    border-radius: 0;
+    background: Canvas;
+    mask-image: none;
   }
+  flow-progress::before,
+  flow-progress::after {
+    forced-color-adjust: none;
+    animation: none;
+  }
+  flow-progress::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(var(--completed) * 100% / 6);
+    background: CanvasText;
+  }
+  flow-progress::after {
+    background: repeating-linear-gradient(135deg, Canvas 0 3px, CanvasText 3px 5px);
+  }
+  button { border: 1px solid; }
 }

@@ -101,6 +101,7 @@ export const switches = {
   bashBypass: 'Bypass Glitch & Bash',
   saverBypass: 'Bypass Screensavers',
   hallBypass: 'Bypass Liminal Spaces',
+  resortEnabled: 'Swimming pool',
   filmBypass: 'Bypass Darkroom',
   chainCompress: 'Compress external input',
   altar: 'Stone altar',

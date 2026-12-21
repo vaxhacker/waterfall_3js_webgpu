@@ -1,4 +1,5 @@
 import { PIT } from '../sim/hearth'
+import { poolAxis, poolHead, resortPlan } from '../sim/resort'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -55,6 +56,7 @@ export function plantSite(
   avoid?: Pick<Site, 'x' | 'z'>[],
 ) {
   const footprint = Math.max(terrain.spacing, radius[species])
+  const pool = s?.resortEnabled ? resortPlan(s) : undefined
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
   const limit = siteLimit[species]
   const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 : 0.31
@@ -66,6 +68,8 @@ export function plantSite(
     const px = x + u[0] * step,
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
+    if (pool && pz > poolHead - 0.7 && pz < pool.end + pool.deck &&
+        Math.abs(px - poolAxis) < pool.half + (species === 'palm' ? pool.deck * 0.66 : pool.deck)) continue
     if (y < 0.054 || y > limit) continue
     const foot = terrain.samplePosition(px, pz)
     if (s?.fire && Math.hypot(foot.x - PIT.x, foot.z - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue

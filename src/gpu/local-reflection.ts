@@ -103,6 +103,7 @@ export class LocalReflection {
   private time = -Infinity
   private lastPhoto: symbol | undefined
   private captured = 0
+  private compactRocks = false
   constructor(
     private readonly device: GPUDevice,
     readonly side: number,
@@ -226,7 +227,12 @@ export class LocalReflection {
     length: number,
     grid: number,
     draw: DrawFace,
+    compactRocks = false,
   ) {
+    // A 64px probe can survive a quality switch or a single-tile photo.
+    // Replace all six faces before a full-detail frame samples the cube.
+    if (this.compactRocks && !compactRocks) this.captured = 6
+    this.compactRocks = compactRocks
     if (!this.captured) return
     let groups = this.connections.get(bind)
     if (!groups) {

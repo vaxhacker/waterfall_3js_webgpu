@@ -8,6 +8,10 @@ This tracks changes since the first public 228-scene edition. A checked item mea
 
 ## 1.4 · Studio instruments, water and world simulation
 
+![WaterfallSim launch graphic in Chrome, with a waterfall and a progress indicator](../../renders/Launch.webp)
+
+The waterfall appears while the browser downloads WaterfallSim. It stays in place as WebGPU prepares the terrain, textures and first frame. The progress indicator follows six startup stages. Shader compilation can keep it on the last stage longer on a first visit. Reduced motion keeps the water still.
+
 Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [scene-by-scene review](../reviews/CATALOG-14.md) for picture and music and the [test audit](../reviews/TEST-AUDIT-14.md) for failure cases.
 
 - [x] Check the six device profiles in Chrome, automatic recovery, compact texture allocation after failure, touch zoom and rotation.

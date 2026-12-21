@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
-import { m } from './gpu-commands.mjs'
+import { deviceForAudit, m } from './gpu-commands.mjs'
 
 test('an actual touch screen gets a smaller atlas without penalizing a narrow desktop window', () => {
   for (const [w, h, coarse, hover, expected] of [
@@ -23,6 +23,15 @@ test('an actual touch screen gets a smaller atlas without penalizing a narrow de
     assert.equal(m.materialSide(phone, m.deviceProfiles.Battery), 512)
     assert.equal(m.materialSide(phone, m.deviceProfiles.Laptop), 1024)
     assert.equal(m.materialSide(phone, m.deviceProfiles['Detail 30']), phone ? 1024 : 2048)
+  }
+})
+test('software uses a bounded texture set while transient hardware hints leave room to recover', () => {
+  for (const fallback of [true, false]) {
+    for (const touch of [false, true]) {
+      const fit = new m.AutoFit(fallback, 0, touch)
+      assert.equal(m.materialSide(touch, fit.limits, !fit.software), fallback ? 512 : touch ? 1024 : 2048)
+      assert.equal(m.materialSide(touch, m.deviceProfiles.Unrestricted), 2048)
+    }
   }
 })
 test('Auto fit still starts High, respects measured downshifts, and stops at HD on handhelds', () => {
@@ -126,4 +135,24 @@ test('every shipped full atlas and galaxy layer has a correctly sized compact co
   }
   assert.ok(compact < full / 3)
   console.log('All material downloads (bytes)', { compact, full })
+})
+
+test('rectangular panoramas fill the final 1 × 1 mip even when one axis reaches one first', () => {
+  const gpu = deviceForAudit()
+  const texture = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, texture, () => {})
+  for (const size of [[2048, 1024], [1024, 512], [512, 512], [1, 16]]) {
+    const mipLevelCount = Math.log2(Math.max(...size)) + 1
+    const panorama = gpu.createTexture({ size, mipLevelCount })
+    panorama.mipLevelCount = mipLevelCount
+    gpu.log.dispatches.length = 0
+    stream.mipmaps(0, 1, 0, panorama)
+    assert.equal(gpu.log.dispatches.length, mipLevelCount - 1)
+    assert.ok(gpu.log.dispatches.every(([, x, y]) => x > 0 && y > 0))
+    assert.deepEqual(gpu.log.dispatches.at(-1).slice(1), [1, 1, 1])
+    panorama.destroy()
+  }
+  stream.stop()
+  texture.destroy()
+  assert.equal(gpu.log.live, 0)
 })

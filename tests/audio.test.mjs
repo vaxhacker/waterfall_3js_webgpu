@@ -1,3 +1,4 @@
+import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
 import './tape.test.mjs'
 import './return-chains.test.mjs'
@@ -210,7 +211,7 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   for (const key of sources) assert.ok(key in audioControls)
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
-    'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker'
+    'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku'
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 15)
   for (const key of mixerKeys) {
@@ -731,9 +732,12 @@ async function testMixer(page, context) {
       assert.deepEqual(await racks.locator('rack-device').evaluateAll(nodes=>nodes.map(el=>el.dataset.device)), ['Source','Tape','EQ','Glue'])
       assert.equal(await writes(), 0)
       assert.deepEqual(await master.boundingBox(), position)
-      assert.deepEqual(await editor.locator('flow-slider').evaluateAll((items, generatorKeys) =>
-        items.map((item) => item.param).filter((key) => generatorKeys.includes(key)).sort(), sources),
-      [...sources].sort(), name + ' needs one editor for every source level')
+      const levels = await levelKeys(sourceLevels(editor))
+      assert.deepEqual(
+        levels.filter((key) => sources.includes(key)).sort(),
+        [...sources].sort(),
+        name + ' needs one editor for every source level',
+      )
     }
     await visit('Chant', 'EQ')
     await click('Select Chant channel')
@@ -780,7 +784,7 @@ async function testMixer(page, context) {
     const order = () => racks.locator('rack-device').evaluateAll(nodes => nodes.map(el => el.dataset.device))
     const positions = async () => Promise.all(['TapeA','TapeB','Master'].map(async id => (await strip(id).boundingBox()).x))
     const pinned = await positions()
-    await visit('Rainmaker','Source')
+    await visit('Sankyoku','Source')
     assert.deepEqual(await positions(),pinned)
     const original = await settings()
     await visit('TapeA','Echo')

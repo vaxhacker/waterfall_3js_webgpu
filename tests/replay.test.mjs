@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   write: false,
 })
-const { ReplayBuffer, replaySeconds } = await import(
+const { ReplayBuffer, ReplayClock, replaySeconds } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -80,4 +80,27 @@ test('out-of-order timestamps, long gaps, and byte limits never leave orphan del
   assert.equal(buffer.seconds, 0)
   buffer.push(frame(15250, false))
   assert.equal(buffer.seconds, 0.25)
+})
+
+test('replay clock preserves variable cadence while compressing suspended and stalled canvas gaps', () => {
+  const clock = new ReplayClock()
+  assert.equal(clock.frame(NaN), undefined)
+  assert.equal(clock.frame(42.001), 0)
+  assert.equal(clock.frame(42.001), undefined)
+  assert.equal(clock.frame(41.5), undefined)
+  assert.equal(clock.frame(42.017667), 16667)
+  assert.equal(clock.frame(42.189), 188000)
+  assert.equal(clock.frame(108.24), 1188000)
+  assert.equal(clock.frame(108.26), 1208000)
+})
+
+test('a sequence of frames slower than the rolling window still produces a playable clip', () => {
+  const clock = new ReplayClock()
+  const buffer = new ReplayBuffer()
+  for (const mediaTime of [0, 12.245541, 25.394872, 38.170079]) {
+    const timestamp = clock.frame(mediaTime)
+    buffer.push(frame(timestamp / 1000, true))
+  }
+  assert.equal(buffer.seconds, 3)
+  assert.equal(buffer.clip(360, 225).seconds, 3.033)
 })

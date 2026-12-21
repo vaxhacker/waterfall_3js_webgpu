@@ -68,10 +68,13 @@ const mipCode = `
    if(any(id.xy>=textureDimensions(dest))){return;}
    let p=vec2i(id.xy)*2;
    let layer=i32(id.z);
+   // The last panorama level is 2 by 1. Replicate the single row to
+   // preserve coverage instead of sampling beyond the texture.
+   let end=min(p+1,vec2i(textureDimensions(source,0))-1);
    let a=textureLoad(source,p,layer,0);
-   let b=textureLoad(source,p+vec2i(1,0),layer,0);
-   let c=textureLoad(source,p+vec2i(0,1),layer,0);
-   let d=textureLoad(source,p+vec2i(1,1),layer,0);
+   let b=textureLoad(source,vec2i(end.x,p.y),layer,0);
+   let c=textureLoad(source,vec2i(p.x,end.y),layer,0);
+   let d=textureLoad(source,end,layer,0);
    let w=a.a+b.a+c.a+d.a;
    let rgb=(a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(.0001,w);
    textureStore(dest,vec2i(id.xy),layer,vec4f(rgb,w*.25));
@@ -127,7 +130,8 @@ export class MaterialStream {
     pass.setPipeline(this.pipeline)
     for (let i = level + 1; i < texture.mipLevelCount; i++) {
       const output = layer(i)
-      const n = Math.ceil((texture.width >> i) / 8)
+      const x = Math.ceil(Math.max(1, texture.width >> i) / 8)
+      const y = Math.ceil(Math.max(1, texture.height >> i) / 8)
       pass.setBindGroup(
         0,
         this.device.createBindGroup({
@@ -138,7 +142,7 @@ export class MaterialStream {
           ],
         }),
       )
-      pass.dispatchWorkgroups(n, Math.ceil((texture.height >> i) / 8), count)
+      pass.dispatchWorkgroups(x, y, count)
       input = output
     }
     pass.end()

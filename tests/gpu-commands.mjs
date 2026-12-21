@@ -94,6 +94,7 @@ const { outputFiles } = await build({
       'gpu/dye-atlas',
       'ui/suspended',
       'sim/whitewater',
+      'sim/thermal',
       'sim/lens',
       'sim/close-focus',
       'sim/share',

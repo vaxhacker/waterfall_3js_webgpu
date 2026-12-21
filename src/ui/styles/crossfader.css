@@ -11,7 +11,7 @@
 section {
   display: grid;
   grid-template-columns: 20% minmax(0, 1fr) 20%;
-  grid-template-areas: 'a rail b' 'a actions b';
+  grid-template-areas: "a rail b" "a actions b";
   gap: 3px 10px;
   align-items: center;
   padding: 9px;
@@ -141,10 +141,13 @@ aside.glass {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  width: min(336px, 100%);
+  width: min(374px, 100%);
   max-height: calc(100dvh - 100% - var(--edge, 12px) - 24px);
   padding: 12px 16px 16px;
   background-color: var(--desk-paper, hsl(var(--tint) 5% / 0.86));
+}
+span-slider {
+  margin-top: 10px;
 }
 .row {
   gap: 10px;
@@ -188,20 +191,20 @@ p {
   color: var(--aqua);
   margin-top: 8px;
 }
-@container (max-width:680px) {
+@container (max-width: 680px) {
   section {
     grid-template-columns: 16% minmax(0, 1fr) 16%;
-    grid-template-areas: 'a rail b' 'actions actions actions';
+    grid-template-areas: "a rail b" "actions actions actions";
     gap: 6px;
   }
   .slot {
     height: 56px;
   }
 }
-@container (max-width:490px) {
+@container (max-width: 490px) {
   section {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'a b' 'rail rail' 'actions actions';
+    grid-template-areas: "a b" "rail rail" "actions actions";
     gap: 2px 6px;
     padding: 7px;
   }
@@ -214,7 +217,7 @@ p {
     min-height: 38px;
   }
 }
-@container (max-width:380px) {
+@container (max-width: 380px) {
   .transport span {
     display: none;
   }
@@ -226,7 +229,7 @@ p {
     gap: 3px;
   }
 }
-@container (max-width:326px) {
+@container (max-width: 326px) {
   .options svg {
     display: none;
   }

@@ -363,6 +363,18 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     // the same travelled phase and cross-section at fragment frequency.
     let section=silverSection(x,fall,1.18*(laneTime-g.cascadePhase.y));
     let band=1.-smoothstep(.18,.47,g.bowTrim.z/g.detail.y);
+    // The base of a high-tension free jet converges on the same
+    // arrival span used to apply pressure to the pool. Keep the
+    // designed turn, folded and split profiles on complex sheets.
+    if(slot==0u&&g.fallRibbons.y==0.&&g.impactSpan.y+g.impactSpan.z==0.&&g.impactSpan.w==0.){
+      let radius=landingRadius(flow,g.ice.x,g.impactSpan);
+      let reach=g.impactAxis.w*(1.48+.75*flow);
+      let centre=vec2f(-.53+.38*g.jetFlight.x,-3.26+reach);
+      let base=centre+g.impactAxis.xy*(2.*x*(radius-.11));
+      let join=ingredientShare(2.)*(1.-frozen)*smoothstep(.83,.997,fall);
+      let seated=mix(p.xz,base,join);
+      p=vec3f(seated.x,p.y,seated.y);
+    }
     let thickness=.41*width/g.bowTrim.z*sqrt(max(0.,section.y*section.y-section.x*section.x));
     p.z+=thickness*band*ingredientShare(2.)*smoothstep(.01,.33,t)*(1.-frozen);
   }
@@ -643,7 +655,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   }
   if(g.ice.x>.999){discard;}
   let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*flowPulse(-r.coords.y);
-  if ((discharge<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)) {discard;}
+  if ((discharge<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.)) {discard;}
   let t=r.coords.z;
   let p=r.world;
   let visc=1./(1.+g.fluid.y*0.64);
@@ -661,7 +673,17 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let streak=smoothstep(0.25,0.61,flowNoise(vec2f(track*3.1+t*0.23+.46*front,8.5)));
   let liquidAlpha=sat((clump*0.48+strands*0.52-0.29-r.layer*0.097)*4.9)*edge*(0.33+streak*0.67);
   let ice=g.ice.x;
-  let open=1.-smoothstep(.01,.12,ice)+smoothstep(.01,.12,ice)*smoothstep(ice-.09,ice+.08,noise(vec2f(r.coords.x*47.,5.+r.layer)));
+  // Ice grows fastest at the margins, leaving a continuous central
+  // discharge. A broad frozen seam spans adjacent layers. Thin vertical
+  // cutouts on each layer used to turn the curtain into strips of paper.
+  var open=1.;
+  if(ice>.01){
+    let bank=smoothstep(.18,.51,abs(r.coords.x));
+    let seam=noise(vec2f(r.coords.x*11.7,5.+.17*r.layer));
+    let gaps=noise(vec2f(r.coords.x*37.+.19*seam,p.y*.84+4.47*r.layer));
+    let thawLine=.59+.29*(1.-bank)+.38*(seam-.5)+.24*(gaps-.5);
+    open=smoothstep(ice-.2,ice+.21,thawLine)*(1.-smoothstep(.83,1.,ice));
+  }
   var alpha=liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.)*open;
   let ratio=stirred(vec2f(track,6.48-p.y));
   let resin=mix(select(0.,1.,g.scene.w==3.||g.scene.w==6.),select(0.,1.,g.ingredient.w==3.||g.ingredient.w==6.),ratio);
@@ -1189,7 +1211,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   let forward=vec2f(-tangent.y,tangent.x);
   let fine=g.rebound.z;
   let radius=mix(g.drops.x,g.drops.y,pow(r.z,g.drops.z))*g.droplet.x*
-             mix(.93,.274+.181*r.w,fine)*(1.+.001*g.fluid.z);
+             mix(.93,.274+.181*r.w,fine)*(1.+.001*g.fluid.z)*(1.-.34*ingredientShare(2.));
   let budget=select(select(5.9,2.34,g.post.w>0.),1.,g.post.w>1.);
   var velocity=vec3f(0.);
   var size=vec2f(radius);
@@ -1223,6 +1245,19 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     let fan=impactFan(x,stripe,released,1.,0.,flow)*select(.56,1.,lane==0u);
     let swell=.15*power*sqrt(g.hydraulic.y)*g.waves.x;
     p+=(1.-g.ice.x)*(fan+vec3f(.14*forward.x,swell,.14*forward.y));
+    if(lane==0u&&ingredientShare(2.)>0.){
+      // Birth records use the earlier impact phase. Do not drag a bead
+      // already in the air across the water with a moving ligament.
+      let section=silverAt(x,1.,1.18*released);
+      let wet=1.-smoothstep(section.y-.13,section.y+.06,abs(section.x));
+      let flare=ingredientShare(2.);
+      alpha*=mix(1.,wet*(.26+.74*smoothstep(.42,.79,r.y)),flare);
+      if(g.fallRibbons.y==0.&&g.impactSpan.y+g.impactSpan.z==0.&&g.impactSpan.w==0.){
+        let rim=landingRadius(flow,g.ice.x,g.impactSpan)-.11;
+        let foot=vec2f(-.53+.38*g.jetFlight.x,-3.26+reach)+tangent*(2.*x*rim)+forward*.032;
+        p=mix(p,vec3f(foot.x,.041+g.metalFoot.y*flow*.42,foot.y),flare);
+      }
+    }
     if(rebound<1.){
       p=impact+vec3f(.052*(r.x-.5),.038,.051+.036*(r.z-.5));
       alpha*=select(1.26,.64,haze);
@@ -2057,21 +2092,34 @@ struct Solid {
    root.z+=.115*sillGroove(root.x);
  }
  let cluster=noise(vec2f(13.*across+s.x*3.,17.));
- let lengthIce=min(s.z+.3,(.22+s.z*(.07+.7*c*c)*(.26+cluster))*g.ice.y*sqrt(g.ice.x)*cover);
+ // Grow an attached shoulder under each wet bank. Neighbours share
+ // the cold ledge, but each taper has its own length, fluting and tip.
+ let shoulder=select(0.,edge*smoothstep(.13,.67,g.ice.x)*(.42+.58*cluster),i<108u);
+ let group=smoothstep(.21,.81,noise(vec2f(across*8.4+5.31,7.09)));
+ let mass=shoulder*(.66+.84*group);
+ cover=max(cover,sat(1.68*mass));
+ let rod=.22+s.z*(.07+.7*c*c)*(.26+cluster);
+ let skirt=s.z*mass*(.47+.52*c);
+ let lengthIce=min(s.z+.3,(rod+skirt)*g.ice.y*sqrt(g.ice.x)*cover);
  let angle=uv.x*2.*PI;
  let direction=vec3f(cos(angle),0.,sin(angle));
  let t=min(1.,uv.y);
- let width=(.045+.122*b)*g.frost.x*cover*sqrt(g.ice.x);
+ let core=(.045+.122*b)*g.frost.x*cover*sqrt(g.ice.x);
+ let width=core*(1.+1.23*mass);
  let shelf=smoothstep(.49,.91,cluster);
  // Freeze the ribs into the surface. Different diameters change the
  // spacing of the bulges down each taper, even at full coverage.
  let relief=.08*sin((22.+9.*b)*t+seed)+.06*sin((9.+6.*a)*t+seed);
  let ribs=.13*sin(4.*angle+2.*t+seed)+.05*sin(3.*angle-3.*t+b);
  let ridges=1.+ribs+.4*shelf*(1.-t)+smoothstep(0.,.2,t)*relief;
- var radius=width*(.011+pow(1.-t,.52+.32*b))*ridges;
+ // A fused collar and partial refreezing leave thicker tapered ice.
+ let taper=pow(1.-t,mix(.52+.32*b,.31,sat(mass)));
+ let collar=1.+.32*mass*(1.-smoothstep(.0,.38,t));
+ var radius=width*(.011+taper)*ridges*collar;
  // Bury the first ring, then round the stone before hanging vertically.
  let turn=smoothstep(0.,.17,t);
- let depth=mix(-.06-width*(1.2+.46*shelf),.168+.28*b+.104*sin(11.*across),turn);
+ let projection=.168+.28*b+.104*sin(11.*across)+mass*(.52+.69*g.cascade.z);
+ let depth=mix(-.06-width*(1.2+.46*shelf+.6*mass),projection,turn);
  let height=select(.118-.26*turn*(1.-turn),.048,river)+.034*(1.-cluster)+lengthIce*t*mix(.13,1.,turn);
  let bow=width*t*(1.-t)*sin(8.*t+seed);
  var p=root+vec3f(.16*t*(a-.5)+bow,-height,depth+.08*t*t+.018*sin(6.*t+seed)*t);
@@ -2115,8 +2163,10 @@ struct Solid {
  let prismatic=environment(refract(-view,n,1./1.31),.16);
  let bands=.5+.5*sin(spatial.y*34.+6.*striae+v.info.x*24.);
  let frost=smoothstep(.39,.76,striae+.06*bands*grainDetail);
- let air=sat(g.frost.y*(cracks*.79+frost*.57+.09*bands*bands*grainDetail)+g.ice.z*.15);
- let ice=mix(blue*vec3f(.12,.36,.52),vec3f(.77,.95,1.),air);
+ let packed=smoothstep(.045,.29,v.info.y);
+ let air=sat(g.frost.y*(cracks*.79+frost*.57+.09*bands*bands*grainDetail+.21*packed)+g.ice.z*.15);
+ let scattered=blue*vec3f(.12,.36,.52)+vec3f(.08,.24,.32)*(1.-blue)*(.44+.56*packed);
+ let ice=mix(scattered,vec3f(.77,.95,1.),air);
  let diffuse=ice*(skyTint()*(.26+.33*mu)+sun*lightColor()*(.038+.2*sat(dot(n,g.sun.xyz))));
  let rough=.066+air*.18+.1*(1.-fluteDetail);
  let glint=ggx(n,view,rough,.018)*sun*lightColor();

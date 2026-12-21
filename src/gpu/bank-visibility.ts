@@ -11,6 +11,17 @@ const margin = 0.025
 // The light sees each split only once per shadow refresh.
 const cameraRun = 20 * verticesPerBox
 const shadowRun = 10 * verticesPerBox
+const depthRun = 12 * verticesPerBox
+
+// A priming draw trades geometry for far fewer wet rock fragments. At
+// small pixel counts, prime only the foreground or omit it altogether.
+// The shaded draw always gets every visible triangle in its original order.
+export function bankFill(q: number, pixels: number, solids: number, fov: number) {
+  if (q) return 'full'
+  if (pixels < 65536 || solids > 18 * pixels) return 'skip'
+  // Through a narrow lens the distant bank can occupy the whole frame.
+  return solids > 6 * pixels && fov >= 35 ? 'foreground' : 'full'
+}
 
 // Bound only the fixed stone before the architectural range. Negative
 // shades follow riverBank(), even when the material itself is ordinary.
@@ -54,19 +65,28 @@ export class BankView {
   private readonly box = new Box3()
   private readonly frustum = new Frustum()
   private readonly hidden: number[] = []
+  private readonly near: number[] = []
+  depthGaps: number[] | undefined
   private source?: Float32Array
   constructor(private readonly mirror: boolean) {}
 
-  project(bounds: Float32Array, s: Settings, vp: Matrix4) {
-    if (!bounds.length || !linearProjection(s)) return
-    const { box, frustum, hidden, mirror } = this
-    if (this.source === bounds && this.vp.equals(vp)) return hidden
+  project(bounds: Float32Array, s: Settings, vp: Matrix4, foreground = false) {
+    if (!bounds.length || !linearProjection(s)) {
+      this.depthGaps = undefined
+      return
+    }
+    const { box, frustum, hidden, mirror, near } = this
+    const depth = foreground ? near : hidden
+    if (this.source === bounds && this.depthGaps === depth && this.vp.equals(vp)) return hidden
+    this.depthGaps = depth
     this.source = bounds
     frustum.setFromProjectionMatrix(this.vp.copy(vp), WebGPUCoordinateSystem)
-    hidden.length = 0
-    let start = 0
+    hidden.length = near.length = 0
+    const e = vp.elements
+    let start = 0, first = 0
     // The final iteration flushes an entirely invisible tail.
     for (let k = 0, end = 0; k <= bounds.length; k += stride, end += verticesPerBox) {
+      let distant = false
       if (k < bounds.length && bounds[k]! < bounds[k + 3]!) {
         box.min.fromArray(bounds, k)
         box.max.fromArray(bounds, k + 3)
@@ -76,6 +96,15 @@ export class BankView {
           box.max.y = -bounds[k + 1]!
         }
         if (!frustum.intersectsBox(box)) continue
+        // Clip W grows into the scene. Prime blocks whose centers are on
+        // the camera side of the pool center, with half a metre of overlap.
+        // Distant blocks still participate in the ordinary material pass.
+        if (foreground) distant = e[3] * (box.min.x + box.max.x) + e[7] * (box.min.y + box.max.y) +
+          e[11] * (box.min.z + box.max.z) > 1
+      }
+      if (foreground && !distant) {
+        if (end - first >= depthRun) near.push(first, end)
+        first = end + verticesPerBox
       }
       if (end - start >= cameraRun) hidden.push(start, end)
       start = end + verticesPerBox

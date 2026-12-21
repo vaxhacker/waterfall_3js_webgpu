@@ -1,89 +1,19 @@
-:host {
-  display: inline-grid;
-  flex: none;
-  width: 3.6em;
-  height: 3.6em;
-  place-items: center;
-  perspective: 13em;
-}
-.turn {
-  position: relative;
-  width: 1.48em;
-  height: 1.62em;
-  transform-style: preserve-3d;
-  transform: rotateX(-24deg) rotateY(29deg);
-}
-i,
-.lake,
-.spring {
+:host,
+video {
   position: absolute;
   inset: 0;
-  backface-visibility: hidden;
+  width: 100%;
+  height: 100%;
 }
-.lake {
-  transform: translateY(0.86em) rotateX(90deg);
-  inset: -0.78em;
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    ellipse,
-    #4fdacd4a 0 0.28em,
-    #70d7dfad 0.33em 0.37em,
-    #3efde72e 0.39em 0.52em
-  );
+:host {
+  height: var(--footage);
+  z-index: -2;
 }
-.spring {
-  transform: translateY(-0.81em) rotateX(90deg);
-  height: 1.48em;
-  background: radial-gradient(circle at 47% 42%, white, var(--aqua) 60%, #9dffef);
+video {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
 }
-i {
-  transform: rotateY(var(--bearing, 0deg)) translateZ(0.74em);
-  background: linear-gradient(170deg, #64c5ad 0 11%, #40615c 11% 25%, #224644 25% 56%, #152e32 56%);
-}
-i:nth-of-type(2) {
-  --bearing: 90deg;
-}
-i:nth-of-type(3) {
-  --bearing: 180deg;
-}
-i:nth-of-type(4) {
-  --bearing: 270deg;
-}
-b {
-  position: absolute;
-  inset: 0 17% 0 13%;
-  border-radius: 0 0 18% 24%;
-  background:
-    repeating-linear-gradient(105deg, transparent 0 15%, #fff6 24%, transparent 27% 45%),
-    repeating-linear-gradient(180deg, #f7ffff40 0 15%, #ffffffb9 35%, #f7ffff40 51%),
-    linear-gradient(90deg, #bdede8, #59b8ba, #d1fff5 71%, #489d9f);
-  background-size:
-    auto,
-    100% 200%,
-    auto;
-  box-shadow: inset 0 -0.25em 0.21em -0.09em white;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .turn {
-    animation: orbit 6.2s linear infinite;
-  }
-  b {
-    animation: fall 1.05s linear infinite;
-  }
-  i:nth-of-type(even) b {
-    animation-delay: -0.61s;
-  }
-  @keyframes orbit {
-    to {
-      transform: rotateX(-24deg) rotateY(389deg);
-    }
-  }
-  @keyframes fall {
-    to {
-      background-position:
-        0 0,
-        0 -100%,
-        0 0;
-    }
-  }
+.playing {
+  opacity: .54;
 }

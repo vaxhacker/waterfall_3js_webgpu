@@ -1,7 +1,7 @@
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
-import { build, context } from 'esbuild'
+import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
@@ -11,10 +11,13 @@ if (test && process.argv.includes('--background')) await import('./tests/backgro
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
-const pageHTML = brandPage(await readFile('public/index.html', 'utf8')).replace(
-  '<head>',
-  `<head><meta name="app-version" content="${version}">`,
-)
+// Inline the opening artwork once. It can move before the bundle or
+// poster arrives and stays in place when Lit takes over the status.
+const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
+const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
+  .replace('{{cover.styles}}', cover.code)
+  .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
+  .replace('<head>', `<head><meta name="app-version" content="${version}">`)
 const balanceTest = test && process.argv.includes('--balance')
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 await mkdir(destination, { recursive: true })
