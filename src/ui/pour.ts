@@ -7,13 +7,9 @@ const position = ['pourLocked', 'pourX', 'pourZ'] as const
 
 export class PourControls extends ToolControls {
   protected override render() {
-    return html`<tool-popover heading="Pour nozzle" close-label="Close pour settings" .inline=${this.inline}>
-      ${this.toggle('Continuous pour', 'pourLocked')}
-      <small
-        >Drag with Pour to place the nozzle. Turn on continuous flow to leave it running while you
-        orbit.</small
-      >
-      <preset-picker
+    return html`<tool-popover instrument="Pour" heading="Pour nozzle" close-label="Close pour settings" .inline=${this.inline}>
+      ${this.trace('pour')}
+      <preset-picker ?instant=${!this.inline}
         subject="Pour patterns"
         hint="Apply this pour pattern at the current nozzle position."
         .recipes=${pourRecipes}
@@ -22,7 +18,9 @@ export class PourControls extends ToolControls {
         .settings=${this.settings}
       ></preset-picker>
       ${this.select('Nozzle shape', 'nozzle', nozzles)}
-      ${this.sliders('discharge', 'pourHeight', 'pourSpeed', 'pourWidth', 'pourSize', 'pourSpread', 'pourTilt', 'pourHeading', 'pourWobble', 'pourJets', 'pourSpin', 'pourPulse', 'pourRate', 'pourX', 'pourZ')}
+      ${this.toolDials('discharge', 'pourHeight', 'pourSpeed')}
+      ${this.toggle('Continuous pour', 'pourLocked')}
+      ${this.sliders('pourWidth', 'pourSize', 'pourSpread', 'pourTilt', 'pourHeading', 'pourWobble', 'pourJets', 'pourSpin', 'pourPulse', 'pourRate', 'pourX', 'pourZ')}
       <button class="replay" @click=${() => this.tune({ ...pourDefaults, discharge: 1 })}>
         Reset nozzle
       </button>

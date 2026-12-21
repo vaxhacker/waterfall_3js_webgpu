@@ -1,11 +1,12 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
-import { type AppPreviewRenderer } from './app-preview'
+import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
 import { launcherFinish } from './waterfall-orb'
 import { appDirectory, findApps, type AppId } from './app-directory'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
+import './suno-mark'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -230,8 +231,10 @@ export class InstrumentMenu extends LitElement {
         if (e.pointerType !== 'touch') this.peek(id)
       }}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
-      ${appIcon(id)}
-      ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span class="name">${appDirectory[id].title}</span>`}
+      ${id === 'suno' ? html`<suno-mark></suno-mark>` : html`
+        ${appIcon(id)}
+        ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span class="name">${appDirectory[id].title}</span>`}
+      `}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
     </div>`

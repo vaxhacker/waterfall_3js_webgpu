@@ -4,6 +4,10 @@
 
 Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
 
+**Bottom tools** open in place. Select a tool to use it. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
+
+**Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
+
 ## What changes the scene?
 
 | Interaction | What happens |

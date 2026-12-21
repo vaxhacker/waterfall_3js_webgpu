@@ -1,38 +1,11 @@
-import { html, svg, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import { icePrograms, skyboxEntry, sunlightPrograms } from '../sim/skybox-programs'
 import { controls, skies, type Settings, type Parameter } from '../sim/settings'
 import { SettingsPanel } from './fields'
 import './preset-picker'
 import './suno-sky'
+import './suno-mark'
 import styles from './styles/suno.css'
-
-const sunshine = svg`<svg viewBox="0 0 104 76" aria-hidden="true">
-  <g transform="translate(36 38)">
-    <g fill="#ef6226">
-      ${Array.from({ length: 14 }, (_, i) => svg`<path transform=${'rotate(' + (i * 360 / 14) + ')'}
-        d="M-5-23Q-3-28 0-35Q4-29 5-23Z"/>`)}
-    </g>
-    <circle r="23" fill="#ffbd37" stroke="#ef6226" stroke-width="2"/>
-    <path d="M-15-11Q-10-18-4-18" stroke="#fff2ad" stroke-width="3" stroke-linecap="round" fill="none"/>
-    <g fill="#311b23">
-      <ellipse rx="3.1" ry="4.5" cx="-9" cy="-2"/>
-      <ellipse rx="3.1" ry="4.5" cx="9" cy="-2"/>
-      <circle r="1.2" fill="#fff" cx="-9.6" cy="-3.5"/>
-      <circle r="1.2" fill="#fff" cx="8.4" cy="-3.5"/>
-      <path d="M-6 5Q0 7 6 5Q5 13 0 13T-6 5"/>
-      <path d="M-4 10Q0 7 4 10Q0 15-4 10" fill="#ff8770"/>
-    </g>
-    <g fill="#fb7740">
-      <ellipse rx="4.3" ry="2.9" cx="-14" cy="5"/>
-      <ellipse rx="4.3" ry="2.9" cx="14" cy="5"/>
-    </g>
-    <g stroke-width="6.1" stroke-linecap="round" fill="none">
-      <path d="M35-19Q50 0 35 19" stroke="#e95127"/>
-      <path d="M43-25Q63 0 43 25" stroke="#b4332d"/>
-      <path d="M51-31Q77 0 51 31" stroke="#202d34"/>
-    </g>
-  </g>
-</svg>`
 
 class SunoStudio extends SettingsPanel {
   static override properties = {
@@ -63,7 +36,7 @@ class SunoStudio extends SettingsPanel {
     const s = this.live ?? this.settings
     return html`<article>
       <header>
-        <h2 aria-label="SunO)))">Sun${sunshine}</h2>
+        <h2 aria-label="SunO)))"><suno-mark faceplate></suno-mark></h2>
         <preset-picker instant compact subject="Sunlight" .settings=${this.settings} .recipes=${sunlightPrograms}
           hint="Set the sky lighting, intensity and corona. Position and size stay with Orrery."></preset-picker>
         <preset-picker instant compact subject="Ice" .settings=${this.settings} .recipes=${icePrograms}

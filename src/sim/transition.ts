@@ -247,6 +247,26 @@ export function transitionDuration(
   return o.cutZoom || o.cutFlash ? (o.cutRelease ?? transitionDefaults.cutRelease) : 0
 }
 
+/** Playback and scrubbing share this clock. A zero-length half gives
+ * the remaining half the whole blend, including exact endpoints. */
+export function transitionClock(options: Parameters<typeof transitionDuration>[0], time: number) {
+  const duration = transitionDuration(options)
+  const complete = time + 1e-10 >= duration
+  const cut = options.mode === 'Cut'
+  const incoming = cut || complete || time >= options.out
+  const phase = complete
+    ? 1
+    : cut
+      ? time / duration
+      : incoming
+        ? (time - options.out) / options.in
+        : time / options.out
+  const progress = complete || cut || options.in === 0 || options.out === 0
+    ? phase
+    : (Number(incoming) + phase) * 0.5
+  return { complete, incoming, phase, progress }
+}
+
 export const fadeRecipes = {
   Darkroom: { fadeInEase: 0.83, fadeOutEase: 1.13, fadeColor: 12, fadeBlur: 8 },
   'White mist': {
@@ -289,14 +309,15 @@ export const fadeRecipes = {
 
 // Scale the RGB channels independently of lightness. A neutral midpoint is
 // exactly black or paper white, including at either end of the hue range.
-export function fadeChannels(s: TransitionShape) {
+export function fadeChannels(s: TransitionShape): [number, number, number] {
   const h = s.fadeHue / 60
-  return [5, 3, 1].map((offset) => {
+  const channel = (offset: number) => {
     const k = (offset + h) % 6
     return (s.fadeLight / 100) * (1 - (s.fadeTint / 100) * Math.max(0, Math.min(k, 4 - k, 1)))
-  })
+  }
+  return [channel(5), channel(3), channel(1)]
 }
-export function transitionUniforms(s?: TransitionShape, mode?: Transition) {
+export function transitionUniforms(s?: TransitionShape, mode?: Transition): [number, number, number, number] {
   if (!s) return [0, 0, 0, 0]
   if (mode === 'Fade') return [...fadeChannels(s), s.fadeColor / 100]
   if (mode === 'Bitshift') return [s.bitRows, s.bitSteps, s.bitShift / 100, s.bitLoss]

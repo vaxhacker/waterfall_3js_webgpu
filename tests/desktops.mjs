@@ -79,7 +79,7 @@ export async function verifyDesktops(page) {
       const bounds = await key.boundingBox()
       assert.equal(bounds.width, keyBounds.width, theme)
       assert.equal(bounds.height, keyBounds.height, theme)
-      assert.equal(bounds.height, 46, theme)
+      assert.equal(bounds.height, 48, theme)
     }
     assert.ok(view.scroll <= view.width + 1, theme)
     assert.equal(!!view.bar, theme !== 'Lagoon', theme)

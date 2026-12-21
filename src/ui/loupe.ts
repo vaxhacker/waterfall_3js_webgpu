@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, svg } from 'lit'
 import type { LoupeFeed, LoupeMode } from '../gpu/loupe'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { emit } from './events'
@@ -69,7 +69,30 @@ class LoupeControls extends LitElement {
       Freeze: 'Hold one frame inside the loupe. Pan and zoom without pausing the scene.',
       Split: 'Keep the reference on the left and watch live changes on the right. Choose Live for a new reference.',
     }
-    return html`<tool-popover heading="Magnifying glass" close-label="Close magnifier settings">
+    return html`<tool-popover instrument="loupe" heading="Magnifying glass" close-label="Close magnifier settings">
+      <div slot="scope" class="optics" aria-hidden="true">
+        <svg viewBox="0 0 312 53">
+          <defs>
+            <linearGradient id="glass">
+              <stop stop-color="#bdf8fc"/><stop offset=".4" stop-color="#51786c"/>
+              <stop offset=".82" stop-color="#21383e"/><stop offset="1" stop-color="#8fd9b5"/>
+            </linearGradient>
+          </defs>
+          ${Array.from({ length: 51 }, (_, i) => svg`<path d=${'M' + (6 + 6*i) + ' 0v' + (i%5 ? 3 : 6)} stroke="#8fa294"/>`)}
+          <path d="M5 28H308" stroke-dasharray="4 3" stroke="#8ba898"/>
+          <g fill="url(#glass)" stroke="#b9e6de" stroke-width=".8">
+            <path d="M94 9Q113 28 94 47H81Q91 28 81 9Z"/>
+            <path d="M151 8Q174 28 151 48Q127 28 151 8Z"/>
+            <path d="M204 11Q195 28 204 45H216Q208 28 216 11Z"/>
+          </g>
+          ${[-1,1].map(sign => svg`<path d=${'M12 ' + (28 + sign * 18/this.options.zoom) +
+            ' L93 ' + (28 + sign * 13) + ' L151 ' + (28 - sign * 11) +
+            ' L210 ' + (28 - sign * 8) + ' L300 ' + (28 + sign * 19)}
+            stroke="#ffee85" fill="none"/>`)}
+        </svg>
+        <span>${+(this.options.size / this.options.zoom).toFixed(1)} px</span>
+        <span>${this.options.size} px</span>
+      </div>
       <div class="controls">
         <div class="segments" role="group" tabindex="-1" aria-label="Magnifier frame">
           ${(Object.keys(modes) as LoupeMode[]).map(mode => html`

@@ -5,7 +5,7 @@ import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
-import { readShape, transitionDefaults, transitionDuration, type TransitionShape } from './transition'
+import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -111,6 +111,11 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+/** Cascade places light halfway between the water and lens. */
+export function morphTravel(t: number, lag: number, lane: 0 | 0.5 | 1) {
+  return smooth((t - lane * lag) / (1 - lag))
+}
+
 /** Share the player's actual opacity curve with the timing editor. */
 export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase: number) {
   const curve = shape.fadeCurve * (incoming ? shape.fadeInEase : shape.fadeOutEase)
@@ -167,8 +172,7 @@ function interpolate(
 ) {
   for (const key of dials) {
     if (!other && (from[key] === to[key] || !assignable(key))) continue
-    const delay = water.has(key) ? 0 : lens.has(key) ? lag : lag / 2
-    const f = smooth(stagger ? (t - delay) / (1 - lag) : t)
+    const f = stagger ? morphTravel(t, lag, water.has(key) ? 0 : lens.has(key) ? 1 : 0.5) : smooth(t)
     const a = key === 'lensMm' ? baseFocalLength(from) : from[key],
       b = key === 'lensMm' ? baseFocalLength(to) : to[key]
     const [, min, max, step, unit] = controls[key]
@@ -274,24 +278,10 @@ export class SlideTrack {
     }
     const pass = this.passage
     const time = this.elapsed - options.hold
-    const duration = transitionDuration(options)
-    const complete = time + 1e-10 >= duration
+    const { complete, incoming, phase, progress: t } = transitionClock(options, time)
     const blending = isBlend(mode)
-    const incoming = mode === 'Cut' || complete || time >= options.out
     const swap = (blending ? complete : incoming) && !pass.swapped
     if (swap) pass.swapped = true
-    const phase = complete
-      ? 1
-      : mode === 'Cut'
-        ? time / duration
-        : incoming
-          ? (time - options.out) / options.in
-          : time / options.out
-    const t = complete
-      ? 1
-      : mode === 'Cut' || options.in === 0 || options.out === 0
-        ? phase
-        : (Number(incoming) + phase) * 0.5
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
       : blending || mode === 'Cut' ? 1 : smooth(incoming ? phase : 1 - phase)
     const state = mode === 'Match' ? (complete ? pass.to : pass.from) : blending

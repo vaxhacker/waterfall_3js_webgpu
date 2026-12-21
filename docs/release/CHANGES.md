@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.31 · Morpheus
+
+- Set a Soft morph or Cascade morph in the Tour Editor and scrub its handoff inside Morpheus. Each transition keeps its own shape and timing.
+- Select a tool in the bottom bar to open its controls. Set up a pour, splash, skip or drop, zoom the Loupe or change the speed.
+- The Apps launcher is a little larger. Find SunO))) by its smiling sun and three arcs in the menu, title and device.
+
 ## 1.4.0-preview.30 · Workstations
 
 - Choose CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP or SGI IRIX under Apps → UI Settings → Window theme. The larger Apps icon and window controls follow the desktop.

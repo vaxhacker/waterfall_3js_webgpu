@@ -55,7 +55,9 @@ export async function checkSettingsElements(page) {
       assert.equal(await fixture.evaluate(root=>root.events.length),old)
       await bank(el).getByRole('button',{name:/^Apply /}).press('Enter')
     }
-    await use(pour,'Lotus')
+    const beforePour = await fixture.evaluate(root => root.events.length)
+    await choice(pour).selectOption({label:'Lotus'})
+    assert.equal(await fixture.evaluate(root => root.events.length), beforePour + 1)
     const {detail}=await event()
     assert.equal(detail.nozzle,'Fountain')
     // Location and lock stay out of a preset patch. Editing the nozzle
@@ -64,7 +66,7 @@ export async function checkSettingsElements(page) {
     assert.deepEqual(await pour.evaluate(el=>[el.settings.pourLocked,el.settings.pourX,el.settings.pourZ]),[true,3,7])
     await pour.evaluate(el=>el.settings={...el.settings,pourX:-4})
     assert.equal(await choice(pour).inputValue(),'Lotus')
-    assert.ok(await bank(pour).getByRole('button',{name:/^Apply /}).isDisabled())
+    assert.equal(await bank(pour).getByRole('button',{name:/^Apply /}).count(),0)
     await button('Close pour settings').press('Enter')
     assert.equal((await event()).type,'dismiss')
     await use(splash,'Lotus')

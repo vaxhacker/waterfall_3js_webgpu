@@ -9,6 +9,7 @@
   padding: 8px;
   border-radius: var(--desk-round, 19px);
 }
+.dock:has([aria-expanded="true"]) { z-index: 7; }
 .tool-pair,
 .tool-panel {
   display: contents;
@@ -16,7 +17,7 @@
 .tool {
   flex-direction: column;
   gap: 5px;
-  min-width: 62px;
+  min-width: 71px;
   height: 56px;
   font-size: var(--ui-detail);
   color: var(--silver-ink, #d1dcdf);
@@ -28,16 +29,14 @@
   border-color: color-mix(in srgb, var(--aqua) 26%, transparent);
   background: color-mix(in srgb, var(--aqua) 14%, transparent);
 }
-.nozzle {
-  width: 24px;
-  flex: none;
-  height: 44px;
-  color: var(--aqua);
-  background: #ffffff0c;
+.tool[aria-expanded="true"] {
+  box-shadow: inset 0 3px var(--aqua);
 }
-.nozzle[aria-expanded='true'] {
-  background: #ffffff26;
-}
+.dock :is(orbit-controls,pour-controls) { --pull: -165px; }
+.dock splash-controls { --pull: -105px; }
+.dock skip-controls { --pull: -35px; }
+.dock object-controls { --pull: 22px; }
+.dock speed-controls { --pull: 142px; }
 .dock .line {
   height: 35px;
   margin: 0 12px;
@@ -59,7 +58,6 @@
   background: color-mix(in srgb, var(--aqua) 60%, white);
 }
 .speed {
-  position: relative;
   padding: 0 6px;
 }
 .speed button {
@@ -68,24 +66,4 @@
   gap: 6px;
   font-size: 14px;
   font-weight: 550;
-}
-.speed .rates {
-  position: absolute;
-  z-index: 1;
-  bottom: 57px;
-  width: min(266px, 90vw);
-  padding: 14px;
-  right: 0;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-}
-.rates .steps {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-}
-.rates button {
-  min-width: 68px;
-  font-size: var(--ui-label);
 }

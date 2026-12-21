@@ -213,6 +213,8 @@ export async function checkSteelPan(page) {
       await touch('touchStart', points)
       assert.equal(await host.locator('[data-held]').count(), 2)
       await touch('touchCancel', [])
+      // Under load Chrome can acknowledge CDP before delivering pointercancel.
+      await host.locator('[data-held]').first().waitFor({ state: 'detached' })
       assert.equal(await host.locator('[data-held]').count(), 0)
       assert.deepEqual((await played()).slice(start).map(hit => hit.note), [0, 24])
       const stylus = (type, force) => client.send('Input.dispatchMouseEvent', {

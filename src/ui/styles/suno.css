@@ -73,14 +73,13 @@ header::before { left: 9px; }
 header::after { right: 9px; transform: rotate(105deg); }
 h2 {
   display: flex;
-  gap: 4px;
+  min-width: 0;
   margin: 0;
   color: #182830;
   font: 950 clamp(47px, 6.4cqi, 55px)/1 system-ui, sans-serif;
   letter-spacing: -.095em;
   align-items: center;
 }
-h2 svg { height: 1.19em; }
 preset-picker {
   min-width: 0;
   --ui-muted: #37291e;

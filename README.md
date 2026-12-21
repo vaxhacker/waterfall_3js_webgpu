@@ -15,6 +15,12 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Morpheus · Preview 31**](docs/reviews/MORPHEUS-31.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/reviews/MORPHEUS-31.md#one-pool-two-flows).
+
+| Scrub a Cascade morph | Shape the nozzle |
+| --- | --- |
+| [![Morpheus displaying separate paths for water, light and lens](docs/reviews/studio-31/morpheus.webp)](docs/reviews/MORPHEUS-31.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/reviews/studio-31/pour.webp)](docs/reviews/MORPHEUS-31.md#play-the-water) |
+
 [**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon beside **Input**, then choose **UI Settings → Window theme → Workstations**.
 
 [![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/reviews/studio-30/comparison.webp)](docs/reviews/WORKSTATIONS-30.md)
@@ -52,7 +58,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 ## A minute at the falls
 
 1. Press **F** or open **Tours** to browse [66 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
-2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
+2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
@@ -61,6 +67,8 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 [![Waterfall Designer with a moving survey grid, lip width, flight time and landing handles](docs/studio/waterfall-designer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
 
 Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change **Ribbons**. The drawings show how the sheet separates. Drag **Lip**, **Waist** or **Landing** in the wireframe and watch the waterfall change. Drag the empty grid to orbit the drawing without moving your scene camera.
+
+Shape the receiving pool in **Simulation → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 
@@ -71,7 +79,7 @@ Keep a note about the shot in **Apps → DITT0**. Each preset has one editable d
 | [![Amber windows over a blue industrial spillway](docs/studio/ancoats.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10j8qx8) | [![Sunset over palms and luminous ribbons of water](docs/studio/coast.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i6d1ui) | [![Two pairs of sundogs seen through bands of aurora](docs/studio/winter.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x6bspp) |
 | Follow the spillway upstream for four minutes. Grains cut beats from the waterfall at 96 BPM. | Bend lines around the landscape, then let them dissolve into [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) and [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0). | Move two suns, catch a methane double rainbow and watch a moon cross the sky. |
 
-**Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Open the arrow beside **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
+**Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Select **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
 
 **Play with the picture.** Try **Apps → Darkroom → White orchard** for brilliant leaves over deep water. [Compare prints](docs/reviews/DARKROOM-19.md). Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
 

@@ -107,3 +107,21 @@ i::before {
   }
   .adjust {grid-template-columns:40px minmax(0,1fr) 54px}
 }
+
+.optics {
+  position: relative;
+  background: #081715;
+  box-shadow: inset 0 1px 3px #000, 0 1px #fff4;
+  border-radius: 3px;
+}
+.optics svg { display: block; width: 100%; }
+.optics span {
+  position: absolute;
+  font: bold 11px/1.2 monospace;
+  color: #bde7d9;
+  bottom: 3px;
+  background: #081715;
+}
+.optics span:first-of-type { left: 5px; }
+.optics span:last-child { right: 5px; }
+@media (max-height: 600px) { .optics { display: none; } }

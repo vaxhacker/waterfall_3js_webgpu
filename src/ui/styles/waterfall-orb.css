@@ -1,5 +1,6 @@
 :host {
   display: block;
+  flex: none;
   width: var(--orb-size, 40px);
   aspect-ratio: 1;
   border-radius: 50%;

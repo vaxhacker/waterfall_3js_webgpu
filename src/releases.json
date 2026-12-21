@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.31",
+    "title": "Morpheus",
+    "changes": [
+      "Set a Soft morph or Cascade morph in the Tour Editor and scrub its handoff inside Morpheus. Each transition keeps its own shape and timing.",
+      "Select a tool in the bottom bar to open its controls. Set up a pour, splash, skip or drop, zoom the Loupe or change the speed.",
+      "The Apps launcher is a little larger. Find SunO))) by its smiling sun and three arcs in the menu, title and device."
+    ]
+  },
+  {
     "version": "1.4.0-preview.30",
     "title": "Workstations",
     "changes": [

@@ -80,6 +80,10 @@ export async function checkAppWindows(fixture, page) {
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'suno') {
+      assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
+      assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())
+    }
     if (id === 'designer') {
       const bounds = await shell.boundingBox()
       const viewport = page.viewportSize()
@@ -111,7 +115,7 @@ export async function checkAppWindows(fixture, page) {
   }
   assert.deepEqual(await state(), initial)
   const mobile = launcher(fixture)
-  for (const [width, target, icon] of [[320, 34, 33], [375, 40, 38]]) {
+  for (const [width, target, icon] of [[320, 34, 34], [375, 40, 40]]) {
     await page.setViewportSize({ width, height: 680 })
     await mobile.trigger.locator('waterfall-orb svg').waitFor()
     const touch = await mobile.trigger.boundingBox()
@@ -127,4 +131,6 @@ export async function checkAppWindows(fixture, page) {
     box.x >= 0 && box.x + box.width <= 375 && box.y >= 0 && box.y + box.height <= 680,
     JSON.stringify(box),
   )
+  await fixture.locator('#steel').getByRole('button', {name:/^Close /}).first().click()
+  await fixture.locator('#steel').waitFor({state:'detached'})
 }

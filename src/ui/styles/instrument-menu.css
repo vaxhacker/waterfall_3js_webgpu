@@ -3,10 +3,10 @@
   flex: none;
 }
 .trigger {
-  width: 46px;
-  height: 46px;
-  margin-block: -6px;
-  --orb-size: 44px;
+  width: 48px;
+  height: 48px;
+  margin: -7px -1px;
+  --orb-size: 48px;
   border-radius: 50%;
   background: transparent;
 }
@@ -246,10 +246,10 @@ p { margin: 22px auto; }
   [role='option'] { min-height: 43px; font-size: 14px; }
 }
 @media (max-width: 810px), (max-height: 550px) {
-  .trigger { width: 40px; --orb-size: 38px; }
+  .trigger { width: 40px; margin-inline: 0; --orb-size: 40px; }
 }
 @media (max-width: 359px) {
-  .trigger { width: 34px; --orb-size: 33px; }
+  .trigger { width: 34px; --orb-size: 34px; }
 }
 .browser {
   display: grid;

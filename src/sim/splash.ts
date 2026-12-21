@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import type { Settings } from './settings'
 export const splashDefaults = {
   burstPower: 1,
@@ -59,3 +60,25 @@ export const splashRecipes = {
   },
   Crown: { burstRing: 0.97, burstLift: 0.64, burstReach: 1.08, burstRadius: 1.6, burstWake: 1.7 },
 } satisfies Record<string, Partial<Settings>>
+
+export function burstCohesion(s: Settings) {
+  return 1 + s.tension / 400 + Math.log10(1 + s.viscosity) * 0.25
+}
+
+/** The scope supplies its own samples to leave the simulation's random sequence intact. */
+export function burstVelocity(
+  s: Settings, scale: number, cohesion: number, i: number, sector: number, distance: number, lift: number,
+) {
+  const turn = s.burstJets
+    ? ((i % s.burstJets) + 0.5 + (sector - 0.5) * s.burstNoise) / s.burstJets
+    : sector
+  const radial = distance ** 1.6
+  const a = ((s.burstYaw + (turn - 0.5) * s.burstArc + s.burstSpin * radial) * Math.PI) / 180
+  const r =
+    ((0.12 + radial + (1 - radial) * s.burstRing) * s.burstReach * s.force * 0.4 * scale) / cohesion
+  return new Vector3(
+    Math.cos(a) * r,
+    ((0.15 + lift) * s.force * 0.85 * scale * s.burstLift) / cohesion,
+    Math.sin(a) * r,
+  )
+}

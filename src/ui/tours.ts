@@ -524,7 +524,9 @@ export class TourEditor extends LitElement {
         <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
       </section>
       <section class="shape">
-        <morph-controls expanded .options=${item}
+        <morph-controls tour expanded .options=${item}
+          .elapsed=${after ? this.offset - item.hold : undefined}
+          @scrub-morph=${(e: CustomEvent<number>) => this.select({index: i, offset: item.hold + e.detail})}
           @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>
       </section>
     </div>`

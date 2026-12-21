@@ -120,8 +120,8 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
       style=${this.swatches?.[item.name] ?? nothing} title=${item.description ?? nothing}>${item.name}</option>`,
       )
     return html`<div class="picker">
-      <label for="choice">${label}</label>
-      <select id="choice" ?data-swatches=${!!this.swatches} style=${chosen && this.swatches?.[chosen.name] || nothing}
+      <label part="label" for="choice">${label}</label>
+      <select part="select" id="choice" ?data-swatches=${!!this.swatches} style=${chosen && this.swatches?.[chosen.name] || nothing}
         aria-label=${label} aria-description=${explain}
         data-tip=${help}
         @keydown=${(e: KeyboardEvent) => {
