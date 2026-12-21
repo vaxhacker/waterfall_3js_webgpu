@@ -495,7 +495,7 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Bronze Meridian': ['Ring of hours', -1, 4, 3, 2, 6, 7, -5, 8],
   'Flood by Appointment': ['Two beats early', 1, 2, -6, 4, 3, 7, -5, 8],
   'Swimming Lessons for Stones': ['Lane four', 1, 3, -5, 2, 4, 6, -7, 8],
-  'The Hammer Counts Three': ['Every third beat', 1, 3, -5, 4, 2, 7, -6, 8],
+  'The Wheel Strikes Twelve': ['Once around the hub', 1, 3, -5, 4, 2, 7, -6, 8],
   'Each Skip a Lantern': ['Amber to rose', 1, 2, -5, 3, 4, 7, -6, 8],
   'Overtime at the Outfall': ['Both gates open', 2, 1, -6, 4, 3, 5, -7, 8],
 }

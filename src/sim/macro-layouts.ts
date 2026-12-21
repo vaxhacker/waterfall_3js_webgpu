@@ -1919,9 +1919,9 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['skip', 'fan', 'ripples', 'stonewake', 'chute', 'shore', 'sun', 'glow'],
     'syncopation', { skip: 'strikes', fan: 'breaks', ripples: 'bubbles', chute: 'surge' },
   ),
-  'The Hammer Counts Three': cast(
-    ['head', 'spray', 'stone', 'wakes', 'shade', 'wind', 'sun', 'glow'],
-    'duet', { head: 'surge', spray: 'rings', stone: 'hammer', wakes: 'snare' },
+  'The Wheel Strikes Twelve': cast(
+    ['white', 'see', 'fog', 'wind', 'shade', 'flare', 'sun', 'glow'],
+    'duet', { white: 'rings', see: 'bubbles', fog: 'hall', wind: 'drone' },
   ),
   'Each Skip a Lantern': cast(
     ['skip', 'stonewake', 'ringskip', 'pool', 'pinch', 'night', 'haze', 'glow'],
