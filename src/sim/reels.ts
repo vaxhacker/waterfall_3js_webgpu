@@ -42,6 +42,7 @@ import { miniatures } from './miniatures'
 import { manitoba } from './manitoba'
 import { orchard } from './orchard'
 import { broward } from './broward'
+import { scenes as monsoonScenes, cues as monsoonCues } from './monsoon-tour'
 import type { Settings } from './settings'
 import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
@@ -118,4 +119,5 @@ export const reels: Reel[] = [
   { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
   { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
   { name: 'Between Two Seconds', scenes: heldWater, cues: betweenTwoSeconds },
+  { name: 'The Weather Takes a Bow', scenes: monsoonScenes, cues: monsoonCues },
 ]

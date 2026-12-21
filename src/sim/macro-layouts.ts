@@ -1993,4 +1993,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['flow', 'orbsize', 'glassorb', 'splitlight', 'silverorb', 'kick', 'see', 'glow'],
     'surge', { flow: 'surge', orbsize: 'pluck', splitlight: 'bells', kick: 'bubbles', see: 'rings' },
   ),
+
+  // The Weather Takes a Bow
+  'The Glass Is Falling': cast(
+    ['spillway', 'rainpool', 'hazeair', 'stone', 'channels', 'sun', 'dusk', 'glow'],
+    'breath', { spillway: 'surge', rainpool: 'bubbles', hazeair: 'choir', stone: 'strikes' },
+  ),
+  'The Field Leans In': cast(
+    ['wind', 'grass', 'rain', 'wave', 'kick', 'longlight', 'horizon', 'dusk'],
+    'syncopation', { wind: 'choir', grass: 'keys', rain: 'rings', kick: 'surge' },
+  ),
+  'Thunder on Three': cast(
+    ['lightning', 'forks', 'rain', 'head', 'fog', 'hazeair', 'night', 'glow'],
+    'syncopation', { lightning: 'breaks', rain: 'accent', head: 'surge', fog: 'hall' },
+  ),
+  'The Second Arch': cast(
+    ['bow', 'doublearc', 'cone', 'rain', 'airfall', 'see', 'sun', 'glow'],
+    'orbit', { bow: 'choir', doublearc: 'bells', rain: 'rings', airfall: 'surge', see: 'hall' },
+  ),
+  'Sky Left on the Floor': cast(
+    ['rainpool', 'spill', 'polish', 'colour', 'sun', 'horizon', 'mist', 'glow'],
+    'nocturne', { rainpool: 'hall', spill: 'surge', polish: 'keys', sun: 'answers', mist: 'rings' },
+  ),
 }
