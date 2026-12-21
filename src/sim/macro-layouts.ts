@@ -1926,7 +1926,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
   'First Train Over Wet Concrete': cast(
-    ['fill', 'windows', 'head', 'haze', 'sun', 'mist', 'beacon', 'dusk'],
-    'nocturne', { fill: 'rings', windows: 'birds', head: 'ebb', haze: 'distance', sun: 'answers' },
+    ['second', 'cloudsea', 'fill', 'head', 'cityair', 'skylinecity', 'mist', 'dusk'],
+    'nocturne', { second: 'birds', cloudsea: 'answers', fill: 'rings', head: 'ebb', cityair: 'distance' },
   ),
 }
