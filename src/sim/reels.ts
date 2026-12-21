@@ -1,5 +1,6 @@
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
+import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
@@ -128,4 +129,5 @@ export const reels: Reel[] = [
   { name: 'A House Without a Roof', scenes: roofScenes, cues: roofCues },
   { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
   { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
+  { name: 'Until the First Train', scenes: nightlineScenes, cues: nightlineCues },
 ]
