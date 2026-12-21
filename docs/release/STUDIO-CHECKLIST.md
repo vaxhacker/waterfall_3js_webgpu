@@ -31,7 +31,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Audio.** Verify the same on/off and A/B sends in both strip views. Verify the 1980s digital group, program recall and the physical face of Reverb on Return B and as an insert. Review the documentation for references to the removed shared Room path.
 - [ ] **Integration audit.** Trace settings from controls through simulation, live rendering, sound and persistence. Record direct connections, approximations and missing effects separately. Selecting a preset must not imply a second hidden engine.
 
-## Preview 24 · in review
+## Preview 24 · published
 
 - [x] [Rain, snow and hail across the valley](../reviews/START-24.md#follow-the-flakes). Compare 45 pairs, top, reverse, underwater, close and wide views at unchanged particle budgets.
 - [x] [BLKH0LE and APOLLO](../reviews/START-24.md#apollo-through-blkh0le). Check the actual radio with a Recording insert and on Master. Keep dry signal at zero and correct the loss at high mix. Verify Hold, ducking, tail length and peak limits.
@@ -42,7 +42,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Give Waterfall Designer more desktop space. In the reference window, 918 × 677 becomes 990 × 697. Retain the viewport cap.
 - [x] Check K0LORS on desktop and touch. Open Color EQ first while preserving Materials, Palette, Tone and Tints.
 - [x] Check the release with 1,106 passing Node tests, two adapter-only skips in that run, all 25 native GPU suites, 328 toolbar layouts, 6,901 settings, 6,743 mappings, the separate Loupe tests and release reload recovery. A stale shader test now samples the sky pass. The touch test explicitly opens Materials after confirming Color EQ is first.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source d871876](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/d871876) on [Pages 6b8ea4e](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/6b8ea4e). The public URL served Preview 24, build `940d37d56e3dbe85`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 23 · published
 
