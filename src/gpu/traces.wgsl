@@ -11,11 +11,12 @@ struct TraceLine {
 fn stroke(id:u32,startPoint:vec3f,endPoint:vec3f,rgb:vec3f,strength:f32,width:f32,halo:f32)->TraceLine{
   var a=startPoint;
   var b=endPoint;
-  if(a.y<0.&&b.y>=0.){a=mix(a,b,-a.y/(b.y-a.y));}
-  if(b.y<0.&&a.y>=0.){b=mix(b,a,-b.y/(a.y-b.y));}
+  let waterline=poolStage();
+  if(a.y<waterline&&b.y>=waterline){a=mix(a,b,(waterline-a.y)/(b.y-a.y));}
+  if(b.y<waterline&&a.y>=waterline){b=mix(b,a,(waterline-b.y)/(a.y-b.y));}
   let start=clip(warp(a));
   let end=clip(warp(b));
-  if(max(a.y,b.y)<0.||min(start.w,end.w)<.09){
+  if(max(a.y,b.y)<waterline||min(start.w,end.w)<.09){
     return TraceLine(vec4f(0.,0.,-1.,1.),vec2f(0.),vec4f(0.),vec3f(0.),0.);
   }
   let uv=deskCorner(id);

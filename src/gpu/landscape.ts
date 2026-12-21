@@ -14,6 +14,7 @@ import { IcosahedronGeometry } from 'three'
 import { station } from './station'
 import { insetRelief } from './reliefs'
 import { terraceArchitecture } from './terraces'
+import { floodedCity } from './relics'
 import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
@@ -24,6 +25,7 @@ import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
 import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
+import { wizardPalace } from './palace'
 import { PIT } from '../sim/hearth'
 import { regions, type Settings } from '../sim/settings'
 import { LIP } from '../sim/dynamics'
@@ -944,8 +946,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
   waterfront(s, tri, preview)
+  wizardPalace(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
+  const bareVertices = floodedCity(s, tri, preview)
   const solidCount = cursor / 8
   function widenBanks() {
     // Widen the foreground gradually, keeping the fire pit fixed in world space.
@@ -1156,7 +1160,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   // Use final bank coordinates and keep moving brass instruments clear.
   if (hasVines(s)) {
     creepers(data.subarray(0, machineryStart), s, preview, tri)
-    if (terraceStart < solidCount * 8) creepers(data.subarray(terraceStart, solidCount * 8), s, preview, tri)
+    const terraceEnd = (solidCount - bareVertices) * 8
+    if (terraceStart < terraceEnd) creepers(data.subarray(terraceStart, terraceEnd), s, preview, tri)
   }
   if (hasBranches(s)) {
     const colonies = branchField(data.subarray(0, solidCount * 8), s, preview)

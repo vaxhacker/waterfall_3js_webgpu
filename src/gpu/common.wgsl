@@ -234,6 +234,9 @@ struct Globals {
   pondFrog:vec4f, // body length, hue, breathing, leaf arcs
   pondSites:array<vec4f,58>, // xz, radius, individual seed
   pondLeaps:array<vec4f,6>, // position, azimuth, signed height, landing pulse
+  palace:vec4f, // patina, lancet glow, ivory, tower height
+  hat:vec4f, // eddy centre xz, brim radius, turn
+  hatFelt:vec4f, // cloth hue, moonstone light, drift, reserved
   resort:vec4f, // half width (zero when off), shallow end Z, deep depth, floor rise
   resortTile:vec4f, // pitch, grout, polish, concrete
   resortGlaze:vec4f, // ceramic RGB, iron stains
@@ -242,7 +245,10 @@ struct Globals {
   resortLamps:vec4f, // lamp radiance RGB, pairs
   resortWater:vec4f, // volume RGB, amount
   resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
+  flood:vec4f, // level above tide, wet sheen strength, moss depth, enabled
+  highWater:array<vec4f,18>, // exposed and sheltered pairs, from -0.24 m in 6 cm bands
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
+  relic:vec4f, // turquoise, amber, patina, burnished edges
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
   altarCut:vec4f, // engraving, line width, seal scale and pulse depth
   altarFinish:vec4f, // hue in turns, edge light, gold leaf and stone index
@@ -357,12 +363,21 @@ fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
 }
 // Free surface and its analytic world-space slopes. The same surface is
 // used at the wet line on stone, through the caustic pass and at contacts.
+fn poolStage()->f32{return g.orrery.w+g.flood.x;}
+// Directions only flip Y. Points and the reflected eye also translate
+// by twice the moving plane height. The ordinary pass stays in world space.
+fn scenePoint(p:vec3f)->vec3f{
+  return vec3f(p.x,p.y*(1.-2.*g.detail.z)+2.*g.detail.z*poolStage(),p.z);
+}
+fn mirrorEye()->vec3f{
+  return vec3f(g.eye.x,2.*poolStage()-g.eye.y,g.eye.z);
+}
 fn whirlSurface(p:vec2f)->vec3f{
   // This offset also reaches the wet shoreline and floating props.
-  if(g.whirl.w==0.){return vec3f(g.orrery.w,0.,0.);}
+  if(g.whirl.w==0.){return vec3f(poolStage(),0.,0.);}
   let q=(p-g.whirl.xy)/g.whirl.z;
   let h=g.funnel.x*exp(-dot(q,q));
-  return vec3f(g.orrery.w-h,2.*h*q/g.whirl.z);
+  return vec3f(poolStage()-h,2.*h*q/g.whirl.z);
 }
 fn poolSwell(p:vec2f)->vec3f {
   let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,0.74)
@@ -935,7 +950,7 @@ fn warp(source:vec3f)->vec3f {
   return vec3f(pos.x*sc.y-pos.y*sc.x,pos.y*sc.y+pos.x*sc.x,pos.z);
 }
 fn clip(p:vec3f)->vec4f {
-  let q=g.vp*vec4f(p.x,p.y*(1.-2.*g.detail.z),p.z,1.);
+  let q=g.vp*vec4f(scenePoint(p),1.);
   if(modelView() && g.modeler.w>0.&&q.w>.001){
     let fine=vec2f(g.screen.x/g.screen.y,1.)*160.;
     let snapped=round(q.xy*fine/q.w)*q.w/fine;

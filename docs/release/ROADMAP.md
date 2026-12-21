@@ -127,9 +127,9 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps describe work in the local build. Publication follows review.
 
-- [ ] Add Flood Memory. Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
+- [x] Add [Flood Memory](../reviews/FLOOD-22.md). Raise the pool, let it recede, retain a damp line and wet moss, drain sheltered pockets and accelerate drying.
 - [ ] Cross the waterline with a continuous camera, refracted view of the sky, underwater bubbles, lens wetness and an audio filter. Expose controls to macros.
-- [ ] Finish the floating wizard’s palace and flooded archaeological adventure. Use original architecture and controllable props.
+- [x] Finish [A Wizard’s Palace and The Sunken Meridian](../reviews/FLOOD-22.md#the-sunken-meridian). Use original architecture and controllable props.
 - [ ] Check new scenes with the device cap, updated catalog, screenshots, tours, timing and share links. Verify Pages.
 
 ## 1.5

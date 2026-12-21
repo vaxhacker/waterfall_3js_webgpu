@@ -19,6 +19,7 @@ import { riverProfiles } from './environment'
 import { category } from './gallery'
 import { lifeDefaults, mushrooms } from './life'
 import { pond } from './pond'
+import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
@@ -27,6 +28,7 @@ import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
 import { reliefs } from './reliefs'
 import { terraces } from './terraces'
+import { relics } from './relics'
 import { orreryDefaults } from './orrery'
 import { planetarium } from './planetarium'
 import { foundry } from './foundry'
@@ -37,6 +39,7 @@ import { machines } from './machines'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
+import { palace } from './palace'
 import { drawing } from './drawing'
 import { stability } from './stability'
 import { waterLight } from './water-light'
@@ -112,6 +115,7 @@ export const lockGroups = {
     'windows',
     ...keys(stationDefaults),
     ...keys(terraces.defaults),
+    ...keys(relics.defaults),
     ...keys(reliefs.defaults),
     ...keys(foundry.defaults),
     'hallBypass',
@@ -119,6 +123,7 @@ export const lockGroups = {
     ...keys(resortDefaults),
     ...keys(machines.defaults),
     ...keys(mask.defaults),
+    ...keys(palace.defaults),
     ...keys(waterfrontDefaults),
     'rockHeight',
     'rockTilt',
@@ -233,6 +238,7 @@ export const lockGroups = {
   ],
   Pool: [
     'hardFloor',
+    ...keys(floodDefaults),
     'floorDrain',
     'floorRelief',
     ...keys(splashDefaults),
@@ -877,12 +883,14 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 const fixed = new Set<keyof Settings>([
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
+  ...keys(relics.defaults),
   ...framingKeys,
   ...gradeKeys,
   ...effectKeys,
   ...keys(closeFocus.defaults),
   ...glassKeys,
   ...keys(resortDefaults),
+  ...keys(floodDefaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

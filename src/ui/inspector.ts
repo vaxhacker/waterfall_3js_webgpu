@@ -11,11 +11,13 @@ import { lensRecipes } from '../sim/illumination'
 import { whirlRecipes } from '../sim/whirlpool'
 import { reliefCredit } from '../sim/reliefs'
 import { terraceBank } from './terraces'
+import { relicBank } from './relics'
 import { foundryBank } from './foundry'
 import { effluentBank } from './effluent'
 import { machineBank } from './machines'
 import { printBank } from './printmaking'
 import { maskBank } from './mask'
+import { palaceBank } from './palace'
 import { neonBank } from './neon'
 import { pineBank } from './evergreen'
 import { airBank } from './airjet'
@@ -24,6 +26,7 @@ import { millBank } from './industrial'
 import { webBank } from './vr-world'
 import { growthBank } from './growth'
 import { pondControls } from './pond'
+import { floodBank, type FloodMonitor } from './flood'
 import { sphereBank } from './suspended'
 import { bowReading, lightBank, mercuryBank } from './water-light'
 import { stabilityBank } from './stability'
@@ -72,6 +75,7 @@ const pageSize = 20
 export class FlowInspector extends SettingsPanel {
   static override properties = {
     paused: { type: Boolean },
+    floodMonitor: { attribute: false },
     base: { attribute: false },
     scene: {},
     query: { state: true },
@@ -82,6 +86,7 @@ export class FlowInspector extends SettingsPanel {
     folded: {type:Boolean,reflect:true},
   }
   declare paused: boolean
+  declare floodMonitor?: FloodMonitor
   declare base?: Settings
   declare scene?: string
   declare query: string
@@ -154,7 +159,9 @@ export class FlowInspector extends SettingsPanel {
     this.renderRoot.querySelector('input')?.focus()
   }
   async openSection(event: CustomEvent<Field>) {
-    const field = event.detail
+    const requested = event.detail
+    const field = requested.startsWith('flood') && !this.settings.floodEnabled && !this.settings.hardFloor
+      ? 'floodEnabled' : requested
     const path = inspectorPath(field, this.settings.riverLinked)
     const group = inspectorGroup(path)
     const tab = group?.tab ?? tabs.find(name => name === path)
@@ -280,6 +287,14 @@ export class FlowInspector extends SettingsPanel {
           ` : this.slider('depth')}
           ${this.sliders('basin', 'opening', 'bankStart', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection')}
         `)}
+        ${this.group('Flood memory', () => this.settings.hardFloor
+          ? html`<small>Hard floor uses its own water volume. Pool &amp; shoreline controls the floor.</small>`
+          : html`<parameter-bank .bank=${floodBank} .settings=${this.settings} .pins=${this.pins}>
+            ${this.settings.floodEnabled ? html`
+              <flood-gauge .settings=${this.settings} .monitor=${this.floodMonitor} .paused=${this.paused}></flood-gauge>
+              ${this.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+            ` : ''}
+          </parameter-bank>`)}
         ${this.group('Pressure & flight', () => html`<flight-pressure .settings=${this.settings} .pins=${this.pins}></flight-pressure>`)}
         ${this.group('Falling water', () => html`<parameter-bank .bank=${nappeBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Water light & rainbows', () => html`
@@ -312,8 +327,10 @@ export class FlowInspector extends SettingsPanel {
           <small>${reliefCredit(this.settings) || 'Museum reliefs fit the Roof comb temple, Corbelled gateway, Ballcourt walls, Ancient ruins and Pyramids.'}</small>
         `)}
         ${this.group('Cloud Terraces', () => html`<parameter-bank .bank=${terraceBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('Flooded city', () => html`<parameter-bank .bank=${relicBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Neon Runoff', () => html`<parameter-bank .bank=${foundryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Machine garden', () => html`<parameter-bank .bank=${machineBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('A Wizard’s Palace', () => html`<parameter-bank .bank=${palaceBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Spillway mask', () => html`<parameter-bank .bank=${maskBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('VRML worlds', () => html`<parameter-bank .bank=${webBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Waterfront', () => html`<parameter-bank .bank=${waterfrontBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}

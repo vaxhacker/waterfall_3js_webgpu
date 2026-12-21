@@ -1,3 +1,4 @@
+import { poolStage } from '../sim/ripples'
 import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
 import { shareOf } from '../sim/liquid-mix'
@@ -17,10 +18,12 @@ import { landingShape } from '../sim/whitewater'
 const code = landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
-// Common jet parameters follow all dynamic step slots. The wave kernel
+// Common jet parameters and topology follow all dynamic step slots. The wave kernel
 // reconstructs each substep's flight phase relative to the same clock.
 const metalOffset = MAX_STEPS * STRIDE
 const metalBytes = 32
+const topologyBytes = 16
+const sharedBytes = metalBytes + topologyBytes
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
 // A resolution change or a second stage needs fresh wave storage, but the
 // integration shader and its dynamic-offset layout are identical.
@@ -56,6 +59,7 @@ export class WaveGrid {
   private readonly hits: GPUBuffer
   private readonly schedule = new ImpactSchedule(MAX_STEPS)
   private readonly params: GPUBuffer
+  private readonly topology = new Float32Array(topologyBytes / 4)
   private readonly metal = new Float32Array(metalBytes / 4)
   private readonly pipeline: GPUComputePipeline
   private readonly groups: GPUBindGroup[]
@@ -72,7 +76,7 @@ export class WaveGrid {
     )
     this.hits = device.createBuffer({ size: this.schedule.data.byteLength, usage })
     this.params = device.createBuffer({
-      size: metalOffset + metalBytes,
+      size: metalOffset + sharedBytes,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
     const { layout, pipeline } = wavePipeline(device)
@@ -86,7 +90,7 @@ export class WaveGrid {
           { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
           { binding: 3, resource: { buffer: this.hits } },
           { binding: 4, resource: { buffer: bed } },
-          { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: metalBytes } },
+          { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: sharedBytes } },
         ],
       }),
     )
@@ -126,7 +130,7 @@ export class WaveGrid {
       0,
       0,
       s.tension / 12500,
-      spaces.indexOf(s.space),
+      0, // absolute water height is populated separately for each substep
       0,
       sheetWind(s),
       0,
@@ -166,6 +170,14 @@ export class WaveGrid {
       this.values.set(land, 52)
       for (let i = 55; i < STEP_FLOATS; i += 4) this.values[i] = this.values[i]! * motion
     } else this.values.fill(0, 52, STEP_FLOATS)
+    // The world topology is constant over every step in the dispatch.
+    // Keep it out of the 256 byte dynamic record so each substep can
+    // follow the same changing shoreline as the contact solve.
+    const topology = spaces.indexOf(s.space)
+    if (this.topology[0] !== topology) {
+      this.topology[0] = topology
+      this.device.queue.writeBuffer(this.params, metalOffset + metalBytes, this.topology)
+    }
     const metal = shareOf(s, 'Liquid metal')
     if (metal || this.metal[4]) {
       const fall = Math.max(0, Math.min(1, (flight - 0.012) / 0.788))
@@ -196,6 +208,7 @@ export class WaveGrid {
         flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
+      this.values[offset + 7] = poolStage(s, time)
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
       const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s)

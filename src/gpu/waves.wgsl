@@ -1,6 +1,6 @@
 struct Step {
   mesh:vec4f,   // grid side, dt, Courant number squared, damping
-  forcing:vec4f,// time, discharge, capillarity, topology
+  forcing:vec4f,// time, discharge, capillarity, mean waterline
   input:vec4f,  // impulses, wind, square root of normalized arrival flow, ice
   extent:vec4f, // basin side, origin, current, impact strength
   hydraulics:vec4f,
@@ -18,11 +18,12 @@ struct Step {
 @group(0) @binding(2) var<storage,read_write> dst:array<vec4f>;
 @group(0) @binding(3) var<storage,read> hits:array<vec4f>;
 @group(0) @binding(4) var<storage,read> bed:array<f32>;
-struct ConductingJets {
+struct FrameForcing {
   section:vec4f, // number of cords, roll, neck, footprint
   transfer:vec4f, // liquid share, pressure gain, flight phase intercept and rate
+  world:vec4f, // topology, unchanged during all substeps of this frame
 }
-@group(0) @binding(5) var<uniform> silver:ConductingJets;
+@group(0) @binding(5) var<uniform> frame:FrameForcing;
 fn ground(p:vec2i)->f32 {
   let q=clamp((p*256+vec2i(i32(u.mesh.x)/2))/i32(u.mesh.x),vec2i(0),vec2i(255));
   return bed[q.y*256+q.x];
@@ -30,9 +31,9 @@ fn ground(p:vec2i)->f32 {
 fn address(p:vec2i)->vec2i {
   let n=i32(u.mesh.x);
   var q=p;
-  if(u.forcing.w==2. || u.forcing.w==4.){
+  if(frame.world.x==2. || frame.world.x==4.){
     if(q.y<0 || q.y>=n){q.x=n-1-q.x;}
-    if(u.forcing.w==4.){q.x=clamp(q.x,0,n-1);}
+    if(frame.world.x==4.){q.x=clamp(q.x,0,n-1);}
     q=(q+vec2i(n))%vec2i(n);
   } else {
     q=clamp(q,vec2i(0),vec2i(n-1));
@@ -43,11 +44,11 @@ fn address(p:vec2i)->vec2i {
 // first neighbour so the wide stencil cannot jump through a thin obstacle.
 fn neighbors(p:vec2i,d:vec2i,center:f32,hasBed:bool)->vec2f {
   let a=address(p+d);
-  if(hasBed && ground(a)>0.){return vec2f(center);}
+  if(hasBed && ground(a)>u.forcing.w){return vec2f(center);}
   let b=address(p+2*d);
   let n=i32(u.mesh.x);
   let near=src[a.y*n+a.x].x;
-  if(hasBed && ground(b)>0.){return vec2f(near,center);}
+  if(hasBed && ground(b)>u.forcing.w){return vec2f(near,center);}
   return vec2f(near,src[b.y*n+b.x].x);
 }
 // First-order upwind transport. The source stencil shares the boundary
@@ -84,7 +85,7 @@ fn pressureAt(p:vec2i,hit:vec4f,ds:f32,width2:f32)->f32 {
 }
 fn transfer(p:vec2i,hit:vec4f,ds:f32,width2:f32,center:f32,hasBed:bool)->f32 {
   if(any(p<vec2i(0))||any(p>=vec2i(i32(u.mesh.x)))){return 0.;}
-  if(hasBed && ground(p)>0.){return 0.;}
+  if(hasBed && ground(p)>u.forcing.w){return 0.;}
   return pressureAt(p,hit,ds,width2)-center;
 }
 @compute @workgroup_size(8,8)
@@ -93,7 +94,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let idx=gid.y*u32(u.mesh.x)+gid.x;
   let prev=src[idx];
   let d=vec2i(1,0);
-  let hasBed=u.forcing.w!=2. && u.forcing.w!=4.;
+  let hasBed=frame.world.x!=2. && frame.world.x!=4.;
   let stencil=neighbors(p,-d,prev.x,hasBed)+neighbors(p,d,prev.x,hasBed)
              +neighbors(p,-d.yx,prev.x,hasBed)+neighbors(p,d.yx,prev.x,hasBed)-4.*prev.x;
   let lap=stencil.x;
@@ -109,21 +110,21 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   let across=lane.x-.17*u.hydraulics.w*pulse.x;
   let main=lane.y*exp(-across*across*3.8-pow(abs(q.x),6.))*max(.19,1.+.52*u.hydraulics.w*pulse.x);
   var impact=main;
-  if(silver.transfer.x>0. && flow>0.){
+  if(frame.transfer.x>0. && flow>0.){
     // Replace a broad forcing band with separated circular disturbances.
     // Merge neighbouring footprints when the grid cannot resolve the gap.
     var contact=0.;
     if(abs(q.x)<1.14 && abs(q.y)*u.axis.z<2.6){
-      let dtau=silver.transfer.w;
-      let phase=1.18*(1.-(silver.transfer.z+t*dtau));
+      let dtau=frame.transfer.w;
+      let phase=1.18*(1.-(frame.transfer.z+t*dtau));
       let tension=sqrt(clamp(u.forcing.z*(12500./485.),0.,1.));
-      let pack=vec4f(silver.section.xy,silver.section.z*tension,silver.section.w);
+      let pack=vec4f(frame.section.xy,frame.section.z*tension,frame.section.w);
       let offset=landing(coord+vec2f(0.,.12),u.input.y,u.input.z,u.input.w,u.span,u.axis);
       let foot=silverFoot(offset,radius,u.axis.z,u.extent.x/u.mesh.x,phase,pack);
       let r2=dot(foot.xy,foot.xy)/(foot.z*foot.z);
       contact=foot.w*exp(-.89*r2);
     }
-    impact=mix(main,silver.transfer.y*(.22*main+1.9*contact),silver.transfer.x);
+    impact=mix(main,frame.transfer.y*(.22*main+1.9*contact),frame.transfer.x);
   }
   var runoff=0.;
   if(u.jets.x>0.){
@@ -176,13 +177,13 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   }
   let wet=max(rockWetness(prev.w)*exp(-dt*0.24),min(1.,foam*2.));
   let liquid=select(0.,1.-dry/max(.000001,foam),foam>.000001);
-  if(hasBed && ground(p)>0.){
+  if(hasBed && ground(p)>u.forcing.w){
     // Foam is nonnegative on water. A negative sentinel exports the same
     // shoreline to the surface shader without an additional GPU buffer.
     dst[idx]=vec4f(0.,0.,-1.,foamState(wet,0.));
     return;
   }
-  let edge=select(smoothstep(.39,.5,max(abs(coord.x),abs(coord.y-u.extent.y))/u.extent.x),0.,u.forcing.w==2. || u.forcing.w==4.);
+  let edge=select(smoothstep(.39,.5,max(abs(coord.x),abs(coord.y-u.extent.y))/u.extent.x),0.,frame.world.x==2. || frame.world.x==4.);
   v*=exp(-dt*(u.mesh.w+edge*7.));
   dst[idx]=vec4f(clamp(prev.x+dt*v,-0.65,0.65),v,min(1.,foam),foamState(wet,liquid));
 }

@@ -353,6 +353,8 @@ try {
   await (await import('./liquid-device.mjs')).checkLiquids(page)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)
+  await (await import('./flood-panel.mjs')).checkFloodPanel(page)
+  await (await import('./palace-panel.mjs')).checkPalacePanel(page)
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
@@ -578,6 +580,12 @@ try {
           inspector.settings = {
             ...prior, region: 'Power station', citySluice: 0, cityBasin: 0, hallBays: 0, machineCut: 0,
           }
+          await collect()
+          inspector.settings = prior
+        }
+        if (inspector.expanded === 'Flood memory') {
+          const prior = inspector.settings
+          inspector.settings = { ...prior, floodEnabled: true, hardFloor: false }
           await collect()
           inspector.settings = prior
         }

@@ -19,7 +19,7 @@ const subjects = [
   'orbitCubic', 'planet', 'moon', 'rings', 'shardCount', 'birds', 'bats', 'fish', 'rays', 'jellies',
   'fungi', 'palms', 'pines', 'barrelCount', 'outfallCount', 'glitter', 'ash', 'groundFog', 'pollen',
   'fireflies', 'lightning', 'keyPower', 'fillPower', 'rimPower',
-  'oreForge', 'tideWheel', 'paletteIndexed', 'patternMix', 'branchCover',
+  'palaceHeight', 'wizardHat', 'oreForge', 'tideWheel', 'paletteIndexed', 'patternMix', 'branchCover', 'relicGate',
 ] as const satisfies readonly Parameter[]
 
 function composition(s: Partial<Settings>) {

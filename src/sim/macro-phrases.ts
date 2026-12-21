@@ -6,6 +6,11 @@ type Direction = readonly [name: string, action: string]
 export type Phrase = readonly [strength: number, left: Direction, right: Direction]
 
 export const phrases: Readonly<Record<GestureId, Phrase>> = {
+  lancets: [36, ['Copper dusk', 'dim the lamps and bring out the copper'], ['Pale walls', 'light the windows and brighten the limestone']],
+  hat: [34, ['Still brim', 'shorten the drift and turn the clasp left'], ['Broad eddy', 'turn the clasp right and widen the drift']],
+  brooch: [39, ['Blue felt', 'cool the cloth and dim the clasp'], ['Bright clasp', 'warm the dye and light the moonstone']],
+  burnish: [38, ['Green salt', 'let the bronze turn green'], ['Gold rims', 'polish the raised edges of the bronze']],
+  inlay: [36, ['Dark glass', 'dim the lenses beneath the arch'], ['Signal fires', 'light the amber and turquoise inlays']],
   head: [39, ['Short fall', 'draw the stream towards the rock'], ['Heavy arc', 'throw a heavier sheet out from the lip']],
   chute: [37, ['Wide spill', 'ease the pressure and widen the lip'], ['Long jet', 'drive a narrow jet out over the pool']],
   spill: [39, ['Quiet channel', 'gather the flow into a thin strip'], ['High crest', 'open the lip and deepen its ridges']],

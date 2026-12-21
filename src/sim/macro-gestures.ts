@@ -8,6 +8,12 @@ export type Stroke = readonly [key: Parameter, amount: number, curve?: number]
 export type Gesture = readonly [name: string, first: Stroke, second: Stroke, ...more: Stroke[]]
 
 export const gestures = {
+  lancets: ['Light the palace', ['palaceLight', 1.19], ['palacePatina', .39, 1.08], ['palaceIvory', .27, .93]],
+  hat: ['Ride the eddy', ['wizardHatYaw', 29, .91], ['wizardHatDrift', .33, 1.07]],
+  brooch: ['Moonstone', ['wizardHatGem', .67, 1.19], ['wizardHatHue', 59, .92]],
+
+  burnish: ['Polish bronze', ['relicPatina', -47, 1.16], ['relicGilding', 49, 0.93]],
+  inlay: ['Light the glass', ['relicBlue', 0.96, 1.12], ['relicAmber', 1.27, 0.86]],
   // Different lead gestures for a surge at the lip, a crest that stays
   // clear, and a heavy impact. Keep the body of the fall in all three.
   head: ['Heavy arc', ['flow', 7.3, 0.93], ['lip', 0.26, 1.16], ['reach', 0.32, 0.9], ['jetBulk', 0.75, 1.08], ['impactSurge', 0.7, 1.26], ['jetToe', 0.62, 1.38]],

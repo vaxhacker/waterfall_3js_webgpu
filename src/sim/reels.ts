@@ -1,4 +1,6 @@
+import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
+import { palaceScenes } from './palace-scenes'
 import { neonTour } from './neon-tour'
 import { manchester } from './manchester'
 import { livingScore } from './living-score'
@@ -92,4 +94,6 @@ export const reels = [
   { name: 'Neon Current', scenes: neonTour },
   { name: 'Future Sound of Manchester', scenes: manchester },
   { name: '∞', scenes: infinityTour },
+  { name: 'The Sunken Meridian', scenes: meridian },
+  { name: 'A Wizard’s Palace', scenes: palaceScenes },
 ]

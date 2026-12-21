@@ -47,6 +47,9 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Owner | Job |
 | --- | --- |
 | Simulation → Quick | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
+| Simulation → Fluid → [Flood memory](reviews/FLOOD-22.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
+| Simulation → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
+| Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [Liquid Love](reviews/WATER-20.md) | Set two liquids, blend their properties and preview the incoming strands. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |

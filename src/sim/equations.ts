@@ -1,6 +1,7 @@
 import { lunarBeams } from './illumination'
 import { precipitationSpeed } from './weather-input'
 import { orreryAt } from './orrery'
+import { floodLevel, floodLimit } from './flood-memory'
 import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
 import { capillaryHz, sphereOptics } from './suspended'
@@ -139,6 +140,12 @@ export function equations(
     'rad/s',
   )
   waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
+  if (s.floodEnabled && !s.hardFloor) {
+    waves('Flood crest', 'H = b + (1.4 − b)P/100', floodLimit(s), 'm')
+    waves('Flood height', 'h = b + (H − b) · x²(3 − 2x)', floodLevel(s, t), 'm')
+    waves('Exposed drying', 'λ = ln 2 / t½', Math.LN2 / s.floodDry, '1/s')
+    waves('Pocket half-life', 't½ · (1 + 8r)', s.floodDry * (1 + 0.08 * s.floodPocket), 's')
+  }
   waves('Wake speed', '√(.64g)', Math.sqrt(0.64 * s.gravity), 'm/s')
   const whirl = whirlField(s)
   waves('Orbital speed', 'uθ(R) = U', whirl.speed, 'm/s')

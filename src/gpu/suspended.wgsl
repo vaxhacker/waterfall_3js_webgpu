@@ -74,7 +74,7 @@ fn ribbonVertex(id:u32,index:u32,d:Globule)->OrbWindow{
               +vec3f(-radial.z,0.,radial.x)*(twist*(gxy.x*xy.y-gxy.y*xy.x)/radius);
   let normal=normalize(ribbonRotate(gradient)/orbScale(d));
   let p=d.ball.xyz+orbScale(d)*ribbonRotate(radial*radius+axis*(xy.x*s+xy.y*c));
-  return OrbWindow(g.vp*vec4f(p*orbFlip(),1.),vec2f(0.),index,p,normal);
+  return OrbWindow(g.vp*vec4f(scenePoint(p),1.),vec2f(0.),index,p,normal);
 }
 
 
@@ -95,7 +95,7 @@ fn ribbonVertex(id:u32,index:u32,d:Globule)->OrbWindow{
   }
   // Bound the full 3-D cluster in homogeneous clip space. Intersecting
   // the near plane promotes only that cluster to a full-screen quad.
-  let q=g.vp*vec4f(c*orbFlip(),1.);
+  let q=g.vp*vec4f(scenePoint(c),1.);
   if(q.w+r<=.07){return empty;}
   var lo=vec2f(-1.);
   var hi=vec2f(1.);
@@ -417,7 +417,7 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
     // Use the captured surface's depth to reject banks behind or in front
     // of the water. The pool then sees the real forms, including this one.
     let height=center.y+scene.offset.y;
-    let water=1.-smoothstep(.10,.36,abs(height-g.orrery.w));
+    let water=1.-smoothstep(.10,.36,abs(height-poolStage()));
     if(water>0. && p.y>height){
       let at=p+dir*((height-p.y)/dir.y);
       let wave=poolSwell(at.xz);
@@ -442,7 +442,7 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
 @fragment fn sphereFS(v:OrbWindow)->OrbPixel{
   let a=groupLens.drops[v.index];
   let flip=orbFlip();
-  let eye=g.eye.xyz*flip;
+  let eye=scenePoint(g.eye.xyz);
   let ribbon=v.index<u32(groupLens.counts.z);
   let dir=select(ray(v.uv)*flip,normalize(v.point-eye),ribbon);
   let b=partner(a);
@@ -459,8 +459,8 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
   }
   if(distanceTo<=0.||distanceTo>1e5){discard;}
   let p=select(eye+dir*distanceTo,v.point,ribbon);
-  let point=g.vp*vec4f(p*flip,1.);
-  if(point.w<=.07||point.z>point.w||point.z<0.||p.y<-.002){discard;}
+  let point=g.vp*vec4f(scenePoint(p),1.);
+  if(point.w<=.07||point.z>point.w||point.z<0.||p.y<poolStage()-.002){discard;}
   var n=normalize(select(ellipsoidNormal(p,a),v.slope,ribbon));
   var form=a.form;
   var impact=a.strike;

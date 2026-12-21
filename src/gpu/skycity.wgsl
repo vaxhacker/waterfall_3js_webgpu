@@ -48,7 +48,7 @@ fn skyClouds(eye:vec3f,dir:vec3f,reach:f32,background:vec3f)->vec3f{
 }
 
 fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->FoundrySurface{
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let district=smoothstep(12.,29.,-p.z);
   let side=abs(n.x)>abs(n.z);
   let point=select(local,p,f==95);
@@ -189,7 +189,7 @@ fn portJet(st:vec2f,index:u32)->Jet{
   return Jet(clip(p),p,n,vec2f(2.+st.x,drift));
 }
 fn portJetColor(j:Jet)->vec4f{
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-j.p);
   let fall=sat(1.-j.p.y/g.cityDrain.z);
   let drift=j.st.y*4.63;

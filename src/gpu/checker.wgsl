@@ -10,9 +10,9 @@
  return Breakfast(clip(world),world,axis/stretch,vec3f(uv,63.),point);
 }
 @fragment fn checkerFS(v:Breakfast)->ZonePixel{
- if(g.detail.z>0.&&v.p.y<0.){discard;}
+ if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
  let n=normalize(v.n);
- let eye=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
+ let eye=normalize(scenePoint(g.eye.xyz)-v.p);
  let cell=v.kind.xy*g.checkInk.y*vec2f(1.,.5);
  let parity=checkerValue(cell);
  let red=mix(vec3f(.015),checkerTint(g.checkInk.x),.87);

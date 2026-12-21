@@ -72,12 +72,14 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8) | 2 min 51 s | 7 | Midnight Spillway | Fields of Perihelion |
 | [Future Sound of Manchester](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1il8dp8) | 4 min | 7 | Rain at Lock 92 | Two Dawns at Longdendale |
 | [∞](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=7k9ry9) | 1 min 34 s | 4 | The Offshore Hours | Slow Water Radio |
+| [The Sunken Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4gwsgb) | 1 min 24 s | 3 | The Ibis Gate | The Bronze Meridian |
+| [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) | 1 min 46 s | 3 | A Wizard’s Palace | Winter Orrery |
 | [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 459 scenes across 66 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 465 scenes across 68 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -867,3 +869,19 @@ Use Find in your browser to search 459 scenes across 66 collections. Numbers mat
 | 457 | [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) | Water | Ultra photorealistic | Sunlight flares between a pair of streams. A quicker break slips under the high piano notes. |
 | 458 | [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq) | Water | Ultra photorealistic | Teal reflections drift over a dark ceiling. The bass slides down a step, then climbs back to meet the snare. |
 | 459 | [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac) | Water | Ultra photorealistic | Thin rain crosses a veil of water. The break slows and the glass voices hang over the last chord. |
+
+### The Sunken Meridian
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 460 | [The Ibis Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cpmk9q) | Water | Ultra photorealistic | The two stone birds face across the pool. Above their bills, the first light reaches the sun disc over the falls. |
+| 461 | [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | Water | Ultra photorealistic | The water climbs fourteen notches on the bronze staff. As it drains, the wet treads of the west stair reappear. |
+| 462 | [The Bronze Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1j2p5bf) | Water | Ultra photorealistic | A compass of hammered bronze stands on the east bank. The blue line inside its rim echoes the glass set into the arch. |
+
+### A Wizard’s Palace
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 463 | [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) | Water | Ultra photorealistic | A crooked hat drifts below the observatory. No one answers the bell. |
+| 464 | [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) | Water | Ultra photorealistic | A brass bell hangs over the brim. On the far shore the lights burn all night. |
+| 465 | [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) | Water | Ultra photorealistic | The waterfall keeps moving under a skin of ice. |

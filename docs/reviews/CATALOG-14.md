@@ -2,19 +2,19 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/)
 
-459 scenes across 66 collections. Each scene belongs to one review group. A checked scene has an Astra 6.3 Max review of its rendered opening and generative mix, plus follow-up checks for any changes. Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+465 scenes across 68 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 38 | 38 |
-| [02 · Landmarks and expeditions](#group-02) | 39 | 39 |
+| [02 · Landmarks and expeditions](#group-02) | 42 | 42 |
 | [03 · Material studies](#group-03) | 34 | 34 |
 | [04 · Space and planetary light](#group-04) | 34 | 34 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 39 | 39 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
 | [08 · Showpieces and suspension](#group-08) | 34 | 34 |
-| [09 · Nocturnes and story worlds](#group-09) | 38 | 38 |
+| [09 · Nocturnes and story worlds](#group-09) | 41 | 41 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 41 | 41 |
 | [12 · Print, paint and living scores](#group-12) | 44 | 44 |
@@ -130,6 +130,12 @@
 - [x] 341 · [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj) — Glints broke up the broad reflection at water level. The submerged drone wavered enough to obscure low droplets. Calmed the ripples, reduced detuning and raised the cutoff to 1,330 Hz to let the droplets through.
 - [x] 342 · [Rain at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xato77) — Rain streaks pass in front of an orange opening between dark walls. Sharp bells led a mix that leaned 1.09 dB to the right. Added ripple highlights and a seven-beat rainmaker. Narrower, quieter bells brought the difference down to 0.21 dB.
 - [x] 343 · [Ice in the Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ouck1i) — The pale sheet merged into the glacier in the original light. Reversed splashes obscured the bells. The mix leaned 1.07 dB left. Darkened the blue sheet, softened and recentered the grains and raised the bells over the 64 BPM pad.
+
+### The Sunken Meridian
+
+- [x] 460 · [The Ibis Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cpmk9q) — The gate leaves the white spillway clear between two green pillars. The wide shot has room for the bird calls. Check the left stair before going closer.
+- [x] 461 · [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) — Keep the left stair and both brass scales in shot. A 21-second rise and fall now covers all fourteen intervals while bells and a low pulse mark time.
+- [x] 462 · [The Bronze Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1j2p5bf) — Reserve the fixed compass for this night view. Its warm rim clears the blue curtain. A lower root and softer treble give the long voices more room.
 
 <a id="group-03"></a>
 
@@ -526,6 +532,12 @@
 - [x] 436 · [Northern Lights in Bloom](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dsi0tk) — Two green flowers carried fine copper threads against the dark bank. The paired glass notes fell well below the field recording. Moved closer, brought out plum tones and lifted the two notes while keeping their fifth.
 - [x] 437 · [Indica in the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tsanj4) — Fog and a bright foreground stalk crossed the rightmost flowers. Dense grain peaks covered the lower choir. Cleared the stalk, softened the fog and drew out the reversed grains around a warmer vowel.
 - [x] 438 · [Sativa at Sundown](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=9wnbpi) — Amber leaves overlapped the pale waterfall in the closing view. The field recording led the evening insects by 23 dB on the dry meters. Lowered the sun, opened the leaf silhouettes and lifted the crickets against a quieter field recording.
+
+### A Wizard’s Palace
+
+- [x] 463 · [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) — The halo hangs over open water between the lit towers. Purple felt separates the hat from the moonlit reflection. Wide bell strikes sit over the pad.
+- [x] 464 · [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) — The close shot leaves enough space for the drifting brim in portrait. Beads on the felt catch amber light. Sparse drops carry the foreground.
+- [x] 465 · [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) — Remove the hat to leave the ice and spires against the rising sun. The 48 BPM pulse and quiet choir settle below the high frozen fall.
 
 <a id="group-10"></a>
 

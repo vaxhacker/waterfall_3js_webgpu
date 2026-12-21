@@ -2103,7 +2103,7 @@ export class CascadeLab extends LitElement {
                 }
                 ${cache(
                   this.panel
-                    ? html`<flow-inspector id="simulation" ?front=${this.panelFront}
+                    ? html`<flow-inspector id="simulation" .floodMonitor=${sim} ?front=${this.panelFront}
                         @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                         @open-color=${this.openColor}
                         @open-apps=${this.instrumentFromSearch}

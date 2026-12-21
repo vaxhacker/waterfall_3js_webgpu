@@ -1,5 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
+import { floodLimit } from '../sim/flood-memory'
 import type { populate, Scans } from './field'
 
 type Placements = ReturnType<typeof populate>
@@ -81,6 +82,12 @@ export function linearProjection(s: Settings) {
     s.look !== 'PlayStation' && s.look !== 'SGI VRML' && s.look !== '80s CGI'
 }
 
+// A vertical move of the pool plane translates reflected points twice as far.
+// Use a bound for the entire orbit and flood cycle to keep the view cacheable.
+export function mirrorExtent(s: Settings) {
+  return s.hardFloor ? 0 : 2 * (floodLimit(s) + (s.orreryEnabled ? s.orreryTide : 0))
+}
+
 // Compact whole transforms in their original order. scanVS takes no
 // instance_index and the blended fern edges reuse exactly the same list.
 export class ScanView {
@@ -90,7 +97,7 @@ export class ScanView {
   private readonly frustum = new Frustum()
   private readonly horizontal = new Vector3()
   private readonly projection = new Matrix4()
-  private previous?: { cull: boolean; mirror: boolean; margin: number; shrubs: number; foreground: number }
+  private previous?: { cull: boolean; mirror: boolean; margin: number; shift: number; shrubs: number; foreground: number }
 
   constructor(
     private readonly source: Placements,
@@ -123,15 +130,18 @@ export class ScanView {
     const { draws, values } = this.source
     const { frustum, selected, packed } = this
     const margin = s.foliage && cull ? plantMargin(s) : 0
+    // Enclose the translated mirror frustum for the whole cycle. A static
+    // camera keeps its cached list while the water rises or falls.
+    const shift = cull && mirror ? mirrorExtent(s) : 0
     const shrubs = s.foliage ? Math.fround(s.shrubs / 100) : -1
     const foreground = s.foliage ? Math.fround(s.foreground) : -1
     // The envelope includes every growth and wind phase, so a fixed
     // camera can reuse its list while the individual plants keep moving.
     const last = this.previous
     if (last && last.cull === cull && last.mirror === mirror &&
-      last.margin === margin && last.shrubs === shrubs && last.foreground === foreground &&
+      last.margin === margin && last.shift === shift && last.shrubs === shrubs && last.foreground === foreground &&
       (!cull || this.projection.equals(vp))) return
-    this.previous = { cull, mirror, margin, shrubs, foreground }
+    this.previous = { cull, mirror, margin, shift, shrubs, foreground }
     if (cull) {
       frustum.setFromProjectionMatrix(this.projection.copy(vp), WebGPUCoordinateSystem)
       // clip() reflects world Y. Reflect each plane once instead of each box.
@@ -149,7 +159,7 @@ export class ScanView {
           const density = values[k + 13]!
           if (!s.foliage || Math.abs(density) > (density < 0 ? foreground : shrubs)) continue
         }
-        if (cull && !this.visible(this.bounds[i]!, mirror, padding + (plant ? margin : 0))) continue
+        if (cull && !this.visible(this.bounds[i]!, mirror, padding + shift + (plant ? margin : 0))) continue
         if (selected[count] !== i + 1) {
           selected[count] = i + 1
           packed.set(values.subarray(k, k + 16), count * 16)

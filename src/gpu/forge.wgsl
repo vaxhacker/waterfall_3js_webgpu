@@ -68,7 +68,7 @@ struct PourVertex{
   let p=v.world;
   let uv=v.flow.xy;
   let n=normalize(cross(dpdx(p),dpdy(p)));
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
   let x=uv.y-g.eye.w*.811;
   let f=fbm(vec2f(uv.x*4.1,x*8.3));

@@ -10,6 +10,7 @@ import { illuminationAdvice } from '../sim/illumination'
 import { night, terminal } from '../sim/night-effects'
 import { reliefs } from '../sim/reliefs'
 import { terraces } from '../sim/terraces'
+import { relics } from '../sim/relics'
 import { orreryAdvice } from '../sim/orrery'
 import { planetarium } from '../sim/planetarium'
 import { foundry } from '../sim/foundry'
@@ -20,6 +21,7 @@ import { machines } from '../sim/machines'
 import { suns } from '../sim/suns'
 import { printmaking } from '../sim/printmaking'
 import { mask } from '../sim/mask'
+import { palace } from '../sim/palace'
 import { drawing } from '../sim/drawing'
 import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
@@ -55,6 +57,7 @@ import { steamAdvice } from '../sim/steam'
 import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
 import { pond } from '../sim/pond'
+import { flood } from '../sim/flood-memory'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain-design'
 import { insertAdvice } from '../sim/insert-design'
@@ -114,6 +117,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...beadShape.advice,
   ...terminal.advice,
   ...terraces.advice,
+  ...relics.advice,
   ...reliefs.advice,
   ...planetarium.advice,
   ...orreryAdvice,
@@ -126,6 +130,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...suns.advice,
   ...printmaking.advice,
   ...mask.advice,
+  ...palace.advice,
   ...drawing.advice,
   ...neon.advice,
   ...syrup.advice,
@@ -134,6 +139,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...orbits.advice,
   ...checker.advice,
   ...floorDials.advice,
+  floodEnabled: 'Raise the pool and leave a wet line as it recedes. Switching off clears the stain when time runs. Hard floor uses a separate volume.',
   hardFloor: 'Replace the pool with a hard floor. Pour water to form puddles or let the falls flood it. Switching back to the pool clears the puddles.',
   ...industrial.advice,
   ...webWorld.advice,
@@ -159,6 +165,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   tipSize: 'Change the reading size of tooltip text.',
   ...lifeAdvice,
   ...pond.advice,
+  ...flood.advice,
   ...rippleAdvice,
   ...chainAdvice,
   ...audioAdvice,

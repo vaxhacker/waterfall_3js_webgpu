@@ -128,6 +128,24 @@ fn terraceFinish(p:vec3f,face:vec3f,bump:vec3f,kind:vec2f,fine:f32,blotch:f32,we
   }else if(id==25){
     stone=mix(vec3f(.043,.042,.047),vec3f(.196,.177,.133),grit);
     rough=.59-.32*wet;
+  }else if(id==26){
+    // Raised rims polish first. In the tide band, green salts collect in pits.
+    let gold=g.relic.w*step(.7,kind.y);
+    let age=1.42*g.relic.z+.27*wet*(1.-smoothstep(.06,1.62,p.y))-.21*gold;
+    let oxide=smoothstep(.78,1.29,age+.61*grit)*smoothstep(0.,.18,g.relic.z);
+    let brass=mix(vec3f(.45,.179,.049),vec3f(.95,.596,.161),gold);
+    stone=mix(brass,vec3f(.023,.252,.183)*(.69+.88*grit),oxide);
+    rough=.32-.14*gold+.31*oxide-.056*wet;
+    n=normalize(mix(face,bump,.067+.18*oxide));
+    metal=.88-.61*oxide;
+  }else if(id==27){
+    let amber=kind.y>.7;
+    stone=select(vec3f(.008,.205,.223),vec3f(.64,.142,.013),amber);
+    glow=select(g.relic.x*vec3f(.019,2.13,1.77),g.relic.y*vec3f(4.9,1.13,.109),amber);
+    let facet=abs(dot(face,normalize(g.eye.xyz-p)));
+    glow*=(.69+.44*grit)*(.49+.51*facet);
+    rough=.147;
+    n=face;
   }
   let tide=wet*wear*(1.-smoothstep(.06,.8+.69*blotch,p.y));
   stone=mix(stone,stone*vec3f(.43,.68,.53),tide);

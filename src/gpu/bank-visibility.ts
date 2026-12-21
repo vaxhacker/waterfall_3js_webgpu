@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
-import { linearProjection } from './scan-visibility'
+import { linearProjection, mirrorExtent } from './scan-visibility'
 
 // Consecutive triangles in a rock are usually close. Keep their original
 // order, normals and vertex IDs, even with a wireframe or a depth fill.
@@ -67,6 +67,7 @@ export class BankView {
   private readonly hidden: number[] = []
   private readonly near: number[] = []
   depthGaps: number[] | undefined
+  private shift = 0
   private source?: Float32Array
   constructor(private readonly mirror: boolean) {}
 
@@ -77,7 +78,9 @@ export class BankView {
     }
     const { box, frustum, hidden, mirror, near } = this
     const depth = foreground ? near : hidden
-    if (this.source === bounds && this.depthGaps === depth && this.vp.equals(vp)) return hidden
+    const shift = mirror ? mirrorExtent(s) : 0
+    if (this.shift === shift && this.source === bounds && this.depthGaps === depth && this.vp.equals(vp)) return hidden
+    this.shift = shift
     this.depthGaps = depth
     this.source = bounds
     frustum.setFromProjectionMatrix(this.vp.copy(vp), WebGPUCoordinateSystem)
@@ -91,9 +94,9 @@ export class BankView {
         box.min.fromArray(bounds, k)
         box.max.fromArray(bounds, k + 3)
         if (mirror) {
-          if (box.max.y < 0) continue // rockFS discards submerged fragments
-          box.min.y = -bounds[k + 4]!
-          box.max.y = -bounds[k + 1]!
+          if (box.max.y < -0.5 * shift) continue // submerged for the entire cycle
+          box.min.y = -bounds[k + 4]! - shift
+          box.max.y = -bounds[k + 1]! + shift
         }
         if (!frustum.intersectsBox(box)) continue
         // Clip W grows into the scene. Prime blocks whose centers are on

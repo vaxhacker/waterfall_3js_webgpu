@@ -33,7 +33,7 @@ fn plungeFroth(p:vec3f,pixel:f32)->vec3f{
   let tangent=g.impactAxis.xy;
   let axis=vec2f(-tangent.y,tangent.x);
   let along=dot(p.xz,tangent);
-  let travel=dot(p.xz,axis)-.76*p.y;
+  let travel=dot(p.xz,axis)-.76*(p.y-poolStage());
   let clock=g.cascadePhase.y;
   let size=max(.45,sqrt(g.entrain.z));
   let phase=vec2f(along,travel)/size;

@@ -7,11 +7,13 @@ import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
 import { migrateRoom } from './room-migration'
+import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
+import { readFlood } from './flood-memory'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
@@ -205,6 +207,7 @@ export function validateSettings(input: unknown): Settings {
     saverBypass: defaults.saverBypass,
     hallBypass: defaults.hallBypass,
     filmBypass: defaults.filmBypass,
+    ...palace.defaults,
     ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
   }
   // Both historical looks map to opposite ends of the same continuous finish.
@@ -335,6 +338,7 @@ export function sceneJSON(
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
+      floodMemory: settings.floodEnabled && !settings.hardFloor ? sim.floodMemory.snapshot() : undefined,
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -473,6 +477,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
   const airMotion = readAirMotion(physics.airMotion)
+  const floodMemory = readFlood(physics.floodMemory)
   const dye = readDye(physics.dye)
   const forge = physics.forge == null ? undefined : record(physics.forge)
   const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
@@ -503,6 +508,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   sim.dye.restore(dye)
   sim.airMotion.restore(airMotion)
+  sim.floodMemory.restore(settings.floodEnabled && !settings.hardFloor ? floodMemory : undefined)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)

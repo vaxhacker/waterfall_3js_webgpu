@@ -17,8 +17,8 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { whirlAt, whirlField } from './whirlpool'
-import { poolTide } from './orrery'
-import { displacementLimit, poolDisplacement } from './ripples'
+import { FloodMemory } from './flood-memory'
+import { displacementLimit, poolDisplacement, poolStage } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -334,6 +334,7 @@ export class Simulation {
   }
   readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
+  readonly floodMemory = new FloodMemory()
   readonly transit = new CascadeTransit()
   readonly dye = new DyeFlow()
   riverTravel = 0
@@ -397,6 +398,7 @@ export class Simulation {
     out.forge.phase = this.forge.phase
     out.forge.age = this.forge.age
     out.airMotion.restore(this.airMotion.snapshot())
+    out.floodMemory.copy(this.floodMemory)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
@@ -427,6 +429,7 @@ export class Simulation {
     this.dye.clear()
     this.forge.clear()
     this.airMotion.clear()
+    this.floodMemory.clear()
     this.spheres.restore()
     this.patterns.reset()
     this.rings.fill(0)
@@ -478,7 +481,7 @@ export class Simulation {
         if (
           s.space !== 'Klein bottle' &&
           s.space !== 'Möbius strip' &&
-          (this.terrain?.at(point.x, point.z) ?? 0) > 0
+          (this.terrain?.at(point.x, point.z) ?? 0) > Math.max(0, point.y)
         )
           return null
         return point
@@ -760,11 +763,13 @@ export class Simulation {
       }
     } else if (this.roofAge || this.roofShift) this.roofShift = this.roofAge = 0
     floor?.tick(s, this.transit, STEP)
+    const tide = poolStage(s, this.time)
+    this.floodMemory.step(s, tide, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
-      this.skip(new Vector3(x, floor?.level(x, z) ?? 0, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
+      this.skip(new Vector3(x, floor?.level(x, z) ?? tide, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
     }
     const drag = Math.log10(1 + s.viscosity) / s.fluidity
     this.quench.tick(STEP, s)
@@ -786,7 +791,7 @@ export class Simulation {
     if (s.temperature > s.boilingPoint)
       vents(this.ventData, s, this.time, this.terrain, STEP, (x, z, r, v) => {
         const start = this.bodies.length
-        const origin = new Vector3(x, (floor?.level(x, z) ?? 0) + 0.012, z)
+        const origin = new Vector3(x, (floor?.level(x, z) ?? tide) + 0.012, z)
         this.hit(origin, Math.min(3, r * v * 3), r * 1.25)
         for (let i = 0; i < (r * 44 * s.spray) / 100 && v > 0; i++) {
           const a = this.random() * Math.PI * 2
@@ -817,9 +822,8 @@ export class Simulation {
     const first = this.hearth.moving ? -1 : 0
     const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
       this.bodies.length>0||this.hearth.moving,this.shed)
-    // Each tide is shared by every contact in this tick, including spray.
-    const tide = poolTide(s,this.time)
-    const oldTide = poolTide(s,this.time-STEP)
+    // Each stage is shared by every contact in this tick, including spray.
+    const oldTide = poolStage(s, this.time - STEP)
     const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
     for (let i = this.bodies.length - 1; i >= first; i--) {
@@ -857,8 +861,11 @@ export class Simulation {
         const density = solidDensity[kind]
         const water = floor && !before ? floor.sample(p.x, p.z, 1) : Infinity
         const depth = Math.min(water, oldHalf + previous - p.y)
-        const dry = depth > 0 && !before && !wrapped && !b.overBrink && (this.terrain?.at(p.x, p.z) ?? 0) > 0
-        const submerged = dry ? 0 : Math.max(0, Math.min(1, depth / (2 * oldHalf)))
+        // A ledge can be dry at low water and buoyant again at high tide.
+        // Only count the water column above the solid when it is flooded.
+        const ledge = depth > 0 && !before && !wrapped && !b.overBrink ? this.terrain?.at(p.x, p.z) ?? 0 : 0
+        const column = ledge > 0 ? Math.min(depth, previous - ledge) : depth
+        const submerged = Math.max(0, Math.min(1, column / (2 * oldHalf)))
         const sphere = kind !== 'stone' && kind !== 'Crate' && kind !== 'Door' && kind !== 'Oil drum'
         const duck = kind === 'Rubber duck'
         const cap = duck || (floor && !before && sphere)
@@ -999,7 +1006,8 @@ export class Simulation {
         river?.height ??
         floor?.level(p.x, p.z) ??
         (funnel ?? 0) + (p.y <= half + band ? poolDisplacement(s, this.time, p.x, p.z, this.rings, tide) : 0)
-      const water = floor && !river ? floor.sample(p.x, p.z, 1) : Infinity
+      const water = floor && !river ? floor.sample(p.x, p.z, 1)
+        : !river && !b.overBrink && height > 0 ? Math.max(0, surface - height) : Infinity
       if (kind === 'Oil drum' && b.heat && p.y <= surface && water > 0.001) {
         if (s.barrelFlame > 0) this.drumFires.steam(new Vector3(p.x, surface + radius, p.z), b.heat)
         b.heat = 0
@@ -1007,7 +1015,7 @@ export class Simulation {
       if (
         p.y > -s.depth - 0.2 &&
         p.y - half <= surface &&
-        (river || b.overBrink || height <= 0) &&
+        (river || b.overBrink || height <= Math.max(0, surface)) &&
         (water >= 0.0001 || kind === 'drop') &&
         (oldY - oldHalf >= previous || b.age === STEP || (floor && kind === 'drop')) &&
         (b !== stick || (this.hearth.state !== 'Floating' && v.y <= 0))

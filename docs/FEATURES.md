@@ -61,6 +61,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] **[Scenes and tours](CATALOG.md)**. The index lists each scene and the timing and cue count of each tour. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
 - [x] **[Whitewater](../src/gpu/cataract.wgsl)**. Rolled crests, refracted background, grazing reflections, air pockets, shear, downstream breakup, spray at the toe and rafts of foam share the discharge and surface controls. A separate transparent pass preserves the waterline. [View the three angles](../renders/River-to-pool.webp).
+- [x] [Flood memory](reviews/FLOOD-22.md) shares its moving waterline with the solver, contacts and reflections. A live gauge shows how long the exposed stone and crevices stay wet.
+- [x] [The Sunken Meridian and A Wizard’s Palace](reviews/FLOOD-22.md#the-sunken-meridian) add six scenes and 24 controls for architecture, lighting, materials and props.
 - [x] **[Beamz and ALT4R](reviews/LIGHT-21.md)** bring the light rig and stone carving into Apps. Aim a strip by dragging across the waterfall. Pick an altar form and illuminate any of seven engravings.
 - [x] **[SCENE.EXE and JUL1A FRACTER](reviews/LIGHT-21.md#sceneexe)** combine independently switchable effects with material mixing, live previews and 18 programs.
 - [x] **[Five studio windows](reviews/WATER-20.md)**. Liquid Love blends materials. Walker House shapes viscous threads. Chroma Flow traces dye. GR1PH4ND moves the camera. Growroom changes the plants along the bank.

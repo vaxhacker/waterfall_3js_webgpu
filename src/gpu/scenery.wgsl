@@ -8,7 +8,7 @@ fn distantTerrain(dir:vec3f,background:vec3f,pixel:vec2f)->DistantSample {
   if(style<.5 || dir.y>.87){return DistantSample(background,1.,gate);}
   let h=max(.001,length(dir.xz));
   let ground=dir.xz/h;
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let rot=vec2f(cos(g.ridge.y),sin(g.ridge.y));
   let turn=mat2x2f(rot,vec2f(-rot.y,rot.x));
   let sun=normalize(g.sun.xz+vec2f(.0001));

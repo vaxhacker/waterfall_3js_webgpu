@@ -545,7 +545,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>451–459</strong> · The Irwell Runs Red to Slow Water Radio</summary>
+<summary><strong>451–465</strong> · The Irwell Runs Red to Winter Orrery</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First variation and scene note |
 | --- | --- | --- | --- |
@@ -558,6 +558,12 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) | Fan out + Clear crest | **1 Fan out** · ↓ Filter sweep, ↑ Note length | **Rush of coral** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
 | 458 · [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq) | Shoot the gap + Open crown | **1 Shoot the gap** · ↑ Tidal swell, ↓ Wave period | **Opal current** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
 | 459 · [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac) | Squall + Mist bank | **1 Squall** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **Late broadcast** · Open the lip and swell the falling sheet. Split the sheet into fluttering strands. |
+| 460 · [The Ibis Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cpmk9q) | Heavy arc + Carve channels | **1 Heavy arc** · ↑ Tidal swell, ↓ Wave period | **The bronze birds** · Throw a heavier sheet out from the lip. Lean the branches into a gust. |
+| 461 · [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | Sluice gate + Thread the gaps | **2 Thread the gaps** · ↓ Grain length, ↑ Grain scatter | **Reading the water** · Force a broad wave across the landing. Leave fine strings across the open gaps. |
+| 462 · [The Bronze Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1j2p5bf) | Draw wire + Broken ledge | **1 Draw wire** · ↓ Tidal swell, ↑ Wave period | **Ring of hours** · Gather the strands into a thick rope. Draw longer streaks behind the spray. |
+| 463 · [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) | Light the palace + Ride the eddy | **1 Light the palace** · ↑ Vowel color, ↓ Drift period | **At the gate** · Light the windows and brighten the limestone. Turn the clasp right and widen the drift. |
+| 464 · [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) | Ride the eddy + Moonstone | **1 Ride the eddy** · ↑ Bell spread, ↑ Swing | **The bell tips** · Warm the dye and light the moonstone. Turn the clasp right and widen the drift. |
+| 465 · [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) | Blue ice + Snow drift | **1 Blue ice** · ↑ Vowel color, ↓ Drift period | **First frost** · Cut bright veins into the ice. Light the windows and brighten the limestone. |
 
 </details>
 
@@ -567,9 +573,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 459 scenes have 3,672 macro slots linking to 1,050 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 19,831 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
-- The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 176,256 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
-- The [variation checks](../../tests/macro-variations.mjs) compare all 3,672 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
+- 465 scenes have 3,720 macro slots linking to 1,061 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check all 128 controller positions on each of the 20,083 links. Every stock dial produces 128 distinct sets of visual control values. These are settings checks. A small change may be subtle in the picture.
+- The [bank checks](../../tests/macro-audit.mjs) cover all 16 single stops, 112 two-macro combinations and 256 simultaneous extremes per scene. That gives 178,560 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and a saved 1.2.0 bank.
+- The [variation checks](../../tests/macro-variations.mjs) compare all 3,720 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each dial has seven distinct moves away from centre and one position at 50%.
 
 Sound checks cover routing and control values. They do not measure mix loudness or replace listening to a performance.

@@ -47,6 +47,11 @@ export function settingTags(s: Settings) {
   }
   if (s.region === 'Pyramids') add('egypt', 'desert')
   if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
+  if (s.relicGate || s.relicBays) add('temple', 'flooded city', 'architecture')
+  if (s.relicIbis) add('ibis', 'stone birds')
+  if (s.relicSteps) add('flood stair')
+  if (s.relicGauge) add('flood gauge', 'water level')
+  if (s.relicDial) add('bronze dial', 'compass')
   if (industrialBeds.some((b) => b === s.bed)) add('industrial', 'industrial surfaces', 'mill')
   if (s.vrTemple || s.vrMill || s.vrShapes || s.vrShips || s.vrTowers)
     add('VRML', 'VRML97', 'workstation', '1990s')
@@ -147,6 +152,7 @@ export function settingTags(s: Settings) {
   if (fish || s.jellies || s.rays) add('marine life', 'ocean life', 'underwater', 'reef', 'aquarium')
   if (fish) add('fish', 'school')
   if (!s.hardFloor) {
+    if (s.floodEnabled) add('flood memory', 'wet banks', 'high water')
     if (s.lilyPads || s.lilyBlooms || s.frogs || s.pondScum || s.duckweed) add('pond life')
     if (s.lilyPads) add('lily pads', 'lilypads', 'lilypad')
     if (s.lilyBlooms) add('water lilies', 'water lily', 'lilies', 'flowers')

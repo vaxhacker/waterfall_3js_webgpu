@@ -1,4 +1,5 @@
 import { poolTide } from './orrery'
+import { floodLevel, floodLimit } from './flood-memory'
 import type { Settings } from './settings'
 
 export const rippleDefaults = {
@@ -65,8 +66,14 @@ function smooth(a: number, b: number, x: number) {
 
 // Bound the search band for ray tests and airborne spray. Beyond it no
 // crest can reach the body, so large pours need few trigonometric samples.
+/** Mean pool surface shared by weather, projectiles and point sampling.
+ * The volume solver owns hard-floor levels, including its dry cells. */
+export function poolStage(s: Settings, time: number) {
+  return poolTide(s, time) + floodLevel(s, time)
+}
+
 export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
-  const tide = s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0
+  const tide = (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0) + floodLimit(s)
   if (!s.ripple) return tide
   let wakes = 0
   for (let j = 0; j < rings.length; j += 4) {
@@ -81,7 +88,7 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
 // The four long waves in common.wgsl and eight travelling rings in
 // pool.wgsl are available at each physics tick, even without a GPU.
 // The finer capillary grid remains on the device.
-export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolTide(s,t)) {
+export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolStage(s, t)) {
   if (!s.ripple) return tide
   function swell(dx: number, dz: number, k: number, rate: number) {
     const modulation = (x * dz + z * dx) * 1.8 + t * 0.72

@@ -179,7 +179,7 @@ fn foundryClouds(dir:vec3f,rough:f32,color:vec3f)->vec3f {
   if(g.skyPort.x>0.){
     let far=skyTint()*.43+lightColor()*.163;
     let veil=mix(result,far*cloud.y,.76*cloud.x);
-    let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+    let eye=scenePoint(g.eye.xyz);
     return mix(skyClouds(eye,dir,150.,veil),result,smoothstep(.19,.42,rough));
   }
   let sun=pow(sat(dot(dir,g.sun.xyz)),4.);
@@ -451,10 +451,10 @@ fn foundryFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)-
   let air=.015+.19*cityColor(g.cityAir.y);
   glow=mix(glow,air*.83,fog);
   if(g.skyPort.x>0.&&p.z< -12.){
-    let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+    let eye=scenePoint(g.eye.xyz);
     glow=skyClouds(eye,-v,distance(eye,p),glow);
   }else if(g.cityCloud.x>0.&&p.z< -8.){
-    let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+    let eye=scenePoint(g.eye.xyz);
     let cloud=cityCloudBank(normalize(p-eye));
     let alpha=cloud.x*smoothstep(8.,27.,-p.z);
     glow=mix(glow,(skyTint()*.54+.13*lightColor())*cloud.y,alpha);
@@ -474,7 +474,7 @@ struct DrumPatch {
 fn drumPatch(id:u32,mouth:vec3f,scale:f32,burn:f32,seed:f32)->DrumPatch{
   let uv=array<vec2f,6>(vec2f(-1.,0.),vec2f(1.,0.),vec2f(1.,1.),
     vec2f(-1.,0.),vec2f(1.,1.),vec2f(-1.,1.))[id];
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let right=normalize(cross(vec3f(0.,1.,0.),eye-mouth)+vec3f(.00001,0.,0.));
   let height=max(.04,g.cityHeat.z*burn);
   let y=uv.y*(height*2.36+scale*.13)-scale*.13;
@@ -599,9 +599,9 @@ fn drainSplash(s:f32,t:f32,side:f32,z:f32)->Jet{
   return gradeSample(outfallColor(v),select(Z_SHEET,Z_SPRAY,splash),v.p.y,1.,speed,v.pos.xy);
 }
 fn outfallColor(v:Jet)->vec4f{
-  if(g.cityDrain.w<=0.||(g.detail.z>0.&&v.p.y<0.)){discard;}
+  if(g.cityDrain.w<=0.||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
   if(g.skyPort.x>0.&&v.st.x>1.){return portJetColor(v);}
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-v.p);
   if(g.cityBuild.w>0.){
     let pigment=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);

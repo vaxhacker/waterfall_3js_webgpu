@@ -22,6 +22,7 @@ for (const [path, fields] of Object.entries(settingLocations)) {
 // Some sections have no direct fields, or need a prerequisite or an
 // explanation of which signal they affect more than a list of controls.
 const groupNotes: Record<string, string> = {
+  'A Wizard’s Palace': 'Build a palace over the falls or float a wizard’s hat in any open pool. Each can be switched off independently.',
   'Scene recipe': 'See the settings changed from defaults, with their saved values before animation.',
   'Waterfall designer': 'Choose a shape, reverse the flow or adjust the width and twist of the falling sheet.',
   'Dye & flow prints': 'Follow three pigments through the river, over the lip and into the pool. Hold a print for Photo or send the ramp to Color.',
@@ -33,6 +34,7 @@ const groupNotes: Record<string, string> = {
   'Rock skipping': 'Choose a stone and a throw pattern. Use English to curve the throw sideways.',
   'Suspended spheres': 'Place floating lenses above the river, lip or pool. Hit one with a splash or a thrown object.',
   'Particles & fog': 'Add fireflies, pollen, embers, ash, glitter or mist.',
+  'Flood memory': 'Raise the waterline and watch the newly exposed bank dry. Sheltered pockets retain water longer.',
   'Pond life': 'Float lily pads, flowers, duckweed, pond scum and frogs in the pool.',
   'Wet patterns': 'Grow reaction–diffusion patterns on wet stone and connect them to music.',
   'Campfire & steam': 'Build a fire and adjust how it responds to wind, water and fuel.',
@@ -49,6 +51,7 @@ const groupNotes: Record<string, string> = {
   'Glitch & bash': 'Distort the displayed image with tears, blocks and color shifts.',
 }
 const detailNotes: Record<string, string> = {
+  'Floating hat': 'Set the brim diameter, cloth and clasp. Position the hat over water to see its reflection and wake.',
   'Pond placement': 'Move and spread the clusters. A different seed changes the leaf shapes, frog markings and jump times.',
   'Leaves & water beads': 'Raise Lily pads to see the blades. Move close to see individual droplets along the veins.',
   'Lily flowers': 'Raise Water lilies to add blooms. Lower Petal opening for buds or Petal blush for ivory petals.',

@@ -13,7 +13,9 @@ import { poolSite } from './pool-site'
 import { poolAxis, resortTerrain } from '../sim/resort'
 import { machineTerrain, machineExcavated } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
+import { palaceTerrain } from '../sim/palace'
 import { terraceTerrain } from '../sim/terraces'
+import { relicTerrain } from '../sim/relics'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
 import type { Settings } from '../sim/settings'
@@ -45,7 +47,9 @@ export const fieldKey = (s: Settings) =>
     s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : '',
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
+    s.palaceHeight ? palaceTerrain.map(key => s[key]).join(',') : '',
     ...terraceTerrain.map((key) => s[key]),
+    ...relicTerrain.map((key) => s[key]),
     ...waterfrontTerrain.map((key) => s[key]),
     s.stackHeight,
     s.monumentHeight,

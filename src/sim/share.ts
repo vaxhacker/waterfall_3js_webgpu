@@ -139,7 +139,7 @@ export async function shareURL(json: string, base: string) {
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
-  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase]
+  const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -159,7 +159,7 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 17) throw invalid()
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 18) throw invalid()
   const [
     name,
     patch,
@@ -178,6 +178,7 @@ export async function readShare(hash: string) {
     dye,
     floor,
     dripPhase,
+    floodMemory,
   ] = raw
   if (
     checker != null &&
@@ -201,6 +202,7 @@ export async function readShare(hash: string) {
       speed: settings.timeScale,
       sphereImpacts,
       dripPhase,
+      floodMemory,
       time,
       signalTime,
       riverTravel,

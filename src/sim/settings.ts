@@ -12,6 +12,7 @@ import { nozzle } from './nozzle'
 import { cascadeDefaults, cascadeControls } from './cascade'
 import { reliefs } from './reliefs'
 import { terraces } from './terraces'
+import { relics } from './relics'
 import { orrery, orreryDefaults } from './orrery'
 import { planetarium } from './planetarium'
 import { foundry } from './foundry'
@@ -22,6 +23,7 @@ import { machines } from './machines'
 import { suns } from './suns'
 import { printmaking } from './printmaking'
 import { mask } from './mask'
+import { palace } from './palace'
 import { desktopGlass } from './desktops'
 import { drawing, drawingLooks } from './drawing'
 import { neon } from './neon'
@@ -64,6 +66,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
+import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
@@ -317,6 +320,7 @@ export const motionDefaults = {
   ...sceneryDefaults,
   ...whirlDefaults,
   ...terraces.defaults,
+  ...relics.defaults,
   ...reliefs.defaults,
   ...planetarium.defaults,
   ...orreryDefaults,
@@ -328,6 +332,7 @@ export const motionDefaults = {
   ...suns.defaults,
   ...printmaking.defaults,
   ...mask.defaults,
+  ...palace.defaults,
   ...drawing.defaults,
   ...neon.defaults,
   ...syrup.defaults,
@@ -342,6 +347,7 @@ export const motionDefaults = {
   ...idle.defaults,
   ...growth.defaults,
   ...pond.defaults,
+  ...floodDefaults,
   ...wetPatterns.defaults,
   ...sceneMasters.defaults,
   effectChains: emptyChains,
@@ -756,6 +762,7 @@ export const controls = {
   ...sceneryControls,
   ...whirlControls,
   ...terraces.controls,
+  ...relics.controls,
   ...reliefs.controls,
   ...planetarium.controls,
   ...orrery.controls,
@@ -767,6 +774,7 @@ export const controls = {
   ...suns.controls,
   ...printmaking.controls,
   ...mask.controls,
+  ...palace.controls,
   ...drawing.controls,
   ...neon.controls,
   ...syrup.controls,
@@ -780,6 +788,7 @@ export const controls = {
   ...idle.controls,
   ...growth.controls,
   ...pond.controls,
+  ...flood.controls,
   ...wetPatterns.controls,
   ...sceneMasters.controls,
   ...whitewater.controls,
@@ -1237,6 +1246,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
+    floodEnabled: boolean
     pourLocked: boolean
     autoSkip: boolean
     skipPattern: (typeof skipPatterns)[number]

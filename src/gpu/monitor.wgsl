@@ -128,7 +128,7 @@ fn crtImage(v:MonitorVertex,px:f32)->vec3f{
 @fragment fn monitorFS(v:MonitorVertex)->ZonePixel{
  let kind=v.kind.x;
  let size=max(length(dpdx(v.local.xy)),length(dpdy(v.local.xy)))*g.sampling.x;
- let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
+ let view=normalize(scenePoint(g.eye.xyz)-v.p);
  let n=normalize(v.n);
  let face=kind==2.;
  let shell=mix(vec3f(.028,.036,.042),vec3f(.66,.612,.506),g.crtStand.z);
@@ -154,6 +154,6 @@ fn crtImage(v:MonitorVertex,px:f32)->vec3f{
    let d=length((v.local.xy-vec2f(0.,.44))*vec2f(.7,1.));
    lit+=receiverInk(v.kind.y)*g.crtVideo.z*.018*(1.-smoothstep(.24,.51,d))*sat(v.local.z*3.);
  }
- if(g.detail.z>0.&&v.p.y<0.){discard;}
+ if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
  return gradeSample(vec4f(atmospheric(v.p,lit),104.),Z_PROPS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

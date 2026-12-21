@@ -268,7 +268,7 @@ fn shardAxis(i:f32)->vec3f {
   return Prism(clip(p),p,q,vec2f(radius*u,radius*(1.-u)),i);
 }
 @fragment fn shardFS(v:Prism)->ZonePixel {
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-v.world);
   let norm=cross(dpdx(v.world),dpdy(v.world));
   let face=norm*inverseSqrt(max(1e-17,dot(norm,norm)));
@@ -323,7 +323,7 @@ struct Aura {
   let i=f32(index);
   let orb=shardOrbit(i);
   let axis=shardAxis(i);
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let normal=normalize(eye-orb.xyz);
   let right=normalize(cross(axis,normal)+vec3f(.00001,0.,0.));
   let uv=array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),

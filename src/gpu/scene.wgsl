@@ -370,11 +370,44 @@ fn waterField(p:vec2f)->vec4f {
   let b=mix(wetSample(id+n),wetSample(id+n+1),f.x);
   return mix(a,b,f.y);
 }
+// Each slot packs two consecutive heights, with an exposed stone and
+// a sheltered pore at each height. Interpolate before shading so a slow
+// drawdown never exposes the 6 cm sample grid as horizontal steps.
+fn floodBand(i:u32)->vec2f{
+  let bands=g.highWater[i>>1u];
+  return select(bands.xy,bands.zw,(i&1u)!=0u);
+}
+
+fn retainedWater(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->vec3f{
+  if(p.y<poolStage()-.08||p.y>2.07){return vec3f(0.);}
+  let edge=.5*g.pool.x-max(abs(p.x),abs(p.z-g.pool.y));
+  if(edge<=0.){return vec3f(0.);}
+  // Capillary fringe follows the same pits as the rock material. The
+  // narrow detail fades with distance to keep a steady edge in motion.
+  let detail=1.-smoothstep(.011,.094,pixel);
+  let wick=.012+.11*broad+.077*(fine-.5)*detail;
+  let h=clamp((p.y-wick+.24)/.06,0.,35.);
+  let i=min(u32(h),34u);
+  let levels=mix(floodBand(i),floodBand(i+1u),h-f32(i));
+  let shelter=smoothstep(.33,.76,.71*broad+.29*mix(.5,fine,detail));
+  let ledge=smoothstep(.32,.81,face.y);
+  let wet=mix(levels.x,levels.y,sat(shelter+.37*ledge));
+  let mask=smoothstep(0.,.36,edge)*smoothstep(-.08,.06,p.y-poolStage())*
+    (1.-smoothstep(1.87,2.04,p.y-wick));
+  return mask*vec3f(wet*g.flood.y,shelter*levels.y*g.flood.z,
+    ledge*shelter*levels.y*g.flood.y);
+}
+
+fn floodStain(base:vec3f,memory:vec3f)->vec3f{
+  return base*mix(vec3f(1.),vec3f(.31,.83,.28),memory.y);
+}
+
 // A fresh film fills the pits just above a wave crest. Spray reaches
 // farther up the face and drains back slowly with the solver's wetness.
 fn shoreFilm(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->f32 {
   let amount=g.fx.x*openWater();
-  if(amount<=0.||p.y<-.56||p.y>1.1||g.scene.z>=2.||g.pattern.x!=0.){return 0.;}
+  let bank=p.y-poolStage();
+  if(amount<=0.||bank<-.56||bank>1.1||g.scene.z>=2.||g.pattern.x!=0.){return 0.;}
   let edge=g.pool.x*.5-max(abs(p.x),abs(p.z-g.pool.y));
   if(edge<=0.){return 0.;}
   // Reach one cell out from the solid side to sample the reflected wave.
@@ -391,7 +424,7 @@ fn shoreFilm(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->f32 {
   let fade=.036+.62*min(pixel,.13);
   let height=p.y-level;
   let film=(1.-smoothstep(wick-fade,wick+fade,height))*smoothstep(-.42,-.035,height);
-  return amount*film*smoothstep(0.,.26,edge)*(1.-smoothstep(.62,1.1,p.y));
+  return amount*film*smoothstep(0.,.26,edge)*(1.-smoothstep(.62,1.1,bank));
 }
 // Darken the stone beneath the crown and the attached part of the
 // redirected jet. Test distance in 3-D so a detached thread doesn't
@@ -502,16 +535,16 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let dt=dpdy(v.local.xy);
   let across=dpdy(p)*ds.x-dpdx(p)*dt.x;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
-  if(g.detail.z>0. && p.y<0.){discard;}
+  if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
   let glacier=kind==0 && glacialBed();
-  let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.10;
+  let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
   let atStation=!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
   let finish=i32(round(v.kind.y));
   let fixture=atStation;
-  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),fixture||(kind>=20&&kind<=23)||(kind==10&&g.hemp.x>0.));
+  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),fixture||(kind>=20&&kind<=23)||(kind==10&&g.hemp.x>0.));
   let view=normalize(eye-p);
   let plant=kind==1 || kind==2 || kind==3 || kind>=7;
   let ribbon=kind>=8&&kind<=11&&(g.style.x==3.||g.style.x==4.);
@@ -716,7 +749,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       color=vec3f(dot(color,vec3f(.4,.55,.24))+.03)*(1.+g.celestial.z*(smoothstep(.055,.09,d)-.5)*.41);
     }
     if(g.style.w==10.){color=mix(color,vec3f(.61,.5,.37),g.celestial.w*smoothstep(.26,.75,blotch));}
-    if(p.y<0. && kind>=0){
+    if(p.y<poolStage() && kind>=0){
       let flow=p.xz*3.+g.eye.w*0.39;
       let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*0.6)-1.);
       color*=1.+g.river.y*2.6*exp(-caustic*30.);
@@ -737,7 +770,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     n=frost.normal;
     rough=frost.rough;
     snow=frost.snow;
-    if(p.y<0.){
+    if(p.y<poolStage()){
       let flow=p.xz*3.+g.eye.w*.39;
       let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*.6)-1.);
       color*=1.+g.river.y*2.6*exp(-caustic*30.);
@@ -827,6 +860,13 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant){
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    if(g.flood.w>0.&&(kind==0||kind==4)){
+      let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
+      color=floodStain(color,memory);
+      film=max(film,memory.x);
+      wet=max(wet,memory.x);
+      rough=mix(rough,.12,memory.z);
+    }
     color*=1.-.31*film;
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14,rough*.56),film);
@@ -1053,22 +1093,30 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   if(finish<114){return hallMaterial(p,n,view,finish,px);}
   if(finish<120){return resortMaterial(p,n,view,finish,px);}
   if(finish<220){return machineFinish(v.local,p,n,view,finish,wet,px);}
+  if(finish>=240){return palaceFinish(p,n,view,finish,wet,px);}
   return maskFinish(v.local,n,v.kind.y,wet,px);
 }
 @fragment fn builtFS(v:Varyings)->ZonePixel {
   let p=v.world;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
-  if(g.detail.z>0. && p.y<0.){discard;}
+  if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let finish=i32(round(v.kind.y));
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
   let uv=vec2f(p.x+p.z*.72,p.y+p.z*.58-p.x*.16);
-  let blotch=fbm(uv*1.6+fbm(uv*12.)*.42);
+  let grain=fbm(uv*12.);
+  let blotch=fbm(uv*1.6+grain*.42);
   let splatter=waterField(p.xz).w;
   var wet=g.fx.x*max(max(select(0.,g.storm.y*.83,g.storm.x>0. && g.storm.x<5.),splatter),(1.-smoothstep(.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*.8+.3));
-  if(finish>=220){wet=max(wet,maskFilm(v.local,blotch,footprint));}
+  if(finish>=220 && finish<240){wet=max(wet,maskFilm(v.local,blotch,footprint));}
   var surface=builtMaterial(v,normalize(v.normal),view,finish,wet,footprint);
+  if(g.flood.w>0.){
+    let memory=retainedWater(p,normalize(v.normal),blotch,grain,footprint)*(1.-surface.metalness);
+    surface.base=floodStain(surface.base,memory)*(1.-.31*memory.x);
+    wet=max(wet,memory.x);
+    surface.rough=mix(surface.rough,.16,sat(.72*memory.x+memory.z));
+  }
   // Same fixed masonry and timber as branchSupport() in branch-field.ts.
   let support=finish==10||finish==14||finish==32||finish==100||finish==101||finish==155||finish==220;
   if(g.lichens.w>0. && support){
@@ -1115,6 +1163,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   if(finish>=114){tag=93.;}
   if(finish>=120){tag=select(91.,92.,finish>=140);}
   if(finish>=220){tag=94.;}
+  if(finish>=240){tag=111.;}
   return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.stoneGrade)),tag),
     Z_STONE,p.y,wet,0.,v.pos.xy);
 }
@@ -1218,7 +1267,7 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   let bump=vec3f(tangent.xy*g.finishDetail.x*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
   var n=surfaceNormal(p,v.uv,normalize(v.n),bump);
   let threshold=select(.41,coreOpacity(),id>=7&&g.sampling.z>0.&&g.detail.z==0.);
-  if(tex.a<threshold||(g.detail.z>0. && p.y<0.)){discard;}
+  if(tex.a<threshold||(g.detail.z>0. && p.y<poolStage())){discard;}
   let view=normalize(g.eye.xyz-p);
   let plant=id>=7;
   let glacier=!plant && glacialBed();
@@ -1324,6 +1373,13 @@ fn surfaceNormal(p:vec3f,uv:vec2f,n:vec3f,tangent:vec3f)->vec3f{
   if(!plant){
     let face=normalize(v.n);
     film=shoreFilm(p,face,broad,fine,footprint)*(1.-snow);
+    if(g.flood.w>0.){
+      let memory=retainedWater(p,face,broad,fine,footprint)*(1.-snow)*(1.-millMetal);
+      albedo=floodStain(albedo,memory);
+      film=max(film,memory.x);
+      wet=max(wet,memory.x);
+      rough=mix(rough,.12,memory.z);
+    }
     albedo*=1.-.31*film;
     n=normalize(mix(n,face,.32*film));
     rough=mix(rough,max(.14+.13*smoothstep(.004,.054,footprint),rough*.56),film);
@@ -1486,7 +1542,7 @@ fn birdTurn(angle:f32)->mat2x2f {
   let id=u32(v.pigment.x);
   let layer=v.pigment.y;
   let seed=v.pigment.z;
-  let eye=vec3f(g.eye.x,g.eye.y*(1.-2.*g.detail.z),g.eye.z);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-v.world);
   var n=normalize(v.normal);
   // The same cambered surface carries the underside and top of each vane.

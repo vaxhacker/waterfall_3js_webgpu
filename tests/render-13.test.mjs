@@ -41,6 +41,24 @@ test('only wholly fixed stone can leave a camera draw or enter the stable sun ma
   assert.deepEqual(m.fixedBanks(restricted), [384, 2 * n])
 })
 
+test('a still mirror camera keeps blocks revealed by changing the flood or tide', () => {
+  const s = { ...m.preset(0), space: 'Gorge', pattern: 'None', look: 'Photorealistic',
+    hardFloor: false, orreryEnabled: false, floodEnabled: false }
+  const vp = new Matrix4()
+  const mirror = new m.BankView(true)
+  const n = 384 * 24
+  const bounds = new Float32Array(6 * 24)
+  for (let k = 0; k < bounds.length; k += 6) bounds.set([-.1, 1.4, .4, .1, 1.5, .6], k)
+  assert.deepEqual(mirror.project(bounds, s, vp), [0, n])
+  const raised = { ...s, floodEnabled: true, floodBase: .65, floodPulse: 0 }
+  assert.deepEqual(mirror.project(bounds, raised, vp), [])
+  assert.deepEqual(mirror.project(bounds, { ...raised, hardFloor: true }, vp), [0, n])
+  for (let k = 0; k < bounds.length; k += 6) bounds.set([-.1, -.12, .4, .1, -.07, .6], k)
+  const tide = { ...s, orreryEnabled: true, orreryTide: .3 }
+  assert.deepEqual(mirror.project(bounds, tide, vp), [])
+  assert.deepEqual(mirror.project(bounds, s, vp), [0, n])
+})
+
 test('every skipped triangle on a moving camera and its reflection lies beyond a clip plane', () => {
   const s = m.preset(0)
   const { vertices, architecture, terrain } = m.landscapes.read(s)

@@ -147,7 +147,7 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
 }
 
 @fragment fn archiveFS(v:ArchiveVertex)->ZonePixel{
- let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
+ let view=normalize(scenePoint(g.eye.xyz)-v.p);
  let head=normalize(v.n);
  let plane=cross(dpdx(v.p),dpdy(v.p));
  let flat=plane*inverseSqrt(max(1e-14,dot(plane,plane)));
@@ -238,7 +238,7 @@ fn millSurface(ink:f32,group:f32,p:vec3f,original:vec3f,px:f32)->vec3f{
    let spill=.43*sat(-n.y)*exp(-2.1*length(v.local.xz));
    lit=(lit+hue*spill*g.webInk.y)*(1.-.46*smoothstep(14.,23.,distance));
  }
- if(g.detail.z>0.&&v.p.y<0.){discard;}
+ if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
  return gradeSample(vec4f(atmospheric(v.p,lit),v.kind.y),
    select(Z_STONE,Z_PROPS,v.kind.y==98.||v.kind.y==100.),v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }

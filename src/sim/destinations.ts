@@ -4,7 +4,9 @@ import { hallTerrain } from './liminal'
 import { resortTerrain } from './resort'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
+import { palaceTerrain } from './palace'
 import { terraceTerrain } from './terraces'
+import { relicTerrain } from './relics'
 import { waterfrontTerrain } from './waterfront'
 import type { Parameter } from './settings'
 
@@ -15,7 +17,9 @@ const terrain = new Set<Parameter>([
   ...resortTerrain,
   ...machineTerrain,
   ...maskTerrain,
+  ...palaceTerrain,
   ...terraceTerrain,
+  ...relicTerrain,
   ...waterfrontTerrain,
   'terrainSeed',
   'basin',

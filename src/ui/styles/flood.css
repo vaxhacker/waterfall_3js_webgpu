@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  color: var(--ui-ink, inherit);
+}
+figure {
+  margin: 0;
+  padding: 7px 9px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  background: #0a202b;
+  color: #b1cdd3;
+  font: 11px/1.4 ui-monospace, monospace;
+}
+figcaption, footer {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+}
+figcaption { justify-content: space-between; }
+figcaption span { margin-right: auto; color: #b1cdd3; }
+figcaption, footer span:nth-child(2), .open { color: #77e6ed; }
+output, footer span:last-child, .pocket { color: #ffd085; }
+footer span:first-child { margin-right: auto; }
+footer span + span::before {
+  content: "";
+  display: inline-block;
+  margin-right: .4em;
+  width: .55em;
+  height: .8em;
+  background: currentColor;
+  vertical-align: -.04em;
+}
+svg { display: block; width: 100%; }
+.grid, .cursor, .cycle { fill: none; stroke: currentColor; }
+.grid { opacity: .24; }
+.cycle { stroke: #77e6ed; stroke-width: 2; }
+.cursor { stroke-dasharray: 3 2; }
+circle { fill: #ffe0a6; }
+.open, .pocket { fill: currentColor; }

@@ -35,6 +35,14 @@ Try the same camera with [maple syrup](https://vaxhacker.github.io/waterfall_3js
 
 [![The light reflected off an amber sheet above a green pool](../renders/Maple.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl)
 
+### Raise the pool and drain it
+
+Open [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
+
+**High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
+
+**Simulation → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
+
 ## World falls
 
 [Niagara](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ocj9xr) · [Victoria Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1eppvb6) · [Multnomah](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qbu8ls) · [Latourell](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xgq1w1)

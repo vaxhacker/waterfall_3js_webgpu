@@ -56,6 +56,8 @@ import { stationControls, stationRoof } from '../sim/station'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
+import { palace } from '../sim/palace'
+import { relics } from '../sim/relics'
 import { textureTerms } from '../sim/texture-programs'
 
 // Share control definitions across tabs, search results and pinned settings.
@@ -134,6 +136,7 @@ export const switches = {
   aa: 'Anti-aliasing · FXAA',
   ao: 'Ambient occlusion',
   shadows: 'Sun shadows',
+  floodEnabled: 'Flood memory',
   hardFloor: 'Hard floor',
   pourLocked: 'Continuous pour',
   autoSkip: 'Auto-skip stones',
@@ -219,6 +222,7 @@ const synonyms: Partial<Record<Field, string>> = {
   orbitFold: 'julia fractal burning ship absolute fold',
   orbitTrap: 'julia fractal trap radius light',
 
+  ...Object.fromEntries(Object.keys(relics.defaults).map((key) => [key, 'flooded city sunken meridian ruins archaeology temple'])),
   weather: 'world weather storms preset forecast precipitation rain snow hail blizzard showers',
   rain: 'weather storms rainfall precipitation intensity downpour',
   slant: 'weather storms precipitation drift rain snow',
@@ -282,6 +286,8 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
   signalTower: 'waterfront lighthouse beacon',
+  ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
+    ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),
   tideWheel: 'waterfront waterwheel water wheel mill',
   skiff: 'waterfront boat rowboat dinghy ferry',
   ...Object.fromEntries(
@@ -300,6 +306,7 @@ const synonyms: Partial<Record<Field, string>> = {
   jetTemp: 'pressure freeze evaporation ice water temperature cooling',
   escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
   skinDepth: 'pressure cold spray freezing ice exposed thickness',
+  floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',
   floorRelief: 'hard floor depression puddles',
   floorDrain: 'hard floor drainage flooding runoff drain',
@@ -350,6 +357,10 @@ const startingControls: Partial<Record<Field, string[]>> = {
   orbitPlane: ['mandelbrot'],
   orbitFold: ['burning ship'],
 
+  palaceHeight: ['a wizard’s palace', 'wizard palace', 'palace', 'castle', 'wizard towers'],
+  wizardHat: ['wizard hat', 'wizard’s hat', 'floating hat', 'felt hat'],
+  relicGate: ['flooded city', 'sunken meridian', 'ibis gate', 'archaeology'],
+  relicGauge: ['flood gauges', 'flood gauge', 'waterline ruler'],
   look: ['textures', 'texture', 'material finish', 'drawing style'],
   lensMm: ['lens', 'camera lens', 'focal length'],
   followFocus: ['autofocus', 'auto focus', 'follow waterfall', 'af'],

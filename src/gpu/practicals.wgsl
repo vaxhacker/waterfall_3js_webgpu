@@ -31,12 +31,12 @@ struct TubeVertex{
  return TubeVertex(clip(warp(p)),p,n,vec3f(f32(j),f32(span),size),signX);
 }
 @fragment fn practicalFS(v:TubeVertex)->ZonePixel{
- if(g.detail.z>0.&&v.p.y<0.){discard;}
+ if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
  let j=u32(v.data.x);
  let power=g.lamps[j*3u].w;
  let hue=g.lampWhite[j];
  let n=normalize(v.n);
- let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
+ let view=normalize(scenePoint(g.eye.xyz)-v.p);
  let d=abs(v.local);
  let tips=smoothstep(.68,1.,d);
  let porcelain=vec3f(.31,.29,.25);

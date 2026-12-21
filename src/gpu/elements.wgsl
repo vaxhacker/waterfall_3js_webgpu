@@ -115,7 +115,7 @@ struct FlameSample {
 }
 @fragment fn flameFS(v:FlameBounds)->FlameSample {
   let reflectY=vec3f(1.,1.-2.*g.detail.z,1.);
-  let camera=g.eye.xyz*reflectY;
+  let camera=scenePoint(g.eye.xyz);
   let wp=g.inv*vec4f(v.ndc,.98,1.);
   let rayDir=normalize(wp.xyz/wp.w-g.eye.xyz)*reflectY;
   let o=fireLocal(camera-v.base,v.shape);
@@ -439,7 +439,7 @@ struct FlameSample {
     c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*keep*cos(v.uv.y*25.-abs(d)*14.);
   }
   if(mode<3.5&&g.bowOne.w>0.){
-    let view=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.world);
+    let view=normalize(scenePoint(g.eye.xyz)-v.world);
     c+=spraySpectrum(view,sprayLight(v.world));
   }
   if(abs(mode-4.)<0.5){c*=0.55+pow(sat(1.-r),5.);}

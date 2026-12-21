@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.22 · After the water falls
+
+- Flood memory raises and drains the pool. Watch damp lines fade at different speeds on exposed stone and in the cracks.
+- The Sunken Meridian adds three scenes with an ibis gate, water gauges and a hillside city. Follow the tide up all fourteen marks.
+- A Wizard’s Palace adds three scenes above the falls. Move the observatory, trace the rings and float an embroidered hat on the pond.
+
 ## 1.4.0-preview.21 · Light the fall and bend the picture
 
 - Open Beamz to drag a spotlight across the sheet, adjust the strip behind it or scatter moonlight in mist. Orrery still moves the Sun and Moon.

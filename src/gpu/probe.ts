@@ -56,7 +56,7 @@ export interface Reading extends ProbeRequest {
 export function zoneForTag(id: number): Zone {
   if (id === 109) return 'Spray'
   if ((id >= 11 && id <= 40) || id === 95) return 'Plants'
-  if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102) return 'Stone'
+  if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102 || id === 111) return 'Stone'
   return 'Props'
 }
 const zoneTint = {
@@ -118,6 +118,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
       detail: 'Machine Garden',
       target: 'Stone',
     }
+  if (id === 111) return { label: 'A Wizard’s Palace', detail: `${s.palaceSpan} m gate · ${s.palaceBays} bays`, target: 'Stone' }
+  if (id === 112) return { label: 'Wizard hat', detail: `${s.wizardHat} m brim · ${s.wizardHatHue}° felt` }
   if (id === 94) {
     const teeth = Math.round(s.maskFangs) + (s.maskJaw && s.maskTusks ? 6 : 0)
     const ribs = Math.round(s.maskRibs) * 2

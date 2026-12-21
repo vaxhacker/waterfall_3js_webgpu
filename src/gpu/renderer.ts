@@ -124,7 +124,11 @@ import skycityShader from './skycity.wgsl'
 import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
+import { floodLevel } from '../sim/flood-memory'
 import resortShader from './resort.wgsl'
+import { palaceUniforms } from '../sim/palace'
+import palaceShader from './palace.wgsl'
+import hatShader from './wizard-hat.wgsl'
 import liminalShader from './liminal.wgsl'
 import { machinePresent, machinesUniforms } from '../sim/machines'
 import machinesShader from './machines.wgsl'
@@ -321,7 +325,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + altarShader + scene + shiftShader,
+      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + palaceShader + altarShader + scene + shiftShader,
     ),
     drops = shader(
       'Cascade',
@@ -339,7 +343,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   }
   let pond: GPUShaderModule | undefined
   function pondModule() {
-    pond ??= shader('Pond life', landingShader + foamState + waterline + floatingSurface + pondShader + frogShader)
+    pond ??= shader('Pond life', landingShader + foamState + waterline + floatingSurface + pondShader + frogShader + hatShader)
     return pond
   }
   const surface = shader('Refraction', landingShader + foamState + foamDetail + plungeShader + webLight + silverShader + waterLightShader + dyeShader + waterline + pondFilm + pool),
@@ -1037,7 +1041,7 @@ export class Renderer {
     const built = staged ? this.architecture.start < this.architecture.end :
       s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
       s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
-      s.skiff || s.jetty || machinePresent(s)
+      s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
     if (built) p.warm('built', shaped)
     if (s.hardFloor) p.warm('floor', shaped)
     if (!edit && s.shadows) {
@@ -2227,11 +2231,16 @@ export class Renderer {
         ...flightUniforms(s,fallTime(s)),
         s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
         ...habitat,
+        ...palaceUniforms(s, sim.time + exposureStep, this.terrain),
         ...resortUniforms(s),
+        floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
+        +(s.floodEnabled && !s.hardFloor),
+        ...sim.floodMemory.bands,
         s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
         s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
         Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
         Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
+        s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),

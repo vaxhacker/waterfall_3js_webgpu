@@ -1,3 +1,16 @@
+// Water contact uses the same centre and size as the floating mesh.
+fn hatContact(xz:vec2f,pixel:f32)->vec4f{
+  let d=xz-g.hat.xy;
+  let r=g.hat.z;
+  let lengthD=max(.0001,length(d));
+  let k=lengthD/r;
+  let edge=(k-1.)*r;
+  let fade=1.-smoothstep(.025,.092,pixel);
+  let slope=.058*exp(-abs(edge)*20.)-.021*sin(38.*edge-4.*g.eye.w)*exp(-abs(edge)*3.);
+  let contact=.76*(1.-smoothstep(.6,1.12,k))+.085*exp(-abs(edge)*12.);
+  return vec4f(d/lengthD*slope*fade*sat(g.waves.x*3.),contact,sat(contact*2.));
+}
+
 @group(1) @binding(0) var<storage,read> field:array<vec4f>;
 @group(1) @binding(1) var opaque:texture_2d<f32>;
 @group(1) @binding(2) var depth:texture_depth_2d;
@@ -312,8 +325,8 @@ fn compactReflection(coords:vec2f, surface:vec3f)->vec4f {
   let range=length(surface-g.eye.xyz);
   // Near the horizon bound the intersection to the fragment's footprint.
   // This also prevents a strong wave from putting it behind the camera.
-  let travel=clamp(g.eye.y/max(.02,direction.y),.79*range,1.22*range);
-  let origin=g.eye.xyz*vec3f(1.,-1.,1.)+travel*direction;
+  let travel=clamp((g.eye.y-poolStage())/max(.02,direction.y),.79*range,1.22*range);
+  let origin=mirrorEye()+travel*direction;
   let src=g.vp*vec4f(origin,1.);
   let inc=g.vp*vec4f(direction,0.);
   var lo=0.;
@@ -556,6 +569,12 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.){ring=drainRing(p.xz,pixel);}
   var pads=vec4f(0.);
   if(g.pondLife.x+g.pondLife.y+g.pondLife.z>0.){pads=pondContact(p.xz,pixel);}
+  let hXZ=p.xz-g.hat.xy;
+  let byHat=g.hat.z>0. && dot(hXZ,hXZ)<9.*g.hat.z*g.hat.z;
+  if(byHat){
+    let h=hatContact(p.xz,pixel);
+    pads=vec4f(pads.xy+h.xy,max(pads.zw,h.zw));
+  }
   let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
@@ -603,7 +622,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       color=mix(color,behind,strength);
     }
   }
-  if(g.focusRays.x>0.&&end.y<0.){
+  if(g.focusRays.x>0.&&end.y<poolStage()){
     let uvBed=(end.xz-vec2f(0.,g.pool.y))/g.pool.x+.5;
     let unit=1./f32(textureDimensions(sunMap).x);
     let focus=sampleBeam(uvBed,unit);
@@ -1019,6 +1038,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     sample=pondLayer(sample,p,n,pixel,calm,l,surfaceSpeed,v.pos.xy);
   }
   sample.color=vec4f(sample.color.rgb*(1.-pads.z),sample.color.a);
+  if(byHat && g.hatFelt.y>0.){
+    let d=(p.xz-g.hat.xy)/g.hat.z-vec2f(sin(g.hat.w),cos(g.hat.w))*.54;
+    let spill=.009*g.hatFelt.y*(1.-smoothstep(1.,4.,dot(d,d)))/(.16+dot(d,d));
+    sample.color+=vec4f(vec3f(.145,.92,.87)*spill,0.);
+  }
   return sample;
 }
 
@@ -1093,7 +1117,7 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
 @fragment fn probePoolFS(v:Pool)->@location(0) vec4f {
   if(v.foam.x<0.||(g.checkTone.y>0.&&v.film<.0001)){discard;}
   let n=normalize(v.normal);
-  let view=normalize(g.eye.xyz*vec3f(1.,-1.,1.)-v.world);
+  let view=normalize(mirrorEye()-v.world);
   let mu=sat(dot(view,n));
   let glint=reflect(-view,n);
   let visibility=shadow(v.world);

@@ -162,7 +162,7 @@ fn roofContact(point:vec3f)->f32{
 
 @fragment fn shiftFS(v:ShiftPoint)->ZonePixel{
   let p=v.world;
-  let eye=g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.);
+  let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
   let n=normalize(v.normal);
   let id=u32(v.info.x);

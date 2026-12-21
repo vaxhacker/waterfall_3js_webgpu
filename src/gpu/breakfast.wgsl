@@ -53,9 +53,9 @@ fn turnDish(angle:f32)->mat2x2f{
  return Breakfast(clip(world),world,n,vec3f(part.x,hash(k+5.),select(61.,62.,loose)),point);
 }
 @fragment fn breakfastFS(v:Breakfast)->ZonePixel{
- if(g.detail.z>0. && v.p.y<0.){discard;}
+ if(g.detail.z>0. && v.p.y<poolStage()){discard;}
  let n=normalize(v.n);
- let eye=normalize(g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.)-v.p);
+ let eye=normalize(scenePoint(g.eye.xyz)-v.p);
  let h=g.enamel.x+(v.kind.y-.5)*1.2;
  let coat=.027+.74*terminalInk(h);
  var c=coat;
