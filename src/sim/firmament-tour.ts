@@ -203,8 +203,8 @@ const ceiling = house(
 
 const compass = house(
   'Compass and Straightedge',
-  'Salt desert · Ice halo over three pyramids',
-  'The ring around the sun opens until it rests on the tallest point, then closes. Two bright corners flicker beside it.',
+  'Stone desert · Ice halo over three pyramids',
+  'The ring around the sun opens until it touches the tallest pyramid, then closes. Two false suns beside it flare on every downbeat.',
   'Ambient drift',
   {
     theme: 'Amber',
@@ -455,7 +455,7 @@ const gate = house(
 const arch = house(
   'The Other Half of the Arch',
   'Still lake · A dark world’s bright rim',
-  'Sunlight catches only the upper edge of an unlit planet. The lake draws the rest of the circle.',
+  'Sunlight catches one edge of a dark planet and the lake draws the rest of the circle. One voice calls across the water and another answers.',
   'Ambient drift',
   {
     region: 'Lunar surface',
@@ -674,8 +674,8 @@ const shoots = (scene: ReelScene, leave: SlideOptions, shot: ShotMove, patch?: P
   scene: scene.name, ...leave, shot, ...(patch && { patch }),
 })
 
-// Two of the match cuts line up lights in the sky. Each mark sits 100 metres
-// from where the lens will be at the join, at the height of the light.
+// Most of the match cuts line up something in the sky. Each mark sits 100
+// metres from where the lens will be at the join, at the height of the body.
 type Lens = readonly [x: number, y: number, z: number]
 const toward = (altitude: number, [x, y, z]: Lens) => {
   const a = (altitude * Math.PI) / 180
@@ -699,7 +699,11 @@ const totality = (at: number): Partial<Settings> => {
 
 export const cues: ReelCue[] = [
   // Dawn. Start on the ceiling and only then find how small the fall is.
-  shoots(ceiling, dissolve(6 * bar, 2 * bar), move('View', { tilt: 17, start: 8 }), {
+  // The planet stays where it is while the ground changes under it.
+  shoots(ceiling, match(6 * bar, 2 * bar, {
+    ...lightToLight(toward(39, [-0.2, 6.37, 26.46]), toward(39, [-0.59, 0.12, 14.75])),
+    matchY: 16, matchZoom: 100, matchBlend: 45, matchPause: 45,
+  }), move('View', { tilt: 17, start: 8 }), {
     frameRadius: 30, frameY: 12, framePitch: -28, fov: 58, moonX: 20, moonY: 36,
     audioSynth: 0, audioBrin: 100, audioRing2Pulses: 0, audioRing3Pulses: 0,
   }),
@@ -716,9 +720,10 @@ export const cues: ReelCue[] = [
       audioRing1Pulses: 4, audioRing1Level: 72, audioBells: 52,
     }),
 
-  // The appointment. The same sun, and the moon already under the arch.
+  // The appointment, on one clock through the cut. The same sun, then a dark
+  // cap behind the falls, totality at bar four of the second shot.
   shoots(gate, { mode: 'Iris', hold: 5 * bar, in: bar / 2, out: bar / 2, irisX: 50, irisY: 24, irisEdge: 46 },
-    move('View', { push: 10 }), { ...totality(24), orreryMoonRadius: 6.4, audioChant: 0 }),
+    move('View', { push: 10 }), { ...totality(28.5), orreryMoonRadius: 6.4, audioChant: 0 }),
   shoots(gate, match(5 * bar, bar, { ...lightToLight(toward(14.3, [-0.47, 3.57, 20.79]), toward(28.5, [-0.64, 3.43, 19.1])), matchBlend: 14 }),
     move('View', { tilt: 8, push: 8, finish: 90 }), {
       ...totality(9), orreryMoonRadius: 6.4, orreryHour: 71,
@@ -727,7 +732,10 @@ export const cues: ReelCue[] = [
 
   // Night. The returning edge of the sun becomes the edge of a planet. One
   // voice calls, and only the room answers.
-  shoots(arch, dissolve(5 * bar, bar), move('View', { push: -26, tilt: 2 }), {
+  shoots(arch, match(5 * bar, bar, {
+    ...lightToLight(toward(30, [-0.31, 4.44, 24.7]), toward(30, [-0.59, 0.8, 33.86])),
+    matchY: 8, matchZoom: 100, matchBlend: 55, matchPause: 45,
+  }), move('View', { push: -26, tilt: 2 }), {
     frameRadius: 22, phaseA: 110,
     audioChoir: 0, audioEuclid: 0, audioBrin: 84, audioRoar: 10,
     audioChant: 58, audioChantGroup: 1, audioChantReply: 0,
