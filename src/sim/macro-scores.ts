@@ -535,4 +535,11 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Wheel Strikes Twelve': ['Once around the hub', 1, 3, -5, 4, 2, 7, -6, 8],
   'Each Skip a Lantern': ['Amber to rose', 1, 2, -5, 3, 4, 7, -6, 8],
   'Overtime at the Outfall': ['Both gates open', 2, 1, -6, 4, 3, 5, -7, 8],
+
+  // Colourfast
+  'One Red Stitch': ['Needle and mist', 1, 3, -4, 6, 2, 5, -7, 8],
+  'Endpapers for a Flood': ['Comb the page', 2, 1, 4, -6, 3, 5, -7, 8],
+  'Rinse Until Blue': ['Second wash', 2, 1, -6, 3, 5, 4, -7, 8],
+  'Ribbon Candy, Still Warm': ['Fold and pull', 1, 2, -5, 3, 6, 4, -7, 8],
+  'Halftone Holiday': ['Third pull', 1, 5, 2, -3, 4, 6, -7, 8],
 }

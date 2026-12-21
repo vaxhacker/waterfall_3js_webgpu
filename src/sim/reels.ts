@@ -51,6 +51,7 @@ import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
 import { cues as oneHeatCues, scenes as oneHeat } from './crucible-tour'
 import { broadcastCues, broadcastScenes } from './broadcast-tour'
+import { scenes as dyeworksScenes, cues as dyeworksCues } from './dyeworks-tour'
 
 export interface ReelScene {
   name: string
@@ -126,4 +127,5 @@ export const reels: Reel[] = [
   { name: 'Everything Under the Boat', scenes: everythingUnder, cues: underCues },
   { name: 'A House Without a Roof', scenes: roofScenes, cues: roofCues },
   { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
+  { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
 ]
