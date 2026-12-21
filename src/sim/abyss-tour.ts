@@ -1,6 +1,8 @@
 import { shoot, dissolve, cascade } from './shoot'
 import { synthPresets } from './sequencer'
+import { morphRecipes } from './transition'
 import type { ReelCue } from './reels'
+import type { ShotMove } from './shot'
 
 // One rowing boat, five waters. Every picture asks the same question:
 // what is underneath? The scenes stay in the air and look down through
@@ -605,16 +607,215 @@ export const everythingUnder = [
   ),
 ]
 
-const drop = { diveEnabled: true, diveBubbles: 30, diveMuffle: 70, diveCutoff: 1200 } as const
+// The tour. Forty-four bars of four seconds, one night on the water.
+// Where two pictures share something, it holds still and the world around
+// it changes: the boat, the moon and a lit jellyfish, one jellyfish twice.
+type Spot = readonly [x: number, y: number, z: number]
+const canyon: Spot = [0.6, 0, 4.6]
+const street: Spot = [-0.4, 1.5, 6.6]
+const jetty: Spot = [1.75, 0.1, 5.7]
+// Seen from below, where refraction puts it.
+const moon: Spot = [-2.25, 87, -29]
+const keep = (
+  [matchAX, matchAY, matchAZ]: Spot,
+  [matchBX, matchBY, matchBZ]: Spot,
+  matchX: number,
+  matchY: number,
+  matchZoom = 100,
+) =>
+  ({
+    mode: 'Match',
+    out: 2,
+    in: 2,
+    matchFrom: 4,
+    matchTo: 4,
+    matchAX,
+    matchAY,
+    matchAZ,
+    matchBX,
+    matchBY,
+    matchBZ,
+    matchX,
+    matchY,
+    matchZoom,
+    matchLimit: 45,
+    matchPause: 40,
+    matchBlend: 50,
+  }) as const
+
+const move = (push: number, yaw: number, target: ShotMove['target'] = 'View', strength = 0, tilt = 0): ShotMove => ({
+  target,
+  strength,
+  across: 0,
+  push,
+  yaw,
+  tilt,
+  ease: 100,
+  start: 0,
+  finish: 100,
+})
+// Below the surface the lens looks level and the high notes stay above.
+const sink = { diveEnabled: true, diveEase: 0, diveBubbles: 30, diveMuffle: 80, diveCutoff: 900 } as const
 
 export const underCues: ReelCue[] = [
-  { scene: 'A Boat on Nothing', ...dissolve(24, 4), patch: { ...drop, diveEase: 16, diveHeight: -2.2, frameX: 0.6, frameZ: 4.2 } },
-  { scene: 'High Water on Lamp Street', ...cascade(16, 4) },
-  { scene: 'High Water on Lamp Street', ...dissolve(16, 4), patch: { ...drop, diveEase: 3, diveHeight: -1.4, frameRadius: 9, frameY: 1.2, frameZ: 1, absorption: 0.15, clearWater: 4 } },
-  { scene: 'Too Big to Notice Us', mode: 'Match', hold: 16, out: 1, in: 1, matchFrom: 4, matchTo: 4, matchAX: 0.1, matchAY: 0.2, matchAZ: 5, matchBX: 0, matchBY: 0.1, matchBZ: 5, matchX: 50, matchY: 50, matchBlend: 40 },
-  { scene: 'Too Big to Notice Us', ...dissolve(20, 4), patch: { ...drop, diveEase: 0, diveHeight: -5.6, frameRadius: 6, framePitch: 0, frameX: 0, frameY: 8, frameZ: 3.4, zonePoolBrightness: 0, zonePoolShift: 0, zonePoolSaturation: 0, animalSize: 1.4, clearWater: 4 } },
-  { scene: 'The Oldest Jellyfish', ...dissolve(24, 4), patch: { ...drop, diveEase: 0, diveHeight: -1.6, frameRadius: 8, framePitch: 0, frameY: 0.4, frameZ: 1.5, seaGlow: 1.3 } },
-  { scene: 'The Oldest Jellyfish', mode: 'Match', hold: 12, out: 1, in: 1, matchFrom: 2, matchTo: 2, matchY: 48, matchBlend: 52, matchPause: 40, matchZoom: 88 },
-  { scene: 'Air, With Morning in It', ...dissolve(16, 4), patch: { ...drop, diveEase: 0, diveHeight: -1.2, diveLoop: true, divePeriod: 40, diveTravel: 3.6, diveWet: 80 } },
-  { scene: 'Air, With Morning in It', ...dissolve(20, 4) },
+  // Noon. One take, from the air to the underside of the hull.
+  {
+    scene: 'A Boat on Nothing',
+    hold: 24,
+    ...keep(canyon, street, 48, 50),
+    patch: { ...sink, diveEase: 16, diveHeight: -2.2 },
+    shot: move(18, 24, 'Veil', 35),
+  },
+  // Dusk. Row in under the arch, then go down beside the lanterns.
+  {
+    scene: 'High Water on Lamp Street',
+    hold: 12,
+    mode: 'Soft morph',
+    out: 2,
+    in: 2,
+    ...morphRecipes['Tidal glass'],
+    shot: move(26, 9, 'Veil', 30),
+  },
+  {
+    scene: 'High Water on Lamp Street',
+    hold: 12,
+    mode: 'Fade',
+    out: 2,
+    in: 2,
+    fadeLight: 20,
+    fadeTint: 85,
+    fadeHue: 220,
+    fadeColor: 60,
+    fadeBlur: 14,
+    fadeOutEase: 1.35,
+    fadeInEase: 0.9,
+    patch: {
+      ...sink,
+      diveEase: 14,
+      diveHeight: -1.7,
+      frameRadius: 8,
+      frameX: 0,
+      frameY: 1.15,
+      frameZ: 1.5,
+      framePitch: 0,
+      frameYaw: -26,
+      absorption: 0.15,
+      clearWater: 4,
+    },
+    shot: move(0, 26),
+  },
+  // Midnight. From above, the boat's lamp is the smallest thing here. The
+  // picture closes on it and opens underneath.
+  {
+    scene: 'Too Big to Notice Us',
+    hold: 14,
+    mode: 'Iris',
+    out: 1,
+    in: 1,
+    irisX: 52,
+    irisY: 55,
+    irisEdge: 30,
+    shot: move(26, -28),
+  },
+  {
+    scene: 'Too Big to Notice Us',
+    hold: 8,
+    ...keep(moon, [-1.1, -0.6, 0.9], 47, 46, 30),
+    patch: {
+      ...sink,
+      diveHeight: -5,
+      frameRadius: 7,
+      frameY: 5,
+      framePitch: 0,
+      clearWater: 4,
+      absorption: 0.3,
+      sun: 0,
+      elevation: 60,
+      zonePoolBrightness: -0.4,
+      seaGlow: 0.7,
+      animalSize: 1.6,
+    },
+    shot: move(24, -22),
+  },
+  // The cave. In among the jellyfish, then up past them to the light.
+  {
+    scene: 'The Oldest Jellyfish',
+    hold: 12,
+    ...keep([0.4, -0.79, 5.8], [-0.1, -1.1, 5.2], 50, 58),
+    shot: move(24, 12, 'Pool', 62, -4),
+  },
+  {
+    scene: 'The Oldest Jellyfish',
+    hold: 12,
+    mode: 'Soft morph',
+    out: 2,
+    in: 2,
+    ...morphRecipes.Glass,
+    patch: {
+      ...sink,
+      diveCutoff: 1600,
+      diveHeight: -1.6,
+      frameRadius: 9,
+      frameY: 0.2,
+      frameZ: 1.8,
+      framePitch: 0,
+      seaGlow: 1.3,
+    },
+    shot: move(26, 34),
+  },
+  {
+    scene: 'The Oldest Jellyfish',
+    hold: 12,
+    mode: 'Fade',
+    out: 2,
+    in: 2,
+    fadeLight: 88,
+    fadeTint: 45,
+    fadeHue: 40,
+    fadeColor: 40,
+    fadeBlur: 20,
+    fadeOutEase: 0.8,
+    fadeInEase: 0.7,
+    patch: {
+      ...sink,
+      diveCutoff: 1600,
+      diveHeight: -5.6,
+      diveLoop: true,
+      diveTravel: 4.6,
+      divePeriod: 32,
+      frameRadius: 7,
+      frameX: -0.4,
+      frameY: 6,
+      frameZ: 3,
+      framePitch: 0,
+    },
+    shot: move(0, 20),
+  },
+  // Sunrise. Up under the jetty and out into the air, dripping.
+  {
+    scene: 'Air, With Morning in It',
+    hold: 20,
+    ...keep(jetty, jetty, 60, 62),
+    patch: {
+      ...sink,
+      diveHeight: -1.4,
+      diveLoop: true,
+      diveTravel: 2.8,
+      divePeriod: 40,
+      diveWet: 80,
+      diveDry: 9,
+      frameRadius: 9.5,
+      frameY: 1.8,
+      frameZ: 1.4,
+      framePitch: 0,
+    },
+    shot: move(-8, 10),
+  },
+  // The boat stays where it is until it is noon again.
+  {
+    scene: 'Air, With Morning in It',
+    hold: 12,
+    ...keep(jetty, canyon, 55, 58),
+    shot: move(-10, -8),
+  },
 ]
