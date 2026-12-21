@@ -1,0 +1,71 @@
+import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { SettingsPanel, type Field } from './fields'
+import { GrowingList } from './growing-list'
+import { inspectorPath, pathFor } from './paths'
+import type { SettingChange } from './setting-row'
+import './setting-row'
+import controlStack from './styles/control-stack.css'
+
+const none: readonly string[] = []
+
+/** Any list of settings as rows, built a few at a time as it scrolls.
+ *
+ * @fires everything setting-row does
+ */
+export class SettingList extends SettingsPanel {
+  static override properties: PropertyDeclarations = {
+    fields: { attribute: false },
+    tags: { attribute: false },
+    changes: { attribute: false },
+    located: { type: Boolean },
+    hold: { type: Boolean },
+  }
+  static override styles = [...super.styles, controlStack]
+  declare fields: readonly Field[]
+  declare tags: ReadonlyMap<string, readonly string[]>
+  declare changes: ReadonlyMap<Field, SettingChange>
+  /** The list is the place its settings live in. See setting-row. */
+  declare located: boolean
+  /** Keep a row that leaves the list while a control in the list has focus,
+   * so nothing moves under a drag. It goes when the list is next opened. */
+  declare hold: boolean
+  private shown: readonly Field[] = []
+  private readonly rows = new GrowingList(this)
+
+  constructor() {
+    super()
+    this.fields = []
+    this.tags = new Map()
+    this.changes = new Map()
+    this.located = this.hold = false
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!changed.has('fields')) return
+    const { fields, shown } = this
+    if (this.hold && this.shadowRoot?.activeElement) {
+      const set = new Set(shown)
+      this.shown = [...shown, ...fields.filter((key) => !set.has(key))]
+      return
+    }
+    // A list that starts differently is another list. Begin at its top.
+    if (fields[0] !== shown[0]) this.rows.reset()
+    this.shown = fields
+  }
+  /** Build far enough to have a row for this setting. */
+  async show(field: Field) {
+    const at = this.shown.indexOf(field)
+    if (at < 0) return false
+    this.rows.reach(at)
+    await this.updateComplete
+    return true
+  }
+  protected override render() {
+    const { settings, pins, changes, located } = this
+    return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
+        .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked)} .located=${located}
+        .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
+      ${this.rows.tail()}`
+  }
+}
+customElements.define('setting-list', SettingList)

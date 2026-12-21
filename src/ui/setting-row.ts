@@ -1,0 +1,94 @@
+import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { isMacro } from '../sim/macro-dials'
+import type { Parameter, Settings } from '../sim/settings'
+import { emit, SettingsPanel, type Field } from './fields'
+import './control-path'
+import './setting-marks'
+import './tag-chips'
+import controlStack from './styles/control-stack.css'
+import styles from './styles/setting-row.css'
+
+/** How a setting differs from the scene it came from, in words. */
+export interface SettingChange {
+  readonly was: string
+  readonly now: string
+  /** Its automation differs. The value may be the same. */
+  readonly rewired: boolean
+}
+
+const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
+function moved(a: Settings, b: Settings, field: Field) {
+  if (a[field] !== b[field] || isMacro(field)) return true
+  const key = field as Parameter
+  return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
+}
+
+/** One setting away from its panel: the usual control with what it needs to
+ * be found again. Values, tags and changes come in as properties. The row
+ * keeps nothing.
+ *
+ * @fires everything the control does: tune, map-lfo, route-amount, pin-setting
+ * @fires edit-tags, reset-setting the field
+ * @fires pick-tag a tag shown under the control
+ * @fires open-section and the open events of control-path
+ */
+export class SettingRow extends SettingsPanel {
+  static override properties: PropertyDeclarations = {
+    field: {},
+    path: {},
+    located: { type: Boolean },
+    tags: { attribute: false },
+    change: { attribute: false },
+  }
+  static override styles = [...super.styles, controlStack, styles]
+  declare field: Field
+  /** Where the setting lives. */
+  declare path: string
+  /** The row is already in that place. Offer its window as a button, and
+   * leave out the line that names the path. */
+  declare located: boolean
+  declare tags: readonly string[]
+  declare change?: SettingChange | undefined
+
+  constructor() {
+    super()
+    this.path = ''
+    this.located = false
+    this.tags = []
+  }
+  // Live values arrive on every frame. Only this setting matters here.
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    const before = changed.get('settings')
+    if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)) return false
+    return super.shouldUpdate(changed)
+  }
+  // The row draws its own marks, so it does not ask for the view's.
+  protected override findMarks() {
+    return undefined
+  }
+  protected override pin(field: Field, label: string) {
+    return html`<span class="beside"><setting-marks .field=${field} .label=${label} .tags=${this.tags}
+      .path=${this.located ? this.path : undefined}></setting-marks>${super.pin(field, label)}</span>`
+  }
+  private readonly reset = () => {
+    // This button goes away with the change. Keep the keyboard on the row.
+    const control = this.renderRoot.querySelector('flow-slider, flow-select')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select') ?? this.renderRoot.querySelector<HTMLElement>('[data-setting]')
+    target?.focus({ preventScroll: true })
+    emit(this, 'reset-setting', this.field)
+  }
+  private changed({ was, now, rewired }: SettingChange) {
+    return html`<div class="change">
+      <small>${was === now ? 'Same value, different automation' : html`<s>${was}</s> → <b>${now}</b>${rewired ? ' and automation' : nothing}`}</small>
+      <button type="button" aria-description="Return to the value in the loaded scene."
+        @click=${this.reset}>Reset</button>
+    </div>`
+  }
+  protected override render() {
+    const { field, change, tags } = this
+    const body = html`${this.control(field)}${change ? this.changed(change) : nothing}
+      ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
+    return this.located ? body : html`<control-path .field=${field} .path=${this.path}>${body}</control-path>`
+  }
+}
+customElements.define('setting-row', SettingRow)

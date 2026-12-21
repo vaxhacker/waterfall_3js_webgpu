@@ -26,6 +26,12 @@ export class GrowingList implements ReactiveController {
   reset() {
     this.limit = this.chunk
   }
+  /** Grow until the row at this index is built, to jump to it. */
+  reach(index: number) {
+    if (index < this.limit) return
+    this.limit = index + this.chunk
+    this.host.requestUpdate()
+  }
   visible<T>(rows: readonly T[]) {
     this.total = rows.length
     return rows.slice(0, this.limit)

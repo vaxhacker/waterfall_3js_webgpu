@@ -1,0 +1,26 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+  margin-block: -3px;
+}
+/* The same size and ink as the pin that follows. */
+button {
+  width: 26px;
+  min-height: 26px;
+  border-radius: 6px;
+  color: var(--desk-mid, #a6babd);
+  background: transparent;
+}
+button:hover,
+.reset,
+.tag[aria-pressed='true'] {
+  color: var(--aqua);
+}
+button:hover,
+.tag[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+.tag[aria-pressed='true'] svg {
+  fill: color-mix(in srgb, currentColor 45%, transparent);
+}
